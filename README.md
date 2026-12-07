@@ -63,6 +63,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-concl-2323` | 2 | 0 | 12504 |
 | `fm-pre-concl-2555` | 2 | 0 | 21614 |
 | `fm-pre-concl-2556` | 2 | 0 | 19352 |
+| `fm-pre-decl-ledger-a` | 27 | 1 | 407405 |
 | `fm-pre-nine` | 66 | 55 | 762695 |
 | `fm-pre-nine-audit` | 51 | 10 | 198716 |
 | `fm-pre-regroup` | 70 | 58 | 939884 |
@@ -121,4 +122,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **11751** | **7565** | **109893630** |
+| **TOTAL** | **11778** | **7566** | **110301035** |

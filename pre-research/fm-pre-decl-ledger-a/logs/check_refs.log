@@ -1,0 +1,1418 @@
+Chan.Defs.Base.BreakConfirmRule.anyThreePens : Chan.Defs.Base.BreakConfirmRule
+Chan.Defs.Base.BreakConfirmRule.thirdPenBreaksFirst : Chan.Defs.Base.BreakConfirmRule
+Chan.Defs.Base.PenTiePolicy.preferEarlier : Chan.Defs.Base.PenTiePolicy
+Chan.Defs.Base.PenTiePolicy.preferLater : Chan.Defs.Base.PenTiePolicy
+Chan.Defs.Base.PivotRule.eachTurningPoint : Chan.Defs.Base.PivotRule
+Chan.Defs.Base.PivotRule.extremeVertex : Chan.Defs.Base.PivotRule
+Chan.Defs.Base.SegRuleConfig : Type
+Chan.Defs.Base.SegRuleConfig.main : Chan.Defs.Base.SegRuleConfig
+@Chan.Defs.Base.disjointFractalPenRule : optParam Chan.Defs.Base.PenRule Chan.Defs.Base.newPenRule →
+  Chan.Defs.Base.PenRule
+Chan.Defs.Base.newPenRule : Chan.Defs.Base.PenRule
+@Chan.Defs.Base.penChoicesSaturated : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        List (Chan.Defs.Base.LocalFractal P) →
+          Option (Chan.Defs.Base.LocalFractal P) → List (Chan.Defs.Base.LocalFractal P) → Bool
+@Chan.Defs.Base.penPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          List (Chan.Defs.Base.LocalFractal P)
+@Chan.Defs.Base.penPivots.penRepair : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy →
+      (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+        List (Chan.Defs.Base.LocalFractal P) →
+          Option (Chan.Defs.Base.LocalFractal P) →
+            List (Chan.Defs.Base.LocalFractal P) → Option (List (Chan.Defs.Base.LocalFractal P))
+Chan.Defs.Dynamics.ConsolDiv : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ → ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.ConsolDivEntry : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ → ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.ConsolDivRepeat : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ → ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.DivConfirmed : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.DivCrossedCore : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.DivGeometry.confirmedCase? : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+Chan.Defs.Dynamics.DivGeometry.passes : Chan.Defs.Dynamics.ForceCompareMode →
+  Chan.Defs.Dynamics.ForceSpec → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceWindow → Bool
+Chan.Defs.Dynamics.DivSegment : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          Chan.Defs.Alt.Dir →
+            Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Chan.Defs.Alt.Span → Bool
+Chan.Defs.Dynamics.DivTouchedCore : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.MakesNewExtreme : List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Alt.Span → Chan.Defs.Alt.Span → Bool
+Chan.Defs.Dynamics.NestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Defs.Dynamics.SmallDivTriggersBigTurn : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        ℕ →
+          ℕ →
+            List ℚ →
+              List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.SpanWithin : Chan.Defs.Alt.Span → Chan.Defs.Alt.Span → Prop
+Chan.Defs.Dynamics.StrictNestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Defs.Dynamics.TrendEndCase.internalReversal : Chan.Defs.Dynamics.TrendEndCase
+Chan.Defs.Dynamics.TurnWithoutSameLevelDiv : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.divJudge : Chan.Defs.Dynamics.ForceRecipe →
+  Chan.Defs.Dynamics.ForceCompareMode → List ℚ → Chan.Defs.Signal.StrengthJudge ℚ
+Chan.Defs.Level.CarryNineParams.default : Chan.Defs.Level.CarryNineParams
+Chan.Defs.Level.carryNineRule : Chan.Defs.Level.CarryNineParams → Chan.Defs.Level.BlockRule
+Chan.Defs.Level.noCapRule : Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.sameLevelRule : optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.sameLevelSearchLeadRule : optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+@Chan.Defs.Limits.BoundedTerminationSpec : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {Id : Type u_2} →
+      (rule : Chan.Defs.Level.BlockRule) →
+        Chan.Defs.Limits.StageReader P rule →
+          (Chan.Defs.Limits.InfPath P → Prop) →
+            ℕ →
+              (Id → Chan.Defs.Signal.Decomposition P → Prop) →
+                (Id → Chan.Defs.Signal.Decomposition P → Prop) → (Id → Chan.Defs.Signal.Decomposition P → Prop) → Prop
+@Chan.Defs.Limits.UnboundedWeakSafetySpec : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (rule : Chan.Defs.Level.BlockRule) →
+      Chan.Defs.Limits.StageReader P rule → (Chan.Defs.Signal.Decomposition P → Prop) → Prop
+@Chan.Defs.Limits.WeakSafetySpec : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (rule : Chan.Defs.Level.BlockRule) →
+      Chan.Defs.Limits.StageReader P rule → (Chan.Defs.Signal.Decomposition P → Prop) → Prop
+@Chan.Defs.Signal.BreakoutRetest : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Alt.Dir →
+      Chan.Defs.Order.Bar P → List (Chan.Defs.Alt.Seg P) → ℕ → (ℕ → Option (P × P)) → Bool → Bool → Bool
+@Chan.Defs.Signal.firstExit : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Alt.Dir → P → Bool
+@Chan.Defs.Signal.firstPoint : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.isConfirmedOscillationBuy : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isConfirmedOscillationSell : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isOscillationBuy : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isOscillationSell : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.secondStrength? : {P : Type} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P →
+      Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Option Chan.Defs.Signal.SecondStrength
+@Chan.Defs.Signal.thirdGeometry : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Alt.Dir → ℕ → Bool
+Chan.Hypotheses.LinearPullbackHyp : Chan.Defs.Order.Bar ℚ → (ℚ → ℚ) → ℚ → ℚ → Prop
+Chan.Hypotheses.LivenessHyp : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Limits.StageReader ℚ rule → ℕ → ℕ → Chan.Defs.Limits.InfPath ℚ → Prop
+Chan.Hypotheses.PullbackHyp : Chan.Defs.Order.Bar ℚ → (ℚ → ℚ) → ℚ → Prop
+Chan.Proofs.DivergenceCloseout.last_scope_is_singleton : ∀ (d : Chan.Defs.Signal.Decomposition ℚ) (s n : ℕ)
+  (z : Chan.Defs.Center ℚ),
+  (Chan.Defs.Dynamics.DivGeometry.sameScope d s n).getLast? = some z →
+    Chan.Defs.Dynamics.DivGeometry.sameScope d z.start n = [z]
+@Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none : ∀ {rule : Chan.Defs.Level.BlockRule} {depth : ℕ}
+  {h : List ℚ} (f : Chan.Defs.Dynamics.DivFrame rule depth h) (side : Chan.Defs.Alt.Dir) (z : Chan.Defs.Center ℚ),
+  Chan.Defs.Dynamics.DivGeometry.sameScope f.stage z.start h.length = [z] →
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair f z.start side).1 = none
+@Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {Id : Type u_2} →
+      (rule : Chan.Defs.Level.BlockRule) →
+        Chan.Defs.Limits.StageReader P rule →
+          ℕ →
+            (Chan.Defs.Limits.InfPath P → Prop) →
+              ℕ →
+                (Id → Chan.Defs.Signal.Decomposition P → Prop) →
+                  (Id → Chan.Defs.Signal.Decomposition P → Prop) → (Id → Chan.Defs.Signal.Decomposition P → Prop) → Prop
+@Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {Id : Type u_2} →
+      (rule : Chan.Defs.Level.BlockRule) →
+        Chan.Defs.Limits.StageReader P rule →
+          (Chan.Defs.Limits.InfPath P → Prop) →
+            (ℕ → ℕ) →
+              (Id → Chan.Defs.Signal.Decomposition P → Prop) →
+                (Id → Chan.Defs.Signal.Decomposition P → Prop) → (Id → Chan.Defs.Signal.Decomposition P → Prop) → Prop
+@Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge : {Id : Type u_1} →
+  (rule : Chan.Defs.Level.BlockRule) →
+    Chan.Defs.Limits.StageReader ℚ rule →
+      ℕ →
+        ℕ →
+          (Id → Chan.Defs.Signal.Decomposition ℚ → Prop) →
+            (Id → Chan.Defs.Signal.Decomposition ℚ → Prop) → (Id → Chan.Defs.Signal.Decomposition ℚ → Prop) → Prop
+Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Limits.StageReader ℚ rule → ℕ → Chan.Defs.Limits.InfPath ℚ → Prop
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main : ∀ {P : Type u_1} [inst : LinearOrder P] {Id : Type u_2}
+  (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule)
+  (live : Chan.Defs.Limits.InfPath P → Prop) (bound : ℕ)
+  (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+  Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform rule readStage live bound pending complete
+      promoted =
+    Chan.Defs.Limits.BoundedTerminationSpec rule readStage live bound pending complete promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t1_iff_forall_t3_const : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {Id : Type u_2} (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule)
+  (live : Chan.Defs.Limits.InfPath P → Prop) (bound : ℕ)
+  (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+  Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform rule readStage live bound pending complete
+      promoted ↔
+    ∀ (depth : ℕ),
+      Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth rule readStage depth live bound pending complete
+        promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t1_implies_t2 : ∀ {P : Type u_1} [inst : LinearOrder P] {Id : Type u_2}
+  (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule)
+  (live : Chan.Defs.Limits.InfPath P → Prop) (bound : ℕ)
+  (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+  Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform rule readStage live bound pending complete
+      promoted →
+    Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer rule readStage live (fun x => bound) pending
+      complete promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t1_t2_t3_equiv_on_single_depth : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {Id : Type u_2} (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule) (d₀ bound : ℕ)
+  (boundFn : ℕ → ℕ),
+  boundFn d₀ = bound →
+    ∀ (live : Chan.Defs.Limits.InfPath P → Prop)
+      (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+      (∀ (id : Id) (d : Chan.Defs.Signal.Decomposition P), pending id d → d.depth = d₀) →
+        (Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform rule readStage live bound pending complete
+              promoted ↔
+            Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth rule readStage d₀ live bound pending
+              complete promoted) ∧
+          (Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer rule readStage live boundFn pending
+              complete promoted ↔
+            Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth rule readStage d₀ live bound pending
+              complete promoted)
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t2_iff_forall_t3 : ∀ {P : Type u_1} [inst : LinearOrder P] {Id : Type u_2}
+  (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule)
+  (live : Chan.Defs.Limits.InfPath P → Prop) (boundFn : ℕ → ℕ)
+  (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+  Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer rule readStage live boundFn pending complete
+      promoted ↔
+    ∀ (depth : ℕ),
+      Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth rule readStage depth live (boundFn depth)
+        pending complete promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t2_implies_t1_of_bounded_depth : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {Id : Type u_2} (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader P rule) (K : ℕ)
+  (boundFn : ℕ → ℕ) (live : Chan.Defs.Limits.InfPath P → Prop)
+  (pending complete promoted : Id → Chan.Defs.Signal.Decomposition P → Prop),
+  (∀ (id : Id) (d : Chan.Defs.Signal.Decomposition P), pending id d → d.depth ≤ K) →
+    Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer rule readStage live boundFn pending complete
+        promoted →
+      Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform rule readStage live
+        (Chan.Proofs.DivergenceLimitsBoundedTerm.maxUpTo boundFn K) pending complete promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t2_of_all_layer_liveness_and_cap_bridge : ∀ {Id : Type u_1}
+  (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader ℚ rule) (L K : ℕ → ℕ),
+  (∀ (d : ℕ), 1 ≤ K d) →
+    ∀ (pending complete promoted : Id → Chan.Defs.Signal.Decomposition ℚ → Prop),
+      (∀ (d : ℕ),
+          Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge rule readStage d (K d) pending complete promoted) →
+        Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer rule readStage
+          (fun x =>
+            ∀ (d : ℕ),
+              Chan.Hypotheses.LivenessHyp rule readStage d (L d) x ∧
+                Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone rule readStage d x)
+          (fun d => K d * (L d + 1)) pending complete promoted
+@Chan.Proofs.DivergenceLimitsBoundedTerm.t3_of_liveness_and_cap_bridge : ∀ {Id : Type u_1}
+  (rule : Chan.Defs.Level.BlockRule) (readStage : Chan.Defs.Limits.StageReader ℚ rule) (d₀ L K : ℕ),
+  1 ≤ K →
+    ∀ (pending complete promoted : Id → Chan.Defs.Signal.Decomposition ℚ → Prop),
+      Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge rule readStage d₀ K pending complete promoted →
+        Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth rule readStage d₀
+          (fun x =>
+            Chan.Hypotheses.LivenessHyp rule readStage d₀ L x ∧
+              Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone rule readStage d₀ x)
+          (K * (L + 1)) pending complete promoted
+Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind : Type
+Chan.Proofs.DivergenceLimitsExtremeRef.c1_implies_window_exit_of_earlier_reaches_edge : ∀ (h : List ℚ)
+  (z : Chan.Defs.Center ℚ) (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  (∃ x ∈ Chan.Defs.Dynamics.DivGeometry.samples h w.earlier,
+      ¬Chan.Defs.Signal.ahead side (Chan.Defs.Signal.edge side z.core) x = true) →
+    Chan.Defs.Dynamics.MakesNewExtreme h side w.earlier w.later = true →
+      Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side w.later = true
+Chan.Proofs.DivergenceLimitsExtremeRef.c2_imp_c1 : ∀ (trendStart : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments trendStart h side w =
+      true →
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly trendStart h side w =
+      true
+Chan.Proofs.DivergenceLimitsExtremeRef.c2_imp_c3_of_cover_within : ∀ (trendStart : ℕ) (h : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  (∀ (cov : Chan.Defs.Alt.Span) (core : Chan.Defs.Order.Bar ℚ),
+      w.anchor = some (cov, core) → w.earlier.first ≤ cov.first ∧ cov.last ≤ w.later.first) →
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments trendStart h side w =
+        true →
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover trendStart h side w =
+        true
+Chan.Proofs.DivergenceLimitsExtremeRef.c2_implies_window_exit : ∀ (trendStart : ℕ) (h : List ℚ) (z : Chan.Defs.Center ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Defs.Dynamics.DivGeometry.bounds? h z.a.source = some (z.a.range.lo, z.a.range.hi) →
+    Chan.Defs.Dynamics.SpanWithin z.a.source { first := w.earlier.first, last := w.later.first, ordered := ⋯ } →
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+            Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments trendStart h side w =
+          true →
+        Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side w.later = true
+Chan.Proofs.DivergenceLimitsExtremeRef.c3_imp_c1 : ∀ (trendStart : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover trendStart h side w =
+      true →
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly trendStart h side w =
+      true
+Chan.Proofs.DivergenceLimitsExtremeRef.c3_implies_window_exit : ∀ (trendStart : ℕ) (h : List ℚ) (z : Chan.Defs.Center ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow) (cov : Chan.Defs.Alt.Span),
+  w.anchor = some (cov, z.core) →
+    Chan.Defs.Dynamics.DivGeometry.bounds? h z.a.source = some (z.a.range.lo, z.a.range.hi) →
+      Chan.Defs.Dynamics.SpanWithin z.a.source cov →
+        Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+              Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover trendStart h side w =
+            true →
+          Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side w.later = true
+Chan.Proofs.DivergenceLimitsExtremeRef.c4_imp_c2 : ∀ (trendStart : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart trendStart h side w =
+      true →
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments trendStart h side w =
+      true
+Chan.Proofs.DivergenceLimitsExtremeRef.c4_imp_c3_of_cover_within : ∀ (trendStart : ℕ) (h : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  (∀ (cov : Chan.Defs.Alt.Span) (core : Chan.Defs.Order.Bar ℚ),
+      w.anchor = some (cov, core) → min trendStart w.earlier.first ≤ cov.first ∧ cov.last ≤ w.later.first) →
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart trendStart h side w =
+        true →
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover trendStart h side w =
+        true
+Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith : Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind →
+  ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceWindow → Bool
+Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_causal : ∀
+  (kind : Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind) (trendStart : ℕ) (h₁ h₂ : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  (kind = Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover →
+      ∀ (cov : Chan.Defs.Alt.Span) (core : Chan.Defs.Order.Bar ℚ),
+        w.anchor = some (cov, core) → cov.last ≤ w.later.last) →
+    List.take (w.later.last + 1) h₁ = List.take (w.later.last + 1) h₂ →
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith kind trendStart h₁ side w =
+        Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith kind trendStart h₂ side w
+Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq : ∀ (trendStart : ℕ) (h : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+      Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly trendStart h side w =
+    Chan.Defs.Dynamics.MakesNewExtreme h side w.earlier w.later
+Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_mirror : ∀
+  (kind : Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind) (trendStart : ℕ) (h : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith kind trendStart (List.map Neg.neg h) side.flip w =
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith kind trendStart h side w
+Chan.Proofs.DivergenceLimitsExtremeRef.passesWith : Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind →
+  ℕ →
+    Chan.Defs.Dynamics.ForceCompareMode →
+      Chan.Defs.Dynamics.ForceSpec → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceWindow → Bool
+Chan.Proofs.DivergenceLimitsExtremeRef.passesWith_earlierOnly_eq : ∀ (trendStart : ℕ)
+  (mode : Chan.Defs.Dynamics.ForceCompareMode) (spec : Chan.Defs.Dynamics.ForceSpec) (h : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (w : Chan.Defs.Dynamics.ForceWindow),
+  Chan.Proofs.DivergenceLimitsExtremeRef.passesWith Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly
+      trendStart mode spec h side w =
+    Chan.Defs.Dynamics.DivGeometry.passes mode spec h side w
+Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end : ∀ (h : List ℚ)
+  (z : Chan.Defs.Center ℚ) (side : Chan.Defs.Alt.Dir) (c : Chan.Defs.Alt.Span) (lastPrice : ℚ),
+  h[c.last]? = some lastPrice →
+    (∀ (lo hi : ℚ),
+        Chan.Defs.Dynamics.DivGeometry.bounds? h c = some (lo, hi) →
+          Chan.Defs.Dynamics.DivGeometry.extremum side (lo, hi) = lastPrice) →
+      Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side c = true →
+        Chan.Defs.Signal.firstExit z side lastPrice = true
+Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop : Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode
+Chan.Proofs.DivergenceLimitsInternalBranch.b1_internal_implies_b4_internal : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (depth since : ℕ) (h tail : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart rule analyse depth since h tail side spec
+        mode =
+      some Chan.Defs.Dynamics.TrendEndCase.internalReversal →
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop rule analyse depth since h tail side spec
+        mode =
+      some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith : Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode →
+  (rule : Chan.Defs.Level.BlockRule) →
+    Chan.Defs.Dynamics.DivAnalysis rule →
+      ℕ →
+        ℕ →
+          List ℚ →
+            List ℚ →
+              Chan.Defs.Alt.Dir →
+                Chan.Defs.Dynamics.ForceSpec →
+                  Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_prevStart_never_internal : ∀
+  (rule : Chan.Defs.Level.BlockRule) (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (depth since : ℕ) (h tail : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart rule analyse depth since h tail side spec
+      mode ≠
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_trendSince_never_internal : ∀
+  (rule : Chan.Defs.Level.BlockRule) (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (depth since : ℕ) (h tail : List ℚ)
+  (side : Chan.Defs.Alt.Dir) (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince rule analyse depth since h tail side spec
+      mode ≠
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (depth since : ℕ) (h tail : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart rule analyse depth since h tail side spec
+      mode =
+    Chan.Defs.Dynamics.DivGeometry.confirmedCase? rule analyse depth since h tail side spec mode
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq_repeatOnly : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (depth since : ℕ) (h tail : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart rule analyse depth since h tail side spec
+      mode =
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly rule analyse depth since h tail side spec
+      mode
+@Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_zStart_entry_none : ∀ {r : Chan.Defs.Level.BlockRule}
+  {k : ℕ} {h : List ℚ} (f : Chan.Defs.Dynamics.DivFrame r k h) (side : Chan.Defs.Alt.Dir) (z : Chan.Defs.Center ℚ),
+  Chan.Defs.Dynamics.DivGeometry.sameScope f.stage z.start h.length = [z] →
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair f z.start side).1 = none
+Chan.Proofs.DivergenceLimitsInternalBranch.sameScope_zStart_is_singleton : ∀ (d : Chan.Defs.Signal.Decomposition ℚ)
+  (s n : ℕ) (z : Chan.Defs.Center ℚ),
+  (Chan.Defs.Dynamics.DivGeometry.sameScope d s n).getLast? = some z →
+    Chan.Defs.Dynamics.DivGeometry.sameScope d z.start n = [z]
+Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (k since : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode) (s : Chan.Defs.Alt.Span),
+  Chan.Defs.Dynamics.DivSegment rule analyse k since h side spec mode s = true → 0 < h.length ∧ s.last + 1 = h.length
+Chan.Proofs.DivergenceLimitsNestedRightEnd.n1_eq_pinned_of_singleton : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (since : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode) (k : ℕ) (s : Chan.Defs.Alt.Span),
+  Chan.Defs.Dynamics.NestedDivChain rule analyse since h side spec mode [(k, s)] =
+    Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain rule analyse since h side spec mode [(k, s)]
+Chan.Proofs.DivergenceLimitsNestedRightEnd.nested_n2_n3a_n3b_equiv : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (since : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode)
+  (chain : List (ℕ × Chan.Defs.Alt.Span)),
+  Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.lastAtNow rule analyse since h side spec mode chain =
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow rule analyse since h side spec mode chain ∧
+    Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow rule analyse since h side spec mode chain =
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.pairwiseAligned rule analyse since h side spec mode
+        chain
+Chan.Proofs.DivergenceLimitsNestedRightEnd.pinned_implies_unconstrained : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (since : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode)
+  (chain : List (ℕ × Chan.Defs.Alt.Span)),
+  Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain rule analyse since h side spec mode chain = true →
+    Chan.Defs.Dynamics.NestedDivChain rule analyse since h side spec mode chain = true
+Chan.Proofs.DivergenceLimitsNestedRightEnd.strict_nested_n2_n3a_n3b_equiv : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (since : ℕ) (h : List ℚ) (side : Chan.Defs.Alt.Dir)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode)
+  (chain : List (ℕ × Chan.Defs.Alt.Span)),
+  Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.lastAtNow rule analyse since h side spec mode chain =
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow rule analyse since h side spec mode chain ∧
+    Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow rule analyse since h side spec mode chain =
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.pairwiseAligned rule analyse since h side spec mode
+        chain
+Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (d : Chan.Defs.Signal.Decomposition ℚ)
+  (judge : Chan.Defs.Signal.StrengthJudge ℚ) (side : Chan.Defs.Alt.Dir) (cut small big since turn : ℕ) (h tail : List ℚ)
+  (spec : Chan.Defs.Dynamics.ForceSpec) (mode : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired
+      rule analyse d judge side cut small big since turn h tail spec mode =
+    Chan.Defs.Signal.firstPoint d judge side cut
+Chan.Proofs.DivergenceLimitsSmallToBig.s1_with_divJudge_causal : ∀ (rule : Chan.Defs.Level.BlockRule)
+  (analyse : Chan.Defs.Dynamics.DivAnalysis rule) (recipe : Chan.Defs.Dynamics.ForceRecipe)
+  (mode : Chan.Defs.Dynamics.ForceCompareMode) (d : Chan.Defs.Signal.Decomposition ℚ) (side : Chan.Defs.Alt.Dir)
+  (cut small big since turn : ℕ) (h₁ h₂ tail₁ tail₂ : List ℚ) (spec : Chan.Defs.Dynamics.ForceSpec)
+  (cSeg : Chan.Defs.Alt.Seg ℚ),
+  d.steps[cut - 1]? = some cSeg →
+    List.take (cSeg.source.last + 1) h₁ = List.take (cSeg.source.last + 1) h₂ →
+      Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+          Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired rule analyse d
+          (Chan.Defs.Dynamics.divJudge recipe mode h₁) side cut small big since turn h₁ tail₁ spec mode =
+        Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+          Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired rule analyse d
+          (Chan.Defs.Dynamics.divJudge recipe mode h₂) side cut small big since turn h₂ tail₂ spec mode
+@Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have allPivots := Chan.Defs.Base.scanLocalFractals bars;
+  have edge := fun a b => decide (Chan.Defs.Base.ValidPenPair r bars a b);
+  Chan.Defs.Base.penPivots.penRepair tie edge allPivots none (Chan.Defs.Base.penPivots r bars tie) = none
+@Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have allPivots := Chan.Defs.Base.scanLocalFractals bars;
+  have edge := fun a b => decide (Chan.Defs.Base.ValidPenPair r bars a b);
+  have init :=
+    (Option.map (fun c => (c.first.1 :: c.first.2).reverse)
+          (List.foldl (Chan.Defs.Base.penPivots.stepPivots edge) [] allPivots).head?).getD
+      [];
+  have out := Chan.Defs.Base.penPivots.saturatePivots tie edge allPivots (2 * allPivots.length ^ 2 + 1) init;
+  Chan.Defs.Base.penPivots.penRepair tie edge allPivots none out = none
+Chan.Proxy.maAvgForce : (ℕ → ℚ) → (ℕ → ℚ) → (s e : ℕ) → s ≤ e → ℚ
+Chan.Proxy.maSignedAvgForce : (ℕ → ℚ) → (ℕ → ℚ) → (s e : ℕ) → s ≤ e → ℚ
+ChanDyn.BoundedCrossingReturn : ChanDyn.ThrustModel → ℕ → ℕ → Prop
+ChanDyn.BoundedReturn : ChanDyn.ThrustModel → ℕ → ℕ → Prop
+ChanDyn.ReturnUnderBudgetStmt : ChanDyn.ThrustModel → ℕ → ℕ → ℚ → ℚ → Prop
+ChanDyn.ThrustModel : Type
+ChanTest.Closeout2320Regressions.w11c_core_break_without_retest : ChanTest.Closeout2320Regressions.carryRule.rank 0
+    ChanTest.Closeout2320Regressions.w11cSteps [] 0 3 =
+  some 0
+ChanTest.Closeout2320Regressions.w12_same_level_depth_dispatch : ChanTest.Closeout2320Regressions.sameRule0.rank 1
+      ChanTest.Closeout2320Regressions.w12Upper [] 0 3 =
+    none ∧
+  (Chan.Defs.Level.sameLevelRule 1 ChanTest.Closeout2320Regressions.seededRule).rank 0
+        ChanTest.Closeout2320Regressions.w9bNine [] 0 9 =
+      some 2 ∧
+    (Chan.Defs.Level.sameLevelRule 1 ChanTest.Closeout2320Regressions.seededRule).rank 1
+        ChanTest.Closeout2320Regressions.w12Upper [] 0 3 =
+      some 0
+ChanTest.Closeout2320Regressions.w13_nocap_continuous_vs_unretested : Chan.Defs.Level.noCapRule.rank 0
+      ChanTest.Closeout2320Regressions.w8bSteps [] 0 4 =
+    some 0 ∧
+  Chan.Defs.Level.noCapRule.rank 0 ChanTest.Closeout2320Regressions.w11cSteps [] 0 3 = none
+ChanTest.Closeout2320Regressions.w16_breakout_retest_switches : ([false, true].all fun gap =>
+      [false, true].all fun act =>
+        !ChanTest.Closeout2320Regressions.breakoutTest gap act ChanTest.Closeout2320Regressions.twoGapSteps (22, 30)) =
+    true ∧
+  ChanTest.Closeout2320Regressions.breakoutTest true true ChanTest.Closeout2320Regressions.twoWickSteps (15, 18) =
+      false ∧
+    ChanTest.Closeout2320Regressions.breakoutTest true false ChanTest.Closeout2320Regressions.twoWickSteps (15, 18) =
+      true
+ChanTest.Closeout2320Regressions.w20a_oscillation_waits_for_reversal : Chan.Defs.Signal.isOscillationBuy
+      ChanTest.Closeout2320Regressions.touchDecomp 5 =
+    true ∧
+  Chan.Defs.Signal.isConfirmedOscillationBuy ChanTest.Closeout2320Regressions.touchDecomp 5 = false ∧
+    Chan.Defs.Signal.isConfirmedOscillationBuy ChanTest.Closeout2320Regressions.reversalDecomp 5 = true
+ChanTest.Closeout2320Regressions.w20b_gap_reversal_confirmed : Chan.Defs.Signal.isOscillationBuy
+      ChanTest.Closeout2320Regressions.gapRevDecomp 5 =
+    true ∧
+  Chan.Defs.Signal.isConfirmedOscillationBuy ChanTest.Closeout2320Regressions.gapRevDecomp 5 = true
+ChanTest.Closeout2320Regressions.w20c_sell_touch_unconfirmed : Chan.Defs.Signal.isOscillationSell
+      ChanTest.Closeout2320Regressions.touchSellDecomp 5 =
+    true ∧
+  Chan.Defs.Signal.isConfirmedOscillationSell ChanTest.Closeout2320Regressions.touchSellDecomp 5 = false
+ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable : ChanTest.Closeout2320Witnesses.oscExtracted.isSome =
+    true ∧
+  Option.map Chan.Defs.Alt.Seg.dir ChanTest.Closeout2320Witnesses.oscDecomp.steps[2]? = some Chan.Defs.Alt.Dir.up ∧
+    ChanTest.Closeout2320Witnesses.oscDecomp.closingDir? 2 = some Chan.Defs.Alt.Dir.down ∧
+      ChanTest.Closeout2320Witnesses.oscDecomp.steps[2]?.bind Chan.Defs.Alt.Seg.priceDir? =
+          some Chan.Defs.Alt.Dir.down ∧
+        Chan.Defs.Signal.oscillationPoint ChanTest.Closeout2320Witnesses.oscDecomp Chan.Defs.Alt.Dir.up 3 = false ∧
+          ChanTest.Closeout2320Witnesses.oscillationWithDir ChanTest.Closeout2320Witnesses.oscDecomp.closingDir?
+                ChanTest.Closeout2320Witnesses.oscDecomp Chan.Defs.Alt.Dir.up 3 =
+              true ∧
+            ChanTest.Closeout2320Witnesses.oscillationWithDir
+                (fun i => ChanTest.Closeout2320Witnesses.oscDecomp.steps[i]?.bind Chan.Defs.Alt.Seg.priceDir?)
+                ChanTest.Closeout2320Witnesses.oscDecomp Chan.Defs.Alt.Dir.up 3 =
+              true
+ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable : ChanTest.Closeout2320Witnesses.trendExtracted.isSome =
+    true ∧
+  Option.map Chan.Defs.Alt.Seg.dir ChanTest.Closeout2320Witnesses.trendDecomp.steps[3]? = some Chan.Defs.Alt.Dir.up ∧
+    ChanTest.Closeout2320Witnesses.trendDecomp.closingDir? 3 = some Chan.Defs.Alt.Dir.down ∧
+      ChanTest.Closeout2320Witnesses.trendDecomp.steps[3]?.bind Chan.Defs.Alt.Seg.priceDir? =
+          some Chan.Defs.Alt.Dir.down ∧
+        Chan.Defs.Signal.firstPoint ChanTest.Closeout2320Witnesses.trendDecomp (fun x x_1 x_2 x_3 => true)
+              Chan.Defs.Alt.Dir.up 11 =
+            false ∧
+          ChanTest.Closeout2320Witnesses.firstPointWithConnectorDir
+                ChanTest.Closeout2320Witnesses.trendDecomp.closingDir? ChanTest.Closeout2320Witnesses.trendDecomp
+                (fun x x_1 x_2 x_3 => true) Chan.Defs.Alt.Dir.up 11 =
+              true ∧
+            ChanTest.Closeout2320Witnesses.firstPointWithConnectorDir
+                (fun i => ChanTest.Closeout2320Witnesses.trendDecomp.steps[i]?.bind Chan.Defs.Alt.Seg.priceDir?)
+                ChanTest.Closeout2320Witnesses.trendDecomp (fun x x_1 x_2 x_3 => true) Chan.Defs.Alt.Dir.up 11 =
+              true
+ChanTest.Closeout2321Regressions.r9_internal_stack_tracking : ChanTest.Closeout2321Regressions.r9Fractals[12].center =
+    17 ∧
+  ChanTest.Closeout2321Regressions.r9Stack 13 = ChanTest.Closeout2321Regressions.r9Stack 12 ∧
+    List.map (fun c => (c.first.1.center, List.map (fun x => x.1.center) c.laterRev))
+          (ChanTest.Closeout2321Regressions.r9Stack 12) =
+        [(13, []), (9, []), (4, [6])] ∧
+      ¬Chan.Defs.Base.ValidPenPair ChanTest.Closeout2321Regressions.r9Rule ChanTest.Closeout2321Regressions.r9Bars
+            ChanTest.Closeout2321Regressions.r9Fractals[5] ChanTest.Closeout2321Regressions.r9Fractals[12] ∧
+        Chan.Defs.Base.ValidPenPair { minMergedSpan := 3, minRawSpan := 0, requireDisjointFractal := false }
+          ChanTest.Closeout2321Regressions.r9Bars ChanTest.Closeout2321Regressions.r9Fractals[5]
+          ChanTest.Closeout2321Regressions.r9Fractals[12]
+ChanTest.Closeout2321Regressions.w4_disjointFractalPenRule_default : (Chan.Defs.Base.parsePens
+        Chan.Defs.Base.disjointFractalPenRule
+        (ChanTest.Closeout2321Regressions.mkSingletonMerged ChanTest.Closeout2321Regressions.w4)).length =
+    0 ∧
+  (Chan.Defs.Base.parsePens
+        (Chan.Defs.Base.disjointFractalPenRule { minMergedSpan := 3, minRawSpan := 0, requireDisjointFractal := false })
+        (ChanTest.Closeout2321Regressions.mkSingletonMerged ChanTest.Closeout2321Regressions.w4)).length =
+    1
+ChanTest.Closeout2321Regressions.w7a_parsePens_tie_break : List.map ChanTest.Closeout2321Regressions.penView
+      (Chan.Defs.Base.parsePens Chan.Defs.Base.oldPenRule
+        (ChanTest.Closeout2321Regressions.mkSingletonMerged ChanTest.Closeout2321Regressions.w7a)) =
+    [(Chan.Defs.Alt.Dir.up, 0, 14, 1, 9)] ∧
+  List.map ChanTest.Closeout2321Regressions.penView
+      (Chan.Defs.Base.parsePens Chan.Defs.Base.oldPenRule
+        (ChanTest.Closeout2321Regressions.mkSingletonMerged ChanTest.Closeout2321Regressions.w7a)
+        Chan.Defs.Base.PenTiePolicy.preferLater) =
+    [(Chan.Defs.Alt.Dir.up, 0, 14, 5, 9)]
+ChanTest.Closeout2321Regressions.w9_11_12_segment_forward_and_parse : ChanTest.Closeout2321Regressions.segsView
+      Chan.Defs.Base.SegRuleConfig.main ChanTest.Closeout2321Regressions.w9 =
+    [(Chan.Defs.Alt.Dir.up, 0, 20, 1, 21)] ∧
+  ChanTest.Closeout2321Regressions.segsView
+        { breakConfirm := Chan.Defs.Base.BreakConfirmRule.anyThreePens,
+          pivot := Chan.Defs.Base.PivotRule.eachTurningPoint }
+        ChanTest.Closeout2321Regressions.w9 =
+      [(Chan.Defs.Alt.Dir.up, 0, 20, 1, 13), (Chan.Defs.Alt.Dir.down, 10, 20, 13, 25)] ∧
+    ChanTest.Closeout2321Regressions.segsView
+          { breakConfirm := Chan.Defs.Base.BreakConfirmRule.thirdPenBreaksFirst,
+            pivot := Chan.Defs.Base.PivotRule.extremeVertex }
+          ChanTest.Closeout2321Regressions.w12c =
+        [(Chan.Defs.Alt.Dir.up, 0, 20, 1, 37)] ∧
+      (Chan.Defs.Base.segmentOfPens 0 none
+              (ChanTest.Closeout2321Regressions.syntheticPens ChanTest.Closeout2321Regressions.w11)).isSome =
+          false ∧
+        ChanTest.Closeout2321Regressions.segsView Chan.Defs.Base.SegRuleConfig.main
+              ChanTest.Closeout2321Regressions.w12a =
+            [(Chan.Defs.Alt.Dir.up, 5, 20, 1, 13)] ∧
+          ChanTest.Closeout2321Regressions.segsView Chan.Defs.Base.SegRuleConfig.main
+                ChanTest.Closeout2321Regressions.w12b =
+              [(Chan.Defs.Alt.Dir.up, 0, 30, 1, 37)] ∧
+            ChanTest.Closeout2321Regressions.segsView Chan.Defs.Base.SegRuleConfig.main
+                ChanTest.Closeout2321Regressions.w12c =
+              [(Chan.Defs.Alt.Dir.up, 0, 20, 1, 37)]
+ChanTest.Closeout2322Regressions.Paper.PullbackRegression.w26_incomparable_pullbacks : Chan.Hypotheses.LinearPullbackHyp
+    ChanTest.Closeout2322Regressions.Paper.PullbackRegression.z
+    ChanTest.Closeout2322Regressions.Paper.PullbackRegression.linear 1 0 ∧
+  (∀ (strength : ℚ),
+      ¬Chan.Hypotheses.PullbackHyp ChanTest.Closeout2322Regressions.Paper.PullbackRegression.z
+          ChanTest.Closeout2322Regressions.Paper.PullbackRegression.linear strength) ∧
+    Chan.Hypotheses.PullbackHyp ChanTest.Closeout2322Regressions.Paper.PullbackRegression.z
+        ChanTest.Closeout2322Regressions.Paper.PullbackRegression.constant 2 ∧
+      ¬Chan.Hypotheses.LinearPullbackHyp ChanTest.Closeout2322Regressions.Paper.PullbackRegression.z
+          ChanTest.Closeout2322Regressions.Paper.PullbackRegression.constant 1 0
+ChanTest.Closeout2322Regressions.Paper.no_uniform : ∀ (B : ℕ),
+  ¬Chan.Defs.Limits.BoundedTerminationSpec ChanTest.Closeout2322Regressions.Paper.rule
+      ChanTest.Closeout2322Regressions.Paper.stageClock (fun x => True) B (fun x x_1 => True)
+      ChanTest.Closeout2322Regressions.Paper.completeClock fun x x_1 => False
+ChanTest.Closeout2322Regressions.Paper.per_layer : ∀ (x : Chan.Defs.Limits.InfPath ℚ) (n k : ℕ),
+  ∃ m,
+    n < m ∧
+      m ≤ n + (k + 1) ∧
+        ChanTest.Closeout2322Regressions.Paper.completeClock ()
+          ↑(ChanTest.Closeout2322Regressions.Paper.stageClock k (Chan.Defs.Limits.prefixOf x m))
+ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span : Chan.Defs.Dynamics.DivSegment
+      ChanTest.Closeout2322Regressions.Paper.rule ChanTest.Closeout2322Regressions.Paper.missingLower 2 0
+      ChanTest.Closeout2322Regressions.Paper.crossingH Chan.Defs.Alt.Dir.up
+      ChanTest.Closeout2322Regressions.Paper.afterBridge Chan.Defs.Dynamics.ForceCompareMode.strict
+      ChanTest.Closeout2322Regressions.Paper.topSpan =
+    true ∧
+  Chan.Defs.Dynamics.DivGeometry.observedSpan ChanTest.Closeout2322Regressions.Paper.absentLowerFrame
+        ChanTest.Closeout2322Regressions.Paper.topSpan =
+      false ∧
+    Chan.Defs.Dynamics.NestedDivChain ChanTest.Closeout2322Regressions.Paper.rule
+          ChanTest.Closeout2322Regressions.Paper.missingLower 0 ChanTest.Closeout2322Regressions.Paper.crossingH
+          Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.Paper.afterBridge
+          Chan.Defs.Dynamics.ForceCompareMode.strict
+          [(2, ChanTest.Closeout2322Regressions.Paper.topSpan), (0, ChanTest.Closeout2322Regressions.Paper.topSpan)] =
+        false ∧
+      Chan.Defs.Dynamics.NestedDivChain ChanTest.Closeout2322Regressions.Paper.rule
+            ChanTest.Closeout2322Regressions.Paper.validLower 0 ChanTest.Closeout2322Regressions.Paper.crossingH
+            Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.Paper.afterBridge
+            Chan.Defs.Dynamics.ForceCompareMode.strict
+            [(2, ChanTest.Closeout2322Regressions.Paper.topSpan), (0, ChanTest.Closeout2322Regressions.Paper.topSpan)] =
+          true ∧
+        Chan.Defs.Dynamics.StrictNestedDivChain ChanTest.Closeout2322Regressions.Paper.rule
+            ChanTest.Closeout2322Regressions.Paper.validLower 0 ChanTest.Closeout2322Regressions.Paper.crossingH
+            Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.Paper.afterBridge
+            Chan.Defs.Dynamics.ForceCompareMode.strict
+            [(2, ChanTest.Closeout2322Regressions.Paper.topSpan), (0, ChanTest.Closeout2322Regressions.Paper.topSpan)] =
+          false
+ChanTest.Closeout2322Regressions.Paper.w18a_literal : ∀
+  (a : Chan.Defs.Dynamics.DivAnalysis ChanTest.Closeout2322Regressions.Paper.rule) (h tail : List ℚ) (n : ℕ)
+  (d : Chan.Defs.Alt.Dir) (s : Chan.Defs.Dynamics.ForceSpec) (m : Chan.Defs.Dynamics.ForceCompareMode)
+  (g : Chan.Defs.Dynamics.DivFrame ChanTest.Closeout2322Regressions.Paper.rule 1 (h ++ tail)),
+  a 1 (h ++ tail) = some g →
+    Chan.Defs.Dynamics.DivGeometry.oldTrend? g.stage d 4 = none →
+      Chan.Defs.Dynamics.SmallDivTriggersBigTurn ChanTest.Closeout2322Regressions.Paper.rule a 0 1 n 4 h tail d s m =
+        false
+ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell : Chan.Defs.Dynamics.DivConfirmed
+      ChanTest.Closeout2322Regressions.Paper.rule ChanTest.Closeout2322Regressions.Paper.bigTurnNoThird 2 0
+      ChanTest.Closeout2322Regressions.Paper.crossingH [11] Chan.Defs.Alt.Dir.up
+      ChanTest.Closeout2322Regressions.Paper.afterBridge Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivGeometry.oldTrend? ChanTest.Closeout2322Regressions.Paper.noThirdFrame.stage
+        Chan.Defs.Alt.Dir.up 9 =
+      some
+        { first := 0, last := 9,
+          ordered := ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell._proof_2 } ∧
+    Chan.Defs.Dynamics.DivGeometry.subBreak ChanTest.Closeout2322Regressions.Paper.subNoThirdFrame.stage
+          { first := 0, last := 9,
+            ordered := ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell._proof_2 }
+          9 Chan.Defs.Alt.Dir.down true =
+        false ∧
+      Chan.Defs.Dynamics.SmallDivTriggersBigTurn ChanTest.Closeout2322Regressions.Paper.rule
+          ChanTest.Closeout2322Regressions.Paper.bigTurnNoThird 2 3 0 9 ChanTest.Closeout2322Regressions.Paper.crossingH
+          [11, 12, 11] Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.Paper.afterBridge
+          Chan.Defs.Dynamics.ForceCompareMode.strict =
+        false
+ChanTest.Closeout2322Regressions.Paper.w18b : have sp :=
+  have __src := ChanTest.Closeout2322Regressions.Paper.afterBridge;
+  { window := __src.window, potential := { sample := fun x x_1 => 0 }, reading := __src.reading,
+    endpoint := __src.endpoint };
+Chan.Defs.Dynamics.DivGeometry.oldTrend? ChanTest.Closeout2322Regressions.Paper.bigBFrame.stage Chan.Defs.Alt.Dir.up 9 =
+    some
+      { first := 0, last := 9,
+        ordered := ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell._proof_2 } ∧
+  ChanTest.Closeout2322Regressions.Paper.bigBZ1.departureIndex? Chan.Defs.Alt.Dir.down
+        ChanTest.Closeout2322Regressions.Paper.bigBsteps =
+      none ∧
+    ChanTest.Closeout2322Regressions.Paper.subBZ1.departureIndex? Chan.Defs.Alt.Dir.down
+          ChanTest.Closeout2322Regressions.Paper.subBsteps =
+        some 8 ∧
+      Chan.Defs.Dynamics.TurnWithoutSameLevelDiv ChanTest.Closeout2322Regressions.Paper.rule
+          ChanTest.Closeout2322Regressions.Paper.analyB 1 0 ChanTest.Closeout2322Regressions.Paper.preBH [8, 9, 8]
+          Chan.Defs.Alt.Dir.up sp Chan.Defs.Dynamics.ForceCompareMode.strict =
+        true
+ChanTest.Closeout2322Regressions.Paper.w23_formation_deadline_separates : ¬Chan.Defs.Limits.WeakSafetySpec
+      ChanTest.Closeout2322Regressions.Paper.rule ChanTest.Closeout2322Regressions.Paper.w23Read
+      ChanTest.Closeout2322Regressions.Paper.w23Buy ∧
+  ChanTest.Closeout2322Regressions.Paper.w23Z.core.lo = 6 ∧
+    ChanTest.Closeout2322Regressions.Paper.w23Z.core.hi = 7 ∧
+      ∃ exitTime,
+        0 < exitTime ∧
+          ChanTest.Closeout2322Regressions.Paper.w23Price 0 ≤ ChanTest.Closeout2322Regressions.Paper.w23Price exitTime
+ChanTest.Closeout2322Regressions.Paper.w23_global_unbounded_fails : ¬Chan.Defs.Limits.UnboundedWeakSafetySpec
+    ChanTest.Closeout2322Regressions.Paper.rule ChanTest.Closeout2322Regressions.Paper.w23Read
+    ChanTest.Closeout2322Regressions.Paper.w23Buy
+ChanTest.Closeout2322Regressions.Paper.w23_unbounded_on_path : ∀ (depth buy t : ℕ),
+  buy < t →
+    ChanTest.Closeout2322Regressions.Paper.w23Buy
+        ↑(ChanTest.Closeout2322Regressions.Paper.w23Read depth
+            (Chan.Defs.Limits.prefixOf ChanTest.Closeout2322Regressions.Paper.w23Price (buy + 1))) →
+      (∃
+          z ∈
+            (↑(ChanTest.Closeout2322Regressions.Paper.w23Read depth
+                    (Chan.Defs.Limits.prefixOf ChanTest.Closeout2322Regressions.Paper.w23Price
+                      (t + 1)))).ledger.centers,
+          buy < z.c.source.last ∧ z.c.source.last ≤ t) →
+        ∃ exitTime,
+          buy < exitTime ∧
+            ChanTest.Closeout2322Regressions.Paper.w23Price buy ≤
+              ChanTest.Closeout2322Regressions.Paper.w23Price exitTime
+ChanTest.Closeout2322Regressions.w13 : Chan.Defs.Dynamics.ConsolDivEntry ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w13aH
+        ChanTest.Closeout2322Regressions.w13aAFrame)
+      0 0 ChanTest.Closeout2322Regressions.w13aH Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 0 1 4 5 ChanTest.Closeout2322Regressions.w5._proof_2
+        ChanTest.Closeout2322Regressions.w13._proof_2 ChanTest.Closeout2322Regressions.w13._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.ConsolDivRepeat ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w13bH
+        ChanTest.Closeout2322Regressions.w13bAFrame)
+      0 0 ChanTest.Closeout2322Regressions.w13bH Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 2 3 4 5 ChanTest.Closeout2322Regressions.w11._proof_2
+        ChanTest.Closeout2322Regressions.w13._proof_2 ChanTest.Closeout2322Regressions.w13._proof_6)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true
+ChanTest.Closeout2322Regressions.w13_combined : Chan.Defs.Dynamics.ConsolDiv
+      ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w13aH
+        ChanTest.Closeout2322Regressions.w13aAFrame)
+      0 0 ChanTest.Closeout2322Regressions.w13aH Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 0 1 4 5 ChanTest.Closeout2322Regressions.w5._proof_2
+        ChanTest.Closeout2322Regressions.w13._proof_2 ChanTest.Closeout2322Regressions.w13._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.ConsolDiv ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w13bH
+        ChanTest.Closeout2322Regressions.w13bAFrame)
+      0 0 ChanTest.Closeout2322Regressions.w13bH Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 2 3 4 5 ChanTest.Closeout2322Regressions.w11._proof_2
+        ChanTest.Closeout2322Regressions.w13._proof_2 ChanTest.Closeout2322Regressions.w13._proof_6)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true
+ChanTest.Closeout2322Regressions.w15 : Chan.Defs.Dynamics.DivConfirmed ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+        ChanTest.Closeout2322Regressions.w15Frame)
+      0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+        ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivTouchedCore ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+        ChanTest.Closeout2322Regressions.w15Frame)
+      0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+        ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    false
+ChanTest.Closeout2322Regressions.w5 : have l := ChanTest.Closeout2322Regressions.price [10, 10];
+have b := ChanTest.Closeout2322Regressions.price [8, 6];
+have c := ChanTest.Closeout2322Regressions.price [12, 8];
+[Chan.Proxy.maAvgForce b l 0 1 ChanTest.Closeout2322Regressions.w5._proof_2,
+    Chan.Proxy.maSignedAvgForce b l 0 1 ChanTest.Closeout2322Regressions.w5._proof_2,
+    Chan.Proxy.maAvgForce c l 0 1 ChanTest.Closeout2322Regressions.w5._proof_2,
+    Chan.Proxy.maSignedAvgForce c l 0 1 ChanTest.Closeout2322Regressions.w5._proof_2] =
+  [3, -3, 2, 0]
+ChanTest.Closeout2322Witnesses.internal_reversal_reachable : Chan.Defs.Dynamics.DivGeometry.sameScope
+      ChanTest.Closeout2322Witnesses.irPStage ChanTest.Closeout2322Witnesses.irZ.start
+      ChanTest.Closeout2322Witnesses.irPH.length =
+    [ChanTest.Closeout2322Witnesses.irZ] ∧
+  (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame
+          ChanTest.Closeout2322Witnesses.irZ.start Chan.Defs.Alt.Dir.up).1 =
+      none ∧
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame
+              ChanTest.Closeout2322Witnesses.irZ.start Chan.Defs.Alt.Dir.up).2.isSome =
+        true ∧
+      Chan.Defs.Dynamics.DivGeometry.confirmedCase? ChanTest.Closeout2322Regressions.witnessRule
+          (ChanTest.Closeout2322Regressions.twoFrames ChanTest.Closeout2322Witnesses.irPH
+            ChanTest.Closeout2322Witnesses.irEH ChanTest.Closeout2322Witnesses.irPFrame
+            ChanTest.Closeout2322Witnesses.irEFrame)
+          0 0 ChanTest.Closeout2322Witnesses.irPH [12] Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Witnesses.irSpec
+          Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+ChanTest.Closeout2322Witnesses.thm_overshoot_satisfies_crossing : ∀ (deadline : ℕ),
+  0 < deadline → ChanDyn.BoundedCrossingReturn ChanTest.Closeout2322Witnesses.overshootModel 0 deadline
+ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines : ∀ (deadline : ℕ),
+  ¬ChanDyn.ReturnUnderBudgetStmt ChanTest.Closeout2322Witnesses.overshootModel 0 deadline 0 0
+ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end : Chan.Defs.Dynamics.NestedDivChain
+      ChanTest.Closeout2322Witnesses.ruleAlwaysNone ChanTest.Closeout2322Witnesses.analyseChain 0
+      ChanTest.Closeout2322Witnesses.hChain Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Witnesses.specChain
+      Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Closeout2322Witnesses.earlyEndChain =
+    true ∧
+  Chan.Defs.Dynamics.StrictNestedDivChain ChanTest.Closeout2322Witnesses.ruleAlwaysNone
+        ChanTest.Closeout2322Witnesses.analyseChain 0 ChanTest.Closeout2322Witnesses.hChain Chan.Defs.Alt.Dir.up
+        ChanTest.Closeout2322Witnesses.specChain Chan.Defs.Dynamics.ForceCompareMode.strict
+        ChanTest.Closeout2322Witnesses.earlyEndChain =
+      true ∧
+    Option.map (fun p => p.2.last) ChanTest.Closeout2322Witnesses.earlyEndChain[1]? = some 5 ∧
+      5 < ChanTest.Closeout2322Witnesses.hChain.length - 1
+ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry : have j :=
+  Chan.Defs.Dynamics.divJudge ChanTest.Closeout2322Witnesses.fpRecipe Chan.Defs.Dynamics.ForceCompareMode.strict
+    ChanTest.Closeout2322Witnesses.hFP;
+(ChanTest.Closeout2322Witnesses.fpDecomp ChanTest.Closeout2322Witnesses.fpConnUp).closingDir? 3 =
+    some Chan.Defs.Alt.Dir.down ∧
+  ChanTest.Closeout2322Witnesses.fpConnUp.priceDir? = some Chan.Defs.Alt.Dir.down ∧
+    j (ChanTest.Closeout2322Witnesses.fpDecomp ChanTest.Closeout2322Witnesses.fpConnUp)
+          ChanTest.Closeout2322Witnesses.fpZ2 3 7 =
+        true ∧
+      Chan.Defs.Signal.isFirstBuy (ChanTest.Closeout2322Witnesses.fpDecomp ChanTest.Closeout2322Witnesses.fpConnUp) j
+            8 =
+          false ∧
+        Chan.Defs.Signal.isFirstBuy (ChanTest.Closeout2322Witnesses.fpDecomp ChanTest.Closeout2322Witnesses.fpConnDown)
+            j 8 =
+          true
+ChanTest.Closeout2322Witnesses.wit_k3_reference_set_gap : Chan.Defs.Dynamics.MakesNewExtreme
+      ChanTest.Closeout2322Witnesses.hK3 Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Witnesses.spanB_K3
+      ChanTest.Closeout2322Witnesses.spanC_K3 =
+    true ∧
+  Chan.Defs.Dynamics.MakesNewExtreme ChanTest.Closeout2322Witnesses.hK3 Chan.Defs.Alt.Dir.up
+      ChanTest.Closeout2322Witnesses.spanExt_K3 ChanTest.Closeout2322Witnesses.spanC_K3 =
+    false
+ChanTest.Fm10dBaseRegressions.w7a_parsePens_tie_break : ChanTest.Fm10dBaseRegressions.pend
+      ChanTest.Fm10dBaseRegressions.w7a =
+    [(Chan.Defs.Alt.Dir.up, 0, 14, 1, 9)] ∧
+  ChanTest.Fm10dBaseRegressions.pend ChanTest.Fm10dBaseRegressions.w7a Chan.Defs.Base.PenTiePolicy.preferLater =
+    [(Chan.Defs.Alt.Dir.up, 0, 14, 5, 9)]
+ChanTest.Fm10dBaseRegressions.w9Pivot_parseSegments_configs : (Chan.Defs.Base.parseSegments
+          ChanTest.Fm10dBaseRegressions.strict
+          (ChanTest.Fm10dBaseRegressions.zigPens id ChanTest.Fm10dBaseRegressions.w9Pivot) 0).items.length =
+    2 ∧
+  (Chan.Defs.Base.parseSegments
+            { breakConfirm := Chan.Defs.Base.BreakConfirmRule.thirdPenBreaksFirst,
+              pivot := Chan.Defs.Base.PivotRule.extremeVertex }
+            (ChanTest.Fm10dBaseRegressions.zigPens id ChanTest.Fm10dBaseRegressions.w9Pivot) 0).items.length =
+      1 ∧
+    (Chan.Defs.Base.parseSegments
+            { breakConfirm := Chan.Defs.Base.BreakConfirmRule.anyThreePens,
+              pivot := Chan.Defs.Base.PivotRule.extremeVertex }
+            (ChanTest.Fm10dBaseRegressions.zigPens id ChanTest.Fm10dBaseRegressions.w9Pivot) 0).items.length =
+      1
+ChanTest.Fm10dBaseRegressions.w9_parseSegments_strict_vs_relaxed : ChanTest.Fm10dBaseRegressions.segCases
+      (Chan.Defs.Base.parseSegments ChanTest.Fm10dBaseRegressions.strict
+        (ChanTest.Fm10dBaseRegressions.zigPens id ChanTest.Fm10dBaseRegressions.w9) 0) =
+    [(Chan.Defs.Alt.Dir.up, 0, 20)] ∧
+  ChanTest.Fm10dBaseRegressions.segCases
+      (Chan.Defs.Base.parseSegments ChanTest.Fm10dBaseRegressions.relaxed
+        (ChanTest.Fm10dBaseRegressions.zigPens id ChanTest.Fm10dBaseRegressions.w9) 0) =
+    [(Chan.Defs.Alt.Dir.up, 0, 20), (Chan.Defs.Alt.Dir.down, 10, 20)]
+ChanTest.Fm10dBaseRegressionsB.f4_tie_changes_pen_count : ChanTest.Fm10dBaseRegressions.pend
+      ChanTest.Fm10dBaseRegressionsB.f4 =
+    [(Chan.Defs.Alt.Dir.up, 0, 11, 1, 5)] ∧
+  ChanTest.Fm10dBaseRegressions.pend ChanTest.Fm10dBaseRegressionsB.f4 Chan.Defs.Base.PenTiePolicy.preferLater =
+      [(Chan.Defs.Alt.Dir.down, 0, 11, 2, 6), (Chan.Defs.Alt.Dir.up, 0, 11, 6, 10)] ∧
+    ChanTest.Fm10dBaseRegressions.dualPenOK Chan.Defs.Base.oldPenRule Chan.Defs.Base.PenTiePolicy.preferEarlier
+          ChanTest.Fm10dBaseRegressionsB.f4 =
+        true ∧
+      ChanTest.Fm10dBaseRegressions.dualPenOK Chan.Defs.Base.oldPenRule Chan.Defs.Base.PenTiePolicy.preferLater
+          ChanTest.Fm10dBaseRegressionsB.f4 =
+        true
+ChanTest.Fm10dBaseRegressionsB.f7_full_tie_diverges : ChanTest.Fm10dBaseRegressions.pend
+      ChanTest.Fm10dBaseRegressionsB.f7 =
+    [(Chan.Defs.Alt.Dir.down, 0, 43, 1, 5)] ∧
+  ChanTest.Fm10dBaseRegressions.pend ChanTest.Fm10dBaseRegressionsB.f7 Chan.Defs.Base.PenTiePolicy.preferLater =
+    [(Chan.Defs.Alt.Dir.down, 0, 43, 1, 9)]
+ChanTest.Fm10dBaseRegressionsB.interiorTie_newPen_tie_break : ChanTest.Fm10dBaseRegressions.keysFor
+      Chan.Defs.Base.newPenRule Chan.Defs.Base.PenTiePolicy.preferEarlier ChanTest.Fm10dBaseRegressionsB.interiorTie =
+    [(Chan.Defs.Alt.Dir.down, 0, 18, 1, 5), (Chan.Defs.Alt.Dir.up, 0, 15, 5, 13)] ∧
+  ChanTest.Fm10dBaseRegressions.keysFor Chan.Defs.Base.newPenRule Chan.Defs.Base.PenTiePolicy.preferLater
+      ChanTest.Fm10dBaseRegressionsB.interiorTie =
+    [(Chan.Defs.Alt.Dir.down, 0, 18, 1, 9), (Chan.Defs.Alt.Dir.up, 0, 15, 9, 13)]
+ChanTest.Fm10dBaseRegressionsB.interiorTie_oldPen_tie_break : ChanTest.Fm10dBaseRegressions.pend
+      ChanTest.Fm10dBaseRegressionsB.interiorTie =
+    [(Chan.Defs.Alt.Dir.down, 0, 18, 1, 5), (Chan.Defs.Alt.Dir.up, 0, 15, 5, 13)] ∧
+  ChanTest.Fm10dBaseRegressions.pend ChanTest.Fm10dBaseRegressionsB.interiorTie
+      Chan.Defs.Base.PenTiePolicy.preferLater =
+    [(Chan.Defs.Alt.Dir.down, 0, 18, 1, 9), (Chan.Defs.Alt.Dir.up, 0, 15, 9, 13)]
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined : ((ChanTest.Fm2556ExtremeRefWitnesses.Poly.steps.zip
+          ChanTest.Fm2556ExtremeRefWitnesses.Poly.steps.tail).all
+      fun x =>
+      match x with
+      | (a, b) => a.dir != b.dir && a.exit == b.entry && a.source.last == b.source.first) =
+    true ∧
+  ChanTest.Fm2556ExtremeRefWitnesses.Poly.z.core =
+      { lo := 18, hi := 22,
+        ordered := ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline._proof_1 } ∧
+    Chan.Defs.Dynamics.DivGeometry.progresses ChanTest.Fm2556ExtremeRefWitnesses.Poly.h
+          ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.earlier Chan.Defs.Alt.Dir.up =
+        true ∧
+      Chan.Defs.Dynamics.DivGeometry.progresses ChanTest.Fm2556ExtremeRefWitnesses.Poly.h
+            ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later Chan.Defs.Alt.Dir.up =
+          true ∧
+        Chan.Defs.Dynamics.MakesNewExtreme ChanTest.Fm2556ExtremeRefWitnesses.Poly.h Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.earlier ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later =
+            true ∧
+          Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore ChanTest.Fm2556ExtremeRefWitnesses.Poly.h
+              ChanTest.Fm2556ExtremeRefWitnesses.Poly.z Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later =
+            false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_all_four_not_implies_firstExit_endpoint : ChanTest.Fm2556ExtremeRefWitnesses.zOB.core =
+    { lo := 18, hi := 20, ordered := ChanTest.Fm2556ExtremeRefWitnesses.wK3._proof_3 } ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0
+        ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+      true ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+        true ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+            Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+            ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+          true ∧
+        Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+              Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+              ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+            true ∧
+          Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore
+                ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack ChanTest.Fm2556ExtremeRefWitnesses.zOB
+                Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wOB.later =
+              true ∧
+            ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack[ChanTest.Fm2556ExtremeRefWitnesses.wOB.later.last]? =
+                some 19 ∧
+              Chan.Defs.Signal.firstExit ChanTest.Fm2556ExtremeRefWitnesses.zOB Chan.Defs.Alt.Dir.up 19 = false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover : have h₁ := [0, 5, 2, 10, 8];
+have h₂ := [0, 5, 2, 10, 20];
+List.take (ChanTest.Fm2556ExtremeRefWitnesses.wFutureCover.later.last + 1) h₁ =
+    List.take (ChanTest.Fm2556ExtremeRefWitnesses.wFutureCover.later.last + 1) h₂ ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0 h₁ Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556ExtremeRefWitnesses.wFutureCover =
+      true ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0 h₂ Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556ExtremeRefWitnesses.wFutureCover =
+      false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c123_true_c4_false : Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+      Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0 ChanTest.Fm2556ExtremeRefWitnesses.hEarlyTrend
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wEarlyTrend =
+    true ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+        ChanTest.Fm2556ExtremeRefWitnesses.hEarlyTrend Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556ExtremeRefWitnesses.wEarlyTrend =
+      true ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hEarlyTrend Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556ExtremeRefWitnesses.wEarlyTrend =
+        true ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hEarlyTrend Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556ExtremeRefWitnesses.wEarlyTrend =
+        false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c1_vs_c2_c3_c4 : Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+      Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0 ChanTest.Fm2556ExtremeRefWitnesses.hK3
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wK3 =
+    true ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0 ChanTest.Fm2556ExtremeRefWitnesses.hK3
+        Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wK3 =
+      false ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0 ChanTest.Fm2556ExtremeRefWitnesses.hK3
+          Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wK3 =
+        false ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0 ChanTest.Fm2556ExtremeRefWitnesses.hK3
+          Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wK3 =
+        false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c2_true_c3_false : Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+      Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0 ChanTest.Fm2556ExtremeRefWitnesses.hRepeat
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wRepeat =
+    true ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+        ChanTest.Fm2556ExtremeRefWitnesses.hRepeat Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wRepeat =
+      true ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hRepeat Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wRepeat =
+        false ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hRepeat Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wRepeat =
+        false
+ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c3_true_c2_false : Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+      Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0 ChanTest.Fm2556ExtremeRefWitnesses.hGap
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wGap =
+    true ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0 ChanTest.Fm2556ExtremeRefWitnesses.hGap
+        Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wGap =
+      false ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hGap Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wGap =
+        true ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hGap Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wGap =
+        false
+ChanTest.Fm2556InternalBranchWitnesses.P21.entryRefChanges : Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop ChanTest.Fm2556InternalBranchWitnesses.ruleW
+      ChanTest.Fm2556InternalBranchWitnesses.P21.ana 0 0 ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre [10]
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.P21.single
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+  Option.any
+        (fun w =>
+          Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+                  Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0
+                  Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P21.single
+                  ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre Chan.Defs.Alt.Dir.up w &&
+                !Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+                    Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+                    Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P21.single
+                    ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre Chan.Defs.Alt.Dir.up w &&
+              !Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+                  Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+                  Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P21.single
+                  ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre Chan.Defs.Alt.Dir.up w &&
+            !Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+                Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+                Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P21.single
+                ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre Chan.Defs.Alt.Dir.up w)
+        (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.P21.ePreFrame
+            ChanTest.Fm2556InternalBranchWitnesses.P21.ePrev.stop Chan.Defs.Alt.Dir.up).1 =
+      true ∧
+    Option.any
+        (Chan.Defs.Dynamics.DivGeometry.passes Chan.Defs.Dynamics.ForceCompareMode.strict
+          ChanTest.Fm2556InternalBranchWitnesses.P21.single ChanTest.Fm2556InternalBranchWitnesses.P21.hEntryPre
+          Chan.Defs.Alt.Dir.up)
+        (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.P21.ePreFrame
+            ChanTest.Fm2556InternalBranchWitnesses.P21.ePrev.stop Chan.Defs.Alt.Dir.up).2 =
+      false
+ChanTest.Fm2556InternalBranchWitnesses.P25.multiConnection : Option.any
+      (fun w =>
+        w.earlier == ChanTest.Fm2556InternalBranchWitnesses.P25.single.window.earlier &&
+            !Chan.Defs.Dynamics.DivGeometry.passes Chan.Defs.Dynamics.ForceCompareMode.strict
+                ChanTest.Fm2556InternalBranchWitnesses.P25.single ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre
+                Chan.Defs.Alt.Dir.up w &&
+          Option.any
+            (fun whole =>
+              Chan.Defs.Dynamics.DivGeometry.passes Chan.Defs.Dynamics.ForceCompareMode.strict
+                ChanTest.Fm2556InternalBranchWitnesses.P25.entire ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre
+                Chan.Defs.Alt.Dir.up whole)
+            (Chan.Defs.Dynamics.DivGeometry.trendWindowOfDecomp? ChanTest.Fm2556InternalBranchWitnesses.P25.ePreStage
+              ChanTest.Fm2556InternalBranchWitnesses.P25.ePrev ChanTest.Fm2556InternalBranchWitnesses.P25.eZ w.later))
+      (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.P25.ePreFrame
+          ChanTest.Fm2556InternalBranchWitnesses.P25.ePrev.stop Chan.Defs.Alt.Dir.up).1 =
+    true ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.P25.ana 0 0
+        ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre [10] Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556InternalBranchWitnesses.P25.single Chan.Defs.Dynamics.ForceCompareMode.strict =
+      none ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.P25.ana 0 0
+        ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre [10] Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556InternalBranchWitnesses.P25.entire Chan.Defs.Dynamics.ForceCompareMode.strict =
+      none
+ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation : Option.any
+    (fun w =>
+      w.earlier == ChanTest.Fm2556InternalBranchWitnesses.P25.entire.window.earlier &&
+            w.later == ChanTest.Fm2556InternalBranchWitnesses.P25.entire.window.later &&
+          Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+            Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0
+            Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P25.entire
+            ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre Chan.Defs.Alt.Dir.up w &&
+        !Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+            Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+            Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2556InternalBranchWitnesses.P25.entire
+            ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre Chan.Defs.Alt.Dir.up w)
+    (Chan.Defs.Dynamics.DivGeometry.trendWindow? ChanTest.Fm2556InternalBranchWitnesses.P25.ePreFrame 0
+      Chan.Defs.Alt.Dir.up) =
+  true
+ChanTest.Fm2556InternalBranchWitnesses.P25.wholeEntryInternal : ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry
+    ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.P25.ana 0 0
+    ChanTest.Fm2556InternalBranchWitnesses.P25.hEntryPre [10] Chan.Defs.Alt.Dir.up
+    ChanTest.Fm2556InternalBranchWitnesses.P25.entire Chan.Defs.Dynamics.ForceCompareMode.strict =
+  some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+ChanTest.Fm2556InternalBranchWitnesses.wit_b4_entry_internal_b1235_none : Chan.Defs.Dynamics.DivGeometry.sameScope
+      ChanTest.Fm2556InternalBranchWitnesses.ePreStage ChanTest.Fm2556InternalBranchWitnesses.ePrev.stop
+      ChanTest.Fm2556InternalBranchWitnesses.hEntryPre.length =
+    [ChanTest.Fm2556InternalBranchWitnesses.eZ] ∧
+  (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.ePreFrame
+            ChanTest.Fm2556InternalBranchWitnesses.ePrev.stop Chan.Defs.Alt.Dir.up).1.isSome =
+      true ∧
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.ePreFrame
+            ChanTest.Fm2556InternalBranchWitnesses.ePrev.stop Chan.Defs.Alt.Dir.up).2 =
+        none ∧
+      Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Fm2556InternalBranchWitnesses.ePreFrame
+            ChanTest.Fm2556InternalBranchWitnesses.eZ.start Chan.Defs.Alt.Dir.up =
+          (none, none) ∧
+        Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+              Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+              ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+              ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10] Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+            some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+          Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+                Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart
+                ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+                ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10] Chan.Defs.Alt.Dir.up
+                ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+              none ∧
+            Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+                  Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince
+                  ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+                  ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10] Chan.Defs.Alt.Dir.up
+                  ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+                none ∧
+              Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+                    Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart
+                    ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+                    ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10] Chan.Defs.Alt.Dir.up
+                    ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+                  none ∧
+                Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+                    Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly
+                    ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+                    ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10] Chan.Defs.Alt.Dir.up
+                    ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+                  none
+ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird : Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop ChanTest.Fm2556InternalBranchWitnesses.ruleW
+      ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0 ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14]
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart ChanTest.Fm2556InternalBranchWitnesses.ruleW
+        ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0 ChanTest.Fm2556InternalBranchWitnesses.hEntryPre
+        [10, 14] Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.entrySpec
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+          Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince
+          ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+          ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+      Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+        Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird
+ChanTest.Fm2556InternalBranchWitnesses.wit_repeat_b145_internal_b23_none : Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart ChanTest.Fm2556InternalBranchWitnesses.ruleW
+      ChanTest.Fm2556InternalBranchWitnesses.analyseRep 0 0 ChanTest.Fm2556InternalBranchWitnesses.hRepPre [12]
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.repSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseRep 0 0
+        ChanTest.Fm2556InternalBranchWitnesses.hRepPre [12] Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556InternalBranchWitnesses.repSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+          Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly
+          ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseRep 0 0
+          ChanTest.Fm2556InternalBranchWitnesses.hRepPre [12] Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556InternalBranchWitnesses.repSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+      Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseRep 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hRepPre [12] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.repSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          none ∧
+        Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseRep 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hRepPre [12] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.repSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          none
+ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform : (∀ (k : ℕ),
+    (↑(ChanTest.Fm2556NestedAndLimitsWitnesses.clockOne k [])).steps = []) ∧
+  Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+    ChanTest.Fm2556NestedAndLimitsWitnesses.clockOne (fun x => True) 1 (fun x d => d.steps = [])
+    ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False
+ChanTest.Fm2556NestedAndLimitsWitnesses.wit_geometric_t2_true_t1_false : (Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer
+    ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL ChanTest.Fm2556NestedAndLimitsWitnesses.geometricClock (fun x => True)
+    (fun k => 3 ^ k) (fun x x_1 => True) ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False) ∧
+  (∀ (k : ℕ),
+      Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+        ChanTest.Fm2556NestedAndLimitsWitnesses.geometricClock k (fun x => True) (3 ^ k) (fun x x_1 => True)
+        ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False) ∧
+    ∀ (B : ℕ),
+      ¬Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+          ChanTest.Fm2556NestedAndLimitsWitnesses.geometricClock (fun x => True) B (fun x x_1 => True)
+          ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False
+ChanTest.Fm2556NestedAndLimitsWitnesses.wit_n1_true_n23_false_early_end : Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.unconstrained
+      ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+      ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+      ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+      ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+    true ∧
+  Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.lastAtNow
+        ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+        ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+        ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+      false ∧
+    Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+          Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow
+          ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+          ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+          ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+        false ∧
+      Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+            Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.pairwiseAligned
+            ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+            ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+            ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+          false ∧
+        Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+              Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.unconstrained
+              ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+              ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+              ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+            true ∧
+          Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+              Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy.allAtNow
+              ChanTest.Fm2556NestedAndLimitsWitnesses.ruleN ChanTest.Fm2556NestedAndLimitsWitnesses.analyseNest 0
+              ChanTest.Fm2556NestedAndLimitsWitnesses.hNest Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556NestedAndLimitsWitnesses.specNest Chan.Defs.Dynamics.ForceCompareMode.strict
+              ChanTest.Fm2556NestedAndLimitsWitnesses.chainEarlyEnd =
+            false
+ChanTest.Fm2556NestedAndLimitsWitnesses.wit_single_layer_liveness_t3_true_t2_false : (Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth
+    ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL ChanTest.Fm2556NestedAndLimitsWitnesses.layer0OnlyReader 0
+    (Chan.Hypotheses.LivenessHyp ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+      ChanTest.Fm2556NestedAndLimitsWitnesses.layer0OnlyReader 0 2)
+    2 (fun x x_1 => True) ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False) ∧
+  ∀ (boundFn : ℕ → ℕ),
+    ¬Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+        ChanTest.Fm2556NestedAndLimitsWitnesses.layer0OnlyReader
+        (Chan.Hypotheses.LivenessHyp ChanTest.Fm2556NestedAndLimitsWitnesses.ruleL
+          ChanTest.Fm2556NestedAndLimitsWitnesses.layer0OnlyReader 0 2)
+        boundFn (fun x x_1 => True) ChanTest.Fm2556NestedAndLimitsWitnesses.completeNonEmpty fun x x_1 => False
+ChanTest.Fm2556Replay2479Witnesses.replayB4 : (Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556Replay2479Witnesses.anySeededRule ChanTest.Fm2556Replay2479Witnesses.analyseW1 1 0
+        ChanTest.Fm2556Replay2479Witnesses.hW1 ChanTest.Fm2556Replay2479Witnesses.tailW1 Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556Replay2479Witnesses.specW1 Chan.Defs.Dynamics.ForceCompareMode.strict !=
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird) =
+    true ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556Replay2479Witnesses.anySeededRule ChanTest.Fm2556Replay2479Witnesses.analyseW3 1 0
+        ChanTest.Fm2556Replay2479Witnesses.hW3 ChanTest.Fm2556Replay2479Witnesses.tailW3 Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556Replay2479Witnesses.specW1 Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+        ChanTest.Fm2556Replay2479Witnesses.anySeededRule ChanTest.Fm2556Replay2479Witnesses.analyseW2 1 0
+        ChanTest.Fm2556Replay2479Witnesses.hW3 ChanTest.Fm2556Replay2479Witnesses.tailW3 Chan.Defs.Alt.Dir.up
+        ChanTest.Fm2556Replay2479Witnesses.specW1 Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird
+ChanTest.Fm2556SmallToBigWitnesses.sameFrameRetrospective : Option.map Chan.Defs.Dynamics.DivFrame.stage
+      (ChanTest.Fm2556SmallToBigWitnesses.alignedAnalysis 1 ChanTest.Fm2556SmallToBigWitnesses.hS) =
+    some ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow ∧
+  have F := fun wire tail =>
+    Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith wire ChanTest.Fm2556SmallToBigWitnesses.ruleS
+      ChanTest.Fm2556SmallToBigWitnesses.alignedAnalysis ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow
+      (Chan.Defs.Dynamics.divJudge ChanTest.Fm2556SmallToBigWitnesses.recipeS Chan.Defs.Dynamics.ForceCompareMode.strict
+        ChanTest.Fm2556SmallToBigWitnesses.hS)
+      Chan.Defs.Alt.Dir.up 8 0 1 0 12 ChanTest.Fm2556SmallToBigWitnesses.hS tail
+      ChanTest.Fm2556SmallToBigWitnesses.smallSpecS Chan.Defs.Dynamics.ForceCompareMode.strict;
+  F Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired ChanTest.Fm2556SmallToBigWitnesses.tailS = false ∧
+    F Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireSmallDiv [] = false ∧
+      F Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireSmallDiv ChanTest.Fm2556SmallToBigWitnesses.tailS =
+          true ∧
+        F Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireTurnNoSameDiv [] = false ∧
+          F Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireTurnNoSameDiv
+              ChanTest.Fm2556SmallToBigWitnesses.tailS =
+            true
+ChanTest.Fm2556SmallToBigWitnesses.wit_s1_vs_s2_and_noncausal : have j :=
+  Chan.Defs.Dynamics.divJudge ChanTest.Fm2556SmallToBigWitnesses.recipeS Chan.Defs.Dynamics.ForceCompareMode.strict
+    ChanTest.Fm2556SmallToBigWitnesses.hS;
+j ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow ChanTest.Fm2556SmallToBigWitnesses.bigZ2 3 7 = false ∧
+  Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired
+        ChanTest.Fm2556SmallToBigWitnesses.ruleS ChanTest.Fm2556SmallToBigWitnesses.analyseS
+        ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j Chan.Defs.Alt.Dir.up 8 0 1 0 12
+        ChanTest.Fm2556SmallToBigWitnesses.hS [] ChanTest.Fm2556SmallToBigWitnesses.smallSpecS
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      false ∧
+    Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.unwired
+          ChanTest.Fm2556SmallToBigWitnesses.ruleS ChanTest.Fm2556SmallToBigWitnesses.analyseS
+          ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j Chan.Defs.Alt.Dir.up 8 0 1 0 12
+          ChanTest.Fm2556SmallToBigWitnesses.hS ChanTest.Fm2556SmallToBigWitnesses.tailS
+          ChanTest.Fm2556SmallToBigWitnesses.smallSpecS Chan.Defs.Dynamics.ForceCompareMode.strict =
+        false ∧
+      Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+            Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireSmallDiv ChanTest.Fm2556SmallToBigWitnesses.ruleS
+            ChanTest.Fm2556SmallToBigWitnesses.analyseS ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j
+            Chan.Defs.Alt.Dir.up 8 0 1 0 12 ChanTest.Fm2556SmallToBigWitnesses.hS []
+            ChanTest.Fm2556SmallToBigWitnesses.smallSpecS Chan.Defs.Dynamics.ForceCompareMode.strict =
+          false ∧
+        Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+              Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireTurnNoSameDiv
+              ChanTest.Fm2556SmallToBigWitnesses.ruleS ChanTest.Fm2556SmallToBigWitnesses.analyseS
+              ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j Chan.Defs.Alt.Dir.up 8 0 1 0 12
+              ChanTest.Fm2556SmallToBigWitnesses.hS [] ChanTest.Fm2556SmallToBigWitnesses.smallSpecS
+              Chan.Defs.Dynamics.ForceCompareMode.strict =
+            false ∧
+          Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+                Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireSmallDiv
+                ChanTest.Fm2556SmallToBigWitnesses.ruleS ChanTest.Fm2556SmallToBigWitnesses.analyseS
+                ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j Chan.Defs.Alt.Dir.up 8 0 1 0 12
+                ChanTest.Fm2556SmallToBigWitnesses.hS ChanTest.Fm2556SmallToBigWitnesses.tailS
+                ChanTest.Fm2556SmallToBigWitnesses.smallSpecS Chan.Defs.Dynamics.ForceCompareMode.strict =
+              true ∧
+            Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+                Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire.wireTurnNoSameDiv
+                ChanTest.Fm2556SmallToBigWitnesses.ruleS ChanTest.Fm2556SmallToBigWitnesses.analyseS
+                ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow j Chan.Defs.Alt.Dir.up 8 0 1 0 12
+                ChanTest.Fm2556SmallToBigWitnesses.hS ChanTest.Fm2556SmallToBigWitnesses.tailS
+                ChanTest.Fm2556SmallToBigWitnesses.smallSpecS Chan.Defs.Dynamics.ForceCompareMode.strict =
+              true
+ChanTest.PenInvariantsWitnesses.witness_choicesSaturated_not_fixpoint : have fs :=
+  Chan.Defs.Base.scanLocalFractals ChanTest.PenInvariantsWitnesses.exSaw7;
+have init :=
+  ChanTest.PenInvariantsWitnesses.anchorChain Chan.Defs.Base.oldPenRule ChanTest.PenInvariantsWitnesses.exSaw7;
+Chan.Defs.Base.penChoicesSaturated Chan.Defs.Base.oldPenRule ChanTest.PenInvariantsWitnesses.exSaw7 fs none init =
+    true ∧
+  (Chan.Defs.Base.penPivots.penRepair Chan.Defs.Base.PenTiePolicy.preferLater
+        (ChanTest.PenInvariantsWitnesses.penEdge Chan.Defs.Base.oldPenRule ChanTest.PenInvariantsWitnesses.exSaw7) fs
+        none init).isSome =
+    true
+Chan.Defs.Dynamics.TrendEndCase.internalReversal : Chan.Defs.Dynamics.TrendEndCase
+@none : {α : Type u_1} → Option α
