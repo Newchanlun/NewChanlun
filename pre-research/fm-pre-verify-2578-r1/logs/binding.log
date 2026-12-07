@@ -1,0 +1,11 @@
+9e658f8ed2a578e534bd7bb80ae3526a41069411	refs/heads/main
+405150ee0945d1abb09605c6a32bf6f02a71e9d1	refs/pull/2578/head
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': LibreSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443 
+fatal: could not fetch f48903d33f2b5331dad6654f22afcecb919bad2a from promisor remote
+9e658f8ed2a578e534bd7bb80ae3526a41069411
+cbcd5140d20e7b01c60c5b8b48a2c75c7ffbda97 0000000000000000000000000000000000000000
+M	formal_math/Chan/Defs/Dynamics/Divergence.lean
+M	formal_math/Chan/Defs/Signal/Phase.lean
+M	formal_math/Chan/Defs/Signal/Points.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml

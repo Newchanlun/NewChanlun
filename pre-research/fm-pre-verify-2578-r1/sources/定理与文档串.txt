@@ -1,0 +1,513 @@
+
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean
+128: 深度 `n + 1` 经塔提取的分解上，若段 `i` 与段 `i + 1` 均在界内，且段 `i` 起收不同
+129: （`readOpen d i ≠ readClose d i`），则相邻后继段起笔与本段起笔同向（`readOpen d (i + 1) = readOpen d i`）。 -/
+130: theorem tower_even_next_open_eq {r : BlockRule.{u}} {base : AltSeq P}
+131:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+132:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+133:     {i : Nat} (hi1 : i + 1 < d.steps.length)
+134:     (hne : readOpen d i ≠ readClose d i) :
+135:     readOpen d (i + 1) = readOpen d i := by
+136:   have hseam := tower_seam_alternates t n cert d hext hi1
+137:   have hi : i < d.steps.length := by omega
+138:   have ho : readOpen d i = some (d.steps[i]'hi).dir := by
+154: theorem oscillation_open_blocks_confirmation_on_even {r : BlockRule.{u}} {base : AltSeq P}
+155:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+156:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+157:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+158:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+159:     (hosc : oscillationPoint_open d side cut = true) :
+160:     (d.steps[cut]?).any (fun s => s.dir == side) = false := by
+161:   have hi1 : (cut - 1) + 1 < d.steps.length := by omega
+162:   have hnext := tower_even_next_open_eq t n cert d hext hi1 hne
+163:   have hidx : (cut - 1) + 1 = cut := by omega
+164:   rw [hidx] at hnext
+189: theorem oscillation_close_guarantees_confirmation {r : BlockRule.{u}} {base : AltSeq P}
+190:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+191:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+192:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+193:     (hosc : oscillationPoint_close d side cut = true) :
+194:     (d.steps[cut]?).any (fun s => s.dir == side) = true := by
+195:   have hi1 : (cut - 1) + 1 < d.steps.length := by omega
+196:   have hseam := tower_seam_alternates t n cert d hext hi1
+197:   have hidx : (cut - 1) + 1 = cut := by omega
+198:   rw [hidx] at hseam
+225: theorem firstPoint_leave_open_blocks_rebound_on_even {r : BlockRule.{u}} {base : AltSeq P}
+226:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+227:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+228:     (rC : DirReader P) (judge : StrengthJudge P)
+229:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+230:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+231:     (hf : firstPointWith readOpen rC d judge side cut = true) :
+232:     (d.steps[cut]?).any (fun s => s.dir == side) = false := by
+233:   have hi1 : (cut - 1) + 1 < d.steps.length := by omega
+234:   have hnext := tower_even_next_open_eq t n cert d hext hi1 hne
+235:   have hidx : (cut - 1) + 1 = cut := by omega
+236:   rw [hidx] at hnext
+265: theorem firstPoint_leave_close_guarantees_rebound {r : BlockRule.{u}} {base : AltSeq P}
+266:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+267:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+268:     (rC : DirReader P) (judge : StrengthJudge P)
+269:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+270:     (hf : firstPointWith readClose rC d judge side cut = true) :
+271:     (d.steps[cut]?).any (fun s => s.dir == side) = true := by
+272:   have hi1 : (cut - 1) + 1 < d.steps.length := by omega
+273:   have hseam := tower_seam_alternates t n cert d hext hi1
+274:   have hidx : (cut - 1) + 1 = cut := by omega
+275:   rw [hidx] at hseam
+
+formal_math/Chan/Proofs/DirectionReadersStructure.lean
+262: theorem oscillationPointWith_mirror {rP : DirReader P} {rD : DirReader (OrderDual P)}
+263:     (hr : ReaderMirrorEquiv rP rD)
+264:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+265:     (side : Dir) (cut : Nat) :
+266:     oscillationPointWith rD d' side.flip cut = oscillationPointWith rP d side cut := by
+383: theorem firstPointWith_mirror
+384:     {rLP rCP : DirReader P} {rLD rCD : DirReader (OrderDual P)}
+385:     (hrL : ReaderMirrorEquiv rLP rLD) (hrC : ReaderMirrorEquiv rCP rCD)
+386:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+387:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+388:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+389:     (side : Dir) (cut : Nat) :
+390:     firstPointWith rLD rCD d' jD side.flip cut = firstPointWith rLP rCP d jP side cut := by
+454: theorem firstPointNoConnDir_mirror
+455:     {rLP : DirReader P} {rLD : DirReader (OrderDual P)}
+456:     (hrL : ReaderMirrorEquiv rLP rLD)
+457:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+458:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+459:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+460:     (side : Dir) (cut : Nat) :
+547: theorem c9_mirror
+548:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+549:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+550:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+551:     (side : Dir) (cut : Nat) :
+552:     c9 d' jD side.flip cut = c9 d jP side cut := by
+974: theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
+975:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+976:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+977:     {i : Nat} (hi : i < d.steps.length) :
+978:     ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
+979:       (hri : i < row.length) (hri1 : i + 1 < row.length)
+980:       (h0 : row[i]'hri < base.items.length)
+981:       (h1 : row[i + 1]'hri1 - 1 < base.items.length),
+982:       row[i]'hri < row[i + 1]'hri1 ∧
+983:       readOpen d i = some (base.items[row[i]'hri]'h0).dir ∧
+984:       readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
+985:       (readOpen d i = readClose d i ↔ (row[i + 1]'hri1 - row[i]'hri) % 2 = 1) := by
+986:   have hcl_eq := Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq t (n + 1) cert d hext
+987:   unfold Decomposition.ofTowerStage? at hext
+988:   split at hext
+989:   · contradiction
+990:   · rename_i levels top hs
+1086: theorem tower_seam_alternates {r : BlockRule.{u}} {base : AltSeq P}
+1087:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+1088:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+1089:     {i : Nat} (hi1 : i + 1 < d.steps.length) :
+1090:     readClose d i = (readOpen d (i + 1)).map Dir.flip := by
+1091:   obtain ⟨row, hrow, hri, hri1, h0, h1, hlt, _, hcl, _⟩ :=
+1092:     tower_open_close_iff_odd t n cert d hext (by omega : i < d.steps.length)
+1093:   obtain ⟨row', hrow', hri1', hri2', h0', _, _, hop', _, _⟩ :=
+1094:     tower_open_close_iff_odd t n cert d hext hi1
+1095:   rw [hrow] at hrow'
+1111: theorem tower_all_seven_agree_on_odd_aligned {r : BlockRule.{u}} {base : AltSeq P}
+1112:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+1113:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+1114:     {i : Nat} (hi : i < d.steps.length)
+1115:     (hodd : ∀ row, t.cuts[n]? = some row → ∀ (hri : i < row.length) (hri1 : i + 1 < row.length),
+1116:       (row[i + 1]'hri1 - row[i]'hri) % 2 = 1)
+1117:     (hprice : (d.steps[i]'hi).priceDir? = some (d.steps[i]'hi).dir) :
+1118:     readClose d i = readOpen d i ∧
+1119:     readPrice d i = readOpen d i ∧
+1120:     readOpenClose d i = readOpen d i ∧
+1121:     readOpenPrice d i = readOpen d i ∧
+1122:     readClosePrice d i = readOpen d i ∧
+1123:     readAllThree d i = readOpen d i := by
+1124:   obtain ⟨row, hrow, hri, hri1, _, _, _, _, _, hiff⟩ :=
+1125:     tower_open_close_iff_odd t n cert d hext hi
+1126:   have hc : readClose d i = readOpen d i := (hiff.mpr (hodd row hrow hri hri1)).symm
+1127:   have hp : readPrice d i = readOpen d i := by
+1147: theorem min_base_len_block_three {r : BlockRule.{u}} {b : AltSeq P}
+1148:     (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+1149:     (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+1150:     {i : Nat} (hi : i < d.steps.length) : 3 ≤ b.items.length := by
+1151:   obtain ⟨row, hr, _, hi1, _, h1, _, _⟩ := tower_open_close_iff_odd t 0 cert d h hi
+1159: theorem min_base_len_open_ne_close_block {r : BlockRule.{u}} {base : AltSeq P}
+1160:     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+1161:     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+1162:     (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+1163:       row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+1164:     {i : Nat} (hi : i < d.steps.length)
+1165:     (hne : readOpen d i ≠ readClose d i) :
+1166:     4 ≤ base.items.length := by
+1201: theorem min_base_len_oscillation_nine {r : BlockRule.{u}} {b : AltSeq P}
+1202:     (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+1203:     (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+1204:     (reader : DirReader P) (side : Dir) (cut : Nat)
+1205:     (hs : oscillationPointWith reader d side cut = true) :
+1206:     9 ≤ b.items.length := by
+1220: theorem min_base_len_oscillation_open_ne_close {r : BlockRule.{u}} {base : AltSeq P}
+1221:     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+1222:     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+1223:     (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+1224:       row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+1225:     {cut : Nat} (hge3 : 3 ≤ cut) (hcut : cut ≤ d.steps.length)
+1226:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1)) :
+1227:     10 ≤ base.items.length := by
+
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean
+55: def baseOscBlock : AltSeq Int := ⟨segsOfPathInt pathOscBlock, by decide⟩
+56: def zigOscBlock : Zigzag Int := ⟨baseOscBlock, by decide⟩
+57: def rowOscBlock : CutChain baseOscBlock.items.length := ⟨[0, 3, 6, 14, 17], by decide, by decide, by decide⟩
+58: def tOscBlock : LevelTower rCN_cb_may_t .firstSegment baseOscBlock :=
+59:   ⟨⟨[rowOscBlock], by decide⟩, by decide, by decide⟩
+60: def dOscBlock : Decomposition Int :=
+61:   (mkOscDecomp rCN_cb_may_t baseOscBlock tOscBlock (by decide) (by decide)).get (by decide)
+81: theorem osc_open_blocks_confirmed_witness :
+82:     (baseOscBlock.items.length = 18 ∧
+83:       ValidDecomp tOscBlock = true ∧ IsCanonical tOscBlock = true ∧
+84:       readOpen dOscBlock 2 = some .down ∧ readClose dOscBlock 2 = some .up ∧
+85:       readPrice dOscBlock 2 = some .down ∧ readOpen dOscBlock 3 = some .down ∧
+86:       isOscillationBuy dOscBlock 3 = true ∧
+87:       (dOscBlock.steps[3]?).isSome = true ∧
+88:       isConfirmedOscillationBuy dOscBlock 3 = false ∧
+89:       oscillationPoint_close dOscBlock .up 3 = false) ∧
+90:     (baseOscConfirm.items.length = 18 ∧
+91:       ValidDecomp tOscConfirm = true ∧ IsCanonical tOscConfirm = true ∧
+92:       readOpen dOscConfirm 2 = some .up ∧ readClose dOscConfirm 2 = some .down ∧
+93:       readPrice dOscConfirm 2 = some .down ∧ readOpen dOscConfirm 3 = some .up ∧
+94:       isOscillationBuy dOscConfirm 3 = false ∧
+95:       oscillationPoint_close dOscConfirm .up 3 = true ∧
+96:       confirmedOscBuyWith readClose readOpen dOscConfirm 3 = true ∧
+97:       confirmedOscBuyWith readPrice readOpen dOscConfirm 3 = true) := by decide
+114: theorem osc_next_restore_23segs :
+115:     baseOscNext23.items.length = 23 ∧ ValidDecomp tOscNext23 = true ∧ IsCanonical tOscNext23 = true ∧
+116:     readOpen dOscNext23 2 = some .down ∧ readClose dOscNext23 2 = some .up ∧ readPrice dOscNext23 2 = some .down ∧
+117:     readOpen dOscNext23 3 = some .down ∧ readClose dOscNext23 3 = some .up ∧ readPrice dOscNext23 3 = some .up ∧
+118:     oscillationPoint_open dOscNext23 .up 3 = true ∧ isConfirmedOscillationBuy dOscNext23 3 = false ∧
+119:     confirmedOscBuyWith readOpen readClose dOscNext23 3 = true ∧
+120:     confirmedOscBuyWith readOpen readPrice dOscNext23 3 = true ∧
+121:     confirmedOscBuyWith readPrice readPrice dOscNext23 3 = true := by decide +kernel
+122: 
+123: /-! ### 3. 49 段规范塔：连接段读起笔与净价为真而读收笔为假 -/
+124: 
+125: def pathConnOpenOnly : List Int :=
+316: theorem leave_open_vs_divJudge_polarity_witness :
+317:     baseLeavePolQ.items.length = 56 ∧
+318:     ValidDecomp tLeavePolQ = true ∧ IsCanonical tLeavePolQ = true ∧
+319:     readOpen dLeavePolQ 9 = some .down ∧
+320:     dLeavePolQ.closingDir? 9 = some .up ∧
+321:     firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = true ∧
+322:     firstPoint_open dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = false := by decide +kernel
+323: 
+324: end ChanTest.Fm2555CouplingWitnesses
+
+formal_math/ChanTest/Fm2555StructureWitnesses.lean
+403: def odd3FlatBase : AltSeq Int := ⟨segsOfPathInt [10, 20, 5, 10], by decide⟩
+404: def odd3FlatZig : Zigzag Int := ⟨odd3FlatBase, by decide⟩
+405: def odd3FlatRow : CutChain odd3FlatBase.items.length := ⟨[0, 3], by decide, by decide, by decide⟩
+406: def odd3FlatTower : LevelTower (sameLevelRule 0 noCapRule) .firstSegment odd3FlatBase :=
+407:   ⟨⟨[odd3FlatRow], by decide⟩, by decide, by decide⟩
+408: 
+409: /-- 来源研究稿 `Research2555/Structure.lean`（`odd3_zigzag_flat_price_ne_open`）。
+410: 在 `sameLevelRule 0 noCapRule` 的规范塔上，3 段折线 `10, 20, 5, 10` 的奇数块起笔与收笔均为 `.up`，
+411: 净价方向为 `none`；表明奇数块仅保证起收相同，不保证净价同向，并与 3 段下界
+412: `Chan.Proofs.DirectionReadersStructure.min_base_len_block_three` 配对。 -/
+413: theorem odd3_zigzag_flat_price_ne_open :
+414:     odd3FlatBase.items.length = 3 ∧
+415:     ValidDecomp odd3FlatTower = true ∧ IsCanonical odd3FlatTower = true ∧
+416:     (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+417:     odd3FlatTower.closingDir? 1 0 = some .up ∧
+418:     (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = none := by decide
+423: def ruleCNDef0 : BlockRule.{0} := carryNineRule CarryNineParams.default
+424: def odd5OppTower : LevelTower ruleCNDef0 .firstSegment odd5OppBase :=
+425:   ⟨⟨[odd5OppRow], by decide⟩, by decide, by decide⟩
+426: def odd5OppStage := (odd5OppTower.stages?).get (by decide)
+427: 
+428: /-- 来源研究稿 `Research2555/Structure.lean`（`odd5_zigzag_lead_price_opp_open`）。
+429: 在默认 `carryNineRule` 与构造输入（端价 `20, 25, 10, 14, 11, 18, 16`、切点行 `[0, 5]`）构成的塔上，
+430: 本定理核验合法与规范性，以及第 0 粗段起笔与收笔为 `some .up`、净价方向为 `some .down`（与起收笔相反）。 -/
+431: theorem odd5_zigzag_lead_price_opp_open :
+432:     ValidDecomp odd5OppTower = true ∧ IsCanonical odd5OppTower = true ∧
+433:     (odd5OppStage.2.items[0]?.map Seg.dir) = some .up ∧
+434:     odd5OppTower.closingDir? 1 0 = some .up ∧
+435:     (odd5OppStage.2.items[0]?.bind Seg.priceDir?) = some .down := by decide
+
+formal_math/ChanTest/Fm2555CasesWitnesses.lean
+68: def decomp054_d0 : Decomposition Int :=
+69:   ⟨0, ruleSL0Cases, base054_d0.items, [0], led054_d0,
+70:     fun i => base054_d0.items[i]?.map Seg.dir, by intro _ _; rfl⟩
+71: 
+72: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d0_all_agree`），仅作回归。
+73: 构造的深度 0 单点核输入（非原文实例复算）：中枢核 `[160, 160]`，
+74: `cut = 4` 处卖侧 C1 至 C7 全为 `true`，买侧 C1 至 C3 为 `false`
+75: （买侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+76: theorem case054_d0_all_agree :
+77:     z054_d0.core = ⟨160, 160, by decide⟩ ∧
+78:     oscillationPoint_open decomp054_d0 .down 4 = true ∧
+79:     oscillationPoint_close decomp054_d0 .down 4 = true ∧
+80:     oscillationPoint_price decomp054_d0 .down 4 = true ∧
+81:     oscillationPoint_openClose decomp054_d0 .down 4 = true ∧
+117: def decomp054_d1 : Decomposition Int :=
+118:   (Decomposition.ofTowerStage? tower054_d1 1 cert054_d1).get (by decide)
+119: 
+120: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d1_all_agree`），仅作回归。
+121: 构造的四组 3 段奇数块深度 1 规范塔示意（非第 54 课 `d7g7` 原文实例复算）：中枢核 `[150, 165]`，
+122: `cut = 4` 处买侧 C1 至 C7 全为 `true`，卖侧 C1 至 C3 为 `false`
+123: （卖侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+124: theorem case054_d1_all_agree :
+125:     ValidDecomp tower054_d1 = true ∧ IsCanonical tower054_d1 = true ∧
+126:     z054_d1.core = ⟨150, 165, by decide⟩ ∧
+127:     oscillationPoint_open decomp054_d1 .up 4 = true ∧
+128:     oscillationPoint_close decomp054_d1 .up 4 = true ∧
+129:     oscillationPoint_price decomp054_d1 .up 4 = true ∧
+192: theorem case033_d1_all_agree :
+193:     ValidDecomp tower033_cn = true ∧
+194:     firstPoint_open decomp033_cn trueJudge .up 9 = true ∧
+195:     firstPoint_close decomp033_cn trueJudge .up 9 = true ∧
+196:     firstPoint_price decomp033_cn trueJudge .up 9 = true ∧
+197:     firstPoint_openClose decomp033_cn trueJudge .up 9 = true ∧
+198:     firstPoint_openPrice decomp033_cn trueJudge .up 9 = true ∧
+199:     firstPoint_closePrice decomp033_cn trueJudge .up 9 = true ∧
+200:     firstPoint_allThree decomp033_cn trueJudge .up 9 = true ∧
+201:     firstPoint_noConnDir decomp033_cn trueJudge .up 9 = true ∧
+202:     firstPoint_open decomp033_cn trueJudge .down 9 = false ∧
+203:     firstPoint_close decomp033_cn trueJudge .down 9 = false ∧
+204:     firstPoint_price decomp033_cn trueJudge .down 9 = false := by decide
+205: 
+
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean
+49: def acell (d : Decomposition Int) (r s : DirReader Int) : Bool × Bool :=
+50:   (oscillationPointWith r d .up 3, confirmedOscBuyWith r s d 3)
+51: 
+52: def agrid (d : Decomposition Int) :=
+53:   ([readOpen, readClose, readPrice] : List (DirReader Int)).map fun r =>
+54:     ([readOpen, readClose, readPrice] : List (DirReader Int)).map fun s => acell d r s
+98: 反侧分别有 7、7、8 项全假；033 的塔（`tower033_cn`）合法但非规范（`IsCanonical = false`）。 -/
+99: theorem extra_negativeCases :
+100:     rOsc decomp054_d0 .up 4 = List.replicate 7 false ∧
+101:     rOsc decomp054_d1 .down 4 = List.replicate 7 false ∧
+102:     rConn decomp033_cn .down 9 = List.replicate 8 false ∧
+103:     IsCanonical tower033_cn = false := by decide +kernel
+104: 
+141: theorem extra_f2Deep :
+142:     tCN_sd_may_t.closingDir? 2 0 = some .down ∧
+143:     readOpen dCN_sd_may_t 2 = some .up ∧ readClose dCN_sd_may_t 2 = some .down ∧
+144:     readOpenPrice dOscBlock 2 = some .down := by decide +kernel
+145: 
+146: /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.independentHistory`）。
+147: 核验 56 段极性见证中 `dLeavePolQ` 首段端价（500）与 `hPol[0]`（100）不属于同一历史，
+148: 以及 `hPol.take 55` 上窗口 `[14, 30]` 与 `[51, 54]` 创新高而不创新低。 -/
+149: theorem extra_independentHistory :
+150:     dLeavePolQ.steps[0]?.map (fun s => (s.source.first, s.entry)) = some (0, 500) ∧
+151:     hPol[0]? = some 100 ∧
+152:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .up ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = true ∧
+153:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .down ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = false := by
+154:   decide +kernel
+155: 
+156: end ChanTest.Fm2555MatrixAndExtraWitnesses
+
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean
+129: def frame_t : DivFrame rCN_cb_may_t 1 prices where
+130:   stage := dec_t
+131:   atRule := rfl
+132:   atDepth := rfl
+133:   observed := by decide +kernel
+134:   chronological := by decide +kernel
+135:   opened := none
+136:   boundary := by simp
+137: 
+138: /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.verified_t`）。
+139: 在 33 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 9` 处主干 `firstPoint` 为 `false`，
+140: 收笔、净价、C8 与 C9 均为 `true`。 -/
+141: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+142:     firstPoint dec_t judge .up 9 = false ∧ firstPoint_close dec_t judge .up 9 = true ∧
+143:     firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+144:     c9 dec_t judge .up 9 = true := by decide +kernel
+145: 
+232: def frame_t : DivFrame rCN_cb_may_t 1 prices where
+233:   stage := dec_t
+234:   atRule := rfl
+235:   atDepth := rfl
+236:   observed := by decide +kernel
+237:   chronological := by decide +kernel
+238:   opened := none
+239:   boundary := by simp
+240: 
+241: /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.verified_t`）。
+242: 在 49 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 10` 处主干 `firstPoint`、
+243: 净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。 -/
+244: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+245:     firstPoint dec_t judge .up 10 = true ∧ firstPoint_close dec_t judge .up 10 = false ∧
+246:     firstPoint_price dec_t judge .up 10 = true ∧ firstPoint_noConnDir dec_t judge .up 10 = true ∧
+247:     c9 dec_t judge .up 10 = true := by decide +kernel
+248: 
+
+formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean
+142: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+143:     firstPoint dec_t judge .up 9 = true ∧ firstPoint_close dec_t judge .up 9 = false ∧
+144:     firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+145:     c9 dec_t judge .up 9 = true := by decide +kernel
+146: 
+164: theorem verified_f : ValidDecomp towerf = true ∧ IsCanonical towerf = true ∧
+165:     firstPoint dec_f judge .up 9 = true ∧ firstPoint_close dec_f judge .up 9 = false ∧
+166:     firstPoint_price dec_f judge .up 9 = true ∧ firstPoint_noConnDir dec_f judge .up 9 = true ∧
+167:     c9 dec_f judge .up 9 = true := by decide +kernel
+168: 
+
+formal_math/Chan/Defs/Signal/Phase.lean
+58: /-- 规则、当前层段表、同坐标切点和认证账本。
+59: 收笔方向字段 `Chan.Defs.Signal.Decomposition.closingDir?` 须显式提供：仅在深度 0 时由
+60: `Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+61: `steps[i]?.map Chan.Defs.Alt.Seg.dir`，深度至少为 1 时直接构造可以任填（#2555 记作 `F2`）；
+62: 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出的分解，其收笔由塔决定
+63: （见 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`）。
+64: 声称塔上性质的定理须在前提中带上从塔取出分解的等式或所需衔接条件（注意衔接条件本身不约束没有后继的末段）；
+65: 是否收紧 `Chan.Defs.Signal.Decomposition.closingDir?` 字段留给 #2296 冻结时定。 -/
+66: structure Decomposition (P : Type u) [LinearOrder P] where
+67:   depth : Nat
+68:   rule : BlockRule.{u}
+69:   steps : List (Seg P)
+70:   marks : List Nat
+71:   ledger : StageLedger rule depth steps marks
+72:   /-- 收笔方向读取函数：深度 0 时由 `Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+73:   `steps[i]?.map Chan.Defs.Alt.Seg.dir`，深度至少为 1 时直接构造可以任填（#2555 `F2`）；
+74:   经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出时，收笔由塔决定
+75:   （见 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`）。
+76:   声称塔上性质的定理须带从塔提取等式或衔接条件（衔接条件本身不约束没有后继的末段）；是否收紧本字段留给 #2296 冻结时定。 -/
+77:   closingDir? : Nat → Option Dir
+78:   closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
+
+formal_math/Chan/Defs/Signal/Points.lean
+59: /-- 转折必须是已完成反向趋势的结束切点；最后中枢之后确有 c 段，并由同向比较段检验背驰。
+60: 在 `cut = origin` 处阶段恒为中阴；此处真正的准入约束是结束于该切点的 `Finished` 认证。
+61: 方向读取现状（#2555、#2570）：离开段沿用 #2320 裁定四读收笔方向
+62: `Chan.Defs.Signal.Decomposition.closingDir?`（#2555 未重开此项既有裁定）；
+63: 连接段的方向门在末两枢之间逐段读起笔方向 `Chan.Defs.Alt.Seg.dir`，而主干 `Chan.Defs.Dynamics.divJudge`
+64: 的力度比较使用两枢之间的整段连接窗、与传入的段下标无关（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）。
+65: 连接段的两个未定点原文未定，并列登记（参数化候选与主干组合充分相等见
+66: `Chan.Proofs.DirectionReadersDefs.firstPointWith`、`Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、
+67: `Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、`Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、
+68: `Chan.Proofs.DirectionReadersDefs.c9`，其中主干组合相等定理给的是充分条件、不主张唯一性），
+69: 留给 #2296 冻结时定：方向条件加在逐段、整段连接窗还是不设；读起笔方向、收笔方向还是净价格方向（及相应合取组合）。
+70: [017:60] 因为某种类型的走势完成以后就会转化为其他类型的走势，对于下跌的走势来说，一旦完成，只能转化为上涨与盘整，因此，一旦能把握下跌走势转化的关节点买入，就在市场中占据了一个最有利的位置，而这个买点，就是前面反复强调的“第一类买点”；
+71: [053:28] 第一类买卖点，就是该级别的背驰点，这足以应付最大多数的情况，但有一种情况是不可以的，就是前面反复强调的小级别转大级别的情况。 -/
+72: def firstPoint (d : Decomposition P) (judge : StrengthJudge P)
+73:     (side : Dir) (cut : Nat) : Bool :=
+74:   let trend := match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend
+75:   decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+76:     d.ledger.completed.any fun b => decide (b.stop = cut ∧ classifyTrend b = some trend) &&
+77:       match b.centers.reverse, d.closingDir? (cut-1), d.prices? (cut-1) with
+78:       | z :: prev :: _, some closing, some (_,lastPrice) =>
+79:         decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
+80:           firstExit z side.flip lastPrice &&
+81:           (List.range (z.start - prev.stop)).any fun n =>
+82:             let i := prev.stop+n
+83:             (d.steps[i]?).any fun connector =>
+84:               decide (connector.dir = closing) && judge d z i (cut-1)
+85:       | _, _, _ => false
+198: /-- 在线版：在触边段结束时即可判断；以最近中枢的阶段与实际终点为准。
+199: 方向读取现状与耦合（#2555、#2570）：本函数读取触边段起笔方向 `Chan.Defs.Alt.Seg.dir`
+200: （对应参数化定义与主干组合充分相等见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith` 与
+201: `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`，不主张唯一性）。
+202: 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+203: `Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数（由
+204: `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd` 等价于起笔与收笔不同）且后面还有粗段
+205: （`0 < cut` 且 `cut < d.steps.length`），则现行在线震荡买卖点为真时，即时后继段的起笔方向门必为假，
+206: 从而这一次现行确认版 `Chan.Defs.Signal.isConfirmedOscillationBuy` 或
+207: `Chan.Defs.Signal.isConfirmedOscillationSell` 必为假（见
+208: `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+209: `Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`；
+210: 反过来，触边段改读收笔且存在后继段时该门自动为真，见
+211: `Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`）。
+212: 以下三个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、
+213: `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith`、`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`），
+214: 留给 #2296 冻结时定：在线版触边段读哪个方向量；确认版后继段读哪个方向量；
+215: 是否接受在线成立而确认版在偶数触边块上不可用。
+216: 
+217: [101:42] 注意，只有在这回升的中阴状态下才有第一、二类买点，中阴状态结束后，所有的中枢震荡只存在第三类买卖点以及中枢震荡的买卖点，就不存在第一、二类买卖点了。
+218: -/
+219: def oscillationPoint (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+220:   decide (0 < cut ∧ phaseAt d cut = some .oscillation) &&
+221:     match d.recent d.origin cut, d.steps[cut-1]?, d.prices? (cut-1) with
+222:     | some z, some a, some (_, p) =>
+223:       decide (a.dir = side.flip ∧ z.extendsWith a) && !ahead side p (edge side.flip z.core)
+224:     | _, _, _ => false
+238: /-- 后继反转段已完成的确认版；不要求前后端点相接。
+239: 本函数检查在线版 `Chan.Defs.Signal.isOscillationBuy` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+240: `Chan.Defs.Alt.Dir.up`（对应参数化定义与主干组合充分相等见
+241: `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith` 与
+242: `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`，不主张唯一性）。
+243: 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+244: `Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
+245: （`0 < cut` 且 `cut < d.steps.length`），则在线震荡买点为真时，这一次本确认版必为假（见
+246: `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
+247: `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+248: `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+249: `Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+250: 以下三个未定点原文未定，并列登记，留给 #2296 冻结时定：在线版触边段读哪个方向量；
+251: 确认版后继段读哪个方向量；是否接受在线成立而确认版在偶数触边块上不可用。 -/
+252: def isConfirmedOscillationBuy (d : Decomposition P) (cut : Nat) : Bool :=
+253:   isOscillationBuy d cut && (d.steps[cut]?).any (fun s => s.dir == .up)
+254: 
+255: /-- 后继向下段完成后确认震荡卖点。
+256: 本函数检查在线版 `Chan.Defs.Signal.isOscillationSell` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+257: `Chan.Defs.Alt.Dir.down`（对应参数化定义与主干组合充分相等见
+258: `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith` 与
+259: `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`，不主张唯一性）。
+260: 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+261: `Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
+262: （`0 < cut` 且 `cut < d.steps.length`），则在线震荡卖点为真时，这一次本确认版必为假（见
+263: `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
+264: `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+265: `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+266: `Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+267: 以下三个未定点原文未定，并列登记，留给 #2296 冻结时定：在线版触边段读哪个方向量；
+268: 确认版后继段读哪个方向量；是否接受在线成立而确认版在偶数触边块上不可用。 -/
+269: def isConfirmedOscillationSell (d : Decomposition P) (cut : Nat) : Bool :=
+270:   isOscillationSell d cut && (d.steps[cut]?).any (fun s => s.dir == .down)
+
+formal_math/Chan/Defs/Dynamics/Divergence.lean
+110: def DivGeometry.trendWindowOfDecomp? (d : Decomposition ℚ) (prev z : Center ℚ)
+111:     (c : Span) : Option ForceWindow := do
+112:   guard (prev.stop < z.start)
+113:   let firstB ← d.steps[prev.stop]?
+114:   let lastB ← d.steps[z.start - 1]?
+115:   let b ← span? firstB.source.first lastB.source.last
+116:   window? b c z
+117: 
+205: /-- #2322 K-2/K-4/K-5/K-6：复用 M15 传入的分解及末枢，不再分解或复验一类点结构。
+206: 取离开段收笔方向 `d.closingDir? j`：深度 0 恒等于 `Seg.dir`，深度 ≥ 1 时偶数块的
+207: 收笔方向与起笔方向相反。与 M15 `firstPoint` 的收笔方向门一致：`isFirstBuy` 判底背驰。
+208: `prev` 依赖 `d.ledger.centers` 的时间序；b 由两枢之间的全部连接段合成，`i` 不参与求值。
+209: c 从末枢结束处的第一段起，到第 `j` 段终点（含）；价格只读截至该终点的前缀。
+210: 依据契约 S1–S5，不重复检查在线 `progresses` 守卫。
+211: 方向读取现状（#2555、#2570）：本函数按 #2320 裁定四取离开段收笔方向 `Chan.Defs.Signal.Decomposition.closingDir?`
+212: 作为极性（#2555 未重开此项既有裁定），并以末两枢之间的整段连接窗构造比较段 `b`、与传入的连接段下标无关
+213: （规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）；而在调用方 `Chan.Defs.Signal.firstPoint` 中，
+214: 连接段方向门是逐段读取连接段起笔方向 `Chan.Defs.Alt.Seg.dir`。
+215: 连接段的两个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.firstPointWith`、
+216: `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、
+217: `Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、`Chan.Proofs.DirectionReadersDefs.c9`，
+218: 其中主干组合相等定理给的是充分条件、不主张唯一性），留给 #2296 冻结时定：
+219: 方向条件加在逐段、整段连接窗还是不设；读起笔方向、收笔方向还是净价格方向（及相应合取组合）。
+220: [033:26] 「对a+A+b+B+c，背驰的大概意思就是c段的力度比b的小了。」
+221: -/
+222: def divJudge (recipe : ForceRecipe) (mode : ForceCompareMode) (h : List ℚ) : StrengthJudge ℚ :=
+223:   fun d z _i j => Id.run do
+224:     let some cSeg := d.steps[j]? | return false
+225:     let some side := d.closingDir? j | return false
+226:     if j < z.stop then return false
+227:     let some prev := (d.ledger.centers.takeWhile (fun p => p.start < z.start)).getLast? | return false
+228:     let some cStart := d.steps[z.stop]?.map (·.source.first) | return false
+229:     let some c := span? cStart cSeg.source.last | return false
+230:     let some w := trendWindowOfDecomp? d prev z c | return false
+231:     let past := h.take (cSeg.source.last + 1)
+232:     return MakesNewExtreme past side w.earlier w.later &&
+233:       forceWeaker mode (recipe.atWindow w) past side
+260: /-- K-4 合窗义务：改变 M15 传入的连接段下标不改变判定。
+261: [033:26] 「对a+A+b+B+c，背驰的大概意思就是c段的力度比b的小了。」
+262: -/
+263: def DivJudgeIndepOfIndex (recipe : ForceRecipe) (mode : ForceCompareMode) : Prop :=
+264:   ∀ (h : List ℚ) (d : Decomposition ℚ) (z : Center ℚ) (i₁ i₂ j : Nat),
+265:     divJudge recipe mode h d z i₁ j = divJudge recipe mode h d z i₂ j

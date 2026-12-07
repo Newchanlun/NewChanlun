@@ -1,0 +1,10 @@
+Zigzag : (P : Type u_1) → [LinearOrder P] → Type u_1
+fun {P} [LinearOrder P] z => z.zZone.hull : {P : Type} → [inst : LinearOrder P] → Center P → Order.Bar P
+fun {P} [LinearOrder P] d i =>
+  Option.map Seg.dir d.steps[i]? : {P : Type} → [inst : LinearOrder P] → Decomposition P → ℕ → Option Dir
+@none : {α : Type u_1} → Option α
+@Finished : {P : Type u_1} → [inst : LinearOrder P] → List (Seg P) → Type u_1
+@isFirstBuy : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → ℕ → Bool
+@isFirstSell : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → ℕ → Bool
+progresses : List ℚ → Span → Dir → Bool
+退出码 0

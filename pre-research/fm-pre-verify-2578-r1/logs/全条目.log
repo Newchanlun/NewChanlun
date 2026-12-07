@@ -1,0 +1,267 @@
+声明 Chan.Audit.Literal.b7_penDecompUniqueLiteral
+声明 Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral
+模块 Chan.Audit.Math.MainlinePenRefutations
+声明 Chan.Audit.Math.MainlinePenRefutations.exW8c_penOnlineState_some
+声明 Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral
+声明 Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral_by_f6
+声明 Chan.Audit.Math.MainlinePenRefutations.refute_b7_penOnlineStateAlwaysSomeLiteral
+声明 Chan.Defs.Alt.Seg.dir
+声明 Chan.Defs.Alt.Seg.priceDir?
+声明 Chan.Defs.Alt.Zigzag
+声明 Chan.Defs.Base.Pen
+声明 Chan.Defs.Base.PenTiePolicy.preferEarlier
+声明 Chan.Defs.Base.PenTiePolicy.preferLater
+声明 Chan.Defs.Base.ValidPenDecomp
+声明 Chan.Defs.Base.disjointFractalPenRule
+声明 Chan.Defs.Base.newPenRule
+声明 Chan.Defs.Base.penChoicesSaturated
+声明 Chan.Defs.Base.penOnlineState
+声明 Chan.Defs.Base.penPivots
+声明 Chan.Defs.Base.penPivots.penRepair
+声明 Chan.Defs.Center.CanSeedCenter
+声明 Chan.Defs.Center.zZone
+声明 Chan.Defs.Dynamics.DivFrame
+声明 Chan.Defs.Dynamics.DivJudgeIndepOfIndex
+声明 Chan.Defs.Dynamics.divJudge
+声明 Chan.Defs.Level.BlockRule.coarsen
+声明 Chan.Defs.Level.BlockRule.ends
+声明 Chan.Defs.Level.BlockRule.preferred
+声明 Chan.Defs.Level.CarryNineParams.default
+声明 Chan.Defs.Level.CoarseDirPolicy.firstSegment
+声明 Chan.Defs.Level.IsLocalCanonical
+声明 Chan.Defs.Level.LevelTower
+声明 Chan.Defs.Level.TrendKind.consolidation
+声明 Chan.Defs.Level.ValidDecomp
+声明 Chan.Defs.Level.carryNineRule
+声明 Chan.Defs.Level.classifyTrend
+声明 Chan.Defs.Level.cleanSplitRule
+声明 Chan.Defs.Level.expandsWith
+声明 Chan.Defs.Level.firstBreakOrExpand?
+声明 Chan.Defs.Level.noCapRule
+声明 Chan.Defs.Level.sameLevelRule
+声明 Chan.Defs.Level.sameLevelSearchLeadRule
+声明 Chan.Defs.Signal.Decomposition
+声明 Chan.Defs.Signal.Decomposition.closingAtBase
+声明 Chan.Defs.Signal.Decomposition.closingDir?
+声明 Chan.Defs.Signal.Decomposition.ofTowerStage?
+声明 Chan.Defs.Signal.firstPoint
+声明 Chan.Defs.Signal.isConfirmedOscillationBuy
+声明 Chan.Defs.Signal.isConfirmedOscillationSell
+声明 Chan.Defs.Signal.isFirstBuy
+声明 Chan.Defs.Signal.isOscillationBuy
+声明 Chan.Defs.Signal.isOscillationSell
+声明 Chan.Defs.Signal.oscillationPoint
+声明 Chan.Defs.Signal.secondStrength?
+声明 Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine
+声明 Chan.Proofs.DirectionReadersCoupling.firstPoint_buy_sell_disjoint
+声明 Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_close_guarantees_rebound
+声明 Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_open_blocks_rebound_on_even
+声明 Chan.Proofs.DirectionReadersCoupling.firstPoint_oscillation_disjoint
+声明 Chan.Proofs.DirectionReadersCoupling.oscillation_buy_sell_disjoint
+声明 Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation
+声明 Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even
+声明 Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq
+模块 Chan.Proofs.DirectionReadersDefs
+声明 Chan.Proofs.DirectionReadersDefs.c9
+声明 Chan.Proofs.DirectionReadersDefs.c9_eq_c8
+声明 Chan.Proofs.DirectionReadersDefs.c9_implies_c8
+声明 Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith
+声明 Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq
+声明 Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith
+声明 Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq
+声明 Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir
+声明 Chan.Proofs.DirectionReadersDefs.firstPointWith
+声明 Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq
+声明 Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir
+声明 Chan.Proofs.DirectionReadersDefs.net
+声明 Chan.Proofs.DirectionReadersDefs.oscillationPointWith
+声明 Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq
+声明 Chan.Proofs.DirectionReadersDefs.readAllThree
+声明 Chan.Proofs.DirectionReadersDefs.readClose
+声明 Chan.Proofs.DirectionReadersDefs.readClosePrice
+声明 Chan.Proofs.DirectionReadersDefs.readOpen
+声明 Chan.Proofs.DirectionReadersDefs.readOpenClose
+声明 Chan.Proofs.DirectionReadersDefs.readOpenPrice
+声明 Chan.Proofs.DirectionReadersDefs.readPrice
+模块 Chan.Proofs.DirectionReadersReachability
+声明 Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false
+声明 Chan.Proofs.DirectionReadersReachability.sameLevel0_firstPoint_false
+声明 Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close
+声明 Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead0_firstPoint_false
+声明 Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false
+声明 Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close
+模块 Chan.Proofs.DirectionReadersStructure
+声明 Chan.Proofs.DirectionReadersStructure.IsDualDecomp
+声明 Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv
+声明 Chan.Proofs.DirectionReadersStructure.RowMin
+声明 Chan.Proofs.DirectionReadersStructure.agreement_exactRow
+声明 Chan.Proofs.DirectionReadersStructure.c9_mirror
+声明 Chan.Proofs.DirectionReadersStructure.depth0_all_seven_agree_of_aligned
+声明 Chan.Proofs.DirectionReadersStructure.depth0_close_eq_open
+声明 Chan.Proofs.DirectionReadersStructure.depth0_openClose_eq_open
+声明 Chan.Proofs.DirectionReadersStructure.firstPointNoConnDir_mirror
+声明 Chan.Proofs.DirectionReadersStructure.firstPointWith_mirror
+声明 Chan.Proofs.DirectionReadersStructure.min_base_len_block_three
+声明 Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block
+声明 Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine
+声明 Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_open_ne_close
+声明 Chan.Proofs.DirectionReadersStructure.oscillationPointWith_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readAllThree_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readClosePrice_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readClose_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readOpenClose_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readOpenPrice_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readOpen_mirror
+声明 Chan.Proofs.DirectionReadersStructure.readPrice_mirror
+声明 Chan.Proofs.DirectionReadersStructure.tower_all_seven_agree_on_odd_aligned
+声明 Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd
+声明 Chan.Proofs.DirectionReadersStructure.tower_seam_alternates
+声明 Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient
+声明 Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint
+声明 Chan.Proofs.RealEndpoints.frame_iff
+模块 Chan.Proofs.SameLevelSearchLead
+声明 Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq
+声明 Chan.Proxy.maAvgForce
+声明 Chan.Proxy.maSignedAvgForce
+声明 ChanTest.CleanSplitWitnesses.witness_interface_gate7
+声明 ChanTest.Closeout2320Regressions.w11c_core_break_without_retest
+声明 ChanTest.Closeout2320Regressions.w12_same_level_depth_dispatch
+声明 ChanTest.Closeout2320Regressions.w13_nocap_continuous_vs_unretested
+声明 ChanTest.Closeout2320Regressions.w20a_oscillation_waits_for_reversal
+声明 ChanTest.Closeout2320Regressions.w20b_gap_reversal_confirmed
+声明 ChanTest.Closeout2320Regressions.w20c_sell_touch_unconfirmed
+声明 ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable
+声明 ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable
+声明 ChanTest.Closeout2321Regressions.r9_internal_stack_tracking
+声明 ChanTest.Closeout2321Regressions.w4_disjointFractalPenRule_default
+声明 ChanTest.Closeout2321Regressions.w7a_parsePens_tie_break
+声明 ChanTest.Closeout2322Regressions.w5
+声明 ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry
+声明 ChanTest.Fm10bParity.O1
+声明 ChanTest.Fm10dBaseRegressions.w7a_parsePens_tie_break
+声明 ChanTest.Fm10dBaseRegressionsB.f4_tie_changes_pen_count
+声明 ChanTest.Fm10dBaseRegressionsB.f7_full_tie_diverges
+声明 ChanTest.Fm10dBaseRegressionsB.interiorTie_newPen_tie_break
+声明 ChanTest.Fm10dBaseRegressionsB.interiorTie_oldPen_tie_break
+声明 ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t
+声明 ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t
+声明 ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree
+声明 ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree
+声明 ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree
+声明 ChanTest.Fm2555CasesWitnesses.tower033_cn
+声明 ChanTest.Fm2555CouplingWitnesses.conn_open_price_vs_close_witness
+声明 ChanTest.Fm2555CouplingWitnesses.leave_open_vs_divJudge_polarity_witness
+声明 ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs
+声明 ChanTest.Fm2555CouplingWitnesses.osc_open_blocks_confirmed_witness
+声明 ChanTest.Fm2555JoinedFrameWitnesses.verified_f
+声明 ChanTest.Fm2555JoinedFrameWitnesses.verified_t
+声明 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_f2Deep
+声明 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory
+声明 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases
+声明 ChanTest.Fm2555MatrixAndExtraWitnesses.probe_conn_twoWindows
+声明 ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids
+声明 ChanTest.Fm2555OscReachabilityWitnesses.carryNine_all8_and_cleanSplit_osc_reachable
+声明 ChanTest.Fm2555OscReachabilityWitnesses.noCap_osc_13segs
+声明 ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs
+声明 ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs
+声明 ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead1_delegate_osc_11segs
+声明 ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t
+声明 ChanTest.Fm2555StructureWitnesses.depth0_flat_price_ne_open
+声明 ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open
+声明 ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open
+声明 ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirrorEquiv
+声明 ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct
+声明 ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_firstPoint_37segs
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_joined_79segs
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_firstPoint_37segs
+声明 ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_joined_79segs
+声明 ChanTest.PenInvariantsWitnesses.witness_choicesSaturated_not_fixpoint
+模块 ChanTest.SameLevelSearchLeadWitnesses
+简称 AltSeq: [Chan.Defs.Alt.AltSeq]
+简称 Audit: []
+简称 Base: []
+简称 BlockRule: [Chan.Defs.Level.BlockRule]
+简称 Decomposition: [Chan.Defs.Signal.Decomposition]
+简称 Defs: []
+简称 FM: []
+简称 GlobalPref: [Chan.Defs.Level.GlobalPref]
+简称 IsCanonical: [Chan.Defs.Level.IsCanonical]
+简称 IsGlobalCanonical: [Chan.Defs.Level.IsGlobalCanonical]
+简称 IsGlobalCanonicalBy: [Chan.Defs.Level.IsGlobalCanonicalBy]
+简称 IsLocalCanonical: [Chan.Defs.Level.IsLocalCanonical]
+简称 Level: [Chan.Defs.Level]
+简称 List: []
+简称 Literal: []
+简称 LocalCanonicalDecomp: [Chan.Defs.Level.LocalCanonicalDecomp]
+简称 MACD: []
+简称 PR: []
+简称 PenRule: [Chan.Defs.Base.PenRule]
+简称 Proofs: []
+简称 Seg: [Chan.Defs.Alt.Seg]
+简称 Signal: []
+简称 ValidDecomp: [Chan.Defs.Level.ValidDecomp]
+简称 atDepth: [Chan.Defs.Dynamics.DivFrame.atDepth]
+简称 blockExtWithin: [Chan.Defs.Level.blockExtWithin]
+简称 branch: [Chan.Proofs.Fm10bExpandBranch.ScanHit.branch]
+简称 can: []
+简称 carryClass: [Chan.Defs.Level.carryClass]
+简称 carryNineRule: [Chan.Defs.Level.carryNineRule]
+简称 carryScore: [Chan.Defs.Level.carryScore]
+简称 cleanNineAt: [Chan.Defs.Level.cleanNineAt]
+简称 cleanSplitRule: [Chan.Defs.Level.cleanSplitRule]
+简称 completesUncapped: [Chan.Defs.Level.completesUncapped]
+简称 confirmed: [Chan.Defs.Level.BlockRule.confirmed]
+简称 coreBroken: [Chan.Defs.Level.TimingPolicy.coreBroken]
+简称 departureIndex?: [Chan.Defs.Center.departureIndex?]
+简称 disjointFractalPenRule: [Chan.Defs.Base.disjointFractalPenRule]
+简称 dropRule: []
+简称 e3: []
+简称 earlyTimingPullback: [Chan.Defs.Level.earlyTimingPullback]
+简称 exR9: []
+简称 expand: []
+简称 false: []
+简称 firstBreakOrExpand?: [Chan.Defs.Level.firstBreakOrExpand?]
+简称 firstOnlineBreakOrExpand?: [Chan.Defs.Level.firstOnlineBreakOrExpand?]
+简称 firstSeedFrom: [Chan.Defs.Level.firstSeedFrom]
+简称 fresh: [Chan.Defs.Level.CleanSplitState.fresh]
+简称 hasExpansionAfter: [Chan.Defs.Level.hasExpansionAfter]
+简称 last: [ChanTest.Fm10bParity.CutRow.last, Chan.Defs.Level.CleanSplitState.last, Chan.Defs.Alt.Span.last]
+简称 leave: []
+简称 localCanonical_sameLevelSearchLead_unique: [Chan.Proofs.SameLevelSearchLead.localCanonical_sameLevelSearchLead_unique]
+简称 localCanonical_sameLevelSearchLead_zero_unique: [Chan.Proofs.SameLevelSearchLead.localCanonical_sameLevelSearchLead_zero_unique]
+简称 nineAt: [Chan.Defs.Level.nineAt]
+简称 noCapRule: [Chan.Defs.Level.noCapRule]
+简称 none: []
+简称 penOnlineState: [Chan.Defs.Base.penOnlineState]
+简称 proof: []
+简称 rank: [Chan.Defs.Level.BlockRule.rank]
+简称 regroupRule: []
+简称 requireThird: []
+简称 sameLevelRule: [Chan.Defs.Level.sameLevelRule]
+简称 sameLevelSearchLeadRule: [Chan.Defs.Level.sameLevelSearchLeadRule]
+简称 sameLevelSearchLead_det: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_det]
+简称 sameLevelSearchLead_interfaceLaws: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_interfaceLaws]
+简称 sameLevelSearchLead_minThree: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_minThree]
+简称 sameLevelSearchLead_zero_det: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_det]
+简称 sameLevelSearchLead_zero_interfaceLaws: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_interfaceLaws]
+简称 sameLevelSearchLead_zero_minThree: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_minThree]
+简称 sameLevelSearchLead_zero_nonempty_iff: [Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_nonempty_iff]
+简称 sameLevel_eq_searchLead_zero_iff: [Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_zero_iff]
+简称 sameLevel_eq_searchLead_zero_of_len_le_3: [Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_zero_of_len_le_3]
+简称 sameLevel_zero_canonical_row_and_stop: [Chan.Proofs.SameLevelSearchLead.sameLevel_zero_canonical_row_and_stop]
+简称 seed: [Chan.Defs.Center.seed, Chan.Proxy.EmaParams.seed]
+简称 seeded: [Chan.Defs.Level.TimingPolicy.seeded]
+简称 some: []
+简称 subRule: []
+简称 timing: [Chan.Defs.Level.CarryNineParams.timing]
+简称 true: []
+简称 w2: [ChanTest.Closeout2322Regressions.w2]
+简称 witness_lead4_divergence: [ChanTest.SameLevelSearchLeadWitnesses.witness_lead4_divergence]
+简称 witness_odd_lead_nonfinal_upper_same_dir7: [ChanTest.SameLevelSearchLeadWitnesses.witness_odd_lead_nonfinal_upper_same_dir7]
+简称 witness_zigzag_premise_counterexamples: [ChanTest.SameLevelSearchLeadWitnesses.witness_zigzag_premise_counterexamples]
+简称 zigzag_firstSeedFrom_le_succ: [Chan.Proofs.SameLevelSearchLead.zigzag_firstSeedFrom_le_succ]
+简称 zigzag_seed_or_next_seed: [Chan.Proofs.SameLevelSearchLead.zigzag_seed_or_next_seed]
