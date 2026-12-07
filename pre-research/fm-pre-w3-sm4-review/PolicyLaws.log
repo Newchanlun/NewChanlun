@@ -1,0 +1,18 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+PolicyLaws.lean:71:42: warning: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲
+PolicyLaws.lean:81:36: warning: This simp argument is unused:
+  List.find?_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp_all [List.filterMap_cons, List.getLast?_append]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+PolicyLaws.lean:87:33: warning: `if_false` has been deprecated: Use `ite_false` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵f̵a̵l̵s̵e̵i̲t̲e̲_̲f̲a̲l̲s̲e̲

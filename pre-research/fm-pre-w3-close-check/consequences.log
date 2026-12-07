@@ -1,0 +1,18 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+ChanTest.SameLevelSearchLeadWitnesses.witness_odd_lead_nonfinal_upper_same_dir7 : (↑ChanTest.SameLevelSearchLeadWitnesses.wBreakAlt7).items.length =
+    7 ∧
+  Chan.Defs.Center.CanSeedCenter (↑ChanTest.SameLevelSearchLeadWitnesses.wBreakAlt7).items 0 = false ∧
+    Chan.Defs.Level.firstSeedFrom (↑ChanTest.SameLevelSearchLeadWitnesses.wBreakAlt7).items 0 = some 1 ∧
+      ((∃ tB, (↑tB).cuts = [[0, 4, 7]]) ∧
+          ∀
+            (tB :
+              Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelSearchLeadRule 0 Chan.Defs.Level.noCapRule)
+                Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.SameLevelSearchLeadWitnesses.wBreakAlt7),
+            (↑tB).cuts = [[0, 4, 7]]) ∧
+        ∃ lc up,
+          (Chan.Defs.Level.Stage.bottom ↑ChanTest.SameLevelSearchLeadWitnesses.wBreakAlt7).ascend
+                Chan.Defs.Level.CoarseDirPolicy.firstSegment [0, 4, 7] =
+              some (lc, up) ∧
+            List.map Seg.dir up.items = [Dir.down, Dir.down] ∧ ¬List.IsChain (fun a b => a.dir ≠ b.dir) up.items

@@ -1,0 +1,82 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_isSome_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_fields' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_reorigin?' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_origin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_origin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_sides_exclusive' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_le_length' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_eq_some_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestActive_eq_some_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.originActive_imp_firstPointAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_originActive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_of_choose' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_mono' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_eq_rhythmAt?' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_of_le' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstBuy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstSell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestPoint_congr_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestActive_congr_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_step_of_anchor_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_latestPoint_step' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.bottom_imp_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.top_imp_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_eq_middle_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_bottom_or_top_of_both_active' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithfulAt_of_both_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_unique_of_not_both_active' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_representation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.not_both_active_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_policy_eq_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_policy_eq_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_latestPoint_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

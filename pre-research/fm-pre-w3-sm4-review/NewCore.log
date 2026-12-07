@@ -1,0 +1,24 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-review/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+NewCore.lean:54:30: warning: This simp argument is unused:
+  v
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+NewCore.lean:57:37: warning: This simp argument is unused:
+  v
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [ok]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+NewCore.lean:58:24: warning: This simp argument is unused:
+  v
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [ok]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`

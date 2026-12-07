@@ -1,0 +1,13 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+../PrefixProbe.lean:4:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.overlaps`
+../PrefixProbe.lean:5:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.overlapsList`
+../PrefixProbe.lean:6:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.hullInterval`
+../PrefixProbe.lean:7:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.relPos`
+../PrefixProbe.lean:8:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.RelPos.Holds`
+../PrefixProbe.lean:9:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.Quantizer.mapBar`
+../PrefixProbe.lean:10:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.OrderIntervals.interInterval`
+../PrefixProbe.lean:11:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.SymmetryBasics.dualBar`
+../PrefixProbe.lean:12:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.SymmetryBasics.SmallModel.compress`
+../PrefixProbe.lean:13:8: error(lean.unknownIdentifier): Unknown identifier `Chan.Proofs.SymmetryBasics.Fin`

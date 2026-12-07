@@ -1,0 +1,33 @@
+/-- U 由最近一类点定双活时的侧；V 在非新点双活时，优先最近已有中枢的活动构造的侧。
+两者在所选侧取最晚的活动起点，无活动则取最近点。 -/
+def unionChoose (v : Bool) (d : Decomposition Nat) (w : StrengthJudge Nat) (c : Nat) : Option Nat := do
+  if d.steps.length < c then none else
+    let es := (List.range (c+1)).flatMap fun k =>
+      [Dir.up,.down].filterMap fun s => if firstPointAt d w s k then some (k,s) else none
+    let last ← es.getLast?
+    let live := es.filter fun p => (d.reorigin? p.1).any fun e => inConstruction e w p.2 c
+    let b := live.any fun p => p.2 == .up
+    let t := live.any fun p => p.2 == .down
+    let pref := if b && t && v && last.1 != c then
+        (live.reverse.find? fun p => (d.recent p.1 c).isSome).getD last else last
+    let side := if b && !t then Dir.up else if t && !b then .down else pref.2
+    return ((live.reverse.find? fun p => p.2 == side).getD last).1
+
+/-- 同一个非新切点，恒选 8 的活动策略读底，最近活动读顶。 -/
+theorem custom : rhythmTimeline? (.active fun _ _ _ => some 8) W17.path j 17 = some .bottom ∧
+    rhythmTimeline? .latestActive W17.path j 17 = some .top := by decide +kernel
+
+/-- 17 段末端，U 取 16 读顶，V 取 8 读底。 -/
+theorem union17 :
+    rhythmAnchor? (.active (unionChoose false)) W17.path j 17 = some 16 ∧
+    rhythmAnchor? (.active (unionChoose true)) W17.path j 17 = some 8 ∧
+    rhythmTimeline? (.active (unionChoose false)) W17.path j 17 = some .top ∧
+    rhythmTimeline? (.active (unionChoose true)) W17.path j 17 = some .bottom := by decide +kernel
+
+/-- 29 段末端，U 取 8 读底，V 取 16 读顶。 -/
+theorem union29 :
+    rhythmAnchor? (.active (unionChoose false)) W29.path j 29 = some 8 ∧
+    rhythmAnchor? (.active (unionChoose true)) W29.path j 29 = some 16 ∧
+    rhythmTimeline? (.active (unionChoose false)) W29.path j 29 = some .bottom ∧
+    rhythmTimeline? (.active (unionChoose true)) W29.path j 29 = some .top := by decide +kernel
+end ChanTest.RhythmTimelineWitnesses

@@ -1,0 +1,723 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-close-check/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+@Chan.Defs.Order.overlaps.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Order.Bar.{u_1} P → Chan.Defs.Order.Bar.{u_1} P → Prop
+@Chan.Proofs.OrderIntervals.overlaps_iff_exists_common.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.overlaps.{u_1} a b ↔
+    ∃ p,
+      (LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} a) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} a)) ∧
+        LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} b) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} b)
+@Chan.Proofs.OrderIntervals.overlaps_iff_lo_le_hi.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.overlaps.{u_1} a b ↔
+    LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} a) (Chan.Defs.Order.Bar.hi.{u_1} b) ∧
+      LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} b) (Chan.Defs.Order.Bar.hi.{u_1} a)
+@Chan.Defs.Order.overlapsList.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Order.Bar.{u_1} P → List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Prop
+@Chan.Proofs.OrderIntervals.overlapsList_iff_exists_common.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.overlapsList.{u_1} a bs ↔
+    ∃ p,
+      (LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} a) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} a)) ∧
+        ∀ (b : Chan.Defs.Order.Bar.{u_1} P),
+          Membership.mem.{u_1, u_1} bs b →
+            LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} b) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} b)
+@Chan.Proofs.OrderIntervals.overlapsList_iff_forall_lo_le_hi.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.overlapsList.{u_1} a bs ↔
+    ∀ (x : Chan.Defs.Order.Bar.{u_1} P),
+      Membership.mem.{u_1, u_1} (List.cons.{u_1} a bs) x →
+        ∀ (y : Chan.Defs.Order.Bar.{u_1} P),
+          Membership.mem.{u_1, u_1} (List.cons.{u_1} a bs) y →
+            LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} x) (Chan.Defs.Order.Bar.hi.{u_1} y)
+@List.cons.{u_1} : {α : Type u_1} → α → List.{u_1} α → List.{u_1} α
+@Chan.Defs.Order.Bar.lo.{u_1} : {P : Type u_1} → [inst : LinearOrder.{u_1} P] → Chan.Defs.Order.Bar.{u_1} P → P
+@Chan.Defs.Order.Bar.hi.{u_1} : {P : Type u_1} → [inst : LinearOrder.{u_1} P] → Chan.Defs.Order.Bar.{u_1} P → P
+@Chan.Proofs.OrderIntervals.overlapsList_iff_pairwise_overlaps.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.overlapsList.{u_1} a bs ↔
+    ∀ (x : Chan.Defs.Order.Bar.{u_1} P),
+      Membership.mem.{u_1, u_1} (List.cons.{u_1} a bs) x →
+        ∀ (y : Chan.Defs.Order.Bar.{u_1} P),
+          Membership.mem.{u_1, u_1} (List.cons.{u_1} a bs) y → Chan.Defs.Order.overlaps.{u_1} x y
+@Chan.Proofs.OrderIntervals.overlapsList?_iff_exists_common.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.overlapsList?.{u_1} bs ↔
+    Ne.{u_1 + 1} bs List.nil.{u_1} ∧
+      ∃ p,
+        ∀ (b : Chan.Defs.Order.Bar.{u_1} P),
+          Membership.mem.{u_1, u_1} bs b →
+            LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} b) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} b)
+@Chan.Defs.Order.hullInterval.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Chan.Defs.Order.Bar.{u_1} P → List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Chan.Defs.Order.Bar.{u_1} P
+@Chan.Proofs.OrderIntervals.hullInterval_contains_head.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.Bar.contains.{u_1} (Chan.Defs.Order.hullInterval.{u_1} a bs) a
+@Chan.Proofs.OrderIntervals.hullInterval_contains_mem.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) {b : Chan.Defs.Order.Bar.{u_1} P},
+  Membership.mem.{u_1, u_1} bs b → Chan.Defs.Order.Bar.contains.{u_1} (Chan.Defs.Order.hullInterval.{u_1} a bs) b
+@Chan.Proofs.OrderIntervals.hullInterval_least.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a c : Chan.Defs.Order.Bar.{u_1} P) (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Defs.Order.Bar.contains.{u_1} c a →
+    (∀ (b : Chan.Defs.Order.Bar.{u_1} P), Membership.mem.{u_1, u_1} bs b → Chan.Defs.Order.Bar.contains.{u_1} c b) →
+      Chan.Defs.Order.Bar.contains.{u_1} c (Chan.Defs.Order.hullInterval.{u_1} a bs)
+@Chan.Defs.Order.relPos.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Chan.Defs.Order.CoreHull.{u_1} P → Chan.Defs.Order.CoreHull.{u_1} P → Chan.Defs.Order.RelPos
+@Chan.Defs.Order.RelPos.Holds.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Chan.Defs.Order.CoreHull.{u_1} P → Chan.Defs.Order.CoreHull.{u_1} P → Chan.Defs.Order.RelPos → Prop
+@Chan.Proofs.OrderIntervals.relPos_holds.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.CoreHull.{u_1} P), Chan.Defs.Order.RelPos.Holds.{u_1} a b (Chan.Defs.Order.relPos.{u_1} a b)
+@Chan.Proofs.OrderIntervals.relPos_eq_of_holds.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {a b : Chan.Defs.Order.CoreHull.{u_1} P} {k : Chan.Defs.Order.RelPos},
+  Chan.Defs.Order.RelPos.Holds.{u_1} a b k → Eq.{1} (Chan.Defs.Order.relPos.{u_1} a b) k
+@Chan.Proofs.OrderIntervals.relPos_holds_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.CoreHull.{u_1} P) (k : Chan.Defs.Order.RelPos),
+  Chan.Defs.Order.RelPos.Holds.{u_1} a b k ↔ Eq.{1} (Chan.Defs.Order.relPos.{u_1} a b) k
+@Chan.Defs.Order.Quantizer.mapBar.{u_1,
+    u_2} : {P : Type u_1} →
+  {Q : Type u_2} →
+    [inst : LinearOrder.{u_1} P] →
+      [inst_1 : LinearOrder.{u_2} Q] →
+        Chan.Defs.Order.Quantizer.{u_1, u_2} P Q → Chan.Defs.Order.Bar.{u_1} P → Chan.Defs.Order.Bar.{u_2} Q
+@Chan.Proofs.OrderIntervals.mapBar_overlaps.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (q : Chan.Defs.Order.Quantizer.{u_1, u_2} P Q) {a b : Chan.Defs.Order.Bar.{u_1} P},
+  Chan.Defs.Order.overlaps.{u_1} a b →
+    Chan.Defs.Order.overlaps.{u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q a)
+      (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q b)
+@Chan.Proofs.OrderIntervals.mapBar_contains.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (q : Chan.Defs.Order.Quantizer.{u_1, u_2} P Q) {a b : Chan.Defs.Order.Bar.{u_1} P},
+  Chan.Defs.Order.Bar.contains.{u_1} a b →
+    Chan.Defs.Order.Bar.contains.{u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q a)
+      (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q b)
+@Chan.Proofs.OrderIntervals.mapBar_overlapsList.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (q : Chan.Defs.Order.Quantizer.{u_1, u_2} P Q) {a : Chan.Defs.Order.Bar.{u_1} P}
+  {bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)},
+  Chan.Defs.Order.overlapsList.{u_1} a bs →
+    Chan.Defs.Order.overlapsList.{u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q a)
+      (List.map.{u_1, u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q) bs)
+@Chan.Proofs.OrderIntervals.mapBar_hullInterval.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (q : Chan.Defs.Order.Quantizer.{u_1, u_2} P Q) (a : Chan.Defs.Order.Bar.{u_1} P)
+  (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Eq.{u_2 + 1} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q (Chan.Defs.Order.hullInterval.{u_1} a bs))
+    (Chan.Defs.Order.hullInterval.{u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q a)
+      (List.map.{u_1, u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q) bs))
+ChanTest.OrderIntervalsWitnesses.flat_loses_gapUp : Chan.Defs.Order.gapUp.{0} (ChanTest.OrderIntervalsWitnesses.point 0)
+    (ChanTest.OrderIntervalsWitnesses.point 2) ∧
+  ¬Chan.Defs.Order.gapUp.{0}
+      (Chan.Defs.Order.Quantizer.mapBar.{0, 0} ChanTest.OrderIntervalsWitnesses.flat
+        (ChanTest.OrderIntervalsWitnesses.point 0))
+      (Chan.Defs.Order.Quantizer.mapBar.{0, 0} ChanTest.OrderIntervalsWitnesses.flat
+        (ChanTest.OrderIntervalsWitnesses.point 2))
+ChanTest.OrderIntervalsWitnesses.flat_loses_gapDown : Chan.Defs.Order.gapDown.{0}
+    (ChanTest.OrderIntervalsWitnesses.point 2) (ChanTest.OrderIntervalsWitnesses.point 0) ∧
+  ¬Chan.Defs.Order.gapDown.{0}
+      (Chan.Defs.Order.Quantizer.mapBar.{0, 0} ChanTest.OrderIntervalsWitnesses.flat
+        (ChanTest.OrderIntervalsWitnesses.point 2))
+      (Chan.Defs.Order.Quantizer.mapBar.{0, 0} ChanTest.OrderIntervalsWitnesses.flat
+        (ChanTest.OrderIntervalsWitnesses.point 0))
+@Chan.Proofs.OrderIntervals.mapBar_gap_reflect.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (q : Chan.Defs.Order.Quantizer.{u_1, u_2} P Q) {a b : Chan.Defs.Order.Bar.{u_1} P},
+  Chan.Defs.Order.gapUp.{u_2} (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q a)
+      (Chan.Defs.Order.Quantizer.mapBar.{u_1, u_2} q b) →
+    Chan.Defs.Order.gapUp.{u_1} a b
+@Chan.Defs.Order.interInterval.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    (a b : Chan.Defs.Order.Bar.{u_1} P) → Chan.Defs.Order.overlaps.{u_1} a b → Chan.Defs.Order.Bar.{u_1} P
+@Chan.Proofs.OrderIntervals.interInterval_mem_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P) (h : Chan.Defs.Order.overlaps.{u_1} a b) (p : P),
+  LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Order.interInterval.{u_1} a b h)) p ∧
+      LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Order.interInterval.{u_1} a b h)) ↔
+    (LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} a) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} a)) ∧
+      LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} b) p ∧ LE.le.{u_1} p (Chan.Defs.Order.Bar.hi.{u_1} b)
+@Chan.Proofs.OrderIntervals.interInterval_contained.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P) (h : Chan.Defs.Order.overlaps.{u_1} a b),
+  Chan.Defs.Order.Bar.contains.{u_1} a (Chan.Defs.Order.interInterval.{u_1} a b h) ∧
+    Chan.Defs.Order.Bar.contains.{u_1} b (Chan.Defs.Order.interInterval.{u_1} a b h)
+@Chan.Proofs.OrderIntervals.interInterval_greatest.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b c : Chan.Defs.Order.Bar.{u_1} P) (h : Chan.Defs.Order.overlaps.{u_1} a b),
+  Chan.Defs.Order.Bar.contains.{u_1} a c →
+    Chan.Defs.Order.Bar.contains.{u_1} b c →
+      Chan.Defs.Order.Bar.contains.{u_1} (Chan.Defs.Order.interInterval.{u_1} a b h) c
+ChanTest.OrderIntervalsWitnesses.joined_three_no_common : LT.lt.{0} 2 3 ∧
+  LT.lt.{0} 0 3 ∧
+    LT.lt.{0} 0 1 ∧
+      Eq.{1} (Chan.Defs.Order.Bar.hi.{0} (ChanTest.OrderIntervalsWitnesses.seg 2 3))
+          (Chan.Defs.Order.Bar.hi.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0)) ∧
+        Eq.{1} (Chan.Defs.Order.Bar.lo.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0))
+            (Chan.Defs.Order.Bar.lo.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1)) ∧
+          Chan.Defs.Order.overlaps.{0} (ChanTest.OrderIntervalsWitnesses.seg 2 3)
+              (ChanTest.OrderIntervalsWitnesses.seg 3 0) ∧
+            Chan.Defs.Order.overlaps.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0)
+                (ChanTest.OrderIntervalsWitnesses.seg 0 1) ∧
+              ¬Chan.Defs.Order.overlapsList.{0} (ChanTest.OrderIntervalsWitnesses.seg 2 3)
+                  (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0)
+                    (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1) List.nil.{0}))
+ChanTest.OrderIntervalsWitnesses.touch_single_price : Eq.{1}
+    (Chan.Defs.Order.Bar.hi.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1))
+    (Chan.Defs.Order.Bar.lo.{0} (ChanTest.OrderIntervalsWitnesses.seg 1 2)) ∧
+  Chan.Defs.Order.overlaps.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1) (ChanTest.OrderIntervalsWitnesses.seg 1 2) ∧
+    ∀ (p : ChanTest.OrderIntervalsWitnesses.Price),
+      LE.le.{0} (Chan.Defs.Order.Bar.lo.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1)) p ∧
+          LE.le.{0} p (Chan.Defs.Order.Bar.hi.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 1)) ∧
+            LE.le.{0} (Chan.Defs.Order.Bar.lo.{0} (ChanTest.OrderIntervalsWitnesses.seg 1 2)) p ∧
+              LE.le.{0} p (Chan.Defs.Order.Bar.hi.{0} (ChanTest.OrderIntervalsWitnesses.seg 1 2)) ↔
+        Eq.{1} p 1
+ChanTest.OrderIntervalsWitnesses.joined_three_single_price : Chan.Defs.Order.overlapsList.{0}
+    (ChanTest.OrderIntervalsWitnesses.seg 2 3)
+    (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0)
+      (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 2) List.nil.{0})) ∧
+  ∀ (p : ChanTest.OrderIntervalsWitnesses.Price),
+    (∀ (b : Chan.Defs.Order.Bar.{0} ChanTest.OrderIntervalsWitnesses.Price),
+        Membership.mem.{0, 0}
+            (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 2 3)
+              (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 3 0)
+                (List.cons.{0} (ChanTest.OrderIntervalsWitnesses.seg 0 2) List.nil.{0})))
+            b →
+          LE.le.{0} (Chan.Defs.Order.Bar.lo.{0} b) p ∧ LE.le.{0} p (Chan.Defs.Order.Bar.hi.{0} b)) ↔
+      Eq.{1} p 2
+@Chan.Proofs.HistoryBasics.confirmed_append.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B}
+  {h : Chan.Defs.Path.History.{u_1} A},
+  Chan.Defs.Path.Confirmed.{u_1, u_2} f h →
+    ∀ (t : Chan.Defs.Path.History.{u_1} A), Chan.Defs.Path.Confirmed.{u_1, u_2} f (HAppend.hAppend.{u_1, u_1, u_1} h t)
+@Chan.Proofs.HistoryBasics.confirmed_of_isPrefix.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B}
+  {h t : Chan.Defs.Path.History.{u_1} A},
+  Chan.Defs.Path.Confirmed.{u_1, u_2} f h →
+    Chan.Defs.Path.IsPrefix.{u_1} h t → Chan.Defs.Path.Confirmed.{u_1, u_2} f t ∧ Eq.{u_2 + 1} (f t) (f h)
+@Chan.Proofs.HistoryBasics.confirmed_iff_forall_extension.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} (f : Chan.Defs.Path.History.{u_1} A → B)
+  (h : Chan.Defs.Path.History.{u_1} A),
+  Chan.Defs.Path.Confirmed.{u_1, u_2} f h ↔
+    ∀ (t : Chan.Defs.Path.History.{u_1} A), Chan.Defs.Path.IsPrefix.{u_1} h t → Eq.{u_2 + 1} (f t) (f h)
+@Chan.Proofs.HistoryBasics.revision_zero_of_confirmed.{u_1, u_2,
+    u_3} : ∀ {A : Type u_1} {B : Type u_2} {Key : Type u_3} [inst : DecidableEq.{u_2 + 1} B]
+  (h : Chan.Defs.Path.History.{u_1} A) (tail : List.{u_1} A) (addresses : List.{u_3} Key)
+  (distinct : List.Nodup.{u_3} addresses) (level : Key → ℕ)
+  (readAt : Chan.Defs.Path.History.{u_1} A → Key → Option.{u_2} B),
+  (∀ (k : Key), Membership.mem.{u_3, u_3} addresses k → Chan.Defs.Path.Confirmed.{u_1, u_2} (fun x => readAt x k) h) →
+    Eq.{1} (Chan.Defs.Path.RevisionCount.measure.{u_1, u_2, u_3} h tail addresses distinct level readAt)
+      { rewritten := 0, deepest := Option.none.{0} }
+@Chan.Defs.Path.RevisionCount.measure.{u_1, u_2,
+    u_3} : {A : Type u_1} →
+  {B : Type u_2} →
+    {Key : Type u_3} →
+      [DecidableEq.{u_2 + 1} B] →
+        Chan.Defs.Path.History.{u_1} A →
+          List.{u_1} A →
+            (addresses : List.{u_3} Key) →
+              List.Nodup.{u_3} addresses →
+                (Key → ℕ) → (Chan.Defs.Path.History.{u_1} A → Key → Option.{u_2} B) → Chan.Defs.Path.RevisionCount
+@Option.none.{u_1} : {α : Type u_1} → Option.{u_1} α
+@Chan.Proofs.HistoryBasics.revision_rewritten_eq_zero_iff.{u_1, u_2,
+    u_3} : ∀ {A : Type u_1} {B : Type u_2} {Key : Type u_3} [inst : DecidableEq.{u_2 + 1} B]
+  (h : Chan.Defs.Path.History.{u_1} A) (tail : List.{u_1} A) (addresses : List.{u_3} Key)
+  (distinct : List.Nodup.{u_3} addresses) (level : Key → ℕ)
+  (readAt : Chan.Defs.Path.History.{u_1} A → Key → Option.{u_2} B),
+  Eq.{1} (Chan.Defs.Path.RevisionCount.measure.{u_1, u_2, u_3} h tail addresses distinct level readAt).rewritten 0 ↔
+    ∀ (k : Key),
+      Membership.mem.{u_3, u_3} addresses k →
+        Eq.{1} (Option.isSome.{u_2} (readAt h k)) Bool.true →
+          Eq.{u_2 + 1} (readAt (HAppend.hAppend.{u_1, u_1, u_1} h tail) k) (readAt h k)
+@Chan.Proofs.HistoryBasics.revision_deepest_eq_none_iff.{u_1, u_2,
+    u_3} : ∀ {A : Type u_1} {B : Type u_2} {Key : Type u_3} [inst : DecidableEq.{u_2 + 1} B]
+  (h : Chan.Defs.Path.History.{u_1} A) (tail : List.{u_1} A) (addresses : List.{u_3} Key)
+  (distinct : List.Nodup.{u_3} addresses) (level : Key → ℕ)
+  (readAt : Chan.Defs.Path.History.{u_1} A → Key → Option.{u_2} B),
+  Eq.{1} (Chan.Defs.Path.RevisionCount.measure.{u_1, u_2, u_3} h tail addresses distinct level readAt).deepest
+      Option.none.{0} ↔
+    Eq.{1} (Chan.Defs.Path.RevisionCount.measure.{u_1, u_2, u_3} h tail addresses distinct level readAt).rewritten 0
+@Chan.Proofs.HistoryBasics.pendingCandidates_mem.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B} {h : Chan.Defs.Path.History.{u_1} A}
+  {legal : Chan.Defs.Path.History.{u_1} A → Prop} [inst : Chan.Defs.Path.PendingCandidates.{u_1, u_2} f h legal]
+  (tail : Chan.Defs.Path.History.{u_1} A),
+  legal (HAppend.hAppend.{u_1, u_1, u_1} h tail) →
+    Membership.mem.{u_2, u_2}
+      (Chan.Defs.Path.FiniteImage.values.{u_2} fun b =>
+        ∃ tail,
+          legal (HAppend.hAppend.{u_1, u_1, u_1} h tail) ∧ Eq.{u_2 + 1} (f (HAppend.hAppend.{u_1, u_1, u_1} h tail)) b)
+      (f (HAppend.hAppend.{u_1, u_1, u_1} h tail))
+@Chan.Proofs.HistoryBasics.pendingCandidates_witness.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B} {h : Chan.Defs.Path.History.{u_1} A}
+  {legal : Chan.Defs.Path.History.{u_1} A → Prop} [inst : Chan.Defs.Path.PendingCandidates.{u_1, u_2} f h legal]
+  {b : B},
+  Membership.mem.{u_2, u_2}
+      (Chan.Defs.Path.FiniteImage.values.{u_2} fun b =>
+        ∃ tail,
+          legal (HAppend.hAppend.{u_1, u_1, u_1} h tail) ∧ Eq.{u_2 + 1} (f (HAppend.hAppend.{u_1, u_1, u_1} h tail)) b)
+      b →
+    ∃ tail, legal (HAppend.hAppend.{u_1, u_1, u_1} h tail) ∧ Eq.{u_2 + 1} (f (HAppend.hAppend.{u_1, u_1, u_1} h tail)) b
+@Chan.Defs.Path.FiniteImage.values.{u_1} : {B : Type u_1} →
+  (possible : B → Prop) → [self : Chan.Defs.Path.FiniteImage.{u_1} possible] → List.{u_1} B
+Chan.Proofs.HistoryBasics.not_delayedCausal_length : ∀ (k : ℕ),
+  ¬Chan.Defs.Path.DelayedCausal.{0, 0} (fun h x => List.length.{0} h) k
+Chan.Proofs.HistoryBasics.revision_unbounded : ∀ (n : ℕ),
+  ∃ h addresses,
+    ∃ (distinct : List.Nodup.{0} addresses),
+      Eq.{1}
+        (Chan.Defs.Path.RevisionCount.measure.{0, 0, 0} h (List.cons.{0} () List.nil.{0}) addresses distinct
+            (fun k => k) fun x k =>
+            ite.{1} (LT.lt.{0} k (List.length.{0} x)) (Option.some.{0} (List.length.{0} x)) Option.none.{0}).rewritten
+        n
+@Chan.Proofs.HistoryBasics.revision_rewritten_le.{u_1, u_2,
+    u_3} : ∀ {A : Type u_1} {B : Type u_2} {Key : Type u_3} [inst : DecidableEq.{u_2 + 1} B]
+  (h : Chan.Defs.Path.History.{u_1} A) (tail : List.{u_1} A) (addresses : List.{u_3} Key)
+  (distinct : List.Nodup.{u_3} addresses) (level : Key → ℕ)
+  (readAt : Chan.Defs.Path.History.{u_1} A → Key → Option.{u_2} B),
+  LE.le.{0} (Chan.Defs.Path.RevisionCount.measure.{u_1, u_2, u_3} h tail addresses distinct level readAt).rewritten
+    (List.length.{u_3} addresses)
+@Chan.Proofs.HistoryBasics.delayedCausal_succ.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → ℕ → B} {k : ℕ},
+  Chan.Defs.Path.DelayedCausal.{u_1, u_2} f k → Chan.Defs.Path.DelayedCausal.{u_1, u_2} f (HAdd.hAdd.{0, 0, 0} k 1)
+@Chan.Proofs.HistoryBasics.delayedCausal_of_le.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → ℕ → B} {k k' : ℕ},
+  Chan.Defs.Path.DelayedCausal.{u_1, u_2} f k → LE.le.{0} k k' → Chan.Defs.Path.DelayedCausal.{u_1, u_2} f k'
+@Chan.Proofs.HistoryBasics.confirmedOn_of_confirmed.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B}
+  {h : Chan.Defs.Path.History.{u_1} A},
+  Chan.Defs.Path.Confirmed.{u_1, u_2} f h →
+    ∀ (samples : List.{u_1} (Chan.Defs.Path.History.{u_1} A)), Chan.Defs.Path.ConfirmedOn.{u_1, u_2} samples f h
+@Chan.Proofs.HistoryBasics.delayedCausalOn_of_delayedCausal.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → ℕ → B} {k : ℕ},
+  Chan.Defs.Path.DelayedCausal.{u_1, u_2} f k →
+    ∀ (samples : List.{u_1} (Chan.Defs.Path.History.{u_1} A)), Chan.Defs.Path.DelayedCausalOn.{u_1, u_2} samples f k
+@Chan.Proofs.HistoryBasics.limitStableTo_iff_stableBetween.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} (f : Chan.Defs.Path.History.{u_1} A → B) (stream : ℕ → A) (v : B),
+  Chan.Defs.Path.LimitStableTo.{u_1, u_2} f stream v ↔
+    ∃ n,
+      Eq.{u_2 + 1} (f (List.ofFn.{u_1} fun i => stream ↑i)) v ∧
+        ∀ (m : ℕ), Chan.Defs.Path.StableBetween.{u_1, u_2} f stream n m
+@Chan.Proofs.HistoryBasics.limitStableTo_unique.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} {f : Chan.Defs.Path.History.{u_1} A → B} {stream : ℕ → A} {v w : B},
+  Chan.Defs.Path.LimitStableTo.{u_1, u_2} f stream v →
+    Chan.Defs.Path.LimitStableTo.{u_1, u_2} f stream w → Eq.{u_2 + 1} v w
+@Chan.Proofs.SymmetryBasics.dualBar_dualBar.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (b : Chan.Defs.Order.Bar.{u_1} P),
+  Eq.{u_1 + 1}
+    (Chan.Defs.Path.mapBarEmb.{u_1, u_1} Chan.Proofs.SymmetryBasics.embUndual.{u_1}
+      (Chan.Defs.Path.dualBar.{u_1} (Chan.Defs.Path.dualBar.{u_1} b)))
+    b
+@Chan.Defs.Path.dualBar.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Order.Bar.{u_1} P → Chan.Defs.Order.Bar.{u_1} (OrderDual.{u_1} P)
+@Chan.Proofs.SymmetryBasics.embUndual.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Path.OrderEmb.{u_1, u_1} (OrderDual.{u_1} (OrderDual.{u_1} P)) P
+@Chan.Proofs.SymmetryBasics.dualBar_injective.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P],
+  Function.Injective.{u_1 + 1, u_1 + 1} Chan.Defs.Path.dualBar.{u_1}
+@Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps.{u_1,
+    u_2} : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder.{u_1} A] [inst_1 : LinearOrder.{u_2} B]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) (a b : Chan.Defs.Order.Bar.{u_1} A),
+  Chan.Defs.Order.overlaps.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a) (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.overlaps.{u_1} a b
+@Chan.Proofs.SymmetryBasics.mapBarEmb_contains.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.contains.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a)
+      (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.Bar.contains.{u_1} a b
+@Chan.Proofs.SymmetryBasics.mapBarEmb_gapUp.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.gapUp.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a) (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.gapUp.{u_1} a b
+@Chan.Proofs.SymmetryBasics.mapBarEmb_gapDown.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.gapDown.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a) (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.gapDown.{u_1} a b
+@Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.strictUp.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a)
+      (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.Bar.strictUp.{u_1} a b
+@Chan.Proofs.SymmetryBasics.mapBarEmb_strictDown.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.strictDown.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a)
+      (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.Bar.strictDown.{u_1} a b
+@Chan.Proofs.SymmetryBasics.dualBar_contains.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.contains.{u_1} (Chan.Defs.Path.dualBar.{u_1} a) (Chan.Defs.Path.dualBar.{u_1} b) ↔
+    Chan.Defs.Order.Bar.contains.{u_1} a b
+@Chan.Proofs.SymmetryBasics.dualBar_gapUp.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.gapUp.{u_1} (Chan.Defs.Path.dualBar.{u_1} a) (Chan.Defs.Path.dualBar.{u_1} b) ↔
+    Chan.Defs.Order.gapDown.{u_1} a b
+@Chan.Proofs.SymmetryBasics.dualBar_gapDown.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.gapDown.{u_1} (Chan.Defs.Path.dualBar.{u_1} a) (Chan.Defs.Path.dualBar.{u_1} b) ↔
+    Chan.Defs.Order.gapUp.{u_1} a b
+@Chan.Proofs.SymmetryBasics.dualBar_strictUp.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.strictUp.{u_1} (Chan.Defs.Path.dualBar.{u_1} a) (Chan.Defs.Path.dualBar.{u_1} b) ↔
+    Chan.Defs.Order.Bar.strictDown.{u_1} a b
+@Chan.Proofs.SymmetryBasics.dualBar_strictDown.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Chan.Defs.Order.Bar.{u_1} P),
+  Chan.Defs.Order.Bar.strictDown.{u_1} (Chan.Defs.Path.dualBar.{u_1} a) (Chan.Defs.Path.dualBar.{u_1} b) ↔
+    Chan.Defs.Order.Bar.strictUp.{u_1} a b
+@Chan.Proofs.SymmetryBasics.common_bar_model.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  {xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)} {ys : List.{u_2} (Chan.Defs.Order.Bar.{u_2} Q)},
+  Chan.Proofs.SymmetryBasics.SameOrderType.{u_1, u_2} xs ys ↔
+    ∃ m,
+      LE.le.{0} m (HMul.hMul.{0, 0, 0} 2 (List.length.{u_1} xs)) ∧
+        ∃ cs, Chan.Proofs.SymmetryBasics.BarImage.{u_1} cs xs ∧ Chan.Proofs.SymmetryBasics.BarImage.{u_2} cs ys
+Fin : ℕ → Type
+@Chan.Proofs.SymmetryBasics.bar_natural_invariant.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (Φ : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Prop) (Ψ : List.{u_2} (Chan.Defs.Order.Bar.{u_2} Q) → Prop)
+  (test : (m : ℕ) → List.{0} (Chan.Defs.Order.Bar.{0} (Fin m)) → Prop),
+  (∀ (m : ℕ) (cs : List.{0} (Chan.Defs.Order.Bar.{0} (Fin m))) (f : Chan.Defs.Path.OrderEmb.{0, u_1} (Fin m) P),
+      Φ (List.map.{0, u_1} (Chan.Defs.Path.mapBarEmb.{0, u_1} f) cs) ↔ test m cs) →
+    (∀ (m : ℕ) (cs : List.{0} (Chan.Defs.Order.Bar.{0} (Fin m))) (g : Chan.Defs.Path.OrderEmb.{0, u_2} (Fin m) Q),
+        Ψ (List.map.{0, u_2} (Chan.Defs.Path.mapBarEmb.{0, u_2} g) cs) ↔ test m cs) →
+      ∀ {xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)} {ys : List.{u_2} (Chan.Defs.Order.Bar.{u_2} Q)},
+        Chan.Proofs.SymmetryBasics.SameOrderType.{u_1, u_2} xs ys → (Φ xs ↔ Ψ ys)
+@Chan.Proofs.SymmetryBasics.small_model_reduction.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] {n : ℕ}
+  (Φ : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Prop)
+  (φ : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1))) → Prop),
+  (∀ (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P))
+      (ys : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+      Eq.{1} (List.length.{u_1} xs) n → Chan.Proofs.SymmetryBasics.SameOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+        Eq.{1} (List.length.{0} ys) n → φ ys) →
+      ∀ (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)), Eq.{1} (List.length.{u_1} xs) n → Φ xs
+@Chan.Defs.Path.SmallModel.compress.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    (bars : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) →
+      Chan.Defs.Path.SmallModel (List.length.{u_1} bars)
+        (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 (List.length.{u_1} bars)) 1)
+@Chan.Proofs.SymmetryBasics.compress_sameOrderType.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (bars : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  Chan.Proofs.SymmetryBasics.SameOrderType.{u_1, 0} bars (Chan.Defs.Path.SmallModel.compress.{u_1} bars).cells
+@Chan.Proofs.SmallModelSegs.common_seg_model.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  {xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)} {ys : List.{u_2} (Chan.Defs.Alt.Seg.{u_2} Q)},
+  Chan.Proofs.SmallModelSegs.SameSegOrderType.{u_1, u_2} xs ys ↔
+    ∃ m,
+      LE.le.{0} m (HMul.hMul.{0, 0, 0} 4 (List.length.{u_1} xs)) ∧
+        ∃ cs, Chan.Proofs.SmallModelSegs.SegImage.{u_1} cs xs ∧ Chan.Proofs.SmallModelSegs.SegImage.{u_2} cs ys
+@Chan.Proofs.SmallModelSegs.seg_model_exists.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)), ∃ ys, Chan.Proofs.SmallModelSegs.SameSegOrderType.{u_1, 0} xs ys
+@Chan.Proofs.SmallModelSegs.seg_model_reduction.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (shape : List.{0} (Prod.{0, 0} Chan.Defs.Alt.Dir Chan.Defs.Alt.Span))
+  (Φ : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P) → Prop)
+  (φ : List.{0} (Chan.Defs.Alt.Seg.{0} (Fin (HMul.hMul.{0, 0, 0} 4 (List.length.{0} shape)))) → Prop),
+  (∀ (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P))
+      (ys : List.{0} (Chan.Defs.Alt.Seg.{0} (Fin (HMul.hMul.{0, 0, 0} 4 (List.length.{0} shape))))),
+      Eq.{1} (Chan.Proofs.SmallModelSegs.segShape.{u_1} xs) shape →
+        Chan.Proofs.SmallModelSegs.SameSegOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Chan.Defs.Alt.Seg.{0} (Fin (HMul.hMul.{0, 0, 0} 4 (List.length.{0} shape))))),
+        Eq.{1} (Chan.Proofs.SmallModelSegs.segShape.{0} ys) shape → φ ys) →
+      ∀ (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)),
+        Eq.{1} (Chan.Proofs.SmallModelSegs.segShape.{u_1} xs) shape → Φ xs
+Chan.Proofs.SymmetryBasics.nonnatural_witness : have xs :=
+  List.cons.{0} (Chan.Defs.Order.Bar.mk.{0} 2 2 Chan.Proofs.SymmetryBasics.nonnatural_witness._proof_1) List.nil.{0};
+Chan.Proofs.SymmetryBasics.HasBelow.{0} xs ∧
+  ¬Chan.Proofs.SymmetryBasics.HasBelow.{0} (Chan.Defs.Path.SmallModel.compress.{0} xs).cells
+@Chan.Proofs.SymmetryBasics.HasBelow.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Prop
+@Chan.Proofs.CutChainBasics.nestedCuts_laminar : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n),
+  Chan.Defs.Alt.Laminar (Chan.Proofs.CutChainBasics.allBlocks cuts)
+@Chan.Proofs.CutChainBasics.nested_trans : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) {r s : ℕ}
+  {lower upper : Chan.Defs.Alt.CutChain n},
+  LE.le.{0} r s →
+    Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} lower) →
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows s) (Option.some.{0} upper) →
+        ∀ (j : ℕ), Membership.mem.{0, 0} upper.marks j → Membership.mem.{0, 0} lower.marks j
+@Chan.Proofs.CutChainBasics.upper_block_union_of_lower : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) {r s : ℕ}
+  {lower upper : Chan.Defs.Alt.CutChain n},
+  LE.le.{0} r s →
+    Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} lower) →
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows s) (Option.some.{0} upper) →
+        ∀ (c : Prod.{0, 0} ℕ ℕ),
+          Membership.mem.{0, 0} (Chan.Proofs.CutChainBasics.blocksOf lower) c →
+            ∀ (b : Prod.{0, 0} ℕ ℕ),
+              Membership.mem.{0, 0} (Chan.Proofs.CutChainBasics.blocksOf upper) b →
+                LE.le.{0} c.2 b.1 ∨ LE.le.{0} b.2 c.1 ∨ LE.le.{0} b.1 c.1 ∧ LE.le.{0} c.2 b.2
+@Chan.Proofs.CutChainBasics.blocksOf_unique_cover : ∀ {n : ℕ} (row : Chan.Defs.Alt.CutChain n) (i : ℕ) {k k' : ℕ}
+  {b b' : Prod.{0, 0} ℕ ℕ},
+  Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Proofs.CutChainBasics.blocksOf row) k) (Option.some.{0} b) →
+    Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Proofs.CutChainBasics.blocksOf row) k') (Option.some.{0} b') →
+      LE.le.{0} b.1 i ∧ LT.lt.{0} i b.2 → LE.le.{0} b'.1 i ∧ LT.lt.{0} i b'.2 → Eq.{1} k k'
+@Chan.Proofs.CutChainBasics.multiAddress_some_iff : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) (i : Fin n) (r k : ℕ),
+  Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts i) r) (Option.some.{0} (Option.some.{0} k)) ↔
+    ∃ row b,
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} row) ∧
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Proofs.CutChainBasics.blocksOf row) k) (Option.some.{0} b) ∧
+          LE.le.{0} b.1 ↑i ∧ LT.lt.{0} (↑i) b.2
+@Chan.Proofs.CutChainBasics.multiAddress_none_iff : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) (i : Fin n) (r : ℕ),
+  Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts i) r) (Option.some.{0} Option.none.{0}) ↔
+    ∃ row,
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} row) ∧
+        ∀ (b : Prod.{0, 0} ℕ ℕ),
+          Membership.mem.{0, 0} (Chan.Proofs.CutChainBasics.blocksOf row) b → ¬(LE.le.{0} b.1 ↑i ∧ LT.lt.{0} (↑i) b.2)
+@Chan.Proofs.CutChainBasics.multiAddress_length : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) (i : Fin n),
+  Eq.{1} (List.length.{0} (Chan.Defs.Alt.MultiAddress cuts i)) (List.length.{0} cuts.rows)
+@Chan.Proofs.CutChainBasics.multiAddress_mono : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n) {i j : Fin n},
+  LE.le.{0} i j →
+    ∀ {r k k' : ℕ},
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts i) r) (Option.some.{0} (Option.some.{0} k)) →
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts j) r)
+            (Option.some.{0} (Option.some.{0} k')) →
+          LE.le.{0} k k'
+@Chan.Proofs.CutChainBasics.multiAddress_upper_some_imp_lower : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n)
+  (i : Fin n) {r s k : ℕ},
+  LE.le.{0} r s →
+    Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts i) s) (Option.some.{0} (Option.some.{0} k)) →
+      ∃ k',
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} (Chan.Defs.Alt.MultiAddress cuts i) r)
+          (Option.some.{0} (Option.some.{0} k'))
+@Chan.Proofs.CutChainBasics.threeFold_blocks_mul_le : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n),
+  Chan.Proofs.CutChainBasics.ThreeFold cuts →
+    ∀ {r : ℕ} {lower upper : Chan.Defs.Alt.CutChain n},
+      Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} lower) →
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows (HAdd.hAdd.{0, 0, 0} r 1)) (Option.some.{0} upper) →
+          LE.le.{0} (HMul.hMul.{0, 0, 0} 3 (List.length.{0} (Chan.Proofs.CutChainBasics.blocksOf upper)))
+            (List.length.{0} (Chan.Proofs.CutChainBasics.blocksOf lower))
+@Chan.Proofs.CutChainBasics.threeFold_blocks_pow_le : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n),
+  Chan.Proofs.CutChainBasics.ThreeFold cuts →
+    (∀ (first : Chan.Defs.Alt.CutChain n),
+        Membership.mem.{0, 0} (List.take.{0} 1 cuts.rows) first →
+          ∀ (b : Prod.{0, 0} ℕ ℕ),
+            Membership.mem.{0, 0} (Chan.Proofs.CutChainBasics.blocksOf first) b →
+              LE.le.{0} (HAdd.hAdd.{0, 0, 0} b.1 3) b.2) →
+      ∀ {r : ℕ} {row : Chan.Defs.Alt.CutChain n},
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} row) →
+          LE.le.{0} (List.length.{0} (Chan.Proofs.CutChainBasics.blocksOf row))
+            (HDiv.hDiv.{0, 0, 0} n (HPow.hPow.{0, 0, 0} 3 (HAdd.hAdd.{0, 0, 0} r 1)))
+@Chan.Proofs.CutChainBasics.threeFold_depth_bound : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n),
+  Chan.Proofs.CutChainBasics.ThreeFold cuts →
+    (∀ (first : Chan.Defs.Alt.CutChain n),
+        Membership.mem.{0, 0} (List.take.{0} 1 cuts.rows) first →
+          ∀ (b : Prod.{0, 0} ℕ ℕ),
+            Membership.mem.{0, 0} (Chan.Proofs.CutChainBasics.blocksOf first) b →
+              LE.le.{0} (HAdd.hAdd.{0, 0, 0} b.1 3) b.2) →
+      ∀ {r : ℕ} {row : Chan.Defs.Alt.CutChain n},
+        Eq.{1} (GetElem?.getElem?.{0, 0, 0} cuts.rows r) (Option.some.{0} row) →
+          Ne.{1} (Chan.Proofs.CutChainBasics.blocksOf row) List.nil.{0} →
+            LE.le.{0} (HPow.hPow.{0, 0, 0} 3 (HAdd.hAdd.{0, 0, 0} r 1)) n
+@Chan.Defs.Alt.dualSeg.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Alt.Seg.{u_1} P → Chan.Defs.Alt.Seg.{u_1} (OrderDual.{u_1} P)
+@Chan.Defs.Alt.dualAltSeq.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Chan.Defs.Alt.AltSeq.{u_1} P → Chan.Defs.Alt.AltSeq.{u_1} (OrderDual.{u_1} P)
+@Chan.Defs.Alt.AltSeq.mapEmb.{u_1,
+    u_2} : {P : Type u_1} →
+  {Q : Type u_2} →
+    [inst : LinearOrder.{u_1} P] →
+      [inst_1 : LinearOrder.{u_2} Q] →
+        Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q → Chan.Defs.Alt.AltSeq.{u_1} P → Chan.Defs.Alt.AltSeq.{u_2} Q
+@Chan.Proofs.AltBasics.dualSeg_dualSeg.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.Seg.{u_1} P),
+  Eq.{u_1 + 1}
+    (Chan.Defs.Alt.Seg.mapEmb.{u_1, u_1} Chan.Proofs.SymmetryBasics.embUndual.{u_1}
+      (Chan.Defs.Alt.dualSeg.{u_1} (Chan.Defs.Alt.dualSeg.{u_1} s)))
+    s
+@Chan.Proofs.AltBasics.dualAltSeq_dualAltSeq.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.AltSeq.{u_1} P),
+  Eq.{u_1 + 1}
+    (Chan.Defs.Alt.AltSeq.mapEmb.{u_1, u_1} Chan.Proofs.SymmetryBasics.embUndual.{u_1}
+      (Chan.Defs.Alt.dualAltSeq.{u_1} (Chan.Defs.Alt.dualAltSeq.{u_1} s)))
+    s
+@Chan.Proofs.AltBasics.dualAltSeq_length.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.AltSeq.{u_1} P),
+  Eq.{1} (List.length.{u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} (Chan.Defs.Alt.dualAltSeq.{u_1} s)))
+    (List.length.{u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s))
+@Chan.Proofs.AltBasics.altSeq_mapEmb_length.{u_1,
+    u_2} : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder.{u_1} P] [inst_1 : LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (s : Chan.Defs.Alt.AltSeq.{u_1} P),
+  Eq.{1} (List.length.{u_2} (Chan.Defs.Alt.AltSeq.items.{u_2} (Chan.Defs.Alt.AltSeq.mapEmb.{u_1, u_2} f s)))
+    (List.length.{u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s))
+@Chan.Proofs.AltBasics.altSeq_adjacent_dir.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.AltSeq.{u_1} P) {i : ℕ} {a b : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} b) (Chan.Defs.Alt.Seg.dir.{u_1} a).flip
+@Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.AltSeq.{u_1} P) {i j : ℕ} {a b : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} s) j) (Option.some.{u_1} b) →
+      (Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) (Chan.Defs.Alt.Seg.dir.{u_1} b) ↔
+        Eq.{1} (HMod.hMod.{0, 0, 0} i 2) (HMod.hMod.{0, 0, 0} j 2))
+@Chan.Proofs.AltBasics.zigzag_adjacent_overlaps.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) {i : ℕ} {a b : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Chan.Defs.Order.overlaps.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a) (Chan.Defs.Alt.Seg.range.{u_1} b)
+@Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_up.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) {i : ℕ} {a b c : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 2))
+          (Option.some.{u_1} c) →
+        Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) Chan.Defs.Alt.Dir.up →
+          (Chan.Defs.Order.overlapsList.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a)
+              (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} b)
+                (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c) List.nil.{u_1})) ↔
+            LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a))
+              (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c)))
+@Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_down.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) {i : ℕ} {a b c : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 2))
+          (Option.some.{u_1} c) →
+        Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) Chan.Defs.Alt.Dir.down →
+          (Chan.Defs.Order.overlapsList.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a)
+              (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} b)
+                (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c) List.nil.{u_1})) ↔
+            LE.le.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c))
+              (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a)))
+@Chan.Proofs.AltBasics.zigzag_canSeed_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) (i : ℕ),
+  Eq.{1}
+      (Chan.Defs.Center.CanSeedCenter.{u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} (Chan.Defs.Alt.Zigzag.toAltSeq.{u_1} z))
+        i)
+      Bool.true ↔
+    ∃ a c,
+      Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) ∧
+        Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 2))
+            (Option.some.{u_1} c) ∧
+          ite.{1} (Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) Chan.Defs.Alt.Dir.up)
+            (LE.le.{u_1} (Chan.Defs.Alt.Seg.zigStart.{u_1} a) (Chan.Defs.Alt.Seg.zigEnd.{u_1} c))
+            (LE.le.{u_1} (Chan.Defs.Alt.Seg.zigEnd.{u_1} c) (Chan.Defs.Alt.Seg.zigStart.{u_1} a))
+@Chan.Proofs.AltBasics.zigzag_thirdEvent_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) (w : Chan.Defs.Center.{u_1} P) {i : ℕ} {a b : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1}
+      (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} (Chan.Defs.Alt.Zigzag.toAltSeq.{u_1} z)) i)
+      (Option.some.{u_1} a) →
+    Eq.{u_1 + 1}
+        (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} (Chan.Defs.Alt.Zigzag.toAltSeq.{u_1} z))
+          (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      (Chan.Defs.Center.thirdBuyEvent.{u_1} w a b ↔
+          Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} b) Chan.Defs.Alt.Dir.down ∧
+            LT.lt.{u_1} (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Center.core.{u_1} w))
+              (Chan.Defs.Alt.Seg.zigEnd.{u_1} b)) ∧
+        (Chan.Defs.Center.thirdSellEvent.{u_1} w a b ↔
+          Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} b) Chan.Defs.Alt.Dir.up ∧
+            LT.lt.{u_1} (Chan.Defs.Alt.Seg.zigEnd.{u_1} b)
+              (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Center.core.{u_1} w)))
+@Chan.Defs.Center.window?.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P) → ℕ → ℕ → Option.{u_1} (Chan.Defs.Center.{u_1} P)
+@Chan.Defs.Center.thirdAt.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Chan.Defs.Center.{u_1} P → Chan.Defs.Alt.Dir → List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P) → ℕ → Bool
+@Chan.Proofs.AltBasics.zigzag_triple_bounds.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) {i : ℕ} {a b c : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 2))
+          (Option.some.{u_1} c) →
+        Eq.{u_1 + 1}
+            (Max.max.{u_1}
+              (Max.max.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a))
+                (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} b)))
+              (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c)))
+            (Max.max.{u_1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a))
+              (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c))) ∧
+          Eq.{u_1 + 1}
+            (Min.min.{u_1}
+              (Min.min.{u_1} (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a))
+                (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} b)))
+              (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c)))
+            (Min.min.{u_1} (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a))
+              (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c)))
+@Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (z : Chan.Defs.Alt.Zigzag.{u_1} P) {i : ℕ} {a b c : Chan.Defs.Alt.Seg.{u_1} P},
+  Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) i) (Option.some.{u_1} a) →
+    Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 1))
+        (Option.some.{u_1} b) →
+      Eq.{u_1 + 1} (GetElem?.getElem?.{u_1, 0, u_1} (Chan.Defs.Alt.AltSeq.items.{u_1} ↑z) (HAdd.hAdd.{0, 0, 0} i 2))
+          (Option.some.{u_1} c) →
+        (Chan.Defs.Order.overlapsList.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a)
+            (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} b)
+              (List.cons.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} c) List.nil.{u_1})) ↔
+          Chan.Defs.Order.overlaps.{u_1} (Chan.Defs.Alt.Seg.range.{u_1} a) (Chan.Defs.Alt.Seg.range.{u_1} c))
+@Chan.Proofs.AltBasics.withSource_dir.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.Seg.{u_1} P) (sp : Chan.Defs.Alt.Span),
+  Eq.{1} (Chan.Defs.Alt.Seg.dir.{u_1} (Chan.Proofs.AltBasics.Seg.withSource.{u_1} s sp)) (Chan.Defs.Alt.Seg.dir.{u_1} s)
+@Chan.Proofs.AltBasics.withSource_range.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.Seg.{u_1} P) (sp : Chan.Defs.Alt.Span),
+  Eq.{u_1 + 1} (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Proofs.AltBasics.Seg.withSource.{u_1} s sp))
+    (Chan.Defs.Alt.Seg.range.{u_1} s)
+@Chan.Proofs.AltBasics.withSource_priceDir?.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.Seg.{u_1} P) (sp : Chan.Defs.Alt.Span),
+  Eq.{1} (Chan.Defs.Alt.Seg.priceDir?.{u_1} (Chan.Proofs.AltBasics.Seg.withSource.{u_1} s sp))
+    (Chan.Defs.Alt.Seg.priceDir?.{u_1} s)
+@Chan.Proofs.AltBasics.withSource_zig.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (s : Chan.Defs.Alt.Seg.{u_1} P) (sp : Chan.Defs.Alt.Span),
+  Eq.{u_1 + 1} (Chan.Defs.Alt.Seg.zigStart.{u_1} (Chan.Proofs.AltBasics.Seg.withSource.{u_1} s sp))
+      (Chan.Defs.Alt.Seg.zigStart.{u_1} s) ∧
+    Eq.{u_1 + 1} (Chan.Defs.Alt.Seg.zigEnd.{u_1} (Chan.Proofs.AltBasics.Seg.withSource.{u_1} s sp))
+      (Chan.Defs.Alt.Seg.zigEnd.{u_1} s)
+@Chan.Proofs.AltBasics.withSource_alternating.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)) (f : Chan.Defs.Alt.Seg.{u_1} P → Chan.Defs.Alt.Span),
+  List.IsChain.{u_1} (fun a b => Ne.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) (Chan.Defs.Alt.Seg.dir.{u_1} b)) xs →
+    List.IsChain.{u_1} (fun a b => Ne.{1} (Chan.Defs.Alt.Seg.dir.{u_1} a) (Chan.Defs.Alt.Seg.dir.{u_1} b))
+      (List.map.{u_1, u_1} (fun s => Chan.Proofs.AltBasics.Seg.withSource.{u_1} s (f s)) xs)
+@Chan.Proofs.AltBasics.withSource_joined.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)) (f : Chan.Defs.Alt.Seg.{u_1} P → Chan.Defs.Alt.Span),
+  (∀ (p : Prod.{u_1, u_1} (Chan.Defs.Alt.Seg.{u_1} P) (Chan.Defs.Alt.Seg.{u_1} P)),
+      Membership.mem.{u_1, u_1} (List.zip.{u_1, u_1} xs (List.tail.{u_1} xs)) p →
+        Eq.{u_1 + 1} (Chan.Defs.Alt.Seg.zigEnd.{u_1} p.1) (Chan.Defs.Alt.Seg.zigStart.{u_1} p.2)) →
+    ∀ (p : Prod.{u_1, u_1} (Chan.Defs.Alt.Seg.{u_1} P) (Chan.Defs.Alt.Seg.{u_1} P)),
+      Membership.mem.{u_1, u_1}
+          (List.zip.{u_1, u_1} (List.map.{u_1, u_1} (fun s => Chan.Proofs.AltBasics.Seg.withSource.{u_1} s (f s)) xs)
+            (List.tail.{u_1} (List.map.{u_1, u_1} (fun s => Chan.Proofs.AltBasics.Seg.withSource.{u_1} s (f s)) xs)))
+          p →
+        Eq.{u_1 + 1} (Chan.Defs.Alt.Seg.zigEnd.{u_1} p.1) (Chan.Defs.Alt.Seg.zigStart.{u_1} p.2)
+@Chan.Proofs.AltBasics.reindex_source_chronology_and_shape.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)) (ρ : OrderEmbedding.{0, 0} ℕ ℕ),
+  have ys :=
+    List.map.{u_1, u_1}
+      (fun s =>
+        Chan.Proofs.AltBasics.Seg.withSource.{u_1} s
+          { first := ρ (Chan.Defs.Alt.Seg.source.{u_1} s).first, last := ρ (Chan.Defs.Alt.Seg.source.{u_1} s).last,
+            ordered := ⋯ })
+      xs;
+  (List.Pairwise.{u_1}
+        (fun a b => LE.le.{0} (Chan.Defs.Alt.Seg.source.{u_1} a).last (Chan.Defs.Alt.Seg.source.{u_1} b).first) ys ↔
+      List.Pairwise.{u_1}
+        (fun a b => LE.le.{0} (Chan.Defs.Alt.Seg.source.{u_1} a).last (Chan.Defs.Alt.Seg.source.{u_1} b).first) xs) ∧
+    Chan.Proofs.RealEndpoints.SameDirRange.{u_1} ys xs
+@ChanTest.Fm10bParity.O1.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} P)} {m : ℕ} (r : ChanTest.Fm10bParity.CutRow.{u_1} xs m),
+  Chan.Audit.Separation.CenterChoice.Alternating.{u_1} xs →
+    (Chan.Audit.Separation.CenterChoice.Alternating.{u_1} (ChanTest.Fm10bParity.CutRow.items.{u_1} r) ↔
+      ChanTest.Fm10bParity.OddNonfinal.{u_1} r)
+Chan.Proofs.AltBasics.nonzigzag_endpoint_criterion_fails : ∃ s a b c,
+  Eq.{1} (Chan.Defs.Alt.AltSeq.items.{0} s) (List.cons.{0} a (List.cons.{0} b (List.cons.{0} c List.nil.{0}))) ∧
+    Eq.{1} (Chan.Defs.Alt.Seg.dir.{0} a) Chan.Defs.Alt.Dir.up ∧
+      Eq.{1} (Chan.Defs.Alt.Seg.exit.{0} a) (Chan.Defs.Alt.Seg.entry.{0} b) ∧
+        Eq.{1} (Chan.Defs.Alt.Seg.exit.{0} b) (Chan.Defs.Alt.Seg.entry.{0} c) ∧
+          LT.lt.{0} (Chan.Defs.Alt.Seg.entry.{0} a) (Chan.Defs.Alt.Seg.exit.{0} a) ∧
+            LT.lt.{0} (Chan.Defs.Alt.Seg.exit.{0} b) (Chan.Defs.Alt.Seg.entry.{0} b) ∧
+              LT.lt.{0} (Chan.Defs.Alt.Seg.entry.{0} c) (Chan.Defs.Alt.Seg.exit.{0} c) ∧
+                LT.lt.{0} (Chan.Defs.Order.Bar.lo.{0} (Chan.Defs.Alt.Seg.range.{0} a)) (Chan.Defs.Alt.Seg.entry.{0} a) ∧
+                  LT.lt.{0} (Chan.Defs.Alt.Seg.entry.{0} a)
+                      (Chan.Defs.Order.Bar.hi.{0} (Chan.Defs.Alt.Seg.range.{0} a)) ∧
+                    (Ne.{1} (Chan.Defs.Alt.Seg.zigEnd.{0} a) (Chan.Defs.Alt.Seg.zigStart.{0} b) ∨
+                        Ne.{1} (Chan.Defs.Alt.Seg.zigEnd.{0} b) (Chan.Defs.Alt.Seg.zigStart.{0} c)) ∧
+                      Chan.Defs.Order.overlapsList.{0} (Chan.Defs.Alt.Seg.range.{0} a)
+                          (List.cons.{0} (Chan.Defs.Alt.Seg.range.{0} b)
+                            (List.cons.{0} (Chan.Defs.Alt.Seg.range.{0} c) List.nil.{0})) ∧
+                        LT.lt.{0} (Chan.Defs.Alt.Seg.exit.{0} c) (Chan.Defs.Alt.Seg.entry.{0} a)
+Chan.Proofs.DirectionReadersStructure.dir_flip_flip : ∀ (x : Chan.Defs.Alt.Dir), Eq.{1} x.flip.flip x
