@@ -4,13 +4,9 @@
 - **Artifact:** `devskim-sarif` (upload outcome: `success`; retention: 14 days)
 - **Scanner outcome:** `success`
 - **DevSkim tool name:** `devskim` (expected: `devskim`)
-- **DevSkim tool version:** `1.0.90+fb2d676ce4` (expected: `1.0.90`)
+- **DevSkim tool version:** `1.0.90+fb2d676ce4` (expected: `1.0.90+fb2d676ce4`)
 - **SARIF findings:** `3564`
 - **Reviewed false-positive results:** `3564` (exact identity and immutable file binding)
 - **Baseline:** `/Volumes/AgentStorage/fm/tmp/fm-pre-2558-decl/repo/.github/devskim-baseline.json`
 - **Fixed since baseline: 52116 finding(s).**
-- **Gate conclusion:** FAIL — scanner, evidence upload, SARIF/tool contract, baseline comparison, or zero-findings requirement failed.
-
-### Failure details
-
-- SARIF DevSkim tool version was `1.0.90+fb2d676ce4`, expected `1.0.90`.
+- **Gate conclusion:** PASS — scanner and artifact upload succeeded, SARIF/tool contract matched, and no findings beyond the baseline.

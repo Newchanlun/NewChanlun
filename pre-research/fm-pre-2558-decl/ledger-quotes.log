@@ -1,0 +1,23 @@
+{
+  "yaml_entries": 46,
+  "changed_audit_status": [
+    "B-2",
+    "B-23",
+    "B-3",
+    "B-36",
+    "B-38",
+    "B-42",
+    "B-9"
+  ],
+  "history_sync_count": 35,
+  "yaml_quote_total": 380,
+  "yaml_quote_fail": 0,
+  "literal_explicit_quote_total": 296,
+  "literal_explicit_quote_fail": 0,
+  "narrative_quote_total": 34,
+  "narrative_quote_fail": 1,
+  "error_count": 1
+}
+
+ERRORS:
+ - 叙述引号 formalization.yaml:B-38.exact_proposition:1 093:30 非连续子串：'三、……'
