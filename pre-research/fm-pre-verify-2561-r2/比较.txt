@@ -1,0 +1,4 @@
+原定义 23 原否定定理 11 逐声明逐字相同。新增： b36ConfirmBarsLong b36FollowUpLong b36_longWitness_no_top_fractal b38TraceSameLevelDistinct b38_sameLevelDistinct_no_branch
+sorry 0
+native_decide 0
+axiom 0

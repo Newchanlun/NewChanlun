@@ -78,28 +78,17 @@ theorem firstPoint_buy_sell_disjoint
           simp only [hcs, hrl, hp, Bool.and_eq_true, decide_eq_true_eq] at hb
           have hcl : closing = .down := hb.2.1.1.2.2
           dsimp only
-          rw [hrl, hcl, hp]
-          have hnone : d.ledger.completed.any (fun b' =>
-              decide (b'.stop = cut ∧ classifyTrend b' = some .uptrend) &&
-                match b'.centers.reverse, some Dir.down, some pr with
-                | z' :: prev' :: _, some cl', some (_, lp') =>
-                  decide (z'.stop < cut ∧ prev'.stop < z'.start ∧ cl' = Dir.down.flip) &&
-                    firstExit z' Dir.down.flip lp' &&
-                    (List.range (z'.start - prev'.stop)).any fun n =>
-                      (d.steps[prev'.stop + n]?).any fun _ =>
-                        decide (rC d (prev'.stop + n) = some cl') && judge d z' (prev'.stop + n) (cut - 1)
-                | _, _, _ => false) = false := by
-            rw [List.any_eq_false]
-            intro b' _
-            cases b'.centers.reverse with
+          rw [hcl, Bool.and_eq_false_iff]
+          right
+          rw [List.any_eq_false]
+          intro b' _
+          cases b'.centers.reverse with
+          | nil => simp
+          | cons z' rest' =>
+            cases rest' with
             | nil => simp
-            | cons z' rest' =>
-              cases rest' with
-              | nil => simp
-              | cons prev' tail' =>
-                simp [Dir.flip]
-          rw [hnone]
-          simp
+            | cons prev' tail' =>
+              simp [Dir.flip]
 
 end Disjointness
 

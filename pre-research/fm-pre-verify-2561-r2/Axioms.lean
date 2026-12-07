@@ -1,0 +1,25 @@
+import Chan.Audit.Math.LiteralRefutations
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral
+example : ¬ Chan.Audit.Literal.b2_reply019ConnectedThreeAlwaysOverlapLiteral := Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral
+example : ¬ Chan.Audit.Literal.b2_reply019NoBoundaryOnlyOverlapLiteral := Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral
+example : ¬ Chan.Audit.Literal.b2_lesson67SameUpSegAlwaysOverlapsLiteral := Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral
+example : ¬ Chan.Audit.Literal.b3_literalThirdDisjointFromOscillation := Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation
+example : ¬ Chan.Audit.Literal.b9_standardizedStrokeSegsAlwaysConnectedLiteral := Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral
+example : ¬ Chan.Audit.Literal.b9_standardizedAlwaysConnectedLiteral := Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral
+example : ¬ Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral := Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral
+example : ¬ Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral := Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral
+example : ¬ Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral := Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral
+example : ¬ Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral := Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral
+example : ¬ Chan.Audit.Literal.b42_penProofCasesPartitionLiteral := Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral
+#print axioms Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal
+#print axioms Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch

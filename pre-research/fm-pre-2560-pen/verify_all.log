@@ -1,0 +1,59 @@
+=== Compiling PenCommon.lean ===
+EXIT_CODE(PenCommon.lean)=0
+=== Compiling R5_Budget.lean ===
+'Fm2560.r5_penPivots_budget_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.r5_saturatePivots_reaches_fixpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.penPivots_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+EXIT_CODE(R5_Budget.lean)=0
+=== Compiling INV_P123.lean ===
+'Fm2560.inv_p1_stack_bottom_kind' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p2_stack_bottom_monotone_replace' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p3_penPivots_has_global_best' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p3_penPivots_has_global_extreme' depends on axioms: [propext, Quot.sound]
+EXIT_CODE(INV_P123.lean)=0
+=== Compiling INV1_Decomp.lean ===
+'Fm2560.inv1_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_isChain_validPenPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_nonempty_of_scan_nonempty' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv1_chainUndominated' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv1_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_validPenDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_validPenDecompOld' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_parsePens_length_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+EXIT_CODE(INV1_Decomp.lean)=0
+=== Compiling StateCriterion.lean ===
+'Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil' depends on axioms: [propext, Quot.sound]
+'Fm2560.item7_penOnlineState_none_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+EXIT_CODE(StateCriterion.lean)=0
+=== Compiling INV2_Dual.lean ===
+'Fm2560.inv2_penPivots_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_parsePens_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_penOnlineState_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.validPenDecompOld_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_validPenDecomp_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_parsePens_klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+EXIT_CODE(INV2_Dual.lean)=0
+=== Compiling TU12_R10_Uniqueness.lean ===
+'Fm2560.tu12_r10_unique_decomp_any_rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.item5_tu12_unique_decomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.item6_r10_unique_decomp_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+EXIT_CODE(TU12_R10_Uniqueness.lean)=0
+=== Compiling R5_StepWitnesses.lean ===
+'Fm2560Witness.witness_saw7_steps' depends on axioms: [propext, Quot.sound]
+'Fm2560Witness.witness_saw13_steps' depends on axioms: [propext, Quot.sound]
+'Fm2560Witness.witness_climb14_steps' depends on axioms: [propext, Quot.sound]
+'Fm2560Witness.witness_climb24_steps' depends on axioms: [propext, Quot.sound]
+EXIT_CODE(R5_StepWitnesses.lean)=0
+=== SHA256SUMS ===
+e33f58b2dad49c98f5f15309965d966abe3a2f293922f780d98ec2c8c9aaa37a  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/INV1_Decomp.lean
+0210d480f6e2fca448a36c51ab6ca3bf8d1cf7b77937411bd84d27820db35bc3  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/INV2_Dual.lean
+24da15173ec92bf9d7158d1a79eb475f1df40169b3c8cc0ead0dbf321edc5eeb  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/INV_P123.lean
+2030e92aeb200e254ebcc8225736aaf51cde7f81f8f2a9bfa19acd646d2e7e12  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/PenCommon.lean
+aad0fe707e1af8234d93fb12a46c38f009b690fcc7b348454d136354b4aff4db  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/R5_Budget.lean
+8c2a9921effadf6cc52d773fe922aad3d746a1c8684425c7a9942faa9ff5f699  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/R5_StepWitnesses.lean
+126bac79e9a10c1795ab957bb3c50d6d15b91e178391c5a5e70143af3c1bde3d  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/StateCriterion.lean
+d9221584212bdb78793df5c7aee2c194855e46d79fb0f0063c20e5d648393a1a  /Volumes/AgentStorage/fm/tmp/fm-pre-2560-pen/TU12_R10_Uniqueness.lean
+=== GREP sorry / native_decide / axiom ===
+CLEAN_ZERO_MATCH

@@ -1,3 +1,0 @@
-module
-
-axiom bad : False

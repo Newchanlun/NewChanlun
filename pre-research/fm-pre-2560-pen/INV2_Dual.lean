@@ -923,9 +923,262 @@ theorem validPenDecompOld_dual (r : PenRule) (bars : List (MergedBar P)) (xs : L
   simp only [Option.map_none] at hsat
   simp [hsub, hch, hsat]
 
+/-- `penChoicesSaturated`（强化 S⁺ 饱和项）在序对偶下不变。 -/
+theorem penChoicesSaturated_dual (r : PenRule) (bars : List (MergedBar P))
+    (allPivots xs : List (LocalFractal P)) (prior : Option (LocalFractal P)) :
+    penChoicesSaturated r (bars.map dualMergedBar) (allPivots.map dualLocalFractal)
+        (prior.map dualLocalFractal) (xs.map dualLocalFractal) =
+      penChoicesSaturated r bars allPivots prior xs := by
+  induction xs generalizing prior with
+  | nil => simp [penChoicesSaturated]
+  | cons a rest ih =>
+    simp only [List.map_cons]
+    unfold penChoicesSaturated
+    dsimp only
+    have hce1 :
+        ((prior.map dualLocalFractal).isNone &&
+          (allPivots.map dualLocalFractal).any (fun x =>
+            (x.kind = (dualLocalFractal a).kind && x.extreme = (dualLocalFractal a).extreme) &&
+            (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) x n)) &&
+            (allPivots.map dualLocalFractal).any (fun u => decide (ValidPenPair r (bars.map dualMergedBar) u x)))) =
+        (prior.isNone &&
+          allPivots.any (fun x =>
+            (x.kind = a.kind && x.extreme = a.extreme) &&
+            rest.head?.all (fun n => decide (ValidPenPair r bars x n)) &&
+            allPivots.any (fun u => decide (ValidPenPair r bars u x)))) := by
+      cases prior with
+      | some _ => simp
+      | none =>
+        simp only [Option.map_none, Option.isNone_none, Bool.true_and, List.any_map]
+        congr 1; funext x
+        have heq : (decide ((dualLocalFractal x).kind = (dualLocalFractal a).kind) &&
+              decide ((dualLocalFractal x).extreme = (dualLocalFractal a).extreme)) =
+            (decide (x.kind = a.kind) && decide (x.extreme = a.extreme)) := equalExtreme_dual x a
+        have hn : (rest.map dualLocalFractal).head?.all
+              (fun n => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) n)) =
+            rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
+          cases rest with
+          | nil => rfl
+          | cons n _ => exact decide_validPenPair_dual r bars x n
+        have hu : allPivots.any ((fun u => decide (ValidPenPair r (bars.map dualMergedBar) u (dualLocalFractal x))) ∘ dualLocalFractal) =
+            allPivots.any (fun u => decide (ValidPenPair r bars u x)) := by
+          congr 1; funext u; exact decide_validPenPair_dual r bars u x
+        change (_ && _ && _) = _
+        rw [heq, hn, hu]
+    have hce2 :
+        ((rest.map dualLocalFractal).head?.isNone &&
+          (allPivots.map dualLocalFractal).any (fun x =>
+            (x.kind = (dualLocalFractal a).kind && x.extreme = (dualLocalFractal a).extreme) &&
+            (prior.map dualLocalFractal).all (fun p => decide (ValidPenPair r (bars.map dualMergedBar) p x)) &&
+            (allPivots.map dualLocalFractal).any (fun v => decide (ValidPenPair r (bars.map dualMergedBar) x v)))) =
+        (rest.head?.isNone &&
+          allPivots.any (fun x =>
+            (x.kind = a.kind && x.extreme = a.extreme) &&
+            prior.all (fun p => decide (ValidPenPair r bars p x)) &&
+            allPivots.any (fun v => decide (ValidPenPair r bars x v)))) := by
+      cases rest with
+      | cons _ _ => simp
+      | nil =>
+        simp only [List.map_nil, List.head?_nil, Option.isNone_none, Bool.true_and, List.any_map]
+        congr 1; funext x
+        have heq : (decide ((dualLocalFractal x).kind = (dualLocalFractal a).kind) &&
+              decide ((dualLocalFractal x).extreme = (dualLocalFractal a).extreme)) =
+            (decide (x.kind = a.kind) && decide (x.extreme = a.extreme)) := equalExtreme_dual x a
+        have hp : (prior.map dualLocalFractal).all
+              (fun p => decide (ValidPenPair r (bars.map dualMergedBar) p (dualLocalFractal x))) =
+            prior.all (fun p => decide (ValidPenPair r bars p x)) := by
+          cases prior with
+          | none => rfl
+          | some p => exact decide_validPenPair_dual r bars p x
+        have hv : allPivots.any ((fun v => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) v)) ∘ dualLocalFractal) =
+            allPivots.any (fun v => decide (ValidPenPair r bars x v)) := by
+          congr 1; funext v; exact decide_validPenPair_dual r bars x v
+        change (_ && _ && _) = _
+        rw [heq, hp, hv]
+    have hdom :
+        ((allPivots.map dualLocalFractal).any fun x =>
+          x.kind = (dualLocalFractal a).kind &&
+          (if (dualLocalFractal a).kind = .top then (dualLocalFractal a).extreme < x.extreme
+           else x.extreme < (dualLocalFractal a).extreme) &&
+          (prior.map dualLocalFractal).all (fun p => decide (ValidPenPair r (bars.map dualMergedBar) p x)) &&
+          (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) x n))) =
+        (allPivots.any fun x =>
+          x.kind = a.kind &&
+          (if a.kind = .top then a.extreme < x.extreme else x.extreme < a.extreme) &&
+          prior.all (fun p => decide (ValidPenPair r bars p x)) &&
+          rest.head?.all (fun n => decide (ValidPenPair r bars x n))) := by
+      rw [List.any_map]
+      congr 1; funext x
+      have hbet : (decide ((dualLocalFractal x).kind = (dualLocalFractal a).kind) &&
+            if (dualLocalFractal a).kind = .top
+              then decide ((dualLocalFractal a).extreme < (dualLocalFractal x).extreme)
+              else decide ((dualLocalFractal x).extreme < (dualLocalFractal a).extreme)) =
+          (decide (x.kind = a.kind) &&
+            if a.kind = .top then decide (a.extreme < x.extreme) else decide (x.extreme < a.extreme)) :=
+        betterExtreme_dual x a
+      have hp : (prior.map dualLocalFractal).all (fun p => decide (ValidPenPair r (bars.map dualMergedBar) p (dualLocalFractal x))) =
+          prior.all (fun p => decide (ValidPenPair r bars p x)) := by
+        cases prior with
+        | none => rfl
+        | some p => exact decide_validPenPair_dual r bars p x
+      have hn : (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) n)) =
+          rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
+        cases rest with
+        | nil => rfl
+        | cons n _ => exact decide_validPenPair_dual r bars x n
+      change (_ && _ && _) = _
+      rw [hbet, hp, hn]
+    have hsubdiv :
+        ((rest.map dualLocalFractal).head?.any fun b =>
+          let interior := (allPivots.map dualLocalFractal).filter (fun x =>
+            (dualLocalFractal a).first < x.first && x.first < b.first)
+          interior.any fun x => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal a) x) &&
+            interior.any (fun y => decide (ValidPenPair r (bars.map dualMergedBar) x y) &&
+              decide (ValidPenPair r (bars.map dualMergedBar) y b))) =
+        (rest.head?.any fun b =>
+          let interior := allPivots.filter (fun x => a.first < x.first && x.first < b.first)
+          interior.any fun x => decide (ValidPenPair r bars a x) &&
+            interior.any (fun y => decide (ValidPenPair r bars x y) && decide (ValidPenPair r bars y b))) := by
+      cases rest with
+      | nil => simp
+      | cons b bs =>
+        simp only [List.map_cons, List.head?_cons, Option.any_some]
+        have hint : (allPivots.map dualLocalFractal).filter (fun x =>
+            (dualLocalFractal a).first < x.first && x.first < (dualLocalFractal b).first) =
+            (allPivots.filter (fun x => a.first < x.first && x.first < b.first)).map dualLocalFractal := by
+          rw [List.filter_map]; rfl
+        rw [hint, List.any_map]
+        congr 1; funext x
+        simp only [Function.comp_apply, List.any_map]
+        rw [decide_validPenPair_dual r bars a x]
+        congr 2; funext y
+        simp only [Function.comp_apply, decide_validPenPair_dual]
+    have hrec := ih (some a)
+    simp only [Option.map_some] at hrec
+    rw [hce1, hce2, hdom, hsubdiv, hrec]
+
+/-- `penChainUndominated` 在序对偶下不变。 -/
+theorem penChainUndominated_dual (r : PenRule) (bars : List (MergedBar P))
+    (allPivots xs : List (LocalFractal P)) :
+    penChainUndominated r (bars.map dualMergedBar) (allPivots.map dualLocalFractal)
+        (xs.map dualLocalFractal) =
+      penChainUndominated r bars allPivots xs := by
+  unfold penChainUndominated
+  dsimp only
+  congr 1
+  rw [List.any_map]
+  congr 1; funext u
+  simp only [Function.comp_apply, List.any_map]
+  congr 1; funext v
+  simp only [Function.comp_apply, decide_validPenPair_dual, List.all_map]
+  have hbeat : ∀ w : LocalFractal P,
+      xs.all ((fun c : LocalFractal (OrderDual P) =>
+        decide (c.kind ≠ (dualLocalFractal w).kind) ||
+        if c.kind = .top then decide (c.extreme < (dualLocalFractal w).extreme)
+        else decide ((dualLocalFractal w).extreme < c.extreme)) ∘ dualLocalFractal) =
+      xs.all (fun c : LocalFractal P =>
+        decide (c.kind ≠ w.kind) ||
+        if c.kind = .top then decide (c.extreme < w.extreme) else decide (w.extreme < c.extreme)) := by
+    intro w
+    congr 1; funext c
+    simp only [Function.comp_apply, dualLocalFractal_extreme]
+    cases hc : c.kind <;> cases hw : w.kind <;> simp [dualLocalFractal, flipKind, hc, hw]
+  rw [hbeat u, hbeat v]
+
+/-- 强化合法分解谓词 `ValidPenDecomp`（S⁺）在序对偶下等价。 -/
+theorem inv2_validPenDecomp_dual (r : PenRule) (bars : List (MergedBar P)) (xs : List (LocalFractal P)) :
+    ValidPenDecomp r (bars.map dualMergedBar) (xs.map dualLocalFractal) ↔ ValidPenDecomp r bars xs := by
+  unfold ValidPenDecomp
+  rw [scanLocalFractals_dual]
+  have hsub : (xs.map dualLocalFractal).Sublist ((scanLocalFractals bars).map dualLocalFractal) ↔
+      xs.Sublist (scanLocalFractals bars) :=
+    ⟨sublist_of_map_sublist_of_inj dualLocalFractal_injective, List.Sublist.map dualLocalFractal⟩
+  have hch := isChain_dual_iff r bars xs
+  have hsat := penChoicesSaturated_dual r bars (scanLocalFractals bars) xs none
+  simp only [Option.map_none] at hsat
+  have hundom := penChainUndominated_dual r bars (scanLocalFractals bars) xs
+  simp [hsub, hch, hsat, hundom]
+
+private theorem mergePair_dual (d : Dir) (a b : MergedBar P) :
+    mergePair d.flip (dualMergedBar a) (dualMergedBar b) = dualMergedBar (mergePair d a b) := by
+  cases d <;> simp [Dir.flip, mergePair, dualMergedBar, dualBar]
+
+private theorem klineNormalize_loop_dual (i : Nat) (d : Dir) (doneRev : List (MergedBar P))
+    (a : MergedBar P) (xs : List (Bar P)) :
+    klineNormalize.loop i d.flip (doneRev.map dualMergedBar) (dualMergedBar a) (xs.map dualBar) =
+      (klineNormalize.loop i d doneRev a xs).map dualMergedBar := by
+  induction xs generalizing i d doneRev a with
+  | nil => simp [klineNormalize.loop, List.map_reverse]
+  | cons b bs ih =>
+    simp only [List.map_cons, klineNormalize.loop]
+    have hinc : hasInclusion (dualMergedBar a).range (dualBar b) ↔ hasInclusion a.range b :=
+      hasInclusion_dualBar_iff a.range b
+    have hsing : MergedBar.singleton (dualBar b) i = dualMergedBar (MergedBar.singleton b i) := rfl
+    by_cases h : hasInclusion a.range b
+    · have h' : hasInclusion (dualMergedBar a).range (dualBar b) := hinc.mpr h
+      simp only [ite_eq_left h, ite_eq_left h', hsing, mergePair_dual]
+      exact ih (i + 1) d doneRev (mergePair d a (MergedBar.singleton b i))
+    · have h' : ¬ hasInclusion (dualMergedBar a).range (dualBar b) := fun hc => h (hinc.mp hc)
+      simp only [ite_eq_right h, ite_eq_right h', hsing]
+      have hdir : (if (dualMergedBar a).range.hi < (dualBar b).hi then Dir.up else Dir.down) =
+          (if a.range.hi < b.hi then Dir.up else Dir.down).flip := by
+        have hne : a.range.lo ≠ b.lo ∧ a.range.hi ≠ b.hi := by
+          unfold hasInclusion Bar.contains at h
+          push Not at h
+          constructor
+          · intro heq
+            rcases le_total a.range.hi b.hi with hle | hle
+            · exact not_lt_of_ge hle (h.2 (le_of_eq heq.symm))
+            · exact not_lt_of_ge hle (h.1 (le_of_eq heq))
+          · intro heq
+            rcases le_total a.range.lo b.lo with hle | hle
+            · exact not_lt_of_ge (le_of_eq heq.symm) (h.1 hle)
+            · exact not_lt_of_ge (le_of_eq heq) (h.2 hle)
+        have hlt_iff : (b.lo < a.range.lo) ↔ ¬ (a.range.hi < b.hi) := by
+          unfold hasInclusion Bar.contains at h
+          push Not at h
+          constructor
+          · intro hblt hahi
+            exact not_lt_of_ge (le_of_lt hahi) (h.2 (le_of_lt hblt))
+          · intro hnahi
+            have hle : b.hi ≤ a.range.hi := le_of_not_gt hnahi
+            by_contra hnot
+            exact not_lt_of_ge hle (h.1 (le_of_not_gt hnot))
+        change (if b.lo < a.range.lo then Dir.up else Dir.down) = _
+        by_cases hlt : a.range.hi < b.hi
+        · have hnb : ¬ (b.lo < a.range.lo) := fun hc => (hlt_iff.mp hc) hlt
+          simp only [ite_eq_left hlt, ite_eq_right hnb, Dir.flip]
+        · have hb : b.lo < a.range.lo := hlt_iff.mpr hlt
+          simp only [ite_eq_right hlt, ite_eq_left hb, Dir.flip]
+      rw [hdir]
+      have hcons : dualMergedBar a :: doneRev.map dualMergedBar = (a :: doneRev).map dualMergedBar := rfl
+      rw [hcons]
+      exact ih (i + 1) (if a.range.hi < b.hi then Dir.up else Dir.down) (a :: doneRev) (MergedBar.singleton b i)
+
+/-- M10 `klineNormalize` 在翻转初始方向策略下的序对偶等变。 -/
+theorem klineNormalize_dual (policy : InitIncludePolicy) (xs : List (Bar P)) :
+    klineNormalize ⟨policy.initial.flip⟩ (xs.map dualBar) =
+      (klineNormalize policy xs).map dualMergedBar := by
+  cases xs with
+  | nil => rfl
+  | cons x rest =>
+    simpa [klineNormalize, MergedBar.singleton, dualMergedBar] using
+      klineNormalize_loop_dual 1 policy.initial [] (MergedBar.singleton x 0) rest
+
+/-- 端到端 INV-2（从原始 K 线经 `klineNormalize` 到 `parsePens`）：
+价格取 `OrderDual` 并翻转开头包含方向，破平策略 `tie` 保持不变，输出笔列等于笔列的对偶。 -/
+theorem inv2_parsePens_klineNormalize_dual (policy : InitIncludePolicy) (r : PenRule)
+    (xs : List (Bar P)) (tie : PenTiePolicy := .preferEarlier) :
+    parsePens r (klineNormalize ⟨policy.initial.flip⟩ (xs.map dualBar)) tie =
+      (parsePens r (klineNormalize policy xs) tie).map dualPen := by
+  rw [klineNormalize_dual, inv2_parsePens_dual r _ tie]
+
 #print axioms inv2_penPivots_dual
 #print axioms inv2_parsePens_dual
 #print axioms inv2_penOnlineState_dual
 #print axioms validPenDecompOld_dual
+#print axioms inv2_validPenDecomp_dual
+#print axioms klineNormalize_dual
+#print axioms inv2_parsePens_klineNormalize_dual
 
 end Fm2560

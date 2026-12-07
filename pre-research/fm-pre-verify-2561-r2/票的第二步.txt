@@ -1,0 +1,6 @@
+补两条字面命题（角色 `decl`，会改语句锁）：
+
+- `077:40` 的全称唯一性（笔分解唯一）与 `091:28` 的「任何当下」（任何历史都有方向），写进 `Chan/Audit/Literal/PenAndSegment.lean`，带逐字引文，引文按 `docs/agents/doctrine-rules.md` 四步核对。
+- 它们的否定用主干已有的见证数据：`W7c` 与 `F6`（两条不同的候选链各自通过合法边、饱和、不被压过三项检查）、`W8a`（首个分型之前 `penOnlineState` 为 `none`）。数据在分支 `wip/fm-pre-research-mirror` 提交 `a04d281f7fdb58560ea898604c252f7964b91477` 的 `pre-research/fm-pre-close-2321-audit/inventory/CloseoutKernelChecks.lean`。
+
+
