@@ -1,0 +1,9 @@
+A	formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+A	formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+A	formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean
+A	formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean
+A	formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean

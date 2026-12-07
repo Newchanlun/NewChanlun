@@ -1,0 +1,626 @@
+SecondPointCandidatesAgreement:45 firstPoint_implies_completedTurnNoDiv (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :
+    completedTurnNoDiv d side cut = true
+
+SecondPointCandidatesAgreement:76 firstPoint_implies_localTurnAnchor (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) (hcut : 3 ≤ cut) (h : firstPoint d judge side (cut - 2) = true) :
+    localTurnAnchor d side cut = true
+
+SecondPointCandidatesAgreement:105 firstPoint_implies_recent_some (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :
+    (d.recent 0 cut).isSome = true
+
+SecondPointCandidatesAgreement:152 c6_eq_main_of_firstPoint {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)
+    (hfp : firstPoint d judge side (cut - 2) = true) :
+    secondStrengthCore cfgC6 d judge consol subCtx? side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesAgreement:193 c5a_eq_main_of_firstPoint_and_retest {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)
+    (hfp : firstPoint d judge side (cut - 2) = true)
+    (hret : ∀ e1 firstPrice e2 secondPrice,
+      d.prices? (cut - 3) = some (e1, firstPrice) →
+      d.prices? (cut - 1) = some (e2, secondPrice) →
+      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :
+    secondStrengthCore cfgC5a d judge consol subCtx? side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesAgreement:231 c3_eq_main_of_firstPoint_and_retest {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)
+    (hfp : firstPoint d judge side (cut - 2) = true)
+    (hret : ∀ e1 firstPrice e2 secondPrice,
+      d.prices? (cut - 3) = some (e1, firstPrice) →
+      d.prices? (cut - 1) = some (e2, secondPrice) →
+      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :
+    secondStrengthCore cfgC3 d judge consol subCtx? side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesAgreement:272 c4a_eq_main_of_firstPoint_and_pullback {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)
+    (hfp : firstPoint d judge side (cut - 2) = true)
+    (hpull : morphPullbackAnchor d side cut = true)
+    (hnb : ∀ e1 firstPrice e2 secondPrice,
+      d.prices? (cut - 3) = some (e1, firstPrice) →
+      d.prices? (cut - 1) = some (e2, secondPrice) →
+      ahead side.flip secondPrice firstPrice = false) :
+    secondStrengthCore cfgC4a d judge consol subCtx? side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesAgreement:312 c2aPos_eq_main_of_firstPoint_and_subFirst {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (ctx : SubFirstCtx P) (side : Dir) (cut : Nat)
+    (hfp : firstPoint d judge side (cut - 2) = true)
+    (hsub : subFirstAnchor d ctx side cut = true) :
+    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesAgreement:349 secondStrengthCombined_eq_main_of_some (altCfg : SecondConfig) (d : Decomposition ℚ)
+    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat) (s : SecondStrength)
+    (hm : secondStrength? d judge side cut = some s) :
+    secondStrengthCombined altCfg d judge consol subCtx? dynCtx? side cut = some s
+
+SecondPointCandidatesAgreement:381 combinedOnFirst (cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)
+    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)
+    (side : Dir) (k : Nat) (fp : firstPoint d j side (k - 2) = true) :
+    secondStrengthCombined cfg d j c s x side k = secondStrength? d j side k
+
+SecondPointCandidatesAgreement:435 combinedPartition (cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)
+    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)
+    (side : Dir) (k : Nat) :
+    secondStrengthCombined cfg d j c s x side k =
+      (if firstPoint d j side (k - 2) then secondStrength? d j side k
+       else secondStrengthWith cfg d j c s x side k)
+
+SecondPointCandidatesAgreement:455 c4aRejectsBreak (d : Decomposition P)
+    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))
+    (side : Dir) (k : Nat) (a b : P × P)
+    (ha : d.prices? (k - 3) = some a) (hb : d.prices? (k - 1) = some b)
+    (crossed : ahead side.flip b.2 a.2 = true) :
+    secondStrengthCore cfgC4a d j c s side k = none
+
+SecondPointCandidatesAgreement:468 c5aFiltersC6 (d : Decomposition P)
+    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))
+    (side : Dir) (k : Nat) (a b : P × P)
+    (ha : d.prices? (k - 3) = some a) (hb : d.prices? (k - 1) = some b) :
+    secondStrengthCore cfgC5a d j c s side k =
+       (if (!ahead side.flip b.2 a.2 || c d side (k - 3) (k - 1))
+        then secondStrengthCore cfgC6 d j c s side k else none)
+
+SecondPointCandidatesAgreement:491 secondPointCore_requireTransition_phase (cfg : CoreSecondConfig)
+    (hph : cfg.phase = .requireTransition)
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)
+    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :
+    phaseAt d cut = some .transition
+
+SecondPointCandidatesAgreement:509 secondPointWith_requireTransition_phase (cfg : SecondConfig)
+    (hph : cfg.phase = .requireTransition)
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat)
+    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :
+    phaseAt d cut = some .transition
+
+SecondPointCandidatesAgreement:529 secondPointCore_requireTransition_disjoint_thirdPoint (cfg : CoreSecondConfig)
+    (hph : cfg.phase = .requireTransition)
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)
+    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :
+    thirdPoint d s' cut = false
+
+SecondPointCandidatesAgreement:542 secondPointCore_requireTransition_disjoint_oscillationPoint (cfg : CoreSecondConfig)
+    (hph : cfg.phase = .requireTransition)
+    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)
+    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)
+    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :
+    oscillationPoint d s' cut = false
+
+SecondPointCandidatesAgreement:555 secondPointWith_requireTransition_disjoint_third_and_osc (cfg : SecondConfig)
+    (hph : cfg.phase = .requireTransition)
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side s' : Dir) (cut : Nat)
+    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :
+    thirdPoint d s' cut = false ∧ oscillationPoint d s' cut = false
+
+SecondPointCandidatesAgreement:568 c2_depth0_none (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
+    (dynCtx? : Option DynamicsCtx) (side : Dir) (cut : Nat) (hd0 : d.depth = 0) :
+    secondStrengthCore cfgC2a d judge consol subCtx? side cut = none ∧
+    secondStrengthCore cfgC2aPos d judge consol subCtx? side cut = none ∧
+    secondStrengthWith cfgC2b d judge consol subCtx? dynCtx? side cut = none
+
+SecondPointCandidatesCausality:36 realConsolRetestJudge_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
+    (d : Decomposition ℚ) (side : Dir) (prevIdx testIdx : Nat) (h₁ h₂ : List ℚ)
+    (testSeg : Seg ℚ) (ht : d.steps[testIdx]? = some testSeg)
+    (hpre : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :
+    realConsolRetestJudge recipe mode h₁ d side prevIdx testIdx =
+    realConsolRetestJudge recipe mode h₂ d side prevIdx testIdx
+
+SecondPointCandidatesCausality:54 divJudge_prefix_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
+    (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (h₁ h₂ : List ℚ)
+    (cSeg : Seg ℚ) (hc : d.steps[j]? = some cSeg)
+    (hpre : h₁.take (cSeg.source.last + 1) = h₂.take (cSeg.source.last + 1)) :
+    divJudge recipe mode h₁ d z i j = divJudge recipe mode h₂ d z i j
+
+SecondPointCandidatesCausality:68 secondStrengthWith_core_causal (cfg : CoreSecondConfig)
+    (recipe cRecipe : ForceRecipe) (mode cMode : ForceCompareMode)
+    (d : Decomposition ℚ) (subCtx1 subCtx2 : Option (SubFirstCtx ℚ))
+    (dyn1 dyn2 : Option DynamicsCtx) (side : Dir) (cut : Nat)
+    (h₁ h₂ : List ℚ) (prevSeg testSeg : Seg ℚ)
+    (hprev : d.steps[cut - 3]? = some prevSeg)
+    (htest : d.steps[cut - 1]? = some testSeg)
+    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))
+    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1))
+    (hsubEq : cfg.anchor = .subLevelFirst →
+      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₁) subCtx1 side cut =
+      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₂) subCtx2 side cut) :
+    secondStrengthWith cfg.toFull d (divJudge recipe mode h₁)
+      (realConsolRetestJudge cRecipe cMode h₁) subCtx1 dyn1 side cut =
+    secondStrengthWith cfg.toFull d (divJudge recipe mode h₂)
+      (realConsolRetestJudge cRecipe cMode h₂) subCtx2 dyn2 side cut
+
+SecondPointCandidatesCausality:132 c2b_prefix_causal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (small subSince bigSince : Nat) (subSpec bigSpec : ForceSpec) (mode : ForceCompareMode)
+    (cRecipe : ForceRecipe) (cMode : ForceCompareMode)
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
+    (side : Dir) (cut : Nat) (h₁ h₂ tail₁ tail₂ : List ℚ)
+    (prevSeg testSeg : Seg ℚ)
+    (hprev : d.steps[cut - 3]? = some prevSeg)
+    (htest : d.steps[cut - 1]? = some testSeg)
+    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))
+    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :
+    let ctx1 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₁, tail₁, subSpec, bigSpec, mode⟩
+    let ctx2 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₂, tail₂, subSpec, bigSpec, mode⟩
+    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₁) subCtx? (some ctx1) side cut =
+    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₂) subCtx? (some ctx2) side cut
+
+SecondPointCandidatesCausality:182 smallDivTriggersBigTurn_false_of_oldTrend_none (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (small big since turn : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side turn = none) :
+    SmallDivTriggersBigTurn rule analyse small big since turn hTurn tailFromTurn side spec mode = false
+
+SecondPointCandidatesCausality:198 turnWithoutSameLevelDiv_false_of_oldTrend_none (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (big since : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side (hTurn.length - 1) = none) :
+    TurnWithoutSameLevelDiv rule analyse big since hTurn tailFromTurn side spec mode = false
+
+SecondPointCandidatesCausality:218 c1a_empty_tail_at_turn_none (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
+    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)
+    (hprev : d.steps[cut - 3]? = some prevSeg)
+    (hempty : ctx.h.drop (prevSeg.source.last + 1) ++ ctx.tail = []) :
+    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none
+
+SecondPointCandidatesCausality:236 c1a_c1b_no_post_turn_block_none (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
+    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)
+    (hprev : d.steps[cut - 3]? = some prevSeg)
+    (hobs : prevSeg.source.last < ctx.h.length)
+    (hnoOld : ∀ g, ctx.analyse d.depth (ctx.h ++ ctx.tail) = some g →
+      oldTrend? g.stage side.flip prevSeg.source.last = none) :
+    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none ∧
+    secondStrengthWith cfgC1b d judge consol subCtx? (some ctx) side cut = none
+
+SecondPointCandidatesDefs:400 secondStrengthWith_core_eq (c : CoreSecondConfig) (d : Decomposition ℚ)
+    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat) :
+    secondStrengthWith c.toFull d judge consol subCtx? dynCtx? side cut =
+    secondStrengthCore c d judge consol subCtx? side cut
+
+SecondPointCandidatesDefs:416 c0_eq_main {P : Type} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)
+    (consol : RetestConsolJudge P) (subCtx? : Option (SubFirstCtx P))
+    (side : Dir) (cut : Nat) :
+    secondStrengthCore cfgC0 d judge consol subCtx? side cut =
+    secondStrength? d judge side cut
+
+SecondPointCandidatesDefs:457 main_none_of_not_firstPoint {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (h : firstPoint d judge side (cut - 2) = false) :
+    secondStrength? d judge side cut = none
+
+SecondPointCandidatesDefs:466 allWith_needPrior (cfg : SecondConfig) (d : Decomposition ℚ)
+    (j : StrengthJudge ℚ) (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ))
+    (x : Option DynamicsCtx) (side : Dir) (k : Nat) (hk : k < 3) :
+    secondStrengthWith cfg d j c s x side k = none
+
+SecondPointCandidatesMirror:205 firstPoint_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (side : Dir) (cut : Nat) :
+    firstPoint d' jD side.flip cut = firstPoint d jP side cut
+
+SecondPointCandidatesMirror:214 completedTurnNoDiv_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
+    completedTurnNoDiv d' side.flip cut = completedTurnNoDiv d side cut
+
+SecondPointCandidatesMirror:306 subFirstAnchor_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') {ctx : SubFirstCtx P} {ctx' : SubFirstCtx (OrderDual P)}
+    (hSub : IsDualDecomp ctx.dSub ctx'.dSub) (hCut : ctx'.subCut = ctx.subCut)
+    (hj : ∀ z i k, ctx'.subJudge ctx'.dSub z.dual i k = ctx.subJudge ctx.dSub z i k)
+    (side : Dir) (cut : Nat) :
+    subFirstAnchor d' ctx' side.flip cut = subFirstAnchor d ctx side cut
+
+SecondPointCandidatesMirror:329 morphPullbackAnchor_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
+    morphPullbackAnchor d' side.flip cut = morphPullbackAnchor d side cut
+
+SecondPointCandidatesMirror:352 localTurnAnchor_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
+    localTurnAnchor d' side.flip cut = localTurnAnchor d side cut
+
+SecondPointCandidatesMirror:367 secondStrengthCore_mirror (cfg : CoreSecondConfig)
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+    {cP : RetestConsolJudge P} {cD : RetestConsolJudge (OrderDual P)}
+    (hc : ∀ s i k, cD d' s.flip i k = cP d s i k)
+    {subP : Option (SubFirstCtx P)} {subD : Option (SubFirstCtx (OrderDual P))}
+    (hsub : match subP, subD with
+      | none, none => True
+      | some a, some b => IsDualDecomp a.dSub b.dSub ∧ b.subCut = a.subCut ∧
+          (∀ z i k, b.subJudge b.dSub z.dual i k = a.subJudge a.dSub z i k)
+      | _, _ => False)
+    (side : Dir) (cut : Nat) :
+    secondStrengthCore cfg d' jD cD subD side.flip cut =
+    secondStrengthCore cfg d jP cP subP side cut
+
+SecondPointCandidatesMirror:462 secondStrength_main_mirror {P : Type} [LinearOrder P]
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+    (side : Dir) (cut : Nat) :
+    secondStrength? d' jD side.flip cut = secondStrength? d jP side cut
+
+SecondPointCandidatesMirror:478 secondStrengthWith_mirror_of_anchor {cfg : SecondConfig}
+    {d d' : Decomposition ℚ} {jP jD : StrengthJudge ℚ}
+    {cP cD : RetestConsolJudge ℚ}
+    {subP subD : Option (SubFirstCtx ℚ)} {dynP dynD : Option DynamicsCtx}
+    {side : Dir} {cut : Nat}
+    (hdirAt : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => s.dir) =
+      (d.steps[i]?.map (fun s : Seg ℚ => s.dir)).map Dir.flip)
+    (hphase : phaseAt d' cut = phaseAt d cut)
+    (hanchor : evalFullAnchor cfg.anchor d' jD subD dynD side.flip cut =
+      evalFullAnchor cfg.anchor d jP subP dynP side cut)
+    (hprices : ∀ i, d'.prices? i = (d.prices? i).map (fun p => (-p.1, -p.2)))
+    (hrecent : (d'.recent 0 (cut - 2)).map (fun z : Center ℚ => (z.core.lo, z.core.hi)) =
+      (d.recent 0 (cut - 2)).map (fun z : Center ℚ => (-z.core.hi, -z.core.lo)))
+    (hrange : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => (s.range.lo, s.range.hi)) =
+      (d.steps[i]?.map (fun s : Seg ℚ => (-s.range.hi, -s.range.lo))))
+    (hconsol : ∀ s i k, cD d' s.flip i k = cP d s i k) :
+    secondStrengthWith cfg d' jD cD subD dynD side.flip cut =
+    secondStrengthWith cfg d jP cP subP dynP side cut
+
+SecondPointCandidatesRules:124 completedTurnNoDiv_implies_firstPointWith_true {P : Type u} [LinearOrder P]
+    (d : Decomposition P) (side : Dir) (cut : Nat)
+    (h : completedTurnNoDiv d side cut = true) :
+    firstPointWith readClose (fun _ _ => some side.flip) d (fun _ _ _ _ => true) side cut = true
+
+SecondPointCandidatesRules:428 noCap_no_trend {P : Type} [LinearOrder P] (d : Decomposition P)
+    (hrule : d.rule = noCapRule) :
+    ∀ b ∈ d.ledger.completed,
+      classifyTrend b ≠ some .uptrend ∧ classifyTrend b ≠ some .downtrend
+
+SecondPointCandidatesRules:660 sameLevel0_d1_c0_c3_c1_none (sub : BlockRule.{0})
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelRule 0 sub) (hd : d.depth = 1)
+    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelRule 0 sub) :
+    secondStrength? d judge side cut = none ∧
+    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧
+    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧
+    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none
+
+SecondPointCandidatesRules:693 sameLevelSearchLead0_d1_c0_c3_c1_none (sub : BlockRule.{0})
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelSearchLeadRule 0 sub) (hd : d.depth = 1)
+    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 0 sub) :
+    secondStrength? d judge side cut = none ∧
+    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧
+    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧
+    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none
+
+SecondPointCandidatesRules:727 sameLevelSearchLead1_d1_c0_c3_c1_none (sub : BlockRule.{0})
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1)
+    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 1 sub) :
+    secondStrength? d judge side cut = none ∧
+    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧
+    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧
+    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none
+
+SecondPointCandidatesRules:753 noCap_c0_c3_c1_none (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)
+    (side : Dir) (cut : Nat)
+    (hrule : d.rule = noCapRule)
+    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = noCapRule) :
+    secondStrength? d judge side cut = none ∧
+    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧
+    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧
+    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none
+
+SecondPointCandidatesRules:782 sameRule_c2a_none_on_three_rules (sub : BlockRule.{0})
+    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)
+    (ctx : SubFirstCtx ℚ) (side : Dir) (cut : Nat)
+    (hcases : (d.rule = sameLevelRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelRule 0 sub) ∨
+              (d.rule = sameLevelSearchLeadRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelSearchLeadRule 0 sub) ∨
+              (d.rule = noCapRule ∧ ctx.dSub.rule = noCapRule)) :
+    secondStrengthCore cfgC2a d judge consol (some ctx) side cut = none ∧
+    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut = none
+
+SecondPointCandidatesRules:826 cannotExtract {r : BlockRule.{0}} {base : AltSeq ℚ}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition ℚ)
+    (bad : seamBad d = true) :
+    Decomposition.ofTowerStage? t (n + 1) cert ≠ some d
+
+Fm2597AuditCandidatesWitnesses:95 startTwo :
+    fromLeave 0 gTwo .down 2 = true ∧ fromLeave 1 gTwo .down 2 = false ∧
+    secondStrengthCore cfgC5a gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none ∧
+    secondStrengthCore cfgC6 gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none
+
+Fm2597AuditCandidatesWitnesses:136 independentAnchors :
+    fromEvent .thirdSame 1 dT6OldWithExt afterThird .up 12 = true ∧
+    fromEvent .oscill 1 dT6OldWithExt afterThird .up 12 = false ∧
+    fromEvent .thirdOpposite 1 dT6OldWithExt afterThirdRev .down 12 = true ∧
+    fromEvent .oscill 1 dT4 afterOsc .up 8 = true ∧
+    fromEvent .thirdSame 1 dT4 afterOsc .up 8 = false
+
+Fm2597AuditCandidatesWitnesses:151 gapAnchorChoice :
+    fromLeave 0 gapD .down 3 = false ∧
+    secondStrengthCore cfgC5a gapD alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate
+
+Fm2597AuditCandidatesWitnesses:163 originIsNotEnough :
+    thirdPoint (justOrigin dT6New 0 (by decide)) .up 10 = false ∧
+    thirdPoint dT6OldWithExt .up 10 = true ∧
+    dT6New.steps = dT6OldWithExt.steps
+
+Fm2597AuditCandidatesWitnesses:175 hdynMatters :
+    foreignRule = some .intermediate ∧
+    secondStrengthWith cfgC1b dSL1Big alwaysFalseJudge alwaysFalseConsol none
+      (some dynCtxT1aExt) .up 10 = some .intermediate
+
+Fm2597AuditCandidatesWitnesses:183 localNotAtOrigin :
+    let d := justOrigin dT7 0 (by decide)
+    d.origin ≠ 3 - 2 ∧
+    secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate
+
+Fm2597AuditCandidatesWitnesses:192 firstTrueWeak :
+    let j : StrengthJudge ℚ := fun _ _ _ _ => true
+    firstPoint dT5 j .up 8 = true ∧ secondStrength? dT5 j .up 10 = some .weak ∧
+    secondStrengthCore cfgC5a dT5 j (realConsolRetestJudge recipe2597 .strict hT5) none .up 10 = none ∧
+    secondStrengthCore cfgC4a dT5 j alwaysFalseConsol none .up 10 = none
+
+Fm2597AuditCandidatesWitnesses:202 badSeams :
+    [dT1a, dT1b, dT2, dT3, dT4, dT5, dT6New, dT6OldWithExt, dSL1Big,
+     mkRuleReachD1 noCapRule].all seamBad = true
+
+Fm2597AuditCandidatesWitnesses:224 allRows :
+    let I : Option SecondStrength := some .intermediate
+    let W : Option SecondStrength := some .weak
+    let S : Option SecondStrength := some .strongest
+    let N : Option SecondStrength := none
+    bigRow dT1a hT1a subCtxT1a dynCtxT1aNow = [N, N, N, I, I, I, I, I, I, I, I, I] ∧
+    bigRow dT1a hT1a subCtxT1a dynCtxT1aExt = [N, I, I, I, I, I, I, I, I, I, I, I] ∧
+    bigRow dT1b hT1b subCtxT1b dynCtxT1b = [N, N, N, I, I, I, I, N, N, I, I, I] ∧
+    bigRow dT2 hT2 subCtxT2 dynCtxT2 = [N, N, N, W, W, W, W, N, N, W, W, W] ∧
+    row dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = [N, N, N, N, N, N, N, I, I, I, I, I] ∧
+    row dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = [N, N, N, N, N, N, N, N, I, N, I, N] ∧
+    bigRow dT5 hT5 subCtxT5 dynCtxT5 = [N, N, N, N, W, N, N, N, N, N, N, W] ∧
+    bigRow dT6New hT6 subCtxT6 dynCtxT6 = [N, N, N, S, S, S, S, S, S, S, S, S] ∧
+    bigRow dT6OldWithExt hT6 subCtxT6 dynCtxT6 = [N, N, N, N, N, N, N, N, S, N, S, N] ∧
+    row dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = [N, N, N, N, N, N, N, N, N, I, I, I]
+
+Fm2597AuditCandidatesWitnesses:258 smallerAtEnd :
+    let d := blank [sb5, mkSegQ .down 4 7 7 4 13 15 (by decide) (by decide) (by decide) (by decide)] 1 0 (by decide)
+    firstAtEnd 1 d structuralSub .up 2 = true ∧
+    firstAtEnd 1 dT1a structuralSub .up 10 = false ∧
+    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = some .intermediate
+
+Fm2597AuditCandidatesWitnesses:268 contextsAreIndependent :
+    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = some .intermediate ∧
+    secondStrengthWith cfgC2b dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) none .up 10 = none
+
+Fm2597AuditCandidatesWitnesses:276 noneEvenAfterFirst :
+    let d := mkBigDecomp10 b8T2 b8T2 8 (by decide)
+    let j : StrengthJudge ℚ := fun _ _ _ _ => true
+    firstPoint d j .up 8 = true ∧ secondStrength? d j .up 10 = none
+
+Fm2597AuditCandidatesWitnesses:285 t1aPriceAndT4Phases :
+    dT1a.prices? 9 = some (14, 8) ∧ bgZ2.core.lo = 13 ∧ bgZ2.core.hi = 14 ∧
+    phaseAt dT4 2 = some .transition ∧ phaseAt dT4 3 = some .oscillation ∧
+    phaseAt dT4 6 = some .oscillation
+
+Fm2597AuditCandidatesWitnesses:302 nonemptyMirror :
+    secondStrengthWith cfgC5a.toFull t7Dual alwaysFalseJudge alwaysFalseConsol none none Dir.down.flip 3 =
+      secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 ∧
+    secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = some .intermediate
+
+Fm2597AuditPhaseAndCompatWitnesses:70 extractedPhase :
+    ValidDecomp phaseTower = true ∧
+    (Decomposition.ofTowerStage? phaseTower 0 phaseCertify).any (fun d =>
+      phaseAt d 2 == some .transition && phaseAt d 3 == some .oscillation &&
+      oscillationPoint d .up 6 &&
+      secondStrengthCore cfgC4b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate &&
+      secondStrengthCore cfgC5b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate) = true
+
+Fm2597AuditPhaseAndCompatWitnesses:91 existingInputs :
+    oldTests cfgC6 = oldTests cfgC0 ∧ oldTests cfgC5a = oldTests cfgC0 ∧
+    (oldTests cfgC0).map Option.isSome = [true, true, true] ∧
+    (oldTests cfgC0)[2]? = some (some .intermediate)
+
+Fm2597CasesAndReachWitnesses:95 eval_T3_072_pure_morphology :
+    secondStrength? dT3 alwaysFalseJudge .down 6 = none ∧
+    secondStrengthWith cfgC1a dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧
+    secondStrengthWith cfgC1b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧
+    secondStrengthCore cfgC2a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧
+    secondStrengthCore cfgC2aPos dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧
+    secondStrengthWith cfgC2b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧
+    secondStrengthCore cfgC3 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧
+    secondStrengthCore cfgC4a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧
+    secondStrengthCore cfgC4b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧
+    secondStrengthCore cfgC5a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧
+    secondStrengthCore cfgC5b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧
+    secondStrengthCore cfgC6 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate
+
+Fm2597CasesAndReachWitnesses:160 eval_T4_101_oscillation_eliminates_noPhase :
+    phaseAt dT4 6 = some .oscillation ∧
+    oscillationPoint dT4 .up 6 = true ∧
+    secondStrengthCore cfgC4b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧
+    secondStrengthCore cfgC5b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧
+    secondStrength? dT4 alwaysFalseJudge .up 6 = none ∧
+    secondStrengthCore cfgC2a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧
+    secondStrengthCore cfgC2aPos dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧
+    secondStrengthWith cfgC2b dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = none ∧
+    secondStrengthCore cfgC3 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧
+    secondStrengthCore cfgC4a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧
+    secondStrengthCore cfgC5a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧
+    secondStrengthCore cfgC6 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none
+
+Fm2597CasesAndReachWitnesses:214 eval_T7_054_depth0_no_prior_center :
+    secondStrength? dT7 alwaysFalseJudge .down 3 = none ∧
+    secondStrengthCore cfgC2a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+    secondStrengthCore cfgC2aPos dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+    secondStrengthWith cfgC2b dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = none ∧
+    secondStrengthCore cfgC3 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+    secondStrengthCore cfgC4a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+    secondStrengthCore cfgC5a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate ∧
+    secondStrengthCore cfgC6 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate
+
+Fm2597CasesAndReachWitnesses:253 wit_shortest_3seg_c5a_vs_c6 :
+    secondStrengthCore cfgC5a dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+    secondStrengthCore cfgC6 dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .weak
+
+Fm2597CasesAndReachWitnesses:380 wit_reach_four_rules_c2b_c4a_c5a_c6 :
+    let rules : List BlockRule.{0} :=
+      [sameLevelRule 0 (carryNineRule CarryNineParams.default),
+       sameLevelSearchLeadRule 0 (carryNineRule CarryNineParams.default),
+       sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default),
+       noCapRule]
+    rules.all (fun r =>
+      let d := mkRuleReachD1 r
+      let dyn := some (mkRuleDynCtx r)
+      secondStrength? d alwaysFalseJudge .down 6 == none &&
+      secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 == some .intermediate &&
+      secondStrengthCore cfgC4a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&
+      secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&
+      secondStrengthCore cfgC6 d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate) = true
+
+Fm2597CasesAndReachWitnesses:467 wit_reach_sameLevelSearchLead1_c2a_sameRule :
+    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩
+    secondStrength? dSL1Big alwaysFalseJudge .up 10 = none ∧
+    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC2aPos dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate
+
+Fm2597CasesAndReachWitnesses:485 wit_div_c2b_vs_c2a_single_center_sub :
+    let d := mkRuleReachD1 ruleS
+    let dyn := some (mkRuleDynCtx ruleS)
+    secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 = some .intermediate ∧
+    secondStrengthCore cfgC2a d alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧
+    secondStrengthCore cfgC2aPos d alwaysFalseJudge alwaysFalseConsol none .down 6 = none
+
+Fm2597CasesAndReachWitnesses:496 wit_div_c3_vs_c2a_c5a :
+    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩
+    secondStrengthCore cfgC3 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = none ∧
+    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC5a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC6 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate
+
+Fm2597CasesAndReachWitnesses:508 wit_div_c3_vs_c2_no_sub :
+    let j := divJudge recipe2597 .strict hT1a
+    let c := realConsolRetestJudge recipe2597 .strict hT1a
+    secondStrengthCore cfgC3 dT1a j c none .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC2a dT1a j c none .up 10 = none ∧
+    secondStrengthWith cfgC2b dT1a j c none none .up 10 = none
+
+Fm2597CasesAndReachWitnesses:519 wit_combined_c0_plus_c5a :
+    let j := divJudge recipe2597 .strict hT1a
+    let c := realConsolRetestJudge recipe2597 .strict hT1a
+    secondStrength? dT1a j .up 10 = none ∧
+    secondStrengthCombined cfgC5a.toFull dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate
+
+Fm2597SmallToBigWitnesses:485 eval_T1a_053_smallToBig_and_c1_flip :
+    let j := divJudge recipe2597 .strict hT1a
+    let c := realConsolRetestJudge recipe2597 .strict hT1a
+    firstPoint dT1a j .up 8 = false ∧
+    secondStrength? dT1a j .up 10 = none ∧
+    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧
+    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧
+    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧
+    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC2a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC2aPos dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthWith cfgC2b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC3 dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC4a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC4b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC5a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC5b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC6 dT1a j c (some subCtxT1a) .up 10 = some .intermediate
+
+Fm2597SmallToBigWitnesses:520 eval_T1b_below_center :
+    let j := divJudge recipe2597 .strict hT1b
+    let c := realConsolRetestJudge recipe2597 .strict hT1b
+    secondStrength? dT1b j .up 10 = none ∧
+    secondStrengthCore cfgC4a dT1b j c (some subCtxT1b) .up 10 = none ∧
+    secondStrengthCore cfgC4b dT1b j c (some subCtxT1b) .up 10 = none ∧
+    secondStrengthCore cfgC2a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC2aPos dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthWith cfgC2b dT1b j c (some subCtxT1b) (some dynCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC3 dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC5a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC5b dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧
+    secondStrengthCore cfgC6 dT1b j c (some subCtxT1b) .up 10 = some .intermediate
+
+Fm2597SmallToBigWitnesses:551 eval_T2_break_with_consolDiv :
+    let j := divJudge recipe2597 .strict hT2
+    let c := realConsolRetestJudge recipe2597 .strict hT2
+    c dT2 .up 7 9 = true ∧
+    secondStrength? dT2 j .up 10 = none ∧
+    secondStrengthCore cfgC4a dT2 j c (some subCtxT2) .up 10 = none ∧
+    secondStrengthCore cfgC4b dT2 j c (some subCtxT2) .up 10 = none ∧
+    secondStrengthCore cfgC2a dT2 j c (some subCtxT2) .up 10 = some .weak ∧
+    secondStrengthCore cfgC2aPos dT2 j c (some subCtxT2) .up 10 = some .weak ∧
+    secondStrengthWith cfgC2b dT2 j c (some subCtxT2) (some dynCtxT2) .up 10 = some .weak ∧
+    secondStrengthCore cfgC3 dT2 j c (some subCtxT2) .up 10 = some .weak ∧
+    secondStrengthCore cfgC5a dT2 j c (some subCtxT2) .up 10 = some .weak ∧
+    secondStrengthCore cfgC5b dT2 j c (some subCtxT2) .up 10 = some .weak ∧
+    secondStrengthCore cfgC6 dT2 j c (some subCtxT2) .up 10 = some .weak
+
+Fm2597SmallToBigWitnesses:581 eval_T5_break_without_consolDiv_split :
+    let j := divJudge recipe2597 .strict hT5
+    let c := realConsolRetestJudge recipe2597 .strict hT5
+    c dT5 .up 7 9 = false ∧
+    secondStrengthCore cfgC2a dT5 j c (some subCtxT5) .up 10 = none ∧
+    secondStrengthWith cfgC2b dT5 j c (some subCtxT5) (some dynCtxT5) .up 10 = none ∧
+    secondStrengthCore cfgC3 dT5 j c (some subCtxT5) .up 10 = none ∧
+    secondStrengthCore cfgC5a dT5 j c (some subCtxT5) .up 10 = none ∧
+    secondStrengthCore cfgC2aPos dT5 j c (some subCtxT5) .up 10 = some .weak ∧
+    secondStrengthCore cfgC6 dT5 j c (some subCtxT5) .up 10 = some .weak
+
+Fm2597SmallToBigWitnesses:645 eval_T6_strongest_and_third_relation :
+    let j := divJudge recipe2597 .strict hT6
+    let c := realConsolRetestJudge recipe2597 .strict hT6
+    secondStrengthCore cfgC2a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧
+    secondStrengthWith cfgC2b dT6New j c (some subCtxT6) (some dynCtxT6) .up 10 = some .strongest ∧
+    secondStrengthCore cfgC3 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧
+    secondStrengthCore cfgC4a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧
+    secondStrengthCore cfgC5a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧
+    secondStrengthCore cfgC6 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧
+    thirdPoint dT6New .up 10 = false ∧
+    thirdPoint dT6OldWithExt .up 10 = true ∧
+    secondStrengthCore cfgC4b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest ∧
+    secondStrengthCore cfgC5b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest

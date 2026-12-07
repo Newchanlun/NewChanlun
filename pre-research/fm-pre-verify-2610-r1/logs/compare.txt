@@ -1,0 +1,795 @@
+
+ fromLeave def False
+--- 
++++ 
+@@ -37,4 +37,8 @@
+ match
+-d.steps[cut-2]?,
+-d.steps[cut-1]?
++d.steps[cut
++-
++2]?,
++d.steps[cut
++-
++1]?
+ with
+
+ gTwo def False
+--- 
++++ 
+@@ -1,4 +1,8 @@
++:
++Decomposition
++ℚ
+ :=
+ blank
+-[gReb,gTest]
++[gReb,
++gTest]
+ 0
+
+ Event inductive False
+--- 
++++ 
+@@ -7 +7,3 @@
+ oscill
++deriving
++DecidableEq
+
+ nextUp def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ nextDown def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ nextSellA def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ nextSellB def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ afterThird def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Decomposition
++ℚ
+ :=
+@@ -4,3 +7,4 @@
+ ++
+-[nextUp,nextDown])
++[nextUp,
++nextDown])
+ 1
+
+ afterThirdRev def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Decomposition
++ℚ
+ :=
+@@ -4,3 +7,4 @@
+ ++
+-[nextSellA,nextSellB])
++[nextSellA,
++nextSellB])
+ 1
+
+ afterOsc def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Decomposition
++ℚ
+ :=
+
+ gapReb def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ gapD def False
+--- 
++++ 
+@@ -1,4 +1,9 @@
++:
++Decomposition
++ℚ
+ :=
+ blank
+-[gPrev,gapReb,gTest]
++[gPrev,
++gapReb,
++gTest]
+ 0
+
+ justOrigin def False
+--- 
++++ 
+@@ -16,3 +16,4 @@
+ :=
+-{d
++{
++d
+ with
+@@ -20,3 +21,4 @@
+ :=
+-{d.ledger
++{
++d.ledger
+ with
+@@ -27,2 +29,4 @@
+ :=
+-h}}
++h
++}
++}
+
+ foreignRule def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Option
++SecondStrength
+ :=
+
+ localNotAtOrigin theorem True
+--- 
++++ 
+@@ -11,3 +11,5 @@
+ ≠
+-3-2
++3
++-
++2
+ ∧
+
+ badSeams theorem True
+--- 
++++ 
+@@ -1,3 +1,11 @@
+ :
+-[dT1a,dT1b,dT2,dT3,dT4,dT5,dT6New,dT6OldWithExt,dSL1Big,
++[dT1a,
++dT1b,
++dT2,
++dT3,
++dT4,
++dT5,
++dT6New,
++dT6OldWithExt,
++dSL1Big,
+ mkRuleReachD1
+
+ cannotExtract theorem True
+--- 
++++ 
+@@ -30,3 +30,5 @@
+ t
+-(n+1)
++(n
+++
++1)
+ cert
+
+ row def False
+--- 
++++ 
+@@ -27,5 +27,19 @@
+ Nat)
++:
++List
++(Option
++SecondStrength)
+ :=
+-[cfgC0.toFull,cfgC1a,cfgC1b,cfgC2a.toFull,cfgC2aPos.toFull,cfgC2b,cfgC3.toFull,
+-cfgC4a.toFull,cfgC4b.toFull,cfgC5a.toFull,cfgC5b.toFull,cfgC6.toFull].map
++[cfgC0.toFull,
++cfgC1a,
++cfgC1b,
++cfgC2a.toFull,
++cfgC2aPos.toFull,
++cfgC2b,
++cfgC3.toFull,
++cfgC4a.toFull,
++cfgC4b.toFull,
++cfgC5a.toFull,
++cfgC5b.toFull,
++cfgC6.toFull].map
+ (fun
+
+ bigRow def False
+--- 
++++ 
+@@ -15,2 +15,6 @@
+ DynamicsCtx)
++:
++List
++(Option
++SecondStrength)
+ :=
+源独有 I
+源独有 W
+源独有 S
+源独有 N
+
+ allRows theorem True
+--- 
++++ 
+@@ -1,2 +1,33 @@
+ :
++let
++I
++:
++Option
++SecondStrength
++:=
++some
++.intermediate
++let
++W
++:
++Option
++SecondStrength
++:=
++some
++.weak
++let
++S
++:
++Option
++SecondStrength
++:=
++some
++.strongest
++let
++N
++:
++Option
++SecondStrength
++:=
++none
+ bigRow
+@@ -7,3 +38,14 @@
+ =
+-[N,N,N,I,I,I,I,I,I,I,I,I]
++[N,
++N,
++N,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I]
+ ∧
+@@ -15,3 +57,14 @@
+ =
+-[N,I,I,I,I,I,I,I,I,I,I,I]
++[N,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I,
++I]
+ ∧
+@@ -23,3 +76,14 @@
+ =
+-[N,N,N,I,I,I,I,N,N,I,I,I]
++[N,
++N,
++N,
++I,
++I,
++I,
++I,
++N,
++N,
++I,
++I,
++I]
+ ∧
+@@ -31,3 +95,14 @@
+ =
+-[N,N,N,W,W,W,W,N,N,W,W,W]
++[N,
++N,
++N,
++W,
++W,
++W,
++W,
++N,
++N,
++W,
++W,
++W]
+ ∧
+@@ -43,3 +118,14 @@
+ =
+-[N,N,N,N,N,N,N,I,I,I,I,I]
++[N,
++N,
++N,
++N,
++N,
++N,
++N,
++I,
++I,
++I,
++I,
++I]
+ ∧
+@@ -54,3 +140,14 @@
+ =
+-[N,N,N,N,N,N,N,N,I,N,I,N]
++[N,
++N,
++N,
++N,
++N,
++N,
++N,
++N,
++I,
++N,
++I,
++N]
+ ∧
+@@ -62,3 +159,14 @@
+ =
+-[N,N,N,N,W,N,N,N,N,N,N,W]
++[N,
++N,
++N,
++N,
++W,
++N,
++N,
++N,
++N,
++N,
++N,
++W]
+ ∧
+@@ -70,3 +178,14 @@
+ =
+-[N,N,N,S,S,S,S,S,S,S,S,S]
++[N,
++N,
++N,
++S,
++S,
++S,
++S,
++S,
++S,
++S,
++S,
++S]
+ ∧
+@@ -78,3 +197,14 @@
+ =
+-[N,N,N,N,N,N,N,N,S,N,S,N]
++[N,
++N,
++N,
++N,
++N,
++N,
++N,
++N,
++S,
++N,
++S,
++N]
+ ∧
+@@ -89,2 +219,13 @@
+ =
+-[N,N,N,N,N,N,N,N,N,I,I,I]
++[N,
++N,
++N,
++N,
++N,
++N,
++N,
++N,
++N,
++I,
++I,
++I]
+
+ firstAtEnd def False
+--- 
++++ 
+@@ -56,5 +56,11 @@
+ match
+-d.steps[k-2]?,
+-d.steps[k-1]?,
+-s.dSub.steps[s.subCut-1]?
++d.steps[k
++-
++2]?,
++d.steps[k
++-
++1]?,
++s.dSub.steps[s.subCut
++-
++1]?
+ with
+@@ -62,4 +68,6 @@
+ some
+-a,some
+-b,some
++a,
++some
++b,
++some
+ t
+@@ -83,3 +91,5 @@
+ |
+-_,_,_
++_,
++_,
++_
+ =>
+
+ structuralSub def False
+--- 
++++ 
+@@ -4,3 +4,4 @@
+ :=
+-{subCtxT1a
++{
++subCtxT1a
+ with
+@@ -14,2 +15,3 @@
+ =>
+-true}
++true
++}
+
+ smallerAtEnd theorem True
+--- 
++++ 
+@@ -54,2 +54,3 @@
+ =
+-I
++some
++.intermediate
+
+ contextsAreIndependent theorem True
+--- 
++++ 
+@@ -11,3 +11,4 @@
+ =
+-I
++some
++.intermediate
+ ∧
+
+ t1aPriceAndT4Phases theorem True
+--- 
++++ 
+@@ -5,3 +5,4 @@
+ some
+-(14,8)
++(14,
++8)
+ ∧
+
+ p0 def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ p1 def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ p2 def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ p3 def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Seg
++ℚ
+ :=
+
+ phaseBase def False
+--- 
++++ 
+@@ -4,3 +4,9 @@
+ :=
+-⟨[p0,p1,p2,p3,o4,o5],by
++⟨[p0,
++p1,
++p2,
++p3,
++o4,
++o5],
++by
+ decide⟩
+源独有 z
+源独有 ledger
+源独有 certify
+源独有 t
+
+ extractedPhase theorem True
+--- 
++++ 
+@@ -2,3 +2,3 @@
+ ValidDecomp
+-t
++phaseTower
+ =
+@@ -7,5 +7,5 @@
+ (Decomposition.ofTowerStage?
+-t
++phaseTower
+ 0
+-certify).any
++phaseCertify).any
+ (fun
+
+ c4aRejectsBreak theorem True
+--- 
++++ 
+@@ -1,7 +1 @@
+-{P
+-:
+-Type
+-u}
+-[LinearOrder
+-P]
+ (d
+@@ -38,3 +32,5 @@
+ d.prices?
+-(k-3)
++(k
++-
++3)
+ =
+@@ -45,3 +41,5 @@
+ d.prices?
+-(k-1)
++(k
++-
++1)
+ =
+
+ c5aFiltersC6 theorem True
+--- 
++++ 
+@@ -1,7 +1 @@
+-{P
+-:
+-Type
+-u}
+-[LinearOrder
+-P]
+ (d
+@@ -38,3 +32,5 @@
+ d.prices?
+-(k-3)
++(k
++-
++3)
+ =
+@@ -45,3 +41,5 @@
+ d.prices?
+-(k-1)
++(k
++-
++1)
+ =
+@@ -68,4 +66,8 @@
+ side
+-(k-3)
+-(k-1))
++(k
++-
++3)
++(k
++-
++1))
+ then
+
+ t7Dual def False
+--- 
++++ 
+@@ -1 +1,4 @@
++:
++Decomposition
++ℚ
+ :=
+
+ oldTests def False
+--- 
++++ 
+@@ -3,2 +3,6 @@
+ CoreSecondConfig)
++:
++List
++(Option
++SecondStrength)
+ :=
+
+ existingInputs theorem True
+--- 
++++ 
+@@ -17,3 +17,5 @@
+ =
+-[true,true,true]
++[true,
++true,
++true]
+ ∧
+
+ stageAfterTwo theorem False
+--- 
++++ 
+@@ -19,3 +19,5 @@
+ :
+-k-2
++k
++-
++2
+ =
+
+ combinedOnFirst theorem True
+--- 
++++ 
+@@ -36,3 +36,5 @@
+ side
+-(k-2)
++(k
++-
++2)
+ =
+
+ combinedPartition theorem True
+--- 
++++ 
+@@ -46,3 +46,5 @@
+ side
+-(k-2)
++(k
++-
++2)
+ then
+源独有 rsSteps_observed
+源独有 rsSteps_chronological
+
+ mkSubConsolFrame def False
+--- 
++++ 
+@@ -21,6 +21,59 @@
+ :=
+-rsSteps_observed
++by
++intro
++i
++change
++Fin
++4
++at
++i
++change
++let
++s
++:=
++rsSteps[i.val]
++s.source.last
++<
++hRuleTurn.length
++∧
++bounds?
++hRuleTurn
++s.source
++=
++some
++(s.range.lo,
++s.range.hi)
++∧
++hRuleTurn[s.source.first]?
++=
++some
++(DirectedEndpoints.fromSeg
++s).entry
++∧
++hRuleTurn[s.source.last]?
++=
++some
++(DirectedEndpoints.fromSeg
++s).exit
++clear
++r
++fin_cases
++i
++<;>
++decide
+++kernel
+ chronological
+ :=
+-rsSteps_chronological
++by
++change
++rsSteps.Pairwise
++(fun
++a
++b
++=>
++a.source.last
++≤
++b.source.first)
++decide
+++kernel
+ opened
+入库独有 {'phaseCenter', 'phaseTower', 'phaseCertify', 'phaseLedger'}
+差异 ['fromLeave', 'gTwo', 'Event', 'nextUp', 'nextDown', 'nextSellA', 'nextSellB', 'afterThird', 'afterThirdRev', 'afterOsc', 'gapReb', 'gapD', 'justOrigin', 'foreignRule', 'localNotAtOrigin', 'badSeams', 'cannotExtract', 'row', 'bigRow', 'allRows', 'firstAtEnd', 'structuralSub', 'smallerAtEnd', 'contextsAreIndependent', 't1aPriceAndT4Phases', 'p0', 'p1', 'p2', 'p3', 'phaseBase', 'extractedPhase', 'c4aRejectsBreak', 'c5aFiltersC6', 't7Dual', 'oldTests', 'existingInputs', 'stageAfterTwo', 'combinedOnFirst', 'combinedPartition', 'mkSubConsolFrame']
+相同 269 其中公开定理 65
+去向行 78 应有 78 漏行 set() 多行 set()
+入库公开定理 78

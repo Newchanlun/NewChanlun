@@ -1,0 +1,1562 @@
+[
+  {
+    "名称": "firstPoint_implies_completedTurnNoDiv",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 827,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :\n    completedTurnNoDiv d side cut = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 45,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :\n    completedTurnNoDiv d side cut = true",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "firstPoint_implies_localTurnAnchor",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 858,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (hcut : 3 ≤ cut) (h : firstPoint d judge side (cut - 2) = true) :\n    localTurnAnchor d side cut = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 76,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (hcut : 3 ≤ cut) (h : firstPoint d judge side (cut - 2) = true) :\n    localTurnAnchor d side cut = true",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "firstPoint_implies_recent_some",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 887,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :\n    (d.recent 0 cut).isSome = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 105,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition P) (judge : StrengthJudge P)\n    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :\n    (d.recent 0 cut).isSome = true",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c6_eq_main_of_firstPoint",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 932,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true) :\n    secondStrengthCore cfgC6 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 152,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true) :\n    secondStrengthCore cfgC6 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c5a_eq_main_of_firstPoint_and_retest",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 972,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hret : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :\n    secondStrengthCore cfgC5a d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 193,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hret : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :\n    secondStrengthCore cfgC5a d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c3_eq_main_of_firstPoint_and_retest",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1009,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hret : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 231,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hret : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      (!ahead side.flip secondPrice firstPrice || consol d side (cut - 3) (cut - 1)) = true) :\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c4a_eq_main_of_firstPoint_and_pullback",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1049,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hpull : morphPullbackAnchor d side cut = true)\n    (hnb : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      ahead side.flip secondPrice firstPrice = false) :\n    secondStrengthCore cfgC4a d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 272,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hpull : morphPullbackAnchor d side cut = true)\n    (hnb : ∀ e1 firstPrice e2 secondPrice,\n      d.prices? (cut - 3) = some (e1, firstPrice) →\n      d.prices? (cut - 1) = some (e2, secondPrice) →\n      ahead side.flip secondPrice firstPrice = false) :\n    secondStrengthCore cfgC4a d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c2aPos_eq_main_of_firstPoint_and_subFirst",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1087,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (ctx : SubFirstCtx P) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hsub : subFirstAnchor d ctx side cut = true) :\n    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 312,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (ctx : SubFirstCtx P) (side : Dir) (cut : Nat)\n    (hfp : firstPoint d judge side (cut - 2) = true)\n    (hsub : subFirstAnchor d ctx side cut = true) :\n    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrengthCombined_eq_main_of_some",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1123,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(altCfg : SecondConfig) (d : Decomposition ℚ)\n    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat) (s : SecondStrength)\n    (hm : secondStrength? d judge side cut = some s) :\n    secondStrengthCombined altCfg d judge consol subCtx? dynCtx? side cut = some s",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 349,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(altCfg : SecondConfig) (d : Decomposition ℚ)\n    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat) (s : SecondStrength)\n    (hm : secondStrength? d judge side cut = some s) :\n    secondStrengthCombined altCfg d judge consol subCtx? dynCtx? side cut = some s",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "combinedOnFirst",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Compatibility2597.lean",
+      "line": 34,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)\n    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)\n    (side : Dir) (k : Nat) (fp : firstPoint d j side (k-2) = true) :\n    secondStrengthCombined cfg d j c s x side k = secondStrength? d j side k",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 381,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)\n    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)\n    (side : Dir) (k : Nat) (fp : firstPoint d j side (k - 2) = true) :\n    secondStrengthCombined cfg d j c s x side k = secondStrength? d j side k",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "combinedPartition",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Compatibility2597.lean",
+      "line": 84,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)\n    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)\n    (side : Dir) (k : Nat) :\n    secondStrengthCombined cfg d j c s x side k =\n      (if firstPoint d j side (k-2) then secondStrength? d j side k\n       else secondStrengthWith cfg d j c s x side k)",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 435,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ) (j : StrengthJudge ℚ)\n    (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ)) (x : Option DynamicsCtx)\n    (side : Dir) (k : Nat) :\n    secondStrengthCombined cfg d j c s x side k =\n      (if firstPoint d j side (k - 2) then secondStrength? d j side k\n       else secondStrengthWith cfg d j c s x side k)",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "c4aRejectsBreak",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Gates2597.lean",
+      "line": 9,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "{P : Type u} [LinearOrder P] (d : Decomposition P)\n    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))\n    (side : Dir) (k : Nat) (a b : P × P)\n    (ha : d.prices? (k-3) = some a) (hb : d.prices? (k-1) = some b)\n    (crossed : ahead side.flip b.2 a.2 = true) :\n    secondStrengthCore cfgC4a d j c s side k = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 455,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition P)\n    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))\n    (side : Dir) (k : Nat) (a b : P × P)\n    (ha : d.prices? (k - 3) = some a) (hb : d.prices? (k - 1) = some b)\n    (crossed : ahead side.flip b.2 a.2 = true) :\n    secondStrengthCore cfgC4a d j c s side k = none",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "c5aFiltersC6",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Gates2597.lean",
+      "line": 20,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "{P : Type u} [LinearOrder P] (d : Decomposition P)\n    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))\n    (side : Dir) (k : Nat) (a b : P × P)\n    (ha : d.prices? (k-3) = some a) (hb : d.prices? (k-1) = some b) :\n    secondStrengthCore cfgC5a d j c s side k =\n       (if (!ahead side.flip b.2 a.2 || c d side (k-3) (k-1))\n        then secondStrengthCore cfgC6 d j c s side k else none)",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 468,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition P)\n    (j : StrengthJudge P) (c : RetestConsolJudge P) (s : Option (SubFirstCtx P))\n    (side : Dir) (k : Nat) (a b : P × P)\n    (ha : d.prices? (k - 3) = some a) (hb : d.prices? (k - 1) = some b) :\n    secondStrengthCore cfgC5a d j c s side k =\n       (if (!ahead side.flip b.2 a.2 || c d side (k - 3) (k - 1))\n        then secondStrengthCore cfgC6 d j c s side k else none)",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "secondPointCore_requireTransition_phase",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1141,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    phaseAt d cut = some .transition",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 491,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    phaseAt d cut = some .transition",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondPointWith_requireTransition_phase",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1158,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :\n    phaseAt d cut = some .transition",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 509,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :\n    phaseAt d cut = some .transition",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondPointCore_requireTransition_disjoint_thirdPoint",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1178,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    thirdPoint d s' cut = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 529,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    thirdPoint d s' cut = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondPointCore_requireTransition_disjoint_oscillationPoint",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1190,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    oscillationPoint d s' cut = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 542,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition P) (judge : StrengthJudge P) (consol : RetestConsolJudge P)\n    (subCtx? : Option (SubFirstCtx P)) (side s' : Dir) (cut : Nat)\n    (h : secondPointCore cfg d judge consol subCtx? side cut = true) :\n    oscillationPoint d s' cut = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondPointWith_requireTransition_disjoint_third_and_osc",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1201,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side s' : Dir) (cut : Nat)\n    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :\n    thirdPoint d s' cut = false ∧ oscillationPoint d s' cut = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 555,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig)\n    (hph : cfg.phase = .requireTransition)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side s' : Dir) (cut : Nat)\n    (h : secondPointWith cfg d judge consol subCtx? dynCtx? side cut = true) :\n    thirdPoint d s' cut = false ∧ oscillationPoint d s' cut = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c2_depth0_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1213,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (dynCtx? : Option DynamicsCtx) (side : Dir) (cut : Nat) (hd0 : d.depth = 0) :\n    secondStrengthCore cfgC2a d judge consol subCtx? side cut = none ∧\n    secondStrengthCore cfgC2aPos d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC2b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean",
+      "line": 568,
+      "ns": "Chan.Proofs.SecondPointCandidatesAgreement",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (dynCtx? : Option DynamicsCtx) (side : Dir) (cut : Nat) (hd0 : d.depth = 0) :\n    secondStrengthCore cfgC2a d judge consol subCtx? side cut = none ∧\n    secondStrengthCore cfgC2aPos d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC2b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "realConsolRetestJudge_causal",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 585,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(recipe : ForceRecipe) (mode : ForceCompareMode)\n    (d : Decomposition ℚ) (side : Dir) (prevIdx testIdx : Nat) (h₁ h₂ : List ℚ)\n    (testSeg : Seg ℚ) (ht : d.steps[testIdx]? = some testSeg)\n    (hpre : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :\n    realConsolRetestJudge recipe mode h₁ d side prevIdx testIdx =\n    realConsolRetestJudge recipe mode h₂ d side prevIdx testIdx",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 36,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(recipe : ForceRecipe) (mode : ForceCompareMode)\n    (d : Decomposition ℚ) (side : Dir) (prevIdx testIdx : Nat) (h₁ h₂ : List ℚ)\n    (testSeg : Seg ℚ) (ht : d.steps[testIdx]? = some testSeg)\n    (hpre : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :\n    realConsolRetestJudge recipe mode h₁ d side prevIdx testIdx =\n    realConsolRetestJudge recipe mode h₂ d side prevIdx testIdx",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "divJudge_prefix_causal",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 601,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(recipe : ForceRecipe) (mode : ForceCompareMode)\n    (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (h₁ h₂ : List ℚ)\n    (cSeg : Seg ℚ) (hc : d.steps[j]? = some cSeg)\n    (hpre : h₁.take (cSeg.source.last + 1) = h₂.take (cSeg.source.last + 1)) :\n    divJudge recipe mode h₁ d z i j = divJudge recipe mode h₂ d z i j",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 54,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(recipe : ForceRecipe) (mode : ForceCompareMode)\n    (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (h₁ h₂ : List ℚ)\n    (cSeg : Seg ℚ) (hc : d.steps[j]? = some cSeg)\n    (hpre : h₁.take (cSeg.source.last + 1) = h₂.take (cSeg.source.last + 1)) :\n    divJudge recipe mode h₁ d z i j = divJudge recipe mode h₂ d z i j",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrengthWith_core_causal",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 613,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (recipe cRecipe : ForceRecipe) (mode cMode : ForceCompareMode)\n    (d : Decomposition ℚ) (subCtx1 subCtx2 : Option (SubFirstCtx ℚ))\n    (dyn1 dyn2 : Option DynamicsCtx) (side : Dir) (cut : Nat)\n    (h₁ h₂ : List ℚ) (prevSeg testSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (htest : d.steps[cut - 1]? = some testSeg)\n    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))\n    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1))\n    (hsubEq : cfg.anchor = .subLevelFirst →\n      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₁) subCtx1 side cut =\n      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₂) subCtx2 side cut) :\n    secondStrengthWith cfg.toFull d (divJudge recipe mode h₁)\n      (realConsolRetestJudge cRecipe cMode h₁) subCtx1 dyn1 side cut =\n    secondStrengthWith cfg.toFull d (divJudge recipe mode h₂)\n      (realConsolRetestJudge cRecipe cMode h₂) subCtx2 dyn2 side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 68,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    (recipe cRecipe : ForceRecipe) (mode cMode : ForceCompareMode)\n    (d : Decomposition ℚ) (subCtx1 subCtx2 : Option (SubFirstCtx ℚ))\n    (dyn1 dyn2 : Option DynamicsCtx) (side : Dir) (cut : Nat)\n    (h₁ h₂ : List ℚ) (prevSeg testSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (htest : d.steps[cut - 1]? = some testSeg)\n    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))\n    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1))\n    (hsubEq : cfg.anchor = .subLevelFirst →\n      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₁) subCtx1 side cut =\n      evalCoreAnchor .subLevelFirst d (divJudge recipe mode h₂) subCtx2 side cut) :\n    secondStrengthWith cfg.toFull d (divJudge recipe mode h₁)\n      (realConsolRetestJudge cRecipe cMode h₁) subCtx1 dyn1 side cut =\n    secondStrengthWith cfg.toFull d (divJudge recipe mode h₂)\n      (realConsolRetestJudge cRecipe cMode h₂) subCtx2 dyn2 side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c2b_prefix_causal",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 675,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (small subSince bigSince : Nat) (subSpec bigSpec : ForceSpec) (mode : ForceCompareMode)\n    (cRecipe : ForceRecipe) (cMode : ForceCompareMode)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (side : Dir) (cut : Nat) (h₁ h₂ tail₁ tail₂ : List ℚ)\n    (prevSeg testSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (htest : d.steps[cut - 1]? = some testSeg)\n    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))\n    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :\n    let ctx1 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₁, tail₁, subSpec, bigSpec, mode⟩\n    let ctx2 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₂, tail₂, subSpec, bigSpec, mode⟩\n    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₁) subCtx? (some ctx1) side cut =\n    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₂) subCtx? (some ctx2) side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 132,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (small subSince bigSince : Nat) (subSpec bigSpec : ForceSpec) (mode : ForceCompareMode)\n    (cRecipe : ForceRecipe) (cMode : ForceCompareMode)\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (side : Dir) (cut : Nat) (h₁ h₂ tail₁ tail₂ : List ℚ)\n    (prevSeg testSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (htest : d.steps[cut - 1]? = some testSeg)\n    (hprePrev : h₁.take (prevSeg.source.last + 1) = h₂.take (prevSeg.source.last + 1))\n    (hpreTest : h₁.take (testSeg.source.last + 1) = h₂.take (testSeg.source.last + 1)) :\n    let ctx1 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₁, tail₁, subSpec, bigSpec, mode⟩\n    let ctx2 : DynamicsCtx := ⟨rule, analyse, small, subSince, bigSince, h₂, tail₂, subSpec, bigSpec, mode⟩\n    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₁) subCtx? (some ctx1) side cut =\n    secondStrengthWith cfgC2b d judge (realConsolRetestJudge cRecipe cMode h₂) subCtx? (some ctx2) side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "smallDivTriggersBigTurn_false_of_oldTrend_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 723,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (small big since turn : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)\n    (spec : ForceSpec) (mode : ForceCompareMode)\n    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side turn = none) :\n    SmallDivTriggersBigTurn rule analyse small big since turn hTurn tailFromTurn side spec mode = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 182,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (small big since turn : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)\n    (spec : ForceSpec) (mode : ForceCompareMode)\n    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side turn = none) :\n    SmallDivTriggersBigTurn rule analyse small big since turn hTurn tailFromTurn side spec mode = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "turnWithoutSameLevelDiv_false_of_oldTrend_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 737,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (big since : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)\n    (spec : ForceSpec) (mode : ForceCompareMode)\n    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side (hTurn.length - 1) = none) :\n    TurnWithoutSameLevelDiv rule analyse big since hTurn tailFromTurn side spec mode = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 198,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(rule : BlockRule.{0}) (analyse : DivAnalysis rule)\n    (big since : Nat) (hTurn tailFromTurn : List ℚ) (side : Dir)\n    (spec : ForceSpec) (mode : ForceCompareMode)\n    (hnoOld : ∀ g, analyse big (hTurn ++ tailFromTurn) = some g → oldTrend? g.stage side (hTurn.length - 1) = none) :\n    TurnWithoutSameLevelDiv rule analyse big since hTurn tailFromTurn side spec mode = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c1a_empty_tail_at_turn_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 756,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (hempty : ctx.h.drop (prevSeg.source.last + 1) ++ ctx.tail = []) :\n    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 218,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (hempty : ctx.h.drop (prevSeg.source.last + 1) ++ ctx.tail = []) :\n    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c1a_c1b_no_post_turn_block_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 775,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (hobs : prevSeg.source.last < ctx.h.length)\n    (hnoOld : ∀ g, ctx.analyse d.depth (ctx.h ++ ctx.tail) = some g →\n      oldTrend? g.stage side.flip prevSeg.source.last = none) :\n    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? (some ctx) side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean",
+      "line": 236,
+      "ns": "Chan.Proofs.SecondPointCandidatesCausality",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ)\n    (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))\n    (ctx : DynamicsCtx) (side : Dir) (cut : Nat) (prevSeg : Seg ℚ)\n    (hprev : d.steps[cut - 3]? = some prevSeg)\n    (hobs : prevSeg.source.last < ctx.h.length)\n    (hnoOld : ∀ g, ctx.analyse d.depth (ctx.h ++ ctx.tail) = some g →\n      oldTrend? g.stage side.flip prevSeg.source.last = none) :\n    secondStrengthWith cfgC1a d judge consol subCtx? (some ctx) side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? (some ctx) side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrengthWith_core_eq",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Defs.lean",
+      "line": 340,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(c : CoreSecondConfig) (d : Decomposition ℚ)\n    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat) :\n    secondStrengthWith c.toFull d judge consol subCtx? dynCtx? side cut =\n    secondStrengthCore c d judge consol subCtx? side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean",
+      "line": 400,
+      "ns": "Chan.Proofs.SecondPointCandidatesDefs",
+      "kind": "theorem",
+      "text": "(c : CoreSecondConfig) (d : Decomposition ℚ)\n    (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat) :\n    secondStrengthWith c.toFull d judge consol subCtx? dynCtx? side cut =\n    secondStrengthCore c d judge consol subCtx? side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "c0_eq_main",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Defs.lean",
+      "line": 354,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)\n    (consol : RetestConsolJudge P) (subCtx? : Option (SubFirstCtx P))\n    (side : Dir) (cut : Nat) :\n    secondStrengthCore cfgC0 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean",
+      "line": 416,
+      "ns": "Chan.Proofs.SecondPointCandidatesDefs",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)\n    (consol : RetestConsolJudge P) (subCtx? : Option (SubFirstCtx P))\n    (side : Dir) (cut : Nat) :\n    secondStrengthCore cfgC0 d judge consol subCtx? side cut =\n    secondStrength? d judge side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "main_none_of_not_firstPoint",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Defs.lean",
+      "line": 393,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)\n    (h : firstPoint d judge side (cut - 2) = false) :\n    secondStrength? d judge side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean",
+      "line": 457,
+      "ns": "Chan.Proofs.SecondPointCandidatesDefs",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)\n    (h : firstPoint d judge side (cut - 2) = false) :\n    secondStrength? d judge side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "allWith_needPrior",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 45,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ)\n    (j : StrengthJudge ℚ) (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ))\n    (x : Option DynamicsCtx) (side : Dir) (k : Nat) (hk : k < 3) :\n    secondStrengthWith cfg d j c s x side k = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean",
+      "line": 466,
+      "ns": "Chan.Proofs.SecondPointCandidatesDefs",
+      "kind": "theorem",
+      "text": "(cfg : SecondConfig) (d : Decomposition ℚ)\n    (j : StrengthJudge ℚ) (c : RetestConsolJudge ℚ) (s : Option (SubFirstCtx ℚ))\n    (x : Option DynamicsCtx) (side : Dir) (k : Nat) (hk : k < 3) :\n    secondStrengthWith cfg d j c s x side k = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "firstPoint_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 191,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (side : Dir) (cut : Nat) :\n    firstPoint d' jD side.flip cut = firstPoint d jP side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 205,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (side : Dir) (cut : Nat) :\n    firstPoint d' jD side.flip cut = firstPoint d jP side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "completedTurnNoDiv_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 199,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    completedTurnNoDiv d' side.flip cut = completedTurnNoDiv d side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 214,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    completedTurnNoDiv d' side.flip cut = completedTurnNoDiv d side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "subFirstAnchor_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 290,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') {ctx : SubFirstCtx P} {ctx' : SubFirstCtx (OrderDual P)}\n    (hSub : IsDualDecomp ctx.dSub ctx'.dSub) (hCut : ctx'.subCut = ctx.subCut)\n    (hj : ∀ z i k, ctx'.subJudge ctx'.dSub z.dual i k = ctx.subJudge ctx.dSub z i k)\n    (side : Dir) (cut : Nat) :\n    subFirstAnchor d' ctx' side.flip cut = subFirstAnchor d ctx side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 306,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') {ctx : SubFirstCtx P} {ctx' : SubFirstCtx (OrderDual P)}\n    (hSub : IsDualDecomp ctx.dSub ctx'.dSub) (hCut : ctx'.subCut = ctx.subCut)\n    (hj : ∀ z i k, ctx'.subJudge ctx'.dSub z.dual i k = ctx.subJudge ctx.dSub z i k)\n    (side : Dir) (cut : Nat) :\n    subFirstAnchor d' ctx' side.flip cut = subFirstAnchor d ctx side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "morphPullbackAnchor_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 312,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    morphPullbackAnchor d' side.flip cut = morphPullbackAnchor d side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 329,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    morphPullbackAnchor d' side.flip cut = morphPullbackAnchor d side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "localTurnAnchor_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 334,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    localTurnAnchor d' side.flip cut = localTurnAnchor d side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 352,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{d : Decomposition P} {d' : Decomposition (OrderDual P)}\n    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :\n    localTurnAnchor d' side.flip cut = localTurnAnchor d side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrengthCore_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 347,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')\n    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)\n    {cP : RetestConsolJudge P} {cD : RetestConsolJudge (OrderDual P)}\n    (hc : ∀ s i k, cD d' s.flip i k = cP d s i k)\n    {subP : Option (SubFirstCtx P)} {subD : Option (SubFirstCtx (OrderDual P))}\n    (hsub : match subP, subD with\n      | none, none => True\n      | some a, some b => IsDualDecomp a.dSub b.dSub ∧ b.subCut = a.subCut ∧\n          (∀ z i k, b.subJudge b.dSub z.dual i k = a.subJudge a.dSub z i k)\n      | _, _ => False)\n    (side : Dir) (cut : Nat) :\n    secondStrengthCore cfg d' jD cD subD side.flip cut =\n    secondStrengthCore cfg d jP cP subP side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 367,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "(cfg : CoreSecondConfig)\n    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')\n    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)\n    {cP : RetestConsolJudge P} {cD : RetestConsolJudge (OrderDual P)}\n    (hc : ∀ s i k, cD d' s.flip i k = cP d s i k)\n    {subP : Option (SubFirstCtx P)} {subD : Option (SubFirstCtx (OrderDual P))}\n    (hsub : match subP, subD with\n      | none, none => True\n      | some a, some b => IsDualDecomp a.dSub b.dSub ∧ b.subCut = a.subCut ∧\n          (∀ z i k, b.subJudge b.dSub z.dual i k = a.subJudge a.dSub z i k)\n      | _, _ => False)\n    (side : Dir) (cut : Nat) :\n    secondStrengthCore cfg d' jD cD subD side.flip cut =\n    secondStrengthCore cfg d jP cP subP side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrength_main_mirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 440,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')\n    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)\n    (side : Dir) (cut : Nat) :\n    secondStrength? d' jD side.flip cut = secondStrength? d jP side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 462,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P]\n    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')\n    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}\n    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)\n    (side : Dir) (cut : Nat) :\n    secondStrength? d' jD side.flip cut = secondStrength? d jP side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "secondStrengthWith_mirror_of_anchor",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 453,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{cfg : SecondConfig}\n    {d d' : Decomposition ℚ} {jP jD : StrengthJudge ℚ}\n    {cP cD : RetestConsolJudge ℚ}\n    {subP subD : Option (SubFirstCtx ℚ)} {dynP dynD : Option DynamicsCtx}\n    {side : Dir} {cut : Nat}\n    (hdirAt : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => s.dir) =\n      (d.steps[i]?.map (fun s : Seg ℚ => s.dir)).map Dir.flip)\n    (hphase : phaseAt d' cut = phaseAt d cut)\n    (hanchor : evalFullAnchor cfg.anchor d' jD subD dynD side.flip cut =\n      evalFullAnchor cfg.anchor d jP subP dynP side cut)\n    (hprices : ∀ i, d'.prices? i = (d.prices? i).map (fun p => (-p.1, -p.2)))\n    (hrecent : (d'.recent 0 (cut - 2)).map (fun z : Center ℚ => (z.core.lo, z.core.hi)) =\n      (d.recent 0 (cut - 2)).map (fun z : Center ℚ => (-z.core.hi, -z.core.lo)))\n    (hrange : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => (s.range.lo, s.range.hi)) =\n      (d.steps[i]?.map (fun s : Seg ℚ => (-s.range.hi, -s.range.lo))))\n    (hconsol : ∀ s i k, cD d' s.flip i k = cP d s i k) :\n    secondStrengthWith cfg d' jD cD subD dynD side.flip cut =\n    secondStrengthWith cfg d jP cP subP dynP side cut",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean",
+      "line": 478,
+      "ns": "Chan.Proofs.SecondPointCandidatesMirror",
+      "kind": "theorem",
+      "text": "{cfg : SecondConfig}\n    {d d' : Decomposition ℚ} {jP jD : StrengthJudge ℚ}\n    {cP cD : RetestConsolJudge ℚ}\n    {subP subD : Option (SubFirstCtx ℚ)} {dynP dynD : Option DynamicsCtx}\n    {side : Dir} {cut : Nat}\n    (hdirAt : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => s.dir) =\n      (d.steps[i]?.map (fun s : Seg ℚ => s.dir)).map Dir.flip)\n    (hphase : phaseAt d' cut = phaseAt d cut)\n    (hanchor : evalFullAnchor cfg.anchor d' jD subD dynD side.flip cut =\n      evalFullAnchor cfg.anchor d jP subP dynP side cut)\n    (hprices : ∀ i, d'.prices? i = (d.prices? i).map (fun p => (-p.1, -p.2)))\n    (hrecent : (d'.recent 0 (cut - 2)).map (fun z : Center ℚ => (z.core.lo, z.core.hi)) =\n      (d.recent 0 (cut - 2)).map (fun z : Center ℚ => (-z.core.hi, -z.core.lo)))\n    (hrange : ∀ (i : Nat), d'.steps[i]?.map (fun s : Seg ℚ => (s.range.lo, s.range.hi)) =\n      (d.steps[i]?.map (fun s : Seg ℚ => (-s.range.hi, -s.range.lo))))\n    (hconsol : ∀ s i k, cD d' s.flip i k = cP d s i k) :\n    secondStrengthWith cfg d' jD cD subD dynD side.flip cut =\n    secondStrengthWith cfg d jP cP subP dynP side cut",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "completedTurnNoDiv_implies_firstPointWith_true",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1311,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type u} [LinearOrder P]\n    (d : Decomposition P) (side : Dir) (cut : Nat)\n    (h : completedTurnNoDiv d side cut = true) :\n    firstPointWith readClose (fun _ _ => some side.flip) d (fun _ _ _ _ => true) side cut = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 124,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "{P : Type u} [LinearOrder P]\n    (d : Decomposition P) (side : Dir) (cut : Nat)\n    (h : completedTurnNoDiv d side cut = true) :\n    firstPointWith readClose (fun _ _ => some side.flip) d (fun _ _ _ _ => true) side cut = true",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "noCap_no_trend",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1616,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P] (d : Decomposition P)\n    (hrule : d.rule = noCapRule) :\n    ∀ b ∈ d.ledger.completed,\n      classifyTrend b ≠ some .uptrend ∧ classifyTrend b ≠ some .downtrend",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 428,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "{P : Type} [LinearOrder P] (d : Decomposition P)\n    (hrule : d.rule = noCapRule) :\n    ∀ b ∈ d.ledger.completed,\n      classifyTrend b ≠ some .uptrend ∧ classifyTrend b ≠ some .downtrend",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "sameLevel0_d1_c0_c3_c1_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1847,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelRule 0 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelRule 0 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 660,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelRule 0 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelRule 0 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "sameLevelSearchLead0_d1_c0_c3_c1_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1878,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelSearchLeadRule 0 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 0 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 693,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelSearchLeadRule 0 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 0 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "sameLevelSearchLead1_d1_c0_c3_c1_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1909,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 1 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 727,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = sameLevelSearchLeadRule 1 sub) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "noCap_c0_c3_c1_none",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1933,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = noCapRule)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = noCapRule) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 753,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "(d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (subCtx? : Option (SubFirstCtx ℚ)) (dynCtx? : Option DynamicsCtx)\n    (side : Dir) (cut : Nat)\n    (hrule : d.rule = noCapRule)\n    (hdyn : ∀ ctx, dynCtx? = some ctx → ctx.rule = noCapRule) :\n    secondStrength? d judge side cut = none ∧\n    secondStrengthCore cfgC3 d judge consol subCtx? side cut = none ∧\n    secondStrengthWith cfgC1a d judge consol subCtx? dynCtx? side cut = none ∧\n    secondStrengthWith cfgC1b d judge consol subCtx? dynCtx? side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "sameRule_c2a_none_on_three_rules",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/Structure.lean",
+      "line": 1961,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (ctx : SubFirstCtx ℚ) (side : Dir) (cut : Nat)\n    (hcases : (d.rule = sameLevelRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelRule 0 sub) ∨\n              (d.rule = sameLevelSearchLeadRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelSearchLeadRule 0 sub) ∨\n              (d.rule = noCapRule ∧ ctx.dSub.rule = noCapRule)) :\n    secondStrengthCore cfgC2a d judge consol (some ctx) side cut = none ∧\n    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 782,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "(sub : BlockRule.{0})\n    (d : Decomposition ℚ) (judge : StrengthJudge ℚ) (consol : RetestConsolJudge ℚ)\n    (ctx : SubFirstCtx ℚ) (side : Dir) (cut : Nat)\n    (hcases : (d.rule = sameLevelRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelRule 0 sub) ∨\n              (d.rule = sameLevelSearchLeadRule 0 sub ∧ d.depth = 1 ∧ ctx.dSub.rule = sameLevelSearchLeadRule 0 sub) ∨\n              (d.rule = noCapRule ∧ ctx.dSub.rule = noCapRule)) :\n    secondStrengthCore cfgC2a d judge consol (some ctx) side cut = none ∧\n    secondStrengthCore cfgC2aPos d judge consol (some ctx) side cut = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "cannotExtract",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 117,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": "{r : BlockRule.{0}} {base : AltSeq ℚ}\n    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition ℚ)\n    (bad : seamBad d = true) :\n    Decomposition.ofTowerStage? t (n+1) cert ≠ some d",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean",
+      "line": 826,
+      "ns": "Chan.Proofs.SecondPointCandidatesRules",
+      "kind": "theorem",
+      "text": "{r : BlockRule.{0}} {base : AltSeq ℚ}\n    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition ℚ)\n    (bad : seamBad d = true) :\n    Decomposition.ofTowerStage? t (n + 1) cert ≠ some d",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "startTwo",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 40,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    fromLeave 0 gTwo .down 2 = true ∧ fromLeave 1 gTwo .down 2 = false ∧\n    secondStrengthCore cfgC5a gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none ∧\n    secondStrengthCore cfgC6 gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 95,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    fromLeave 0 gTwo .down 2 = true ∧ fromLeave 1 gTwo .down 2 = false ∧\n    secondStrengthCore cfgC5a gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none ∧\n    secondStrengthCore cfgC6 gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "independentAnchors",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 72,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    fromEvent .thirdSame 1 dT6OldWithExt afterThird .up 12 = true ∧\n    fromEvent .oscill 1 dT6OldWithExt afterThird .up 12 = false ∧\n    fromEvent .thirdOpposite 1 dT6OldWithExt afterThirdRev .down 12 = true ∧\n    fromEvent .oscill 1 dT4 afterOsc .up 8 = true ∧\n    fromEvent .thirdSame 1 dT4 afterOsc .up 8 = false",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 136,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    fromEvent .thirdSame 1 dT6OldWithExt afterThird .up 12 = true ∧\n    fromEvent .oscill 1 dT6OldWithExt afterThird .up 12 = false ∧\n    fromEvent .thirdOpposite 1 dT6OldWithExt afterThirdRev .down 12 = true ∧\n    fromEvent .oscill 1 dT4 afterOsc .up 8 = true ∧\n    fromEvent .thirdSame 1 dT4 afterOsc .up 8 = false",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "gapAnchorChoice",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 82,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    fromLeave 0 gapD .down 3 = false ∧\n    secondStrengthCore cfgC5a gapD alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 151,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    fromLeave 0 gapD .down 3 = false ∧\n    secondStrengthCore cfgC5a gapD alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "originIsNotEnough",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 88,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    thirdPoint (justOrigin dT6New 0 (by decide)) .up 10 = false ∧\n    thirdPoint dT6OldWithExt .up 10 = true ∧\n    dT6New.steps = dT6OldWithExt.steps",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 163,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    thirdPoint (justOrigin dT6New 0 (by decide)) .up 10 = false ∧\n    thirdPoint dT6OldWithExt .up 10 = true ∧\n    dT6New.steps = dT6OldWithExt.steps",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "hdynMatters",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 95,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    foreignRule = some .intermediate ∧\n    secondStrengthWith cfgC1b dSL1Big alwaysFalseJudge alwaysFalseConsol none\n      (some dynCtxT1aExt) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 175,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    foreignRule = some .intermediate ∧\n    secondStrengthWith cfgC1b dSL1Big alwaysFalseJudge alwaysFalseConsol none\n      (some dynCtxT1aExt) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "localNotAtOrigin",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 100,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    let d := justOrigin dT7 0 (by decide)\n    d.origin ≠ 3-2 ∧\n    secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 183,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let d := justOrigin dT7 0 (by decide)\n    d.origin ≠ 3 - 2 ∧\n    secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "firstTrueWeak",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 105,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    let j : StrengthJudge ℚ := fun _ _ _ _ => true\n    firstPoint dT5 j .up 8 = true ∧ secondStrength? dT5 j .up 10 = some .weak ∧\n    secondStrengthCore cfgC5a dT5 j (realConsolRetestJudge recipe2597 .strict hT5) none .up 10 = none ∧\n    secondStrengthCore cfgC4a dT5 j alwaysFalseConsol none .up 10 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 192,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j : StrengthJudge ℚ := fun _ _ _ _ => true\n    firstPoint dT5 j .up 8 = true ∧ secondStrength? dT5 j .up 10 = some .weak ∧\n    secondStrengthCore cfgC5a dT5 j (realConsolRetestJudge recipe2597 .strict hT5) none .up 10 = none ∧\n    secondStrengthCore cfgC4a dT5 j alwaysFalseConsol none .up 10 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "badSeams",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Audit2597.lean",
+      "line": 113,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    [dT1a,dT1b,dT2,dT3,dT4,dT5,dT6New,dT6OldWithExt,dSL1Big,\n     mkRuleReachD1 noCapRule].all seamBad = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 202,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    [dT1a, dT1b, dT2, dT3, dT4, dT5, dT6New, dT6OldWithExt, dSL1Big,\n     mkRuleReachD1 noCapRule].all seamBad = true",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "allRows",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Matrix2597.lean",
+      "line": 22,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    bigRow dT1a hT1a subCtxT1a dynCtxT1aNow = [N,N,N,I,I,I,I,I,I,I,I,I] ∧\n    bigRow dT1a hT1a subCtxT1a dynCtxT1aExt = [N,I,I,I,I,I,I,I,I,I,I,I] ∧\n    bigRow dT1b hT1b subCtxT1b dynCtxT1b = [N,N,N,I,I,I,I,N,N,I,I,I] ∧\n    bigRow dT2 hT2 subCtxT2 dynCtxT2 = [N,N,N,W,W,W,W,N,N,W,W,W] ∧\n    row dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = [N,N,N,N,N,N,N,I,I,I,I,I] ∧\n    row dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = [N,N,N,N,N,N,N,N,I,N,I,N] ∧\n    bigRow dT5 hT5 subCtxT5 dynCtxT5 = [N,N,N,N,W,N,N,N,N,N,N,W] ∧\n    bigRow dT6New hT6 subCtxT6 dynCtxT6 = [N,N,N,S,S,S,S,S,S,S,S,S] ∧\n    bigRow dT6OldWithExt hT6 subCtxT6 dynCtxT6 = [N,N,N,N,N,N,N,N,S,N,S,N] ∧\n    row dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = [N,N,N,N,N,N,N,N,N,I,I,I]",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 224,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let I : Option SecondStrength := some .intermediate\n    let W : Option SecondStrength := some .weak\n    let S : Option SecondStrength := some .strongest\n    let N : Option SecondStrength := none\n    bigRow dT1a hT1a subCtxT1a dynCtxT1aNow = [N, N, N, I, I, I, I, I, I, I, I, I] ∧\n    bigRow dT1a hT1a subCtxT1a dynCtxT1aExt = [N, I, I, I, I, I, I, I, I, I, I, I] ∧\n    bigRow dT1b hT1b subCtxT1b dynCtxT1b = [N, N, N, I, I, I, I, N, N, I, I, I] ∧\n    bigRow dT2 hT2 subCtxT2 dynCtxT2 = [N, N, N, W, W, W, W, N, N, W, W, W] ∧\n    row dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = [N, N, N, N, N, N, N, I, I, I, I, I] ∧\n    row dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = [N, N, N, N, N, N, N, N, I, N, I, N] ∧\n    bigRow dT5 hT5 subCtxT5 dynCtxT5 = [N, N, N, N, W, N, N, N, N, N, N, W] ∧\n    bigRow dT6New hT6 subCtxT6 dynCtxT6 = [N, N, N, S, S, S, S, S, S, S, S, S] ∧\n    bigRow dT6OldWithExt hT6 subCtxT6 dynCtxT6 = [N, N, N, N, N, N, N, N, S, N, S, N] ∧\n    row dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = [N, N, N, N, N, N, N, N, N, I, I, I]",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "smallerAtEnd",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Matrix2597.lean",
+      "line": 47,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    let d := blank [sb5, mkSegQ .down 4 7 7 4 13 15 (by decide) (by decide) (by decide) (by decide)] 1 0 (by decide)\n    firstAtEnd 1 d structuralSub .up 2 = true ∧\n    firstAtEnd 1 dT1a structuralSub .up 10 = false ∧\n    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = I",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 258,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let d := blank [sb5, mkSegQ .down 4 7 7 4 13 15 (by decide) (by decide) (by decide) (by decide)] 1 0 (by decide)\n    firstAtEnd 1 d structuralSub .up 2 = true ∧\n    firstAtEnd 1 dT1a structuralSub .up 10 = false ∧\n    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "contextsAreIndependent",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Matrix2597.lean",
+      "line": 54,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = I ∧\n    secondStrengthWith cfgC2b dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) none .up 10 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 268,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC2b dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) none .up 10 = none",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "noneEvenAfterFirst",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Matrix2597.lean",
+      "line": 61,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    let d := mkBigDecomp10 b8T2 b8T2 8 (by decide)\n    let j : StrengthJudge ℚ := fun _ _ _ _ => true\n    firstPoint d j .up 8 = true ∧ secondStrength? d j .up 10 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 276,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let d := mkBigDecomp10 b8T2 b8T2 8 (by decide)\n    let j : StrengthJudge ℚ := fun _ _ _ _ => true\n    firstPoint d j .up 8 = true ∧ secondStrength? d j .up 10 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "t1aPriceAndT4Phases",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Matrix2597.lean",
+      "line": 66,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    dT1a.prices? 9 = some (14,8) ∧ bgZ2.core.lo = 13 ∧ bgZ2.core.hi = 14 ∧\n    phaseAt dT4 2 = some .transition ∧ phaseAt dT4 3 = some .oscillation ∧\n    phaseAt dT4 6 = some .oscillation",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 285,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    dT1a.prices? 9 = some (14, 8) ∧ bgZ2.core.lo = 13 ∧ bgZ2.core.hi = 14 ∧\n    phaseAt dT4 2 = some .transition ∧ phaseAt dT4 3 = some .oscillation ∧\n    phaseAt dT4 6 = some .oscillation",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "nonemptyMirror",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Gates2597.lean",
+      "line": 43,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthWith cfgC5a.toFull t7Dual alwaysFalseJudge alwaysFalseConsol none none Dir.down.flip 3 =\n      secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 ∧\n    secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean",
+      "line": 302,
+      "ns": "ChanTest.Fm2597AuditCandidatesWitnesses",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthWith cfgC5a.toFull t7Dual alwaysFalseJudge alwaysFalseConsol none none Dir.down.flip 3 =\n      secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 ∧\n    secondStrengthWith cfgC5a.toFull dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "extractedPhase",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Phase2597.lean",
+      "line": 32,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    ValidDecomp t = true ∧\n    (Decomposition.ofTowerStage? t 0 certify).any (fun d =>\n      phaseAt d 2 == some .transition && phaseAt d 3 == some .oscillation &&\n      oscillationPoint d .up 6 &&\n      secondStrengthCore cfgC4b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate &&\n      secondStrengthCore cfgC5b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate) = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean",
+      "line": 70,
+      "ns": "ChanTest.Fm2597AuditPhaseAndCompatWitnesses",
+      "kind": "theorem",
+      "text": ":\n    ValidDecomp phaseTower = true ∧\n    (Decomposition.ofTowerStage? phaseTower 0 phaseCertify).any (fun d =>\n      phaseAt d 2 == some .transition && phaseAt d 3 == some .oscillation &&\n      oscillationPoint d .up 6 &&\n      secondStrengthCore cfgC4b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate &&\n      secondStrengthCore cfgC5b d alwaysFalseJudge alwaysFalseConsol none .up 6 == some .intermediate) = true",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "existingInputs",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-audit/Compatibility2597.lean",
+      "line": 13,
+      "ns": "Audit2597",
+      "kind": "theorem",
+      "text": ":\n    oldTests cfgC6 = oldTests cfgC0 ∧ oldTests cfgC5a = oldTests cfgC0 ∧\n    (oldTests cfgC0).map Option.isSome = [true,true,true] ∧\n    (oldTests cfgC0)[2]? = some (some .intermediate)",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean",
+      "line": 91,
+      "ns": "ChanTest.Fm2597AuditPhaseAndCompatWitnesses",
+      "kind": "theorem",
+      "text": ":\n    oldTests cfgC6 = oldTests cfgC0 ∧ oldTests cfgC5a = oldTests cfgC0 ∧\n    (oldTests cfgC0).map Option.isSome = [true, true, true] ∧\n    (oldTests cfgC0)[2]? = some (some .intermediate)",
+      "public": true
+    },
+    "忽略空白相同": false
+  },
+  {
+    "名称": "eval_T3_072_pure_morphology",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 687,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    secondStrength? dT3 alwaysFalseJudge .down 6 = none ∧\n    secondStrengthWith cfgC1a dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthWith cfgC1b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthCore cfgC2a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC2aPos dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthWith cfgC2b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthCore cfgC3 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC4a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC4b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 95,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    secondStrength? dT3 alwaysFalseJudge .down 6 = none ∧\n    secondStrengthWith cfgC1a dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthWith cfgC1b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthCore cfgC2a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC2aPos dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthWith cfgC2b dT3 alwaysFalseJudge alwaysFalseConsol none (some dynCtxT3) .down 6 = none ∧\n    secondStrengthCore cfgC3 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC4a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC4b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT3 alwaysFalseJudge alwaysFalseConsol none .down 6 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T4_101_oscillation_eliminates_noPhase",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 751,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    phaseAt dT4 6 = some .oscillation ∧\n    oscillationPoint dT4 .up 6 = true ∧\n    secondStrengthCore cfgC4b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧\n    secondStrength? dT4 alwaysFalseJudge .up 6 = none ∧\n    secondStrengthCore cfgC2a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC2aPos dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthWith cfgC2b dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = none ∧\n    secondStrengthCore cfgC3 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC4a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC5a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC6 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 160,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    phaseAt dT4 6 = some .oscillation ∧\n    oscillationPoint dT4 .up 6 = true ∧\n    secondStrengthCore cfgC4b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = some .intermediate ∧\n    secondStrength? dT4 alwaysFalseJudge .up 6 = none ∧\n    secondStrengthCore cfgC2a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC2aPos dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthWith cfgC2b dT4 alwaysFalseJudge alwaysFalseConsol none none .up 6 = none ∧\n    secondStrengthCore cfgC3 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC4a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC5a dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none ∧\n    secondStrengthCore cfgC6 dT4 alwaysFalseJudge alwaysFalseConsol none .up 6 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T7_054_depth0_no_prior_center",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 801,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    secondStrength? dT7 alwaysFalseJudge .down 3 = none ∧\n    secondStrengthCore cfgC2a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC2aPos dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthWith cfgC2b dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = none ∧\n    secondStrengthCore cfgC3 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC4a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC5a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 214,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    secondStrength? dT7 alwaysFalseJudge .down 3 = none ∧\n    secondStrengthCore cfgC2a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC2aPos dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthWith cfgC2b dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = none ∧\n    secondStrengthCore cfgC3 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC4a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC5a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_shortest_3seg_c5a_vs_c6",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 838,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthCore cfgC5a dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC6 dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .weak",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 253,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    secondStrengthCore cfgC5a dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧\n    secondStrengthCore cfgC6 dShortC5aVsC6 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .weak",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_reach_four_rules_c2b_c4a_c5a_c6",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 965,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let rules : List BlockRule.{0} :=\n      [sameLevelRule 0 (carryNineRule CarryNineParams.default),\n       sameLevelSearchLeadRule 0 (carryNineRule CarryNineParams.default),\n       sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default),\n       noCapRule]\n    rules.all (fun r =>\n      let d := mkRuleReachD1 r\n      let dyn := some (mkRuleDynCtx r)\n      secondStrength? d alwaysFalseJudge .down 6 == none &&\n      secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 == some .intermediate &&\n      secondStrengthCore cfgC4a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&\n      secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&\n      secondStrengthCore cfgC6 d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate) = true",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 380,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let rules : List BlockRule.{0} :=\n      [sameLevelRule 0 (carryNineRule CarryNineParams.default),\n       sameLevelSearchLeadRule 0 (carryNineRule CarryNineParams.default),\n       sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default),\n       noCapRule]\n    rules.all (fun r =>\n      let d := mkRuleReachD1 r\n      let dyn := some (mkRuleDynCtx r)\n      secondStrength? d alwaysFalseJudge .down 6 == none &&\n      secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 == some .intermediate &&\n      secondStrengthCore cfgC4a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&\n      secondStrengthCore cfgC5a d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate &&\n      secondStrengthCore cfgC6 d alwaysFalseJudge alwaysFalseConsol none .down 6 == some .intermediate) = true",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_reach_sameLevelSearchLead1_c2a_sameRule",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 1049,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩\n    secondStrength? dSL1Big alwaysFalseJudge .up 10 = none ∧\n    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 467,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩\n    secondStrength? dSL1Big alwaysFalseJudge .up 10 = none ∧\n    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_div_c2b_vs_c2a_single_center_sub",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 1063,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let d := mkRuleReachD1 ruleS\n    let dyn := some (mkRuleDynCtx ruleS)\n    secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC2a d alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC2aPos d alwaysFalseJudge alwaysFalseConsol none .down 6 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 485,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let d := mkRuleReachD1 ruleS\n    let dyn := some (mkRuleDynCtx ruleS)\n    secondStrengthWith cfgC2b d alwaysFalseJudge alwaysFalseConsol none dyn .down 6 = some .intermediate ∧\n    secondStrengthCore cfgC2a d alwaysFalseJudge alwaysFalseConsol none .down 6 = none ∧\n    secondStrengthCore cfgC2aPos d alwaysFalseJudge alwaysFalseConsol none .down 6 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_div_c3_vs_c2a_c5a",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 1072,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩\n    secondStrengthCore cfgC3 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = none ∧\n    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 496,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let subCtx : SubFirstCtx ℚ := ⟨dSL1Sub, divJudge recipe2597 .strict hT1a, 8⟩\n    secondStrengthCore cfgC3 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = none ∧\n    secondStrengthCore cfgC2a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dSL1Big alwaysFalseJudge alwaysFalseConsol (some subCtx) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_div_c3_vs_c2_no_sub",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 1081,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    secondStrengthCore cfgC3 dT1a j c none .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2a dT1a j c none .up 10 = none ∧\n    secondStrengthWith cfgC2b dT1a j c none none .up 10 = none",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 508,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    secondStrengthCore cfgC3 dT1a j c none .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2a dT1a j c none .up 10 = none ∧\n    secondStrengthWith cfgC2b dT1a j c none none .up 10 = none",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "wit_combined_c0_plus_c5a",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 1090,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    secondStrength? dT1a j .up 10 = none ∧\n    secondStrengthCombined cfgC5a.toFull dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean",
+      "line": 519,
+      "ns": "ChanTest.Fm2597CasesAndReachWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    secondStrength? dT1a j .up 10 = none ∧\n    secondStrengthCombined cfgC5a.toFull dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T1a_053_smallToBig_and_c1_flip",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 467,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    firstPoint dT1a j .up 8 = false ∧\n    secondStrength? dT1a j .up 10 = none ∧\n    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧\n    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧\n    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC2b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC3 dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC4a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC4b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT1a j c (some subCtxT1a) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean",
+      "line": 485,
+      "ns": "ChanTest.Fm2597SmallToBigWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1a\n    let c := realConsolRetestJudge recipe2597 .strict hT1a\n    firstPoint dT1a j .up 8 = false ∧\n    secondStrength? dT1a j .up 10 = none ∧\n    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧\n    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = none ∧\n    secondStrengthWith cfgC1a dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC1b dT1a j c (some subCtxT1a) (some dynCtxT1aExt) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC2b dT1a j c (some subCtxT1a) (some dynCtxT1aNow) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC3 dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC4a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC4b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT1a j c (some subCtxT1a) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT1a j c (some subCtxT1a) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T1b_below_center",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 499,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1b\n    let c := realConsolRetestJudge recipe2597 .strict hT1b\n    secondStrength? dT1b j .up 10 = none ∧\n    secondStrengthCore cfgC4a dT1b j c (some subCtxT1b) .up 10 = none ∧\n    secondStrengthCore cfgC4b dT1b j c (some subCtxT1b) .up 10 = none ∧\n    secondStrengthCore cfgC2a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC2b dT1b j c (some subCtxT1b) (some dynCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC3 dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT1b j c (some subCtxT1b) .up 10 = some .intermediate",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean",
+      "line": 520,
+      "ns": "ChanTest.Fm2597SmallToBigWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT1b\n    let c := realConsolRetestJudge recipe2597 .strict hT1b\n    secondStrength? dT1b j .up 10 = none ∧\n    secondStrengthCore cfgC4a dT1b j c (some subCtxT1b) .up 10 = none ∧\n    secondStrengthCore cfgC4b dT1b j c (some subCtxT1b) .up 10 = none ∧\n    secondStrengthCore cfgC2a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC2aPos dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthWith cfgC2b dT1b j c (some subCtxT1b) (some dynCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC3 dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5a dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC5b dT1b j c (some subCtxT1b) .up 10 = some .intermediate ∧\n    secondStrengthCore cfgC6 dT1b j c (some subCtxT1b) .up 10 = some .intermediate",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T2_break_with_consolDiv",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 528,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT2\n    let c := realConsolRetestJudge recipe2597 .strict hT2\n    c dT2 .up 7 9 = true ∧\n    secondStrength? dT2 j .up 10 = none ∧\n    secondStrengthCore cfgC4a dT2 j c (some subCtxT2) .up 10 = none ∧\n    secondStrengthCore cfgC4b dT2 j c (some subCtxT2) .up 10 = none ∧\n    secondStrengthCore cfgC2a dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC2aPos dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthWith cfgC2b dT2 j c (some subCtxT2) (some dynCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC3 dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC5a dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC5b dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC6 dT2 j c (some subCtxT2) .up 10 = some .weak",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean",
+      "line": 551,
+      "ns": "ChanTest.Fm2597SmallToBigWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT2\n    let c := realConsolRetestJudge recipe2597 .strict hT2\n    c dT2 .up 7 9 = true ∧\n    secondStrength? dT2 j .up 10 = none ∧\n    secondStrengthCore cfgC4a dT2 j c (some subCtxT2) .up 10 = none ∧\n    secondStrengthCore cfgC4b dT2 j c (some subCtxT2) .up 10 = none ∧\n    secondStrengthCore cfgC2a dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC2aPos dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthWith cfgC2b dT2 j c (some subCtxT2) (some dynCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC3 dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC5a dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC5b dT2 j c (some subCtxT2) .up 10 = some .weak ∧\n    secondStrengthCore cfgC6 dT2 j c (some subCtxT2) .up 10 = some .weak",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T5_break_without_consolDiv_split",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 557,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT5\n    let c := realConsolRetestJudge recipe2597 .strict hT5\n    c dT5 .up 7 9 = false ∧\n    secondStrengthCore cfgC2a dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthWith cfgC2b dT5 j c (some subCtxT5) (some dynCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC3 dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC5a dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC2aPos dT5 j c (some subCtxT5) .up 10 = some .weak ∧\n    secondStrengthCore cfgC6 dT5 j c (some subCtxT5) .up 10 = some .weak",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean",
+      "line": 581,
+      "ns": "ChanTest.Fm2597SmallToBigWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT5\n    let c := realConsolRetestJudge recipe2597 .strict hT5\n    c dT5 .up 7 9 = false ∧\n    secondStrengthCore cfgC2a dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthWith cfgC2b dT5 j c (some subCtxT5) (some dynCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC3 dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC5a dT5 j c (some subCtxT5) .up 10 = none ∧\n    secondStrengthCore cfgC2aPos dT5 j c (some subCtxT5) .up 10 = some .weak ∧\n    secondStrengthCore cfgC6 dT5 j c (some subCtxT5) .up 10 = some .weak",
+      "public": true
+    },
+    "忽略空白相同": true
+  },
+  {
+    "名称": "eval_T6_strongest_and_third_relation",
+    "材料": {
+      "file": "materials/pre-research/fm-pre-2597-second/lean/Research2597/CasesAndWitnesses.lean",
+      "line": 618,
+      "ns": "Research2597",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT6\n    let c := realConsolRetestJudge recipe2597 .strict hT6\n    secondStrengthCore cfgC2a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthWith cfgC2b dT6New j c (some subCtxT6) (some dynCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC3 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC4a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC5a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC6 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    thirdPoint dT6New .up 10 = false ∧\n    thirdPoint dT6OldWithExt .up 10 = true ∧\n    secondStrengthCore cfgC4b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC5b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest",
+      "public": true
+    },
+    "入库": {
+      "file": "checkout/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean",
+      "line": 645,
+      "ns": "ChanTest.Fm2597SmallToBigWitnesses",
+      "kind": "theorem",
+      "text": ":\n    let j := divJudge recipe2597 .strict hT6\n    let c := realConsolRetestJudge recipe2597 .strict hT6\n    secondStrengthCore cfgC2a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthWith cfgC2b dT6New j c (some subCtxT6) (some dynCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC3 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC4a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC5a dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC6 dT6New j c (some subCtxT6) .up 10 = some .strongest ∧\n    thirdPoint dT6New .up 10 = false ∧\n    thirdPoint dT6OldWithExt .up 10 = true ∧\n    secondStrengthCore cfgC4b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest ∧\n    secondStrengthCore cfgC5b dT6OldWithExt j c (some subCtxT6) .up 10 = some .strongest",
+      "public": true
+    },
+    "忽略空白相同": true
+  }
+]

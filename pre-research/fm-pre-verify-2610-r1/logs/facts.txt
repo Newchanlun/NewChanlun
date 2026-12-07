@@ -1,0 +1,27 @@
+HEAD f91b3d5849d928479d208386f020ca1337db854e merge-base 922986af6a5e4fe707e261bd48fec89e9b8a0c7c
+c7dc1715934cc1debc7b2d8c0e2c25e991b3fd15 0000000000000000000000000000000000000000
+formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean 596 19
+formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean 279 8
+formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean 472 4
+formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 604 8
+formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 836 8
+formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean 335 14
+formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean 97 2
+formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean 528 10
+formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean 662 5
+合计 (4409, 78) 锁条目 3564
+021-第21课.md 44 正文边界 74 第二类买点是和第一类买点紧密相连的，因为出现第一类买点后，必然只会出现盘整与上涨的走势类型，而第一买点出现后的第二段次级别走势低点就构成第二类买点，根据走势必完美的原则，其后必然有第三段向上的次级别走势出现，因此该买点也是绝对安全的。第二类买点，不必然出现在中枢的上或下，可以在任何位置出现，中枢下出现的，其后的力度就值得怀疑了，出现扩张性中枢的可能性极大，在中枢中出现的，出现中枢扩张与新生的机会对半，在中枢上出现，中枢新生的机会就很大了。但无论哪种情况，赢利是必然的。
+053-第53课.md 28 正文边界 36 第一类买卖点，就是该级别的背驰点，这足以应付最大多数的情况，但有一种情况是不可以的，就是前面反复强调的小级别转大级别的情况。为什么？因为当小级别背驰时，并未触及该级别的第一类买卖点，所以就无须操作。对这种情况，就需要第二类买卖点来补充。该买卖点，不是专门针对这小转大情况的，一般说，高点一次级别向下后一次级别向上，如果不创新高或盘整背驰，都构成第二类卖点，而买点的情况反过来就是了。所以，在有第一类买卖点的情况下，第一类买卖点是最佳的，第二类只是一个补充；但在小级别转大级别的情况下，第二类买卖点就是最佳的，因为在这种情况下，没有该级别的第一类买卖点。
+054-第54课.md 24 正文边界 76 我们就从g0开始，当下地进入图形中。显然，当下走到g1时，由于只有两段，所以不形成任何中枢，当然，如果你是一个分笔操作者，那么g1就构成一个第二类卖点了。当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三类卖点。当然，如果前面d1>g2，那g2就是第三类卖点了。
+072-第72课.md 42 正文边界 78 其实，光用形态学，就足以形成一套有效的操作体系。只是在形态学中，由于没有背驰的概念，所以第一买卖点是抓不住了，但第二买卖点是肯定没问题的。单纯用形态学去操作，就是任何对最后一个中枢的回拉后第一个与回拉反向的不创新高或新低的中枢同级别离开，就是买卖段。
+101-第101课.md 42 正文边界 68 注意，只有在这回升的中阴状态下才有第一、二类买点，中阴状态结束后，所有的中枢震荡只存在第三类买卖点以及中枢震荡的买卖点，就不存在第一、二类买卖点了。
+Audit2597.lean 10 0 6 10
+Compatibility2597.lean 3 1 0 3
+Gates2597.lean 3 0 0 3
+Matrix2597.lean 5 0 0 5
+Phase2597.lean 1 0 0 1
+AxiomsCheck.lean 0 0 0 56
+CasesAndWitnesses.lean 15 2 0 0
+Defs.lean 3 0 0 0
+Structure.lean 38 22 0 0
+作者原日志与正文读数逐行一致；正文最后一行 作者模型：gemini-4-neon。

@@ -1,0 +1,14 @@
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean:228:    have hsf := smallDivTriggersBigTurn_empty_tail_false ctx.rule ctx.analyse ctx.small d.depth ctx.subSince
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:209:  rw [← firstPointWith_main_eq, ← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:210:  exact firstPointWith_mirror readClose_mirror readOpen_mirror h hj side cut
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:671:    rw [← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:672:    exact sameLevel0_firstPoint_false sub readClose readOpen d judge side (cut - 2) hrule hd
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:704:    rw [← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:705:    exact sameLevelSearchLead0_firstPoint_false sub readClose readOpen d judge side (cut - 2) hrule hd
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:738:    rw [← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:739:    exact sameLevelSearchLead1_firstPoint_false sub readClose readOpen d judge side (cut - 2) hrule hd
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:764:    rw [← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:765:    exact noCap_firstPoint_false readClose readOpen d judge side (cut - 2) hrule
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:814:          · rw [← firstPointWith_main_eq]
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:815:            exact noCap_firstPoint_false readClose readOpen ctx.dSub ctx.subJudge side ctx.subCut hrSub
+checkout/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:832:  exact bad.2 (tower_seam_alternates t n cert d h (i := 2) bad.1)
