@@ -259,7 +259,7 @@ theorem zigzag_adjacent_overlaps (z : Zigzag P) {i : Nat} {a b : Seg P}
   rw [← heq] at hbs
   exact max_le hae.1 hbs.1 |>.trans (le_min hae.2 hbs.2)
 
-/-- 折线上连续三段的公共交的两端，等于首末两段之交的两端。 -/
+/-- 折线上连续三段值域下端点的最大值，等于首末两段下端点的最大值；三段值域上端点的最小值，等于首末两段上端点的最小值。这两个等式不要求三段有公共点。 -/
 theorem zigzag_triple_bounds (z : Zigzag P) {i : Nat} {a b c : Seg P}
     (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
     (hc : z.val.items[i + 2]? = some c) :

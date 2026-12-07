@@ -169,7 +169,7 @@ theorem constructionOutcome?_origin (d : Decomposition P) (judge : StrengthJudge
     rw [hsub]
     simp [recent_origin]
 
-/-- 结局一旦不是「在构造中」，观察切点再往后（不超出段表）结局不变。 -/
+/-- 若当前结局为 `some .completed` 或 `some .failed`，则同侧读数在其后直到段表末尾都不变。 -/
 theorem constructionOutcome?_settled (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
     {o : ConstructionOutcome} (ho : o ≠ .forming)
@@ -266,7 +266,7 @@ theorem inConstruction_of_le (d : Decomposition P) (judge : StrengthJudge P)
     rw [hnone]
     rfl
 
-/-- 结局为完成时，起点与观察切点之间有一个切点是同侧的第三类买卖点。 -/
+/-- 结局为完成时，从起点到观察切点之间至少有一个切点满足同侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。 -/
 theorem completed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) (cut : Nat)
     (h : constructionOutcome? d judge side cut = some .completed) :
@@ -313,7 +313,7 @@ theorem completed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
         rfl
       · cases hoff_eq
 
-/-- 结局为失败时，起点与观察切点之间有一个切点是反侧的第三类买卖点。 -/
+/-- 结局为失败时，从起点到观察切点之间至少有一个切点满足反侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。 -/
 theorem failed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) (cut : Nat)
     (h : constructionOutcome? d judge side cut = some .failed) :
@@ -527,7 +527,7 @@ theorem rhythmAt?_isSome_of_le (d : Decomposition P) (judge : StrengthJudge P)
     · omega
     · exact Or.inr (Or.inr h3)
 
-/-- 三阶段的状态机：固定分解与力度判定，观察切点前进一格，阶段变化落在 `rhythmStep` 内。 -/
+/-- 固定分解与力度判定，若相邻切点分别读出 `some a` 和 `some b`，则 `rhythmStep a b = true`。 -/
 theorem rhythm_step (d : Decomposition P) (judge : StrengthJudge P) {c : Nat}
     {a b : Rhythm} (ha : rhythmAt? d judge c = some a)
     (hb : rhythmAt? d judge (c + 1) = some b) : rhythmStep a b = true := by

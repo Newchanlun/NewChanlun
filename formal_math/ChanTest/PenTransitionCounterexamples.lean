@@ -19,14 +19,14 @@ def extendingData : List (Nat × Nat) :=
    (2,0),(0,5),(4,4),(0,4),(3,0),(2,0),(4,8),
    (2,0),(3,0),(1,12),(2,0),(0,8),(4,9),(2,0)]
 
-/-- 来源跨度都取 `[0,0]`，极值下标取数据里给的数；这样的合并 K 线不是任何原始 K 线列规范化的输出。
+/-- 来源跨度都取 `[0,0]`，极值下标取数据中的数。`formingData` 和 `extendingData` 均含非零极值下标，因此由这两份数据生成的整列不能是规范化输出。
 `dual` 为真时把价格 `v` 换成 `8 - v`，下标不变。 -/
 def mkBars (dual : Bool) (xs : List (Nat × Nat)) : List (MergedBar Nat) :=
   xs.map fun (v, i) =>
     let p := if dual then 8-v else v
     ⟨⟨p,p,by rfl⟩,⟨0,0,by decide⟩,i,i⟩
 
-/-- 对任意无包含的合并 K 线列全称的转移禁格：前状态为 `s` 时，追加一根之后的状态不是 `t`。 -/
+/-- 对自然数价格的任意合并 K 线列，若追加后的整列无包含，前状态为 `some s`，后状态为 `some u`，则 `u ≠ t`。 -/
 def ExcludedOnFreeInputs (s t : PenOnlineState) : Prop :=
   ∀ (r : PenRule) (tie : PenTiePolicy) (bs : List (MergedBar Nat)) (b : MergedBar Nat),
     IsInclusionFree (bs ++ [b]) →

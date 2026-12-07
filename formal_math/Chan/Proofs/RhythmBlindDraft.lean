@@ -23,12 +23,11 @@ inductive ConstructionOutcome where
   deriving DecidableEq
 
 /-- 盲写对撞的甲方稿：观察起点以来按时间次序确立的首个同级中枢。
-作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的同类筛选，两者经 `outcomeEq` 等价。 -/
+甲方稿从整份中枢列表中取首个 `d.origin ≤ z.start` 的中枢；主干构造结局函数内联了相同筛选。 -/
 def Decomposition.inducedCenter? (d : Decomposition P) : Option (Center P) :=
   (d.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head?
 
-/-- 盲写对撞的甲方稿：所引发的中枢在给定切点走出指定侧的第三类买卖点。
-作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的按深度分派读法，两者经 `outcomeEq` 等价。 -/
+/-- 甲方稿检查指定侧的第三类或类第三类点，并要求该切点的最近中枢就是首个满足 `d.origin ≤ z.start` 的中枢。主干在构造结局函数内按深度选读；`outcomeEq` 比较的是最终结局。 -/
 def inducedThird (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
   (match side with
     | .up => isThirdBuy d cut || isPseudoThirdBuy d cut

@@ -39,7 +39,7 @@ def allowed091 : PenOnlineState → PenOnlineState → Bool
 
 /-- 追加一根合并 K 线只走连接表一步的结构条件，读追加前后的保留分型与新根的价格，不读追加后的状态。
 延伸阶段：尾端分型的中心不变；若方向仍沿旧底向上或沿旧顶向下，新根不得严格突破该底或顶。
-构造阶段：尾端分型的中心不变，或者新尾端分型的中心恰是追加前的末根。 -/
+构造阶段：追加前后都须有尾端保留分型；在此前提下，两者中心相同或新中心恰是追加前的末根时，条件为真。 -/
 def oneEvent091 (r : PenRule) (tie : PenTiePolicy)
     (bars : List (MergedBar P)) (b : MergedBar P) (s : PenOnlineState) : Bool :=
   match (penPivots r bars tie).getLast?, (penPivots r (bars ++ [b]) tie).getLast? with
@@ -275,7 +275,7 @@ theorem state_reachable (s : PenOnlineState) :
 
 /-! ## 追加一根合并 K 线时的转移 -/
 
-/-- 有状态之后再追加一根，状态不会消失。 -/
+/-- 若追加后的整列无包含，且追加前的笔状态有值，则追加一根后仍有状态。 -/
 theorem state_persists (r : PenRule) (tie : PenTiePolicy) (bars : List (MergedBar P))
     (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
     (h : (penOnlineState r bars tie).isSome) :
@@ -416,7 +416,7 @@ theorem transition_allowed091 (r : PenRule) (tie : PenTiePolicy) (bars : List (M
         subst htp
         cases sd <;> cases td <;> rfl
 
-/-- 带 `oneEvent091` 前提时，`(1,1)` 之后方向仍向上。 -/
+/-- 若追加后的整列无包含，前状态为 `(1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .up`。 -/
 theorem transition_from_up_extending (r : PenRule) (tie : PenTiePolicy)
     (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.up, .extending⟩)
@@ -426,7 +426,7 @@ theorem transition_from_up_extending (r : PenRule) (tie : PenTiePolicy)
   rcases t with ⟨td, tp⟩
   cases td <;> cases tp <;> simp [allowed091] at hall ⊢
 
-/-- 带 `oneEvent091` 前提时，`(-1,1)` 之后方向仍向下。 -/
+/-- 若追加后的整列无包含，前状态为 `(-1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .down`。 -/
 theorem transition_from_down_extending (r : PenRule) (tie : PenTiePolicy)
     (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.down, .extending⟩)
@@ -8281,8 +8281,7 @@ private theorem tail_locality_normalized {policy : InitIncludePolicy} {raw : Lis
 
 /-! ## 输入来自包含规范化时的四条转移（第二轮草稿）
 
-第一轮冻结的四条不带额外前提的转移陈述，在任意 `MergedBar` 输入上为假：反例用的合并 K 线，
-其 `lowAt`、`highAt` 与来源跨度不是任何原始 K 线列规范化的结果。这里加上「整列是某条原始 K 线列的
+第一轮冻结的四个全称命题各有反例：反例整列的极值下标与来源跨度不可能来自任何原始 K 线列的规范化输出。这里加上「整列是某条原始 K 线列的
 规范化输出」这一前提。 -/
 
 theorem transition_from_up_forming_normalized (r : PenRule) (tie : PenTiePolicy)
