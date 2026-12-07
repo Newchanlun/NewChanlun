@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""在临时副本运行 #2336 草案检查器，复现 R1 假绿和应保留的正例。"""
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+BLOG = Path("docs/chanlun/text/blog")
+HERE = Path("fm09c-tier2")
+CHECKER = HERE / "check_tier2.py"
+BATCH = HERE / "tier2_batch1.jsonl"
+TIER1 = Path("formal_math/sources/admit/candidate/tier1_candidate.jsonl")
+PIN = Path("formal_math/verification/gate11/admit_identity.pin")
+SHA_PIN = PIN.with_name("pinned_admit.sha256")
+EXPECTED = [("025", 284), ("029", 328), ("041", 259), ("052", 516),
+            ("081", 110), ("081", 160), ("105", 518)]
+
+
+def marker(kind, line, text):
+    return {"kind": kind, "line": line, "text": text}
+
+
+def update_marker(row, kind, **changes):
+    row = deepcopy(row)
+    item, = [m for m in row["context"]["markers"] if m["kind"] == kind]
+    item.update(changes)
+    return row
+
+
+def excerpt(row, lesson, line, zone, first, last, markers, demand):
+    path, = (ROOT / BLOG).glob(f"{lesson}-*.md")
+    text = path.read_bytes().split(b"\n")[line - 1].decode("utf-8")
+    quote = demand["quote"]
+    start = text.index(quote)
+    span = [start, start + len(quote)]
+    return dict(row, lesson=lesson, line=line, zone=zone,
+                context={"start_line": first, "end_line": last, "markers": markers},
+                speaker_basis="只测试机检结构，不作为实际送审的归属说明。",
+                quote_spans=[span], author_spans=[span],
+                author_text_sha256=sha256(quote.encode("utf-8")).hexdigest(), demands=[demand])
+
+
+def run_suite(root):
+    results = []
+
+    def run(name, rows, expected=0, diagnostic=None):
+        raw = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+        (root / BATCH).write_bytes(raw.encode("utf-8"))
+        result = subprocess.run([sys.executable, "-I", str(root / CHECKER)],
+                                capture_output=True, encoding="utf-8")
+        ok = result.returncode == expected and (diagnostic is None or diagnostic in result.stderr)
+        output = (result.stderr or result.stdout).strip()
+        print(f"{'相符' if ok else '失败'}：{name} rc={result.returncode}（预期 {expected}） {output}")
+        results.append(ok)
+
+    rows = [json.loads(line) for line in (ROOT / BATCH).read_bytes().split(b"\n")[:-1]]
+    if [(r["lesson"], r["line"]) for r in rows] != EXPECTED:
+        raise ValueError("首批不是约定的 R1 七条逐行通过子集")
+    run("七条合批", rows)
+    for row in rows:
+        run(f"{row['lesson']}:{row['line']} 单条", [row])
+
+    qa, split, touchnet = rows[:3]
+    # R1 的 054:178 用真实 FM60A-028 引文及原帖锚点；只动送审单，不动原文。
+    case_demand, = [d for d in rows[4]["demands"] if d["kind"] == "kernel_case"]
+    demand = dict(case_demand, case_id="FM60A-028", cite_index=9,
+                  statement_ids=["AS10"], quote="次级别离开，次级别返回不重回中枢。")
+    old_round = [marker("author_byline", 158, "缠中说禅："), marker("date", 160, "2007-05-24 15:58:51"),
+                 marker("questioner", 162, "雪狼"), marker("answer_separator", 168, "=="),
+                 marker("next_boundary", 180, "缠中说禅：")]
+    mixed = excerpt(qa, "054", 178, "qa", 158, 178, old_round, demand)
+    run("054:178 早先分隔符不能掩盖问答同行", [mixed], 1, "问答同行")
+    run("029:328 不能沿用问者内部的更早横隔",
+        [update_marker(split, "answer_separator", line=322)], 1, "当前问答轮")
+    run("041:259 问者的普通词不是分隔符",
+        [update_marker(touchnet, "answer_separator", line=255, text="对不起")], 1, "问答分隔符")
+    run("041:259 问者续文不能冒充当前问者起点",
+        [update_marker(touchnet, "questioner", line=255, text="对不起")], 1, "当前问答轮")
+    shrunk_start = deepcopy(touchnet)
+    shrunk_start["context"]["start_line"] = 255
+    for m in shrunk_start["context"]["markers"]:
+        if m["kind"] in ("author_byline", "date"):
+            m["kind"] = "corroboration"
+        if m["kind"] == "questioner":
+            m.update(line=255, text="对不起")
+    run("R2：041:259 缩短申报窗口仍不能用续文 255 冒充问者起点", [shrunk_start], 1, "当前问答轮")
+    shrunk_end = deepcopy(rows[4])
+    shrunk_end["context"]["end_line"] = 110
+    run("R2：081:110 不得将上下文末行从 116 中途截短至 110", [shrunk_end], 1, "完整覆盖至本单元末行（第 116 行）")
+
+    # R2：031:738 同行续排读者帖头；测试真边界 738、越界 742、跨界借 734 收 740 问句、借 738 冒充独立帖、以及 744 合法同行问者。
+    s720 = (ROOT / BLOG / "031-第31课.md").read_bytes().split(b"\n")[719].decode("utf-8")
+    s738_head = (ROOT / BLOG / "031-第31课.md").read_bytes().split(b"\n")[737].decode("utf-8").split("[匿名]")[0].rstrip()
+    m31 = [marker("author_byline", 720, s720),
+           marker("date", 720, s720.split("：")[1]),
+           marker("questioner", 722, "[匿名]"),
+           marker("answer_separator", 734, "========"),
+           marker("next_boundary", 738, s738_head)]
+    good_736 = excerpt(qa, "031", 736, "qa", 720, 736, m31,
+                       dict(qa["demands"][0], package="B-41", source_line=2389,
+                            quote="周线中枢，首先要形成一个日线中枢，然后扩张开去，严格说，目前只是第一段里面的第三小段。"))
+    run("R2：031:736 同行续排新帖 738 为正确下一边界", [good_736])
+    run("R2：031:736 不得越过 738 指到 742",
+        [update_marker(good_736, "next_boundary", line=742, text="========")], 1, "首个边界（第 738 行）")
+    bad_740 = excerpt(qa, "031", 740, "qa", 720, 740,
+                      m31[:-1] + [marker("next_boundary", 742, "========")],
+                      dict(qa["demands"][0], quote="先有蛋还是先有鸡的矛盾"))
+    run("R2：031:740 不得跨越 738 沿用 734 收录读者提问", [bad_740], 1, "较近的帖头")
+    bad_740_interlude = excerpt(qa, "031", 740, "interlude", 738, 740,
+                                [marker("post_header", 738, s738_head),
+                                 marker("date", 738, s738_head.split("：")[1]),
+                                 marker("author_byline", 738, s738_head),
+                                 marker("next_boundary", 742, "========")],
+                                dict(qa["demands"][0], quote="先有蛋还是先有鸡的矛盾"))
+    run("R2：031:740 不得以 738 冒充独立帖绕过同行读者头", [bad_740_interlude], 1, "独立帖日期")
+    s746_head = (ROOT / BLOG / "031-第31课.md").read_bytes().split(b"\n")[745].decode("utf-8")[:len(s738_head)]
+    good_744 = excerpt(qa, "031", 744, "qa", 738, 744,
+                       [marker("author_byline", 738, s738_head),
+                        marker("date", 738, s738_head.split("：")[1]),
+                        marker("questioner", 738, "[匿名]\xa0中间体"),
+                        marker("answer_separator", 742, "========"),
+                        marker("next_boundary", 746, s746_head)],
+                       dict(qa["demands"][0], quote="如果是不形成中枢的，那就不会出现任何的背弛"))
+    run("R2：031:744 合法接受 738 同行署名与读者头并止于 746", [good_744])
+    run("R2：031:744 不得以 738 行首作者署名冒充同行问者",
+        [update_marker(good_744, "questioner", text="缠中说禅")], 1, "questioner")
+    run("025:284 下一帖不能跳过 286 指到 300",
+        [update_marker(qa, "next_boundary", line=300)], 1, "首个")
+    run("025:284 next_boundary 文本必须匹配实际帖头",
+        [update_marker(qa, "next_boundary", text="缠中")], 1, "首个")
+    run("025:284 next_boundary 越出文件",
+        [update_marker(qa, "next_boundary", line=sys.maxsize)], 1, "next_boundary.line")
+    omitted = deepcopy(qa)
+    omitted["context"]["markers"] = [m for m in omitted["context"]["markers"] if m["kind"] != "next_boundary"]
+    run("025:284 不得漏报下一边界", [omitted], 1, "须声明一个 next_boundary")
+    overlong = deepcopy(qa)
+    overlong["context"]["end_line"] = 294
+    run("025:284 上下文不能跨过真边界", [overlong], 1, "不得跨过 next_boundary")
+    run("025:284 延长上下文仍不能跳过 286",
+        [update_marker(overlong, "next_boundary", line=300)], 1, "首个")
+
+    # 024:112 是问者转引，不送审；用真字隔离本帖内 next_boundary 错把 124 当下一界的分支。
+    quoted = excerpt(qa, "024", 112, "qa", 106, 114,
+                     [marker("author_byline", 106, "缠中说禅"),
+                      marker("questioner", 108, "[匿名] KK"),
+                      marker("answer_separator", 110, "==========="),
+                      marker("next_boundary", 124, "===")],
+                     dict(qa["demands"][0], quote="三段的方向是怎么开始的"))
+    run("024:112 同帖要先在 116 处断开，不能跳到 124", [quoted], 1, "首个边界（第 116 行）")
+    end = excerpt(qa, "025", 761, "qa", 749, 763,
+                  [marker("author_byline", 749, "缠中说禅"),
+                   marker("date", 751, "2007-01-24 21:12:27"),
+                   marker("questioner", 753, "[匿名]"),
+                   marker("answer_separator", 759, "========"),
+                   marker("next_boundary", 764, "EOF")],
+                  dict(qa["demands"][0], quote="用MACD判断背驰首先要有黄白线对0轴的回拉"))
+    run("025:761 下一边界确为 EOF", [end])
+    run("025:761 不能把现有物理行写成 EOF",
+        [update_marker(end, "next_boundary", line=763)], 1, "首个边界（第 764 行）")
+    # 102 的身份空缺不靠机检判断；这里专测 364 缺左括号也不能跳过 362 的帖头。
+    following_post = excerpt(qa, "102", 350, "commentary", 338, 360,
+                             [marker("post_header", 338, "多杀多蔓延加速短期底部来临"),
+                              marker("date", 340, "(2008-03-17 15:17:29)"),
+                              marker("corroboration", 378, "昨天已经说得很清楚"),
+                              marker("next_boundary", 374, "(2008-03-18 15:16:32)")],
+                             dict(qa["demands"][0], quote="一旦当下满足区间套"))
+    run("102:350 下一帖日期缺左括号仍在 362 换帖", [following_post], 1, "首个边界（第 362 行）")
+
+    # 两条人为构造的需求只隔离分区检查；不给这些原句新增引用需求或作者判定。
+    main = excerpt(qa, "001", 14, "commentary", 8, 30,
+                   [marker("post_header", 8, "缠论第1课"),
+                    marker("date", 12, "2006-06-07 18:08:15"),
+                    marker("author_byline", 12, "缠中说禅")],
+                   dict(qa["demands"][0], quote="当然，股票是炒出来的，不是写出来的"))
+    run("001:14 无界标课主课正文", [main], 1, "正文区")
+
+    commentary = excerpt(qa, "046", 36, "commentary", 36, 40,
+                         [marker("body_boundary", 36, "每日解盘(2007-04-18 15:38:33)"),
+                          marker("post_header", 36, "每日解盘"),
+                          marker("date", 36, "(2007-04-18 15:38:33)"),
+                          marker("corroboration", 42, "缠中说禅(2007-04-18 15:38:33)"),
+                          marker("next_boundary", 42, "缠中说禅(2007-04-18 15:38:33)")],
+                         dict(qa["demands"][0], quote="今天是一个比较强的强平衡市"))
+    run("046:36 替代分区允许核查真解盘", [commentary])
+    no_boundary = deepcopy(commentary)
+    no_boundary["context"]["markers"].pop(0)
+    run("046:36 没有替代分区证据则退回", [no_boundary], 1, "替代分区")
+    run("046:36 不得用后续解盘冒充首次切换",
+        [update_marker(commentary, "body_boundary", line=48, text="每日解盘(2007-04-19 15:37:29)")],
+        1, "替代分区")
+    body_046 = excerpt(qa, "046", 24, "commentary", 8, 35,
+                       commentary["context"]["markers"],
+                       dict(qa["demands"][0], quote="转折平衡市"))
+    run("046:24 同课的解盘锚不能给主课正文放行", [body_046], 1, "正文区")
+
+    pin = root / PIN
+    original = pin.read_bytes()
+    path = TIER1.as_posix().encode("ascii")
+    pin.write_bytes(original.replace(b" " + path + b"\n", b" archive " + path + b"\n"))
+    run("R1：身份钉选用路径后缀冒充原表", rows, 1, "找不到唯一")
+    pin.write_bytes(original)
+
+    pin = root / SHA_PIN
+    original = pin.read_bytes()
+    path = TIER1.relative_to(TIER1.parents[1]).as_posix().encode("ascii")
+    for forged in (b"archive " + path, path + b".bak", b"./" + path):
+        pin.write_bytes(original.replace(b"  " + path + b"\n", b"  " + forged + b"\n"))
+        run(f"SHA 钉选伪造路径 {forged.decode('ascii')}", rows, 1, "缺少唯一的精确正文表路径")
+    print(f"自测：{sum(results)}/{len(results)} 相符")
+    return 0 if all(results) else 1
+
+
+def main():
+    with TemporaryDirectory(prefix="fm09c-tier2-") as directory:
+        root = Path(directory)
+        shutil.copytree(ROOT / BLOG, root / BLOG)
+        for path in (CHECKER, TIER1, PIN, SHA_PIN, TIER1.parents[1] / "CORPUS_FINGERPRINT"):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, root / path)
+        return run_suite(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
