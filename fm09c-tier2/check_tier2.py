@@ -48,9 +48,20 @@ READER_HEAD = re.compile(
 MERGED_BOUNDARY = re.compile(rf"{PAREN_STAMP}\s*[-－*＊=＝+＋]{{4,}}")
 RULE_PREFIX = re.compile(r"^[-－=＝+＋*＊]{3,}")
 PURE_RULE = re.compile(r"^[-－+＋*＊]{3,}$")
-EDITOR_NOTE_HEAD = re.compile(r"^(?:[（(]\s*)?(?:娇|编者|整理者|旁观者)?\s*注\s*[:：]")
+EDITOR_NOTE_HEAD = re.compile(
+    r"^(?:[（(【\[]\s*)?(?:(?:娇|编者|整理者|旁观者)\s*(?:加|补|备)?注?|(?:加|补|备)?注|改|读后感)\s*[:：]"
+)
 DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
-SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:]?\s*-*)$")
+EDITORIAL_HEAD = re.compile(
+    r"^(?:"
+    r"解盘及回帖"
+    r"|\d+课(?:缠师的(?:解盘及)?回帖整理\d*|[（(]?\s*回复\s*[）)]?)"
+    r"|教你炒股票\d+课部分回复"
+    r"|[（(]\d+课后回复太多[^）)]*[）)]"
+    r"|附[；;：:]\s*\d+课部分回复"
+    r")$"
+)
+SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:;；]?\s*-*)$")
 MARKERS = {
     "post_header", "date", "author_byline", "questioner", "answer_separator",
     "next_boundary", "body_boundary", "corroboration", "excluded_text",
@@ -163,7 +174,7 @@ def post_head(source, line):
         return True
     if text == "缠中说禅" and re.match(STAMP, following_text(source, line)):
         return True
-    if SECTION_HEAD.fullmatch(text):
+    if SECTION_HEAD.fullmatch(text) or EDITORIAL_HEAD.fullmatch(text):
         return True
     # 标题与括号时间分行时，日期紧随标题（可隔一空行）；答语（含等号起行或紧接纯等号分隔行）及答复时间（可附配图）后接横隔、读者帖头或 EOF，不作新帖标题。
     if (not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text)
@@ -331,8 +342,8 @@ def is_post_meta_line(text):
         return False
     return bool(
         re.search(r"(?:标签|分类)\s*[:：]", stripped)
-        or stripped == "解盘及回帖"
-        or re.fullmatch(r"\d+课缠师的(?:解盘及)?回帖整理\d*", stripped)
+        or EDITORIAL_HEAD.fullmatch(stripped)
+        or SECTION_HEAD.fullmatch(stripped)
     )
 
 

@@ -589,24 +589,140 @@ def run_suite(root):
                         dict(qa["demands"][0], quote="宏观调控"))
     run("R9：086:94 同帖正文合法通过", [r86_94_ok])
 
-    # R10：独立编者注/娇注行、图片标记行与纯编者分区标题不得收入作者原话；同帖真正文对照通过。
+    # R10/R11：独立编者注/娇注行（含「娇：」「【注：」「娇加注：」「加注：」「备注：」「改：」）、图片标记行与纯编者分区标题（同时作可见区界）不得收入作者原话；同帖真正文对照通过。
     r72_corr = next(j for j in range(1, 80) if "缠中说禅" in blog_line("072", j))
     r72_marks = [marker("post_header", 82, blog_line("072", 82)),
                  marker("date", 84, blog_line("072", 84)),
                  marker("corroboration", r72_corr, "缠中说禅"),
-                 marker("next_boundary", 112, blog_line("072", 112))]
-    r72_102_bad = excerpt(qa, "072", 102, "commentary", 82, 110, r72_marks,
+                 marker("next_boundary", 110, blog_line("072", 110))]
+    r72_102_bad = excerpt(qa, "072", 102, "commentary", 82, 108, r72_marks,
                           dict(qa["demands"][0], quote="非禅师解盘内容"))
     run("R10：072:102 独立编者注行不得收入作者原话", [r72_102_bad], 1, "编者注或旁观者注行")
-    r72_104_bad = excerpt(qa, "072", 104, "commentary", 82, 110, r72_marks,
+    r72_104_bad = excerpt(qa, "072", 104, "commentary", 82, 108, r72_marks,
                           dict(qa["demands"][0], quote="![缠论第72课"))
     run("R10：072:104 图片标记行不得收入作者原话", [r72_104_bad], 1, "图片标记或纯横隔行")
-    r72_110_bad = excerpt(qa, "072", 110, "commentary", 82, 110, r72_marks,
+    r72_marks_swallow = [marker("post_header", 82, blog_line("072", 82)),
+                         marker("date", 84, blog_line("072", 84)),
+                         marker("corroboration", r72_corr, "缠中说禅"),
+                         marker("next_boundary", 112, blog_line("072", 112))]
+    r72_110_bad = excerpt(qa, "072", 110, "commentary", 82, 110, r72_marks_swallow,
                           dict(qa["demands"][0], quote="72课缠师的解盘及回帖整理"))
-    run("R10：072:110 编者回帖整理分区标题不得收入作者原话", [r72_110_bad], 1, "独立标签或分类元数据行")
-    r72_106_ok = excerpt(qa, "072", 106, "commentary", 82, 110, r72_marks,
+    run("R10：072:110 编者回帖整理分区标题不得收入上一帖作者原话", [r72_110_bad], 1, "已有较近的帖头或区段起点")
+    r72_106_swallow = excerpt(qa, "072", 106, "commentary", 82, 110, r72_marks_swallow,
+                              dict(qa["demands"][0], quote="预测这种东西，不过是按一个模子照套"))
+    run("R11：072:106 不得越过编者分区标题 110 延至 112", [r72_106_swallow], 1, "首个边界（第 110 行）")
+    r72_106_ok = excerpt(qa, "072", 106, "commentary", 82, 108, r72_marks,
                          dict(qa["demands"][0], quote="预测这种东西，不过是按一个模子照套"))
-    run("R10：072:106 同帖真正文对照通过", [r72_106_ok])
+    run("R11：072:106 同帖真正文于 110 编者分区标题前闭合通过", [r72_106_ok])
+
+    # R11：答疑/课间/解盘中的独立「娇：」「【注：」等编者注均拒收，同窗真正文对照通过。
+    r76_marks = [marker("author_byline", 176, "缠中说禅"),
+                 marker("questioner", 180, blog_line("076", 180)),
+                 marker("answer_separator", 184, "=="),
+                 marker("next_boundary", 191, "EOF")]
+    r76_190_bad = excerpt(qa, "076", 190, "qa", 176, 190, r76_marks,
+                          dict(qa["demands"][0], quote="AD也不是一笔"))
+    run("R11：076:190 答疑区独立娇注行不得收入作者原话", [r76_190_bad], 1, "编者注或旁观者注行")
+    r76_186_ok = excerpt(qa, "076", 186, "qa", 176, 190, r76_marks,
+                         dict(qa["demands"][0], quote="AB肯定不是一笔，BC也不是"))
+    run("R11：076:186 同轮真答语对照通过", [r76_186_ok])
+
+    r15_456_bad = excerpt(qa, "015", 456, "qa", 444, 462,
+                          [marker("questioner", 444, blog_line("015", 444)),
+                           marker("answer_separator", 448, "==========="),
+                           marker("corroboration", 450, "个股问题，本ID是不回答了"),
+                           marker("next_boundary", 464, "[匿名]\xa0摄影之友")],
+                          dict(qa["demands"][0], quote="小级别背驰在30分图上的反应看红绿柱子"))
+    run("R11：015:456 答疑区括号娇注行不得收入作者原话", [r15_456_bad], 1, "编者注或旁观者注行")
+    r17_406_bad = excerpt(qa, "017", 406, "qa", 388, 410,
+                          [marker("questioner", 388, blog_line("017", 388)),
+                           marker("answer_separator", 398, "======="),
+                           marker("corroboration", 400, "你看到ID文中的作业没有"),
+                           marker("next_boundary", 412, blog_line("017", 412))],
+                          dict(qa["demands"][0], quote="盘整维持需次级别离开次级别返回"))
+    run("R11：017:406 答疑区方头括号编者注行不得收入作者原话", [r17_406_bad], 1, "编者注或旁观者注行")
+
+    r69_marks = [marker("post_header", 427, "教你打坐3：打坐前的基本功夫"),
+                 marker("date", 427, "(2007-08-14 22:42:24)"),
+                 marker("corroboration", 449, "先解答一个和打坐有关的疑问"),
+                 marker("next_boundary", 445, blog_line("069", 445))]
+    r69_443_bad = excerpt(qa, "069", 443, "interlude", 427, 443, r69_marks,
+                          dict(qa["demands"][0], quote="显微镜倍数不同的关系"))
+    run("R11：069:443 课间区全角括号娇注行不得收入作者原话", [r69_443_bad], 1, "编者注或旁观者注行")
+    r69_441_ok = excerpt(qa, "069", 441, "interlude", 427, 443, r69_marks,
+                         dict(qa["demands"][0], quote="还有一个问题请思考"))
+    run("R11：069:441 课间区同帖正文对照通过", [r69_441_ok])
+
+    r97_marks = [marker("post_header", 228, blog_line("097", 228)),
+                 marker("date", 230, blog_line("097", 230)),
+                 marker("corroboration", 234, "本ID再明确地预先告知各位"),
+                 marker("next_boundary", 267, "EOF")]
+    r97_238_bad = excerpt(qa, "097", 238, "commentary", 228, 266, r97_marks,
+                          dict(qa["demands"][0], quote="1分类型构成线段类背驰在15分图上明显"))
+    run("R11：097:238 解盘区独立娇注行不得收入作者原话", [r97_238_bad], 1, "编者注或旁观者注行")
+    r97_236_ok = excerpt(qa, "097", 236, "commentary", 228, 266, r97_marks,
+                         dict(qa["demands"][0], quote="该是哪两段比较力度"))
+    run("R11：097:236 解盘区同帖正文对照通过", [r97_236_ok])
+
+    # R11：独立编者导航标题（90课（回复）、102课（回复））作可见区界且不可作作者原话。
+    r90_marks_ok = [marker("post_header", 116, "周底分型构成待确立"),
+                    marker("date", 116, "(2007-12-14 15:48:40)"),
+                    marker("corroboration", 140, "中字头：中驴、中国人兽"),
+                    marker("next_boundary", 142, blog_line("090", 142))]
+    r90_marks_swallow = [marker("post_header", 116, "周底分型构成待确立"),
+                         marker("date", 116, "(2007-12-14 15:48:40)"),
+                         marker("corroboration", 140, "中字头：中驴、中国人兽"),
+                         marker("next_boundary", 144, blog_line("090", 144))]
+    r90_142_bad = excerpt(qa, "090", 142, "commentary", 116, 142, r90_marks_swallow,
+                          dict(qa["demands"][0], quote="90课（回复）"))
+    run("R11：090:142 独立编者分区标题不得收入上一帖作者原话", [r90_142_bad], 1, "已有较近的帖头或区段起点")
+    r90_142_self = excerpt(qa, "090", 142, "commentary", 142, 142,
+                           [marker("post_header", 142, blog_line("090", 142)),
+                            marker("date", 146, blog_line("090", 146)),
+                            marker("corroboration", 140, "中字头：中驴、中国人兽"),
+                            marker("next_boundary", 144, blog_line("090", 144))],
+                           dict(qa["demands"][0], quote="90课（回复）"))
+    run("R11：090:142 独立编者分区标题即使作起点也不得收入作者原话", [r90_142_self], 1)
+    r90_140_swallow = excerpt(qa, "090", 140, "commentary", 116, 142, r90_marks_swallow,
+                              dict(qa["demands"][0], quote="中字头：中驴、中国人兽"))
+    run("R11：090:140 不得越过 142 编者分区标题延至 144", [r90_140_swallow], 1, "首个边界（第 142 行）")
+    r90_140_ok = excerpt(qa, "090", 140, "commentary", 116, 140, r90_marks_ok,
+                         dict(qa["demands"][0], quote="中字头：中驴、中国人兽"))
+    run("R11：090:140 于 142 编者分区标题前闭合对照通过", [r90_140_ok])
+
+    r102_marks_ok = [marker("post_header", 156, blog_line("102", 156)),
+                     marker("date", 158, blog_line("102", 158)),
+                     marker("corroboration", 178, "我们要用一切的努力"),
+                     marker("next_boundary", 180, blog_line("102", 180))]
+    r102_marks_swallow = [marker("post_header", 156, blog_line("102", 156)),
+                          marker("date", 158, blog_line("102", 158)),
+                          marker("corroboration", 178, "我们要用一切的努力"),
+                          marker("next_boundary", 182, blog_line("102", 182))]
+    r102_180_bad = excerpt(qa, "102", 180, "interlude", 156, 180, r102_marks_swallow,
+                           dict(qa["demands"][0], quote="102课（回复）"))
+    run("R11：102:180 独立编者分区标题不得收入上一帖作者原话", [r102_180_bad], 1, "已有较近的帖头或区段起点")
+    r102_178_swallow = excerpt(qa, "102", 178, "interlude", 156, 180, r102_marks_swallow,
+                               dict(qa["demands"][0], quote="造一个中国资本市场的大锅"))
+    run("R11：102:178 不得越过 180 编者分区标题延至 182", [r102_178_swallow], 1, "首个边界（第 180 行）")
+    r102_178_ok = excerpt(qa, "102", 178, "interlude", 156, 178, r102_marks_ok,
+                          dict(qa["demands"][0], quote="造一个中国资本市场的大锅"))
+    run("R11：102:178 于 180 编者分区标题前闭合对照通过", [r102_178_ok])
+
+    # R11：答后纯横线紧接显式新界时作排版分隔，后界取显式新界（成对校验 015:56 与 022:686）。
+    r15_56_ok = excerpt(qa, "015", 56, "qa", 52, 58,
+                        [marker("author_byline", 52, "缠中说禅"),
+                         marker("questioner", 52, "[匿名]"),
+                         marker("answer_separator", 54, "============="),
+                         marker("next_boundary", 60, "回复：")],
+                        dict(qa["demands"][0], quote="12月要出现大幅震荡"))
+    run("R11：015:56 答后纯横线 58 紧接显式界 60 时后界取 60", [r15_56_ok])
+    r15_56_bad = excerpt(qa, "015", 56, "qa", 52, 56,
+                         [marker("author_byline", 52, "缠中说禅"),
+                          marker("questioner", 52, "[匿名]"),
+                          marker("answer_separator", 54, "============="),
+                          marker("next_boundary", 58, blog_line("015", 58))],
+                         dict(qa["demands"][0], quote="12月要出现大幅震荡"))
+    run("R11：015:56 不得把紧接显式界 60 的排版横线 58 报作 next_boundary", [r15_56_bad], 1, "首个边界（第 60 行）")
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
@@ -624,6 +740,14 @@ def run_suite(root):
                           marker("next_boundary", 692, blog_line("022", 692))],
                          dict(qa["demands"][0], quote="还有，走势必完美和什么两个中枢毫无关系"))
     run("R3：022:686 答后紧跟括号时间仍属本轮续答、不判为新标题", [r22_686_ok])
+    r22_686_rule_bad = excerpt(qa, "022", 686, "qa", 676, 688,
+                               [marker("corroboration", r22_corr, "缠中说禅"),
+                                marker("date", 688, blog_line("022", 688)),
+                                marker("questioner", 676, blog_line("022", 676)),
+                                marker("answer_separator", 682, "====="),
+                                marker("next_boundary", 690, blog_line("022", 690))],
+                               dict(qa["demands"][0], quote="还有，走势必完美和什么两个中枢毫无关系"))
+    run("R11：022:686 不得把紧接显式读者头 692 的排版横线 690 报作 next_boundary", [r22_686_rule_bad], 1, "首个边界（第 692 行）")
     run("025:284 下一帖不能跳过 286 指到 300",
         [update_marker(qa, "next_boundary", line=300)], 1, "首个")
     run("025:284 next_boundary 文本必须匹配实际帖头",
