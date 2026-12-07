@@ -31,12 +31,7 @@
 use serde_json::{Map, Value};
 
 use crate::theta_v0::policy_records::{self, ArmSubExpiry, PolicyError};
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 use crate::trading::types::{FIRST_BSP_LADDER, MAX_LADDER};
-#[cfg(feature = "backtest_nautilus_slim_lib_testonly")]
-const FIRST_BSP_LADDER: usize = 2;
-#[cfg(feature = "backtest_nautilus_slim_lib_testonly")]
-const MAX_LADDER: usize = 11;
 
 /// funding-record 槽位名（`AwaitingPolicy{funding_record}`）。
 pub const FUNDING_RECORD_SLOT: &str = "funding_record";
@@ -504,7 +499,6 @@ fn py_profile(profile: Option<&str>) -> pyo3::PyResult<&str> {
     })
 }
 
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

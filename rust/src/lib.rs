@@ -114,8 +114,7 @@ mod bi_zhongshu_bsp;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod buysellpoint;
 #[cfg(not(any(
@@ -136,15 +135,13 @@ pub mod diagnostic_fill;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod divergence;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod fractal;
 /// 赋格引擎 v3（递归嵌套多重赋格 = 操作必然结构）。层结构四步循环操作引擎，复用
@@ -173,15 +170,13 @@ mod level;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod macd;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod moves;
 #[cfg(not(any(
@@ -235,8 +230,7 @@ pub mod spiral;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod stroke;
 /// Reference Θ v0 — bit-exact 缠论可执行系统引擎（Phase 2，task #38）。对齐
@@ -253,11 +247,14 @@ pub mod theta_v0;
     feature = "backtest_nautilus_slim_lib_testonly"
 )))]
 pub mod trading;
+#[cfg(feature = "backtest_nautilus_slim_lib_testonly")]
+pub mod trading {
+    pub mod types;
+}
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
-    feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "s_content_slim_lib_testonly"
 )))]
 mod zhongshu;
 
