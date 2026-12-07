@@ -3943,6 +3943,20 @@ pub(crate) fn check_deadline(deadline: Option<std::time::Instant>) -> Result<(),
     crate::check_read_deadline(deadline)
 }
 
+#[inline]
+fn check_deadline_now(
+    deadline: Option<std::time::Instant>,
+) -> Result<Option<std::time::Instant>, String> {
+    let Some(deadline) = deadline else {
+        return Ok(None);
+    };
+    let now = std::time::Instant::now();
+    if now >= deadline {
+        check_deadline(Some(deadline))?;
+    }
+    Ok(Some(now))
+}
+
 impl NodeSource for HashReader<'_> {
     fn codec_work(&self) -> Option<&sc::capture_allocation::scratch::WorkScope> {
         self.work
@@ -4034,9 +4048,13 @@ impl NodeSource for HashReader<'_> {
                 "closed codec不能擦除为动态NodeSource",
             ));
         }
-        check_deadline(self.deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+        let pre_now = check_deadline_now(self.deadline)
+            .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
         if let Some(b) = self.budget {
-            b.precheck()?;
+            match pre_now {
+                Some(now) => b.precheck_at(now)?,
+                None => b.precheck()?,
+            }
         }
         if self.native_measured() && !self.overlay.contains_key(d) {
             if let ReadOwner::Captured(capture) = &self.source {
@@ -4088,26 +4106,30 @@ impl NodeSource for HashReader<'_> {
                 b.prepare_node()?;
             }
             let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
+            let mut post_checked = false;
             if let Some(b) = self.budget {
-                b.accept_prepared_frame(&frame)?;
+                post_checked = b.accept_prepared_frame_checked(&frame)?;
             }
-            Some(frame)
+            (Some(frame), post_checked)
         } else {
             #[cfg(test)]
             super::state::trace_read(false);
             let budget = self.budget;
-            let mut prepare = || -> Result<(), sc::CodecError> {
+            let mut prepare = |in_memory_hit: bool| -> Result<(), sc::CodecError> {
                 if let Some(b) = budget {
-                    b.prepare_node()?;
+                    match (in_memory_hit, pre_now) {
+                        (true, Some(now)) => b.prepare_node_at(now)?,
+                        _ => b.prepare_node()?,
+                    }
                 }
                 Ok(())
             };
             let frame = match &mut self.source {
-                ReadOwner::Dynamic(source) => source.checked_read_observed(d, &mut prepare)?,
+                ReadOwner::Dynamic(source) => source.checked_read_observed_hint(d, &mut prepare)?,
                 ReadOwner::Captured(capture) => match capture.reader().read(d)? {
                     NodeRead::Missing => None,
                     NodeRead::Found { tag, body } => {
-                        prepare()?;
+                        prepare(false)?;
                         Some(sc::job::CheckedFrame::checked(d, tag, body)?)
                     }
                 },
@@ -4118,13 +4140,17 @@ impl NodeSource for HashReader<'_> {
                     "本次已核帧不属于请求摘要",
                 ));
             }
+            let mut post_checked = false;
             if let (Some(frame), Some(b)) = (&frame, self.budget) {
-                b.accept_prepared_frame(frame)?;
+                post_checked = b.accept_prepared_frame_checked(frame)?;
             }
-            frame
+            (frame, post_checked)
         };
-        if let Some(b) = self.budget {
-            b.precheck()?;
+        let (checked, post_checked) = checked;
+        if !post_checked {
+            if let Some(b) = self.budget {
+                b.precheck()?;
+            }
         }
         Ok(checked.map(|frame| sc::job::ScopedFrame::new(frame, permit)))
     }

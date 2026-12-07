@@ -285,6 +285,42 @@ fn read_checked_node(
     }
 }
 
+fn read_checked_node_shared(
+    conn: &Connection,
+    digest: &NodeDigest,
+) -> Result<
+    Option<Result<s_content::job::SharedCheckedFrame, s_content::job::CheckedFrame>>,
+    CodecError,
+> {
+    #[cfg(test)]
+    SQL_READS.with(|calls| calls.set(calls.get() + 1));
+    let mut stmt = conn.prepare_cached(READ_NODE_SQL).map_err(storage_error)?;
+    let mut rows = stmt.query(params![&digest[..]]).map_err(storage_error)?;
+    let Some(row) = rows.next().map_err(storage_error)? else {
+        return Ok(None);
+    };
+    let tag_i64: i64 = row.get(0).map_err(storage_error)?;
+    let bytes: &[u8] = match row.get_ref(1).map_err(storage_error)? {
+        rusqlite::types::ValueRef::Blob(b) => b,
+        other => {
+            return Err(storage_error(rusqlite::Error::InvalidColumnType(
+                1,
+                String::new(),
+                other.data_type(),
+            )));
+        }
+    };
+    let tag = u8::try_from(tag_i64)
+        .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
+    #[cfg(all(test, feature = "s_incremental"))]
+    RUNTIME_READS.with(|reads| {
+        if let Some(reads) = reads.borrow_mut().as_mut() {
+            reads.insert(*digest);
+        }
+    });
+    s_content::job::SharedCheckedFrame::try_checked_or_owned(digest, tag, bytes).map(Some)
+}
+
 // 仅限制优化资格；不是请求预算，也不是全部 heap/RSS 上界。
 const SAME_MATERIAL_BYTES: usize = 4 * 1024 * 1024;
 const SAME_MATERIAL_ENTRIES: usize = 65_536;
@@ -1983,17 +2019,10 @@ impl std::hash::Hasher for DigestPrefixHasher {
 }
 type DigestBuildHasher = std::hash::BuildHasherDefault<DigestPrefixHasher>;
 
-const SNAPSHOT_HOT_SLOTS: usize = 1024;
-const SNAPSHOT_HOT_THRESHOLD: usize = 256;
-const SNAPSHOT_HOT_BYTES: usize =
-    SNAPSHOT_HOT_SLOTS * std::mem::size_of::<Option<s_content::job::SharedCheckedFrame>>();
-
 #[derive(Default)]
 struct SnapshotFrames {
     epoch: Option<SnapshotEpoch>,
     read_stmt: usize,
-    hot: Vec<Option<s_content::job::SharedCheckedFrame>>,
-    hot_disabled: bool,
     frames: hashbrown::HashMap<NodeDigest, s_content::job::SharedCheckedFrame, DigestBuildHasher>,
     bytes: usize,
 }
@@ -2005,44 +2034,8 @@ const SNAPSHOT_FRAME_ENTRIES: usize = 1 << 20;
 const SNAPSHOT_FRAME_OVERHEAD: usize = 96;
 impl SnapshotFrames {
     #[inline]
-    fn hot_slot(digest: &NodeDigest) -> usize {
-        (u64::from_ne_bytes([
-            digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
-        ]) as usize)
-            & (SNAPSHOT_HOT_SLOTS - 1)
-    }
-
-    #[inline]
-    fn get_shared(&mut self, digest: &NodeDigest) -> Option<s_content::job::SharedCheckedFrame> {
-        let slot = Self::hot_slot(digest);
-        if !self.hot.is_empty() {
-            if let Some(frame) = &self.hot[slot] {
-                if frame.digest() == digest {
-                    return Some(frame.clone());
-                }
-            }
-        }
-        let frame = self.frames.get(digest)?.clone();
-        if !self.hot.is_empty() {
-            self.hot[slot] = Some(frame.clone());
-        }
-        Some(frame)
-    }
-
-    fn ensure_hot(&mut self) {
-        if !self.hot.is_empty()
-            || self.hot_disabled
-            || self.frames.len() < SNAPSHOT_HOT_THRESHOLD
-            || self.bytes.saturating_add(SNAPSHOT_HOT_BYTES) > SNAPSHOT_FRAME_BYTES
-        {
-            return;
-        }
-        if self.hot.try_reserve_exact(SNAPSHOT_HOT_SLOTS).is_ok() {
-            self.hot.resize_with(SNAPSHOT_HOT_SLOTS, || None);
-            self.bytes += SNAPSHOT_HOT_BYTES;
-        } else {
-            self.hot_disabled = true;
-        }
+    fn get_shared(&self, digest: &NodeDigest) -> Option<s_content::job::SharedCheckedFrame> {
+        self.frames.get(digest).cloned()
     }
 
     fn keep(&mut self, digest: &NodeDigest, frame: &s_content::job::CheckedFrame) {
@@ -2062,37 +2055,23 @@ impl SnapshotFrames {
         let Some(shared) = frame.try_to_shared() else {
             return;
         };
-        self.frames.insert(*digest, shared.clone());
+        self.frames.insert(*digest, shared);
         self.bytes += bytes;
-        self.ensure_hot();
-        if !self.hot.is_empty() {
-            self.hot[Self::hot_slot(digest)] = Some(shared);
-        }
     }
 
-    fn keep_owned(
-        &mut self,
-        digest: &NodeDigest,
-        frame: s_content::job::CheckedFrame,
-    ) -> Result<s_content::job::SharedCheckedFrame, s_content::job::CheckedFrame> {
-        let body_len = frame.body().len();
+    fn keep_shared(&mut self, digest: &NodeDigest, shared: &s_content::job::SharedCheckedFrame) {
+        let body_len = shared.body().len();
         let bytes = body_len + SNAPSHOT_FRAME_OVERHEAD;
         if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
             || self.bytes.saturating_add(bytes).saturating_add(body_len) > SNAPSHOT_FRAME_BYTES
             || self.frames.contains_key(digest)
-            || frame.digest() != digest
+            || shared.digest() != digest
             || self.frames.try_reserve(1).is_err()
         {
-            return Err(frame);
+            return;
         }
-        let shared = frame.try_into_shared()?;
         self.frames.insert(*digest, shared.clone());
         self.bytes += bytes;
-        self.ensure_hot();
-        if !self.hot.is_empty() {
-            self.hot[Self::hot_slot(digest)] = Some(shared.clone());
-        }
-        Ok(shared)
     }
 }
 
@@ -2122,15 +2101,15 @@ impl<'a> ReadStore<'a> {
     pub(crate) fn checked_read_observed_with_frames(
         &mut self,
         digest: &NodeDigest,
-        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
     ) -> Result<Option<(s_content::job::CheckedFrame, bool)>, CodecError> {
         if self
             .frames
             .is_some_and(|cell| !cell.borrow().frames.is_empty())
         {
-            if let Some(frame) = self.frames().as_mut().and_then(|f| f.get_shared(digest)) {
+            if let Some(frame) = self.frames().as_ref().and_then(|f| f.get_shared(digest)) {
                 let (tag, body) = (frame.tag(), frame.body().to_vec());
-                prepare()?;
+                prepare(true)?;
                 return s_content::job::CheckedFrame::checked(digest, tag, body)
                     .map(|f| Some((f, true)));
             }
@@ -2138,7 +2117,7 @@ impl<'a> ReadStore<'a> {
         let Some((tag, body)) = read_material(self.conn, digest)? else {
             return Ok(None);
         };
-        prepare()?;
+        prepare(false)?;
         let frame = s_content::job::CheckedFrame::checked(digest, tag, body)?;
         Ok(Some((frame, false)))
     }
@@ -2282,7 +2261,7 @@ impl<'a> ReadStore<'a> {
         let rc = unsafe {
             ffi::sqlite3_file_control(
                 db,
-                c"main".as_ptr(),
+                std::ptr::null(),
                 ffi::SQLITE_FCNTL_DATA_VERSION,
                 (&mut version as *mut u32).cast(),
             )
@@ -2349,7 +2328,7 @@ impl NodeSource for ReadStore<'_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        let frames_active = if let Some(mut frames) = self.frames() {
+        let frames_active = if let Some(frames) = self.frames() {
             if let Some(frame) = frames.get_shared(digest) {
                 return if self.same_material.is_some() {
                     if frame.digest() == digest {
@@ -2389,9 +2368,9 @@ impl NodeSource for ReadStore<'_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
-        let frames_active = if let Some(mut frames) = self.frames() {
+        if let Some(mut frames) = self.frames() {
             if let Some(frame) = frames.get_shared(digest) {
-                return if self.same_material.is_some() && frame.digest() == digest {
+                return if self.same_material.is_some() {
                     Ok(Some(s_content::job::ScopedFrame::from_shared(frame, None)))
                 } else {
                     s_content::job::CheckedFrame::checked(
@@ -2402,31 +2381,34 @@ impl NodeSource for ReadStore<'_> {
                     .map(|f| Some(s_content::job::ScopedFrame::new(f, None)))
                 };
             }
-            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+            if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
                 && frames
                     .bytes
                     .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
                     <= SNAPSHOT_FRAME_BYTES
-        } else {
-            false
-        };
-        let frame = if frames_active {
-            read_checked_node(self.conn, digest)?
-        } else {
-            self.checked_read_sql(digest)?
-        };
-        let Some(frame) = frame else {
+            {
+                let Some(read) = read_checked_node_shared(self.conn, digest)? else {
+                    return Ok(None);
+                };
+                return match read {
+                    Ok(shared) => {
+                        frames.keep_shared(digest, &shared);
+                        Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
+                    }
+                    Err(frame) => Ok(Some(s_content::job::ScopedFrame::new(frame, None))),
+                };
+            }
+            drop(frames);
+            let Some(frame) = self.checked_read_sql(digest)? else {
+                return Ok(None);
+            };
+            return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
+        }
+        let Some(frame) = self.checked_read_sql(digest)? else {
             return Ok(None);
         };
         if let Some(mut frames) = self.frames() {
-            match frames.keep_owned(digest, frame) {
-                Ok(shared) => {
-                    return Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)));
-                }
-                Err(frame) => {
-                    return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
-                }
-            }
+            frames.keep(digest, &frame);
         }
         Ok(Some(s_content::job::ScopedFrame::new(frame, None)))
     }
@@ -2811,7 +2793,7 @@ mod tests {
             let tx = conn.transaction().unwrap();
             let snap = ReadSnapshot::new(&tx);
             let mut plain = snap.store().unwrap();
-            // Populate > SNAPSHOT_HOT_THRESHOLD (256) entries so hot cache activates.
+            // Populate > 256 entries so SnapshotFrames holds a multi-page snapshot table.
             for (d, b) in &digests {
                 let got = plain.checked_read_scoped(d).unwrap().unwrap();
                 assert_eq!(got.body(), b.as_slice());

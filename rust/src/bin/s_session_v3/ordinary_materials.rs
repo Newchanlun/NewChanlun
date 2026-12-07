@@ -163,42 +163,61 @@ impl OrdinaryAuditMaterials {
             digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
         ]) as usize;
         let buckets_start = self.layout.entries * ENTRY_BYTES;
+        let slab = self.slab.as_slice();
+        let bslice = &slab[buckets_start..buckets_start + buckets * 4];
+        let mut res = Err(usize::MAX);
+        let mut total_probes = 0u64;
         if buckets.is_power_of_two() {
             let mask = buckets - 1;
             let start = hash & mask;
             for hop in 0..buckets {
+                total_probes = (hop + 1) as u64;
                 let slot = (start + hop) & mask;
-                self.stats.collision_probes = self.stats.collision_probes.saturating_add(1);
-                let probes = (hop + 1) as u64;
-                if probes > self.stats.max_probes {
-                    self.stats.max_probes = probes;
-                }
-                let v = self.u32_at(buckets_start + slot * 4);
+                let boff = slot * 4;
+                let v = u32::from_le_bytes([
+                    bslice[boff],
+                    bslice[boff + 1],
+                    bslice[boff + 2],
+                    bslice[boff + 3],
+                ]);
                 if v == 0 {
-                    return Err(slot);
+                    res = Err(slot);
+                    break;
                 }
                 let at = (v as usize - 1) * ENTRY_BYTES;
-                if self.slab[at + 41] == 1 && &self.slab[at..at + 32] == digest {
-                    return Ok(at);
+                if slab[at + 41] == 1 && &slab[at..at + 32] == digest {
+                    res = Ok(at);
+                    break;
                 }
             }
-            return Err(usize::MAX);
-        }
-        let start = hash % buckets;
-        for hop in 0..buckets {
-            let slot = (start + hop) % buckets;
-            self.stats.collision_probes = self.stats.collision_probes.saturating_add(1);
-            self.stats.max_probes = self.stats.max_probes.max((hop + 1) as u64);
-            let v = self.u32_at(buckets_start + slot * 4);
-            if v == 0 {
-                return Err(slot);
+        } else {
+            let start = hash % buckets;
+            for hop in 0..buckets {
+                total_probes = (hop + 1) as u64;
+                let slot = (start + hop) % buckets;
+                let boff = slot * 4;
+                let v = u32::from_le_bytes([
+                    bslice[boff],
+                    bslice[boff + 1],
+                    bslice[boff + 2],
+                    bslice[boff + 3],
+                ]);
+                if v == 0 {
+                    res = Err(slot);
+                    break;
+                }
+                let at = (v as usize - 1) * ENTRY_BYTES;
+                if slab[at + 41] == 1 && &slab[at..at + 32] == digest {
+                    res = Ok(at);
+                    break;
+                }
             }
-            let at = (v as usize - 1) * ENTRY_BYTES;
-            if self.slab[at + 41] == 1 && &self.slab[at..at + 32] == digest {
-                return Ok(at);
-            }
         }
-        Err(usize::MAX)
+        self.stats.collision_probes = self.stats.collision_probes.saturating_add(total_probes);
+        if total_probes > self.stats.max_probes {
+            self.stats.max_probes = total_probes;
+        }
+        res
     }
     fn hit_raw(&mut self, digest: &NodeDigest) -> Option<(u8, Vec<u8>)> {
         if self.slab.is_empty() {
@@ -299,9 +318,16 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         digest: &NodeDigest,
         prepare: &mut dyn FnMut() -> Result<(), CodecError>,
     ) -> Result<Option<CheckedFrame>, CodecError> {
+        self.checked_read_observed_hint(digest, &mut |_| prepare())
+    }
+    fn checked_read_observed_hint(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+    ) -> Result<Option<CheckedFrame>, CodecError> {
         self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
         if let Some((tag, body)) = self.pool.hit_raw(digest) {
-            prepare()?;
+            prepare(true)?;
             return CheckedFrame::checked(digest, tag, body).map(Some);
         }
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
