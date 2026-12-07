@@ -262,35 +262,42 @@ def run_suite(root):
                            marker("corroboration", 80, "缠中说禅："),
                            marker("next_boundary", 80, "缠中说禅：")],
                           dict(qa["demands"][0], quote="ＭＭ给调整定的时间是三天？为什么"))
-    run("R6：047:76 读者问题不得挂在 62 解盘下（下界 80）", [r47_76_nb80], 1, "首个边界（第 78 行）")
+    run("R6：047:76 读者问题不得挂在 62 解盘下（下界 80）", [r47_76_nb80], 1, "较近的帖头或区段起点")
     r47_76_nb78 = excerpt(qa, "047", 76, "commentary", 62, 76,
                           [marker("post_header", 62, "每日解盘"),
                            marker("date", 62, "(2007-04-23 15:19:01)"),
                            marker("corroboration", 80, "缠中说禅："),
                            marker("next_boundary", 78, blog_line("047", 78))],
                           dict(qa["demands"][0], quote="ＭＭ给调整定的时间是三天？为什么"))
-    run("R6：047:76 即使对齐下界 78 仍不得把合并边界行作解盘", [r47_76_nb78], 1, "合并换帖或换轮边界")
+    run("R6：047:76 即使对齐下界 78 仍不得把合并边界行作解盘", [r47_76_nb78], 1, "较近的帖头或区段起点")
     r48_76_bad = excerpt(qa, "048", 76, "commentary", 64, 78,
                          [marker("post_header", 64, "每日解盘"),
                           marker("date", 64, "(2007-04-25 15:25:17)"),
                           marker("corroboration", 66, "本ID"),
                           marker("next_boundary", 80, "==")],
                          dict(qa["demands"][0], quote="禅MM，有个问题困扰我很久了："))
-    run("R6：048:76 股虱提问不得跨过 74 合并读者头归入 64 解盘", [r48_76_bad], 1, "可见问答轮或合并边界")
+    run("R6：048:76 股虱提问不得跨过 74 合并读者头归入 64 解盘", [r48_76_bad], 1, "较近的帖头或区段起点")
     r48_80_bad = excerpt(qa, "048", 80, "qa", 74, 80,
                          [marker("corroboration", 66, "本ID"),
                           marker("questioner", 74, "[匿名]\xa0股虱"),
                           marker("answer_separator", 80, "=="),
                           marker("next_boundary", 82, "==")],
                          dict(qa["demands"][0], quote="在该级别不背驰"))
-    run("R7：048:80 含合并换轮边界的原行不得直接进入作者区间", [r48_80_bad], 1, "合并换帖或换轮边界")
+    run("R7：048:80 含合并换轮边界的原行不得直接进入作者区间", [r48_80_bad], 1, "较近的帖头或区段起点")
     r25_80_bad = excerpt(qa, "025", 80, "commentary", 74, 84,
                          [marker("post_header", 74, "每日解盘"),
                           marker("date", 74, "(2007-01-24 15:40:48)"),
-                          marker("corroboration", 76, "本ID" if "本ID" in blog_line("025", 76) else "摇头丸"),
+                          marker("corroboration", 76, "摇头丸"),
                           marker("next_boundary", 86, "缠中说禅：2007-01-24 16:03:11")],
                          dict(qa["demands"][0], quote="今天的药不用说了，大家都看到了"))
-    run("R7：025:80 裸时间戳读者留言不得混入 74 每日解盘", [r25_80_bad], 1, "可见问答轮或合并边界")
+    run("R7：025:80 裸时间戳读者留言不得混入 74 每日解盘（下界 86）", [r25_80_bad], 1, "首个边界（第 82 行）")
+    r25_80_nb82 = excerpt(qa, "025", 80, "commentary", 74, 80,
+                          [marker("post_header", 74, "每日解盘"),
+                           marker("date", 74, "(2007-01-24 15:40:48)"),
+                           marker("corroboration", 76, "摇头丸"),
+                           marker("next_boundary", 82, blog_line("025", 82))],
+                          dict(qa["demands"][0], quote="今天的药不用说了，大家都看到了"))
+    run("R7：025:80 即使对齐下界 82 仍不得跨过 78 裸时间戳混入解盘", [r25_80_nb82], 1, "可见问答轮或合并边界")
 
     r105_468_old = excerpt(qa, "105", 468, "commentary", 458, 472,
                            [marker("post_header", 458, blog_line("105", 458)),
@@ -358,9 +365,133 @@ def run_suite(root):
         ("R7：081:366 缠中说禅技术基地 reader_head 必须为 True", mod.reader_head(r81_366_src, 366) is True),
         ("R7：081:364 的 next_boundary 必须止于 366 缠中说禅技术基地",
          mod.next_boundary(r81_366_src, 364) == (366, blog_line("081", 366))),
+        ("R8：048:90 带收尾时间的长答语 post_head 必须为 False",
+         mod.post_head((ROOT / BLOG / "048-第48课.md").read_text(encoding="utf-8").splitlines(), 90) is False),
+        ("R8：008:58 后的无头分隔横线 60 必须为 next_boundary",
+         mod.next_boundary((ROOT / BLOG / "008-第8课.md").read_text(encoding="utf-8").splitlines(), 56)[0] == 60),
     ]:
         results.append(ok)
         print(f"{'相符' if ok else '失败'}：{label}")
+
+    # R7/R8 统一边界回归：067 B-6、025:76 对称收尾、035:52 空格时间帖头、055:46 带图同秒正文与前导时间扣除、105:176 元数据拒绝、048:62 合并行尾问者。
+    r67_192_bad = excerpt(qa, "067", 192, "qa", 146, 192,
+                          [marker("corroboration", 142, "缠中说禅："),
+                           marker("questioner", 146, blog_line("067", 146)),
+                           marker("answer_separator", 168, "=="),
+                           marker("next_boundary", 194, "==")],
+                          dict(qa["demands"][0], quote="1120那里好像构不成一笔"))
+    run("R7：067:192 石头叁提问不得跨 172/186 收作旧答语", [r67_192_bad], 1, "较近的帖头或区段起点")
+    b6_quote = "还是没搞清楚，这里是第一种情况，不存在特征序列的缺口，这种情况，任何三笔其实都构成对前面线段的破坏。"
+    r67_194_ok = excerpt(qa, "067", 194, "qa", 188, 196,
+                         [marker("corroboration", 142, "缠中说禅："),
+                          marker("questioner", 188, blog_line("067", 188)),
+                          marker("answer_separator", 194, "=="),
+                          marker("next_boundary", 198, blog_line("067", 198))],
+                         dict(qa["demands"][0], package="B-6", source_line=431, quote=b6_quote))
+    run("R7：067:194 B-6 合法绑定当轮问者 188 石头叁", [r67_194_ok])
+    r67_194_old = excerpt(qa, "067", 194, "qa", 146, 196,
+                          [marker("corroboration", 142, "缠中说禅："),
+                           marker("questioner", 146, blog_line("067", 146)),
+                           marker("answer_separator", 194, "=="),
+                           marker("next_boundary", 198, blog_line("067", 198))],
+                          dict(qa["demands"][0], package="B-6", source_line=431, quote=b6_quote))
+    run("R7：067:194 B-6 不得跨 186 改绑三天前 146 深潜江湖", [r67_194_old], 1, "较近的帖头或区段起点")
+
+    r25_76_ok = excerpt(qa, "025", 76, "commentary", 74, 76,
+                        [marker("post_header", 74, "每日解盘"),
+                         marker("date", 74, "(2007-01-24 15:40:48)"),
+                         marker("corroboration", 70, "本ID"),
+                         marker("next_boundary", 78, blog_line("025", 78))],
+                        dict(qa["demands"][0], quote="特别好玩，刚上来看到有人这样写："))
+    run("R7：025:76 解盘应在 78 裸时间戳读者留言前闭合", [r25_76_ok])
+    r25_76_over = excerpt(qa, "025", 76, "commentary", 74, 84,
+                          [marker("post_header", 74, "每日解盘"),
+                           marker("date", 74, "(2007-01-24 15:40:48)"),
+                           marker("corroboration", 70, "本ID"),
+                           marker("next_boundary", 86, "缠中说禅：2007-01-24 16:03:11")],
+                          dict(qa["demands"][0], quote="特别好玩，刚上来看到有人这样写："))
+    run("R7：025:76 不得吞并 78–84 读者留言延至 86", [r25_76_over], 1, "首个边界（第 78 行）")
+
+    r105_176_date = excerpt(qa, "105", 176, "commentary", 174, 190,
+                            [marker("post_header", 174, blog_line("105", 174)),
+                             marker("date", 176, "(2008-04-22 18:20:45)"),
+                             marker("corroboration", 176, "缠中说禅"),
+                             marker("next_boundary", 192, blog_line("105", 192))],
+                            dict(qa["demands"][0], quote="(2008-04-22 18:20:45)"))
+    run("R7：105:176 独立日期行不得收作作者原话", [r105_176_date], 1, "独立日期或元数据行")
+    r105_176_meta = excerpt(qa, "105", 176, "commentary", 174, 190,
+                            [marker("post_header", 174, blog_line("105", 174)),
+                             marker("date", 176, "(2008-04-22 18:20:45)"),
+                             marker("corroboration", 176, "缠中说禅"),
+                             marker("next_boundary", 192, blog_line("105", 192))],
+                            dict(qa["demands"][0], quote="股票分类：时政经济"))
+    run("R7：105:176 分类标签元数据不得收作作者原话", [r105_176_meta], 1, "独立日期或元数据行")
+    r105_370_ok = excerpt(qa, "105", 370, "commentary", 366, 402,
+                          [marker("post_header", 366, blog_line("105", 366)),
+                           marker("date", 368, "(2008-06-10 22:23:19)"),
+                           marker("corroboration", 370, "本ID"),
+                           marker("next_boundary", 404, blog_line("105", 404))],
+                          dict(qa["demands"][0], quote="现在可能出现的情况"))
+    run("R7：105:370 分行带标签新帖合法通过", [r105_370_ok])
+
+    r48_62_ok = excerpt(qa, "048", 62, "qa", 58, 62,
+                        [marker("questioner", 58, "[匿名]\xa0你的样子"),
+                         marker("answer_separator", 62, "=="),
+                         marker("corroboration", 66, "本ID"),
+                         marker("next_boundary", 64, blog_line("048", 64))],
+                        dict(qa["demands"][0], quote="其实有效跌破与否与有没有第三类卖点是一个意思"))
+    run("R7：048:62 合法绑定 58 合并行尾问者", [r48_62_ok])
+    r48_62_old = excerpt(qa, "048", 62, "qa", 52, 62,
+                         [marker("questioner", 52, "[匿名]\xa0技术学习ing"),
+                          marker("answer_separator", 62, "=="),
+                          marker("corroboration", 66, "本ID"),
+                          marker("next_boundary", 64, blog_line("048", 64))],
+                         dict(qa["demands"][0], quote="其实有效跌破与否与有没有第三类卖点是一个意思"))
+    run("R7：048:62 不得跨 58 回退 52 旧问者", [r48_62_old], 1, "较近的帖头或区段起点")
+
+    r55_34_ok = excerpt(qa, "055", 34, "commentary", 32, 40,
+                        [marker("post_header", 32, "每日解盘"),
+                         marker("date", 32, "（2007-05-28 15:37:32）"),
+                         marker("corroboration", 38, "本ID"),
+                         marker("next_boundary", 42, blog_line("055", 42))],
+                        dict(qa["demands"][0], quote="周末没什么消息"))
+    run("R7：055:34 无图同帖同秒重复时间后正文合法通过", [r55_34_ok])
+    r55_46_ok = excerpt(qa, "055", 46, "commentary", 42, 56,
+                        [marker("post_header", 42, "每日解盘"),
+                         marker("date", 42, "（2007-05-29 15:31:36）"),
+                         marker("corroboration", 48, "本ID"),
+                         marker("next_boundary", 57, "EOF")],
+                        dict(qa["demands"][0], quote="离月线收盘还有两天"))
+    run("R7：055:46 隔配图同帖同秒重复时间后正文合法通过", [r55_46_ok])
+    r55_46_ts = excerpt(qa, "055", 46, "commentary", 42, 56,
+                        [marker("post_header", 42, "每日解盘"),
+                         marker("date", 42, "（2007-05-29 15:31:36）"),
+                         marker("corroboration", 48, "本ID"),
+                         marker("next_boundary", 57, "EOF")],
+                        dict(qa["demands"][0], quote="2007-05-29 15:31:36"))
+    run("R8：055:46 行首重复时间戳不得收入作者区间", [r55_46_ts], 1, "排除文字重叠")
+    r55_48_ok = excerpt(qa, "055", 48, "commentary", 42, 56,
+                        [marker("post_header", 42, "每日解盘"),
+                         marker("date", 42, "（2007-05-29 15:31:36）"),
+                         marker("corroboration", 50, "本ID"),
+                         marker("next_boundary", 57, "EOF")],
+                        dict(qa["demands"][0], quote="本ID的剧本是3之3"))
+    run("R7：055:48 隔配图同帖后续正文合法通过", [r55_48_ok])
+
+    r35_46_ok = excerpt(qa, "035", 46, "commentary", 44, 50,
+                        [marker("post_header", 44, "每日解盘"),
+                         marker("date", 44, "(2007-03-09 11:51:34)"),
+                         marker("corroboration", 46, "本ID必须参加"),
+                         marker("next_boundary", 52, blog_line("035", 52))],
+                        dict(qa["demands"][0], quote="先把帖子放上来"))
+    run("R7：035:46 三月九日解盘应在 52 含空格时间解盘前闭合", [r35_46_ok])
+    r35_46_over = excerpt(qa, "035", 46, "commentary", 44, 66,
+                          [marker("post_header", 44, "每日解盘"),
+                           marker("date", 44, "(2007-03-09 11:51:34)"),
+                           marker("corroboration", 46, "本ID必须参加"),
+                           marker("next_boundary", 68, blog_line("035", 68))],
+                          dict(qa["demands"][0], quote="先把帖子放上来"))
+    run("R7：035:46 不得跨过 52 三月十二日解盘延至 68", [r35_46_over], 1, "首个边界（第 52 行）")
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
