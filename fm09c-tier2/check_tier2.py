@@ -32,6 +32,7 @@ BODY_BOUNDARY = {
 }
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9]{2}:[0-9]{2}:[0-9]{2}"
 PAREN_STAMP = rf"[（(]{STAMP}[）)]"
+POST_STAMP_LINE = rf"(?:{PAREN_STAMP}|{STAMP}[）)])"
 ANSWER_MARK = re.compile(r"[=＝]{2,}")
 AUTHOR_HEAD = re.compile(
     rf"(?:-{{3,}}\s*)?缠中说禅(?:\s*[:：]\s*(?:{STAMP})?$|\s+{STAMP}|\s*{PAREN_STAMP})"
@@ -146,9 +147,9 @@ def post_head(source, line):
     if SECTION_HEAD.fullmatch(text):
         return True
     # 标题与括号时间分行时，日期紧随标题（可隔一空行）。
-    if not text or text.startswith(("![", ">")) or re.fullmatch(PAREN_STAMP, text):
+    if not text or text.startswith(("![", ">")) or re.fullmatch(POST_STAMP_LINE, text):
         return False
-    return bool(re.fullmatch(PAREN_STAMP, following_text(source, line)))
+    return bool(re.fullmatch(POST_STAMP_LINE, following_text(source, line)))
 
 
 def reader_head(source, line):
@@ -262,11 +263,11 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         require(headers[0][0] == first and post_head(source, first)
                 and source[first - 1].lstrip().startswith(title),
                 "section_anchor 须锚定本帖的可见帖头")
-        require(re.fullmatch(PAREN_STAMP, stamp) and (
-            stamp_line == first or (first < stamp_line <= first + 2
-                                    and stamp == following_text(source, first)
-                                    and source[stamp_line - 1].strip() == stamp)
-        ), "独立帖日期须来自帖头同行或紧随其后的独立日期行")
+        inline_date = stamp_line == first and re.fullmatch(PAREN_STAMP, stamp)
+        separate_date = first < stamp_line <= first + 2 and re.fullmatch(POST_STAMP_LINE, stamp) and (
+            stamp == following_text(source, first) == source[stamp_line - 1].strip()
+        )
+        require(inline_date or separate_date, "独立帖日期须来自帖头同行或紧随其后的独立日期行")
         require(not any(reader_head(source, i) or answer_marks(source[i - 1])
                         for i in range(first, target + 1)),
                 "section_anchor 到摘句之间不得跨入可见问答轮")

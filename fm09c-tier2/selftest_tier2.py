@@ -115,6 +115,14 @@ def run_suite(root):
     run("025:761 下一边界确为 EOF", [end])
     run("025:761 不能把现有物理行写成 EOF",
         [update_marker(end, "next_boundary", line=763)], 1, "首个边界（第 764 行）")
+    # 102 的身份空缺不靠机检判断；这里专测 364 缺左括号也不能跳过 362 的帖头。
+    following_post = excerpt(qa, "102", 350, "commentary", 338, 360,
+                             [marker("post_header", 338, "多杀多蔓延加速短期底部来临"),
+                              marker("date", 340, "(2008-03-17 15:17:29)"),
+                              marker("corroboration", 378, "昨天已经说得很清楚"),
+                              marker("next_boundary", 374, "(2008-03-18 15:16:32)")],
+                             dict(qa["demands"][0], quote="一旦当下满足区间套"))
+    run("102:350 下一帖日期缺左括号仍在 362 换帖", [following_post], 1, "首个边界（第 362 行）")
 
     # 两条人为构造的需求只隔离分区检查；不给这些原句新增引用需求或作者判定。
     main = excerpt(qa, "001", 14, "commentary", 8, 30,
