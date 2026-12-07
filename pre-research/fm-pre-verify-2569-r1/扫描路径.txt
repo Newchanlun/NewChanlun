@@ -1,0 +1,8 @@
+.github/devskim-reviewed-1488.json
+formal_math/Chan/Audit/Literal/MainlinePen.lean
+formal_math/Chan/Audit/Literal/OrderAndCenter.lean
+formal_math/Chan/Audit/Literal/PenAndSegment.lean
+formal_math/Chan/Audit/Literal/SignalsAndLevels.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+formal_math/statement-lock.json

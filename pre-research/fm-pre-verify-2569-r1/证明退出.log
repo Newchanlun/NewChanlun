@@ -1,0 +1,7 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+refute_b7_penDecompUniqueLiteral 原样 1
+refute_b7_penOnlineStateAlwaysSomeLiteral 原样 1
+refute_b7_penDecompUniqueLiteral 仅改导入 0
+refute_b7_penOnlineStateAlwaysSomeLiteral 仅改导入 0
+公理读回 0
+全名解析 0

@@ -1,0 +1,17 @@
+import Chan.Audit.Math.LiteralRefutations
+import Chan.Audit.Literal.MainlinePen
+#check Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation
+#check Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral
+#check Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal
+#check Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral
+#check Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch
+#check Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral
+#check Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral
+#check Chan.Audit.Literal.b7_penDecompUniqueLiteral
+#check Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral

@@ -1,0 +1,54 @@
+Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral :
+  ¬Chan.Audit.Literal.b2_reply019ConnectedThreeAlwaysOverlapLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral :
+  ¬Chan.Audit.Literal.b2_reply019NoBoundaryOnlyOverlapLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral :
+  ¬Chan.Audit.Literal.b2_lesson67SameUpSegAlwaysOverlapsLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral :
+  ¬Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation :
+  ¬Chan.Audit.Literal.b3_literalThirdDisjointFromOscillation
+Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral :
+  ¬Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral
+Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal :
+  Chan.Audit.Literal.b36_closedPostStandFailureTraceBool Chan.Audit.Math.LiteralRefutations.b36K1
+        Chan.Audit.Math.LiteralRefutations.b36K2 Chan.Audit.Math.LiteralRefutations.b36K3
+        Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong Chan.Audit.Math.LiteralRefutations.b36FollowUpLong =
+      true ∧
+    (List.drop 3
+            (Chan.Audit.Literal.mergeBarsDirectional true
+              ([Chan.Audit.Math.LiteralRefutations.b36K1, Chan.Audit.Math.LiteralRefutations.b36K2,
+                    Chan.Audit.Math.LiteralRefutations.b36K3] ++
+                  Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong ++
+                Chan.Audit.Literal.b36_takeThroughFirstBreak Chan.Audit.Math.LiteralRefutations.b36K2.lo
+                  Chan.Audit.Math.LiteralRefutations.b36FollowUpLong))).length =
+        7 ∧
+      Chan.Audit.Literal.b6_containsTopFractal
+          (List.drop 3
+            (Chan.Audit.Literal.mergeBarsDirectional true
+              ([Chan.Audit.Math.LiteralRefutations.b36K1, Chan.Audit.Math.LiteralRefutations.b36K2,
+                    Chan.Audit.Math.LiteralRefutations.b36K3] ++
+                  Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong ++
+                Chan.Audit.Literal.b36_takeThroughFirstBreak Chan.Audit.Math.LiteralRefutations.b36K2.lo
+                  Chan.Audit.Math.LiteralRefutations.b36FollowUpLong))) =
+        false
+Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral :
+  ¬Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral :
+  ¬Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral
+Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch :
+  Chan.Audit.Literal.b38_validSameLevelDecompChain Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct ∧
+    ¬(Chan.Audit.Literal.b38_centerRelDownLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+          Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2 ∨
+        Chan.Audit.Literal.b38_centerRelUpLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+            Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2 ∨
+          Chan.Audit.Literal.b38_centerRelHigherLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+            Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2)
+Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral :
+  ¬Chan.Audit.Literal.b42_penProofCasesPartitionLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral :
+  ¬Chan.Audit.Literal.b9_standardizedStrokeSegsAlwaysConnectedLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral :
+  ¬Chan.Audit.Literal.b9_standardizedAlwaysConnectedLiteral
+Chan.Audit.Literal.b7_penDecompUniqueLiteral : Prop
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral : Prop

@@ -1,0 +1,127 @@
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:17:5: error: unknown namespace `Chan.Defs.Order`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:20:45: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:24:19: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:28:18: error: Function expected at
+  MergedBar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `MergedBar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:29:2: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:32:19: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:36:18: error: Function expected at
+  MergedBar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `MergedBar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:37:2: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:40:30: error: Function expected at
+  IsInclusionFree
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exW8a
+
+Hint: The identifier `IsInclusionFree` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:13: error: Invalid argument: Variable `IsInclusionFree` is not a proposition or let-declaration
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:53: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:69: error(lean.unknownIdentifier): Unknown identifier `klineNormalize.loop`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:42:4: error(lean.unknownIdentifier): Unknown identifier `hasInclusion`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:42:18: error(lean.unknownIdentifier): Unknown identifier `Bar.contains`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:42:32: error(lean.unknownIdentifier): Unknown identifier `mergePair`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:42:43: error(lean.unknownIdentifier): Unknown identifier `MergedBar.singleton`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:42:64: error(lean.unknownIdentifier): Unknown identifier `Span.join`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:30: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:37: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:41:45: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:46:25: error: don't know how to synthesize implicit argument `MergedBar`
+  @exW8a ?m.1 ?m.2
+context:
+⊢ ?m.1
+
+Note: All parameter types and holes (e.g., `_`) in the header of a theorem are resolved before the proof is processed; information from the proof cannot be used to infer what these values should be
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:46:25: error: don't know how to synthesize implicit argument
+  @exW8a ?m.1 ?m.2
+context:
+⊢ Sort ?u.4
+
+Note: All parameter types and holes (e.g., `_`) in the header of a theorem are resolved before the proof is processed; information from the proof cannot be used to infer what these values should be
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:51:4: error: Function expected at
+  penOnlineState
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `penOnlineState` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:56:4: error: Function expected at
+  IsInclusionFree
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exW8c
+
+Hint: The identifier `IsInclusionFree` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:57:4: error: Function expected at
+  penOnlineState
+but this term has type
+  ?m.2
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `penOnlineState` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:57:58: error: Invalid `⟨...⟩` notation: The expected type of this term could not be determined
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:13: error: Invalid argument: Variable `IsInclusionFree` is not a proposition or let-declaration
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:53: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:69: error(lean.unknownIdentifier): Unknown identifier `klineNormalize.loop`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:60:4: error(lean.unknownIdentifier): Unknown identifier `hasInclusion`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:60:18: error(lean.unknownIdentifier): Unknown identifier `Bar.contains`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:60:32: error(lean.unknownIdentifier): Unknown identifier `mergePair`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:60:43: error(lean.unknownIdentifier): Unknown identifier `MergedBar.singleton`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:60:64: error(lean.unknownIdentifier): Unknown identifier `Span.join`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:30: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:37: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:59:45: warning: declaration uses `sorry`
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:72:9: error: Function expected at
+  h
+but this term has type
+  b7_penOnlineStateAlwaysSomeLiteral
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+refute_b7_penOnlineStateAlwaysSomeLiteral.lean:72:83: error: Tactic `rcases` failed: `x✝ : ?m.6` is not an inductive datatype

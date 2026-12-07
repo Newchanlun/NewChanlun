@@ -1,0 +1,38 @@
+头
+1734b707339e363b973e74fefc54b77cd6653772
+基
+ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb
+分支 main
+补丁
+b399faef53e40aa1f9fe48dcd2de8246e33ea565
+.github/devskim-reviewed-1488.json
+formal_math/Chan/Audit/Literal/MainlinePen.lean
+formal_math/Chan/Audit/Literal/OrderAndCenter.lean
+formal_math/Chan/Audit/Literal/PenAndSegment.lean
+formal_math/Chan/Audit/Literal/SignalsAndLevels.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+formal_math/statement-lock.json
+锁增量 {'Chan.Audit.Literal.b7_penDecompUniqueLiteral': '630b8d5ddad1f25de0f75e9490a90eb9cc2afe8fda80524e36428857fa112db4', 'Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral': 'd55de8b10d66ccff277835caf47c7de54bc03cda8c26223874d7c7f5f28d99d7'}
+绑定原件总数 46 锁身份 3562 3564 其余字节相同
+新模块独立文件说明为新写；两个声明与各自文档串连续字节相同
+formal_math/Chan/Audit/Literal/OrderAndCenter.lean 无文档串以外改动；原引文块不变
+formal_math/Chan/Audit/Literal/PenAndSegment.lean 无文档串以外改动；原引文块不变
+formal_math/Chan/Audit/Literal/SignalsAndLevels.lean 无文档串以外改动；原引文块不变
+B-2 依 #2558，三条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral、Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral、Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral 已由 PR #2561 入库：三个靶命题分别刻画相连交替三段有闭交、有正宽公共交、同向上线段相邻向上笔有公共区间，分别立证（前两项分别以空交与单点交给出见证，第三项在七笔线段上给出见证），不否定附加加强价格条件 b2_upTripleNoBreakPriorLow 后的重合结论。
+B-23 依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral 已由 PR #2561 入库：否定的是不带活性前提的无条件命题，不否定带活性前提后的高一级中枢结论。
+B-3 依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation 已由 PR #2561 入库：否定的是同一首次离开与回试位置上含等号字面第三类买卖点与触及即震荡的互斥断言，不涉及主线严格不触核口径下的第三类事件。
+B-36 依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal 已由 PR #2561 入库：只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件；补充见证 b36_longWitness_no_top_fractal 在三根确认 K 线与截断后余七根的情形下仍无顶分型，说明否定结论不依赖确认后立刻破底、余下根数不足三根的情形。
+B-38 依 #2558，两条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral、Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch 已由 PR #2561 入库：两条否定分别对应含等号字面破坏连续链与允许盘整衔接的同级别分解连续链，严格无缺口破坏的正向边界命题 b38_centerTheorem2ExhaustiveStrictGaplessBoundary 不在否定之列；补充见证 b38_sameLevelDistinct_no_branch 给出两枢指标不同、桥非空且三分支均不成立的同级分解反例。
+B-42 依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral 已由 PR #2561 入库：针对 b42_penProofCase1Literal 与 b42_penProofCase2Literal 构成互斥且穷尽划分的局部命题，不替同条其他勘误作证。
+B-9 依 #2558，两条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral 与 Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral 已由 PR #2561 入库：否定的是真实笔序列破坏载体与抽象段载体上经 b9_standardizeSegLiteral 独立标准化后的折线连通断言，不是主线 .main 分段断链。
+组数 46 历史 35 B-7 组字段 None 已分离
+引文 077 40 正文分界 92 摘句 因此，在确定笔的过程中，必须要满足上面的条件，这样可以唯一确定出笔的划分。 作者跨度 [[0, 304]]
+引文 091 28 正文分界 62 摘句 缠中说禅笔定理：任何的当下，在任何时间周期的K线图中，走势必然落在一确定的具有明确方向的笔当中（向上笔或向下笔），而在笔当中的位置，必然只有两种情况：一、在分型构造中。二、分型构造确认后延伸为笔的过程中。 作者跨度 [[0, 102]]
+引文 108 18 正文分界 44 摘句 有效站住分型区间上边沿 作者跨度 实读
+每个文件的指定引文计数
+DynamicsAndAudit.lean 47
+MainlinePen.lean 2
+OrderAndCenter.lean 127
+PenAndSegment.lean 55
+SignalsAndLevels.lean 65

@@ -1,0 +1,159 @@
+refute_b7_penDecompUniqueLiteral.lean:17:5: error: unknown namespace `Chan.Defs.Order`
+refute_b7_penDecompUniqueLiteral.lean:20:45: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:24:35: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:28:19: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:33:18: error: Function expected at
+  MergedBar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `MergedBar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:34:2: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penDecompUniqueLiteral.lean:37:18: error: Function expected at
+  Bar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `Bar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:41:17: error: Function expected at
+  MergedBar
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  Int
+
+Hint: The identifier `MergedBar` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:42:2: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penDecompUniqueLiteral.lean:57:30: error: Function expected at
+  IsInclusionFree
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exW7c
+
+Hint: The identifier `IsInclusionFree` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:58:13: error: Invalid argument: Variable `IsInclusionFree` is not a proposition or let-declaration
+refute_b7_penDecompUniqueLiteral.lean:58:53: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penDecompUniqueLiteral.lean:58:69: error(lean.unknownIdentifier): Unknown identifier `klineNormalize.loop`
+refute_b7_penDecompUniqueLiteral.lean:59:4: error(lean.unknownIdentifier): Unknown identifier `hasInclusion`
+refute_b7_penDecompUniqueLiteral.lean:59:18: error(lean.unknownIdentifier): Unknown identifier `Bar.contains`
+refute_b7_penDecompUniqueLiteral.lean:59:32: error(lean.unknownIdentifier): Unknown identifier `mergePair`
+refute_b7_penDecompUniqueLiteral.lean:59:43: error(lean.unknownIdentifier): Unknown identifier `MergedBar.singleton`
+refute_b7_penDecompUniqueLiteral.lean:59:64: error(lean.unknownIdentifier): Unknown identifier `Span.join`
+refute_b7_penDecompUniqueLiteral.lean:58:30: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:58:37: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:58:45: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:63:29: error: Function expected at
+  IsInclusionFree
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exF6
+
+Hint: The identifier `IsInclusionFree` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:64:13: error: Invalid argument: Variable `IsInclusionFree` is not a proposition or let-declaration
+refute_b7_penDecompUniqueLiteral.lean:64:51: error(lean.unknownIdentifier): Unknown identifier `klineNormalize`
+refute_b7_penDecompUniqueLiteral.lean:64:67: error(lean.unknownIdentifier): Unknown identifier `klineNormalize.loop`
+refute_b7_penDecompUniqueLiteral.lean:65:4: error(lean.unknownIdentifier): Unknown identifier `hasInclusion`
+refute_b7_penDecompUniqueLiteral.lean:65:18: error(lean.unknownIdentifier): Unknown identifier `Bar.contains`
+refute_b7_penDecompUniqueLiteral.lean:65:32: error(lean.unknownIdentifier): Unknown identifier `mergePair`
+refute_b7_penDecompUniqueLiteral.lean:65:43: error(lean.unknownIdentifier): Unknown identifier `MergedBar.singleton`
+refute_b7_penDecompUniqueLiteral.lean:65:64: error(lean.unknownIdentifier): Unknown identifier `Span.join`
+refute_b7_penDecompUniqueLiteral.lean:64:30: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:64:36: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:64:43: warning: declaration uses `sorry`
+refute_b7_penDecompUniqueLiteral.lean:70:14: error: Function expected at
+  scanLocalFractals
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exW7c
+
+Hint: The identifier `scanLocalFractals` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:74:4: error: Function expected at
+  ValidPenDecomp
+but this term has type
+  ?m.2
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `ValidPenDecomp` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:75:4: error: Function expected at
+  ValidPenDecomp
+but this term has type
+  ?m.2
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `ValidPenDecomp` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:72:60: error: tactic execution is stuck, goal contains metavariables
+  ?m.88 fs 3
+refute_b7_penDecompUniqueLiteral.lean:94:14: error: Function expected at
+  scanLocalFractals
+but this term has type
+  ?m.1
+
+Note: Expected a function because this term is being applied to the argument
+  exF6
+
+Hint: The identifier `scanLocalFractals` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:99:4: error: Function expected at
+  ValidPenDecomp
+but this term has type
+  ?m.2
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `ValidPenDecomp` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:100:4: error: Function expected at
+  ValidPenDecomp
+but this term has type
+  ?m.2
+
+Note: Expected a function because this term is being applied to the argument
+  oldPenRule
+
+Hint: The identifier `ValidPenDecomp` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
+refute_b7_penDecompUniqueLiteral.lean:96:41: error: tactic execution is stuck, goal contains metavariables
+  ?m.90 fs 3
+refute_b7_penDecompUniqueLiteral.lean:126:9: error(lean.unknownIdentifier): Unknown identifier `w7c_two_valid_pen_decomps`
+refute_b7_penDecompUniqueLiteral.lean:126:40: error: Tactic `rcases` failed: `x✝ : ?m.5` is not an inductive datatype
+refute_b7_penDecompUniqueLiteral.lean:133:9: error(lean.unknownIdentifier): Unknown identifier `f6_sameStart_two_valid_pen_decomps`
+refute_b7_penDecompUniqueLiteral.lean:133:49: error: Tactic `rcases` failed: `x✝ : ?m.5` is not an inductive datatype

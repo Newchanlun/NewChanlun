@@ -1,0 +1,4 @@
+'Chan.Audit.Math.RefuteB7PenUnique.refute_b7_penDecompUniqueLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenUnique.refute_b7_penDecompUniqueLiteral_by_f6' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.RefuteB7PenOnlineState.refute_b7_penOnlineStateAlwaysSomeLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenOnlineState.exW8c_penOnlineState_some' depends on axioms: [propext]

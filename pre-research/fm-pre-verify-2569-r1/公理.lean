@@ -1,0 +1,6 @@
+import refute_b7_penDecompUniqueLiteral
+import refute_b7_penOnlineStateAlwaysSomeLiteral
+#print axioms Chan.Audit.Math.RefuteB7PenUnique.refute_b7_penDecompUniqueLiteral
+#print axioms Chan.Audit.Math.RefuteB7PenUnique.refute_b7_penDecompUniqueLiteral_by_f6
+#print axioms Chan.Audit.Math.RefuteB7PenOnlineState.refute_b7_penOnlineStateAlwaysSomeLiteral
+#print axioms Chan.Audit.Math.RefuteB7PenOnlineState.exW8c_penOnlineState_some
