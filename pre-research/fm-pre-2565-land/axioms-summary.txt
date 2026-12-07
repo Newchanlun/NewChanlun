@@ -1,0 +1,12 @@
+Total checked theorems: 91
+Disallowed axioms: 0
+- `Chan.Proofs.DivergenceLimitsExtremeRef`（共 21 条公开定理）：21 条（Classical.choice, Quot.sound, propext）
+- `Chan.Proofs.DivergenceLimitsInternalBranch`（共 13 条公开定理）：13 条（Classical.choice, Quot.sound, propext）
+- `Chan.Proofs.DivergenceLimitsNestedRightEnd`（共 10 条公开定理）：10 条（Classical.choice, Quot.sound, propext）
+- `Chan.Proofs.DivergenceLimitsBoundedTerm`（共 10 条公开定理）：6 条（Quot.sound, propext）；4 条（Classical.choice, Quot.sound, propext）
+- `Chan.Proofs.DivergenceLimitsSmallToBig`（共 7 条公开定理）：7 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm2556ExtremeRefWitnesses`（共 10 条公开定理）：10 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm2556InternalBranchWitnesses`（共 7 条公开定理）：7 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm2556Replay2479Witnesses`（共 4 条公开定理）：4 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm2556NestedAndLimitsWitnesses`（共 7 条公开定理）：7 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm2556SmallToBigWitnesses`（共 2 条公开定理）：2 条（Classical.choice, Quot.sound, propext）

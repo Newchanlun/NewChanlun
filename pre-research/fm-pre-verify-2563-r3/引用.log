@@ -1,0 +1,261 @@
+@BlockRule.coarsen : {P : Type u_1} → [inst : LinearOrder P] → List (Seg P) → ℕ → ℕ → CoarseDirPolicy → Option (Seg P)
+CarryNineParams.default : CarryNineParams
+@penPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → optParam PenTiePolicy PenTiePolicy.preferEarlier → List (LocalFractal P)
+@scanLocalFractals : {P : Type u_1} → [inst : LinearOrder P] → List (MergedBar P) → List (LocalFractal P)
+carryNineRule : CarryNineParams → BlockRule
+@Decomposition.ofTowerStage? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {dir : CoarseDirPolicy} →
+        {base : AltSeq P} →
+          LevelTower r dir base →
+            (depth : ℕ) →
+              ((xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r depth xs marks)) →
+                Option (Decomposition P)
+@Chan.Proofs.RealEndpoints.bounds_eq_some_iff : ∀ {h : List ℚ} {w : Span} {lo hi : ℚ},
+  w.last < h.length →
+    (DivGeometry.bounds? h w = some (lo, hi) ↔
+      (lo ∈ DivGeometry.samples h w ∧ ∀ x ∈ DivGeometry.samples h w, lo ≤ x) ∧
+        hi ∈ DivGeometry.samples h w ∧ ∀ x ∈ DivGeometry.samples h w, x ≤ hi)
+ChanDyn.AsyncAgentSystem : ℕ → ℕ → Type
+ChanDyn.BoundedCrossingReturn : ChanDyn.ThrustModel → ℕ → ℕ → Prop
+ChanDyn.ReturnUnderBudgetStmt : ChanDyn.ThrustModel → ℕ → ℕ → ℚ → ℚ → Prop
+ChanDyn.ThrustModel : Type
+ChanDyn.WellModel : Type
+reversed_interval_endpoint_counterexample : have x := fun t => if t = 0 then 0 else 2;
+have f :=
+  Chan.Proxy.emaSeq
+    { alpha := 1, alpha_pos := reversed_interval_endpoint_counterexample._proof_1,
+      alpha_le_one := reversed_interval_endpoint_counterexample._proof_2, seed := Chan.Proxy.EmaSeed.firstValue }
+    x;
+have g :=
+  Chan.Proxy.emaSeq
+    { alpha := 1 / 2, alpha_pos := w1._proof_2, alpha_le_one := w1._proof_4, seed := Chan.Proxy.EmaSeed.firstValue } x;
+Chan.Proxy.maSignedArea f g 3 0 = 0 ∧ g 0 - g (3 - 1) = -(3 / 2)
+w15 : DivConfirmed witnessRule (oneFrame w15H w15Frame) 0 0 w15H [8] Dir.up
+      (std 4 5 6 7 w13._proof_2 w15._proof_2 w15._proof_4) ForceCompareMode.strict =
+    true ∧
+  DivTouchedCore witnessRule (oneFrame w15H w15Frame) 0 0 w15H [8] Dir.up
+      (std 4 5 6 7 w13._proof_2 w15._proof_2 w15._proof_4) ForceCompareMode.strict =
+    false
+ChanTest.Closeout2322Witnesses.internal_reversal_reachable : DivGeometry.sameScope
+      ChanTest.Closeout2322Witnesses.irPStage ChanTest.Closeout2322Witnesses.irZ.start
+      ChanTest.Closeout2322Witnesses.irPH.length =
+    [ChanTest.Closeout2322Witnesses.irZ] ∧
+  (DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame ChanTest.Closeout2322Witnesses.irZ.start
+          Dir.up).1 =
+      none ∧
+    (DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame ChanTest.Closeout2322Witnesses.irZ.start
+              Dir.up).2.isSome =
+        true ∧
+      DivGeometry.confirmedCase? witnessRule
+          (twoFrames ChanTest.Closeout2322Witnesses.irPH ChanTest.Closeout2322Witnesses.irEH
+            ChanTest.Closeout2322Witnesses.irPFrame ChanTest.Closeout2322Witnesses.irEFrame)
+          0 0 ChanTest.Closeout2322Witnesses.irPH [12] Dir.up ChanTest.Closeout2322Witnesses.irSpec
+          ForceCompareMode.strict =
+        some TrendEndCase.internalReversal
+@Decomposition.ofTowerStage? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {dir : CoarseDirPolicy} →
+        {base : AltSeq P} →
+          LevelTower r dir base →
+            (depth : ℕ) →
+              ((xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r depth xs marks)) →
+                Option (Decomposition P)
+DivGeometry.confirmedCase? : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Option TrendEndCase
+DivGeometry.sameScope : Decomposition ℚ → ℕ → ℕ → List (Center ℚ)
+@LevelTower.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} → {dir : CoarseDirPolicy} → {base : AltSeq P} → LevelTower r dir base → ℕ → ℕ → Option Dir
+@List.Sublist : {α : Type u_1} → List α → List α → Prop
+@RevisionCount.measure : {A : Type u_1} →
+  {B : Type u_2} →
+    {Key : Type u_3} →
+      [DecidableEq B] →
+        History A →
+          List A → (addresses : List Key) → addresses.Nodup → (Key → ℕ) → (History A → Key → Option B) → RevisionCount
+@Seg.dir : {P : Type u_1} → [inst : LinearOrder P] → Seg P → Dir
+@SmallModel.compress : {P : Type u_1} →
+  [inst : LinearOrder P] → (bars : List (Order.Bar P)) → SmallModel bars.length (2 * bars.length + 1)
+@Ties.laws : InterfaceLaws Ties.r
+Ties.r : BlockRule
+Ties.w20 : Limits.DecompExistsSpec Ties.r CoarseDirPolicy.firstSegment fun x => Ties.base
+Ties.w21 : ¬Limits.CanonicalUniqueSpec Ties.r CoarseDirPolicy.firstSegment fun x => Ties.base
+@Zigzag.toAltSeq_injective : ∀ {P : Type u_1} [inst : LinearOrder P], Function.Injective Zigzag.toAltSeq
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+@Decomposition.closingDir? : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → ℕ → Option Dir
+@LevelTower.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} → {dir : CoarseDirPolicy} → {base : AltSeq P} → LevelTower r dir base → ℕ → ℕ → Option Dir
+@DivFrame.stage : {rule : BlockRule} → {depth : ℕ} → {h : List ℚ} → DivFrame rule depth h → Decomposition ℚ
+@List.length : {α : Type u_1} → List α → ℕ
+EmaParams.alpha : EmaParams → ℚ
+@FiniteImage.exactImage : ∀ {B : Type u_1} {possible : B → Prop} [self : FiniteImage possible] (b : B),
+  b ∈ FiniteImage.values possible ↔ possible b
+@Center.a : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+@Center.c : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+@Center.start : {P : Type u_1} → [inst : LinearOrder P] → Center P → ℕ
+@Seg.range : {P : Type u_1} → [inst : LinearOrder P] → Seg P → Order.Bar P
+@Seg.source : {P : Type u_1} → [inst : LinearOrder P] → Seg P → Span
+@Order.Bar.lo : {P : Type u_1} → [inst : LinearOrder P] → Order.Bar P → P
+@Order.Bar.hi : {P : Type u_1} → [inst : LinearOrder P] → Order.Bar P → P
+Span.first : Span → ℕ
+Span.last : Span → ℕ
+Chan.Defs.Alt.Dir.up : Dir
+Chan.Defs.Alt.Dir.down : Dir
+BlockRule.rank : BlockRule → {P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Seg P) → List ℕ → ℕ → ℕ → Option ℕ
+BlockRule.confirmed : BlockRule → {P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Seg P) → List ℕ → ℕ → ℕ → Bool
+Chan.Defs.Level.TimingPolicy.seeded : TimingPolicy
+Chan.Defs.Level.EntryPolicy.requireEntry : EntryPolicy
+Chan.Defs.Level.CoarseDirPolicy.firstSegment : CoarseDirPolicy
+Chan.Defs.Dynamics.TrendEndCase.internalReversal : TrendEndCase
+@List.getLast? : {α : Type u_1} → List α → Option α
+Chan.Defs.Signal.SecondStrength.intermediate : SecondStrength
+Chan.Defs.Signal.SecondStrength.strongest : SecondStrength
+Chan.Defs.Level.TrendKind.consolidation : TrendKind
+Chan.Defs.Signal.Phase.oscillation : Phase
+Chan.Defs.Base.PenTiePolicy.preferEarlier : PenTiePolicy
+Chan.Defs.Base.PenTiePolicy.preferLater : PenTiePolicy
+Chan.Defs.Base.PenPhase.extending : PenPhase
+Chan.Defs.Dynamics.ReadingKind.endpointDiff : ReadingKind
+Chan.Defs.Dynamics.ReadingKind.posVar : ReadingKind
+Chan.Defs.Dynamics.ForceCompareMode.strict : ForceCompareMode
+Chan.Defs.Dynamics.TrendEndCase.reverseThird : TrendEndCase
+Chan.Defs.Dynamics.EndpointConv.fromRest : EndpointConv
+Reachability
+@Audit2320.beforeCapUnconfirmed : ∀ {p : CarryNineParams} {xs : List (Seg ℤ)} {past : List ℕ} {k i j seed : ℕ},
+  (carryNineRule p).rank k xs past i j = some 0 →
+    carrySeed? p xs (carryStart p i) = some seed → j < seed + 9 → (carryNineRule p).confirmed k xs past i j = false
+@Audit2320.fromTowerClosing : ∀ {r : BlockRule} {base : AltSeq ℤ} {dir : CoarseDirPolicy} (t : LevelTower r dir base)
+  (k : ℕ) (cert : (xs : List (Seg ℤ)) → (marks : List ℕ) → Option (StageLedger r k xs marks)) (d : Decomposition ℤ),
+  Decomposition.ofTowerStage? t k cert = some d → d.closingDir? = t.closingDir? k
+@Audit2320.ordinaryUnconfirmed : ∀ {p : CarryNineParams} {xs : List (Seg ℤ)} {past : List ℕ} {k i j : ℕ},
+  (carryNineRule p).rank k xs past i j = some 0 →
+    atCarryCap p xs i j = false → (carryNineRule p).confirmed k xs past i j = false
+Audit2320.reachableOscillation : Audit2320.extracted.isSome = true ∧
+  Option.map Seg.dir Audit2320.d.steps[2]? = some Dir.up ∧
+    Audit2320.d.closingDir? 2 = some Dir.down ∧
+      Audit2320.d.steps[2]?.bind Seg.priceDir? = some Dir.down ∧
+        oscillationPoint Audit2320.d Dir.up 3 = false ∧
+          Audit2320.withDir Audit2320.d.closingDir? Audit2320.d Dir.up 3 = true ∧
+            Audit2320.withDir (fun i => Audit2320.d.steps[i]?.bind Seg.priceDir?) Audit2320.d Dir.up 3 = true
+ReachableTrend
+'Audit2320Trend.canon' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2320Trend.flipReachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+Audit2320Trend.canon : IsCanonical Audit2320Trend.tower = true ∧ ValidDecomp Audit2320Trend.tower = true
+Audit2320Trend.flipReachable : Audit2320Trend.extracted.isSome = true ∧
+  Option.map Seg.dir Audit2320Trend.d.steps[3]? = some Dir.up ∧
+    Audit2320Trend.d.closingDir? 3 = some Dir.down ∧
+      Audit2320Trend.d.steps[3]?.bind Seg.priceDir? = some Dir.down ∧
+        firstPoint Audit2320Trend.d (fun x x_1 x_2 x_3 => true) Dir.up 11 = false ∧
+          Audit2320Trend.modified Audit2320Trend.d.closingDir? Audit2320Trend.d (fun x x_1 x_2 x_3 => true) Dir.up 11 =
+              true ∧
+            Audit2320Trend.modified (fun i => Audit2320Trend.d.steps[i]?.bind Seg.priceDir?) Audit2320Trend.d
+                (fun x x_1 x_2 x_3 => true) Dir.up 11 =
+              true
+@Audit2320Trend.fromTowerClosing : ∀ {r : BlockRule} {base : AltSeq ℤ} {dir : CoarseDirPolicy}
+  (t : LevelTower r dir base) (k : ℕ)
+  (cert : (xs : List (Seg ℤ)) → (marks : List ℕ) → Option (StageLedger r k xs marks)) (d : Decomposition ℤ),
+  Decomposition.ofTowerStage? t k cert = some d → d.closingDir? = t.closingDir? k
+Sublist
+'AuditSublist.penPivots_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+@AuditSublist.members : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bs : List (MergedBar P))
+  (tie : PenTiePolicy), penPivots r bs tie ⊆ scanLocalFractals bs
+@AuditSublist.penPivots_sublist : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bs : List (MergedBar P))
+  (tie : PenTiePolicy), (penPivots r bs tie).Sublist (scanLocalFractals bs)
+R9Tracking
+R9Tracking.rejected : R9Tracking.fs[12].center = 17 ∧
+  R9Tracking.st 13 = R9Tracking.st 12 ∧
+    List.map (fun c => (c.first.1.center, List.map (fun x => x.1.center) c.laterRev)) (R9Tracking.st 12) =
+        [(13, []), (9, []), (4, [6])] ∧
+      ¬ValidPenPair R9Tracking.rule R9Tracking.bs R9Tracking.fs[5] R9Tracking.fs[12] ∧
+        ValidPenPair { minMergedSpan := 3, minRawSpan := 0, requireDisjointFractal := false } R9Tracking.bs
+          R9Tracking.fs[5] R9Tracking.fs[12]
+Lemmas
+Audit2322.Lemmas.divTouchedCore_imp_crossedCore : ∀ (r : Chan.Defs.Level.BlockRule)
+  (a : Chan.Defs.Dynamics.DivAnalysis r) (k n : ℕ) (h t : List ℚ) (d : Chan.Defs.Alt.Dir)
+  (s : Chan.Defs.Dynamics.ForceSpec) (m : Chan.Defs.Dynamics.ForceCompareMode),
+  Chan.Defs.Dynamics.DivTouchedCore r a k n h t d s m = true →
+    Chan.Defs.Dynamics.DivCrossedCore r a k n h t d s m = true
+Audit2322.Lemmas.maAvgForce_eq_abs_signed_of_sameSide : ∀ (f g : ℕ → ℚ) (s e : ℕ) (h : s ≤ e),
+  Chan.Proxy.MaSameSide f g s e → Chan.Proxy.maAvgForce f g s e h = |Chan.Proxy.maSignedAvgForce f g s e h|
+Audit2322.Lemmas.maSignedArea_eq_endpointDiff : ∀ (p q : Chan.Proxy.EmaParams) (x : ℕ → ℚ) (s e : ℕ),
+  1 ≤ s →
+    s ≤ e →
+      have f := Chan.Proxy.emaSeq p x;
+      have g := Chan.Proxy.emaSeq q x;
+      have ψ := fun t => (1 - q.alpha) / q.alpha * g t - (1 - p.alpha) / p.alpha * f t;
+      Chan.Proxy.maSignedArea f g s e = ψ e - ψ (s - 1)
+Audit2322.Lemmas.nestedDivChain_erase : ∀ (r : Chan.Defs.Level.BlockRule) (a : Chan.Defs.Dynamics.DivAnalysis r) (n : ℕ)
+  (h : List ℚ) (d : Chan.Defs.Alt.Dir) (s : Chan.Defs.Dynamics.ForceSpec) (m : Chan.Defs.Dynamics.ForceCompareMode)
+  (x : ℕ × Chan.Defs.Alt.Span) (ys zs : List (ℕ × Chan.Defs.Alt.Span)),
+  zs.Sublist ys →
+    Chan.Defs.Dynamics.NestedDivChain r a n h d s m (x :: ys) = true →
+      Chan.Defs.Dynamics.NestedDivChain r a n h d s m (x :: zs) = true
+Audit2322.Lemmas.nestedDivChain_of_strict : ∀ (r : Chan.Defs.Level.BlockRule) (a : Chan.Defs.Dynamics.DivAnalysis r)
+  (n : ℕ) (h : List ℚ) (d : Chan.Defs.Alt.Dir) (s : Chan.Defs.Dynamics.ForceSpec)
+  (m : Chan.Defs.Dynamics.ForceCompareMode) (c : List (ℕ × Chan.Defs.Alt.Span)),
+  Chan.Defs.Dynamics.StrictNestedDivChain r a n h d s m c = true →
+    Chan.Defs.Dynamics.NestedDivChain r a n h d s m c = true
+Audit2322.Lemmas.third_leg_of_observed : ∀ (x : ℕ → ℚ) (z : Chan.Defs.Center ℚ) (buy N : ℕ),
+  x buy = z.a.range.lo →
+    buy < z.c.source.first →
+      z.c.source.last < N →
+        Chan.Defs.Dynamics.DivGeometry.bounds? (Chan.Defs.Limits.prefixOf x N) z.c.source =
+            some (z.c.range.lo, z.c.range.hi) →
+          ∃ t, buy < t ∧ z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x buy ≤ x t
+Audit2322.Lemmas.weakSafety_exit_in_third_leg : ∀ (x : ℕ → ℚ) (z : Chan.Defs.Center ℚ) (buy : ℕ),
+  x buy = z.a.range.lo →
+    buy < z.c.source.first →
+      (∃ t, z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x t = z.c.range.hi) →
+        ∃ t, buy < t ∧ z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x buy ≤ x t
+@Audit2322.Lemmas.weakSafety_imp_unbounded : ∀ {P : Type} [inst : LinearOrder P] (r : Chan.Defs.Level.BlockRule)
+  (rs : Chan.Defs.Limits.StageReader P r) (b : Chan.Defs.Signal.Decomposition P → Prop),
+  Chan.Defs.Limits.WeakSafetySpec r rs b → Chan.Defs.Limits.UnboundedWeakSafetySpec r rs b
+Scope
+'Audit2322.last_scope_is_singleton' depends on axioms: [propext, Classical.choice, Quot.sound]
+Audit2322.last_scope_is_singleton : ∀ (d : Chan.Defs.Signal.Decomposition ℚ) (s n : ℕ) (z : Chan.Defs.Center ℚ),
+  (Chan.Defs.Dynamics.DivGeometry.sameScope d s n).getLast? = some z →
+    Chan.Defs.Dynamics.DivGeometry.sameScope d z.start n = [z]
+CloseoutWitnesses
+'_private.CloseoutWitnesses.0.Closeout2322.wit_k3_reference_set_gap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.CloseoutWitnesses.0.Closeout2322.thm_second_branch_entry_always_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.CloseoutWitnesses.0.Closeout2322.wit_checkedChain_early_right_end' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.CloseoutWitnesses.0.Closeout2322.wit_firstPoint_connector_dir_asymmetry' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.CloseoutWitnesses.0.Closeout2322.thm_returnUnderBudget_refuted_all_deadlines' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.CloseoutWitnesses.0.Closeout2322.thm_overshoot_satisfies_crossing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+@Closeout2322.thm_second_branch_entry_always_none : ∀ {rule : Chan.Defs.Level.BlockRule} {depth : ℕ} {h : List ℚ}
+  (f : Chan.Defs.Dynamics.DivFrame rule depth h) (side : Chan.Defs.Alt.Dir) (z : Chan.Defs.Center ℚ),
+  Chan.Defs.Dynamics.DivGeometry.sameScope f.stage z.start h.length = [z] →
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair f z.start side).1 = none
+Regression
+Internal
+'Audit2322.internal_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+Audit2322.internal_reachable : Chan.Defs.Dynamics.DivGeometry.sameScope Audit2322.irPStage Audit2322.irZ.start
+      Audit2322.irPH.length =
+    [Audit2322.irZ] ∧
+  (Chan.Defs.Dynamics.DivGeometry.consolWindowPair Audit2322.irPFrame Audit2322.irZ.start Chan.Defs.Alt.Dir.up).1 =
+      none ∧
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair Audit2322.irPFrame Audit2322.irZ.start
+              Chan.Defs.Alt.Dir.up).2.isSome =
+        true ∧
+      Chan.Defs.Dynamics.DivGeometry.confirmedCase? Audit2322.witnessRule
+          (Audit2322.twoFrames Audit2322.irPH Audit2322.irEH Audit2322.irPFrame Audit2322.irEFrame) 0 0 Audit2322.irPH
+          [12] Chan.Defs.Alt.Dir.up Audit2322.irSpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.internalReversal

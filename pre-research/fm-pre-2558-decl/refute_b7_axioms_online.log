@@ -1,0 +1,5 @@
+'Chan.Audit.Math.RefuteB7PenOnlineState.exW8a_inclusionFree' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenOnlineState.exW8a_nonempty' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenOnlineState.exW8a_penOnlineState_none' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenOnlineState.exW8c_penOnlineState_some' depends on axioms: [propext]
+'Chan.Audit.Math.RefuteB7PenOnlineState.refute_b7_penOnlineStateAlwaysSomeLiteral' depends on axioms: [propext]

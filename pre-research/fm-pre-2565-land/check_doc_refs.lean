@@ -22,12 +22,12 @@ import ChanTest.Fm2556SmallToBigWitnesses
 #check @Chan.Defs.Dynamics.MakesNewExtreme
 #check @Chan.Defs.Dynamics.NestedDivChain
 #check @Chan.Defs.Dynamics.SmallDivTriggersBigTurn
+#check @Chan.Defs.Dynamics.SpanWithin
 #check @Chan.Defs.Dynamics.StrictNestedDivChain
 #check @Chan.Defs.Dynamics.TurnWithoutSameLevelDiv
 #check @Chan.Defs.Dynamics.divJudge
 #check @Chan.Defs.Level.carryNineRule
 #check @Chan.Defs.Limits.BoundedTerminationSpec
-#check @Chan.Defs.Order.SpanWithin
 #check @Chan.Defs.Signal.firstExit
 #check @Chan.Defs.Signal.firstPoint
 #check @Chan.Hypotheses.LivenessHyp

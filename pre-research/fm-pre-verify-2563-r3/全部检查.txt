@@ -1,0 +1,34 @@
+ci-ok	146365706445	15368	completed	success
+rust-green ${{ (needs.changes.outputs.rust_key || 'nokey') }}	146365594888	15368	completed	skipped
+rust-test-s-native-coverage	146365593975	15368	completed	skipped
+rust-test-s-session-coverage	146365593866	15368	completed	skipped
+rust-test-s-native (${{ matrix.part }})	146365593793	15368	completed	skipped
+rust-test-s-economic-coverage	146365593265	15368	completed	skipped
+rust-build-s-session-bin	146365593172	15368	completed	skipped
+rust-test-s-session (shard ${{ matrix.shard }})	146365593117	15368	completed	skipped
+rust-prod-artifact-hooks-1640	146365593095	15368	completed	skipped
+rust-build-s-economic-bin	146365593066	15368	completed	skipped
+rust-build-s-native-list	146365592993	15368	completed	skipped
+fixture-drift	146365592878	15368	completed	skipped
+rust-test-default-bins	146365592875	15368	completed	skipped
+rust-test-s-session-extras (${{ matrix.group }})	146365592784	15368	completed	skipped
+#1488 固定字段共享核 (Native lib)	146365592772	15368	completed	skipped
+#1488 序列与真实 memo (${{ matrix.mode }})	146365592761	15368	completed	skipped
+rust-test-production-session	146365592757	15368	completed	skipped
+rust-test-default	146365592744	15368	completed	skipped
+rust-test-s-economic (shard ${{ matrix.shard }})	146365592674	15368	completed	skipped
+#1488 固定字段共享核 (Native)	146365592488	15368	completed	skipped
+rust-check-s-incremental	146365592477	15368	completed	skipped
+rust-check	146365592462	15368	completed	skipped
+s-observer	146365592310	15368	completed	skipped
+sandcastle-ts	146365592210	15368	completed	skipped
+deepagents-pilot	146365592186	15368	completed	skipped
+rust-build-s-native-bin	146365592022	15368	completed	skipped
+test	146365590822	15368	completed	success
+macos-session	146365461392	15368	completed	skipped
+changes	146365459769	15368	completed	success
+DevSkim	146365458439	15368	completed	success
+formal-math-main	146365447353	15368	completed	skipped
+formal-math-trusted-release	146365447338	15368	completed	skipped
+formal-math-paranoid	146365447041	15368	completed	skipped
+formal-math-pr	146365446110	15368	in_progress	

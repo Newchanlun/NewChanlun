@@ -94,7 +94,7 @@
     - "#2323"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "本组并行审计两处原典重合断言并显式与充分加强前提分层：（1）二级旁证答疑 019:1058 宣称首尾相连且方向交替的 N 字三段必然有重叠、且不可能仅有边界单点重叠（b2_reply019ConnectedThreeAlwaysOverlapLiteral 与 b2_reply019NoBoundaryOnlyOverlapLiteral，随后在答疑 031:912 被作者自行否定）；（2）一级正文 067:16 宣称以向上笔开始的同一线段中任何 Si 与 Si+1 之间一定有重合区间（b2_lesson67SameUpSegAlwaysOverlapsLiteral），在编码 067:28 与 071:30,32 规则（包含 071:32 笔破坏后第三笔落入第一笔内部并先破起点而延续原段情形）的独立字面模型前提 b2_lesson67SameUpSegAdjacentPair 下（不调用主线 segmentTrace），该字面断言本身可被证伪（如 0→10→4→12→1→3→2→15 或 0→10→4→8→1→3→2→9 接 9→2→8→1 中 S2 与 S3 严格不相交）；（3）若额外附加相连、方向为上/下/上且回落笔不破前向上笔低点的充分加强条件 b2_upTripleNoBreakPriorLow（非裸价格不等式，非必要条件），则可推出相邻向上笔必然重合。待下游 Chan/Audit/Math 分别对 019:1058 与 067:16 字面断言构造形式化反例。"
   citations:
@@ -137,7 +137,7 @@
     - "Chan.Audit.Literal.b2_upTripleNoBreakPriorLow"
     - "Chan.Audit.Literal.b2_lesson67SameUpSegAdjacentPair"
     - "Chan.Audit.Literal.b2_lesson67SameUpSegAlwaysOverlapsLiteral"
-  history_revision: "答疑 019:1058“三段是互相连着的，三段必然有重叠”与正文 067:16 均不作无条件恒真式：019:1058 考察首尾相连、方向交替且端点即极值的三段；067:16 考察编码 071:32 等破坏规则的独立笔列模型。两个字面反例都不调用主线 segmentTrace。主线 Chan/Defs/ 中三段共交及相邻同向笔重叠按数据判定，不保证任意输入恒真，并将含相连、方向上/下/上且回落不破前低的充分条件 b2_upTripleNoBreakPriorLow（非裸价格不等式）单列为加强前提。"
+  history_revision: "答疑 019:1058“三段是互相连着的，三段必然有重叠”与正文 067:16 均不作无条件恒真式：019:1058 考察首尾相连、方向交替且端点即极值的三段；067:16 考察编码 071:32 等破坏规则的独立笔列模型。两个字面反例都不调用主线 segmentTrace。主线 Chan/Defs/ 中三段共交及相邻同向笔重叠按数据判定，不保证任意输入恒真，并将含相连、方向上/下/上且回落不破前低的充分条件 b2_upTripleNoBreakPriorLow（非裸价格不等式）单列为加强前提。依 #2558，三条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral、Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral、Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral 已由 PR #2561 入库：三个靶命题分别刻画相连交替三段有闭交、有正宽公共交、同向上线段相邻向上笔有公共区间，分别立证（前两项分别以空交与单点交给出见证，第三项在七笔线段上给出见证），不否定附加加强价格条件 b2_upTripleNoBreakPriorLow 后的重合结论。"
 
 - id: "B-3"
   title: "五个核心谓词等号边界口径冲突（同列表首次回试绑定下 020:60 含等号三买卖 vs 054:24 触及属震荡）"
@@ -148,7 +148,7 @@
     - "#2323"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "在同一条已完成次级别走势列表 segs 上按连续下标 (i, i + 1) 严格绑定真实越界离开段（向上须 endPrice > ZG、向下须 endPrice < ZD，杜绝起终点仍在核内的段被认作离开）与紧接的首次回试段（所有 j < i 均仍触及中枢核心，且经 b3_noPriorLiteralThirdBool 按自身含等号判据排除先前位置已成立的字面第三类买卖点，杜绝如 [10,20] 上 15→30→20→31→24 重复产生两次首次回试；并依 020:60 仅约束回试低点及 078:42 允许向下线段起点非最高点，撤除多余的 retestSeg.hi ≤ leaveSeg.hi 及卖点侧对偶门，与纯价格分量 b3_priceNoBreakZg/b3_priceNoBreakZd 严格区分）的前提下，正文 020:60 对第三类买点字面写作“低点不跌破ZG”（含等号 ≥），其对偶卖点允许回抽高点等于 ZD；而正文 054:24 明确判定 d1=g2 触及边界即属中枢震荡、必须严格 d1>g2 才构成第三类卖点。同时中枢重叠、包含关系、背驰力度与数值相等五个谓词的等号口径散见各处。待下游 Chan/Audit/Math 在同列表首次离开-回试前提下证伪 b3_literalThirdDisjointFromOscillation。"
   citations:
@@ -204,7 +204,7 @@
     - "Chan.Audit.Literal.b3_thirdSellAtLiteral"
     - "Chan.Audit.Literal.b3_touchesCenterOscillation"
     - "Chan.Audit.Literal.b3_literalThirdDisjointFromOscillation"
-  history_revision: "统一写死五个谓词的等号边界口径——中枢重叠取闭区间（单点亦算）、第三类买卖点在同列表连续下标 (i, i + 1) 真实越界离开与首次回试前提下（依 020:60/078:42 不附加回试极值不越离开极值门）取严格不等（低点 > ZG / 高点 < ZD）、K 线包含取非严格（一端相等即包含）、背驰力度取“不大于”、价格取绝对精确比较。"
+  history_revision: "统一写死五个谓词的等号边界口径——中枢重叠取闭区间（单点亦算）、第三类买卖点在同列表连续下标 (i, i + 1) 真实越界离开与首次回试前提下（依 020:60/078:42 不附加回试极值不越离开极值门）取严格不等（低点 > ZG / 高点 < ZD）、K 线包含取非严格（一端相等即包含）、背驰力度取“不大于”、价格取绝对精确比较。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation 已由 PR #2561 入库：否定的是同一首次离开与回试位置上含等号字面第三类买卖点与触及即震荡的互斥断言，不涉及主线严格不触核口径下的第三类事件。"
 
 - id: "B-4"
   title: "走势分解“唯一性”与“多样性”并存导致买卖点依赖所选分解"
@@ -509,6 +509,11 @@
       source_tag: "[一级正文]"
       admit_id: 1532
       quote: "任一级别，都有最少的延伸时间，例如，一笔，由于必须有顶与底的分型，因此，必须至少延伸6个基本K线单位，也就是说，如果5日线都不能碰到，那就不会是笔的反弹了。"
+    - cite: "091:28"
+      tier: 1
+      source_tag: "[一级正文]"
+      admit_id: 1364
+      quote: "缠中说禅笔定理：任何的当下，在任何时间周期的K线图中，走势必然落在一确定的具有明确方向的笔当中（向上笔或向下笔），而在笔当中的位置，必然只有两种情况：一、在分型构造中。二、分型构造确认后延伸为笔的过程中。"
     - cite: "076:186"
       tier: 2
       source_tag: "[二级旁证]"
@@ -537,7 +542,9 @@
     - "Chan.Audit.Literal.b7_newPenFromBars"
     - "Chan.Audit.Literal.b7_lesson106PenFromBars"
     - "Chan.Audit.Literal.b7_oldNewPenRuleSeparated"
-  history_revision: "成笔规则基于带真实原始极值下标追踪的 K 线序列参数化为 PenRule（包含处理后最少根数、分型中心真实极值原始下标间隔）以显式分离老笔与新笔，并用含回溯的确定性算法补齐同类分型筛选与相等保留的空白规则。依 #2321 裁定与 #2559 登记，主线笔解析器（Chan.Defs.Base.Pen）有五项已裁定保留的边界现象（不修改解析核，见证数据见 #2321）：（1）R-1 首端滞留：达到首极性全局极值的分型均不能作为任何合法笔的端点时，解析器输出零笔，如 20 根见证数据 F1（老笔、取早）上输出零笔，去掉首个分型后余下五项组成的合法四笔备选链满足饱和与不被压过检查，但该备选链不是解析器的实际输出；（2）R-2 尾端滞留：尾端被一个过近的反向极值遮住时其后的合法笔落在输出链外，如 32 根见证数据 F2（老笔、取早）上解析器输出三笔，其后五项组成的四笔备选链不是解析器的实际输出，且该备选链不通过不被压过检查；（3）R-3 起点极性依赖：更换更早一段历史可改变首极性并翻转后段取舍，如 16 根见证数据 F3a 与用五根替换 F3a 首根得到的 20 根见证数据 F3b（老笔、取早）后段相同，分别保留两笔与一笔；（4）R-4 破平策略改变笔数：同一输入取早与取晚可给出不同笔数，如见证数据 F4（老笔）上取早输出一笔、取晚输出两笔，下游不得假设笔数与破平策略无关；（5）R-9 尾端被突破且突破者被解析核放弃时方向仍按回退方向报：如 #2321 独审另构的 23 根见证数据 exR9（规则 disjointFractalPenRule ⟨3, 0, false⟩、取早）上，后续更低底分型严格突破尾端极值但被解析核放弃、栈未改变，penOnlineState 仍按回退方向报告状态。"
+    - "Chan.Audit.Literal.b7_penDecompUniqueLiteral"
+    - "Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral"
+  history_revision: "成笔规则基于带真实原始极值下标追踪的 K 线序列参数化为 PenRule（包含处理后最少根数、分型中心真实极值原始下标间隔）以显式分离老笔与新笔，并用含回溯的确定性算法补齐同类分型筛选与相等保留的空白规则。依 #2321 裁定与 #2559 登记，主线笔解析器（Chan.Defs.Base.Pen）有五项已裁定保留的边界现象（不修改解析核，见证数据见 #2321）：（1）R-1 首端滞留：达到首极性全局极值的分型均不能作为任何合法笔的端点时，解析器输出零笔，如 20 根见证数据 F1（老笔、取早）上输出零笔，去掉首个分型后余下五项组成的合法四笔备选链满足饱和与不被压过检查，但该备选链不是解析器的实际输出；（2）R-2 尾端滞留：尾端被一个过近的反向极值遮住时其后的合法笔落在输出链外，如 32 根见证数据 F2（老笔、取早）上解析器输出三笔，其后五项组成的四笔备选链不是解析器的实际输出，且该备选链不通过不被压过检查；（3）R-3 起点极性依赖：更换更早一段历史可改变首极性并翻转后段取舍，如 16 根见证数据 F3a 与用五根替换 F3a 首根得到的 20 根见证数据 F3b（老笔、取早）后段相同，分别保留两笔与一笔；（4）R-4 破平策略改变笔数：同一输入取早与取晚可给出不同笔数，如见证数据 F4（老笔）上取早输出一笔、取晚输出两笔，下游不得假设笔数与破平策略无关；（5）R-9 尾端被突破且突破者被解析核放弃时方向仍按回退方向报：如 #2321 独审另构的 23 根见证数据 exR9（规则 disjointFractalPenRule ⟨3, 0, false⟩、取早）上，后续更低底分型严格突破尾端极值但被解析核放弃、栈未改变，penOnlineState 仍按回退方向报告状态。依 #2321 的 R-7 与 #2558，在 Chan/Audit/Literal/PenAndSegment.lean 新增两条笔的字面命题 Chan.Audit.Literal.b7_penDecompUniqueLiteral（对应 077:40）与 Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral（对应 091:28），它们的否定定理待下一个 audit 角色的 PR 入库。"
 
 - id: "B-8"
   title: "精度与容差比较：实盘 0.08 点翻转结论，两值容差不满足等价关系额外传递性要求"
@@ -626,7 +633,7 @@
     - "Chan.Audit.Literal.OrderAndCenter"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "正文 078:58 与 078:60 宣称当线段最高低点不在端点时，可将每条线段标准化为端点即极值并形成“延续不断、首尾相连的折线”；但 070:48 与 078:42 明确允许线段端点不是极值。端点非极值时独立标准化并非必然断开（若相邻两段极值恰相等仍可相接），但在多个字面靶间复用的独立字面模型 segPairConfirmsDestructionBool（按 065:44,46、067:28,38、071:30,32,40,42 与 078:20,22,50,52 编码，与主线 segmentTrace 不同：第一种情况依 065:44/071:40 无缺口判别式且不误加 e1.hi < e2.hi；第二种情况有缺口经 segTakeThroughNewExtreme 包含首根创新高/新低笔而后截停，并经 segExtractOddPosElems 确认候选点自身构成第一特征序列分型且在截停前缀内出现第二特征序列反向分型，杜绝已失效候选点复活）、内部无提前破坏检验 segHasNoInternalDestructionBool，并在 b9_adjacentDestroyedSegPair 中支持 067:38 第二种情况带缺口分界读取后续确认笔尾 confirmTail（而不将其算入第二段），且沿完整观察序列 obs1 = st1 ++ st2 ++ confirmTail 与 obs2 = st2 ++ confirmTail 排除 st1 与 st2 任何更早的内部破坏分界（杜绝同一条完整笔链将第二段切在两个不同终点）后，在满足完整破坏结构的真实笔序列载体上独立标准化仍可能断开（如 0→15→10→16 与 16→8→20→6 标准化后端点 16 ≠ 20）。待下游 Chan/Audit/Math 证伪 b9_standardizedStrokeSegsAlwaysConnectedLiteral 与 b9_standardizedAlwaysConnectedLiteral。"
   citations:
@@ -714,7 +721,7 @@
     - "Chan.Audit.Literal.b9_standardizeSegLiteral"
     - "Chan.Audit.Literal.b9_standardizedStrokeSegsAlwaysConnectedLiteral"
     - "Chan.Audit.Literal.b9_standardizedAlwaysConnectedLiteral"
-  history_revision: "按 #2296 语义裁定第 1 项保持架构不改：主线抽象核塔底采用方向交替闭区间序列 AltSeq（Chan/Defs/Alt/Basic.lean），上层段列为 List (Seg P) 不要求交替，级别规则为 BlockRule 参数，Chan/Defs/Base/Instance.lean 四基底不变；成核只看值域；在相同层深、切块上下文和规则参数下，九段与无上限规则的切块结果只取决于段列的起笔方向和值域。同级别规则在目标层以下委托子规则；目标深度为 0 或子规则也具有这一性质时，同级别规则同样具有（Chan/Proofs/RealEndpoints.lean 的 sameLevelRule_dirRangeRule；这是充分条件，不是必要条件），而依 #2493 与 #2500，段对象 Seg 另携位于 range 内的入口价 entry、出口价 exit 及其段内证书 entryInside、exitInside，并派生三值净价格方向 Seg.priceDir?（平端取 none）。其中 Segment.toSeg 取首笔起分型极值与末笔止分型极值并经 parseSegments.go 保留记录，仅有区间输入的基底（alternateRanges）按方向代填包络两端而非观测开收价。按语义裁定第 4 项，上层将一块粗化为一段时 BlockRule.coarsen 仍取整块凸包与首段起笔方向，同时继承块首段入口价与块末段出口价（coarsen_ends_inside 证其落入整块凸包），真实端点的共端以基底真实共端为前提；本包不设块极值必在两端的公理，也不对固定切法作此要求（区分 053:18「这线段的高低点就是对应5分钟走势的高低点」与任意基底或任意层）。依 #2474 与 #2517，主线 Chan/Defs/Base/Segment.lean 在 .main 配置下，无缺口时遇原方向新极值先撤回，有缺口（第二种）时同笔先更新两栈并判两列分型信号、未确认才因本笔创新极值撤回；另三种非主配置保留各自原路径（不统一进入同一个观察器）。分段切点、实际包络与端价（Segment.toSeg）以及端点即极值标准化视图（standardizeSegment）为三个不同对象。Chan/Audit/Literal/OrderAndCenter.lean 的 b9_standardizedStrokeSegsAlwaysConnectedLiteral 与 b9_standardizedAlwaysConnectedLiteral 量化的是独立字面段与笔，不调用主线 segmentTrace，其反例不能作为主线 Base/Segment.lean 断链的证据。对相邻笔共端且满足双向几何的笔链，主配置相邻输出段的原笔切片首尾相接、方向交替；证明与适用条件见 #2474 第六步研究及独审 R3、R10。依 #2517，对相邻笔共端且满足双向几何的笔链，主配置相邻输出段首尾相接、方向交替的结论已由 #2526 移入 Chan/Proofs/SegLandMain.lean（segmentTrace_main_wellformed、segmentTrace_main_alternates）；同一前提下 parseSegments .main 的各项等于 segmentTrace .main 的输出逐段经 Segment.toSeg 所得（parseSegments_main_eq_map_toSeg）；另三种配置的相邻段方向交替不带笔表前提（segmentTrace_nonmain_alternates）。"
+  history_revision: "按 #2296 语义裁定第 1 项保持架构不改：主线抽象核塔底采用方向交替闭区间序列 AltSeq（Chan/Defs/Alt/Basic.lean），上层段列为 List (Seg P) 不要求交替，级别规则为 BlockRule 参数，Chan/Defs/Base/Instance.lean 四基底不变；成核只看值域；在相同层深、切块上下文和规则参数下，九段与无上限规则的切块结果只取决于段列的起笔方向和值域。同级别规则在目标层以下委托子规则；目标深度为 0 或子规则也具有这一性质时，同级别规则同样具有（Chan/Proofs/RealEndpoints.lean 的 sameLevelRule_dirRangeRule；这是充分条件，不是必要条件），而依 #2493 与 #2500，段对象 Seg 另携位于 range 内的入口价 entry、出口价 exit 及其段内证书 entryInside、exitInside，并派生三值净价格方向 Seg.priceDir?（平端取 none）。其中 Segment.toSeg 取首笔起分型极值与末笔止分型极值并经 parseSegments.go 保留记录，仅有区间输入的基底（alternateRanges）按方向代填包络两端而非观测开收价。按语义裁定第 4 项，上层将一块粗化为一段时 BlockRule.coarsen 仍取整块凸包与首段起笔方向，同时继承块首段入口价与块末段出口价（coarsen_ends_inside 证其落入整块凸包），真实端点的共端以基底真实共端为前提；本包不设块极值必在两端的公理，也不对固定切法作此要求（区分 053:18「这线段的高低点就是对应5分钟走势的高低点」与任意基底或任意层）。依 #2474 与 #2517，主线 Chan/Defs/Base/Segment.lean 在 .main 配置下，无缺口时遇原方向新极值先撤回，有缺口（第二种）时同笔先更新两栈并判两列分型信号、未确认才因本笔创新极值撤回；另三种非主配置保留各自原路径（不统一进入同一个观察器）。分段切点、实际包络与端价（Segment.toSeg）以及端点即极值标准化视图（standardizeSegment）为三个不同对象。Chan/Audit/Literal/OrderAndCenter.lean 的 b9_standardizedStrokeSegsAlwaysConnectedLiteral 与 b9_standardizedAlwaysConnectedLiteral 量化的是独立字面段与笔，不调用主线 segmentTrace，其反例不能作为主线 Base/Segment.lean 断链的证据。对相邻笔共端且满足双向几何的笔链，主配置相邻输出段的原笔切片首尾相接、方向交替；证明与适用条件见 #2474 第六步研究及独审 R3、R10。依 #2517，对相邻笔共端且满足双向几何的笔链，主配置相邻输出段首尾相接、方向交替的结论已由 #2526 移入 Chan/Proofs/SegLandMain.lean（segmentTrace_main_wellformed、segmentTrace_main_alternates）；同一前提下 parseSegments .main 的各项等于 segmentTrace .main 的输出逐段经 Segment.toSeg 所得（parseSegments_main_eq_map_toSeg）；另三种配置的相邻段方向交替不带笔表前提（segmentTrace_nonmain_alternates）。依 #2558，两条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral 与 Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral 已由 PR #2561 入库：否定的是真实笔序列破坏载体与抽象段载体上经 b9_standardizeSegLiteral 独立标准化后的折线连通断言，不是主线 .main 分段断链。"
 
 - id: "B-10"
   title: "第二类买点不同版本、操作退出保护与稳妥策略的精确分离"
@@ -1425,7 +1432,7 @@
     - "#2323"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "043:20 与 086:78 给出走势完成后必然接至少同级走势类型的下界；而 099:30 宣称“一个走势级别完成后必然面临至少大一级别的中枢震荡”。在无缺口且满足后续至少走出 3 段已完成交替同级走势（活性前提）时，高一级中枢确实必然成立（契合 099:24 允许后续 f\\g\\h 独立成枢，b23_existsHigherCenterAnywhereBool）；但若剥离活性公理，Lean 侧补实每枢真实三段成枢见证 B23CenterWitness（由三段直接推导入口/出口及按 020:52 同向 Z 段计算的 dd/zd/zg/gg，彻底拒绝悬空区间）与具体向下连接段或 033:24 缺口见证 B23Connector，且 b23_validPostCompletedDownTrendTrace 仅约束严格第三类卖点破坏前枢核心 zd（绝不将 gg < dd 写入前提，彻底消除同义反复——既容纳相邻波动重叠或首枢回到 t1 区间内成高级中枢的轨迹，也容纳全程无缺口 .subWave 连续且波动互不重叠、首枢完全低于 t1 的无止境同级下跌趋势）。待下游 Chan/Audit/Math 证伪 b23_unconditionalHigherCenterWithoutLivenessLiteral。"
   citations:
@@ -1500,7 +1507,7 @@
     - "Chan.Audit.Literal.b23_validPostCompletedDownTrendTrace"
     - "Chan.Audit.Literal.b23_hasOverlappingCenterPair"
     - "Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral"
-  history_revision: "走势类型完成后主线仅证同级别交替性定理（对齐 043:20）；099:30“至少大一级别的中枢震荡”显式声明依赖活性公理（排除带真实三段成枢与连续连接段 b_n 见证的 018:42/020:36 反向趋势无止境延续，保证后续至少走出三段无缺口已完成同级走势，含 099:24 后续 f\\g\\h 独立成枢）后作条件定理。"
+  history_revision: "走势类型完成后主线仅证同级别交替性定理（对齐 043:20）；099:30“至少大一级别的中枢震荡”显式声明依赖活性公理（排除带真实三段成枢与连续连接段 b_n 见证的 018:42/020:36 反向趋势无止境延续，保证后续至少走出三段无缺口已完成同级走势，含 099:24 后续 f\\g\\h 独立成枢）后作条件定理。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral 已由 PR #2561 入库：否定的是不带活性前提的无条件命题，不否定带活性前提后的高一级中枢结论。"
 
 - id: "B-24"
   title: "“走势必完美”在不同课次承载多个不同层面命题，需按语义拆分命名"
@@ -2126,7 +2133,7 @@
     - "#2323"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "080:30 在“离开就是唯一的选择”之后紧接明列顶分型后两种选择（大意为 1、形成笔；2、不形成笔），并未承诺此后不创新高，故不建价格上界反驳（仅记 080:28 为顶点与顶分型的必要条件）。对 108:18“有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情”（及二级旁证 104:282），原文未定义“有效站住”；Lean 侧明确区分项目选定的因果站稳确认标准（b36_allHoldAtOrAboveEdge + b36_hasBarStandingAboveEdge）与 108:18 原句，并通过 b36_takeThroughFirstBreak 将首次跌破 k2.lo 严格锁定为观察终点再做包含合并与不共用顶分型检查，既杜绝截短上涨前缀的假反例，又保证破底之后追加的任何 K 线绝不改变结论；同时主线亦不把“站稳上边沿”错写为老笔成笔的必要条件。待下游 Chan/Audit/Math 证伪 b36_standAboveEdgeEnsuresPenBeforeFailureLiteral。"
   citations:
@@ -2161,7 +2168,7 @@
     - "Chan.Audit.Literal.b36_allHoldAtOrAboveEdge"
     - "Chan.Audit.Literal.b36_closedPostStandFailureTrace"
     - "Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral"
-  history_revision: "主线将 080:28“所有的顶点都必然是顶分型”仅作顶点与顶分型的必要条件（080:30 后句亦明列形成笔与不形成笔），并将 108:18 的分型边沿站稳确认、行情演化至首次破底闭合与成笔确认彻底分立——既不把站稳上边沿当作老笔/新笔的充分条件，也不错写为老笔成笔的必要条件。"
+  history_revision: "主线将 080:28“所有的顶点都必然是顶分型”仅作顶点与顶分型的必要条件（080:30 后句亦明列形成笔与不形成笔），并将 108:18 的分型边沿站稳确认、行情演化至首次破底闭合与成笔确认彻底分立——既不把站稳上边沿当作老笔/新笔的充分条件，也不错写为老笔成笔的必要条件。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal 已由 PR #2561 入库：只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件；补充见证 b36_longWitness_no_top_fractal 在三根确认 K 线与截断后余七根的情形下仍无顶分型，说明否定结论不依赖确认后立刻破底、余下根数不足三根的情形。"
 
 - id: "B-37"
   title: "中枢震荡中点 Zn 监控窗口区分（n ≤ 9 vs n > 9 升级）与剥离升级前提后的边界模型"
@@ -2216,7 +2223,7 @@
     - "Chan.Audit.Literal.OrderAndCenter"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "020:58 走势中枢中心定理二对前后同级别的两个中枢仅列举后 GG < 前 DD、后 DD > 前 GG 以及两核心严格分离但外缘重叠三项。Lean 侧将 B38SequentialCentersTrace 绑定到同一条完整连续交替首尾衔接的走势链（彻底杜绝价格瞬移；且仅在六段直连 bridgeSegs = [] 共享转折端点时允许 c1.endT ≤ c2.startT，非空 bridgeSegs 一律严格要求 c1.endT < c2.startT 以杜绝连接段零时间），保留 020:52 仅遍历同向 Z 走势段 (s1, s3) 计算外缘 DD/GG（绝不混入中间反向段极值而翻转分类），同时按 020:48 令核心 [ZD, ZG] 精确等于三段公共交（b38_threeSegsZD/b38_threeSegsZG，杜绝核心包含中间段从未到过的价格），并区分三条边界：（1）同课 020:58 + 020:60 字面含等号破坏连续链（b38_validLiteralDestructionChain），回试端点恰落于 ZG/ZD 时新中枢核心与前中枢单点相触，使三分支全不覆盖（b38_centerTheorem2ExhaustiveLiteral）；（2）038:26 同级别分解相邻链（b38_validSameLevelDecompChain），允许六段直连 bridgeSegs = [] 并经 b38_hasNoTripleOverlapBool 禁止跳过中间完整中枢，盘整+盘整允许核心真重叠，三分支亦不覆盖（b38_centerTheorem2ExhaustiveSameLevelDecompLiteral）；（3）054:24 严格不触核破坏且无缺口无倒灌连续链（b38_validStrictDestructionChain），三分支穷尽成立，单列为 b38_centerTheorem2ExhaustiveStrictGaplessBoundary 以标定 020:58 隐含边界条件。另独立登记 093:26 正文写“有两种可能的情形，一、……”后直接跳至 093:30“三、……”，文本确缺第二项。待下游 Chan/Audit/Math 分别验证。"
   citations:
@@ -2287,7 +2294,7 @@
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral"
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral"
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveStrictGaplessBoundary"
-  history_revision: "绑定同一条连续走势链并按 020:52 同向 Z 走势段算教义外缘 DD/GG、按 020:48 三段公共交算核心 [ZD, ZG]，显式区分 020:60 字面破坏、038:26 同级别分解（含六段直连且禁跳枢）与 054:24 严格无缺口破坏边界，改用区间全序完备枚举核心重叠、外缘重叠与完全分离全部情形，并独立补记 093:26 正文缺失的第二类情形。在主线 Chan/Defs/Center/Center.lean 中，Chan.Defs.Center.zSegs 筛选与成核首段同向的覆盖段，Chan.Defs.Center.zZone 计算核与 Z 段凸包作为教义外缘，Chan.Defs.Center.zone 保留为全覆盖凸包供几何查询（并更正旧裁定 a7d769b328 对全覆盖凸包用途的界定）；前后两枢相对位置的教义分类统一读取 Center.zZone，覆盖 Chan.Defs.Level.expandsWith、Chan.Defs.Level.classifyTrend 与 Chan.Defs.Dynamics.DivGeometry.trendSide 三处生产入口。#2296 冻结时未裁事项登记（下列两项均已结项，项（8）已由 #2481 改入文档串）：（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（8）[020:58] 引文已从 Center.zone 的文档串归位到 Center.zZone 的文档串（#2481，decl）。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书并派生 Seg.priceDir?，但 Seg.dir 仍保持首段起笔方向不变；Chan.Defs.Center.zSegs 仍按起笔方向 s.dir = z.a.dir 筛选覆盖段，Chan.Defs.Center.zZone 定义不改，没有新定教义外缘。"
+  history_revision: "绑定同一条连续走势链并按 020:52 同向 Z 走势段算教义外缘 DD/GG、按 020:48 三段公共交算核心 [ZD, ZG]，显式区分 020:60 字面破坏、038:26 同级别分解（含六段直连且禁跳枢）与 054:24 严格无缺口破坏边界，改用区间全序完备枚举核心重叠、外缘重叠与完全分离全部情形，并独立补记 093:26 正文缺失的第二类情形。在主线 Chan/Defs/Center/Center.lean 中，Chan.Defs.Center.zSegs 筛选与成核首段同向的覆盖段，Chan.Defs.Center.zZone 计算核与 Z 段凸包作为教义外缘，Chan.Defs.Center.zone 保留为全覆盖凸包供几何查询（并更正旧裁定 a7d769b328 对全覆盖凸包用途的界定）；前后两枢相对位置的教义分类统一读取 Center.zZone，覆盖 Chan.Defs.Level.expandsWith、Chan.Defs.Level.classifyTrend 与 Chan.Defs.Dynamics.DivGeometry.trendSide 三处生产入口。#2296 冻结时未裁事项登记（下列两项均已结项，项（8）已由 #2481 改入文档串）：（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（8）[020:58] 引文已从 Center.zone 的文档串归位到 Center.zZone 的文档串（#2481，decl）。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书并派生 Seg.priceDir?，但 Seg.dir 仍保持首段起笔方向不变；Chan.Defs.Center.zSegs 仍按起笔方向 s.dir = z.a.dir 筛选覆盖段，Chan.Defs.Center.zZone 定义不改，没有新定教义外缘。依 #2558，两条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral、Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch 已由 PR #2561 入库：两条否定分别对应含等号字面破坏连续链与允许盘整衔接的同级别分解连续链，严格无缺口破坏的正向边界命题 b38_centerTheorem2ExhaustiveStrictGaplessBoundary 不在否定之列；补充见证 b38_sameLevelDistinct_no_branch 给出两枢指标不同、桥非空且三分支均不成立的同级分解反例。"
 
 - id: "B-39"
   title: "解盘陈述中绝对模态词“必然”与经验概率词“通常”“基本”“90%”并置"
@@ -2429,7 +2436,7 @@
     - "#2323"
   disposition: "定义"
   delivery_state: "待证反例陈述"
-  audit_status: null
+  audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "原典存在影响逻辑命题的实质笔误：077:44 笔唯一性证明将“不高于”写反成“不低于”（局部转写为 b42_penProofCase1Literal 与 b42_penProofCase2Literal，独立于 B-7 的新老笔分离），导致与 077:42 情形在 d1 > d2 重叠且遗漏 d1 < d2 情形；017:66 买卖点定律一漏写第一类卖点侧；052:22 将“转折级别不小于背驰级别”方向写反；另有 044:26/049:42/077:38/034:22/107:16/108:18 及二级旁证 047:116/051:128 等衍字与点位笔误。待下游 Chan/Audit/Math 证伪 b42_penProofCasesPartitionLiteral。"
   citations:
@@ -2507,7 +2514,7 @@
     - "Chan.Audit.Literal.b42_penProofCase1Literal"
     - "Chan.Audit.Literal.b42_penProofCase2Literal"
     - "Chan.Audit.Literal.b42_penProofCasesPartitionLiteral"
-  history_revision: "订正原典三处关键笔误对主线定义/证明的影响——077:44 笔唯一性证明“不低于”订正为“不高于”、017:66 买卖点定律一补齐卖点侧、052:22“背驰的级别一定不小于转折的级别”订正为“转折级别不小于背驰级别”。"
+  history_revision: "订正原典三处关键笔误对主线定义/证明的影响——077:44 笔唯一性证明“不低于”订正为“不高于”、017:66 买卖点定律一补齐卖点侧、052:22“背驰的级别一定不小于转折的级别”订正为“转折级别不小于背驰级别”。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral 已由 PR #2561 入库：针对 b42_penProofCase1Literal 与 b42_penProofCase2Literal 构成互斥且穷尽划分的局部命题，不替同条其他勘误作证。"
 
 - id: "B-43"
   title: "承诺后续讲解而全库未展开的六项内容及作者自列未解开放问题（081:62）"

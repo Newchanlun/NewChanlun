@@ -289,7 +289,7 @@ private theorem makesNewExtreme_iff_forall (h : List ℚ) (side : Dir) (a c : Sp
       have hylo : y < alo := hall alo (list_min?_props hamin).1
       exact lt_of_le_of_lt hcloy hylo
 
-/-- 参照跨度单调性：若 `Chan.Defs.Order.SpanWithin a₁ a₂`，则对 `a₂` 满足
+/-- 参照跨度单调性：若 `Chan.Defs.Dynamics.SpanWithin a₁ a₂`，则对 `a₂` 满足
 `Chan.Defs.Dynamics.MakesNewExtreme` 蕴含对 `a₁` 亦满足。 -/
 theorem makesNewExtreme_mono_ref (h : List ℚ) (side : Dir) (a₁ a₂ c : Span)
     (hsub : SpanWithin a₁ a₂)

@@ -206,10 +206,12 @@ def ruleL : BlockRule.{0} where
   rank := fun _ _ _ _ _ => none
   confirmed := fun _ _ _ _ _ => false
 
-private def mkTrivialSeg (k : Nat) : Seg ℚ :=
+/-- 构造单步占位段（供规格模型读数器使用）。 -/
+def mkTrivialSeg (k : Nat) : Seg ℚ :=
   Seg.ofBounds .up ⟨0, 1, by decide⟩ ⟨k, k + 1, by omega⟩ 0 1 (by decide) (by decide)
 
-private def emptyDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+/-- 空段表分解（供规格模型读数器使用）。 -/
+def emptyDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
   ⟨{
     depth := depth
     rule := ruleL
@@ -233,7 +235,8 @@ private def emptyDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL
     }
   }, rfl, rfl⟩
 
-private def oneSegDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+/-- 单段分解（供规格模型读数器使用）。 -/
+def oneSegDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
   ⟨{
     depth := depth
     rule := ruleL
@@ -314,16 +317,19 @@ theorem wit_geometric_t2_true_t1_false :
 /-- 交替折线路径 `0, 1, 0, 1, ...`。 -/
 def altPath : InfPath ℚ := fun t => if t % 2 = 0 then 0 else 1
 
-private def altSegAt (i : Nat) : Seg ℚ :=
+/-- 交替折线第 `i` 步对应的单步段。 -/
+def altSegAt (i : Nat) : Seg ℚ :=
   if i % 2 = 0 then
     Seg.ofBounds .up ⟨0, 1, by decide⟩ ⟨i, i + 1, by omega⟩ 0 1 (by decide) (by decide)
   else
     Seg.ofBounds .down ⟨0, 1, by decide⟩ ⟨i, i + 1, by omega⟩ 1 0 (by decide) (by decide)
 
-private def altSteps (len : Nat) : List (Seg ℚ) :=
+/-- 长度为 `len` 的前缀在层 0 产出的交替段表。 -/
+def altSteps (len : Nat) : List (Seg ℚ) :=
   (List.range (len - 1)).map altSegAt
 
-private def altStage0 (h : List ℚ) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = 0} :=
+/-- 层 0 交替段分解。 -/
+def altStage0 (h : List ℚ) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = 0} :=
   ⟨{
     depth := 0
     rule := ruleL
@@ -442,13 +448,11 @@ theorem unboundedDepthUniform :
       (fun (_ : Unit) d => d.steps = []) completeNonEmpty (fun _ _ => False) := by
   constructor
   · intro k
-    simp [clockOne, geometricClock]
-    rfl
+    simp [clockOne, geometricClock, emptyDecomp]
   · intro x _ n k id _
     refine ⟨n + 1, Nat.lt_succ_self _, le_rfl, Or.inl ?_⟩
     have he : (prefixOf x (n + 1)).isEmpty = false := by simp [prefixOf]
-    simp [completeNonEmpty, clockOne, he, geometricClock]
-    intro hab; cases hab
+    simp [completeNonEmpty, clockOne, he, geometricClock, oneSegDecomp]
 
 /-- 跳空阶梯段构造：偶段 `[10 * (i / 2), 10 * (i / 2) + 2]`（升），
 奇段 `[10 * (i / 2) + 1, 10 * (i / 2) + 2]`（降）。 -/

@@ -43,15 +43,15 @@ def exF6 : List (MergedBar Int) :=
 
 private theorem sublist_of_four_03 {α : Type _} (a b c d : α) :
     [a, d].Sublist [a, b, c, d] :=
-  .cons₂ a (.cons b (.cons c (.cons₂ d .slnil)))
+  .cons_cons a (.cons b (.cons c (.cons_cons d .slnil)))
 
 private theorem sublist_of_four_123 {α : Type _} (a b c d : α) :
     [b, c, d].Sublist [a, b, c, d] :=
-  .cons a (.cons₂ b (.cons₂ c (.cons₂ d .slnil)))
+  .cons a (.cons_cons b (.cons_cons c (.cons_cons d .slnil)))
 
 private theorem sublist_of_four_012 {α : Type _} (a b c d : α) :
     [a, b, c].Sublist [a, b, c, d] :=
-  .cons₂ a (.cons₂ b (.cons₂ c (.cons d .slnil)))
+  .cons_cons a (.cons_cons b (.cons_cons c (.cons d .slnil)))
 
 /-- `exW7c` 满足无包含前提 `IsInclusionFree`。 -/
 theorem exW7c_inclusionFree : IsInclusionFree exW7c := by
@@ -78,13 +78,13 @@ theorem w7c_two_valid_pen_decomps :
   have hsub1 : [(scanLocalFractals exW7c)[0]'(by decide),
       (scanLocalFractals exW7c)[3]'(by decide)].Sublist (scanLocalFractals exW7c) := by
     rcases List.length_eq_four.mp hlen with ⟨a, b, c, d, hfs⟩
-    rw [hfs]
+    simp only [hfs]
     exact sublist_of_four_03 a b c d
   have hsub2 : [(scanLocalFractals exW7c)[1]'(by decide),
       (scanLocalFractals exW7c)[2]'(by decide),
       (scanLocalFractals exW7c)[3]'(by decide)].Sublist (scanLocalFractals exW7c) := by
     rcases List.length_eq_four.mp hlen with ⟨a, b, c, d, hfs⟩
-    rw [hfs]
+    simp only [hfs]
     exact sublist_of_four_123 a b c d
   refine ⟨by decide, ⟨hsub1, by decide, by decide, by decide, by decide⟩,
     ⟨hsub2, by decide, by decide, by decide, by decide⟩⟩
@@ -104,12 +104,12 @@ theorem f6_sameStart_two_valid_pen_decomps :
       (scanLocalFractals exF6)[1]'(by decide),
       (scanLocalFractals exF6)[2]'(by decide)].Sublist (scanLocalFractals exF6) := by
     rcases List.length_eq_four.mp hlen with ⟨a, b, c, d, hfs⟩
-    rw [hfs]
+    simp only [hfs]
     exact sublist_of_four_012 a b c d
   have hsub2 : [(scanLocalFractals exF6)[0]'(by decide),
       (scanLocalFractals exF6)[3]'(by decide)].Sublist (scanLocalFractals exF6) := by
     rcases List.length_eq_four.mp hlen with ⟨a, b, c, d, hfs⟩
-    rw [hfs]
+    simp only [hfs]
     exact sublist_of_four_03 a b c d
   refine ⟨by decide, rfl, ⟨hsub1, by decide, by decide, by decide, by decide⟩,
     ⟨hsub2, by decide, by decide, by decide, by decide⟩⟩

@@ -567,7 +567,7 @@ theorem strictPinned_left_strictly_increases (rule : BlockRule.{0}) (analyse : D
   exact ⟨lt_of_le_of_ne hfirst_le hfirst_ne, h2⟩
 
 /-- 保留首项的子链封闭性：对于普通钉在当下链 `hd :: tl`，若 `sub` 的成员均来自 `tl`
-且 `hd :: sub` 满足相邻层深递减与 `Chan.Defs.Order.SpanWithin`，则 `hd :: sub` 仍满足
+且 `hd :: sub` 满足相邻层深递减与 `Chan.Defs.Dynamics.SpanWithin`，则 `hd :: sub` 仍满足
 `Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain`（未推广至严格档任意删中间一级）。 -/
 theorem pinned_subchain_of_all_mem (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)

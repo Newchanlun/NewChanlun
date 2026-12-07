@@ -475,29 +475,31 @@ theorem confirmedCaseWith_prevStart_never_internal (rule : BlockRule.{0}) (analy
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
       | false => simp [hgd, guard] at heq
       | true =>
-        have hcd_false : (match (sameScope f.stage since h.length).reverse with
-            | _ :: prev :: _ => ConsolDiv rule analyse depth prev.start h side spec mode
-            | _ => false) = false := by
-          cases hrev : (sameScope f.stage since h.length).reverse with
-          | nil => rfl
-          | cons z1 rest1 =>
-            cases rest1 with
-            | nil => rfl
-            | cons prev rest2 =>
-              have hlen := sameScope_prevStart_length_ge_two f.stage since h.length z1 prev rest2 hrev
-              have hpair := consolWindowPair_of_length_ge_two f prev.start side hlen
-              unfold ConsolDiv consolWindows
-              rw [hf]
-              simp only [Option.any_some]
-              rw [hpair]
-              rfl
         simp only [hgd, guard, ↓reduceIte, pure] at heq
         cases hz : (sameScope f.stage since h.length).getLast? with
         | none => rw [hz] at heq; cases heq
         | some z =>
           rw [hz] at heq; dsimp only at heq
-          rw [hcd_false] at heq
-          exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
+          cases hrev : (sameScope f.stage since h.length).reverse with
+          | nil =>
+            simp only [hrev] at heq
+            exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
+          | cons z1 rest1 =>
+            cases rest1 with
+            | nil =>
+              simp only [hrev] at heq
+              exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
+            | cons prev rest2 =>
+              have hlen := sameScope_prevStart_length_ge_two f.stage since h.length z1 prev rest2 hrev
+              have hpair := consolWindowPair_of_length_ge_two f prev.start side hlen
+              have hcd : ConsolDiv rule analyse depth prev.start h side spec mode = false := by
+                unfold ConsolDiv consolWindows
+                rw [hf]
+                simp only [Option.any_some]
+                rw [hpair]
+                rfl
+              simp only [hrev, hcd] at heq
+              exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
 
 /-- 单调保留定理：当主干现行写法 B1（`.zStart`）返回 `some .internalReversal` 时，
 B4（`.prevStop`）亦返回 `some .internalReversal`。 -/
