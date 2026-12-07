@@ -1261,7 +1261,8 @@ def log_snapshot_kind(tag, expected, observed):
     snapshot_line(tag, f"reread.kind={snapshot_kind(observed)} mode={observed.st_mode:#o}")
 
 
-def log_package_file(path, first, reread, *, pins=None, observed=None, unavailable=False):
+def log_package_file(path, first, reread, *, pins=None, observed=None, unavailable=False,
+                     dangling=False, link_target=None):
     """记录完整指纹。"""
     tag = "package-snapshot"
 
@@ -1291,10 +1292,16 @@ def log_package_file(path, first, reread, *, pins=None, observed=None, unavailab
             continue
         meta = " ".join(f"{key}={value if value is not None else 'unavailable'}"
                         for key, value in values.items() if key != "real")
-        snapshot_line(tag, f"{label} present {meta}")
+        state = "dangling" if label == "reread" and dangling else "present"
+        snapshot_line(tag, f"{label} {state} {meta}")
         snapshot_text(tag, label + ".real", values["real"] if values["real"] is not None else "unavailable")
     if observed is not None:
         log_snapshot_kind(tag, "regular" if first is not None else "missing", observed)
+    if dangling:
+        if link_target is None:
+            snapshot_line(tag, "reread.target=unavailable")
+        else:
+            snapshot_text(tag, "reread.target", link_target)
     if changed_pins:
         for label, (boundary, optional) in zip(("first", "reread"), pins):
             if "boundary" in changed_pins:
@@ -1331,7 +1338,11 @@ def log_package_dir(path, first, reread, *, unavailable=False):
 
 def log_package_search_dir(path, first, reread, *, observed=None, unavailable=False):
     tag = "package-search-snapshot"
-    diff = [key for key, old, new in zip(("current", "links"), first, reread) if new is not None and old != new]
+    diff = []
+    if reread[0] is not None and first[0] != reread[0]:
+        diff.append("current")
+    if first[1] != dict(reread[1]):
+        diff.append("links")
     diff.extend(["availability"] if unavailable else directory_stamp_diff(first[2], reread[2], ("dev", "ino")))
     if observed is not None:
         diff.append("kind")
@@ -1344,13 +1355,10 @@ def log_package_search_dir(path, first, reread, *, observed=None, unavailable=Fa
             state = f"present dev={stamp[0]} ino={stamp[1]}"
         snapshot_line(tag, f"{label} {state}")
         snapshot_text(tag, label + ".current", current if current is not None else "unavailable")
-        if links is None:
-            snapshot_line(tag, f"{label}.links=unavailable")
-        else:
-            snapshot_line(tag, f"{label}.links={len(links)}")
-            for i, (link, target) in enumerate(links.items(), 1):
-                snapshot_text(tag, f"{label}.links.{i}.path", link)
-                snapshot_text(tag, f"{label}.links.{i}.target", target)
+        snapshot_line(tag, f"{label}.links={len(links)}")
+        for i, (link, target) in enumerate(links.items() if isinstance(links, dict) else links, 1):
+            snapshot_text(tag, f"{label}.links.{i}.path", link)
+            snapshot_text(tag, f"{label}.links.{i}.target", target)
     if observed is not None:
         log_snapshot_kind(tag, "directory" if first[2] is not None else "missing", observed)
 
@@ -1362,6 +1370,28 @@ def cache_fingerprint(path, boundary, *, optional=False, remaining=None, previou
     def report(reread, **kwargs):
         if previous is not None:
             log_package_file(path, previous[2], reread, pins=(previous[:2], (boundary, optional)), **kwargs)
+
+    def report_missing():
+        if optional and previous is not None:
+            # strict realpath 已报缺失；只查目录项，不再访问链接目标。
+            try:
+                st = os.lstat(path)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                report(None, unavailable=True)
+                return
+            else:
+                if stat.S_ISLNK(st.st_mode):
+                    try:
+                        target = os.readlink(path)
+                    except OSError:
+                        target = None
+                    report((None, file_stamp(st), None), observed=st, dangling=True, link_target=target)
+                else:
+                    report((None, file_stamp(st), None), observed=st, unavailable=True)
+                return
+        report(None)
 
     @contextmanager
     def read_file(real, report_fault=False):
@@ -1429,7 +1459,7 @@ def cache_fingerprint(path, boundary, *, optional=False, remaining=None, previou
         return checked_read(real)
     except OSError as e:
         if isinstance(e, FileNotFoundError):
-            report(None)
+            report_missing()
         elif previous is not None:
             # fdopen 可先拒绝目录。只复读包内元数据，不读替代物的内容。
             try:
@@ -1455,7 +1485,7 @@ def pin_package_file(ctx, path, boundary, *, optional=False, remaining=None):
     return fingerprint
 
 
-def resolve_package_links(path, boundary, visible=None):
+def resolve_package_links(path, boundary, visible=None, *, read_links=None):
     """逐段解析相对链接；给定沙箱视图时，每一跳都须可见。"""
     links, current = {}, boundary
     pending = deque(os.path.relpath(path, boundary).split(os.sep))
@@ -1475,6 +1505,8 @@ def resolve_package_links(path, boundary, visible=None):
                 return None, links
             if os.path.islink(candidate):
                 target = os.readlink(candidate)
+                if read_links is not None:
+                    read_links.append((candidate, target))
                 follow += 1
                 if os.path.isabs(target) or follow > 40:
                     raise Fault("PACKAGES", candidate, "Lake 缓存目录存在绝对链接或链接环")
@@ -1490,11 +1522,13 @@ def resolve_package_links(path, boundary, visible=None):
 def cache_directory_snapshot(path, boundary, remaining, *, previous=None):
     """记录原始路径实际经过的每一条链接，包括相对目标中的下一跳。"""
     remaining()
+    read_links = [] if previous is not None else None
     try:
-        current, links = resolve_package_links(path, boundary)
+        current, links = resolve_package_links(path, boundary, read_links=read_links)
     except Fault:
         if previous is not None:
-            log_package_search_dir(path, previous, (None, None, None), unavailable=True)
+            # 解析失败时不复探目标；保留此前读到的每一跳，包括导致失败的目标。
+            log_package_search_dir(path, previous, (None, read_links, None), unavailable=True)
         raise
     try:
         try:

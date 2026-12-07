@@ -944,7 +944,7 @@ if mode.startswith("snapshot-diagnostic:"):
         path = os.path.join(ctx.packages, "fixture")
         if scenario in ("repin-boundary", "file-unavailable"):
             path = os.path.join(ctx.packages, "nested", "fixture")
-        optional = scenario in ("optional-missing", "optional-added")
+        optional = scenario in ("optional-missing", "optional-added", "optional-dangling")
         run.open_package_snapshot(ctx, [])
         if scenario.startswith("read-race"):
             checks = iter((False, False, True))
@@ -988,6 +988,8 @@ if mode.startswith("snapshot-diagnostic:"):
                 parent = os.path.dirname(path)
                 os.rename(parent, parent + ".old")
                 open(parent, "wb").close()
+            elif scenario == "optional-dangling":
+                os.symlink("/".join(["target" * 24] * 3 + ["leaf\n\\end"]), path)
             elif scenario in ("repin-optional", "repin-boundary"):
                 pass
             else:
@@ -1025,6 +1027,14 @@ if mode.startswith("snapshot-directory:"):
                 parent = os.path.dirname(path)
                 os.rename(parent, parent + ".old")
                 open(parent, "wb").close()
+            elif scenario in ("search-absolute", "search-boundary"):
+                os.rmdir(path)
+                tail = "/".join(["target" * 24] * 3 + ["leaf\n\\end"])
+                if scenario == "search-absolute":
+                    os.symlink("hop", path)
+                    os.symlink(os.path.join(ctx.packages, tail), os.path.join(ctx.packages, "hop"))
+                else:
+                    os.symlink("../" + tail, path)
             else:
                 os.unlink(path)
                 os.symlink("./target" if scenario == "search-links" else "other", path)
@@ -6005,10 +6015,14 @@ else:
                         sha256=hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "unavailable")
 
         def matches(lines, label, expected):
-            if expected["presence"] != "present":
-                return [row for row in lines if row.startswith(label)] == [label + " " + expected["presence"]]
+            state = expected["presence"]
+            if state in ("missing", "unavailable"):
+                rows = [f"{label} {state}"]
+                if "kind" in expected:
+                    rows.append(f"{label}.kind={expected['kind']} mode=unavailable")
+                return [row for row in lines if row.startswith(label)] == rows
             meta = " ".join(f"{key}={expected[key]}" for key in ("dev", "ino", "size", "mtime_ns", "sha256"))
-            return label + " present " + meta in lines and text_matches(lines, label + ".real", expected["real"])
+            return f"{label} {state} {meta}" in lines and text_matches(lines, label + ".real", expected["real"])
 
         ok = True
         for scenario, diff in (
@@ -6018,9 +6032,10 @@ else:
             ("read-race-missing", "presence"), ("read-race-deadline", "ino,mtime_ns"),
             ("file-type", "kind"), ("repin-optional", "optional"), ("repin-boundary", "boundary"),
             ("file-unavailable", "availability"), ("read-race-type", "kind"),
+            ("optional-dangling", "presence,kind"),
         ):
             packages = Path(s.workdir("U26-" + scenario))
-            if scenario == "repin-boundary":
+            if scenario in ("repin-boundary", "optional-dangling"):
                 packages = packages.joinpath(*(["A" * 145] * 3))
             packages.mkdir(parents=True)
             path = packages / "fixture"
@@ -6038,7 +6053,7 @@ else:
                 nested.parent.mkdir(parents=True)
                 os.link(other, nested)
                 path.symlink_to(nested.relative_to(packages))
-            elif scenario != "optional-added":
+            elif scenario not in ("optional-added", "optional-dangling"):
                 path.write_bytes(b"old!")
                 os.utime(path, ns=(stamp, stamp))
             if scenario in ("inode", "repin", "read-race", "read-race-deadline"):
@@ -6049,7 +6064,14 @@ else:
                 os.utime(other, ns=(later, later))
             before = observation(path)
             r = s.run("U26", s.lite_base, lite=True, packages=str(packages), mode="snapshot-diagnostic:" + scenario)
-            after = observation(path)
+            if scenario == "optional-dangling":
+                st = path.lstat()
+                before["kind"] = "missing"
+                after = dict(presence="dangling", real="unavailable", dev=st.st_dev, ino=st.st_ino,
+                             size=st.st_size, mtime_ns=st.st_mtime_ns, sha256="unavailable")
+                assert len(str(path)) > 400 and len(os.readlink(path)) > 400 and not path.exists()
+            else:
+                after = observation(path)
             if scenario == "read-race-deadline":
                 after["sha256"] = "unavailable"
             elif scenario == "file-unavailable":
@@ -6063,6 +6085,8 @@ else:
                 assert not actual, (scenario, actual)
             elif scenario == "file-unavailable":
                 assert actual == ""
+            elif scenario == "optional-dangling":
+                assert actual == "presence" and stat.S_ISLNK(st.st_mode)
             else:
                 assert actual == diff, (scenario, actual)
             prefix = "FM LOG package-snapshot "
@@ -6082,6 +6106,9 @@ else:
             elif scenario == "repin-boundary":
                 good = (good and text_matches(lines, "first.boundary", str(packages))
                         and text_matches(lines, "reread.boundary", str(path.parent)))
+            elif scenario == "optional-dangling":
+                good = (good and f"reread.kind=symlink mode={st.st_mode:#o}" in lines
+                        and text_matches(lines, "reread.target", os.readlink(path)))
             ok = check(f"U26 {scenario}：完整快照和精确差异，PACKAGES 退 2", good, r) and ok
         return ok
 
@@ -6106,6 +6133,7 @@ else:
             ("search-links", "links"), ("search-retarget", "current,links,ino"),
             ("search-type", "ino,kind"),
             ("search-unavailable", "availability"),
+            ("search-absolute", "links,availability"), ("search-boundary", "links,availability"),
             ("fixed-inode", "mode,ino"), ("fixed-type", "mode,is_dir,ino"), ("fixed-missing", "presence"),
             ("fixed-long", "mode,is_dir,ino"),
         ):
@@ -6137,8 +6165,9 @@ else:
                 if not path.is_symlink():
                     return []
                 rows = [(str(path), os.readlink(path))]
-                if scenario == "search-links":
-                    rows.append((str(packages / "target"), os.readlink(packages / "target")))
+                if scenario in ("search-links", "search-absolute"):
+                    hop = packages / rows[0][1]
+                    rows.append((str(hop), os.readlink(hop)))
                 return rows
 
             before, before_real = metadata(path), str(path.resolve())
@@ -6148,10 +6177,12 @@ else:
             r = s.run("U27", s.lite_base, lite=True, packages=str(packages), mode="snapshot-directory:" + scenario)
             prefix = "FM LOG " + ("package-search-snapshot " if is_search else "package-dir-snapshot ")
             lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
-            after = "unavailable" if scenario == "search-unavailable" else metadata(path)
+            rejected_link = scenario in ("search-absolute", "search-boundary")
+            after = "unavailable" if rejected_link or scenario == "search-unavailable" else metadata(path)
+            fault_object = packages / "hop" if scenario == "search-absolute" else path
             good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and r["steps"][-1] == ("2", "fetch", "FAULT")
                     and "FM RESULT FAULT fetch PACKAGES\n" in r["out"]
-                    and f"FM FAULT fetch PACKAGES {s.runner['safe'](path)} " in r["err"]
+                    and f"FM FAULT fetch PACKAGES {s.runner['safe'](fault_object)} " in r["err"]
                     and [row for row in lines if row.startswith("diff=")] == [f"diff=[{diff}]"]
                     and f"first {before}" in lines and f"reread {after}" in lines
                     and text_matches(lines, "path", str(path))
@@ -6160,12 +6191,17 @@ else:
                 good = (good and "first.kind=directory mode=unavailable" in lines
                         and f"reread.kind=regular mode={path.stat().st_mode:#o}" in lines)
             if is_search:
-                for label, real, chain in (("first", before_real, before_links), ("reread", str(path.resolve()), links())):
+                reread_real = "unavailable" if rejected_link else str(path.resolve())
+                for label, real, chain in (("first", before_real, before_links), ("reread", reread_real, links())):
                     good = (good and text_matches(lines, label + ".current", real)
                             and f"{label}.links={len(chain)}" in lines)
                     for i, (link, target) in enumerate(chain, 1):
                         good = (good and text_matches(lines, f"{label}.links.{i}.path", link)
                                 and text_matches(lines, f"{label}.links.{i}.target", target))
+            if rejected_link:
+                message = ("Lake 缓存目录存在绝对链接或链接环" if scenario == "search-absolute"
+                           else "Lake 缓存目录的链接越过包边界")
+                good = good and len(links()[-1][1]) > 400 and message in r["err"]
             ok = check(f"U27 {scenario}：目录快照完整且 PACKAGES 退 2", good, r) and ok
         return ok
 
