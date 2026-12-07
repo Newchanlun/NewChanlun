@@ -13,7 +13,8 @@ public import Chan.Audit.Literal.SignalsAndLevels
 
 各组否定结论的适用范围限定如下：
 1. B-2：三个字面命题分别刻画相连三段必有闭交、相连三段不能仅触边、同向上线段相邻向上笔必重合，
-   是三件不同的事，各自的否定互不替代，且不否定附加加强价格条件（如 `b2_upTripleNoBreakPriorLow`）
+   是三件不同的事，三个靶命题分别给证书（前两项分别以空交和单点交说明失败方式，第三项另在七笔线段上检验），
+   且不否定附加加强价格条件（如 `b2_upTripleNoBreakPriorLow`）
    后的重合结论。
 2. B-3：否定的是同一首次离开与回试位置上含等号字面第三类买卖点与触及即震荡的互斥断言，
    不涉及主线严格不触核口径下的第三类事件。
@@ -21,7 +22,7 @@ public import Chan.Audit.Literal.SignalsAndLevels
    折线连通断言，不是主线 `.main` 分段会断链。
 4. B-23：否定的是剥离活性前提后的无条件命题，不否定带活性前提后的高一级中枢结论。
 5. B-36：否定的是本项目所选因果站稳标准（以首次跌破 `k2.lo` 截断观察窗口）下的闭合命题，
-   不构成对原文各种「有效站稳」读法的反驳。
+   本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
 6. B-38：两个否定分别对应含等号字面破坏连续链与允许盘整衔接的同级别分解连续链，
    严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。
 7. B-42：否定的是 `b42_penProofCase1Literal` 与 `b42_penProofCase2Literal` 构成互斥且穷尽划分的
@@ -53,8 +54,8 @@ def b2OverlapSegC : DirectedSeg :=
 `b2OverlapSegB = (down, 20 -> 0, [0, 20])` 与 `b2OverlapSegC = (up, 0 -> 5, [0, 5])`。
 该见证满足前提 `b2_connectedAltTriple`，但违反结论 `b2_tripleCommonOverlap`
 （`max 10 0 0 = 10 > 5 = min 20 20 5`，首尾两段闭区间不相交）。
-适用范围：该字面形式化在此见证上不成立；本定理针对「相连交替三段必有闭交」，
-与 B-2 另外两个命题（不能仅触边、同段相邻向上笔必重合）是不同的事，各自否定互不替代。 -/
+适用范围：该字面形式化在此见证上不成立；本定理检验相连交替三段是否必有非空闭交，
+与 B-2 另外两个命题（不能仅触边、同段相邻向上笔必重合）是不同的事，三个靶命题分别给证书。 -/
 theorem refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral :
     ¬ b2_reply019ConnectedThreeAlwaysOverlapLiteral := by
   intro h
@@ -73,8 +74,8 @@ def b2StrictSegC : DirectedSeg :=
 `b2OverlapSegB = (down, 20 -> 0, [0, 20])` 与 `b2StrictSegC = (up, 0 -> 10, [0, 10])`。
 该见证满足前提 `b2_connectedAltTriple`（且三段闭交为单点 `[10, 10]`），
 但违反严格正宽度交集结论 `b2_tripleStrictOverlap`（`10 < 10` 不成立）。
-适用范围：该字面形式化在此见证上不成立；本定理针对「相连交替三段不能仅在边界单点重叠」，
-与 B-2 另外两个命题（三段必有闭交、同段相邻向上笔必重合）是不同的事，各自否定互不替代。 -/
+适用范围：该字面形式化在此见证上不成立；本定理以仅在单点相交的三段，反驳所有相连交替三段都有正宽公共交的断言，
+与 B-2 另外两个命题（三段必有闭交、同段相邻向上笔必重合）是不同的事，三个靶命题分别给证书。 -/
 theorem refute_b2_reply019NoBoundaryOnlyOverlapLiteral :
     ¬ b2_reply019NoBoundaryOnlyOverlapLiteral := by
   intro h
@@ -101,8 +102,8 @@ def b2Lesson67Strokes : List PenStroke :=
 该见证满足前提 `b2_lesson67SameUpSegAdjacentPair b2Lesson67Strokes 7 1`
 （合法交替向上线段、长度 7 之前未发生破坏截断，且索引 2 与 4 处存在相邻向上笔 `4 -> 12` 与 `1 -> 3`），
 但违反结论（`max 4 1 = 4 ≤ 3 = min 12 3` 不成立，两向上笔闭区间严格分离）。
-适用范围：该字面形式化在此见证上不成立；本定理针对「同向上线段相邻向上笔必重合」，
-与 B-2 另外两个命题（三段必有闭交、不能仅触边）是不同的事，各自否定互不替代，
+适用范围：该字面形式化在此见证上不成立；本定理检验同一向上线段内的相邻向上笔是否必有公共价格区间，
+与 B-2 另外两个命题（三段必有闭交、不能仅触边）是不同的事，三个靶命题分别给证书，
 也不否定附加充分价格条件 `b2_upTripleNoBreakPriorLow` 后的重合结论。 -/
 theorem refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral :
     ¬ b2_lesson67SameUpSegAlwaysOverlapsLiteral := by
@@ -284,10 +285,13 @@ def b36FollowUp : List KBar :=
 确认段 `b36ConfirmBars = [[21, 30]]` 与后续破底段 `b36FollowUp = [[0, 25]]`。
 该见证满足前提 `b36_closedPostStandFailureTraceBool b36K1 b36K2 b36K3 b36ConfirmBars b36FollowUp = true`
 （三根构成无包含底分型且合并后前三根不变、确认段满足本项目站稳上边沿标准 `lo = 21 > 20` 且未破底、
-后续段首次跌破 `k2.lo = 5`），但截断至首次破底后去掉前三根仅余两根 K 线 `[[21, 30], [0, 25]]`，
+唯一一根确认 K 线之后，下一根即首次跌破 `k2.lo = 5`），但截断至首次破底后去掉原底分型三根，
+仅余确认根与破底根两根 K 线 `[[21, 30], [0, 25]]`，
 无法形成与原底分型不共用的顶分型，违反结论 `b6_containsTopFractal (...) = true`。
-适用范围：该字面形式化在此见证上不成立；本定理否定的是本项目所选因果站稳标准下的闭合命题，
-不构成对原文各种「有效站稳」读法的反驳。 -/
+适用范围：该字面形式化在此见证上不成立；本定理否定的是本项目所选因果站稳标准下的闭合命题。
+本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+本见证去掉原底分型三根后只剩两根，余下根数更多而结论仍不成立的见证见
+`b36_longWitness_no_top_fractal`。 -/
 theorem refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral :
     ¬ b36_standAboveEdgeEnsuresPenBeforeFailureLiteral := by
   intro h
@@ -296,6 +300,30 @@ theorem refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral :
     decide
   have hconcl := h b36K1 b36K2 b36K3 b36ConfirmBars b36FollowUp hpre
   exact absurd hconcl (by decide)
+
+/-- B-36 补充见证的确认段：三根 K 线的低点均高于分型区间上沿 `20`。 -/
+def b36ConfirmBarsLong : List KBar :=
+  [{ lo := 25, hi := 35 }, { lo := 24, hi := 34 }, { lo := 23, hi := 33 }]
+
+/-- B-36 补充见证的后续段：前三根未跌破 `k2.lo = 5`，第四根跌破。 -/
+def b36FollowUpLong : List KBar :=
+  [{ lo := 22, hi := 32 }, { lo := 21, hi := 31 }, { lo := 15, hi := 29 }, { lo := 0, hi := 25 }]
+
+/-- B-36 的补充见证（台账组 B-36，否定对象仍是
+`Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral` 的前提与结论）。
+底分型仍取 `b36K1`、`b36K2`、`b36K3`，确认段取三根 `b36ConfirmBarsLong`，
+后续段 `b36FollowUpLong` 再过三根未破底 K 线，第四根才跌破 `k2.lo = 5`。
+该见证满足前提 `b36_closedPostStandFailureTraceBool`；截断至首次破底并去掉原底分型三根后余七根，
+其中不含顶分型。它说明 `refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral` 的结论
+不依赖「确认后立刻破底、余下根数不足三根」这一情形。
+适用范围同上：只针对项目的确认条件，不涉及原文「有效站住」的其他读法。 -/
+theorem b36_longWitness_no_top_fractal :
+    b36_closedPostStandFailureTraceBool b36K1 b36K2 b36K3 b36ConfirmBarsLong b36FollowUpLong = true ∧
+    ((mergeBarsDirectional true ([b36K1, b36K2, b36K3] ++ b36ConfirmBarsLong ++
+        b36_takeThroughFirstBreak b36K2.lo b36FollowUpLong)).drop 3).length = 7 ∧
+    b6_containsTopFractal ((mergeBarsDirectional true ([b36K1, b36K2, b36K3] ++ b36ConfirmBarsLong ++
+        b36_takeThroughFirstBreak b36K2.lo b36FollowUpLong)).drop 3) = false := by
+  decide
 
 /-! ## B-38：中枢中心定理二在两种连续链上的分类穷尽性命题 -/
 
@@ -319,7 +347,8 @@ def b38TraceLiteral : B38SequentialCentersTrace :=
 见证数据为连续轨迹 `b38TraceLiteral`（前枢 `[dd, zd, zg, gg] = [10, 10, 20, 20]`，
 离开段 `10 -> 30`，后枢三段 `30 -> 20 -> 25 -> 18` 得 `[18, 20, 25, 30]`）。
 该见证满足前提 `b38_validLiteralDestructionChain b38TraceLiteral`
-（连续无缺口链、四指标由同向 `Z` 段重算、满足含等号字面第三类买点破坏 `c2Seg1.lo = 20 ≥ 20 = c1.zg`），
+（连续无缺口链；外缘 `DD`、`GG` 由第一、第三两段同向 `Z` 段计算，核心 `[ZD, ZG]` 取全部三段闭区间的公共交；
+满足含等号字面第三类买点破坏 `c2Seg1.lo = 20 ≥ 20 = c1.zg`），
 但违反三分支析取结论：下跌分支 `30 < 10` 为假、上涨分支 `18 > 20` 为假、
 高级别分支中 `25 < 10` 与 `20 > 20` 均为假（`c2.zd = c1.zg = 20` 落入分支空隙）。
 适用范围：该字面形式化在此见证上不成立；本定理针对含等号字面破坏连续链，
@@ -347,19 +376,50 @@ def b38TraceSameLevel : B38SequentialCentersTrace :=
 
 /-- 否定字面命题 `Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral`（台账组 B-38）。
 见证数据为同级别分解六段直连轨迹 `b38TraceSameLevel`
-（前后两中枢指标均为 `dd = 10, zd = 10, zg = 20, gg = 20`，`bridgeSegs = []`）。
+（两枢时间区间分别为 `[0, 3]` 与 `[3, 6]`，价格指标均为 `dd = 10, zd = 10, zg = 20, gg = 20`，
+空桥 `bridgeSegs = []` 直连；此同级分解前提不要求先以第三类点破坏前枢）。
 该见证满足前提 `b38_validSameLevelDecompChain b38TraceSameLevel`
-（连续无缺口链、四指标由同向 `Z` 段重算、衔接段无三段重叠），
+（连续无缺口链；外缘 `DD`、`GG` 由第一、第三两段同向 `Z` 段计算，核心 `[ZD, ZG]` 取全部三段闭区间的公共交；衔接段无三段重叠），
 但违反三分支析取结论：下跌分支 `20 < 10` 为假、上涨分支 `10 > 20` 为假、
 高级别分支中 `20 < 10` 与 `10 > 20` 均为假（两中枢核心区间重合而不落入任一分支）。
 适用范围：该字面形式化在此见证上不成立；本定理针对允许盘整衔接的同级别分解连续链，
-严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。 -/
+严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。
+本见证的两枢价格指标相同；两枢核心不同、桥非空而三分支仍都不成立的见证见
+`b38_sameLevelDistinct_no_branch`。 -/
 theorem refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral :
     ¬ b38_centerTheorem2ExhaustiveSameLevelDecompLiteral := by
   intro h
   have hpre : b38_validSameLevelDecompChain b38TraceSameLevel := by decide
   have hconcl := h b38TraceSameLevel hpre
   exact absurd hconcl (by decide)
+
+/-- B-38 同级别分解链的补充轨迹：前枢同 `b38TraceSameLevel`，经两段非空桥
+`20 -> 14 -> 24` 接后枢三段 `24 -> 12 -> 22 -> 15`，后枢指标
+`dd = 12, zd = 15, zg = 22, gg = 24`，时间区间 `[5, 8]`。 -/
+def b38TraceSameLevelDistinct : B38SequentialCentersTrace :=
+  { b38TraceSameLevel with
+    bridgeSegs :=
+      [{ dir := .down, startPrice := 20, endPrice := 14, lo := 14, hi := 20 },
+       { dir := .up, startPrice := 14, endPrice := 24, lo := 14, hi := 24 }]
+    c2Seg1 := { dir := .down, startPrice := 24, endPrice := 12, lo := 12, hi := 24 }
+    c2Seg2 := { dir := .up, startPrice := 12, endPrice := 22, lo := 12, hi := 22 }
+    c2Seg3 := { dir := .down, startPrice := 22, endPrice := 15, lo := 15, hi := 22 }
+    c2 := { level := 1, startT := 5, endT := 8, dd := 12, zd := 15, zg := 22, gg := 24 } }
+
+/-- B-38 同级别分解链的补充见证（台账组 B-38，否定对象仍是
+`Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral` 的前提与结论）。
+轨迹 `b38TraceSameLevelDistinct` 的两枢核心分别为 `[10, 20]` 与 `[15, 22]`，四个价格指标都不同，
+桥非空；它满足前提 `b38_validSameLevelDecompChain`，而下跌、上涨、高级别三个分支都不成立
+（两核在 `[15, 20]` 有正宽重叠）。它说明
+`refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral` 的结论不依赖「两枢价格指标相同、空桥直连」
+这一情形。适用范围同上：此同级分解前提不要求先以第三类点破坏前枢，
+不能把本见证移用于字面破坏链或严格无缺口破坏链。 -/
+theorem b38_sameLevelDistinct_no_branch :
+    b38_validSameLevelDecompChain b38TraceSameLevelDistinct ∧
+    ¬ (b38_centerRelDownLiteral b38TraceSameLevelDistinct.c1 b38TraceSameLevelDistinct.c2 ∨
+       b38_centerRelUpLiteral b38TraceSameLevelDistinct.c1 b38TraceSameLevelDistinct.c2 ∨
+       b38_centerRelHigherLiteral b38TraceSameLevelDistinct.c1 b38TraceSameLevelDistinct.c2) := by
+  decide
 
 /-! ## B-42：笔证明分情形讨论的互斥且穷尽划分命题 -/
 
