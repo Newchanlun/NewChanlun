@@ -1,0 +1,97 @@
+++ dirname scripts/bind.sh
++ cd scripts/../src
++ h=cbc1389c0e10a8dbdd83db8496fcce0832cbd76e
++ b=8773b265ef978d80e515e435d837102298d12fb2
++ f=b543c21afdb8c3710ed8135010182f8fa2bfa71c
++ o=07bb4f3625bdc26ca203907bee1cf10d6601a79a
++ p=5a6ab76810cb223acaecc37c12d44b7bb241a74c
++ git rev-list --parents -n1 cbc1389c0e10a8dbdd83db8496fcce0832cbd76e
+cbc1389c0e10a8dbdd83db8496fcce0832cbd76e b543c21afdb8c3710ed8135010182f8fa2bfa71c 8773b265ef978d80e515e435d837102298d12fb2
++ git rev-parse 'b543c21afdb8c3710ed8135010182f8fa2bfa71c^' 'cbc1389c0e10a8dbdd83db8496fcce0832cbd76e^{tree}' b543c21afdb8c3710ed8135010182f8fa2bfa71c:formal_math cbc1389c0e10a8dbdd83db8496fcce0832cbd76e:formal_math
+07bb4f3625bdc26ca203907bee1cf10d6601a79a
+6f6b2abcdee2260dd02b34ba1707d52a813096d2
+7dc4b5ec8a109f52399353f999e7ed5239ee5cbc
+7dc4b5ec8a109f52399353f999e7ed5239ee5cbc
++ git merge-tree --write-tree b543c21afdb8c3710ed8135010182f8fa2bfa71c 8773b265ef978d80e515e435d837102298d12fb2
+6f6b2abcdee2260dd02b34ba1707d52a813096d2
++ git merge-base cbc1389c0e10a8dbdd83db8496fcce0832cbd76e 8773b265ef978d80e515e435d837102298d12fb2
+8773b265ef978d80e515e435d837102298d12fb2
++ git log --oneline 5a6ab76810cb223acaecc37c12d44b7bb241a74c..8773b265ef978d80e515e435d837102298d12fb2
+8773b265ef ci: move s-fields-native-1488-lib back to Wave-1 and rebalance s-session/s-native shard weights (#2603)
++ git diff --numstat 07bb4f3625bdc26ca203907bee1cf10d6601a79a b543c21afdb8c3710ed8135010182f8fa2bfa71c
+1	1	formal_math/HISTORY.md
+1	1	formal_math/formalization.yaml
++ git diff --numstat 8773b265ef978d80e515e435d837102298d12fb2 cbc1389c0e10a8dbdd83db8496fcce0832cbd76e
+1	1	formal_math/Chan/Defs/Base/Segment.lean
+4	4	formal_math/HISTORY.md
+4	4	formal_math/formalization.yaml
++ git diff --name-only 5a6ab76810cb223acaecc37c12d44b7bb241a74c 8773b265ef978d80e515e435d837102298d12fb2
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
++ git diff 8773b265ef978d80e515e435d837102298d12fb2 cbc1389c0e10a8dbdd83db8496fcce0832cbd76e
++ git patch-id --stable
+6fda4e828fa32a0e3472bee93fe0f2454e161f59 0000000000000000000000000000000000000000
++ git diff 5a6ab76810cb223acaecc37c12d44b7bb241a74c 07bb4f3625bdc26ca203907bee1cf10d6601a79a
++ git patch-id --stable
+77d3c6039b12deacbf694fae2cc7f9e932080596 0000000000000000000000000000000000000000
++ git diff --exit-code 8773b265ef978d80e515e435d837102298d12fb2 cbc1389c0e10a8dbdd83db8496fcce0832cbd76e -- formal_math/statement-lock.json
++ git diff 5a6ab76810cb223acaecc37c12d44b7bb241a74c 8773b265ef978d80e515e435d837102298d12fb2 -- .github
+diff --git a/.github/scripts/s-native-delta-weights.tsv b/.github/scripts/s-native-delta-weights.tsv
+index a2abaf9cc4..cfb0692599 100644
+--- a/.github/scripts/s-native-delta-weights.tsv
++++ b/.github/scripts/s-native-delta-weights.tsv
+@@ -1,13 +1,13 @@
+ # #1875 ci-time：s_capture_native_testonly --bin 增量测试的耗时权重，秒<TAB>测试名。
+ # 只影响 test-feature-delta.sh 经 test-shard.py plan 的 LPT 分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
+-# 来源（Belay 6 vCPU，ee083f94e1 / PR #2594 后，与 CI 同构型 -O1 / debug=0，548 条逐条 --exact 实测；36 条 >=2.5s 项单线程独跑复测）：执行项最低记 0.01 s。
+-34.45	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
+-32.80	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
++# 来源（Belay 6 vCPU，ee083f94e1 / PR #2594 后 -O1 / debug=0 全量 548 条实测；PR #2602 后 5a6ab76810 更新前 3 条 HashMap 热路径重尾）：执行项最低记 0.01 s。
+ 29.05	v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts
++28.59	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
++26.90	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
+ 22.10	v3::audit_owner::construction_tests::b2_native_owner_restore_bounded_multicut_matches_writer_and_rebuild
+ 21.78	v3::audit_owner::construction_tests::p6_native_source_context_preserves_real_owner_multicut_contract
+ 21.56	v3::audit_owner::construction_tests::h1_request_closure_real_owner_multicut_reuses_resolved_roots
+-20.84	v3::audit_owner::construction_tests::b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts
++19.74	v3::audit_owner::construction_tests::b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts
+ 14.56	v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
+ 13.19	v3::driver::tests::ordinary_proof_multicut_complete_outputs_match_frozen_oracle
+ 7.88	v3::audit_owner::construction_tests::h1_admission_driver_cold_recover_rebuilds_ledger_bitwise
+diff --git a/.github/scripts/s-session-test-weights.tsv b/.github/scripts/s-session-test-weights.tsv
+index db62aae8aa..789d973581 100644
+--- a/.github/scripts/s-session-test-weights.tsv
++++ b/.github/scripts/s-session-test-weights.tsv
+@@ -1,9 +1,9 @@
+ # #1588/#1875 ci-time：s_structure_session bin 测试（--skip v3::financial_session）的耗时权重，秒<TAB>测试名。
+ # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
+ # 来源（Belay Linux EPYC 7552，ee083f94e1 / PR #2594 后，-O1 debug=0）：全量 899 条单测实测，32 条 >=2.5s 重尾用例单线程独跑复测，执行项最低记 0.01 s。
+-# 校准：tb02c 内部并发 2 Rust 线程×至多 4 Node 子进程占满 4 核（Belay 独跑 48.43 s，PR #2594 托管独跑 39.01 s），记 4 核等效权重 155.00 s 使其 4 片下独占 shard 0 且 2 片 Boat 保持 50/50；tb02w 在托管盘 fsync 放大下实测 40.28 s（Belay 26.93 s，原导致 shard 1 rest 拖至 48.56 s），记 58.00 s 平衡 4 片尾拖。
+-155.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+-58.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
++# 校准（PR #2602 托管实测回调）：tb02c 4 片下改记 125.00 s（与少量 11 s 轻量用例并行，总耗时仍由 tb02c 决定）、tb02w 记 32.00 s，将原 shard 2/3 各 148.85 s 压回 136.39 s，4 片均齐且 2 片 Boat 保持 50/50（272.78 / 272.77 s）。
++125.00	tests::tb02c_persistent_first_kind_and_normal_recovery
++32.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+ 23.46	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
+ 20.96	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
+ 17.68	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9d466997e7..087be3a036 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1887,10 +1887,10 @@ jobs:
+   #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
+   #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
+   s-fields-native-1488-lib:
+-    # #1875：与带下游覆盖门的 rust-build-s-native-list 互换 Wave-2 触发，错峰排在 rust-build-s-economic-bin（~75 s）之后；
+-    #   本作业无下游（仅汇入 ci-ok/rust-green），约 67 s 收尾不入关键路径；即使上游失败仍照常执行。
+-    needs: [changes, rust-build-s-economic-bin]
+-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
++    # #1875：回归 Wave-1（16 -> 17 CI 作业，含 DevSkim 与 formal-math 合计 19 <= 20 托管并发上限），
++    #   消除此前在 rust-build-s-economic-bin 之后排队至 +126..136 s 导致 +200..205 s 尾拖的等待，约 +80 s 即收尾并提前释放槽位。
++    needs: changes
++    if: needs.changes.outputs.rust == 'true'
+     name: "#1488 固定字段共享核 (Native lib)"
+     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+     timeout-minutes: 30

@@ -1,0 +1,29 @@
+--- ../fm-pre-verify-2601-r2/logs/正文.md	2026-12-07 06:45:37
++++ logs/正文.md	2026-12-07 06:56:26
+@@ -120,7 +120,7 @@
+ 首次进入的比较是否归入内部反转、多段连接取整段还是末段、入枢比较与反向第三类事件重叠时标签归谁三个未定点原文未定，留给 #2296 冻结时定。依 #2296 封闸审计与声明封闸审阅补记（第 6 项内部反转支，处置为部分待选、维持现行有限语义）：主干现行仅冻结 Chan.Defs.Dynamics.DivGeometry.confirmedCase?（经 Chan.Defs.Dynamics.ConsolDiv 与 Chan.Defs.Dynamics.DivGeometry.consolWindowPair 以末枢起点调用，入枢窗恒空、只经再离窗返回 Chan.Defs.Dynamics.TrendEndCase.internalReversal）与 Chan.Defs.Dynamics.trendEndClassify；三个未定点中，不同起点（Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode、Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith）以及末连接段（Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop）与整段连接（ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry）比较已在证明与测试层实现，但在主干提交 cf482eae3b411769f6e7de4813453fdbf59e94ec 上遍历 formal_math/ 下 Chan/、ChanTest/、ChanDyn/、ChanExplore/、ChanChallenge/ 共 125 个 Lean 源码文件，未定位到一般的重叠标签优先次序参数及其与 Chan.Defs.Dynamics.DivGeometry.confirmedCase? 的对齐定理（仅有重叠见证 ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird），故「与反向第三类事件重叠时标签归谁」一项无候选实现，不能写成三项选择已并列实现；相关取舍与后续参数化留给 #2296 冻结结论或后续票。
+ ```
+ 
+-## 绑定与读数
++## 作者提交的绑定与读数
+ 
+ 以下读数在提交 `6b19dd4d8bb432b02abfa7053a1b18d7db622b29` 上相对基线 `cf482eae3b411769f6e7de4813453fdbf59e94ec` 运行测得：
+ 
+@@ -229,6 +229,17 @@
+ - 上面第 1、2 条对应阻塞项 1（B-1：#2476 对扩展升级上层表示的裁定是所评候选均未通过、问题仍未解决）；第 3、4 条对应阻塞项 2（B-18）；第 6 条对应阻塞项 3（B-4 第 11 项）；第 5、7、8、9 条对应备注 2、3；第 10 条对应备注 1（共 5 处相同替换）。阻塞项 4、5 是本正文两处，已按核验给的文字订正。
+ - 追平：主干在作者提交之后前进一个提交到 `5a6ab76810cb223acaecc37c12d44b7bb241a74c`，改 3 个路径，都在 `rust/src/` 下。主控以合并提交 `07bb4f3625bdc26ca203907bee1cf10d6601a79a`（父提交 `a46835fd1c32543edf413a8ffe22dc9d75278e71` 与 `5a6ab76810cb223acaecc37c12d44b7bb241a74c`）追平，无冲突。`git diff 5a6ab76810cb223acaecc37c12d44b7bb241a74c 07bb4f3625bdc26ca203907bee1cf10d6601a79a | git patch-id --stable`：`77d3c6039b12deacbf694fae2cc7f9e932080596`；该差分是 3 个文件，9 行增、9 行删。
+ - 提交 `07bb4f3625bdc26ca203907bee1cf10d6601a79a` 上，`formal_math/formalization.yaml` 的 35 条非空 `history_revision` 与 `formal_math/HISTORY.md` 去掉反引号与加粗后逐条一致（主控在 SafeCode VPS 上用脚本核得 35 条、0 条不一致）。该提交的七步闸门、名称解析与 DevSkim 由第二轮非作者核验运行。
++- 第二轮非作者核验（`gpt-6.2-astra`）的对象：头 `07bb4f3625bdc26ca203907bee1cf10d6601a79a`，基线 `5a6ab76810cb223acaecc37c12d44b7bb241a74c`，`patch_id` `77d3c6039b12deacbf694fae2cc7f9e932080596`。裁定 `PASS+NOTES`，阻塞项无，备注两条。记录：分支 `wip/fm-pre-research-mirror` 提交 `f731495eb3a25abb72ec6a054b1b03f96d44d3a8` 的 `pre-research/fm-pre-verify-2601-r2/核验.md`。
++- 按第二轮备注 1 再改一句（提交 `b543c21afdb8c3710ed8135010182f8fa2bfa71c`，主控所作，两份台账各改一行，合计 2 行增、2 行删）。B-1 里的
++  ```text
++  但扩展触发的升级在上层的表示、途径二是否排除反向跳空、途径二能否使用超过九段的前枢三项尚未在主干完整实现，登记为待选，不得将普通九段双规则的结论一并套用于这三项
++  ```
++  换成
++  ```text
++  扩展升级的新上层表示仍未解决；途径二是否排除反向跳空、能否使用超过九段的前枢，仍待取舍。普通九段双规则的结论不适用于这三项
++  ```
++  备注 2 是本节之前那一节的标题，已改为「作者提交的绑定与读数」。
++- 第二次追平：主干前进一个提交到 `8773b265ef978d80e515e435d837102298d12fb2`（#2603），改 3 个路径：`.github/scripts/s-native-delta-weights.tsv`、`.github/scripts/s-session-test-weights.tsv`、`.github/workflows/ci.yml`。主控以合并提交 `cbc1389c0e10a8dbdd83db8496fcce0832cbd76e`（父提交 `b543c21afdb8c3710ed8135010182f8fa2bfa71c` 与 `8773b265ef978d80e515e435d837102298d12fb2`）追平，无冲突。`git diff 8773b265ef978d80e515e435d837102298d12fb2 cbc1389c0e10a8dbdd83db8496fcce0832cbd76e | git patch-id --stable`：`6fda4e828fa32a0e3472bee93fe0f2454e161f59`；该差分是 3 个文件，9 行增、9 行删。`git rev-parse` 得 `b543c21afdb8c3710ed8135010182f8fa2bfa71c:formal_math` 与 `cbc1389c0e10a8dbdd83db8496fcce0832cbd76e:formal_math` 同为 `7dc4b5ec8a109f52399353f999e7ed5239ee5cbc`。提交 `cbc1389c0e10a8dbdd83db8496fcce0832cbd76e` 上 35 条非空 `history_revision` 与 `HISTORY.md` 去掉反引号与加粗后逐条一致（主控在 SafeCode VPS 上用脚本核得 35 条、0 条不一致）。追平改动在 `.github/` 下，且第二轮之后台账又改了一句，由第三轮非作者核验在该提交上重跑七步闸门并重绑定。
+ 
+ 作者模型：gemini-4-neon。
+ 

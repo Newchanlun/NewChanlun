@@ -1,0 +1,3 @@
+formalization.yaml 87
+HISTORY.md 5
+条目 46 非空历史逐条相符 35 不一致 0；两文件除 B-1 一次替换外逐字未变
