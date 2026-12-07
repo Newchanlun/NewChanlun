@@ -123,8 +123,7 @@ pub use cert::{PanDivCert, QuasiSecondCert};
 pub(crate) use gates::{
     first_structural_gates, judge_first_cached, judge_first_from_gates, FirstStructuralGates,
 };
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
-#[cfg(test)]
+#[cfg(all(test, not(feature = "backtest_nautilus_slim_lib_testonly")))]
 pub(crate) use pan_div_short::{
     drain_pan_div_short_retrace_observations, pan_div_subtype_channel_reason,
     t3_in_c_grade_reason_to_pan_div_subtype,
@@ -1670,8 +1669,7 @@ pub(crate) fn type1_funnel_dx(
     f
 }
 
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
-#[cfg(test)]
+#[cfg(all(test, not(feature = "backtest_nautilus_slim_lib_testonly")))]
 mod tests {
     use super::super::level_view::CoordinateWindow;
     use super::super::retrace_ledger::{
