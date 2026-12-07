@@ -1,0 +1,22 @@
+scripts/边界.lean:20:18: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+scripts/边界.lean:21:20: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+@Seg.exit : {P : Type u_1} → [inst : LinearOrder P] → Seg P → P
+@StageLedger.completed : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {depth : ℕ} → {xs : List (Seg P)} → {marks : List ℕ} → StageLedger r depth xs marks → List (Finished xs)
+fun u => u.dir : Seg ℤ → Dir
+@Chan.Proofs.DirectionReadersStructure.dir_flip_inj : ∀ {x y : Dir}, x.flip = y.flip → x = y
+Chan.Proofs.InterfaceLaws.dir_flip_inj : ∀ (a b : Dir), a.flip = b.flip ↔ a = b

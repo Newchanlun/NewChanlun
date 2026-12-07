@@ -1,0 +1,6 @@
+scripts/Visibility.lean:6:53: error(lean.unknownIdentifier): Unknown identifier `helper`
+
+Note: A private declaration `helper` (from the current module) exists but would need to be public to access here.
+scripts/Visibility.lean:7:15: error(lean.unknownIdentifier): Unknown identifier `hidden`
+
+Note: A private declaration `hidden` (from the current module) exists but would need to be public to access here.

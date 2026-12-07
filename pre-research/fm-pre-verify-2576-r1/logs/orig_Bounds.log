@@ -1,0 +1,3 @@
+'Audit2555.Bounds.three' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.Bounds.oscBounds' depends on axioms: [propext, Quot.sound]
+'Audit2555.Bounds.nine' depends on axioms: [propext, Classical.choice, Quot.sound]

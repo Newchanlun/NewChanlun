@@ -1,0 +1,8 @@
+9 /-! # 79 段规范塔第 7 与第 8 组同一历史绑定 `DivFrame` 与主干真实 `divJudge` 核验（#2555，Refs #2570） 本模块收纳票 #2555 独审补证 `JoinedFrame.lean` 中的同一历史绑定帧见证： 将 79 段非退化共端折线放入有理价历史 `prices`，以每条底层段 `[i, i + 1]` 绑定历史， 在 `carryNineRule` 第 7 组（`seeded`、`mayIncludeFirst`、`searchLead = true`）与第 8 组 （`searchLead = false`）两座深度 1 规范塔上经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 提取分解并构造 `Chan.Defs.Dynamics.DivFrame`，接主干真实 `Chan.Defs.Dynamics.divJudge` （价格势 `fun _ x => x`、端点差 `.endpointDiff`、`.interiorOnly` 与 `.strict`）： - `ChanTest.Fm2555JoinedFrameWitnesses.history`：核验 79 段有理价折线共端、连续来源下标与严格非退化； - `ChanTest.Fm2555JoinedFrameWitnesses.frame_t` 与 `ChanTest.Fm2555JoinedFrameWitnesses.verified_t`： 组 7 上买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`； - `ChanTest.Fm2555JoinedFrameWitnesses.frame_f` 与 `ChanTest.Fm2555JoinedFrameWitnesses.verified_f`： 组 8 上同样成立。 本见证不宣称 79 段是第 7、8 组规则下的最短长度。 -/
+54 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.history`）。 核验 79 段有理价折线共端、连续来源下标与严格非退化。 -/
+67 /-- 测试夹具：由 79 段有理价规范塔构造深度 1 分解。 -/
+119 /-- 测试夹具：恒等价格势（供 79 段同一历史绑定帧的 `divJudge` 使用）。 -/
+127 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_t`）。 79 段有理价规范塔在组 7 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+138 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.verified_t`）。 组 7 同一历史绑定帧接主干真实 `divJudge`，买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`， 连接段读收笔为 `false`。 -/
+149 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_f`）。 79 段有理价规范塔在组 8 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+160 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.verified_f`）。 组 8 同一历史绑定帧接主干真实 `divJudge`，买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`， 连接段读收笔为 `false`。 -/

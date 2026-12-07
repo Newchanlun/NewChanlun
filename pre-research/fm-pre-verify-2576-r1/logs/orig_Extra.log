@@ -1,0 +1,8 @@
+'Audit2555.Extra.table' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.Extra.f2Deep' depends on axioms: [propext, Classical.choice, Quot.sound]
+[[false, true, true, false, false, false, true, false], [true, false, false, false, true, true, true, false],
+  [true, true, true, false, true, true, false, false], [true, true, false, false, true, true, true, false],
+  [true, true, true, false, true, true, false, false], [true, false, false, false, true, true, false, false]]
+'Audit2555.Extra.negativeCases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.Extra.sellAbsent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.Extra.independentHistory' depends on axioms: [propext, Classical.choice, Quot.sound]

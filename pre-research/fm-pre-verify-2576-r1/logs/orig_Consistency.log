@@ -1,0 +1,21 @@
+'Research2555.Consistency.firstPoint_oscillation_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.oscillation_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.firstPoint_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.tower_even_next_open_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.oscillation_open_blocks_confirmation_on_even' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.oscillation_close_guarantees_confirmation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_open_blocks_rebound_on_even' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_close_guarantees_rebound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.osc_open_blocks_confirmed_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.conn_open_price_vs_close_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.leave_open_vs_divJudge_polarity_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,31 @@
+原件未对账 []
+入库未对账 []
+定位问题 []
+Research2555.Structure.dir_flip_inj : by cases → ( Chan.Proofs.InterfaceLaws.dir_flip_inj | < ; > cases →  | < ; > simp_all [ Dir.flip ] → ) .mp h
+Research2555.Structure.dualCenter_extendsWith : overlaps →  | dualCenter_core → dual_core | simp only [ dualBar , dualSeg , ← toDual_min , ← toDual_max , OrderDual.toDual_le_toDual ] → exact dualBar_overlaps z.core s.range
+Research2555.Structure.dualDecomp_phaseAt : dualCenter_stop → dual_stop
+Research2555.Structure.oscillationPointWith_mirror : dualCenter_core → dual_core
+Research2555.Structure.dualCenter_zZone_hull : change ( z.dual.zSegs.foldl hullStep ⟨ z.dual.core , z.dual.core , le_refl _ , le_refl _ ⟩ ) .hull = dualBar ( z.zSegs.foldl hullStep ⟨ z.core , z.core , le_refl _ , le_refl _ ⟩ ) .hull →  | dualCenter_zSegs → zZone_dual | have hinit : ( ⟨ z.dual.core , z.dual.core , le_refl _ , le_refl _ ⟩ : CoreHull ( OrderDual P ) ) = dualCoreHull ⟨ z.core , z.core , le_refl _ , le_refl _ ⟩ : = coreHull_eq ( dualCenter_core z ) ( dualCenter_core z ) rw [ hinit ] exact foldl_dualBar ⟨ z.core , z.core , le_refl _ , le_refl _ ⟩ z.zSegs → rfl
+Research2555.Structure.firstPointWith_mirror : dualCenter_stop → dual_stop | dualCenter_core → dual_core
+Research2555.Structure.firstPointNoConnDir_mirror : dualCenter_stop → dual_stop | dualCenter_core → dual_core
+Research2555.Structure.tower_open_close_iff_odd :  → have hcl_eq : = Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq t ( n + 1 ) cert d hext |  → rw [ hcl_eq ] unfold
+Research2555.Structure.min_base_len_open_ne_close_block : hlt → _
+Research2555.Consistency.conn_open_price_vs_close_witness : trueJudgeInt → trueJudge
+Audit2555.Agreement.exactRow : vector → readerVector | row → agreementRow
+Audit2555.Bounds.three :  → { r : BlockRule. { u } } { b : AltSeq P } | hi0 → _ | h0 → _ | ht → _
+Audit2555.Bounds.nine :  → { r : BlockRule. { u } } { b : AltSeq P } | oscBounds → oscillationPointWith_cut_bounds
+Audit2555.Delegate.concrete : tower → tSLSearch1Delegate | d → dSLSearch1Delegate
+Audit2555.Domain.c9ImpliesC8 :  → ( d : Decomposition P ) ( j : StrengthJudge P ) ( s : Dir ) ( c : Nat )
+Audit2555.Domain.c9EqC8 :  → ( d : Decomposition P ) ( j : StrengthJudge P ) ( s : Dir ) ( c : Nat ) | c9ImpliesC8 → c9_implies_c8 | a → _
+Audit2555.Extra.negativeCases : Research2555.Cases.decomp054_d0 → decomp054_d0 | Research2555.Cases.decomp054_d1 → decomp054_d1 | Research2555.Cases.decomp033_cn → decomp033_cn | Research2555.Cases.tower033_cn → tower033_cn
+Audit2555.Extra.table : six → comboSix
+Audit2555.Joined.history : base.items.length → joined79Base.items.length | base.items.zip base.items.tail → joined79Base.items.zip joined79Base.items.tail | base.items.all → joined79Base.items.all
+Audit2555.Joined.witness_t : towert → joined79TowerT | dec_t tj → joined79DecT trueJudge
+Audit2555.Joined.witness_f : towerf → joined79TowerF | dec_f tj → joined79DecF trueJudge
+Audit2555.Mirror9.c9Mirror : dualCenter_stop → dual_stop | dualCenter_core → dual_core | More.netMirror → net_mirror
+Audit2555.More.biasNotMirror : small → smallDecomp
+Audit2555.More.netMirror : { P : Type } [ LinearOrder P ] → 
+Audit2555.Next.restore : base.items.length → baseOscNext23.items.length | tower → tOscNext23 | d → dOscNext23
+Audit2555.twoWindows : ci → connNine
+Audit2555.Seeded.witness_t : towert → seeded37TowerT | dec_t tj → seeded37DecT trueJudge | dec_t → seeded37DecT
+Audit2555.Seeded.witness_f : towerf → seeded37TowerF | dec_f tj → seeded37DecF trueJudge | dec_f → seeded37DecF

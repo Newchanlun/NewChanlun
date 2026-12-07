@@ -1,0 +1,5 @@
+'Research2555.firstPointWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.oscillationPointWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.confirmedOscBuyWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.confirmedOscSellWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.livenessHypWith_main_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

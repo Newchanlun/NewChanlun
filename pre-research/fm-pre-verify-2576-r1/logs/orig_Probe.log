@@ -1,0 +1,18 @@
+[[[(false, false), (false, false), (false, false)], [(true, false), (true, false), (true, false)],
+    [(true, false), (true, false), (true, false)]],
+  [[(false, false), (false, false), (false, false)], [(true, false), (true, false), (true, false)],
+    [(true, false), (true, false), (true, false)]],
+  [[(true, false), (true, false), (true, false)], [(false, false), (false, false), (false, false)],
+    [(true, false), (true, false), (true, false)]],
+  [[(false, false), (false, false), (false, false)], [(true, true), (true, true), (true, true)],
+    [(true, true), (true, true), (true, true)]]]
+[[(500, 448), (448, 490), (490, 448), (448, 320), (320, 200), (200, 188), (188, 198), (198, 128), (128, 80)],
+  [(500, 448), (448, 490), (490, 448), (448, 440), (440, 441), (441, 210), (210, 140), (140, 142), (142, 176),
+    (176, 80)]]
+[[false, true, true, false, false, true, false, true, true], [true, false, true, false, true, false, false, true, true]]
+[[(0, 3), (5, 8)], [(0, 4), (6, 9)]]
+[3, 3, 4, 4]
+false
+false
+'Audit2555.grids' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.twoWindows' depends on axioms: [propext, Classical.choice, Quot.sound]

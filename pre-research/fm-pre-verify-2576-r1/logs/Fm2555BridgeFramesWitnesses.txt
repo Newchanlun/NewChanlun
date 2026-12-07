@@ -1,0 +1,10 @@
+10 /-! # 33 段与 49 段规范塔同一历史绑定 `DivFrame` 与主干真实 `divJudge` 核验（#2555，Refs #2570） 本模块收纳票 #2555 独审补证 `BridgeFrames.lean` 中的两组同一历史绑定帧见证： 将 33 段与 49 段两条原折线原样提升至有理数，每条底层段以区间 `[i, i + 1]` 绑定价格历史， 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 取出深度 1 规范合法分解并构造 `Chan.Defs.Dynamics.DivFrame`，再接入主干真实 `Chan.Defs.Dynamics.divJudge` （价格势 `fun _ x => x`、端点差 `.endpointDiff`、`.interiorOnly` 与 `.strict`）： 1. `ChanTest.Fm2555BridgeFramesWitnesses.P33`（33 段塔，`cut = 9` 买侧）： 主干 `firstPoint`（连接段起笔）为 `false`，连接段读收笔、读净价、C8 与 C9 均为 `true`。 2. `ChanTest.Fm2555BridgeFramesWitnesses.P49`（49 段塔，`cut = 10` 买侧）： 主干 `firstPoint`（连接段起笔）、读净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。 两组见证表明单段方向门会在整窗真实力度已通过时挡住一类买点； 至于被挡那一次算不算挡错并无原文标签可判，连接段读法原文未定，并列登记。 -/
+41 /-- 测试夹具：恒等价格势（供 33 段与 49 段同一历史绑定帧的 `divJudge` 使用）。 -/
+56 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.history`）。 核验 33 段有理价折线共端、连续来源下标与严格非退化。 -/
+69 /-- 测试夹具：由 33 段有理价规范塔构造深度 1 分解。 -/
+126 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.frame_t`）。 33 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P33.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+137 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.verified_t`）。 在 33 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 9` 处主干 `firstPoint` 为 `false`， 收笔、净价、C8 与 C9 均为 `true`。 -/
+158 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.history`）。 核验 49 段有理价折线共端、连续来源下标与严格非退化。 -/
+171 /-- 测试夹具：由 49 段有理价规范塔构造深度 1 分解。 -/
+228 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.frame_t`）。 49 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P49.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+239 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.verified_t`）。 在 49 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 10` 处主干 `firstPoint`、 净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。 -/

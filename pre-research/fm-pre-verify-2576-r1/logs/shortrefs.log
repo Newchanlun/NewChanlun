@@ -1,0 +1,467 @@
+@firstPoint_buy_sell_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P] (rL rC : DirReader P) (d : Decomposition P)
+  (judge : StrengthJudge P) (cut : ℕ),
+  firstPointWith rL rC d judge Dir.up cut = true → firstPointWith rL rC d judge Dir.down cut = false
+@firstPoint_leave_close_guarantees_rebound : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ (rC : DirReader P) (judge : StrengthJudge P) {side : Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          firstPointWith readClose rC d judge side cut = true → Option.any (fun s => s.dir == side) d.steps[cut]? = true
+@firstPoint_leave_open_blocks_rebound_on_even : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule}
+  {base : AltSeq P} (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ (rC : DirReader P) (judge : StrengthJudge P) {side : Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          readOpen d (cut - 1) ≠ readClose d (cut - 1) →
+            firstPointWith readOpen rC d judge side cut = true →
+              Option.any (fun s => s.dir == side) d.steps[cut]? = false
+@firstPoint_oscillation_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P] (rL rC rT : DirReader P)
+  (d : Decomposition P) (judge : StrengthJudge P) (s1 s2 : Dir) (cut : ℕ),
+  firstPointWith rL rC d judge s1 cut = true → oscillationPointWith rT d s2 cut = false
+@oscillation_buy_sell_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P] (rT : DirReader P) (d : Decomposition P)
+  (cut : ℕ), oscillationPointWith rT d Dir.up cut = true → oscillationPointWith rT d Dir.down cut = false
+@oscillation_close_guarantees_confirmation : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {side : Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          oscillationPoint_close d side cut = true → Option.any (fun s => s.dir == side) d.steps[cut]? = true
+@oscillation_open_blocks_confirmation_on_even : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule}
+  {base : AltSeq P} (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {side : Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          readOpen d (cut - 1) ≠ readClose d (cut - 1) →
+            oscillationPoint_open d side cut = true → Option.any (fun s => s.dir == side) d.steps[cut]? = false
+@tower_even_next_open_eq : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ}, i + 1 < d.steps.length → readOpen d i ≠ readClose d i → readOpen d (i + 1) = readOpen d i
+@confirmedOscBuyWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P) (cut : ℕ),
+  confirmedOscBuyWith readOpen readOpen d cut = isConfirmedOscillationBuy d cut
+@confirmedOscSellWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P) (cut : ℕ),
+  confirmedOscSellWith readOpen readOpen d cut = isConfirmedOscillationSell d cut
+materials/fm-pre-2570-land/check_shortrefs.lean:36:8: error(lean.unknownIdentifier): Unknown identifier `exit`
+@firstPointWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)
+  (side : Dir) (cut : ℕ), firstPointWith readClose readOpen d judge side cut = firstPoint d judge side cut
+livenessHypWith_main_iff : ∀ (rule : BlockRule) (readStage : StageReader ℚ rule) (depth bound : ℕ) (x : InfPath ℚ),
+  LivenessHypWith readOpen true rule readStage depth bound x ↔ LivenessHyp rule readStage depth bound x
+@oscillationPointWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P) (side : Dir) (cut : ℕ),
+  oscillationPointWith readOpen d side cut = oscillationPoint d side cut
+@readClose : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readOpen : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+Decomposition : (P : Type u_1) → [LinearOrder P] → Type (u_1 + 1)
+@StageLedger.completed : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {depth : ℕ} → {xs : List (Seg P)} → {marks : List ℕ} → StageLedger r depth xs marks → List (Finished xs)
+@classifyTrend : {P : Type u_1} → [inst : LinearOrder P] → {xs : List (Seg P)} → Finished xs → Option TrendKind
+materials/fm-pre-2570-land/check_shortrefs.lean:51:8: error(lean.unknownIdentifier): Unknown identifier `completed`
+@firstPointWith : {P : Type u_1} →
+  [inst : LinearOrder P] → DirReader P → DirReader P → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+noCapRule : BlockRule
+@noCap_firstPoint_false : ∀ {P : Type} [inst : LinearOrder P] (rL rC : DirReader P) (d : Decomposition P)
+  (judge : StrengthJudge P) (side : Dir) (cut : ℕ), d.rule = noCapRule → firstPointWith rL rC d judge side cut = false
+@sameLevel0_firstPoint_false : ∀ {P : Type u_1} [inst : LinearOrder P] (sub : BlockRule) (rL rC : DirReader P)
+  (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : ℕ),
+  d.rule = sameLevelRule 0 sub → d.depth = 1 → firstPointWith rL rC d judge side cut = false
+@sameLevel0_open_eq_close : ∀ {P : Type u_1} [inst : LinearOrder P] (sub : BlockRule) {base : AltSeq P}
+  (t : LevelTower (sameLevelRule 0 sub) CoarseDirPolicy.firstSegment base),
+  ValidDecomp t = true →
+    ∀ (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger (sameLevelRule 0 sub) 1 xs marks))
+      (d : Decomposition P),
+      Decomposition.ofTowerStage? t 1 cert = some d → ∀ {i : ℕ}, i < d.steps.length → readOpen d i = readClose d i
+@sameLevelSearchLead0_firstPoint_false : ∀ {P : Type u_1} [inst : LinearOrder P] (sub : BlockRule) (rL rC : DirReader P)
+  (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : ℕ),
+  d.rule = sameLevelSearchLeadRule 0 sub → d.depth = 1 → firstPointWith rL rC d judge side cut = false
+@sameLevelSearchLead1_firstPoint_false : ∀ {P : Type u_1} [inst : LinearOrder P] (sub : BlockRule) (rL rC : DirReader P)
+  (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : ℕ),
+  d.rule = sameLevelSearchLeadRule 1 sub → d.depth = 1 → firstPointWith rL rC d judge side cut = false
+@searchLead_zigzag_len4_price_eq_close : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Zigzag P) {i : ℕ}
+  (hi4 : i + 4 ≤ (↑z).items.length),
+  CanSeedCenter (↑z).items i = false →
+    (∀ s ∈ (↑z).items, s.entry = s.zigStart ∧ s.exit = s.zigEnd) →
+      (∀ s ∈ (↑z).items, s.range.lo < s.range.hi) →
+        ∀ {u : Seg P},
+          BlockRule.coarsen (↑z).items i (i + 4) CoarseDirPolicy.firstSegment = some u →
+            u.priceDir? = some (↑z).items[i + 3].dir ∧ u.priceDir? = some u.dir.flip
+materials/fm-pre-2570-land/check_shortrefs.lean:60:8: error(lean.unknownIdentifier): Unknown identifier `u.dir`
+Dir.flip : Dir → Dir
+@Segment.forward : ∀ {P : Type u_1} [inst : LinearOrder P] (self : Segment P),
+  advances self.a.dir self.a.start.pivot.extreme ((self.c :: self.more).getLast ⋯).stop.pivot.extreme = true
+@depth0_all_seven_agree_of_aligned : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P),
+  d.depth = 0 →
+    (∀ s ∈ d.steps, s.priceDir? = some s.dir) →
+      ∀ (i : ℕ),
+        readClose d i = readOpen d i ∧
+          readPrice d i = readOpen d i ∧
+            readOpenClose d i = readOpen d i ∧
+              readOpenPrice d i = readOpen d i ∧ readClosePrice d i = readOpen d i ∧ readAllThree d i = readOpen d i
+@depth0_close_eq_open : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P),
+  d.depth = 0 → ∀ (i : ℕ), readClose d i = readOpen d i
+@depth0_openClose_eq_open : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Decomposition P),
+  d.depth = 0 → ∀ (i : ℕ), readOpenClose d i = readOpen d i
+dir_flip_flip : ∀ (x : Dir), x.flip.flip = x
+materials/fm-pre-2570-land/check_shortrefs.lean:73:7: error: Ambiguous term
+  @dir_flip_inj
+Possible interpretations:
+  Chan.Proofs.InterfaceLaws.dir_flip_inj : ∀ (a b : Dir), a.flip = b.flip ↔ a = b
+  
+  @Chan.Proofs.DirectionReadersStructure.dir_flip_inj : ∀ {x y : Dir}, x.flip = y.flip → x = y
+@firstPointNoConnDir_mirror : ∀ {P : Type u_1} [inst : LinearOrder P] {rLP : DirReader P} {rLD : DirReader Pᵒᵈ},
+  ReaderMirrorEquiv rLP rLD →
+    ∀ {d : Decomposition P} {d' : Decomposition Pᵒᵈ},
+      IsDualDecomp d d' →
+        ∀ {jP : StrengthJudge P} {jD : StrengthJudge Pᵒᵈ},
+          (∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k) →
+            ∀ (side : Dir) (cut : ℕ),
+              firstPointNoConnDir rLD d' jD side.flip cut = firstPointNoConnDir rLP d jP side cut
+@firstPointWith_mirror : ∀ {P : Type u_1} [inst : LinearOrder P] {rLP rCP : DirReader P} {rLD rCD : DirReader Pᵒᵈ},
+  ReaderMirrorEquiv rLP rLD →
+    ReaderMirrorEquiv rCP rCD →
+      ∀ {d : Decomposition P} {d' : Decomposition Pᵒᵈ},
+        IsDualDecomp d d' →
+          ∀ {jP : StrengthJudge P} {jD : StrengthJudge Pᵒᵈ},
+            (∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k) →
+              ∀ (side : Dir) (cut : ℕ),
+                firstPointWith rLD rCD d' jD side.flip cut = firstPointWith rLP rCP d jP side cut
+@min_base_len_open_ne_close_block : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r 1 xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t 1 cert = some d →
+    (∀ (row : List ℕ), t.cuts[0]? = some row → ∀ (k : ℕ) (hk : k + 1 < row.length), row[k] + 3 ≤ row[k + 1]) →
+      ∀ {i : ℕ}, i < d.steps.length → readOpen d i ≠ readClose d i → 4 ≤ base.items.length
+@min_base_len_oscillation_open_ne_close : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r 1 xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t 1 cert = some d →
+    (∀ (row : List ℕ), t.cuts[0]? = some row → ∀ (k : ℕ) (hk : k + 1 < row.length), row[k] + 3 ≤ row[k + 1]) →
+      ∀ {cut : ℕ},
+        3 ≤ cut → cut ≤ d.steps.length → readOpen d (cut - 1) ≠ readClose d (cut - 1) → 10 ≤ base.items.length
+@oscillationPointWith : {P : Type u_1} → [inst : LinearOrder P] → DirReader P → Decomposition P → Dir → ℕ → Bool
+@oscillationPointWith_mirror : ∀ {P : Type u_1} [inst : LinearOrder P] {rP : DirReader P} {rD : DirReader Pᵒᵈ},
+  ReaderMirrorEquiv rP rD →
+    ∀ {d : Decomposition P} {d' : Decomposition Pᵒᵈ},
+      IsDualDecomp d d' →
+        ∀ (side : Dir) (cut : ℕ), oscillationPointWith rD d' side.flip cut = oscillationPointWith rP d side cut
+@readAllThree_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readAllThree readAllThree
+@readClosePrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readClosePrice readClosePrice
+@readClose_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readClose readClose
+@readOpenClose_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readOpenClose readOpenClose
+@readOpenPrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readOpenPrice readOpenPrice
+@readOpen_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readOpen readOpen
+@readPrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P], ReaderMirrorEquiv readPrice readPrice
+@seg_priceDir?_eq_open_iff : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Seg P),
+  s.priceDir? = some s.dir ↔ (s.dir = Dir.up → s.entry < s.exit) ∧ (s.dir = Dir.down → s.exit < s.entry)
+@segment_toSeg_priceDir? : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Segment P), s.toSeg.priceDir? = some s.toSeg.dir
+@tower_all_seven_agree_on_odd_aligned : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ} (hi : i < d.steps.length),
+      (∀ (row : List ℕ),
+          t.cuts[n]? = some row → ∀ (hri : i < row.length) (hri1 : i + 1 < row.length), (row[i + 1] - row[i]) % 2 = 1) →
+        d.steps[i].priceDir? = some d.steps[i].dir →
+          readClose d i = readOpen d i ∧
+            readPrice d i = readOpen d i ∧
+              readOpenClose d i = readOpen d i ∧
+                readOpenPrice d i = readOpen d i ∧ readClosePrice d i = readOpen d i ∧ readAllThree d i = readOpen d i
+@tower_open_close_iff_odd : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i < d.steps.length →
+        ∃ row,
+          ∃ (_ : t.cuts[n]? = some row) (hri : i < row.length) (hri1 : i + 1 < row.length) (h0 :
+            row[i] < base.items.length) (h1 : row[i + 1] - 1 < base.items.length),
+            row[i] < row[i + 1] ∧
+              readOpen d i = some base.items[row[i]].dir ∧
+                readClose d i = some base.items[row[i + 1] - 1].dir ∧
+                  (readOpen d i = readClose d i ↔ (row[i + 1] - row[i]) % 2 = 1)
+@tower_seam_alternates : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)) (d : Decomposition P),
+  Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ}, i + 1 < d.steps.length → readClose d i = Option.map Dir.flip (readOpen d (i + 1))
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+divJudge : ForceRecipe → ForceCompareMode → List ℚ → StrengthJudge ℚ
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+carryNineRule : CarryNineParams → BlockRule
+case033_d1_all_agree : ValidDecomp tower033_cn = true ∧
+  firstPoint_open decomp033_cn trueJudge Dir.up 9 = true ∧
+    firstPoint_close decomp033_cn trueJudge Dir.up 9 = true ∧
+      firstPoint_price decomp033_cn trueJudge Dir.up 9 = true ∧
+        firstPoint_openClose decomp033_cn trueJudge Dir.up 9 = true ∧
+          firstPoint_openPrice decomp033_cn trueJudge Dir.up 9 = true ∧
+            firstPoint_closePrice decomp033_cn trueJudge Dir.up 9 = true ∧
+              firstPoint_allThree decomp033_cn trueJudge Dir.up 9 = true ∧
+                firstPoint_noConnDir decomp033_cn trueJudge Dir.up 9 = true ∧
+                  firstPoint_open decomp033_cn trueJudge Dir.down 9 = false ∧
+                    firstPoint_close decomp033_cn trueJudge Dir.down 9 = false ∧
+                      firstPoint_price decomp033_cn trueJudge Dir.down 9 = false
+case054_d0_all_agree : z054_d0.core = { lo := 160, hi := 160, ordered := case054_d0_all_agree._proof_1 } ∧
+  oscillationPoint_open decomp054_d0 Dir.down 4 = true ∧
+    oscillationPoint_close decomp054_d0 Dir.down 4 = true ∧
+      oscillationPoint_price decomp054_d0 Dir.down 4 = true ∧
+        oscillationPoint_openClose decomp054_d0 Dir.down 4 = true ∧
+          oscillationPoint_openPrice decomp054_d0 Dir.down 4 = true ∧
+            oscillationPoint_closePrice decomp054_d0 Dir.down 4 = true ∧
+              oscillationPoint_allThree decomp054_d0 Dir.down 4 = true ∧
+                oscillationPoint_open decomp054_d0 Dir.up 4 = false ∧
+                  oscillationPoint_close decomp054_d0 Dir.up 4 = false ∧
+                    oscillationPoint_price decomp054_d0 Dir.up 4 = false
+case054_d1_all_agree : ValidDecomp tower054_d1 = true ∧
+  IsCanonical tower054_d1 = true ∧
+    z054_d1.core = { lo := 150, hi := 165, ordered := case054_d1_all_agree._proof_1 } ∧
+      oscillationPoint_open decomp054_d1 Dir.up 4 = true ∧
+        oscillationPoint_close decomp054_d1 Dir.up 4 = true ∧
+          oscillationPoint_price decomp054_d1 Dir.up 4 = true ∧
+            oscillationPoint_openClose decomp054_d1 Dir.up 4 = true ∧
+              oscillationPoint_openPrice decomp054_d1 Dir.up 4 = true ∧
+                oscillationPoint_closePrice decomp054_d1 Dir.up 4 = true ∧
+                  oscillationPoint_allThree decomp054_d1 Dir.up 4 = true ∧
+                    oscillationPoint_open decomp054_d1 Dir.down 4 = false ∧
+                      oscillationPoint_close decomp054_d1 Dir.down 4 = false ∧
+                        oscillationPoint_price decomp054_d1 Dir.down 4 = false
+tower033_cn : LevelTower ruleCNDefCases CoarseDirPolicy.firstSegment base033_d1
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+conn_open_price_vs_close_witness : baseConnOpenOnly.items.length = 49 ∧
+  ValidDecomp tConnOpenOnly = true ∧
+    IsCanonical tConnOpenOnly = true ∧
+      readOpen dConnOpenOnly 4 = some Dir.up ∧
+        readClose dConnOpenOnly 4 = some Dir.up ∧
+          readPrice dConnOpenOnly 4 = some Dir.up ∧
+            readOpen dConnOpenOnly 5 = some Dir.down ∧
+              readClose dConnOpenOnly 5 = some Dir.up ∧
+                readPrice dConnOpenOnly 5 = some Dir.down ∧
+                  firstPoint_open dConnOpenOnly trueJudge Dir.up 10 = true ∧
+                    firstPoint_close dConnOpenOnly trueJudge Dir.up 10 = false ∧
+                      firstPoint_price dConnOpenOnly trueJudge Dir.up 10 = true ∧
+                        firstPoint_openClose dConnOpenOnly trueJudge Dir.up 10 = false ∧
+                          firstPoint_openPrice dConnOpenOnly trueJudge Dir.up 10 = true ∧
+                            firstPoint_closePrice dConnOpenOnly trueJudge Dir.up 10 = false ∧
+                              firstPoint_allThree dConnOpenOnly trueJudge Dir.up 10 = false ∧
+                                firstPoint_noConnDir dConnOpenOnly trueJudge Dir.up 10 = true
+dLeavePolQ : Decomposition ℚ
+divJudge : ForceRecipe → ForceCompareMode → List ℚ → StrengthJudge ℚ
+@firstPointWith : {P : Type u_1} →
+  [inst : LinearOrder P] → DirReader P → DirReader P → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+@firstPoint_open : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+hPol : List ℚ
+leave_open_vs_divJudge_polarity_witness : baseLeavePolQ.items.length = 56 ∧
+  ValidDecomp tLeavePolQ = true ∧
+    IsCanonical tLeavePolQ = true ∧
+      readOpen dLeavePolQ 9 = some Dir.down ∧
+        dLeavePolQ.closingDir? 9 = some Dir.up ∧
+          firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe ForceCompareMode.strict hPol) Dir.up 10 =
+              true ∧
+            firstPoint_open dLeavePolQ (divJudge dispRecipe ForceCompareMode.strict hPol) Dir.up 10 = false
+osc_open_blocks_confirmed_witness : (baseOscBlock.items.length = 18 ∧
+    ValidDecomp tOscBlock = true ∧
+      IsCanonical tOscBlock = true ∧
+        readOpen dOscBlock 2 = some Dir.down ∧
+          readClose dOscBlock 2 = some Dir.up ∧
+            readPrice dOscBlock 2 = some Dir.down ∧
+              readOpen dOscBlock 3 = some Dir.down ∧
+                isOscillationBuy dOscBlock 3 = true ∧
+                  dOscBlock.steps[3]?.isSome = true ∧
+                    isConfirmedOscillationBuy dOscBlock 3 = false ∧ oscillationPoint_close dOscBlock Dir.up 3 = false) ∧
+  baseOscConfirm.items.length = 18 ∧
+    ValidDecomp tOscConfirm = true ∧
+      IsCanonical tOscConfirm = true ∧
+        readOpen dOscConfirm 2 = some Dir.up ∧
+          readClose dOscConfirm 2 = some Dir.down ∧
+            readPrice dOscConfirm 2 = some Dir.down ∧
+              readOpen dOscConfirm 3 = some Dir.up ∧
+                isOscillationBuy dOscConfirm 3 = false ∧
+                  oscillationPoint_close dOscConfirm Dir.up 3 = true ∧
+                    confirmedOscBuyWith readClose readOpen dOscConfirm 3 = true ∧
+                      confirmedOscBuyWith readPrice readOpen dOscConfirm 3 = true
+@readClose : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readOpen : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readOpenPrice : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readPrice : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+tLeavePolQ : LevelTower rCN_Q CoarseDirPolicy.firstSegment baseLeavePolQ
+tOscBlock : LevelTower rCN_cb_may_t CoarseDirPolicy.firstSegment baseOscBlock
+tOscConfirm : LevelTower rCN_cb_may_t CoarseDirPolicy.firstSegment baseOscConfirm
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+carryNineRule : CarryNineParams → BlockRule
+divJudge : ForceRecipe → ForceCompareMode → List ℚ → StrengthJudge ℚ
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+prices : List ℚ
+dLeavePolQ : Decomposition ℚ
+dOscBlock : Decomposition ℤ
+@readOpenPrice : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+tower033_cn : LevelTower ruleCNDefCases CoarseDirPolicy.firstSegment base033_d1
+carryNineRule : CarryNineParams → BlockRule
+carryNine_all8_and_cleanSplit_osc_reachable : (ValidDecomp tCN_cb_may_t = true ∧
+    IsCanonical tCN_cb_may_t = true ∧
+      oscillationPoint_open dCN_cb_may_t Dir.up 3 = false ∧
+        oscillationPoint_close dCN_cb_may_t Dir.up 3 = true ∧ oscillationPoint_price dCN_cb_may_t Dir.up 3 = true) ∧
+  (ValidDecomp tCN_cb_may_f = true ∧
+      IsCanonical tCN_cb_may_f = true ∧
+        oscillationPoint_open dCN_cb_may_f Dir.up 3 = false ∧
+          oscillationPoint_close dCN_cb_may_f Dir.up 3 = true ∧ oscillationPoint_price dCN_cb_may_f Dir.up 3 = true) ∧
+    (ValidDecomp tCN_cb_req_t = true ∧
+        IsCanonical tCN_cb_req_t = true ∧
+          oscillationPoint_open dCN_cb_req_t Dir.up 3 = false ∧
+            oscillationPoint_close dCN_cb_req_t Dir.up 3 = true ∧ oscillationPoint_price dCN_cb_req_t Dir.up 3 = true) ∧
+      (ValidDecomp tCN_cb_req_f = true ∧
+          IsCanonical tCN_cb_req_f = true ∧
+            oscillationPoint_open dCN_cb_req_f Dir.up 3 = false ∧
+              oscillationPoint_close dCN_cb_req_f Dir.up 3 = true ∧
+                oscillationPoint_price dCN_cb_req_f Dir.up 3 = true) ∧
+        (ValidDecomp tCN_sd_req_t = true ∧
+            IsCanonical tCN_sd_req_t = true ∧
+              oscillationPoint_open dCN_sd_req_t Dir.up 3 = false ∧
+                oscillationPoint_close dCN_sd_req_t Dir.up 3 = true ∧
+                  oscillationPoint_price dCN_sd_req_t Dir.up 3 = true) ∧
+          (ValidDecomp tCN_sd_req_f = true ∧
+              IsCanonical tCN_sd_req_f = true ∧
+                oscillationPoint_open dCN_sd_req_f Dir.up 3 = false ∧
+                  oscillationPoint_close dCN_sd_req_f Dir.up 3 = true ∧
+                    oscillationPoint_price dCN_sd_req_f Dir.up 3 = true) ∧
+            (ValidDecomp tCN_sd_may_t = true ∧
+                IsCanonical tCN_sd_may_t = true ∧
+                  oscillationPoint_open dCN_sd_may_t Dir.up 3 = false ∧
+                    oscillationPoint_close dCN_sd_may_t Dir.up 3 = true ∧
+                      oscillationPoint_price dCN_sd_may_t Dir.up 3 = true) ∧
+              (ValidDecomp tCN_sd_may_f = true ∧
+                  IsCanonical tCN_sd_may_f = true ∧
+                    oscillationPoint_open dCN_sd_may_f Dir.down 3 = true ∧
+                      oscillationPoint_close dCN_sd_may_f Dir.down 3 = false ∧
+                        oscillationPoint_price dCN_sd_may_f Dir.down 3 = true) ∧
+                ValidDecomp tClean_osc = true ∧
+                  IsCanonical tClean_osc = true ∧
+                    oscillationPoint_open dClean_osc Dir.up 3 = false ∧
+                      oscillationPoint_close dClean_osc Dir.up 3 = true ∧
+                        oscillationPoint_price dClean_osc Dir.up 3 = true
+cleanSplitRule : BlockRule
+noCapRule : BlockRule
+noCap_osc_13segs : baseNoCap.items.length = 13 ∧
+  ValidDecomp towerNoCap = true ∧
+    IsCanonical towerNoCap = true ∧
+      readOpen decompNoCap 2 = some Dir.up ∧
+        readClose decompNoCap 2 = some Dir.down ∧
+          readPrice decompNoCap 2 = some Dir.down ∧
+            oscillationPoint_open decompNoCap Dir.up 3 = false ∧
+              oscillationPoint_close decompNoCap Dir.up 3 = true ∧ oscillationPoint_price decompNoCap Dir.up 3 = true
+sameLevel0_osc_flat_9segs : baseSL0Flat.items.length = 9 ∧
+  ValidDecomp towerSL0Flat = true ∧
+    IsCanonical towerSL0Flat = true ∧
+      readOpen decompSL0Flat 2 = some Dir.down ∧
+        readClose decompSL0Flat 2 = some Dir.down ∧
+          readPrice decompSL0Flat 2 = none ∧
+            oscillationPoint_open decompSL0Flat Dir.up 3 = true ∧
+              oscillationPoint_close decompSL0Flat Dir.up 3 = true ∧
+                oscillationPoint_price decompSL0Flat Dir.up 3 = false
+sameLevelSearchLead0_osc_10segs : baseSdMayT.items.length = 10 ∧
+  ValidDecomp tSLSearch0 = true ∧
+    IsCanonical tSLSearch0 = true ∧
+      readOpen dSLSearch0 2 = some Dir.up ∧
+        readClose dSLSearch0 2 = some Dir.down ∧
+          readPrice dSLSearch0 2 = some Dir.down ∧
+            oscillationPoint_open dSLSearch0 Dir.up 3 = false ∧
+              oscillationPoint_close dSLSearch0 Dir.up 3 = true ∧ oscillationPoint_price dSLSearch0 Dir.up 3 = true
+LivenessHyp_allThree : (rule : BlockRule) → Limits.StageReader ℚ rule → ℕ → ℕ → Limits.InfPath ℚ → Prop
+LivenessHyp_open : (rule : BlockRule) → Limits.StageReader ℚ rule → ℕ → ℕ → Limits.InfPath ℚ → Prop
+carryNineRule : CarryNineParams → BlockRule
+d0FlatDecomp : Decomposition ℤ
+depth0_flat_price_ne_open : d0FlatDecomp.depth = 0 ∧
+  readOpen d0FlatDecomp 2 = some Dir.down ∧
+    readClose d0FlatDecomp 2 = some Dir.down ∧
+      readPrice d0FlatDecomp 2 = none ∧
+        oscillationPoint_open d0FlatDecomp Dir.up 3 = true ∧
+          oscillationPoint_close d0FlatDecomp Dir.up 3 = true ∧ oscillationPoint_price d0FlatDecomp Dir.up 3 = false
+@firstPointConn : {P : Type u_1} →
+  [inst : LinearOrder P] → DirReader P → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+@firstPoint_allThree : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+@firstPoint_open : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+flatSeg : Seg ℤ
+odd3_zigzag_flat_price_ne_open : odd3FlatBase.items.length = 3 ∧
+  ValidDecomp odd3FlatTower = true ∧
+    IsCanonical odd3FlatTower = true ∧
+      Option.map Seg.dir (odd3FlatTower.stages?.get odd3_zigzag_flat_price_ne_open._proof_1).2.items[0]? = some Dir.up ∧
+        odd3FlatTower.closingDir? 1 0 = some Dir.up ∧
+          (odd3FlatTower.stages?.get odd3_zigzag_flat_price_ne_open._proof_1).2.items[0]?.bind Seg.priceDir? = none
+odd5_zigzag_lead_price_opp_open : ValidDecomp odd5OppTower = true ∧
+  IsCanonical odd5OppTower = true ∧
+    Option.map Seg.dir odd5OppStage.2.items[0]? = some Dir.up ∧
+      odd5OppTower.closingDir? 1 0 = some Dir.up ∧ odd5OppStage.2.items[0]?.bind Seg.priceDir? = some Dir.down
+@oscillationPoint_allThree : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → Dir → ℕ → Bool
+@oscillationPoint_close : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → Dir → ℕ → Bool
+@oscillationPoint_open : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → Dir → ℕ → Bool
+@oscillationPoint_price : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → Dir → ℕ → Bool
+@readClose : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readOpen : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+@readPriceBiasUp : {P : Type u_1} → [inst : LinearOrder P] → DirReader P
+readPriceBiasUp_not_mirror : (if flatSeg.exit < flatSeg.entry then Dir.down else Dir.up) = Dir.up ∧
+  (if (dualSeg flatSeg).exit < (dualSeg flatSeg).entry then Dir.down else Dir.up) = Dir.up ∧ Dir.up ≠ Dir.up.flip
+shortest4_all_three_distinct : even4All3Base.items.length = 4 ∧
+  ValidDecomp even4All3Tower = true ∧
+    IsCanonical even4All3Tower = true ∧
+      Option.map Seg.dir (even4All3Tower.stages?.get shortest4_all_three_distinct._proof_1).2.items[0]? = some Dir.up ∧
+        even4All3Tower.closingDir? 1 0 = some Dir.down ∧
+          (even4All3Tower.stages?.get shortest4_all_three_distinct._proof_1).2.items[0]?.bind Seg.priceDir? = none
+shortest4_open_eq_price_ne_close : even4OpenPriceBase.items.length = 4 ∧
+  ValidDecomp even4OpenPriceTower = true ∧
+    IsCanonical even4OpenPriceTower = true ∧
+      Option.map Seg.dir (even4OpenPriceTower.stages?.get shortest4_open_eq_price_ne_close._proof_1).2.items[0]? =
+          some Dir.up ∧
+        even4OpenPriceTower.closingDir? 1 0 = some Dir.down ∧
+          (even4OpenPriceTower.stages?.get shortest4_open_eq_price_ne_close._proof_1).2.items[0]?.bind Seg.priceDir? =
+            some Dir.up
+AltSeq : (P : Type u_1) → [LinearOrder P] → Type u_1
+carryNineRule : CarryNineParams → BlockRule
+carryNine_default_and_cleanSplit_firstPoint_33segs : baseFP33.items.length = 33 ∧
+  (ValidDecomp tFP33_def = true ∧
+      IsCanonical tFP33_def = true ∧
+        firstPoint_open dFP33_def trueJudge Dir.up 9 = false ∧
+          firstPoint_close dFP33_def trueJudge Dir.up 9 = true ∧
+            firstPoint_price dFP33_def trueJudge Dir.up 9 = true ∧
+              firstPoint_openClose dFP33_def trueJudge Dir.up 9 = false ∧
+                firstPoint_closePrice dFP33_def trueJudge Dir.up 9 = true ∧
+                  firstPoint_noConnDir dFP33_def trueJudge Dir.up 9 = true) ∧
+    (ValidDecomp tFP33_nolead = true ∧
+        IsCanonical tFP33_nolead = true ∧
+          firstPoint_open dFP33_nolead trueJudge Dir.up 9 = false ∧
+            firstPoint_close dFP33_nolead trueJudge Dir.up 9 = true ∧
+              firstPoint_price dFP33_nolead trueJudge Dir.up 9 = true) ∧
+      ValidDecomp tFP33_clean = true ∧
+        IsCanonical tFP33_clean = true ∧
+          firstPoint_open dFP33_clean trueJudge Dir.up 9 = false ∧
+            firstPoint_close dFP33_clean trueJudge Dir.up 9 = true ∧
+              firstPoint_price dFP33_clean trueJudge Dir.up 9 = true ∧
+                firstPoint_noConnDir dFP33_clean trueJudge Dir.up 9 = true
+carryNine_requireEntry_all4_firstPoint_41segs : baseFPReq41.items.length = 41 ∧
+  (ValidDecomp tFP41_cb_req_t = true ∧
+      IsCanonical tFP41_cb_req_t = true ∧
+        firstPoint_open dFP41_cb_req_t trueJudge Dir.up 10 = false ∧
+          firstPoint_close dFP41_cb_req_t trueJudge Dir.up 10 = true ∧
+            firstPoint_price dFP41_cb_req_t trueJudge Dir.up 10 = true) ∧
+    (ValidDecomp tFP41_cb_req_f = true ∧
+        IsCanonical tFP41_cb_req_f = true ∧
+          firstPoint_open dFP41_cb_req_f trueJudge Dir.up 10 = false ∧
+            firstPoint_close dFP41_cb_req_f trueJudge Dir.up 10 = true ∧
+              firstPoint_price dFP41_cb_req_f trueJudge Dir.up 10 = true) ∧
+      (ValidDecomp tFP41_sd_req_t = true ∧
+          IsCanonical tFP41_sd_req_t = true ∧
+            firstPoint_open dFP41_sd_req_t trueJudge Dir.up 10 = false ∧
+              firstPoint_close dFP41_sd_req_t trueJudge Dir.up 10 = true ∧
+                firstPoint_price dFP41_sd_req_t trueJudge Dir.up 10 = true) ∧
+        ValidDecomp tFP41_sd_req_f = true ∧
+          IsCanonical tFP41_sd_req_f = true ∧
+            firstPoint_open dFP41_sd_req_f trueJudge Dir.up 10 = false ∧
+              firstPoint_close dFP41_sd_req_f trueJudge Dir.up 10 = true ∧
+                firstPoint_price dFP41_sd_req_f trueJudge Dir.up 10 = true
+cleanSplitRule : BlockRule

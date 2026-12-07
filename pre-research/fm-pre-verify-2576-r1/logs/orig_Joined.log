@@ -1,0 +1,5 @@
+'Audit2555.Joined.history' depends on axioms: [propext, Quot.sound]
+[true, false, true, false, true, false, false, true, true]
+'Audit2555.Joined.witness_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+[true, false, true, false, true, false, false, true, true]
+'Audit2555.Joined.witness_f' depends on axioms: [propext, Classical.choice, Quot.sound]

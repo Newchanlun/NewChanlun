@@ -1,0 +1,15 @@
+Total modules to compile: 47 (new: 3)
+OK   DEP  Chan.Audit.Separation.CenterChoice                 1.07s  MaxRSS=  733.5 MiB
+OK   DEP  ChanTest.Fm10bChoiceSignal                         0.89s  MaxRSS=  736.1 MiB
+OK   DEP  ChanTest.Fm10bChoiceCases                          0.88s  MaxRSS=  725.8 MiB
+OK   NEW  ChanTest.Fm10bParity                               0.99s  MaxRSS=  750.7 MiB
+OK   NEW  ChanTest.Closeout2320Witnesses                     5.45s  MaxRSS= 1612.2 MiB
+OK   DEP  ChanDyn.Well                                       0.76s  MaxRSS=  732.6 MiB
+OK   DEP  ChanDyn.Thrust                                     0.78s  MaxRSS=  749.6 MiB
+OK   DEP  Chan.Proxy.Ema                                     0.92s  MaxRSS=  785.0 MiB
+OK   DEP  Chan.Proxy.Macd                                    0.81s  MaxRSS=  763.8 MiB
+OK   DEP  Chan.Proxy.MaArea                                  0.76s  MaxRSS=  752.4 MiB
+OK   DEP  Chan.Defs.Dynamics.StructImpulse                   0.75s  MaxRSS=  727.0 MiB
+OK   DEP  ChanDyn.Agents                                     0.77s  MaxRSS=  768.6 MiB
+OK   DEP  ChanTest.Closeout2322Regressions                   4.68s  MaxRSS= 1023.4 MiB
+OK   NEW  ChanTest.Closeout2322Witnesses                     1.68s  MaxRSS=  894.1 MiB

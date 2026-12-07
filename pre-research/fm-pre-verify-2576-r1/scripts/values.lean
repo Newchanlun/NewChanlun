@@ -1,0 +1,335 @@
+import Chan.Proofs.DirectionReadersCoupling
+import Chan.Proofs.DirectionReadersDefs
+import Chan.Proofs.DirectionReadersReachability
+import Chan.Proofs.DirectionReadersStructure
+import ChanTest.Fm2555MatrixAndExtraWitnesses
+import ChanTest.Fm2555BridgeFramesWitnesses
+import ChanTest.Fm2555StructureWitnesses
+import ChanTest.Fm2555TrendReachabilityWitnesses
+import ChanTest.Fm2555JoinedFrameWitnesses
+import ChanTest.Fm2555CouplingWitnesses
+import ChanTest.Fm2555CasesWitnesses
+import ChanTest.Fm2555OscReachabilityWitnesses
+import Research2555.Defs
+import Research2555.Cases
+import Research2555.Structure
+import Research2555.Reachability
+import Research2555.Consistency
+import Agreement
+import Bounds
+import BridgeFrames
+import Delegate
+import Domain
+import Extra
+import Joined
+import JoinedFrame
+import Mirror9
+import More
+import Next
+import Probe
+import Seeded
+import build.BaselineReachability
+import build.BaselineReachableTrend
+import ChanTest.Closeout2320Witnesses
+import Lean
+open Lean Meta Elab Command
+set_option maxRecDepth 32768
+set_option maxHeartbeats 4000000
+def relocate (e : Expr) := e.replace fun
+  | .const n ls => if n == ``Research2555.Structure.ReaderMirrorEquiv then some (.const ``Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv ls)
+    else if n == ``Research2555.Structure.IsDualDecomp then some (.const ``Chan.Proofs.DirectionReadersStructure.IsDualDecomp ls)
+    else none
+  | _ => none
+elab "#pair " a:ident b:ident : command => liftTermElabM do
+  let ai ← getConstInfo a.getId
+  let bi ← getConstInfo b.getId
+  unless ai.levelParams.length == bi.levelParams.length do throwError "宇宙参数数目不同"
+  let ls := ai.levelParams.map Level.param
+  let x := mkConst a.getId ls
+  let y := mkConst b.getId ls
+  let tx ← inferType x
+  let ty ← inferType y
+  let ok ← withTransparency .all <| isDefEq (relocate tx) ty
+  unless ok do throwError "不同：{a}，{b}"
+  if true then
+    unless ← withTransparency .all (isDefEq x y) do throwError "帧值不同：{a}，{b}"
+  logInfo m!"相同：{a}，{b}"
+#pair Research2555.Structure.flatSeg ChanTest.Fm2555StructureWitnesses.flatSeg
+#pair Research2555.Structure.d0FlatSteps ChanTest.Fm2555StructureWitnesses.d0FlatSteps
+#pair Research2555.Structure.d0FlatZ ChanTest.Fm2555StructureWitnesses.d0FlatZ
+#pair Research2555.Structure.d0FlatLed ChanTest.Fm2555StructureWitnesses.d0FlatLed
+#pair Research2555.Structure.d0FlatDecomp ChanTest.Fm2555StructureWitnesses.d0FlatDecomp
+#pair Research2555.Structure.odd3FlatBase ChanTest.Fm2555StructureWitnesses.odd3FlatBase
+#pair Research2555.Structure.odd3FlatZig ChanTest.Fm2555StructureWitnesses.odd3FlatZig
+#pair Research2555.Structure.odd3FlatRow ChanTest.Fm2555StructureWitnesses.odd3FlatRow
+#pair Research2555.Structure.odd3FlatTower ChanTest.Fm2555StructureWitnesses.odd3FlatTower
+#pair Research2555.Structure.odd5OppBase ChanTest.Fm2555StructureWitnesses.odd5OppBase
+#pair Research2555.Structure.odd5OppZig ChanTest.Fm2555StructureWitnesses.odd5OppZig
+#pair Research2555.Structure.odd5OppRow ChanTest.Fm2555StructureWitnesses.odd5OppRow
+#pair Research2555.Structure.ruleCNDef0 ChanTest.Fm2555StructureWitnesses.ruleCNDef0
+#pair Research2555.Structure.odd5OppTower ChanTest.Fm2555StructureWitnesses.odd5OppTower
+#pair Research2555.Structure.odd5OppStage ChanTest.Fm2555StructureWitnesses.odd5OppStage
+#pair Research2555.Structure.ruleSeedReq ChanTest.Fm2555StructureWitnesses.ruleSeedReq
+#pair Research2555.Structure.even4All3Base ChanTest.Fm2555StructureWitnesses.even4All3Base
+#pair Research2555.Structure.even4All3Zig ChanTest.Fm2555StructureWitnesses.even4All3Zig
+#pair Research2555.Structure.even4All3Row ChanTest.Fm2555StructureWitnesses.even4All3Row
+#pair Research2555.Structure.even4All3Tower ChanTest.Fm2555StructureWitnesses.even4All3Tower
+#pair Research2555.Structure.even4OpenPriceBase ChanTest.Fm2555StructureWitnesses.even4OpenPriceBase
+#pair Research2555.Structure.even4OpenPriceZig ChanTest.Fm2555StructureWitnesses.even4OpenPriceZig
+#pair Research2555.Structure.even4OpenPriceRow ChanTest.Fm2555StructureWitnesses.even4OpenPriceRow
+#pair Research2555.Structure.even4OpenPriceTower ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower
+#pair Research2555.Cases.mkSeg ChanTest.Fm2555StructureWitnesses.mkSegInt
+#pair Research2555.Cases.segsOfPath ChanTest.Fm2555StructureWitnesses.segsOfPathInt
+#pair Research2555.Cases.ruleSL0 ChanTest.Fm2555CasesWitnesses.ruleSL0Cases
+#pair Research2555.Cases.path054_d0 ChanTest.Fm2555CasesWitnesses.path054_d0
+#pair Research2555.Cases.base054_d0 ChanTest.Fm2555CasesWitnesses.base054_d0
+#pair Research2555.Cases.zig054_d0 ChanTest.Fm2555CasesWitnesses.zig054_d0
+#pair Research2555.Cases.z054_d0 ChanTest.Fm2555CasesWitnesses.z054_d0
+#pair Research2555.Cases.led054_d0 ChanTest.Fm2555CasesWitnesses.led054_d0
+#pair Research2555.Cases.decomp054_d0 ChanTest.Fm2555CasesWitnesses.decomp054_d0
+#pair Research2555.Cases.path054_d1 ChanTest.Fm2555CasesWitnesses.path054_d1
+#pair Research2555.Cases.base054_d1 ChanTest.Fm2555CasesWitnesses.base054_d1
+#pair Research2555.Cases.zig054_d1 ChanTest.Fm2555CasesWitnesses.zig054_d1
+#pair Research2555.Cases.row054_d1 ChanTest.Fm2555CasesWitnesses.row054_d1
+#pair Research2555.Cases.tower054_d1 ChanTest.Fm2555CasesWitnesses.tower054_d1
+#pair Research2555.Cases.xs054_d1 ChanTest.Fm2555CasesWitnesses.xs054_d1
+#pair Research2555.Cases.z054_d1 ChanTest.Fm2555CasesWitnesses.z054_d1
+#pair Research2555.Cases.led054_d1 ChanTest.Fm2555CasesWitnesses.led054_d1
+#pair Research2555.Cases.cert054_d1 ChanTest.Fm2555CasesWitnesses.cert054_d1
+#pair Research2555.Cases.decomp054_d1 ChanTest.Fm2555CasesWitnesses.decomp054_d1
+#pair Research2555.Cases.path033_d1 ChanTest.Fm2555CasesWitnesses.path033_d1
+#pair Research2555.Cases.base033_d1 ChanTest.Fm2555CasesWitnesses.base033_d1
+#pair Research2555.Cases.zig033_d1 ChanTest.Fm2555CasesWitnesses.zig033_d1
+#pair Research2555.Cases.ruleCNDef ChanTest.Fm2555CasesWitnesses.ruleCNDefCases
+#pair Research2555.Cases.row033_d1 ChanTest.Fm2555CasesWitnesses.row033_d1
+#pair Research2555.Cases.row033_d2 ChanTest.Fm2555CasesWitnesses.row033_d2
+#pair Research2555.Cases.tower033_cn ChanTest.Fm2555CasesWitnesses.tower033_cn
+#pair Research2555.Cases.xs033_cn ChanTest.Fm2555CasesWitnesses.xs033_cn
+#pair Research2555.Cases.zA033_cn ChanTest.Fm2555CasesWitnesses.zA033_cn
+#pair Research2555.Cases.zB033_cn ChanTest.Fm2555CasesWitnesses.zB033_cn
+#pair Research2555.Cases.fin033_cn ChanTest.Fm2555CasesWitnesses.fin033_cn
+#pair Research2555.Cases.led033_cn ChanTest.Fm2555CasesWitnesses.led033_cn
+#pair Research2555.Cases.cert033_cn ChanTest.Fm2555CasesWitnesses.cert033_cn
+#pair Research2555.Cases.decomp033_cn ChanTest.Fm2555CasesWitnesses.decomp033_cn
+#pair Research2555.Reachability.ruleSL0 ChanTest.Fm2555OscReachabilityWitnesses.ruleSL0
+#pair Research2555.Reachability.pathSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.pathSL0Flat
+#pair Research2555.Reachability.baseSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.baseSL0Flat
+#pair Research2555.Reachability.zigSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.zigSL0Flat
+#pair Research2555.Reachability.rowSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.rowSL0Flat
+#pair Research2555.Reachability.towerSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.towerSL0Flat
+#pair Research2555.Reachability.decompSL0Flat ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat
+#pair Research2555.Reachability.ruleNoCap0 ChanTest.Fm2555OscReachabilityWitnesses.ruleNoCap0
+#pair Research2555.Reachability.pathNoCap ChanTest.Fm2555OscReachabilityWitnesses.pathNoCap
+#pair Research2555.Reachability.baseNoCap ChanTest.Fm2555OscReachabilityWitnesses.baseNoCap
+#pair Research2555.Reachability.zigNoCap ChanTest.Fm2555OscReachabilityWitnesses.zigNoCap
+#pair Research2555.Reachability.rowNoCap ChanTest.Fm2555OscReachabilityWitnesses.rowNoCap
+#pair Research2555.Reachability.towerNoCap ChanTest.Fm2555OscReachabilityWitnesses.towerNoCap
+#pair Research2555.Reachability.decompNoCap ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap
+#pair Research2555.Reachability.pathCB ChanTest.Fm2555OscReachabilityWitnesses.pathCB
+#pair Research2555.Reachability.baseCB ChanTest.Fm2555OscReachabilityWitnesses.baseCB
+#pair Research2555.Reachability.zigCB ChanTest.Fm2555OscReachabilityWitnesses.zigCB
+#pair Research2555.Reachability.rowCB ChanTest.Fm2555OscReachabilityWitnesses.rowCB
+#pair Research2555.Reachability.rCN_cb_may_t ChanTest.Fm2555OscReachabilityWitnesses.rCN_cb_may_t
+#pair Research2555.Reachability.rCN_cb_may_f ChanTest.Fm2555OscReachabilityWitnesses.rCN_cb_may_f
+#pair Research2555.Reachability.rClean0 ChanTest.Fm2555OscReachabilityWitnesses.rClean0
+#pair Research2555.Reachability.tCN_cb_may_t ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_t
+#pair Research2555.Reachability.tCN_cb_may_f ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_f
+#pair Research2555.Reachability.tClean_osc ChanTest.Fm2555OscReachabilityWitnesses.tClean_osc
+#pair Research2555.Reachability.dCN_cb_may_t ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_t
+#pair Research2555.Reachability.dCN_cb_may_f ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_f
+#pair Research2555.Reachability.dClean_osc ChanTest.Fm2555OscReachabilityWitnesses.dClean_osc
+#pair Research2555.Reachability.pathReq ChanTest.Fm2555OscReachabilityWitnesses.pathReq
+#pair Research2555.Reachability.baseReq ChanTest.Fm2555OscReachabilityWitnesses.baseReq
+#pair Research2555.Reachability.zigReq ChanTest.Fm2555OscReachabilityWitnesses.zigReq
+#pair Research2555.Reachability.rowReq ChanTest.Fm2555OscReachabilityWitnesses.rowReq
+#pair Research2555.Reachability.rCN_cb_req_t ChanTest.Fm2555OscReachabilityWitnesses.rCN_cb_req_t
+#pair Research2555.Reachability.rCN_cb_req_f ChanTest.Fm2555OscReachabilityWitnesses.rCN_cb_req_f
+#pair Research2555.Reachability.rCN_sd_req_t ChanTest.Fm2555OscReachabilityWitnesses.rCN_sd_req_t
+#pair Research2555.Reachability.rCN_sd_req_f ChanTest.Fm2555OscReachabilityWitnesses.rCN_sd_req_f
+#pair Research2555.Reachability.tCN_cb_req_t ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_t
+#pair Research2555.Reachability.tCN_cb_req_f ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_f
+#pair Research2555.Reachability.tCN_sd_req_t ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_t
+#pair Research2555.Reachability.tCN_sd_req_f ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_f
+#pair Research2555.Reachability.dCN_cb_req_t ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_t
+#pair Research2555.Reachability.dCN_cb_req_f ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_f
+#pair Research2555.Reachability.dCN_sd_req_t ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_t
+#pair Research2555.Reachability.dCN_sd_req_f ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_f
+#pair Research2555.Reachability.pathSdMayT ChanTest.Fm2555OscReachabilityWitnesses.pathSdMayT
+#pair Research2555.Reachability.baseSdMayT ChanTest.Fm2555OscReachabilityWitnesses.baseSdMayT
+#pair Research2555.Reachability.zigSdMayT ChanTest.Fm2555OscReachabilityWitnesses.zigSdMayT
+#pair Research2555.Reachability.rowSdMayT ChanTest.Fm2555OscReachabilityWitnesses.rowSdMayT
+#pair Research2555.Reachability.rowSdMayT_1 ChanTest.Fm2555OscReachabilityWitnesses.rowSdMayT_1
+#pair Research2555.Reachability.rSLSearch0 ChanTest.Fm2555OscReachabilityWitnesses.rSLSearch0
+#pair Research2555.Reachability.tSLSearch0 ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch0
+#pair Research2555.Reachability.dSLSearch0 ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0
+#pair Research2555.Reachability.rCN_sd_may_t ChanTest.Fm2555OscReachabilityWitnesses.rCN_sd_may_t
+#pair Research2555.Reachability.tCN_sd_may_t ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t
+#pair Research2555.Reachability.dCN_sd_may_t ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t
+#pair Research2555.Reachability.pathSdMayF ChanTest.Fm2555OscReachabilityWitnesses.pathSdMayF
+#pair Research2555.Reachability.baseSdMayF ChanTest.Fm2555OscReachabilityWitnesses.baseSdMayF
+#pair Research2555.Reachability.zigSdMayF ChanTest.Fm2555OscReachabilityWitnesses.zigSdMayF
+#pair Research2555.Reachability.rowSdMayF ChanTest.Fm2555OscReachabilityWitnesses.rowSdMayF
+#pair Research2555.Reachability.rowSdMayF_1 ChanTest.Fm2555OscReachabilityWitnesses.rowSdMayF_1
+#pair Research2555.Reachability.rCN_sd_may_f ChanTest.Fm2555OscReachabilityWitnesses.rCN_sd_may_f
+#pair Research2555.Reachability.tCN_sd_may_f ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_f
+#pair Research2555.Reachability.dCN_sd_may_f ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_f
+#pair Research2555.Reachability.pathFP33 ChanTest.Fm2555TrendReachabilityWitnesses.pathFP33
+#pair Research2555.Reachability.baseFP33 ChanTest.Fm2555TrendReachabilityWitnesses.baseFP33
+#pair Research2555.Reachability.zigFP33 ChanTest.Fm2555TrendReachabilityWitnesses.zigFP33
+#pair Research2555.Reachability.rowFP33_0 ChanTest.Fm2555TrendReachabilityWitnesses.rowFP33_0
+#pair Research2555.Reachability.rowFP33_1 ChanTest.Fm2555TrendReachabilityWitnesses.rowFP33_1
+#pair Research2555.Reachability.tFP33_def ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_def
+#pair Research2555.Reachability.tFP33_nolead ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_nolead
+#pair Research2555.Reachability.tFP33_clean ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_clean
+#pair Research2555.Reachability.dFP33_def ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def
+#pair Research2555.Reachability.dFP33_nolead ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_nolead
+#pair Research2555.Reachability.dFP33_clean ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_clean
+#pair Research2555.Reachability.pathFPReq41 ChanTest.Fm2555TrendReachabilityWitnesses.pathFPReq41
+#pair Research2555.Reachability.baseFPReq41 ChanTest.Fm2555TrendReachabilityWitnesses.baseFPReq41
+#pair Research2555.Reachability.zigFPReq41 ChanTest.Fm2555TrendReachabilityWitnesses.zigFPReq41
+#pair Research2555.Reachability.rowFPReq41_0 ChanTest.Fm2555TrendReachabilityWitnesses.rowFPReq41_0
+#pair Research2555.Reachability.rowFPReq41_1 ChanTest.Fm2555TrendReachabilityWitnesses.rowFPReq41_1
+#pair Research2555.Reachability.tFP41_cb_req_t ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_t
+#pair Research2555.Reachability.tFP41_cb_req_f ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_f
+#pair Research2555.Reachability.tFP41_sd_req_t ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_t
+#pair Research2555.Reachability.tFP41_sd_req_f ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_f
+#pair Research2555.Reachability.dFP41_cb_req_t ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_t
+#pair Research2555.Reachability.dFP41_cb_req_f ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_f
+#pair Research2555.Reachability.dFP41_sd_req_t ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_t
+#pair Research2555.Reachability.dFP41_sd_req_f ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_f
+#pair Research2555.Consistency.pathOscBlock ChanTest.Fm2555CouplingWitnesses.pathOscBlock
+#pair Research2555.Consistency.baseOscBlock ChanTest.Fm2555CouplingWitnesses.baseOscBlock
+#pair Research2555.Consistency.zigOscBlock ChanTest.Fm2555CouplingWitnesses.zigOscBlock
+#pair Research2555.Consistency.rowOscBlock ChanTest.Fm2555CouplingWitnesses.rowOscBlock
+#pair Research2555.Consistency.tOscBlock ChanTest.Fm2555CouplingWitnesses.tOscBlock
+#pair Research2555.Consistency.dOscBlock ChanTest.Fm2555CouplingWitnesses.dOscBlock
+#pair Research2555.Consistency.pathOscConfirm ChanTest.Fm2555CouplingWitnesses.pathOscConfirm
+#pair Research2555.Consistency.baseOscConfirm ChanTest.Fm2555CouplingWitnesses.baseOscConfirm
+#pair Research2555.Consistency.zigOscConfirm ChanTest.Fm2555CouplingWitnesses.zigOscConfirm
+#pair Research2555.Consistency.rowOscConfirm ChanTest.Fm2555CouplingWitnesses.rowOscConfirm
+#pair Research2555.Consistency.tOscConfirm ChanTest.Fm2555CouplingWitnesses.tOscConfirm
+#pair Research2555.Consistency.dOscConfirm ChanTest.Fm2555CouplingWitnesses.dOscConfirm
+#pair Research2555.Consistency.pathConnOpenOnly ChanTest.Fm2555CouplingWitnesses.pathConnOpenOnly
+#pair Research2555.Consistency.baseConnOpenOnly ChanTest.Fm2555CouplingWitnesses.baseConnOpenOnly
+#pair Research2555.Consistency.zigConnOpenOnly ChanTest.Fm2555CouplingWitnesses.zigConnOpenOnly
+#pair Research2555.Consistency.rowConnOpenOnly_0 ChanTest.Fm2555CouplingWitnesses.rowConnOpenOnly_0
+#pair Research2555.Consistency.rowConnOpenOnly_1 ChanTest.Fm2555CouplingWitnesses.rowConnOpenOnly_1
+#pair Research2555.Consistency.tConnOpenOnly ChanTest.Fm2555CouplingWitnesses.tConnOpenOnly
+#pair Research2555.Consistency.dConnOpenOnly ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+#pair Research2555.Consistency.pathLeavePolQ ChanTest.Fm2555CouplingWitnesses.pathLeavePolQ
+#pair Research2555.Consistency.baseLeavePolQ ChanTest.Fm2555CouplingWitnesses.baseLeavePolQ
+#pair Research2555.Consistency.rowLeavePol_0 ChanTest.Fm2555CouplingWitnesses.rowLeavePol_0
+#pair Research2555.Consistency.rowLeavePol_1 ChanTest.Fm2555CouplingWitnesses.rowLeavePol_1
+#pair Research2555.Consistency.rCN_Q ChanTest.Fm2555CouplingWitnesses.rCN_Q
+#pair Research2555.Consistency.tLeavePolQ ChanTest.Fm2555CouplingWitnesses.tLeavePolQ
+#pair Research2555.Consistency.dLeavePolQ ChanTest.Fm2555CouplingWitnesses.dLeavePolQ
+#pair Research2555.Consistency.hPol ChanTest.Fm2555CouplingWitnesses.hPol
+#pair Research2555.DirReader Chan.Proofs.DirectionReadersDefs.DirReader
+#pair Research2555.readOpen Chan.Proofs.DirectionReadersDefs.readOpen
+#pair Research2555.readClose Chan.Proofs.DirectionReadersDefs.readClose
+#pair Research2555.readPrice Chan.Proofs.DirectionReadersDefs.readPrice
+#pair Research2555.readOpenClose Chan.Proofs.DirectionReadersDefs.readOpenClose
+#pair Research2555.readOpenPrice Chan.Proofs.DirectionReadersDefs.readOpenPrice
+#pair Research2555.readClosePrice Chan.Proofs.DirectionReadersDefs.readClosePrice
+#pair Research2555.readAllThree Chan.Proofs.DirectionReadersDefs.readAllThree
+#pair Research2555.readPriceBiasUp ChanTest.Fm2555StructureWitnesses.readPriceBiasUp
+#pair Research2555.firstPointWith Chan.Proofs.DirectionReadersDefs.firstPointWith
+#pair Research2555.firstPointConn ChanTest.Fm2555StructureWitnesses.firstPointConn
+#pair Research2555.firstPointNoConnDir Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir
+#pair Research2555.firstPoint_open ChanTest.Fm2555StructureWitnesses.firstPoint_open
+#pair Research2555.firstPoint_close ChanTest.Fm2555StructureWitnesses.firstPoint_close
+#pair Research2555.firstPoint_price ChanTest.Fm2555StructureWitnesses.firstPoint_price
+#pair Research2555.firstPoint_openClose ChanTest.Fm2555StructureWitnesses.firstPoint_openClose
+#pair Research2555.firstPoint_openPrice ChanTest.Fm2555StructureWitnesses.firstPoint_openPrice
+#pair Research2555.firstPoint_closePrice ChanTest.Fm2555StructureWitnesses.firstPoint_closePrice
+#pair Research2555.firstPoint_allThree ChanTest.Fm2555StructureWitnesses.firstPoint_allThree
+#pair Research2555.firstPoint_noConnDir Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir
+#pair Research2555.oscillationPointWith Chan.Proofs.DirectionReadersDefs.oscillationPointWith
+#pair Research2555.oscillationPoint_open Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+#pair Research2555.oscillationPoint_close Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+#pair Research2555.oscillationPoint_price ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+#pair Research2555.oscillationPoint_openClose ChanTest.Fm2555StructureWitnesses.oscillationPoint_openClose
+#pair Research2555.oscillationPoint_openPrice ChanTest.Fm2555StructureWitnesses.oscillationPoint_openPrice
+#pair Research2555.oscillationPoint_closePrice ChanTest.Fm2555StructureWitnesses.oscillationPoint_closePrice
+#pair Research2555.oscillationPoint_allThree ChanTest.Fm2555StructureWitnesses.oscillationPoint_allThree
+#pair Research2555.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith
+#pair Research2555.confirmedOscSellWith Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith
+#pair Research2555.LivenessHypWith Chan.Proofs.DirectionReadersDefs.LivenessHypWith
+#pair Research2555.LivenessHyp_open ChanTest.Fm2555StructureWitnesses.LivenessHyp_open
+#pair Research2555.LivenessHyp_close ChanTest.Fm2555StructureWitnesses.LivenessHyp_close
+#pair Research2555.LivenessHyp_price ChanTest.Fm2555StructureWitnesses.LivenessHyp_price
+#pair Research2555.LivenessHyp_allThree ChanTest.Fm2555StructureWitnesses.LivenessHyp_allThree
+#pair Audit2555.BridgeFrames.recipe ChanTest.Fm2555BridgeFramesWitnesses.recipe
+#pair Audit2555.BridgeFrames.P33.prices ChanTest.Fm2555BridgeFramesWitnesses.P33.prices
+#pair Audit2555.BridgeFrames.P33.seg ChanTest.Fm2555BridgeFramesWitnesses.P33.seg
+#pair Audit2555.BridgeFrames.P33.base ChanTest.Fm2555BridgeFramesWitnesses.P33.base
+#pair Audit2555.BridgeFrames.P33.zig ChanTest.Fm2555BridgeFramesWitnesses.P33.zig
+#pair Audit2555.BridgeFrames.P33.row0 ChanTest.Fm2555BridgeFramesWitnesses.P33.row0
+#pair Audit2555.BridgeFrames.P33.row1 ChanTest.Fm2555BridgeFramesWitnesses.P33.row1
+#pair Audit2555.BridgeFrames.P33.judge ChanTest.Fm2555BridgeFramesWitnesses.P33.judge
+#pair Audit2555.BridgeFrames.P33.towert ChanTest.Fm2555BridgeFramesWitnesses.P33.towert
+#pair Audit2555.BridgeFrames.P33.dec_t ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+#pair Audit2555.BridgeFrames.P49.prices ChanTest.Fm2555BridgeFramesWitnesses.P49.prices
+#pair Audit2555.BridgeFrames.P49.seg ChanTest.Fm2555BridgeFramesWitnesses.P49.seg
+#pair Audit2555.BridgeFrames.P49.base ChanTest.Fm2555BridgeFramesWitnesses.P49.base
+#pair Audit2555.BridgeFrames.P49.zig ChanTest.Fm2555BridgeFramesWitnesses.P49.zig
+#pair Audit2555.BridgeFrames.P49.row0 ChanTest.Fm2555BridgeFramesWitnesses.P49.row0
+#pair Audit2555.BridgeFrames.P49.row1 ChanTest.Fm2555BridgeFramesWitnesses.P49.row1
+#pair Audit2555.BridgeFrames.P49.judge ChanTest.Fm2555BridgeFramesWitnesses.P49.judge
+#pair Audit2555.BridgeFrames.P49.towert ChanTest.Fm2555BridgeFramesWitnesses.P49.towert
+#pair Audit2555.BridgeFrames.P49.dec_t ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+#pair Audit2555.net Chan.Proofs.DirectionReadersDefs.net
+#pair Audit2555.c9 Chan.Proofs.DirectionReadersDefs.c9
+#pair Audit2555.acell ChanTest.Fm2555MatrixAndExtraWitnesses.acell
+#pair Audit2555.agrid ChanTest.Fm2555MatrixAndExtraWitnesses.agrid
+#pair Audit2555.ci ChanTest.Fm2555MatrixAndExtraWitnesses.connNine
+#pair Audit2555.Seeded.vals ChanTest.Fm2555TrendReachabilityWitnesses.seeded37Vals
+#pair Audit2555.Seeded.baseSeg ChanTest.Fm2555TrendReachabilityWitnesses.seeded37BaseSeg
+#pair Audit2555.Seeded.base ChanTest.Fm2555TrendReachabilityWitnesses.seeded37Base
+#pair Audit2555.Seeded.row0 ChanTest.Fm2555TrendReachabilityWitnesses.seeded37Row0
+#pair Audit2555.Seeded.row1 ChanTest.Fm2555TrendReachabilityWitnesses.seeded37Row1
+#pair Audit2555.Seeded.towert ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerT
+#pair Audit2555.Seeded.dec_t ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT
+#pair Audit2555.Seeded.towerf ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerF
+#pair Audit2555.Seeded.dec_f ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF
+#pair Audit2555.Joined.prices ChanTest.Fm2555TrendReachabilityWitnesses.joined79Prices
+#pair Audit2555.Joined.seg ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg
+#pair Audit2555.Joined.base ChanTest.Fm2555TrendReachabilityWitnesses.joined79Base
+#pair Audit2555.Joined.zig ChanTest.Fm2555TrendReachabilityWitnesses.joined79Zig
+#pair Audit2555.Joined.row0 ChanTest.Fm2555TrendReachabilityWitnesses.joined79Row0
+#pair Audit2555.Joined.row1 ChanTest.Fm2555TrendReachabilityWitnesses.joined79Row1
+#pair Audit2555.Joined.towert ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerT
+#pair Audit2555.Joined.dec_t ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecT
+#pair Audit2555.Joined.towerf ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerF
+#pair Audit2555.Joined.dec_f ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecF
+#pair Audit2555.More.small ChanTest.Fm2555StructureWitnesses.smallDecomp
+#pair Audit2555.JoinedFrame.prices ChanTest.Fm2555JoinedFrameWitnesses.prices
+#pair Audit2555.JoinedFrame.seg ChanTest.Fm2555JoinedFrameWitnesses.seg
+#pair Audit2555.JoinedFrame.base ChanTest.Fm2555JoinedFrameWitnesses.base
+#pair Audit2555.JoinedFrame.zig ChanTest.Fm2555JoinedFrameWitnesses.zig
+#pair Audit2555.JoinedFrame.row0 ChanTest.Fm2555JoinedFrameWitnesses.row0
+#pair Audit2555.JoinedFrame.row1 ChanTest.Fm2555JoinedFrameWitnesses.row1
+#pair Audit2555.JoinedFrame.recipe ChanTest.Fm2555JoinedFrameWitnesses.recipe
+#pair Audit2555.JoinedFrame.judge ChanTest.Fm2555JoinedFrameWitnesses.judge
+#pair Audit2555.JoinedFrame.towert ChanTest.Fm2555JoinedFrameWitnesses.towert
+#pair Audit2555.JoinedFrame.dec_t ChanTest.Fm2555JoinedFrameWitnesses.dec_t
+#pair Audit2555.JoinedFrame.towerf ChanTest.Fm2555JoinedFrameWitnesses.towerf
+#pair Audit2555.JoinedFrame.dec_f ChanTest.Fm2555JoinedFrameWitnesses.dec_f
+#pair Audit2555.Agreement.vector Chan.Proofs.DirectionReadersStructure.readerVector
+#pair Audit2555.Agreement.row Chan.Proofs.DirectionReadersStructure.agreementRow
+#pair Audit2555.Next.path ChanTest.Fm2555CouplingWitnesses.pathOscNext23
+#pair Audit2555.Next.base ChanTest.Fm2555CouplingWitnesses.baseOscNext23
+#pair Audit2555.Next.zig ChanTest.Fm2555CouplingWitnesses.zigOscNext23
+#pair Audit2555.Next.row ChanTest.Fm2555CouplingWitnesses.rowOscNext23
+#pair Audit2555.Next.tower ChanTest.Fm2555CouplingWitnesses.tOscNext23
+#pair Audit2555.Next.d ChanTest.Fm2555CouplingWitnesses.dOscNext23
+#pair Audit2555.Extra.rs ChanTest.Fm2555MatrixAndExtraWitnesses.sevenReaders
+#pair Audit2555.Extra.rOsc ChanTest.Fm2555MatrixAndExtraWitnesses.rOsc
+#pair Audit2555.Extra.rConn ChanTest.Fm2555MatrixAndExtraWitnesses.rConn
+#pair Audit2555.Extra.line ChanTest.Fm2555MatrixAndExtraWitnesses.comboLine
+#pair Audit2555.Extra.six ChanTest.Fm2555MatrixAndExtraWitnesses.comboSix
+#pair Audit2555.Bounds.RowMin Chan.Proofs.DirectionReadersStructure.RowMin
+#pair Audit2555.Delegate.r ChanTest.Fm2555OscReachabilityWitnesses.rSLSearch1Delegate
+#pair Audit2555.Delegate.row1 ChanTest.Fm2555OscReachabilityWitnesses.rowSLSearch1Delegate1
+#pair Audit2555.Delegate.tower ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch1Delegate
+#pair Audit2555.Delegate.d ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch1Delegate
