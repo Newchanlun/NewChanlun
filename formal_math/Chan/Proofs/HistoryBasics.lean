@@ -230,4 +230,135 @@ theorem revision_unbounded (n : Nat) :
     simp [hk, hk1]
   rw [hfilt, List.length_range]
 
+/-! ## 延迟因果 -/
+
+/-- 若 `f` 满足延迟为 `k` 的 `DelayedCausal`，则 `f` 也满足延迟为 `k + 1` 的 `DelayedCausal`。 -/
+theorem delayedCausal_succ {f : History A → Nat → B} {k : Nat} (hk : DelayedCausal f k) :
+    DelayedCausal f (k + 1) := by
+  intro h i hi
+  have h1 : i + k < (h.take (i + (k + 1) + 1)).length := by
+    rw [List.length_take]
+    omega
+  have htake : (h.take (i + (k + 1) + 1)).take (i + k + 1) = h.take (i + k + 1) := by
+    rw [List.take_take]
+    congr 1
+    omega
+  have hleft := hk (h.take (i + (k + 1) + 1)) i h1
+  rw [htake] at hleft
+  exact hleft.symm.trans (hk h i (by omega))
+
+/-- 若 `f` 满足延迟为 `k` 的 `DelayedCausal` 且 `k ≤ k'`，则 `f` 也满足延迟为 `k'` 的 `DelayedCausal`。 -/
+theorem delayedCausal_of_le {f : History A → Nat → B} {k k' : Nat} (hk : DelayedCausal f k)
+    (hle : k ≤ k') : DelayedCausal f k' := by
+  induction hle with
+  | refl => exact hk
+  | step _ ih => exact delayedCausal_succ ih
+
+/-- `DelayedCausal f k` 等价于：对任意历史 `h` 与满足 `i + k < h.length` 的下标 `i`，函数 `fun x => f x i` 在 `h` 上已确认。 -/
+theorem delayedCausal_iff_confirmed (f : History A → Nat → B) (k : Nat) :
+    DelayedCausal f k ↔
+      ∀ (h : History A) (i : Nat), i + k < h.length → Confirmed (fun x => f x i) h := by
+  constructor
+  · intro hdk h i hi tail
+    have hlt : i + k < (h ++ tail).length := by
+      rw [List.length_append]
+      omega
+    have htake : (h ++ tail).take (i + k + 1) = h.take (i + k + 1) :=
+      List.take_append_of_le_length (by omega)
+    have h1 := hdk (h ++ tail) i hlt
+    rw [htake] at h1
+    exact h1.symm.trans (hdk h i hi)
+  · intro hc h i hi
+    have hlen : i + k < (h.take (i + k + 1)).length := by
+      rw [List.length_take]
+      omega
+    have h1 := hc (h.take (i + k + 1)) i hlen (h.drop (i + k + 1))
+    rw [List.take_append_drop] at h1
+    exact h1.symm
+
+/-- 若 `DelayedCausal f k` 成立，则对任意有限样本列表 `samples` 满足 `DelayedCausalOn samples f k`。 -/
+theorem delayedCausalOn_of_delayedCausal {f : History A → Nat → B} {k : Nat}
+    (hk : DelayedCausal f k) (samples : List (History A)) :
+    DelayedCausalOn samples f k := by
+  intro h _ i hi
+  rw [List.mem_range] at hi
+  exact hk h i (by omega)
+
+/-- 非因果分析函数的反例：读数取整条历史的长度，对任何延迟都不满足延迟因果。 -/
+theorem not_delayedCausal_length (k : Nat) :
+    ¬ DelayedCausal (fun (h : History Unit) (_ : Nat) => h.length) k := by
+  intro hk
+  have h1 := hk (List.replicate (k + 2) ()) 0 (by simp)
+  simp at h1
+
+/-! ## 极限稳定 -/
+
+/-- 若 `f` 沿 `stream` 同时极限稳定于 `v` 与 `w`，则 `v = w`。 -/
+theorem limitStableTo_unique {f : History A → B} {stream : Nat → A} {v w : B}
+    (hv : LimitStableTo f stream v) (hw : LimitStableTo f stream w) : v = w := by
+  rcases hv with ⟨n₁, hn₁⟩
+  rcases hw with ⟨n₂, hn₂⟩
+  exact (hn₁ (max n₁ n₂) (Nat.le_max_left n₁ n₂)).symm.trans
+    (hn₂ (max n₁ n₂) (Nat.le_max_right n₁ n₂))
+
+/-- 若 `f` 在 `stream` 的前 `n` 项构成的前缀上已确认，则 `f` 沿 `stream` 极限稳定于该前缀上的值。 -/
+theorem limitStableTo_of_confirmed_prefix {f : History A → B} {stream : Nat → A} {n : Nat}
+    (hc : Confirmed f (List.ofFn (fun i : Fin n => stream i.val))) :
+    LimitStableTo f stream (f (List.ofFn (fun i : Fin n => stream i.val))) := by
+  refine ⟨n, fun m hnm => ?_⟩
+  have hsplit : List.ofFn (fun i : Fin m => stream i.val) =
+      List.ofFn (fun i : Fin n => stream i.val) ++
+        List.ofFn (fun i : Fin (m - n) => stream (n + i.val)) := by
+    apply List.ext_getElem
+    · simp; omega
+    · intro j hj1 hj2
+      rw [List.getElem_ofFn, List.getElem_append]
+      split
+      · rw [List.getElem_ofFn]
+      · rename_i hge
+        have hlen : (List.ofFn (fun i : Fin n => stream i.val)).length = n := List.length_ofFn
+        rw [List.getElem_ofFn]
+        dsimp only
+        rw [hlen] at hge ⊢
+        congr 1
+        omega
+  rw [hsplit]
+  exact hc _
+
+/-- `LimitStableTo f stream v` 等价于存在 `n` 使第 `n` 个前缀取值为 `v` 且对任意 `m` 满足 `StableBetween f stream n m`。 -/
+theorem limitStableTo_iff_stableBetween (f : History A → B) (stream : Nat → A) (v : B) :
+    LimitStableTo f stream v ↔
+      ∃ n, f (List.ofFn (fun i : Fin n => stream i.val)) = v ∧
+        ∀ m, StableBetween f stream n m := by
+  constructor
+  · rintro ⟨n, hn⟩
+    refine ⟨n, hn n (Nat.le_refl n), fun m i _ hni => ?_⟩
+    rw [hn i hni, hn n (Nat.le_refl n)]
+  · rintro ⟨n, hnv, hstab⟩
+    refine ⟨n, fun m hnm => ?_⟩
+    rw [← hnv]
+    exact hstab (m + 1) m (List.mem_range.mpr (Nat.lt_succ_self m)) hnm
+
+/-- 在给定 `TailSpectrum` 实例下，`LimitStableTo f stream v` 等价于 `s.recurrent.values = [v]`。 -/
+theorem limitStableTo_iff_spectrum_singleton (f : History A → B) (stream : Nat → A) (v : B)
+    [s : TailSpectrum (fun n => f (List.ofFn (fun i : Fin n => stream i.val)))] :
+    LimitStableTo f stream v ↔ s.recurrent.values = [v] := by
+  constructor
+  · rintro ⟨n, hn⟩
+    have hmem : v ∈ s.recurrent.values := by
+      rw [s.recurrent.exactImage]
+      intro k
+      exact ⟨max n k, Nat.le_max_right n k, hn (max n k) (Nat.le_max_left n k)⟩
+    have hall : ∀ b ∈ s.recurrent.values, b = v := by
+      intro b hb
+      obtain ⟨m, hm, heq⟩ := (s.recurrent.exactImage b).mp hb n
+      exact heq.symm.trans (hn m hm)
+    exact eq_singleton_of_nodup_of_mem_of_forall s.recurrent.unique hmem hall
+  · intro hval
+    obtain ⟨n, hconf⟩ := s.confined
+    refine ⟨n, fun m hm => ?_⟩
+    have hmem := hconf m hm
+    rw [hval, List.mem_singleton] at hmem
+    exact hmem
+
 end Chan.Proofs.HistoryBasics
