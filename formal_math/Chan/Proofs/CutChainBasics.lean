@@ -5,9 +5,9 @@ public import Chan.Defs.Alt.CutChain
 /-!
 # 切点链的块分解、层状族、多级地址与块数界
 
-本模块定义由单行切点 `CutChain` 诱导的块列表 `blocksOf`、由嵌套切点族 `NestedCuts`
-诱导的跨行块列表 `allBlocks`，以及相邻行三倍覆盖条件 `ThreeFold`。
-在此基础上，形式化证明单行块性质、层状族性质、多级地址性质以及三倍覆盖下的块数界与深度界。
+本模块基于 `Chan.Defs.Alt.CutChain` 定义单行块列表 `blocksOf`、跨行块列表 `allBlocks`
+与相邻行三倍覆盖谓词 `ThreeFold`，并给出切点行块长度与端点界、跨行层状性、
+`MultiAddress` 索引刻画与单调性，以及三倍覆盖下的块数界与深度界证明。
 -/
 
 namespace Chan.Proofs.CutChainBasics
@@ -260,6 +260,127 @@ private theorem pairwise_flatMap_of {α β : Type*} {R : β → β → Prop} {l 
       rcases hb with ⟨y, hy, hby⟩
       exact hbetween.1 y hy a ha b hby
 
+private theorem length_eq_filter_add_filter_not {α : Type*} (l : List α) (p : α → Bool) :
+    l.length = (l.filter p).length + (l.filter (fun x => !p x)).length := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    cases hx : p x <;> simp [hx] <;> omega
+
+private theorem filter_filter_eq_of_imp {α : Type*} (l : List α) (p q : α → Bool)
+    (h : ∀ x ∈ l, q x = true → p x = true) :
+    (l.filter p).filter q = l.filter q := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    have ih' := ih (fun y hy => h y (List.mem_cons_of_mem x hy))
+    cases hpx : p x <;> cases hqx : q x
+    · simp [hpx, hqx, ih']
+    · exfalso
+      have htrue := h x (List.mem_cons_self ..) hqx
+      rw [hpx] at htrue
+      cases htrue
+    · simp [hpx, hqx, ih']
+    · simp [hpx, hqx, ih']
+
+private theorem threeFold_count_aux (U L : List (Nat × Nat))
+    (hL : ∀ c ∈ L, c.1 < c.2)
+    (hU : U.Pairwise (fun b1 b2 => b1.2 ≤ b2.1))
+    (h3 : ∀ b ∈ U, 3 ≤ (L.filter (fun c => decide (b.1 ≤ c.1 ∧ c.2 ≤ b.2))).length) :
+    3 * U.length ≤ L.length := by
+  induction U generalizing L with
+  | nil => simp
+  | cons b U' ih =>
+    rw [List.pairwise_cons] at hU
+    let p : Nat × Nat → Bool := fun c => decide (b.1 ≤ c.1 ∧ c.2 ≤ b.2)
+    have hsplit := length_eq_filter_add_filter_not L p
+    have hb3 : 3 ≤ (L.filter p).length := h3 b (List.mem_cons_self ..)
+    let L' := L.filter (fun c => !p c)
+    have hL' : ∀ c ∈ L', c.1 < c.2 := by
+      intro c hc
+      exact hL c (List.mem_of_mem_filter hc)
+    have h3' : ∀ b' ∈ U', 3 ≤ (L'.filter (fun c => decide (b'.1 ≤ c.1 ∧ c.2 ≤ b'.2))).length := by
+      intro b' hb'
+      have hdisj : b.2 ≤ b'.1 := hU.1 b' hb'
+      have heq : L'.filter (fun c => decide (b'.1 ≤ c.1 ∧ c.2 ≤ b'.2)) =
+          L.filter (fun c => decide (b'.1 ≤ c.1 ∧ c.2 ≤ b'.2)) := by
+        apply filter_filter_eq_of_imp
+        intro c hc hq
+        have hclt : c.1 < c.2 := hL c hc
+        have hcb' : b'.1 ≤ c.1 ∧ c.2 ≤ b'.2 := of_decide_eq_true hq
+        have hnot : ¬ (b.1 ≤ c.1 ∧ c.2 ≤ b.2) := by omega
+        simp only [p]
+        rw [decide_eq_false hnot]
+        rfl
+      rw [heq]
+      exact h3 b' (List.mem_cons_of_mem b hb')
+    have hih := ih L' hL' hU.2 h3'
+    have hL'len : L'.length = (L.filter (fun x => !p x)).length := rfl
+    simp only [List.length_cons]
+    omega
+
+private theorem threeFold_blocks_mul_le_aux {n : Nat} (cuts : NestedCuts n) (h3 : ThreeFold cuts)
+    {r : Nat} {lower upper : CutChain n} (hr : cuts.rows[r]? = some lower)
+    (hs : cuts.rows[r + 1]? = some upper) :
+    3 * (blocksOf upper).length ≤ (blocksOf lower).length := by
+  have hzip : (cuts.rows.zip cuts.rows.tail)[r]? = some (lower, upper) := by
+    rw [getElem?_zip_tail_eq_some]
+    exact ⟨hr, hs⟩
+  have hmem : (lower, upper) ∈ cuts.rows.zip cuts.rows.tail := List.mem_of_getElem? hzip
+  have hcover := h3 (lower, upper) hmem
+  have hL : ∀ c ∈ blocksOf lower, c.1 < c.2 := mem_zip_tail_of_isChain lower.increasing
+  have hU : (blocksOf upper).Pairwise (fun b1 b2 => b1.2 ≤ b2.1) := by
+    have hp : upper.marks.Pairwise (· < ·) := pairwise_lt_of_isChain upper.increasing
+    rw [List.pairwise_iff_getElem]
+    intro i j hi hj hij
+    have hi' : (upper.marks.zip upper.marks.tail)[i]? = some (blocksOf upper)[i] :=
+      List.getElem?_eq_getElem hi
+    have hj' : (upper.marks.zip upper.marks.tail)[j]? = some (blocksOf upper)[j] :=
+      List.getElem?_eq_getElem hj
+    rw [getElem?_zip_tail_eq_some] at hi' hj'
+    exact getElem?_le_of_pairwise_lt hp hi'.2 hj'.1 (Nat.succ_le_of_lt hij)
+  exact threeFold_count_aux (blocksOf upper) (blocksOf lower) hL hU hcover
+
+private theorem threeFold_blocks_pow_mul_le {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2) :
+    ∀ (r : Nat) {row : CutChain n}, cuts.rows[r]? = some row →
+      3 ^ (r + 1) * (blocksOf row).length ≤ n := by
+  intro r
+  induction r with
+  | zero =>
+    intro row hr
+    have hmem0 : row ∈ cuts.rows.take 1 := by
+      cases hrows : cuts.rows with
+      | nil => simp [hrows] at hr
+      | cons a t =>
+        simp [hrows] at hr
+        subst hr
+        simp
+    have hstep : ∀ b ∈ row.marks.zip row.marks.tail, b.1 + 3 ≤ b.2 := h0 row hmem0
+    have hbound := step_bound_aux row.nonempty hstep
+    have hlast : row.marks.getLast row.nonempty ≤ n :=
+      row.bounded _ (List.getLast_mem row.nonempty)
+    have hpow : 3 ^ (0 + 1) = 3 := by decide
+    rw [hpow]
+    exact Nat.le_trans (Nat.le_trans (Nat.le_add_left _ _) hbound) hlast
+  | succ r ih =>
+    intro upper hs
+    have hlt : r + 1 < cuts.rows.length := by
+      by_contra hge
+      simp [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hs
+    have hr_lt : r < cuts.rows.length := Nat.lt_of_succ_lt hlt
+    let lower := cuts.rows[r]'hr_lt
+    have hr : cuts.rows[r]? = some lower := List.getElem?_eq_getElem hr_lt
+    have hmul : 3 * (blocksOf upper).length ≤ (blocksOf lower).length :=
+      threeFold_blocks_mul_le_aux cuts h3 hr hs
+    have hih : 3 ^ (r + 1) * (blocksOf lower).length ≤ n := ih hr
+    have hpow : 3 ^ (r + 1 + 1) * (blocksOf upper).length =
+        3 ^ (r + 1) * (3 * (blocksOf upper).length) := by
+      rw [Nat.pow_succ, Nat.mul_assoc]
+    rw [hpow]
+    exact Nat.le_trans (Nat.mul_le_mul_left (3 ^ (r + 1)) hmul) hih
+
 public section
 
 /-! ## 单行 -/
@@ -386,6 +507,162 @@ theorem upper_block_union_of_lower {n : Nat} (cuts : NestedCuts n) {r s : Nat}
     ∀ c ∈ blocksOf lower, ∀ b ∈ blocksOf upper,
       c.2 ≤ b.1 ∨ b.2 ≤ c.1 ∨ (b.1 ≤ c.1 ∧ c.2 ≤ b.2) := by
   exact upper_block_union_of_lower_aux cuts hrs hr hs
+
+/-! ## 多级地址 -/
+
+/-- 对任意嵌套切点族 `cuts` 与底层位置 `i : Fin n`，多级地址 `MultiAddress cuts i` 的长度等于 `cuts.rows.length`。 -/
+theorem multiAddress_length {n : Nat} (cuts : NestedCuts n) (i : Fin n) :
+    (MultiAddress cuts i).length = cuts.rows.length := by
+  simp [MultiAddress]
+
+/-- 对嵌套切点族 `cuts`、底层位置 `i : Fin n`、层号 `r` 与块号 `k`，
+多级地址在第 `r` 层取值 `some (some k)`，等价于存在第 `r` 行 `row` 与其第 `k` 个块 `b` 满足 `b.1 ≤ i.val ∧ i.val < b.2`。 -/
+theorem multiAddress_some_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r k : Nat) :
+    (MultiAddress cuts i)[r]? = some (some k) ↔
+      ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧
+        b.1 ≤ i.val ∧ i.val < b.2 := by
+  simp only [MultiAddress, List.getElem?_map]
+  constructor
+  · intro h
+    cases hr : cuts.rows[r]? with
+    | none => simp [hr] at h
+    | some row =>
+      simp only [hr, Option.map_some, Option.some.injEq] at h
+      rw [List.findIdx?_eq_some_iff_getElem] at h
+      rcases h with ⟨hk, htrue, _⟩
+      refine ⟨row, (blocksOf row)[k]'hk, rfl, List.getElem?_eq_getElem hk, ?_⟩
+      exact of_decide_eq_true htrue
+  · rintro ⟨row, b, hr, hb, h1, h2⟩
+    simp only [hr, Option.map_some, Option.some.injEq]
+    have hk : k < (blocksOf row).length := by
+      by_contra hge
+      simp [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hb
+    rw [List.getElem?_eq_getElem hk] at hb
+    cases hb
+    rw [List.findIdx?_eq_some_iff_getElem]
+    refine ⟨hk, decide_eq_true ⟨h1, h2⟩, ?_⟩
+    intro j hj
+    by_contra htrue
+    have hj_cov := of_decide_eq_true htrue
+    have hj_eq := blocksOf_unique_cover row i.val
+      (List.getElem?_eq_getElem (Nat.lt_trans hj hk))
+      (List.getElem?_eq_getElem hk) hj_cov ⟨h1, h2⟩
+    omega
+
+/-- 对嵌套切点族 `cuts`、底层位置 `i : Fin n` 与层号 `r`，
+多级地址在第 `r` 层取值 `some none`，等价于存在第 `r` 行 `row` 且 `blocksOf row` 中不存在覆盖 `i.val` 的块。 -/
+theorem multiAddress_none_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r : Nat) :
+    (MultiAddress cuts i)[r]? = some none ↔
+      ∃ row, cuts.rows[r]? = some row ∧ ∀ b ∈ blocksOf row, ¬ (b.1 ≤ i.val ∧ i.val < b.2) := by
+  simp only [MultiAddress, List.getElem?_map]
+  constructor
+  · intro h
+    cases hr : cuts.rows[r]? with
+    | none => simp [hr] at h
+    | some row =>
+      simp only [hr, Option.map_some, Option.some.injEq] at h
+      rw [List.findIdx?_eq_none_iff] at h
+      refine ⟨row, rfl, ?_⟩
+      intro b hb hcov
+      have hfalse := h b hb
+      have htrue : decide (b.1 ≤ i.val ∧ i.val < b.2) = true := decide_eq_true hcov
+      rw [htrue] at hfalse
+      cases hfalse
+  · rintro ⟨row, hr, hno⟩
+    simp only [hr, Option.map_some, Option.some.injEq]
+    rw [List.findIdx?_eq_none_iff]
+    intro b hb
+    exact decide_eq_false (hno b hb)
+
+/-- 对嵌套切点族 `cuts` 与满足 `i ≤ j` 的底层位置 `i j : Fin n`，
+若同一层 `r` 的多级地址分别给出 `some (some k)` 与 `some (some k')`，则 `k ≤ k'`。 -/
+theorem multiAddress_mono {n : Nat} (cuts : NestedCuts n) {i j : Fin n} (hij : i ≤ j)
+    {r k k' : Nat} (hi : (MultiAddress cuts i)[r]? = some (some k))
+    (hj : (MultiAddress cuts j)[r]? = some (some k')) : k ≤ k' := by
+  obtain ⟨row, b, hr, hb, hb1, hb2⟩ := (multiAddress_some_iff cuts i r k).mp hi
+  obtain ⟨row', b', hr', hb', hb'1, hb'2⟩ := (multiAddress_some_iff cuts j r k').mp hj
+  rw [hr] at hr'
+  cases hr'
+  by_contra hnot
+  have hlt : k' < k := Nat.lt_of_not_ge hnot
+  have hp := blocksOf_pairwise_disjoint row
+  have hk'_lt : k' < (blocksOf row).length := by
+    by_contra hge
+    simp [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hb'
+  have hk_lt : k < (blocksOf row).length := by
+    by_contra hge
+    simp [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hb
+  rw [List.getElem?_eq_getElem hk'_lt] at hb'
+  rw [List.getElem?_eq_getElem hk_lt] at hb
+  cases hb'; cases hb
+  have hdisj := (List.pairwise_iff_getElem.mp hp) k' k hk'_lt hk_lt hlt
+  have hij_val : i.val ≤ j.val := hij
+  omega
+
+/-- 对嵌套切点族 `cuts` 与底层位置 `i : Fin n`，当 `r ≤ s` 且第 `s` 层多级地址为 `some (some k)` 时，
+存在 `k'` 使得第 `r` 层多级地址为 `some (some k')`。 -/
+theorem multiAddress_upper_some_imp_lower {n : Nat} (cuts : NestedCuts n) (i : Fin n)
+    {r s k : Nat} (hrs : r ≤ s) (hs : (MultiAddress cuts i)[s]? = some (some k)) :
+    ∃ k', (MultiAddress cuts i)[r]? = some (some k') := by
+  obtain ⟨upper, b, hsu, hbk, hb1, hb2⟩ := (multiAddress_some_iff cuts i s k).mp hs
+  have hs_lt : s < cuts.rows.length := by
+    by_contra hge
+    simp [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hsu
+  have hr_lt : r < cuts.rows.length := Nat.lt_of_le_of_lt hrs hs_lt
+  let lower := cuts.rows[r]'hr_lt
+  have hrl : cuts.rows[r]? = some lower := List.getElem?_eq_getElem hr_lt
+  have hsub := nested_trans cuts hrs hrl hsu
+  have hb_mem : b ∈ blocksOf upper := List.mem_of_getElem? hbk
+  have hb1_l : b.1 ∈ lower.marks := hsub b.1 (List.of_mem_zip hb_mem).1
+  have hb2_l : b.2 ∈ lower.marks := hsub b.2 (mem_snd_of_mem_zip_tail hb_mem)
+  have hpl : lower.marks.Pairwise (· < ·) := pairwise_lt_of_isChain lower.increasing
+  have hhead : lower.marks.head? = some (lower.marks.head lower.nonempty) :=
+    List.head?_eq_some_head lower.nonempty
+  have hlast : lower.marks.getLast? = some (lower.marks.getLast lower.nonempty) :=
+    List.getLast?_eq_some_getLast lower.nonempty
+  have hlo : lower.marks.head lower.nonempty ≤ i.val :=
+    Nat.le_trans (head_le_mem_of_pairwise_lt hpl hb1_l hhead) hb1
+  have hhi : i.val < lower.marks.getLast lower.nonempty :=
+    Nat.lt_of_lt_of_le hb2 (mem_le_getLast_of_pairwise_lt hpl hb2_l hlast)
+  have hcov : ∃ c ∈ blocksOf lower, c.1 ≤ i.val ∧ i.val < c.2 :=
+    (blocksOf_cover_iff lower i.val).mpr
+      ⟨⟨lower.marks.head lower.nonempty, hhead, hlo⟩,
+        ⟨lower.marks.getLast lower.nonempty, hlast, hhi⟩⟩
+  rcases hcov with ⟨c, hc, hc1, hc2⟩
+  obtain ⟨k', hk'⟩ := List.mem_iff_getElem?.mp hc
+  exact ⟨k', (multiAddress_some_iff cuts i r k').mpr ⟨lower, c, hrl, hk', hc1, hc2⟩⟩
+
+/-! ## 块数界 -/
+
+/-- 在满足三倍覆盖条件 `ThreeFold cuts` 的嵌套切点族 `cuts` 中，
+若第 `r` 行为 `lower` 且第 `r + 1` 行为 `upper`，则 `3 * (blocksOf upper).length ≤ (blocksOf lower).length`。 -/
+theorem threeFold_blocks_mul_le {n : Nat} (cuts : NestedCuts n) (h3 : ThreeFold cuts)
+    {r : Nat} {lower upper : CutChain n} (hr : cuts.rows[r]? = some lower)
+    (hs : cuts.rows[r + 1]? = some upper) :
+    3 * (blocksOf upper).length ≤ (blocksOf lower).length := by
+  exact threeFold_blocks_mul_le_aux cuts h3 hr hs
+
+/-- 在满足 `ThreeFold cuts` 且首行每个块至少跨三段（`b.1 + 3 ≤ b.2`）的嵌套切点族 `cuts` 中，
+第 `r` 行切点 `row` 生成的是深度 `r + 1` 的块，其块数满足 `(blocksOf row).length ≤ n / 3 ^ (r + 1)`，界里的指数是 `r + 1`。 -/
+theorem threeFold_blocks_pow_le {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row) :
+    (blocksOf row).length ≤ n / 3 ^ (r + 1) := by
+  have hmul := threeFold_blocks_pow_mul_le cuts h3 h0 r hr
+  have hpos : 0 < 3 ^ (r + 1) := Nat.pow_pos (by decide)
+  exact (Nat.le_div_iff_mul_le hpos).mpr (by rw [Nat.mul_comm]; exact hmul)
+
+/-- 在满足 `ThreeFold cuts` 且首行每个块至少跨三段（`b.1 + 3 ≤ b.2`）的嵌套切点族 `cuts` 中，
+第 `r` 行切点 `row` 生成的是深度 `r + 1` 的块，若该行块列表非空（`blocksOf row ≠ []`），则 `3 ^ (r + 1) ≤ n`，界里的指数是 `r + 1`。 -/
+theorem threeFold_depth_bound {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row)
+    (hne : blocksOf row ≠ []) : 3 ^ (r + 1) ≤ n := by
+  have hmul := threeFold_blocks_pow_mul_le cuts h3 h0 r hr
+  have hlen : 1 ≤ (blocksOf row).length := List.length_pos_of_ne_nil hne
+  exact Nat.le_trans (by simpa using Nat.mul_le_mul_left (3 ^ (r + 1)) hlen) hmul
 
 end
 
