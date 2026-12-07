@@ -156,12 +156,37 @@ impl OrdinaryAuditMaterials {
     fn put_u32(&mut self, at: usize, n: u32) {
         self.slab[at..at + 4].copy_from_slice(&n.to_le_bytes());
     }
+    #[inline]
     fn slot(&mut self, digest: &NodeDigest) -> Result<usize, usize> {
-        let start =
-            u64::from_le_bytes(digest[..8].try_into().unwrap()) as usize % self.layout.buckets;
+        let buckets = self.layout.buckets;
+        let hash = u64::from_le_bytes([
+            digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
+        ]) as usize;
         let buckets_start = self.layout.entries * ENTRY_BYTES;
-        for hop in 0..self.layout.buckets {
-            let slot = (start + hop) % self.layout.buckets;
+        if buckets.is_power_of_two() {
+            let mask = buckets - 1;
+            let start = hash & mask;
+            for hop in 0..buckets {
+                let slot = (start + hop) & mask;
+                self.stats.collision_probes = self.stats.collision_probes.saturating_add(1);
+                let probes = (hop + 1) as u64;
+                if probes > self.stats.max_probes {
+                    self.stats.max_probes = probes;
+                }
+                let v = self.u32_at(buckets_start + slot * 4);
+                if v == 0 {
+                    return Err(slot);
+                }
+                let at = (v as usize - 1) * ENTRY_BYTES;
+                if self.slab[at + 41] == 1 && &self.slab[at..at + 32] == digest {
+                    return Ok(at);
+                }
+            }
+            return Err(usize::MAX);
+        }
+        let start = hash % buckets;
+        for hop in 0..buckets {
+            let slot = (start + hop) % buckets;
             self.stats.collision_probes = self.stats.collision_probes.saturating_add(1);
             self.stats.max_probes = self.stats.max_probes.max((hop + 1) as u64);
             let v = self.u32_at(buckets_start + slot * 4);
