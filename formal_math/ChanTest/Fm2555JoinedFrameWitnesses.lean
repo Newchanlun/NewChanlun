@@ -12,8 +12,8 @@ public import ChanTest.Fm2555OscReachabilityWitnesses
 本模块收纳票 #2555 独审补证 `JoinedFrame.lean` 中的同一历史绑定帧见证：
 将 79 段非退化共端折线放入有理价历史 `prices`，以每条底层段 `[i, i + 1]` 绑定历史，
 在 `carryNineRule` 第 7 组（`seeded`、`mayIncludeFirst`、`searchLead = true`）与第 8 组
-（`searchLead = false`）两座深度 1 规范塔上经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
-提取分解并构造 `Chan.Defs.Dynamics.DivFrame`，接主干真实 `Chan.Defs.Dynamics.divJudge`
+（`searchLead = false`）的两座规范塔上，均经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
+取深度 1 的分解并构造 `Chan.Defs.Dynamics.DivFrame`，接主干真实 `Chan.Defs.Dynamics.divJudge`
 （价格势 `fun _ x => x`、端点差 `.endpointDiff`、`.interiorOnly` 与 `.strict`）：
 
 - `ChanTest.Fm2555JoinedFrameWitnesses.history`：核验 79 段有理价折线共端、连续来源下标与严格非退化；

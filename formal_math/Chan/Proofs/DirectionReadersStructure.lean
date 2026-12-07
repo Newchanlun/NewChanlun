@@ -15,11 +15,11 @@ public import Chan.Proofs.DirectionReadersDefs
 1. **镜像等变（`OrderDual` 对偶）**：在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 下，
    七个单段方向读取器（C1 至 C7）满足 `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv`；
    连接窗整段净方向 `Chan.Proofs.DirectionReadersDefs.net` 满足 `Chan.Proofs.DirectionReadersStructure.net_mirror`；
-   在成对镜像分解上，震荡点（`Chan.Proofs.DirectionReadersDefs.oscillationPointWith`）需要触边读取器等变；
-   参数化一类点（`Chan.Proofs.DirectionReadersDefs.firstPointWith`）需要离开与连接读取器等变，
-   C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）只需离开读取器等变。
-   C9（`Chan.Proofs.DirectionReadersDefs.c9`）固定离开收笔与整窗净向，当前定理取 `P : Type`。
-   三类一类点判定还要求两侧力度在对应分解、对偶中枢和相同下标上相等。
+   在成对镜像分解上，触边读取器等变足以推出震荡点（`Chan.Proofs.DirectionReadersDefs.oscillationPointWith`）等变。
+   对参数化一类点（`Chan.Proofs.DirectionReadersDefs.firstPointWith`），定理假设离开与连接读取器等变；
+   C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）的读取器假设只涉及离开读取器；
+   C9（`Chan.Proofs.DirectionReadersDefs.c9`）固定离开收笔与整窗净向，取 `P : Type`。
+   三条一类点镜像定理另假设两侧力度在对应分解、对偶中枢及相同下标上相等。在这些前提下，各自判定等变。
    复用主干 `Chan.Proofs.InterfaceLaws.dir_flip_inj`、`Chan.Proofs.InterfaceLaws.dual_core`、
    `Chan.Proofs.InterfaceLaws.dual_stop`、`Chan.Proofs.InterfaceLaws.zZone_dual` 与
    `Chan.Proofs.InterfaceLaws.dualBar_overlaps`。
@@ -90,7 +90,7 @@ def ReaderMirrorEquiv (rP : DirReader P) (rD : DirReader (OrderDual P)) : Prop :
 公开 `dir_flip_flip` 与测试道 `ChanTest.Fm10bParity` 私有 `flip_flip` 同题异名（证明道不导入测试道）。 -/
 theorem dir_flip_flip (x : Dir) : x.flip.flip = x := by cases x <;> rfl
 
-/-- 来源研究稿 `Research2555/Structure.lean`（`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`）。
+/-- 来源：研究稿 `Research2555/Structure.lean` 第 46 行，原名 `Research2555.Structure.dir_flip_inj`。
 `Chan.Proofs.DirectionReadersStructure.dir_flip_inj` 取主干等价式 `Chan.Proofs.InterfaceLaws.dir_flip_inj` 的 `.mp`，
 由翻转后相等推出原方向相等。 -/
 theorem dir_flip_inj {x y : Dir} (h : x.flip = y.flip) : x = y :=

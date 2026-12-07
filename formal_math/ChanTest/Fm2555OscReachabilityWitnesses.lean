@@ -10,10 +10,10 @@ public import Chan.Defs.Alt.Zigzag
 public import ChanTest.Fm2555StructureWitnesses
 
 /-!
-# 震荡买卖点逐规则可达性见证（深度 1 规范塔，#2555，Refs #2570）
+# 震荡买卖点逐规则可达性见证（规范塔的深度 1 分解，#2555，Refs #2570）
 
 本模块收纳票 #2555 研究稿 `Reachability.lean` 与独审补证 `Delegate.lean` 中，
-主干五族块规则在深度 1 规范塔上因触边段读法不同而翻转震荡买卖点的全部五条见证：
+主干五族块规则在规范塔的深度 1 分解上因触边段读法不同而翻转震荡买卖点的全部五条见证：
 
 1. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs`：
    `sameLevelRule 0 noCapRule` 的 9 段平端折线规范塔（该规则深度 1 合法塔有效段起收恒等，见
@@ -28,7 +28,7 @@ public import ChanTest.Fm2555StructureWitnesses
    `ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid`，此处对接 #2555 候选读取器接口
    并供 `ChanTest.Fm2555MatrixAndExtraWitnesses` 矩阵核对）。
 4. `ChanTest.Fm2555OscReachabilityWitnesses.carryNine_all8_and_cleanSplit_osc_reachable`：
-   `carryNineRule` 全部八组参数与 `cleanSplitRule` 的逐组深度 1 规范塔见证（第 1 至 7 组及
+   `carryNineRule` 全部八组参数与 `cleanSplitRule` 的逐组规范塔深度 1 分解见证（第 1 至 7 组及
    `cleanSplitRule` 为买侧假真真，第 8 组为卖侧真假真）。
 5. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead1_delegate_osc_11segs`（来源独审 `Delegate.lean`）：
    `sameLevelSearchLeadRule 1` 取具体子规则 `carryNineRule CarryNineParams.default` 的 11 段规范塔见证，
@@ -174,7 +174,7 @@ theorem sameLevelSearchLead0_osc_10segs :
     oscillationPoint_price dSLSearch0 .up 3 = true := by decide
 
 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_all8_and_cleanSplit_osc_reachable`）。
-`carryNineRule` 全部八组参数与 `cleanSplitRule` 在深度 1 规范塔上的震荡买卖点翻转见证。 -/
+`carryNineRule` 全部八组参数与 `cleanSplitRule` 在规范塔的深度 1 分解上的震荡买卖点翻转见证。 -/
 theorem carryNine_all8_and_cleanSplit_osc_reachable :
     (ValidDecomp tCN_cb_may_t = true ∧ IsCanonical tCN_cb_may_t = true ∧
       oscillationPoint_open dCN_cb_may_t .up 3 = false ∧ oscillationPoint_close dCN_cb_may_t .up 3 = true ∧

@@ -7,10 +7,10 @@ public import Chan.Defs.Alt.Zigzag
 public import ChanTest.Fm2555OscReachabilityWitnesses
 
 /-!
-# 一类买卖点逐规则可达性与 C8 和 C9 分离见证（深度 1 规范塔，#2555，Refs #2570）
+# 一类买卖点逐规则可达性与 C8 和 C9 分离见证（规范塔的深度 1 分解，#2555，Refs #2570）
 
 本模块收纳票 #2555 研究稿 `Reachability.lean` 与独审补证 `Seeded.lean`、`Joined.lean` 中，
-`cleanSplitRule` 与 `carryNineRule` 全部八组参数在深度 1 规范塔上的一类买卖点连接段读法翻转见证：
+`cleanSplitRule` 与 `carryNineRule` 全部八组参数在规范塔的深度 1 分解上的一类买卖点连接段读法翻转见证：
 
 1. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs`：
    33 段例中，第 1、2 组及 `cleanSplitRule` 均是起笔一买假、收笔和净价一买真（`cut = 9`，恒真力度）。
