@@ -163,6 +163,35 @@ run_delta() {
   echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
   (( part_count == 0 )) && return 0
   if (( prebuilt_mode == 1 )); then
+    local threads="${RUST_TEST_THREADS:-1}"
+    if [[ -n "$weights_file" && "$part_count" -gt 1 && "$threads" =~ ^[0-9]+$ ]] && (( 10#$threads >= 2 )); then
+      local head_test
+      head_test="$(printf '%s\n' "${part[@]}" | python3 "$script_dir/test-shard.py" head --weights "$weights_file" --min-weight 10.0)"
+      if [[ -n "$head_test" ]]; then
+        local rest_part=() item rest_threads pid_head pid_rest rc_head=0 rc_rest=0
+        for item in "${part[@]}"; do
+          if [[ "$item" != "$head_test" ]]; then
+            rest_part+=("$item")
+          fi
+        done
+        if (( ${#rest_part[@]} != part_count - 1 )); then
+          echo "::error title=Head-start partition mismatch::head=$head_test part_count=$part_count rest=${#rest_part[@]}" >&2
+          return 1
+        fi
+        rest_threads=$(( 10#$threads - 1 ))
+        echo "feature_delta head_start target=$target part=$i/$n head=$head_test threads=1+$rest_threads"
+        CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS=1 "$prebuilt_bin" --exact "$head_test" &
+        pid_head=$!
+        CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_part[@]}" &
+        pid_rest=$!
+        wait "$pid_head" || rc_head=$?
+        wait "$pid_rest" || rc_rest=$?
+        if (( rc_head != 0 )); then
+          return "$rc_head"
+        fi
+        return "$rc_rest"
+      fi
+    fi
     CARGO_MANIFEST_DIR="$PWD" "$prebuilt_bin" --exact "${part[@]}"
     return $?
   fi

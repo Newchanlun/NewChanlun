@@ -32,11 +32,13 @@ import re
 import statistics
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 RESULT_LINE = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored)\b")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 LIST_SUFFIX = ": test"
+HEAD_START_MIN_WEIGHT = 10.0
 
 
 def fail(title: str, message: str) -> None:
@@ -71,6 +73,22 @@ def partition(names: list[str], weights: dict[str, float], count: int) -> list[l
         shards[target].append(name)
         loads[target] += weight(name)
     return [sorted(s) for s in shards]
+
+
+def pick_head_test(mine: list[str], weights: dict[str, float], min_weight: float) -> str | None:
+    if len(mine) <= 1:
+        return None
+    best = min(mine, key=lambda name: (-weights.get(name, 0.0), name))
+    return best if weights.get(best, 0.0) >= min_weight else None
+
+
+def parse_test_threads(env: dict[str, str] | None) -> int:
+    raw = (env if env is not None else os.environ).get("RUST_TEST_THREADS", "").strip()
+    if raw.isdigit():
+        val = int(raw)
+        if val >= 1:
+            return val
+    return 1
 
 
 def check_partition(names: list[str], shards: list[list[str]]) -> None:
@@ -180,7 +198,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         prebuilt_env=prebuilt_env,
         filters=args.filter,
     )
-    shards = partition(names, load_weights(Path(args.weights)), args.count)
+    weights = load_weights(Path(args.weights))
+    shards = partition(names, weights, args.count)
     check_partition(names, shards)
     mine = shards[args.index]
     write_lines(out / "all.txt", names)
@@ -190,30 +209,91 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not mine:
         fail("Empty shard", f"shard {args.index}/{args.count} has no tests; lower the shard count")
 
+    executed: dict[str, str] = {}
+    duplicates: list[str] = []
+    threads = parse_test_threads(prebuilt_env)
+    head = (
+        pick_head_test(mine, weights, HEAD_START_MIN_WEIGHT)
+        if prebuilt_bin is not None and threads >= 2
+        else None
+    )
     if prebuilt_bin is not None:
         assert expected_sha is not None
         verify_binary_sha256(prebuilt_bin, expected_sha, "before --exact")
-        exec_cmd = [str(prebuilt_bin), "--exact", *mine]
-    else:
-        exec_cmd = ["cargo", "test", *args.cargo_args, "--", "--exact", *mine]
 
-    proc = subprocess.Popen(
-        exec_cmd,
-        stdout=subprocess.PIPE,
-        text=True,
-        bufsize=1,
-        env=prebuilt_env,
-    )
-    executed: dict[str, str] = {}
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        # 逐行刷出：日志时间戳是事后定位慢测试的唯一依据，缓冲会把它们挤到一起。
-        sys.stdout.write(line)
-        sys.stdout.flush()
-        match = RESULT_LINE.match(line)
-        if match:
-            executed[match.group(1)] = match.group(2)
-    status = proc.wait()
+    if head is not None:
+        assert prebuilt_bin is not None and prebuilt_env is not None
+        rest = [name for name in mine if name != head]
+        if len(rest) != len(mine) - 1:
+            fail("Head-start partition mismatch", f"head={head} mine={len(mine)} rest={len(rest)}")
+        print(
+            f"shard_head_start index={args.index} head={head} weight={weights[head]:.2f} threads=1+{threads - 1}",
+            flush=True,
+        )
+        head_env = dict(prebuilt_env, RUST_TEST_THREADS="1")
+        rest_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads - 1))
+        proc_head = subprocess.Popen(
+            [str(prebuilt_bin), "--exact", head],
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=head_env,
+        )
+        proc_rest = subprocess.Popen(
+            [str(prebuilt_bin), "--exact", *rest],
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=rest_env,
+        )
+        io_lock = threading.Lock()
+
+        def _drain(proc: subprocess.Popen[str]) -> None:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                with io_lock:
+                    sys.stdout.write(line)
+                    sys.stdout.flush()
+                    match = RESULT_LINE.match(line)
+                    if match:
+                        name, result = match.group(1), match.group(2)
+                        if name in executed:
+                            duplicates.append(name)
+                        executed[name] = result
+
+        t_head = threading.Thread(target=_drain, args=(proc_head,))
+        t_rest = threading.Thread(target=_drain, args=(proc_rest,))
+        t_head.start()
+        t_rest.start()
+        rc_head = proc_head.wait()
+        rc_rest = proc_rest.wait()
+        t_head.join()
+        t_rest.join()
+        if duplicates:
+            fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
+        status = rc_head if rc_head != 0 else rc_rest
+    else:
+        if prebuilt_bin is not None:
+            exec_cmd = [str(prebuilt_bin), "--exact", *mine]
+        else:
+            exec_cmd = ["cargo", "test", *args.cargo_args, "--", "--exact", *mine]
+
+        proc = subprocess.Popen(
+            exec_cmd,
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=prebuilt_env,
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            # 逐行刷出：日志时间戳是事后定位慢测试的唯一依据，缓冲会把它们挤到一起。
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            match = RESULT_LINE.match(line)
+            if match:
+                executed[match.group(1)] = match.group(2)
+        status = proc.wait()
     if prebuilt_bin is not None:
         assert expected_sha is not None
         verify_binary_sha256(prebuilt_bin, expected_sha, "after --exact")
@@ -310,6 +390,24 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_head(args: argparse.Namespace) -> int:
+    raw_names = [line for line in sys.stdin.read().splitlines() if line]
+    if not raw_names:
+        return 0
+    seen: set[str] = set()
+    dups: list[str] = []
+    for name in raw_names:
+        if name in seen:
+            dups.append(name)
+        seen.add(name)
+    if dups:
+        fail("Duplicate test names", f"duplicates={sorted(set(dups))[:5]}")
+    head = pick_head_test(sorted(seen), load_weights(Path(args.weights)), args.min_weight)
+    if head is not None:
+        sys.stdout.write(f"{head}\n")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -327,6 +425,9 @@ def main(argv: list[str]) -> int:
     plan.add_argument("--index", type=int, required=True)
     plan.add_argument("--count", type=int, required=True)
     plan.add_argument("--weights", required=True)
+    head_parser = sub.add_parser("head")
+    head_parser.add_argument("--weights", required=True)
+    head_parser.add_argument("--min-weight", type=float, default=HEAD_START_MIN_WEIGHT)
     verify = sub.add_parser("verify")
     verify.add_argument("--count", type=int, required=True)
     verify.add_argument("--require", action="append", default=[], metavar="MIN:FILTER")
@@ -338,6 +439,8 @@ def main(argv: list[str]) -> int:
         return cmd_run(args)
     if args.command == "plan":
         return cmd_plan(args)
+    if args.command == "head":
+        return cmd_head(args)
     return cmd_verify(args)
 
 
