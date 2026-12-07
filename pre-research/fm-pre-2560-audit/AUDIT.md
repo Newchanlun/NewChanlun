@@ -51,7 +51,7 @@ penPivots.penRepair tie edge allPivots none out = none
 2. `chainPotential_le_two_mul_sq:136`。成员包含不是长度界。扫描从逐根移动的窗口得到 V 按 first 严格递增；`ValidPenPair` 强制 `a.first + 3 ≤ b.first`，故合法链也按 first 严格递增，不会重复。同一排序下，成员包含给出保序子列，故链长至多 n，每项至多 2n。起始成员包含与合法边由 `foldl_stepPivots_inv` 得到；`penRepair_preserves_all` 保持两者。没有假定输入本身无包含。
 3. `saturatePivots_fixpoint_of_budget:258`。对 fuel 作普通归纳：正燃料时成功一步至少增势 1；燃料为零时，若还可修补，则合法后继势会超过 2n²，矛盾。一般引理要求边沿 first 前进、V 有序、xs 是 V 内合法链，且 `2*n^2 ≤ Φ(xs)+fuel`。这些条件对实际锚链已证。可取 fuel 为 2n²；主干多给一次检查额度。这里的步数是成功改链次数，不是扫描次数或执行时间。
 
-桥接是单向的：`penChoicesSaturated_of_penRepair_none:345` 对任意 V、xs、prior，以 `decide (ValidPenPair r bars · ·)` 作边，由 `penRepair tie edge V prior xs = none` 推出 `penChoicesSaturated r bars V prior xs = true`。它逐项排除等值替身延伸、严格更优替换与细分，并递归检查剩余链。反向不成立：`StepAudit.saturatedNeedNotBeFixed` 的实际名字为 `AuditSteps.saturatedNeedNotBeFixed`，7 根锯齿老笔的实际锚链已声明式饱和，取晚仍可做等值替换。强化分解另需不被两端同时压过，不能把该项算进这个桥。
+桥接是单向的：`penChoicesSaturated_of_penRepair_none:345` 对任意 V、xs、prior，以 `decide (ValidPenPair r bars · ·)` 作边，由 `penRepair tie edge V prior xs = none` 推出 `penChoicesSaturated r bars V prior xs = true`。它逐项排除等值替身延伸、严格更优替换与细分，并递归检查剩余链。反向不成立：`AuditSteps.saturatedNeedNotBeFixed` 给出反例，7 根锯齿老笔的实际锚链已声明式饱和，取晚仍可做等值替换。强化分解另需不被两端同时压过，不能把该项算进这个桥。
 
 独立计数器直接调用主干修补，记录链到首次 `none`，并要求终链等于实际 `penPivots`。20 条定宽五价档伪随机输入，种子 2560，根数 20 至 40、分型数 5 至 19；每条都跑老笔、新笔、六根笔、开启分型区间开关的新笔，各配取早和取晚。160 次的成功修补介于 0 至 6，全部不超过各自 2n²。四个命名例的 (n, 步数) 分别为锯齿 7 (5,2)、锯齿 13 (11,5)、爬山 14 (11,6)、爬山 24 (21,14)，独立计数及与实际终链相等也由 `decide` 核实。两份爬山例的总步数正确，替身秩的解释相反，详见勘误。
 
@@ -59,7 +59,7 @@ penPivots.penRepair tie edge allPivots none out = none
 
 裁定 210 行的四层要求均有对应。合法链是保序子列和合法相邻边（`inv1_sublist`、`inv1_isChain_validPenPair`）；旧 S 与强化 S⁺ 分别有 `inv1_validPenDecompOld`、`inv1_validPenDecomp`；非空见 `inv1_nonempty_of_scan_nonempty`；连接不截断见 `inv1_parsePens_length_eq`，即笔数恰为保留分型数减一（自然数截断减法）。最后一项不是分解谓词的合取项。非空引理写作「输出为空 ⇒ 扫描为空」，即所需方向的逆否表述，非空扫描时由 INV-P3 给出实际成员。
 
-旧 S 是四项：保序子列、每条相邻边合法、非空扫描不许空解、旧的选择饱和。第四项只检查实际首尾能否直接延伸，另拒绝接通两邻的严格更优同性替换及在相邻端点间插入两个点形成三条边，并逐点递归。`ValidPenDecompOld` 忠实保留这四项。主干 `ValidPenDecomp` 将延伸扩大到仍接得上另一侧邻点的同极性等值替身，并增加不得被一支合法笔两端同时严格压过的第五项，吻合裁定 265 至 311 行。S⁺ 推 S 时，可用端点自己作替身。旧 S 没有被悄悄换成 S⁺。
+旧 S 是四项：保序子列、每条相邻边合法、非空扫描不许空解、旧的选择饱和。第四项只检查实际首尾能否直接延伸，另拒绝接通两邻的严格更优同性替换及在相邻端点间插入两个点形成三条边，并逐点递归。`ValidPenDecompOld` 忠实保留这四项。我也逐项核对了裁定前提交 `261e5fa0bc583cd3558510e7e9c1bdc0eb220a5e` 的 `Pen.lean`：旧谓词的四项、前后延伸、支配与细分测试均一致。主干 `ValidPenDecomp` 将延伸扩大到仍接得上另一侧邻点的同极性等值替身，并增加不得被一支合法笔两端同时严格压过的第五项，吻合裁定 265 至 311 行。S⁺ 推 S 时，可用端点自己作替身。旧 S 没有被悄悄换成 S⁺。
 
 `inv1_chainUndominated` 的反证：任何合法笔有一顶一底，必有一端与首极性相同。若两端各压过链内全部同性端点，该端就严格胜过 INV-P3 已保留的全历史最优点，矛盾；扫描为空时连候选笔也不存在。`inv1_choicesSaturated` 用预算的单向桥；两条完整分解依赖它。子列、合法边、非空、不被压过、连接长度的证明均不用预算文件中的声明。
 
@@ -115,25 +115,25 @@ V.IsChain (ValidPenPair r bars) →
 3. 第 44 行原文「由强归纳……凡满足 `2 * n ^ 2 ≤ chainPotential xs + fuel` 的燃料均必在预算内到达不动点」。应改为「对 fuel 普通归纳；当 V 严格有序，边沿 first 前进，xs 是 V 内的合法链时，该不等式足够；实际锚链满足这些条件」。
 4. 第 47 行原文「Python 脚本与 Lean 内核双核」；第 54、60、67、68 行把步型序列标「内核已证」。应改为「表是 Python 数据；原四条内核等式确认 n、燃料、总成功次数及终链已固定，不记过程步型」。第 51 行「观察最大 n」对爬山行应为「所列最佳步数样本的 n」；脚本该段存的是 best_info[1]，未统计搜索期间 n 的最大值。首行的 n=4 是六根至多四个内部中心且交替点价可以取到，并非该段日志打印的最大值。
 5. 第 74 行原文「观察到的最大步数随 n 呈线性增长」。应改为「取晚锯齿见证在 n=5、11 时分别为 2、5 步；作者爬山日志中 n=53 的一例是 37 步。有限样本不能给出最坏步数的渐近阶」。第 143 行「实测到约 0.7n 线性增长」应相应改为「该具体样本的比值为 37/53，约 0.70；普遍上界是 2n²，紧性未定」。
-6. 第 75 行原文「`prepend_swap` 确实会把旧链首端由较晚等值端点降秩到较早等值端点」。应改为「这两例都是取晚，旧端点换成**更晚**的同性等值点，且**升秩**。前扩最坏允许旧端损失 n−1 秩，但这两例不是损失见证」。Python 标签只检查替身是否与旧端点不同，不比较秩。
-7. 第 136 行原文「含 `prepend_swap` 降秩，实测 6 步达不动点」。应改为「共 6 步；第 1 步的链中心 [4] 变 [2,6]，旧端点 4 的替身是 6，秩由 2 升到 3」。第 137 行原文「含第 9 步 `prepend_swap` 降秩，实测 14 步达不动点」。应改为「共 14 步；第 9 步 [6,13,18] 变 [3,8,13,18]，旧端点 6 的替身是 8，秩由 3 升到 4」。两处同样错误的 Lean 见证注释也应同步改；`RankWitnesses.lean` 的两条 `decide` 已逐值确认。扩展的数学下界是即使旧端降秩仍至少净增 2，不依赖这种最坏情形在这些样本出现。
+6. 第 75 行原文「`prepend_swap` 确实会把旧链首端由较晚等值端点降秩到较早等值端点」。应改为「这两例都是取晚，旧端点换成**更晚**的同性等值点，且**升秩**。最坏估计允许旧端损失至多 n−1 秩，但这两例不是损失见证」。Python 标签只检查替身是否与旧端点不同，不比较秩。
+7. 第 136 行原文「含 `prepend_swap` 降秩，实测 6 步达不动点」。应改为「共 6 步；第 1 步的链中心 [4] 变 [2,6]，旧端点 4 的替身是 6，秩由 2 升到 3」。第 137 行原文「含第 9 步 `prepend_swap` 降秩，实测 14 步达不动点」。应改为「共 14 步；第 9 步 [6,13,18] 变 [3,8,13,18]，旧端点 6 的替身是 8，秩由 3 升到 4」。两处同样错误的 Lean 见证注释也应同步改；`RankWitnesses.lean` 的两条 `decide` 已逐值确认。扩展的数学下界是即使旧端降秩仍至少净增 2，不依赖作者的取晚样本。若要展示真实的端点降秩，可原样保留 exClimb14，仅将 tie 改为取早：同样从 [4] 前扩到 [2,6]，端点秩由 6 降到 5，总势由 17 升到 32。新增内核见证 `climb14EarlierDrops` 用 `rfl` 通过。
 
 ## 入库建议
 
-1. 采用主干模块头 `module`、精确的 `public import`、模块说明、`@[expose] public section` 及职责清楚的 `Chan.Proofs.*` 命名空间。导出预算、不动点到饱和、解析合法性、对偶、极值与唯一性的公共定理，私有化仅供本文件使用的辅助项。旧 S 保留带 Old 的独立名字。四个计算见证放 `ChanTest/`，不让生产证明导入见证或 Python 搜索。
+1. 采用主干模块头 `module`、精确的 `public import`、模块说明、`@[expose] public section` 及职责清楚的 `Chan.Proofs.*` 命名空间。导出预算、不动点到饱和、解析合法性、对偶、极值与唯一性的公共定理，私有化仅供本文件使用的辅助项。旧 S 保留带 Old 的独立名字。四个计算见证放 `ChanTest/`，不让生产证明导入见证或 Python 搜索。八文件所带的 32 行裸 `#print axioms` 应移到仓外审计驱动；当前受信运行器形状门将裸 `#print axioms` 列为红例，不能原封不动搬入。
 2. 直接复用 `Chan.Proofs.PenBridge.penPivots_isChain_validPenPair` 和 `parsePens_length_eq`。PenCommon 中五个 List/Option 辅助与 PenBridge 私有同名函数重复；将真需跨模块使用的共用部分抽出，勿照抄私有代码。对照 #2557 的候选 `299890b4eec78045f94551165b4b5dcf9beba0bb`：PenSublist 已提供 `penPivots_subset_scanLocalFractals` 和 `penPivots_sublist`，不再发布第二份子列证明。仍需保留中间锚链的合法性、单步修补保持性、扫描位置与原 K 线对应等更强引理；最终子列定理替代不了它们。
-3. 减掉为了顺序编译而串起的导入。预算与栈极性分别导入共享引理；旧 S 定义与是否满足 S 分开；状态只用子列与非空；唯一性再汇入 INV-1 和对偶。用包内完整模块路径替代八个裸导入。当前 `Chan.lean` 仅公开导入 Smoke，库配置用 `Chan.*` 和 `ChanTest.+` 参与整包构建；下游精确导入所属证明模块，不为此把研究或测试库加到根入口。
+3. 减掉为了顺序编译而串起的导入。预算与栈极性分别导入共享引理；旧 S 定义与是否满足 S 分开；状态只用子列与非空；唯一性再汇入 INV-1 和对偶。用包内完整模块路径替代研究稿的顶层模块名，不整包 `import Mathlib`。当前 `Chan.lean` 仅公开导入 Smoke，库配置用 `Chan.*` 和 `ChanTest.+` 参与整包构建；下游精确导入所属证明模块，不为此把研究或测试库加到根入口。
 4. 在实际入库候选上登记角色、检查整包导入与七步闸门，通过后再把注释指向落地后的全限定名。此基线 `Pen.lean:249至251` 实际是三行肯定式势能说明，没有字面「待证义务」，应补证明指针而非按旧文本盲替换。独审未修改它。
 
 ## 新增证据与验收边界
 
-新增核验源码 SHA-256，以下全部退出码均为 0：
+新增核验源码 SHA-256，以下均为最终版本，退出码均为 0：
 
 | 文件 | 核验 | SHA-256 |
 |:---|:---|:---|
 | BudgetExact.lean | 盘点原目标，两种写法分别 exact | `be28ef23163a22206d99057d8f2e170e37dcf7fed08f2b11c608c52261890e23` |
 | StepAudit.lean | 独立计数、终链、160 次抽查、四见证、反向不蕴含 | `9dc53d5226d5ec4f58e11bbb9d0bf2d141f2f0d2fcf5a3ed2e50324b8014fac3` |
-| RankWitnesses.lean | 两个等值替身均升秩 | `f78edfb964624648c6b094ca0c3413684a56fb64b77d6d0a392565b09094842b` |
+| RankWitnesses.lean | 取晚两例升秩，改取早一例降秩且总势递增 | `0dbccacb95c08ab47a027f0dc402fb103efef67f4ffb0b2e92da6be34c3ef391` |
 | IsolatedExtreme.lean | 所有并列极值孤立则恰留一分型并零笔 | `3b107ecd452f6ff9e436140bc948fd8761adee4dba75fe7c3fc2316b43f5e018` |
 | Cases.lean | 具体顶底对偶、开关正负例、两种 tie 的实际输出 | `2033a856aac6b18d806f97d9ddb0e404830aaaf6f5df5e40c0d9d8f23950057e` |
 | Names.lean | 32 条打印全名、公理 | `1dbc3df573cf3830030c002e177f8e7a314fdd005d1a33415c7af160eeaf6143` |

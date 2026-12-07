@@ -16,7 +16,7 @@ def run(base,mod):
         proc=subprocess.run([lean,'-j1','-DautoImplicit=false','-DrelaxedAutoImplicit=false','-DwarningAsError=true','-R',base,'-o',op,source],env=env,stdout=log,stderr=subprocess.STDOUT)
     info=f'{label}\t{proc.returncode}\t{time.monotonic()-t:.3f}'
     print(info,flush=True)
-    with (root/'logs/times.tsv').open('a') as f: print(info,file=f)
+    with (root/'logs/times.log').open('a') as f: print(info,file=f)
     if proc.returncode:
         print((root/'logs'/(mod+'.log')).read_text()[-3500:])
         sys.exit(proc.returncode)
