@@ -86,7 +86,7 @@ instance [DecidableEq B] (f : History A → B) (stream : Nat → A) (value : B)
     obtain ⟨m, hm, eq⟩ := (s.recurrent.exactImage b).mp hb n
     exact eq.symm.trans (fixed m hm)⟩
 
-/-- 用稳定的对象地址查旧输出，改写或撤销各计一次；新输出不算修订，零修订时没有最深层。
+/-- 记录改写次数 `rewritten` 与最深改写层 `deepest`。用稳定的对象地址查旧输出、改写或撤销各计一次、新输出不算修订、零修订时 `deepest = none` 是 `Chan.Defs.Path.RevisionCount.measure` 输出满足的约定，不是类型保证；裸构造不受此约束。
 [099:22] 另外，根据结合律，连接中枢的走势，并不一定是完全的趋势类型，也就是说，一个线段类上涨后，可能第二类类中枢就消融在中阴状态的那个中枢里了。也就是说，a+b+c+d+e+f= a+b+c+（d+e+f），a+b+c+d+e是一个线段类上涨，c+d+e的重合部分构成最后的一个类中枢，f是类背驰后的回调，这时候，就可以马上构成一个1分钟的中枢，然后后面直接继续上涨，构成1分钟的上涨是完全合理的。因为，最终的划分，就必须把a+b+c+d+e给拆开了。 -/
 structure RevisionCount where
   rewritten : Nat
