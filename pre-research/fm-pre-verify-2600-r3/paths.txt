@@ -1,0 +1,5 @@
+A	formal_math/Chan/Proofs/CutChainBasics.lean
+A	formal_math/Chan/Proofs/HistoryBasics.lean
+A	formal_math/Chan/Proofs/OrderIntervals.lean
+A	formal_math/Chan/Proofs/SymmetryBasics.lean
+A	formal_math/ChanTest/OrderIntervalsWitnesses.lean

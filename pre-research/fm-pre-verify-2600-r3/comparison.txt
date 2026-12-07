@@ -1,0 +1,7 @@
+head_sha：09315a3c1862ce5947233cebb954d99804fa5e6f
+base_sha：cf482eae3b411769f6e7de4813453fdbf59e94ec
+base_branch：main
+重算的稳定 patch-id：3a3d853a82e213ee043517163842a48082b2e613
+第 15 行，按第二轮实贴评论替换一句后，两份正文的 UTF-8 字节完全相同。
+原句：`SymmetryBasics.lean` 另有 1 个 `private def`。
+替换：`SymmetryBasics.lean` 另有 1 个私有缩写 `rank`（`private abbrev`）。
