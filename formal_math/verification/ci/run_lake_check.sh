@@ -88,8 +88,31 @@ run_cmd() {
 rc=0
 if [ -n "$log_file" ]; then
   mkdir -p -- "$(dirname -- "$log_file")"
-  run_cmd >"$log_file" 2>&1 || rc=$?
-  sed 's/^/[lake check] /' "$log_file"
+  : >"$log_file"
+  # 实时流式落盘并逐行输出到 stdout，避免长耗时或进程被宿主强杀时丢失前置分项读数；
+  # 转发端忽略 SIGPIPE，stdout 提前关闭后继续排空管道，避免反向 SIGPIPE 杀掉 run_cmd 或截断 --log；
+  # 严格保留 run_cmd 原始退出码（PIPESTATUS[0]），写日志或输出失败时 fail-loud。
+  set +e
+  run_cmd 2>&1 | tee -- "$log_file" | (
+    trap '' PIPE
+    out_rc=0
+    while IFS= read -r line || [ -n "$line" ]; do
+      printf '[lake check] %s\n' "$line" || out_rc=$?
+      if [ "$out_rc" -ne 0 ]; then
+        cat >/dev/null || true
+        break
+      fi
+    done
+    exit "$out_rc"
+  )
+  pipe_status=("${PIPESTATUS[@]}")
+  set -e
+  rc=${pipe_status[0]}
+  if [ "$rc" -eq 0 ] && [ "${pipe_status[1]}" -ne 0 ]; then
+    rc=${pipe_status[1]}
+  elif [ "$rc" -eq 0 ] && [ "${pipe_status[2]}" -ne 0 ]; then
+    rc=${pipe_status[2]}
+  fi
 else
   run_cmd || rc=$?
 fi
