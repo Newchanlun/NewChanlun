@@ -1,0 +1,43 @@
+核验者：非作者独立工位，`gpt-6.2-astra`，`xhigh`。分支 `decl/fm-w3-rhythm`，角色 `decl`。
+
+```text
+head_sha    7e0a72f92efeeaa861ce1c4ca7229608b99fa1da
+base_sha    642a0f865894b54d8108c61c073e5176111a75ea
+base_branch main
+patch-id    bc53f3bb41605149674d9f6c954654bf0177e38d
+```
+
+**1. 两次追平均无手工改树。** `git rev-list --parents` 输出（每行依次为提交、第一父、第二父）：
+
+```text
+5a343329235c0a6e41e95e386c10f7a18feecd5d 42fba2571d54e66ead584f25156190d3bea9fcdc dc21f39b075fdc0d91ebd3a45318b6e5c2104220
+7e0a72f92efeeaa861ce1c4ca7229608b99fa1da 5a343329235c0a6e41e95e386c10f7a18feecd5d 642a0f865894b54d8108c61c073e5176111a75ea
+```
+
+对每对父提交运行 `git merge-tree --write-tree` 均退出 0。输出依次为 `311fa12b10899efd078a360393188da2e00843b1`、`a2d5703dcf31f5aaa5949f3d2199d98a510bbab3`，分别等于对应合并提交的 `^{tree}`。第四轮与本轮各自 base 到 head 的 `git diff --raw -z --no-renames --no-abbrev` 都是 657 字节，`cmp` 退出 0：五条路径、模式与两端完整对象号逐字节相同。第四、五、六轮分别重算的稳定 patch-id 均为上列值。
+
+**2. 追平引入的全部路径。** `git diff --name-status a12c0e89 642a0f86` 输出：
+
+```text
+M	.github/workflows/ci.yml
+A	formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+A	formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+A	formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean
+A	formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean
+A	formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
+M	rust/src/bin/s_session_v2/content_store.rs
+M	rust/src/bin/s_session_v3/history.rs
+M	rust/src/s_content.rs
+```
+
+第一次追平修改 CI 与三个 Rust 文件；第二次追平为 #2610，新增五个证明文件和四个测试文件。均未改指定受信路径、`Chan/Defs/`、声明锁、台账或 DevSkim 复核清单。`ci.yml` 只把 Rust H1 发布锁测试及其日志上传从 `rust-test-production-session` 移回 `owned-h1`（未拆分时为 `owned`），未改 `formal_math` 相关步骤。九个新增文件分别使用 `Chan.Proofs.*` 或 `ChanTest.*` 命名空间，文件内容未命中本 PR 五个声明中的任一名字，没有同名声明。
+
+**5. 沿用证据。** 原始差分相同，沿用[第四轮 PASS](https://github.com/Newchanlun/NewChanlun/pull/2607#issuecomment-7489485472)及其所引记录。[第二轮](https://github.com/Newchanlun/NewChanlun/pull/2607#issuecomment-7488286629)核实定义文件 SHA-256 为 `375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c`；声明锁未删改旧条目，新增 64 条均在指定七名内，格式不变；两处台账仅改 B-27，文字与定义相符且彼此对应。[第三轮](https://github.com/Newchanlun/NewChanlun/pull/2607#issuecomment-7489324474)核实 DevSkim 复核清单仅声明锁一项有变，登记摘要与锁文件相符；扫描门精确匹配 3628 项，新增 0。
+
+正文：第四轮快照 8883 字节，本轮开工快照 11136 字节，订正后 11149 字节。只改第 78 行，已核对，历史第五轮 BLOCK 的正文问题已消除。发评前重取正文。
+
+作业 146842295188，运行 47880129054，首次查询在 17:35 UTC，尚需待托管日志完成核对后出具本轮结论。

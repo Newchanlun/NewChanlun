@@ -1,0 +1,21 @@
+--- body-r4.txt	2026-12-07 09:35:52
++++ body-r6.txt	2026-12-07 09:35:52
+@@ -5 +5 @@
+-`git diff --numstat a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc` 是五个文件：
++`git diff --numstat 642a0f865894b54d8108c61c073e5176111a75ea 7e0a72f92efeeaa861ce1c4ca7229608b99fa1da` 是五个文件：
+@@ -35,0 +36,2 @@
++- `5a343329235c0a6e41e95e386c10f7a18feecd5d`：主控把主干 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 并入，父提交依次是 `42fba2571d54e66ead584f25156190d3bea9fcdc` 与 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220`。主干从 `a12c0e897f0361073503f9b34d051be8c5631173` 到 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 的差分是 4 个文件：`.github/workflows/ci.yml` 与 `rust/src/` 下 3 个。这次合并由 Git 自动完成，没有手工冲突消解。
++- `7e0a72f92efeeaa861ce1c4ca7229608b99fa1da`：主控把主干 `642a0f865894b54d8108c61c073e5176111a75ea` 并入，父提交依次是 `5a343329235c0a6e41e95e386c10f7a18feecd5d` 与 `642a0f865894b54d8108c61c073e5176111a75ea`。主干从 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 到 `642a0f865894b54d8108c61c073e5176111a75ea`（PR #2610）的差分是 9 个新增文件：`formal_math/Chan/Proofs/` 下 5 个，`formal_math/ChanTest/` 下 4 个。这次合并由 Git 自动完成，没有手工冲突消解。
+@@ -63,0 +66,12 @@
++在 `5a343329235c0a6e41e95e386c10f7a18feecd5d` 上：
++
++- `formal_math` 子树的树对象与 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上的相同（`b7c33ec50de3e8478359cfde37892d254f25179f`）；`.github/devskim-reviewed-1488.json` 的 blob 与 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上的相同（`b697036d6d1b36284c66a7b9703647d59782c688`）。
++- 预检输出 `PRECHECK GREEN OK 5a343329235c0a6e41e95e386c10f7a18feecd5d role=decl`。
++- `git diff dc21f39b075fdc0d91ebd3a45318b6e5c2104220 5a343329235c0a6e41e95e386c10f7a18feecd5d | git patch-id --stable` 为 `bc53f3bb41605149674d9f6c954654bf0177e38d`，与 `git diff a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc` 的结果相同。
++
++在 `7e0a72f92efeeaa861ce1c4ca7229608b99fa1da` 上：
++
++- 本 PR 改动的五个文件（`Rhythm.lean`、`statement-lock.json`、`HISTORY.md`、`formalization.yaml`、`.github/devskim-reviewed-1488.json`）的 blob 逐个与 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上的相同。
++- 预检输出 `PRECHECK GREEN OK 7e0a72f92efeeaa861ce1c4ca7229608b99fa1da role=decl`。
++- `git diff 642a0f865894b54d8108c61c073e5176111a75ea 7e0a72f92efeeaa861ce1c4ca7229608b99fa1da | git patch-id --stable` 为 `bc53f3bb41605149674d9f6c954654bf0177e38d`。
++

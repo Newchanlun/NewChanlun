@@ -1,0 +1,60 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 653cf4e32c..f993ac3b77 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1259,9 +1259,24 @@ jobs:
+             grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
+           done
+ 
+-      # #1875：H1 Native-feature release lock（#1481 S1，32s 独立 --release -O0 cgu=256 构建）
+-      #   已迁至同用 cache-release=true 的 rust-test-production-session 作业并行执行，压平 owned-h1 长尾；
+-      #   features、档位、逐名核对与 1481-ordinary.log 产物留痕保持不变。
++      # #1481 S1 / #1875：owned-h1 当前仅 ~114–142 s（较 rust-test-production-session 的 ~184–190 s 早 43–76 s 结束），
++      #   将本步从 rust-test-production-session 回迁至同用 cache-release=true 的 owned-h1，把 production-session 压低 ~24–32 s，
++      #   同时保持 owned-h1 仍在 release-locks 之下；features、档位、逐名核对与 h1-admission-S1-ordinary 产物留痕逐项不变。
++      - name: H1 Native-feature release lock（#1481 S1）
++        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
++        run: |
++          set -o pipefail
++          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
++          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
++
++      - name: 上传 H1 Native-feature 准入日志（#1481 S1）
++        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
++        uses: actions/upload-artifact@v4
++        with:
++          name: h1-admission-S1-ordinary
++          path: ${{ runner.temp }}/1481-ordinary.log
++          if-no-files-found: error
++          overwrite: true
+ 
+       - name: H1 Native debug source suffix and receipt expiry locks（#1481 S1K）
+         if: ${{ !cancelled() && matrix.group == 'owned' }}
+@@ -1383,24 +1398,9 @@ jobs:
+         # #1640 真实生产二进制 nm 检查已拆至独立并行作业 rust-prod-artifact-hooks-1640，仍保持默认 release opt-level=3。
+         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
+ 
+-      # #1481 S1 / #1875：由 owned-h1 迁入同用 cache-release=true 且同档 --release -O0 cgu=256 的本作业，
+-      #   复用同一批第三方 release 依赖缓存（production_session 已含 s_session 全部第三方依赖），压平 owned-h1 长尾；
+-      #   features、档位、逐名核对与日志产物留痕不变，同属 ci-ok / rust-green 必检。
+-      - name: H1 Native-feature release lock（#1481 S1）
+-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+-        run: |
+-          set -o pipefail
+-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
+-          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+-
+-      - name: 上传 H1 Native-feature 准入日志（#1481 S1）
+-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+-        uses: actions/upload-artifact@v4
+-        with:
+-          name: h1-admission-S1-ordinary
+-          path: ${{ runner.temp }}/1481-ordinary.log
+-          if-no-files-found: error
+-          overwrite: true
++      # #1481 S1 / #1875：H1 Native-feature release lock（#1481 S1，~24–32 s）已回迁至同用 cache-release=true
++      #   且当前有 43–76 s 余量的 owned-h1 组，压低本作业总时长并提早释放 Wave-1 槽位；
++      #   features、档位、逐名核对与 h1-admission-S1-ordinary 产物留痕均在 owned-h1 逐项保留。
+ 
+   # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
+   #   Cargo.toml 的 release profile 不设 strip，符号表保留。
