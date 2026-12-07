@@ -154,6 +154,199 @@ theorem interInterval_greatest (a b c : Bar P) (h : overlaps a b)
     (hac : a.contains c) (hbc : b.contains c) : (interInterval a b h).contains c :=
   ⟨max_le hac.1 hbc.1, le_min hac.2 hbc.2⟩
 
+/-! ## M1：多区间的公共交与包络 -/
+
+private theorem foldl_max_le_iff (f : Bar P → P) (x : P) (bs : List (Bar P)) (p : P) :
+    bs.foldl (fun acc b => max acc (f b)) x ≤ p ↔ x ≤ p ∧ ∀ b ∈ bs, f b ≤ p := by
+  induction bs generalizing x with
+  | nil => simp
+  | cons b bs ih =>
+    simp only [List.foldl_cons, ih, max_le_iff, List.mem_cons, forall_eq_or_imp, and_assoc]
+
+private theorem le_foldl_min_iff (f : Bar P → P) (x : P) (bs : List (Bar P)) (p : P) :
+    p ≤ bs.foldl (fun acc b => min acc (f b)) x ↔ p ≤ x ∧ ∀ b ∈ bs, p ≤ f b := by
+  induction bs generalizing x with
+  | nil => simp
+  | cons b bs ih =>
+    simp only [List.foldl_cons, ih, le_min_iff, List.mem_cons, forall_eq_or_imp, and_assoc]
+
+private theorem foldl_max_attained (f : Bar P → P) (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, bs.foldl (fun acc b => max acc (f b)) (f a) = f x := by
+  induction bs generalizing a with
+  | nil => exact ⟨a, List.mem_cons_self, rfl⟩
+  | cons b bs ih =>
+    simp only [List.foldl_cons]
+    rcases le_total (f a) (f b) with hab | hba
+    · rw [max_eq_right hab]
+      obtain ⟨x, hx, heq⟩ := ih b
+      exact ⟨x, List.mem_cons_of_mem a hx, heq⟩
+    · rw [max_eq_left hba]
+      obtain ⟨x, hx, heq⟩ := ih a
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ⟨x, List.mem_cons_self, heq⟩
+      · exact ⟨x, List.mem_cons_of_mem a (List.mem_cons_of_mem b hx), heq⟩
+
+private theorem foldl_min_attained (f : Bar P → P) (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, bs.foldl (fun acc b => min acc (f b)) (f a) = f x := by
+  induction bs generalizing a with
+  | nil => exact ⟨a, List.mem_cons_self, rfl⟩
+  | cons b bs ih =>
+    simp only [List.foldl_cons]
+    rcases le_total (f a) (f b) with hab | hba
+    · rw [min_eq_left hab]
+      obtain ⟨x, hx, heq⟩ := ih a
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ⟨x, List.mem_cons_self, heq⟩
+      · exact ⟨x, List.mem_cons_of_mem a (List.mem_cons_of_mem b hx), heq⟩
+    · rw [min_eq_right hba]
+      obtain ⟨x, hx, heq⟩ := ih b
+      exact ⟨x, List.mem_cons_of_mem a hx, heq⟩
+
+private theorem hullInterval_lo_eq (a : Bar P) (bs : List (Bar P)) :
+    (hullInterval a bs).lo = bs.foldl (fun acc b => min acc b.lo) a.lo := by
+  induction bs generalizing a with
+  | nil => rfl
+  | cons b bs ih => exact ih _
+
+private theorem hullInterval_hi_eq (a : Bar P) (bs : List (Bar P)) :
+    (hullInterval a bs).hi = bs.foldl (fun acc b => max acc b.hi) a.hi := by
+  induction bs generalizing a with
+  | nil => rfl
+  | cons b bs ih => exact ih _
+
+/-- `overlapsList a bs` 等价于存在价位 `p` 落在 `a` 内且落在 `bs` 的每一项内。 -/
+theorem overlapsList_iff_exists_common (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔
+      ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi := by
+  constructor
+  · intro h
+    let p := bs.foldl (fun acc b => max acc b.lo) a.lo
+    have hlo := (foldl_max_le_iff Bar.lo a.lo bs p).1 le_rfl
+    have hhi := (le_foldl_min_iff Bar.hi a.hi bs p).1 h
+    exact ⟨p, ⟨hlo.1, hhi.1⟩, fun b hb => ⟨hlo.2 b hb, hhi.2 b hb⟩⟩
+  · rintro ⟨p, ⟨ha1, ha2⟩, hbs⟩
+    exact le_trans ((foldl_max_le_iff Bar.lo a.lo bs p).2 ⟨ha1, fun b hb => (hbs b hb).1⟩)
+      ((le_foldl_min_iff Bar.hi a.hi bs p).2 ⟨ha2, fun b hb => (hbs b hb).2⟩)
+
+/-- `overlapsList a bs` 等价于对 `a :: bs` 中任意两项 `x`、`y`，都有 `x.lo ≤ y.hi`。 -/
+theorem overlapsList_iff_forall_lo_le_hi (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, x.lo ≤ y.hi := by
+  constructor
+  · intro h x hx y hy
+    obtain ⟨p, ha, hbs⟩ := (overlapsList_iff_exists_common a bs).1 h
+    have hxp : x.lo ≤ p := by
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ha.1
+      · exact (hbs x hx).1
+    have hpy : p ≤ y.hi := by
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact ha.2
+      · exact (hbs y hy).2
+    exact le_trans hxp hpy
+  · intro h
+    obtain ⟨x, hx, hxe⟩ := foldl_max_attained Bar.lo a bs
+    obtain ⟨y, hy, hye⟩ := foldl_min_attained Bar.hi a bs
+    change bs.foldl (fun acc b => max acc b.lo) a.lo ≤ bs.foldl (fun acc b => min acc b.hi) a.hi
+    rw [hxe, hye]
+    exact h x hx y hy
+
+/-- `overlapsList a bs` 等价于 `a :: bs` 中任意两项 `x`、`y` 满足 `overlaps x y`。 -/
+theorem overlapsList_iff_pairwise_overlaps (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, overlaps x y := by
+  rw [overlapsList_iff_forall_lo_le_hi]
+  constructor
+  · intro h x hx y hy
+    exact (overlaps_iff_lo_le_hi x y).2 ⟨h x hx y hy, h y hy x hx⟩
+  · intro h x hx y hy
+    exact ((overlaps_iff_lo_le_hi x y).1 (h x hx y hy)).1
+
+/-- 对任意区间 `a`，`overlapsList a []` 成立。 -/
+theorem overlapsList_nil (a : Bar P) : overlapsList a [] :=
+  a.ordered
+
+/-- `overlapsList a [b]` 等价于 `overlaps a b`。 -/
+theorem overlapsList_singleton (a b : Bar P) : overlapsList a [b] ↔ overlaps a b :=
+  Iff.rfl
+
+/-- 若 `a :: bs` 与 `c :: ds` 互为置换，则 `overlapsList a bs` 等价于 `overlapsList c ds`。 -/
+theorem overlapsList_perm {a c : Bar P} {bs ds : List (Bar P)}
+    (h : (a :: bs).Perm (c :: ds)) : overlapsList a bs ↔ overlapsList c ds := by
+  rw [overlapsList_iff_forall_lo_le_hi, overlapsList_iff_forall_lo_le_hi]
+  constructor
+  · intro hab x hx y hy
+    exact hab x (h.mem_iff.2 hx) y (h.mem_iff.2 hy)
+  · intro hcd x hx y hy
+    exact hcd x (h.mem_iff.1 hx) y (h.mem_iff.1 hy)
+
+/-- 若 `c :: ds` 的每一项都在 `a :: bs` 中且 `overlapsList a bs` 成立，则 `overlapsList c ds` 成立。 -/
+theorem overlapsList_of_superset {a c : Bar P} {bs ds : List (Bar P)}
+    (h : ∀ x ∈ c :: ds, x ∈ a :: bs) (hab : overlapsList a bs) : overlapsList c ds := by
+  rw [overlapsList_iff_forall_lo_le_hi] at hab ⊢
+  intro x hx y hy
+  exact hab x (h x hx) y (h y hy)
+
+/-- `overlapsList? bs` 等价于 `bs` 非空且存在价位 `p` 落在 `bs` 的每一项内。 -/
+theorem overlapsList?_iff_exists_common (bs : List (Bar P)) :
+    overlapsList? bs ↔ bs ≠ [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi := by
+  cases bs with
+  | nil => simp [overlapsList?]
+  | cons a bs =>
+    simp [overlapsList?, overlapsList_iff_exists_common]
+
+/-- `hullInterval a bs` 包含首项 `a`。 -/
+theorem hullInterval_contains_head (a : Bar P) (bs : List (Bar P)) :
+    (hullInterval a bs).contains a :=
+  ⟨((le_foldl_min_iff Bar.lo a.lo bs (hullInterval a bs).lo).1
+      (hullInterval_lo_eq a bs ▸ le_rfl)).1,
+   ((foldl_max_le_iff Bar.hi a.hi bs (hullInterval a bs).hi).1
+      (hullInterval_hi_eq a bs ▸ le_rfl)).1⟩
+
+/-- 若 `b` 属于 `bs`，则 `hullInterval a bs` 包含 `b`。 -/
+theorem hullInterval_contains_mem (a : Bar P) (bs : List (Bar P)) {b : Bar P} (hb : b ∈ bs) :
+    (hullInterval a bs).contains b :=
+  ⟨((le_foldl_min_iff Bar.lo a.lo bs (hullInterval a bs).lo).1
+      (hullInterval_lo_eq a bs ▸ le_rfl)).2 b hb,
+   ((foldl_max_le_iff Bar.hi a.hi bs (hullInterval a bs).hi).1
+      (hullInterval_hi_eq a bs ▸ le_rfl)).2 b hb⟩
+
+/-- 若区间 `c` 包含 `a` 且包含 `bs` 的每一项，则 `c` 包含 `hullInterval a bs`。 -/
+theorem hullInterval_least (a c : Bar P) (bs : List (Bar P))
+    (hca : c.contains a) (hcb : ∀ b ∈ bs, c.contains b) :
+    c.contains (hullInterval a bs) :=
+  ⟨hullInterval_lo_eq a bs ▸
+      (le_foldl_min_iff Bar.lo a.lo bs c.lo).2 ⟨hca.1, fun b hb => (hcb b hb).1⟩,
+   hullInterval_hi_eq a bs ▸
+      (foldl_max_le_iff Bar.hi a.hi bs c.hi).2 ⟨hca.2, fun b hb => (hcb b hb).2⟩⟩
+
+/-- 存在 `a :: bs` 中的某一项 `x`，使得 `(hullInterval a bs).lo = x.lo`。 -/
+theorem hullInterval_lo_attained (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, (hullInterval a bs).lo = x.lo := by
+  rw [hullInterval_lo_eq]
+  exact foldl_min_attained Bar.lo a bs
+
+/-- 存在 `a :: bs` 中的某一项 `x`，使得 `(hullInterval a bs).hi = x.hi`。 -/
+theorem hullInterval_hi_attained (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, (hullInterval a bs).hi = x.hi := by
+  rw [hullInterval_hi_eq]
+  exact foldl_max_attained Bar.hi a bs
+
+/-- 若 `a :: bs` 与 `c :: ds` 互为置换，则 `hullInterval a bs = hullInterval c ds`。 -/
+theorem hullInterval_perm {a c : Bar P} {bs ds : List (Bar P)}
+    (h : (a :: bs).Perm (c :: ds)) : hullInterval a bs = hullInterval c ds := by
+  have hmem : ∀ {u : Bar P} {vs : List (Bar P)} {x : Bar P},
+      x ∈ u :: vs → (hullInterval u vs).contains x := by
+    intro u vs x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact hullInterval_contains_head x vs
+    · exact hullInterval_contains_mem u vs hx
+  apply contains_antisymm
+  · exact hullInterval_least c (hullInterval a bs) ds
+      (hmem (h.mem_iff.2 List.mem_cons_self))
+      (fun b hb => hmem (h.mem_iff.2 (List.mem_cons_of_mem c hb)))
+  · exact hullInterval_least a (hullInterval c ds) bs
+      (hmem (h.mem_iff.1 List.mem_cons_self))
+      (fun b hb => hmem (h.mem_iff.1 (List.mem_cons_of_mem a hb)))
+
 end
 
 end Chan.Proofs.OrderIntervals
