@@ -1,0 +1,16 @@
+去注释，基线及头 5745 5745 ；再规范化 5694 5694
+原引文行逐字节不变 40
+定稿第13行仅作全限定名替换，三处新增行删除后复原基线，声明锁差分为空
+台账46条，仅 B-10 一字段变化；四状态未动；两版均35/35对齐；原句“与答疑”之后逐字保留
+台账逐条引文可定位，对应行含原串 380
+正文摘录 1 True
+正文摘录 2 True
+正文摘录 3 True
+正文摘录 4 True
+正文摘录 5 True
+正文摘录 6 True
+正文摘录 7 True
+正文摘录 8 True
+待解析名称 ['Chan.Defs.Alt.Dir.down', 'Chan.Defs.Alt.Dir.up', 'Chan.Defs.Signal.SecondStrength', 'Chan.Defs.Signal.firstPoint', 'Chan.Defs.Signal.isSecondBuy', 'Chan.Defs.Signal.isSecondSell', 'Chan.Defs.Signal.secondStrength?'] ['Dir.down', 'Dir.up', 'SecondStrength', 'firstPoint', 'isSecondBuy', 'isSecondSell', 'secondStrength?']
+formal_math/formalization.yaml 命中行 27 条目 ['B-3', 'B-4', 'B-6', 'B-10', 'B-11', 'B-13', 'B-14', 'B-19', 'B-21', 'B-38', 'B-42']
+formal_math/HISTORY.md 命中行 6 条目 ['B-10', 'B-13', 'B-14', 'B-19', 'B-21', 'B-38']
