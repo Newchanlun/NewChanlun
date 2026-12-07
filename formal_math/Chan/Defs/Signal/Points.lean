@@ -130,6 +130,7 @@ def thirdGeometry (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
 /-- 版本四：一类点后的两段依次反弹、回试。强弱取实际终点；二三合一要求回试全段严格越过原中枢边界，单点相触不计。
 一类点切点 `cut-2 = origin` 处的中阴门由 `firstPoint` 的 `Finished` 认证约束；
 本函数另查二类点的切点 `cut` 是否仍在中阴。
+现行 `Chan.Defs.Signal.secondStrength?` 及其买卖布尔投影只表达版本四在已有本级一类点之后的回试：给定分解和力度判定，锚点是二类切点前两段处的本级一类点；在仍属中阴、反弹与回试方向相合且所需价格与原末枢可读时，按回试与原末枢、锚点的价格关系分级。本级一类点为假时，该入口返回空。此空值不表示该级别没有二类买卖机会。第 53 课明确小转大可以没有本级一类点而仍有二类点。无本级一类点时采用何种锚、何时确认以及在何种级别和观察起点上分级，本次不作为唯一完整定义冻结。
 [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。
 [057:40] 如果那7当成是第一类买点，那么9就是第二类买点了，这符合次级别上，次级别下，不创新低或盘整背驰的定义，对比一下2点和9点，一卖一买，都是第二类的。
 [101:28] 第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点，也就是第二、三类买点合一了，这是最强的走势，这情况，一般都对应V型反转的快速回升，是最有力度的。
@@ -151,12 +152,14 @@ def secondStrength? (d : Decomposition P) (judge : StrengthJudge P)
     else some .weak
 
 /-- 中阴阶段，一买后次级别上、次级别下的结束点。
+本函数是 `Chan.Defs.Signal.secondStrength?` 在买侧（`Chan.Defs.Alt.Dir.up`）的布尔投影，覆盖域同 `Chan.Defs.Signal.secondStrength?` 文档串所述，为假不表示该级别没有二类买卖机会。
 [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。 -/
 def isSecondBuy (d : Decomposition P) (judge : StrengthJudge P)
     (cut : Nat) :=
   (secondStrength? d judge .up cut).isSome
 
 /-- 二卖使用完全相同的次级别时序，价格比较反序。
+本函数是 `Chan.Defs.Signal.secondStrength?` 在卖侧（`Chan.Defs.Alt.Dir.down`）的布尔投影，覆盖域同 `Chan.Defs.Signal.secondStrength?` 文档串所述，为假不表示该级别没有二类买卖机会。
 [017:66] “缠中说禅买卖点定律一”：任何级别的第二类买卖点都由次级别相应走势的第一类买点构成。
 [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。 -/
 def isSecondSell (d : Decomposition P) (judge : StrengthJudge P)

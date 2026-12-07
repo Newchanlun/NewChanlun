@@ -803,7 +803,7 @@
     - "Chan.Audit.Literal.b10_secondBuyNoBreakCriterion"
     - "Chan.Audit.Literal.b10_secondBuyV4PositionDef"
     - "Chan.Audit.Literal.b10_v1AndV4Separated"
-  history_revision: "第二类买卖点采第 101 课版本四纯位置定义（允许二买低于一买）并按强弱三分法刻画，与答疑 052:516 不破低点表述及 013:26 女上位第一吻缠绕退出保护 / 086:80 稳妥策略分离；053:30“必然要形成更大级别的中枢”改写为带重叠前提的条件定理。"
+  history_revision: "主干现行二类点入口 Chan.Defs.Signal.secondStrength? 及其买卖布尔投影 Chan.Defs.Signal.isSecondBuy、Chan.Defs.Signal.isSecondSell 实现的是第 101 课版本四在已有本级一类点之后的回试（允许二买低于一买，按 Chan.Defs.Signal.SecondStrength 强弱三分法刻画）：给定分解和力度判定，锚点是二类切点前两段处的同侧本级一类点（Chan.Defs.Signal.firstPoint），在仍属中阴、反弹与回试方向相合且所需价格与原末枢可读时，按回试与原末枢、锚点的价格关系分级；本级一类点为假时返回空（买卖布尔投影返回假），此空值不表示该级别没有二类买卖机会；没有本级一类点时的二类点（第 53 课明确小转大可以没有本级一类点而仍有二类点）用何种锚、何时确认、在何种级别与观察起点上分级，本次不作为唯一完整定义冻结，候选并列登记见 #2597；上述版本四口径与答疑 052:516 不破低点表述及 013:26 女上位第一吻缠绕退出保护 / 086:80 稳妥策略分离；053:30“必然要形成更大级别的中枢”改写为带重叠前提的条件定理。"
 
 - id: "B-11"
   title: "第三类买卖点要件分散补齐及名称外借到单一价位与分型边沿"
