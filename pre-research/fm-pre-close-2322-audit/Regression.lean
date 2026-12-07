@@ -871,4 +871,924 @@ theorem w34w35 : AsymptoticStable (modelB 1 (1/2)) (fun _ => True) zeroOne ∧ (
     linarith
 
 
+namespace Paper
+open DivGeometry
+private def rule : BlockRule.{0} :=
+  ⟨fun _ _ _ _ _ => some 0, fun _ _ _ _ _ => false⟩
+
+private structure Leg where
+  source : Span
+  firstPrice : ℚ
+  lastPrice : ℚ
+
+private def legSeg (l : Leg) : Seg ℚ :=
+  Seg.ofBounds (if l.firstPrice ≤ l.lastPrice then .up else .down)
+    ⟨min l.firstPrice l.lastPrice,max l.firstPrice l.lastPrice,min_le_max⟩ l.source l.firstPrice l.lastPrice
+    ⟨min_le_left ..,le_max_left ..⟩ ⟨min_le_right ..,le_max_right ..⟩
+private def legPrices (l : Leg) := segDirectedEndpoints (legSeg l)
+private def priceTable (legs : List Leg) (i : Fin (legs.map legSeg).length) :
+    DirectedEndpoints (legs.map legSeg)[i.val] := by
+  have hi : i.val < legs.length := by simpa only [List.length_map] using i.isLt
+  rw [List.getElem_map]
+  exact legPrices legs[i.val]
+
+private def force (a c : Span) (ordered : a.last ≤ c.first) : ForceSpec :=
+  ⟨⟨a, c, none, ordered⟩, ⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+
+private def atHistory {k h} (f : DivFrame rule k h) (j : Nat) (xs : List ℚ) :
+    Option (DivFrame rule j xs) :=
+  if hd : k = j then if hh : h = xs then some (hd ▸ hh ▸ f) else none else none
+
+private def strongH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 20]
+private def stronglegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩]
+private def strongsteps := stronglegs.map legSeg
+
+private def strongZ0 : Center ℚ where
+  start := 0
+  a := strongsteps[0]
+  b := strongsteps[1]
+  c := strongsteps[2]
+  more := strongsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def strongZ1 : Center ℚ where
+  start := 4
+  a := strongsteps[4]
+  b := strongsteps[5]
+  c := strongsteps[6]
+  more := strongsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def strongFrame : DivFrame rule 1 strongH where
+  stage := ⟨1, rule, strongsteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable stronglegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := [strongZ0, strongZ1]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => strongsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 7 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := some 8
+  boundary := by
+    intro j hj
+    have he := Option.some.inj hj
+    subst j
+    change 8 < strongH.length ∧ (8 = 8 ∨ 8 + 1 = 8)
+    decide
+
+private def crossingH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+private def crossinglegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩]
+private def crossingsteps := crossinglegs.map legSeg
+
+private def crossingZ0 : Center ℚ where
+  start := 0
+  a := crossingsteps[0]
+  b := crossingsteps[1]
+  c := crossingsteps[2]
+  more := crossingsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def crossingZ1 : Center ℚ where
+  start := 4
+  a := crossingsteps[4]
+  b := crossingsteps[5]
+  c := crossingsteps[6]
+  more := crossingsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def crossingFrame : DivFrame rule 2 crossingH where
+  stage := ⟨2, rule, crossingsteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable crossinglegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := [crossingZ0, crossingZ1]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => crossingsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 7 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := some 8
+  boundary := by
+    intro j hj
+    have he := Option.some.inj hj
+    subst j
+    change 8 < crossingH.length ∧ (8 = 8 ∨ 8 + 1 = 8)
+    decide
+
+private def noThirdH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15, 11, 12, 11]
+private def noThirdlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩,
+  ⟨⟨9, 10, by decide +kernel⟩, (15 : ℚ), (11 : ℚ)⟩,
+  ⟨⟨10, 11, by decide +kernel⟩, (11 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨11, 12, by decide +kernel⟩, (12 : ℚ), (11 : ℚ)⟩]
+private def noThirdsteps := noThirdlegs.map legSeg
+
+private def noThirdZ0 : Center ℚ where
+  start := 0
+  a := noThirdsteps[0]
+  b := noThirdsteps[1]
+  c := noThirdsteps[2]
+  more := noThirdsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def noThirdZ1 : Center ℚ where
+  start := 4
+  a := noThirdsteps[4]
+  b := noThirdsteps[5]
+  c := noThirdsteps[6]
+  more := noThirdsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def noThirdZ2 : Center ℚ where
+  start := 8
+  a := noThirdsteps[8]
+  b := noThirdsteps[9]
+  c := noThirdsteps[10]
+  more := noThirdsteps.extract 11 11
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def noThirdB0 : Finished noThirdsteps where
+  first := 0
+  stop := 8
+  bounded := by decide +kernel
+  centers := [noThirdZ0, noThirdZ1]
+  inside := by decide +kernel
+  ordered := by decide +kernel
+  accounted := by decide +kernel
+
+private def noThirdB1 : Finished noThirdsteps where
+  first := 8
+  stop := 11
+  bounded := by decide +kernel
+  centers := [noThirdZ2]
+  inside := by decide +kernel
+  ordered := by decide +kernel
+  accounted := by decide +kernel
+
+private def noThirdFrame : DivFrame rule 3 noThirdH where
+  stage := ⟨3, rule, noThirdsteps, [0, 8, 11], {
+    validMarks := by decide +kernel
+    price := priceTable noThirdlegs
+    legal := by decide +kernel
+    completed := [noThirdB0, noThirdB1]
+    aligned := by decide +kernel
+    centers := [noThirdZ0, noThirdZ1, noThirdZ2]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => noThirdsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 11 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def subNoThirdH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15, 11, 12, 11]
+private def subNoThirdlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩,
+  ⟨⟨9, 10, by decide +kernel⟩, (15 : ℚ), (11 : ℚ)⟩,
+  ⟨⟨10, 11, by decide +kernel⟩, (11 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨11, 12, by decide +kernel⟩, (12 : ℚ), (11 : ℚ)⟩]
+private def subNoThirdsteps := subNoThirdlegs.map legSeg
+
+private def subNoThirdZ0 : Center ℚ where
+  start := 0
+  a := subNoThirdsteps[0]
+  b := subNoThirdsteps[1]
+  c := subNoThirdsteps[2]
+  more := subNoThirdsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subNoThirdZ1 : Center ℚ where
+  start := 4
+  a := subNoThirdsteps[4]
+  b := subNoThirdsteps[5]
+  c := subNoThirdsteps[6]
+  more := subNoThirdsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subNoThirdZ2 : Center ℚ where
+  start := 8
+  a := subNoThirdsteps[8]
+  b := subNoThirdsteps[9]
+  c := subNoThirdsteps[10]
+  more := subNoThirdsteps.extract 11 11
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subNoThirdFrame : DivFrame rule 2 subNoThirdH where
+  stage := ⟨2, rule, subNoThirdsteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable subNoThirdlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := [subNoThirdZ0, subNoThirdZ1, subNoThirdZ2]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => subNoThirdsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 11 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def absentLowerH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+private def absentLowerlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩]
+private def absentLowersteps := absentLowerlegs.map legSeg
+
+private def absentLowerFrame : DivFrame rule 0 absentLowerH where
+  stage := ⟨0, rule, absentLowersteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable absentLowerlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := []
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => absentLowersteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 1 at i
+    fin_cases i
+    decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def actualLowerH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+private def actualLowerlegs : List Leg := [
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩]
+private def actualLowersteps := actualLowerlegs.map legSeg
+
+private def actualLowerFrame : DivFrame rule 0 actualLowerH where
+  stage := ⟨0, rule, actualLowersteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable actualLowerlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := []
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => actualLowersteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 1 at i
+    fin_cases i
+    decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def strongLowerH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 20]
+private def strongLowerlegs : List Leg := [
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (20 : ℚ)⟩]
+private def strongLowersteps := strongLowerlegs.map legSeg
+
+private def strongLowerFrame : DivFrame rule 0 strongLowerH where
+  stage := ⟨0, rule, strongLowersteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable strongLowerlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := []
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => strongLowersteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 1 at i
+    fin_cases i
+    decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def afterBridge := force ⟨3,4,by decide +kernel⟩ ⟨8,9,by decide +kernel⟩ (by decide +kernel)
+private def topSpan : Span := ⟨8,9,by decide +kernel⟩
+private def missingLower : DivAnalysis rule := fun k h =>
+  (atHistory crossingFrame k h).orElse (fun _ => atHistory absentLowerFrame k h)
+private def validLower : DivAnalysis rule := fun k h =>
+  (atHistory crossingFrame k h).orElse (fun _ => atHistory actualLowerFrame k h)
+private def noTopDiv : DivAnalysis rule := fun k h =>
+  (atHistory strongFrame k h).orElse (fun _ => atHistory strongLowerFrame k h)
+
+-- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
+theorem w17a_rejects_unobserved_lower_span :
+    DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
+    observedSpan absentLowerFrame topSpan = false ∧
+    NestedDivChain rule missingLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = false ∧
+    NestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = true ∧
+    StrictNestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = false := by
+  decide +kernel
+
+-- W17b：上下层都观察到真段也不能替代顶层背驰。
+theorem w17b_rejects_top_without_divergence :
+    observedSpan strongFrame topSpan = true ∧
+    observedSpan strongLowerFrame topSpan = true ∧
+    NestedDivChain rule noTopDiv 0 strongH .up afterBridge .strict [(1,topSpan),(0,topSpan)] = false := by
+  decide +kernel
+
+private def bigTurnNoThird : DivAnalysis rule := fun k h =>
+  (atHistory crossingFrame k h).orElse (fun _ =>
+    (atHistory noThirdFrame k h).orElse (fun _ => atHistory subNoThirdFrame k h))
+
+-- W18a：已确认小级别背驰，大级别原上涨及盘整后继均存在；
+-- 最后次级中枢未出现反向三卖，因此不能判小转大。
+theorem w18a_requires_sublevel_third_sell :
+    DivConfirmed rule bigTurnNoThird 2 0 crossingH [11] .up afterBridge .strict = true ∧
+    oldTrend? noThirdFrame.stage .up 9 = some ⟨0,9,by decide +kernel⟩ ∧
+    subBreak subNoThirdFrame.stage ⟨0,9,by decide +kernel⟩ 9 .down true = false ∧
+    SmallDivTriggersBigTurn rule bigTurnNoThird 2 3 0 9 crossingH [11,12,11] .up
+      afterBridge .strict = false := by
+  decide +kernel
+
+-- W23：前缀在时刻 4 完成核 [6,7]，买价 10 到时刻 5 才重新达到。
+private def w23Price (t : Nat) : ℚ := ([10, 6, 8, 5, 7] : List ℚ).getD t 10
+private def w23Legs : List Leg := [
+  ⟨⟨1,2,by decide +kernel⟩,6,8⟩, ⟨⟨2,3,by decide +kernel⟩,8,5⟩, ⟨⟨3,4,by decide +kernel⟩,5,7⟩]
+private def w23Steps := w23Legs.map legSeg
+private def w23Z : Center ℚ where
+  start := 0
+  a := w23Steps[0]
+  b := w23Steps[1]
+  c := w23Steps[2]
+  more := []
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def w23Formed (depth : Nat) : Decomposition ℚ := ⟨depth, rule, w23Steps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable w23Legs
+    legal := by simp
+    completed := []
+    aligned := by decide +kernel
+    centers := [w23Z]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => w23Steps[i]?.map Seg.dir, by intro _ _; rfl⟩
+
+private def w23Before (depth : Nat) : Decomposition ℚ := ⟨depth, rule, [], [0], {
+    validMarks := by decide +kernel
+    price := priceTable []
+    legal := by simp
+    completed := []
+    aligned := by decide +kernel
+    centers := []
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun _ => none, by intro _ _; rfl⟩
+
+private def w23Read : Chan.Defs.Limits.StageReader ℚ rule := fun depth h =>
+  if 5 ≤ h.length then ⟨w23Formed depth, rfl, rfl⟩ else ⟨w23Before depth, rfl, rfl⟩
+
+private def w23Buy (d : Decomposition ℚ) : Prop := d.steps.isEmpty = true
+
+theorem w23_formation_deadline_separates :
+    ¬ Chan.Defs.Limits.WeakSafetySpec rule w23Read w23Buy ∧
+    w23Z.core.lo = 6 ∧ w23Z.core.hi = 7 ∧
+    ∃ exitTime, 0 < exitTime ∧ w23Price 0 ≤ w23Price exitTime := by
+  refine ⟨?_, by decide +kernel, by decide +kernel, 5, by decide +kernel, by decide +kernel⟩
+  intro safe
+  have hbuy : w23Buy (w23Read 0 (Chan.Defs.Limits.prefixOf w23Price 1)).val := by
+    change true = true
+    decide
+  have hz : w23Z ∈ (w23Read 0 (Chan.Defs.Limits.prefixOf w23Price 5)).val.ledger.centers := by
+    change w23Z ∈ [w23Z]
+    decide
+  obtain ⟨t, ht, ht4, hpx⟩ := safe w23Price 0 0 4 (by decide +kernel) hbuy w23Z hz 4
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  have never : ∀ j : Fin 5, 0 < j.val → w23Price j.val < w23Price 0 := by decide +kernel
+  exact (not_le_of_gt (never ⟨t, Nat.lt_succ_of_le ht4⟩ ht)) hpx
+
+private theorem w23_after_five (n : Nat) (hn : 5 ≤ n) : w23Price n = 10 := by
+  have h : ([10,6,8,5,7] : List ℚ)[n]? = none :=
+    List.getElem?_eq_none_iff.mpr hn
+  simp [w23Price, List.getD_eq_getElem?_getD, h]
+
+-- 将无界规格限制在同一见证路径；它始终有较晚的非亏损退出。
+theorem w23_unbounded_on_path (depth buy t : Nat) :
+    buy < t →
+    w23Buy (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (buy+1))).val →
+    (∃ z ∈ (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (t+1))).val.ledger.centers,
+      buy < z.c.source.last ∧ z.c.source.last ≤ t) →
+    ∃ exitTime, buy < exitTime ∧ w23Price buy ≤ w23Price exitTime := by
+  intro _ _ _
+  refine ⟨buy + 5, by omega, ?_⟩
+  rw [w23_after_five (buy+5) (by omega)]
+  by_cases hbuy : buy < 5
+  · have h : ∀ j : Fin 5, w23Price j.val ≤ 10 := by decide +kernel
+    exact h ⟨buy, hbuy⟩
+  · rw [w23_after_five buy (by omega)]
+
+-- W24：第 k 轮先平走 k 步，再到 1、-1、0；每轮开头的平段越来越长。
+private def w24Start : Nat → Nat
+  | 0 => 0
+  | k+1 => w24Start k + k + 3
+
+private def w24Price (t : Nat) : ℚ :=
+  if (List.range (t+1)).any (fun k => t == w24Start k + k + 1) then 1
+  else if (List.range (t+1)).any (fun k => t == w24Start k + k + 2) then -1
+  else 0
+
+example : (List.range 12).map w24Price = [0,1,-1,0,0,1,-1,0,0,0,1,-1] := by
+  decide +kernel
+
+private theorem w24Start_mono : Monotone w24Start :=
+  monotone_nat_of_le_succ fun k => by
+    rw [w24Start]
+    omega
+
+private theorem w24_flat (k t : Nat)
+    (hl : w24Start k ≤ t) (hu : t ≤ w24Start k + k) : w24Price t = 0 := by
+  have outside (i : Nat) (off : Nat) (h₁ : 1 ≤ off) (h₂ : off ≤ 2) :
+      t ≠ w24Start i + i + off := by
+    by_cases hik : i < k
+    · have h := w24Start_mono (Nat.succ_le_of_lt hik)
+      rw [w24Start] at h
+      omega
+    · have h := w24Start_mono (Nat.le_of_not_gt hik)
+      omega
+  have none (off : Nat) (h₁ : 1 ≤ off) (h₂ : off ≤ 2) :
+      (List.range (t+1)).any (fun i => t == w24Start i + i + off) = false := by
+    apply Bool.eq_false_iff.mpr
+    intro h
+    obtain ⟨i, _, he⟩ := List.any_eq_true.mp h
+    exact outside i off h₁ h₂ (beq_iff_eq.mp he)
+  simp [w24Price, none 1 (by decide +kernel) (by decide +kernel), none 2 (by decide +kernel) (by decide +kernel)]
+
+theorem w24_no_uniform_bound (readStage : Chan.Defs.Limits.StageReader ℚ rule) (bound : Nat) :
+    ¬ Chan.Hypotheses.LivenessHyp rule readStage 0 bound w24Price := by
+  intro live
+  let k := bound + 1
+  obtain ⟨t, ht, seg, _, hf, hl, _, hp⟩ := live (w24Start k) .up
+  have hh := seg.source.ordered
+  change w24Price seg.source.first < w24Price seg.source.last at hp
+  rw [w24_flat k _ hf (by omega), w24_flat k _ (by omega) (by omega)] at hp
+  exact (lt_irrefl 0) hp
+namespace PullbackRegression
+
+open Chan.Defs.Order Chan.Hypotheses
+
+private def z : Bar ℚ := ⟨0,1,by decide +kernel⟩
+private def linear (p : ℚ) : ℚ := if 1 < p then -(p-1) else if p < 0 then -p else 0
+private def constant (p : ℚ) : ℚ := if 1 < p then -2 else if p < 0 then 2 else 0
+
+-- W26：线性力在核沿附近达不到一致下界；常数力在远处达不到线性下界。
+theorem w26_incomparable_pullbacks :
+    LinearPullbackHyp z linear 1 0 ∧ (∀ strength, ¬ PullbackHyp z linear strength) ∧
+    PullbackHyp z constant 2 ∧ ¬ LinearPullbackHyp z constant 1 0 := by
+  refine ⟨⟨by decide +kernel, by decide +kernel, ?_⟩, ?_, ⟨by decide +kernel, ?_⟩, ?_⟩
+  · intro p
+    constructor
+    · intro h
+      change p < 0 at h
+      have hn : ¬ (1 : ℚ) < p := by linarith
+      simp [linear, z, hn, h]
+    · intro h
+      change (1 : ℚ) < p at h
+      simp [linear, z, h]
+  · intro strength h
+    have hp : z.hi < 1 + strength/2 := by
+      change (1 : ℚ) < 1 + strength/2
+      linarith [h.1]
+    have hh := (h.2 (1 + strength/2)).2 hp
+    change (1 : ℚ) < 1 + strength/2 at hp
+    simp only [linear, ite_eq_left hp] at hh
+    linarith [h.1]
+  · intro p
+    constructor
+    · intro h
+      change p < 0 at h
+      have hn : ¬ (1 : ℚ) < p := by linarith
+      simp [constant, hn, h]
+    · intro h
+      change (1 : ℚ) < p at h
+      simp [constant, h]
+  · intro h
+    have hh := (h.2.2 10).2 (by decide +kernel)
+    exact (show ¬ ((-2 : ℚ) ≤ -(1 * (10 - 1)) + 0) by decide +kernel) hh
+
+end PullbackRegression
+
+def stageClock : StageReader ℚ rule := fun k h =>
+  if k+1 ≤ h.length then ⟨w23Formed k,rfl,rfl⟩ else ⟨w23Before k,rfl,rfl⟩
+def completeClock (_ : Unit) (d : Decomposition ℚ) : Prop := d.steps ≠ []
+theorem clock_read (k n : Nat) (x : InfPath ℚ) :
+    completeClock () (stageClock k (prefixOf x n)).val ↔ k+1 ≤ n := by
+  simp only [stageClock,prefixOf,List.length_ofFn]
+  split <;> rename_i h
+  · simp [completeClock,w23Formed,w23Steps,w23Legs,h]
+  · simp [completeClock,w23Before,h]
+theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
+  refine ⟨n+(k+1),by omega,le_rfl,(clock_read ..).mpr (by omega)⟩
+theorem no_uniform (B : Nat) :
+    ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
+  intro H
+  let x : InfPath ℚ := fun _ => 0
+  obtain ⟨m,_,hm,hh|⟨_,_,hh⟩⟩ := H x trivial 0 B () trivial
+  · have := (clock_read ..).mp hh
+    omega
+  · exact hh
+theorem w22 (rs : StageReader ℚ rule) :
+    ¬ BoundedTerminationSpec rule rs (fun _ => True) 0 (fun (_ : Unit) _ => True) (fun _ _ => True) (fun _ _ => False) := by
+  intro H
+  obtain ⟨m,hm,hm',_⟩ := H (fun _ => 0) trivial 0 0 () trivial
+  omega
+def tf (z : Bar ℚ) (x : ℚ) : ThrustModel where
+  center := z
+  position _ := x
+  velocity _ := 0
+  restoring _ := 0
+  thrust _ := 0
+  rho := 0
+  rhoBounds := by decide +kernel
+  kick _ := by norm_num
+  drift _ := by simp
+theorem w33 : ¬ BoundedReturn (tf ⟨0,1,by decide +kernel⟩ (1/2)) 0 0 := by
+  rintro ⟨_,k,_⟩
+  exact Fin.elim0 k
+def staticWell (z : Bar ℚ) (p : ℚ) (f : ℚ → ℚ) : WellModel where
+  center := z
+  position _ := p
+  velocity _ := 0
+  restoring _ := f
+  externalForce _ := -f p
+  rho := 0
+  rhoBounds := by decide +kernel
+  kick _ := by simp
+  drift _ := by simp
+theorem w31 (n : Nat) : ¬ FallsFromRest (staticWell ⟨0,1,by decide +kernel⟩ 5 (fun _ => 0)) 0 n := by
+  intro h
+  exact (by decide +kernel : ¬ (5 : ℚ) ≤ 1) h.2.2.2.2
+def symF (p : ℚ) := if p > 2 then -(p-2) else if p < 0 then -p else if p=1 then 1 else 0
+theorem w30 : WellSymmetric (staticWell ⟨0,2,by decide +kernel⟩ 0 symF) := by
+  intro t r hr
+  change symF (0-r) = -symF (2+r)
+  by_cases h : r = 0
+  · subst r; decide +kernel
+  · have pos := lt_of_le_of_ne hr (Ne.symm h)
+    simp only [symF,if_neg (show ¬ 2 < 0-r by linarith),if_pos (show 0-r < 0 by linarith),if_pos (show 2 < 2+r by linarith)]
+    ring
+def tape28 : TaggedMarket := ⟨{⟨0⟩,⟨1⟩},fun t => if t=0 then [⟨⟨0⟩,.up,10,1⟩,⟨⟨1⟩,.up,11,1⟩] else [],by
+  intro t e he; split at he
+  · simp only [List.mem_cons,List.not_mem_nil,or_false] at he
+    rcases he with rfl|rfl <;> simp
+  · simp at he, 9⟩
+def empty28 : TaggedMarket := ⟨∅,fun _ => [],by simp,9⟩
+theorem w28a : EfficientPriceMarket tape28 (fun _ => 11) ∧ (∀ t, tradePrice empty28 t = 9) := by
+  constructor
+  · intro t
+    induction t with
+    | zero => rfl
+    | succ t ih => simpa [tradePrice,tape28] using ih
+  · intro t
+    induction t with
+    | zero => rfl
+    | succ t ih => simpa [tradePrice,empty28] using ih
+def recipe12 : ForceRecipe := ⟨⟨fun pre x => if 2 ≤ pre.length then x else 0⟩,.endpointDiff,.fromRest⟩
+theorem w12 : ¬ReadingShiftInvariant recipe12 ∧ ¬ ((span 0 1 (by decide +kernel)).last ≤ (span 0 1 (by decide +kernel)).first) := by
+  constructor
+  · intro H
+    have eq := H (std 0 1 2 3 (by decide +kernel) (by decide +kernel) (by decide +kernel)).window [0,0,0,0] .up .later 1
+    revert eq; decide +kernel
+  · decide
+private def bigBH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15, 8, 9, 8]
+private def bigBlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩,
+  ⟨⟨9, 10, by decide +kernel⟩, (15 : ℚ), (8 : ℚ)⟩,
+  ⟨⟨10, 11, by decide +kernel⟩, (8 : ℚ), (9 : ℚ)⟩,
+  ⟨⟨11, 12, by decide +kernel⟩, (9 : ℚ), (8 : ℚ)⟩]
+private def bigBsteps := bigBlegs.map legSeg
+
+private def bigBZ0 : Center ℚ where
+  start := 0
+  a := bigBsteps[0]
+  b := bigBsteps[1]
+  c := bigBsteps[2]
+  more := bigBsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def bigBZ1 : Center ℚ where
+  start := 4
+  a := bigBsteps[4]
+  b := bigBsteps[5]
+  c := bigBsteps[6]
+  more := bigBsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def bigBZ2 : Center ℚ where
+  start := 8
+  a := bigBsteps[8]
+  b := bigBsteps[9]
+  c := bigBsteps[10]
+  more := bigBsteps.extract 11 11
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def bigBB0 : Finished bigBsteps where
+  first := 0
+  stop := 8
+  bounded := by decide +kernel
+  centers := [bigBZ0, bigBZ1]
+  inside := by decide +kernel
+  ordered := by decide +kernel
+  accounted := by decide +kernel
+
+private def bigBB1 : Finished bigBsteps where
+  first := 8
+  stop := 11
+  bounded := by decide +kernel
+  centers := [bigBZ2]
+  inside := by decide +kernel
+  ordered := by decide +kernel
+  accounted := by decide +kernel
+
+private def bigBFrame : DivFrame rule 1 bigBH where
+  stage := ⟨1, rule, bigBsteps, [0, 8, 11], {
+    validMarks := by decide +kernel
+    price := priceTable bigBlegs
+    legal := by decide +kernel
+    completed := [bigBB0, bigBB1]
+    aligned := by decide +kernel
+    centers := [bigBZ0, bigBZ1, bigBZ2]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => bigBsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 11 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def subBH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15, 8, 9, 8]
+private def subBlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩,
+  ⟨⟨9, 10, by decide +kernel⟩, (15 : ℚ), (8 : ℚ)⟩,
+  ⟨⟨10, 11, by decide +kernel⟩, (8 : ℚ), (9 : ℚ)⟩,
+  ⟨⟨11, 12, by decide +kernel⟩, (9 : ℚ), (8 : ℚ)⟩]
+private def subBsteps := subBlegs.map legSeg
+
+private def subBZ0 : Center ℚ where
+  start := 0
+  a := subBsteps[0]
+  b := subBsteps[1]
+  c := subBsteps[2]
+  more := subBsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subBZ1 : Center ℚ where
+  start := 4
+  a := subBsteps[4]
+  b := subBsteps[5]
+  c := subBsteps[6]
+  more := subBsteps.extract 7 9
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subBZ2 : Center ℚ where
+  start := 8
+  a := subBsteps[8]
+  b := subBsteps[9]
+  c := subBsteps[10]
+  more := subBsteps.extract 11 11
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def subBFrame : DivFrame rule 0 subBH where
+  stage := ⟨0, rule, subBsteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable subBlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := [subBZ0, subBZ1]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => subBsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 11 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := none
+  boundary := by
+    intro j hj
+    simp at hj
+
+private def preBH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+private def preBlegs : List Leg := [
+  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩]
+private def preBsteps := preBlegs.map legSeg
+
+private def preBZ0 : Center ℚ where
+  start := 0
+  a := preBsteps[0]
+  b := preBsteps[1]
+  c := preBsteps[2]
+  more := preBsteps.extract 3 3
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def preBZ1 : Center ℚ where
+  start := 4
+  a := preBsteps[4]
+  b := preBsteps[5]
+  c := preBsteps[6]
+  more := preBsteps.extract 7 7
+  seed := by decide +kernel
+  extension := by decide +kernel
+
+private def preBFrame : DivFrame rule 1 preBH where
+  stage := ⟨1, rule, preBsteps, [0], {
+    validMarks := by decide +kernel
+    price := priceTable preBlegs
+    legal := by decide +kernel
+    completed := []
+    aligned := by decide +kernel
+    centers := [preBZ0, preBZ1]
+    chronological := by decide +kernel
+    actual := by decide +kernel
+    respectsCuts := by decide +kernel
+    accounts := by decide +kernel
+    origin := 0
+    originBounded := by decide +kernel }, fun i => preBsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+  atRule := rfl
+  atDepth := rfl
+  observed := by
+    intro i
+    change Fin 7 at i
+    fin_cases i
+    all_goals decide
+  chronological := by decide +kernel
+  opened := some 8
+  boundary := by
+    intro j hj
+    have he := Option.some.inj hj
+    subst j
+    change 8 < preBH.length ∧ (8 = 8 ∨ 8 + 1 = 8)
+    decide
+
+private def analyB : DivAnalysis rule := fun k h => (atHistory preBFrame k h).orElse (fun _ => (atHistory bigBFrame k h).orElse (fun _ => atHistory subBFrame k h))
+theorem w18b : let sp := {afterBridge with potential := ⟨fun _ _ => 0⟩}
+               oldTrend? bigBFrame.stage .up 9 = some ⟨0,9,by decide⟩ ∧
+               bigBZ1.departureIndex? .down bigBsteps = none ∧
+               subBZ1.departureIndex? .down subBsteps = some 8 ∧
+               TurnWithoutSameLevelDiv rule analyB 1 0 preBH [8,9,8] .up sp .strict = true := by decide +kernel
+
+end Paper
+
 end Audit2322

@@ -1,8 +1,0 @@
-def otherSeg : Seg Int := ⟨.up,⟨0,10,by decide⟩,⟨0,0,le_rfl⟩,9,1,by decide,by decide⟩
-def reversed : Zigzag Int := ⟨⟨[otherSeg],by decide⟩,by decide⟩
-theorem w5bData : reversed.toAltSeq ≠ single.toAltSeq := by decide
-theorem w8seedOnly :
-    ((Center.window? w8aSteps 0 3).any fun z => z.destroyed w8aSteps) = false ∧
-    ((Center.window? w8bSteps 0 3).any fun z => z.destroyed w8bSteps) = false := by decide
-theorem w10aRule : noCapRule.rank 0 w10aSteps [] 0 4 = none ∧
-    noCapRule.rank 0 w10aSteps [0] 4 7 = none := by decide

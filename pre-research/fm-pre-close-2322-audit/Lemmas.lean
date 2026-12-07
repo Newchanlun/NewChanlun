@@ -1,4 +1,9 @@
-import Regression
+import Chan.Proxy.Ema
+import Chan.Proxy.MaArea
+import Chan.Defs.Dynamics.Divergence
+import Chan.Defs.Limits.Liveness
+import Chan.Proofs.RealEndpoints
+import Mathlib.Tactic
 namespace Audit2322.Lemmas
 open Chan.Proxy Chan.Defs Chan.Defs.Alt Chan.Defs.Signal Chan.Defs.Level Chan.Defs.Order Chan.Defs.Center Chan.Defs.Dynamics Chan.Defs.Limits Chan.Defs.Dynamics.DivGeometry
 theorem maAvgForce_eq_abs_signed_of_sameSide (f g : ℕ → ℚ) (s e : ℕ) (h : s ≤ e)
@@ -51,7 +56,8 @@ theorem maSignedArea_eq_endpointDiff (p q : EmaParams) (x : ℕ → ℚ) (s e : 
     | zero => simp
     | succ n ih =>
       rw [Finset.sum_range_succ,ih,show b+1+n = b+n+1 by omega,step]
-      rw [Nat.add_succ]; ring
+      change ψ (b+n) - ψ b + (ψ (b+n+1) - ψ (b+n)) = ψ (b+n+1)-ψ b
+      abel
   unfold maSignedArea
   rw [tel,show b+(e+1-(b+1)) = e by omega]
   rfl
@@ -67,7 +73,7 @@ theorem divTouchedCore_imp_crossedCore (r : BlockRule.{0}) (a : DivAnalysis r) (
   obtain ⟨hs,p,hp,hin⟩ := ht
   refine ⟨hs,p,hp,?_⟩
   simp only [touches, decide_eq_true_eq] at hin
-  cases d <;> simp [ahead,edge,hin.1,hin.2]
+  cases d <;> simp only [ahead,edge,Bool.not_eq_true'] <;> apply decide_eq_false <;> first | exact not_lt_of_ge hin.2 | exact not_lt_of_ge hin.1
 
 theorem nestedDivChain_of_strict (r : BlockRule.{0}) (a : DivAnalysis r) (n : Nat) (h : List ℚ) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) (c : List (Nat × Span)) :
     StrictNestedDivChain r a n h d s m c = true → NestedDivChain r a n h d s m c = true := by
@@ -90,7 +96,8 @@ private theorem adjacent (xs : List (Nat × Span)) :
     | nil => simp
     | cons y ys =>
       simp only [List.tail_cons,List.zip_cons_cons,List.all_cons,Bool.and_eq_true,decide_eq_true_eq] at ih ⊢
-      rw [ih,List.pairwise_cons]
+      rw [ih]
+      conv_rhs => rw [List.pairwise_cons]
       constructor
       · rintro ⟨xy,h⟩
         refine ⟨?_,h⟩
@@ -124,4 +131,19 @@ theorem weakSafety_exit_in_third_leg (x : ℕ → ℚ) (z : Center ℚ) (buy : N
   have H := z.seed
   change max (max _ _) _ ≤ min (min _ _) _ at H
   exact (le_max_left ..).trans ((le_max_left ..).trans (H.trans (min_le_right ..)))
+theorem third_leg_of_observed (x : ℕ → ℚ) (z : Center ℚ) (buy N : ℕ)
+    (b : x buy = z.a.range.lo) (before : buy < z.c.source.first) (bound : z.c.source.last < N)
+    (obs : bounds? (prefixOf x N) z.c.source = some (z.c.range.lo,z.c.range.hi)) :
+    ∃ t, buy < t ∧ z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x buy ≤ x t := by
+  apply weakSafety_exit_in_third_leg x z buy b before
+  have len : (prefixOf x N).length = N := by simp [prefixOf]
+  have mem := ((Chan.Proofs.RealEndpoints.bounds_eq_some_iff (len.symm ▸ bound)).mp obs).2.1
+  obtain ⟨j,hj,hval⟩ := List.mem_iff_getElem.mp mem
+  let w := z.c.source
+  change j < ((prefixOf x N).extract w.first (w.last+1)).length at hj
+  have hj' : j < w.last+1-w.first := by simpa [List.extract,len,Nat.min_eq_left (show w.last+1 ≤ N by omega)] using hj
+  refine ⟨w.first+j,by omega,by omega,?_⟩
+  change ((prefixOf x N).extract w.first (w.last+1))[j] = _ at hval
+  simpa [List.extract, prefixOf] using hval
+
 end Audit2322.Lemmas
