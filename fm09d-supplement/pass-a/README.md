@@ -22,3 +22,7 @@ python3 -I fm09d-supplement/pass-a/check_pass.py
 ```
 
 本次 **退出 0**：覆盖 77/77，无遗漏、无重复。脚本核对字段顺序、完整原行的摘句区间、区间边界及包含关系、判定与区间的一致性，以及按原文重算的 `author_text_sha256`。归属及非作者类别的人工判断交乙路和实物审复核。
+
+## R2 增量盲标说明
+
+R2 修复 `find_missing_maintext.py` 同课全限定范围展开后新增 `033:28`（id `1632`）与 `054:56`（id `1655`）两行。原 77 条标注严格按 `(lesson, line, quote)` 原文字节对齐重排 id（内容不变），新增 2 行经独立盲标甲路（Codex `gpt-6.2-sol`）判定为 `033:28 -> reject/non_body`、`054:56 -> clean/none`，合计 79 条（`52 clean`、`4 trimmed`、`23 reject`）。

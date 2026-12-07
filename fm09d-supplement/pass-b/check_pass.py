@@ -10,12 +10,12 @@ import sys
 from pathlib import Path
 
 EXPECTED_INPUT_SHA256 = (
-    "f807f26e4f2a9aa9c88bea667327c6056849bc751f3bac0640534b1d37cfdfc5"
+    "b72681566c3a980f276ac808ac3dbfda4b775ff5f5c8a56bc048feacbc23219d"
 )
 EXPECTED_CORPUS_FINGERPRINT = (
     "b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d"
 )
-EXPECTED_COUNT = 77
+EXPECTED_COUNT = 79
 EXPECTED_KEYS = [
     "id",
     "lesson",
@@ -36,7 +36,7 @@ VALID_NONAUTHOR_KINDS = {
     "non_body",
     "not_found",
 }
-DEFAULT_INPUT_PATH = Path("/Volumes/AgentStorage/fm/tmp/2337-pass-b-input/missing_lines.jsonl")
+DEFAULT_INPUT_PATH = Path(__file__).resolve().parent.parent / "missing_lines.jsonl"
 
 
 def sha256_file(path: Path) -> str:

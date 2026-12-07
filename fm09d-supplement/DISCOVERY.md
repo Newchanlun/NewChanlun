@@ -1,6 +1,6 @@
 # #2337 正文区缺录清单
 
-[missing_lines.jsonl](missing_lines.jsonl) 共 **77 个课行、238 处引用文件行**。其中 **11 个**由登记册主册或总计划手册正文直接指到；其余来自本次任务点名的仓内正本和声明包。旧台账有 1,604 条，现行准入表有 790 条；清单中的每个课行在两者里都没有记录。
+[missing_lines.jsonl](missing_lines.jsonl) 共 **79 个课行、247 处引用文件行**。其中 **13 个**由登记册主册或总计划手册正文直接指到（R2 修复同课两端全限定范围展开后，自登记册 `033:24 至 033:30` 与 `054:54 至 054:58` 补出 `033:28` 与 `054:56`）；其余来自本次任务点名的仓内正本和声明包。旧台账有 1,604 条，现行准入表有 790 条；清单中的每个课行在两者里都没有记录。
 
 - **018:26（id 1611）**：总计划手册 `fm09-register/FM-MASTER-PLAN-v2.md:491` 引盘整定义。
 - **018:36（id 1612）**：#2320 引文正本 `pack/fm10c/citations.jsonl:71` 收作二级旁证；引文包正文、对撞报告和 Fable 裁定也指到该行。
@@ -12,7 +12,7 @@
 
 | 引用源 | 冻结版本 | 文件数 | 指到的缺录课行数 |
 |---|---|---:|---:|
-| `fm09-register/FM-09-原典登记册.md` | r3 `77c6aa6eb86ced320ea7d2e15a20087c4fa63922` | 1 | 10 |
+| `fm09-register/FM-09-原典登记册.md` | r3 `77c6aa6eb86ced320ea7d2e15a20087c4fa63922` | 1 | 12 |
 | `fm09-register/FM-MASTER-PLAN-v2.md` | 同上 | 1 | 1 |
 | `formal_math/formalization.yaml`、`formal_math/Chan/` | main `9e658f8ed2a578e534bd7bb80ae3526a41069411` | 82 | 5 |
 | `.chanlun/definitions/`、`docs/adr/`、`CONTEXT.md` | 同上 | 86 | 60 |
@@ -33,7 +33,7 @@ git fetch origin main evidence/2310-fm09-register-r3 pack/fm10c pack/fm10d pack/
 python3 -I fm09d-supplement/find_missing_maintext.py --check
 ```
 
-`--check` 只读，逐字节比对重建结果；需要重写清单时改用 `--write`。本次 `--check` **退出 0**，报告 190 个引用文件、77 个缺录课行、238 处文件行，两个已知案例均由指定来源检出。现算语料指纹与 `CORPUS_FINGERPRINT` 相符：
+`--check` 只读，逐字节比对重建结果；需要重写清单时改用 `--write`。本次 `--check` **退出 0**，报告 190 个引用文件、79 个缺录课行、247 处文件行，两个已知案例均由指定来源检出。现算语料指纹与 `CORPUS_FINGERPRINT` 相符：
 
 ```text
 b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d

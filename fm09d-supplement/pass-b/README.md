@@ -47,3 +47,7 @@ python3 -I fm09d-supplement/pass-b/check_pass.py
   ```text
   PASS: verified 77 records (clean=61, trimmed=4, reject=12); input_sha256=f807f26e4f2a9aa9c88bea667327c6056849bc751f3bac0640534b1d37cfdfc5; corpus_fingerprint=b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d
   ```
+
+## R2 增量盲标说明
+
+R2 修复 `find_missing_maintext.py` 同课全限定范围展开后新增 `033:28`（id `1632`）与 `054:56`（id `1655`）两行。原 77 条标注严格按 `(lesson, line, quote)` 原文字节对齐重排 id（内容不变），新增 2 行经独立盲标乙路（Gemini 4 Neon，输入 sha256 `6350a5e7a2abb58690368558d954943f6db64b9e793db0c63269ac0034eb75f2`，隔离甲路）判定为 `033:28 -> reject/non_body`、`054:56 -> clean/none`，合计 79 条（`62 clean`、`4 trimmed`、`13 reject`）；合并后 79 条 `missing_lines.jsonl` 摘要为 `b72681566c3a980f276ac808ac3dbfda4b775ff5f5c8a56bc048feacbc23219d`。

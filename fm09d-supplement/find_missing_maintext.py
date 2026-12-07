@@ -47,6 +47,12 @@ CONTINUATION = re.compile(
     r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:[:：][ ]*)?"
     r"(?P<line>[0-9]{1,4})(?![0-9]|\s*[:：.]|\s*[-－]\s*第)"
 )
+FULL_CONTINUATION = re.compile(
+    r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:"
+    r"(?P<lesson>[01][0-9]{2})(?P<filename>-第[0-9]+课\.md)?\s*[:：]\s*"
+    r"|(?:第\s*)?(?P<chinese>[0-9]{1,3})\s*课[ `]*[:：]\s*)"
+    r"(?P<line>[0-9]{1,4})(?![0-9])"
+)
 RANGE_SEPARATORS = frozenset("–—~～至－-")
 
 
@@ -132,13 +138,28 @@ def references(text, corpus):
         first = int(match["line"])
         end = match.end()
         items = {first}
-        while more := CONTINUATION.match(text, end):
-            last = int(more["line"])
-            if more["sep"] in RANGE_SEPARATORS and first <= last:
-                items.update(range(first, last + 1))
-            else:
-                items.add(last)
-            first, end = last, more.end()
+        while True:
+            more = CONTINUATION.match(text, end)
+            if more:
+                last = int(more["line"])
+                if more["sep"] in RANGE_SEPARATORS and first <= last:
+                    items.update(range(first, last + 1))
+                else:
+                    items.add(last)
+                first, end = last, more.end()
+                continue
+            fmore = FULL_CONTINUATION.match(text, end)
+            if fmore:
+                flesson = fmore["lesson"] or fmore["chinese"].zfill(3)
+                if flesson == lesson and (not fmore["filename"] or corpus[lesson][0].endswith(lesson + fmore["filename"])):
+                    last = int(fmore["line"])
+                    if fmore["sep"] in RANGE_SEPARATORS and first <= last:
+                        items.update(range(first, last + 1))
+                    else:
+                        items.add(last)
+                    first, end = last, fmore.end()
+                    continue
+            break
         for line in sorted(items):
             yield (lesson, line), text[match.start():end]
 
