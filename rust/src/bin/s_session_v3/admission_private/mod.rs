@@ -301,12 +301,14 @@ struct SharedAccounting<'s, 'j> {
     delta: &'s std::cell::Cell<crate::DeltaShape>,
 }
 impl SharedAccounting<'_, '_> {
+    #[inline]
     fn observed<T>(&self, result: Result<T, sc::CodecError>) -> Result<T, sc::CodecError> {
         if let Err(error) = &result {
             self.errors.borrow_mut().note(error.to_string());
         }
         result
     }
+    #[inline]
     fn with_account<T>(
         &self,
         operation: impl FnOnce(&mut AdmissionAccounting<'_>) -> Result<T, sc::CodecError>,
@@ -321,20 +323,35 @@ impl SharedAccounting<'_, '_> {
     }
 }
 impl Budget for SharedAccounting<'_, '_> {
+    #[inline]
     fn precheck(&self) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.pre_io_check())
     }
+    #[inline]
     fn precheck_at(&self, now: std::time::Instant) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.pre_io_check_at(now))
     }
+    #[inline]
     fn prepare_node(&self) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.begin_first_read())
     }
+    #[inline]
     fn prepare_node_at(&self, now: std::time::Instant) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.begin_first_read_at(now))
     }
+    #[inline]
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.accept_checked_usage(frame.usage()).map(|_| ()))
+    }
+    #[inline]
+    fn accept_prepared_frame_and_precheck(
+        &self,
+        frame: &CheckedFrame,
+    ) -> Result<(), sc::CodecError> {
+        self.with_account(|account| {
+            account.accept_checked_usage(frame.usage())?;
+            account.pre_io_check()
+        })
     }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError> {
         self.prepare_node()?;

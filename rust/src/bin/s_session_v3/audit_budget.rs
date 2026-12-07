@@ -27,6 +27,14 @@ pub(crate) trait Budget {
     }
     /// 只接纳本次读取当场形成的帧；调用方已完成 prepare_node。
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError>;
+    /// 单次借用内顺次完成帧接纳与后置 precheck，语义与 `accept_prepared_frame` 后接 `precheck` 逐项一致。
+    fn accept_prepared_frame_and_precheck(
+        &self,
+        frame: &CheckedFrame,
+    ) -> Result<(), sc::CodecError> {
+        self.accept_prepared_frame(frame)?;
+        self.precheck()
+    }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError>;
     fn record(&self) -> Result<(), sc::CodecError>;
     /// #1527×#1602：只有写前准入门面给出，供 S3 schema 核记录所见 structure_deltas 形状。

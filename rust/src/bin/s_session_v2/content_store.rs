@@ -2657,16 +2657,18 @@ impl NodeSource for ReadStore<'_> {
     ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
         if let Some(cell) = self.frames {
             if let Some(mut frames) = self.frames() {
-                if let Some(frame) = frames.get_shared(digest) {
+                if let Some(frame) = frames.frames.get(digest) {
                     return if self.same_material.is_some() {
-                        Ok(Some(s_content::job::ScopedFrame::from_shared(frame, None)))
+                        Ok(Some(s_content::job::ScopedFrame::from_shared(
+                            frame.clone(),
+                            None,
+                        )))
                     } else {
-                        s_content::job::CheckedFrame::checked(
-                            digest,
-                            frame.tag(),
-                            frame.body().to_vec(),
-                        )
-                        .map(|f| Some(s_content::job::ScopedFrame::new(f, None)))
+                        frame.recheck(digest)?;
+                        Ok(Some(s_content::job::ScopedFrame::from_shared(
+                            frame.clone(),
+                            None,
+                        )))
                     };
                 }
                 if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES

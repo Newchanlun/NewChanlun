@@ -218,7 +218,7 @@ fn lookup_path_view_output_inner<R: RefOutput>(
     path: &dyn PathView,
     forbid_json_text: bool,
 ) -> Result<R, CodecError> {
-    let descent = navigate_path_view(source, reference, path, forbid_json_text)?;
+    let descent = navigate_path_view_mode(source, reference, path, forbid_json_text, false)?;
     let kind =
         Kind::from_tag(descent.tag).ok_or_else(|| unsupported_value_tag_error(descent.tag))?;
     let extent = header_extent(descent.tag, &descent.body)?;
@@ -233,13 +233,14 @@ pub(super) fn lookup_optional_field_output<R: RefOutput>(
 ) -> Result<Option<R>, CodecError> {
     let work = source.work_budget();
     let result = (|| {
-        let root = navigate_path_view(source, reference, &[], false)?;
+        let root = navigate_path_view_mode(source, reference, &[], false, false)?;
         if root.tag != tag::OBJECT {
             return Err(step_kind_error("field", "0x06 对象", root.tag));
         }
         let declared = framed_len(&root.body, "对象")?;
         let fields = digest_at(&root.body, 8);
-        let Some((_, _, value)) = find_field_optional(source, &fields, declared, name)? else {
+        let Some((_, _, value)) = find_field_optional_mode(source, &fields, declared, name, false)?
+        else {
             return Ok(None);
         };
         let (tag, body) = read_value_node(source, &value, false)?;
@@ -562,28 +563,65 @@ fn object_fields_output_inner<'names, O: FieldOutput<'names>>(
         return Err(sequence_shape_error("对象字段数与固定 exact 清单不同"));
     }
     let budget = source.work_budget();
-    let mut keys = WorkVec::with_work_capacity(names.len(), budget.as_ref())?;
-    keys.extend_from_slice(names)?;
-    keys.sort_unstable();
+    let mut key_buf = [""; 32];
+    let keys_heap: WorkVec<&'names str>;
+    let keys: &[&'names str] = if budget.is_none() && names.len() <= key_buf.len() {
+        let slice = &mut key_buf[..names.len()];
+        slice.copy_from_slice(names);
+        slice.sort_unstable();
+        slice
+    } else {
+        let mut keys = WorkVec::with_work_capacity(names.len(), budget.as_ref())?;
+        keys.extend_from_slice(names)?;
+        keys.sort_unstable();
+        keys_heap = keys;
+        &keys_heap
+    };
     if keys.windows(2).any(|pair| pair[0] == pair[1]) {
         return Err(CodecError::new(code::DUPLICATE_KEY, "exact 清单重复键"));
     }
     let mut result = O::new(source.budget().as_ref())?;
-    let mut stack = WorkVec::with_work_capacity(1, budget.as_ref())?;
-    stack.push((digest_at(&node.body, 8), count))?;
+    let use_inline_stack = budget.is_none();
+    let mut inline_stack = [([0u8; 32], 0u64); 64];
+    let mut inline_sp = 0usize;
+    let mut heap_stack = if use_inline_stack {
+        WorkVec::new_work(None)
+    } else {
+        WorkVec::with_work_capacity(1, budget.as_ref())?
+    };
+    if use_inline_stack {
+        inline_stack[0] = (digest_at(&node.body, 8), count);
+        inline_sp = 1;
+    } else {
+        heap_stack.push((digest_at(&node.body, 8), count))?;
+    }
     let mut at = 0;
     let mut previous_key = None;
     // #1394 C §5：仅完整审计 None 的 Subset，在本次 DFS 中保留前/当前两短键。
     // 字节来自本位置实际读取且完整核验；不按摘要复用，也不携带值/闭包证明。
     let short_keys = !exact && source.audit_full_array_scan();
     let mut previous_bytes: Option<VerifierBody<'_>> = None;
-    while let Some((digest, count)) = stack.pop() {
+    while let Some((digest, count)) = if !heap_stack.is_empty() {
+        heap_stack.pop()
+    } else if inline_sp > 0 {
+        inline_sp -= 1;
+        Some(inline_stack[inline_sp])
+    } else {
+        None
+    } {
         match read_seq_node(source, &digest, count)? {
             SeqNode::Empty => {}
             SeqNode::Branch { k, left, right } => {
                 // 后续实际读到两子树并逐层检查期望数量；不用为每个字段再下行一遍。
-                stack.push((right, count - k))?;
-                stack.push((left, k))?;
+                if use_inline_stack && heap_stack.is_empty() && inline_sp + 2 <= inline_stack.len()
+                {
+                    inline_stack[inline_sp] = (right, count - k);
+                    inline_stack[inline_sp + 1] = (left, k);
+                    inline_sp += 2;
+                } else {
+                    heap_stack.push((right, count - k))?;
+                    heap_stack.push((left, k))?;
+                }
             }
             SeqNode::Leaf(field) => {
                 let (key, value) = read_field(source, &field)?;
@@ -977,6 +1015,16 @@ fn navigate_path_view<'capture>(
     path: &dyn PathView,
     forbid_json_text: bool,
 ) -> Result<Descent<'capture>, CodecError> {
+    navigate_path_view_mode(source, reference, path, forbid_json_text, true)
+}
+
+fn navigate_path_view_mode<'capture>(
+    source: &mut CodecContext<'_, 'capture>,
+    reference: RefView<'_>,
+    path: &dyn PathView,
+    forbid_json_text: bool,
+    record_ancestors: bool,
+) -> Result<Descent<'capture>, CodecError> {
     let root = reference.digest()?;
     let (mut cur_tag, mut cur_body) = source.read(&root)?;
     let root_kind = Kind::from_tag(cur_tag).ok_or_else(|| unsupported_value_tag_error(cur_tag))?;
@@ -1006,8 +1054,12 @@ fn navigate_path_view<'capture>(
     // json_text 上下文：进入文本视图后不再复位（其内部任意深度都受同一禁令）。
     let mut json_inner = false;
     let budget = source.work_budget();
-    let mut ancestors: WorkVec<Ancestor> =
-        WorkVec::with_work_capacity(path.len().min(64), budget.as_ref())?;
+    let keep_ancestors = record_ancestors || budget.is_some();
+    let mut ancestors: WorkVec<Ancestor> = if keep_ancestors {
+        WorkVec::with_work_capacity(path.len().min(64), budget.as_ref())?
+    } else {
+        WorkVec::new_work(None)
+    };
     for step_position in 0..path.len() {
         match path
             .step(step_position)
@@ -1019,12 +1071,15 @@ fn navigate_path_view<'capture>(
                 }
                 let declared = framed_len(&cur_body, "对象")?;
                 let fields_root = digest_at(&cur_body, 8);
-                let (branches, key, value) = find_field(source, &fields_root, declared, name)?;
-                ancestors.push(Ancestor::Object {
-                    declared,
-                    branches,
-                    key,
-                })?;
+                let (branches, key, value) =
+                    find_field_mode(source, &fields_root, declared, name, keep_ancestors)?;
+                if keep_ancestors {
+                    ancestors.push(Ancestor::Object {
+                        declared,
+                        branches,
+                        key,
+                    })?;
+                }
                 let (t, body) = read_value_node(source, &value, json_inner)?;
                 (cur_tag, cur_body, cur_digest) = (t, body, value);
             }
@@ -1038,8 +1093,11 @@ fn navigate_path_view<'capture>(
                 }
                 source.before_path_view_index(path, step_position, index)?;
                 let elements_root = digest_at(&cur_body, 8);
-                let (branches, leaf) = descend_seq(source, &elements_root, declared, index)?;
-                ancestors.push(Ancestor::Array { declared, branches })?;
+                let (branches, leaf) =
+                    descend_seq_mode(source, &elements_root, declared, index, keep_ancestors)?;
+                if keep_ancestors {
+                    ancestors.push(Ancestor::Array { declared, branches })?;
+                }
                 let (t, body) = read_value_node(source, &leaf, json_inner)?;
                 (cur_tag, cur_body, cur_digest) = (t, body, leaf);
             }
@@ -1308,6 +1366,16 @@ fn descend_seq(
     count: u64,
     index: u64,
 ) -> Result<(WorkVec<BranchFrame>, NodeDigest), CodecError> {
+    descend_seq_mode(source, root, count, index, true)
+}
+
+fn descend_seq_mode(
+    source: &mut CodecContext<'_, '_>,
+    root: &NodeDigest,
+    count: u64,
+    index: u64,
+    record_branches: bool,
+) -> Result<(WorkVec<BranchFrame>, NodeDigest), CodecError> {
     if index >= count {
         return Err(index_range_error(index, count));
     }
@@ -1334,12 +1402,14 @@ fn descend_seq(
                 let left_node = read_seq_node(source, &left, k)?;
                 let right_node = read_seq_node(source, &right, n - k)?;
                 if at < k {
-                    branches.push(BranchFrame {
-                        n,
-                        left,
-                        right,
-                        went_left: true,
-                    })?;
+                    if record_branches {
+                        branches.push(BranchFrame {
+                            n,
+                            left,
+                            right,
+                            went_left: true,
+                        })?;
+                    }
                     node = if source.preserve_sequence_read_trace() {
                         read_seq_node(source, &left, k)?
                     } else {
@@ -1347,12 +1417,14 @@ fn descend_seq(
                     };
                     n = k;
                 } else {
-                    branches.push(BranchFrame {
-                        n,
-                        left,
-                        right,
-                        went_left: false,
-                    })?;
+                    if record_branches {
+                        branches.push(BranchFrame {
+                            n,
+                            left,
+                            right,
+                            went_left: false,
+                        })?;
+                    }
                     node = if source.preserve_sequence_read_trace() {
                         read_seq_node(source, &right, n - k)?
                     } else {
@@ -1437,13 +1509,15 @@ fn read_field(
 ///
 /// 每层用左子树末键与右子树首键核一遍规范键序（左 < 右），再以左子树末键决定去向：
 /// `wanted <= 左末键` 走左，否则走右。查找不到即 `path_field_missing`。
-fn find_field(
+fn find_field_mode(
     source: &mut CodecContext<'_, '_>,
     root: &NodeDigest,
     count: u64,
     name: &str,
+    record_branches: bool,
 ) -> Result<(WorkVec<BranchFrame>, NodeDigest, NodeDigest), CodecError> {
-    find_field_optional(source, root, count, name)?.ok_or_else(|| field_missing_error(name))
+    find_field_optional_mode(source, root, count, name, record_branches)?
+        .ok_or_else(|| field_missing_error(name))
 }
 
 fn read_single_chunk_key_bytes<'capture>(
@@ -1560,14 +1634,16 @@ fn cmp_branch_keys_and_wanted(
     Ok((cmp_key_bytes(source, left_key, wanted)?, None))
 }
 
-fn find_field_optional(
+fn find_field_optional_mode(
     source: &mut CodecContext<'_, '_>,
     root: &NodeDigest,
     count: u64,
     name: &str,
+    record_branches: bool,
 ) -> Result<Option<(WorkVec<BranchFrame>, NodeDigest, NodeDigest)>, CodecError> {
     let wanted = name.as_bytes();
     let budget = source.work_budget();
+    let keep_branches = record_branches || budget.is_some();
     let mut branches: WorkVec<BranchFrame> = WorkVec::new_work(budget.as_ref());
     let mut n = count;
     if n == 0 {
@@ -1627,12 +1703,14 @@ fn find_field_optional(
                     )?
                 };
                 if left_vs_wanted == Ordering::Less {
-                    branches.push(BranchFrame {
-                        n,
-                        left,
-                        right,
-                        went_left: false,
-                    })?;
+                    if keep_branches {
+                        branches.push(BranchFrame {
+                            n,
+                            left,
+                            right,
+                            went_left: false,
+                        })?;
+                    }
                     if !preserve && matches!(right_node, SeqNode::Leaf(_)) {
                         if let Some(rv) = right_vs_wanted {
                             return Ok(match rv {
@@ -1648,12 +1726,14 @@ fn find_field_optional(
                         right_node
                     };
                 } else {
-                    branches.push(BranchFrame {
-                        n,
-                        left,
-                        right,
-                        went_left: true,
-                    })?;
+                    if keep_branches {
+                        branches.push(BranchFrame {
+                            n,
+                            left,
+                            right,
+                            went_left: true,
+                        })?;
+                    }
                     if !preserve && matches!(left_node, SeqNode::Leaf(_)) {
                         return Ok(match left_vs_wanted {
                             Ordering::Equal => Some((branches, left_key, left_val)),

@@ -506,6 +506,22 @@ impl SharedCheckedFrame {
             })),
         }
     }
+    /// 重新核对当前共享帧与请求摘要的 `F(tag, body)`，不复制正文缓冲区。
+    #[inline]
+    pub fn recheck(&self, digest: &NodeDigest) -> Result<(), CodecError> {
+        let actual = frame(self.tag, self.body.as_slice());
+        if actual != *digest {
+            return Err(CodecError::new(
+                code::NODE_DIGEST,
+                format!(
+                    "节点 (tag, body) 与摘要不符：声称 {}，实算 {}；未核摘要不成帧",
+                    root_string(digest),
+                    root_string(&actual)
+                ),
+            ));
+        }
+        Ok(())
+    }
     #[inline]
     pub fn digest(&self) -> &NodeDigest {
         &self.usage.digest
@@ -756,6 +772,7 @@ pub enum SameMaterialRebind {
 
 impl CheckedFrame {
     /// 对新原件 `(tag, body)` 算一次 `F`，与声称摘要比较；不符即拒绝。
+    #[inline]
     pub fn checked(digest: &NodeDigest, tag: u8, body: Vec<u8>) -> Result<Self, CodecError> {
         let actual = frame(tag, &body);
         if actual != *digest {
