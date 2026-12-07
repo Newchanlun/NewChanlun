@@ -385,20 +385,184 @@ pub struct CheckedFrame {
     usage: CheckedNodeUsage,
 }
 
+#[repr(C)]
+struct SharedBytesHeader {
+    rc: std::cell::Cell<usize>,
+    len: usize,
+}
+
+/// 不可变单线程引用计数切片：分配失败返回 `None` 而非中止进程，供可选快照缓存安全回退。
+struct SharedBytes {
+    ptr: std::ptr::NonNull<SharedBytesHeader>,
+    _not_send_sync: std::marker::PhantomData<std::rc::Rc<[u8]>>,
+}
+impl SharedBytes {
+    #[inline]
+    fn layout(len: usize) -> Option<(std::alloc::Layout, usize)> {
+        let header = std::alloc::Layout::new::<SharedBytesHeader>();
+        let body = std::alloc::Layout::array::<u8>(len).ok()?;
+        let (combined, offset) = header.extend(body).ok()?;
+        Some((combined.pad_to_align(), offset))
+    }
+
+    fn try_from_slice(bytes: &[u8]) -> Option<Self> {
+        let (layout, offset) = Self::layout(bytes.len())?;
+        debug_assert_eq!(offset, std::mem::size_of::<SharedBytesHeader>());
+        // SAFETY: `layout.size() >= size_of::<SharedBytesHeader>() > 0`，`alloc` 失败返回空指针而不中止。
+        let raw = unsafe { std::alloc::alloc(layout) };
+        let ptr = std::ptr::NonNull::new(raw.cast::<SharedBytesHeader>())?;
+        // SAFETY: `ptr` 指向刚按 `layout` 分配的独占内存，写 header 与 `[offset..offset+len]` 均在界内。
+        unsafe {
+            ptr.as_ptr().write(SharedBytesHeader {
+                rc: std::cell::Cell::new(1),
+                len: bytes.len(),
+            });
+            if !bytes.is_empty() {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), raw.add(offset), bytes.len());
+            }
+        }
+        Some(Self {
+            ptr,
+            _not_send_sync: std::marker::PhantomData,
+        })
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[u8] {
+        // SAFETY: 只要 `self` 存活，`rc >= 1`，header 与紧随其后的 `len` 字节保持不可变且有效。
+        unsafe {
+            let header = self.ptr.as_ref();
+            let data = self
+                .ptr
+                .as_ptr()
+                .cast::<u8>()
+                .add(std::mem::size_of::<SharedBytesHeader>());
+            std::slice::from_raw_parts(data, header.len)
+        }
+    }
+}
+impl Clone for SharedBytes {
+    #[inline]
+    fn clone(&self) -> Self {
+        // SAFETY: 单线程 `!Send/!Sync` 句柄，`rc >= 1` 期间 header 有效。
+        let header = unsafe { self.ptr.as_ref() };
+        let next = header
+            .rc
+            .get()
+            .checked_add(1)
+            .expect("SharedBytes refcount overflow");
+        header.rc.set(next);
+        Self {
+            ptr: self.ptr,
+            _not_send_sync: std::marker::PhantomData,
+        }
+    }
+}
+impl Drop for SharedBytes {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: 仅在最后一个句柄释放时用构造同一 `layout` 释放内存。
+        unsafe {
+            let header = self.ptr.as_ref();
+            let remaining = header.rc.get() - 1;
+            if remaining == 0 {
+                let len = header.len;
+                let (layout, _) = Self::layout(len).expect("valid allocated SharedBytes layout");
+                std::ptr::drop_in_place(self.ptr.as_ptr());
+                std::alloc::dealloc(self.ptr.as_ptr().cast::<u8>(), layout);
+            } else {
+                header.rc.set(remaining);
+            }
+        }
+    }
+}
+
+/// 不可变共享已核帧：仅由已核 `CheckedFrame` 构造，无可变入口；用于只读快照零拷贝借出。
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct SharedCheckedFrame {
+    tag: u8,
+    body: SharedBytes,
+    usage: CheckedNodeUsage,
+}
+impl SharedCheckedFrame {
+    #[inline]
+    pub fn digest(&self) -> &NodeDigest {
+        &self.usage.digest
+    }
+    #[inline]
+    pub fn tag(&self) -> u8 {
+        self.tag
+    }
+    #[inline]
+    pub fn body(&self) -> &[u8] {
+        self.body.as_slice()
+    }
+    #[inline]
+    pub fn usage(&self) -> &CheckedNodeUsage {
+        &self.usage
+    }
+    pub fn to_checked_frame(&self) -> CheckedFrame {
+        CheckedFrame {
+            tag: self.tag,
+            body: self.body.as_slice().to_vec(),
+            usage: self.usage,
+        }
+    }
+    pub fn checked_same_material(
+        &self,
+        digest: &NodeDigest,
+        tag: u8,
+        body: Vec<u8>,
+    ) -> Result<CheckedFrame, CodecError> {
+        if self.digest() == digest && self.tag == tag && self.body.as_slice() == body.as_slice() {
+            Ok(CheckedFrame {
+                tag,
+                body,
+                usage: self.usage,
+            })
+        } else {
+            CheckedFrame::checked(digest, tag, body)
+        }
+    }
+}
+
+enum ScopedFrameInner {
+    Owned(CheckedFrame),
+    Shared(SharedCheckedFrame),
+}
+
+enum ScopedBytes {
+    Owned(Vec<u8>),
+    Shared(SharedBytes),
+}
+impl ScopedBytes {
+    fn into_vec(self) -> Vec<u8> {
+        match self {
+            Self::Owned(v) => v,
+            Self::Shared(shared) => shared.as_slice().to_vec(),
+        }
+    }
+}
+
 /// Native 临时帧：正文先析构，分配许可随后归还；不改变原件/帧资格。
 #[doc(hidden)]
 pub struct ScopedFrame {
-    frame: CheckedFrame,
+    inner: ScopedFrameInner,
     permit: Option<super::capture_allocation::scratch::NativeReservation>,
 }
 pub struct ScopedBody {
-    body: Vec<u8>,
+    body: ScopedBytes,
     _permit: Option<super::capture_allocation::scratch::NativeReservation>,
 }
 impl std::ops::Deref for ScopedBody {
     type Target = [u8];
+    #[inline]
     fn deref(&self) -> &[u8] {
-        &self.body
+        match &self.body {
+            ScopedBytes::Owned(v) => v,
+            ScopedBytes::Shared(shared) => shared.as_slice(),
+        }
     }
 }
 pub enum ScopedNodeRead {
@@ -415,7 +579,7 @@ impl ScopedNodeRead {
             NodeRead::Found { tag, body } => Self::Found {
                 tag,
                 body: ScopedBody {
-                    body,
+                    body: ScopedBytes::Owned(body),
                     _permit: permit,
                 },
             },
@@ -446,7 +610,7 @@ impl ScopedBody {
         f: impl FnOnce(Vec<u8>) -> Result<CheckedFrame, CodecError>,
     ) -> Result<ScopedFrame, CodecError> {
         let Self { body, _permit } = self;
-        f(body).map(|frame| ScopedFrame::new(frame, _permit))
+        f(body.into_vec()).map(|frame| ScopedFrame::new(frame, _permit))
     }
     pub(super) fn into_plain(self) -> Result<Vec<u8>, CodecError> {
         if self._permit.is_some() {
@@ -454,9 +618,10 @@ impl ScopedBody {
                 super::capture_allocation::scratch::ScratchFailure::Ledger,
             ));
         }
-        Ok(self.body)
+        Ok(self.body.into_vec())
     }
-    /// #1488：正文与同一次读取的许可一起按值移出，供 owner 原件移交绑定；不复制、不释放。
+    /// #1488：正文与同一次读取的许可一起按值移出，供 owner 原件移交绑定；
+    /// owned 正文直接按值移出不复制，共享正文退化为独立 owned Vec。
     #[doc(hidden)]
     pub fn into_parts(
         self,
@@ -464,33 +629,67 @@ impl ScopedBody {
         Vec<u8>,
         Option<super::capture_allocation::scratch::NativeReservation>,
     ) {
-        (self.body, self._permit)
+        (self.body.into_vec(), self._permit)
     }
 }
 impl ScopedFrame {
     /// 只借用正在持许可的帧，不转移正文或提前释放许可。
+    #[inline]
     pub fn tag(&self) -> u8 {
-        self.frame.tag()
+        match &self.inner {
+            ScopedFrameInner::Owned(f) => f.tag(),
+            ScopedFrameInner::Shared(f) => f.tag(),
+        }
     }
+    #[inline]
     pub fn body(&self) -> &[u8] {
-        self.frame.body()
+        match &self.inner {
+            ScopedFrameInner::Owned(f) => f.body(),
+            ScopedFrameInner::Shared(f) => f.body(),
+        }
     }
 
+    #[inline]
     pub fn new(
         frame: CheckedFrame,
         permit: Option<super::capture_allocation::scratch::NativeReservation>,
     ) -> Self {
-        Self { frame, permit }
+        Self {
+            inner: ScopedFrameInner::Owned(frame),
+            permit,
+        }
     }
+    #[inline]
+    pub fn from_shared(
+        frame: SharedCheckedFrame,
+        permit: Option<super::capture_allocation::scratch::NativeReservation>,
+    ) -> Self {
+        Self {
+            inner: ScopedFrameInner::Shared(frame),
+            permit,
+        }
+    }
+    #[inline]
     pub fn digest(&self) -> &NodeDigest {
-        self.frame.digest()
+        match &self.inner {
+            ScopedFrameInner::Owned(f) => f.digest(),
+            ScopedFrameInner::Shared(f) => f.digest(),
+        }
     }
     /// 消费帧且保留从 checked_read_scoped 签发的原正文许可。
     pub fn into_native(self) -> super::capture_allocation::native_owned::NativeValue<CheckedFrame> {
-        super::capture_allocation::native_owned::NativeValue::from_reserved(self.frame, self.permit)
+        let frame = match self.inner {
+            ScopedFrameInner::Owned(f) => f,
+            ScopedFrameInner::Shared(f) => f.to_checked_frame(),
+        };
+        super::capture_allocation::native_owned::NativeValue::from_reserved(frame, self.permit)
     }
+    #[inline]
     pub fn usage(&self) -> &CheckedNodeUsage {
-        self.frame.usage()
+        match &self.inner {
+            ScopedFrameInner::Owned(f) => f.usage(),
+            ScopedFrameInner::Shared(f) => f.usage(),
+        }
     }
     pub fn into_frame(self) -> Result<CheckedFrame, CodecError> {
         if self.permit.is_some() {
@@ -498,17 +697,32 @@ impl ScopedFrame {
                 super::capture_allocation::scratch::ScratchFailure::Ledger,
             ));
         }
-        Ok(self.frame)
+        Ok(match self.inner {
+            ScopedFrameInner::Owned(f) => f,
+            ScopedFrameInner::Shared(f) => f.to_checked_frame(),
+        })
     }
+    #[inline]
     pub(super) fn into_body(self) -> (u8, ScopedBody) {
-        let (tag, body) = self.frame.into_parts();
-        (
-            tag,
-            ScopedBody {
-                body,
-                _permit: self.permit,
-            },
-        )
+        match self.inner {
+            ScopedFrameInner::Owned(f) => {
+                let (tag, body) = f.into_parts();
+                (
+                    tag,
+                    ScopedBody {
+                        body: ScopedBytes::Owned(body),
+                        _permit: self.permit,
+                    },
+                )
+            }
+            ScopedFrameInner::Shared(f) => (
+                f.tag,
+                ScopedBody {
+                    body: ScopedBytes::Shared(f.body),
+                    _permit: self.permit,
+                },
+            ),
+        }
     }
 }
 
@@ -603,6 +817,28 @@ impl CheckedFrame {
     /// 取出已核原件（所有权转移；帧本身被消费，不留下可变入口）。
     pub fn into_parts(self) -> (u8, Vec<u8>) {
         (self.tag, self.body)
+    }
+    /// 尽力转为不可变共享已核帧；内存分配失败时归还原 owned `CheckedFrame`，不中止进程。
+    #[doc(hidden)]
+    pub fn try_into_shared(self) -> Result<SharedCheckedFrame, Self> {
+        let Some(body) = SharedBytes::try_from_slice(&self.body) else {
+            return Err(self);
+        };
+        Ok(SharedCheckedFrame {
+            tag: self.tag,
+            body,
+            usage: self.usage,
+        })
+    }
+    /// 尽力复制为不可变共享已核帧；内存分配失败返回 `None`，不中止进程。
+    #[doc(hidden)]
+    pub fn try_to_shared(&self) -> Option<SharedCheckedFrame> {
+        let body = SharedBytes::try_from_slice(&self.body)?;
+        Some(SharedCheckedFrame {
+            tag: self.tag,
+            body,
+            usage: self.usage,
+        })
     }
 }
 
@@ -711,11 +947,63 @@ impl OpenReservations {
     }
 }
 
+enum JobClock {
+    Monotonic,
+    Custom(Box<dyn Clock>),
+}
+impl JobClock {
+    #[inline]
+    fn now(&self) -> Instant {
+        match self {
+            Self::Monotonic => Instant::now(),
+            Self::Custom(c) => c.now(),
+        }
+    }
+}
+
+const ACCEPTED_HOT_SLOTS: usize = 2048;
+struct AcceptedHotCache {
+    digests: Vec<NodeDigest>,
+    valid: Vec<u64>,
+}
+impl AcceptedHotCache {
+    fn try_new() -> Option<Self> {
+        let mut digests = Vec::new();
+        digests.try_reserve_exact(ACCEPTED_HOT_SLOTS).ok()?;
+        let mut valid = Vec::new();
+        valid.try_reserve_exact(ACCEPTED_HOT_SLOTS / 64).ok()?;
+        digests.resize(ACCEPTED_HOT_SLOTS, [0u8; 32]);
+        valid.resize(ACCEPTED_HOT_SLOTS / 64, 0u64);
+        Some(Self { digests, valid })
+    }
+    #[inline]
+    fn slot(digest: &NodeDigest) -> usize {
+        (u64::from_ne_bytes([
+            digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
+        ]) as usize)
+            & (ACCEPTED_HOT_SLOTS - 1)
+    }
+    #[inline]
+    fn contains(&self, digest: &NodeDigest) -> bool {
+        let s = Self::slot(digest);
+        ((self.valid[s >> 6] >> (s & 63)) & 1) != 0 && self.digests[s] == *digest
+    }
+    #[inline]
+    fn insert(&mut self, digest: NodeDigest) {
+        let s = Self::slot(&digest);
+        self.digests[s] = digest;
+        self.valid[s >> 6] |= 1u64 << (s & 63);
+    }
+}
+
 pub struct Job {
     id: u64,
     limits: JobLimits,
-    clock: Box<dyn Clock>,
+    clock: JobClock,
     started: Option<Instant>,
+    deadline: Option<Instant>,
+    accepted_hot: Option<AcceptedHotCache>,
+    accepted_hot_disabled: bool,
     stopped: Option<(&'static str, Cow<'static, str>)>,
     wire_bytes: u128,
     node_bytes: u64,
@@ -755,6 +1043,14 @@ impl Job {
         existing: Existing,
         clock: Box<dyn Clock>,
     ) -> Result<Job, CodecError> {
+        Self::new_with_clock(limits, existing, JobClock::Custom(clock))
+    }
+
+    fn new_with_clock(
+        limits: JobLimits,
+        existing: Existing,
+        clock: JobClock,
+    ) -> Result<Job, CodecError> {
         limits.validate()?;
         if existing.staged_bytes > existing.store_bytes {
             return Err(CodecError::new(
@@ -788,6 +1084,9 @@ impl Job {
             limits,
             clock,
             started: None,
+            deadline: None,
+            accepted_hot: None,
+            accepted_hot_disabled: false,
             stopped: None,
             wire_bytes: 0,
             node_bytes: 0,
@@ -818,6 +1117,25 @@ impl Job {
         clock: Box<dyn Clock>,
         first_read_at: Instant,
     ) -> Result<Job, CodecError> {
+        Self::new_started_with_clock(limits, existing, JobClock::Custom(clock), first_read_at)
+    }
+
+    /// 生产单调时钟入口，免除高频期限检查的 `dyn Clock` 虚分发。
+    #[doc(hidden)]
+    pub fn new_started_monotonic(
+        limits: JobLimits,
+        existing: Existing,
+        first_read_at: Instant,
+    ) -> Result<Job, CodecError> {
+        Self::new_started_with_clock(limits, existing, JobClock::Monotonic, first_read_at)
+    }
+
+    fn new_started_with_clock(
+        limits: JobLimits,
+        existing: Existing,
+        clock: JobClock,
+        first_read_at: Instant,
+    ) -> Result<Job, CodecError> {
         limits.validate()?;
         let now = clock.now();
         let deadline = first_read_at
@@ -826,8 +1144,9 @@ impl Job {
         if now < first_read_at || now >= deadline {
             return Err(CodecError::new(DEADLINE, "真实首读时刻无效或期限已到"));
         }
-        let mut job = Self::new(limits, existing, clock)?;
+        let mut job = Self::new_with_clock(limits, existing, clock)?;
         job.started = Some(first_read_at);
+        job.deadline = Some(deadline);
         job.check_deadline()?;
         Ok(job)
     }
@@ -839,7 +1158,9 @@ impl Job {
     pub fn begin_first_read(&mut self) -> Result<(), CodecError> {
         self.gate()?;
         if self.started.is_none() {
-            self.started = Some(self.clock.now());
+            let now = self.clock.now();
+            self.started = Some(now);
+            self.deadline = now.checked_add(Duration::from_millis(self.limits.max_elapsed_ms));
         }
         Ok(())
     }
@@ -862,7 +1183,9 @@ impl Job {
     pub fn first_read_deadline(&mut self) -> Result<Instant, CodecError> {
         self.gate()?;
         if self.started.is_none() {
-            self.started = Some(self.clock.now());
+            let now = self.clock.now();
+            self.started = Some(now);
+            self.deadline = now.checked_add(Duration::from_millis(self.limits.max_elapsed_ms));
         }
         let started = self.started.expect("上面已保证起钟");
         match started.checked_add(Duration::from_millis(self.limits.max_elapsed_ms)) {
@@ -900,7 +1223,9 @@ impl Job {
             return Err(err);
         }
         if self.started.is_none() {
-            self.started = Some(self.clock.now());
+            let now = self.clock.now();
+            self.started = Some(now);
+            self.deadline = now.checked_add(Duration::from_millis(self.limits.max_elapsed_ms));
         }
         // 物理字节已经发生：先照实入账，再核上限/期限。
         self.wire_bytes = match self.wire_bytes.checked_add(u128::from(actual_bytes)) {
@@ -1009,7 +1334,13 @@ impl Job {
             ));
         }
         let digest = usage.digest;
+        if let Some(hot) = self.accepted_hot.as_ref() {
+            if hot.contains(&digest) {
+                return Ok(NodeAcceptance::AlreadyAccepted);
+            }
+        }
         if matches!(&self.accepted, AcceptedNodes::Ordinary(set) if set.contains(&digest)) {
+            self.record_accepted_hot(digest);
             return Ok(NodeAcceptance::AlreadyAccepted);
         }
         let framed = usage.framed_bytes;
@@ -1055,7 +1386,25 @@ impl Job {
             unreachable!()
         };
         set.insert(digest);
+        self.record_accepted_hot(digest);
         Ok(NodeAcceptance::FirstAccept)
+    }
+
+    #[inline]
+    fn record_accepted_hot(&mut self, digest: NodeDigest) {
+        if let Some(hot) = self.accepted_hot.as_mut() {
+            hot.insert(digest);
+            return;
+        }
+        if self.accepted_hot_disabled {
+            return;
+        }
+        if let Some(mut hot) = AcceptedHotCache::try_new() {
+            hot.insert(digest);
+            self.accepted_hot = Some(hot);
+        } else {
+            self.accepted_hot_disabled = true;
+        }
     }
 
     /// 原 Job 当前独占的 mixed 节点索引与开放预留许可，不含缓存。
@@ -1132,6 +1481,7 @@ impl Job {
         // 上述已逐项验证new的所有拒绝条件；其成功路径只建空容器。
         let mut job = Self::new(limits, existing, clock)?;
         job.started = Some(first);
+        job.deadline = Some(deadline);
         job.accepted = AcceptedNodes::Mixed {
             binding: work.reserve_native(0)?,
             content: Default::default(),
@@ -1618,11 +1968,17 @@ impl Job {
 
     #[inline]
     fn deadline_gate(&self) -> Result<(), CodecError> {
-        let Some(elapsed) = self.elapsed() else {
+        let Some(started) = self.started else {
             return Ok(());
         };
-        let limit = Duration::from_millis(self.limits.max_elapsed_ms);
-        if elapsed >= limit {
+        let expired = match self.deadline {
+            Some(deadline) => self.clock.now() >= deadline,
+            None => {
+                let elapsed = self.clock.now().saturating_duration_since(started);
+                elapsed >= Duration::from_millis(self.limits.max_elapsed_ms)
+            }
+        };
+        if expired {
             return Err(Self::error_detail(
                 DEADLINE,
                 self.stop_detail(format_args!(
@@ -1972,5 +2328,76 @@ mod mixed_domain_tests {
             .detail()
             .starts_with("job 已停止"));
         assert!(matches!(job.stopped.as_ref().unwrap().1, Cow::Owned(_)));
+    }
+
+    #[test]
+    fn shared_checked_frame_and_monotonic_hot_cache_preserve_semantics() {
+        use super::super::tag;
+        let body = b"shared-payload".to_vec();
+        let digest = frame(tag::BYTES_CHUNK, &body);
+        let checked = CheckedFrame::checked(&digest, tag::BYTES_CHUNK, body.clone()).unwrap();
+        let usage = *checked.usage();
+        let shared = checked.try_into_shared().ok().unwrap();
+        let scoped = ScopedFrame::from_shared(shared.clone(), None);
+        assert_eq!(scoped.digest(), &digest);
+        assert_eq!(scoped.tag(), tag::BYTES_CHUNK);
+        assert_eq!(scoped.body(), body.as_slice());
+        assert_eq!(scoped.usage(), &usage);
+        let (t, sb) = scoped.into_body();
+        assert_eq!(t, tag::BYTES_CHUNK);
+        assert_eq!(&*sb, body.as_slice());
+        let (owned_vec, permit) = sb.into_parts();
+        assert_eq!(owned_vec, body);
+        assert!(permit.is_none());
+        let owned_frame = ScopedFrame::from_shared(shared, None).into_frame().unwrap();
+        assert_eq!(owned_frame.body(), body.as_slice());
+        // Empty-body shared frame exercises zero-length SharedBytes allocation and deallocation.
+        let empty_digest = frame(tag::NULL, &[]);
+        let empty_checked = CheckedFrame::checked(&empty_digest, tag::NULL, Vec::new()).unwrap();
+        let empty_shared = empty_checked.try_into_shared().ok().unwrap();
+        assert!(empty_shared.body().is_empty());
+        assert!(empty_shared.clone().to_checked_frame().body().is_empty());
+
+        let limits = JobLimits::from_canonical_json(&serde_json::json!({
+            "max_total_wire_bytes": "1024",
+            "max_total_node_bytes": "1048576",
+            "max_total_nodes": "10000",
+            "max_total_records": "100",
+            "max_total_requests": "10",
+            "max_elapsed_ms": "60000",
+            "max_staged_bytes": "1024",
+            "max_store_bytes": "4096"
+        }))
+        .unwrap();
+        let mut job = Job::new_started_monotonic(
+            limits,
+            Existing {
+                store_bytes: 0,
+                staged_bytes: 0,
+            },
+            Instant::now(),
+        )
+        .unwrap();
+        // Verify FirstAccept, hot-cache AlreadyAccepted, and slot-collision accuracy.
+        let mut usages = Vec::new();
+        for i in 0u32..2100 {
+            let b = i.to_le_bytes();
+            let d = frame(tag::BYTES_CHUNK, &b);
+            usages.push(CheckedNodeUsage::checked(&d, tag::BYTES_CHUNK, &b).unwrap());
+        }
+        for u in &usages {
+            assert_eq!(
+                job.accept_checked_usage(u).unwrap(),
+                NodeAcceptance::FirstAccept
+            );
+        }
+        assert_eq!(job.snapshot().nodes, usages.len() as u64);
+        for u in &usages {
+            assert_eq!(
+                job.accept_checked_usage(u).unwrap(),
+                NodeAcceptance::AlreadyAccepted
+            );
+        }
+        assert_eq!(job.snapshot().nodes, usages.len() as u64);
     }
 }

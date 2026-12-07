@@ -1979,11 +1979,18 @@ impl std::hash::Hasher for DigestPrefixHasher {
 }
 type DigestBuildHasher = std::hash::BuildHasherDefault<DigestPrefixHasher>;
 
+const SNAPSHOT_HOT_SLOTS: usize = 1024;
+const SNAPSHOT_HOT_THRESHOLD: usize = 256;
+const SNAPSHOT_HOT_BYTES: usize =
+    SNAPSHOT_HOT_SLOTS * std::mem::size_of::<Option<s_content::job::SharedCheckedFrame>>();
+
 #[derive(Default)]
 struct SnapshotFrames {
     epoch: Option<SnapshotEpoch>,
     read_stmt: usize,
-    frames: hashbrown::HashMap<NodeDigest, s_content::job::CheckedFrame, DigestBuildHasher>,
+    hot: Vec<Option<s_content::job::SharedCheckedFrame>>,
+    hot_disabled: bool,
+    frames: hashbrown::HashMap<NodeDigest, s_content::job::SharedCheckedFrame, DigestBuildHasher>,
     bytes: usize,
 }
 /// (`SQLITE_FCNTL_DATA_VERSION` of main, `total_changes`)：任一连接提交、或本连接写过
@@ -1993,26 +2000,95 @@ const SNAPSHOT_FRAME_BYTES: usize = 128 << 20;
 const SNAPSHOT_FRAME_ENTRIES: usize = 1 << 20;
 const SNAPSHOT_FRAME_OVERHEAD: usize = 96;
 impl SnapshotFrames {
-    fn keep(&mut self, digest: &NodeDigest, frame: &s_content::job::CheckedFrame) {
-        let bytes = frame.body().len() + SNAPSHOT_FRAME_OVERHEAD;
-        if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
-            || self.bytes.saturating_add(bytes) > SNAPSHOT_FRAME_BYTES
-            || self.frames.contains_key(digest)
+    #[inline]
+    fn hot_slot(digest: &NodeDigest) -> usize {
+        (u64::from_ne_bytes([
+            digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
+        ]) as usize)
+            & (SNAPSHOT_HOT_SLOTS - 1)
+    }
+
+    #[inline]
+    fn get_shared(&mut self, digest: &NodeDigest) -> Option<s_content::job::SharedCheckedFrame> {
+        let slot = Self::hot_slot(digest);
+        if !self.hot.is_empty() {
+            if let Some(frame) = &self.hot[slot] {
+                if frame.digest() == digest {
+                    return Some(frame.clone());
+                }
+            }
+        }
+        let frame = self.frames.get(digest)?.clone();
+        if !self.hot.is_empty() {
+            self.hot[slot] = Some(frame.clone());
+        }
+        Some(frame)
+    }
+
+    fn ensure_hot(&mut self) {
+        if !self.hot.is_empty()
+            || self.hot_disabled
+            || self.frames.len() < SNAPSHOT_HOT_THRESHOLD
+            || self.bytes.saturating_add(SNAPSHOT_HOT_BYTES) > SNAPSHOT_FRAME_BYTES
         {
             return;
         }
-        // 入表只是尽力而为：内存预留失败就不缓存（下次照常真读），不让分配失败中止进程。
-        let mut body = Vec::new();
-        if body.try_reserve_exact(frame.body().len()).is_err()
+        if self.hot.try_reserve_exact(SNAPSHOT_HOT_SLOTS).is_ok() {
+            self.hot.resize_with(SNAPSHOT_HOT_SLOTS, || None);
+            self.bytes += SNAPSHOT_HOT_BYTES;
+        } else {
+            self.hot_disabled = true;
+        }
+    }
+
+    fn keep(&mut self, digest: &NodeDigest, frame: &s_content::job::CheckedFrame) {
+        let body_len = frame.body().len();
+        let bytes = body_len + SNAPSHOT_FRAME_OVERHEAD;
+        if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
+            || self.bytes.saturating_add(bytes).saturating_add(body_len) > SNAPSHOT_FRAME_BYTES
+            || self.frames.contains_key(digest)
+            || frame.digest() != digest
+        {
+            return;
+        }
+        // 入表只是尽力而为：内存预留或共享块分配失败就不缓存（下次照常真读），不中止进程。
+        if self.frames.try_reserve(1).is_err() {
+            return;
+        }
+        let Some(shared) = frame.try_to_shared() else {
+            return;
+        };
+        self.frames.insert(*digest, shared.clone());
+        self.bytes += bytes;
+        self.ensure_hot();
+        if !self.hot.is_empty() {
+            self.hot[Self::hot_slot(digest)] = Some(shared);
+        }
+    }
+
+    fn keep_owned(
+        &mut self,
+        digest: &NodeDigest,
+        frame: s_content::job::CheckedFrame,
+    ) -> Result<s_content::job::SharedCheckedFrame, s_content::job::CheckedFrame> {
+        let body_len = frame.body().len();
+        let bytes = body_len + SNAPSHOT_FRAME_OVERHEAD;
+        if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
+            || self.bytes.saturating_add(bytes).saturating_add(body_len) > SNAPSHOT_FRAME_BYTES
+            || self.frames.contains_key(digest)
+            || frame.digest() != digest
             || self.frames.try_reserve(1).is_err()
         {
-            return;
+            return Err(frame);
         }
-        body.extend_from_slice(frame.body());
-        if let Ok(copy) = frame.checked_same_material(digest, frame.tag(), body) {
-            self.frames.insert(*digest, copy);
-            self.bytes += bytes;
+        let shared = frame.try_into_shared()?;
+        self.frames.insert(*digest, shared.clone());
+        self.bytes += bytes;
+        self.ensure_hot();
+        if !self.hot.is_empty() {
+            self.hot[Self::hot_slot(digest)] = Some(shared.clone());
         }
+        Ok(shared)
     }
 }
 
@@ -2043,7 +2119,7 @@ impl<'a> ReadStore<'a> {
         digest: &NodeDigest,
         prepare: &mut dyn FnMut() -> Result<(), CodecError>,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        if let Some(frame) = self.frames().as_ref().and_then(|f| f.frames.get(digest)) {
+        if let Some(frame) = self.frames().as_mut().and_then(|f| f.get_shared(digest)) {
             let (tag, body) = (frame.tag(), frame.body().to_vec());
             prepare()?;
             return s_content::job::CheckedFrame::checked(digest, tag, body).map(Some);
@@ -2241,7 +2317,7 @@ impl NodeSource for ReadStore<'_> {
     }
 
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
-        if let Some(frame) = self.frames().as_ref().and_then(|f| f.frames.get(digest)) {
+        if let Some(frame) = self.frames().as_mut().and_then(|f| f.get_shared(digest)) {
             let (tag, body) =
                 s_content::job::CheckedFrame::checked(digest, frame.tag(), frame.body().to_vec())?
                     .into_parts();
@@ -2254,10 +2330,14 @@ impl NodeSource for ReadStore<'_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        let frames_active = if let Some(frames) = self.frames() {
-            if let Some(frame) = frames.frames.get(digest) {
+        let frames_active = if let Some(mut frames) = self.frames() {
+            if let Some(frame) = frames.get_shared(digest) {
                 return if self.same_material.is_some() {
-                    frame.checked_same_material(digest, frame.tag(), frame.body().to_vec())
+                    if frame.digest() == digest {
+                        Ok(frame.to_checked_frame())
+                    } else {
+                        frame.checked_same_material(digest, frame.tag(), frame.body().to_vec())
+                    }
                 } else {
                     s_content::job::CheckedFrame::checked(
                         digest,
@@ -2284,6 +2364,52 @@ impl NodeSource for ReadStore<'_> {
             frames.keep(digest, frame);
         }
         Ok(frame)
+    }
+
+    fn checked_read_scoped(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
+        let frames_active = if let Some(mut frames) = self.frames() {
+            if let Some(frame) = frames.get_shared(digest) {
+                return if self.same_material.is_some() && frame.digest() == digest {
+                    Ok(Some(s_content::job::ScopedFrame::from_shared(frame, None)))
+                } else {
+                    s_content::job::CheckedFrame::checked(
+                        digest,
+                        frame.tag(),
+                        frame.body().to_vec(),
+                    )
+                    .map(|f| Some(s_content::job::ScopedFrame::new(f, None)))
+                };
+            }
+            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+                && frames
+                    .bytes
+                    .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                    <= SNAPSHOT_FRAME_BYTES
+        } else {
+            false
+        };
+        let frame = if frames_active {
+            read_checked_node(self.conn, digest)?
+        } else {
+            self.checked_read_sql(digest)?
+        };
+        let Some(frame) = frame else {
+            return Ok(None);
+        };
+        if let Some(mut frames) = self.frames() {
+            match frames.keep_owned(digest, frame) {
+                Ok(shared) => {
+                    return Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)));
+                }
+                Err(frame) => {
+                    return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
+                }
+            }
+        }
+        Ok(Some(s_content::job::ScopedFrame::new(frame, None)))
     }
 }
 
@@ -2629,6 +2755,74 @@ mod tests {
         let before = s_content::frame_calls_on_thread();
         assert!(reader.checked_read(&digest).unwrap().is_none());
         assert_eq!(s_content::frame_calls_on_thread(), before);
+    }
+
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn read_snapshot_scoped_shared_hot_cache_respects_same_material_and_invalidation() {
+        let path = std::env::temp_dir().join(format!(
+            "nc-scoped-hot-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut conn = Connection::open(&path).unwrap();
+        conn.execute_batch(super::super::v2::SCHEMA_V2).unwrap();
+        conn.execute(
+            "INSERT INTO s_protocol_meta VALUES(1, 's-session/3', '1', 'clock', '{}', 1, 'accept')",
+            [],
+        )
+        .unwrap();
+        let mut digests = Vec::new();
+        {
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let mut sink = TxStore::new(&tx).unwrap();
+            for i in 0u32..300 {
+                let b = i.to_le_bytes();
+                let d = s_content::frame(s_content::tag::BYTES_CHUNK, &b);
+                sink.put(d, s_content::tag::BYTES_CHUNK, &b).unwrap();
+                digests.push((d, b));
+            }
+            tx.commit().unwrap();
+        }
+        {
+            let tx = conn.transaction().unwrap();
+            let snap = ReadSnapshot::new(&tx);
+            let mut plain = snap.store().unwrap();
+            // Populate > SNAPSHOT_HOT_THRESHOLD (256) entries so hot cache activates.
+            for (d, b) in &digests {
+                let got = plain.checked_read_scoped(d).unwrap().unwrap();
+                assert_eq!(got.body(), b.as_slice());
+            }
+            // Without same_material, hit still re-runs F and avoids SQL.
+            let f0 = s_content::frame_calls_on_thread();
+            let (got, sql) = sql_reads_during(|| plain.checked_read_scoped(&digests[0].0).unwrap());
+            assert_eq!(sql, 0);
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 1);
+            assert_eq!(got.unwrap().body(), digests[0].1.as_slice());
+
+            // With same_material, scoped hit is zero-SQL and zero-F.
+            let mut sm = snap.store().unwrap();
+            sm.enable_audit_same_material();
+            let f1 = s_content::frame_calls_on_thread();
+            let (got, sql) = sql_reads_during(|| sm.checked_read_scoped(&digests[0].0).unwrap());
+            assert_eq!(sql, 0);
+            assert_eq!(s_content::frame_calls_on_thread() - f1, 0);
+            assert_eq!(got.unwrap().body(), digests[0].1.as_slice());
+
+            // Mutation invalidates both frames and hot cache.
+            tx.execute(
+                "DELETE FROM s_content_nodes WHERE digest=?1",
+                params![&digests[0].0[..]],
+            )
+            .unwrap();
+            assert!(sm.checked_read_scoped(&digests[0].0).unwrap().is_none());
+        }
+        drop(conn);
+        let _ = std::fs::remove_file(path);
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
