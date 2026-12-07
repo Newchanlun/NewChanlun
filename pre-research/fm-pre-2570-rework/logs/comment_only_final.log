@@ -1,0 +1,14 @@
+Changed files relative to 92813154b5a82427a9604cb2ee24a1e4dbe33925: 12 (strictly the 12 target files)
+  OK   formal_math/Chan/Proofs/DirectionReadersDefs.lean            old=40fd9989b8be05ca new=40fd9989b8be05ca
+  OK   formal_math/Chan/Proofs/DirectionReadersStructure.lean       old=6f982e2847068081 new=6f982e2847068081
+  OK   formal_math/Chan/Proofs/DirectionReadersReachability.lean    old=caa2675c592fd21f new=caa2675c592fd21f
+  OK   formal_math/Chan/Proofs/DirectionReadersCoupling.lean        old=4c75f1b7bce7fe91 new=4c75f1b7bce7fe91
+  OK   formal_math/ChanTest/Fm2555StructureWitnesses.lean           old=3751cbea8ef2576d new=3751cbea8ef2576d
+  OK   formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean     old=7da38c928b8e2fea new=7da38c928b8e2fea
+  OK   formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean   old=cb02d6708cebb13d new=cb02d6708cebb13d
+  OK   formal_math/ChanTest/Fm2555CasesWitnesses.lean               old=7f8508792ec0dacd new=7f8508792ec0dacd
+  OK   formal_math/ChanTest/Fm2555CouplingWitnesses.lean            old=5d7dfc766ae820ce new=5d7dfc766ae820ce
+  OK   formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean      old=33e5518ac480215c new=33e5518ac480215c
+  OK   formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean        old=c29d003eb20f19b4 new=c29d003eb20f19b4
+  OK   formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean         old=c8657ecc1d7da6f3 new=c8657ecc1d7da6f3
+PASS: all 12 files at 027f207bdb0f78ee78cba0904287a7d8a34bcb46 are byte-identical to e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2 after stripping comments and docstrings.

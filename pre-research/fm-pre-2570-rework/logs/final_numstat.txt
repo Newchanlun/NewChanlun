@@ -1,0 +1,12 @@
+304	0	formal_math/Chan/Proofs/DirectionReadersCoupling.lean
+399	0	formal_math/Chan/Proofs/DirectionReadersDefs.lean
+855	0	formal_math/Chan/Proofs/DirectionReadersReachability.lean
+1255	0	formal_math/Chan/Proofs/DirectionReadersStructure.lean
+251	0	formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean
+206	0	formal_math/ChanTest/Fm2555CasesWitnesses.lean
+324	0	formal_math/ChanTest/Fm2555CouplingWitnesses.lean
+169	0	formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean
+156	0	formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean
+225	0	formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean
+474	0	formal_math/ChanTest/Fm2555StructureWitnesses.lean
+375	0	formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean
