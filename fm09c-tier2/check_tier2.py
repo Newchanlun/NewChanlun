@@ -367,7 +367,8 @@ def dash_turn_text(text):
 
 def is_raw_reader_head(source, line):
     text = source[line - 1].strip()
-    if not text or post_head(source, line) or is_same_post_byline(source, line) or is_quoted_author_head(source, line):
+    if (not text or post_head(source, line) or is_same_post_byline(source, line)
+            or is_quoted_author_head(source, line) or is_mangled_author_head(text)):
         return False
     if QUOTE_INTRO.match(text):
         return False
@@ -377,6 +378,8 @@ def is_raw_reader_head(source, line):
 
 
 def is_mangled_author_head(text):
+    if AUTHOR_HEAD.match(text) or re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", text):
+        return False
     return bool(re.match(rf"^\[?缠?中说[禅缠](?:\s*[:：]?\s*{STAMP}|\s*[:：]?\s*$)", text))
 
 
@@ -477,8 +480,8 @@ def bare_stamp_boundary(source, line):
     if prev_idx is not None:
         prev = source[prev_idx - 1].strip()
         if (is_raw_reader_head(source, prev_idx) or is_quoted_stamp_author_line(source, prev_idx)
-                or is_quoted_author_head(source, prev_idx) or QUOTE_INTRO.match(prev)
-                or inline_reader(prev) or merged_reader_tail(prev)):
+                or is_quoted_author_head(source, prev_idx) or is_mangled_author_head(prev)
+                or QUOTE_INTRO.match(prev) or inline_reader(prev) or merged_reader_tail(prev)):
             return False
     return True
 
@@ -520,7 +523,7 @@ def explicit_boundary(source, line):
     text = source[line - 1].strip()
     if not text or is_same_post_byline(source, line) or is_quoted_author_head(source, line):
         return False
-    if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
+    if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text) or is_mangled_author_head(text):
         return True
     if post_head(source, line) or reader_head(source, line) or dash_turn_text(text) or bare_stamp_boundary(source, line):
         return True
@@ -589,7 +592,7 @@ def post_answer_rule(source, line):
         s = source[j - 1].strip()
         if not s:
             continue
-        if (post_head(source, j) or reader_head(source, j) or inline_reader(s)
+        if (post_head(source, j) or is_mangled_author_head(s) or reader_head(source, j) or inline_reader(s)
                 or MERGED_BOUNDARY.search(s) or bare_stamp_boundary(source, j)):
             return False
         if turn_answer_start(source[j - 1]):
@@ -608,7 +611,13 @@ def is_unit_opener(source, line):
 
 
 def unit_boundary(source, line):
-    return bool(post_head(source, line) or MERGED_BOUNDARY.search(source[line - 1]) or unheaded_rule_boundary(source, line))
+    text = source[line - 1].strip()
+    return bool(
+        post_head(source, line)
+        or is_mangled_author_head(text)
+        or MERGED_BOUNDARY.search(source[line - 1])
+        or unheaded_rule_boundary(source, line)
+    )
 
 
 def next_boundary(source, target):
@@ -619,7 +628,8 @@ def next_boundary(source, target):
         head = AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text)
         if head:
             return line, head.group().lstrip("-").lstrip()
-        if post_head(source, line) or reader_head(source, line) or dash_turn_text(text) or bare_stamp_boundary(source, line):
+        if (post_head(source, line) or is_mangled_author_head(text)
+                or reader_head(source, line) or dash_turn_text(text) or bare_stamp_boundary(source, line)):
             return line, text
         switches = answer_marks(text)
         if switches:
@@ -700,9 +710,56 @@ def has_prior_turn_close(source, enclosing_start, after_line, question):
     return False
 
 
+def header_post_stamp(source, enclosing_start):
+    if not is_unit_opener(source, enclosing_start):
+        return None
+    s = source[enclosing_start - 1].strip()
+    m = re.search(STAMP, s)
+    if m:
+        return norm_stamp(m.group())
+    for j in range(enclosing_start + 1, min(len(source) + 1, enclosing_start + 6)):
+        if is_header_stamp_line(source, enclosing_start, j) or is_same_post_byline(source, j):
+            m = re.search(STAMP, source[j - 1])
+            if m:
+                return norm_stamp(m.group())
+    lead = re.match(STAMP, following_text(source, enclosing_start))
+    if lead and (AUTHOR_HEAD.match(s) or re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", s)):
+        return norm_stamp(lead.group())
+    return None
+
+
+def first_turn_close_stamp(source, separator):
+    nb, _ = next_boundary(source, separator)
+    for j in range(separator, nb):
+        s = source[j - 1].strip()
+        if re.fullmatch(POST_STAMP_LINE, s) or re.search(rf"{PAREN_STAMP}\s*$", s):
+            m = re.search(STAMP, s)
+            if m:
+                return norm_stamp(m.group())
+    return None
+
+
+def header_chronology_mismatch(source, enclosing_start, question, separator):
+    h_ts = header_post_stamp(source, enclosing_start)
+    if not h_ts:
+        return False
+    c_ts = first_turn_close_stamp(source, separator)
+    if c_ts and h_ts > c_ts:
+        return True
+    q_s = source[question - 1].strip()
+    lead = re.match(rf"{STAMP}\s*", q_s)
+    if lead and not is_quoted_reader_line(source, question):
+        rest = q_s[lead.end():].lstrip()
+        if rest and READER_HEAD.match(rest) and prev_nonblank_index(source, question, skip_images=True) != enclosing_start:
+            if norm_stamp(lead.group()) != h_ts:
+                return True
+    return False
+
+
 def valid_author_byline(source, line, text, zone, enclosing_start, question, separator):
     s = source[line - 1].strip()
-    if not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s) or is_quoted_author_head(source, line):
+    if (not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s)
+            or is_quoted_author_head(source, line) or is_mangled_author_head(s)):
         return False
     if zone == "qa":
         if line > question:
@@ -713,6 +770,8 @@ def valid_author_byline(source, line, text, zone, enclosing_start, question, sep
         if not is_header_block_line(source, enclosing_start, line):
             return False
         if has_prior_turn_close(source, enclosing_start, line, question):
+            return False
+        if header_chronology_mismatch(source, enclosing_start, question, separator):
             return False
         ah = AUTHOR_HEAD.match(s)
         if ah:
@@ -744,7 +803,7 @@ def valid_author_byline(source, line, text, zone, enclosing_start, question, sep
 
 def valid_qa_date(source, line, text, enclosing_start, after_body, question, separator):
     s = source[line - 1].strip()
-    if not s or s.startswith("![") or EDITOR_NOTE_HEAD.match(s):
+    if not s or s.startswith("![") or EDITOR_NOTE_HEAD.match(s) or is_mangled_author_head(s):
         return False
     if not re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
         return False
@@ -752,6 +811,8 @@ def valid_qa_date(source, line, text, enclosing_start, after_body, question, sep
         if MERGED_BOUNDARY.search(s):
             return False
         if has_prior_turn_close(source, enclosing_start, line, question):
+            return False
+        if header_chronology_mismatch(source, enclosing_start, question, separator):
             return False
         if line == enclosing_start:
             ah = AUTHOR_HEAD.match(s)
@@ -871,6 +932,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             "编者注或旁观者注行不得作为作者原话")
     require(not is_post_meta_line(target_text),
             "独立标签或分类元数据行不得作为作者原话")
+    require(not is_mangled_author_head(target_text.strip()),
+            "残缺作者头行不得作为作者原话")
     require(not target_text.strip().startswith("![") and not re.fullmatch(r"[-－=＝+＋*＊]+", target_text.strip()),
             "图片标记或纯横隔行不得作为作者原话")
     if zone == "qa":
@@ -884,8 +947,10 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                     "author_byline 须锚定本轮作者署名位置，不能指向图片说明、问者正文或读者转引")
         require(
             first == question
-            or (is_unit_opener(source, first) and not has_prior_turn_close(source, enclosing_start, first, question)),
-            "答疑上下文须从本轮所属帖头或问者起始（不得借用已闭合旧帖头）",
+            or (is_unit_opener(source, first)
+                and not has_prior_turn_close(source, enclosing_start, first, question)
+                and not header_chronology_mismatch(source, enclosing_start, question, separator)),
+            "答疑上下文须从本轮所属帖头或问者起始（不得借用已闭合旧帖头或时间不符的帖头）",
         )
         q_line = source[question - 1].lstrip()
         require(not (post_head(source, question) and not inline_reader(q_line)),
@@ -901,7 +966,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         marks = answer_marks(marked_line)
         require(len(marks) == 1 and marks[0].group() == text and not marked_line[:marks[0].start()].strip(),
                 "问答分隔符须为行首完整的等号标记")
-        readers, in_answer = [], False
+        readers, in_answer, quote_state = [], False, None
+        saw_open_quote, sep_started_answer = False, False
         for i in range(enclosing_start, target + 1):
             line_text = source[i - 1]
             stripped = line_text.strip()
@@ -909,6 +975,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 tail = merged_reader_tail(stripped) if MERGED_BOUNDARY.search(stripped) else ""
                 readers = [i] if tail else []
                 in_answer = False
+                quote_state = None
+                saw_open_quote = False
                 continue
             if reader_head(source, i) or inline_reader(stripped) or bare_stamp_boundary(source, i):
                 if not in_answer and readers and not inline_reader(stripped) and reader_head(source, readers[-1]):
@@ -917,15 +985,54 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                     if cur_ts and cand_ts and cand_ts < cur_ts and (
                         cand_ts[:10] == cur_ts[:10] or bare_stamp_boundary(source, i)
                     ):
+                        if quote_state == "author":
+                            quote_state = "qa_q"
+                        saw_open_quote = True
                         continue
                 readers.append(i)
                 in_answer = False
+                quote_state = None
+                saw_open_quote = False
+            elif not in_answer and (is_quoted_author_head(source, i) or is_quoted_stamp_author_line(source, i)):
+                quote_state = "author"
+                saw_open_quote = True
+                continue
+            elif not in_answer and is_quoted_reader_line(source, i):
+                if quote_state == "author":
+                    quote_state = "qa_q"
+                saw_open_quote = True
+                continue
+            elif quote_state == "qa_q":
+                if turn_answer_start(line_text):
+                    quote_state = "qa_a"
+                    continue
+                if PURE_RULE.match(stripped) or dash_turn_text(line_text):
+                    quote_state = None
+                    saw_open_quote = False
+                    continue
+            elif quote_state == "qa_a":
+                if PURE_RULE.match(stripped) or dash_turn_text(line_text) or turn_answer_start(line_text):
+                    quote_state = None
+                    saw_open_quote = False
+                    continue
             elif in_answer and dash_turn_text(line_text):
                 readers.append(i)
                 in_answer = False
+                quote_state = None
+                saw_open_quote = False
+            else:
+                if not in_answer and saw_open_quote and (
+                    PURE_RULE.match(stripped) or dash_turn_text(line_text) or re.fullmatch(r"[_—]+", stripped)
+                ):
+                    saw_open_quote = False
             if turn_answer_start(line_text):
                 in_answer = True
+                quote_state = None
+                if i == separator:
+                    sep_started_answer = True
         require((not readers or readers[-1] == question)
+                and sep_started_answer
+                and not (saw_open_quote and next_line <= len(source) and answer_marks(source[next_line - 1]))
                 and (readers or first == enclosing_start or (
                     (MERGED_BOUNDARY.search(source[enclosing_start - 1])
                      or unheaded_rule_boundary(source, enclosing_start))
