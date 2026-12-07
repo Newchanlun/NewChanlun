@@ -15,8 +15,8 @@ public import ChanTest.Fm2555CouplingWitnesses
    在 33 段与 49 段规范塔上给出 C1 至 C9 九项真值向量以及两座塔的实际中枢下标区间
    `[(0, 3), (5, 8)]` 与 `[(0, 4), (6, 9)]`。
 3. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`（来源 `Extra.lean` 的 `negativeCases`）：
-   补齐研究稿三个数字化回归算例的反侧全部候选全假检查（分别为 7 项、7 项与 8 项全假），
-   并确认 `ChanTest.Fm2555CasesWitnesses.tower033_cn` 满足 `IsCanonical = false`。
+   三组价格、侧别与切点是构造选择，不是原文实例的复算，仅作回归。
+   反侧分别有 7、7、8 项全假；033 的塔（`ChanTest.Fm2555CasesWitnesses.tower033_cn`）合法但非规范（`IsCanonical = false`）。
 4. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_sellAbsent`（来源 `Extra.lean` 的 `sellAbsent`）：
    核验 10 段与 11 段三粗段账本卖侧七项全假、粗段数为 3，并核验两座 18 段塔第 3 粗段的起收净方向。
 5. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_combinationTable`（来源 `Extra.lean` 的 `table`）：
@@ -94,7 +94,8 @@ def rConn (d : Decomposition Int) (side : Dir) (cut : Nat) :=
     [firstPoint_noConnDir d trueJudge side cut]
 
 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.negativeCases`）。
-补齐三个数字化回归算例的反侧全部候选全假检查，并核验 `tower033_cn` 非规范（`IsCanonical = false`）。 -/
+三组价格、侧别与切点是构造选择，不是原文实例的复算，仅作回归。
+反侧分别有 7、7、8 项全假；033 的塔（`tower033_cn`）合法但非规范（`IsCanonical = false`）。 -/
 theorem extra_negativeCases :
     rOsc decomp054_d0 .up 4 = List.replicate 7 false ∧
     rOsc decomp054_d1 .down 4 = List.replicate 7 false ∧

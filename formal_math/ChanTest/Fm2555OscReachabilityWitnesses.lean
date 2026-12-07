@@ -16,7 +16,7 @@ public import ChanTest.Fm2555StructureWitnesses
 主干五族块规则在深度 1 规范塔上因触边段读法不同而翻转震荡买卖点的全部五条见证：
 
 1. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs`：
-   `sameLevelRule 0 noCapRule` 的 9 段平端折线规范塔（该规则深度 1 合法塔起收恒等，见
+   `sameLevelRule 0 noCapRule` 的 9 段平端折线规范塔（该规则深度 1 合法塔有效段起收恒等，见
    `Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close`；
    本例翻转起收与净价，配对 9 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine`）。
 2. `ChanTest.Fm2555OscReachabilityWitnesses.noCap_osc_13segs`：
@@ -214,8 +214,8 @@ def dSLSearch1Delegate :=
   (mkOscDecompCompleted rSLSearch1Delegate baseCB tSLSearch1Delegate (by decide) (by decide) (by decide) (by decide)).get (by decide)
 
 /-- 来源独审补证 `Delegate.lean`（`Audit2555.Delegate.concrete`）。
-在 `sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default)` 的 11 段规范塔上，
-买侧 `cut = 3` 处起笔为 `false`，收笔与净价为 `true`（具体子规则可达见证）。 -/
+基于 11 段折线 `baseCB` 构造的 `sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default)` 塔上，
+本定理核验合法与规范性，以及买侧 `cut = 3` 处起笔为 `false`，收笔与净价为 `true`（具体子规则可达见证）。 -/
 theorem sameLevelSearchLead1_delegate_osc_11segs :
     ValidDecomp tSLSearch1Delegate = true ∧ IsCanonical tSLSearch1Delegate = true ∧
     oscillationPoint_open dSLSearch1Delegate .up 3 = false ∧

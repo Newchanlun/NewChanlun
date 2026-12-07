@@ -21,7 +21,7 @@ public import ChanTest.Fm2555CouplingWitnesses
 2. `ChanTest.Fm2555BridgeFramesWitnesses.P49`（49 段塔，`cut = 10` 买侧）：
    主干 `firstPoint`（连接段起笔）、读净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。
 
-两组见证表明单段方向门会在整窗真实力度已通过时挡住一类买点；
+在这两组见证上，单段方向门会在整窗真实力度已通过时挡住一类买点；
 至于被挡那一次算不算挡错并无原文标签可判，连接段读法原文未定，并列登记。
 -/
 
@@ -66,7 +66,8 @@ def row0 : CutChain base.items.length :=
   ⟨[0, 4, 7, 10, 14, 18, 22, 25, 28, 32], by decide, by decide, by decide⟩
 def row1 : CutChain base.items.length := ⟨[0, 32], by decide, by decide, by decide⟩
 
-/-- 测试夹具：由 33 段有理价规范塔构造深度 1 分解。 -/
+/-- 测试夹具：由输入 33 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)
@@ -168,7 +169,8 @@ def row0 : CutChain base.items.length :=
   ⟨[0, 4, 7, 10, 14, 23, 31, 34, 42, 45, 48], by decide, by decide, by decide⟩
 def row1 : CutChain base.items.length := ⟨[0, 48], by decide, by decide, by decide⟩
 
-/-- 测试夹具：由 49 段有理价规范塔构造深度 1 分解。 -/
+/-- 测试夹具：由输入 49 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)

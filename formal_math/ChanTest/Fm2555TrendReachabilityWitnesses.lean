@@ -13,11 +13,11 @@ public import ChanTest.Fm2555OscReachabilityWitnesses
 `cleanSplitRule` 与 `carryNineRule` 全部八组参数在深度 1 规范塔上的一类买卖点连接段读法翻转见证：
 
 1. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs`：
-   33 段非退化共端折线规范塔，覆盖 `carryNineRule` 第 1、2 组与 `cleanSplitRule`，
-   在恒真力度判定与 `cut = 9` 买侧上起笔为假，收笔、净价与 C8 为真（同一历史绑定 `Chan.Defs.Dynamics.DivFrame`
-   接主干真实 `Chan.Defs.Dynamics.divJudge` 的核验见 `ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t`）。
+   33 段例中，第 1、2 组及 `cleanSplitRule` 均是起笔一买假、收笔和净价一买真（`cut = 9`，恒真力度）。
+   本定理另列第 1 组及 `cleanSplitRule` 的 C8 真（以及第 1 组的 C4 假、C6 真）；
+   `ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t` 的真实力度证书针对默认第 1 组。
 2. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs`：
-   41 段非退化共端折线规范塔，覆盖 `carryNineRule` 第 3 至 6 组（`requireEntry` 四组），
+   41 段共端折线规范塔，覆盖 `carryNineRule` 第 3 至 6 组（`requireEntry` 四组），
    在恒真力度判定与 `cut = 10` 买侧上起笔为假，收笔与净价为真（与主干 86 段见证
    `ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable` 覆盖组 5 有交集，此处覆盖全部四组且长度为 41）。
 3. `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_firstPoint_37segs` 与
@@ -71,7 +71,8 @@ def tFP33_nolead : LevelTower rCN_cb_may_f .firstSegment baseFP33 :=
 def tFP33_clean : LevelTower rClean0 .firstSegment baseFP33 :=
   ⟨⟨[rowFP33_0, rowFP33_1], by decide⟩, by decide, by decide⟩
 
-/-- 测试夹具：由深度 1 含完成块 `[0, 9)` 与两枢 `[0, 3)`、`[5, 8)` 的塔构造整数价一类点分解。 -/
+/-- 测试夹具：由深度 1 含完成块 `[0, 9)` 与两枢 `[0, 3)`、`[5, 8)` 的塔构造整数价一类点分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFPDecomp9 (base : AltSeq Int) (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)
@@ -128,7 +129,8 @@ def dFP33_nolead := (mkFPDecomp9 baseFP33 rCN_cb_may_f tFP33_nolead (by decide) 
 def dFP33_clean := (mkFPDecomp9 baseFP33 rClean0 tFP33_clean (by decide) (by decide) (by decide)).get (by decide)
 
 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_default_and_cleanSplit_firstPoint_33segs`）。
-33 段非退化共端折线规范塔，在 `carryNineRule` 第 1、2 组与 `cleanSplitRule` 上以恒真力度判定于 `cut = 9` 买侧翻转连接段读法。 -/
+33 段共端折线规范塔，在 `carryNineRule` 第 1、2 组与 `cleanSplitRule` 上以恒真力度判定于 `cut = 9` 买侧翻转连接段读法；
+本定理另列第 1 组及 `cleanSplitRule` 的 C8 真（以及第 1 组的 C4 假、C6 真）。 -/
 theorem carryNine_default_and_cleanSplit_firstPoint_33segs :
     baseFP33.items.length = 33 ∧
     (ValidDecomp tFP33_def = true ∧ IsCanonical tFP33_def = true ∧
@@ -178,7 +180,8 @@ def tFP41_sd_req_t : LevelTower rCN_sd_req_t .firstSegment baseFPReq41 :=
 def tFP41_sd_req_f : LevelTower rCN_sd_req_f .firstSegment baseFPReq41 :=
   ⟨⟨[rowFPReq41_0, rowFPReq41_1], by decide⟩, by decide, by decide⟩
 
-/-- 测试夹具：由深度 1 含完成块 `[0, 10)` 与两枢 `[1, 4)`、`[6, 9)` 的塔构造 41 段 `requireEntry` 分解。 -/
+/-- 测试夹具：由深度 1 含完成块 `[0, 10)` 与两枢 `[1, 4)`、`[6, 9)` 的塔构造 41 段 `requireEntry` 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFPDecompReq (r : BlockRule.{0}) (t : LevelTower r .firstSegment baseFPReq41)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)
@@ -236,7 +239,7 @@ def dFP41_sd_req_t := (mkFPDecompReq rCN_sd_req_t tFP41_sd_req_t (by decide) (by
 def dFP41_sd_req_f := (mkFPDecompReq rCN_sd_req_f tFP41_sd_req_f (by decide) (by decide) (by decide)).get (by decide)
 
 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_requireEntry_all4_firstPoint_41segs`）。
-41 段非退化共端折线规范塔，在 `carryNineRule` 四组 `requireEntry` 参数上以恒真力度判定于 `cut = 10` 买侧翻转连接段读法。 -/
+41 段共端折线规范塔，在 `carryNineRule` 四组 `requireEntry` 参数上以恒真力度判定于 `cut = 10` 买侧翻转连接段读法。 -/
 theorem carryNine_requireEntry_all4_firstPoint_41segs :
     baseFPReq41.items.length = 41 ∧
     (ValidDecomp tFP41_cb_req_t = true ∧ IsCanonical tFP41_cb_req_t = true ∧
@@ -289,8 +292,8 @@ def seeded37DecF :=
   (mkFPDecomp9 seeded37Base rCN_sd_may_f seeded37TowerF (by decide) (by decide) (by decide)).get (by decide)
 
 /-- 来源独审补证 `Seeded.lean`（`Audit2555.Seeded.witness_t`）。
-在含退化与跳空的 37 段一般 `AltSeq` 规范塔（组 7：`seeded`、`mayIncludeFirst`、`searchLead = true`）上，
-买侧 `cut = 9` 处 C1 与 C8 为 `true`，C2 与 C9 为 `false`，整窗 `[3, 5)` 净方向为 `some .up`（入口 1276、出口 1300）。 -/
+基于含退化与跳空的 37 段一般 `AltSeq` 夹具 `seeded37Base`（组 7：`seeded`、`mayIncludeFirst`、`searchLead = true`），
+本定理核验合法与规范性，买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 与 C9 为 `false`，且整窗 `[3, 5)` 净方向为 `some .up`。 -/
 theorem seeded_mayIncludeFirst_t_firstPoint_37segs :
     ValidDecomp seeded37TowerT = true ∧ IsCanonical seeded37TowerT = true ∧
     firstPoint_open seeded37DecT trueJudge .up 9 = true ∧
@@ -300,8 +303,8 @@ theorem seeded_mayIncludeFirst_t_firstPoint_37segs :
     net seeded37DecT 3 5 = some .up := by decide +kernel
 
 /-- 来源独审补证 `Seeded.lean`（`Audit2555.Seeded.witness_f`）。
-同一 37 段一般 `AltSeq` 规范塔在组 8（`seeded`、`mayIncludeFirst`、`searchLead = false`）上同样成立，
-给出 C8 为 `true` 而 C9 为 `false` 的分离见证。 -/
+同一 37 段一般 `AltSeq` 夹具在组 8（`seeded`、`mayIncludeFirst`、`searchLead = false`）上同样核验合法与规范性、
+买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 与 C9 为 `false`，且整窗 `[3, 5)` 净方向为 `some .up`。 -/
 theorem seeded_mayIncludeFirst_f_firstPoint_37segs :
     ValidDecomp seeded37TowerF = true ∧ IsCanonical seeded37TowerF = true ∧
     firstPoint_open seeded37DecF trueJudge .up 9 = true ∧

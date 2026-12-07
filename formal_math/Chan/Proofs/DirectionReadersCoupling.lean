@@ -13,9 +13,9 @@ public import Chan.Proofs.DirectionReadersStructure
    - `Chan.Proofs.DirectionReadersCoupling.oscillation_buy_sell_disjoint`：
      单一触边读取器下，同一切点不可能同时为震荡买点与震荡卖点；
    - `Chan.Proofs.DirectionReadersCoupling.firstPoint_buy_sell_disjoint`：
-     单一离开读取器下，同一切点不可能同时为一买与一卖。
-2. **塔接缝耦合**（均以正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解
-   及后继段存在 `cut < d.steps.length` 为前提）：
+     同一组离开与连接读取器及力度判定下，同一切点不可能同时为一买与一卖。
+2. **塔接缝耦合**（均以正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解为前提；
+   索引式要求后继存在，切点式另有 `0 < cut < d.steps.length`）：
    - `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq`：
      若段 `i` 起收不同且 `i + 1 < d.steps.length`，则后继段 `i + 1` 起笔与段 `i` 起笔同向；
    - `Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`：
@@ -83,7 +83,7 @@ theorem oscillation_buy_sell_disjoint
         simp [Dir.flip]
 
 /-- 来源研究稿 `Research2555/Consistency.lean`（`firstPoint_buy_sell_disjoint`）。
-单一离开段读取器下，同一切点不可能同时为一买与一卖。 -/
+同一组离开与连接读取器及力度判定下，同一切点不可能同时为一买与一卖。 -/
 theorem firstPoint_buy_sell_disjoint
     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
     (hbuy : firstPointWith rL rC d judge .up cut = true) :

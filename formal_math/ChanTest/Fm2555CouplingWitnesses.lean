@@ -12,15 +12,15 @@ public import ChanTest.Fm2555OscReachabilityWitnesses
 
 1. `ChanTest.Fm2555CouplingWitnesses.osc_open_blocks_confirmed_witness`：
    两座 18 段规范塔（`tOscBlock` 与 `tOscConfirm`）。前者上主干在线震荡买为真、后继段存在，
-   而主干确认版因后继段起笔方向为 `.down` 被挡为假；后者上收笔与净价在线为真且确认版同步通过，
-   主干起笔在线为假。
+   而主干确认版因后继段起笔方向为 `.down` 为假；后者上主干起笔在线为假、收笔在线为真，
+   且触边取收笔或净价配后继起笔的确认买均为真。
 2. `ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs`（来源独审 `Next.lean`）：
-   23 段共端折线规范塔（切点行 `[0, 3, 6, 14, 22]`，切点 `cut = 3`），保持在线起笔震荡买为真不动，
+   23 段共端折线规范塔（构造切点行 `[0, 3, 6, 14, 22]`，切点 `cut = 3`），保持在线起笔震荡买为真不动，
    主干确认版（后继读起笔）为假，仅将确认版后继读法改为收笔或净价即变为真（且双净价也为真），
    证明偶数触边块上在线真而确认假的矛盾也可从后继读法一头消除。
 3. `ChanTest.Fm2555CouplingWitnesses.conn_open_price_vs_close_witness`：
-   49 段非退化共端折线规范塔，两枢 `[0, 4)` 与 `[6, 9)` 间有两个连接段（段 4 与段 5），
-   在恒真力度判定与 `cut = 10` 买侧上起笔、净价、起价一致与 C8 为真，而收笔及含收笔组合（C4、C6、C7）全假
+   49 段规范塔（两枢下标区间 `[(0, 4), (6, 9)]` 另由 `ChanTest.Fm2555MatrixAndExtraWitnesses.probe_conn_twoWindows` 核验），
+   在该见证的买侧切点 10，恒真力度下，以起笔、净价、起价一致或 C8 判定的一买为真，以收笔、C4、C6、C7 判定的一买为假
    （同一历史绑定 `DivFrame` 接主干真实 `divJudge` 的核验见
    `ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t`）。
 4. `ChanTest.Fm2555CouplingWitnesses.leave_open_vs_divJudge_polarity_witness`：
@@ -77,7 +77,7 @@ def dOscConfirm : Decomposition Int :=
 
 /-- 来源研究稿 `Research2555/Consistency.lean`（`osc_open_blocks_confirmed_witness`）。
 18 段规范塔 `tOscBlock` 上主干在线震荡买为真、后继段存在而主干确认版为假；
-对照 18 段规范塔 `tOscConfirm` 上主干起笔在线为假，收笔与净价在线为真且后继起笔确认通过。 -/
+对照 18 段规范塔 `tOscConfirm` 上主干起笔在线为假、收笔在线为真，且触边取收笔或净价配后继起笔的确认买均为真。 -/
 theorem osc_open_blocks_confirmed_witness :
     (baseOscBlock.items.length = 18 ∧
       ValidDecomp tOscBlock = true ∧ IsCanonical tOscBlock = true ∧
@@ -144,7 +144,8 @@ def rowConnOpenOnly_1 : CutChain baseConnOpenOnly.items.length :=
 def tConnOpenOnly : LevelTower rCN_cb_may_t .firstSegment baseConnOpenOnly :=
   ⟨⟨[rowConnOpenOnly_0, rowConnOpenOnly_1], by decide⟩, by decide, by decide⟩
 
-/-- 测试夹具：由 49 段规范塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解。 -/
+/-- 测试夹具：由输入 49 段塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFP10Int (t : LevelTower rCN_cb_may_t .firstSegment baseConnOpenOnly)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)
@@ -199,8 +200,8 @@ def mkFP10Int (t : LevelTower rCN_cb_may_t .firstSegment baseConnOpenOnly)
 def dConnOpenOnly := (mkFP10Int tConnOpenOnly (by decide) (by decide) (by decide)).get (by decide)
 
 /-- 来源研究稿 `Research2555/Consistency.lean`（`conn_open_price_vs_close_witness`）。
-49 段共端折线规范塔（两枢 `[0, 4)` 与 `[6, 9)`，连接段 4 与 5），在恒真力度判定与 `cut = 10` 买侧上，
-`readOpen`、`readPrice`、`readOpenPrice` 与 C8 为 `true`，`readClose` 及 C4、C6、C7 为 `false`。 -/
+在该 49 段见证的买侧切点 10，恒真力度下，以起笔、净价、起价一致或 C8 判定的一买为真，
+以收笔、C4、C6、C7 判定的一买为假（同时核验长度 49、合法与规范性，以及段 4 与段 5 的起收净读数）。 -/
 theorem conn_open_price_vs_close_witness :
     baseConnOpenOnly.items.length = 49 ∧
     ValidDecomp tConnOpenOnly = true ∧ IsCanonical tConnOpenOnly = true ∧
@@ -244,7 +245,8 @@ def rCN_Q : BlockRule.{0} := carryNineRule CarryNineParams.default
 def tLeavePolQ : LevelTower rCN_Q .firstSegment baseLeavePolQ :=
   ⟨⟨[rowLeavePol_0, rowLeavePol_1], by decide⟩, by decide, by decide⟩
 
-/-- 测试夹具：由 56 段有理价规范塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解。 -/
+/-- 测试夹具：由输入 56 段有理价塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFP10Q (t : LevelTower rCN_Q .firstSegment baseLeavePolQ)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)

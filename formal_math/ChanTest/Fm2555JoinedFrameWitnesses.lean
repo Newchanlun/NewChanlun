@@ -64,7 +64,8 @@ def row0 : CutChain base.items.length :=
   ⟨[0, 9, 18, 27, 36, 44, 53, 62, 70, 79], by decide, by decide, by decide⟩
 def row1 : CutChain base.items.length := ⟨[0, 79], by decide, by decide, by decide⟩
 
-/-- 测试夹具：由 79 段有理价规范塔构造深度 1 分解。 -/
+/-- 测试夹具：由输入 79 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
     (hl : 1 < ((t.stages?).get hs).1.length)

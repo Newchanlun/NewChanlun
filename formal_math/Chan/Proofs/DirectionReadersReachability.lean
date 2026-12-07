@@ -25,11 +25,11 @@ public import Chan.Proofs.DirectionReadersStructure
      任意宇宙 `Type u` 的线性序价格、`sameLevelSearchLeadRule 0 sub`、深度 1；
    - `Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false`：
      任意宇宙 `Type u` 的线性序价格、`sameLevelSearchLeadRule 1 sub`、深度 1
-     （完成块终止于最早成核位 `s + 3`，容不下两个时间不重叠的中枢）；
+     （若最早种子始于 `s`，该完成块终止于 `s + 3`，容不下两个时间不重叠的中枢）；
    - `Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false`：
      宇宙 `Type` 中的线性序价格、`noCapRule`、任意深度
-     （证明指出任一完成块中首对账内中枢的教义外缘 `zZone.hull` 必相交，从而 `classifyTrend` 不为趋势；
-     该证明不陈述任意两个非首中枢的外缘相交）。
+     （对 `noCapRule`，零枢分类为 `none`，单枢为 `some .consolidation`；至少两枢时首对外缘不严格分离，
+     分类为 `none`。三种情况都不是目标趋势；该证明不陈述任意两个非首中枢的外缘相交）。
 2. `Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close`：
    对任意合法塔（`ValidDecomp t = true`）在 `sameLevelRule 0 sub` 深度 1 经
    `Chan.Defs.Signal.Decomposition.ofTowerStage?` 提取的分解，任意有效段 `i` 必有
@@ -39,7 +39,7 @@ public import Chan.Proofs.DirectionReadersStructure
    前三段不成核（`CanSeedCenter z.val.items i = false`）、每段真实端价等于折线端点
    （`s.entry = s.zigStart ∧ s.exit = s.zigEnd`）且严格非退化（`s.range.lo < s.range.hi`）的前提下，
    经 `BlockRule.coarsen z.val.items i (i + 4) .firstSegment` 得到的 4 段前导粗化段 `u`，
-   其净价方向恒等于末子段方向（即收笔方向）且与起笔方向相反。
+   其净价方向等于末子段方向（此处指这四个输入段中末段的方向）且与起笔方向相反。
 -/
 
 @[expose] public section
@@ -65,7 +65,7 @@ private theorem firstPointWith_eq_false_of_no_completed
   rw [h]
   simp
 
-/-- 辅助：规则在 `d.depth` 层 `rank` 恒为 `none` 时，`completed` 必为空，故 `firstPointWith` 恒为 `false`。 -/
+/-- 辅助：规则在 `d.depth` 层 `rank` 恒为 `none` 时，`StageLedger.completed` 必为空，故 `firstPointWith` 恒为 `false`。 -/
 private theorem firstPointWith_eq_false_of_rank_none
     {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
     (hnone : ∀ past i j, d.rule.rank d.depth d.steps past i j = none) :
@@ -117,8 +117,8 @@ theorem sameLevelSearchLead0_firstPoint_false (sub : BlockRule.{u})
 
 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevelSearchLead1_firstPoint_false`）。
 对任意宇宙 `Type u` 的线性序价格、任意子规则 `sub`、任意离开与连接读取器及任意持证分解 `d`，
-若 `d.rule = sameLevelSearchLeadRule 1 sub` 且 `d.depth = 1`，则每个合法完成块 `[b.first, s + 3)`
-在 `s` 之前不成核、之后仅余 3 段，最多包含一个中枢，故任意读取器下 `firstPointWith` 恒为 `false`。 -/
+若 `d.rule = sameLevelSearchLeadRule 1 sub` 且 `d.depth = 1`，则对每个合法完成块，若最早种子始于 `s`，
+该完成块终止于 `s + 3`，在 `s` 之前不成核、之后仅余 3 段，最多包含一个中枢，故任意读取器下 `firstPointWith` 恒为 `false`。 -/
 theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
     (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1) :
@@ -520,9 +520,10 @@ private theorem firstBreakOrExpand?_stop_le {xs : List (Seg P)} {seed stop : Nat
 对任意 `P : Type`（宇宙 0）上的线性序价格、任意深度、任意离开与连接读取器 `rL, rC`、
 任意 `judge, side, cut` 及 `noCapRule` 下的任意持证分解 `d`（不限从塔取出，也不限规范塔），
 `firstPointWith rL rC d judge side cut = false`。
-证明要点：任一完成块 `[b.first, b.stop)` 的块尾不超过最早种子核 `z0` 的最大连续延伸 `z0.stop`，
+证明要点：对 `noCapRule`，零枢分类为 `none`，单枢为 `some .consolidation`；
+至少两枢时，完成块 `[b.first, b.stop)` 的块尾不超过最早种子核 `z0` 的最大连续延伸 `z0.stop`，
 首账内中枢 `c0` 的首段包含 `z0.core`，第二账内中枢 `c1` 的首段与 `z0.core` 相交，
-且各自首段均位于自身的 `zZone.hull` 内，故第一对中枢的教义外缘不严格分离，`classifyTrend b = none`。 -/
+且各自首段均位于自身的 `zZone.hull` 内，故首对外缘不严格分离，`classifyTrend b = none`。三种情况都不是目标趋势。 -/
 theorem noCap_firstPoint_false
     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
     (hrule : d.rule = noCapRule) :
@@ -752,7 +753,7 @@ variable {P : Type u} [LinearOrder P]
 /-- 来源研究稿 `Research2555/Reachability.lean`（`searchLead_zigzag_len4_price_eq_close`）。
 设 `z : Zigzag P` 且 `i + 4 ≤ z.val.items.length`，若前三段不成核（`CanSeedCenter z.val.items i = false`），
 每段真实端价等于折线端点（`s.entry = s.zigStart ∧ s.exit = s.zigEnd`）且严格非退化（`s.range.lo < s.range.hi`），
-则 4 段前导粗化段 `u` 的净价格方向恒等于末子段方向（收笔方向），且与起笔方向 `u.dir` 相反。 -/
+则 4 段前导粗化段 `u` 的净价格方向等于末子段方向（此处指这四个输入段中末段的方向），且与起笔方向 `Seg.dir` 相反。 -/
 theorem searchLead_zigzag_len4_price_eq_close
     (z : Zigzag P) {i : Nat} (hi4 : i + 4 ≤ z.val.items.length)
     (hnoSeed : CanSeedCenter z.val.items i = false)

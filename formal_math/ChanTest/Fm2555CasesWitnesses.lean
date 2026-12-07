@@ -19,12 +19,12 @@ public import ChanTest.Fm2555StructureWitnesses
    （买侧七种全假由 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 补齐）。
    原文仅称该段属震荡，未在该切点明定震荡卖点。
 2. `ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree`：
-   四组 3 段奇数块构造的深度 1 规范塔示意，中枢核为 `[150, 165]`，末粗段 165 至 148 向下触及下沿买侧，
-   七种触边候选全真、卖侧前三候选全假（卖侧七种全假见
+   四组 3 段奇数块构造的深度 1 规范塔示意，本定理核验合法与规范性、中枢核为 `[150, 165]`，
+   在 `cut = 4` 买侧七种触边候选全真、卖侧前三候选全假（卖侧七种全假见
    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。
    第 54 课原文 `d7g7` 向上且三卖与否随分解而变，本例不对应 `d7g7` 的数字化复算。
 3. `ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree`：
-   28 段构造折线与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
+   基于 28 段构造输入 `path033_d1` 与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
    C1 至 C8 在 `cut = 9` 买侧全真、卖侧前三候选全假（卖侧八种全假与非规范性由
    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 核验）。
    **特别说明**：本例所用的塔 `ChanTest.Fm2555CasesWitnesses.tower033_cn` 满足 `ValidDecomp = true`，
@@ -184,7 +184,7 @@ def decomp033_cn : Decomposition Int :=
   (Decomposition.ofTowerStage? tower033_cn 1 cert033_cn).get (by decide)
 
 /-- 来源研究稿 `Research2555/Cases.lean`（`case033_d1_all_agree`），仅作回归。
-构造的 28 段深度 1 下跌侧恒真力度算例（非第 33 课原文实例复算）：所用塔 `tower033_cn` 合法
+基于 28 段构造输入 `path033_d1` 的深度 1 下跌侧恒真力度算例（非第 33 课原文实例复算）：所用塔 `tower033_cn` 合法
 （`ValidDecomp = true`）但不是规范塔（`IsCanonical = false`，见
 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）；
 `cut = 9` 买侧 C1 至 C8 全为 `true`，卖侧 C1 至 C3 为 `false`

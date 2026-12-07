@@ -15,10 +15,11 @@ public import Chan.Proofs.DirectionReadersDefs
 1. **镜像等变（`OrderDual` 对偶）**：在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 下，
    七个单段方向读取器（C1 至 C7）满足 `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv`；
    连接窗整段净方向 `Chan.Proofs.DirectionReadersDefs.net` 满足 `Chan.Proofs.DirectionReadersStructure.net_mirror`；
-   任意镜像等变读取器下的 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、
-   `Chan.Proofs.DirectionReadersDefs.firstPointWith`、
-   `Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`（C8）以及 `Chan.Proofs.DirectionReadersDefs.c9`（C9）
-   （其中一类买卖点族另需力度判定在镜像分解与对偶中枢上取值相同）均严格镜像等变。
+   在成对镜像分解上，震荡点（`Chan.Proofs.DirectionReadersDefs.oscillationPointWith`）需要触边读取器等变；
+   参数化一类点（`Chan.Proofs.DirectionReadersDefs.firstPointWith`）需要离开与连接读取器等变，
+   C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）只需离开读取器等变。
+   C9（`Chan.Proofs.DirectionReadersDefs.c9`）固定离开收笔与整窗净向，当前定理取 `P : Type`。
+   三类一类点判定还要求两侧力度在对应分解、对偶中枢和相同下标上相等。
    复用主干 `Chan.Proofs.InterfaceLaws.dir_flip_inj`、`Chan.Proofs.InterfaceLaws.dual_core`、
    `Chan.Proofs.InterfaceLaws.dual_stop`、`Chan.Proofs.InterfaceLaws.zZone_dual` 与
    `Chan.Proofs.InterfaceLaws.dualBar_overlaps`。
@@ -35,7 +36,7 @@ public import Chan.Proofs.DirectionReadersDefs
 4. **塔上奇偶律与衔接交替律**：对任意线性序价格、任意块规则、任意交替基底 `AltSeq P` 与
    `LevelTower r .firstSegment base`，只要在正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
    成功提取分解（不要求规范塔或共端折线），有效段上起笔等于收笔当且仅当对应两切点差为奇数
-   （`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`），相邻两段满足前段收笔等于后段起笔反向
+   （`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`），相邻两有效段满足前段收笔等于后段起笔反向
    （`Chan.Proofs.DirectionReadersStructure.tower_seam_alternates`）；
    奇数块长并附加净价与起笔同向时七者一致
    （`Chan.Proofs.DirectionReadersStructure.tower_all_seven_agree_on_odd_aligned`）。
@@ -86,11 +87,12 @@ def ReaderMirrorEquiv (rP : DirReader P) (rD : DirReader (OrderDual P)) : Prop :
     IsDualDecomp d d' → ∀ i, rD d' i = (rP d i).map Dir.flip
 
 /-- 来源研究稿 `Research2555/Structure.lean`（`dir_flip_flip`）。方向翻转两次还原。
-主干 `ChanTest.Fm10bParity` 另有私有同名引理 `flip_flip`（证明道不导入测试道）。 -/
+公开 `dir_flip_flip` 与测试道 `ChanTest.Fm10bParity` 私有 `flip_flip` 同题异名（证明道不导入测试道）。 -/
 theorem dir_flip_flip (x : Dir) : x.flip.flip = x := by cases x <;> rfl
 
-/-- 来源研究稿 `Research2555/Structure.lean`（`dir_flip_inj`）。方向翻转单射，
-直接复用主干 `Chan.Proofs.InterfaceLaws.dir_flip_inj` 的左向蕴含。 -/
+/-- 来源研究稿 `Research2555/Structure.lean`（`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`）。
+`Chan.Proofs.DirectionReadersStructure.dir_flip_inj` 取主干等价式 `Chan.Proofs.InterfaceLaws.dir_flip_inj` 的 `.mp`，
+由翻转后相等推出原方向相等。 -/
 theorem dir_flip_inj {x y : Dir} (h : x.flip = y.flip) : x = y :=
   (Chan.Proofs.InterfaceLaws.dir_flip_inj x y).mp h
 
@@ -376,8 +378,8 @@ private theorem any_eq_of_map_eq {α β γ : Type _} (xs : List α) (ys : List �
       rw [hpq a b hm.1, ih bs hm.2]
 
 /-- 来源研究稿 `Research2555/Structure.lean`（`firstPointWith_mirror`）。
-在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开与连接读取器
-及对偶中枢上同值的力度判定下，`Chan.Proofs.DirectionReadersDefs.firstPointWith` 严格镜像等变。 -/
+在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开与连接读取器，
+以及两侧力度在对应分解、对偶中枢和相同下标上相等的前提下，`Chan.Proofs.DirectionReadersDefs.firstPointWith` 严格镜像等变。 -/
 theorem firstPointWith_mirror
     {rLP rCP : DirReader P} {rLD rCD : DirReader (OrderDual P)}
     (hrL : ReaderMirrorEquiv rLP rLD) (hrC : ReaderMirrorEquiv rCP rCD)
@@ -447,8 +449,8 @@ theorem firstPointWith_mirror
             exact decide_eq_of_iff (option_map_eq_some_iff_flip (rCP d (prev.stop + n)) closing)
 
 /-- 来源研究稿 `Research2555/Structure.lean`（`firstPointNoConnDir_mirror`）。
-在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开读取器
-及对偶中枢上同值的力度判定下，C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）严格镜像等变。 -/
+在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开读取器，
+以及两侧力度在对应分解、对偶中枢和相同下标上相等的前提下，C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）严格镜像等变。 -/
 theorem firstPointNoConnDir_mirror
     {rLP : DirReader P} {rLD : DirReader (OrderDual P)}
     (hrL : ReaderMirrorEquiv rLP rLD)
@@ -519,7 +521,7 @@ section MirrorC9
 variable {P : Type} [LinearOrder P]
 
 /-- 来源独审补证 `More.lean`（`Audit2555.More.netMirror`）。
-在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 下，
+对 `P : Type` 上的成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`，
 连接窗整段净方向 `Chan.Proofs.DirectionReadersDefs.net` 逐区间翻转。 -/
 theorem net_mirror {d : Decomposition P} {dd : Decomposition (OrderDual P)}
     (h : IsDualDecomp d dd) (i j : Nat) :
@@ -540,8 +542,8 @@ theorem net_mirror {d : Decomposition P} {dd : Decomposition (OrderDual P)}
   · simp [hij]
 
 /-- 来源独审补证 `Mirror9.lean`（`Audit2555.Mirror9.c9Mirror`）。
-在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 与对偶中枢上同值的力度判定下，
-候选 C9（`Chan.Proofs.DirectionReadersDefs.c9`）严格镜像等变。 -/
+对 `P : Type` 上的成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`，
+在两侧力度于对应分解、对偶中枢和相同下标上相等的前提下，固定离开收笔与整窗净向的候选 C9（`Chan.Proofs.DirectionReadersDefs.c9`）严格镜像等变。 -/
 theorem c9_mirror
     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
@@ -736,7 +738,7 @@ def agreementRow (a b : Dir) (p : Option Dir) : List (Option Dir) :=
 /-- 来源独审补证 `Agreement.lean`（`Audit2555.Agreement.exactRow`）。
 对任意分解上起笔 `readOpen d i = some a` 与收笔 `readClose d i = some b` 均有值的位置，
 C1 至 C7 的实际读数向量精确等于六类表项 `agreementRow a b (readPrice d i)`。
-特别地，偶数块上 `a ≠ b` 时 C1 与 C2 相反且 C4 返回 `none`，C5 与 C6 仍可能随净价方向返回有值结果。 -/
+特别地，当 `a ≠ b` 时（如经塔提取的偶数块上），C1 与 C2 相反且 C4 为 `none`，C5 与 C6 仍可随净价方向取有值。 -/
 theorem agreement_exactRow (d : Decomposition P) (i : Nat) (a b : Dir)
     (ho : readOpen d i = some a) (hc : readClose d i = some b) :
     readerVector d i = agreementRow a b (readPrice d i) := by

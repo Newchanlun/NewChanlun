@@ -23,8 +23,8 @@ public import Chan.Hypotheses.Dynamics
    连接段不设方向门的 C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir` 及简写
    `Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`）以及连接窗整段净方向门 C9
    （`Chan.Proofs.DirectionReadersDefs.net` 与 `Chan.Proofs.DirectionReadersDefs.c9`）。
-   主干现行声明为 `Chan.Defs.Signal.firstPoint`；仅当离开段取 `readClose`、连接段取
-   `readOpen` 时，二者逐点相等（见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`）。
+   主干现行声明为 `Chan.Defs.Signal.firstPoint`；取所列读取器组合（离开段 `readClose`、连接段
+   `readOpen`）时，与主干逐点相等（给出充分条件，不主张唯一性；见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`）。
 3. 参数化中枢震荡买卖点 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`
    （含简写 `Chan.Proofs.DirectionReadersDefs.oscillationPoint_open` 与
    `Chan.Proofs.DirectionReadersDefs.oscillationPoint_close`）与确认版
@@ -32,20 +32,21 @@ public import Chan.Hypotheses.Dynamics
    `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`。
    主干现行声明分别为 `Chan.Defs.Signal.oscillationPoint`、
    `Chan.Defs.Signal.isConfirmedOscillationBuy` 与 `Chan.Defs.Signal.isConfirmedOscillationSell`；
-   仅在对应主干读取器组合下逐点相等（见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+   取所列读取器组合（`readOpen` 或 `(readOpen, readOpen)`）时，与主干逐点相等（给出充分条件，不主张唯一性；见
+   `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
    `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`、
    `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`）。
 4. 参数化活性假设 `Chan.Proofs.DirectionReadersDefs.LivenessHypWith`。
-   主干现行声明为 `Chan.Hypotheses.LivenessHyp`；仅在 `(readOpen, true)` 下逻辑等价
-   （见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`）。
-5. C9 与 C8 的关系：`Chan.Proofs.DirectionReadersDefs.c9_implies_c8` 证明任意合法分解与力度判定下
+   主干现行声明为 `Chan.Hypotheses.LivenessHyp`；取所列读取器组合 `(readOpen, true)` 时，与主干逻辑等价
+   （给出充分条件，不主张唯一性；见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`）。
+5. C9 与 C8 的关系：`Chan.Proofs.DirectionReadersDefs.c9_implies_c8` 证明在 `P : Type` 线性序、任意分解与力度判定下
    C9 为真蕴含 C8 为真；`Chan.Proofs.DirectionReadersDefs.c9_eq_c8` 证明当每个完成块末双枢满足整窗净方向
    与离开段收笔方向一致时，C9 与 C8 同真值。
 
 口径说明（依 #2555 结论）：三个读取点均不改受锁定义。离开段保留收笔是 #2320 裁定四的既有裁定；
 连接段（C1 至 C9）与触边段（C1 至 C7）原文未定，并列登记，主干保持现行。
-五条主干等价或等式定理仅在给定的主干组合上成立。仅由见证使用的候选简写与平端偏多对照读法
-置入 `ChanTest.Fm2555StructureWitnesses`。
+取所列读取器组合时，与主干逐点相等（活性假设为逻辑等价）。五条定理给出充分条件，不主张唯一性。
+仅由见证使用的候选简写与平端偏多对照读法置入 `ChanTest.Fm2555StructureWitnesses`。
 -/
 
 @[expose] public section
@@ -61,7 +62,7 @@ section DirReaders
 
 variable {P : Type u} [LinearOrder P]
 
-/-- #2555 未落地候选读法接口：在给定分解 `d` 的第 `i` 段位置读取方向，无观测或无向时返回 `none`。 -/
+/-- #2555 未落地候选读法接口：接口返回 `Option Dir`，具体读取器决定何时返回 `none`，类型本身不约束界外读数。 -/
 abbrev DirReader (P : Type u) [LinearOrder P] := Decomposition P → Nat → Option Dir
 
 /-- #2555 未落地候选 C1（起笔方向）：读取粗化段的 `Chan.Defs.Alt.Seg.dir`
@@ -74,32 +75,37 @@ def readOpen : DirReader P :=
 def readClose : DirReader P :=
   fun d i => d.closingDir? i
 
-/-- #2555 未落地候选 C3（净价格方向）：读取段的 `Chan.Defs.Alt.Seg.priceDir?`（平端为 `none`）。 -/
+/-- #2555 未落地候选 C3（净价格方向）：读取段的 `Chan.Defs.Alt.Seg.priceDir?`（平端为 `none`）。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
 def readPrice : DirReader P :=
   fun d i => d.steps[i]?.bind Seg.priceDir?
 
-/-- #2555 未落地候选 C4（起收一致）：起笔方向与收笔方向同向时返回该方向，否则返回 `none`。 -/
+/-- #2555 未落地候选 C4（起收一致）：起笔方向与收笔方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
 def readOpenClose : DirReader P :=
   fun d i =>
     match readOpen d i, readClose d i with
     | some a, some b => if a == b then some a else none
     | _, _ => none
 
-/-- #2555 未落地候选 C5（起价一致）：起笔方向与净价格方向同向时返回该方向，否则返回 `none`。 -/
+/-- #2555 未落地候选 C5（起价一致）：起笔方向与净价格方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
 def readOpenPrice : DirReader P :=
   fun d i =>
     match readOpen d i, readPrice d i with
     | some a, some c => if a == c then some a else none
     | _, _ => none
 
-/-- #2555 未落地候选 C6（收价一致）：收笔方向与净价格方向同向时返回该方向，否则返回 `none`。 -/
+/-- #2555 未落地候选 C6（收价一致）：收笔方向与净价格方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
 def readClosePrice : DirReader P :=
   fun d i =>
     match readClose d i, readPrice d i with
     | some b, some c => if b == c then some b else none
     | _, _ => none
 
-/-- #2555 未落地候选 C7（三者全一致）：起笔、收笔与净价格方向全部同向时返回该方向，否则返回 `none`。 -/
+/-- #2555 未落地候选 C7（三者全一致）：起笔、收笔与净价格方向全部同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
 def readAllThree : DirReader P :=
   fun d i =>
     match readOpen d i, readClose d i, readPrice d i with
@@ -113,8 +119,8 @@ section ParameterizedSignals
 variable {P : Type u} [LinearOrder P]
 
 /-- #2555 未落地候选参数化一类买卖点：分别参数化离开段方向读取器 `readLeave` 与连接段方向读取器 `readConn`。
-主干现行声明为 `Chan.Defs.Signal.firstPoint`；仅当取 `(readClose, readOpen)` 时二者逐点相等，
-见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`。连接段读法原文未定，并列登记。 -/
+主干现行声明为 `Chan.Defs.Signal.firstPoint`；取所列读取器组合 `(readClose, readOpen)` 时，与主干逐点相等
+（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`。连接段读法原文未定，并列登记。 -/
 def firstPointWith (readLeave readConn : DirReader P)
     (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) (cut : Nat) : Bool :=
@@ -131,8 +137,8 @@ def firstPointWith (readLeave readConn : DirReader P)
               decide (readConn d i = some closing) && judge d z i (cut - 1)
       | _, _, _ => false
 
-/-- #2555 未落地候选 C8（连接段不设方向门）：保留 `Chan.Defs.Signal.firstPoint` 的其余条件，
-删除对连接段 `d.steps[i]` 的方向筛选，只要求两枢之间存在实段 `i` 使 `judge d z i (cut - 1)` 成立。
+/-- #2555 未落地候选 C8（连接段不设方向门）：C8 保留选定的离开读取器，不要求连接段方向，
+只要求窗内有实段通过力度判定；离开取收笔时，相对主干只去掉连接方向门。
 主干现行声明为 `Chan.Defs.Signal.firstPoint`；连接段方向对象原文未定，并列登记。 -/
 def firstPointNoConnDir (readLeave : DirReader P)
     (d : Decomposition P) (judge : StrengthJudge P)
@@ -188,7 +194,7 @@ theorem firstPointWith_main_eq (d : Decomposition P) (judge : StrengthJudge P)
           | some conn => simp
 
 /-- #2555 未落地候选参数化中枢震荡买卖点：仅将主干 `Chan.Defs.Signal.oscillationPoint` 对触边段方向的读取
-替换为参数 `readTouch`。仅当 `readTouch = readOpen` 时与主干逐点相等，
+替换为参数 `readTouch`。取 `readTouch = readOpen` 时，与主干逐点相等（给出充分条件，不主张唯一性），
 见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`。触边段读法原文未定，并列登记。 -/
 def oscillationPointWith (readTouch : DirReader P)
     (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
@@ -227,15 +233,15 @@ abbrev oscillationPoint_close (d : Decomposition P) (s : Dir) (c : Nat) :=
   oscillationPointWith readClose d s c
 
 /-- #2555 未落地候选参数化确认版中枢震荡买点：同时参数化触边段读取器 `readTouch` 与后继段读取器 `readNext`。
-主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationBuy`；仅当取 `(readOpen, readOpen)` 时逐点相等，
-见 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`。 -/
+主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationBuy`；取所列读取器组合 `(readOpen, readOpen)` 时，
+与主干逐点相等（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`。 -/
 def confirmedOscBuyWith (readTouch readNext : DirReader P)
     (d : Decomposition P) (cut : Nat) : Bool :=
   oscillationPointWith readTouch d .up cut && decide (readNext d cut = some .up)
 
 /-- #2555 未落地候选参数化确认版中枢震荡卖点：同时参数化触边段读取器 `readTouch` 与后继段读取器 `readNext`。
-主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationSell`；仅当取 `(readOpen, readOpen)` 时逐点相等，
-见 `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`。 -/
+主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationSell`；取所列读取器组合 `(readOpen, readOpen)` 时，
+与主干逐点相等（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`。 -/
 def confirmedOscSellWith (readTouch readNext : DirReader P)
     (d : Decomposition P) (cut : Nat) : Bool :=
   oscillationPointWith readTouch d .down cut && decide (readNext d cut = some .down)
@@ -272,8 +278,8 @@ section LivenessCandidates
 
 /-- #2555 未落地候选参数化活性假设：将 `Chan.Hypotheses.LivenessHyp` 中的段方向判定替换为
 `readDir d i.val = some side`，并以 `requirePathStrict` 控制是否保留原始路径端点的严格不等约束。
-仅在 `(readOpen, true)` 下与主干 `Chan.Hypotheses.LivenessHyp` 逻辑等价，
-见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`。 -/
+取所列读取器组合 `(readOpen, true)` 时，与主干 `Chan.Hypotheses.LivenessHyp` 逻辑等价
+（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`。 -/
 def LivenessHypWith (readDir : DirReader Rat) (requirePathStrict : Bool)
     (rule : BlockRule.{0}) (readStage : StageReader Rat rule)
     (depth bound : Nat) (x : InfPath Rat) : Prop :=
@@ -319,7 +325,7 @@ section CandidateC9
 variable {P : Type} [LinearOrder P]
 
 /-- #2555 独审补充的未落地候选辅助读数（原名 `Audit2555.net`）：
-取区间 `[start, stop)` 首段 `entry` 与末段 `exit` 的严格比较净方向，平端或空区间返回 `none`。
+取区间 `[start, stop)` 首段 `Seg.entry` 与末段 `Seg.exit` 的严格比较净方向，平端或空区间返回 `none`。
 供 `Chan.Proofs.DirectionReadersDefs.c9` 读取连接窗整段净方向；不改主干 `Chan.Defs.Signal.firstPoint`。 -/
 def net (d : Decomposition P) (start stop : Nat) : Option Dir := do
   guard (start < stop)
@@ -349,7 +355,7 @@ def c9 (d : Decomposition P) (judge : StrengthJudge P)
       | _, _, _ => false
 
 /-- 来源独审补证 `Domain.lean`（`Audit2555.Domain.c9ImpliesC8`）。
-对任意 `P : Type` 的线性序、合法分解 `d`、力度判定 `j`、买卖侧 `s` 与切点 `c`，
+对任意 `P : Type` 的线性序、分解 `d`、力度判定 `j`、买卖侧 `s` 与切点 `c`，
 `c9 d j s c = true` 蕴含 `firstPoint_noConnDir d j s c = true`（保留同一完成块及力度见证）。 -/
 theorem c9_implies_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
     (yes : c9 d j s c = true) : firstPoint_noConnDir d j s c = true := by

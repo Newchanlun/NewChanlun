@@ -29,7 +29,7 @@ public import Chan.Proofs.DirectionReadersStructure
      `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv`
      （被排除的是不随镜像翻转的平端固定偏置，不是 C1 至 C9）。
 3. 深度 0 平端反例：`ChanTest.Fm2555StructureWitnesses.depth0_flat_price_ne_open`
-   展示深度 0 上若存在平端段，净价方向为 `none` 且与起收笔不同，从而翻转震荡点。
+   在具体的深度 0 分解 `d0FlatDecomp` 上，买侧切点 3 以起笔或收笔判断为真，以净价判断为假。
 4. 奇数块净价反例（订正「奇数块三者必一致」的说法）：
    - `ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open`：`sameLevelRule 0 noCapRule`
      规范塔上端价 `10, 20, 5, 10` 的 3 段块，起笔向上、收笔向上、净价无方向（`none`），配对 3 段下界
@@ -163,7 +163,8 @@ def segsOfPathRat (path : List ℚ) : List (Seg ℚ) :=
 /-- 测试夹具：恒真力度判定（多态，对应独审 `Audit2555.tj`）。 -/
 def trueJudge {P : Type} [LinearOrder P] : StrengthJudge P := fun _ _ _ _ => true
 
-/-- 测试夹具：由单层塔（深度 1 为顶层，含前 3 粗段构成的中枢 `[0, 3)`）经 `ofTowerStage?` 构造无完成块震荡分解。 -/
+/-- 测试夹具：由单层塔（深度 1 为顶层，含前 3 粗段构成的中枢 `[0, 3)`）经 `ofTowerStage?` 构造无完成块震荡分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
     (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
@@ -221,7 +222,8 @@ def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
   Decomposition.ofTowerStage? t 1 fun ys ms =>
     if h1 : ys = xs then if h2 : ms = [0] then some (h1 ▸ h2 ▸ led) else none else none
 
-/-- 测试夹具：由双层塔（深度 1 含 1 个 3 段完成块 `[0, 3)` 且 `origin = 0`）经 `ofTowerStage?` 构造震荡分解。 -/
+/-- 测试夹具：由双层塔（深度 1 含 1 个 3 段完成块 `[0, 3)` 且 `origin = 0`）经 `ofTowerStage?` 构造震荡分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
 def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
     (t : LevelTower r .firstSegment base)
     (hs : t.stages?.isSome = true)
@@ -383,9 +385,8 @@ def d0FlatDecomp : Decomposition Int :=
     fun i => d0FlatSteps[i]?.map Seg.dir, by intro _ _; rfl⟩
 
 /-- 来源研究稿 `Research2555/Structure.lean`（`depth0_flat_price_ne_open`）。
-深度 0 合法分解 `d0FlatDecomp` 上，第 2 段为平端段（`entry = exit = 0`），
-起笔与收笔均为 `.down`，净价方向为 `none`，在 `cut = 3` 买侧使 `oscillationPoint_open` 与
-`oscillationPoint_close` 为 `true` 而 `oscillationPoint_price` 为 `false`。 -/
+在具体的深度 0 分解 `d0FlatDecomp`（其第 2 段构造为平端 `entry = exit = 0`）上，本定理核验 `depth = 0`、
+第 2 段起笔与收笔为 `some .down`、净价为 `none`，且买侧切点 3 以起笔或收笔判断为真，以净价判断为假。 -/
 theorem depth0_flat_price_ne_open :
     d0FlatDecomp.depth = 0 ∧
     readOpen d0FlatDecomp 2 = some .down ∧
@@ -425,8 +426,8 @@ def odd5OppTower : LevelTower ruleCNDef0 .firstSegment odd5OppBase :=
 def odd5OppStage := (odd5OppTower.stages?).get (by decide)
 
 /-- 来源研究稿 `Research2555/Structure.lean`（`odd5_zigzag_lead_price_opp_open`）。
-在默认 `carryNineRule` 的规范塔上，端价 `20, 25, 10, 14, 11, 18, 16` 的头 5 段奇数块 `[0, 5)`
-起笔与收笔均为 `.up`，但净价由 20 降至 18，净价方向为 `some .down`（与起收笔严格相反）。 -/
+在默认 `carryNineRule` 与构造输入（端价 `20, 25, 10, 14, 11, 18, 16`、切点行 `[0, 5]`）构成的塔上，
+本定理核验合法与规范性，以及第 0 粗段起笔与收笔为 `some .up`、净价方向为 `some .down`（与起收笔相反）。 -/
 theorem odd5_zigzag_lead_price_opp_open :
     ValidDecomp odd5OppTower = true ∧ IsCanonical odd5OppTower = true ∧
     (odd5OppStage.2.items[0]?.map Seg.dir) = some .up ∧
