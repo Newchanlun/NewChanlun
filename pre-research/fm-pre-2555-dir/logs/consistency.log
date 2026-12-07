@@ -1,0 +1,505 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:51:13: error: unsolved goals
+case some.some.none
+P : Type u
+inst✝ : LinearOrder P
+rT : DirReader P
+d : Decomposition P
+cut : ℕ
+z : Center P
+hr : d.recent d.origin cut = some z
+a : Seg P
+ha : d.steps[cut - 1]? = some a
+hd : rT d (cut - 1) = none
+hbuy :
+  (0 < cut ∧ phaseAt d cut = some Phase.oscillation) ∧
+    (match some z, some a, d.prices? (cut - 1) with
+      | some z, some a, some (fst, p) => false
+      | x, x_1, x_2 => false) =
+      true
+⊢ (decide (0 < cut ∧ phaseAt d cut = some Phase.oscillation) &&
+      match some z, some a, d.prices? (cut - 1) with
+      | some z, some a, some (fst, p) =>
+        decide (none = some Dir.down.flip ∧ z.extendsWith a) && !ahead Dir.down p (edge Dir.down.flip z.core)
+      | x, x_1, x_2 => false) =
+    false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:57:37: error: Type mismatch
+  hbuy.right.left.left
+has type
+  some dir = some Dir.up.flip
+but is expected to have type
+  dir = Dir.down
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:55:18: error: unsolved goals
+case some.some.some.some
+P : Type u
+inst✝ : LinearOrder P
+rT : DirReader P
+d : Decomposition P
+cut : ℕ
+z : Center P
+hr : d.recent d.origin cut = some z
+a : Seg P
+ha : d.steps[cut - 1]? = some a
+dir : Dir
+hd : rT d (cut - 1) = some dir
+pr : P × P
+hp : d.prices? (cut - 1) = some pr
+hbuy :
+  (0 < cut ∧ phaseAt d cut = some Phase.oscillation) ∧
+    (some dir = some Dir.up.flip ∧ z.extendsWith a) ∧ (!ahead Dir.up pr.2 (edge Dir.up.flip z.core)) = true
+hdir : dir = Dir.down
+⊢ 0 < cut →
+    phaseAt d cut = some Phase.oscillation →
+      Dir.down = Dir.down.flip →
+        z.core.lo ≤ z.core.hi →
+          a.range.lo ≤ z.core.hi →
+            z.core.lo ≤ a.range.hi → a.range.lo ≤ a.range.hi → ahead Dir.down pr.2 (edge Dir.down.flip z.core) = true
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:54:32: error: This simp argument is unused:
+  hd
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hr, ha, hp] at hbuy
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:91:44: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+rL rC : DirReader P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+hbuy :
+  (cut = d.origin ∧ phaseAt d cut = some Phase.transition) ∧
+    (d.ledger.completed.any fun b =>
+        decide (b.stop = cut ∧ classifyTrend b = some TrendKind.downtrend) &&
+          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+          | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = Dir.up.flip) && firstExit z Dir.up.flip lastPrice &&
+              (List.range (z.start - prev.stop)).any fun n =>
+                Option.any
+                  (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
+                  d.steps[prev.stop + n]?
+          | x, x_1, x_2 => false) =
+      true
+b : Finished d.steps
+left✝ : b ∈ d.ledger.completed
+z prev : Center P
+tail : List (Center P)
+hcs : b.centers.reverse = z :: prev :: tail
+closing : Dir
+hrl : rL d (cut - 1) = some closing
+pr : P × P
+hp : d.prices? (cut - 1) = some pr
+hb :
+  (b.stop = cut ∧ classifyTrend b = some TrendKind.downtrend) ∧
+    ((z.stop < cut ∧ prev.stop < z.start ∧ closing = Dir.up.flip) ∧ firstExit z Dir.up.flip pr.2 = true) ∧
+      ((List.range (z.start - prev.stop)).any fun n =>
+          Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
+            d.steps[prev.stop + n]?) =
+        true
+hcl : closing = Dir.down
+hall :
+  ∀ b' ∈ d.ledger.completed,
+    (decide (b'.stop = cut ∧ classifyTrend b' = some TrendKind.uptrend) &&
+        match b'.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+        | z' :: prev' :: tail, some cl', some (fst, lp') =>
+          decide (z'.stop < cut ∧ prev'.stop < z'.start ∧ cl' = Dir.up) && firstExit z' Dir.up lp' &&
+            (List.range (z'.start - prev'.stop)).any fun n =>
+              Option.any (fun x => decide (rC d (prev'.stop + n) = some cl') && judge d z' (prev'.stop + n) (cut - 1))
+                d.steps[prev'.stop + n]?
+        | x, x_1, x_2 => false) =
+      false
+hnone :
+  (d.ledger.completed.any fun b' =>
+      decide (b'.stop = cut ∧ classifyTrend b' = some TrendKind.uptrend) &&
+        match b'.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+        | z' :: prev' :: tail, some cl', some (fst, lp') =>
+          decide (z'.stop < cut ∧ prev'.stop < z'.start ∧ cl' = Dir.up) && firstExit z' Dir.up lp' &&
+            (List.range (z'.start - prev'.stop)).any fun n =>
+              Option.any (fun x => decide (rC d (prev'.stop + n) = some cl') && judge d z' (prev'.stop + n) (cut - 1))
+                d.steps[prev'.stop + n]?
+        | x, x_1, x_2 => false) =
+    false
+⊢ cut = d.origin →
+    phaseAt d cut = some Phase.transition →
+      ∀ x ∈ d.ledger.completed,
+        x.stop = cut →
+          classifyTrend x = some TrendKind.uptrend →
+            (match x.centers.reverse, some closing, some pr with
+              | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+                decide (z.stop < cut) && (decide (prev.stop < z.start) && decide (closing = Dir.down.flip)) &&
+                    firstExit z Dir.down.flip lastPrice &&
+                  (List.range (z.start - prev.stop)).any fun n =>
+                    Option.any
+                      (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
+                      d.steps[prev.stop + n]?
+              | x, x_1, x_2 => false) =
+              false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:107:18: error: This simp argument is unused:
+  hnone
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:133:41: error: unsolved goals
+case up.down
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+n : ℕ
+cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)
+d : Decomposition P
+hext : Decomposition.ofTowerStage? t (n + 1) cert = some d
+i : ℕ
+hi1 : i + 1 < d.steps.length
+hi : i < d.steps.length
+hseam : readClose d i = some Dir.down.flip
+hne : ¬Dir.up = Dir.down.flip
+ho : readOpen d i = some Dir.up
+ho1 : readOpen d (i + 1) = some Dir.down
+h0 : d.steps[i].dir = Dir.up
+h1 : d.steps[i + 1].dir = Dir.down
+⊢ False
+
+case down.up
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+n : ℕ
+cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)
+d : Decomposition P
+hext : Decomposition.ofTowerStage? t (n + 1) cert = some d
+i : ℕ
+hi1 : i + 1 < d.steps.length
+hi : i < d.steps.length
+hseam : readClose d i = some Dir.up.flip
+hne : ¬Dir.down = Dir.up.flip
+ho : readOpen d i = some Dir.down
+ho1 : readOpen d (i + 1) = some Dir.up
+h0 : d.steps[i].dir = Dir.down
+h1 : d.steps[i + 1].dir = Dir.up
+⊢ False
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:170:13: error: unsolved goals
+case some.some.none
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+n : ℕ
+cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)
+d : Decomposition P
+hext : Decomposition.ofTowerStage? t (n + 1) cert = some d
+side : Dir
+cut : ℕ
+hpos : 0 < cut
+hcut : cut < d.steps.length
+hne : readOpen d (cut - 1) ≠ readClose d (cut - 1)
+hi1 : cut - 1 + 1 < d.steps.length
+hnext : readOpen d cut = readOpen d (cut - 1)
+hidx : cut - 1 + 1 = cut
+z : Center P
+hr : d.recent d.origin cut = some z
+a : Seg P
+ha : d.steps[cut - 1]? = some a
+hro : readOpen d (cut - 1) = none
+hosc :
+  (0 < cut ∧ phaseAt d cut = some Phase.oscillation) ∧
+    (match some z, some a, d.prices? (cut - 1) with
+      | some z, some a, some (fst, p) => false
+      | x, x_1, x_2 => false) =
+      true
+⊢ Option.any (fun s => s.dir == side) d.steps[cut]? = false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:176:41: error: Type mismatch
+  hosc.right.left.left
+has type
+  some dir = some side.flip
+but is expected to have type
+  dir = side.flip
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:173:32: error: This simp argument is unused:
+  hro
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hr, ha, hp] at hosc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:206:13: error: unsolved goals
+case some.some.none
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+n : ℕ
+cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r (n + 1) xs marks)
+d : Decomposition P
+hext : Decomposition.ofTowerStage? t (n + 1) cert = some d
+side : Dir
+cut : ℕ
+hpos : 0 < cut
+hcut : cut < d.steps.length
+hi1 : cut - 1 + 1 < d.steps.length
+hseam : readClose d (cut - 1) = Option.map Dir.flip (readOpen d cut)
+hidx : cut - 1 + 1 = cut
+z : Center P
+hr : d.recent d.origin cut = some z
+a : Seg P
+ha : d.steps[cut - 1]? = some a
+hrc : readClose d (cut - 1) = none
+hosc :
+  (0 < cut ∧ phaseAt d cut = some Phase.oscillation) ∧
+    (match some z, some a, d.prices? (cut - 1) with
+      | some z, some a, some (fst, p) => false
+      | x, x_1, x_2 => false) =
+      true
+⊢ Option.any (fun s => s.dir == side) d.steps[cut]? = true
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:212:41: error: Type mismatch
+  hosc.right.left.left
+has type
+  some dir = some side.flip
+but is expected to have type
+  dir = side.flip
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:219:12: error: Type mismatch: After simplification, term
+  this
+ has type
+  d.steps[cut].dir.flip.flip = side.flip.flip
+but is expected to have type
+  d.steps[cut].dir = side
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:209:32: error: This simp argument is unused:
+  hrc
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hr, ha, hp] at hosc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:299:12: error: Type mismatch: After simplification, term
+  this
+ has type
+  d.steps[cut].dir.flip.flip = side.flip.flip
+but is expected to have type
+  d.steps[cut].dir = side
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:344:12: error: unsolved goals
+case isFalse.nil
+r : BlockRule
+base : AltSeq ℤ
+t : LevelTower r CoarseDirPolicy.firstSegment base
+hs : t.stages?.isSome = true
+hz : (window? (t.stages?.get hs).2.items 0 3).isSome = true
+xs : List (Seg ℤ) := (t.stages?.get hs).2.items
+z : Center ℤ := (window? xs 0 3).get hz
+hwf :
+  (t.stages?.get hs).2.items.extract 0 3 = ((window? (t.stages?.get hs).2.items 0 3).get hz).cover ∧
+    0 + 3 ≤ 3 ∧ 3 ≤ (t.stages?.get hs).2.items.length
+h✝ : ¬3 > (t.stages?.get hs).2.items.length
+hex : xs.extract 0 3 = []
+hmem : True
+⊢ z.start = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:347:14: error: unsolved goals
+case isFalse.cons.nil
+r : BlockRule
+base : AltSeq ℤ
+t : LevelTower r CoarseDirPolicy.firstSegment base
+hs : t.stages?.isSome = true
+hz : (window? (t.stages?.get hs).2.items 0 3).isSome = true
+xs : List (Seg ℤ) := (t.stages?.get hs).2.items
+z : Center ℤ := (window? xs 0 3).get hz
+hwf :
+  (t.stages?.get hs).2.items.extract 0 3 = ((window? (t.stages?.get hs).2.items 0 3).get hz).cover ∧
+    0 + 3 ≤ 3 ∧ 3 ≤ (t.stages?.get hs).2.items.length
+h✝ : ¬3 > (t.stages?.get hs).2.items.length
+a : Seg ℤ
+hex : xs.extract 0 3 = [a]
+hmem : True
+⊢ z.start = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:350:16: error: unsolved goals
+case isFalse.cons.cons.nil
+r : BlockRule
+base : AltSeq ℤ
+t : LevelTower r CoarseDirPolicy.firstSegment base
+hs : t.stages?.isSome = true
+hz : (window? (t.stages?.get hs).2.items 0 3).isSome = true
+xs : List (Seg ℤ) := (t.stages?.get hs).2.items
+z : Center ℤ := (window? xs 0 3).get hz
+hwf :
+  (t.stages?.get hs).2.items.extract 0 3 = ((window? (t.stages?.get hs).2.items 0 3).get hz).cover ∧
+    0 + 3 ≤ 3 ∧ 3 ≤ (t.stages?.get hs).2.items.length
+h✝ : ¬3 > (t.stages?.get hs).2.items.length
+a b : Seg ℤ
+hex : xs.extract 0 3 = [a, b]
+hmem : True
+⊢ z.start = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:352:12: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:361:4: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 3
+  0 ≤ d ≤ 2
+where
+ d := ↑z.cover.length
+ e := ↑((t.stages?.get hs).2.items.length - 0)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:344:21: error: This simp argument is unused:
+  hex
+
+Hint: Omit it from the simp argument list.
+  [apply] simp at hmem
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:347:23: error: This simp argument is unused:
+  hex
+
+Hint: Omit it from the simp argument list.
+  [apply] simp at hmem
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:350:25: error: This simp argument is unused:
+  hex
+
+Hint: Omit it from the simp argument list.
+  [apply] simp at hmem
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:491:36: error: Application type mismatch: The argument
+  dOscConfirm
+has type
+  Decomposition ℤ
+but is expected to have type
+  DirReader ?m.131
+in the application
+  confirmedOscBuyWith readClose dOscConfirm
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:491:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (Decomposition ?m.131) 3
+numerals are polymorphic in Lean, but the numeral `3` cannot be used in a context where the expected type is
+  Decomposition ?m.131
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:491:52: error: Type mismatch
+  true
+has type
+  Bool
+but is expected to have type
+  ℕ → Bool
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:492:36: error: Application type mismatch: The argument
+  dOscConfirm
+has type
+  Decomposition ℤ
+but is expected to have type
+  DirReader ?m.139
+in the application
+  confirmedOscBuyWith readPrice dOscConfirm
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:492:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (Decomposition ?m.139) 3
+numerals are polymorphic in Lean, but the numeral `3` cannot be used in a context where the expected type is
+  Decomposition ?m.139
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:492:52: error: Type mismatch
+  true
+has type
+  Bool
+but is expected to have type
+  ℕ → Bool
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:653:63: error: Tactic `decide` proved that the proposition
+  (rCN_cb_may_t.rank 1 (tConnUp.stages?.get ⋯).1[1].1.items [] 0 9).isSome = true
+is false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:670:65: error: Tactic `decide` proved that the proposition
+  baseConnUp.items.length = 33 ∧
+    ValidDecomp tConnUp = true ∧
+      IsCanonical tConnUp = true ∧
+        readOpen dConnUp 3 = some Dir.up ∧
+          readClose dConnUp 3 = some Dir.up ∧
+            readPrice dConnUp 3 = some Dir.down ∧
+              readOpen dConnUp 4 = some Dir.down ∧
+                readClose dConnUp 4 = some Dir.up ∧
+                  readPrice dConnUp 4 = some Dir.up ∧
+                    firstPoint_open dConnUp trueJudgeInt Dir.up 9 = true ∧
+                      firstPoint_close dConnUp trueJudgeInt Dir.up 9 = false ∧
+                        firstPoint_price dConnUp trueJudgeInt Dir.up 9 = true ∧
+                          firstPoint_openClose dConnUp trueJudgeInt Dir.up 9 = false ∧
+                            firstPoint_openPrice dConnUp trueJudgeInt Dir.up 9 = false ∧
+                              firstPoint_closePrice dConnUp trueJudgeInt Dir.up 9 = false ∧
+                                firstPoint_allThree dConnUp trueJudgeInt Dir.up 9 = false ∧
+                                  firstPoint_noConnDir dConnUp trueJudgeInt Dir.up 9 = true
+is false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:681:28: error(lean.unknownIdentifier): Unknown identifier `Potential`
+
+Note: It is not possible to treat `Potential` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:683:12: error(lean.invalidField): Invalid field notation: Type of
+  w
+is not known; cannot resolve field `first`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `MLList.first`
+  • `Lean.Parser.Tactic.first`
+  • `Span.first`
+  • `Base.LocalFractal.first`
+  • `Base.PenPivotCluster.first`
+  • `Finished.first`
+  • `Lean.Elab.Term.ToParserDescrContext.first`
+  • `Lean.Parser.Tactic.ConstructorConfig.first`
+  • `Lean.Parser.Tactic.Conv.first`
+  • `Lean.Parser.Tactic.Grind.first`
+  • `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.first`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:683:25: error(lean.invalidField): Invalid field notation: Type of
+  w
+is not known; cannot resolve field `last`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Fin.last`
+  • `Span.last`
+  • `CleanSplitState.last`
+  • `Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.last`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:687:40: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Dynamics.ForceRecipe.mk` has 3 explicit field, but only 2 were provided
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:687:56: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Dynamics.ReadingKind.priceRange`
+
+Note: Inferred this name from the expected resulting type of `.priceRange`:
+  ReadingKind
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:816:72: error: Tactic `decide` proved that the proposition
+  (rCN_Q.rank 1 (tLeavePolQ.stages?.get ⋯).1[1].1.items [] 0 9).isSome = true
+is false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Consistency.lean:837:86: error: Tactic `decide` proved that the proposition
+  baseLeavePolQ.items.length = 34 ∧
+    ValidDecomp tLeavePolQ = true ∧
+      IsCanonical tLeavePolQ = true ∧
+        readOpen dLeavePolQ 8 = some Dir.down ∧
+          dLeavePolQ.closingDir? 8 = some Dir.up ∧
+            firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe ForceCompareMode.strict hPol) Dir.up 9 =
+                true ∧
+              firstPoint_open dLeavePolQ (divJudge dispRecipe ForceCompareMode.strict hPol) Dir.up 9 = false
+is false
+'Research2555.Consistency.firstPoint_oscillation_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.oscillation_buy_sell_disjoint' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Consistency.firstPoint_buy_sell_disjoint' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Consistency.tower_even_next_open_eq' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2555.Consistency.oscillation_open_blocks_confirmation_on_even' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.oscillation_close_guarantees_confirmation' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_open_blocks_rebound_on_even' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_close_guarantees_rebound' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.osc_open_blocks_confirmed_witness' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.conn_open_accepts_upward_connector_witness' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.leave_open_vs_divJudge_polarity_witness' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]

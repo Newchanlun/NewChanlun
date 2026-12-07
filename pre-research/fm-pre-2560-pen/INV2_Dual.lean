@@ -158,7 +158,7 @@ theorem scanFractalsFrom_dual (i : Nat) (bs : List (MergedBar P)) :
     · rename_i hd
       split
       · rename_i hc; rw [hc] at hct; simp [flipTriple] at hct; rw [hct] at hd; contradiction
-      · rename_i hc; simp only [List.map_cons, ih, dualLocalFractal, flipKind]
+      · rename_i hc; simp only [List.map_cons, dualLocalFractal, flipKind]; exact congrArg (List.cons _) (by simpa [List.map_cons] using ih)
       · rename_i hc1 hc2
         rw [hct] at hd
         cases hc : classifyTriple a.range b.range c.range with
@@ -168,7 +168,7 @@ theorem scanFractalsFrom_dual (i : Nat) (bs : List (MergedBar P)) :
           exact absurd hc hc2
     · rename_i hd
       split
-      · rename_i hc; simp only [List.map_cons, ih, dualLocalFractal, flipKind]
+      · rename_i hc; simp only [List.map_cons, dualLocalFractal, flipKind]; exact congrArg (List.cons _) (by simpa [List.map_cons] using ih)
       · rename_i hc; rw [hc] at hct; simp [flipTriple] at hct; rw [hct] at hd; contradiction
       · rename_i hc1 hc2
         rw [hct] at hd
@@ -241,8 +241,14 @@ theorem validPenPair_dual (r : PenRule) (bars : List (MergedBar P)) (a b : Local
       simp [h1, h2]
     rw [hfun]
   have hf_eq : (dualLocalFractal a).first + 3 ≤ (dualLocalFractal b).first ↔ a.first + 3 ≤ b.first := Iff.rfl
-  rw [hk_ne, hf_eq, dualLocalFractal_center, dualLocalFractal_center,
-    dualLocalFractal_extremeAt, dualLocalFractal_extremeAt, hmid, hdisj, henv]
+  rw [hk_ne, hf_eq, henv, dualLocalFractal_center, dualLocalFractal_center,
+    dualLocalFractal_extremeAt, dualLocalFractal_extremeAt, hmid, hdisj]
+
+theorem decide_validPenPair_dual (r : PenRule) (bars : List (MergedBar P)) (a b : LocalFractal P) :
+    decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal a) (dualLocalFractal b)) =
+      decide (ValidPenPair r bars a b) := by
+  simp only [decide_eq_decide]
+  exact validPenPair_dual r bars a b
 
 theorem betterExtreme_dual (x a : LocalFractal P) :
     penPivots.betterExtreme (dualLocalFractal x) (dualLocalFractal a) =
@@ -304,7 +310,10 @@ private theorem rewindPivots_dual (x : LocalFractal P) (st : List (PenPivotClust
   match st with
   | [] => simp [penPivots.rewindPivots]
   | p :: rest =>
-    rw [List.map_cons, penPivots.rewindPivots.eq_def, penPivots.rewindPivots.eq_def]
+    simp only [List.map_cons]
+    conv_lhs => rw [penPivots.rewindPivots.eq_def]
+    conv_rhs => rw [penPivots.rewindPivots.eq_def]
+    dsimp only
     have hbet : penPivots.betterExtreme (dualLocalFractal x) (dualCluster p).first.1 =
         penPivots.betterExtreme x p.first.1 := betterExtreme_dual x p.first.1
     rw [hbet]
@@ -499,14 +508,18 @@ private theorem penRepair_dual (tie : PenTiePolicy) (allPivots : List (LocalFrac
               penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·))).map
               dualLocalFractal := by
           rw [list_find?_map_dual]
-          congr 1
-          funext x
-          rw [preferPivot_dual, option_all_map_dual, List.head?_map, option_all_map_dual]
-          have h1 : prior.all (fun y => edgeD (dualLocalFractal y) (dualLocalFractal x)) =
-              prior.all (edge · x) := by cases prior <;> simp [hedge]
-          have h2 : rest.head?.all (fun y => edgeD (dualLocalFractal x) (dualLocalFractal y)) =
-              rest.head?.all (edge x ·) := by cases rest.head? <;> simp [hedge]
-          rw [h1, h2]
+          have hfn : (fun x => penPivots.preferPivot tie (dualLocalFractal x) (dualLocalFractal a) &&
+                (prior.map dualLocalFractal).all (edgeD · (dualLocalFractal x)) &&
+                (rest.map dualLocalFractal).head?.all (edgeD (dualLocalFractal x) ·)) =
+              (fun x => penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) := by
+            funext x
+            rw [preferPivot_dual, option_all_map_dual, List.head?_map, option_all_map_dual]
+            have h1 : prior.all (fun y => edgeD (dualLocalFractal y) (dualLocalFractal x)) =
+                prior.all (edge · x) := by cases prior <;> simp [hedge]
+            have h2 : rest.head?.all (fun y => edgeD (dualLocalFractal x) (dualLocalFractal y)) =
+                rest.head?.all (edge x ·) := by cases rest.head? <;> simp [hedge]
+            rw [h1, h2]
+          rw [hfn]
         rw [hfind]
         cases allPivots.find? (fun x =>
             penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
@@ -590,9 +603,8 @@ theorem inv2_penPivots_dual (r : PenRule) (bars : List (MergedBar P))
   let edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
   let edgeD : LocalFractal (OrderDual P) → LocalFractal (OrderDual P) → Bool :=
     fun a b => decide (ValidPenPair r (bars.map dualMergedBar) a b)
-  have hedge : ∀ a b, edgeD (dualLocalFractal a) (dualLocalFractal b) = edge a b := by
-    intro a b
-    simp [edge, edgeD, validPenPair_dual]
+  have hedge : ∀ a b, edgeD (dualLocalFractal a) (dualLocalFractal b) = edge a b :=
+    fun a b => decide_validPenPair_dual r bars a b
   rw [scanLocalFractals_dual]
   have hfold := foldl_stepPivots_dual edge edgeD hedge (scanLocalFractals bars) []
   simp only [List.map_nil] at hfold
@@ -637,7 +649,7 @@ private theorem connectPivots_dual (a : RetainedFractal P) (xs : List (LocalFrac
           (dualRetainedFractal a).pivot.first + 3 ≤ (dualLocalFractal b).first := hiff.mpr h
       simp only [dite_eq_left h, dite_eq_left h', List.map_cons]
       have htail := ih ⟨b, some a.pivot, by simpa using h⟩
-      congr 1
+      exact congrArg (List.cons _) htail
     · have h' : ¬ ((dualRetainedFractal a).pivot.kind ≠ (dualLocalFractal b).kind ∧
           (dualRetainedFractal a).pivot.first + 3 ≤ (dualLocalFractal b).first) := fun hc => h (hiff.mp hc)
       simp [dite_eq_right h, dite_eq_right h']
@@ -647,7 +659,7 @@ theorem inv2_parsePens_dual (r : PenRule) (bars : List (MergedBar P))
     (tie : PenTiePolicy := .preferEarlier) :
     parsePens r (bars.map dualMergedBar) tie = (parsePens r bars tie).map dualPen := by
   unfold parsePens
-  rw [inv2_penPivots_dual]
+  rw [inv2_penPivots_dual r bars tie]
   cases penPivots r bars tie with
   | nil => simp
   | cons f fs =>
@@ -660,7 +672,7 @@ theorem inv2_penOnlineState_dual (r : PenRule) (bars : List (MergedBar P))
     penOnlineState r (bars.map dualMergedBar) tie =
       (penOnlineState r bars tie).map dualOnlineState := by
   unfold penOnlineState
-  rw [inv2_penPivots_dual, List.getLast?_map]
+  rw [inv2_penPivots_dual r bars tie, List.getLast?_map]
   cases (penPivots r bars tie).getLast? with
   | none => rfl
   | some f =>
@@ -694,7 +706,6 @@ theorem inv2_penOnlineState_dual (r : PenRule) (bars : List (MergedBar P))
       funext b
       simp only [Function.comp_apply, hahead]
       exact hbey (if f.kind = .bottom then Dir.up else Dir.down).flip f.extreme b
-    dsimp only
     rw [hany, hahead, hflip_flip]
     set d : Dir := if (bars.drop (f.center + 1)).any (fun b =>
         if (if f.kind = .bottom then Dir.up else Dir.down).flip = .up then
@@ -710,12 +721,15 @@ theorem inv2_penOnlineState_dual (r : PenRule) (bars : List (MergedBar P))
             (if f.kind = .bottom then Dir.up else Dir.down)
           else (if f.kind = .bottom then Dir.up else Dir.down).flip) = d.flip := by
       dsimp only [d]
-      split <;> simp [hflip_flip]
+      cases ((bars.drop (f.center + 1)).any (fun b =>
+            if (if f.kind = .bottom then Dir.up else Dir.down).flip = .up then
+              decide (f.extreme < b.range.hi)
+            else decide (b.range.lo < f.extreme))) <;> simp [hflip_flip]
     rw [hd_dual, ← List.map_reverse]
     cases (bars.drop (f.center + 1)).reverse with
     | nil => simp [dualOnlineState]
     | cons last earlierRev =>
-      simp only [List.map_cons, List.all_map, dualOnlineState]
+      simp only [List.map_cons, List.all_map]
       congr 2
       have hall :
           earlierRev.all ((fun b =>
@@ -756,7 +770,7 @@ theorem penChoicesSaturatedOld_dual (r : PenRule) (bars : List (MergedBar P))
       | some _ => simp
       | none =>
         simp only [Option.map_none, Option.isNone_none, Bool.true_and, List.any_map]
-        congr 1; funext x; simp [validPenPair_dual]
+        congr 1; funext x; exact decide_validPenPair_dual r bars x a
     have hce2 :
         ((rest.map dualLocalFractal).head?.isNone &&
           (allPivots.map dualLocalFractal).any (fun x => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal a) x))) =
@@ -765,7 +779,7 @@ theorem penChoicesSaturatedOld_dual (r : PenRule) (bars : List (MergedBar P))
       | cons _ _ => simp
       | nil =>
         simp only [List.map_nil, List.head?_nil, Option.isNone_none, Bool.true_and, List.any_map]
-        congr 1; funext x; simp [validPenPair_dual]
+        congr 1; funext x; exact decide_validPenPair_dual r bars a x
     have hdom :
         ((allPivots.map dualLocalFractal).any fun x =>
           x.kind = (dualLocalFractal a).kind &&
@@ -789,11 +803,15 @@ theorem penChoicesSaturatedOld_dual (r : PenRule) (bars : List (MergedBar P))
         betterExtreme_dual x a
       have hp : (prior.map dualLocalFractal).all (fun p => decide (ValidPenPair r (bars.map dualMergedBar) p (dualLocalFractal x))) =
           prior.all (fun p => decide (ValidPenPair r bars p x)) := by
-        cases prior <;> simp [validPenPair_dual]
+        cases prior with
+        | none => rfl
+        | some p => exact decide_validPenPair_dual r bars p x
       have hn : (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) n)) =
           rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
-        cases rest <;> simp [validPenPair_dual]
-      change _ && _ && _ = _
+        cases rest with
+        | nil => rfl
+        | cons n _ => exact decide_validPenPair_dual r bars x n
+      change (_ && _ && _) = _
       rw [hbet, hp, hn]
     have hsubdiv :
         ((rest.map dualLocalFractal).head?.any fun b =>
@@ -816,8 +834,10 @@ theorem penChoicesSaturatedOld_dual (r : PenRule) (bars : List (MergedBar P))
           rw [List.filter_map]; rfl
         rw [hint, List.any_map]
         congr 1; funext x
-        simp only [Function.comp_apply, validPenPair_dual, List.any_map]
-        congr 2; funext y; simp [validPenPair_dual]
+        simp only [Function.comp_apply, List.any_map]
+        rw [decide_validPenPair_dual r bars a x]
+        congr 2; funext y
+        simp only [Function.comp_apply, decide_validPenPair_dual]
     have hrec := ih (some a)
     simp only [Option.map_some] at hrec
     rw [hce1, hce2, hdom, hsubdiv, hrec]
@@ -835,13 +855,23 @@ private theorem sublist_of_map_sublist_of_inj {α β : Type _} {f : α → β} (
     | nil => exact List.nil_sublist _
     | cons x xs =>
       simp only [List.map_cons] at h
-      cases h with
-      | cons _ htail =>
-        exact List.Sublist.cons y (ih (xs := x :: xs) htail)
-      | cons_cons hxy htail =>
-        have h' : x = y := hinj hxy
+      have hcases : (f x :: xs.map f).Sublist (ys.map f) ∨ (f x = f y ∧ (xs.map f).Sublist (ys.map f)) := by
+        generalize hl1 : f x :: xs.map f = l1 at h
+        generalize hl2 : f y :: ys.map f = l2 at h
+        cases h with
+        | slnil => simp at hl2
+        | cons a htail =>
+          cases hl2
+          exact Or.inl (hl1 ▸ htail)
+        | cons_cons a htail =>
+          have h1 := List.cons.inj hl1
+          have h2 := List.cons.inj hl2
+          exact Or.inr ⟨h1.1.trans h2.1.symm, h1.2 ▸ h2.2 ▸ htail⟩
+      rcases hcases with h1 | ⟨hxy, h2⟩
+      · exact List.Sublist.cons y (ih (xs := x :: xs) h1)
+      · have h' : x = y := hinj hxy
         subst h'
-        exact List.Sublist.cons_cons x (ih htail)
+        exact List.Sublist.cons_cons x (ih h2)
 
 theorem dualLocalFractal_injective : Function.Injective (dualLocalFractal (P := P)) := by
   intro a b hab

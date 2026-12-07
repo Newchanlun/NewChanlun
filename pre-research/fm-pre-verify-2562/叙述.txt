@@ -1,0 +1,17 @@
+formal_math/Chan/Defs/Base/Pen.lean	126	077	54	等值候选先保留（077:54）；只有严格更优才反证已有端点（077:42），因此默认取早。
+formal_math/Chan/Defs/Base/Pen.lean	126	077	42	等值候选先保留（077:54）；只有严格更优才反证已有端点（077:42），因此默认取早。
+formal_math/Chan/Defs/Base/Segment.lean	149	081	20	有缺口同笔先判分型的设计参考第 81 课中读者所写的图例判断（`081:20`）及作者认可回应（`081:22`、`081:24`），该图例不等于全部算法的原句；起价并列回查 `base` 与完整研究及独审见 #2474。
+formal_math/Chan/Defs/Base/Segment.lean	149	081	22	有缺口同笔先判分型的设计参考第 81 课中读者所写的图例判断（`081:20`）及作者认可回应（`081:22`、`081:24`），该图例不等于全部算法的原句；起价并列回查 `base` 与完整研究及独审见 #2474。
+formal_math/Chan/Defs/Base/Segment.lean	149	081	24	有缺口同笔先判分型的设计参考第 81 课中读者所写的图例判断（`081:20`）及作者认可回应（`081:22`、`081:24`），该图例不等于全部算法的原句；起价并列回查 `base` 与完整研究及独审见 #2474。
+formal_math/Chan/Defs/Base/Segment.lean	315	079	60	`079:60` 仅证 34 与 56 的具体并入动作；游标定位、冻结传递与起价并列回查 `base` 为本实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Base/Segment.lean	330	079	64	`079:64` 仅证 9-10 并入 7-8 的具体动作，不是端点等号或并入次数的公理；闭包含取法依据正文对区间包含关系本身的规定（`062:28`、`065:18`、`065:26`），从特征元素的包含推及改笔表时端点相等亦并入是一步推论与实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Base/Segment.lean	330	062	28	`079:64` 仅证 9-10 并入 7-8 的具体动作，不是端点等号或并入次数的公理；闭包含取法依据正文对区间包含关系本身的规定（`062:28`、`065:18`、`065:26`），从特征元素的包含推及改笔表时端点相等亦并入是一步推论与实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Base/Segment.lean	330	065	18	`079:64` 仅证 9-10 并入 7-8 的具体动作，不是端点等号或并入次数的公理；闭包含取法依据正文对区间包含关系本身的规定（`062:28`、`065:18`、`065:26`），从特征元素的包含推及改笔表时端点相等亦并入是一步推论与实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Base/Segment.lean	330	065	26	`079:64` 仅证 9-10 并入 7-8 的具体动作，不是端点等号或并入次数的公理；闭包含取法依据正文对区间包含关系本身的规定（`062:28`、`065:18`、`065:26`），从特征元素的包含推及改笔表时端点相等亦并入是一步推论与实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Level/SameLevelSearchLead.lean	15	033	24	`sameLevelRule` 在目标层只验 `[i, i + 3)` 是否成核。首三段不成核时前导段归谁，所核原文没有规定（#2487），两条规则并列保留。`033:24` 把 a 看成围绕 A 的波动，是与本实例相容的一种说法，不是对它的规定。
+formal_math/Chan/Defs/Signal/Points.lean	165	054	24	第 20 课本条字面与 #2295 分叉 4 相反，主线按下列第 54 课第 24 行的严格不等号。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	162	020	44	命题 1（严版）。`docs/chanlun/text/blog/020-第20课.md:44` 关于连续同级别中枢的论述是提出此判据的背景。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	180	020	62	命题 2（离开下标上界）。`docs/chanlun/text/blog/020-第20课.md:62` 讨论的是第三类买卖点的首次回调或回抽。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	213	061	44	命题 6（离开下标下界）。`docs/chanlun/text/blog/061-第61课.md:44` 的五段要求针对第三类买卖点。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	219	020	56	命题 7（同侧扩展）。`docs/chanlun/text/blog/020-第20课.md:56` 的正文讨论延伸，
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	220	020	58	`docs/chanlun/text/blog/020-第20课.md:58` 的正文讨论前后中枢的关系。
