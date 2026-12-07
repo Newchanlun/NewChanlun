@@ -652,6 +652,283 @@ pub(crate) fn resolve_native_dual_templates_pending_view(
     Ok(PendingRefTemplates { snapshot, delta })
 }
 
+fn resolve_objects_cached(
+    store: &mut (impl CodecStore + ?Sized),
+    root: &mut RefValue,
+    name: &str,
+    cache: &CachedBirthsSnapshot,
+    m: &MetadataView<'_>,
+    batch: &str,
+    family: ObjectFamily,
+    p: &mut PublicationProjection<'_, '_>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
+) -> Result<(), String> {
+    #[cfg(test)]
+    RECORD_RESOLVERS.with(|v| {
+        let mut n = v.get();
+        n[0] += 1;
+        v.set(n);
+    });
+    let is_member = |b: &CachedObjectBirth| -> bool {
+        if b.first > m.generation {
+            return false;
+        }
+        let withdrawn_here = b.withdrawn.is_some_and(|g| g <= m.generation);
+        match family {
+            ObjectFamily::Active => !withdrawn_here,
+            ObjectFamily::Withdrawn => withdrawn_here,
+            ObjectFamily::Born => b.first == m.generation,
+        }
+    };
+    let expected_len = cache.objects.iter().filter(|b| is_member(b)).count() as u64;
+    let array = store.lookup_field_ref(root.view(), name).map_err(err)?;
+    let n = array_reference_len(&array, name)?;
+    if n != expected_len {
+        return Err(err(format!("{name} 与独立索引成员数不符")));
+    }
+    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
+        return Err(err("数组游标不可用"));
+    };
+    let batch_step = [PathStep::Field("batch_id".into())];
+    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut any_replaced = false;
+    let mut seen_fast =
+        hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+            n as usize,
+            PubDigestBuildHasher::default(),
+        );
+    for _ in 0..n {
+        let elem_digest = cursor
+            .next_leaf_digest(store.generic_source())
+            .map_err(err)?
+            .ok_or_else(|| err("数组游标提前结束"))?;
+        let fields = p.read_verified_object_fields(store, elem_digest)?;
+        let id = fields.digests[0].ok_or_else(|| err("缺object_id"))?;
+        let Some(&idx) = cache.objects_by_id.get(&id) else {
+            return Err(err(format!("{name} 存在越界/重复身份")));
+        };
+        let b = &cache.objects[idx];
+        if !is_member(b) || !seen_fast.insert(id) {
+            return Err(err(format!("{name} 存在越界/重复身份")));
+        }
+        let withdrawn_here = b.withdrawn.is_some_and(|g| g <= m.generation);
+        let expected_digests = if withdrawn_here {
+            &b.withdrawn_digests
+        } else {
+            &b.active_digests
+        };
+        for (offset, &expected_digest) in expected_digests.iter().enumerate() {
+            let k = PUBLICATION_FIELD_NAMES[offset + 1];
+            let actual_digest = fields.digests[offset + 1].ok_or_else(|| err(format!("缺{k}")))?;
+            if actual_digest != expected_digest {
+                return Err(err(format!("{k} 与独立记录不同")));
+            }
+        }
+        let (batch_kind, batch_digest) = match fields.batch {
+            Some(pair) => pair,
+            None => {
+                let rec = RefValue::from(ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: fields.record_extent,
+                });
+                let v = store
+                    .lookup_field_ref(rec.view(), "batch_id")
+                    .map_err(err)?;
+                (v.kind(), v.digest().map_err(err)?)
+            }
+        };
+        if b.first == m.generation {
+            if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                return Err(err("本批出生索引/占位不符"));
+            }
+            let key =
+                PublicationKey::Canonical(elem_digest, Kind::Object.name(), fields.record_extent);
+            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                resolved
+            } else {
+                let rec = RefValue::from(ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: fields.record_extent,
+                });
+                let updated = store
+                    .replace_ref(rec.view(), &batch_step, batch)
+                    .map_err(err)?;
+                let resolved = updated.digest().map_err(err)?;
+                replaced_records.insert(key, resolved);
+                resolved
+            };
+            updated_elems.push(VV::Edge(resolved));
+            any_replaced = true;
+        } else {
+            if b.batch.as_str() == batch {
+                return Err(err("旧出生记录不得换成本批身份"));
+            }
+            if batch_digest != b.batch_digest {
+                return Err(err("batch_id 与独立记录不同"));
+            }
+            updated_elems.push(VV::Edge(elem_digest));
+        }
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), name, &built)
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
+fn resolve_observations_cached(
+    store: &mut (impl CodecStore + ?Sized),
+    root: &mut RefValue,
+    cache: &CachedBirthsSnapshot,
+    m: &MetadataView<'_>,
+    batch: &str,
+    delta: bool,
+    p: &mut PublicationProjection<'_, '_>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
+) -> Result<(), String> {
+    #[cfg(test)]
+    RECORD_RESOLVERS.with(|v| {
+        let mut n = v.get();
+        n[1] += 1;
+        v.set(n);
+    });
+    let is_member = |b: &CachedObservationBirth| -> bool {
+        b.first <= m.generation && (!delta || b.first == m.generation)
+    };
+    let expected_len = cache.observations.iter().filter(|b| is_member(b)).count() as u64;
+    let array = store
+        .lookup_field_ref(root.view(), "observations")
+        .map_err(err)?;
+    let n = array_reference_len(&array, "observations")?;
+    if n != expected_len {
+        return Err(err("观察与独立索引成员数不符"));
+    }
+    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
+        return Err(err("数组游标不可用"));
+    };
+    let batch_step = [PathStep::Field("batch_id".into())];
+    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut any_replaced = false;
+    let mut seen_fast =
+        hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+            n as usize,
+            PubDigestBuildHasher::default(),
+        );
+    fn get_rec<'a>(
+        store: &mut (impl CodecStore + ?Sized),
+        slot: &'a mut Option<RefValue>,
+        elem_digest: NodeDigest,
+        ext: Option<u64>,
+    ) -> Result<sc::RefView<'a>, String> {
+        if slot.is_none() {
+            let cref = if ext.is_some() {
+                ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: ext,
+                }
+            } else {
+                sc::path::verified_member_ref_from_digest(store.generic_source(), elem_digest)
+                    .map_err(err)?
+            };
+            *slot = Some(RefValue::from(cref));
+        }
+        Ok(slot.as_ref().unwrap().view())
+    }
+    for _ in 0..n {
+        let elem_digest = cursor
+            .next_leaf_digest(store.generic_source())
+            .map_err(err)?
+            .ok_or_else(|| err("数组游标提前结束"))?;
+        let obs_fields = p.read_verified_obs_fields(store, elem_digest)?;
+        let mut fallback_rec: Option<RefValue> = None;
+        let rec_extent = obs_fields.as_ref().and_then(|f| f.record_extent);
+        let id = match obs_fields.as_ref().and_then(|f| f.observation_id) {
+            Some(d) => d,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                store
+                    .lookup_field_ref(rv, "observation_id")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?
+            }
+        };
+        let Some(&idx) = cache.observations_by_id.get(&id) else {
+            return Err(err("观察有越界/重复身份"));
+        };
+        let b = &cache.observations[idx];
+        if !is_member(b) || !seen_fast.insert(id) {
+            return Err(err("观察有越界/重复身份"));
+        }
+        let actual_kind = match obs_fields.as_ref().and_then(|f| f.kind) {
+            Some(d) => d,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                store
+                    .lookup_field_ref(rv, "kind")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?
+            }
+        };
+        if actual_kind != b.kind_digest {
+            return Err(err("kind 与独立记录不同"));
+        }
+        let (batch_kind, batch_digest) = match obs_fields.as_ref().and_then(|f| f.batch) {
+            Some(pair) => pair,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                let v = store.lookup_field_ref(rv, "batch_id").map_err(err)?;
+                (v.kind(), v.digest().map_err(err)?)
+            }
+        };
+        if b.first == m.generation {
+            if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                return Err(err("本批出生索引/占位不符"));
+            }
+            let key = PublicationKey::Canonical(elem_digest, Kind::Object.name(), rec_extent);
+            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                resolved
+            } else {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                let updated = store.replace_ref(rv, &batch_step, batch).map_err(err)?;
+                let resolved = updated.digest().map_err(err)?;
+                replaced_records.insert(key, resolved);
+                resolved
+            };
+            updated_elems.push(VV::Edge(resolved));
+            any_replaced = true;
+        } else {
+            if b.batch.as_str() == batch {
+                return Err(err("旧出生记录不得换成本批身份"));
+            }
+            if batch_digest != b.batch_digest {
+                return Err(err("batch_id 与独立记录不同"));
+            }
+            updated_elems.push(VV::Edge(elem_digest));
+        }
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), "observations", &built)
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
 fn resolve_indexed_templates_pending_core(
     tx: &Transaction<'_>,
     store: &mut (impl CodecStore + ?Sized),
@@ -662,6 +939,143 @@ fn resolve_indexed_templates_pending_core(
     memo: Option<&mut NativePublicationMemo<'_>>,
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<PendingRefTemplates, String> {
+    if memo.is_none()
+        && store.ordinary_unmetered_fast_qualified()
+        && store.codec_work().is_none()
+        && store.audit_full_array_scan()
+        && projection.as_deref().is_some_and(|p| p.verified_templates)
+    {
+        let p = projection.as_deref_mut().unwrap();
+        let cache_ready = p.ensure_cached_births(tx, store, metadata.generation)?;
+        if cache_ready {
+            let mut snapshot = ref_value(store, roots.publication_template)?;
+            let mut delta = ref_value(store, roots.delta_template)?;
+            let cache = p.cached_births.take().unwrap();
+            let res = (|| -> Result<PendingRefTemplates, String> {
+                #[cfg(test)]
+                {
+                    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_objects");
+                    crate::v3::diagnostic_s4_read_trace::end(
+                        tx,
+                        "ord_pub_births_objects",
+                        &Ok::<(), ()>(()),
+                    );
+                    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_observations");
+                    crate::v3::diagnostic_s4_read_trace::end(
+                        tx,
+                        "ord_pub_births_observations",
+                        &Ok::<(), ()>(()),
+                    );
+                }
+                check_resolution_header(store, &snapshot, &delta, metadata, previous_frontier)?;
+                let mut replaced_records =
+                    std::collections::HashMap::<PublicationKey, NodeDigest>::new();
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
+                let step = resolve_objects_cached(
+                    store,
+                    &mut snapshot,
+                    "objects",
+                    &cache,
+                    &metadata,
+                    batch_id,
+                    ObjectFamily::Active,
+                    p,
+                    &mut replaced_records,
+                );
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &step);
+                step?;
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_withdrawn");
+                let step = resolve_objects_cached(
+                    store,
+                    &mut snapshot,
+                    "withdrawn_objects",
+                    &cache,
+                    &metadata,
+                    batch_id,
+                    ObjectFamily::Withdrawn,
+                    p,
+                    &mut replaced_records,
+                );
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &step);
+                step?;
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_born");
+                let step = resolve_objects_cached(
+                    store,
+                    &mut delta,
+                    "upserts",
+                    &cache,
+                    &metadata,
+                    batch_id,
+                    ObjectFamily::Born,
+                    p,
+                    &mut replaced_records,
+                );
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &step);
+                step?;
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_snapshot");
+                let step = resolve_observations_cached(
+                    store,
+                    &mut snapshot,
+                    &cache,
+                    &metadata,
+                    batch_id,
+                    false,
+                    p,
+                    &mut replaced_records,
+                );
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_snapshot", &step);
+                step?;
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
+                let step = resolve_observations_cached(
+                    store,
+                    &mut delta,
+                    &cache,
+                    &metadata,
+                    batch_id,
+                    true,
+                    p,
+                    &mut replaced_records,
+                );
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &step);
+                step?;
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_replace");
+                for root in [&mut snapshot, &mut delta] {
+                    let frontier = PublicationPath::new(
+                        store,
+                        [sc::path::PathStepView::Field("index_frontier")],
+                    )?;
+                    let evidence = PublicationPath::new(
+                        store,
+                        [
+                            sc::path::PathStepView::Field("catalog_evidence"),
+                            sc::path::PathStepView::Field("batch_id"),
+                        ],
+                    )?;
+                    for path in [&frontier.steps[..], &evidence.steps[..]] {
+                        *root = store
+                            .replace_ref(root.view(), path, batch_id)
+                            .map_err(err)?;
+                    }
+                }
+                #[cfg(test)]
+                crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_replace", &Ok::<(), ()>(()));
+                Ok(PendingRefTemplates { snapshot, delta })
+            })();
+            p.cached_births = Some(cache);
+            return res;
+        }
+    }
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_objects");
     let objects = object_births(tx, &metadata, store, projection.as_deref_mut());
@@ -2926,12 +3340,15 @@ mod tests {
     #[test]
     fn ordinary_proof_publication_verified_fast_matches_oracle_and_rejection_matrix() {
         use crate::v3::audit_store::HashReader;
-        // 1. 正常双轮（含 observations + commit_cut 跨代复用）：输出与普通原件解析逐位一致，drop 后归零。
-        {
+        // 1. 正常双轮（含 observations + commit_cut 跨代复用）：同时覆盖普通 verified 与开启 full_arrays 的 cached_births 快路。
+        for full_arrays in [false, true] {
             let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             let tx = fixture.db.transaction().unwrap();
             let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
             let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            if full_arrays {
+                reader.enable_full_arrays_for_test();
+            }
             let expected = resolve_indexed_templates_pending_view(
                 &tx,
                 &mut reader,
@@ -2957,9 +3374,19 @@ mod tests {
                 assert!(!projection.verified_templates);
                 assert_eq!(actual.snapshot, expected.snapshot);
                 assert_eq!(actual.delta, expected.delta);
+                if full_arrays {
+                    assert!(
+                        projection.cached_births.is_some(),
+                        "开启 audit_full_arrays 后必须真实命中 cached_births 路径"
+                    );
+                }
                 projection.commit_cut();
                 assert!(!projection.verified_previous.is_empty());
                 assert!(!projection.verified_obs_previous.is_empty());
+                assert!(
+                    ORDINARY_PUBLICATION_BYTES.with(|s| s.get().0) > 0,
+                    "活跃投影期间 ORDINARY_PUBLICATION_BYTES 必须非零"
+                );
                 reader.clear_overlay();
             }
             drop(projection);
@@ -2985,12 +3412,212 @@ mod tests {
         ] {
             cases.push((FixtureChange::Observations, Some(sql)));
         }
-        for (change, mutation) in cases {
-            let mut fixture = OrdinaryFixture::new(change, mutation);
+        for full_arrays in [false, true] {
+            for (change, mutation) in &cases {
+                let mut fixture = OrdinaryFixture::new(*change, *mutation);
+                let tx = fixture.db.transaction().unwrap();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                if full_arrays {
+                    reader.enable_full_arrays_for_test();
+                }
+                let expected = resolve_indexed_templates_pending_view(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                )
+                .err()
+                .unwrap();
+                reader.clear_overlay();
+                let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+                for _ in 0..2 {
+                    let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .err()
+                    .unwrap();
+                    assert!(!projection.verified_templates);
+                    assert_eq!(actual, expected, "full_arrays={full_arrays}");
+                    reader.clear_overlay();
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    fn ordinary_cached_births_invalidates_on_savepoint_ddl_reopen_and_matches_pkless_duplicates() {
+        use crate::v3::audit_store::HashReader;
+        // 1. 外部提交 + 原事务重开（COMMIT; BEGIN）与 temp 表遮蔽必须使 cached_births 失效。
+        {
+            let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let external = Connection::open(&fixture.path).unwrap();
+            external.pragma_update(None, "journal_mode", "WAL").unwrap();
             let tx = fixture.db.transaction().unwrap();
             let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
             let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
-            let expected = resolve_indexed_templates_pending_view(
+            reader.enable_full_arrays_for_test();
+            let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(projection.cached_births.is_some());
+            reader.clear_overlay();
+
+            // 外部修改 s_content_objects.kind 并提交，随后在同连接上重开底层事务。
+            external
+                .execute(
+                    "UPDATE s_content_objects SET kind='other' WHERE object_id='obj3-old'",
+                    [],
+                )
+                .unwrap();
+            tx.execute_batch("COMMIT; BEGIN").unwrap();
+            let err_reopen = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .err()
+            .expect("外部提交重开后必须观察到新行并拒绝");
+            assert!(err_reopen.contains("kind 与独立记录不同"), "{err_reopen}");
+            reader.clear_overlay();
+
+            // 恢复合法行并重新预热缓存，随后创建 temp 同名表遮蔽 s_content_objects。
+            external
+                .execute(
+                    "UPDATE s_content_objects SET kind='CC-010.bi' WHERE object_id='obj3-old'",
+                    [],
+                )
+                .unwrap();
+            tx.execute_batch("COMMIT; BEGIN").unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(projection.cached_births.is_some());
+            reader.clear_overlay();
+            // 纯 DDL（不改表数据、不推 total_changes）必须使旧 sentinel 过期，并在下一次消费时清空旧缓存。
+            tx.execute_batch("CREATE TEMP TABLE unrelated_ddl_1875(x INTEGER);")
+                .unwrap();
+            assert!(
+                projection
+                    .cached_births
+                    .as_ref()
+                    .unwrap()
+                    .sentinels
+                    .any_expired(),
+                "纯 DDL 后 sentinel 必须过期"
+            );
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(
+                projection.cached_births.is_none(),
+                "纯 DDL 后消费端必须清空旧 cached_births"
+            );
+            reader.clear_overlay();
+            // 重开事务重新预热缓存，随后创建同名 temp 表遮蔽 s_content_objects。
+            tx.execute_batch("COMMIT; BEGIN").unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(projection.cached_births.is_some());
+            reader.clear_overlay();
+            tx.execute_batch(
+                "CREATE TEMP TABLE s_content_objects AS SELECT * FROM main.s_content_objects;
+                 UPDATE temp.s_content_objects SET kind='shadowed' WHERE object_id='obj3-old';",
+            )
+            .unwrap();
+            let err_shadow = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .err()
+            .expect("temp 遮蔽表必须令 cached_births 失效");
+            assert!(err_shadow.contains("kind 与独立记录不同"), "{err_shadow}");
+        }
+
+        // 1b. 只读连接事务外预先伏设 TEMP VIEW s_content_objects：必须在首次扫描前退回，
+        //     视图求值次数与原路径逐次相等且绝不安装 cached_births。
+        {
+            use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+            let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            fixture
+                .db
+                .execute_batch(
+                    "CREATE TEMP VIEW s_content_objects AS SELECT * FROM main.s_content_objects;",
+                )
+                .unwrap();
+            let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let reads_hook = reads.clone();
+            fixture
+                .db
+                .authorizer(Some(move |ctx: AuthContext<'_>| {
+                    if let AuthAction::Read {
+                        table_name,
+                        column_name,
+                    } = ctx.action
+                    {
+                        if table_name.eq_ignore_ascii_case("s_content_objects")
+                            && column_name == "object_id"
+                        {
+                            reads_hook.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        }
+                    }
+                    Authorization::Allow
+                }))
+                .unwrap();
+            let tx = fixture.db.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            reads.store(0, std::sync::atomic::Ordering::SeqCst);
+            resolve_indexed_templates_pending_view(
                 &tx,
                 &mut reader,
                 fixture.metadata.view(),
@@ -2998,25 +3625,207 @@ mod tests {
                 &fixture.manifest.batch_id,
                 0,
             )
-            .err()
             .unwrap();
+            let legacy_reads = reads.load(std::sync::atomic::Ordering::SeqCst);
+            assert!(legacy_reads > 0);
             reader.clear_overlay();
             let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
-            for _ in 0..2 {
-                let actual = resolve_ordinary_indexed_templates_pending_view_verified(
-                    &tx,
-                    &mut reader,
-                    fixture.metadata.view(),
-                    fixture.roots.view(),
-                    &fixture.manifest.batch_id,
-                    0,
-                    &mut projection,
-                )
-                .err()
-                .unwrap();
-                assert!(!projection.verified_templates);
-                assert_eq!(actual, expected);
-                reader.clear_overlay();
+            reads.store(0, std::sync::atomic::Ordering::SeqCst);
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            let actual_reads = reads.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(
+                actual_reads, legacy_reads,
+                "预伏 TEMP VIEW 必须在首次扫描前退回，不得重复求值视图"
+            );
+            assert!(
+                projection.cached_births.is_none(),
+                "预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births"
+            );
+        }
+
+        // 2. SAVEPOINT 写后加载缓存再 ROLLBACK TO：clean_immediate 与 BEGIN DEFERRED 均绝不缓存脏视图。
+        for immediate in [true, false] {
+            let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let mut rw = Connection::open(&fixture.path).unwrap();
+            let tx = if immediate {
+                rw.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap()
+            } else {
+                rw.transaction().unwrap()
+            };
+            let clean_immediate = immediate.then(|| tx.total_changes());
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            let mut projection =
+                PublicationProjection::new_for_snapshot(&tx, &reader, clean_immediate).unwrap();
+            tx.execute_batch(
+                "SAVEPOINT sp;
+                 UPDATE s_content_objects SET kind='dirty' WHERE object_id='obj3-old';",
+            )
+            .unwrap();
+            let err_dirty = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .err()
+            .unwrap();
+            assert!(err_dirty.contains("kind 与独立记录不同"), "{err_dirty}");
+            assert!(
+                projection.cached_births.is_none(),
+                "已写入的事务不得建立 cached_births"
+            );
+            reader.clear_overlay();
+            tx.execute_batch("ROLLBACK TO sp; RELEASE sp;").unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(
+                projection.cached_births.is_none(),
+                "回滚后事务已进入写态或偏离入口计数，不得误用缓存"
+            );
+        }
+
+        // 3a. 独立无主键坏库（仅对象未来重复 ID，无观察重复）：自动退回原路径并保持逐字等价。
+        {
+            let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let mut rw = Connection::open(&fixture.path).unwrap();
+            rw.execute_batch(
+                "CREATE TABLE s_content_objects_dup AS SELECT * FROM s_content_objects;
+                 DROP TABLE s_content_objects;
+                 ALTER TABLE s_content_objects_dup RENAME TO s_content_objects;
+                 UPDATE meta SET value='3' WHERE key='generation';
+                 INSERT INTO s_content_objects
+                   SELECT object_id,object_revision,kind,fact_key,window_start,window_mid,window_end,
+                          generated_root,internal_root,immutable_root,birth_wire_root,batch_id,
+                          3,'cut-3',3,NULL,NULL,NULL
+                   FROM s_content_objects WHERE object_id='obj3-old';",
+            )
+            .unwrap();
+            let tx = rw.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            let expected = resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            );
+            reader.clear_overlay();
+            let mut projection =
+                PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+            let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            );
+            assert!(
+                projection.cached_births.is_none(),
+                "含重复对象 ID 的无主键坏库必须退回原路径"
+            );
+            assert_eq!(actual.is_ok(), expected.is_ok());
+            match (actual, expected) {
+                (Ok(a), Ok(e)) => {
+                    assert_eq!(a.snapshot, e.snapshot);
+                    assert_eq!(a.delta, e.delta);
+                }
+                (Err(a), Err(e)) => assert_eq!(a, e),
+                _ => unreachable!(),
+            }
+        }
+
+        // 3b. 独立无主键坏库（仅观察重复 ID，无对象重复）：覆盖同 cut 覆写、跨 cut 未来行在后与未来行在前。
+        for obs_sql in [
+            // 同 cut 重复
+            "CREATE TABLE s_content_observations_dup AS SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             INSERT INTO s_content_observations SELECT * FROM s_content_observations WHERE observation_id='ob-old';",
+            // 跨 cut：旧行在前、未来行在后
+            "CREATE TABLE s_content_observations_dup AS SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             UPDATE meta SET value='3' WHERE key='generation';
+             INSERT INTO s_content_observations
+               SELECT observation_id,kind,window_start,batch_id,generated_root,birth_wire_root,3
+               FROM s_content_observations WHERE observation_id='ob-old';",
+            // 跨 cut：未来行在前、旧行在后
+            "CREATE TABLE s_content_observations_dup AS
+               SELECT observation_id,kind,window_start,batch_id,generated_root,birth_wire_root,3 AS published_generation
+               FROM s_content_observations WHERE observation_id='ob-old'
+               UNION ALL
+               SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             UPDATE meta SET value='3' WHERE key='generation';",
+        ] {
+            let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let mut rw = Connection::open(&fixture.path).unwrap();
+            rw.execute_batch(obs_sql).unwrap();
+            let tx = rw.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            let expected = resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            );
+            reader.clear_overlay();
+            let mut projection =
+                PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+            let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            );
+            assert!(
+                projection.cached_births.is_none(),
+                "含重复观察 ID 的无主键坏库必须退回原路径"
+            );
+            assert_eq!(actual.is_ok(), expected.is_ok());
+            match (actual, expected) {
+                (Ok(a), Ok(e)) => {
+                    assert_eq!(a.snapshot, e.snapshot);
+                    assert_eq!(a.delta, e.delta);
+                }
+                (Err(a), Err(e)) => assert_eq!(a, e),
+                _ => unreachable!(),
             }
         }
     }
@@ -3964,10 +4773,167 @@ struct OrdinaryObsFields {
     record_extent: Option<u64>,
 }
 
+#[derive(Default)]
+struct PubDigestHasher(u64);
+impl std::hash::Hasher for PubDigestHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        if bytes.len() >= 8 {
+            self.0 = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+        } else {
+            let mut buf = [0u8; 8];
+            buf[..bytes.len()].copy_from_slice(bytes);
+            self.0 = u64::from_ne_bytes(buf);
+        }
+    }
+}
+type PubDigestBuildHasher = std::hash::BuildHasherDefault<PubDigestHasher>;
+
+struct CachedObjectBirth {
+    batch: String,
+    batch_digest: NodeDigest,
+    first: i64,
+    published: i64,
+    withdrawn: Option<i64>,
+    active_digests: [NodeDigest; 9],
+    withdrawn_digests: [NodeDigest; 9],
+}
+
+struct CachedObservationBirth {
+    kind_digest: NodeDigest,
+    batch: String,
+    batch_digest: NodeDigest,
+    first: i64,
+}
+
+struct BirthsSentinels {
+    stmts: [std::ptr::NonNull<rusqlite::ffi::sqlite3_stmt>; 3],
+}
+impl BirthsSentinels {
+    fn prepare(tx: &Transaction<'_>) -> Option<Self> {
+        use rusqlite::ffi;
+        let sqls = [
+            content_store::SnapshotQuery::OBJECT_BIRTHS.sql(),
+            content_store::SnapshotQuery::OBSERVATION_BIRTHS.sql(),
+            content_store::SnapshotQuery::META_VALUE.sql(),
+        ];
+        let mut prepared: Vec<std::ptr::NonNull<ffi::sqlite3_stmt>> = Vec::with_capacity(3);
+        let db = unsafe { tx.handle() };
+        for sql in sqls {
+            let mut raw = std::ptr::null_mut();
+            let rc = unsafe {
+                ffi::sqlite3_prepare_v2(db, sql.as_ptr(), -1, &mut raw, std::ptr::null_mut())
+            };
+            if rc != ffi::SQLITE_OK || raw.is_null() {
+                if !raw.is_null() {
+                    unsafe {
+                        ffi::sqlite3_finalize(raw);
+                    }
+                }
+                for stmt in prepared {
+                    unsafe {
+                        ffi::sqlite3_finalize(stmt.as_ptr());
+                    }
+                }
+                return None;
+            }
+            prepared.push(std::ptr::NonNull::new(raw).unwrap());
+        }
+        Some(Self {
+            stmts: [prepared[0], prepared[1], prepared[2]],
+        })
+    }
+
+    fn any_expired(&self) -> bool {
+        self.stmts
+            .iter()
+            .any(|s| unsafe { rusqlite::ffi::sqlite3_expired(s.as_ptr()) != 0 })
+    }
+}
+impl Drop for BirthsSentinels {
+    fn drop(&mut self) {
+        for stmt in self.stmts {
+            unsafe {
+                rusqlite::ffi::sqlite3_finalize(stmt.as_ptr());
+            }
+        }
+    }
+}
+
+fn births_epoch_checked(
+    tx: &Transaction<'_>,
+    clean_immediate: Option<u64>,
+    prev_epoch: Option<[u64; 2]>,
+    sentinels: &BirthsSentinels,
+) -> Option<[u64; 2]> {
+    use rusqlite::ffi;
+    let db = unsafe { tx.handle() };
+    let total_changes = tx.total_changes();
+    match clean_immediate {
+        None => {
+            if unsafe { ffi::sqlite3_txn_state(db, std::ptr::null()) } != ffi::SQLITE_TXN_READ
+                || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_READ
+            {
+                return None;
+            }
+        }
+        Some(entry_changes) => {
+            if total_changes != entry_changes
+                || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
+                || unsafe { ffi::sqlite3_txn_state(db, c"temp".as_ptr()) } > ffi::SQLITE_TXN_READ
+            {
+                return None;
+            }
+        }
+    }
+    if sentinels.any_expired() {
+        return None;
+    }
+    let mut version: u32 = 0;
+    let rc = unsafe {
+        ffi::sqlite3_file_control(
+            db,
+            std::ptr::null(),
+            ffi::SQLITE_FCNTL_DATA_VERSION,
+            (&mut version as *mut u32).cast(),
+        )
+    };
+    if rc != ffi::SQLITE_OK {
+        return None;
+    }
+    let epoch = [u64::from(version), total_changes];
+    if prev_epoch != Some(epoch)
+        && !content_store::main_tables_unshadowed(
+            tx,
+            &["s_content_objects", "s_content_observations", "meta"],
+        )
+    {
+        return None;
+    }
+    Some(epoch)
+}
+
+struct CachedBirthsSnapshot {
+    epoch: [u64; 2],
+    sentinels: BirthsSentinels,
+    db_generation: i64,
+    objects: Vec<CachedObjectBirth>,
+    objects_by_id: hashbrown::HashMap<NodeDigest, usize, PubDigestBuildHasher>,
+    observations: Vec<CachedObservationBirth>,
+    observations_by_id: hashbrown::HashMap<NodeDigest, usize, PubDigestBuildHasher>,
+    #[cfg(test)]
+    retained_bytes: usize,
+}
+
 /// #1640 普通只读历史的字段投影，不保存任何逐 cut 业务结论。
 pub(crate) struct PublicationProjection<'scope, 'tx> {
     transaction: &'scope Transaction<'tx>,
     reader: *const (),
+    clean_immediate: Option<u64>,
     verified_templates: bool,
     previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
@@ -3982,20 +4948,14 @@ pub(crate) struct PublicationProjection<'scope, 'tx> {
     batch_digests: std::collections::HashMap<String, NodeDigest>,
     small_int_digests: Vec<Option<NodeDigest>>,
     cut_digests: Vec<Option<NodeDigest>>,
+    cached_births: Option<CachedBirthsSnapshot>,
+    #[cfg(test)]
     peak_bytes: usize,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum PublicationKey {
     Canonical(NodeDigest, &'static str, Option<u64>),
     Raw(String, String, &'static str, Option<u64>),
-}
-impl PublicationKey {
-    fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Canonical(..) => 0,
-            Self::Raw(f, r, ..) => f.capacity() + r.capacity(),
-        }
-    }
 }
 fn publication_key(record: sc::RefView<'_>) -> PublicationKey {
     if record.format() == sc::CONTENT_FORMAT {
@@ -4023,6 +4983,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         Ok(Self {
             transaction: tx,
             reader: store as *const _ as *const (),
+            clean_immediate: None,
             verified_templates: false,
             previous: Default::default(),
             current: Default::default(),
@@ -4037,12 +4998,15 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             batch_digests: Default::default(),
             small_int_digests: Default::default(),
             cut_digests: Default::default(),
+            cached_births: None,
+            #[cfg(test)]
             peak_bytes: 0,
         })
     }
     pub(crate) fn new_for_snapshot(
         tx: &'scope Transaction<'tx>,
         store: &HashReader<'_>,
+        clean_immediate: Option<u64>,
     ) -> Result<Self, String> {
         if !store.ordinary_bound_births_qualified() {
             return Err(err("ordinary投影需要同事务只读原件"));
@@ -4050,6 +5014,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         Ok(Self {
             transaction: tx,
             reader: store as *const _ as *const (),
+            clean_immediate,
             verified_templates: false,
             previous: Default::default(),
             current: Default::default(),
@@ -4064,8 +5029,217 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             batch_digests: Default::default(),
             small_int_digests: Default::default(),
             cut_digests: Default::default(),
+            cached_births: None,
+            #[cfg(test)]
             peak_bytes: 0,
         })
+    }
+    fn ensure_cached_births(
+        &mut self,
+        tx: &Transaction<'_>,
+        store: &(impl CodecStore + ?Sized),
+        cut_generation: i64,
+    ) -> Result<bool, String> {
+        if let Some(cache) = self.cached_births.as_ref() {
+            if births_epoch_checked(
+                tx,
+                self.clean_immediate,
+                Some(cache.epoch),
+                &cache.sentinels,
+            ) == Some(cache.epoch)
+            {
+                let latest = cache.db_generation.max(cut_generation);
+                for b in &cache.objects {
+                    if b.first < 1
+                        || b.first > latest
+                        || b.published < b.first
+                        || b.published > latest
+                        || b.withdrawn.is_some_and(|g| g <= b.first || g > latest)
+                    {
+                        return Err(err("独立对象出生/生命周期代号非法"));
+                    }
+                    if b.first <= cut_generation && b.published > cut_generation {
+                        return Err(err("对象出生后发布代号被改写"));
+                    }
+                }
+                for b in &cache.observations {
+                    if b.first < 1 || b.first > latest {
+                        return Err(err("独立观察首次发布代号非法"));
+                    }
+                }
+                return Ok(true);
+            }
+            self.cached_births = None;
+        }
+        if let Some(entry_changes) = self.clean_immediate {
+            if tx.total_changes() != entry_changes {
+                return Ok(false);
+            }
+        } else if unsafe {
+            rusqlite::ffi::sqlite3_txn_state(tx.handle(), c"main".as_ptr())
+                == rusqlite::ffi::SQLITE_TXN_WRITE
+        } {
+            return Ok(false);
+        }
+        // 先于首次查询验证三张表为未被 temp 表/视图遮蔽的 main 真表，
+        // 避免预伏动态 TEMP VIEW 在拒装回退时被重复求值。
+        if !content_store::main_tables_unshadowed(
+            tx,
+            &["s_content_objects", "s_content_observations", "meta"],
+        ) {
+            return Ok(false);
+        }
+        let Some(sentinels) = BirthsSentinels::prepare(tx) else {
+            return Ok(false);
+        };
+        let db_generation = generation_admitted(tx, store)?;
+        let latest = db_generation.max(cut_generation);
+        let mut stmt =
+            CheckedStatement::prepare(tx, content_store::SnapshotQuery::OBJECT_BIRTHS.sql())
+                .map_err(err)?;
+        let mut objects = Vec::new();
+        let mut objects_by_id =
+            hashbrown::HashMap::<NodeDigest, usize, PubDigestBuildHasher>::default();
+        while let Some(mut r) = stmt.next().map_err(err)? {
+            let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
+            let revision = r.integer(1).map_err(err)?;
+            let kind = row_text_admitted(&mut r, 2, store).map_err(err)?;
+            let batch = row_text_admitted(&mut r, 3, store).map_err(err)?;
+            let first = r.integer(4).map_err(err)?;
+            let cut = row_text_admitted(&mut r, 5, store).map_err(err)?;
+            let published = r.integer(6).map_err(err)?;
+            let withdrawn = r.optional_integer(7).map_err(err)?;
+            let reason = row_optional_text_admitted(&mut r, 8, store).map_err(err)?;
+            let superseded = row_optional_text_admitted(&mut r, 9, store).map_err(err)?;
+            if first < 1
+                || first > latest
+                || published < first
+                || published > latest
+                || cut
+                    != store
+                        .native_format(format_args!("cut-{first}"))
+                        .map_err(err)?
+                || withdrawn.is_some_and(|g| g <= first || g > latest)
+            {
+                return Err(err("独立对象出生/生命周期代号非法"));
+            }
+            if first <= cut_generation && published > cut_generation {
+                return Err(err("对象出生后发布代号被改写"));
+            }
+            let id_digest = self.string_digest(store, &id)?;
+            // 无主键坏库含重复对象 ID（含未来行）时放弃缓存、退回原逐 cut 路径以保持逐字错误优先序。
+            if objects_by_id.contains_key(&id_digest) {
+                let _ = stmt.finalize();
+                return Ok(false);
+            }
+            let kind_digest = self.string_digest(store, &kind)?;
+            let rev_digest = self.int_digest(store, revision)?;
+            let first_digest = self.int_digest(store, first)?;
+            let cut_digest = self.cut_digest(store, first, &cut)?;
+            let pub_digest = self.int_digest(store, published)?;
+            let batch_digest = self.string_digest(store, &batch)?;
+            let active_digests = [
+                kind_digest,
+                rev_digest,
+                first_digest,
+                cut_digest,
+                pub_digest,
+                static_null_digest(),
+                static_null_digest(),
+                static_null_digest(),
+                static_active_digest(),
+            ];
+            let withdrawn_digests = match withdrawn {
+                Some(g) => [
+                    kind_digest,
+                    rev_digest,
+                    first_digest,
+                    cut_digest,
+                    pub_digest,
+                    self.int_digest(store, g)?,
+                    match reason.as_deref() {
+                        Some(s) => self.string_digest(store, s)?,
+                        None => static_null_digest(),
+                    },
+                    match superseded.as_deref() {
+                        Some(s) => self.string_digest(store, s)?,
+                        None => static_null_digest(),
+                    },
+                    static_withdrawn_digest(),
+                ],
+                None => active_digests,
+            };
+            let idx = objects.len();
+            objects_by_id.insert(id_digest, idx);
+            objects.push(CachedObjectBirth {
+                batch: batch.as_str().to_owned(),
+                batch_digest,
+                first,
+                published,
+                withdrawn,
+                active_digests,
+                withdrawn_digests,
+            });
+        }
+        stmt.finalize().map_err(err)?;
+
+        let mut stmt =
+            CheckedStatement::prepare(tx, content_store::SnapshotQuery::OBSERVATION_BIRTHS.sql())
+                .map_err(err)?;
+        let mut observations = Vec::new();
+        let mut observations_by_id =
+            hashbrown::HashMap::<NodeDigest, usize, PubDigestBuildHasher>::default();
+        while let Some(mut r) = stmt.next().map_err(err)? {
+            let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
+            let kind = row_text_admitted(&mut r, 1, store).map_err(err)?;
+            let batch = row_text_admitted(&mut r, 2, store).map_err(err)?;
+            let first = r.integer(3).map_err(err)?;
+            if first < 1 || first > latest {
+                return Err(err("独立观察首次发布代号非法"));
+            }
+            let id_digest = self.string_digest(store, &id)?;
+            // 无主键坏库含重复观察 ID 时放弃缓存、退回原 BTreeMap 覆写路径以保持计数与查找一致。
+            if observations_by_id.contains_key(&id_digest) {
+                let _ = stmt.finalize();
+                return Ok(false);
+            }
+            let kind_digest = self.string_digest(store, &kind)?;
+            let batch_digest = self.string_digest(store, &batch)?;
+            let idx = observations.len();
+            observations_by_id.insert(id_digest, idx);
+            observations.push(CachedObservationBirth {
+                kind_digest,
+                batch: batch.as_str().to_owned(),
+                batch_digest,
+                first,
+            });
+        }
+        stmt.finalize().map_err(err)?;
+        let Some(epoch) = births_epoch_checked(tx, self.clean_immediate, None, &sentinels) else {
+            return Ok(false);
+        };
+        #[cfg(test)]
+        let retained_bytes = objects.capacity() * std::mem::size_of::<CachedObjectBirth>()
+            + objects.iter().map(|b| b.batch.capacity()).sum::<usize>()
+            + objects_by_id.capacity() * (std::mem::size_of::<(NodeDigest, usize)>() + 1)
+            + observations.capacity() * std::mem::size_of::<CachedObservationBirth>()
+            + observations
+                .iter()
+                .map(|b| b.batch.capacity())
+                .sum::<usize>()
+            + observations_by_id.capacity() * (std::mem::size_of::<(NodeDigest, usize)>() + 1);
+        self.cached_births = Some(CachedBirthsSnapshot {
+            epoch,
+            sentinels,
+            db_generation,
+            objects,
+            objects_by_id,
+            observations,
+            observations_by_id,
+            #[cfg(test)]
+            retained_bytes,
+        });
+        Ok(true)
     }
     fn check(&self, tx: &Transaction<'_>, store: &HashReader<'_>) -> Result<(), String> {
         if !std::ptr::eq(tx, self.transaction)
@@ -4306,8 +5480,45 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
     ) -> Result<NodeDigest, String> {
         self.string_digest(store, stored_batch)
     }
+    #[cfg(test)]
+    fn record_retained_bytes(&mut self) {
+        let mut bytes = 0usize;
+        for map in [
+            &self.previous,
+            &self.current,
+            &self.obs_previous,
+            &self.obs_current,
+        ] {
+            bytes += map.capacity()
+                * (std::mem::size_of::<(PublicationKey, std::rc::Rc<RefFields<'static>>)>() + 1);
+        }
+        for map in [&self.verified_previous, &self.verified_current] {
+            bytes += map.capacity()
+                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObjectFields>)>() + 1)
+                + map.len()
+                    * (std::mem::size_of::<OrdinaryObjectFields>()
+                        + 2 * std::mem::size_of::<usize>());
+        }
+        for map in [&self.verified_obs_previous, &self.verified_obs_current] {
+            bytes += map.capacity()
+                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObsFields>)>() + 1)
+                + map.len()
+                    * (std::mem::size_of::<OrdinaryObsFields>() + 2 * std::mem::size_of::<usize>());
+        }
+        for map in [&self.batch_previous, &self.batch_current] {
+            bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
+        }
+        bytes += (self.small_int_digests.capacity() + self.cut_digests.capacity())
+            * std::mem::size_of::<Option<NodeDigest>>();
+        if let Some(cache) = &self.cached_births {
+            bytes += cache.retained_bytes;
+        }
+        self.peak_bytes = self.peak_bytes.max(bytes);
+        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((bytes, self.peak_bytes)));
+    }
     pub(crate) fn commit_cut(&mut self) {
-        self.measure();
+        #[cfg(test)]
+        self.record_retained_bytes();
         self.previous = std::mem::take(&mut self.current);
         self.verified_previous = std::mem::take(&mut self.verified_current);
         self.batch_previous = std::mem::take(&mut self.batch_current);
@@ -4326,71 +5537,17 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             self.cut_digests.clear();
             self.cut_digests.shrink_to_fit();
         }
-        self.measure();
-    }
-    fn measure(&mut self) {
-        let mut pointers = std::collections::HashSet::new();
-        let mut bytes = 0usize;
-        for map in [
-            &self.previous,
-            &self.current,
-            &self.obs_previous,
-            &self.obs_current,
-        ] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(PublicationKey, std::rc::Rc<RefFields<'static>>)>() + 1);
-            for (k, fields) in map {
-                bytes += k.heap_bytes();
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    if let RefFields::Plain(fields) = &**fields {
-                        bytes += fields
-                            .plain_retained_bytes()
-                            .expect("ordinary retained fields")
-                            + std::mem::size_of::<RefFields<'static>>()
-                            + 2 * std::mem::size_of::<usize>();
-                    }
-                }
-            }
-        }
-        for map in [&self.verified_previous, &self.verified_current] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObjectFields>)>() + 1);
-            for fields in map.values() {
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    bytes += std::mem::size_of::<OrdinaryObjectFields>()
-                        + 2 * std::mem::size_of::<usize>();
-                }
-            }
-        }
-        for map in [&self.verified_obs_previous, &self.verified_obs_current] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObsFields>)>() + 1);
-            for fields in map.values() {
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    bytes +=
-                        std::mem::size_of::<OrdinaryObsFields>() + 2 * std::mem::size_of::<usize>();
-                }
-            }
-        }
-        for map in [&self.batch_previous, &self.batch_current] {
-            bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
-            bytes += map
-                .iter()
-                .map(|(k, r)| k.heap_bytes() + r.format.capacity() + r.root.capacity())
-                .sum::<usize>();
-        }
-        bytes += (self.small_int_digests.capacity() + self.cut_digests.capacity())
-            * std::mem::size_of::<Option<NodeDigest>>();
-        self.peak_bytes = self.peak_bytes.max(bytes);
         #[cfg(test)]
-        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((bytes, self.peak_bytes)));
+        self.record_retained_bytes();
     }
 }
 impl Drop for PublicationProjection<'_, '_> {
     fn drop(&mut self) {
-        self.measure();
         #[cfg(test)]
-        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((0, self.peak_bytes)));
+        {
+            self.record_retained_bytes();
+            ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((0, self.peak_bytes)));
+        }
     }
 }
 #[cfg(test)]

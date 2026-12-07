@@ -2,9 +2,44 @@
 use super::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-type Key = (String, String, &'static str, Option<u64>);
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Key {
+    Canonical(NodeDigest, &'static str, Option<u64>),
+    Raw(String, String, &'static str, Option<u64>),
+}
+impl Key {
+    #[inline]
+    fn heap_bytes(&self) -> usize {
+        match self {
+            Self::Canonical(..) => 0,
+            Self::Raw(f, r, ..) => f.capacity() + r.capacity(),
+        }
+    }
+    #[cfg(all(
+        test,
+        feature = "s_incremental",
+        not(feature = "s_lock_subset_testonly")
+    ))]
+    fn parts(&self) -> (String, String, &'static str, Option<u64>) {
+        match self {
+            Self::Canonical(d, kind, extent) => (
+                sc::CONTENT_FORMAT.into(),
+                sc::root_string(d),
+                *kind,
+                *extent,
+            ),
+            Self::Raw(f, r, kind, extent) => (f.clone(), r.clone(), *kind, *extent),
+        }
+    }
+}
+#[inline]
 fn key(r: sc::RefView<'_>) -> Key {
-    (
+    if r.format() == sc::CONTENT_FORMAT {
+        if let Ok(digest) = r.digest() {
+            return Key::Canonical(digest, r.kind().name(), r.extent());
+        }
+    }
+    Key::Raw(
         r.format().into(),
         r.root().into(),
         r.kind().name(),
@@ -238,6 +273,7 @@ impl Output {
 struct Proof {
     deps: Dependencies,
     output: Output,
+    cached_bytes: usize,
 }
 struct EmptyGroups;
 impl GroupLookup for EmptyGroups {
@@ -359,7 +395,7 @@ impl OrdinaryProofs {
             + self
                 .object_records
                 .iter()
-                .map(|(id, k)| id.capacity() + k.0.capacity() + k.1.capacity())
+                .map(|(id, k)| id.capacity() + k.heap_bytes())
                 .sum::<usize>()
             + self.object_semantic.capacity() * (std::mem::size_of::<(String, SemanticKey)>() + 1)
             + self
@@ -370,12 +406,9 @@ impl OrdinaryProofs {
         for map in [&self.previous, &self.current] {
             bytes += map.capacity() * (std::mem::size_of::<(ProofKey, Rc<Proof>)>() + 1);
             for ((_, k), p) in map {
-                bytes += k.0.capacity() + k.1.capacity();
+                bytes += k.heap_bytes();
                 if unique.insert(Rc::as_ptr(p)) {
-                    bytes += std::mem::size_of::<Proof>()
-                        + 2 * std::mem::size_of::<usize>()
-                        + p.deps.bytes()
-                        + p.output.bytes();
+                    bytes += p.cached_bytes;
                 }
             }
         }
@@ -384,10 +417,7 @@ impl OrdinaryProofs {
             for ((_, k), p) in map {
                 bytes += k.bytes();
                 if unique.insert(Rc::as_ptr(p)) {
-                    bytes += std::mem::size_of::<Proof>()
-                        + 2 * std::mem::size_of::<usize>()
-                        + p.deps.bytes()
-                        + p.output.bytes();
+                    bytes += p.cached_bytes;
                 }
             }
         }
@@ -441,7 +471,15 @@ impl OrdinaryProofs {
         }
     }
     fn save(&mut self, phase: u8, k: Key, deps: Dependencies, output: Output) -> Rc<Proof> {
-        let proof = Rc::new(Proof { deps, output });
+        let cached_bytes = std::mem::size_of::<Proof>()
+            + 2 * std::mem::size_of::<usize>()
+            + deps.bytes()
+            + output.bytes();
+        let proof = Rc::new(Proof {
+            deps,
+            output,
+            cached_bytes,
+        });
         self.stats.executions += 1;
         self.current.insert((phase, k), Rc::clone(&proof));
         self.publish();
@@ -1559,11 +1597,12 @@ mod tests {
         }
         let shape = shapes.get_mut(id.as_str()).unwrap();
         shape.groups[slot as usize] = (shape.groups[slot as usize] + 1) % groups.len() as i64;
+        let (w_format, w_root, _, w_extent) = witness_key.parts();
         let witness: RefValue = ContentRef {
-            format: witness_key.0,
-            root: witness_key.1,
+            format: w_format,
+            root: w_root,
             kind: Kind::Object,
-            extent: witness_key.3,
+            extent: w_extent,
         }
         .into();
         let expected = audit_witness_record(
@@ -1624,12 +1663,27 @@ mod tests {
         let ((phase, original), _) = book.previous.iter().find(|((p, _), _)| *p == 0).unwrap();
         let phase = *phase;
         for field in 0..3 {
-            let mut k = original.clone();
-            match field {
-                0 => k.0.push_str("-wrong"),
-                1 => k.2 = "JsonText",
-                _ => k.3 = Some(999),
-            }
+            let (mut fmt, root, mut kind, mut extent) = original.parts();
+            let k = match field {
+                0 => {
+                    fmt.push_str("-wrong");
+                    Key::Raw(fmt, root, kind, extent)
+                }
+                1 => {
+                    kind = "JsonText";
+                    match original {
+                        Key::Canonical(d, _, ext) => Key::Canonical(*d, kind, *ext),
+                        Key::Raw(f, r, _, ext) => Key::Raw(f.clone(), r.clone(), kind, *ext),
+                    }
+                }
+                _ => {
+                    extent = Some(999);
+                    match original {
+                        Key::Canonical(d, k, _) => Key::Canonical(*d, *k, extent),
+                        Key::Raw(f, r, k, _) => Key::Raw(f.clone(), r.clone(), *k, extent),
+                    }
+                }
+            };
             assert!(!book.previous.contains_key(&(phase, k)));
         }
         assert!(!book.previous.contains_key(&(9, original.clone())));
