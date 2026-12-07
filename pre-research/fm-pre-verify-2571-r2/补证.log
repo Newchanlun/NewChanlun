@@ -1,0 +1,44 @@
+7e2a35d9e7dbc5571fd6dfb12827b022a866c95a f9ea058a94363ceacc5c9c07c206693d59ba0823 decl(formal_math): #2558 补两条笔的字面命题并登记七组否证状态 (#2569)
+f9ea058a94363ceacc5c9c07c206693d59ba0823 ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb proof(formal_math): #2565 背驰与极限五处的定理与见证入库 (#2568)
+3406b53c20af1bba9cd6b4ff9047a6ebe6a3cf48 ba4eb31cf324640f69203aeb2aaec7a25c53b31f
+ba4eb31cf324640f69203aeb2aaec7a25c53b31f ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb
+1	1	formal_math/Chan/Proofs/PenInvariantsBase.lean
+3	3	formal_math/Chan/Proofs/PenInvariantsBudget.lean
+2	2	formal_math/Chan/Proofs/PenInvariantsDual.lean
+1	1	formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+16	16	formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+2	2	formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+536	0	formal_math/Chan/Proofs/PenInvariantsBase.lean
+559	0	formal_math/Chan/Proofs/PenInvariantsBudget.lean
+140	0	formal_math/Chan/Proofs/PenInvariantsDecomp.lean
+1227	0	formal_math/Chan/Proofs/PenInvariantsDual.lean
+144	0	formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+1480	0	formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+87	0	formal_math/Chan/Proofs/PenInvariantsState.lean
+1143	0	formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+236	0	formal_math/ChanTest/PenInvariantsWitnesses.lean
+Chan/Proofs/PenInvariantsBase
+29:abbrev EdgeRel (edge : LocalFractal P → LocalFractal P → Bool)
+33:private theorem option_all_eq_true_iff {α : Type _} {o : Option α} {p : α → Bool} :
+37:private theorem head_rel_of_isChain_cons {α : Type _} {R : α → α → Prop}
+48:private theorem isChain_tail_of_cons {α : Type _} {R : α → α → Prop}
+55:private theorem isChain_cons_of_head {α : Type _} {R : α → α → Prop}
+63:private theorem isChain_append_singleton {α : Type _} {R : α → α → Prop}
+144:theorem sublist_of_pairwise_lt_subset {α : Type _} (f : α → Nat) (xs ys : List α)
+Chan/Proofs/PenInvariantsOldDecomp
+22:private theorem option_all_eq_true_iff {α : Type _} {o : Option α} {p : α → Bool} :
+26:private theorem head_rel_of_isChain_cons {α : Type _} {R : α → α → Prop}
+37:private theorem isChain_tail_of_cons {α : Type _} {R : α → α → Prop}
+Chan/Proofs/PenSublist
+245:private theorem sublist_of_pairwise_subset {α : Type u} (f : α → Nat) (xs ys : List α)
+Chan/Proofs/PenBridge
+66:private theorem isChain_append_singleton {α : Type _} {R : α → α → Prop}
+82:private theorem isChain_cons_of_head {α : Type _} {R : α → α → Prop}
+91:private theorem head_rel_of_isChain_cons {α : Type _} {R : α → α → Prop}
+102:private theorem isChain_tail_of_cons {α : Type _} {R : α → α → Prop}
+109:private theorem option_all_eq_true_iff {α : Type _} {o : Option α} {p : α → Bool} :
+165:private abbrev EdgeRel (edge : LocalFractal P → LocalFractal P → Bool)
+Chan/Proofs/PenInvariantsDecomp
+110:theorem inv1_choicesSaturated (r : PenRule) (bars : List (MergedBar P))
+Chan/Proofs/PenInvariantsBudget
+553:theorem penPivots_choicesSaturated (r : PenRule) (bars : List (MergedBar P))

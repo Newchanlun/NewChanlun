@@ -1,0 +1,22 @@
+路径数及交集 9 18 set()
+导入闭包交集 []
+导入闭包交集 []
+Chan.Proofs.PenInvariantsBase ['Chan.Defs.Base.Pen'] 传递导入预算 False
+Chan.Proofs.PenInvariantsBudget ['Chan.Proofs.PenInvariantsBase'] 传递导入预算 False
+Chan.Proofs.PenInvariantsDecomp ['Chan.Proofs.PenBridge', 'Chan.Proofs.PenInvariantsBudget', 'Chan.Proofs.PenInvariantsOldDecomp', 'Chan.Proofs.PenInvariantsPolarity', 'Chan.Proofs.PenSublist'] 传递导入预算 True
+Chan.Proofs.PenInvariantsDual ['Chan.Defs.Base.Pen', 'Chan.Defs.Path.Symmetry', 'Chan.Proofs.PenInvariantsOldDecomp'] 传递导入预算 False
+Chan.Proofs.PenInvariantsOldDecomp ['Chan.Defs.Base.Pen'] 传递导入预算 False
+Chan.Proofs.PenInvariantsPolarity ['Chan.Proofs.PenInvariantsBase'] 传递导入预算 False
+Chan.Proofs.PenInvariantsState ['Chan.Proofs.PenInvariantsPolarity', 'Chan.Proofs.PenSublist'] 传递导入预算 False
+Chan.Proofs.PenInvariantsUniqueness ['Chan.Proofs.PenInvariantsBase', 'Chan.Proofs.PenInvariantsDecomp', 'Chan.Proofs.PenInvariantsDual', 'Chan.Proofs.PenInvariantsOldDecomp'] 传递导入预算 True
+ChanTest.PenInvariantsWitnesses ['Chan.Proofs.PenInvariantsBudget', 'Chan.Proofs.PenInvariantsDual', 'Chan.Proofs.PenInvariantsUniqueness'] 传递导入预算 True
+formal_math/Chan/Proofs/PenInvariantsBase.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsBudget.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsDecomp.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsDual.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsPolarity.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsState.lean 文档块外字符完全一致 是
+formal_math/Chan/Proofs/PenInvariantsUniqueness.lean 文档块外字符完全一致 是
+formal_math/ChanTest/PenInvariantsWitnesses.lean 文档块外字符完全一致 是
+声明锁差分 ''

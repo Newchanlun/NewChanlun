@@ -1,0 +1,141 @@
+diff --git a/formal_math/Chan/Proofs/PenInvariantsBase.lean b/formal_math/Chan/Proofs/PenInvariantsBase.lean
+index 53c65e4..e6a2c2a 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsBase.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsBase.lean
+@@ -8,3 +8,3 @@ public import Chan.Defs.Base.Pen
+ 本模块为 #2560 的笔解析器七项不变量提供跨模块复用的基础性质，涵盖：
+-1. 局部分型扫描序列 `Chan.Defs.Base.scanLocalFractals` 按 `first` 严格递增，且各局部分型的
++1. 局部分型扫描序列 `Chan.Defs.Base.scanLocalFractals` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增，且各局部分型的
+    左、中、右三根与原合并 K 线列下标精确对应。
+diff --git a/formal_math/Chan/Proofs/PenInvariantsBudget.lean b/formal_math/Chan/Proofs/PenInvariantsBudget.lean
+index 796932f..78d33c5 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsBudget.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsBudget.lean
+@@ -34,3 +34,3 @@ variable {P : Type u} [LinearOrder P]
+ 
+-/-! ## 第一部分：`preferPivot` 严格偏序与候选秩 `pivotRank` -/
++/-! ## 第一部分：`penPivots.preferPivot` 严格偏序与候选秩 `pivotRank` -/
+ 
+@@ -295,3 +295,3 @@ theorem penRepair_potential_lt (tie : PenTiePolicy)
+ /-- 回答 #2560 第 1 项（R-5）一般燃料充分引理（对 `fuel` 归纳）。
+-前提是候选集 `allPivots` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增、边沿 `first` 严格前进、
++前提是候选集 `allPivots` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增、边沿两端的 `Chan.Defs.Base.LocalFractal.first` 严格前进、
+ `xs ⊆ allPivots` 且为合法边链、且 `2 * allPivots.length ^ 2 ≤ chainPotential tie allPivots xs + fuel`；
+@@ -396,3 +396,3 @@ theorem r5_saturatePivots_reaches_fixpoint (r : PenRule) (bars : List (MergedBar
+ 
+-/-! ## 第四部分：从 `penRepair = none` 推出 `penChoicesSaturated = true` -/
++/-! ## 第四部分：从 `penPivots.penRepair` 返回 `none` 推出 `penChoicesSaturated = true` -/
+ 
+diff --git a/formal_math/Chan/Proofs/PenInvariantsDual.lean b/formal_math/Chan/Proofs/PenInvariantsDual.lean
+index 075dd72..586d60d 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsDual.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsDual.lean
+@@ -12,3 +12,3 @@ public import Chan.Proofs.PenInvariantsOldDecomp
+ 价格类型替换为 `OrderDual P`、合并 K 线取 `dualMergedBar`（基于 `Chan.Defs.Path.dualBar` 并交换
+-`lowAt` 与 `highAt`）、时间序与破平策略 `tie` 保持不变时，`Chan.Defs.Base.penPivots`、
++`MergedBar.lowAt` 与 `MergedBar.highAt`）、时间序与破平策略 `tie` 保持不变时，`Chan.Defs.Base.penPivots`、
+ `Chan.Defs.Base.parsePens`、`Chan.Defs.Base.penOnlineState`、`Chan.Defs.Base.ValidPenDecomp`
+@@ -43,3 +43,3 @@ def flipKind : FractalKind → FractalKind
+ 
+-/-- `MergedBar` 在序对偶下的像：区间取 `dualBar`，并交换实现高、低极值的原始下标 `lowAt` 与 `highAt`。 -/
++/-- `MergedBar` 在序对偶下的像：区间取 `dualBar`，并交换实现高、低极值的原始下标 `MergedBar.lowAt` 与 `MergedBar.highAt`。 -/
+ def dualMergedBar (b : MergedBar P) : MergedBar (OrderDual P) :=
+diff --git a/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean b/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+index d3c2738..08ff984 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+@@ -9,3 +9,3 @@ public import Chan.Defs.Base.Pen
+ `ValidPenDecompOld`）与是否满足该谓词的证明解耦，仅依赖 `Chan.Defs.Base.Pen`，
+-以便对偶定理模块与唯一性定理模块独立引用，不引入对预算证明模块的编译依赖。
++以便其他模块单独引用；导入本模块本身不引入对预算证明模块的依赖（唯一性模块经 `Chan.Proofs.PenInvariantsDecomp` 仍传递导入预算模块）。
+ -/
+diff --git a/formal_math/Chan/Proofs/PenInvariantsPolarity.lean b/formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+index 1d34ad2..b69387e 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsPolarity.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+@@ -13,3 +13,3 @@ public import Chan.Proofs.PenInvariantsBase
+ - `inv_p3_penPivots_has_global_best` 与 `inv_p3_penPivots_has_global_extreme`（INV-P3）：
+-  最终输出链含首极性的全历史最优极值（允许等值）。
++  扫描非空时，最终输出链含首极性的全历史最优极值（允许等值）。
+ -/
+@@ -112,3 +112,3 @@ private theorem betterExtreme_of_not_better {x a b : LocalFractal P}
+ 
+-/-- `rewindPivots` 保持栈极性不变式，且栈底要么不变、要么被 `x`（同性且严格更优）替换。 -/
++/-- `penPivots.rewindPivots` 保持栈极性不变式，且栈底要么不变、要么被 `x`（同性且严格更优）替换。 -/
+ private theorem rewindPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
+@@ -214,3 +214,3 @@ termination_by st.length
+ 
+-/-- `stepPivots` 保持栈极性不变式（INV-P1），且栈底要么不变、要么被同性质严格更优者替换（INV-P2）。 -/
++/-- `penPivots.stepPivots` 保持栈极性不变式（INV-P1），且栈底要么不变、要么被同性质严格更优者替换（INV-P2）。 -/
+ private theorem stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
+@@ -323,3 +323,3 @@ private theorem stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P →
+ 
+-/-- `foldl stepPivots` 保持栈极性不变式（INV-P1）。 -/
++/-- `List.foldl (penPivots.stepPivots edge)` 保持栈极性不变式（INV-P1）。 -/
+ private theorem foldl_stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
+@@ -392,3 +392,3 @@ theorem inv_p2_stack_bottom_monotone_replace (edge : LocalFractal P → LocalFra
+ 
+-/-- 栈中每帧与链前缀的匹配关系：每帧成员的 `prefixRev` 由紧邻下方帧成员延展而来。 -/
++/-- 栈中每帧与链前缀的匹配关系：每帧成员 `m` 的反向前缀 `m.2` 由紧邻下方帧成员延展而来。 -/
+ private def ClusterMatchesTail : List (PenPivotCluster P) → Prop
+@@ -400,3 +400,3 @@ private def ClusterMatchesTail : List (PenPivotCluster P) → Prop
+ 
+-/-- 栈帧时间严格递减（栈顶较晚，栈底较早）：上方任意成员的 `first` 严格大于下方任意成员的 `first`。 -/
++/-- 栈帧时间严格递减（栈顶较晚，栈底较早）：上方任意成员的 `LocalFractal.first` 严格大于下方任意成员的 `LocalFractal.first`。 -/
+ private def StackTimeOrd : List (PenPivotCluster P) → Prop
+@@ -442,4 +442,4 @@ private structure StackBestInv (bars : List (MergedBar P)) (k0 : FractalKind)
+ 
+-/-- 若 `x` 严格优于栈中所有与 `x` 同性的帧，且栈非空、栈底同性、相邻帧异性，
+-则 `rewindPivots edge x st` 必返回 `some ys`，且 `ys` 的栈顶是单成员簇 `x`。 -/
++/-- 设栈满足 `StackPolInv x.kind st`，栈顶首代表与 `x` 同性，且 `x` 严格优于栈内每个同性帧的首代表。
++则 `penPivots.rewindPivots edge x st` 成功，结果栈顶是只含 `x` 的簇。 -/
+ private theorem rewindPivots_succeeds_of_beats_all
+@@ -501,4 +501,4 @@ termination_by st.length
+ 
+-/-- `ValidPenPair` 包络推论：若 `v, x` 成笔，`c` 落在 `v` 与 `x` 之间且与 `v` 同性质，
+-则 `c` 不能严格优于 `v`。 -/
++/-- `ValidPenPair` 包络推论：若 `v`、`x` 在 `bars` 上成笔，`v.first < c.first < x.first`，
++`c` 与 `v` 同性，且 `bars[c.center]? = some c.middle`，则 `c` 不严格优于 `v`。 -/
+ private theorem not_better_of_validPenPair_between (r : PenRule) (bars : List (MergedBar P))
+@@ -561,3 +561,3 @@ private theorem not_better_of_validPenPair_between (r : PenRule) (bars : List (M
+ 
+-/-- 若 `x.kind ≠ k0` 且 `rewindPivots` 在满足 `StackPolInv k0` 的栈上成功，
++/-- 若 `x.kind ≠ k0` 且 `penPivots.rewindPivots` 在满足 `StackPolInv k0` 的栈上成功，
+ 则必定链接到栈内某个性质为 `k0` 的帧 `b` 上，且 `b` 留在结果栈 `ys` 中。 -/
+@@ -623,3 +623,3 @@ termination_by st.length
+ 
+-/-- 若 `a` 不劣于 `b`（同性），且 `y` 不严格优于 `a`，则 `y` 也不严格优于 `b`。 -/
++/-- 若 `a` 与 `b` 同性、`a` 不严格优于 `b`，且 `y` 不严格优于 `a`，则 `y` 不严格优于 `b`。 -/
+ private theorem not_better_of_not_better_trans {y a b : LocalFractal P}
+@@ -648,3 +648,3 @@ private theorem not_better_of_not_better_trans {y a b : LocalFractal P}
+ 
+-/-- `rewindPivots` 保持结构性质（成员、链匹配、时间序），且当 `x` 不严格优于全历史最优 `k0` 时，
++/-- `penPivots.rewindPivots` 保持结构性质（成员、链匹配、时间序），且当 `x` 不严格优于全历史最优 `k0` 时，
+ 新栈仍含全历史最优 `k0` 帧。 -/
+@@ -819,3 +819,3 @@ termination_by st.length
+ 
+-/-- `stepPivots` 保持完整的 `StackBestInv`。 -/
++/-- `penPivots.stepPivots` 保持完整的 `StackBestInv`。 -/
+ private theorem stepPivots_best_inv (r : PenRule) (bars : List (MergedBar P))
+@@ -1180,5 +1180,5 @@ private theorem foldl_stepPivots_best_inv (r : PenRule) (bars : List (MergedBar
+ 
+-/-! ## 第三部分：`penRepair` 保持首极性最优极值，推出 INV-P3 -/
++/-! ## 第三部分：`penPivots.penRepair` 保持首极性最优极值，推出 INV-P3 -/
+ 
+-/-- 若链 `xs` 含 `k0` 性质的全局最优元素，则一步 `penRepair` 后仍含 `k0` 性质的全局最优元素。 -/
++/-- 若链 `xs` 含 `k0` 性质的全局最优元素，则一步 `penPivots.penRepair` 后仍含 `k0` 性质的全局最优元素。 -/
+ private theorem penRepair_preserves_best (tie : PenTiePolicy)
+diff --git a/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean b/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+index 6c2295c..b3177a6 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+@@ -118,3 +118,3 @@ termination_by bs.length
+ 
+-/-- 有限区间 `(L, L + d]` 上存在最大值下标 `m`。 -/
++/-- 当 `0 < d` 时，函数 `f` 在非空自然数区间 `(L, L + d]` 上至少有一个最大值下标 `m`。 -/
+ private theorem exists_argmax_range {α : Type _} [LinearOrder α] (f : Nat → α) :
+@@ -308,3 +308,3 @@ private theorem chain_trans_spacings {r : PenRule} {bars : List (MergedBar P)}
+ 
+-/-! ## 第三部分：核心细分引理（拆分三边，同时覆盖 `requireDisjointFractal = false` 与 `true`） -/
++/-! ## 第三部分：核心细分引理（拆分三边，同时覆盖 `PenRule.requireDisjointFractal` 取 `false` 与 `true`） -/
+ 

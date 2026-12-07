@@ -1,0 +1,9 @@
+formal_math/Chan/Proofs/PenInvariantsBase.lean
+formal_math/Chan/Proofs/PenInvariantsBudget.lean
+formal_math/Chan/Proofs/PenInvariantsDecomp.lean
+formal_math/Chan/Proofs/PenInvariantsDual.lean
+formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+formal_math/Chan/Proofs/PenInvariantsState.lean
+formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+formal_math/ChanTest/PenInvariantsWitnesses.lean

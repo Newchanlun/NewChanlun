@@ -1,0 +1,24 @@
+OK  Chan.Proofs.PenInvariantsBase  (1.05s)
+@LocalFractal.first : {P : Type u_1} → [inst : LinearOrder P] → LocalFractal P → ℕ
+@LocalFractal.first : {P : Type u_1} → [inst : LinearOrder P] → LocalFractal P → ℕ
+@penPivots.preferPivot : {P : Type u_1} → [inst : LinearOrder P] → PenTiePolicy → LocalFractal P → LocalFractal P → Bool
+@penPivots.penRepair : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenTiePolicy →
+      (LocalFractal P → LocalFractal P → Bool) →
+        List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Option (List (LocalFractal P))
+@MergedBar.lowAt : {P : Type u_1} → [inst : LinearOrder P] → MergedBar P → ℕ
+@MergedBar.highAt : {P : Type u_1} → [inst : LinearOrder P] → MergedBar P → ℕ
+@List.foldl : {α : Type u_1} → {β : Type u_2} → (α → β → α) → α → List β → α
+@penPivots.rewindPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (LocalFractal P → LocalFractal P → Bool) →
+      LocalFractal P → List (PenPivotCluster P) → Option (List (PenPivotCluster P))
+@penPivots.stepPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (LocalFractal P → LocalFractal P → Bool) → List (PenPivotCluster P) → LocalFractal P → List (PenPivotCluster P)
+PenRule.requireDisjointFractal : PenRule → Bool
+@Chan.Proofs.PenInvariantsBase.EdgeRel : {P : Type u_1} →
+  [inst : LinearOrder P] → (LocalFractal P → LocalFractal P → Bool) → LocalFractal P → LocalFractal P → Prop
+@Chan.Proofs.PenInvariantsBase.sublist_of_pairwise_lt_subset : ∀ {α : Type u_1} (f : α → ℕ) (xs ys : List α),
+  List.Pairwise (fun a b => f a < f b) xs → List.Pairwise (fun a b => f a < f b) ys → xs ⊆ ys → xs.Sublist ys

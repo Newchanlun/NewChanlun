@@ -1,0 +1,37 @@
+OK  Chan.Defs.Order.Bar  (0.66s)
+OK  Chan.Defs.Order.IntervalAlg  (0.67s)
+OK  Chan.Defs.Path.Symmetry  (0.78s)
+OK  Chan.Defs.Alt.Basic  (0.83s)
+OK  Chan.Defs.Base.Kline  (0.76s)
+OK  Chan.Defs.Base.Fractal  (0.80s)
+OK  Chan.Defs.Base.Pen  (0.98s)
+@LocalFractal.first : {P : Type u_1} → [inst : LinearOrder P] → LocalFractal P → ℕ
+@LocalFractal.first : {P : Type u_1} → [inst : LinearOrder P] → LocalFractal P → ℕ
+@penPivots.preferPivot : {P : Type u_1} → [inst : LinearOrder P] → PenTiePolicy → LocalFractal P → LocalFractal P → Bool
+@penPivots.penRepair : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenTiePolicy →
+      (LocalFractal P → LocalFractal P → Bool) →
+        List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Option (List (LocalFractal P))
+@MergedBar.lowAt : {P : Type u_1} → [inst : LinearOrder P] → MergedBar P → ℕ
+@MergedBar.highAt : {P : Type u_1} → [inst : LinearOrder P] → MergedBar P → ℕ
+@List.foldl : {α : Type u_1} → {β : Type u_2} → (α → β → α) → α → List β → α
+@penPivots.rewindPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (LocalFractal P → LocalFractal P → Bool) →
+      LocalFractal P → List (PenPivotCluster P) → Option (List (PenPivotCluster P))
+@penPivots.stepPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (LocalFractal P → LocalFractal P → Bool) → List (PenPivotCluster P) → LocalFractal P → List (PenPivotCluster P)
+PenRule.requireDisjointFractal : PenRule → Bool
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r2/名称.lean:13:24: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  LinearOrder P
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r2/名称.lean:13:51: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  LinearOrder P
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r2/名称.lean:13:80: error: Invalid projection: Projection operates on types of the form `C ...` where C is a constant. The expression
+  m
+has type `Type` which does not have the necessary form.
