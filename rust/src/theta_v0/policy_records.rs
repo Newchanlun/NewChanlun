@@ -740,6 +740,7 @@ pub fn level_config_from(budget: TowerLevelBudget, min_parts_per_level: u32) -> 
     try_level_config_from(budget, tower_base, min_parts_per_level).unwrap_or_else(|e| panic!("{e}"))
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

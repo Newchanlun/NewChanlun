@@ -52,6 +52,41 @@ class FeatureClosureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "features 不符"):
             MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=False)
 
+    def test_slim_lib_closure_enforces_exact_1488_slim_features(self):
+        slim_extra = ["s_1488_slim_lib_testonly", "s_bin_slim_lib_testonly"]
+        MODULE.check_feature_closure("Native", sorted(NATIVE + slim_extra), slim_lib=True)
+        MODULE.check_feature_closure("Plain", sorted(["default", "s_session"] + slim_extra), slim_lib=True)
+        MODULE.check_feature_closure(
+            "Owned", sorted(["default", "s_allocation_json_testonly", "s_session"] + slim_extra), slim_lib=True
+        )
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", NATIVE, slim_lib=True)
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", sorted(NATIVE + slim_extra), slim_lib=False)
+        with self.assertRaisesRegex(ValueError, "不得同时启用"):
+            MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True, slim_lib=True)
+
+    def test_print_plan_rejects_prebuilt_with_slim_lib_and_reflects_slim_features(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                MODULE.main([
+                    "--mode", "Native", "--target", "lib", "--print-plan",
+                    "--slim-lib", "--prebuilt-bin", "/tmp/does-not-exist",
+                ])
+            self.assertEqual(cm.exception.code, 2)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = MODULE.main(["--mode", "Native", "--target", "lib", "--print-plan", "--slim-lib"])
+        self.assertEqual(rc, 0)
+        plan = json.loads(buf.getvalue())
+        self.assertEqual(plan["features"], "s_session,s_capture_native_testonly,s_1488_slim_lib_testonly")
+        self.assertEqual(len(plan["locks"]), 23)
+
     def test_closures_cover_requested_features(self):
         self.assertEqual(set(MODULE.FEATURE_CLOSURES), set(MODULE.FEATURES))
         for mode, requested in MODULE.FEATURES.items():

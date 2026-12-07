@@ -70,7 +70,14 @@ compile_error!("s_economic_slim_lib_testonly requires feature s_session");
 #[cfg(all(feature = "s_content_slim_lib_testonly", not(feature = "s_session")))]
 compile_error!("s_content_slim_lib_testonly requires feature s_session");
 
-#[cfg(all(test, feature = "s_bin_slim_lib_testonly"))]
+#[cfg(all(feature = "s_1488_slim_lib_testonly", not(feature = "s_session")))]
+compile_error!("s_1488_slim_lib_testonly requires feature s_session");
+
+#[cfg(all(
+    test,
+    feature = "s_bin_slim_lib_testonly",
+    not(feature = "s_1488_slim_lib_testonly")
+))]
 compile_error!(
     "s_bin_slim_lib_testonly is only supported for --bin s_structure_session builds, not --lib tests"
 );
@@ -94,6 +101,7 @@ mod bi_zhongshu_bsp;
 )))]
 mod buysellpoint;
 #[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly"
 )))]
