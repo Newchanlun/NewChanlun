@@ -809,6 +809,7 @@ pub(crate) fn build_tree_id_index(
     idx
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "element_tests.rs"]
 mod tests;

@@ -526,10 +526,12 @@ pub(super) fn resolve_pending_parent_fixups(
     unresolved
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "held_tests_1.rs"]
 mod tests_1;
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "held_tests_2.rs"]
 mod tests_2;

@@ -58,7 +58,10 @@
 //! 趋势/盘整门控判据（中枢同向关系）是 **L0**（纯整数几何，不依赖经验数据）。
 
 use super::super::config::MacdConfig;
-#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 use super::super::types::Stroke;
 use super::super::types::{Center, Direction, Segment, Side, Tick};
@@ -76,7 +79,10 @@ pub struct MacdSeries {
 /// `out[0]=src[0]`；`out[i]=α*src[i]+(1-α)*out[i-1]`，`α=2/(period+1)`。
 /// bit-exact：α 与递推按固定顺序计算（先 `α*src[i]`，再 `(1-α)*prev`，最后相加）。
 /// 边界条件：`src` 为空 ⟹ 空序列；`period=0` 在 config 校验层拒绝（此处假设 >=1）。
-#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 fn ema(src: &[f64], period: u32) -> Vec<f64> {
     let mut out = Vec::with_capacity(src.len());
@@ -1074,7 +1080,10 @@ pub(crate) fn move_range_envelope(
     acc
 }
 
-#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 mod tests {
     use super::*;

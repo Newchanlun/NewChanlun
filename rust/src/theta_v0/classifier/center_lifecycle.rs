@@ -928,6 +928,7 @@ impl CenterEventMachine {
     }
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     //! ★#336 R3 测试口径重写（谱系注记）：本模块原有 14 条单测**全部**写在已删除的独立复算

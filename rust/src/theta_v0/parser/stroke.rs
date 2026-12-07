@@ -7,6 +7,7 @@
 use super::super::config::ParseConfig;
 use super::super::types::{Bar, Direction, FractalKind, Stroke};
 use super::evidence::{union_into, SourceCoords};
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use super::inclusion::process_inclusion_with_facts;
 use super::inclusion::InclusionFacts;
@@ -733,7 +734,10 @@ impl IncrStrokes {
     }
 }
 
-#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1756,7 +1760,10 @@ mod tests {
     }
 }
 
-#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_1488_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 #[path = "stroke_tb02v_tests.rs"]
 mod tb02v_tests;

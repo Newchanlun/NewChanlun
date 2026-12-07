@@ -1078,6 +1078,7 @@ pub fn coverage_elements_and_gamma_with_tower_cached_gen(
 //  谱系：639（σ_p 来源修正）；638（hostOf 附着，σ_p 来源）；547（主力锚删除确认）。
 // ════════════════════════════════════════════════════════════════════════════
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::super::classifier::bsp::BspPoint;
@@ -2044,6 +2045,7 @@ mod tests {
     }
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod candidate_profile {
     //! 工位 #4h profile（L2）：candidate(gamma)段成本分布 + 标度 exp。

@@ -103,6 +103,12 @@ s_content_slim_lib_testonly = []
 #   theta_v0::classifier::{bsp, divergence} 与 --lib 测试入口，供 s-fields-native-1488-lib 与
 #   s-sequence-1488 跳过 PyO3/trading/backtest/strategy/economic_session 等未引用子树。
 s_1488_slim_lib_testonly = ["s_bin_slim_lib_testonly"]
+# CI rust-check backtest_bin nautilus 窄库开关（无依赖、生产构型不启用）：仅保留
+#   funding_record、trading::types（及其 7 个基础类型模块）、theta_v0::{config,policy_records,
+#   run_records,types,env_registry,venue_fee,classifier,parser,strategy,stream,lineage_book,ledger,
+#   closed_loop,backtest::data,nautilus}，跳过 PyO3、trading 其余实现、spiral/fugue_v3、lav_seal、
+#   backtest 非 data 模块及无关测试模块。
+backtest_nautilus_slim_lib_testonly = ["backtest_bin"]
 # CI rust-build-s-native-bin 增量测试窄集开关（无依赖、生产构型不启用）：只跳过不含任何
 #   s_capture_native_testonly/s_incremental 新增测试的纯基线测试模块，由 rust-build-s-native-list（-O0 全集）
 #   + rust-test-s-native-coverage 机械断言「基线无删除且增量集合逐条等于全集增量」。

@@ -740,10 +740,12 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
     )
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "compose_tests_1.rs"]
 mod tests_1;
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "compose_tests_2.rs"]
 mod tests_2;

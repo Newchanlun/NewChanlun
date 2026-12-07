@@ -46,6 +46,7 @@
 //! immutable 风格：所有构造新对象，不原地修改（活动集递归返回新集合，不 mutate 旧集合）。
 
 use super::super::classifier::descend::RMove;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use super::super::classifier::recursive_tower::{compose_level, compose_level_resume};
 use super::super::classifier::recursive_tower::{ElementId, LeveledMove};
@@ -85,6 +86,7 @@ mod leg;
 mod role;
 mod sizing;
 mod step;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod test_support;
 
@@ -110,6 +112,7 @@ pub use role::{
 };
 use role::{dir_sign, operation_role_two_segment};
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use leg::element_depth;
 use leg::{apply_gross_cap, strategy_target_legs};
@@ -124,14 +127,18 @@ use held::{
 };
 
 pub use step::coverage_step_classification;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use step::coverage_step_from_buckets;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use step::coverage_step_from_buckets_sep;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use step::coverage_step_prebuilt;
 
 use sizing::feasible_lex_candidates;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 use sizing::pi_theta_step_prebuilt;
 pub use sizing::{
@@ -145,12 +152,15 @@ pub(crate) use sizing::clamp_levels_to_weighted_cap;
 #[cfg(test)]
 pub(crate) use compose::pi_theta_step_traced;
 pub(crate) use compose::pi_theta_step_traced_with_risk_seeds;
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(any(test, feature = "backtest_bin"))]
 pub(crate) use compose::StepTrace;
 // #913 清理时误加 test 门——fill.rs 生产区（backtest_bin 门内）也消费 TwStepCtx，订正见 #1022。
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(any(test, feature = "backtest_bin"))]
 pub(crate) use compose::TwStepCtx;
 // #1608：VoiceVerdict 现只剩测试消费（shadow.rs 已是 cfg(test)）。
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use compose::VoiceVerdict;
 pub use compose::{
