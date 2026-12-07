@@ -47,6 +47,8 @@ READER_HEAD = re.compile(
 )
 MERGED_BOUNDARY = re.compile(rf"{PAREN_STAMP}\s*[-－*＊=＝+＋]{{4,}}")
 RULE_PREFIX = re.compile(r"^[-－=＝+＋*＊]{3,}")
+PURE_RULE = re.compile(r"^[-－+＋*＊]{3,}$")
+EDITOR_NOTE_HEAD = re.compile(r"^(?:[（(]\s*)?(?:娇|编者|整理者|旁观者)?\s*注\s*[:：]")
 DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
 SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:]?\s*-*)$")
 MARKERS = {
@@ -323,6 +325,17 @@ def explicit_boundary(source, line):
     return bool(answer_marks(text) or MERGED_BOUNDARY.search(text))
 
 
+def is_post_meta_line(text):
+    stripped = text.strip()
+    if not stripped or len(stripped) > 80 or "。" in stripped:
+        return False
+    return bool(
+        re.search(r"(?:标签|分类)\s*[:：]", stripped)
+        or stripped == "解盘及回帖"
+        or re.fullmatch(r"\d+课缠师的(?:解盘及)?回帖整理\d*", stripped)
+    )
+
+
 def unheaded_rule_boundary(source, line):
     text = source[line - 1].strip()
     if not text or not RULE_PREFIX.match(text) or answer_marks(text):
@@ -332,6 +345,25 @@ def unheaded_rule_boundary(source, line):
         return False
     nxt = next((j for j in range(line + 1, len(source) + 1) if source[j - 1].strip()), None)
     return nxt is not None and not explicit_boundary(source, nxt)
+
+
+def post_answer_rule(source, line):
+    text = source[line - 1].strip()
+    if not text or not PURE_RULE.match(text):
+        return False
+    nxt = next((j for j in range(line + 1, len(source) + 1) if source[j - 1].strip()), None)
+    if nxt is None or explicit_boundary(source, nxt):
+        return False
+    for j in range(line - 1, 0, -1):
+        s = source[j - 1].strip()
+        if not s:
+            continue
+        if (post_head(source, j) or reader_head(source, j) or inline_reader(s)
+                or MERGED_BOUNDARY.search(s) or bare_stamp_boundary(source, j)):
+            return False
+        if turn_answer_start(source[j - 1]):
+            return True
+    return False
 
 
 def unit_boundary(source, line):
@@ -349,7 +381,7 @@ def next_boundary(source, target):
         switches = answer_marks(text)
         if switches:
             return line, switches[0].group()
-        if MERGED_BOUNDARY.search(text) or unheaded_rule_boundary(source, line):
+        if MERGED_BOUNDARY.search(text) or unheaded_rule_boundary(source, line) or post_answer_rule(source, line):
             return line, text
     return len(source) + 1, "EOF"
 
@@ -419,6 +451,12 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             "独立日期或元数据行不得作为作者原话")
     require(not re.match(r"本帖最后由\s+\S", target_text.strip()),
             "编者编辑回执行不得作为作者原话")
+    require(not EDITOR_NOTE_HEAD.match(target_text.strip()),
+            "编者注或旁观者注行不得作为作者原话")
+    require(not is_post_meta_line(target_text),
+            "独立标签或分类元数据行不得作为作者原话")
+    require(not target_text.strip().startswith("![") and not re.fullmatch(r"[-－=＝+＋*＊]+", target_text.strip()),
+            "图片标记或纯横隔行不得作为作者原话")
     if zone == "qa":
         questions, separators = roles.get("questioner", []), roles.get("answer_separator", [])
         require(len(questions) == len(separators) == 1, "答疑须锚定一个问者和一个问答分隔符")
@@ -459,9 +497,12 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 in_answer = True
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start or (
-                    not post_head(source, enclosing_start) and first == question
+                    (MERGED_BOUNDARY.search(source[enclosing_start - 1])
+                     or unheaded_rule_boundary(source, enclosing_start))
+                    and first == question
                 ))
-                and not any(answer_marks(line) or dash_turn_text(line) for line in source[separator:target]),
+                and not any(answer_marks(line) or dash_turn_text(line) or PURE_RULE.match(line.strip())
+                            for line in source[separator:target]),
                 "section_anchor 须绑定当前问答轮，不能沿用较早的问者或分隔符")
         if not readers:
             prev_sep = next((i for i in range(question - 1, enclosing_start, -1) if answer_marks(source[i - 1])), None)

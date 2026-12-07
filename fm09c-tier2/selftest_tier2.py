@@ -527,6 +527,87 @@ def run_suite(root):
                          dict(qa["demands"][0], quote="本帖最后由 旁观者"))
     run("R9：023:28 独立旁观者编辑回执行不得收入作者原话", [r23_28_bad], 1, "编者编辑回执行")
 
+    # R9/R10：回溯未命中边界不得误放无问者图解（067:100）、答后独立横线后的读者追问（026:525/527、031:732）、独立分类/标签元数据行（081:102、086:90 等）。
+    r67_100_bad = excerpt(qa, "067", 100, "qa", 96, 100,
+                          [marker("questioner", 96, blog_line("067", 96)),
+                           marker("answer_separator", 98, blog_line("067", 98)),
+                           marker("corroboration", 92, "仅把缠师在8月13日在博后的答复附上"),
+                           marker("next_boundary", 102, blog_line("067", 102))],
+                          dict(qa["demands"][0], quote="第一种情况（标准的第１种情况）"))
+    run("R9：067:100 回溯未命中真实横隔时不得把图解标题 96 当问者", [r67_100_bad], 1, "当前问答轮")
+
+    for target, q in [(525, "2）您说没有趋势没有背离"), (527, "今日在低位买了点格力电器")]:
+        r26_bad = excerpt(qa, "026", target, "qa", 511, 527,
+                          [marker("author_byline", 511, "缠中说禅"),
+                           marker("questioner", 513, "[匿名]\xa0小丸子"),
+                           marker("answer_separator", 519, "========"),
+                           marker("next_boundary", 529, "========")],
+                          dict(qa["demands"][0], quote=q))
+        run(f"R9：026:{target} 答后独立横线 523 后的读者追问不得归入 519 旧答语", [r26_bad], 1, "当前问答轮")
+    r26_521_ok = excerpt(qa, "026", 521, "qa", 511, 521,
+                         [marker("author_byline", 511, "缠中说禅"),
+                          marker("questioner", 513, "[匿名]\xa0小丸子"),
+                          marker("answer_separator", 519, "========"),
+                          marker("next_boundary", 523, blog_line("026", 523))],
+                         dict(qa["demands"][0], quote="回抽0轴说的当然是黄白线"))
+    run("R10：026:521 首答应在答后独立横线 523 前闭合", [r26_521_ok])
+
+    r31_732_bad = excerpt(qa, "031", 732, "qa", 720, 732,
+                          [marker("author_byline", 720, "缠中说禅"),
+                           marker("questioner", 722, "[匿名]\xa0缠文观止"),
+                           marker("answer_separator", 724, "========"),
+                           marker("next_boundary", 734, "========")],
+                          dict(qa["demands"][0], quote="124－206第一段，不是5分钟下跌趋势吗"))
+    run("R9：031:732 答后独立横线 728 后的读者追问不得归入 724 旧答语", [r31_732_bad], 1, "当前问答轮")
+    r31_736_ok = excerpt(qa, "031", 736, "qa", 720, 736,
+                         [marker("author_byline", 720, "缠中说禅"),
+                          marker("questioner", 722, "[匿名]\xa0缠文观止"),
+                          marker("answer_separator", 734, "========"),
+                          marker("next_boundary", 738, blog_line("031", 738).split("[匿名]")[0].rstrip())],
+                         dict(qa["demands"][0], quote="你说的对，上面说的不太严谨"))
+    run("R9：031:736 换用当轮分隔 734 合法通过", [r31_736_ok])
+
+    r81_102_bad = excerpt(qa, "081", 102, "interlude", 100, 116,
+                          [marker("post_header", 100, "忽闻台风可休市，聊赋七律说《风灾》"),
+                           marker("date", 100, "(2007-09-18 22:53:57)"),
+                           marker("author_byline", 102, "缠中说禅"),
+                           marker("next_boundary", 118, blog_line("081", 118))],
+                          dict(qa["demands"][0], quote="分类：诗词曲赋"))
+    run("R9：081:102 独立分类元数据行不得收入作者原话", [r81_102_bad], 1, "独立标签或分类元数据行")
+    r86_90_bad = excerpt(qa, "086", 90, "commentary", 86, 118,
+                         [marker("post_header", 86, blog_line("086", 86)),
+                          marker("date", 88, blog_line("086", 88)),
+                          marker("author_byline", 90, "缠中说禅"),
+                          marker("next_boundary", 120, blog_line("086", 120))],
+                         dict(qa["demands"][0], quote="标签：证券/理财"))
+    run("R9：086:90 独立标签元数据行不得收入作者原话", [r86_90_bad], 1, "独立标签或分类元数据行")
+    r86_94_ok = excerpt(qa, "086", 94, "commentary", 86, 118,
+                        [marker("post_header", 86, blog_line("086", 86)),
+                         marker("date", 88, blog_line("086", 88)),
+                         marker("author_byline", 90, "缠中说禅"),
+                         marker("next_boundary", 120, blog_line("086", 120))],
+                        dict(qa["demands"][0], quote="宏观调控"))
+    run("R9：086:94 同帖正文合法通过", [r86_94_ok])
+
+    # R10：独立编者注/娇注行、图片标记行与纯编者分区标题不得收入作者原话；同帖真正文对照通过。
+    r72_corr = next(j for j in range(1, 80) if "缠中说禅" in blog_line("072", j))
+    r72_marks = [marker("post_header", 82, blog_line("072", 82)),
+                 marker("date", 84, blog_line("072", 84)),
+                 marker("corroboration", r72_corr, "缠中说禅"),
+                 marker("next_boundary", 112, blog_line("072", 112))]
+    r72_102_bad = excerpt(qa, "072", 102, "commentary", 82, 110, r72_marks,
+                          dict(qa["demands"][0], quote="非禅师解盘内容"))
+    run("R10：072:102 独立编者注行不得收入作者原话", [r72_102_bad], 1, "编者注或旁观者注行")
+    r72_104_bad = excerpt(qa, "072", 104, "commentary", 82, 110, r72_marks,
+                          dict(qa["demands"][0], quote="![缠论第72课"))
+    run("R10：072:104 图片标记行不得收入作者原话", [r72_104_bad], 1, "图片标记或纯横隔行")
+    r72_110_bad = excerpt(qa, "072", 110, "commentary", 82, 110, r72_marks,
+                          dict(qa["demands"][0], quote="72课缠师的解盘及回帖整理"))
+    run("R10：072:110 编者回帖整理分区标题不得收入作者原话", [r72_110_bad], 1, "独立标签或分类元数据行")
+    r72_106_ok = excerpt(qa, "072", 106, "commentary", 82, 110, r72_marks,
+                         dict(qa["demands"][0], quote="预测这种东西，不过是按一个模子照套"))
+    run("R10：072:106 同帖真正文对照通过", [r72_106_ok])
+
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
                           [marker("corroboration", r22_corr, "缠中说禅"),
