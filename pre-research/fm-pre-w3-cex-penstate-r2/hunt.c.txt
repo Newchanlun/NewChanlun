@@ -1,0 +1,118 @@
+#include <stdint.h>
+extern int printf(const char*,...);
+extern int atoi(const char*);
+extern void abort(void);
+#define M 84
+#define min(x,y) ((x)<(y)?(x):(y))
+#define max(x,y) ((x)>(y)?(x):(y))
+typedef struct{int l,h,la,ha;} B;
+typedef struct{int m,r,d;} Rule;
+static uint32_t seed=73;
+static int rnd(int n){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed%(unsigned)n;}
+static int norm(B*a,int n,int dir,B*b){
+ int k=0;
+ for(int j=0;j<n;j++){B v={a[j].l,a[j].h,j,j};
+  if(k){B*s=b+k-1;int l=v.l-s->l,h=v.h-s->h;
+   if(l*h<=0){if(dir?l>0:l<0){s->l=v.l;s->la=j;}if(dir?h>0:h<0){s->h=v.h;s->ha=j;}continue;}
+   dir=h>0;}b[k++]=v;
+ }return k;
+}
+static int tops[M],ex[M],cent[M],edge[M][M],par[M],st[M],siblings[M],recent[M],xs[M],all;
+static int eq(int i,int j){return tops[i]==tops[j]&&ex[i]==ex[j];}
+static int better(int i,int j){return tops[i]==tops[j]&&(tops[i]?ex[i]>ex[j]:ex[i]<ex[j]);}
+static int link(int head,int i){
+ if(head<0){par[i]=-1;return 1;}if(edge[head][i]){par[i]=head;return 1;}
+ for(int j=recent[head];j>=0;j=siblings[j])if(edge[j][i]){par[i]=j;return 1;}return 0;
+}
+static int rewound;
+static int pivot(B*b,int n,Rule r,int tie){
+ all=0;rewound=0;
+ for(int i=1;i<n-1;i++){
+ int up=b[i-1].h<b[i].h;if(up==(b[i].h<b[i+1].h))continue;
+ int j=all++;cent[j]=i;tops[j]=up;ex[j]=up?b[i].h:b[i].l;
+ for(int k=0;k<=j;k++)edge[j][k]=edge[k][j]=0;
+ for(int k=0;k<j;k++){int c=cent[k];if(tops[k]==up||i-c<3||i-c<r.m)continue;
+ int a=up?c:i,z=up?i:c;
+ if(b[c].la<0)abort();
+ if((up?b[i].ha:b[i].la)-(up?b[c].la:b[c].ha)<1+r.r)continue;
+ if(b[a].l>=b[z].l||b[a].h>=b[z].h)continue;
+ if(r.d && !(min(b[z-1].l,b[z+1].l)>b[a].l && max(b[a-1].h,b[a+1].h)<b[z].h))continue;
+ int yes=1;for(int q=c;q<=i;q++)if(b[q].l<b[a].l||b[q].h>b[z].h){yes=0;break;}edge[k][j]=yes;
+ }}
+ int nst=0;
+ for(int i=0;i<all;i++){recent[i]=-1;
+ if(!nst){par[i]=-1;st[nst++]=i;continue;}
+ int j=nst-1,h=st[j];
+ if(eq(i,h)){if(link(j?st[j-1]:-1,i)){siblings[i]=recent[h];recent[h]=i;}continue;}
+ if(tops[i]!=tops[h]){if(link(h,i)){st[nst++]=i;continue;}j--;}
+ for(;j>=0;j-=2){if(!better(i,st[j]))break;if(link(j?st[j-1]:-1,i)){
+ if(i==all-1)rewound=1;nst=j+1;st[j]=i;break;}}
+ }
+ if(!nst)return -1;
+ int len=0;for(int i=st[nst-1];i>=0;i=par[i])xs[len++]=i;
+ for(int i=0;i<len/2;i++){int t=xs[i];xs[i]=xs[len-1-i];xs[len-1-i]=t;}
+ for(int fuel=2*all*all+1;fuel>0;fuel--){
+ int change=0;
+ for(int z=0;z<len;z++){
+ int a=xs[z],p=z?xs[z-1]:-1,q=z+1<len?xs[z+1]:-1;
+ if(p<0){for(int v=-1;v<all&&!change;v++){int x=v<0?a:v;if(!eq(x,a)||(q>=0&&!edge[x][q]))continue;
+ for(int y=0;y<x;y++)if(edge[y][x]){for(int k=len;k>1;k--)xs[k]=xs[k-1];xs[0]=y;xs[1]=x;len++;change=1;break;}}}
+ if(change)break;
+ if(q<0){for(int v=-1;v<all&&!change;v++){int x=v<0?a:v;if(!eq(x,a)||(p>=0&&!edge[p][x]))continue;
+ for(int y=x+1;y<all;y++)if(edge[x][y]){xs[z]=x;xs[len++]=y;change=1;break;}}}
+ if(change)break;
+ for(int x=0;x<all;x++)if((better(x,a)||(eq(x,a)&&(tie?x>a:x<a)))&&(p<0||edge[p][x])&&(q<0||edge[x][q])){xs[z]=x;change=1;break;}
+ if(change)break;
+ if(q>=0)for(int x=a+1;x<q&&!change;x++)if(edge[a][x])for(int y=x+1;y<q;y++)if(edge[x][y]&&edge[y][q]){
+ for(int k=len-1;k>z;k--)xs[k+2]=xs[k];xs[z+1]=x;xs[z+2]=y;len+=2;change=1;break;}
+ if(change)break;
+ }
+ if(!change)break;
+ }
+ return cent[xs[len-1]];
+}
+static int state(B*b,int n,int c){
+ if(c<0)return 4;
+ int top=b[c].h>b[c-1].h,down=top;
+ for(int i=c+1;i<n;i++)if(top?b[i].h>b[c].h:b[i].l<b[c].l){down=!top;break;}
+ int extend=1;for(int i=c+1;i<n-1;i++)if(down?b[i].l<=b[n-1].l:b[i].h>=b[n-1].h){extend=0;break;}
+ return down+2*extend;
+}
+static Rule rules[]={{4,0,0},{3,3,0},{3,4,0},{3,3,1},{3,4,1},{4,0,1},{3,8,0},{3,7,1}};
+static int best[8][4],maxm;
+static long cnt[8][4],ret,mer,offset,norms,roll;
+static void show(B*a,int n,int pol,int r,int tie,int s,int f,int g,int k){
+ printf("见证 %d %d %d %d %d %d %d %d :",n,k,pol,r,tie,s,f,g);
+ for(int i=0;i<n;i++)printf(" %d,%d",a[i].l,a[i].h);printf("\n");
+}
+static void check(B*a,int n){
+ B b[M];for(int pol=0;pol<2;pol++){
+ int k=norm(a,n,pol,b);maxm=max(k,maxm);if(k<2)continue;
+ norms++;mer+=(n!=k);
+ for(int j=0;j<k;j++)if(b[j].la!=b[j].ha){offset++;break;}
+ for(int r=0;r<8;r++)for(int tie=0;tie<2;tie++){
+ int f=pivot(b,k-1,rules[r],tie);int g=pivot(b,k,rules[r],tie);
+ roll+=rewound;ret+=g>=0&&g!=f&&g<k-2;
+ int s=state(b,k-1,f),t=state(b,k,g);
+ if(s<4&&t==1-(s%2)){cnt[r][s]++;if(!best[r][s]||n<best[r][s]){
+ best[r][s]=n;show(a,n,pol,r,tie,s,f,g,k);}}
+ }}
+}
+static int forming[]={20,10,20,15,20,15,10,15,25,30,15,30,20};
+static int ext[]={15,10,20,15,20,15,10,20,25,30,25,30,25,20,10,15,10,20,25,30,25,20,15,18,15,10,15,20,25,20,15,12,20,30,20};
+int main(int argc,char**argv){
+ int total=atoi(argv[1]);seed=atoi(argv[2]);B a[M];int maxraw=0,minraw=M;
+ for(int j=0;j<total;j++){
+ int n=0,mode=j%4,h=mode==0?13:mode==1?35:12+rnd(24);
+ for(int i=0;i<h;i++){
+ int v=mode==0?forming[i]:mode==1?ext[i]:5*rnd(7);
+ if(mode<2&&rnd(4)==0)v=5*rnd(7);
+ int l=v,hp=v;
+ if(rnd(3)==0)l=max(0,v-5*(1+(int)(seed%3)));
+ if(rnd(3)==0)hp=v+5*(1+(int)(seed%3));
+ a[n++]=(B){l,hp};if(rnd(8)==0)a[n++]=(B){l,l+(hp-l)/2};
+ }
+ maxraw=max(n,maxraw);minraw=min(n,minraw);check(a,n);
+ }printf("统计 %d %d %d %d %ld %ld %ld %ld %ld\n",total,minraw,maxraw,maxm,norms,mer,offset,roll,ret);
+ for(int r=0;r<8;r++)printf("规则 %d %ld %ld %ld %ld\n",r,cnt[r][0],cnt[r][1],cnt[r][2],cnt[r][3]);
+}

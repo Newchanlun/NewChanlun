@@ -3,7 +3,7 @@ import re
 base=Path("formal_math")
 stmts=Path("Fm2596RhythmStmts.lean").read_text()
 aux=stmts.split("/-! ## 构造的结局")[0]
-(base/"Aux.lean").write_text(aux+"end Chan.Proofs.RhythmBasics\n")
+(base/"StmtHelpers.lean").write_text(aux+"end Chan.Proofs.RhythmBasics\n")
 names=re.findall(r"^theorem (\S+)",stmts,re.M)
 assert len(names)==17
 for tactic in ("rfl","decide","simp","omega","grind","aesop"):

@@ -1,0 +1,12 @@
+static void check(B*a,int n){
+ B b[M],before[M];for(int pol=0;pol<2;pol++){
+ int k=norm(a,n,pol,b),kk=norm(a,n-1,pol,before);maxm=max(k,maxm);if(k<2)continue;
+ norms++;mer+=(k==kk);
+ for(int j=0;j<k;j++)if(b[j].la!=b[j].ha){offset++;break;}
+ for(int r=0;r<8;r++)for(int tie=0;tie<2;tie++){
+ int f=pivot(before,kk,rules[r],tie);int g=pivot(b,k,rules[r],tie);roll+=rewound;ret+=g>=0&&g!=f&&g<k-2;
+ int s=state(before,kk,f),t=state(b,k,g);
+ if(s<4&&t==1-(s%2)){cnt[r][s]++;if(!best[r][s]||n<best[r][s]){
+ best[r][s]=n;show(a,n,pol,r,tie,s,f,g,k);}}
+ }}
+}

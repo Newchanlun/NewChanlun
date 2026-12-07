@@ -1,0 +1,17 @@
+#define main hunt_main
+#include "hunt.c"
+#undef main
+int main(int argc,char**argv){
+ int tot=atoi(argv[1]);seed=atoi(argv[2]);int maxraw=0,minraw=M;
+ for(int j=0;j<tot;j++){B a[M];int n=0,v=6,kind=rnd(2);a[n++]=(B){v,v};
+ for(int z=0,legs=5+rnd(11);z<legs&&n<62;z++){
+ int t=kind?12+2*rnd(3):2*rnd(3);kind=!kind;int span=1+rnd(5);
+ for(int q=1;q<=span;q++){
+ int x=v+(t-v)*q/span,w=rnd(4)?0:1;
+ a[n++]=(B){x,x+w}; if(rnd(12)==0)a[n++]=(B){x,x+2};} v=t;}
+/* 每一段必须接在上一段端点上。 */
+ int x=a[n-1].l; a[n++]=(B){x+1,x+1};maxraw=max(n,maxraw);minraw=min(n,minraw);
+ check(a,n);}
+ printf("统计 %d %d %d %d %ld %ld %ld %ld %ld\n",tot,minraw,maxraw,maxm,norms,mer,offset,roll,ret);
+ for(int r=0;r<8;r++)printf("规则 %d %ld %ld %ld %ld\n",r,cnt[r][0],cnt[r][1],cnt[r][2],cnt[r][3]);return 0;
+}

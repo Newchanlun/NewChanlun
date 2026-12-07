@@ -1,0 +1,35 @@
+#define main hunt_main
+#include "hunt.c"
+#undef main
+static B exs[2][M];static int lens[2],brev[2];
+static int artificial(B*a,int n,int mode,int tie){
+ for(int i=1;i<n;i++)if((a[i].l-a[i-1].l)*(a[i].h-a[i-1].h)<=0)return 0;
+ int f=pivot(a,n-1,rules[1],tie),g=pivot(a,n,rules[1],tie);
+ return state(a,n-1,f)==mode*2&&state(a,n,g)==1;
+}
+static void save(B*a,int n,int mode,int tie){
+ if(lens[mode]&&n>=lens[mode])return;
+ for(int i=0;i<n;i++)exs[mode][i]=a[i];lens[mode]=n;brev[mode]=tie;
+ printf("短证 %d %d %d :",mode,tie,n);for(int i=0;i<n;i++)printf(" %d,%d,%d",a[i].l,a[i].la,a[i].ha);printf("\n");
+}
+static void attempt(B*x,int n,int mode,int tie){
+ if(!artificial(x,n,mode,tie))return;save(x,n,mode,tie);
+ int z=0;
+ while(z++<45){int i=rnd(n-1);B b[M];for(int j=0;j<n-1;j++)b[j]=x[j+(j>=i)];
+ if(artificial(b,n-1,mode,tie)){n--;for(int j=0;j<n;j++)x[j]=b[j];save(x,n,mode,tie);z=0;}}
+}
+int main(int argc,char**argv){
+ int F[][2]={{0,0},{10,0},{0,0},{100,0},{0,20},{0,0},{4,0},{0,0},{0,0},{0,10},{100,0},{0,20},{0,0}};
+ int E[][2]={{100,0},{10,0},{100,0},{100,0},{100,15},{100,0},{4,0},{100,0},{100,0},{100,15},{100,0},{100,8},{100,0},{100,0},{21,0},{100,0},{12,0},{100,0},{100,0},{100,24},{100,0},{100,0},{100,0},{100,0},{100,0},{26,0},{100,0},{100,0},{100,30},{100,0},{100,0},{35,0},{100,0},{100,25},{100,0}};
+ for(int m=0;m<2;m++){int n=m?35:13;B a[M];for(int i=0;i<n;i++){int v=m?ext[i]:forming[i];a[i]=(B){v,v,m?E[i][0]:F[i][0],m?E[i][1]:F[i][1]};}attempt(a,n,m,m);}
+ for(int j=0;j<atoi(argv[1]);j++){int m=rnd(2),src=rnd(3)?m:1-m,n=lens[src],tie=rnd(2);B x[M];
+ for(int i=0;i<n;i++)x[i]=exs[src][i];
+ int edit=1+rnd(8);
+ for(int z=0;z<edit;z++){int i=rnd(n);switch(rnd(6)){
+ case 0:if(n>6){for(int k=i;k<n-1;k++)x[k]=x[k+1];n--;}break;
+ case 1:if(n<40){for(int k=n;k>i;k--)x[k]=x[k-1];n++;}break;
+ case 2:x[i].la=rnd(9)*5;break;case 3:x[i].ha=rnd(9)*5;break;
+ default:x[i].l=x[i].h=rnd(8)*5;break;}}
+ if(n<lens[m]||j%8==0)attempt(x,n,m,tie);
+ }
+}

@@ -11,7 +11,7 @@ exec bwrap --unshare-all --die-with-parent --new-session \
   --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/bin /bin \
   --dev /dev --proc /proc --tmpfs /tmp --dir /home \
   --ro-bind "$tc" /lean --ro-bind "$p" /packages \
-  --ro-bind /var/tmp/verify-2600-r1-objects /objects --ro-bind "$root" /review \
+  --ro-bind /var/tmp/verify-2600-r1-ram/objects /objects --ro-bind "$root" /review \
   --clearenv --setenv HOME /tmp --setenv PATH /lean/bin:/usr/bin:/bin \
   --setenv LEAN_PATH "$lp" --setenv LEAN_NUM_THREADS 2 --chdir /review /lean/bin/lean "$1"
 
