@@ -188,11 +188,22 @@ def post_date_line(source, line):
 
 def post_head(source, line):
     text = source[line - 1].strip()
-    if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text) or is_dated_head(text):
+    if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
         return True
     if text == "缠中说禅" and re.match(STAMP, following_text(source, line)):
         return True
     if SECTION_HEAD.fullmatch(text) or EDITORIAL_HEAD.fullmatch(text):
+        return True
+    if is_dated_head(text):
+        prev = next((source[j - 1].strip() for j in range(line - 1, max(0, line - 3), -1) if source[j - 1].strip()), "")
+        if prev and answer_marks(prev) and not prev.strip("=＝"):
+            return False
+        after_idx = next((j for j in range(line + 1, min(len(source) + 1, line + 4)) if source[j - 1].strip()), None)
+        while after_idx is not None and source[after_idx - 1].strip().startswith("!["):
+            after_idx = next((j for j in range(after_idx + 1, min(len(source) + 1, after_idx + 4)) if source[j - 1].strip()), None)
+        after = source[after_idx - 1].strip() if after_idx is not None else ""
+        if not after or RULE_PREFIX.match(after) or (not is_dated_head(after) and READER_HEAD.match(after)):
+            return False
         return True
     # 标题与括号时间分行时，日期紧随标题（可隔一空行，或隔一行独立编者注/配图）；答语（含等号起行或紧接纯等号分隔行）及答复时间（可附配图）后接横隔、读者帖头或 EOF，不作新帖标题。
     if (not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text)
@@ -424,6 +435,16 @@ def post_answer_rule(source, line):
     return False
 
 
+def is_unit_opener(source, line):
+    text = source[line - 1].strip()
+    return bool(
+        post_head(source, line)
+        and not EDITORIAL_HEAD.fullmatch(text)
+        and not SECTION_HEAD.fullmatch(text)
+        and not EDITOR_NOTE_HEAD.match(text)
+    )
+
+
 def unit_boundary(source, line):
     return bool(post_head(source, line) or MERGED_BOUNDARY.search(source[line - 1]) or unheaded_rule_boundary(source, line))
 
@@ -497,6 +518,9 @@ def check_context(context, source, target, zone, after_body, body_boundary):
     require(last == expected_end,
             f"context.end_line 不得跨过 next_boundary，且须完整覆盖至本单元末行（第 {expected_end} 行）")
     require(roles.keys() & {"author_byline", "corroboration"}, "缺署名或可复核的说话者佐证")
+    for ln, txt in roles.get("author_byline", []):
+        require("缠中说禅" in txt and not EDITOR_NOTE_HEAD.match(source[ln - 1].strip()),
+                "author_byline 须锚定可见作者署名，不能指向编者注或非署名文字")
 
     target_text = source[target - 1]
     switches = answer_marks(target_text)
@@ -516,11 +540,16 @@ def check_context(context, source, target, zone, after_body, body_boundary):
     require(not target_text.strip().startswith("![") and not re.fullmatch(r"[-－=＝+＋*＊]+", target_text.strip()),
             "图片标记或纯横隔行不得作为作者原话")
     if zone == "qa":
+        require("post_header" not in roles, "答疑不得声明 post_header 标记")
+        for ln, txt in roles.get("date", []):
+            require(not EDITOR_NOTE_HEAD.match(source[ln - 1].strip())
+                    and bool(re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", txt)),
+                    "答疑 date 标记须锚定可见日期时间")
         questions, separators = roles.get("questioner", []), roles.get("answer_separator", [])
         require(len(questions) == len(separators) == 1, "答疑须锚定一个问者和一个问答分隔符")
         question, question_text = questions[0]
         separator, text = separators[0]
-        require(post_head(source, first) or first == question,
+        require(is_unit_opener(source, first) or first == question,
                 "答疑上下文须从本轮所属帖头或问者起始")
         q_line = source[question - 1].lstrip()
         require(not (post_head(source, question) and not inline_reader(q_line)),
@@ -553,10 +582,13 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 in_answer = False
             if turn_answer_start(line_text):
                 in_answer = True
+        enc_text = source[enclosing_start - 1].strip()
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start or (
                     (MERGED_BOUNDARY.search(source[enclosing_start - 1])
-                     or unheaded_rule_boundary(source, enclosing_start))
+                     or unheaded_rule_boundary(source, enclosing_start)
+                     or SECTION_HEAD.fullmatch(enc_text)
+                     or EDITORIAL_HEAD.fullmatch(enc_text))
                     and first == question
                 ))
                 and not any(answer_marks(line) or dash_turn_text(line) or PURE_RULE.match(line.strip())
@@ -577,15 +609,17 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                     "无显式读者帖头时，questioner 须锚定本轮首个非空问句行")
         if separator == target:
             exclusions.append((0, marks[0].end()))
+        trailing_stamp = re.search(rf"\s*{PAREN_STAMP}\s*$", target_text)
+        if trailing_stamp:
+            exclusions.append((trailing_stamp.start(), trailing_stamp.end()))
     else:
+        require("questioner" not in roles and "answer_separator" not in roles,
+                "独立帖不得声明 questioner 或 answer_separator 标记")
         headers, dates = roles.get("post_header", []), roles.get("date", [])
         require(len(headers) == len(dates) == 1, "独立帖须各声明一个帖头和日期")
         _, title = headers[0]
         stamp_line, stamp = dates[0]
-        head_text = source[first - 1].strip()
-        require(headers[0][0] == first and post_head(source, first)
-                and not EDITORIAL_HEAD.fullmatch(head_text) and not SECTION_HEAD.fullmatch(head_text)
-                and not EDITOR_NOTE_HEAD.match(head_text)
+        require(headers[0][0] == first and is_unit_opener(source, first)
                 and source[first - 1].lstrip().startswith(title),
                 "section_anchor 须锚定本帖的可见帖头")
         inline_date = stamp_line == first and re.fullmatch(PAREN_STAMP, stamp)

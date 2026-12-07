@@ -850,6 +850,71 @@ def run_suite(root):
                         dict(qa["demands"][0], quote="神州自有中天日，万国衣冠舞九韶。"))
     run("R12：037:74 诗句正文不误判为标题复排", [r37_74_ok])
 
+    # R13：答疑入口执行导航/注者角色限制与分区分角色标记约束（028:782、076:186、086:94），并保留明确分隔后带句末时间的真答语（023:1414、010:352，自动扣除句末括号时间）。
+    r28_782_ok = excerpt(qa, "028", 782, "qa", 778, 786,
+                         [marker("questioner", 778, blog_line("028", 778)),
+                          marker("answer_separator", 782, "=="),
+                          marker("corroboration", 782, "5分钟没背驰"),
+                          marker("next_boundary", 788, blog_line("028", 788))],
+                         dict(qa["demands"][0], quote="5分钟没背驰，是1号的1分钟背驰造成本次上涨的"))
+    run("R13：028:782 从真问者 778 起读合法通过", [r28_782_ok])
+    r28_782_nav = excerpt(qa, "028", 782, "qa", 774, 786,
+                          [marker("questioner", 778, blog_line("028", 778)),
+                           marker("answer_separator", 782, "=="),
+                           marker("corroboration", 782, "5分钟没背驰"),
+                           marker("next_boundary", 788, blog_line("028", 788))],
+                          dict(qa["demands"][0], quote="5分钟没背驰，是1号的1分钟背驰造成本次上涨的"))
+    run("R13：028:782 不得以编者导航 774 作答疑起点", [r28_782_nav], 1, "从本轮所属帖头或问者起始")
+    r28_782_ph = excerpt(qa, "028", 782, "qa", 774, 786,
+                         [marker("post_header", 774, blog_line("028", 774)),
+                          marker("questioner", 778, blog_line("028", 778)),
+                          marker("answer_separator", 782, "=="),
+                          marker("corroboration", 782, "5分钟没背驰"),
+                          marker("next_boundary", 788, blog_line("028", 788))],
+                         dict(qa["demands"][0], quote="5分钟没背驰，是1号的1分钟背驰造成本次上涨的"))
+    run("R13：028:782 答疑不得声明 post_header 标记", [r28_782_ph], 1, "答疑不得声明 post_header")
+    r76_186_ph = excerpt(qa, "076", 186, "qa", 176, 190,
+                         [marker("author_byline", 176, "缠中说禅"),
+                          marker("questioner", 180, blog_line("076", 180)),
+                          marker("answer_separator", 184, "=="),
+                          marker("post_header", 190, blog_line("076", 190)),
+                          marker("next_boundary", 191, "EOF")],
+                         dict(qa["demands"][0], quote="AB肯定不是一笔，BC也不是"))
+    run("R13：076:186 答疑不得混入指向娇注 190 的 post_header", [r76_186_ph], 1, "答疑不得声明 post_header")
+    r86_94_q = excerpt(qa, "086", 94, "commentary", 86, 118,
+                       [marker("post_header", 86, blog_line("086", 86)),
+                        marker("date", 88, blog_line("086", 88)),
+                        marker("author_byline", 90, "缠中说禅"),
+                        marker("questioner", 92, blog_line("086", 92)),
+                        marker("next_boundary", 120, blog_line("086", 120))],
+                       dict(qa["demands"][0], quote="宏观调控"))
+    run("R13：086:94 独立帖不得混入 questioner 标记", [r86_94_q], 1, "独立帖不得声明 questioner")
+
+    r23_1414_ok = excerpt(qa, "023", 1414, "qa", 1408, 1414,
+                          [marker("questioner", 1408, blog_line("023", 1408)),
+                           marker("answer_separator", 1412, "==="),
+                           marker("date", 1414, "(2007-01-17 15:52:40)"),
+                           marker("corroboration", 1418, "本ID先下"),
+                           marker("next_boundary", 1416, blog_line("023", 1416))],
+                          dict(qa["demands"][0], quote="还不明显？左边趋势对应的面积比右边的大那么明显，肉眼都可以看出来。"))
+    run("R13：023:1414 独行等号后带收尾时间的真答语合法通过", [r23_1414_ok])
+    r23_1414_ts = excerpt(qa, "023", 1414, "qa", 1408, 1414,
+                          [marker("questioner", 1408, blog_line("023", 1408)),
+                           marker("answer_separator", 1412, "==="),
+                           marker("date", 1414, "(2007-01-17 15:52:40)"),
+                           marker("corroboration", 1418, "本ID先下"),
+                           marker("next_boundary", 1416, blog_line("023", 1416))],
+                          dict(qa["demands"][0], quote="肉眼都可以看出来。(2007-01-17 15:52:40)"))
+    run("R13：023:1414 句末收尾括号时间不得进入作者区间", [r23_1414_ts], 1, "作者区间与标出的排除文字重叠")
+    r10_352_ok = excerpt(qa, "010", 352, "qa", 346, 354,
+                         [marker("questioner", 346, blog_line("010", 346)),
+                          marker("answer_separator", 350, "=========="),
+                          marker("date", 352, "(2006-11-24 21:16:36)"),
+                          marker("corroboration", 358, "全中国没有比本ID更权威的"),
+                          marker("next_boundary", 356, blog_line("010", 356))],
+                         dict(qa["demands"][0], quote="你的不对，找找原因，另外，年线一般用250天。"))
+    run("R13：010:352 独行等号后带收尾时间的真答语合法通过", [r10_352_ok])
+
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
                           [marker("corroboration", r22_corr, "缠中说禅"),
