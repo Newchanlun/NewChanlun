@@ -2542,6 +2542,17 @@ fn string_node_digest(name: &str) -> NodeDigest {
     super::frame(tag::STRING, &body)
 }
 
+fn sealed_meta_key_digests() -> &'static [NodeDigest; 3] {
+    static META: std::sync::OnceLock<[NodeDigest; 3]> = std::sync::OnceLock::new();
+    META.get_or_init(|| {
+        [
+            string_node_digest("first_known_cut"),
+            string_node_digest("first_known_generation"),
+            string_node_digest("published_generation"),
+        ]
+    })
+}
+
 #[doc(hidden)]
 pub fn sorted_verified_field_keys<const N: usize>(
     names: &[&'static str; N],
@@ -2597,6 +2608,11 @@ fn object_fields_output_verified_sorted<'names>(
     if exact && count != sorted_keys.len() as u64 {
         return Err(sequence_shape_error("对象字段数与固定 exact 清单不同"));
     }
+    let meta_digests = if !exact {
+        Some(sealed_meta_key_digests())
+    } else {
+        None
+    };
     let mut result = super::capture_allocation::native_owned::NativeRefFields::default();
     let mut stack = [(NodeDigest::default(), 0u64); 64];
     let mut sp = 1usize;
@@ -2627,8 +2643,10 @@ fn object_fields_output_verified_sorted<'names>(
                     *exp_name
                 } else if at < sorted_keys.len() && key == sorted_keys[at].1 {
                     sorted_keys[at].0
-                } else {
+                } else if meta_digests.is_some_and(|m| m.contains(&key)) {
                     continue;
+                } else {
+                    return fallback(source);
                 };
                 let (kind, extent) = reference_header(source, &value)?;
                 let reference = native_reference(source, kind, value, extent)?;

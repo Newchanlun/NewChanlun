@@ -3898,14 +3898,19 @@ fn static_withdrawn_digest() -> NodeDigest {
             .digest
     })
 }
-fn ordinary_object_sorted_keys() -> &'static [(&'static str, NodeDigest); 11] {
-    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 11]> =
+fn typed_wire_sorted_keys() -> &'static [(&'static str, NodeDigest); 15] {
+    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> =
         std::sync::OnceLock::new();
     SORTED.get_or_init(|| {
-        const KEYS: [&str; 11] = [
+        const KEYS: [&str; 15] = [
             "object_id",
-            "kind",
             "object_revision",
+            "kind",
+            "batch_id",
+            "fact_key",
+            "payload",
+            "input_refs",
+            "source_coords",
             "first_known_generation",
             "first_known_cut",
             "published_generation",
@@ -3913,16 +3918,36 @@ fn ordinary_object_sorted_keys() -> &'static [(&'static str, NodeDigest); 11] {
             "withdrawal_reason",
             "superseded_by",
             "lifecycle",
-            "batch_id",
         ];
         sc::path::sorted_verified_field_keys(&KEYS)
     })
 }
-fn ordinary_obs_sorted_keys() -> &'static [(&'static str, NodeDigest); 3] {
-    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 3]> =
+fn shape_wire_sorted_keys() -> &'static [(&'static str, NodeDigest); 20] {
+    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 20]> =
         std::sync::OnceLock::new();
     SORTED.get_or_init(|| {
-        const KEYS: [&str; 3] = ["observation_id", "kind", "batch_id"];
+        const KEYS: [&str; 20] = [
+            "object_id",
+            "object_revision",
+            "kind",
+            "batch_id",
+            "branch",
+            "dir_ab",
+            "dir_bc",
+            "window_start",
+            "window_mid",
+            "window_end",
+            "comparisons",
+            "input_refs",
+            "source_coords",
+            "first_known_generation",
+            "first_known_cut",
+            "published_generation",
+            "withdrawn_generation",
+            "withdrawal_reason",
+            "superseded_by",
+            "lifecycle",
+        ];
         sc::path::sorted_verified_field_keys(&KEYS)
     })
 }
@@ -4136,15 +4161,25 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                         .map_err(err)?;
                 let record_extent = cref.extent;
                 let record = RefValue::from(cref);
-                let found = match store
-                    .lookup_subset_verified_ref(record.view(), ordinary_object_sorted_keys())
-                {
-                    Ok(found) => {
+                let exact_sorted: Option<&[(&'static str, NodeDigest)]> = match record_extent {
+                    Some(20) => Some(shape_wire_sorted_keys()),
+                    Some(15) => Some(typed_wire_sorted_keys()),
+                    _ => None,
+                };
+                let fast_found = exact_sorted
+                    .and_then(|sorted| store.lookup_fields_verified_ref(record.view(), sorted).ok())
+                    .or_else(|| {
+                        store
+                            .lookup_subset_ref(record.view(), ORDINARY_OBJECT_FIELD_NAMES)
+                            .ok()
+                    });
+                let found = match fast_found {
+                    Some(found) => {
                         #[cfg(test)]
                         NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
                         found
                     }
-                    Err(_) => read_publication_fields(store, record.view())?,
+                    None => read_publication_fields(store, record.view())?,
                 };
                 let mut digests = [None; 10];
                 for (slot, name) in PUBLICATION_FIELD_NAMES.iter().enumerate() {
@@ -4186,8 +4221,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             .map_err(err)?;
         let record_extent = cref.extent;
         let record = RefValue::from(cref);
-        let Ok(found) = store.lookup_subset_verified_ref(record.view(), ordinary_obs_sorted_keys())
-        else {
+        let Ok(found) = store.lookup_subset_ref(record.view(), ORDINARY_OBS_FIELD_NAMES) else {
             return Ok(None);
         };
         let observation_id = found
@@ -4286,8 +4320,11 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             && self.verified_obs_previous.is_empty()
         {
             self.batch_digests.clear();
+            self.batch_digests.shrink_to_fit();
             self.small_int_digests.clear();
+            self.small_int_digests.shrink_to_fit();
             self.cut_digests.clear();
+            self.cut_digests.shrink_to_fit();
         }
         self.measure();
     }
@@ -4342,6 +4379,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                 .map(|(k, r)| k.heap_bytes() + r.format.capacity() + r.root.capacity())
                 .sum::<usize>();
         }
+        bytes += (self.small_int_digests.capacity() + self.cut_digests.capacity())
+            * std::mem::size_of::<Option<NodeDigest>>();
         self.peak_bytes = self.peak_bytes.max(bytes);
         #[cfg(test)]
         ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((bytes, self.peak_bytes)));
