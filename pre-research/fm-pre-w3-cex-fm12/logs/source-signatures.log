@@ -1,0 +1,70 @@
+ChanExplore/Bench.lean initialContainmentHasNoDirection : let path : List (Bar 8)
+ChanExplore/Bench.lean upwardMergeKeepsHigh : let path : List (Bar 8)
+ChanTest/Closeout2320Regressions.lean w3_small_model_compress : ((SmallModel.compress ([⟨10, 20, by decide⟩, ⟨20, 30, by decide⟩] : List (Bar Int))).cells.map (fun b => (b.lo.val, b.hi.val))) = [(0, 1), (1, 2)]
+ChanTest/CleanSplitWitnesses.lean exists_and_unique_cuts_of_witness (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat) (rows : List (List Nat)) (hrows : rows.all (fun row => decide (2 ≤ row.length) && decide (row.IsChain (· < ·)) && row.all (fun x => decide (x ≤ base.items.length)) && decide (row.head? = some 0)) = true) (hnest : (rows.zip rows.tail).all (fun p => p.2.all (fun j => p.1.contains j)) = true) (hreal : (realize dir (Stage.bo
+ChanTest/Fm10bChoiceSignal.lean hull_mem_bounds (a b : Bar P) (bs : List (Bar P)) (hm : b ∈ a :: bs) : (hullInterval a bs).lo ≤ b.lo ∧ b.hi ≤ (hullInterval a bs).hi
+ChanTest/Fm10bChoiceSignal.lean seam_entryWith (d : Decomposition P) (z : Center P) (cut : Nat) (ht : z.start+3 ≤ cut-2) (h : Seam d cut) : ∃ a prior x b, d.prices? (cut-2) = some (x,b) ∧ d.steps.extract z.start (cut-2) = a :: prior ∧ (hullInterval a.range (prior.map Seg.range)).lo ≤ x ∧ x ≤ (hullInterval a.range (prior.map Seg.range)).hi
+Chan/Proofs/PenInvariantsUniqueness.lean strictUp_or_strictDown_of_not_hasInclusion {a b : Bar P} (h : ¬ hasInclusion a b) : a.strictUp b ∨ b.strictUp a
+Chan/Proofs/PenInvariantsUniqueness.lean hi_ne_of_not_hasInclusion {a b : Bar P} (h : ¬ hasInclusion a b) : a.hi ≠ b.hi
+Chan/Proofs/PenInvariantsUniqueness.lean strictUp_of_not_hasInclusion_hi_lt {a b : Bar P} (h : ¬ hasInclusion a b) (hlt : a.hi < b.hi) : a.strictUp b
+Chan/Proofs/PenInvariantsUniqueness.lean strictDown_of_not_hasInclusion_hi_gt {a b : Bar P} (h : ¬ hasInclusion a b) (hgt : b.hi < a.hi) : a.strictDown b
+Chan/Proofs/PenInvariantsDual.lean dualBar_strictUp_iff (a b : Bar P) : (dualBar a).strictUp (dualBar b) ↔ b.strictUp a
+Chan/Proofs/PenInvariantsDual.lean dualBar_contains_iff (a b : Bar P) : (dualBar a).contains (dualBar b) ↔ a.contains b
+Chan/Proofs/PenInvariantsDual.lean hasInclusion_dualBar_iff (a b : Bar P) : hasInclusion (dualBar a) (dualBar b) ↔ hasInclusion a b
+Chan/Proofs/PenInvariantsDual.lean classifyTriple_dual (a b c : Bar P) : classifyTriple (dualBar a) (dualBar b) (dualBar c) = (classifyTriple a b c).map flipTriple
+Chan/Proofs/PenInvariantsDual.lean hullInterval_dual (a : Bar P) (bs : List (Bar P)) : hullInterval (dualBar a) (bs.map dualBar) = dualBar (hullInterval a bs)
+Chan/Proofs/PenInvariantsDual.lean klineNormalize_loop_dual (i : Nat) (d : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P) (xs : List (Bar P)) : klineNormalize.loop i d.flip (doneRev.map dualMergedBar) (dualMergedBar a) (xs.map dualBar) = (klineNormalize.loop i d doneRev a xs).map dualMergedBar
+Chan/Proofs/PenInvariantsDual.lean klineNormalize_dual (policy : InitIncludePolicy) (xs : List (Bar P)) : klineNormalize ⟨policy.initial.flip⟩ (xs.map dualBar) = (klineNormalize policy xs).map dualMergedBar
+Chan/Proofs/PenInvariantsDual.lean inv2_parsePens_klineNormalize_dual (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (tie : PenTiePolicy
+Chan/Proofs/PenBridge.lean parsePens_klineNormalize_isChain_links (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (tie : PenTiePolicy
+Chan/Proofs/PenBridge.lean penPivots_klineNormalize_isChain_validPenPair (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (tie : PenTiePolicy
+Chan/Proofs/PenBridge.lean advances_of_kind_ne_middle_strictUp (p : Pen P) (hkind : p.start.pivot.kind ≠ p.stop.pivot.kind) (hmid : if p.start.pivot.kind = .bottom then p.start.pivot.middle.range.strictUp p.stop.pivot.middle.range else p.stop.pivot.middle.range.strictUp p.start.pivot.middle.range) : advances p.dir p.start.pivot.extreme p.stop.pivot.extreme = true
+Chan/Proofs/PenBridge.lean parsePens_klineNormalize_penGeometry (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (tie : PenTiePolicy
+Chan/Proofs/PenBridge.lean parsePens_klineNormalize_bidirectional_fits (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (tie : PenTiePolicy
+Chan/Proofs/PenBridge.lean parsePens_named_rules_and_policies_bridge (r : PenRule) (xs : List (Bar P)) (bars : List (MergedBar P)) : let ok (ps : List (Pen P))
+Chan/Proofs/DynamicsCrossing.lean crossing_of_exhaustion_pullback_raw (price : InfPath Rat) (onset : Nat) (side : Dir) (anchor : Bar Rat) (restore : Rat → Rat) (budget strength : Rat) : ExhaustionHyp (fun t => (price (t + 2) - price (t + 1)) - (price (t + 1) - price t) - restore (price (t + 1))) side onset budget → PullbackHyp anchor restore strength → ∃ t, onset < t ∧ match side with | .up => price t ≤ anchor.hi | .down => anchor.lo ≤ price t
+Chan/Proofs/DivergenceLimitsExtremeRef.lean c2_eq_c3_of_cover_fills (trendStart : Nat) (h : List ℚ) (side : Dir) (w : ForceWindow) (cov : Span) (core : Bar ℚ) (hanc : w.anchor = some (cov, core)) (hsub : w.earlier.first ≤ cov.first ∧ cov.last ≤ w.later.first) (hfill : ∀ k, w.earlier.first ≤ k → k ≤ w.later.first → (w.earlier.first ≤ k ∧ k ≤ w.earlier.last) ∨ (cov.first ≤ k ∧ k ≤ cov.last)) : makesNewExtremeWith .betweenSegments trendStart h side w = makesNewEx
+Chan/Proofs/SegLandBase.lean modelWinner_base_props (ps : List (Pen P)) (w : WorkWin P) (hw : modelWinner 0 0 ps = some w) : 3 ≤ w.size ∧ w.size % 2 = 1 ∧ w.size + 3 ≤ ps.length ∧ w.row.seg.firstPen = 0 ∧ w.row.endVertex = w.size ∧ segmentOfPens 0 w.row.seg.endedBy (ps.take w.size) = some w.row.seg ∧ ∃ (a f s0 t0 : Pen P) (rest : List (Pen P)) (r : SegTermKind) (k t : Nat), t ≤ ps.length ∧ t = w.size + k + 1 ∧ modelAtTime 0 0 (ps.take t) = some 
+Chan/Proofs/SegLandBase.lean modelWinner_extract (ps : List (Pen P)) (w : WorkWin P) (ch : ps.IsChain penLinks) (hg : ∀ d', penGeometry d' ps) (hw : modelWinner 0 0 ps = some w) : 3 ≤ w.size ∧ w.size % 2 = 1 ∧ w.size + 3 ≤ ps.length ∧ w.row.seg.firstPen = 0 ∧ w.row.endVertex = w.size ∧ segmentOfPens 0 w.row.seg.endedBy (ps.take w.size) = some w.row.seg ∧ ∃ (a f s0 t0 : Pen P) (rest : List (Pen P)) (r : SegTermKind) (k t : Nat), t ≤ ps.length ∧ t
+Chan/Proofs/Fm10bExpandBranch.lean center_cover_last_overlaps {z : Center P} {xs : List (Seg P)} {s : Seg P} (hcov : xs.extract z.start z.stop = z.cover) (hs : xs[z.stop - 1]? = some s) : overlaps z.core s.range
+Chan/Proofs/Fm10bExpandBranch.lean not_leavesUp_of_overlaps {z : Center P} {s : Seg P} (ho : overlaps z.core s.range) : ¬ z.leavesUp s
+Chan/Proofs/Fm10bExpandBranch.lean not_leavesDown_of_overlaps {z : Center P} {s : Seg P} (ho : overlaps z.core s.range) : ¬ z.leavesDown s
+Chan/Proofs/SegLandPipeline.lean segmentBase_eq_nil_of_le (policy : InitIncludePolicy) (r : PenRule) (start : Nat) (cfg : SegRuleConfig) (xs : List (Bar P)) (hle : (parsePens r (klineNormalize policy xs)).length ≤ start) : (segmentBase policy r start cfg).build xs = ⟨⟨[], .nil⟩⟩
+Chan/Proofs/SegLandPipeline.lean pipeline_main_rawValid_and_extrema (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (start : Nat
+Chan/Proofs/SegLandPipeline.lean pipeline_main_wellformed_and_m4_exact (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (start : Nat
+Chan/Proofs/SegLandPipeline.lean pipeline_main_deterministic (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (start : Nat
+Chan/Proofs/SegLandPipeline.lean pipeline_main_confirmed_stable_pen_prefix (policy : InitIncludePolicy) (r : PenRule) (xs : List (Bar P)) (k : Nat) (start : Nat
+Chan/Proofs/SegLandPipeline.lean pipeline_main_confirmed_stable_kline_of_pen_prefix (policy : InitIncludePolicy) (r : PenRule) (xs ys : List (Bar P)) (start : Nat
+Chan/Proofs/SegLandPipeline.lean pipeline_nonmain_m4_exact (policy : InitIncludePolicy) (r : PenRule) (cfg : SegRuleConfig) (hnm : cfg ≠ .main) (xs : List (Bar P)) (start : Nat
+Chan/Proofs/SegLandModel.lean splice_fits (d : Dir) {a b g : Pen P} (inc : a.range.contains b.range) (h : splicePen? a b = some g) (fit : penFits d a) : penFits d g
+Chan/Proofs/SegLandModel.lean step_good (d : Dir) {a x b g : Pen P} {bs : List (Pen P)} (ch : (a :: x :: b :: bs).IsChain penLinks) (hg : penGeometry d (a :: x :: b :: bs)) (inc : a.range.contains b.range) (sp : splicePen? a b = some g) : (g :: bs).IsChain penLinks ∧ penGeometry d (g :: bs)
+Chan/Proofs/SegLandModel.lean hullInterval_extrema (a : Bar P) (bs : List (Bar P)) : let h
+Chan/Proofs/SegLandModel.lean hullOfPens_extrema {ps : List (Pen P)} {r : Bar P} {sp : Span} (h : hullOfPens ps = some (r, sp)) : (∀ q ∈ ps, r.lo ≤ q.range.lo) ∧ (∃ q ∈ ps, q.range.lo = r.lo) ∧ (∀ q ∈ ps, q.range.hi ≤ r.hi) ∧ (∃ q ∈ ps, q.range.hi = r.hi)
+Chan/Proofs/SegLandModel.lean modelSweep1_cases (a : Pen P) (xs : List (Pen P)) : modelSweep1 a xs = ⟨a, 0⟩ ∨ ∃ x b bs g, xs = x :: b :: bs ∧ a.range.contains b.range ∧ splicePen? a b = some g ∧ modelSweep1 a xs = ⟨g, 2⟩
+Chan/Proofs/SegLandModel.lean advances_of_no_overlap_sweep1 {s a x b cX : Pen P} (ch : ([s, a, x, b]).IsChain penLinks) (hg : ∀ d', penGeometry d' [s, a, x, b]) (hno : ¬ overlapsList s.range [a.range, x.range]) (hsp : splicePen? a b = some cX) : advances s.dir.flip s.start.pivot.extreme cX.stop.pivot.extreme = true
+Chan/Proofs/DirectionReadersStructure.lean edge_dual (side : Dir) (b : Bar P) : edge side.flip (dualBar b) = OrderDual.toDual (edge side b)
+Chan/Proofs/DirectionReadersStructure.lean gapUp_dualBar (a b : Bar P) : gapUp (dualBar a) (dualBar b) ↔ gapDown a b
+Chan/Proofs/DirectionReadersStructure.lean gapDown_dualBar (a b : Bar P) : gapDown (dualBar a) (dualBar b) ↔ gapUp a b
+Chan/Proofs/CleanSplitUpper.lean hullInterval_contains_init (a : Bar P) (bs : List (Bar P)) : (hullInterval a bs).contains a
+Chan/Proofs/CleanSplitUpper.lean hullInterval_contains_mem (a : Bar P) (bs : List (Bar P)) {b : Bar P} (hb : b ∈ bs) : (hullInterval a bs).contains b
+Chan/Proofs/CleanSplitUpper.lean hullInterval_hi_le_of_all {a : Bar P} {bs : List (Bar P)} {p : P} (ha : a.hi ≤ p) (hbs : ∀ b ∈ bs, b.hi ≤ p) : (hullInterval a bs).hi ≤ p
+Chan/Proofs/CleanSplitUpper.lean hullInterval_ge_lo_of_all {a : Bar P} {bs : List (Bar P)} {p : P} (ha : p ≤ a.lo) (hbs : ∀ b ∈ bs, p ≤ b.lo) : p ≤ (hullInterval a bs).lo
+Chan/Proofs/CleanSplitUpper.lean coarsen_range_eq {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P} (hc : BlockRule.coarsen xs i j dir = some g) : i < j ∧ j ≤ xs.length ∧ ∃ a tail, xs.extract i j = a :: tail ∧ g.range = hullInterval a.range (tail.map Seg.range)
+Chan/Proofs/CleanSplitUpper.lean coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P} (hc : BlockRule.coarsen xs i j dir = some g) {k : Nat} (hk1 : i ≤ k) (hk2 : k < j) (hklen : k < xs.length) : g.range.contains (xs[k]'hklen).range
+Chan/Proofs/CleanSplitUpper.lean coarsen_contains_sub {xs : List (Seg P)} {i s j : Nat} {dir1 dir2 : CoarseDirPolicy} {gBig gSmall : Seg P} (hBig : BlockRule.coarsen xs i j dir1 = some gBig) (hSmall : BlockRule.coarsen xs s j dir2 = some gSmall) (his : i ≤ s) : gBig.range.contains gSmall.range
+Chan/Proofs/CleanSplitUpper.lean clamp_mem_of_overlaps {core r : Bar P} {x : P} (hx1 : r.lo ≤ x) (hx2 : x ≤ r.hi) (hov : overlaps core r) : r.lo ≤ max core.lo (min core.hi x) ∧ max core.lo (min core.hi x) ≤ r.hi
+Chan/Proofs/InterfaceLaws.lean bar_ext {a b : Bar P} (hlo : a.lo = b.lo) (hhi : a.hi = b.hi) : a = b
+Chan/Proofs/InterfaceLaws.lean coreHull_ext {a b : CoreHull P} (hc : a.core = b.core) (hh : a.hull = b.hull) : a = b
+Chan/Proofs/InterfaceLaws.lean mapBarEmb_overlaps (a b : Bar A) : overlaps (mapBarEmb f a) (mapBarEmb f b) ↔ overlaps a b
+Chan/Proofs/InterfaceLaws.lean mapBarEmb_hullInterval (a : Bar A) (bs : List (Bar A)) : hullInterval (mapBarEmb f a) (bs.map (mapBarEmb f)) = mapBarEmb f (hullInterval a bs)
+Chan/Proofs/InterfaceLaws.lean mapBarEmb_overlapsList (a : Bar A) (bs : List (Bar A)) : overlapsList (mapBarEmb f a) (bs.map (mapBarEmb f)) ↔ overlapsList a bs
+Chan/Proofs/InterfaceLaws.lean relPos_mapEmb (z1 z2 : Center A) : relPos (centerMapEmb f z1).zZone (centerMapEmb f z2).zZone = relPos z1.zZone z2.zZone
+Chan/Proofs/InterfaceLaws.lean dualBar_overlaps (a b : Bar A) : overlaps (dualBar a) (dualBar b) ↔ overlaps a b
+Chan/Proofs/InterfaceLaws.lean dualBar_hullInterval (a : Bar A) (bs : List (Bar A)) : hullInterval (dualBar a) (bs.map dualBar) = dualBar (hullInterval a bs)
+Chan/Proofs/InterfaceLaws.lean dualBar_overlapsList (a : Bar A) (bs : List (Bar A)) : overlapsList (dualBar a) (bs.map dualBar) ↔ overlapsList a bs
+Chan/Proofs/SegLandStability.lean rawStartOverlap_of_three_raw_u {origPens ps : List (Pen P)} {pos : Nat → Nat} {n : Nat} {f s0 t0 : Pen P} {rest : List (Pen P)} (hdrop : ps.drop n = f :: s0 :: t0 :: rest) (hov : overlapsList f.range [s0.range, t0.range]) (h0 : pos (n + 1) = pos n + 1 ∧ ps[n]? = origPens[pos n]?) (h1 : pos (n + 2) = pos (n + 1) + 1 ∧ ps[n + 1]? = origPens[pos (n + 1)]?) (h2 : pos (n + 3) = pos (n + 2) + 1 ∧ ps[n + 2]? = origPens[pos 
+Chan/Defs/Base/Segment.lean alternateRanges_ends_inside (d : Dir) (r : Bar P) : (r.lo ≤ (if d = .up then r.lo else r.hi) ∧ (if d = .up then r.lo else r.hi) ≤ r.hi) ∧ (r.lo ≤ (if d = .up then r.hi else r.lo) ∧ (if d = .up then r.hi else r.lo) ≤ r.hi)
+Chan/Audit/Separation/CenterChoice.lean away_disjoint {z : Center P} {d : Dir} {b : Seg P} (h : away z d b) : ¬ overlaps z.core b.range
+Chan/Audit/Separation/CenterChoice.lean geom_back {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat} (h : z.thirdShapeAt d xs k = true) : ∃ b, xs[k+1]? = some b ∧ ¬ overlaps z.core b.range
+Chan/Audit/Separation/CenterChoice.lean S3_F0 (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) (h : z.thirdAt d xs k = true) : ∃ b, xs[k+1]? = some b ∧ ¬ overlaps z.core b.range
+Chan/Audit/Separation/CenterChoice.lean S3_F1 (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) (h : fixedFirstPairThirdControl z d xs k = true) : ∃ b, xs[k+1]? = some b ∧ ¬ overlaps z.core b.range

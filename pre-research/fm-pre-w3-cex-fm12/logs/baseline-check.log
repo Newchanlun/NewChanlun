@@ -1,0 +1,32 @@
+Chan.Proofs.CleanSplit.hullInterval_contains_init.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) : (Chan.Defs.Order.hullInterval a bs).contains a
+Chan.Proofs.CleanSplit.hullInterval_contains_mem.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) {b : Chan.Defs.Order.Bar P} (hb : b ∈ bs) :
+  (Chan.Defs.Order.hullInterval a bs).contains b
+Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion.{u} {P : Type u} [LinearOrder P]
+  {a b : Chan.Defs.Order.Bar P} (h : ¬Chan.Defs.Base.hasInclusion a b) : a.strictUp b ∨ b.strictUp a
+Chan.Proofs.SegLand.hullInterval_extrema.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) :
+  have h := Chan.Defs.Order.hullInterval a bs;
+  (∀ b ∈ a :: bs, h.lo ≤ b.lo) ∧
+    (∃ b ∈ a :: bs, b.lo = h.lo) ∧ (∀ b ∈ a :: bs, b.hi ≤ h.hi) ∧ ∃ b ∈ a :: bs, b.hi = h.hi
+Chan.Proofs.InterfaceLaws.relPos_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z1 z2 : Chan.Defs.Center A) :
+  Chan.Defs.Order.relPos (Chan.Proofs.InterfaceLaws.centerMapEmb f z1).zZone
+      (Chan.Proofs.InterfaceLaws.centerMapEmb f z2).zZone =
+    Chan.Defs.Order.relPos z1.zZone z2.zZone
+Chan.Proofs.InterfaceLaws.mapBarEmb_hullInterval.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.hullInterval (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) =
+    Chan.Defs.Path.mapBarEmb f (Chan.Defs.Order.hullInterval a bs)
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.overlapsList (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) ↔
+    Chan.Defs.Order.overlapsList a bs
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b : Chan.Defs.Order.Bar A) :
+  Chan.Defs.Order.overlaps (Chan.Defs.Path.mapBarEmb f a) (Chan.Defs.Path.mapBarEmb f b) ↔ Chan.Defs.Order.overlaps a b
+Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral :
+  ¬Chan.Audit.Literal.b2_reply019ConnectedThreeAlwaysOverlapLiteral
+Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral :
+  ¬Chan.Audit.Literal.b2_reply019NoBoundaryOnlyOverlapLiteral

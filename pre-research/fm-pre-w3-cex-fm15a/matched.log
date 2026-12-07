@@ -1,0 +1,8 @@
+build/formal_math/Chan/Proofs/RealEndpoints.lean:1847:private theorem cast_nestedCuts {n m : Nat} (h : n = m) (p : NestedCuts n)
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:1147:theorem min_base_len_block_three {r : BlockRule.{u}} {b : AltSeq P}
+build/formal_math/ChanTest/Closeout2320Regressions.lean:173:theorem w7_empty_and_reversed_blocks : ¬ Laminar [(3, 3)] ∧ ¬ Laminar [(1, 4), (3, 2)] := by
+build/formal_math/ChanTest/Closeout2320Regressions.lean:665:theorem w6_cutchain_nonempty (c : CutChain 6) : c.marks ≠ [] := c.nonempty
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:352:theorem Fit.anch {n} {raw} {rows : List (CutChain n)} (f : Fit raw rows) :
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:359:theorem Fit.nest {n} {raw} {rows : List (CutChain n)} (f : Fit raw rows) :
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:500:theorem cutChain_eq_of_marks {n : Nat} {a b : CutChain n} (h : a.marks = b.marks) : a = b := by
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:504:theorem nestedCuts_eq_of_map_marks {n : Nat} {a b : NestedCuts n}

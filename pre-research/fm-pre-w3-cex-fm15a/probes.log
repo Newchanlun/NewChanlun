@@ -1,0 +1,1830 @@
+Probes.lean:31:2: error: Tactic `rfl` failed: The left-hand side
+  (blocksOf row).length
+is not definitionally equal to the right-hand side
+  row.marks.length - 1
+
+n : ℕ
+row : CutChain n
+⊢ (blocksOf row).length = row.marks.length - 1
+Probes.lean:35:2: error: Expected type must not contain free variables
+  (blocksOf row).length = row.marks.length - 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:39:2: error: `simp` made no progress
+Probes.lean:43:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 1
+  a ≥ 0
+  a - b ≤ -2
+where
+ a := ↑(blocksOf row).length
+ b := ↑row.marks.length
+Probes.lean:47:2: error: `grind` failed
+case grind.1
+n : ℕ
+row : CutChain n
+h : ¬(blocksOf row).length = row.marks.length - 1
+h_1 : -1 * ↑row.marks.length + 1 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(blocksOf row).length = row.marks.length - 1
+    [prop] ↑(row.marks.length - 1) = if -1 * ↑row.marks.length + 1 ≤ 0 then ↑row.marks.length + -1 else 0
+    [prop] -1 * ↑row.marks.length + 1 ≤ 0
+  [eqc] True propositions
+    [prop] -1 * ↑row.marks.length + 1 ≤ 0
+  [eqc] False propositions
+    [prop] (blocksOf row).length = row.marks.length - 1
+  [eqc] Equivalence classes
+    [eqc] others
+      [eqc] {↑(row.marks.length - 1),
+          if -1 * ↑row.marks.length + 1 ≤ 0 then ↑row.marks.length + -1 else 0,
+          ↑row.marks.length + -1}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑row.marks.length + 1 ≤ 0 then ↑row.marks.length + -1 else 0
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 2
+    [assign] row.marks.length := 1
+    [assign] (blocksOf row).length := 3
+Probes.lean:51:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  row : CutChain n
+  ⊢ (blocksOf row).length = row.marks.length - 1
+Probes.lean:54:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+n : ℕ
+row : CutChain n
+⊢ ∀ (b : ℕ × ℕ), b ∈ blocksOf row → b.fst < b.snd
+Probes.lean:57:2: error: Expected type must not contain free variables
+  ∀ (b : ℕ × ℕ), b ∈ blocksOf row → b.fst < b.snd
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:59:72: error: unsolved goals
+n : ℕ
+row : CutChain n
+⊢ ∀ (a b : ℕ), (a, b) ∈ blocksOf row → a < b
+Probes.lean:63:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  a ≥ 0
+  a - c ≥ 0
+where
+ a := ↑b.fst
+ c := ↑b.snd
+Probes.lean:66:2: error: `grind` failed
+case grind
+n : ℕ
+row : CutChain n
+fst snd : ℕ
+h : (fst, snd) ∈ blocksOf row
+h_1 : snd ≤ fst
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (fst, snd) ∈ blocksOf row
+    [prop] snd ≤ fst
+  [eqc] True propositions
+    [prop] snd ≤ fst
+    [prop] (fst, snd) ∈ blocksOf row
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 1
+    [assign] fst := 0
+    [assign] snd := 0
+[grind] Diagnostics
+  [cases] Cases instances
+    [cases] Prod ↦ 1
+Probes.lean:69:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:68:72: error: unsolved goals
+n : ℕ
+row : CutChain n
+fst snd : ℕ
+a : (fst, snd) ∈ blocksOf row
+⊢ fst < snd
+Probes.lean:72:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+n : ℕ
+row : CutChain n
+⊢ ∀ (b : ℕ × ℕ), b ∈ blocksOf row → b.snd ≤ n
+Probes.lean:75:2: error: Expected type must not contain free variables
+  ∀ (b : ℕ × ℕ), b ∈ blocksOf row → b.snd ≤ n
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:77:70: error: unsolved goals
+n : ℕ
+row : CutChain n
+⊢ ∀ (a b : ℕ), (a, b) ∈ blocksOf row → b ≤ n
+Probes.lean:81:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  a ≥ 0
+  a - c ≥ 1
+where
+ a := ↑b.snd
+ c := ↑n
+Probes.lean:84:2: error: `grind` failed
+case grind
+n : ℕ
+row : CutChain n
+fst snd : ℕ
+h : (fst, snd) ∈ blocksOf row
+h_1 : n + 1 ≤ snd
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (fst, snd) ∈ blocksOf row
+    [prop] n + 1 ≤ snd
+  [eqc] True propositions
+    [prop] n + 1 ≤ snd
+    [prop] (fst, snd) ∈ blocksOf row
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 0
+    [assign] fst := 2
+    [assign] snd := 1
+[grind] Diagnostics
+  [cases] Cases instances
+    [cases] Prod ↦ 1
+Probes.lean:87:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:86:70: error: unsolved goals
+n : ℕ
+row : CutChain n
+fst snd : ℕ
+a : (fst, snd) ∈ blocksOf row
+⊢ snd ≤ n
+Probes.lean:91:2: error: Tactic `rfl` failed: The left-hand side
+  fun a b => a.snd ≤ b.fst
+is not definitionally equal to the right-hand side
+  blocksOf row
+
+n : ℕ
+row : CutChain n
+⊢ List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+Probes.lean:95:2: error: Expected type must not contain free variables
+  List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:99:2: error: `simp` made no progress
+Probes.lean:103:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+Probes.lean:107:2: error: `grind` failed
+case grind
+n : ℕ
+row : CutChain n
+h : ¬List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+    [prop] List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row) →
+          List.IsChain (fun a b => a.snd ≤ b.fst) (blocksOf row)
+  [eqc] True propositions
+    [prop] List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row) →
+          List.IsChain (fun a b => a.snd ≤ b.fst) (blocksOf row)
+  [eqc] False propositions
+    [prop] List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+  [ematch] E-matching patterns
+    [thm] List.Pairwise.isChain: [@List.Pairwise #3 #2 #1]
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+      [thm] List.Pairwise.isChain ↦ 1
+Probes.lean:111:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  row : CutChain n
+  ⊢ List.Pairwise (fun a b => a.snd ≤ b.fst) (blocksOf row)
+Probes.lean:114:2: error: Tactic `rfl` failed: The left-hand side
+  (blocksOf row).length
+is not definitionally equal to the right-hand side
+  n
+
+n : ℕ
+row : CutChain n
+⊢ (blocksOf row).length ≤ n
+Probes.lean:117:2: error: Expected type must not contain free variables
+  (blocksOf row).length ≤ n
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:120:2: error: `simp` made no progress
+Probes.lean:123:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑(blocksOf row).length
+ b := ↑n
+Probes.lean:126:2: error: `grind` failed
+case grind
+n : ℕ
+row : CutChain n
+h : n + 1 ≤ (blocksOf row).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] n + 1 ≤ (blocksOf row).length
+  [eqc] True propositions
+    [prop] n + 1 ≤ (blocksOf row).length
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 0
+    [assign] (blocksOf row).length := 1
+Probes.lean:129:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  row : CutChain n
+  ⊢ (blocksOf row).length ≤ n
+Probes.lean:134:2: error: Tactic `rfl` failed: The left-hand side
+  k
+is not definitionally equal to the right-hand side
+  k'
+
+n : ℕ
+row : CutChain n
+i k k' : ℕ
+b b' : ℕ × ℕ
+hk : (blocksOf row)[k]? = some b
+hk' : (blocksOf row)[k']? = some b'
+hb : b.fst ≤ i ∧ i < b.snd
+hb' : b'.fst ≤ i ∧ i < b'.snd
+⊢ k = k'
+Probes.lean:139:2: error: Expected type must not contain free variables
+  k = k'
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:144:2: error: `simp` made no progress
+Probes.lean:149:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  h ≥ 0
+  g ≥ 0
+  g - h ≥ 1
+  f ≥ 0
+  e ≥ 0
+  d ≥ 0
+  c ≥ 0
+  a ≥ 0
+  a - c ≥ 0
+  a - d ≤ -1
+  a - e ≥ 0
+  a - f ≤ -1
+where
+ a := ↑i
+ c := ↑b.fst
+ d := ↑b.snd
+ e := ↑b'.fst
+ f := ↑b'.snd
+ g := ↑k'
+ h := ↑k
+Probes.lean:154:2: error: `grind` failed
+case grind.1.1
+n : ℕ
+row : CutChain n
+i k k' : ℕ
+b b' : ℕ × ℕ
+hk : (blocksOf row)[k]? = some b
+hk' : (blocksOf row)[k']? = some b'
+hb : b.fst ≤ i ∧ i < b.snd
+hb' : b'.fst ≤ i ∧ i < b'.snd
+h : ¬k = k'
+fst snd : ℕ
+h_1 : (fst, snd) = b'
+fst_1 snd_1 : ℕ
+h_2 : (fst_1, snd_1) = b
+h_3 : b.snd = b'.snd
+h_4 : b.fst = b'.fst
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (blocksOf row)[k]? = some b
+    [prop] (blocksOf row)[k']? = some b'
+    [prop] b.fst ≤ i ∧ i + 1 ≤ b.snd
+    [prop] b'.fst ≤ i ∧ i + 1 ≤ b'.snd
+    [prop] ¬k = k'
+    [prop] (blocksOf row).length ≤ k' → (blocksOf row)[k']? = none
+    [prop] (blocksOf row).length ≤ k → (blocksOf row)[k]? = none
+    [prop] ∀ (h : k' + 1 ≤ (blocksOf row).length), (blocksOf row)[k']? = some (blocksOf row)[k']
+    [prop] ∀ (h : k + 1 ≤ (blocksOf row).length), (blocksOf row)[k]? = some (blocksOf row)[k]
+    [prop] (fst, snd) = b'
+    [prop] (fst_1, snd_1) = b
+    [prop] b.snd = b'.snd
+    [prop] b.fst = b'.fst
+  [eqc] True propositions
+    [prop] b.fst ≤ i ∧ i + 1 ≤ b.snd
+    [prop] b'.fst ≤ i ∧ i + 1 ≤ b'.snd
+    [prop] b.fst = b'.fst
+    [prop] b.snd = b'.snd
+    [prop] b.fst ≤ i
+    [prop] b'.fst ≤ i
+    [prop] i + 1 ≤ b.snd
+    [prop] i + 1 ≤ b'.snd
+    [prop] (blocksOf row)[k]? = some (blocksOf row)[k]
+    [prop] (blocksOf row)[k']? = some (blocksOf row)[k']
+    [prop] k + 1 ≤ (blocksOf row).length
+    [prop] k' + 1 ≤ (blocksOf row).length
+    [prop] k < (blocksOf row).length
+    [prop] k' < (blocksOf row).length
+    [prop] (blocksOf row).length ≤ k → (blocksOf row)[k]? = none
+    [prop] (blocksOf row).length ≤ k' → (blocksOf row)[k']? = none
+    [prop] ∀ (h : k + 1 ≤ (blocksOf row).length), (blocksOf row)[k]? = some (blocksOf row)[k]
+    [prop] ∀ (h : k' + 1 ≤ (blocksOf row).length), (blocksOf row)[k']? = some (blocksOf row)[k']
+  [eqc] False propositions
+    [prop] k = k'
+    [prop] (blocksOf row)[k]? = none
+    [prop] (blocksOf row)[k']? = none
+    [prop] (blocksOf row).length ≤ k
+    [prop] (blocksOf row).length ≤ k'
+  [eqc] Equivalence classes
+    [eqc] {b,
+        b',
+        (fst, snd),
+        (fst_1, snd_1),
+        (b.fst, b.snd),
+        (b'.fst, b'.snd),
+        ((blocksOf row)[k].fst, (blocksOf row)[k].snd),
+        ((blocksOf row)[k'].fst, (blocksOf row)[k'].snd),
+        (blocksOf row)[k],
+        (blocksOf row)[k']}
+    [eqc] {fst, fst_1, b.fst, b'.fst, (blocksOf row)[k].fst, (blocksOf row)[k'].fst}
+      [eqc] {(b.fst, b.snd).fst, (b'.fst, b'.snd).fst}
+    [eqc] {snd, snd_1, b.snd, b'.snd, (blocksOf row)[k].snd, (blocksOf row)[k'].snd}
+      [eqc] {(b.fst, b.snd).snd, (b'.fst, b'.snd).snd}
+    [eqc] {some b, some b', (blocksOf row)[k]?, (blocksOf row)[k']?, some (blocksOf row)[k], some (blocksOf row)[k']}
+    [eqc] others
+      [eqc] {↑b.fst, ↑b'.fst}
+      [eqc] {↑b.snd, ↑b'.snd}
+  [cases] Case analyses
+    [cases] [1/1]: b'
+      [cases] source: Initial goal
+    [cases] [1/1]: b
+      [cases] source: Initial goal
+    [cases] [1/2]: b.snd = b'.snd
+      [cases] source: Model-based theory combination at argument #3 of
+            (b'.fst, b'.snd)
+          and
+            (b.fst, b.snd)
+    [cases] [1/2]: b.fst = b'.fst
+      [cases] source: Model-based theory combination at argument #2 of
+            (b'.fst, b'.snd)
+          and
+            (b.fst, b.snd)
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 3
+    [assign] i := 0
+    [assign] k := 1
+    [assign] k' := 0
+    [assign] fst := 0
+    [assign] snd := 1
+    [assign] fst_1 := 0
+    [assign] snd_1 := 1
+    [assign] b.fst := 0
+    [assign] b'.fst := 0
+    [assign] (b.fst, b.snd).fst := 0
+    [assign] (b'.fst, b'.snd).fst := 0
+    [assign] b.snd := 1
+    [assign] b'.snd := 1
+    [assign] (b.fst, b.snd).snd := 1
+    [assign] (b'.fst, b'.snd).snd := 1
+    [assign] (blocksOf row).length := 2
+    [assign] (blocksOf row)[k].fst := 0
+    [assign] (blocksOf row)[k'].fst := 0
+    [assign] (blocksOf row)[k].snd := 1
+    [assign] (blocksOf row)[k'].snd := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑b.fst + -1 * ↑b'.fst = 0
+      [_] ↑b.snd + -1 * ↑b'.snd = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+Probes.lean:159:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:158:69: error: unsolved goals
+n : ℕ
+row : CutChain n
+i k k' fst snd : ℕ
+hk : (blocksOf row)[k]? = some (fst, snd)
+fst_1 snd_1 : ℕ
+hk' : (blocksOf row)[k']? = some (fst_1, snd_1)
+left : fst ≤ i
+right : i < snd
+left_1 : fst_1 ≤ i
+right_1 : i < snd_1
+⊢ k = k'
+Probes.lean:164:2: error: Tactic `rfl` failed: The left-hand side
+  ∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i < b.snd
+is not definitionally equal to the right-hand side
+  (∃ lo, lo ∈ row.marks.head? ∧ lo ≤ i) ∧ ∃ hi, hi ∈ row.marks.getLast? ∧ i < hi
+
+n : ℕ
+row : CutChain n
+i : ℕ
+⊢ (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i < b.snd) ↔
+    (∃ lo, lo ∈ row.marks.head? ∧ lo ≤ i) ∧ ∃ hi, hi ∈ row.marks.getLast? ∧ i < hi
+Probes.lean:169:2: error: Expected type must not contain free variables
+  (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i < b.snd) ↔
+    (∃ lo, lo ∈ row.marks.head? ∧ lo ≤ i) ∧ ∃ hi, hi ∈ row.marks.getLast? ∧ i < hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:173:80: error: unsolved goals
+n : ℕ
+row : CutChain n
+i : ℕ
+⊢ (∃ a b, (a, b) ∈ blocksOf row ∧ a ≤ i ∧ i < b) ↔
+    (∃ lo, row.marks.head? = some lo ∧ lo ≤ i) ∧ ∃ hi, row.marks.getLast? = some hi ∧ i < hi
+Probes.lean:179:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 0
+  a - c ≤ -1
+where
+ a := ↑i
+ b := ↑⋯.choose.fst
+ c := ↑⋯.choose.snd
+Probes.lean:184:2: error: `grind` failed
+case grind.1.1.1.1
+n : ℕ
+row : CutChain n
+i : ℕ
+h :
+  (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd) =
+    ((∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i)
+fst snd : ℕ
+left_1 : (fst, snd) ∈ blocksOf row
+left_2 : fst ≤ i
+right_1 : i + 1 ≤ snd
+fst_1 snd_1 : ℕ
+left_3 : (fst_1, snd_1) ∈ blocksOf row
+left_4 : fst_1 ≤ i
+right_4 : i + 1 ≤ snd_1
+h_4 : ∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a
+h_5 : snd = snd_1
+h_6 : fst = fst_1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd) =
+          ((∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i)
+    [prop] (fst, snd) ∈ blocksOf row
+    [prop] fst ≤ i
+    [prop] i + 1 ≤ snd
+    [prop] (∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i
+    [prop] (fst_1, snd_1) ∈ blocksOf row
+    [prop] fst_1 ≤ i
+    [prop] i + 1 ≤ snd_1
+    [prop] ∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a
+    [prop] snd_1 ∈ row.marks.head? → i + 1 ≤ snd_1
+    [prop] snd ∈ row.marks.head? → i + 1 ≤ snd
+    [prop] snd ∈ row.marks.head? → snd ∈ row.marks
+    [prop] snd_1 ∈ row.marks.head? → snd_1 ∈ row.marks
+    [prop] snd = snd_1
+    [prop] fst = fst_1
+  [eqc] True propositions
+    [prop] ∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd
+    [prop] (∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i
+    [prop] (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd) =
+          ((∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i)
+    [prop] fst_1 ≤ i
+    [prop] i + 1 ≤ snd_1
+    [prop] (fst_1, snd_1) ∈ blocksOf row
+    [prop] ∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a
+    [prop] fst = fst_1
+    [prop] snd = snd_1
+    [prop] fst ≤ i
+    [prop] i + 1 ≤ snd
+    [prop] (fst, snd) ∈ blocksOf row
+    [prop] snd_1 ∈ row.marks.head? → i + 1 ≤ snd_1
+    [prop] snd ∈ row.marks.head? → i + 1 ≤ snd
+    [prop] snd_1 ∈ row.marks.head? → snd_1 ∈ row.marks
+    [prop] snd ∈ row.marks.head? → snd ∈ row.marks
+  [eqc] Equivalence classes
+    [eqc] {fst_1, fst}
+    [eqc] {snd_1, snd}
+    [eqc] {(fst_1, snd_1), (fst, snd)}
+    [eqc] {snd_1 ∈ row.marks.head?, snd ∈ row.marks.head?}
+    [eqc] {snd_1 ∈ row.marks, snd ∈ row.marks}
+    [eqc] others
+      [eqc] {↑fst_1, ↑fst}
+      [eqc] {↑snd_1, ↑snd}
+  [cases] Case analyses
+    [cases] [1/2]: (∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd) =
+          ((∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i)
+      [cases] source: Initial goal
+    [cases] [1/1]: ∃ b, b ∈ blocksOf row ∧ b.fst ≤ i ∧ i + 1 ≤ b.snd
+      [cases] source: Initial goal
+    [cases] [1/2]: (∀ (a : ℕ), a ∈ row.marks.head? → i + 1 ≤ a) ∨ ∀ (a : ℕ), a ∈ row.marks.getLast? → a ≤ i
+      [cases] source: Initial goal
+    [cases] [1/2]: snd = snd_1
+      [cases] source: Model-based theory combination at argument #3 of
+            (fst_1, snd_1)
+          and
+            (fst, snd)
+    [cases] [1/2]: fst = fst_1
+      [cases] source: Model-based theory combination at argument #2 of
+            (fst_1, snd_1)
+          and
+            (fst, snd)
+  [ematch] E-matching patterns
+    [thm] List.mem_of_mem_head?: [@Membership.mem #3 (Option _) _ (@List.head? _ #2) #1]
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] h_4: [@Membership.mem `[ℕ] `[Option ℕ] `[Option.instMembership] `[row.marks.head?] #1]
+    [thm] h_4: [@LE.le `[ℕ] `[instLENat] `[i + 1] #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 2
+    [assign] i := 0
+    [assign] fst_1 := 0
+    [assign] snd_1 := 1
+    [assign] fst := 0
+    [assign] snd := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑fst + -1 * ↑fst_1 = 0
+      [_] ↑snd + -1 * ↑snd_1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h_4 ↦ 2
+      [thm] List.mem_of_mem_head? ↦ 2
+  [cases] Cases instances
+    [cases] Prod ↦ 2
+Probes.lean:189:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:188:80: error: unsolved goals
+case mp.left
+n : ℕ
+row : CutChain n
+i w w_1 : ℕ
+left : (w, w_1) ∈ blocksOf row
+left_1 : w ≤ i
+right : i < w_1
+⊢ ∃ lo, row.marks.head? = some lo ∧ lo ≤ i
+
+case mp.right
+n : ℕ
+row : CutChain n
+i w w_1 : ℕ
+left : (w, w_1) ∈ blocksOf row
+left_1 : w ≤ i
+right : i < w_1
+⊢ ∃ hi, row.marks.getLast? = some hi ∧ i < hi
+
+case mpr
+n : ℕ
+row : CutChain n
+i w w_1 : ℕ
+left : row.marks.head? = some w
+right : w ≤ i
+left_1 : row.marks.getLast? = some w_1
+right_1 : i < w_1
+⊢ ∃ a b, (a, b) ∈ blocksOf row ∧ a ≤ i ∧ i < b
+Probes.lean:194:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+⊢ ∀ (j : ℕ), j ∈ upper.marks → j ∈ lower.marks
+Probes.lean:199:2: error: Expected type must not contain free variables
+  ∀ (j : ℕ), j ∈ upper.marks → j ∈ lower.marks
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:204:2: error: `simp` made no progress
+Probes.lean:209:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 0
+where
+ a := ↑s
+ b := ↑r
+Probes.lean:214:2: error: `grind` failed
+case grind.2
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+j : ℕ
+h : j ∈ upper.marks
+h_1 : ¬j ∈ lower.marks
+h_2 : ¬r = s
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] r ≤ s
+    [prop] cuts.rows[r]? = some lower
+    [prop] cuts.rows[s]? = some upper
+    [prop] j ∈ upper.marks
+    [prop] ¬j ∈ lower.marks
+    [prop] cuts.rows.length ≤ s → cuts.rows[s]? = none
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : s + 1 ≤ cuts.rows.length), cuts.rows[s]? = some cuts.rows[s]
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] ¬r = s
+  [eqc] True propositions
+    [prop] r ≤ s
+    [prop] j ∈ upper.marks
+    [prop] cuts.rows[r]? = some cuts.rows[r]
+    [prop] cuts.rows[s]? = some cuts.rows[s]
+    [prop] r + 1 ≤ cuts.rows.length
+    [prop] s + 1 ≤ cuts.rows.length
+    [prop] r < cuts.rows.length
+    [prop] s < cuts.rows.length
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] cuts.rows.length ≤ s → cuts.rows[s]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] ∀ (h : s + 1 ≤ cuts.rows.length), cuts.rows[s]? = some cuts.rows[s]
+  [eqc] False propositions
+    [prop] r = s
+    [prop] j ∈ lower.marks
+    [prop] cuts.rows[r]? = none
+    [prop] cuts.rows[s]? = none
+    [prop] cuts.rows.length ≤ r
+    [prop] cuts.rows.length ≤ s
+  [eqc] Equivalence classes
+    [eqc] {lower, cuts.rows[r]}
+    [eqc] {upper, cuts.rows[s]}
+    [eqc] {some lower, cuts.rows[r]?, some cuts.rows[r]}
+    [eqc] {some upper, cuts.rows[s]?, some cuts.rows[s]}
+  [cases] Case analyses
+    [cases] [2/2]: r = s
+      [cases] source: Model-based theory combination at argument #6 of
+            cuts.rows[s]?
+          and
+            cuts.rows[r]?
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 3
+    [assign] r := 0
+    [assign] s := 1
+    [assign] j := 4
+    [assign] cuts.rows.length := 2
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+Probes.lean:219:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:218:42: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+j : ℕ
+a : j ∈ upper.marks
+⊢ j ∈ lower.marks
+Probes.lean:222:2: error: Tactic `rfl` failed: The left-hand side
+  ∀ (b : ℕ × ℕ), b ∈ allBlocks cuts → b.fst < b.snd
+is not definitionally equal to the right-hand side
+  List.Pairwise
+    (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+    (allBlocks cuts)
+
+n : ℕ
+cuts : NestedCuts n
+⊢ Laminar (allBlocks cuts)
+Probes.lean:225:2: error: Expected type must not contain free variables
+  Laminar (allBlocks cuts)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:228:2: error: `simp` made no progress
+Probes.lean:231:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+Probes.lean:234:2: error: `grind` failed
+case grind.1
+n : ℕ
+cuts : NestedCuts n
+fst snd : ℕ
+left : (fst, snd) ∈ allBlocks cuts
+right : snd ≤ fst
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (∃ b, b ∈ allBlocks cuts ∧ b.snd ≤ b.fst) ∨
+          ¬List.Pairwise
+              (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+              (allBlocks cuts)
+    [prop] List.Pairwise
+            (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+            (allBlocks cuts) →
+          List.IsChain
+            (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+            (allBlocks cuts)
+    [prop] (fst, snd) ∈ allBlocks cuts
+    [prop] snd ≤ fst
+  [eqc] True propositions
+    [prop] (∃ b, b ∈ allBlocks cuts ∧ b.snd ≤ b.fst) ∨
+          ¬List.Pairwise
+              (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+              (allBlocks cuts)
+    [prop] snd ≤ fst
+    [prop] (fst, snd) ∈ allBlocks cuts
+    [prop] List.Pairwise
+            (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+            (allBlocks cuts) →
+          List.IsChain
+            (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+            (allBlocks cuts)
+  [cases] Case analyses
+    [cases] [1/2]: (∃ b, b ∈ allBlocks cuts ∧ b.snd ≤ b.fst) ∨
+          ¬List.Pairwise
+              (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+              (allBlocks cuts)
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.Pairwise.isChain: [@List.Pairwise #3 #2 #1]
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 1
+    [assign] fst := 0
+    [assign] snd := 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+      [thm] List.Pairwise.isChain ↦ 1
+  [cases] Cases instances
+    [cases] Prod ↦ 1
+Probes.lean:237:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:236:70: error: unsolved goals
+case left
+n : ℕ
+cuts : NestedCuts n
+fst snd : ℕ
+a : (fst, snd) ∈ allBlocks cuts
+⊢ fst < snd
+
+case right
+n : ℕ
+cuts : NestedCuts n
+⊢ List.Pairwise
+    (fun a b => a.snd ≤ b.fst ∨ b.snd ≤ a.fst ∨ a.fst ≤ b.fst ∧ b.snd ≤ a.snd ∨ b.fst ≤ a.fst ∧ a.snd ≤ b.snd)
+    (allBlocks cuts)
+Probes.lean:244:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+⊢ ∀ (c : ℕ × ℕ),
+    c ∈ blocksOf lower →
+      ∀ (b : ℕ × ℕ), b ∈ blocksOf upper → c.snd ≤ b.fst ∨ b.snd ≤ c.fst ∨ b.fst ≤ c.fst ∧ c.snd ≤ b.snd
+Probes.lean:251:2: error: Expected type must not contain free variables
+  ∀ (c : ℕ × ℕ),
+    c ∈ blocksOf lower →
+      ∀ (b : ℕ × ℕ), b ∈ blocksOf upper → c.snd ≤ b.fst ∨ b.snd ≤ c.fst ∨ b.fst ≤ c.fst ∧ c.snd ≤ b.snd
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:257:57: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+⊢ ∀ (a b : ℕ),
+    (a, b) ∈ blocksOf lower → ∀ (a_2 b_1 : ℕ), (a_2, b_1) ∈ blocksOf upper → b ≤ a_2 ∨ b_1 ≤ a ∨ a_2 ≤ a ∧ b ≤ b_1
+Probes.lean:265:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  h ≥ 0
+  g ≥ 0
+  g - h ≥ 1
+  f ≥ 0
+  f - h ≥ 1
+  e ≥ 0
+  e - f ≥ 1
+  d ≥ 0
+  a ≥ 0
+  a - d ≥ 0
+where
+ a := ↑s
+ d := ↑r
+ e := ↑c.snd
+ f := ↑b.fst
+ g := ↑b.snd
+ h := ↑c.fst
+Probes.lean:272:2: error: `grind` failed
+case grind.1.1
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+fst snd : ℕ
+h : (fst, snd) ∈ blocksOf lower
+fst_1 snd_1 : ℕ
+h_1 : (fst_1, snd_1) ∈ blocksOf upper
+left : fst_1 + 1 ≤ snd
+left_1 : fst + 1 ≤ snd_1
+h_3 : fst + 1 ≤ fst_1
+h_4 : r = s
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] r ≤ s
+    [prop] cuts.rows[r]? = some lower
+    [prop] cuts.rows[s]? = some upper
+    [prop] (fst, snd) ∈ blocksOf lower
+    [prop] (fst_1, snd_1) ∈ blocksOf upper
+    [prop] fst_1 + 1 ≤ snd
+    [prop] fst + 1 ≤ snd_1
+    [prop] fst + 1 ≤ fst_1 ∨ snd_1 + 1 ≤ snd
+    [prop] cuts.rows.length ≤ s → cuts.rows[s]? = none
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : s + 1 ≤ cuts.rows.length), cuts.rows[s]? = some cuts.rows[s]
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] fst + 1 ≤ fst_1
+    [prop] r = s
+  [eqc] True propositions
+    [prop] fst + 1 ≤ fst_1 ∨ snd_1 + 1 ≤ snd
+    [prop] r = s
+    [prop] r ≤ s
+    [prop] fst + 1 ≤ fst_1
+    [prop] fst + 1 ≤ snd_1
+    [prop] fst_1 + 1 ≤ snd
+    [prop] (fst, snd) ∈ blocksOf lower
+    [prop] (fst_1, snd_1) ∈ blocksOf upper
+    [prop] cuts.rows[r]? = some cuts.rows[r]
+    [prop] cuts.rows[s]? = some cuts.rows[s]
+    [prop] r + 1 ≤ cuts.rows.length
+    [prop] s + 1 ≤ cuts.rows.length
+    [prop] r < cuts.rows.length
+    [prop] s < cuts.rows.length
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] cuts.rows.length ≤ s → cuts.rows[s]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] ∀ (h : s + 1 ≤ cuts.rows.length), cuts.rows[s]? = some cuts.rows[s]
+  [eqc] False propositions
+    [prop] cuts.rows[r]? = none
+    [prop] cuts.rows[s]? = none
+    [prop] cuts.rows.length ≤ r
+    [prop] cuts.rows.length ≤ s
+  [eqc] Equivalence classes
+    [eqc] {r, s}
+    [eqc] {lower, upper, cuts.rows[r], cuts.rows[s]}
+    [eqc] {blocksOf lower, blocksOf upper}
+    [eqc] {some lower, some upper, cuts.rows[r]?, cuts.rows[s]?, some cuts.rows[r], some cuts.rows[s]}
+    [eqc] {r + 1, s + 1}
+    [eqc] others
+      [eqc] {↑r, ↑s}
+  [cases] Case analyses
+    [cases] [1/2]: fst + 1 ≤ fst_1 ∨ snd_1 + 1 ≤ snd
+      [cases] source: Initial goal
+    [cases] [1/2]: r = s
+      [cases] source: Model-based theory combination at argument #6 of
+            cuts.rows[s]?
+          and
+            cuts.rows[r]?
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 3
+    [assign] r := 0
+    [assign] s := 0
+    [assign] fst := 0
+    [assign] snd := 2
+    [assign] fst_1 := 1
+    [assign] snd_1 := 1
+    [assign] cuts.rows.length := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑r + -1 * ↑s = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+  [cases] Cases instances
+    [cases] Prod ↦ 2
+Probes.lean:279:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:278:57: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+r s : ℕ
+lower upper : CutChain n
+hrs : r ≤ s
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[s]? = some upper
+fst snd : ℕ
+a : (fst, snd) ∈ blocksOf lower
+fst_1 snd_1 : ℕ
+a_1 : (fst_1, snd_1) ∈ blocksOf upper
+⊢ snd ≤ fst_1 ∨ snd_1 ≤ fst ∨ fst_1 ≤ fst ∧ snd ≤ snd_1
+Probes.lean:283:2: error: Tactic `rfl` failed: The left-hand side
+  (MultiAddress cuts i).length
+is not definitionally equal to the right-hand side
+  cuts.rows.length
+
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+⊢ (MultiAddress cuts i).length = cuts.rows.length
+Probes.lean:287:2: error: Expected type must not contain free variables
+  (MultiAddress cuts i).length = cuts.rows.length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:291:2: error: `simp` made no progress
+Probes.lean:295:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑cuts.rows.length
+ b := ↑(MultiAddress cuts i).length
+Probes.lean:299:2: error: `grind` failed
+case grind
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+h : ¬(MultiAddress cuts i).length = cuts.rows.length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(MultiAddress cuts i).length = cuts.rows.length
+  [eqc] False propositions
+    [prop] (MultiAddress cuts i).length = cuts.rows.length
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 1
+    [assign] cuts.rows.length := 3
+    [assign] (MultiAddress cuts i).length := 2
+Probes.lean:303:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  cuts : NestedCuts n
+  i : Fin n
+  ⊢ (MultiAddress cuts i).length = cuts.rows.length
+Probes.lean:309:2: error: Tactic `rfl` failed: The left-hand side
+  (MultiAddress cuts i)[r]? = some (some k)
+is not definitionally equal to the right-hand side
+  ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧ b.fst ≤ ↑i ∧ ↑i < b.snd
+
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r k : ℕ
+⊢ (MultiAddress cuts i)[r]? = some (some k) ↔
+    ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧ b.fst ≤ ↑i ∧ ↑i < b.snd
+Probes.lean:315:2: error: Expected type must not contain free variables
+  (MultiAddress cuts i)[r]? = some (some k) ↔
+    ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧ b.fst ≤ ↑i ∧ ↑i < b.snd
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:320:37: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r k : ℕ
+⊢ (MultiAddress cuts i)[r]? = some (some k) ↔
+    ∃ row, cuts.rows[r]? = some row ∧ ∃ a b, (blocksOf row)[k]? = some (a, b) ∧ a ≤ ↑i ∧ ↑i < b
+Probes.lean:327:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+Probes.lean:333:2: error: `grind` failed
+case grind.1
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r k : ℕ
+h :
+  ((MultiAddress cuts i)[r]? = some (some k)) =
+    ∀ (a : CutChain n),
+      cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+left : (MultiAddress cuts i)[r]? = some (some k)
+right :
+  ∀ (a : CutChain n),
+    cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((MultiAddress cuts i)[r]? = some (some k)) =
+          ∀ (a : CutChain n),
+            cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] (MultiAddress cuts i)[r]? = some (some k)
+    [prop] ∀ (a : CutChain n),
+          cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+  [eqc] True propositions
+    [prop] ((MultiAddress cuts i)[r]? = some (some k)) =
+          ∀ (a : CutChain n),
+            cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+    [prop] (MultiAddress cuts i)[r]? = some (some k)
+    [prop] ∀ (a : CutChain n),
+          cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+    [prop] (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] r + 1 ≤ (MultiAddress cuts i).length
+    [prop] r < (MultiAddress cuts i).length
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+  [eqc] False propositions
+    [prop] (MultiAddress cuts i)[r]? = none
+    [prop] (MultiAddress cuts i).length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {some k, (MultiAddress cuts i)[r]}
+    [eqc] {some (some k), (MultiAddress cuts i)[r]?, some (MultiAddress cuts i)[r]}
+  [cases] Case analyses
+    [cases] [1/2]: ((MultiAddress cuts i)[r]? = some (some k)) =
+          ∀ (a : CutChain n),
+            cuts.rows[r]? = some a → ∀ (a_2 : ℕ × ℕ), (blocksOf a)[k]? = some a_2 → ↑i + 1 ≤ a_2.fst ∨ a_2.snd ≤ ↑i
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] local_0: [@some `[CutChain n] #3, @some `[ℕ × ℕ] #1]
+    [thm] local_0: [@Prod.fst `[ℕ] `[ℕ] #1, @blocksOf `[n] #3]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 2
+    [assign] r := 0
+    [assign] k := 3
+    [assign] (MultiAddress cuts i).length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+Probes.lean:339:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:338:37: error: unsolved goals
+case mp
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r k : ℕ
+a : (MultiAddress cuts i)[r]? = some (some k)
+⊢ ∃ row, cuts.rows[r]? = some row ∧ ∃ a b, (blocksOf row)[k]? = some (a, b) ∧ a ≤ ↑i ∧ ↑i < b
+
+case mpr
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r k : ℕ
+w : CutChain n
+left : cuts.rows[r]? = some w
+w_1 w_2 : ℕ
+left_1 : (blocksOf w)[k]? = some (w_1, w_2)
+left_2 : w_1 ≤ ↑i
+right : ↑i < w_2
+⊢ (MultiAddress cuts i)[r]? = some (some k)
+Probes.lean:344:2: error: Tactic `rfl` failed: The left-hand side
+  (MultiAddress cuts i)[r]? = some none
+is not definitionally equal to the right-hand side
+  ∃ row, cuts.rows[r]? = some row ∧ ∀ (b : ℕ × ℕ), b ∈ blocksOf row → ¬(b.fst ≤ ↑i ∧ ↑i < b.snd)
+
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r : ℕ
+⊢ (MultiAddress cuts i)[r]? = some none ↔
+    ∃ row, cuts.rows[r]? = some row ∧ ∀ (b : ℕ × ℕ), b ∈ blocksOf row → ¬(b.fst ≤ ↑i ∧ ↑i < b.snd)
+Probes.lean:349:2: error: Expected type must not contain free variables
+  (MultiAddress cuts i)[r]? = some none ↔
+    ∃ row, cuts.rows[r]? = some row ∧ ∀ (b : ℕ × ℕ), b ∈ blocksOf row → ¬(b.fst ≤ ↑i ∧ ↑i < b.snd)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:353:93: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r : ℕ
+⊢ (MultiAddress cuts i)[r]? = some none ↔
+    ∃ row, cuts.rows[r]? = some row ∧ ∀ (a b : ℕ), (a, b) ∈ blocksOf row → a ≤ ↑i → b ≤ ↑i
+Probes.lean:359:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+Probes.lean:364:2: error: `grind` failed
+case grind.1
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r : ℕ
+h :
+  ((MultiAddress cuts i)[r]? = some none) =
+    ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+left : (MultiAddress cuts i)[r]? = some none
+right : ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((MultiAddress cuts i)[r]? = some none) =
+          ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] (MultiAddress cuts i)[r]? = some none
+    [prop] ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+  [eqc] True propositions
+    [prop] ((MultiAddress cuts i)[r]? = some none) =
+          ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+    [prop] (MultiAddress cuts i)[r]? = some none
+    [prop] ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+    [prop] (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] r + 1 ≤ (MultiAddress cuts i).length
+    [prop] r < (MultiAddress cuts i).length
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+  [eqc] False propositions
+    [prop] (MultiAddress cuts i)[r]? = none
+    [prop] (MultiAddress cuts i).length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {none, (MultiAddress cuts i)[r]}
+    [eqc] {some none, (MultiAddress cuts i)[r]?, some (MultiAddress cuts i)[r]}
+  [cases] Case analyses
+    [cases] [1/2]: ((MultiAddress cuts i)[r]? = some none) =
+          ∀ (a : CutChain n), cuts.rows[r]? = some a → ∃ b, b ∈ blocksOf a ∧ b.fst ≤ ↑i ∧ ↑i + 1 ≤ b.snd
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+    [thm] local_0: [@some `[CutChain n] #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 2
+    [assign] r := 0
+    [assign] (MultiAddress cuts i).length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+Probes.lean:369:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:368:93: error: unsolved goals
+case mp
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r : ℕ
+a : (MultiAddress cuts i)[r]? = some none
+⊢ ∃ row, cuts.rows[r]? = some row ∧ ∀ (a b : ℕ), (a, b) ∈ blocksOf row → a ≤ ↑i → b ≤ ↑i
+
+case mpr
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r : ℕ
+w : CutChain n
+left : cuts.rows[r]? = some w
+right : ∀ (a b : ℕ), (a, b) ∈ blocksOf w → a ≤ ↑i → b ≤ ↑i
+⊢ (MultiAddress cuts i)[r]? = some none
+Probes.lean:374:2: error: Tactic `rfl` failed: The left-hand side
+  k
+is not definitionally equal to the right-hand side
+  k'
+
+n : ℕ
+cuts : NestedCuts n
+i j : Fin n
+hij : i ≤ j
+r k k' : ℕ
+hi : (MultiAddress cuts i)[r]? = some (some k)
+hj : (MultiAddress cuts j)[r]? = some (some k')
+⊢ k ≤ k'
+Probes.lean:379:2: error: Expected type must not contain free variables
+  k ≤ k'
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:384:2: error: `simp` made no progress
+Probes.lean:389:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  d - e ≥ 1
+  c ≥ 0
+  b ≥ 0
+  b - c ≤ -1
+  a ≥ 0
+  a - b ≥ 0
+  a - c ≤ -1
+where
+ a := ↑↑j
+ b := ↑↑i
+ c := ↑n
+ d := ↑k
+ e := ↑k'
+Probes.lean:394:2: error: `grind` failed
+case grind.2
+n : ℕ
+cuts : NestedCuts n
+i j : Fin n
+hij : i ≤ j
+r k k' : ℕ
+hi : (MultiAddress cuts i)[r]? = some (some k)
+hj : (MultiAddress cuts j)[r]? = some (some k')
+h : k' + 1 ≤ k
+h_1 : ¬i = j
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] i ≤ j
+    [prop] ↑j + 1 ≤ n
+    [prop] ↑i + 1 ≤ n
+    [prop] (MultiAddress cuts i)[r]? = some (some k)
+    [prop] (MultiAddress cuts j)[r]? = some (some k')
+    [prop] k' + 1 ≤ k
+    [prop] ↑i + 1 ≤ n
+    [prop] ↑j + 1 ≤ n
+    [prop] ↑j + 1 ≤ n
+    [prop] ↑i + 1 ≤ n
+    [prop] (MultiAddress cuts j).length ≤ r → (MultiAddress cuts j)[r]? = none
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts j).length), (MultiAddress cuts j)[r]? = some (MultiAddress cuts j)[r]
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] ¬i = j
+    [prop] ¬↑i = ↑j
+  [eqc] True propositions
+    [prop] ↑i ≤ ↑j
+    [prop] k' + 1 ≤ k
+    [prop] ↑i + 1 ≤ n
+    [prop] ↑j + 1 ≤ n
+    [prop] i ≤ j
+    [prop] (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] (MultiAddress cuts j)[r]? = some (MultiAddress cuts j)[r]
+    [prop] r + 1 ≤ (MultiAddress cuts i).length
+    [prop] r + 1 ≤ (MultiAddress cuts j).length
+    [prop] r < (MultiAddress cuts i).length
+    [prop] r < (MultiAddress cuts j).length
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] (MultiAddress cuts j).length ≤ r → (MultiAddress cuts j)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts j).length), (MultiAddress cuts j)[r]? = some (MultiAddress cuts j)[r]
+  [eqc] False propositions
+    [prop] ↑i = ↑j
+    [prop] i = j
+    [prop] (MultiAddress cuts i)[r]? = none
+    [prop] (MultiAddress cuts j)[r]? = none
+    [prop] (MultiAddress cuts i).length ≤ r
+    [prop] (MultiAddress cuts j).length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {some k, (MultiAddress cuts i)[r]}
+    [eqc] {some k', (MultiAddress cuts j)[r]}
+    [eqc] {some (some k), (MultiAddress cuts i)[r]?, some (MultiAddress cuts i)[r]}
+    [eqc] {some (some k'), (MultiAddress cuts j)[r]?, some (MultiAddress cuts j)[r]}
+  [cases] Case analyses
+    [cases] [2/2]: i = j
+      [cases] source: Model-based theory combination at argument #2 of
+            MultiAddress cuts j
+          and
+            MultiAddress cuts i
+  [ematch] E-matching patterns
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] Fin.getElem?_fin: [@getElem? #6 (Fin #3) #5 _ _ #1 #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Fin.getElem_fin: [@getElem #7 (Fin #4) #6 _ _ #2 #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 2
+    [assign] i := 0
+    [assign] j := 1
+    [assign] r := 0
+    [assign] k := 1
+    [assign] k' := 0
+    [assign] (MultiAddress cuts i).length := 1
+    [assign] (MultiAddress cuts j).length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+      [thm] Fin.isLt ↦ 2
+Probes.lean:399:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  cuts : NestedCuts n
+  i j : Fin n
+  hij : i ≤ j
+  r k k' : ℕ
+  hi : (MultiAddress cuts i)[r]? = some (some k)
+  hj : (MultiAddress cuts j)[r]? = some (some k')
+  ⊢ k ≤ k'
+Probes.lean:404:2: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun k' => (MultiAddress cuts i)[r]? = some (some k')
+
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r s k : ℕ
+hrs : r ≤ s
+hs : (MultiAddress cuts i)[s]? = some (some k)
+⊢ ∃ k', (MultiAddress cuts i)[r]? = some (some k')
+Probes.lean:409:2: error: Expected type must not contain free variables
+  ∃ k', (MultiAddress cuts i)[r]? = some (some k')
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:414:2: error: `simp` made no progress
+Probes.lean:419:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 0
+where
+ a := ↑s
+ b := ↑r
+Probes.lean:424:2: error: `grind` failed
+case grind.2
+n : ℕ
+cuts : NestedCuts n
+i : Fin n
+r s k : ℕ
+hrs : r ≤ s
+hs : (MultiAddress cuts i)[s]? = some (some k)
+h : ∀ (a : ℕ), ¬(MultiAddress cuts i)[r]? = some (some a)
+h_1 : ¬r = s
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] r ≤ s
+    [prop] (MultiAddress cuts i)[s]? = some (some k)
+    [prop] ∀ (a : ℕ), ¬(MultiAddress cuts i)[r]? = some (some a)
+    [prop] (MultiAddress cuts i).length ≤ s → (MultiAddress cuts i)[s]? = none
+    [prop] ∀ (h : s + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[s]? = some (MultiAddress cuts i)[s]
+    [prop] ¬(MultiAddress cuts i)[r]? = some (some k)
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] ¬r = s
+  [eqc] True propositions
+    [prop] r ≤ s
+    [prop] ∀ (a : ℕ), ¬(MultiAddress cuts i)[r]? = some (some a)
+    [prop] (MultiAddress cuts i)[s]? = some (MultiAddress cuts i)[s]
+    [prop] s + 1 ≤ (MultiAddress cuts i).length
+    [prop] s < (MultiAddress cuts i).length
+    [prop] (MultiAddress cuts i).length ≤ s → (MultiAddress cuts i)[s]? = none
+    [prop] ∀ (h : s + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[s]? = some (MultiAddress cuts i)[s]
+    [prop] (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+    [prop] r + 1 ≤ (MultiAddress cuts i).length
+    [prop] r < (MultiAddress cuts i).length
+    [prop] (MultiAddress cuts i).length ≤ r → (MultiAddress cuts i)[r]? = none
+    [prop] ∀ (h : r + 1 ≤ (MultiAddress cuts i).length), (MultiAddress cuts i)[r]? = some (MultiAddress cuts i)[r]
+  [eqc] False propositions
+    [prop] r = s
+    [prop] (MultiAddress cuts i)[r]? = some (some k)
+    [prop] (MultiAddress cuts i)[s]? = none
+    [prop] (MultiAddress cuts i).length ≤ s
+    [prop] (MultiAddress cuts i)[r]? = none
+    [prop] (MultiAddress cuts i).length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {some k, (MultiAddress cuts i)[s]}
+    [eqc] {some (some k), (MultiAddress cuts i)[s]?, some (MultiAddress cuts i)[s]}
+    [eqc] {(MultiAddress cuts i)[r]?, some (MultiAddress cuts i)[r]}
+  [cases] Case analyses
+    [cases] [2/2]: r = s
+      [cases] source: Model-based theory combination at argument #6 of
+            (MultiAddress cuts i)[r]?
+          and
+            (MultiAddress cuts i)[s]?
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h: [@some `[Option ℕ] (@some `[ℕ] #0)]
+    [thm] h: [@some `[ℕ] #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 3
+    [assign] r := 0
+    [assign] s := 1
+    [assign] k := 4
+    [assign] (MultiAddress cuts i).length := 2
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+      [thm] h ↦ 1
+Probes.lean:429:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  cuts : NestedCuts n
+  i : Fin n
+  r s k : ℕ
+  hrs : r ≤ s
+  hs : (MultiAddress cuts i)[s]? = some (some k)
+  ⊢ ∃ k', (MultiAddress cuts i)[r]? = some (some k')
+Probes.lean:435:2: error: Tactic `rfl` failed: The left-hand side
+  3 * (blocksOf upper).length
+is not definitionally equal to the right-hand side
+  (blocksOf lower).length
+
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+lower upper : CutChain n
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[r + 1]? = some upper
+⊢ 3 * (blocksOf upper).length ≤ (blocksOf lower).length
+Probes.lean:441:2: error: Expected type must not contain free variables
+  3 * (blocksOf upper).length ≤ (blocksOf lower).length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:447:2: error: `simp` made no progress
+Probes.lean:453:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  3*a - b ≥ 1
+where
+ a := ↑(blocksOf upper).length
+ b := ↑(blocksOf lower).length
+Probes.lean:459:2: error: `grind` failed
+case grind
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+lower upper : CutChain n
+hr : cuts.rows[r]? = some lower
+hs : cuts.rows[r + 1]? = some upper
+h : (blocksOf lower).length + 1 ≤ 3 * (blocksOf upper).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ThreeFold cuts
+    [prop] cuts.rows[r]? = some lower
+    [prop] cuts.rows[r + 1]? = some upper
+    [prop] (blocksOf lower).length + 1 ≤ 3 * (blocksOf upper).length
+    [prop] cuts.rows.length ≤ r + 1 → cuts.rows[r + 1]? = none
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : r + 2 ≤ cuts.rows.length), cuts.rows[r + 1]? = some cuts.rows[r + 1]
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+  [eqc] True propositions
+    [prop] ThreeFold cuts
+    [prop] (blocksOf lower).length + 1 ≤ 3 * (blocksOf upper).length
+    [prop] cuts.rows[r]? = some cuts.rows[r]
+    [prop] cuts.rows[r + 1]? = some cuts.rows[r + 1]
+    [prop] r + 1 ≤ cuts.rows.length
+    [prop] r + 2 ≤ cuts.rows.length
+    [prop] r < cuts.rows.length
+    [prop] r + 1 < cuts.rows.length
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] cuts.rows.length ≤ r + 1 → cuts.rows[r + 1]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] ∀ (h : r + 2 ≤ cuts.rows.length), cuts.rows[r + 1]? = some cuts.rows[r + 1]
+  [eqc] False propositions
+    [prop] cuts.rows[r]? = none
+    [prop] cuts.rows[r + 1]? = none
+    [prop] cuts.rows.length ≤ r
+    [prop] cuts.rows.length ≤ r + 1
+  [eqc] Equivalence classes
+    [eqc] {lower, cuts.rows[r]}
+    [eqc] {upper, cuts.rows[r + 1]}
+    [eqc] {some lower, cuts.rows[r]?, some cuts.rows[r]}
+    [eqc] {some upper, cuts.rows[r + 1]?, some cuts.rows[r + 1]}
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 4
+    [assign] r := 0
+    [assign] (blocksOf lower).length := 0
+    [assign] (blocksOf upper).length := 1
+    [assign] cuts.rows.length := 2
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+Probes.lean:465:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  cuts : NestedCuts n
+  h3 : ThreeFold cuts
+  r : ℕ
+  lower upper : CutChain n
+  hr : cuts.rows[r]? = some lower
+  hs : cuts.rows[r + 1]? = some upper
+  ⊢ 3 * (blocksOf upper).length ≤ (blocksOf lower).length
+Probes.lean:470:2: error: Tactic `rfl` failed: The left-hand side
+  (blocksOf row).length * 3 ^ r
+is not definitionally equal to the right-hand side
+  n
+
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+row : CutChain n
+hr : cuts.rows[r]? = some row
+⊢ (blocksOf row).length * 3 ^ r ≤ n
+Probes.lean:475:2: error: Expected type must not contain free variables
+  (blocksOf row).length * 3 ^ r ≤ n
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:480:2: error: `simp` made no progress
+Probes.lean:485:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑(blocksOf row).length * ↑(3 ^ r)
+ b := ↑n
+Probes.lean:490:2: error: `grind` failed
+case grind
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+row : CutChain n
+hr : cuts.rows[r]? = some row
+h : n + 1 ≤ (blocksOf row).length * 3 ^ r
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ThreeFold cuts
+    [prop] cuts.rows[r]? = some row
+    [prop] n + 1 ≤ (blocksOf row).length * 3 ^ r
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] 1 ≤ 3 ^ r
+  [eqc] True propositions
+    [prop] ThreeFold cuts
+    [prop] n + 1 ≤ (blocksOf row).length * 3 ^ r
+    [prop] cuts.rows[r]? = some cuts.rows[r]
+    [prop] 1 ≤ 3 ^ r
+    [prop] r + 1 ≤ cuts.rows.length
+    [prop] r < cuts.rows.length
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+  [eqc] False propositions
+    [prop] cuts.rows[r]? = none
+    [prop] cuts.rows.length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {row, cuts.rows[r]}
+    [eqc] {some row, cuts.rows[r]?, some cuts.rows[r]}
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 0
+    [assign] r := 0
+    [assign] (blocksOf row).length := 0
+    [assign] 「3 ^ r」 := 1
+    [assign] 「3 ^ r」 := 1
+    [assign] cuts.rows.length := 1
+[grind] Issues
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] Nat.pow_pos ↦ 1
+Probes.lean:495:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  n : ℕ
+  cuts : NestedCuts n
+  h3 : ThreeFold cuts
+  r : ℕ
+  row : CutChain n
+  hr : cuts.rows[r]? = some row
+  ⊢ (blocksOf row).length * 3 ^ r ≤ n
+Probes.lean:500:2: error: Tactic `rfl` failed: The left-hand side
+  3 ^ r
+is not definitionally equal to the right-hand side
+  n
+
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+row : CutChain n
+hr : cuts.rows[r]? = some row
+hne : blocksOf row ≠ []
+⊢ 3 ^ r ≤ n
+Probes.lean:505:2: error: Expected type must not contain free variables
+  3 ^ r ≤ n
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probes.lean:510:2: error: `simp` made no progress
+Probes.lean:515:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a - b ≥ 1
+where
+ a := ↑3 ^ r
+ b := ↑n
+Probes.lean:520:2: error: `grind` failed
+case grind
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+row : CutChain n
+hr : cuts.rows[r]? = some row
+hne : blocksOf row ≠ []
+h : n + 1 ≤ 3 ^ r
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ThreeFold cuts
+    [prop] cuts.rows[r]? = some row
+    [prop] ¬blocksOf row = []
+    [prop] n + 1 ≤ 3 ^ r
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+    [prop] 1 ≤ 3 ^ r
+  [eqc] True propositions
+    [prop] ThreeFold cuts
+    [prop] n + 1 ≤ 3 ^ r
+    [prop] cuts.rows[r]? = some cuts.rows[r]
+    [prop] 1 ≤ 3 ^ r
+    [prop] r + 1 ≤ cuts.rows.length
+    [prop] r < cuts.rows.length
+    [prop] cuts.rows.length ≤ r → cuts.rows[r]? = none
+    [prop] ∀ (h : r + 1 ≤ cuts.rows.length), cuts.rows[r]? = some cuts.rows[r]
+  [eqc] False propositions
+    [prop] blocksOf row = []
+    [prop] cuts.rows[r]? = none
+    [prop] cuts.rows.length ≤ r
+  [eqc] Equivalence classes
+    [eqc] {row, cuts.rows[r]}
+    [eqc] {some row, cuts.rows[r]?, some cuts.rows[r]}
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 0
+    [assign] r := 0
+    [assign] 「3 ^ r」 := 1
+    [assign] 「3 ^ r」 := 1
+    [assign] cuts.rows.length := 1
+[grind] Issues
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+  [issue] ring term with unexpected instance
+        3 ^ r
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] Nat.pow_pos ↦ 1
+Probes.lean:525:2: warning: aesop: failed to prove the goal after exhaustive search.
+Probes.lean:524:45: error: unsolved goals
+n : ℕ
+cuts : NestedCuts n
+h3 : ThreeFold cuts
+r : ℕ
+row : CutChain n
+hr : cuts.rows[r]? = some row
+hne : ¬blocksOf row = []
+⊢ 3 ^ r ≤ n

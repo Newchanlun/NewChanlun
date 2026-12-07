@@ -1,0 +1,10 @@
+--- ../fm-pre-verify-2595-r2/logs/PR正文.md	2026-12-07 05:13:23
++++ logs/PR正文.md	2026-12-07 05:23:32
+@@ -1,6 +1,6 @@
+ Refs #2296
+ 
+-本 PR（角色 `decl`，分支 `decl/2296-wording-fixes`，基线提交 `e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4`，头提交 `479b57481a69ea784588d961b18328f45a7d0bcf`，相对基线 `e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4` 的稳定补丁哈希 `10c336947e4a63333055bd22b0292158a497fc6f`）订正 #2296 封闸审计（分支 `wip/fm-pre-research-mirror` 提交 `c0b5fc9289ed89dd1a59c8eb5ca220a1c1f244ae` 之 `pre-research/fm-pre-2296-seal-audit/审计.md` 丙4 第 1、2 项）核出的五处文档串与台账首句表述过强问题。本次改动只涉及两处 Lean 文档串与三组台账首句，不修改任何声明的陈述或定义体，`formal_math/statement-lock.json` 零差分。
++本 PR（角色 `decl`，分支 `decl/2296-wording-fixes`；作者提交 `479b57481a69ea784588d961b18328f45a7d0bcf` 相对其基线 `e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4` 的稳定补丁标识为 `10c336947e4a63333055bd22b0292158a497fc6f`；第一至三节保留作者提交的改动与读数，其后的返修、追平及各自的基线、头与补丁标识见第五节）订正 #2296 封闸审计（分支 `wip/fm-pre-research-mirror` 提交 `c0b5fc9289ed89dd1a59c8eb5ca220a1c1f244ae` 之 `pre-research/fm-pre-2296-seal-audit/审计.md` 丙4 第 1、2 项）核出的五处文档串与台账首句表述过强问题。本次改动只涉及两处 Lean 文档串与三组台账首句，不修改任何声明的陈述或定义体，`formal_math/statement-lock.json` 零差分。
+ 
+ ## 一、改动文件清单
+ 

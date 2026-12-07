@@ -1,0 +1,23 @@
+build/formal_math/Chan/Defs/Signal/Phase.lean:45:  legal : ∀ p ∈ (marks.zip marks.tail).zipIdx,
+build/formal_math/Chan/Defs/Signal/Phase.lean:48:  aligned : completed.map (fun b => (b.first, b.stop)) = marks.zip marks.tail
+build/formal_math/Chan/Defs/Alt/CutChain.lean:26:  nested : ∀ p ∈ rows.zip rows.tail, ∀ j ∈ p.2.marks, j ∈ p.1.marks
+build/formal_math/Chan/Defs/Alt/CutChain.lean:31:abbrev Laminar (blocks : List (Nat × Nat)) : Prop :=
+build/formal_math/Chan/Defs/Alt/CutChain.lean:37:def MultiAddress {n : Nat} (cuts : NestedCuts n) (i : Fin n) : List (Option Nat) :=
+build/formal_math/Chan/Defs/Alt/CutChain.lean:39:    (row.marks.zip row.marks.tail).findIdx? fun b => decide (b.1 ≤ i.val ∧ i.val < b.2)
+build/formal_math/ChanTest/CleanSplitWitnesses.lean:67:    (hnest : (rows.zip rows.tail).all (fun p => p.2.all (fun j => p.1.contains j)) = true)
+build/formal_math/ChanTest/CleanSplitWitnesses.lean:85:        rows.zip rows.tail := by
+build/formal_math/ChanTest/CleanSplitWitnesses.lean:93:    have hmem_pair : (p.1.marks, p.2.marks) ∈ rows.zip rows.tail := by
+build/formal_math/ChanTest/CleanSplitWitnesses.lean:113:    (hnest : (rows.zip rows.tail).all (fun p => p.2.all (fun j => p.1.contains j)) = true)
+build/formal_math/ChanTest/CleanSplitWitnesses.lean:134:    (hnest : (rows.zip rows.tail).all (fun p => p.2.all (fun j => p.1.contains j)) = true)
+build/formal_math/ChanTest/Closeout2320Regressions.lean:172:空跨度 `[(3, 3)]` 与倒序区间 `[(1, 4), (3, 2)]` 在主干 `Laminar` 下均为假。 -/
+build/formal_math/ChanTest/Closeout2320Regressions.lean:173:theorem w7_empty_and_reversed_blocks : ¬ Laminar [(3, 3)] ∧ ¬ Laminar [(1, 4), (3, 2)] := by
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:332:  have len : row.marks.length = lc.length := by simp [rd]
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:336:    have gn : (row.marks.length < 2) = False := by simp [len, lc]
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:360:    ∀ p ∈ rows.zip rows.tail, ∀ j ∈ p.2.marks, j ∈ p.1.marks := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:80:    have hne : (d.marks.zip d.marks.tail) ≠ [] := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:83:    have hidx : ∃ q ∈ (d.marks.zip d.marks.tail).zipIdx, q.1 = p := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:85:      refine ⟨((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk), List.getElem_mem _, ?_⟩
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:169:  have hmem_pair : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:173:  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:573:  have hmem_pair : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:576:  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))

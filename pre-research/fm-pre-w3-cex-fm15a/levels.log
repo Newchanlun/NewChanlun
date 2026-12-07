@@ -1,0 +1,2 @@
+build/formal_math/Chan/Audit/Literal/SignalsAndLevels.lean:41:    .upgradedCenter (baseLevel + 1) (segCount / 3)
+build/formal_math/Chan/Audit/Literal/SignalsAndLevels.lean:49:  .sameLevelConsolidationChain baseLevel (segCount / 3)

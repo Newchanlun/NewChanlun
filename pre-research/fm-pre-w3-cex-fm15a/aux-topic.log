@@ -1,0 +1,622 @@
+build/formal_math/Chan/Proofs/CanonicalTowerExistence.lean:543:  (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
+build/formal_math/Chan/Proofs/SegLandStability.lean:53:    (ch : (u0 :: (mid ++ s :: rest)).IsChain penLinks) (hu : u0.dir ≠ d) (hs : s.dir = d)
+build/formal_math/Chan/Proofs/SegLandStability.lean:124:    (hl : (stdFeatureSeq d (featureSeq d chunk)).getLast? = some l) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:126:  have hmem : l ∈ stdFeatureSeq d (featureSeq d chunk) := List.mem_of_getLast? hl
+build/formal_math/Chan/Proofs/SegLandStability.lean:248:    (ch : (u0 :: (mid ++ s :: cX :: rem)).IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandStability.lean:282:      cases hlast : (stdFeatureSeq u0.dir (featureSeq u0.dir (pre.take n))).getLast? with
+build/formal_math/Chan/Proofs/SegLandStability.lean:363:                  have hch_after : (f2 :: s2 :: t2 :: r3).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:365:                    have hpre_ch : pre.IsChain penLinks := by rw [hpre_take]; exact ch.take pre.length
+build/formal_math/Chan/Proofs/SegLandStability.lean:430:                    have hch_after : [s, cX, x].IsChain penLinks := by rw [← hqs_drop]; exact ch.drop n
+build/formal_math/Chan/Proofs/SegLandStability.lean:467:    (ch : (a :: (xs ++ z)).IsChain penLinks) (hg : penGeometry d (a :: (xs ++ z))) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:469:    (c.head :: (xs ++ z).drop c.extra).IsChain penLinks ∧
+build/formal_math/Chan/Proofs/SegLandStability.lean:479:    (hp : xs <+: ys) (chY : ys.IsChain penLinks) (hgY : ∀ d, penGeometry d ys)
+build/formal_math/Chan/Proofs/SegLandStability.lean:486:    (qsX <+: qsY ∧ hX = hY ∧ qsY.IsChain penLinks ∧ ∀ d, penGeometry d qsY) ∨
+build/formal_math/Chan/Proofs/SegLandStability.lean:488:  have chX : xs.IsChain penLinks := by obtain ⟨z, rfl⟩ := hp; exact (List.isChain_append.mp chY).1
+build/formal_math/Chan/Proofs/SegLandStability.lean:503:  have ch_fullY : (f :: ys.drop (w.size + 1)).IsChain penLinks := hdrop_nY ▸ chY.drop w.size
+build/formal_math/Chan/Proofs/SegLandStability.lean:558:      have hqsY_ch : (editConfirmOnce (k - w.cut.extra) (w.cut.apply (ys.drop (w.size + 1)))).1.IsChain penLinks :=
+build/formal_math/Chan/Proofs/SegLandStability.lean:575:      have hqsX_ch : (w.cut.head :: (mid' ++ sL :: sw.head :: tailX.drop sw.extra)).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:584:      have hch_tY : (tL :: (tailX ++ zY)).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:637:    (chY : ys.IsChain penLinks) (hgY : ∀ d, penGeometry d ys) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:674:    (ch : pens.IsChain penLinks) (hg : ∀ d, penGeometry d pens) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:682:    (ch : (pens ++ extra).IsChain penLinks) (hg : ∀ d, penGeometry d (pens ++ extra)) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:689:    (ch : (pens ++ extra).IsChain penLinks) (hg : ∀ d, penGeometry d (pens ++ extra)) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:785:    (hch_f : (f0 :: ps.drop (n + 1)).IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandStability.lean:917:  cases hlast : (stdFeatureSeq d2 (featureSeq d2 chunk)).getLast? with
+build/formal_math/Chan/Proofs/SegLandStability.lean:984:    (chOrig : origPens.IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandStability.lean:1087:  ch : ps.IsChain penLinks
+build/formal_math/Chan/Proofs/SegLandStability.lean:1109:    (chOrig : origPens.IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandStability.lean:1142:        have hch_f : (f0 :: ps.drop (w.size + 1)).IsChain penLinks := hdrop_n ▸ hinv.ch.drop w.size
+build/formal_math/Chan/Proofs/SegLandStability.lean:1155:        have ⟨hch', hg'⟩ : res.1.IsChain penLinks ∧ ∀ d', penGeometry d' res.1 := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:1193:              have hch_j1 : (u0 :: (mid ++ s :: cX :: [])).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:1248:                cases hlast : (stdFeatureSeq u0.dir (featureSeq u0.dir (ps.take w.size))).getLast? with
+build/formal_math/Chan/Proofs/SegLandStability.lean:1367:                have hch4 : ([s, aOrig, p2, p3]).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandStability.lean:1572:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) (hstart : start ≤ pens.length) :
+build/formal_math/Chan/Proofs/SegLandStability.lean:1597:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) (hstart : start ≤ pens.length) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:164:        have hp : ((List.range (xs.length - start)).map (start + ·)).Pairwise (· < ·) := by
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:165:          apply List.Pairwise.map _ (fun x y hxy => by omega) List.pairwise_lt_range
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:205:  · cases hmap : ((row.map (fun j => st.raw.idxOf j)).zip (row.map (fun j => st.raw.idxOf j)).tail).mapM
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:231:      have hzlen : (lc.zip lc.tail).length = lc.length - 1 := by
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:233:      have hm_lt : m < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:234:      have hm1_lt : m + 1 < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:235:      have hm2_lt : m + 2 < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:272:  have hk' : k < (z.val.items.zip z.val.items.tail).length := by
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:275:  have hget : (z.val.items.zip z.val.items.tail)[k]'hk' =
+build/formal_math/Chan/Proofs/RealEndpoints.lean:66:    (ha : xs.IsChain (fun a b => a.dir ≠ b.dir))
+build/formal_math/Chan/Proofs/RealEndpoints.lean:67:    (hh : ∀ a ∈ xs.head?, a.dir = d) :
+build/formal_math/Chan/Proofs/RealEndpoints.lean:73:    have hn : ∀ b ∈ rest.head?, b.dir = d.flip := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:77:        simp only [List.head?_cons, Option.mem_some_iff]
+build/formal_math/Chan/Proofs/RealEndpoints.lean:214:    st.raw.Pairwise (· < ·) ∧
+build/formal_math/Chan/Proofs/RealEndpoints.lean:227:  xs.IsChain (fun a b => a.exit = b.entry)
+build/formal_math/Chan/Proofs/RealEndpoints.lean:244:    (l.zip l.tail)[k]'(by simp; omega) = (l[k]'(by omega), l[k + 1]'hk) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:285:    (hp : raw.Pairwise (· < ·)) (hsub : ∀ m ∈ marks, m ∈ raw)
+build/formal_math/Chan/Proofs/RealEndpoints.lean:286:    (hch : (marks.map raw.idxOf).IsChain (· < ·)) :
+build/formal_math/Chan/Proofs/RealEndpoints.lean:287:    marks.Pairwise (· < ·) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:288:  have hp_idx : (marks.map raw.idxOf).Pairwise (· < ·) :=
+build/formal_math/Chan/Proofs/RealEndpoints.lean:321:    cases hm : (lc.zip lc.tail).mapM (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+build/formal_math/Chan/Proofs/RealEndpoints.lean:331:      have hpair_len : (lc.zip lc.tail).length = marks.length - 1 := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:334:      have hch : lc.IsChain (· < ·) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:337:        have hkp : k < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/RealEndpoints.lean:341:      have hmarks_pw : marks.Pairwise (· < ·) :=
+build/formal_math/Chan/Proofs/RealEndpoints.lean:346:      have hkp : k < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/RealEndpoints.lean:348:      have hpair_k : (lc.zip lc.tail)[k]'hkp = (lc[k]'(by omega), lc[k + 1]'(by omega)) :=
+build/formal_math/Chan/Proofs/RealEndpoints.lean:469:    xs.Pairwise (fun a b => a.source.last ≤ b.source.first) ∧
+build/formal_math/Chan/Proofs/RealEndpoints.lean:499:  xs.Pairwise (fun a b => a.source.last ≤ b.source.first) ∧
+build/formal_math/Chan/Proofs/RealEndpoints.lean:500:  xs.IsChain (fun a b => b.source.first ≤ a.source.last + 1) ∧
+build/formal_math/Chan/Proofs/RealEndpoints.lean:613:    (hpw : (a :: tail).Pairwise (fun x y => x.source.last ≤ y.source.first))
+build/formal_math/Chan/Proofs/RealEndpoints.lean:614:    (hch : (a :: tail).IsChain (fun x y => y.source.first ≤ x.source.last + 1))
+build/formal_math/Chan/Proofs/RealEndpoints.lean:630:      rest.Pairwise (fun x y => x.source.last ≤ y.source.first) →
+build/formal_math/Chan/Proofs/RealEndpoints.lean:632:      rest.IsChain (fun x y => y.source.first ≤ x.source.last + 1) →
+build/formal_math/Chan/Proofs/RealEndpoints.lean:644:    have hch_tl : tail.IsChain (fun x y => y.source.first ≤ x.source.last + 1) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:675:    have hch_next_tl : bs.IsChain (fun x y => y.source.first ≤ x.source.last + 1) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:686:    (h : xs.Pairwise R) (i j : Nat) : (xs.extract i j).Pairwise R := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:691:    (h : xs.IsChain R) (i j : Nat) : (xs.extract i j).IsChain R := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:719:    have hpw_ex : (a :: tail).Pairwise (fun x y => x.source.last ≤ y.source.first) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:721:    have hch_ex : (a :: tail).IsChain (fun x y => y.source.first ≤ x.source.last + 1) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:755:    cases hm : (lc.zip lc.tail).mapM (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+build/formal_math/Chan/Proofs/RealEndpoints.lean:764:      have hpair_len : (lc.zip lc.tail).length = lc.length - 1 := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:766:      have hch : lc.IsChain (· < ·) := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:769:        have hkp : k < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/RealEndpoints.lean:773:      have hlc_pw : lc.Pairwise (· < ·) := List.isChain_iff_pairwise.mp hch
+build/formal_math/Chan/Proofs/RealEndpoints.lean:786:        have hkp : k < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/RealEndpoints.lean:788:        have hpair_k : (lc.zip lc.tail)[k]'hkp = (lc[k]'(by omega), lc[k + 1]'(by omega)) :=
+build/formal_math/Chan/Proofs/RealEndpoints.lean:1781:            ((entry.1.2.zip entry.1.2.tail).zipIdx).all fun p =>
+build/formal_math/Chan/Proofs/RealEndpoints.lean:1786:            ((entry.1.2.zip entry.1.2.tail).zipIdx).all fun p =>
+build/formal_math/Chan/Proofs/RealEndpoints.lean:1794:          ((entry.1.2.zip entry.1.2.tail).zipIdx).all fun p =>
+build/formal_math/Chan/Proofs/RealEndpoints.lean:1797:          ((entry.1.2.zip entry.1.2.tail).zipIdx).all fun p =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:174:    (hxs_ord : xs.Pairwise (fun a b => a.first < b.first))
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:175:    (hall_ord : allPivots.Pairwise (fun a b => a.first < b.first)) :
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:218:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:223:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:257:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:271:            (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:304:    (hall_ord : allPivots.Pairwise (fun a b => a.first < b.first)) :
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:307:      xs.IsChain (EdgeRel edge) →
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:322:      have hys_ord : ys.Pairwise (fun a b => a.first < b.first) :=
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:355:  have hinit_sub : ((st.head?.map (fun c => (c.first.1 :: c.first.2).reverse)).getD []) ⊆ S := by
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:361:      simp only [List.head?_cons, Option.map_some, Option.getD_some, List.mem_reverse, List.mem_cons] at hz
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:365:  have hinit_ch : ((st.head?.map (fun c => (c.first.1 :: c.first.2).reverse)).getD []).IsChain (EdgeRel edge) := by
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:391:    let init := ((allPivots.foldl (penPivots.stepPivots edge) []).head?.map
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:420:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:425:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:443:        penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:451:        (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:462:            (x.kind = a.kind && x.extreme = a.extreme) && rest.head?.all (edge x ·) &&
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:473:            have heq : (penPivots.equalExtreme x a && rest.head?.all (edge x ·)) = true := by
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:480:        have hcanExt2 : (rest.head?.isNone && allPivots.any (fun x =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:483:          cases hn : rest.head?.isNone with
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:501:              prior.all (edge · x) && rest.head?.all (edge x ·)) = false := by
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:513:        have hsubdiv : (rest.head?.any fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:516:          cases hrest : rest.head? with
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:533:            (x.kind = a.kind && x.extreme = a.extreme) && rest.head?.all (edge x ·) &&
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:535:          (rest.head?.isNone && allPivots.any (fun x =>
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:540:              prior.all (edge · x) && rest.head?.all (edge x ·)) &&
+build/formal_math/Chan/Proofs/PenInvariantsBudget.lean:541:          !(rest.head?.any fun b =>
+build/formal_math/Chan/Proofs/SegLandModel.lean:285:theorem chain_first_le {a : Pen P} {xs : List (Pen P)} (ch : (a :: xs).IsChain penLinks) :
+build/formal_math/Chan/Proofs/SegLandModel.lean:332:    (ch : (a :: x :: b :: bs).IsChain penLinks) (hg : penGeometry d (a :: x :: b :: bs))
+build/formal_math/Chan/Proofs/SegLandModel.lean:334:    (g :: bs).IsChain penLinks ∧ penGeometry d (g :: bs) := by
+build/formal_math/Chan/Proofs/SegLandModel.lean:336:  have cg : (g :: bs).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandModel.lean:436:    (ch : pens.IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandModel.lean:460:  have hchain : (a :: b :: c :: rest.take (e - s - 3)).IsChain
+build/formal_math/Chan/Proofs/SegLandModel.lean:462:    have hch_slice : (rawSlice pens s e).IsChain penLinks := (ch.drop s).take (e - s)
+build/formal_math/Chan/Proofs/SegLandModel.lean:669:    (ch : (a :: xs).IsChain penLinks) (hg : penGeometry d (a :: xs)) :
+build/formal_math/Chan/Proofs/SegLandModel.lean:670:    ((modelSweep1 a xs).apply xs).IsChain penLinks ∧ penGeometry d ((modelSweep1 a xs).apply xs) := by
+build/formal_math/Chan/Proofs/SegLandModel.lean:711:    (ch : ps.IsChain penLinks) (hg : penGeometry d ps) :
+build/formal_math/Chan/Proofs/SegLandModel.lean:712:    (editConfirmOnce j ps).1.IsChain penLinks ∧ penGeometry d (editConfirmOnce j ps).1 ∧
+build/formal_math/Chan/Proofs/SegLandModel.lean:713:    (editConfirmOnce j ps).1.head?.map Pen.start = ps.head?.map Pen.start := by
+build/formal_math/Chan/Proofs/SegLandModel.lean:754:    (ch : ([s, a, x, b]).IsChain penLinks)
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:760:private theorem sameLevelTailAux_getLast? (xs : List (Seg P)) (i : Nat) :
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:761:    (i :: sameLevelTailAux xs i).getLast? = some (sameLevelStopAux xs i) := by
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:768:    have ih := sameLevelTailAux_getLast? xs (i + 3)
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:769:    simpa [List.getLast?_cons_cons] using ih
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:886:      (0 :: j :: js).getLast? = some (sameLevelStop base.items)) := by
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:897:    have hlast : (0 :: j :: js).getLast? = some (sameLevelStop base.items) := by
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:899:      exact sameLevelTailAux_getLast? base.items 0
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1023:  have hlen : (z.val.items.zip z.val.items.tail).length = z.val.items.length - 1 := by simp
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1024:  have hidx : i < (z.val.items.zip z.val.items.tail).length := by omega
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1026:  have hget : (z.val.items.zip z.val.items.tail)[i]'hidx =
+build/formal_math/Chan/Proofs/SegLandMain.lean:20:     前提为 `pens.IsChain penLinks` 与 `∀ d', penGeometry d' pens`；
+build/formal_math/Chan/Proofs/SegLandMain.lean:277:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:286:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:291:    rs.IsChain (fun r₁ r₂ => r₁.endVertex = r₂.seg.firstPen ∧ r₁.seg.a.dir ≠ r₂.seg.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:292:    (∀ r ∈ rs.head?, r.seg.firstPen = start) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:358:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:366:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:372:/-- **一般定理 1a（原始切片有效与段字段）**：在共端链 `pens.IsChain penLinks` 与双向几何
+build/formal_math/Chan/Proofs/SegLandMain.lean:377:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:388:      slice.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:412:/-- **一般定理 1b（包络与真实极值保真）**：在共端链 `pens.IsChain penLinks` 与双向几何
+build/formal_math/Chan/Proofs/SegLandMain.lean:417:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:433:/-- **一般定理 2（完整良构）**：在共端链 `pens.IsChain penLinks` 与双向几何 `∀ d', penGeometry d' pens` 前提下，
+build/formal_math/Chan/Proofs/SegLandMain.lean:437:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:439:    (∀ s ∈ ss.head?, s.firstPen = start) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:440:    ss.IsChain (fun s₁ s₂ => s₁.firstPen + 3 + s₁.more.length = s₂.firstPen ∧ s₁.a.dir ≠ s₂.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:448:      rs.IsChain (fun r₁ r₂ => r₁.endVertex = r₂.seg.firstPen ∧ r₁.seg.a.dir ≠ r₂.seg.a.dir) →
+build/formal_math/Chan/Proofs/SegLandMain.lean:451:      (∀ s ∈ ss.head?, ∃ r ∈ rs.head?, s.firstPen = r.seg.firstPen) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:452:      ss.IsChain (fun s₁ s₂ => s₁.firstPen + 3 + s₁.more.length = s₂.firstPen ∧ s₁.a.dir ≠ s₂.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:464:        intro x hx; simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx; subst hx
+build/formal_math/Chan/Proofs/SegLandMain.lean:475:                (x :: y :: zs).IsChain (fun u v => u.dir ≠ v.dir ∧ u.stop.pivot = v.start.pivot) →
+build/formal_math/Chan/Proofs/SegLandMain.lean:531:        · intro x hx; simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx; subst hx
+build/formal_math/Chan/Proofs/SegLandMain.lean:598:满足共端链 `(pens ++ extra).IsChain penLinks` 与双向几何 `∀ d', penGeometry d' (pens ++ extra)` 时，
+build/formal_math/Chan/Proofs/SegLandMain.lean:602:    (ch : (pens ++ extra).IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandMain.lean:608:    have chP : pens.IsChain penLinks := (List.isChain_append.mp ch).1
+build/formal_math/Chan/Proofs/SegLandMain.lean:664:    (ch : pens.IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandMain.lean:668:  have ch' : (pens.take k ++ pens.drop k).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandMain.lean:677:/-- 主配置相邻段起笔方向交替：在 `pens.IsChain penLinks` 与 `∀ d', penGeometry d' pens` 前提下，
+build/formal_math/Chan/Proofs/SegLandMain.lean:680:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:681:    (segmentTrace .main pens start).IsChain (fun s₁ s₂ => s₁.a.dir ≠ s₂.a.dir) :=
+build/formal_math/Chan/Proofs/SegLandMain.lean:684:/-- 主配置 `parseSegments` 全记录等式：在 `pens.IsChain penLinks` 与 `∀ d', penGeometry d' pens` 前提下，
+build/formal_math/Chan/Proofs/SegLandMain.lean:688:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+build/formal_math/Chan/Proofs/SegLandMain.lean:691:  have halt : ((segmentTrace .main pens start).map Segment.toSeg).IsChain (fun x y => x.dir ≠ y.dir) :=
+build/formal_math/Chan/Proofs/SegLandMain.lean:726:        cases hlast : (stdFeatureSeq d (featureSeq d b)).getLast? with
+build/formal_math/Chan/Proofs/SegLandMain.lean:742:    l.head? = some s.a ∧ (s.endedBy.isSome = true →
+build/formal_math/Chan/Proofs/SegLandMain.lean:759:        | succ n => simpa using (congrArg List.head? hc)
+build/formal_math/Chan/Proofs/SegLandMain.lean:775:            | succ n => simpa using (congrArg List.head? hc)
+build/formal_math/Chan/Proofs/SegLandMain.lean:790:    (segmentTrace.walk cfg i l n).IsChain (fun s t => s.a.dir ≠ t.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:791:    ∀ s ∈ (segmentTrace.walk cfg i l n).head?, l.head? = some s.a := by
+build/formal_math/Chan/Proofs/SegLandMain.lean:805:        change u.IsChain _ ∧ (∀ t ∈ u.head?, _) at ht
+build/formal_math/Chan/Proofs/SegLandMain.lean:806:        change (s :: u).IsChain _
+build/formal_math/Chan/Proofs/SegLandMain.lean:821:    (segmentTrace cfg pens start).IsChain (fun s₁ s₂ => s₁.a.dir ≠ s₂.a.dir) := by
+build/formal_math/Chan/Proofs/SegLandMain.lean:831:  have halt : ((segmentTrace cfg pens start).map Segment.toSeg).IsChain (fun x y => x.dir ≠ y.dir) :=
+build/formal_math/Chan/Proofs/SegLandMain.lean:843:      (segmentTrace cfg pens start).IsChain (fun s₁ s₂ => s₁.a.dir ≠ s₂.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandMain.lean:860:  match (stdFeatureSeq d (featureSeq d before)).getLast?, after with
+build/formal_math/Chan/Proofs/SegLandMain.lean:922:  cases (stdFeatureSeq d (featureSeq d before)).getLast? with
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:232:  rw [hcomp, List.getLast?_map]
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:713:section PairwiseAgreement
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:755:end PairwiseAgreement
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:834:    cases hm : (lc.zip lc.tail).mapM (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:844:      have hkp : k < (lc.zip lc.tail).length := by omega
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:847:      have hpair_len : (lc.zip lc.tail).length = marks.length - 1 := by
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:850:      have hpair_k : (lc.zip lc.tail)[k]'hkp = (lc[k]'(by omega), lc[k + 1]'hk1) := by
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:896:    cases hm : (lc.zip lc.tail).mapM (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:1192:    obtain ⟨ys, hy⟩ := List.getLast?_eq_some_iff.mp hr
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:80:    have hne : (d.marks.zip d.marks.tail) ≠ [] := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:83:    have hidx : ∃ q ∈ (d.marks.zip d.marks.tail).zipIdx, q.1 = p := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:85:      refine ⟨((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk), List.getElem_mem _, ?_⟩
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:169:  have hmem_pair : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:173:  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:299:                cases hm : (lc0.zip lc0.tail).mapM (fun q => BlockRule.coarsen (Stage.bottom base).items q.1 q.2 .firstSegment) with
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:332:    have hpair_lt : i < (row.zip row.tail).length := by simp [List.length_zip, List.length_tail]; omega
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:333:    have hpair_mem := List.getElem_mem (l := (row.zip row.tail).zipIdx) (n := i) (by rw [List.length_zipIdx]; exact hpair_lt)
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:335:    have hpget : ((row.zip row.tail).zipIdx)[i]'(by rw [List.length_zipIdx]; exact hpair_lt) =
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:573:  have hmem_pair : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:576:  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:772:    have hm : (z.val.items[k]'(by omega), z.val.items[k + 1]'hk) ∈ z.val.items.zip z.val.items.tail := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:773:      have hlen : k < (z.val.items.zip z.val.items.tail).length := by
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:775:      have hg : (z.val.items.zip z.val.items.tail)[k]'hlen =
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:66:      slice.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:88:    (∀ s ∈ ss.head?, s.firstPen = start) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:89:    ss.IsChain (fun s₁ s₂ => s₁.firstPen + 3 + s₁.more.length = s₂.firstPen ∧ s₁.a.dir ≠ s₂.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:139:      slice.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:159:    (∀ s ∈ ss.head?, s.firstPen = start) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:160:    ss.IsChain (fun s₁ s₂ => s₁.firstPen + 3 + s₁.more.length = s₂.firstPen ∧ s₁.a.dir ≠ s₂.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandPipeline.lean:201:  have ch : (parsePens r (klineNormalize policy xs) tie ++ extra).IsChain penLinks := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:289:  have hnodup : ((List.range len).map (start + ·)).Pairwise (· < ·) := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:934:        have hpw : ((List.range (xs.length - (z.stop - 1))).map ((z.stop - 1) + ·)).Pairwise (· < ·) := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:937:        have hgen : ∀ (l : List Nat), l.Pairwise (· < ·) →
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1003:  (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1082:    (h : (xs.zip xs.tail).all (fun p => decide (p.1.dir ≠ p.2.dir)) = true) :
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1090:  have hmem : (xs[n], xs[n + 1]) ∈ xs.zip xs.tail := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1091:    have hlt : n < (xs.zip xs.tail).length := by simp; omega
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1092:    have heq : (xs.zip xs.tail)[n] = (xs[n], xs[n + 1]) := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1101:    (h : (xs.zip xs.tail).all (fun p => decide (p.1.zigEnd = p.2.zigStart)) = true) :
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1109:  have hmem : (xs[n], xs[n + 1]) ∈ xs.zip xs.tail := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1110:    have hlt : n < (xs.zip xs.tail).length := by simp; omega
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1111:    have heq : (xs.zip xs.tail)[n] = (xs[n], xs[n + 1]) := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:38:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:39:    ∀ b ∈ xs.head?, R a b := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:44:    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:49:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:50:    xs.IsChain R := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:57:    (hhead : ∀ h ∈ xs.head?, R a h) (hxs : xs.IsChain R) :
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:58:    (a :: xs).IsChain R := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:65:    (hl : (l ++ [m]).IsChain R) (hmx : R m x) :
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:66:    (l ++ [m, x]).IsChain R := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:84:    (scanFractalsFrom i bs).Pairwise (fun a b => a.first < b.first) ∧
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:128:    (scanLocalFractals bs).Pairwise (fun a b => a.first < b.first) :=
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:145:    (hx : xs.Pairwise (fun a b => f a < f b)) (hy : ys.Pairwise (fun a b => f a < f b))
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:177:  m.1 ∈ S ∧ m.2 ⊆ S ∧ (m.1 :: m.2).reverse.IsChain (EdgeRel edge)
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:209:    have hfilt := List.mem_filter.mp (List.mem_of_head? hhead)
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:212:    have hch' : (pref.reverse ++ [u]).IsChain (EdgeRel edge) := by simpa using hchain
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:232:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:237:        have hm := linkPivot_preserves_inv edge rest.head? x hx
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:238:          (fun c hc => hrest c (List.mem_of_head? hc)) hlink
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:280:    · cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:284:        have hm := linkPivot_preserves_inv edge rest.head? x hx
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:285:          (fun c hc => hrest c (List.mem_of_head? hc)) hlink
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:347:      xs.IsChain (EdgeRel edge) →
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:348:      (∀ p ∈ prior, ∀ h ∈ xs.head?, EdgeRel edge p h) →
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:351:      ys.IsChain (EdgeRel edge) ∧
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:352:      (∀ p ∈ prior, ∀ h ∈ ys.head?, EdgeRel edge p h) ∧
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:362:    have hrest_chain : rest.IsChain (EdgeRel edge) := isChain_tail_of_cons hchain
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:363:    have ha_next : ∀ b ∈ rest.head?, EdgeRel edge a b := head_rel_of_isChain_cons hchain
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:370:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:375:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:393:      by_cases hcond : (penPivots.equalExtreme z a && rest.head?.all (edge z ·)) = true
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:401:        have hz_next : ∀ b ∈ rest.head?, EdgeRel edge y b :=
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:413:        by_cases hnext_none : rest.head?.isNone = true
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:430:            simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:438:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:447:          have hx_next : ∀ b ∈ rest.head?, EdgeRel edge x b := option_all_eq_true_iff.mp hx_cond.2
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:451:          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:458:            (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:471:              simp only [List.head?_cons, Option.bind_some] at hins
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:488:                simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:496:            have hprior_some : ∀ p ∈ some a, ∀ h ∈ rest.head?, EdgeRel edge p h := by
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:502:            have ha_head' : ∀ h ∈ rest'.head?, EdgeRel edge a h := fun h hh => ha_rest' a (by simp) h hh
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:506:            simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:518:      xs.IsChain (EdgeRel edge) →
+build/formal_math/Chan/Proofs/PenInvariantsBase.lean:520:      out ⊆ allPivots ∧ out.IsChain (EdgeRel edge) ∧ (xs ≠ [] → out ≠ []) := by
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:36:  alt : st.IsChain (fun c1 c2 => c1.first.1.kind ≠ c2.first.1.kind)
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:129:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:134:          cases hrh : rest.head? with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:164:          have hrest_alt : (q :: qs).IsChain (fun c1 c2 => c1.first.1.kind ≠ c2.first.1.kind) :=
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:194:            have he_alt : (e :: es).IsChain (fun c1 c2 => c1.first.1.kind ≠ c2.first.1.kind) :=
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:230:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:234:          cases hrh : rest.head? with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:411:      ∀ (top : PenPivotCluster P), st.head? = some top →
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:419:    simp only [List.head?_cons, Option.some.injEq] at htop
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:451:      ∃ m, ys.head? = some ⟨m, []⟩ ∧ m.1 = x := by
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:459:    cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:462:        cases hrh : rest.head? with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:577:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:587:          simp only [List.head?_cons, penPivots.linkPivot, Option.map_eq_some_iff] at hlink
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:589:          have hfilt := List.mem_filter.mp (List.mem_of_head? hhead_f)
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:677:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:681:        have hm_info : m.1 = x ∧ (∀ d, rest.head? = some d →
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:687:            simp only [List.head?_nil, penPivots.linkPivot, Option.some.injEq] at hlink
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:692:            simp only [List.head?_cons, penPivots.linkPivot, Option.map_eq_some_iff] at hlink
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:695:            have hfilt := List.mem_filter.mp (List.mem_of_head? hhead_f)
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:698:            simp only [List.head?_cons, Option.some.injEq] at hd'
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:884:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:894:        have hm_info : m.1 = x ∧ (∀ d, rest.head? = some d →
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:899:            simp only [List.head?_nil, penPivots.linkPivot, Option.some.injEq] at hlink
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:903:            simp only [List.head?_cons, penPivots.linkPivot, Option.map_eq_some_iff] at hlink
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:906:            have hfilt := List.mem_filter.mp (List.mem_of_head? hhead_f)
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:908:            intro d' hd'; simp only [List.head?_cons, Option.some.injEq] at hd'; subst hd'
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:974:            has_best := ⟨⟨m, []⟩, List.mem_of_head? hys_head, by simpa [hm1] using hxk,
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1007:          have hfilt := List.mem_filter.mp (List.mem_of_head? hhead_f)
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1072:                has_best := ⟨⟨m, []⟩, List.mem_of_head? hys_head, by simpa [hm1] using hxk,
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1155:      (seen ++ xs).Pairwise (fun a b => a.first < b.first) →
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1176:    have hpw' : ((seen ++ [x]) ++ rest).Pairwise (fun a b => a.first < b.first) := by
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1205:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1210:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1227:        by_cases hcond : (penPivots.equalExtreme z c && rest.head?.all (edge z ·)) = true
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1255:        simp only [List.head?_nil, Option.isNone_none, ↓reduceIte] at happ
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1276:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1313:            (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1411:  have hpw : ([f0] ++ fs).Pairwise (fun a b => a.first < b.first) := by
+build/formal_math/Chan/Proofs/PenInvariantsPolarity.lean:1440:    simpa only [List.head?_cons, Option.map_some, Option.getD_some] using
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:27:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:28:    ∀ b ∈ xs.head?, R a b := by
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:33:    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:38:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:39:    xs.IsChain R := by
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:53:    let next := rest.head?
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:69:  xs.Sublist (scanLocalFractals bars) ∧ xs.IsChain (ValidPenPair r bars) ∧
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:80:      xs.IsChain (ValidPenPair r bars) →
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:81:      (∀ p ∈ prior, ∀ h ∈ xs.head?, ValidPenPair r bars p h) →
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:92:    have hrest_ch : rest.IsChain (ValidPenPair r bars) := isChain_tail_of_cons hch
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:93:    have ha_next : ∀ b ∈ rest.head?, ValidPenPair r bars a b := head_rel_of_isChain_cons hch
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:113:        have hnext_all : rest.head?.all (fun y => decide (ValidPenPair r bars a y)) = true :=
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:117:    have hce2_old : (rest.head?.isNone && allPivots.any (fun x => decide (ValidPenPair r bars a x))) = false := by
+build/formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean:118:      cases hn : rest.head?.isNone with
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:333:    rw [hpred, List.head?_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:334:    cases ((c.first :: c.laterRev).filter fun p => edge p.1 x).head? <;> simp
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:352:      rw [List.head?_map, linkPivot_dual edge edgeD hedge rest.head? x]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:353:      cases hlink : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:376:    · simp only [h1, ↓reduceIte, List.head?_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:377:      rw [linkPivot_dual edge edgeD hedge rest.head? x]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:378:      cases penPivots.linkPivot edge rest.head? x <;> simp [dualCluster]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:456:                (rest.map dualLocalFractal).head?.all (edgeD x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:462:            if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:473:        rw [equalExtreme_dual, List.head?_map, option_all_map_dual]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:474:        have hnext : rest.head?.all (fun y => edgeD (dualLocalFractal x) (dualLocalFractal y)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:475:            rest.head?.all (edge x ·) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:476:          cases rest.head? <;> simp [hedge]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:478:        by_cases hc : (penPivots.equalExtreme x a && rest.head?.all (edge x ·)) = true
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:483:        (if (rest.map dualLocalFractal).head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:490:        (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:499:        simp only [List.map_nil, List.head?_nil, Option.isNone_none, ↓reduceIte]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:515:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:522:      cases (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:536:              (rest.map dualLocalFractal).head?.all (edgeD x ·)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:538:              penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·))).map
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:543:                (rest.map dualLocalFractal).head?.all (edgeD (dualLocalFractal x) ·)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:544:              (fun x => penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:546:            rw [preferPivot_dual, option_all_map_dual, List.head?_map, option_all_map_dual]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:549:            have h2 : rest.head?.all (fun y => edgeD (dualLocalFractal x) (dualLocalFractal y)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:550:                rest.head?.all (edge x ·) := by cases rest.head? <;> simp [hedge]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:555:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:560:              ((rest.map dualLocalFractal).head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:567:              (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:576:              simp only [List.map_cons, List.head?_cons, Option.bind_some]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:593:          cases (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:645:      ((((scanLocalFractals bars).map dualLocalFractal).foldl (penPivots.stepPivots edgeD) []).head?.map
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:647:  rw [hfold, List.length_map, List.head?_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:649:      ((((scanLocalFractals bars).foldl (penPivots.stepPivots edge) []).head?.map dualCluster).map
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:651:      ((((scanLocalFractals bars).foldl (penPivots.stepPivots edge) []).head?.map
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:653:    cases ((scanLocalFractals bars).foldl (penPivots.stepPivots edge) []).head? with
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:713:  rw [inv2_penPivots_dual r bars tie, List.getLast?_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:714:  cases (penPivots r bars tie).getLast? with
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:813:        ((rest.map dualLocalFractal).head?.isNone &&
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:815:        (rest.head?.isNone && allPivots.any (fun x => decide (ValidPenPair r bars a x))) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:819:        simp only [List.map_nil, List.head?_nil, Option.isNone_none, Bool.true_and, List.any_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:827:          (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) x n))) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:832:          rest.head?.all (fun n => decide (ValidPenPair r bars x n))) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:847:      have hn : (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) n)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:848:          rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:855:        ((rest.map dualLocalFractal).head?.any fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:861:        (rest.head?.any fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:868:        simp only [List.map_cons, List.head?_cons, Option.any_some]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:940:    (xs.map dualLocalFractal).IsChain (ValidPenPair r (bars.map dualMergedBar)) ↔
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:941:      xs.IsChain (ValidPenPair r bars) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:982:            (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) x n)) &&
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:987:            rest.head?.all (fun n => decide (ValidPenPair r bars x n)) &&
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:997:        have hn : (rest.map dualLocalFractal).head?.all
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:999:            rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1009:        ((rest.map dualLocalFractal).head?.isNone &&
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1014:        (rest.head?.isNone &&
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1022:        simp only [List.map_nil, List.head?_nil, Option.isNone_none, Bool.true_and, List.any_map]
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1044:          (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) x n))) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1049:          rest.head?.all (fun n => decide (ValidPenPair r bars x n))) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1064:      have hn : (rest.map dualLocalFractal).head?.all (fun n => decide (ValidPenPair r (bars.map dualMergedBar) (dualLocalFractal x) n)) =
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1065:          rest.head?.all (fun n => decide (ValidPenPair r bars x n)) := by
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1072:        ((rest.map dualLocalFractal).head?.any fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1078:        (rest.head?.any fun b =>
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:1085:        simp only [List.map_cons, List.head?_cons, Option.any_some]
+build/formal_math/Chan/Proofs/PenBridge.lean:68:    (hl : (l ++ [m]).IsChain R) (hmx : R m x) :
+build/formal_math/Chan/Proofs/PenBridge.lean:69:    (l ++ [m, x]).IsChain R := by
+build/formal_math/Chan/Proofs/PenBridge.lean:84:    (hhead : ∀ h ∈ xs.head?, R a h) (hxs : xs.IsChain R) :
+build/formal_math/Chan/Proofs/PenBridge.lean:85:    (a :: xs).IsChain R := by
+build/formal_math/Chan/Proofs/PenBridge.lean:92:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenBridge.lean:93:    ∀ b ∈ xs.head?, R a b := by
+build/formal_math/Chan/Proofs/PenBridge.lean:98:    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+build/formal_math/Chan/Proofs/PenBridge.lean:103:    {a : α} {xs : List α} (h : (a :: xs).IsChain R) :
+build/formal_math/Chan/Proofs/PenBridge.lean:104:    xs.IsChain R := by
+build/formal_math/Chan/Proofs/PenBridge.lean:117:    (connectPivots a xs).IsChain penLinks := by
+build/formal_math/Chan/Proofs/PenBridge.lean:145:    (parsePens r bars tie).IsChain penLinks := by
+build/formal_math/Chan/Proofs/PenBridge.lean:154:    (parsePens r bars tie).IsChain (fun p q => p.dir ≠ q.dir ∧ penLinks p q) :=
+build/formal_math/Chan/Proofs/PenBridge.lean:160:    (parsePens r (klineNormalize policy xs) tie).IsChain penLinks :=
+build/formal_math/Chan/Proofs/PenBridge.lean:171:  (m.1 :: m.2).reverse.IsChain (EdgeRel edge)
+build/formal_math/Chan/Proofs/PenBridge.lean:198:      List.mem_of_head? hhead
+build/formal_math/Chan/Proofs/PenBridge.lean:201:    have hchain : (pref.reverse ++ [u]).IsChain (EdgeRel edge) := by
+build/formal_math/Chan/Proofs/PenBridge.lean:203:    have hres : (pref.reverse ++ [u, x]).IsChain (EdgeRel edge) :=
+build/formal_math/Chan/Proofs/PenBridge.lean:226:        cases hlk : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenBridge.lean:230:          have hprior : ∀ c ∈ rest.head?, ClusterChain edge c := by
+build/formal_math/Chan/Proofs/PenBridge.lean:232:            exact hstack c (List.mem_cons_of_mem p (List.mem_of_head? hc))
+build/formal_math/Chan/Proofs/PenBridge.lean:233:          have hm : MemberChain edge m := linkPivot_preserves edge rest.head? x m hprior hlk
+build/formal_math/Chan/Proofs/PenBridge.lean:274:      cases hlk : penPivots.linkPivot edge rest.head? x with
+build/formal_math/Chan/Proofs/PenBridge.lean:277:        have hprior : ∀ c ∈ rest.head?, ClusterChain edge c := by
+build/formal_math/Chan/Proofs/PenBridge.lean:279:          exact hstack c (List.mem_cons_of_mem a (List.mem_of_head? hc))
+build/formal_math/Chan/Proofs/PenBridge.lean:280:        have hm : MemberChain edge m := linkPivot_preserves edge rest.head? x m hprior hlk
+build/formal_math/Chan/Proofs/PenBridge.lean:334:      xs.IsChain (EdgeRel edge) →
+build/formal_math/Chan/Proofs/PenBridge.lean:335:      (∀ p ∈ prior, ∀ h ∈ xs.head?, EdgeRel edge p h) →
+build/formal_math/Chan/Proofs/PenBridge.lean:337:      ys.IsChain (EdgeRel edge) ∧ (∀ p ∈ prior, ∀ h ∈ ys.head?, EdgeRel edge p h) := by
+build/formal_math/Chan/Proofs/PenBridge.lean:345:    have hrest : rest.IsChain (EdgeRel edge) := isChain_tail_of_cons hxs
+build/formal_math/Chan/Proofs/PenBridge.lean:346:    have ha_next : ∀ b ∈ rest.head?, EdgeRel edge a b := head_rel_of_isChain_cons hxs
+build/formal_math/Chan/Proofs/PenBridge.lean:353:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenBridge.lean:358:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenBridge.lean:376:      by_cases hcond : (penPivots.equalExtreme z a && rest.head?.all (edge z ·)) = true
+build/formal_math/Chan/Proofs/PenBridge.lean:381:        have hy_next : ∀ b ∈ rest.head?, EdgeRel edge y b :=
+build/formal_math/Chan/Proofs/PenBridge.lean:383:        have hchain_y : (y :: rest).IsChain (EdgeRel edge) := isChain_cons_of_head hy_next hrest
+build/formal_math/Chan/Proofs/PenBridge.lean:394:        by_cases hnext_none : rest.head?.isNone = true
+build/formal_math/Chan/Proofs/PenBridge.lean:406:            simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenBridge.lean:414:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenBridge.lean:423:          have hx_next : ∀ b ∈ rest.head?, EdgeRel edge x b :=
+build/formal_math/Chan/Proofs/PenBridge.lean:427:          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenBridge.lean:434:            (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenBridge.lean:448:              simp only [List.head?_cons, Option.bind_some] at hins
+build/formal_math/Chan/Proofs/PenBridge.lean:456:                have hchain : (a :: x :: y :: b :: bs).IsChain (EdgeRel edge) :=
+build/formal_math/Chan/Proofs/PenBridge.lean:462:                simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenBridge.lean:470:            have hprior_some : ∀ p ∈ some a, ∀ h ∈ rest.head?, EdgeRel edge p h := by
+build/formal_math/Chan/Proofs/PenBridge.lean:476:            have ha_head' : ∀ h ∈ rest'.head?, EdgeRel edge a h := fun h hh => ha_rest' a (by simp) h hh
+build/formal_math/Chan/Proofs/PenBridge.lean:479:            simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hh
+build/formal_math/Chan/Proofs/PenBridge.lean:487:      xs.IsChain (EdgeRel edge) →
+build/formal_math/Chan/Proofs/PenBridge.lean:488:      (penPivots.saturatePivots tie edge allPivots fuel xs).IsChain (EdgeRel edge) := by
+build/formal_math/Chan/Proofs/PenBridge.lean:507:    (penPivots r bars tie).IsChain (ValidPenPair r bars) := by
+build/formal_math/Chan/Proofs/PenBridge.lean:515:  have hinit : ((stack.head?.map (fun c => (c.first.1 :: c.first.2).reverse)).getD []).IsChain (EdgeRel edge) := by
+build/formal_math/Chan/Proofs/PenBridge.lean:523:        ((stack.head?.map (fun c => (c.first.1 :: c.first.2).reverse)).getD [])).IsChain (EdgeRel edge) :=
+build/formal_math/Chan/Proofs/PenBridge.lean:530:    (penPivots r (klineNormalize policy xs) tie).IsChain (ValidPenPair r (klineNormalize policy xs)) :=
+build/formal_math/Chan/Proofs/PenBridge.lean:563:    (h : (a.pivot :: xs).IsChain (ValidPenPair r bars)) :
+build/formal_math/Chan/Proofs/PenBridge.lean:629:    (h : (a.pivot :: xs).IsChain (ValidPenPair r bars)) :
+build/formal_math/Chan/Proofs/PenBridge.lean:669:    let ok (ps : List (Pen P)) := ps.IsChain penLinks ∧ ∀ d', penGeometry d' ps
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:635:    bS1C.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:638:  have hz : bS1C.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:648:    bS1N.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:651:  have hz : bS1N.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:661:    bC22.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:664:  have hz : bC22.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:674:    bN28.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:677:  have hz : bN28.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+build/formal_math/Chan/Proofs/CanonicalTowerHistory.lean:768:  (b.items.zip b.items.tail).all (fun p => decide (p.1.dir ≠ p.2.dir ∧ p.1.zigEnd = p.2.zigStart))
+build/formal_math/Chan/Proofs/CleanSplitBase.lean:269:      (match l.getLast? with | none => True | some last => CleanSplitState.Valid xs last (walkCleanSplitState xs st l))
+build/formal_math/Chan/Proofs/CleanSplitBase.lean:273:    simp only [walkCleanSplitState, List.getLast?_cons_cons]
+build/formal_math/Chan/Proofs/CleanSplitBase.lean:281:  have hlast : (past.reverse ++ [i]).getLast? = some i := by simp
+build/formal_math/Chan/Proofs/SegLandBase.lean:135:    (hc : (a :: xs).IsChain penLinks) (hg : penGeometry d xs)
+build/formal_math/Chan/Proofs/SegLandBase.lean:201:    (hc : (f :: xs).IsChain penLinks) (hg : penGeometry d (f :: xs)) (hr : f.dir ≠ d) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:241:    (ch : (f :: xs).IsChain penLinks) (hr : f.dir ≠ d) (hlen : xs.length ≤ 1) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:268:    (ch : (prev :: xs).IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandBase.lean:358:    (ch : (f :: xs).IsChain penLinks) (hr : f.dir ≠ d) (hc : modelCutAt d f xs k = some c) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:359:    c.extra % 2 = 0 ∧ (c.apply xs).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:362:  have hch_take : (f :: xs.take k).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:395:          have hch_sub : (p :: q :: qs).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:428:    (ch : (f :: xs).IsChain penLinks) (hr : f.dir ≠ d) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:450:    (ch : (b :: (mid ++ s :: xs)).IsChain penLinks) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:451:    penLinks ((b :: mid).getLast (by simp)) s ∧ (s :: xs).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:467:    (ch : (b :: (mid ++ xs)).IsChain penLinks)
+build/formal_math/Chan/Proofs/SegLandBase.lean:529:        have ch' : (b :: ((mid ++ [s, t]) ++ tail)).IsChain penLinks := by simpa [List.append_assoc] using ch
+build/formal_math/Chan/Proofs/SegLandBase.lean:581:    (ch : (f :: xs).IsChain penLinks) (hr : f.dir ≠ d)
+build/formal_math/Chan/Proofs/SegLandBase.lean:620:    (ch : (f :: xs).IsChain penLinks) (hg : ∀ d', penGeometry d' (f :: xs)) (hr : f.dir ≠ d)
+build/formal_math/Chan/Proofs/SegLandBase.lean:623:    (c.apply xs).IsChain penLinks ∧ ∀ d', penGeometry d' (c.apply xs) := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:627:  have hch_app : (c.apply xs).IsChain penLinks := (modelCutAt_even_chain d f xs k c ch hr hc).2
+build/formal_math/Chan/Proofs/SegLandBase.lean:668:      cases (stdFeatureSeq a.dir (featureSeq a.dir ((a :: rest).take (3 + 2 * m)))).getLast? with
+build/formal_math/Chan/Proofs/SegLandBase.lean:701:      ps.head? = some a ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:752:            cases hlast : (stdFeatureSeq a.dir (featureSeq a.dir chunk)).getLast? with
+build/formal_math/Chan/Proofs/SegLandBase.lean:786:                  have hps_head : ps.head? = some a := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:789:                    simpa [List.head?_eq_getElem?] using h0
+build/formal_math/Chan/Proofs/SegLandBase.lean:828:    (ch : ps.IsChain penLinks) (hg : ∀ d', penGeometry d' ps)
+build/formal_math/Chan/Proofs/SegLandBase.lean:837:      ps.head? = some a ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:857:            (w.cut.apply (ps.drop (w.size + 1))).IsChain penLinks ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:879:    have ch_full : (f :: ps.drop (w.size + 1)).IsChain penLinks := hdrop_n ▸ ch.drop w.size
+build/formal_math/Chan/Proofs/SegLandBase.lean:884:    cases hlast : (stdFeatureSeq a.dir (featureSeq a.dir (ps.take w.size))).getLast? with
+build/formal_math/Chan/Proofs/SegLandBase.lean:919:      have ch_after : (f :: (ys' ++ [pLast])).IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:937:            ((List.isChain_append.mp (show ((f :: ys') ++ [pLast]).IsChain penLinks from ch_after)).1)
+build/formal_math/Chan/Proofs/SegLandBase.lean:960:                have hpre'_head : pre'.head? = some a := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:963:                    simpa [List.head?_eq_getElem?] using hps_hd
+build/formal_math/Chan/Proofs/SegLandBase.lean:964:                  simpa [List.head?_eq_getElem?] using h0
+build/formal_math/Chan/Proofs/SegLandBase.lean:984:                have ch_ys' : (f :: ys').IsChain penLinks :=
+build/formal_math/Chan/Proofs/SegLandBase.lean:985:                  (List.isChain_append.mp (show ((f :: ys') ++ [pLast]).IsChain penLinks from ch_after)).1
+build/formal_math/Chan/Proofs/SegLandBase.lean:1002:            ((List.isChain_append.mp (show ((f :: ys') ++ [pLast]).IsChain penLinks from ch_after)).1)
+build/formal_math/Chan/Proofs/SegLandBase.lean:1024:        have h1 : (b' :: (mid' ++ s' :: t' :: tail')).IsChain penLinks :=
+build/formal_math/Chan/Proofs/SegLandBase.lean:1026:        have h2 : (s' :: t' :: tail').IsChain penLinks :=
+build/formal_math/Chan/Proofs/SegLandBase.lean:1027:          (List.isChain_append.mp (show ((b' :: mid') ++ (s' :: t' :: tail')).IsChain penLinks from h1)).2.1
+build/formal_math/Chan/Proofs/SegLandBase.lean:1030:        have h1 : (b' :: (mid' ++ s' :: t' :: tail')).IsChain penLinks :=
+build/formal_math/Chan/Proofs/SegLandBase.lean:1120:    (∀ a, ps.head? = some a → r.seg.a.dir = a.dir) := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:1150:    (ch : ps.IsChain penLinks) (hg : ∀ d', penGeometry d' ps) (hp : PosInv pensLen pos ps.length) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:1155:    rs.IsChain (fun r₁ r₂ => r₁.endVertex = r₂.seg.firstPen ∧ r₁.seg.a.dir ≠ r₂.seg.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:1156:    (∀ r ∈ rs.head?, r.seg.firstPen = pos 0 ∧ some r.seg.a.dir = ps.head?.map Pen.dir) ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:1176:        · intro x hx; simp only [Option.toList_some, List.map_cons, List.map_nil, List.head?_cons,
+build/formal_math/Chan/Proofs/SegLandBase.lean:1180:          cases hhd : ps.head? with
+build/formal_math/Chan/Proofs/SegLandBase.lean:1182:            have hnil : ps = [] := List.head?_eq_none_iff.mp hhd
+build/formal_math/Chan/Proofs/SegLandBase.lean:1195:      have hch_f : (f0 :: ps.drop (w.size + 1)).IsChain penLinks := hdrop_n ▸ ch.drop w.size
+build/formal_math/Chan/Proofs/SegLandBase.lean:1199:          res.1.IsChain penLinks ∧ (∀ d', penGeometry d' res.1) ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:1200:          res.1.head?.map Pen.dir = some f0.dir ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:1209:          have hch' : res.1.IsChain penLinks := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:1213:          have hhd' : res.1.head?.map Pen.dir = some f0.dir := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:1216:            have hhd_app : (w.cut.apply (ps.drop (w.size + 1))).head?.map Pen.start = some f0.start := by
+build/formal_math/Chan/Proofs/SegLandBase.lean:1222:              simp only [h1, List.head?_cons, Option.map_some, Option.some.injEq] at hst_ed ⊢
+build/formal_math/Chan/Proofs/SegLandBase.lean:1292:        simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+build/formal_math/Chan/Proofs/SegLandBase.lean:1308:    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) (hstart : start ≤ pens.length) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:1313:    rs.IsChain (fun r₁ r₂ => r₁.endVertex = r₂.seg.firstPen ∧ r₁.seg.a.dir ≠ r₂.seg.a.dir) ∧
+build/formal_math/Chan/Proofs/SegLandBase.lean:1314:    (∀ r ∈ rs.head?, r.seg.firstPen = start) ∧
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:148:    ((xs.zip xs.tail).all fun (x, y) => decide (ChainStep x y)) = true ↔ xs.Pairwise ChainStep := by
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:176:  simp only [NestedDivChain, checkedChain, List.head?_cons, List.tail_cons, Option.any_some,
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:240:对任意合法分解 `d`、起始坐标 `s`、前缀长度 `n` 与中枢 `z`，若外层 `(sameScope d s n).getLast? = some z`，
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:244:    (hz : (sameScope d s n).getLast? = some z) : sameScope d z.start n = [z] := by
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:250:  change zs.getLast? = some z at hz
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:251:  obtain ⟨pre, hpre⟩ := List.getLast?_eq_some_iff.mp hz
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:278:  change zs.Pairwise _ at ordered
+build/formal_math/Chan/Proofs/DivergenceCloseout.lean:309:        cases hout : h.getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:70:  let z ← zs.getLast?
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:75:    decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:155:    (hz : (sameScope d s n).getLast? = some z) :
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:170:  have hord : (sameScope d s n).Pairwise (fun a b => a.stop ≤ b.start) := by
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:209:  have hord : (sameScope d s n).Pairwise (fun a b => a.stop ≤ b.start) := by
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:258:        cases hout : h.getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:283:    decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:313:    cases hfin : g.stage.ledger.completed.find? (fun b => decide (b.first = since ∧ classifyTrend b = some (match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend) ∧ b.centers.getLast? = some z')) with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:367:        cases hz : (sameScope f.stage since h.length).getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:417:        cases hz : (sameScope f.stage since h.length).getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:444:        cases hz : (sameScope f.stage since h.length).getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:501:            have hgetLast : (sameScope f.stage since h.length).getLast? = some z1 := by
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:502:              rw [← List.head?_reverse, hrev]; rfl
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:553:            have hgetLast : (sameScope f.stage since h.length).getLast? = some z1 := by
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:554:              rw [← List.head?_reverse, hrev]; rfl
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:594:            have hgetLast : (sameScope f.stage since h.length).getLast? = some z1 := by
+build/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:595:              rw [← List.head?_reverse, hrev]; rfl
+build/formal_math/Chan/Proofs/PenSublist.lean:43:    have hv := hp c (by simp) (v, vs) (List.mem_filter.mp (List.mem_of_head? hh)).1
+build/formal_math/Chan/Proofs/PenSublist.lean:56:    have hm := linkPivot_mem e rest.head? x hx
+build/formal_math/Chan/Proofs/PenSublist.lean:57:      (fun c hc => hs c (List.mem_cons_of_mem _ (List.mem_of_head? hc))) m hl
+build/formal_math/Chan/Proofs/PenSublist.lean:74:      have h := linkPivot_mem e cs.head? x hx
+build/formal_math/Chan/Proofs/PenSublist.lean:75:        (fun z hz => hs z (List.mem_cons_of_mem _ (List.mem_of_head? hz))) m hm
+build/formal_math/Chan/Proofs/PenSublist.lean:111:          if penPivots.equalExtreme x a && rest.head?.all (edge x ·) then
+build/formal_math/Chan/Proofs/PenSublist.lean:116:      (if rest.head?.isNone then
+build/formal_math/Chan/Proofs/PenSublist.lean:134:      by_cases hcond : (penPivots.equalExtreme z a && rest.head?.all (edge z ·)) = true
+build/formal_math/Chan/Proofs/PenSublist.lean:147:        by_cases hnext_none : rest.head?.isNone = true
+build/formal_math/Chan/Proofs/PenSublist.lean:161:            penPivots.preferPivot tie x a && prior.all (edge · x) && rest.head?.all (edge x ·)) with
+build/formal_math/Chan/Proofs/PenSublist.lean:171:            (rest.head?.bind fun b =>
+build/formal_math/Chan/Proofs/PenSublist.lean:184:              simp only [List.head?_cons, Option.bind_some] at hins
+build/formal_math/Chan/Proofs/PenSublist.lean:221:  change ((st.head?.map _).getD []) ⊆ S
+build/formal_math/Chan/Proofs/PenSublist.lean:234:    (scanFractalsFrom i bs).Pairwise (fun a b => a.first < b.first) ∧
+build/formal_math/Chan/Proofs/PenSublist.lean:246:    (hx : xs.Pairwise (fun a b => f a < f b)) (hy : ys.Pairwise (fun a b => f a < f b))
+build/formal_math/Chan/Proofs/PenSublist.lean:280:  have hh : (penPivots r bs tie).IsChain (fun a b => a.first < b.first) :=
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:64:  | .lastAtNow => chain.getLast?.any (fun (_, s) => s.last + 1 == h.length)
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:66:  | .pairwiseAligned => (chain.zip chain.tail).all (fun ((_, u), (_, v)) => u.last == v.last)
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:184:              cases hlast : h.getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:225:            cases hout : h.getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:245:                      cases h2 : z.cover.getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:255:                      decide (z.start ≤ i) && leaveAt f.stage z side i).getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:303:    (hspan : (chain.zip chain.tail).all (fun ((_, u), (_, v)) => decide (v.last ≤ u.last)) = true) :
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:322:    (hspan : (chain.zip chain.tail).all (fun ((_, u), (_, v)) => decide (v.last ≤ u.last)) = true)
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:323:    (hlast : chain.getLast? = some last) :
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:331:      simp only [List.getLast?_singleton, Option.some.injEq] at hlast
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:337:      have hlast' : (hd2 :: tl2).getLast? = some last := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:338:        simpa [List.getLast?_cons_cons] using hlast
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:345:    (hhead : chain.head?.any (fun (_, s) => s.last + 1 == target) = true)
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:346:    (hpair : (chain.zip chain.tail).all (fun ((_, u), (_, v)) => u.last == v.last) = true) :
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:351:    simp only [List.head?_cons, Option.any_some, beq_iff_eq] at hhead
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:357:      have hhead2 : (hd2 :: tl2).head?.any (fun (_, s) => s.last + 1 == target) = true := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:365:    (chain.zip chain.tail).all (fun ((_, u), (_, v)) => u.last == v.last) = true := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:377:    (hhead : chain.head?.any (fun (_, s) => s.last + 1 == target) = true)
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:378:    (hspan : (chain.zip chain.tail).all (fun ((_, u), (_, v)) => decide (v.last ≤ u.last)) = true) :
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:384:  have h12 : chain.getLast?.any (fun (_, s) => s.last + 1 == target) =
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:392:        simp only [List.head?_cons, Option.any_some, beq_iff_eq] at hhead
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:393:        cases hgl : (hd :: tl).getLast? with
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:409:        have hgl_ne : (hd :: tl).getLast?.isSome := by simp
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:411:        have hmem : last ∈ hd :: tl := List.mem_of_getLast? hgl
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:416:      (chain.zip chain.tail).all (fun ((_, u), (_, v)) => u.last == v.last) := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:426:    chain.head?.any (fun (_, s) => s.last + 1 == h.length) = true ∧
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:427:    (chain.zip chain.tail).all (fun ((_, u), (_, v)) => decide (v.last ≤ u.last)) = true := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:435:      simp only [List.head?_cons, Option.any_some] at hhead ⊢
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:515:    simp only [List.head?_cons, Option.any_some] at hhead
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:533:      simp only [List.head?_cons, Option.any_some, beq_iff_eq] at hhead
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:547:    ∀ pair ∈ chain.zip chain.tail, pair.1.2.first < pair.2.2.first ∧ pair.1.2.last = pair.2.2.last := by
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:580:  simp only [Bool.and_eq_true, List.head?_cons, Option.any_some, List.tail_cons] at hp ⊢
+build/formal_math/Chan/Proofs/PenInvariantsState.lean:58:  cases h : (penPivots r bars tie).getLast? with
+build/formal_math/Chan/Proofs/PenInvariantsState.lean:61:    exact List.getLast?_eq_none_iff.mp h
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:83:    change decide ((a :: t).head? = some 0) = true at hh
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:144:    change ((cuts.zip cuts.tail).mapM (fun p => BlockRule.coarsen s.items p.1 p.2 dir)).bind
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:146:    generalize he : (cuts.zip cuts.tail).mapM (fun p => BlockRule.coarsen s.items p.1 p.2 dir) = v at h
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:265:    (i :: tail).IsChain (· < ·) ∧ (∀ a ∈ i :: tail, a ≤ xs.length) ∧
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:266:    ∃ bs, (((i :: tail).zip tail).mapM (fun edge => BlockRule.coarsen xs edge.1 edge.2 dir)) = some bs ∧
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:280:    (cuts.zip cuts.tail).zipIdx.all
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:299:  sorted : s.raw.Pairwise (· < ·)
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:320:  have sr : (lc.map f).IsChain (· < ·) := by
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:360:    ∀ p ∈ rows.zip rows.tail, ∀ j ∈ p.2.marks, j ∈ p.1.marks := by
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:376:  (e.1.2.zip e.1.2.tail).zipIdx.all fun p =>
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:604:  have ord : es.Pairwise (fun a b => a.1 < b.1) := by
+build/formal_math/Chan/Proofs/CanonicalTowerBase.lean:613:  change ws.Pairwise _ at ow
+build/formal_math/Chan/Proofs/CleanSplitRelations.lean:1159:      ((expandCleanNineSplits xs l).zip (expandCleanNineSplits xs l).tail).countP
+build/formal_math/Chan/Proofs/CleanSplitRelations.lean:1161:      (l.zip l.tail).countP (fun p => decide ((p.2 - p.1) % 2 = 0)) := by
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:264:private theorem isChain_getElem {α : Type _} {R : α → α → Prop} {l : List α} (h : l.IsChain R)
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:278:    {vs : List (LocalFractal P)} (hch : vs.IsChain (ValidPenPair r bars)) :
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:440:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:449:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:561:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:695:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:807:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:864:    (xs.map dualLocalFractal).IsChain (ValidPenPair r (bars.map dualMergedBar)) ↔
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:865:      xs.IsChain (ValidPenPair r bars) := by
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:878:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:890:    have hchD : (scanLocalFractals (bars.map dualMergedBar)).IsChain (ValidPenPair r (bars.map dualMergedBar)) := by
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:925:      ∀ (a : LocalFractal P), xs.getLast? = some a →
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:937:      simp only [List.getLast?_singleton, Option.some.injEq] at hlast
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:940:      simp only [List.head?_nil, Option.isNone_none, Bool.true_and, List.any_eq_false] at hce2
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:943:      have hlast' : (b :: bs).getLast? = some a := by simpa using hlast
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:970:        simp only [List.head?_cons, Option.any_some, List.any_eq_false] at hsub
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:992:    (hpw : vs.Pairwise (fun a b => a.first < b.first))
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1013:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars)) :
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1088:        have hlast_opt : xs.getLast? = some xs[xs.length - 1] := by
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1089:          rw [List.getLast?_eq_getElem?]
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1119:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars)) :
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1135:    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars)) :

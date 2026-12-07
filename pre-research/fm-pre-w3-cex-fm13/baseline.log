@@ -1,0 +1,21 @@
+ChanTest.Closeout2320Regressions.w1_revision_count :
+  Chan.Defs.Path.RevisionCount.measure [0, 1] [2] [0, 1] ChanTest.Closeout2320Regressions.w1_revision_count._proof_1
+      (fun x => 0) ChanTest.Closeout2320Regressions.readAt =
+    { rewritten := 1, deepest := some 0 }
+ChanTest.Closeout2320Regressions.w2_sample_candidates :
+  Chan.Defs.Path.sampleCandidatesOn (fun x => true) (fun xs => min xs.length 2) [] [[], [0], [1]] = [0, 1] ∧
+    min [0, 0].length 2 = 2
+ChanTest.Closeout2320Regressions.w2_exact_image_contains_two
+  (x : Chan.Defs.Path.PendingCandidates (fun xs => min xs.length 2) [] fun x => True) :
+  2 ∈
+    Chan.Defs.Path.FiniteImage.values fun b =>
+      ∃ tail, (fun x => True) ([] ++ tail) ∧ (fun xs => min xs.length 2) ([] ++ tail) = b
+Chan.Defs.Path.FiniteImage.exactImage.{u_3} {B : Type u_3} {possible : B → Prop}
+  [self : Chan.Defs.Path.FiniteImage possible] (b : B) : b ∈ Chan.Defs.Path.FiniteImage.values possible ↔ possible b
+Chan.Defs.Path.FiniteImage.unique.{u_3} {B : Type u_3} {possible : B → Prop}
+  [self : Chan.Defs.Path.FiniteImage possible] : (Chan.Defs.Path.FiniteImage.values possible).Nodup
+Chan.Defs.Path.TailSpectrum.confined.{u_3} {B : Type u_3} {observe : ℕ → B}
+  [self : Chan.Defs.Path.TailSpectrum observe] :
+  ∃ n, ∀ (m : ℕ), n ≤ m → observe m ∈ Chan.Defs.Path.FiniteImage.values fun b => ∀ (n : ℕ), ∃ m, n ≤ m ∧ observe m = b
+List.nodup_dedup.{u_1} {α : Type u_1} [DecidableEq α] (l : List α) : l.dedup.Nodup
+List.length_filter_le.{u_1} {α : Type u_1} (p : α → Bool) (l : List α) : (List.filter p l).length ≤ l.length

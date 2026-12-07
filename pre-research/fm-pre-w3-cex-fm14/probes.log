@@ -1,0 +1,2890 @@
+NO:dualBar_injective:rfl
+Probes.lean:49:0: warning: declaration uses `sorry`
+Probes.lean:51:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:51:17: warning: Unused tactic linter: `trace "YES:dualBar_injective:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:52:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:51:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:51:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_injective:decide
+Probes.lean:54:0: warning: declaration uses `sorry`
+Probes.lean:56:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:56:20: warning: Unused tactic linter: `trace "YES:dualBar_injective:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:57:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:56:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:56:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_injective:simp
+Probes.lean:59:0: warning: declaration uses `sorry`
+Probes.lean:61:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:61:18: warning: Unused tactic linter: `trace "YES:dualBar_injective:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:62:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:61:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:61:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_injective:omega
+Probes.lean:64:0: warning: declaration uses `sorry`
+Probes.lean:66:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:66:19: warning: Unused tactic linter: `trace "YES:dualBar_injective:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:67:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:66:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:66:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_injective:grind
+Probes.lean:69:0: warning: declaration uses `sorry`
+Probes.lean:71:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:71:19: warning: Unused tactic linter: `trace "YES:dualBar_injective:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:72:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:71:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:71:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_injective:aesop
+Probes.lean:74:0: warning: declaration uses `sorry`
+Probes.lean:76:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:76:19: warning: Unused tactic linter: `trace "YES:dualBar_injective:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:77:4: warning: Unused tactic linter: `trace "NO:dualBar_injective:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:76:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:76:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_dualBar:rfl
+Probes.lean:81:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:81:17: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_dualBar:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:82:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:82:36: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:82:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:82:36: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_dualBar:decide
+Probes.lean:84:0: warning: declaration uses `sorry`
+Probes.lean:86:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:86:20: warning: Unused tactic linter: `trace "YES:dualBar_dualBar:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:87:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:86:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:86:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_dualBar:simp
+Probes.lean:89:0: warning: declaration uses `sorry`
+Probes.lean:91:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:91:18: warning: Unused tactic linter: `trace "YES:dualBar_dualBar:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:92:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:91:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:91:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_dualBar:omega
+Probes.lean:94:0: warning: declaration uses `sorry`
+Probes.lean:96:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:96:19: warning: Unused tactic linter: `trace "YES:dualBar_dualBar:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:97:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:96:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:96:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_dualBar:grind
+Probes.lean:99:0: warning: declaration uses `sorry`
+Probes.lean:101:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:101:19: warning: Unused tactic linter: `trace "YES:dualBar_dualBar:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:102:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:101:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:101:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_dualBar:aesop
+Probes.lean:106:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:106:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_dualBar:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:107:4: warning: Unused tactic linter: `trace "NO:dualBar_dualBar:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:107:38: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:107:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:107:38: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_contains:rfl
+Probes.lean:109:0: warning: declaration uses `sorry`
+Probes.lean:112:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:112:17: warning: Unused tactic linter: `trace "YES:dualBar_contains:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:113:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:112:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:112:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_contains:decide
+Probes.lean:115:0: warning: declaration uses `sorry`
+Probes.lean:118:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:118:20: warning: Unused tactic linter: `trace "YES:dualBar_contains:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:119:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:118:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:118:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_contains:simp
+Probes.lean:121:0: warning: declaration uses `sorry`
+Probes.lean:124:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:124:18: warning: Unused tactic linter: `trace "YES:dualBar_contains:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:125:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:124:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:124:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_contains:omega
+Probes.lean:127:0: warning: declaration uses `sorry`
+Probes.lean:130:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:130:19: warning: Unused tactic linter: `trace "YES:dualBar_contains:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:131:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:130:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:130:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_contains:grind
+Probes.lean:133:0: warning: declaration uses `sorry`
+Probes.lean:136:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:136:19: warning: Unused tactic linter: `trace "YES:dualBar_contains:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:137:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:136:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:136:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_contains:aesop
+Probes.lean:142:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:142:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_contains:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:143:4: warning: Unused tactic linter: `trace "NO:dualBar_contains:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:143:39: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:143:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:143:39: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_gapUp:rfl
+Probes.lean:147:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:147:17: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_gapUp:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:148:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:148:34: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:148:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:148:34: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapUp:decide
+Probes.lean:150:0: warning: declaration uses `sorry`
+Probes.lean:152:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:152:20: warning: Unused tactic linter: `trace "YES:dualBar_gapUp:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:153:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:152:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:152:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapUp:simp
+Probes.lean:155:0: warning: declaration uses `sorry`
+Probes.lean:157:18: warning: Unused tactic linter: `trace "YES:dualBar_gapUp:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:158:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:157:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapUp:omega
+Probes.lean:160:0: warning: declaration uses `sorry`
+Probes.lean:162:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:162:19: warning: Unused tactic linter: `trace "YES:dualBar_gapUp:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:163:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:162:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:162:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapUp:grind
+Probes.lean:165:0: warning: declaration uses `sorry`
+Probes.lean:167:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:167:19: warning: Unused tactic linter: `trace "YES:dualBar_gapUp:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:168:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:167:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:167:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_gapUp:aesop
+Probes.lean:172:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:172:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_gapUp:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:173:4: warning: Unused tactic linter: `trace "NO:dualBar_gapUp:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:173:36: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:173:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:173:36: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_gapDown:rfl
+Probes.lean:177:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:177:17: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_gapDown:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:178:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:178:36: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:178:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:178:36: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapDown:decide
+Probes.lean:180:0: warning: declaration uses `sorry`
+Probes.lean:182:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:182:20: warning: Unused tactic linter: `trace "YES:dualBar_gapDown:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:183:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:182:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:182:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapDown:simp
+Probes.lean:185:0: warning: declaration uses `sorry`
+Probes.lean:187:18: warning: Unused tactic linter: `trace "YES:dualBar_gapDown:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:188:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:187:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapDown:omega
+Probes.lean:190:0: warning: declaration uses `sorry`
+Probes.lean:192:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:192:19: warning: Unused tactic linter: `trace "YES:dualBar_gapDown:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:193:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:192:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:192:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_gapDown:grind
+Probes.lean:195:0: warning: declaration uses `sorry`
+Probes.lean:197:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:197:19: warning: Unused tactic linter: `trace "YES:dualBar_gapDown:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:198:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:197:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:197:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_gapDown:aesop
+Probes.lean:202:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:202:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_gapDown:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:203:4: warning: Unused tactic linter: `trace "NO:dualBar_gapDown:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:203:38: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:203:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:203:38: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictUp:rfl
+Probes.lean:205:0: warning: declaration uses `sorry`
+Probes.lean:208:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:208:17: warning: Unused tactic linter: `trace "YES:dualBar_strictUp:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:209:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:208:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:208:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictUp:decide
+Probes.lean:211:0: warning: declaration uses `sorry`
+Probes.lean:214:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:214:20: warning: Unused tactic linter: `trace "YES:dualBar_strictUp:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:215:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:214:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:214:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictUp:simp
+Probes.lean:217:0: warning: declaration uses `sorry`
+Probes.lean:220:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:220:18: warning: Unused tactic linter: `trace "YES:dualBar_strictUp:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:221:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:220:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:220:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictUp:omega
+Probes.lean:223:0: warning: declaration uses `sorry`
+Probes.lean:226:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:226:19: warning: Unused tactic linter: `trace "YES:dualBar_strictUp:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:227:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:226:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:226:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictUp:grind
+Probes.lean:229:0: warning: declaration uses `sorry`
+Probes.lean:232:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:232:19: warning: Unused tactic linter: `trace "YES:dualBar_strictUp:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:233:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:232:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:232:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_strictUp:aesop
+Probes.lean:238:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:238:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_strictUp:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:239:4: warning: Unused tactic linter: `trace "NO:dualBar_strictUp:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:239:39: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:239:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:239:39: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictDown:rfl
+Probes.lean:241:0: warning: declaration uses `sorry`
+Probes.lean:244:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:244:17: warning: Unused tactic linter: `trace "YES:dualBar_strictDown:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:245:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:244:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:244:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictDown:decide
+Probes.lean:247:0: warning: declaration uses `sorry`
+Probes.lean:250:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:250:20: warning: Unused tactic linter: `trace "YES:dualBar_strictDown:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:251:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:250:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:250:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictDown:simp
+Probes.lean:253:0: warning: declaration uses `sorry`
+Probes.lean:256:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:256:18: warning: Unused tactic linter: `trace "YES:dualBar_strictDown:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:257:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:256:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:256:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictDown:omega
+Probes.lean:259:0: warning: declaration uses `sorry`
+Probes.lean:262:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:262:19: warning: Unused tactic linter: `trace "YES:dualBar_strictDown:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:263:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:262:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:262:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:dualBar_strictDown:grind
+Probes.lean:265:0: warning: declaration uses `sorry`
+Probes.lean:268:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:268:19: warning: Unused tactic linter: `trace "YES:dualBar_strictDown:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:269:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:268:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:268:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:dualBar_strictDown:aesop
+Probes.lean:274:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:274:19: warning: Unused tactic linter: there are no goals left for `trace "YES:dualBar_strictDown:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:275:4: warning: Unused tactic linter: `trace "NO:dualBar_strictDown:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:275:41: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:275:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:275:41: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:rfl
+Probes.lean:277:0: warning: declaration uses `sorry`
+Probes.lean:279:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:279:17: warning: Unused tactic linter: `trace "YES:emb_injective:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:280:4: warning: Unused tactic linter: `trace "NO:emb_injective:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:279:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:279:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:decide
+Probes.lean:282:0: warning: declaration uses `sorry`
+Probes.lean:284:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:284:20: warning: Unused tactic linter: `trace "YES:emb_injective:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:285:4: warning: Unused tactic linter: `trace "NO:emb_injective:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:284:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:284:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:simp
+Probes.lean:287:0: warning: declaration uses `sorry`
+Probes.lean:289:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:289:18: warning: Unused tactic linter: `trace "YES:emb_injective:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:290:4: warning: Unused tactic linter: `trace "NO:emb_injective:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:289:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:289:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:omega
+Probes.lean:292:0: warning: declaration uses `sorry`
+Probes.lean:294:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:294:19: warning: Unused tactic linter: `trace "YES:emb_injective:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:295:4: warning: Unused tactic linter: `trace "NO:emb_injective:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:294:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:294:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:grind
+Probes.lean:297:0: warning: declaration uses `sorry`
+Probes.lean:299:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:299:19: warning: Unused tactic linter: `trace "YES:emb_injective:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:300:4: warning: Unused tactic linter: `trace "NO:emb_injective:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:299:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:299:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_injective:aesop
+Probes.lean:302:0: warning: declaration uses `sorry`
+Probes.lean:304:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:304:19: warning: Unused tactic linter: `trace "YES:emb_injective:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:305:4: warning: Unused tactic linter: `trace "NO:emb_injective:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:304:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:304:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:rfl
+Probes.lean:307:0: warning: declaration uses `sorry`
+Probes.lean:309:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:309:17: warning: Unused tactic linter: `trace "YES:emb_strictMono:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:310:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:309:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:309:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:decide
+Probes.lean:312:0: warning: declaration uses `sorry`
+Probes.lean:314:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:314:20: warning: Unused tactic linter: `trace "YES:emb_strictMono:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:315:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:314:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:314:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:simp
+Probes.lean:317:0: warning: declaration uses `sorry`
+Probes.lean:319:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:319:18: warning: Unused tactic linter: `trace "YES:emb_strictMono:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:320:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:319:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:319:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:omega
+Probes.lean:322:0: warning: declaration uses `sorry`
+Probes.lean:324:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:324:19: warning: Unused tactic linter: `trace "YES:emb_strictMono:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:325:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:324:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:324:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:grind
+Probes.lean:327:0: warning: declaration uses `sorry`
+Probes.lean:329:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:329:19: warning: Unused tactic linter: `trace "YES:emb_strictMono:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:330:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:329:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:329:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:emb_strictMono:aesop
+Probes.lean:332:0: warning: declaration uses `sorry`
+Probes.lean:334:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:334:19: warning: Unused tactic linter: `trace "YES:emb_strictMono:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:335:4: warning: Unused tactic linter: `trace "NO:emb_strictMono:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:334:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:334:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:rfl
+Probes.lean:337:0: warning: declaration uses `sorry`
+Probes.lean:339:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:339:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:340:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:339:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:339:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:decide
+Probes.lean:342:0: warning: declaration uses `sorry`
+Probes.lean:344:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:344:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:345:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:344:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:344:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:simp
+Probes.lean:347:0: warning: declaration uses `sorry`
+Probes.lean:349:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:349:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:350:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:349:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:349:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:omega
+Probes.lean:352:0: warning: declaration uses `sorry`
+Probes.lean:354:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:354:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:355:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:354:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:354:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:grind
+Probes.lean:357:0: warning: declaration uses `sorry`
+Probes.lean:359:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:359:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:360:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:359:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:359:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_injective:aesop
+Probes.lean:362:0: warning: declaration uses `sorry`
+Probes.lean:364:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:364:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_injective:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:365:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_injective:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:364:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:364:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_id:rfl
+Probes.lean:369:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:369:17: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_id:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:370:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:370:33: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:370:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:370:33: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_id:decide
+Probes.lean:372:0: warning: declaration uses `sorry`
+Probes.lean:374:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:374:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_id:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:375:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:374:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:374:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_id:simp
+Probes.lean:377:0: warning: declaration uses `sorry`
+Probes.lean:379:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:379:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_id:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:380:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:379:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:379:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_id:omega
+Probes.lean:382:0: warning: declaration uses `sorry`
+Probes.lean:384:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:384:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_id:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:385:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:384:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:384:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_id:grind
+Probes.lean:387:0: warning: declaration uses `sorry`
+Probes.lean:389:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:389:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_id:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:390:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:389:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:389:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_id:aesop
+Probes.lean:394:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:394:19: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_id:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:395:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_id:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:395:35: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:395:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:395:35: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_comp:rfl
+Probes.lean:400:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:400:17: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_comp:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:401:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:401:35: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:401:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:401:35: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_comp:decide
+Probes.lean:403:0: warning: declaration uses `sorry`
+Probes.lean:406:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:406:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_comp:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:407:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:406:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:406:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_comp:simp
+Probes.lean:409:0: warning: declaration uses `sorry`
+Probes.lean:412:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:412:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_comp:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:413:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:412:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:412:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_comp:omega
+Probes.lean:415:0: warning: declaration uses `sorry`
+Probes.lean:418:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:418:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_comp:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:419:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:418:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:418:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_comp:grind
+Probes.lean:421:0: warning: declaration uses `sorry`
+Probes.lean:424:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:424:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_comp:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:425:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:424:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:424:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_comp:aesop
+Probes.lean:430:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:430:19: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_comp:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:431:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_comp:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:431:37: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:431:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:431:37: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_dualBar:rfl
+Probes.lean:436:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:436:17: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_dualBar:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:437:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:437:38: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:437:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:437:38: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_dualBar:decide
+Probes.lean:439:0: warning: declaration uses `sorry`
+Probes.lean:442:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:442:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_dualBar:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:443:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:442:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:442:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_dualBar:simp
+Probes.lean:445:0: warning: declaration uses `sorry`
+Probes.lean:448:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:448:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_dualBar:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:449:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:448:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:448:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_dualBar:omega
+Probes.lean:451:0: warning: declaration uses `sorry`
+Probes.lean:454:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:454:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_dualBar:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:455:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:454:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:454:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_dualBar:grind
+Probes.lean:457:0: warning: declaration uses `sorry`
+Probes.lean:460:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:460:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_dualBar:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:461:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:460:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:460:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_dualBar:aesop
+Probes.lean:466:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:466:19: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_dualBar:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:467:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_dualBar:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:467:40: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:467:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:467:40: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_eq_mapBar:rfl
+Probes.lean:472:10: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:472:17: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_eq_mapBar:rfl"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:473:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:473:40: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:473:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:473:40: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_eq_mapBar:decide
+Probes.lean:475:0: warning: declaration uses `sorry`
+Probes.lean:478:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:478:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_eq_mapBar:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:479:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:478:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:478:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_eq_mapBar:simp
+Probes.lean:481:0: warning: declaration uses `sorry`
+Probes.lean:484:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:484:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_eq_mapBar:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:485:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:484:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:484:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_eq_mapBar:omega
+Probes.lean:487:0: warning: declaration uses `sorry`
+Probes.lean:490:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:490:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_eq_mapBar:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:491:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:490:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:490:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_eq_mapBar:grind
+Probes.lean:493:0: warning: declaration uses `sorry`
+Probes.lean:496:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:496:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_eq_mapBar:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:497:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:496:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:496:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+YES:mapBarEmb_eq_mapBar:aesop
+Probes.lean:502:12: warning: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:502:19: warning: Unused tactic linter: there are no goals left for `trace "YES:mapBarEmb_eq_mapBar:aesop"`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:503:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_eq_mapBar:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:503:42: warning: Unused tactic linter: `sorry` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:503:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:503:42: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:rfl
+Probes.lean:505:0: warning: declaration uses `sorry`
+Probes.lean:508:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:508:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:509:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:508:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:508:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:decide
+Probes.lean:511:0: warning: declaration uses `sorry`
+Probes.lean:514:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:514:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:515:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:514:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:514:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:simp
+Probes.lean:517:0: warning: declaration uses `sorry`
+Probes.lean:520:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:520:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:521:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:520:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:520:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:omega
+Probes.lean:523:0: warning: declaration uses `sorry`
+Probes.lean:526:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:526:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:527:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:526:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:526:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:grind
+Probes.lean:529:0: warning: declaration uses `sorry`
+Probes.lean:532:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:532:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:533:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:532:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:532:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_contains:aesop
+Probes.lean:535:0: warning: declaration uses `sorry`
+Probes.lean:538:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_contains:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:539:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_contains:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:538:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:rfl
+Probes.lean:541:0: warning: declaration uses `sorry`
+Probes.lean:544:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:544:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:545:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:544:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:544:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:decide
+Probes.lean:547:0: warning: declaration uses `sorry`
+Probes.lean:550:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:550:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:551:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:550:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:550:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:simp
+Probes.lean:553:0: warning: declaration uses `sorry`
+Probes.lean:556:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:557:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:556:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:omega
+Probes.lean:559:0: warning: declaration uses `sorry`
+Probes.lean:562:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:562:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:563:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:562:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:562:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:grind
+Probes.lean:565:0: warning: declaration uses `sorry`
+Probes.lean:568:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:568:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:569:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:568:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:568:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapUp:aesop
+Probes.lean:571:0: warning: declaration uses `sorry`
+Probes.lean:574:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapUp:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:575:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapUp:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:574:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:rfl
+Probes.lean:577:0: warning: declaration uses `sorry`
+Probes.lean:580:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:580:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:581:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:580:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:580:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:decide
+Probes.lean:583:0: warning: declaration uses `sorry`
+Probes.lean:586:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:586:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:587:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:586:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:586:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:simp
+Probes.lean:589:0: warning: declaration uses `sorry`
+Probes.lean:592:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:593:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:592:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:omega
+Probes.lean:595:0: warning: declaration uses `sorry`
+Probes.lean:598:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:598:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:599:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:598:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:598:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:grind
+Probes.lean:601:0: warning: declaration uses `sorry`
+Probes.lean:604:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:604:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:605:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:604:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:604:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_gapDown:aesop
+Probes.lean:607:0: warning: declaration uses `sorry`
+Probes.lean:610:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_gapDown:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:611:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_gapDown:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:610:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:rfl
+Probes.lean:613:0: warning: declaration uses `sorry`
+Probes.lean:616:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:616:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:617:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:616:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:616:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:decide
+Probes.lean:619:0: warning: declaration uses `sorry`
+Probes.lean:622:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:622:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:623:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:622:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:622:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:simp
+Probes.lean:625:0: warning: declaration uses `sorry`
+Probes.lean:628:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:628:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:629:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:628:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:628:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:omega
+Probes.lean:631:0: warning: declaration uses `sorry`
+Probes.lean:634:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:634:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:635:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:634:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:634:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:grind
+Probes.lean:637:0: warning: declaration uses `sorry`
+Probes.lean:640:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:640:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:641:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:640:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:640:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictUp:aesop
+Probes.lean:643:0: warning: declaration uses `sorry`
+Probes.lean:646:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictUp:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:647:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictUp:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:646:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:rfl
+Probes.lean:649:0: warning: declaration uses `sorry`
+Probes.lean:652:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:652:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:653:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:652:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:652:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:decide
+Probes.lean:655:0: warning: declaration uses `sorry`
+Probes.lean:658:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:658:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:659:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:658:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:658:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:simp
+Probes.lean:661:0: warning: declaration uses `sorry`
+Probes.lean:664:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:664:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:665:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:664:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:664:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:omega
+Probes.lean:667:0: warning: declaration uses `sorry`
+Probes.lean:670:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:670:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:671:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:670:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:670:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:grind
+Probes.lean:673:0: warning: declaration uses `sorry`
+Probes.lean:676:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:676:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:677:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:676:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:676:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictDown:aesop
+Probes.lean:679:0: warning: declaration uses `sorry`
+Probes.lean:682:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictDown:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:683:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictDown:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:682:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:rfl
+Probes.lean:685:0: warning: declaration uses `sorry`
+Probes.lean:688:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:688:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:689:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:688:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:688:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:decide
+Probes.lean:691:0: warning: declaration uses `sorry`
+Probes.lean:694:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:694:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:695:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:694:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:694:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:simp
+Probes.lean:697:0: warning: declaration uses `sorry`
+Probes.lean:700:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:701:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:700:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:omega
+Probes.lean:703:0: warning: declaration uses `sorry`
+Probes.lean:706:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:706:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:707:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:706:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:706:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:grind
+Probes.lean:709:0: warning: declaration uses `sorry`
+Probes.lean:712:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:712:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:713:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:712:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:712:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictAbove:aesop
+Probes.lean:715:0: warning: declaration uses `sorry`
+Probes.lean:718:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictAbove:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:719:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictAbove:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:718:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:rfl
+Probes.lean:721:0: warning: declaration uses `sorry`
+Probes.lean:724:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:724:17: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:725:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:724:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:724:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:decide
+Probes.lean:727:0: warning: declaration uses `sorry`
+Probes.lean:730:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:730:20: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:731:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:730:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:730:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:simp
+Probes.lean:733:0: warning: declaration uses `sorry`
+Probes.lean:736:18: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:737:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:736:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:omega
+Probes.lean:739:0: warning: declaration uses `sorry`
+Probes.lean:742:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:742:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:743:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:742:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:742:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:grind
+Probes.lean:745:0: warning: declaration uses `sorry`
+Probes.lean:748:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:748:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:749:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:748:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:748:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:mapBarEmb_strictBelow:aesop
+Probes.lean:751:0: warning: declaration uses `sorry`
+Probes.lean:754:19: warning: Unused tactic linter: `trace "YES:mapBarEmb_strictBelow:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:755:4: warning: Unused tactic linter: `trace "NO:mapBarEmb_strictBelow:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:754:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:rfl
+Probes.lean:757:0: warning: declaration uses `sorry`
+Probes.lean:760:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:760:17: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:761:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:760:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:760:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:decide
+Probes.lean:763:0: warning: declaration uses `sorry`
+Probes.lean:766:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:766:20: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:767:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:766:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:766:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:simp
+Probes.lean:769:0: warning: declaration uses `sorry`
+Probes.lean:772:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:772:18: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:773:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:772:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:772:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:omega
+Probes.lean:775:0: warning: declaration uses `sorry`
+Probes.lean:778:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:778:19: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:779:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:778:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:778:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:grind
+Probes.lean:781:0: warning: declaration uses `sorry`
+Probes.lean:784:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:784:19: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:785:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:784:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:784:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_refl:aesop
+Probes.lean:787:0: warning: declaration uses `sorry`
+Probes.lean:790:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:790:19: warning: Unused tactic linter: `trace "YES:sameOrderType_refl:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:791:4: warning: Unused tactic linter: `trace "NO:sameOrderType_refl:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:790:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:790:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:rfl
+Probes.lean:793:0: warning: declaration uses `sorry`
+Probes.lean:797:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:797:17: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:798:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:797:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:797:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:decide
+Probes.lean:800:0: warning: declaration uses `sorry`
+Probes.lean:804:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:804:20: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:805:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:804:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:804:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:simp
+Probes.lean:807:0: warning: declaration uses `sorry`
+Probes.lean:811:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:811:18: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:812:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:811:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:811:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:omega
+Probes.lean:814:0: warning: declaration uses `sorry`
+Probes.lean:818:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:818:19: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:819:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:818:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:818:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:grind
+Probes.lean:821:0: warning: declaration uses `sorry`
+Probes.lean:825:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:825:19: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:826:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:825:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:825:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_symm:aesop
+Probes.lean:828:0: warning: declaration uses `sorry`
+Probes.lean:832:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:832:19: warning: Unused tactic linter: `trace "YES:sameOrderType_symm:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:833:4: warning: Unused tactic linter: `trace "NO:sameOrderType_symm:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:832:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:832:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:rfl
+Probes.lean:835:0: warning: declaration uses `sorry`
+Probes.lean:840:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:840:17: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:841:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:840:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:840:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:decide
+Probes.lean:843:0: warning: declaration uses `sorry`
+Probes.lean:848:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:848:20: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:849:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:848:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:848:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:simp
+Probes.lean:851:0: warning: declaration uses `sorry`
+Probes.lean:856:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:856:18: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:857:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:856:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:856:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:omega
+Probes.lean:859:0: warning: declaration uses `sorry`
+Probes.lean:864:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:864:19: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:865:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:864:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:864:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:grind
+Probes.lean:867:0: warning: declaration uses `sorry`
+Probes.lean:872:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:872:19: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:873:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:872:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:872:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_trans:aesop
+Probes.lean:875:0: warning: declaration uses `sorry`
+Probes.lean:880:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:880:19: warning: Unused tactic linter: `trace "YES:sameOrderType_trans:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:881:4: warning: Unused tactic linter: `trace "NO:sameOrderType_trans:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:880:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:880:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:rfl
+Probes.lean:883:0: warning: declaration uses `sorry`
+Probes.lean:886:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:886:17: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:887:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:886:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:886:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:decide
+Probes.lean:889:0: warning: declaration uses `sorry`
+Probes.lean:892:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:892:20: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:893:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:892:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:892:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:simp
+Probes.lean:895:0: warning: declaration uses `sorry`
+Probes.lean:898:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:898:18: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:899:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:898:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:898:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:omega
+Probes.lean:901:0: warning: declaration uses `sorry`
+Probes.lean:904:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:904:19: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:905:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:904:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:904:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:grind
+Probes.lean:907:0: warning: declaration uses `sorry`
+Probes.lean:910:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:910:19: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:911:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:910:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:910:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_map_emb:aesop
+Probes.lean:913:0: warning: declaration uses `sorry`
+Probes.lean:916:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:916:19: warning: Unused tactic linter: `trace "YES:sameOrderType_map_emb:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:917:4: warning: Unused tactic linter: `trace "NO:sameOrderType_map_emb:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:916:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:916:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:rfl
+Probes.lean:919:0: warning: declaration uses `sorry`
+Probes.lean:922:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:922:17: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:923:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:922:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:922:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:decide
+Probes.lean:925:0: warning: declaration uses `sorry`
+Probes.lean:928:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:928:20: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:929:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:928:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:928:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:simp
+Probes.lean:931:0: warning: declaration uses `sorry`
+Probes.lean:934:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:934:18: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:935:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:934:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:934:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:omega
+Probes.lean:937:0: warning: declaration uses `sorry`
+Probes.lean:940:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:940:19: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:941:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:940:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:940:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:grind
+Probes.lean:943:0: warning: declaration uses `sorry`
+Probes.lean:946:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:946:19: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:947:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:946:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:946:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:compress_sameOrderType:aesop
+Probes.lean:949:0: warning: declaration uses `sorry`
+Probes.lean:952:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:952:19: warning: Unused tactic linter: `trace "YES:compress_sameOrderType:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:953:4: warning: Unused tactic linter: `trace "NO:compress_sameOrderType:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:952:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:952:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:rfl
+Probes.lean:955:0: warning: declaration uses `sorry`
+Probes.lean:959:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:959:17: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:960:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:959:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:959:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:decide
+Probes.lean:962:0: warning: declaration uses `sorry`
+Probes.lean:966:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:966:20: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:967:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:966:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:966:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:simp
+Probes.lean:969:0: warning: declaration uses `sorry`
+Probes.lean:973:18: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:974:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:973:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:omega
+Probes.lean:976:0: warning: declaration uses `sorry`
+Probes.lean:980:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:980:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:981:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:980:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:980:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:grind
+Probes.lean:983:0: warning: declaration uses `sorry`
+Probes.lean:987:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:987:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:988:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:987:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:987:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlaps:aesop
+Probes.lean:990:0: warning: declaration uses `sorry`
+Probes.lean:994:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlaps:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:995:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlaps:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:994:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:rfl
+Probes.lean:997:0: warning: declaration uses `sorry`
+Probes.lean:1001:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1001:17: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1002:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1001:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1001:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:decide
+Probes.lean:1004:0: warning: declaration uses `sorry`
+Probes.lean:1008:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1008:20: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1009:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1008:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1008:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:simp
+Probes.lean:1011:0: warning: declaration uses `sorry`
+Probes.lean:1015:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1015:18: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1016:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1015:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1015:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:omega
+Probes.lean:1018:0: warning: declaration uses `sorry`
+Probes.lean:1022:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1022:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1023:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1022:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1022:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:grind
+Probes.lean:1025:0: warning: declaration uses `sorry`
+Probes.lean:1029:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1029:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1030:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1029:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1029:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:sameOrderType_overlapsList?:aesop
+Probes.lean:1032:0: warning: declaration uses `sorry`
+Probes.lean:1036:19: warning: Unused tactic linter: `trace "YES:sameOrderType_overlapsList?:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1037:4: warning: Unused tactic linter: `trace "NO:sameOrderType_overlapsList?:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1036:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:rfl
+Probes.lean:1039:0: warning: declaration uses `sorry`
+Probes.lean:1047:4: warning: Unused tactic linter: `(rfl; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1047:17: warning: Unused tactic linter: `trace "YES:small_model_reduction:rfl"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1048:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:rfl"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1047:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1047:17: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:decide
+Probes.lean:1050:0: warning: declaration uses `sorry`
+Probes.lean:1058:4: warning: Unused tactic linter: `(decide; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1058:20: warning: Unused tactic linter: `trace "YES:small_model_reduction:decide"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1059:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:decide"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1058:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1058:20: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:simp
+Probes.lean:1061:0: warning: declaration uses `sorry`
+Probes.lean:1069:4: warning: Unused tactic linter: `(simp; done)` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1069:18: warning: Unused tactic linter: `trace "YES:small_model_reduction:simp"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1070:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:simp"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1069:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1069:18: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:omega
+Probes.lean:1072:0: warning: declaration uses `sorry`
+Probes.lean:1080:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1080:19: warning: Unused tactic linter: `trace "YES:small_model_reduction:omega"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1081:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:omega"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1080:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1080:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:grind
+Probes.lean:1083:0: warning: declaration uses `sorry`
+Probes.lean:1091:12: warning: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1091:19: warning: Unused tactic linter: `trace "YES:small_model_reduction:grind"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1092:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:grind"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1091:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+Probes.lean:1091:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+NO:small_model_reduction:aesop
+Probes.lean:1094:0: warning: declaration uses `sorry`
+Probes.lean:1102:19: warning: Unused tactic linter: `trace "YES:small_model_reduction:aesop"` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1103:4: warning: Unused tactic linter: `trace "NO:small_model_reduction:aesop"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Probes.lean:1102:19: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
