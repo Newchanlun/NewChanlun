@@ -20,12 +20,12 @@ import Mathlib.Tactic.NormNum
 
 1. `internal_reversal_reachable`（L2，来自 `Internal.lean` 原名 `internal_reachable`）：
    在末枢作用域为单元素 `[irZ]` 且入枢窗为 `none` 的前提下，经再离窗仍可触发
-   `DivGeometry.confirmedCase? = some .internalReversal`。该处读法待 #2556 裁定。
+   `DivGeometry.confirmedCase? = some .internalReversal`。#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。
 2. `wit_k3_reference_set_gap`（L1/K-3，来自 `CloseoutWitnesses.lean`）：
-   同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。该处读法待 #2556 裁定。
+   同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。#2556 已裁定：四种参照集读法并列登记，主干保持现行。
 3. `wit_checkedChain_early_right_end`（L3，来自 `CloseoutWitnesses.lean`）：
    在长度为 7 的历史 `hChain` 上，下层跨度右端点为 `5 < 6` 早于当下，主干 `NestedDivChain` 与
-   `StrictNestedDivChain` 均取 `true`。该处读法待 #2556 裁定。
+   `StrictNestedDivChain` 均取 `true`。#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词。
 4. `wit_firstPoint_connector_dir_asymmetry`（L6，来自 `CloseoutWitnesses.lean`）：
    手构深度 1 合法分解（非 `ofTowerStage?` 提取）中，仅改变连接段 3 的起笔方向 `Seg.dir`
    而保持收笔、净价与力度判定不变时，`isFirstBuy` 由 `false` 变为 `true`。该处读法待 #2555 裁定。
@@ -216,7 +216,7 @@ def irSpec : ForceSpec := stdSpec 6 7 8 9 (by decide) (by decide) (by decide)
 /-- 来源票 #2322，L2（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
 在前缀 `irPH`（延拓 `[12]`）上，末枢作用域为单元素 `[irZ]`，入枢窗为 `none` 而再离窗为 `some`，
 完整 `DivGeometry.confirmedCase?` 返回 `some .internalReversal`。
-说明入枢窗为空不排除再离窗触发内部反转；该处读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+说明入枢窗为空不排除再离窗触发内部反转；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回；此处只陈述现行取值，不判对错。 -/
 theorem internal_reversal_reachable :
     DivGeometry.sameScope irPStage irZ.start irPH.length = [irZ] ∧
     (DivGeometry.consolWindowPair irPFrame irZ.start .up).1 = none ∧
@@ -237,7 +237,7 @@ def spanC_K3 : Span := ⟨4, 5, by decide⟩
 /-- 来源票 #2322，L1/K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
 在同一 `MakesNewExtreme` 上，前窗取 `[0, 1]` 时后窗 `[4, 5]` 判为 `true`，
 前窗扩为 `[0, 4]`（含原始价格 25）时判为 `false`。
-该处参照集读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+#2556 已裁定：四种参照集读法并列登记，主干保持现行；此处只陈述现行取值，不判对错。 -/
 theorem wit_k3_reference_set_gap :
     MakesNewExtreme hK3 .up spanB_K3 spanC_K3 = true ∧
     MakesNewExtreme hK3 .up spanExt_K3 spanC_K3 = false := by
@@ -361,7 +361,7 @@ def earlyEndChain : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨4,
 /-- 来源票 #2322，L3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
 在长度 7 的历史 `hChain` 上，链 `[(1, [4, 6]), (0, [4, 5])]` 的下层右端点 5 严格早于当下 6，
 而主干 `NestedDivChain` 与 `StrictNestedDivChain` 均求值为 `true`。
-该处区间套右端点读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词；此处只陈述现行取值，不判对错。 -/
 theorem wit_checkedChain_early_right_end :
     NestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧
     StrictNestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧

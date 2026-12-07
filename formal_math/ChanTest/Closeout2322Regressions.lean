@@ -1323,7 +1323,7 @@ def noTopDiv : DivAnalysis rule := fun k h =>
   (atHistory strongFrame k h).orElse (fun _ => atHistory strongLowerFrame k h)
 
 -- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
-/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
+/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。关于区间套右端点，#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词（本条上下层跨度相同，验证下层可观察性及主链与严格链的差别）。 -/
 theorem w17a_rejects_unobserved_lower_span :
     DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
     observedSpan absentLowerFrame topSpan = false ∧
@@ -1349,7 +1349,7 @@ def bigTurnNoThird : DivAnalysis rule := fun k h =>
 
 -- W18a：已确认小级别背驰，大级别原上涨及盘整后继均存在；
 -- 最后次级中枢未出现反向三卖，因此不能判小转大。
-/-- 来源票 #2322，历史见证 W18a（对撞盘点组，保留原名）。已确认小级别背驰且大级别原趋势存在，但最后次级中枢未出现反向三卖时，`SmallDivTriggersBigTurn` 返回 `false`。小转大接线问题另待 #2556 裁定。 -/
+/-- 来源票 #2322，历史见证 W18a（对撞盘点组，保留原名）。已确认小级别背驰且大级别原趋势存在，但最后次级中枢未出现反向三卖时，`SmallDivTriggersBigTurn` 返回 `false`。#2556 已裁定：小转大不接入 `firstPoint`，维持现行。 -/
 theorem w18a_requires_sublevel_third_sell :
     DivConfirmed rule bigTurnNoThird 2 0 crossingH [11] .up afterBridge .strict = true ∧
     oldTrend? noThirdFrame.stage .up 9 = some ⟨0,9,by decide +kernel⟩ ∧
@@ -1547,10 +1547,10 @@ theorem clock_read (k n : Nat) (x : InfPath ℚ) :
   split <;> rename_i h
   · simp [completeClock,w23Formed,w23Steps,w23Legs,h]
   · simp [completeClock,w23Before,h]
-/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。#2556 已裁定：统一界、按层界、指定层三种规格并列，现行定义不改；此处只陈述现行取值，不判对错。 -/
 theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
   refine ⟨n+(k+1),by omega,le_rfl,(clock_read ..).mpr (by omega)⟩
-/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。#2556 已裁定：统一界、按层界、指定层三种规格并列，现行定义不改；此处只陈述现行取值，不判对错。 -/
 theorem no_uniform (B : Nat) :
     ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
   intro H
@@ -1844,7 +1844,7 @@ def preBFrame : DivFrame rule 1 preBH where
     decide
 
 def analyB : DivAnalysis rule := fun k h => (atHistory preBFrame k h).orElse (fun _ => (atHistory bigBFrame k h).orElse (fun _ => atHistory subBFrame k h))
-/-- 来源票 #2322，历史见证 W18b（对撞盘点组，独审原名 `w18b`）。层 1/0 实造帧上大层无反向三卖、次级 `departureIndex? = some 8`，主干 `TurnWithoutSameLevelDiv` 为真。小转大接线问题待 #2556 裁定。 -/
+/-- 来源票 #2322，历史见证 W18b（对撞盘点组，独审原名 `w18b`）。层 1/0 实造帧上大层无反向三卖、次级 `departureIndex? = some 8`，主干 `TurnWithoutSameLevelDiv` 为真。#2556 已裁定：小转大不接入 `firstPoint`，维持现行。 -/
 theorem w18b : let sp := {afterBridge with potential := ⟨fun _ _ => 0⟩}
                oldTrend? bigBFrame.stage .up 9 = some ⟨0,9,by decide⟩ ∧
                bigBZ1.departureIndex? .down bigBsteps = none ∧

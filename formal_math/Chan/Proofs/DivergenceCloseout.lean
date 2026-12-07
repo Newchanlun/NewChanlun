@@ -26,7 +26,7 @@ import Mathlib.Tactic.Ring
    `third_leg_of_observed`）：前两条已推广至任意线性序类型 `{P : Type u} [LinearOrder P]`，
    后一条使用 `Chan.Proofs.RealEndpoints.bounds_eq_some_iff` 故保留价格类型 `ℚ`。
 4. 末枢作用域单元素与内部反转支入枢窗为空（`last_scope_is_singleton`、`second_branch_entry_always_none`）：
-   相关读法待 #2556 裁定，此处仅陈述现行定义下的性质。
+   #2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回；此处仅陈述现行定义下的性质。
 -/
 
 @[expose] public section
@@ -239,7 +239,7 @@ private theorem center_start_lt_stop (z : Center ℚ) : z.start < z.stop := by
 `DivGeometry.sameScope` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
 对任意合法分解 `d`、起始坐标 `s`、前缀长度 `n` 与中枢 `z`，若外层 `(sameScope d s n).getLast? = some z`，
 则以 `z.start` 重筛作用域必得单元素表 `sameScope d z.start n = [z]`。
-此处陈述现行定义下的性质；内部反转支起点的读法待 #2556 裁定。 -/
+此处陈述现行定义下的性质；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。 -/
 theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
     (hz : (sameScope d s n).getLast? = some z) : sameScope d z.start n = [z] := by
   unfold sameScope at hz ⊢
@@ -289,7 +289,7 @@ theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center 
 当 `sameScope f.stage z.start h.length = [z]`（结合 `last_scope_is_singleton` 可由外层末枢直接推出）时，
 `consolWindowPair f z.start side` 的第一分量（入枢窗）恒为 `none`。
 本定理仅针对入枢窗，不排除第二分量（再离窗）触发 `internalReversal`（正例见
-`ChanTest.Closeout2322Witnesses.internal_reversal_reachable`）；该处读法待 #2556 裁定。 -/
+`ChanTest.Closeout2322Witnesses.internal_reversal_reachable`）；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。 -/
 theorem second_branch_entry_always_none
     {rule : BlockRule.{0}} {depth : Nat} {h : List ℚ}
     (f : DivFrame rule depth h) (side : Dir) (z : Center ℚ)
