@@ -1,0 +1,7 @@
+8fb88cddd721970df563cc3c200414d2ebe35174 ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb main 0d775a5a56a8c458ab76ecfcf2503812beee6268 相对基线文件数 8
+逐字节替换验证通过：三文件四行。修订 35/35 相等；B-7 目标已分离，实际为空。
+formal_math/statement-lock.json 95bfabf4686d0c46b8262f212c5f289159602741 95bfabf4686d0c46b8262f212c5f289159602741
+.github/devskim-reviewed-1488.json c9c5ec9476c8dbf393faf22b85ef1c792097ae17 c9c5ec9476c8dbf393faf22b85ef1c792097ae17
+2	0	formal_math/statement-lock.json
+Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral
