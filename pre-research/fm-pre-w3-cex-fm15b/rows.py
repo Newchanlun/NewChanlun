@@ -12,7 +12,7 @@ notes=[
 '四个有向不等式均取到了等号和严格两种情况。',
 '对偶两次后经 embUndual 回到原类型，比较整段；Chan.Proofs.InterfaceLaws.dualSeg_inj 仅为单射。',
 '增、减、平端均有。直接引用 Chan.Proofs.RealEndpoints.priceDir?_dualSeg。',
-'增、减、平端均有。直接引用 Chan.Proofs.RealEndpoints.priceDir?_mapEmb。',
+'增、减、平端均有。Chan.Proofs.RealEndpoints.priceDir?_mapEmb 同题但仅同宇宙。原稿允许 u、v 独立，不能直接引用，不应缩窄原稿。',
 '恒等映射比较全记录，是计算律。',
 '复合与依次换价比较全记录，含非恒等换价。',
 '比较两条路径的反序段，来源与真实端价也参与相等。',
