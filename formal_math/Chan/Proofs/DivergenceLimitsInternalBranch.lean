@@ -2,6 +2,7 @@ module
 
 public import Chan.Defs.Dynamics.Divergence
 public import Chan.Proofs.RealEndpoints
+public import Chan.Proofs.DivergenceCloseout
 
 /-!
 # #2556 第 2 处：内部反转支入枢窗候选读法与一般性定理
@@ -23,8 +24,9 @@ public import Chan.Proofs.RealEndpoints
 2. 已证事实：主干现行写法（以 `z.start` 调用盘整背驰，即 B1）的入枢窗恒为空，
    与显式只调再离窗（B5）对所有输入逐点相等；把起点改为走势起点（B2）或前一枢起点（B3）的两种写法，
    对任意输入均不再返回 `some .internalReversal`（不排除返回别的标签）；
-   把起点改为前一枢结束点 `prev.stop`（B4）会在两枢之间存在连接段时打开入枢窗，
-   并在 B1 返回 `some .internalReversal` 时亦返回 `some .internalReversal`。
+   把起点改为前一枢结束点 `prev.stop`（B4）时，有连接段则起点可满足 `prev.stop < z.start`，
+   只有其余取窗守卫也通过时才会得到入枢窗；
+   B1 返回 `some .internalReversal` 时 B4 亦返回 `some .internalReversal`。
 3. 在倒数两枢紧邻（`prev.stop = z.start`）或 B4 入枢窗不存在或不通过所给 `spec` 的 `passes` 时，
    B1 与 B4 相等（两个充分一致域，未断言充要刻画）。
 4. B4 并非改法的单一选项：多段连接上取末段与取整段结果可相反，见 `ChanTest.Fm2556InternalBranchWitnesses`。
@@ -147,33 +149,12 @@ private theorem sameScope_eq_filter_of_ge {d : Decomposition ℚ} {s₁ s₂ n :
   · simp [h, le_trans hle h]
   · simp [h]
 
-/-- 若同一 `(d, s, n)` 上 `sameScope d s n` 的末项为 `z`，则从 `z.start` 重筛作用域恰为单元素 `[z]`。 -/
+/-- 若同一 `(d, s, n)` 上 `sameScope d s n` 的末项为 `z`，则从 `z.start` 重筛作用域恰为单元素 `[z]`。
+与主干 `Chan.Proofs.DivergenceCloseout.last_scope_is_singleton` 同题，证明直接引用该定理。 -/
 theorem sameScope_zStart_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
     (hz : (sameScope d s n).getLast? = some z) :
-    sameScope d z.start n = [z] := by
-  obtain ⟨pre, hpre⟩ := List.getLast?_eq_some_iff.mp hz
-  have hne : sameScope d s n ≠ [] := by rw [hpre]; simp
-  have hno := sameScope_no_marks_of_nonempty hne
-  have hmem : z ∈ sameScope d s n := by rw [hpre]; exact List.mem_append_right _ List.mem_cons_self
-  have hsz : s ≤ z.start := by
-    unfold sameScope at hmem
-    rw [hno] at hmem
-    simp only [Bool.false_eq_true, ↓reduceIte, List.mem_filter, decide_eq_true_eq] at hmem
-    exact hmem.2
-  rw [sameScope_eq_filter_of_ge hsz hne, hpre, List.filter_append]
-  have hord : (sameScope d s n).Pairwise (fun a b => a.stop ≤ b.start) := by
-    unfold sameScope
-    rw [hno]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact d.ledger.chronological.filter _
-  rw [hpre, List.pairwise_append] at hord
-  have hpre_nil : pre.filter (fun v => decide (z.start ≤ v.start)) = [] := by
-    apply List.filter_eq_nil_iff.mpr
-    intro a ha
-    have hle := hord.2.2 a ha z List.mem_cons_self
-    have hlt := lt_of_lt_of_le (center_start_lt_stop a) hle
-    simp [not_le.mpr hlt]
-  simp [hpre_nil]
+    sameScope d z.start n = [z] :=
+  Chan.Proofs.DivergenceCloseout.last_scope_is_singleton d s n z hz
 
 /-- 在同一 `(d, s, n)` 上，若 `(sameScope d s n).reverse = z :: prev :: rest`，
 则从前一枢结束点 `prev.stop` 重筛作用域恰为单元素 `[z]`。 -/
@@ -281,28 +262,12 @@ theorem consolWindowPair_departure_eq_of_same_singleton {r k h} (f : DivFrame r 
           split <;> rfl
 
 /-- 当 `sameScope f.stage z.start h.length = [z]` 时，以 `z.start` 调用 `consolWindowPair`
-的入枢窗分量恒为 `none`。 -/
+的入枢窗分量恒为 `none`。
+与主干 `Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none` 同题，证明直接引用该定理。 -/
 theorem consolWindowPair_zStart_entry_none {r k h} (f : DivFrame r k h) (side : Dir) (z : Center ℚ)
     (hscope : sameScope f.stage z.start h.length = [z]) :
-    (consolWindowPair f z.start side).1 = none := by
-  unfold consolWindowPair
-  rw [hscope]
-  cases hopen : f.opened with
-  | none => rfl
-  | some j =>
-    cases hspan : span? j (h.length - 1) with
-    | none => simp [Id.run, hspan, pure]
-    | some c =>
-      cases hbd : bounds? h c with
-      | none => simp [Id.run, hspan, hbd, pure]
-      | some pq =>
-        cases hout : h.getLast? with
-        | none => simp [Id.run, hspan, hbd, pure]
-        | some out =>
-          simp only [Id.run, hspan, hbd]
-          split
-          · simp [pure, guard, Option.bind]
-          · simp [pure]
+    (consolWindowPair f z.start side).1 = none :=
+  Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none f side z hscope
 
 /-- 把 `confirmedCaseWith` 在取得末枢 `z` 之后的公共后缀按 `internalDiv : Bool` 参数化。 -/
 private def confirmedCaseSuffix

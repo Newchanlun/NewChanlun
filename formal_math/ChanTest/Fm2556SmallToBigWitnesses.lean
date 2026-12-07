@@ -85,7 +85,7 @@ def bS12 : Seg ℚ := mkSeg5 .up   9 11 9  11 16 17 (by decide) (by decide) (by 
 def bigZ1 : Center ℚ := ⟨0, bS0, bS1, bS2, [], by decide, by simp⟩
 /-- 层 1 末枢 `bigZ2`，核 `[13, 14]`。 -/
 def bigZ2 : Center ℚ := ⟨4, bS4, bS5, bS6, [], by decide, by simp⟩
-/-- 层 1 后继盘整中枢 `bigZ3`，核 `[9, 10]`。 -/
+/-- 层 1 后继盘整中枢 `bigZ3`，核为 `[8, 10]`。 -/
 def bigZ3 : Center ℚ := ⟨8, bS8, bS9, bS10, [bS11, bS12], by decide, by
   intro s hs
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hs

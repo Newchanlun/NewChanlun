@@ -8,7 +8,7 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
 
 本模块收录票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的具体见证，
 包含研究稿 `Part1ExtremeRef.lean` 的 9 条见证/数字化判例与独审补证 `AuditWindows.lean` 的
-整列交替共端出核反例 `alternatingJoined`（真实趋势窗上的分离见证 `realTrendSeparation`
+整列交替共端出核反例 `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined`（真实趋势窗上的分离见证 `ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation`
 共用三段连接合法帧，置入 `ChanTest.Fm2556InternalBranchWitnesses`）。
 
 ## 口径说明（以 #2556 结论为准）
@@ -19,8 +19,8 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
    `Chan.Defs.Dynamics.ForceWindow` 上，未由主干规范塔自动生成，亦未证明其样本数极小。
 4. 第 27 课与第 61 课数字化输入仅保留原文明说的大小次序，验证创新极值分量；未重建第 27 课的 MACD 面积，
    亦未从第 61 课附图反推像素价格。
-5. 两个出核反例分别否定不同蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
-   `alternatingJoined` 否定 C1 创新高蕴含窗口极值越核沿（后者在整列交替共端折线上成立，连接段由多段合并）；
+5. 三个出核反例分别检验两条蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
+   `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined` 否定 C1 创新高蕴含窗口极值越核沿（后者在整列交替共端折线上成立，连接段由多段合并）；
    `wit_all_four_not_implies_firstExit_endpoint` 否定四档创新极值且窗口极值越核沿蕴含收束端价出核
    `Chan.Defs.Signal.firstExit`。
 -/
@@ -184,7 +184,7 @@ def wPoly : ForceWindow :=
 
 /-- 出核反例 1（否定窗口极值越核沿）：验证所列三处共端（`sB_poly` 与首成核段同向，
 末成核段止于索引 4，后窗始于 5）下，C1 为真而窗口极值 19 未越过核上沿 22（`windowExtremeExitsCore = false`、
-`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `alternatingJoined`。 -/
+`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined`。 -/
 theorem wit_c1_not_implies_window_exit_even_polyline :
     zPoly.core = ⟨18, 22, by decide⟩ ∧
     sB_poly.exit = sA_poly.entry ∧ sA_poly.exit = sM_poly.entry ∧ sM_poly.exit = sN_poly.entry ∧

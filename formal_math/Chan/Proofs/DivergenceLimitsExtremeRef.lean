@@ -35,7 +35,7 @@ import Mathlib.Tactic.Linarith
    （该条件是充分条件，无该条件时在抽象窗口上存在反例）。
 4. 出核关系：各正向定理均附具体前提（锚覆盖、首成核段观测与包含、或前段达到核沿），
    由窗口极值出核推至收束端价出核 `Chan.Defs.Signal.firstExit` 另需收束端价取到该方向极值。
-   对应分离见证与两个出核反例见 `ChanTest.Fm2556ExtremeRefWitnesses`。
+   对应的分离见证及两类出核反例见 `ChanTest.Fm2556ExtremeRefWitnesses`。
 -/
 
 @[expose] public section

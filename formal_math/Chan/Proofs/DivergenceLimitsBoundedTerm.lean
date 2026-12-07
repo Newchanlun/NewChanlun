@@ -31,7 +31,8 @@ import Mathlib.Tactic.Ring
    跨层常数界（T1，主干现行）、按层给界（T2）、指定层陈述（T3）三种规格并列，主干现行定义不改；
    T1 是更强的统一时限规格，不是错误规格。
 2. 关系已证：T2 等价于逐层的 T3；T1 等价于各层取同一常数的 T3；T1 蕴含常函数版 T2；
-   当 `pending` 限定在单一层深时三者等价；当 `pending` 限定在有限层深上界内时 T2 蕴含 T1
+   当 `pending` 仅在 `d₀` 层成立，且该层的层界等于统一界时，T1、T2 与该层取相同界的 T3 等价；
+   若活跃层深至多为 `K`，T2 推出以 `maxUpTo boundFn K` 为统一界的 T1
    （充分条件，不是必要条件；双向读数器见证见 `ChanTest.Fm2556NestedAndLimitsWitnesses`）。
 3. 原命题「指定层有界活性加九段升级封顶推出有界终结」未证。
    本模块所证版本（`t3_of_liveness_and_cap_bridge` 与 `t2_of_all_layer_liveness_and_cap_bridge`）
