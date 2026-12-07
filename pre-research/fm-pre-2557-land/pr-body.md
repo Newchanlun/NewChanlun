@@ -1,0 +1,336 @@
+Refs #2557
+
+## 概述
+
+本 PR（角色 `proof`）将票 #2320、#2321、#2322 三个声明包的分离路径回归断言、收口独审证出的一般性定理、具体见证、研究库模型否证、Mac 本机历史回归原件 `Fm10dRegression.lean`（全部 92 条断言）以及有界预算穷举整理入库至 `formal_math/`，不搬入旧盲写稿或历史 `Fm10cSeparation.lean`、`Fm10dSeparation.lean`、`Fm10eSeparation.lean`，不触碰旧目录 `formal/` 与 `rust/`，不改动 `statement-lock.json` 与任何受锁定义。
+
+### 放置约定与技术说明
+
+- **研究库模型否证放置**：沿用主干既有分层（`ChanDyn/` 存放模型与定义，`ChanTest/` 存放见证、回归与反模型，如 `ChanTest/DynamicsCrossingWitnesses.lean`），将 `ChanDyn.ThrustModel`、`ChanDyn.WellModel` 与 `ChanDyn.AsyncAgentSystem` 的否证与回归统一置入 `ChanTest/Closeout2322Regressions.lean` 与 `ChanTest/Closeout2322Witnesses.lean`。
+- **`Fm10dRegression.lean` 拆分原因**：单文件包含 92 条并行内核核检定理时，在沙箱 `prlimit --as=64GiB --nproc=1024` 限额下触发 `failed to create thread: Resource temporarily unavailable`（Lean 退出码 134）；拆分为 `ChanTest/Fm10dBaseRegressions.lean`（前 46 条）与 `ChanTest/Fm10dBaseRegressionsB.lean`（后 46 条）后，沙箱实测分别耗时 11 秒与 6.8 秒通过。
+- **价格类型推广情况**：
+  - 已由 `Int`/`ℚ`/`Type` 推广至一般线性序类型 `{P : Type u} [LinearOrder P]` 的一般定理：`Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`、`carryNine_ordinary_unconfirmed`、`carryNine_beforeCap_unconfirmed`；`Chan.Proofs.PenSublist.penPivots_subset_scanLocalFractals`、`penPivots_sublist`；`Chan.Proofs.DivergenceCloseout.weakSafety_imp_unbounded`、`weakSafety_exit_in_third_leg`。
+  - 因主干定义接口固定在 `ℚ` 上而保持 `ℚ` 的一般定理：`maAvgForce_eq_abs_signed_of_sameSide`、`maSignedArea_eq_endpointDiff`（依赖 `Chan.Proxy.Ema`/`MaArea` 的 `ℕ → ℚ` 接口）；`divTouchedCore_imp_crossedCore`、`nestedDivChain_of_strict`、`nestedDivChain_erase`、`last_scope_is_singleton`、`second_branch_entry_always_none`（依赖 `DivAnalysis`/`sameScope`/`DivFrame` 的 `ℚ` 接口）；`third_leg_of_observed`（依赖 `Chan.Proofs.RealEndpoints.bounds_eq_some_iff` 的 `ℚ` 接口）。
+- **`Exhaustive.lean` 范围与读数**：入库至 `ChanExplore/PenBudgetExhaustive.lean`。保留通用纯函数 `summarizeAllForLen` 与 `summarizeInclusionFreeForLen`，并以内核定理锁定两块在构建预算内完成的有界范围（模块沙箱构建 28 秒）：
+  1. 三价档（`0, 1, 2` 共 6 种闭区间）、长度 0 至 3 的全部序列（259 串、2,072 次运行，覆盖 4 条笔规则与 2 种破平共 8 组合），全部收敛至 `penRepair` 不动点（失败数 0）；
+  2. 三价档、长度 0 至 6 的全部相邻无包含序列（763 串、6,104 次运行），全部收敛至不动点（失败数 0），实测最大修补步数为 1，长度 5 与长度 6 分别有 480 次与 1,496 次（合计 1,976 次）发生 1 步修补。
+  长度 4 至 6 含包含序列的完整 447,896 次运行不在内核编译中穷举（可在包外以 `lake env lean --run` 调用 `summarizeAllForLen` 复跑）。上述有限域读数均不构成任意长度或任意合并跨度的一般预算定理。
+
+## 新增文件汇总（11 个文件，228 条公开定理）
+
+| 主干路径 | 命名空间 | 行数 | 公开定理数 | 私有定理数 |
+|---|---|---:|---:|---:|
+| `formal_math/Chan/Proofs/TowerCloseout.lean` | `Chan.Proofs.TowerCloseout` | 74 | 3 | 0 |
+| `formal_math/Chan/Proofs/PenSublist.lean` | `Chan.Proofs.PenSublist` | 286 | 2 | 8 |
+| `formal_math/Chan/Proofs/DivergenceCloseout.lean` | `Chan.Proofs.DivergenceCloseout` | 317 | 10 | 3 |
+| `formal_math/ChanTest/Closeout2320Regressions.lean` | `ChanTest.Closeout2320Regressions` | 759 | 44 | 0 |
+| `formal_math/ChanTest/Closeout2320Witnesses.lean` | `ChanTest.Closeout2320Witnesses` | 212 | 4 | 0 |
+| `formal_math/ChanTest/Closeout2321Regressions.lean` | `ChanTest.Closeout2321Regressions` | 271 | 17 | 0 |
+| `formal_math/ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions` | 395 | 46 | 0 |
+| `formal_math/ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB` | 333 | 46 | 0 |
+| `formal_math/ChanTest/Closeout2322Regressions.lean` | `ChanTest.Closeout2322Regressions` | 1946 | 48 | 15 |
+| `formal_math/ChanTest/Closeout2322Witnesses.lean` | `ChanTest.Closeout2322Witnesses` | 551 | 6 | 0 |
+| `formal_math/ChanExplore/PenBudgetExhaustive.lean` | `ChanExplore.PenBudgetExhaustive` | 127 | 2 | 0 |
+| **合计** | | **5271** | **228** | **26** |
+
+## 材料逐文件逐条去向表与新旧名对照
+
+### 一、来源票 #2320（`5884d56ca20b911b724ae43faac7fbcdc3a7b903`）
+
+#### 1. `Reachability.lean` 与 `ReachableTrend.lean`
+
+| 源文件 | 原声明名 | 去向（主干路径与新声明名） | 说明 |
+|---|---|---|---|
+| `Reachability.lean` | `Audit2320.fromTowerClosing` | `Chan/Proofs/TowerCloseout.lean`：`Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq` | 推广至 `{P : Type u} [LinearOrder P]`，与 `ReachableTrend.lean` 同名定理去重 |
+| `Reachability.lean` | `Audit2320.ordinaryUnconfirmed` | `Chan/Proofs/TowerCloseout.lean`：`Chan.Proofs.TowerCloseout.carryNine_ordinary_unconfirmed` | 推广至 `{P : Type u} [LinearOrder P]` |
+| `Reachability.lean` | `Audit2320.beforeCapUnconfirmed` | `Chan/Proofs/TowerCloseout.lean`：`Chan.Proofs.TowerCloseout.carryNine_beforeCap_unconfirmed` | 推广至 `{P : Type u} [LinearOrder P]` |
+| `Reachability.lean` | 第 30 行匿名 `example` | `ChanTest/Closeout2320Witnesses.lean`：`ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid` | 转为具名定理 |
+| `Reachability.lean` | `Audit2320.reachableOscillation` | `ChanTest/Closeout2320Witnesses.lean`：`ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable` | 真实规范塔见证；该处读法待 #2555 裁定 |
+| `ReachableTrend.lean` | `Audit2320Trend.fromTowerClosing` | 已去重，合并入 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq` | 与 `Reachability.lean` 中同名定理逐字一致 |
+| `ReachableTrend.lean` | `Audit2320Trend.canon` | `ChanTest/Closeout2320Witnesses.lean`：`ChanTest.Closeout2320Witnesses.trendTower_canonical_valid` | 86 段真实规范塔合法性与规范性 |
+| `ReachableTrend.lean` | `Audit2320Trend.flipReachable` | `ChanTest/Closeout2320Witnesses.lean`：`ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable` | 真实规范塔见证；该处读法待 #2555 裁定 |
+
+#### 2. `Regressions.lean`（sha256 `ef029ec9…`，共 44 条，全部入库至 `formal_math/ChanTest/Closeout2320Regressions.lean`）
+
+| 原声明名（`AuditRegression.*`） | 历史见证/定理 | 新声明名（`ChanTest.Closeout2320Regressions.*`） | 备注 |
+|---|---|---|---|
+| `w1` | W1 / `w1_revision_count` | `w1_revision_count` | 现行取值 |
+| `w4mirror` | W4 / `w4_empty_direction` | `w4_empty_direction` | 现行取值 |
+| `w4unique` | W4 / `w4_astra_empty_unique` | `w4_empty_unique` | 结构消去 |
+| `w5a` | W5a / `w5a_non_extremal_joint` | `w5a_non_extremal_joint` | 现行取值 |
+| `w5b` | W5b / `w5b_astra_unique_lift` | `w5b_unique_lift` | 主干已有 `Zigzag.toAltSeq_injective`，此为单段回归 |
+| `w5bData` | W5b / `w5b_opus_two_lifts` | `w5b_opus_two_lifts_reverse_contrast` | 反向对照（旧稿私有遗忘映射在主干不存在） |
+| `w7` | W7 / `w7_empty_and_reversed_blocks` | `w7_empty_and_reversed_blocks` | 现行取值 |
+| `w8a` | W8a / `w8a_continuous_buy` | `w8a_continuous_buy` | 现行取值 |
+| `w8b` | W8b / `w8b_continuous_sell` | `w8b_continuous_sell` | 现行取值 |
+| `w8seedOnly` | W8 种子覆盖对照 | `w8_seed_only_not_destroyed` | 三段覆盖 `destroyed = false` |
+| `w9b` | W9b / `w9b_seeded_prefix_stability` | `w9b_seeded_prefix_stability` | 现行取值 |
+| `w9c` | W9c / `w9c_extension_count_not_block_length` | `w9c_extension_count_not_block_length` | 现行取值 |
+| `w9d` | W9d / `w9d_later_seed_breaks_tail_monotonicity` | `w9d_deterministic_blocks` | 现行取值 |
+| `w9dTail` | W9d / `w9d_refutes_opus_tail_exhaust` | `w9d_tail_nonmonotonic` | 现行取值 |
+| `w10a` | W10a / `w10a_even_block_before_another` | `w10a_even_block_before_another` | 几何升层方向 |
+| `w10aRule` | W10a 规则合法性对照 | `w10a_nocap_rule_ranks` | `noCapRule` 两块分别 `some 0` 与 `none` |
+| `w10b` | W10b / `w10b_legal_nonpreferred_seed_split` | `w10b_legal_nonpreferred_seed_split` | 现行取值 |
+| `w11a` | W11a / `w11a_nine_with_disjoint_hulls` | `w11a_nine_with_disjoint_hulls` | 现行取值 |
+| `w11b` | W11b / `w11b_non_seed_lead` | `w11b_non_seed_lead` | 现行取值 |
+| `w11c` | W11c / `w11c_core_break_without_retest` | `w11c_core_break_without_retest` | 现行取值 |
+| `w11d` | W11d / `w11d_gap_pullback_upgrades` | `w11d_gap_pullback_upgrades` | 现行取值 |
+| `w14a` | W14a / `w14a_continuous_leave` | `w14a_continuous_leave` | 现行取值 |
+| `w14b` | W14b / `w14b_gap_leave_requires_progress` | `w14b_gap_leave_requires_progress` | 现行取值 |
+| `w17aPoint` | W17a / `w17a_core_vs_hull_buy` | `w17a_core_vs_hull_buy` | 恒真 `StrengthJudge` |
+| `w17sellPoint` | W17a / `w17a_core_vs_hull_sell` | `w17a_core_vs_hull_sell` | 镜像买侧 |
+| `w18Point` | W18 / `w18_touch_zg_is_not_merged` | `w18_touch_zg_is_not_merged` | 强度 `some .intermediate` |
+| `w17bFake` | W17b / `w17b_fabricated_prev_and_underflow` | `w17b_fabricated_prev_and_underflow` | 单枢账本盘整 |
+| `w17bPriorGate` | W17b / `w17b_prior_before_first_center` | `w17b_prior_before_first_center` | 仅连接段有效 |
+| `w19a` | W19a / `w19a_third_segment_is_leave` | `w19a_third_segment_is_leave_current` | 原四段放宽已被 B-11 改回五段，断言现行取值 |
+| `w19b` | W19b / `w19b_third_segment_leaves_up` | `w19b_third_segment_leaves_up_current` | 原四段放宽已被 B-11 改回五段，断言现行取值 |
+| `w19c` | W19c / `w19c_depth_zero_routes_to_pseudo` | `w19c_depth_zero_routes_to_pseudo` | 区分覆盖 `[0,3)` 与 `[0,4)` |
+| `w20a` | W20a / `w20a_oscillation_waits_for_reversal` | `w20a_oscillation_waits_for_reversal` | 现行取值 |
+| `w20b` | W20b（对撞报告 428 行） | `w20b_gap_reversal_confirmed` | 跳空反转确认 |
+| `w20c` | W20c（对撞报告 429 行） | `w20c_sell_touch_unconfirmed` | 卖侧触边未确认 |
+| `w2` | W2（对撞报告 271 至 276 行） | `w2_sample_candidates` | 有限样本去重 |
+| `w2exact` | W2 精确像 | `w2_exact_image_contains_two` | 经 `exactImage` 证明 |
+| `w3` | W3（对撞报告 278 至 283 行） | `w3_small_model_compress` | 小模型压缩 |
+| `w6` | W6（对撞报告 298 至 303 行） | `w6_non_zero_anchored_nested` | 非零锚切点链 |
+| `w6empty` | W6 非空性 | `w6_cutchain_nonempty` | 切点链非空 |
+| `w9a` | W9a（对撞报告 324 行） | `w9a_coarsen_out_of_bounds` | 越界 `coarsen = none` |
+| `w12` | W12（对撞报告 362 至 366 行） | `w12_same_level_depth_dispatch` | 三个独立 `rank` 查询 |
+| `w13` | W13（对撞报告 368 至 373 行） | `w13_nocap_continuous_vs_unretested` | `noCapRule` 连续破坏与无回试 |
+| `w15` | W15（对撞报告 382 至 387 行） | `w15_phase_at_boundaries` | `phaseAt` 边界取值 |
+| `w16` | W16（对撞报告 389 至 393 行） | `w16_breakout_retest_switches` | `BreakoutRetest` 开关组合 |
+
+### 二、来源票 #2321（`a04d281f7fdb58560ea898604c252f7964b91477` 及 Mac 本机原件）
+
+#### 1. `Sublist.lean`（sha256 `4f6b3e27…`）、`R9Tracking.lean`、`Exhaustive.lean`
+
+| 源文件 | 原声明名 | 去向（主干路径与新声明名） | 说明 |
+|---|---|---|---|
+| `Sublist.lean` | `AuditSublist.members` | `Chan/Proofs/PenSublist.lean`：`Chan.Proofs.PenSublist.penPivots_subset_scanLocalFractals` | 一般定理，保持多态 `{P : Type u} [LinearOrder P]` |
+| `Sublist.lean` | `AuditSublist.penPivots_sublist` | `Chan/Proofs/PenSublist.lean`：`Chan.Proofs.PenSublist.penPivots_sublist` | 一般定理，保持多态 `{P : Type u} [LinearOrder P]` |
+| `Sublist.lean` | 8 条私有引理（`link`、`rew`、`step`、`folded`、`repair`、`saturated`、`scanOrder`、`orderedSub`） | `Chan/Proofs/PenSublist.lean` 对应 8 条私有引理 | `linkPivot_mem` 等 |
+| `R9Tracking.lean` | `R9Tracking.rejected` | `ChanTest/Closeout2321Regressions.lean`：`ChanTest.Closeout2321Regressions.r9_internal_stack_tracking` | R-9 内部栈核验 |
+| `Exhaustive.lean` | `Exhaustive.report` / `main` | `ChanExplore/PenBudgetExhaustive.lean`：`budget_all_words_len_0_to_3`、`budget_inclusionFree_len_0_to_6` 及纯函数 `summarizeAllForLen`、`summarizeInclusionFreeForLen` | 缩小范围内核锁定（28 秒）；长度 4 至 6 含包含序列的 447,896 次穷举不在内核编译中执行，可包外复跑 |
+
+#### 2. `Regression.lean`（sha256 `21babe24…`，共 16 条，全部入库至 `formal_math/ChanTest/Closeout2321Regressions.lean`）
+
+| 原声明名（`Regression.*`） | 历史见证/定理 | 新声明名（`ChanTest.Closeout2321Regressions.*`） | 备注 |
+|---|---|---|---|
+| `w1_ok` | W1 / `sep_klineNormalize_pending` | `w1_klineNormalize_lengths` | 现行取值 |
+| `w2_ok` | W2 / `sep_classifyTriple_domain_and_dual` | `w2_classifyTriple_domain_and_dual` | 现行取值 |
+| `w3_ok` | W3 / `sep_retainedFractal_shared_bar` | `w3_shared_bar_not_separated` | 现行取值 |
+| `w3_empty` | W3 空类型证伪 | `w3_retainedFractal_empty` | 现行取值 |
+| `w4_ok` | W4 / `sep_disjointFractalPenRule_default` | `w4_disjointFractalPenRule_default` | 现行取值 |
+| `w5_ok` | W5a、W5b / `sep_validPenPair_envelope_and_dual` | `w5_validPenPair_envelope_and_dual` | W5b 旧真值融合时已变，断言现行取值 |
+| `w6_ok` | W6a、W6b / `sep_validPenDecomp_empty_and_skip` | `w6_validPenDecomp_empty_and_skip` | 现行取值 |
+| `w7a_ok` | W7a / `sep_parsePens_tie_break` | `w7a_parsePens_tie_break` | 现行取值 |
+| `w7b_ok` | W7b / `sep_parsePens_contradiction_backtrack` | `w7b_parsePens_contradiction_backtrack` | 现行取值 |
+| `w7c_ok` | W7c / `sep_parsePens_nonunique_saturated` | `w7c_parsePens_nonunique_saturated` | 现行取值 |
+| `w8_ok` | W8a、W8b / `sep_penOnlineState_empty_and_sticky` | `w8_penOnlineState_empty_and_sticky` | 现行取值 |
+| `w10_ok` | W10 / `sep_stdFeatureSeq_cascade_inclusion` | `w10_stdFeatureSeq_cascade_inclusion` | 现行取值 |
+| `w9_11_12_ok` | W9、W11、W12a/b/c / `sep_segment_forward_and_parse` | `w9_11_12_segment_forward_and_parse` | 现行五元组投影 |
+| `w13_ok` | W13 / `sep_segmentBase_end_to_end` | `w13_segmentBase_end_to_end` | 现行取值 |
+| `w14_15_ok` | W14、W15 / `sep_fractalDirect_and_klineOverlap` | `w14_15_fractalDirect_and_klineOverlap` | 现行取值 |
+| `w16_ok` | W16a、W16b / `sep_tickBase_flat_span` | `w16_tickBase_flat_span` | 现行取值 |
+
+#### 3. Mac 本机历史回归原件 `Fm10dRegression.lean`（599 行，sha256 `a29a2ad8b66dfc8c09cb2ced0c0282bf17cdbec009be705ffa30d4a618393a31`，全部 92 条断言转为具名定理入库）
+
+<details>
+<summary>展开全部 92 条断言逐行去向表（46 条入 <code>Fm10dBaseRegressions.lean</code>，46 条入 <code>Fm10dBaseRegressionsB.lean</code>）</summary>
+
+| 原文件行号 | 主干文件 | 新声明名 |
+|---|---|---|
+| 第 39 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys` |
+| 第 41 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w1_klineNormalize_inclusionFree` |
+| 第 42 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w1_klineNormalize_equal_cascade` |
+| 第 44 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w1_klineNormalize_mirror_ok` |
+| 第 48 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w2_classifyTriple_none_cases` |
+| 第 51 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w2_classifyTriple_rising_falling_dual` |
+| 第 59 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w3_scanLocalFractals_and_mirror` |
+| 第 62 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w3_parsePens_zero_rule_empty` |
+| 第 63 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w3_retainedFractal_shared_bar_false` |
+| 第 69 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w4_disjointFractalPenRule_counts` |
+| 第 80 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w5a_rejects_midway_break` |
+| 第 91 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w5b_empty_envelope_rejects_both_sides` |
+| 第 96 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w6a_rejects_empty_decomp` |
+| 第 97 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w6b_rejects_skipped_interior` |
+| 第 112 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w7a_parsePens_tie_break` |
+| 第 113 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w7b_parsePens_backtrack` |
+| 第 114 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w7c_parsePens_default_output` |
+| 第 115 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w7c_alternate_chain_valid` |
+| 第 147 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w3_to_w7c_dualPenOK` |
+| 第 153 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w8a_w8b_w8Pending_onlineState` |
+| 第 159 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w8_onlineState_code_values` |
+| 第 178 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w9_parseSegments_strict_vs_relaxed` |
+| 第 182 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w9Pivot_parseSegments_configs` |
+| 第 192 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w10_stdFeatureSeq_dual_and_boundary` |
+| 第 197 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w11_segmentOfPens_rejects_three_pens` |
+| 第 202 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w12_parseSegments_main_cases` |
+| 第 206 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w12a_standardizeSegment` |
+| 第 212 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w9_to_w12c_segDualOK` |
+| 第 229 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.multiRewind_pen_backtrack` |
+| 第 241 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w7c_w5a_time_reversal_edges` |
+| 第 248 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w13_segmentBase_w9_end_to_end` |
+| 第 254 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w13_segmentBase_w12a_end_to_end` |
+| 第 258 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.baseLevel_atMost_segments` |
+| 第 266 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w14_fractalDirectBase_policies_and_dual` |
+| 第 269 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w15_klineOverlapBase_empty_and_w14_dual` |
+| 第 280 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.w16_tickBase_spans_and_dual` |
+| 第 300 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewind_pens_all_runs` |
+| 第 303 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewindWithB0_pens_all_runs` |
+| 第 313 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewind_segmentBase_all_rules` |
+| 第 317 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewind_take15_dualPenOK` |
+| 第 318 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewind_full_dualPenOK` |
+| 第 319 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewindWithB0_take20_dualPenOK` |
+| 第 320 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.badRewindWithB0_full_dualPenOK` |
+| 第 326 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.tieDrop_earlier_and_later_pens` |
+| 第 329 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.tieDropEarlier_dualPenOK` |
+| 第 330 行 | `ChanTest/Fm10dBaseRegressions.lean` | `ChanTest.Fm10dBaseRegressions.tieDropLater_dualPenOK` |
+| 第 335 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.tieDropEarlierOscillates_prefix_stability` |
+| 第 339 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.tieDropEarlierOscillates_dualPenOK` |
+| 第 343 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.interiorTie_valid_edges` |
+| 第 345 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.interiorTie_oldPen_tie_break` |
+| 第 347 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.interiorTie_dualPenOK` |
+| 第 351 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.loneAnchor_pens_and_dual` |
+| 第 365 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.saturatePivots_repairs_tieDropEarlier` |
+| 第 368 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.saturatePivots_repairs_tieDropLater` |
+| 第 372 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.badRewind_segmentBase_eq_take15` |
+| 第 380 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.badRewind_onlineMirrored` |
+| 第 381 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.tieDrop_family_onlineMirrored` |
+| 第 385 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w4_to_w8Pending_all_runs_dualPenOK` |
+| 第 388 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w7b_multiRewind_all_runs_dualPenOK` |
+| 第 390 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8a_mirror_onlineState_none` |
+| 第 391 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.interiorTie_newPen_tie_break` |
+| 第 424 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.equalRewindDestroy_pens_all_runs` |
+| 第 428 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.badRewindEq_pens_and_segments` |
+| 第 433 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.badRewindEqWithB0_pens_and_segments` |
+| 第 443 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.equalPassThroughWithB4_pens_segments_and_trace` |
+| 第 451 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.equalPassThroughWithB4_take27_onlineMirrored` |
+| 第 454 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.equalPassThroughWithB4_take29_full_onlineMirrored` |
+| 第 469 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_tieDropEarlier` |
+| 第 473 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_tieDropLater` |
+| 第 477 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_tieDrop_all_runs_and_dual` |
+| 第 490 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_F2` |
+| 第 493 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_F2_saturated_but_dominated_and_history` |
+| 第 508 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_W8c` |
+| 第 509 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8d_take11_online` |
+| 第 510 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8d_take12_online` |
+| 第 511 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_W8d_13` |
+| 第 512 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_W8d_14` |
+| 第 513 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_W8d_15` |
+| 第 516 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8Equal_online` |
+| 第 518 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8_extended_family_onlineMirrored` |
+| 第 526 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.f4_tie_changes_pen_count` |
+| 第 532 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.f7_take7_tie_agrees` |
+| 第 534 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.f7_full_tie_diverges` |
+| 第 536 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.f7_dualPenOK` |
+| 第 543 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.explicitDecomps_valid_and_invalid_with_dual` |
+| 第 549 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_rangeStep` |
+| 第 550 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.rangeStep_all_orientations` |
+| 第 557 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w15_w15x_klineOverlapBase_empty_all` |
+| 第 570 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.f1_f3_f5_f9_f10_boundary_locks` |
+| 第 581 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.fable_rewindStrictDominance` |
+| 第 588 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.allowedRewinds_equal_endpoints_valid` |
+| 第 596 行 | `ChanTest/Fm10dBaseRegressionsB.lean` | `ChanTest.Fm10dBaseRegressionsB.w8Touch_equal_touch_not_flip` |
+
+</details>
+
+### 三、来源票 #2322（`236b9fb291b0edce99c365d021e1742fc8db86e0`）
+
+#### 1. `Lemmas.lean`（sha256 `4298b733…`）、`Scope.lean`、`Internal.lean`、`inventory/CloseoutWitnesses.lean`
+
+| 源文件 | 原声明名 | 去向（主干路径与新声明名） | 说明 |
+|---|---|---|---|
+| `Lemmas.lean` | `maAvgForce_eq_abs_signed_of_sameSide` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide` | 同名入库，价格类型 `ℚ` |
+| `Lemmas.lean` | `maSignedArea_eq_endpointDiff` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff` | 同名入库，显式带 `1 ≤ s` 与 `s ≤ e` |
+| `Lemmas.lean` | `divTouchedCore_imp_crossedCore` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.divTouchedCore_imp_crossedCore` | 同名入库，价格类型 `ℚ` |
+| `Lemmas.lean` | `nestedDivChain_of_strict` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.nestedDivChain_of_strict` | 同名入库，价格类型 `ℚ` |
+| `Lemmas.lean` | `nestedDivChain_erase`（含私有 `transR`、`adjacent`） | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.nestedDivChain_erase` | 同名入库，价格类型 `ℚ` |
+| `Lemmas.lean` | `weakSafety_imp_unbounded` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.weakSafety_imp_unbounded` | 同名入库，推广至 `{P : Type u} [LinearOrder P]` |
+| `Lemmas.lean` | `weakSafety_exit_in_third_leg` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.weakSafety_exit_in_third_leg` | 同名入库，推广至 `{P : Type u} [LinearOrder P]`；文档串明示前提与未证范围 |
+| `Lemmas.lean` | `third_leg_of_observed` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.third_leg_of_observed` | 同名入库，`ℚ`（依赖 `bounds_eq_some_iff`） |
+| `Lemmas.lean` | `reversed_interval_endpoint_counterexample` | `ChanTest/Closeout2322Regressions.lean`：`ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample` | 倒窗反例入 `ChanTest/` |
+| `Scope.lean` | `last_scope_is_singleton`（含私有 `start_lt_stop`） | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.last_scope_is_singleton` | 同名入库；该处读法待 #2556 裁定 |
+| `Internal.lean` | `Audit2322.internal_reachable` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.internal_reversal_reachable` | 再离窗触发内部反转正例；该处读法待 #2556 裁定 |
+| `CloseoutWitnesses.lean` | `wit_k3_reference_set_gap` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.wit_k3_reference_set_gap` | K-3 参照集；待 #2556 裁定 |
+| `CloseoutWitnesses.lean` | `thm_second_branch_entry_always_none` | `Chan/Proofs/DivergenceCloseout.lean`：`Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none` | 一般性定理入 `Chan/Proofs/`；待 #2556 裁定 |
+| `CloseoutWitnesses.lean` | `wit_checkedChain_early_right_end` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end` | 区间套右端点；待 #2556 裁定 |
+| `CloseoutWitnesses.lean` | `wit_firstPoint_connector_dir_asymmetry` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry` | 手构分解；待 #2555 裁定 |
+| `CloseoutWitnesses.lean` | `thm_returnUnderBudget_refuted_all_deadlines` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines` | `ChanDyn.ReturnUnderBudgetStmt` 对任意期限否证 |
+| `CloseoutWitnesses.lean` | `thm_overshoot_satisfies_crossing` | `ChanTest/Closeout2322Witnesses.lean`：`ChanTest.Closeout2322Witnesses.thm_overshoot_satisfies_crossing` | `ChanDyn.BoundedCrossingReturn` 正例 |
+
+#### 2. `Regression.lean`（sha256 `067eb96f…`，共 47 条公开声明与 15 条私有引理，全部入库至 `formal_math/ChanTest/Closeout2322Regressions.lean`）
+
+| 原声明名（`Audit2322.*`） | 历史见证/定理 | 主干新声明名（`ChanTest.Closeout2322Regressions.*`） | 备注 |
+|---|---|---|---|
+| `w1` 至 `w11`、`w13` 至 `w16`、`w19`、`w25`、`w27`、`w28b`、`w29w32`、`w34w35`、`w13_combined` | 18 条历史分离定理路径改写（含 W3、W8、W10 与合并版 W13） | 同名保留于 `ChanTest.Closeout2322Regressions.*` | 22 条定理，原样保留命名并补全文档串 |
+| `Paper.w17a_rejects_unobserved_lower_span`、`Paper.w17b_rejects_top_without_divergence`、`Paper.w17a_literal`、`Paper.w17b_literal` | W17a、W17b | 同名保留于 `ChanTest.Closeout2322Regressions.Paper.*` | 区间套右端点另待 #2556 裁定 |
+| `Paper.w18a_requires_sublevel_third_sell`、`Paper.w18a_literal`、`Paper.w18b` | W18a、W18b | 同名保留于 `ChanTest.Closeout2322Regressions.Paper.*` | 小转大接线另待 #2556 裁定 |
+| `Paper.w23_formation_deadline_separates`、`Paper.w23_unbounded_on_path`、`Paper.w23_global_unbounded_fails` | W23 | 同名保留于 `ChanTest.Closeout2322Regressions.Paper.*` | 明确区分单路径断言与全路径规格 |
+| `Paper.w24_no_uniform_bound` 与第 1409 行匿名 `example` | W24 | `Paper.w24_no_uniform_bound`、`Paper.w24_prefix_values` | 匿名 `example` 转为具名定理 |
+| `Paper.PullbackRegression.w26_incomparable_pullbacks` | W26 | `Paper.PullbackRegression.w26_incomparable_pullbacks` | 同名保留 |
+| `Paper.clock_read`、`Paper.per_layer`、`Paper.no_uniform` | 有界终结跨层界分离（L4） | `Paper.clock_read`、`Paper.per_layer`、`Paper.no_uniform` | 该处读法待 #2556 裁定 |
+| `Paper.w12`、`Paper.w22`、`Paper.w28a`、`Paper.w30`、`Paper.w31`、`Paper.w33` | 其余盘点组 | 同名保留于 `ChanTest.Closeout2322Regressions.Paper.*` | W12 用修正后的合法输入 `[0,1]`、`[2,3]` |
+| `Ties.laws`、`Ties.w20`、`Ties.w21` | W20、W21 | 同名保留于 `ChanTest.Closeout2322Regressions.Ties.*` | 同名保留 |
+
+## 去重清单
+
+1. **已合并去重**：票 #2320 独审中 `Reachability.lean` 的 `Audit2320.fromTowerClosing` 与 `ReachableTrend.lean` 的 `Audit2320Trend.fromTowerClosing` 陈述与证明完全相同，合并为一条推广后的通用定理 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`。
+2. **`Fm10dRegression.lean` 未删减说明**：92 条断言全部转为具名定理完整入库至 `Fm10dBaseRegressions.lean` 与 `Fm10dBaseRegressionsB.lean`，未作删除以免遗漏字段或镜像投影检查。其中与 `Closeout2321Regressions.lean` 覆盖相同历史见证编号的重叠对照如下：`W1`（`w1_klineNormalize_barKeys`）、`W2`（`w2_classifyTriple_none_cases`）、`W3`（`w3_scanLocalFractals_and_mirror`、`w3_retainedFractal_shared_bar_false`）、`W4`（`w4_disjointFractalPenRule_counts`）、`W5a/W5b`（`w5a_rejects_midway_break`、`w5b_empty_envelope_rejects_both_sides`）、`W6a/W6b`（`w6a_rejects_empty_decomp`、`w6b_rejects_skipped_interior`）、`W7a/b/c`（`w7a_parsePens_tie_break`、`w7b_parsePens_backtrack`、`w7c_parsePens_default_output`、`w7c_alternate_chain_valid`）、`W8a/b`（`w8a_w8b_w8Pending_onlineState`）、`W9/W11/W12`（`w9_parseSegments_strict_vs_relaxed`、`w11_segmentOfPens_rejects_three_pens`、`w12_parseSegments_main_cases`）、`W10`（`w10_stdFeatureSeq_dual_and_boundary`）、`W13`（`w13_segmentBase_w9_end_to_end`、`w13_segmentBase_w12a_end_to_end`）、`W14/W15`（`w14_fractalDirectBase_policies_and_dual`、`w15_klineOverlapBase_empty_and_w14_dual`）、`W16a/b`（`w16_tickBase_spans_and_dual`）。
+
+## 属于「原文未定、主干以并列声明保留两臂」的见证清单（供后续 `decl`/`audit` 分离登记与台账更新用）
+
+- **来源 #2320**：
+  - `W10b`、`W11a`、`W11b`、`W11c`、`W11d`、`W12`、`W13`：主干并列保留的块规则族（`carryNineRule` 各 `CarryNineParams` 档、`noCapRule`、`sameLevelRule`、`sameLevelSearchLeadRule`、`cleanSplitRule`）。
+  - `W16`：`BreakoutRetest` 的 `allowGapLeave` 与 `useExitEndpoint` 并列开关。
+  - `W20a`、`W20b`、`W20c`：震荡买卖点的在线观察谓词与确认观察谓词并列。
+  - `oscillationBuy_flip_reachable`、`trendFirstBuy_flip_reachable`：深度至少为 1 时的起笔、收笔与净价方向读取差异（待 #2555 裁定）。
+- **来源 #2321**：
+  - `W4`、`r9_internal_stack_tracking`：`PenRule` 族（`oldPenRule`、`newPenRule`、`sixBarPenRule`、`disjointFractalPenRule`）并列。
+  - `W7a`、`f4_tie_changes_pen_count`、`f7_full_tie_diverges`、`interiorTie_oldPen_tie_break`、`interiorTie_newPen_tie_break`：`PenTiePolicy`（`.preferEarlier` 与 `.preferLater`）并列。
+  - `W9`、`W9Pivot`、`W12c`：`SegRuleConfig` 四种配置并列。
+  - `W13`、`W14`、`W15`、`W16a/b`：四种基底 `BaseTag`（`segmentBase`、`fractalDirectBase`、`klineOverlapBase`、`tickBase`）并列。
+- **来源 #2322**：
+  - `W5`（U-1）：无向均线力度 `maAvgForce` 与带号 `maSignedAvgForce` 并列。
+  - `W13a/b`、`W13_combined`（U-2）：盘整背驰入枢窗 `ConsolDivEntry` 与再离窗 `ConsolDivRepeat` 并列。
+  - `W15`（U-3）：越沿确认 `DivCrossedCore`（`DivConfirmed`）与落核确认 `DivTouchedCore` 并列（研究库对应 `BoundedCrossingReturn` 与 `BoundedReturn`，见证 `thm_returnUnderBudget_refuted_all_deadlines`、`thm_overshoot_satisfies_crossing`）。
+  - `W17a/b`（U-4）：主链 `NestedDivChain` 与严格链 `StrictNestedDivChain` 并列（下层右端点读法另待 #2556 裁定，见证 `wit_checkedChain_early_right_end`）。
+  - `W23`（U-5）：有期限弱安全 `WeakSafetySpec` 与无期限对照 `UnboundedWeakSafetySpec` 并列。
+  - `W26`（U-7）：一致正回复 `PullbackHyp` 与线性回复对照 `LinearPullbackHyp` 并列。
+  - 另供 #2555 / #2556 跟踪的未定处见证：`wit_firstPoint_connector_dir_asymmetry`（#2555）、`wit_k3_reference_set_gap`（#2556 K-3）、`last_scope_is_singleton` / `second_branch_entry_always_none` / `internal_reversal_reachable`（#2556 内部反转支）、`per_layer` / `no_uniform`（#2556 有界终结跨层界）、`W18a/b`（#2556 小转大接线）。
+
+## 七步闸门实测结果（独立检出，基线 `74f4d38f7e`，头提交 `299890b4ee`）
+
+命令：`python3 -I formal_math/verification/runner/run.py --repo ... --base 74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47 --head 299890b4eec78045f94551165b4b5dcf9beba0bb --branch proof/2557-closeout-regressions --workdir /tmp/fm-2557-gate-r3 --packages /Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages`
+
+- 退出码：`0`（`FM RESULT GREEN 七步全绿`）
+- 第 1 步 `precheck`：`GREEN`（`0.5s`，`role=proof`）
+- 第 2 步 `fetch`：`GREEN`（`3.3s`，受信 840 个文件，内容 93 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
+- 第 3 步 `auditor`：`GREEN`（`5.1s`，`sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369`）
+- 第 4 步 `headers`：`GREEN`（`0.1s`，93 个文件头）
+- 第 5 步 `shape`：`GREEN`（`127.4s`，93 个文件分 26 组库导入，3688 条命令，118 个派生目标类节点；传递闭包 3426 个模块；1762 个外部模块通过 Lake 只读缓存核验）
+- 第 6 步 `build`：`GREEN`（`60.2s`，`lake build --wfail`，3730 个作业，93 个模块均有产物，`.lake` 全部目录项合乎形状表）
+- 第 7 步 `env`：`GREEN`（`6.5s`，93 个模块，3562 条锁行，与基线 `statement-lock.json` 零差分）
+
+## 公理汇总（全部 228 条新增公开定理逐条 `#print axioms`）
+
+零 `sorry`、零 `native_decide`、零自定义公理；所有公理均落在 Lean 标准三公理（`propext`、`Classical.choice`、`Quot.sound`）子集内：
+
+- `Chan.Proofs.TowerCloseout`（共 3 条公开定理）：3 条（Quot.sound, propext）
+- `Chan.Proofs.PenSublist`（共 2 条公开定理）：2 条（Classical.choice, Quot.sound, propext）
+- `Chan.Proofs.DivergenceCloseout`（共 10 条公开定理）：1 条（propext）；1 条（Quot.sound, propext）；8 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Closeout2320Regressions`（共 44 条公开定理）：5 条（无公理）；14 条（propext）；23 条（Quot.sound, propext）；2 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Closeout2320Witnesses`（共 4 条公开定理）：4 条（Quot.sound, propext）
+- `ChanTest.Closeout2321Regressions`（共 17 条公开定理）：5 条（propext）；10 条（Quot.sound, propext）；2 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm10dBaseRegressions`（共 46 条公开定理）：1 条（无公理）；10 条（propext）；24 条（Quot.sound, propext）；11 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Fm10dBaseRegressionsB`（共 46 条公开定理）：17 条（propext）；7 条（Quot.sound, propext）；22 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Closeout2322Regressions`（共 48 条公开定理）：2 条（Quot.sound, propext）；46 条（Classical.choice, Quot.sound, propext）
+- `ChanTest.Closeout2322Witnesses`（共 6 条公开定理）：6 条（Classical.choice, Quot.sound, propext）
+- `ChanExplore.PenBudgetExhaustive`（共 2 条公开定理）：2 条（propext）
+
+## 未做事项
+
+- 未改动 `Chan/Defs/`、`Chan/Hypotheses/`、`Chan/Audit/Literal/`、`Chan/Audit/Separation/`、`statement-lock.json`、`formalization.yaml`、`HISTORY.md`、`formal_math/verification/`、`lakefile.toml`、旧目录 `formal/` 与 `rust/`。
+- 票面中涉及 `Chan/Audit/Separation/` 与 `formalization.yaml` 台账登记的部分不属于 `proof` 角色路径，留待后续 `decl` / `audit` 路径按上方并列两臂清单另行处理。
+- `Exhaustive.lean` 长度 4 至 6 含包含序列的完整 447,896 次穷举未放入内核编译（内核已锁定长度 0 至 3 全部 2,072 次及长度 0 至 6 全部无包含 6,104 次）。
+
+作者模型：gemini-4-neon。
