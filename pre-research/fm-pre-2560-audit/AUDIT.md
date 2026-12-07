@@ -101,3 +101,42 @@ V.IsChain (ValidPenPair r bars) →
 ## 7. 状态判据：成立
 
 `item7_penOnlineState_none_equiv` 显式合取三对双向等价：状态为 none ⇔ 保留链为空，保留链为空 ⇔ 扫描为空，状态为 none ⇔ 扫描为空。第一对展开实际 `getLast?` 分支；存在末端时，后续根为空或非空都不会产生 none。第二对分别用非空保持和子列性，第三对传递。与裁定 428 行相同，无额外前提；单个保留分型可以零笔，不能把「零笔」替代「保留链为空」。
+
+## 跨项依赖
+
+实际 import（左侧导入右侧）：`PenCommon → Chan.Proofs.PenBridge`；`R5_Budget → PenCommon`；`INV_P123 → R5_Budget`；`INV1_Decomp → INV_P123`；`StateCriterion → INV1_Decomp`；`INV2_Dual → INV1_Decomp`；`TU12_R10_Uniqueness → INV2_Dual`；`R5_StepWitnesses → TU12_R10_Uniqueness`。无环。
+
+另外对每条主定理从已编译声明的类型和证明体递归收集八个模块内的常量，不用公理集合猜依赖。第 1 项只依赖更早的共用不变量，不依赖 INV-1 或 INV-P3。INV-P1 至 P3、INV-1 声称独立的五条、全部三条状态定理、所选链/笔/状态与归一化的对偶、旧 S 对偶、四个计数见证，均没有到预算文件声明的依赖。两个完整分解和选择饱和用第 1 项；第 5、6 项通过 INV-1 用第 1 项。S⁺ 的额外对偶定理 `inv2_validPenDecomp_dual` 没有用预算数学，但按实际产物，引用了在 R5_Budget 首次生成的三个方程辅助：`Chan.Defs.Base.penChoicesSaturated.eq_1`、`.eq_def` 及 `_private.R5_Budget.0.Chan.Defs.Base.penChoicesSaturated.match_1.splitter`。因此不能说所有对偶定理的编译依赖都与该文件无关。
+
+## 原报告的措辞勘误
+
+1. 第 22 行原文「`saturatePivots` 在……步内对任意线性序、规则、合并 K 线列与破平策略必达不动点」。应改为「从实际折栈锚链出发，任意这些输入至多成功修补 2n² 次，故主干燃料充足」。函数本身还能接受任意手造锚链，主定理不这样量化。
+2. 第 36 行原文「`preferPivot tie x a = true` 推出 `pivotRank a < pivotRank x`」。应改为「旧端点 `a ∈ V` 且 x 优于 a 时，rank(a) < rank(x)」。严格见证是 a 自身。
+3. 第 44 行原文「由强归纳……凡满足 `2 * n ^ 2 ≤ chainPotential xs + fuel` 的燃料均必在预算内到达不动点」。应改为「对 fuel 普通归纳；当 V 严格有序，边沿 first 前进，xs 是 V 内的合法链时，该不等式足够；实际锚链满足这些条件」。
+4. 第 47 行原文「Python 脚本与 Lean 内核双核」；第 54、60、67、68 行把步型序列标「内核已证」。应改为「表是 Python 数据；原四条内核等式确认 n、燃料、总成功次数及终链已固定，不记过程步型」。第 51 行「观察最大 n」对爬山行应为「所列最佳步数样本的 n」；脚本该段存的是 best_info[1]，未统计搜索期间 n 的最大值。首行的 n=4 是六根至多四个内部中心且交替点价可以取到，并非该段日志打印的最大值。
+5. 第 74 行原文「观察到的最大步数随 n 呈线性增长」。应改为「取晚锯齿见证在 n=5、11 时分别为 2、5 步；作者爬山日志中 n=53 的一例是 37 步。有限样本不能给出最坏步数的渐近阶」。第 143 行「实测到约 0.7n 线性增长」应相应改为「该具体样本的比值为 37/53，约 0.70；普遍上界是 2n²，紧性未定」。
+6. 第 75 行原文「`prepend_swap` 确实会把旧链首端由较晚等值端点降秩到较早等值端点」。应改为「这两例都是取晚，旧端点换成**更晚**的同性等值点，且**升秩**。前扩最坏允许旧端损失 n−1 秩，但这两例不是损失见证」。Python 标签只检查替身是否与旧端点不同，不比较秩。
+7. 第 136 行原文「含 `prepend_swap` 降秩，实测 6 步达不动点」。应改为「共 6 步；第 1 步的链中心 [4] 变 [2,6]，旧端点 4 的替身是 6，秩由 2 升到 3」。第 137 行原文「含第 9 步 `prepend_swap` 降秩，实测 14 步达不动点」。应改为「共 14 步；第 9 步 [6,13,18] 变 [3,8,13,18]，旧端点 6 的替身是 8，秩由 3 升到 4」。两处同样错误的 Lean 见证注释也应同步改；`RankWitnesses.lean` 的两条 `decide` 已逐值确认。扩展的数学下界是即使旧端降秩仍至少净增 2，不依赖这种最坏情形在这些样本出现。
+
+## 入库建议
+
+1. 采用主干模块头 `module`、精确的 `public import`、模块说明、`@[expose] public section` 及职责清楚的 `Chan.Proofs.*` 命名空间。导出预算、不动点到饱和、解析合法性、对偶、极值与唯一性的公共定理，私有化仅供本文件使用的辅助项。旧 S 保留带 Old 的独立名字。四个计算见证放 `ChanTest/`，不让生产证明导入见证或 Python 搜索。
+2. 直接复用 `Chan.Proofs.PenBridge.penPivots_isChain_validPenPair` 和 `parsePens_length_eq`。PenCommon 中五个 List/Option 辅助与 PenBridge 私有同名函数重复；将真需跨模块使用的共用部分抽出，勿照抄私有代码。对照 #2557 的候选 `299890b4eec78045f94551165b4b5dcf9beba0bb`：PenSublist 已提供 `penPivots_subset_scanLocalFractals` 和 `penPivots_sublist`，不再发布第二份子列证明。仍需保留中间锚链的合法性、单步修补保持性、扫描位置与原 K 线对应等更强引理；最终子列定理替代不了它们。
+3. 减掉为了顺序编译而串起的导入。预算与栈极性分别导入共享引理；旧 S 定义与是否满足 S 分开；状态只用子列与非空；唯一性再汇入 INV-1 和对偶。用包内完整模块路径替代八个裸导入。当前 `Chan.lean` 仅公开导入 Smoke，库配置用 `Chan.*` 和 `ChanTest.+` 参与整包构建；下游精确导入所属证明模块，不为此把研究或测试库加到根入口。
+4. 在实际入库候选上登记角色、检查整包导入与七步闸门，通过后再把注释指向落地后的全限定名。此基线 `Pen.lean:249至251` 实际是三行肯定式势能说明，没有字面「待证义务」，应补证明指针而非按旧文本盲替换。独审未修改它。
+
+## 新增证据与验收边界
+
+新增核验源码 SHA-256，以下全部退出码均为 0：
+
+| 文件 | 核验 | SHA-256 |
+|:---|:---|:---|
+| BudgetExact.lean | 盘点原目标，两种写法分别 exact | `be28ef23163a22206d99057d8f2e170e37dcf7fed08f2b11c608c52261890e23` |
+| StepAudit.lean | 独立计数、终链、160 次抽查、四见证、反向不蕴含 | `9dc53d5226d5ec4f58e11bbb9d0bf2d141f2f0d2fcf5a3ed2e50324b8014fac3` |
+| RankWitnesses.lean | 两个等值替身均升秩 | `f78edfb964624648c6b094ca0c3413684a56fb64b77d6d0a392565b09094842b` |
+| IsolatedExtreme.lean | 所有并列极值孤立则恰留一分型并零笔 | `3b107ecd452f6ff9e436140bc948fd8761adee4dba75fe7c3fc2316b43f5e018` |
+| Cases.lean | 具体顶底对偶、开关正负例、两种 tie 的实际输出 | `2033a856aac6b18d806f97d9ddb0e404830aaaf6f5df5e40c0d9d8f23950057e` |
+| Names.lean | 32 条打印全名、公理 | `1dbc3df573cf3830030c002e177f8e7a314fdd005d1a33415c7af160eeaf6143` |
+| Dependencies.lean | 声明类型与证明体的传递依赖 | `a1b0fd96b6b593aa9c1fea52ed36d6c298b5dcbf04545ba0af1b30d70890b8da` |
+
+七项封闭核验没有未决项。没有重跑作者全量 Python 搜索、证明一般最坏步数渐近阶或运行未来入库候选的七步闸门。七步、模块整理、报告与注释勘误归入库负责人；数学结论不以作者的搜索表为依据。原件收在 `inventory/`。镜像路径为 `wip/fm-pre-research-mirror:pre-research/fm-pre-2560-audit/`，本报告所在提交的 SHA 见独审回报。

@@ -1,0 +1,292 @@
+diff --git a/formal_math/Chan/Proofs/DivergenceCloseout.lean b/formal_math/Chan/Proofs/DivergenceCloseout.lean
+index 075c6ceb0f..42da166d76 100644
+--- a/formal_math/Chan/Proofs/DivergenceCloseout.lean
++++ b/formal_math/Chan/Proofs/DivergenceCloseout.lean
+@@ -109,7 +109,7 @@ theorem maSignedArea_eq_endpointDiff (p q : EmaParams) (x : ℕ → ℚ) (s e :
+ /-- 来源票 #2322（裁定 §3.1，独审原名 `Audit2322.Lemmas.divTouchedCore_imp_crossedCore`）。
+ `DivAnalysis` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
+ 同一规则、分析器、层深、历史、延拓、方向、比较规格与比较档下，落核确认（`DivTouchedCore`）推出越沿确认（`DivCrossedCore`）。
+-本定理为单向蕴含，反向不成立（跳穿反例见 `ChanTest.Closeout2322Regressions.w15_div_confirmed_gap_through`）。 -/
++本定理为单向蕴含，反向不成立（跳穿反例见 `ChanTest.Closeout2322Regressions.w15`）。 -/
+ theorem divTouchedCore_imp_crossedCore (r : BlockRule.{0}) (a : DivAnalysis r) (k n : Nat)
+     (h t : List ℚ) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) :
+     DivTouchedCore r a k n h t d s m = true → DivCrossedCore r a k n h t d s m = true := by
+@@ -235,7 +235,7 @@ theorem third_leg_of_observed (x : ℕ → ℚ) (z : Center ℚ) (buy N : ℕ)
+ private theorem center_start_lt_stop (z : Center ℚ) : z.start < z.stop := by
+   simp [Center.stop, Center.cover]
+ 
+-/-- 来源票 #2322（独审 `Scope.lean`，原名 `Audit2322.last_scope_is_singleton`）。
++/-- 来源票 #2322，L2（独审 `Scope.lean`，原名 `Audit2322.last_scope_is_singleton`）。
+ `DivGeometry.sameScope` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
+ 对任意合法分解 `d`、起始坐标 `s`、前缀长度 `n` 与中枢 `z`，若外层 `(sameScope d s n).getLast? = some z`，
+ 则以 `z.start` 重筛作用域必得单元素表 `sameScope d z.start n = [z]`。
+@@ -284,7 +284,7 @@ theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center
+     simp [not_le.mpr (lt_of_lt_of_le (center_start_lt_stop a) hs)]
+   simp [gone]
+ 
+-/-- 来源票 #2322（盘点见证 `inventory/CloseoutWitnesses.lean`，原名 `Closeout2322.thm_second_branch_entry_always_none`）。
++/-- 来源票 #2322，L2（盘点见证 `inventory/CloseoutWitnesses.lean`，原名 `Closeout2322.thm_second_branch_entry_always_none`）。
+ `DivFrame` 与 `consolWindowPair` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
+ 当 `sameScope f.stage z.start h.length = [z]`（结合 `last_scope_is_singleton` 可由外层末枢直接推出）时，
+ `consolWindowPair f z.start side` 的第一分量（入枢窗）恒为 `none`。
+diff --git a/formal_math/ChanExplore/PenBudgetExhaustive.lean b/formal_math/ChanExplore/PenBudgetExhaustive.lean
+index 546102258f..7edcaa13a2 100644
+--- a/formal_math/ChanExplore/PenBudgetExhaustive.lean
++++ b/formal_math/ChanExplore/PenBudgetExhaustive.lean
+@@ -12,12 +12,12 @@ public import Chan.Defs.Base.Instance
+ 并用内核定理锁定缩小范围的穷举读数。
+ 
+ 重要边界：本模块的有限域穷举只覆盖指定长度与三价档输入，不构成对任意长度或任意合并跨度的一般证明。
+-独审曾在解释执行下完整跑完长度 0 至 6（55,987 条序列、447,896 次运行，含 763 条无包含序列、6,104 次运行），
+-未见反例且实测修补步数上界为 1；本模块在七步闸门构建预算内以内核定理锁定：
+-1. 长度 0 至 3 全部序列（`1 + 6 + 36 + 216 = 259` 串，共 `2,072` 次运行）全部收敛至不动点；
+-2. 长度 0 至 6 全部相邻无包含序列（`1 + 6 + 12 + 30 + 74 + 184 + 456 = 763` 串，共 `6,104` 次运行）
++历史程序在长度 0 至 6 的全部 55,987 串上共运行 447,896 次（未见反例且实测修补步数上界为 1）。
++本模块在七步闸门构建预算内以两个内核定理覆盖：
++1. 长度 0 至 3 的全部串（`1 + 6 + 36 + 216 = 259` 串，共 `2,072` 次运行）全部收敛至不动点；
++2. 长度 0 至 6 的全部相邻无包含串（`1 + 6 + 12 + 30 + 74 + 184 + 456 = 763` 串，共 `6,104` 次运行）
+    全部收敛至不动点，最大实测修补步数为 1，且恰有 `1,976` 次运行发生 1 步修补（其余 0 步）。
+-长度 4 至 6 含包含序列的完整 447,896 次穷举可在包外用 `lake env lean --run` 调用 `summarizeAllForLen` 复跑。
++两域重叠 392 次（长度 0 至 3 的 49 条相邻无包含串）；余下长度 4 至 6 且至少一对相邻区间有包含的 440,112 次不在内核定理内，可在包外用 `lake env lean --run` 调用 `summarizeAllForLen` 复跑。
+ -/
+ 
+ @[expose] public section
+diff --git a/formal_math/ChanTest/Closeout2320Regressions.lean b/formal_math/ChanTest/Closeout2320Regressions.lean
+index c7f9d8df1f..1088bb622d 100644
+--- a/formal_math/ChanTest/Closeout2320Regressions.lean
++++ b/formal_math/ChanTest/Closeout2320Regressions.lean
+@@ -16,7 +16,7 @@ public import Chan.Defs.Path.History
+ 1 条反向对照（`w5bData`，对应旧稿私有表示的 `w5b_opus_two_lifts`）以及对撞报告中 10 组未写成历史定理的见证
+ （`W2`、`W3`、`W6`、`W9a`、`W12`、`W13`、`W15`、`W16`、`W20b`、`W20c`）。
+ 
+-所有断言均只陈述主干现行定义在对应具体输入上的取值，不搬入旧盲写稿或历史 `Fm10cSeparation.lean`。
++本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入旧盲写稿或历史 `Fm10cSeparation.lean`。
+ -/
+ 
+ @[expose] public section
+@@ -208,7 +208,7 @@ theorem w9c_extension_count_not_block_length :
+   decide
+ 
+ /-- 来源票 #2320，历史见证 W9d（原历史定理 `w9d_later_seed_breaks_tail_monotonicity`，独审原名 `w9d`）。
+-主干 `sameRule0` 在 `w9dSteps` 切点 `[0]` 上满足 `DeterministicBlocks = true`。 -/
++本模块的 `sameRule0`（即主干的 `sameLevelRule 0 noCapRule`）在 `w9dSteps` 切点 `[0]` 上满足 `DeterministicBlocks = true`。 -/
+ theorem w9d_deterministic_blocks : DeterministicBlocks sameRule0 0 w9dSteps [0] = true := by
+   decide
+ 
+@@ -324,7 +324,7 @@ def w17sellDecomp : Decomposition Int :=
+   ⟨1, permitStop 8, w17sellSteps, [0, 8], w17sellDL, segDirAt w17sellSteps, by intros; rfl⟩
+ 
+ /-- 来源票 #2320，历史见证 W17a 卖侧镜像（原历史定理 `w17a_core_vs_hull_sell`，独审原名 `w17sellPoint`）。
+-关于 `60` 取镜像后的两中枢卖侧分解 `w17sellDecomp` 上，`isFirstSell` 在切点 `8` 为真，`isSecondSell` 在切点 `10` 为真。 -/
++在对买侧价格作 `x ↦ 60 - x` 后的卖侧分解 `w17sellDecomp` 上，`isFirstSell` 在切点 `8` 为真，`isSecondSell` 在切点 `10` 为真。 -/
+ theorem w17a_core_vs_hull_sell :
+     isFirstSell w17sellDecomp alwaysTrueJudge 8 = true ∧
+     isSecondSell w17sellDecomp alwaysTrueJudge 10 = true := by
+@@ -726,7 +726,7 @@ def twoWickSteps : List (Seg Int) := [wickSeg, mkSeg .down 25 30 1]
+ 
+ /-- 来源票 #2320，历史见证 W16（对撞报告 389 至 393 行，独审原名 `w16`）。
+ 无触界前段的两段跳空例 `twoGapSteps` 在 `BreakoutRetest` 四种开关组合下均为假；
+-带长影线 `(15, 18)` 收束、极高 `30` 的刺破例 `twoWickSteps` 在 `useExitEndpoint = true` 时为假、`false` 时为真。 -/
++带长影线 `(15, 18)` 收束、极高 `30` 的刺破例 `twoWickSteps` 在固定 `allowGapLeave = true` 下，`useExitEndpoint = true` 时为假，改为 `false` 时为真。 -/
+ theorem w16_breakout_retest_switches :
+     ([false, true].all fun gap => [false, true].all fun act => !(breakoutTest gap act twoGapSteps (22, 30))) = true ∧
+     breakoutTest true true twoWickSteps (15, 18) = false ∧
+diff --git a/formal_math/ChanTest/Closeout2320Witnesses.lean b/formal_math/ChanTest/Closeout2320Witnesses.lean
+index 6e8a632d06..467a259692 100644
+--- a/formal_math/ChanTest/Closeout2320Witnesses.lean
++++ b/formal_math/ChanTest/Closeout2320Witnesses.lean
+@@ -15,7 +15,7 @@ public import Chan.Defs.Signal.Points
+    在 10 段共端交替折线与 `sameLevelSearchLeadRule 0 noCapRule` 的规范塔上，经 `Decomposition.ofTowerStage?`
+    提取深度 1 分解，第 2 号粗段起笔向上、收笔向下、净价向下；固定同一账本在 `cut = 3` 处，主干现行
+    `oscillationPoint` 买侧为假，仅改读收笔方向或净价方向均为真。
+-2. 一买翻转见证（`trendTower_canonical_valid`、`trendFirstBuy_flip_reachable`）：
++2. 一买翻转见证（`trendTower_canonical_valid`、`trendFirstBuy_flip_reachable`，独审对 F3 的规范塔补证）：
+    在 86 段共端交替折线与 `carryNineRule { default with timing := .seeded, entry := .requireEntry }` 的规范塔上，
+    经 `Decomposition.ofTowerStage?` 提取深度 1 分解，连接段 3 起笔向上、收笔向下、净价向下；固定同一账本与恒真力度判定
+    在 `cut = 11` 处，主干现行 `firstPoint` 买侧为假，仅改读连接段收笔方向或净价方向均为真。
+@@ -185,13 +185,13 @@ def firstPointWithConnectorDir (read : Nat → Option Dir) (d : Decomposition In
+               decide (read i = some closing) && judge d z i (cut - 1)
+       | _, _, _ => false
+ 
+-/-- 来源票 #2320（`ReachableTrend.lean`，独审原名 `Audit2320Trend.canon`）。
++/-- 来源票 #2320，独审对 F3 的规范塔补证（`ReachableTrend.lean`，独审原名 `Audit2320Trend.canon`）。
+ 一买翻转见证所用的 86 段规范塔 `trendTower` 满足 `IsCanonical = true` 与 `ValidDecomp = true`。 -/
+ theorem trendTower_canonical_valid :
+     IsCanonical trendTower = true ∧ ValidDecomp trendTower = true := by
+   decide +kernel
+ 
+-/-- 来源票 #2320（`ReachableTrend.lean`，独审原名 `Audit2320Trend.flipReachable`）。
++/-- 来源票 #2320，独审对 F3 的规范塔补证（`ReachableTrend.lean`，独审原名 `Audit2320Trend.flipReachable`）。
+ 在真实规范塔 `trendTower` 经 `ofTowerStage?` 提取出的深度 1 分解 `trendDecomp` 上，
+ 连接段 3 起笔为 `.up`、收笔为 `.down`、净价方向为 `.down`；固定同一账本、恒真力度判定与 `cut = 11`，
+ 主干 `firstPoint` 买侧取 `false`，仅改读连接段收笔方向或净价方向均取 `true`。
+diff --git a/formal_math/ChanTest/Closeout2321Regressions.lean b/formal_math/ChanTest/Closeout2321Regressions.lean
+index 9bc4f5f069..eabb8f1cb2 100644
+--- a/formal_math/ChanTest/Closeout2321Regressions.lean
++++ b/formal_math/ChanTest/Closeout2321Regressions.lean
+@@ -9,7 +9,7 @@ public import Chan.Defs.Base.Instance
+ 中对应 15 条历史分离定理的全部 16 条主干路径断言（`w1_ok` 至 `w16_ok`，含 `w3_empty`），
+ 以及 `R9Tracking.lean` 中的 `R-9` 内部栈核验定理（`r9_internal_stack_tracking`）。
+ 
+-所有断言均陈述主干现行定义在对应输入上的取值，不搬入历史 `Fm10dSeparation.lean`。
++本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入历史 `Fm10dSeparation.lean`。
+ -/
+ 
+ @[expose] public section
+diff --git a/formal_math/ChanTest/Closeout2322Regressions.lean b/formal_math/ChanTest/Closeout2322Regressions.lean
+index f62d892377..51c03eaf40 100644
+--- a/formal_math/ChanTest/Closeout2322Regressions.lean
++++ b/formal_math/ChanTest/Closeout2322Regressions.lean
+@@ -36,7 +36,7 @@ import Mathlib.Tactic.Ring
+ 
+ 按主干既有做法（`ChanDyn/` 存放模型与定义，`ChanTest/` 存放见证与回归），
+ 涉及 `ChanDyn.ThrustModel`、`ChanDyn.WellModel` 与 `ChanDyn.AsyncAgentSystem` 的具体模型回归置入本模块。
+-所有断言均只陈述主干现行定义在对应具体输入上的取值，不搬入历史 `Fm10eSeparation.lean`。
++本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入历史 `Fm10eSeparation.lean`。
+ -/
+ 
+ @[expose] public section
+@@ -1323,7 +1323,7 @@ def noTopDiv : DivAnalysis rule := fun k h =>
+   (atHistory strongFrame k h).orElse (fun _ => atHistory strongLowerFrame k h)
+ 
+ -- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
+-/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。允许跳层与等跨度，但下层跨度须实际被分解观察；可观察时 `NestedDivChain` 为真而 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
++/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
+ theorem w17a_rejects_unobserved_lower_span :
+     DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
+     observedSpan absentLowerFrame topSpan = false ∧
+@@ -1547,10 +1547,10 @@ theorem clock_read (k n : Nat) (x : InfPath ℚ) :
+   split <;> rename_i h
+   · simp [completeClock,w23Formed,w23Steps,w23Legs,h]
+   · simp [completeClock,w23Before,h]
+-/-- 来源票 #2322，有界终结按层取界正例（独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+ theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
+   refine ⟨n+(k+1),by omega,le_rfl,(clock_read ..).mpr (by omega)⟩
+-/-- 来源票 #2322，有界终结统一跨层界否证（独审原名 `no_uniform`）。同一读层器 `stageClock` 对任意自然数跨层常数界 `B` 均不满足主干 `BoundedTerminationSpec`。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+ theorem no_uniform (B : Nat) :
+     ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
+   intro H
+@@ -1559,7 +1559,7 @@ theorem no_uniform (B : Nat) :
+   · have := (clock_read ..).mp hh
+     omega
+   · exact hh
+-/-- 来源票 #2322，历史见证 W22（对撞盘点组，独审原名 `w22`）。期限 `bound = 0` 时不存在 `n < m ≤ n`，对任意读层器 `BoundedTerminationSpec` 为假。 -/
++/-- 来源票 #2322，历史见证 W22（对撞盘点组，独审原名 `w22`）。本例固定 `live`、`pending`、`complete` 恒真，`promoted` 恒假；`bound = 0` 时不存在 `n < m ≤ n`，故任意读层器在这组参数下均不满足 `BoundedTerminationSpec`。 -/
+ theorem w22 (rs : StageReader ℚ rule) :
+     ¬ BoundedTerminationSpec rule rs (fun _ => True) 0 (fun (_ : Unit) _ => True) (fun _ _ => True) (fun _ _ => False) := by
+   intro H
+diff --git a/formal_math/ChanTest/Closeout2322Witnesses.lean b/formal_math/ChanTest/Closeout2322Witnesses.lean
+index f9b4259b26..63c6de08cf 100644
+--- a/formal_math/ChanTest/Closeout2322Witnesses.lean
++++ b/formal_math/ChanTest/Closeout2322Witnesses.lean
+@@ -18,19 +18,19 @@ import Mathlib.Tactic.NormNum
+ 中的具体见证与研究库模型否证定理（一般性定理 `second_branch_entry_always_none` 已入库至
+ `Chan.Proofs.DivergenceCloseout`）：
+ 
+-1. `internal_reversal_reachable`（来自 `Internal.lean` 原名 `internal_reachable`）：
++1. `internal_reversal_reachable`（L2，来自 `Internal.lean` 原名 `internal_reachable`）：
+    在末枢作用域为单元素 `[irZ]` 且入枢窗为 `none` 的前提下，经再离窗仍可触发
+    `DivGeometry.confirmedCase? = some .internalReversal`。该处读法待 #2556 裁定。
+-2. `wit_k3_reference_set_gap`（来自 `CloseoutWitnesses.lean`，K-3）：
++2. `wit_k3_reference_set_gap`（L1/K-3，来自 `CloseoutWitnesses.lean`）：
+    同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。该处读法待 #2556 裁定。
+-3. `wit_checkedChain_early_right_end`（来自 `CloseoutWitnesses.lean`）：
++3. `wit_checkedChain_early_right_end`（L3，来自 `CloseoutWitnesses.lean`）：
+    在长度为 7 的历史 `hChain` 上，下层跨度右端点为 `5 < 6` 早于当下，主干 `NestedDivChain` 与
+    `StrictNestedDivChain` 均取 `true`。该处读法待 #2556 裁定。
+-4. `wit_firstPoint_connector_dir_asymmetry`（来自 `CloseoutWitnesses.lean`）：
++4. `wit_firstPoint_connector_dir_asymmetry`（L6，来自 `CloseoutWitnesses.lean`）：
+    手构深度 1 合法分解（非 `ofTowerStage?` 提取）中，仅改变连接段 3 的起笔方向 `Seg.dir`
+    而保持收笔、净价与力度判定不变时，`isFirstBuy` 由 `false` 变为 `true`。该处读法待 #2555 裁定。
+ 5. `thm_returnUnderBudget_refuted_all_deadlines` 与 `thm_overshoot_satisfies_crossing`
+-   （来自 `CloseoutWitnesses.lean`）：对研究库模型 `ChanDyn.ThrustModel` 上的过冲轨道 `0, 3, 0, 3, ...`，
++   （L11，来自 `CloseoutWitnesses.lean`）：对研究库模型 `ChanDyn.ThrustModel` 上的过冲轨道 `0, 3, 0, 3, ...`，
+    对任意自然数期限 `deadline` 证否 `ChanDyn.ReturnUnderBudgetStmt`，同时对任意正期限 `0 < deadline`
+    给出 `ChanDyn.BoundedCrossingReturn` 的正例。按主干既有做法（`ChanDyn/` 存放模型定义，
+    `ChanTest/` 存放见证与反模型，例如 `ChanTest/DynamicsCrossingWitnesses.lean`），本组否证置入 `ChanTest/`。
+@@ -213,7 +213,7 @@ def irEFrame : DivFrame witnessRule 0 irEH where
+ 
+ def irSpec : ForceSpec := stdSpec 6 7 8 9 (by decide) (by decide) (by decide)
+ 
+-/-- 来源票 #2322（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
++/-- 来源票 #2322，L2（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
+ 在前缀 `irPH`（延拓 `[12]`）上，末枢作用域为单元素 `[irZ]`，入枢窗为 `none` 而再离窗为 `some`，
+ 完整 `DivGeometry.confirmedCase?` 返回 `some .internalReversal`。
+ 说明入枢窗为空不排除再离窗触发内部反转；该处读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+@@ -234,7 +234,7 @@ def spanB_K3 : Span := ⟨0, 1, by decide⟩
+ def spanExt_K3 : Span := ⟨0, 4, by decide⟩
+ def spanC_K3 : Span := ⟨4, 5, by decide⟩
+ 
+-/-- 来源票 #2322，留待项 K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
++/-- 来源票 #2322，L1/K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
+ 在同一 `MakesNewExtreme` 上，前窗取 `[0, 1]` 时后窗 `[4, 5]` 判为 `true`，
+ 前窗扩为 `[0, 4]`（含原始价格 25）时判为 `false`。
+ 该处参照集读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+@@ -358,7 +358,7 @@ def specChain : ForceSpec :=
+ 
+ def earlyEndChain : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨4, 5, by decide⟩)]
+ 
+-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
++/-- 来源票 #2322，L3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
+ 在长度 7 的历史 `hChain` 上，链 `[(1, [4, 6]), (0, [4, 5])]` 的下层右端点 5 严格早于当下 6，
+ 而主干 `NestedDivChain` 与 `StrictNestedDivChain` 均求值为 `true`。
+ 该处区间套右端点读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+@@ -462,7 +462,7 @@ def hFP : List ℚ := [22, 19, 20, 18, 10, 9, 10, 8, 5]
+ 
+ def fpRecipe : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+ 
+-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_firstPoint_connector_dir_asymmetry`）。
++/-- 来源票 #2322，L6（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_firstPoint_connector_dir_asymmetry`）。
+ 在手构深度 1 合法分解 `fpDecomp` 上（账本与 `closingDir?` 均为手工给出，未调用 `ofTowerStage?`），
+ 仅把连接段 3 的起笔方向由 `.up` 改为 `.down` 而保持收笔、净价方向与 `divJudge` 不变时，
+ 主干 `isFirstBuy` 在切点 8 由 `false` 变为 `true`。
+@@ -505,7 +505,7 @@ def overshootModel : ThrustModel where
+     · have h1 : (t + 1) % 2 = 0 := by omega
+       simp [h, h1]
+ 
+-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_returnUnderBudget_refuted_all_deadlines`）。
++/-- 来源票 #2322，L11（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_returnUnderBudget_refuted_all_deadlines`）。
+ 在 `ChanDyn.ThrustModel` 实例 `overshootModel` 上，内向场、零预算与离带出发前件均成立，
+ 而轨道始终在 0 与 3 间跳穿闭核 `[1, 2]`，故对任意自然数期限 `deadline` 证否 `ChanDyn.ReturnUnderBudgetStmt`。 -/
+ theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) :
+@@ -536,7 +536,7 @@ theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) :
+   · simp [hp] at hlo; norm_num at hlo
+   · simp [hp] at hhi; norm_num at hhi
+ 
+-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_overshoot_satisfies_crossing`）。
++/-- 来源票 #2322，L11（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_overshoot_satisfies_crossing`）。
+ 同一过冲模型 `overshootModel` 对任意正期限 `0 < deadline` 在第一步（`k = 0`）即越过出发侧核沿，
+ 给出 `ChanDyn.BoundedCrossingReturn` 的正例。 -/
+ theorem thm_overshoot_satisfies_crossing (deadline : ℕ) (hd : 0 < deadline) :
+diff --git a/formal_math/ChanTest/Fm10dBaseRegressions.lean b/formal_math/ChanTest/Fm10dBaseRegressions.lean
+index 172bd18f97..5906e06575 100644
+--- a/formal_math/ChanTest/Fm10dBaseRegressions.lean
++++ b/formal_math/ChanTest/Fm10dBaseRegressions.lean
+@@ -7,10 +7,10 @@ public import Chan.Defs.Base.Instance
+ 
+ 本模块将 Mac 本机留存的历史回归原件
+ `Fm10dRegression.lean`（599 行，sha256 `a29a2ad8b66dfc8c09cb2ced0c0282bf17cdbec009be705ffa30d4a618393a31`）
+-中的全部 92 条断言（原 9 条具名 `theorem` 与 83 条匿名 `example`）拆为两模块入库（避免单文件 92 条并行核检任务触及沙箱 64 GiB 虚拟地址空间上限）：
++中的全部 92 条断言（原 9 条具名 `theorem` 与 83 条匿名 `example`）拆为两模块入库（作者记录单文件核检在 `--as=64GiB --nproc=1024` 下创建线程失败，退出 134；拆分后的两模块通过）：
+ 本模块收录前 46 条（W1 至 W16、`badRewind` 与 `tieDrop` 基础段），后 46 条见 `ChanTest.Fm10dBaseRegressionsB`，
+ 逐条保留原断言内容并添加文档串，便于内核验证与逐条公理核查。
+-所有断言均只陈述主干现行定义在对应输入上的取值。
++本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。
+ -/
+ 
+ @[expose] public section
+diff --git a/formal_math/ChanTest/Fm10dBaseRegressionsB.lean b/formal_math/ChanTest/Fm10dBaseRegressionsB.lean
+index c6842da886..97f4d45e76 100644
+--- a/formal_math/ChanTest/Fm10dBaseRegressionsB.lean
++++ b/formal_math/ChanTest/Fm10dBaseRegressionsB.lean
+@@ -20,7 +20,7 @@ open Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Base ChanTest.Fm10dBaseRegressions
+ -- 两轮后仍保留最先成的笔，并逐次确认其余四笔。
+ def oscillationKeys : List (Dir × Int × Int × Nat × Nat) :=
+   [(.up,0,15,5,9),(.down,2,15,9,13),(.up,2,17,13,17),(.down,2,17,17,21),(.up,2,18,21,25)]
+-/-- 来源票 #2321（历史原件 Fm10dRegression.lean 第 335 行，震荡延拓）。核验四组合在 tieDropEarlierOscillates 前 15/19/23/27 根上逐次确认五笔。 -/
++/-- 来源票 #2321（历史原件 Fm10dRegression.lean 第 335 行，震荡延拓）。四组规则与破平组合在 `tieDropEarlierOscillates` 前 15、19、23、27 根上，`keysFor` 分别等于 `oscillationKeys` 的前 2、3、4、5 项。 -/
+ theorem tieDropEarlierOscillates_prefix_stability : penRuns.all (fun (r, tie) =>
+     [15,19,23,27].all (fun n =>
+       decide (keysFor r tie (tieDropEarlierOscillates.take n) =
