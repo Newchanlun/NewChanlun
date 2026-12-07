@@ -1228,6 +1228,111 @@ theorem carryNine_default_and_cleanSplit_firstPoint_33segs :
       firstPoint_price dFP33_clean trueJudge .up 9 = true ∧
       firstPoint_noConnDir dFP33_clean trueJudge .up 9 = true) := by decide +kernel
 
+/-! #### 4.5 `carryNineRule` 全部 4 组 `requireEntry` 参数：41 段规范塔上 `firstPoint` 一买翻转 -/
+
+def pathFPReq41 : List Int :=
+  [ 600, 660, 640, 650, 500,
+    560, 540, 550, 450,
+    490, 480, 485, 448,
+    470, 465, 468, 448,
+    460, 452, 456, 320,
+    344, 336, 340, 200,
+    240, 225, 230, 188,
+    198, 194, 196, 120,
+    192, 190, 191, 128,
+    185, 180, 340, 80,
+    100 ]
+
+def baseFPReq41 : AltSeq Int := ⟨segsOfPath pathFPReq41, by decide⟩
+def zigFPReq41 : Zigzag Int := ⟨baseFPReq41, by decide⟩
+def rowFPReq41_0 : CutChain baseFPReq41.items.length :=
+  ⟨[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40], by decide, by decide, by decide⟩
+def rowFPReq41_1 : CutChain baseFPReq41.items.length := ⟨[0, 40], by decide, by decide, by decide⟩
+
+def tFP41_cb_req_t : LevelTower rCN_cb_req_t .firstSegment baseFPReq41 :=
+  ⟨⟨[rowFPReq41_0, rowFPReq41_1], by decide⟩, by decide, by decide⟩
+def tFP41_cb_req_f : LevelTower rCN_cb_req_f .firstSegment baseFPReq41 :=
+  ⟨⟨[rowFPReq41_0, rowFPReq41_1], by decide⟩, by decide, by decide⟩
+def tFP41_sd_req_t : LevelTower rCN_sd_req_t .firstSegment baseFPReq41 :=
+  ⟨⟨[rowFPReq41_0, rowFPReq41_1], by decide⟩, by decide, by decide⟩
+def tFP41_sd_req_f : LevelTower rCN_sd_req_f .firstSegment baseFPReq41 :=
+  ⟨⟨[rowFPReq41_0, rowFPReq41_1], by decide⟩, by decide, by decide⟩
+
+private def mkFPDecompReq (r : BlockRule.{0}) (t : LevelTower r .firstSegment baseFPReq41)
+    (hs : t.stages?.isSome = true)
+    (hl : 1 < ((t.stages?).get hs).1.length)
+    (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 10).isSome = true) :
+    Option (Decomposition Int) :=
+  let xs := (((t.stages?).get hs).1[1]'hl).1.items
+  if ha : (Center.window? xs 1 4).isSome ∧ (Center.window? xs 6 9).isSome then
+    let cA := (Center.window? xs 1 4).get ha.1
+    let cB := (Center.window? xs 6 9).get ha.2
+    if hfin : (0 < 10 ∧ 10 ≤ xs.length) ∧
+        (∀ z ∈ [cA, cB], 0 ≤ z.start ∧ z.stop ≤ 10 ∧ xs.extract z.start z.stop = z.cover) ∧
+        ([cA, cB] : List (Center Int)).Pairwise (fun a b => a.stop ≤ b.start) ∧
+        (∀ i ∈ List.range 10, 0 ≤ i → i + 3 ≤ 10 → CanSeedCenter xs i = true →
+          ([cA, cB] : List (Center Int)).any (fun z => decide (i < z.stop ∧ z.start < i + 3)) = true) then
+      let f : Finished xs := ⟨0, 10, hfin.1, [cA, cB], hfin.2.1, hfin.2.2.1, hfin.2.2.2⟩
+      let led : StageLedger r 1 xs [0, 10] := {
+        validMarks := ⟨by simp, by decide, by intro j hj; simp at hj; rcases hj with rfl | rfl <;> omega⟩
+        price := fun i => DirectedEndpoints.fromSeg xs[i.val]
+        legal := by
+          intro p hp
+          have heq : p = ((0, 10), 0) := by simpa using hp
+          subst heq; simpa using hleg
+        completed := [f]
+        aligned := by simp [f]
+        centers := [cA, cB]
+        chronological := hfin.2.2.1
+        actual := by
+          intro z hz
+          have h := hfin.2.1 z hz
+          exact ⟨le_trans h.2.1 hfin.1.2, h.2.2⟩
+        respectsCuts := by
+          intro z hz j hj
+          have h := hfin.2.1 z hz
+          simp at hj
+          rcases hj with rfl | rfl
+          · exact Or.inl h.1
+          · exact Or.inr h.2.1
+        accounts := by
+          intro b hb
+          simp at hb; subst hb
+          have h1 := hfin.2.1 cA (by simp)
+          have h2 := hfin.2.1 cB (by simp)
+          simp [f, h1.2.1, h2.2.1]
+        origin := 10
+        originBounded := hfin.1.2
+      }
+      Decomposition.ofTowerStage? t 1 fun ys ms =>
+        if h1 : ys = xs then if h2 : ms = [0, 10] then some (h1 ▸ h2 ▸ led) else none else none
+    else none
+  else none
+
+def dFP41_cb_req_t := (mkFPDecompReq rCN_cb_req_t tFP41_cb_req_t (by decide) (by decide) (by decide)).get (by decide)
+def dFP41_cb_req_f := (mkFPDecompReq rCN_cb_req_f tFP41_cb_req_f (by decide) (by decide) (by decide)).get (by decide)
+def dFP41_sd_req_t := (mkFPDecompReq rCN_sd_req_t tFP41_sd_req_t (by decide) (by decide) (by decide)).get (by decide)
+def dFP41_sd_req_f := (mkFPDecompReq rCN_sd_req_f tFP41_sd_req_f (by decide) (by decide) (by decide)).get (by decide)
+
+theorem carryNine_requireEntry_all4_firstPoint_41segs :
+    baseFPReq41.items.length = 41 ∧
+    (ValidDecomp tFP41_cb_req_t = true ∧ IsCanonical tFP41_cb_req_t = true ∧
+      firstPoint_open dFP41_cb_req_t trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_cb_req_t trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_cb_req_t trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_cb_req_f = true ∧ IsCanonical tFP41_cb_req_f = true ∧
+      firstPoint_open dFP41_cb_req_f trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_cb_req_f trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_cb_req_f trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_sd_req_t = true ∧ IsCanonical tFP41_sd_req_t = true ∧
+      firstPoint_open dFP41_sd_req_t trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_sd_req_t trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_sd_req_t trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_sd_req_f = true ∧ IsCanonical tFP41_sd_req_f = true ∧
+      firstPoint_open dFP41_sd_req_f trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_sd_req_f trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_sd_req_f trueJudge .up 10 = true) := by decide +kernel
+
 end RuleWitnesses
 
 #print axioms sameLevel0_firstPoint_false
@@ -1241,5 +1346,6 @@ end RuleWitnesses
 #print axioms sameLevelSearchLead0_osc_10segs
 #print axioms carryNine_all8_and_cleanSplit_osc_reachable
 #print axioms carryNine_default_and_cleanSplit_firstPoint_33segs
+#print axioms carryNine_requireEntry_all4_firstPoint_41segs
 
 end Research2555.Reachability

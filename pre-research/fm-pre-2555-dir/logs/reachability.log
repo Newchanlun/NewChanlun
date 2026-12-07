@@ -17,3 +17,6 @@
 'Research2555.Reachability.carryNine_default_and_cleanSplit_firstPoint_33segs' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
+'Research2555.Reachability.carryNine_requireEntry_all4_firstPoint_41segs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

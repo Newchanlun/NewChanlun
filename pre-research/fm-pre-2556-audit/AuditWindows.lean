@@ -334,6 +334,24 @@ theorem entryRefChanges :
       !passesWith .sinceTrendStart 0 .strict single hEntryPre .up w) = true ∧
     (consolWindowPair ePreFrame ePrev.stop .up).2.any (passes .strict single hEntryPre .up) = false := by decide +kernel
 end P21
+namespace Poly
+def h : List ℚ := [0,10,8,25,18,22,18,19]
+def t0 : Seg ℚ := mkSeg2 .up 0 10 0 10 0 1 (by decide) (by decide) (by decide) (by decide)
+def t1 : Seg ℚ := mkSeg2 .down 8 10 10 8 1 2 (by decide) (by decide) (by decide) (by decide)
+def t2 : Seg ℚ := mkSeg2 .up 8 25 8 25 2 3 (by decide) (by decide) (by decide) (by decide)
+def t3 : Seg ℚ := mkSeg2 .down 18 25 25 18 3 4 (by decide) (by decide) (by decide) (by decide)
+def t4 : Seg ℚ := mkSeg2 .up 18 22 18 22 4 5 (by decide) (by decide) (by decide) (by decide)
+def t5 : Seg ℚ := mkSeg2 .down 18 22 22 18 5 6 (by decide) (by decide) (by decide) (by decide)
+def t6 : Seg ℚ := mkSeg2 .up 18 19 18 19 6 7 (by decide) (by decide) (by decide) (by decide)
+def steps := [t0,t1,t2,t3,t4,t5,t6]
+def z : Center ℚ := ⟨2,t2,t3,t4,[t5],by decide,by intro s hs; simp at hs; subst s; decide⟩
+def w : ForceWindow := ⟨⟨0,2,by decide⟩,t6.source,some (⟨2,6,by decide⟩,z.core),by decide⟩
+theorem alternatingJoined :
+    (steps.zip steps.tail).all (fun (a,b) => a.dir != b.dir && a.exit == b.entry && a.source.last == b.source.first) = true ∧
+    z.core = ⟨18,22,by decide⟩ ∧ progresses h w.earlier .up = true ∧ progresses h w.later .up = true ∧
+    MakesNewExtreme h .up w.earlier w.later = true ∧ windowExtremeExitsCore h z .up w.later = false := by decide +kernel
+#print axioms alternatingJoined
+end Poly
 #print axioms P25.realTrendSeparation
 #print axioms P25.multiConnection
 #print axioms P25.wholeEntryInternal

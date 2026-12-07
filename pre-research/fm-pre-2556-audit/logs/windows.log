@@ -1,3 +1,4 @@
+'Audit2556.Poly.alternatingJoined' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Audit2556.P25.realTrendSeparation' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Audit2556.P25.multiConnection' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Audit2556.P25.wholeEntryInternal' depends on axioms: [propext, Classical.choice, Quot.sound]
