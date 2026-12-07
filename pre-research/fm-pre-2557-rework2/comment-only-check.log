@@ -1,0 +1,35 @@
+Modified files vs c7260462d6 (3):
+  formal_math/Chan/Proofs/DivergenceCloseout.lean
+  formal_math/ChanTest/Closeout2322Regressions.lean
+  formal_math/ChanTest/Closeout2322Witnesses.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/Chan/Proofs/DivergenceCloseout.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/Chan/Proofs/PenSublist.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/Chan/Proofs/TowerCloseout.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanExplore/PenBudgetExhaustive.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Closeout2320Regressions.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Closeout2320Witnesses.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Closeout2321Regressions.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Closeout2322Regressions.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Closeout2322Witnesses.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Fm10dBaseRegressions.lean
+  [strip-eq-c7260462d6=True, strip-eq-299890b4ee=True] formal_math/ChanTest/Fm10dBaseRegressionsB.lean
+
+Qualified Chan* references in all 11 files (16 distinct):
+  Chan.Defs.Base.penPivots  (1x)
+  Chan.Defs.Base.scanLocalFractals  (1x)
+  Chan.Defs.Level.carryNineRule  (1x)
+  Chan.Defs.Signal.Decomposition.ofTowerStage?  (2x)
+  Chan.Proofs.DivergenceCloseout  (1x)
+  Chan.Proofs.RealEndpoints.bounds_eq_some_iff  (2x)
+  ChanDyn.AsyncAgentSystem  (2x)
+  ChanDyn.BoundedCrossingReturn  (2x)
+  ChanDyn.ReturnUnderBudgetStmt  (2x)
+  ChanDyn.ThrustModel  (5x)
+  ChanDyn.WellModel  (3x)
+  ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample  (2x)
+  ChanTest.Closeout2322Regressions.w15  (1x)
+  ChanTest.Closeout2322Witnesses.internal_reversal_reachable  (1x)
+  ChanTest.Fm10dBaseRegressions  (1x)
+  ChanTest.Fm10dBaseRegressionsB  (1x)
+
+ALL 11 FILES IDENTICAL AFTER STRIPPING COMMENTS/DOCSTRINGS.

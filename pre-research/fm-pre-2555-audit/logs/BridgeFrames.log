@@ -1,0 +1,6 @@
+'Audit2555.BridgeFrames.P33.history' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.BridgeFrames.P33.frame_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.BridgeFrames.P33.verified_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.BridgeFrames.P49.history' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.BridgeFrames.P49.frame_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.BridgeFrames.P49.verified_t' depends on axioms: [propext, Classical.choice, Quot.sound]

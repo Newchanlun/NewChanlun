@@ -1,0 +1,122 @@
+diff --git a/formal_math/Chan/Proofs/DivergenceCloseout.lean b/formal_math/Chan/Proofs/DivergenceCloseout.lean
+index 42da166d76..cb4a2adcbf 100644
+--- a/formal_math/Chan/Proofs/DivergenceCloseout.lean
++++ b/formal_math/Chan/Proofs/DivergenceCloseout.lean
+@@ -26,7 +26,7 @@ import Mathlib.Tactic.Ring
+    `third_leg_of_observed`）：前两条已推广至任意线性序类型 `{P : Type u} [LinearOrder P]`，
+    后一条使用 `Chan.Proofs.RealEndpoints.bounds_eq_some_iff` 故保留价格类型 `ℚ`。
+ 4. 末枢作用域单元素与内部反转支入枢窗为空（`last_scope_is_singleton`、`second_branch_entry_always_none`）：
+-   相关读法待 #2556 裁定，此处仅陈述现行定义下的性质。
++   #2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回；此处仅陈述现行定义下的性质。
+ -/
+ 
+ @[expose] public section
+@@ -239,7 +239,7 @@ private theorem center_start_lt_stop (z : Center ℚ) : z.start < z.stop := by
+ `DivGeometry.sameScope` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
+ 对任意合法分解 `d`、起始坐标 `s`、前缀长度 `n` 与中枢 `z`，若外层 `(sameScope d s n).getLast? = some z`，
+ 则以 `z.start` 重筛作用域必得单元素表 `sameScope d z.start n = [z]`。
+-此处陈述现行定义下的性质；内部反转支起点的读法待 #2556 裁定。 -/
++此处陈述现行定义下的性质；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。 -/
+ theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
+     (hz : (sameScope d s n).getLast? = some z) : sameScope d z.start n = [z] := by
+   unfold sameScope at hz ⊢
+@@ -289,7 +289,7 @@ theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center
+ 当 `sameScope f.stage z.start h.length = [z]`（结合 `last_scope_is_singleton` 可由外层末枢直接推出）时，
+ `consolWindowPair f z.start side` 的第一分量（入枢窗）恒为 `none`。
+ 本定理仅针对入枢窗，不排除第二分量（再离窗）触发 `internalReversal`（正例见
+-`ChanTest.Closeout2322Witnesses.internal_reversal_reachable`）；该处读法待 #2556 裁定。 -/
++`ChanTest.Closeout2322Witnesses.internal_reversal_reachable`）；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。 -/
+ theorem second_branch_entry_always_none
+     {rule : BlockRule.{0}} {depth : Nat} {h : List ℚ}
+     (f : DivFrame rule depth h) (side : Dir) (z : Center ℚ)
+diff --git a/formal_math/ChanTest/Closeout2322Regressions.lean b/formal_math/ChanTest/Closeout2322Regressions.lean
+index 51c03eaf40..145613bf46 100644
+--- a/formal_math/ChanTest/Closeout2322Regressions.lean
++++ b/formal_math/ChanTest/Closeout2322Regressions.lean
+@@ -1323,7 +1323,7 @@ def noTopDiv : DivAnalysis rule := fun k h =>
+   (atHistory strongFrame k h).orElse (fun _ => atHistory strongLowerFrame k h)
+ 
+ -- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
+-/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
++/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。关于区间套右端点，#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词（本条上下层跨度相同，验证下层可观察性及主链与严格链的差别）。 -/
+ theorem w17a_rejects_unobserved_lower_span :
+     DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
+     observedSpan absentLowerFrame topSpan = false ∧
+@@ -1349,7 +1349,7 @@ def bigTurnNoThird : DivAnalysis rule := fun k h =>
+ 
+ -- W18a：已确认小级别背驰，大级别原上涨及盘整后继均存在；
+ -- 最后次级中枢未出现反向三卖，因此不能判小转大。
+-/-- 来源票 #2322，历史见证 W18a（对撞盘点组，保留原名）。已确认小级别背驰且大级别原趋势存在，但最后次级中枢未出现反向三卖时，`SmallDivTriggersBigTurn` 返回 `false`。小转大接线问题另待 #2556 裁定。 -/
++/-- 来源票 #2322，历史见证 W18a（对撞盘点组，保留原名）。已确认小级别背驰且大级别原趋势存在，但最后次级中枢未出现反向三卖时，`SmallDivTriggersBigTurn` 返回 `false`。#2556 已裁定：小转大不接入 `firstPoint`，维持现行。 -/
+ theorem w18a_requires_sublevel_third_sell :
+     DivConfirmed rule bigTurnNoThird 2 0 crossingH [11] .up afterBridge .strict = true ∧
+     oldTrend? noThirdFrame.stage .up 9 = some ⟨0,9,by decide +kernel⟩ ∧
+@@ -1547,10 +1547,10 @@ theorem clock_read (k n : Nat) (x : InfPath ℚ) :
+   split <;> rename_i h
+   · simp [completeClock,w23Formed,w23Steps,w23Legs,h]
+   · simp [completeClock,w23Before,h]
+-/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。#2556 已裁定：统一界、按层界、指定层三种规格并列，现行定义不改；此处只陈述现行取值，不判对错。 -/
+ theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
+   refine ⟨n+(k+1),by omega,le_rfl,(clock_read ..).mpr (by omega)⟩
+-/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。#2556 已裁定：统一界、按层界、指定层三种规格并列，现行定义不改；此处只陈述现行取值，不判对错。 -/
+ theorem no_uniform (B : Nat) :
+     ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
+   intro H
+@@ -1844,7 +1844,7 @@ def preBFrame : DivFrame rule 1 preBH where
+     decide
+ 
+ def analyB : DivAnalysis rule := fun k h => (atHistory preBFrame k h).orElse (fun _ => (atHistory bigBFrame k h).orElse (fun _ => atHistory subBFrame k h))
+-/-- 来源票 #2322，历史见证 W18b（对撞盘点组，独审原名 `w18b`）。层 1/0 实造帧上大层无反向三卖、次级 `departureIndex? = some 8`，主干 `TurnWithoutSameLevelDiv` 为真。小转大接线问题待 #2556 裁定。 -/
++/-- 来源票 #2322，历史见证 W18b（对撞盘点组，独审原名 `w18b`）。层 1/0 实造帧上大层无反向三卖、次级 `departureIndex? = some 8`，主干 `TurnWithoutSameLevelDiv` 为真。#2556 已裁定：小转大不接入 `firstPoint`，维持现行。 -/
+ theorem w18b : let sp := {afterBridge with potential := ⟨fun _ _ => 0⟩}
+                oldTrend? bigBFrame.stage .up 9 = some ⟨0,9,by decide⟩ ∧
+                bigBZ1.departureIndex? .down bigBsteps = none ∧
+diff --git a/formal_math/ChanTest/Closeout2322Witnesses.lean b/formal_math/ChanTest/Closeout2322Witnesses.lean
+index 63c6de08cf..220b88e369 100644
+--- a/formal_math/ChanTest/Closeout2322Witnesses.lean
++++ b/formal_math/ChanTest/Closeout2322Witnesses.lean
+@@ -20,12 +20,12 @@ import Mathlib.Tactic.NormNum
+ 
+ 1. `internal_reversal_reachable`（L2，来自 `Internal.lean` 原名 `internal_reachable`）：
+    在末枢作用域为单元素 `[irZ]` 且入枢窗为 `none` 的前提下，经再离窗仍可触发
+-   `DivGeometry.confirmedCase? = some .internalReversal`。该处读法待 #2556 裁定。
++   `DivGeometry.confirmedCase? = some .internalReversal`。#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回。
+ 2. `wit_k3_reference_set_gap`（L1/K-3，来自 `CloseoutWitnesses.lean`）：
+-   同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。该处读法待 #2556 裁定。
++   同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。#2556 已裁定：四种参照集读法并列登记，主干保持现行。
+ 3. `wit_checkedChain_early_right_end`（L3，来自 `CloseoutWitnesses.lean`）：
+    在长度为 7 的历史 `hChain` 上，下层跨度右端点为 `5 < 6` 早于当下，主干 `NestedDivChain` 与
+-   `StrictNestedDivChain` 均取 `true`。该处读法待 #2556 裁定。
++   `StrictNestedDivChain` 均取 `true`。#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词。
+ 4. `wit_firstPoint_connector_dir_asymmetry`（L6，来自 `CloseoutWitnesses.lean`）：
+    手构深度 1 合法分解（非 `ofTowerStage?` 提取）中，仅改变连接段 3 的起笔方向 `Seg.dir`
+    而保持收笔、净价与力度判定不变时，`isFirstBuy` 由 `false` 变为 `true`。该处读法待 #2555 裁定。
+@@ -216,7 +216,7 @@ def irSpec : ForceSpec := stdSpec 6 7 8 9 (by decide) (by decide) (by decide)
+ /-- 来源票 #2322，L2（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
+ 在前缀 `irPH`（延拓 `[12]`）上，末枢作用域为单元素 `[irZ]`，入枢窗为 `none` 而再离窗为 `some`，
+ 完整 `DivGeometry.confirmedCase?` 返回 `some .internalReversal`。
+-说明入枢窗为空不排除再离窗触发内部反转；该处读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++说明入枢窗为空不排除再离窗触发内部反转；#2556 已裁定：内部反转支登记未决，保持现行，现行写法仅经再离窗返回；此处只陈述现行取值，不判对错。 -/
+ theorem internal_reversal_reachable :
+     DivGeometry.sameScope irPStage irZ.start irPH.length = [irZ] ∧
+     (DivGeometry.consolWindowPair irPFrame irZ.start .up).1 = none ∧
+@@ -237,7 +237,7 @@ def spanC_K3 : Span := ⟨4, 5, by decide⟩
+ /-- 来源票 #2322，L1/K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
+ 在同一 `MakesNewExtreme` 上，前窗取 `[0, 1]` 时后窗 `[4, 5]` 判为 `true`，
+ 前窗扩为 `[0, 4]`（含原始价格 25）时判为 `false`。
+-该处参照集读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++#2556 已裁定：四种参照集读法并列登记，主干保持现行；此处只陈述现行取值，不判对错。 -/
+ theorem wit_k3_reference_set_gap :
+     MakesNewExtreme hK3 .up spanB_K3 spanC_K3 = true ∧
+     MakesNewExtreme hK3 .up spanExt_K3 spanC_K3 = false := by
+@@ -361,7 +361,7 @@ def earlyEndChain : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨4,
+ /-- 来源票 #2322，L3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
+ 在长度 7 的历史 `hChain` 上，链 `[(1, [4, 6]), (0, [4, 5])]` 的下层右端点 5 严格早于当下 6，
+ 而主干 `NestedDivChain` 与 `StrictNestedDivChain` 均求值为 `true`。
+-该处区间套右端点读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
++#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词；此处只陈述现行取值，不判对错。 -/
+ theorem wit_checkedChain_early_right_end :
+     NestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧
+     StrictNestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧

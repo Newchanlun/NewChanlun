@@ -1,0 +1,2 @@
+'Audit2555.Domain.c9ImpliesC8' depends on axioms: [propext, Quot.sound]
+'Audit2555.Domain.c9EqC8' depends on axioms: [propext, Quot.sound]

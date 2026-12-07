@@ -2,25 +2,15 @@
 
 审阅人 gpt-6.2-astra。开工查询远端 main 为 c2b2586c5504c5f022fa0bc1ef8d35e4e87c0ca6。与作者 f6012b17cb9b1f208b95c1fd444daa80a5776e47 比较，formal_math/Chan/Defs 整个子树无 diff，含 Signal、Level、Dynamics。仅导出 formal_math、博文正本与引文规则。逐字节对照本机五份 Lean、报告及运行脚本与镜像 c69c700f105b4ad04398fdc94cb7c31ca4ee0484，均相同。
 
-## 2. 主干等价的范围
-C1 起笔，C2 收笔，C3 净价（平端无值），C4 起收一致，C5 起价一致，C6 收价一致，C7 三者一致。交集不满足时无值。C8 专属连接处，删除 connector.dir = closing，保留范围内有实段且同一 i 上 judge 为真、两枢严格分离、离开段方向和出界等门。五个等价定理分别对应一类点（收、起）、震荡点（起）、确认买与确认卖（触边起、后继起）、活性（起且保留路径严格不等）。逐项对读，参数取这些值时未改其余语义；活性的在列存在与 Fin 下标存在可互换。非主干组合不在五个等价定理结论内。
+**审阅意见：不支持按研究报告的淘汰清单改受锁声明。** 已证规范塔上读法会分离；未找到把这些真值定为对错的正文判例。离开保留既裁收笔，连接和触边保留并列。规范性、同源力度与原文标签是三种不同证据。
 
 ## 1. 字节、编译与公理
 七份源码 SHA-256 逐项与报告相符，见 logs/sha256.txt。Lean 4.36.0，依赖源码取自开工时 main，使用作者指定的两项严格编译参数。Defs、Cases、Structure、Reachability、Consistency 及两份 #2320 起点文件逐个退出 0。七份源码五种禁词均为零。Defs 无 set_option；Cases、Structure、两份起点只设 maxRecDepth 32768、maxHeartbeats 3000000；Reachability、Consistency 后者改为 4000000。对七文件直接声明的 66 个公开 theorem 重做 #print axioms，AllAxioms.lean 退出 0，每项的原始输出在 logs/AllAxioms.log。依赖限于 propext、Classical.choice、Quot.sound 的子集。报告 8.3 写 Audit2320.reachableFirstPoint，但起点文件中无这个名字；实际是 Audit2320Trend.flipReachable 与 canon，不能把不存在的名字报为通过。既有 86 段例用 seeded + requireEntry，不是默认参数。
 
-## 5. 同向与接缝
-任意线序 P、BlockRule、base : AltSeq P、t : LevelTower r .firstSegment base，成功用 cert 在 n+1 层提取 d。对有效 i，存在实际 cuts[n] 行，给出严格递增且有界的两端，起笔对应底层 row[i]，收笔对应 row[i+1] 减一，二者相等当且仅当两切点差为奇数。对 i+1 仍有效，前收等于后起的 flip。均不要求规范塔、共端、价格单调。交替来自 AltSeq.alternating 的相邻 IsChain，不是对上层段再假设交替。O1 是单个 CutRow 的上层起笔交替当且仅当非末块奇长；O2 是底层非空奇长切片首末同向的单向蕴含。新定理把底层两端绑定至塔和信号账本，补反向、末块以及跨块收起接缝；不是重复 O1。
+## 2. 主干等价的范围
+C1 起笔，C2 收笔，C3 净价（平端无值），C4 起收一致，C5 起价一致，C6 收价一致，C7 三者一致。交集不满足时无值。C8 专属连接处，删除 connector.dir = closing，保留范围内有实段且同一 i 上 judge 为真、两枢严格分离、离开段方向和出界等门。五个等价定理分别对应一类点（收、起）、震荡点（起）、确认买与确认卖（触边起、后继起）、活性（起且保留路径严格不等）。逐项对读，参数取这些值时未改其余语义；活性的在列存在与 Fin 下标存在可互换。非主干组合不在五个等价定理结论内。
 
-## 6. 奇数块
-主干 sameLevelRule 0 noCapRule，三段价格 10,20,5,10：上、上、无。默认 carryNine，20,25,10,14,11,18,16 的头五段：上、上、下。两个 ValidDecomp 和 IsCanonical 均真。起收相同不推出净价同向。
-
-## 8. 镜像
-IsDualDecomp 要求 depth、marks、origin 相同，steps 逐段 dual，centers 逐个 dual，completed 的首尾与各中心列表对偶匹配，closingDir? 逐下标翻转。不要求相同的整份规则或可任意挑一对分解。七个读取器对此等变；震荡另需触边 reader 等变，一类点需对应 reader 等变且 judge 在对偶中枢及相同 i、j 上同值，C8 无连接 reader 前提。平端落入 else 并固定取上，是两分支实现的自然反例，没有查到它是此前正式提案。被排除的是不随镜像翻转的平端固定偏置，不是 C1 至 C8，更不是一切会给平端定向的规则。
-
-## 10、13. 新的规范反例与整窗候选
-Seeded.lean 给出 37 段一般 AltSeq，深度 1 两个主干参数 seeded/afterNine/mayIncludeFirst/searchLead 真、假均 ValidDecomp、IsCanonical 为真，从 ofTowerStage? 取出。底层行 0,3,6,9,12,20,23,26,34,37，第二行 0,37。两例同一恒真 judge、买侧 cut=9：C1 真，C2 假，C3 至 C7 假，C8 真，C9 假。连接 3、4 的整窗入口 1276、出口 1300，净上与下跌趋势相反。两组此前未核实的规范塔可达性因而补齐。该例有退化与跳空，不把它当连续行情。
-
-C9 在保留 C8 其余条件下，额外比较 steps[prev.stop].entry 与 steps[z.start-1].exit，要求严格同 closing；平端拒绝。33 段的枢 [0,3)、[5,8)，实际有两个连接段 3、4，分别 448 至 320、320 至 200，不是一个。49 段的枢 [0,4)、[6,9)，连接 4、5 分别 440 至 441、441 至 210。Probe.twoWindows 内核核定 C1 到 C9：33 段 假真真假假真假真真；49 段 真假真假真假假真真。力度都是恒真，不是这两条价格路径的 divJudge 已经通过。窗口同向时 C8、C9 不因该门分歧；反向或平端且 C8 其余门通过时才分歧。K-4 固定力度窗，不固定方向门。#2556 独审关于整段与末段的分歧是同构的提问，不是本题额外正文证据。
+深度 0 由 closingAtBase 得 C1=C2=C4；另加 Seg.priceDir?=some Seg.dir 才是七者一致，非退化的 Segment.toSeg 有此性质。LivenessHyp 在同一历史绑定时，起笔同侧且原始路径严格不等等价于起价一致；不能把来源未绑定的帐本作该替换。#2493、#2500 固化段端价，使 C3 可直接计算；背驰几何 leaveAt、consolWindowPair 的方向门已读净价，这并不要求另一对象照搬。#2487 首核前导产生四段偶块，额外几何前提见第 9 项。
 
 ## 3. 正文核对
 在开工基线对序篇及第 1 至 108 课共 109 个文件扫描第一类买、第一类卖、次级别、离开、向上离开、向下离开、回抽、回试、中枢震荡、连接、a+A+b+B+c 和先涨后跌等变体。有 ↑正文 的用界前文本，无标记者的候选须另判身份。包括 014:26,30,36,44、017:60,70、018:52、020:60、029:40、032:28,30、033:24,26、037:16,18,20,22、054:20,22,24,52,54,56,58,68、057:42、061:26,28,38,44、070:46,48、078:60、080:42,46,58、099:20,22,26、101:20,42、108:20。没有在这些文字中找到同时指定同一高层连接或触边块、可分辨的起收净三量、同一分解上的作者买卖结论的材料。例：061 对 65 之后的子结构及 72 卖点交代得很细，但比较的是指定的两段力度；080 的 5333 至 5395 给出整段上移及类背驰，不给所需分块的起收反例。099 的 f 确实是反向回调，但作者重分了 d+e+f；不能把旧分组下的端点硬套进新分组。没把远程图像当作已逐笔重建，也没有以答疑补硬证据。
@@ -39,11 +29,33 @@ C9 在保留 C8 其余条件下，额外比较 steps[prev.stop].entry 与 steps[
 | 092:18、22 | 44 | 省略号连接两处原文，片段逐字、无注，中间还隔着 20。 |
 | 108:20 | 44 | 连续、无注，谈下探失败的操作。 |
 
+另核 017:60 的「买点的情况说了，卖点的情况反之亦然。」界 98 前、连续、无注，提供买卖反演的文字依据。053:28（界 36）与 101:20（界 68）给第一类点与背驰的关系，不给连接段或触边段的端点读法。
+
 ## 4. 数字化保真度
 054 深度 0 取 g0=185 可解释为 18.5 元按十分之一元计，保留 d1=g2，截到 g3，未覆盖另一个条件 d2=g4。所给其余精确价格是模型输入，采 32、34 的后一种分解成单点核。内核卖侧七真、买侧七假；原文说震荡，不等于在这个切点明说卖。054 深度 1 是合法规范的四组三段示意，不是 d7g7 的忠实数字化。原文在两套分解下分别给三卖与非三卖，d7 到 g7 向上；模型末粗段 165 至 148 向下，以 148 ≤ 150 触下沿买，分解、价格和侧别都不能回填原文。033 的 28 段、九个三段块、具体两枢两个连接、恒真力度和下跌买侧是研究者选的；原段以向上过程说明 b、c 并说明相反侧。其塔 ValidDecomp 真、IsCanonical 假，不能当规范塔。三个原定理均只把反侧前三读法写进陈述；Extra.negativeCases 已补反侧七、七、八个全假。三个算例可作回归，不能投票选读法。
 
+## 5. 同向与接缝
+任意线序 P、BlockRule、base : AltSeq P、t : LevelTower r .firstSegment base，成功用 cert 在 n+1 层提取 d。对有效 i，存在实际 cuts[n] 行，给出严格递增且有界的两端，起笔对应底层 row[i]，收笔对应 row[i+1] 减一，二者相等当且仅当两切点差为奇数。对 i+1 仍有效，前收等于后起的 flip。均不要求规范塔、共端、价格单调。交替来自 AltSeq.alternating 的相邻 IsChain，不是对上层段再假设交替。O1 是单个 CutRow 的上层起笔交替当且仅当非末块奇长；O2 是底层非空奇长切片首末同向的单向蕴含。新定理把底层两端绑定至塔和信号账本，补反向、末块以及跨块收起接缝；不是重复 O1。
+
+奇数底块且该粗段净价有值并等于起笔时，tower_all_seven_agree_on_odd_aligned 给出 C1 至 C7 的共同一致域。仅有奇数不足；偶数上 C1、C2 反向而 C4 无值，不是三个相反方向。独审 Agreement.exactRow 对起收均有值的有效位置给出六种精确向量：A 表起笔，B 表反向，∅ 表无值。以下列次序为 C1 至 C7，同一行两格相同即两读法在该域相等。
+
+| 收笔 | 净价 | C1 至 C7 |
+|:--|:--|:--|
+| A | A | A A A A A A A |
+| A | B | A A B A ∅ ∅ ∅ |
+| A | ∅ | A A ∅ A ∅ ∅ ∅ |
+| B | A | A B A ∅ A ∅ ∅ |
+| B | B | A B B ∅ ∅ B ∅ |
+| B | ∅ | A B ∅ ∅ ∅ ∅ ∅ |
+
+## 6. 奇数块
+主干 sameLevelRule 0 noCapRule，三段价格 10,20,5,10：上、上、无。默认 carryNine，20,25,10,14,11,18,16 的头五段：上、上、下。两个 ValidDecomp 和 IsCanonical 均真。起收相同不推出净价同向。
+
 ## 7. 下界与量词
 原表是六行而非四行。原件两个下界分别为深度 1、有效 i、起收不同推出底层至少 4 段；及 3 ≤ cut ≤ 步数、cut-1 的起收不同推出至少 10 段。共同前提是成功提取，实际首行每对切点间距至少 3，不是只要有一个名为 MinThree 的类型参数；主干 MinThree 约束被 rank 接受的块，所以从规则推出行条件还要块合法性。4 同时覆盖起收异、三者两两异、起价同而收异三行。3 和 9 在原件中是构造加算术说明，没有对应下界 theorem。独审 Bounds.three 从有效段证 ≥3，oscBounds 从震荡为真推出 3 ≤ cut ≤ 步数，nine 由首三块间距证 ≥9。与 3、4、9、10 段规范见证配对后可称上述深度和行约束下的精确下界，不含更深塔及单条规则各自的最优长度。
+
+## 8. 镜像
+IsDualDecomp 要求 depth、marks、origin 相同，steps 逐段 dual，centers 逐个 dual，completed 的首尾与各中心列表对偶匹配，closingDir? 逐下标翻转。不要求相同的整份规则或可任意挑一对分解。七个读取器对此等变；震荡另需触边 reader 等变，一类点需对应 reader 等变且 judge 在对偶中枢及相同 i、j 上同值，C8 无连接 reader 前提。平端落入 else 并固定取上，是两分支实现的自然反例，没有查到它是此前正式提案。被排除的是不随镜像翻转的平端固定偏置，不是 C1 至 C8，更不是一切会给平端定向的规则。 作者的 readPriceBiasUp_not_mirror 实际是在 flatSeg 和 dualSeg 上展开比较式。More.biasNotMirror 补齐成对合法分解与 ReaderMirrorEquiv 的否定。
 
 ## 9. 可达性的判读
 sameLevel0_firstPoint_false 与 sameLevelSearchLead0_firstPoint_false 量化任意 Type u 的线序价格、任意 sub、读离开及连接的函数、judge、side、cut 与持证 Decomposition，只加 rule 等式和 depth=1。该层 rank 恒空，合法账本无完成块。sameLevelSearchLead1_firstPoint_false 同样在深度 1；目标层先找最早成核处 s，块尾 s+3，容不下时间不重叠的两枢。noCap_firstPoint_false 量化 P : Type（宇宙 0）、任意深度的该规则账本、两读取器、judge、side、cut，不限规范塔。完成块尾不越最早种子核的连续延伸；首账内枢的首段包含种子核，第二账内枢的首段与该核相交，二者各自首段均在自己的 zZone.hull 内。第一对外缘就不严格分离，不能被 classifyTrend 判为趋势。证明未陈述任意两个非首枢的外缘都相交。上述四项是 firstPointWith 的全称假，代入现行组合即主干 firstPoint 假，不是观察不到翻转，也不是对任意自造信号的定理。
@@ -56,10 +68,15 @@ sameLevel0_firstPoint_false 与 sameLevelSearchLead0_firstPoint_false 量化任�
 | noCap | 13 段买侧假真真 | 上述全深度恒假 |
 | cleanSplit，或 carryNine 第 1、2 组 | 11 段买侧假真真 | 33 段买侧假真真 |
 | carryNine 第 3 至 6 组 | 13 段买侧假真真 | 41 段买侧假真真 |
-| carryNine 第 7 组 | 10 段买侧假真真 | 独审 37 段买侧真假假 |
-| carryNine 第 8 组 | 14 段卖侧真假真 | 独审 37 段买侧真假假 |
+| carryNine 第 7 组 | 10 段买侧假真真 | 37 段买侧真假假；79 段同源力度真假真 |
+| carryNine 第 8 组 | 14 段卖侧真假真 | 37 段买侧真假假；79 段同源力度真假真 |
 
 三位均按起、收、净排序；趋势列固定离开读收。组 1/2 是 coreBroken、mayIncludeFirst；3/4 是 coreBroken、requireEntry；5/6 是 seeded、requireEntry；7/8 是 seeded、mayIncludeFirst；组内 searchLead 依次真、假，restart 都为 afterNine。上表的正例均核过 ValidDecomp、IsCanonical 及实际 ofTowerStage? 提取。表中存在一个 sub 不是每个能出偶块的 sub 均有信号；原表没有穷尽任意 atDepth 与任意子规则的组合。4 段前导定理还要求真实端点等于 zigStart/zigEnd，底层段严格非退化且前三段不能成核；不可只写 Zigzag。
+
+## 10. 第 7 与第 8 组的一类点翻转可达
+Seeded.lean 给出 37 段一般 AltSeq，深度 1 两个主干参数 seeded/afterNine/mayIncludeFirst/searchLead 真、假均 ValidDecomp、IsCanonical 为真，从 ofTowerStage? 取出。底层行 0,3,6,9,12,20,23,26,34,37，第二行 0,37。两例同一恒真 judge、买侧 cut=9：C1 真，C2 假，C3 至 C7 假，C8 真，C9 假。连接 3、4 的整窗入口 1276、出口 1300，净上与下跌趋势相反。两组此前未核实的规范塔可达性因而补齐。该例有退化与跳空，不把它当连续行情。
+
+更强的 79 段见证使用非退化共端折线，两个规则共用底层行 0,9,18,27,36,44,53,62,70,79 与第二行 0,79。Joined.history 验证真实端价与方向端点相等、相邻段共享价与来源索引；Joined.witness_t/f 验证两塔合法且规范。JoinedFrame 将同一路径放到有理价，以每底段 [i,i+1] 绑定历史并用 ofTowerStage? 提取同一账本；frame_t/f 构造可查每段极值与端价的 DivFrame，verified_t/f 用主干 divJudge、价格势、严格端点差比较，在买侧 cut=9 下得 C1 真、C2 假、C3 真、C8 真、C9 真。不是只把恒真力度当作主干力度，也未将这个见证称为该规则的最短。
 
 ## 11. 发现 A 是固定确认条件的后果
 在第 5 项的任意提取塔上，0 < cut < d.steps.length，本块起收不同，在线用起笔为真，则 readOpen(cut-1)=some side.flip。偶块收与起相反，前收与后起相反，故后起等于本起，主干后继门为假。定理直接给后继方向检验为假，由确认定义的合取才推出确认假。不是命题自身矛盾，也没证明重划分或改读后继后的结果。#2320 对撞 U-4（COLLISION-REPORT:480）分出触边末在线与延迟一段确认，不要求两端价相等；RULINGS:50,86 明定起笔字段含义及起点角色（反弹、回试）读起。没有找到正文或该裁定按名指定高层触边必须读起，F7 还登记为未决。后继读起有反弹角色的一般裁定支持；该字段在确认函数的具体实现可查 Points:213 至 218，也不是 101:42 对粗块端点的逐字要求。
@@ -76,11 +93,19 @@ sameLevel0_firstPoint_false 与 sameLevelSearchLead0_firstPoint_false 量化任�
 
 Probe.grids 同时覆盖起、收、净的 3×3 配置。18 甲的后继起、收、净均下，18 乙均上。故改后继读法可以解除原普遍推导的某个前提，并不保证修复具体见证；两处同读净同样可能在线真、确认假。收 / 起在有后继且收笔在线真时由接缝自动通过，代价是确认不再提供独立的方向筛选；18 甲的原在线信号是被取消，而非变成获确认。
 
+独审 Next.restore 另给 23 段共端折线规范塔，切点行 0,3,6,14,22，cut=3。触边起下、收上、净下；后继起下、收上、净上。保持同一在线起笔信号不动，确认读后继起为假，改后继收或净均为真；净/净也为真。这是「可以改矛盾另一方」的实证，而非对后继读法的一般保证。
+
 ## 12. 发现 B 的有效边界
-firstPoint_leave_open_blocks_rebound_on_even 与 firstPoint_leave_close_guarantees_rebound 在上述提取、正切点与确有后继条件下，分别使后继起笔等于 side 的门失败、通过。前者另需本块起收不同，二者均以对应一类信号为真为前提；后者不保证整套 secondStrength? 成立。#2320 RULINGS:86,328 把离开角色定在收笔，#2322 K-6 用该方向选极值极性。56 段有理价规范塔，cut=10，离开起下收上，在独立传入的 hPol 上真 divJudge 判顶侧，通过启用起笔的一买，现行读收的一买为假。Extra.independentHistory 核到 hPol 第 0 项 100、同源下标的粗段入口 500；b 窗 [14,30] 与 c 窗 [51,54] 在该价表上创新高而不创新低。不能称为同一历史绑定的 DivFrame 行情反例。改变后继门或 divJudge 的极性可以分别改变这些表现，但要重开既裁契约；此次没有这种必要。
+firstPoint_leave_open_blocks_rebound_on_even 与 firstPoint_leave_close_guarantees_rebound 在上述提取、正切点与确有后继条件下，分别使后继起笔等于 side 的门失败、通过。前者另需本块起收不同，二者均以对应一类信号为真为前提；后者不保证整套 secondStrength? 成立。#2320 RULINGS:86,328 把离开角色定在收笔，#2322 K-6 规定从离开段取极性，落地评论及实现确定从收笔读取。56 段有理价规范塔，cut=10，离开起下收上，在独立传入的 hPol 上真 divJudge 判顶侧，通过启用起笔的一买，现行读收的一买为假。Extra.independentHistory 核到 hPol 第 0 项 100、同源下标的粗段入口 500；b 窗 [14,30] 与 c 窗 [51,54] 在该价表上创新高而不创新低。不能称为同一历史绑定的 DivFrame 行情反例。改变后继门或 divJudge 的极性可以分别改变这些表现，但要重开既裁契约；此次没有这种必要。
 
 ## 13. 两个门的各自依据
-Points:68 至 75 取完成块末两枢，List.range 后 any 遍历 [prev.stop,z.start)，不指定紧邻末枢，judge 与方向在同一 i 上过门。Divergence:111 至 118 的趋势前窗用 steps[prev.stop].source.first 至 steps[z.start-1].source.last；divJudge:213 至 224 取全账本中末枢前一枢，不用来参 i。#2320 RULINGS:330,332 的 S4 要求 b 与 c 同向、S6 传 b 的下标；#2322 K-4 明知两层一处逐段一处合窗。保留二门、给整窗设方向门、去方向门、或把力度改回逐段各自是不同契约。C8 会拿掉 S4 的同向筛选；C9 保留同向但改变对象；改力度窗则要重开 K-4。033:26 的力度比较与 018:52 的连接类型均不足以在这些做法中定锚。#2556 的 6 对 17 力度窗复核记录也是同类问题，并非 #2555 的判例。More.netMirror 已证 C9 新增的净向量在 IsDualDecomp 下取 flip。
+Points:68 至 75 取完成块末两枢，List.range 后 any 遍历 [prev.stop,z.start)，不指定紧邻末枢，judge 与方向在同一 i 上过门。Divergence:111 至 118 的趋势前窗用 steps[prev.stop].source.first 至 steps[z.start-1].source.last；divJudge:213 至 224 取全账本中末枢前一枢，不用来参 i。#2320 RULINGS:330,332 的 S4 要求 b 与 c 同向、S6 传 b 的下标；#2322 K-4（裁定原件 417 行）明知两层一处逐段一处合窗。保留二门、给整窗设方向门、去方向门、或把力度改回逐段各自是不同契约。C8 会拿掉 S4 的同向筛选；C9 保留同向但改变对象；改力度窗则要重开 K-4。033:26 的力度比较与 018:52 的连接类型均不足以在这些做法中定锚。#2556 的 6 对 17 力度窗复核记录也是同类问题，并非 #2555 的判例。More.netMirror 证明新增净向量在 IsDualDecomp 下翻转；Mirror9.c9Mirror 已将其提升为整个 C9 信号在镜像分解与镜像力度下的等变定理。
+
+C9 在保留 C8 其余条件下，额外比较 steps[prev.stop].entry 与 steps[z.start-1].exit，要求严格同 closing；平端拒绝。33 段的枢 [0,3)、[5,8)，实际有两个连接段 3、4，分别 448 至 320、320 至 200，不是一个。49 段的枢 [0,4)、[6,9)，连接 4、5 分别 440 至 441、441 至 210。Probe.twoWindows 内核核定 C1 到 C9：33 段 假真真假假真假真真；49 段 真假真假真假假真真。这些原件用恒真力度，没有检验两条价格路径的 divJudge。窗口同向时 C8、C9 不因该门分歧；反向或平端且 C8 其余门通过时才分歧。K-4 固定力度窗，不固定方向门。#2556 独审关于整段与末段的分歧是同构的提问，不是本题额外正文证据。
+
+独审 BridgeFrames.P33/P49 把原两条价路原样提升至有理数，底段来源由原件的 [i,i] 改为 [i,i+1]，切点、规则、分块、两枢和比较切点不变。两座新塔从 ofTowerStage? 取出规范合法账本，同一账本构成 DivFrame；逐段极值与端价均核回该路径。在价格势、端点差、严格比较、interiorOnly 的真实 divJudge 下，C1/C2/C3/C8/C9 在 33 段为 0/1/1/1/1，在 49 段为 1/0/1/1/1。33 段 b 的净跌幅 248、c 为 48；49 段分别为 230、96。b/c 两窗低点 200/80、180/80。由此可反驳 K-4 文字「这样 M15 的存在量词成为冗余」被理解为可删除整个逐段方向存在门；忽略 i 只使同一个 judge 的数值与 i 无关。仍不能反推「方向门假即误判」；33、49 不是原文行情。
+
+Domain.c9ImpliesC8 对 P : Type 带线序，证任意合法分解及 judge 上 C9 真蕴含 C8 真；Domain.c9EqC8 证充分一致域：对当前已完成块中存在末双枢和离开方向的各项，整窗净向等于收笔时，C8 与 C9 相等。37 段证明逆蕴含在一般规范塔上失败；未证同一反例也可在共端历史绑定范畴出现。
 
 ## 14. 组合表
 Extra.table 按原报告 §5.3 六行顺序，固定后继起笔、离开收笔。列为 33 一买、49 一买、18 甲在线/确认、18 乙在线/确认、9 段平端在线买/卖，真假以 1/0 记：
@@ -104,3 +129,77 @@ RealEndpoints.frame_iff:467 对任意 d 证明指定段表可绑定到历史上�
 DynamicsCrossingWitnesses.plainDecomp:88 任意 k；stageC:137、stageT:501 明写 depth:=0。readerC/T 另有任意 k 的 fallback。四条公开见证 wit_consol_refutes_divReturnsToCenterHyp、wit_active_agreement、wit_crossed_without_budget、wit_trend_refutes_divReturnsToCenterHyp 在各自给定的深度 0 市场输入上断言背驰、动力学或其反例，不是高层收笔结论。Fm10bChoiceCases.stage:73、one:93 接任意 depth；missingStart、missingSeam、missingRecent、missingEvent、seam_not_necessary、gapExemption、S4_actual_A1_F1_counter 的具体分解是深度 1，missingDepth 的是 0。检验第三类门、价接缝、最近枢、层深等，不读收笔定一类点。正深度直接填起不是对每一座塔都错，奇块可相符；缺的是塔来源或相应不变量。
 
 F2-A 可存塔或足够的原始切点证书，影响结构、构造器和相依证明；并不能由 31 个前缀键推出 31 个签名都必须改，更不用断言 StageReader 类型别名或每处调用一定要改。F2-B 若把字段移到 Seg，coarsen 要传末子段的 closingDir，不是 lastSeg.dir；需约束基底并更新段构造、映射、对偶、粗化、与原塔收笔一致的证明及相应锁。Extra.f2Deep 在规范塔第二层给出底层真收下、末子段起上，把后者填进去确实算错。仅新增可任填字段只是转移自由度。F2-C 最可取：关于塔方向的新命题用实际提取等式，或使用恰足的接缝前提，不改既有存在性定理。接缝谓词本身不约束没有后继的末段，也非 FromTower 的等价替身。若改变实际声明或锁，须由落地票处理。
+
+## 给主控的三个读点判断
+
+| 对象 | 正文判例与结构淘汰 | 与现行声明的关系 | 建议 |
+|:--|:--|:--|:--|
+| 离开段 | 未检出区分 C1 至 C7 的正文明示标签。平端固定偏多不满足买卖镜像。 | S2 已定收笔，主干 firstPoint、divJudge 同读。换成 C1 而不改反弹或力度，会出现第 12 项的拒绝与极性错配。C4、C6、C7 即使返回收笔方向，也另加拒绝条件。 | 保留 C2，不重开 #2320 或 #2322。这里是尊重既有契约，不是从本票正文新淘汰六个读法。 |
+| 连接段 | C1 至 C7 的逐段读法，以及 C8、C9 两种整策，均未因本文核到的正文或镜像要求被淘汰。 | S4 要同向，S6 传 i；K-4 固定整窗力度，不固定方向门。C8 拿掉 S4 的筛选，C9 把筛选单位改为整窗。原有两个门可同时运作，33 段的拒绝也可在真实力度下发生。 | 留 F3，明列「比较哪个对象」和「怎样取方向」。实现暂留 C1，不把暂留写成教义。若重新裁 S4，再决定是否动 firstPoint；不以改 divJudge 绕开 S4。 |
+| 触边段 | C1 至 C7 均未因正文或镜像要求被淘汰。C4、C7 在偶块拒绝，C5 不一定。 | C1 与「偶块在线真也须能被按起笔读取的直接后继确认」不能并存，但未发现原文要求该性质。C2 与后继起笔使确认方向门自动为真；C3 可接受也可拒绝。23 段例证实改后继确实能改变结论。 | 留 F7，把在线触边方向、确认后继方向与应否允许在线不确认分别登记。保留现行起/起作对照，不改 oscillationPoint 及 isConfirmedOscillationBuy/Sell。 |
+
+F2 另列为证书适用范围，不借 F3/F7 解锁 Decomposition 或 Seg。受锁定义本次建议改动数为零。均不涉及生产选型。起、收、净相容时可用第 5 项共同域；C8 与 C9 的充分一致域与单向蕴含见第 13 项。四条一类点恒假结果与方向裁决分开登记，按第 9 项的规则和深度使用。
+
+## 原报告应改之处
+
+下表左栏摘原句的相关文字，完整段落在 inventory/REPORT.md；右栏为能由当前证据支持的写法。
+
+| 原文 | 应改为 |
+|:--|:--|
+| 「全部参数化候选定义与主干逐点等价」 | 五条定理仅在给定的主干组合上得到等式或等价式。 |
+| 「不存在任何能区分……的具体走势判例」 | 在列明的 109 份正本文字检索及复读范围内未检出，不能把未检出归因为底层单段严格单调或每块均有三段。 |
+| 「与原文深度 1 震荡一致」 | 054 原文的 d7g7 向上，三卖结论随分解改变；模型用下沿震荡买，只是示意。 |
+| 「与原文下跌趋势一买一致」 | 033 给力度比较框架。算例取下跌侧、恒真力度、合法非规范塔，原文未对这个切点投票。 |
+| 「080:42（界 :70）」 | 界为 98。054:32 为等式，单价解释确在 34；指定版本这两引不是误引。 |
+| 「C1、C2、C4……在偶数底层块上必然相反」 | 偶块 C1 与 C2 相反，C4 返回 none。 |
+| 「由精确算术下界定理与构造见证配对确立」 | 原件形式下界为 4、10，3、9 当时只有算术理由与构造；独审已在真实首行间距 ≥3 的范围补证。 |
+| 「全塔恒等」「取可出偶块的 sub 即达」 | 第一项指 sameLevel 0 有效合法塔深度 1 的起收相同；第二项有一个具体 sub 可达，不是任意出偶块的 sub 都足够。 |
+| 「任意价格载体」 | noCap 已证 P : Type 带线序、任意深度；证明推翻趋势的是首对账内枢外缘不分离，不据此宣称每对任意两枢相交。 |
+| 「在 carryNineRule.default 上给出 86 段折线见证」「Audit2320.reachableFirstPoint」 | 86 段在 seeded/requireEntry/searchLead=true 上，入口是 Audit2320Trend.flipReachable 与 canon。33 段是另一条默认规则见证。 |
+| 「结构性永假，无法被任何后续走势确认」 | 固定该塔、切点和即时后继起笔门，在线真推出这一次确认假。不是在线与确认两个谓词逻辑矛盾，也不是延拓稳定性定理。 |
+| 「除非确认版自身也改读 readPrice」 | 23 段只改后继读收也能确认；18 甲两处都读净仍不确认。 |
+| 「C4 / C5 / C7……在……一般偶数块上恒返回 none」 | C4、C7 在塔的偶块无值；18 甲触边的 C5 有值向下。searchLead 四段特例须带定理原有几何前提。 |
+| 「主干连接段读 readOpen 导致一买被误拒」 | 33 段读起假，收、净、C8、C9 真。差异在同源真实力度下可达；哪一档误判未有原文标签。 |
+| 「是唯一与 K-4 全跨度 b 语义零冲突的连接段方案」 | C9 也以整窗为判定对象，K-4 约束力度窗。K-4 的 i 无关不等于整个有向存在门冗余；33 段反证后者。 |
+| 「只会引入与 K-4 脱节的假阴性」 | C8 的通过集包含 C9 的通过集；加入方向门会少通过，除非另给真值标签，不能称假阴性。 |
+| 「在共端折线下跌趋势中两枢间整体必有净下跌连接段」 | 两个原规范例有净跌段。整窗严格净跌且各段共端时，至少一段净跌；不能省掉整窗净跌前提而引用现有定理。 |
+| 「正确拒止」及「否则同时破坏 secondStrength? 与 divJudge 极性」 | 离开改起在偶块会卡反弹的方向条件，并有独立价格表上的异侧力度放行例；不等价于已证同源帧错误交易，更不等价于整个二类点恒假。 |
+| 「刷新全部 31 条 Decomposition.* 锁项」 | 31 是字段前缀清点，不是已做变更演练的锁差异数。 |
+| 「BlockRule.coarsen 填入块末段 lastSeg.dir」 | 要递归传末子段的收笔，基底约束为起笔。第二层已有二者不同的规范塔反例。 |
+| 「25 条结构定理」「第 7、8 组……规范塔未核实」 | 文件直接声明的公开 theorem 为 28 个，含辅助定理。作者原件未给两组一类点规范例，独审已有 37 段、79 段证书。 |
+
+## 证据入口与未核实范围
+
+原件：作者镜像 c69c700f105b4ad04398fdc94cb7c31ca4ee0484；两份 #2320 起点镜像 5884d56ca20b911b724ae43faac7fbcdc3a7b903。既裁依据：#2320 RULINGS 提交 a7d769b328f57665d87c38ca66f4930b87511f2a（50、86、328、330、332 行），对撞报告 8f07a67b93956cabd65c33ac93e131e8555bf985（480 行）；#2322 RULINGS 2f8a1ea197ff2678f8189acb8529e572ebd4a77c（417、421 行），以及 #2322 的落地评论 7241300384 明定用收笔。组 7/8 两行有理价历史和两证书可直接复编。源文件 SHA 与退出码见下表及 logs；每条公理打印保留在相应日志。
+
+未核实：没有将外链图片复盘为逐笔历史，故正文结论限于搜索到的文字；没有穷举更高深度与各规则各自的最短长度；37 段 C8/C9 分离见证不是同源共端 DivFrame，未证这种分离在该更严范围可达或不可达；56 段见证未得同源帧；未做生产 rust 的逐行比较、锁重构或性能与交易结果评估。没有额外正文真值可用来填这几项。
+
+## 内核复验与文件指纹
+
+每行最后一列为严格编译退出码。公理输出在 logs 下同名日志；原件中的五种禁词也对补件逐字扫描为零。补件中设置资源限制的文件为 Probe、Extra、More、Delegate、Seeded、Joined、JoinedFrame、BridgeFrames、Next，均为 maxRecDepth 32768 与 maxHeartbeats 4000000；其余补件未设选项。
+
+| 文件 | SHA-256 | 内容 | 退出码 |
+|:--|:--|:--|:--|
+| inventory/Research2555/Cases.lean | 44bd07b1c9a298c767ac919df3448753454072df73a0d66694856b54fc0bf83b | 原研究或已绑定的起点 | 0 |
+| inventory/Research2555/Consistency.lean | d801ba8883b657077abe77332364102c162f360139e283518c1432a15f892e9f | 原研究或已绑定的起点 | 0 |
+| inventory/Research2555/Defs.lean | 7055f0158346aa72b3a33e324038d79a03a22caff590666924993c7862d8273b | 原研究或已绑定的起点 | 0 |
+| inventory/Research2555/Reachability.lean | 69e9d89a26481816c279d8ade07df98381fead63d80a7fddb5dbf8137fe13dd0 | 原研究或已绑定的起点 | 0 |
+| inventory/Research2555/Structure.lean | 4ef5a133af41b9e5aeaad62a7239bf7ce4ff9a99cc519fe4f201c71f23971a05 | 原研究或已绑定的起点 | 0 |
+| inventory/baseline/BaselineReachability.lean | ed2f594c2877523e5efe84f1d5d67bd568627e9e1358928b623a2cf9856088c0 | 原研究或已绑定的起点 | 0 |
+| inventory/baseline/BaselineReachableTrend.lean | fa6bbd1da30318ce95a234ddb38184cfb154ee02ba599dbd9cb88cd0aec64ad2 | 原研究或已绑定的起点 | 0 |
+| AllAxioms.lean | dcca45ef0f95be5b32101c4b262c794b0befec58fb52cd4afb86e8765e4a7ff1 | 七件 66 个公开定理的公理展开 | 0 |
+| Bounds.lean | d77ef542c9aa33c75bf86dc67c7c8c510ac950abebaa315c43e2711911b1319a | three、oscBounds、nine 补 3 段和 9 段下界 | 0 |
+| BridgeFrames.lean | ecfee0e1a6b212bb298424e6355eeca6c30d40d006e83cbd14ef269dc08c12e4 | 33、49 两条原路径同源 DivFrame 与主干 divJudge | 0 |
+| Delegate.lean | a4d05adce139096866e226cbb36c3be96f1eaebd56feba6f7411d3fa353124d1 | searchLead 1 具体子规则规范震荡 | 0 |
+| Domain.lean | 141611693e18e1af9d4f376fd09b24738b33963196a591892226e1d912fb1203 | C9 蕴含 C8、同向充分一致域 | 0 |
+| Extra.lean | 4af24d6f11b510c6858aab76da2e1c48713ff845d9cc88abc3d5283a3fd7f299 | 算例反侧、六组合、后继有无、F2 二层反例、56 段历史 | 0 |
+| Joined.lean | 3aad0ecb5ee0be32490aaa7a5c89a7cb2e4a5f88b7f2fd502b99a056f58bd7fe | 79 段共端和真规范，组 7/8 翻转 | 0 |
+| JoinedFrame.lean | 6087a0521df5fb6efdf936d896f583e03356ad7e63f135ff03f62f7a7b3a80f1 | 组 7/8 同历史 DivFrame 与主干 divJudge 翻转 | 0 |
+| Mirror9.lean | c1a6eba68d770547356f1f7046b8b43c488d2ab1a6b7f5bca70a6185524dd90a | C9 整个信号镜像等变 | 0 |
+| More.lean | babce4b82245d9dbf9dc453dbc9cd3b9e7ee99c1fecb4ae6c7cfc6d1b6358060 | 固定偏多不等变、整窗净向量镜像 | 0 |
+| Next.lean | 1c7860692fc04cec06f9b654565974b8d81414a11930f6af04912da0db1be64b | 23 段规范反例，改后继收或净即确认 | 0 |
+| Probe.lean | 249e5f2c7acc2a577fdbe242f0a405e7f235044bc2ab10010197dd1f634732ff | C9 定义、两连接矩阵、3×3 确认矩阵 | 0 |
+| Seeded.lean | 339acf86bfe790fdb7b792a67d4e9fc22a277cb0050de166dbf11b2102e666c7 | 37 段两规则，C8 与 C9 分离 | 0 |
+| Agreement.lean | 1d869197c61c0787bfcbf0d3715eaafb3325e930fb06e680e0b0165ff471fe9a | 六类精确一致域 | 0 |
+
+在本机执行 sh replay.sh 可从干净私有目录按依赖复编；读已安装的只读 Mathlib 包，运行结束清理产物。

@@ -1,0 +1,43 @@
+import Chan.Proofs.TowerCloseout
+import Chan.Proofs.PenSublist
+import Chan.Proofs.DivergenceCloseout
+import ChanExplore.PenBudgetExhaustive
+import ChanTest.Closeout2320Regressions
+import ChanTest.Closeout2320Witnesses
+import ChanTest.Closeout2321Regressions
+import ChanTest.Closeout2322Regressions
+import ChanTest.Closeout2322Witnesses
+import ChanTest.Fm10dBaseRegressions
+import ChanTest.Fm10dBaseRegressionsB
+
+-- 全部 11 个新增文件文档串中反引号引用的全限定声明名与带点声明名核查
+#check @Chan.Defs.Base.penPivots
+#check @Chan.Defs.Base.scanLocalFractals
+#check @Chan.Defs.Level.carryNineRule
+#check @Chan.Defs.Signal.Decomposition.ofTowerStage?
+#check @Chan.Defs.Signal.firstPoint
+#check @Chan.Proofs.RealEndpoints.bounds_eq_some_iff
+#check @ChanDyn.AsyncAgentSystem
+#check @ChanDyn.BoundedCrossingReturn
+#check @ChanDyn.ReturnUnderBudgetStmt
+#check @ChanDyn.ThrustModel
+#check @ChanDyn.WellModel
+#check @ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample
+#check @ChanTest.Closeout2322Regressions.w15
+#check @ChanTest.Closeout2322Witnesses.internal_reversal_reachable
+
+-- 其余带点声明名
+#check @Chan.Defs.Level.BlockRule.coarsen
+#check @Chan.Defs.Level.CarryNineParams.default
+#check @Chan.Defs.Level.LevelTower.closingDir?
+#check @Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+#check @Chan.Defs.Dynamics.DivGeometry.sameScope
+#check @Chan.Defs.Path.RevisionCount.measure
+#check @Chan.Defs.Path.SmallModel.compress
+#check @Chan.Defs.Alt.Seg.dir
+#check @Chan.Defs.Alt.Zigzag.toAltSeq_injective
+#check @List.Sublist
+#check @ChanTest.Closeout2322Regressions.Ties.r
+#check @ChanTest.Closeout2322Regressions.Ties.laws
+#check @ChanTest.Closeout2322Regressions.Ties.w20
+#check @ChanTest.Closeout2322Regressions.Ties.w21

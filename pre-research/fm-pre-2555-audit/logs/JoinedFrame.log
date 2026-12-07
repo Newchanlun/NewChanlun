@@ -1,0 +1,5 @@
+'Audit2555.JoinedFrame.history' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.JoinedFrame.frame_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.JoinedFrame.verified_t' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.JoinedFrame.frame_f' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2555.JoinedFrame.verified_f' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,114 @@
+name = "Formal"
+defaultTargets = ["Formal", "Phase2Claims", "Tlayers", "Strict", "Foundation", "Origin", "OriginAdapters"]
+
+# 真完全分类形式化（task #27, 603 范式）
+# 不依赖 Mathlib：构造子穷尽证明是纯归纳 cases/decide，不需要外部库。
+# 这保证 lake build 自包含、快速、可复现（认识论 L0：定义内蕴）。
+
+# Phase 1 脊柱 + solo Phase 2（Formal/ 目录）：codex 多轮 PASS 的权威源。
+[[lean_lib]]
+name = "Formal"
+globs = ["Formal", "Formal.+"]
+
+# teammate Phase 2 独立形式化（Phase2/ 目录）= Option A 交叉验证源。
+# 包含 claim5(元素阶梯自包含)/claim6(动作类型层π_op)/claim9(中枢位置三态)/claim10(线段v1)。
+# ★不包含 Claim7（与 solo Formal/DivergenceNesting 字节相同、同命名空间 Formal.DivergenceNesting，
+#   双份会命名空间碰撞——claim7 单一权威=solo Formal/，避免双份漂移，编排者"统一单一权威源"裁定）。
+[[lean_lib]]
+name = "Phase2Claims"
+srcDir = "Phase2"
+roots = ["Claim5_ConstitutiveLadder", "Claim6_OperationalSemantics", "Claim9_CenterPosition", "Claim10_SegmentV1"]
+
+# T-framework E-set 形式化（Tlayers/ 目录）：5 层（Signal/Operational/Accounting/Spiral/Payoff）。
+# teammate 各自 lake env lean 验证过（无 sorry/admit/axiom，真 codex）。
+# Operational/Payoff import Phase1（Formal.*）——跨 lib 引用，已解析。
+[[lean_lib]]
+name = "Tlayers"
+srcDir = "Tlayers"
+roots = ["Signal", "Operational", "Accounting", "Spiral", "Payoff", "Dynamics"]
+
+# 严格完全分类·标准内核库（task #57, RTAS T-kernel 工位）：codex 异质审计七结构 +
+# Classification.lean（Classifies/SemanticQuotient/DecompositionSystem/OnlineSystem/
+# CausalOnlineSystem/RecursiveKernel/OpenTailSystem/Strategy+StrictAction）。
+# 所有 Layer2 工位的共享内核——纯 Prop/Type 定义，认识论 L0，无 sorry/admit/axiom。
+[[lean_lib]]
+name = "Strict"
+# srcDir="." + 前缀 roots（clean-rebuildable 一致前缀方案，2026-06-26）：
+#   Strict 文件物理在 Strict/ 目录，模块名=Strict.X 对应 ./Strict/X.lean。
+#   配合所有 import 统一为 `import Strict.X` 前缀风格（消除裸名/前缀混用——
+#   混用导致 lake clean 后 `unknown module prefix 'Strict'`，是禁用 lake clean 的根因）。
+srcDir = "."
+# Classification = 共享内核；Trend/Recursive/Decomp/BSP/Causal/OpenTail/Op = 各 Layer2 工位
+# canonical 实例化（import Strict.Classification[+Formal.*]，依赖单向 Strict→{Formal,Tlayers}，无环）。
+# OpenTail（task #65 t-opentail）：标准第5部分 OpenTailSystem 实例化——未完成走势→当下状态 +
+#   未来延伸 Ext(h)=⊔ⱼBⱼ(h) 互斥穷尽分支（branch_total/disjoint/sound + current_unique）。
+# Op（task #67 t-op）：标准第6部分 Strategy 实例化（πₗ:Sₗ→A 完全应对）。
+# HybridStep（全定义策略装配，codex R1=B/R2，2026-06-26）：单一闭环 S_Θ+hybridStep+T——
+#   吸收 GPT 全定义策略的「装配/闭环」优势。把 Chain 的 C_Θ∧π_Θ 并列合取升级为闭环复合
+#   （π̄∘C 真读分类 + T 真写回完整 x_t）。import Strict.Chain，依赖单向无环。
+# HybridAssembly（抽象接口具体化，task #86，cc-hybrid-assembly）：把 HybridStep 的抽象
+#   HybridComponents 用已证组件（Dynamics.State micro + 新建 LedgerComp R=Π-A-W + Fugue/
+#   RiskProj 确定选择器）实例化为单一闭环 assembly；新建闭环 T 保 R=Π-A-W（补账户因果洞）。
+#   import Strict.HybridStep + Fugue + RiskProj + Tlayers.Dynamics，依赖单向无环。
+roots = ["Strict.Classification", "Strict.Trend", "Strict.Recursive", "Strict.Decomp", "Strict.BSP", "Strict.Causal", "Strict.OpenTail", "Strict.Op", "Strict.Center", "Strict.StrategyFamily", "Strict.ClassificationFamily", "Strict.Parse", "Strict.LevelState", "Strict.CThetaWiring", "Strict.Nest", "Strict.Fugue", "Strict.RiskProj", "Strict.Chain", "Strict.HybridStep", "Strict.HybridAssembly"]
+
+# ★Foundation（完全分类严格推导地基，编排者「从一开始的完全分类的严格推导出发」，2026-06-26）：
+#   GPT「推导完全分类」的形式化原样移入作严格地基（build on，非 absorb）——我们的起点不如它严格。
+#   - CompleteClassification：完全分类 = 构造 I:X→P（不变性+完备性+可实现性 ⟹ X/∼≅P 双射）+
+#     递归级唯一(recSpec_complete_unique/recAt_causal) + 优先级互斥穷尽 + π 流水线存在唯一。
+#   - HybridStateMachine：行为等价商(BehEquiv/最小完全分类) + 10级动作优先级 + 资本阶段 + 风险模式 +
+#     镜像等变 + 动态闭合 + 完整 Rec→Class→Intent→Risk→Schedule→T 单步存在唯一(hybrid_step_complete_unique)。
+#   命名空间 NewChanlun/NewChanlunHybrid，与 Strict/Formal 无碰撞；纯 Prop/Type 无 Mathlib 无 sorry/admit/axiom。
+#   两文件在本仓 lake env 验证编译通过。后续：用缠论具体(笔/线段/中枢)忠实实例化其抽象参数 + 全定义策略建在其上。
+#   - ChanlunInstantiation（缠论具体实例化，task #87，cc-foundation-inst）：用已证缠论具体结构忠实
+#     实例化 CompleteClassification 抽象参数——LevelRecursion ← Strict.Recursive 走势递归（canStep
+#     逐级 compose）；Priority ← Strict.Op 动作优先级（持仓×信号 6 类）；GlobalVoice ← Strict.Trend
+#     走势分类器（trend_classifies 五件套导出 ExistsUnique）；Strategy ← 分类→应对流水线（函数图）。
+#     import CompleteClassification + Strict.{Recursive,Trend,Op}，依赖单向无环。全 L0（已证结构填入
+#     已证抽象定理，不冒充经验有效性）；完备性是缠论公理给定，忠实编码不评级。
+[[lean_lib]]
+name = "Foundation"
+srcDir = "Foundation"
+roots = ["CompleteClassification", "HybridStateMachine", "ChanlunInstantiation", "CompleteClassificationLimits"]
+
+# ★Origin（A′ 方向唯一 canonical base，task #96/#97，codex binding + 编排者确认，2026-06-26）：
+#   Origin 源包六层的 standalone 闭包原样移入主仓作为完全分类的唯一权威源。Strict/Tlayers/
+#   Foundation/theta_v0 现有成果降为「待重锚 legacy reference」——port 重锚，非重证从零。
+#   闭包计算（传递 import 求闭包，凡传递 import 到 HybridAssembly/Strict.*/Foundation.* 排除）：
+#   - 5 standalone 根：SourceAxioms / CompleteClassification / ChanlunElements /
+#     TrendCompleteClassification / FullDefinitionStrategy（链：FDS→TCC→CE→CC→SA，纯 Origin 内）。
+#   - 行为商子树（BehaviorQuotient→CC，FiniteTraceQuotient→BQ，TraceProjection→FTQ）：同为 Origin
+#     内 standalone（无 legacy import），Origin canonical 包的组成部分，一并移入。
+#   ★EngineBridge 排除（明确延 Phase2）：它 import Strict.HybridAssembly（legacy）——传递依赖 legacy，
+#     不满足 standalone 闭包条件。Phase2 重锚 HybridAssembly 后再拷。
+#   srcDir="." + 前缀 roots（与 Strict 一致的 clean-rebuildable 方案）：文件物理在 Origin/，
+#   模块名=Origin.X 对应 ./Origin/X.lean，配合源包内 `import Origin.X` 前缀风格自洽，无需改写 import。
+#   命名空间 NewChanlun.Origin，与 Strict（Strict.*）/Foundation（NewChanlun/NewChanlunHybrid）/
+#   Formal 无碰撞；纯 Prop/Type 无 Mathlib 无 sorry/admit/axiom（8 文件全扫描确认）。
+#   认识论 L0：完全分类 = 行为等价商纤维 + 元素流水线 total-unique + 走势四类穷尽 + 全定义策略闭环。
+[[lean_lib]]
+name = "Origin"
+srcDir = "."
+# Phase2 重锚（task #99/#100/#101，2026-06-26）：#89 递归→RecursiveLevelSystem、
+#   #91 分类极限→ClassificationGuardrail、#93 双账本桥→LedgerBridge、EngineBridge（now 接入重锚后
+#   Strict.HybridAssembly）。EngineBridge/LedgerBridge import Strict.HybridAssembly（已重锚实现 Origin
+#   FullDefinitionSystem），HybridAssembly import Origin.FullDefinitionStrategy——lib 级 Strict↔Origin
+#   互依，模块级无环（FullDefinitionStrategy 纯 Origin standalone）。lake build 全量验证。
+# 重点 wave（task #113 分类血肉 + #114 策略组件港入，2026-06-26，审计A/B 定准）：
+#   #113: SegmentFeatureSeq(线段特征序列/古怪线段)/CenterStates(中枢三态+中心定理)/
+#         Divergence(背驰区间套)/BspClassification(买卖点三类判据+单射+完备性)——判据层 formalized，
+#         构造层(segmentsOf/centersOf GG-DD/bspOf 全自动)诚实 still-MISSING。
+#   #114: StrategyFamily(π_Θ)/ClassifierFamily(C_Θ-fiber)/RiskProj/VoiceTree——策略侧四支柱结构港入，
+#         对 Origin 抽象接口重证(非 legacy re-export)；Θ 缠论-实例化(L1+)诚实 still-open。
+#   依赖：Bsp→{CenterStates,Divergence}；StrategyFamily→{FullDefinitionStrategy,RiskProj,ClassifierFamily}；均单向无环。
+roots = ["Origin.SourceAxioms", "Origin.CompleteClassification", "Origin.ChanlunElements", "Origin.TrendCompleteClassification", "Origin.FullDefinitionStrategy", "Origin.BehaviorQuotient", "Origin.FiniteTraceQuotient", "Origin.TraceProjection", "Origin.RecursiveLevelSystem", "Origin.ClassificationGuardrail", "Origin.EngineBridge", "Origin.LedgerBridge", "Origin.Tangency", "Origin.TangencyPolicyIO", "Origin.SegmentFeatureSeq", "Origin.CenterStates", "Origin.Divergence", "Origin.BspClassification", "Origin.RiskProj", "Origin.ClassifierFamily", "Origin.VoiceTree", "Origin.VoiceThreeLevel", "Origin.StrategyFamily", "Origin.CenterFull", "Origin.SegmentConstruction", "Origin.CenterConstruction", "Origin.BspConstruction", "Origin.ThetaInstantiation", "Origin.SegmentFeatureComplete", "Origin.CenterComplete", "Origin.SubLevelDescent", "Origin.SellPointRecog", "Origin.SellClosedLoop", "Origin.ForceInterface", "Origin.ForceVelocity", "Origin.Turn", "Origin.Pipeline", "Origin.TotalWealth", "Origin.BspEventBridge", "Origin.SecondSellClosedLoop", "Origin.CenterAutoAssign", "Origin.ForceConformance", "Origin.CenterConstruct", "Origin.SegmentAutoConstruct", "Origin.HybridBridge", "Origin.ConcreteBehaviorQuotient", "Origin.GlobalProductClassification", "Origin.WellFoundedRank", "Origin.CanonicalQuotientTower", "Origin.CompleteStateEvent", "Origin.TrendSixState", "Origin.IntervalNestCertificate", "Origin.RootSelDisambig", "Origin.RMoveCompose", "Origin.SubVoiceOpenClose", "Origin.LeverageCapital", "Origin.LedgerReconciliation", "Origin.FineCoarseClassification", "Origin.ConstraintSystem", "Origin.LexArgmin", "Origin.DecisionSufficiency", "Origin.DynamicCongruence", "Origin.MainTheorem", "Origin.VoiceEat", "Origin.VoiceCoverTheorem", "Origin.NetValueImpossibility", "Origin.CausalEndpointImpossibility", "Origin.SeparateLedger", "Origin.SyntaxElement", "Origin.SeparateEat", "Origin.SeparateStrategyTarget", "Origin.SeparateStrategyWellDefined", "Origin.CoverFeasibleTarget", "Origin.SeparateCoverTheorem", "Origin.SeparateCoverRecursive", "Origin.SeparateFinalTheorem", "Origin.MutexElement", "Origin.OperationRole", "Origin.MutexExhaustive", "Origin.AncestorClosure", "Origin.AncestorLifespan", "Origin.MutexRecursive", "Origin.MutexFinalTheorem", "Origin.OperationRole18", "Origin.NestingCertificate", "Origin.SelectorPolicyIO", "Origin.VersionedSelectorTests", "Origin.VersionedTangencyTests", "Origin.CertificateChainParity", "Origin.CandidateSet", "Origin.BuySellPredicate", "Origin.RThetaInterp", "Origin.CovariantCapital", "Origin.ActiveSet", "Origin.SevenLinkStrategy", "Origin.SelfSimilarity", "Origin.ParentDirContainer", "Origin.PromQual", "Origin.CertGatedExit", "Origin.LiftContext", "Origin.NestLifecycleBook", "Origin.ScanAssemblyMirror", "Origin.ScanAssemblyBridge", "Origin.ScanAssemblyNegative", "Origin.UnifiedScanMirrorBridge", "Origin.UnifiedScanMirrorRunner"]
+# ★OriginAdapters（A′ legacy→Origin 适配器层，task #96/#97，2026-06-26）：
+#   声明「legacy pipeline 将实现的 Origin 接口」的命名空间 + 接口别名 + 真能立的 def。
+#   零 sorry：只声明真能编译的结构（import Origin canonical + namespace + 别名 + 桩）。
+#   StrictPipeline.lean：Origin pipeline 接口的 adapter 锚点——Phase2 各 port（#99/#100/#101/#102）
+#   在此挂接 legacy 实现到 Origin 接口。尚不能无 sorry 实现的适配器不声明，只留 import+namespace
+#   桩 + docstring 标 TODO-接口（诚实，不假装实现）。
+[[lean_lib]]
+name = "OriginAdapters"
+srcDir = "."
+roots = ["OriginAdapters.StrictPipeline"]
