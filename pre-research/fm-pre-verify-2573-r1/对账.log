@@ -1,0 +1,27 @@
+def mkBars True
+def mkZRaw True
+def rawW7c True
+def exW7c True
+def rawF6 True
+def exF6 True
+private theorem sublist_of_four_03 True
+private theorem sublist_of_four_123 True
+private theorem sublist_of_four_012 True
+theorem exW7c_inclusionFree True
+theorem exF6_inclusionFree True
+theorem w7c_two_valid_pen_decomps True
+theorem f6_sameStart_two_valid_pen_decomps True
+theorem refute_b7_penDecompUniqueLiteral True
+theorem refute_b7_penDecompUniqueLiteral_by_f6 True
+def rawW8a True
+def exW8a True
+def rawW8c True
+def exW8c True
+theorem exW8a_inclusionFree True
+theorem exW8a_nonempty True
+theorem exW8a_penOnlineState_none True
+theorem exW8c_penOnlineState_some True
+theorem refute_b7_penOnlineStateAlwaysSomeLiteral True
+077 40 因此，在确定笔的过程中，必须要满足上面的条件，这样可以唯一确定出笔的划分。 [(92, '---------↑正文---------')]
+091 28 缠中说禅笔定理：任何的当下，在任何时间周期的K线图中，走势必然落在一确定的具有明确方向的笔当中（向上笔或向下笔），而在笔当中的位置，必然只有两种情况：一、在分型构造中。二、分型构造确认后延伸为笔的过程中。 [(62, '---------↑正文---------')]
+两处替换之外逐字节一致

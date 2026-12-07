@@ -1,0 +1,14 @@
+diff --git a/formal_math/Chan/Audit/Math/LiteralRefutations.lean b/formal_math/Chan/Audit/Math/LiteralRefutations.lean
+index d6772c0..933e4c5 100644
+--- a/formal_math/Chan/Audit/Math/LiteralRefutations.lean
++++ b/formal_math/Chan/Audit/Math/LiteralRefutations.lean
+@@ -312,2 +312,2 @@ def b36FollowUpLong : List KBar :=
+-/-- B-36 的补充见证（台账组 B-36，否定对象仍是
+-`Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral` 的前提与结论）。
++/-- B-36 的补充见证（台账组 B-36，针对字面命题
++`Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral`，本见证满足该字面命题的前提，但不满足其结论）。
+@@ -409,2 +409,2 @@ def b38TraceSameLevelDistinct : B38SequentialCentersTrace :=
+-/-- B-38 同级别分解链的补充见证（台账组 B-38，否定对象仍是
+-`Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral` 的前提与结论）。
++/-- B-38 同级别分解链的补充见证（台账组 B-38，针对字面命题
++`Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral`，本见证满足该字面命题的前提，但不满足其结论）。

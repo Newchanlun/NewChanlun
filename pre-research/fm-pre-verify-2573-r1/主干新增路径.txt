@@ -1,0 +1,13 @@
+M	rust/src/bin/s_session_v2/staged_nodes.rs
+M	rust/src/bin/s_session_v3/admission_provider.rs
+M	rust/src/bin/s_session_v3/audit_ledger.rs
+M	rust/src/bin/s_session_v3/audit_owner.rs
+M	rust/src/bin/s_session_v3/commit.rs
+M	rust/src/bin/s_session_v3/driver.rs
+M	rust/src/bin/s_session_v3/generation.rs
+M	rust/src/bin/s_session_v3/history.rs
+M	rust/src/bin/s_session_v3/object_index.rs
+M	rust/src/bin/s_session_v3/prepared.rs
+M	rust/src/bin/s_session_v3/state.rs
+M	rust/src/bin/s_session_v3/writer_cli.rs
+M	s_session/tests/issue1527_recovery/native_n1_tests.rs

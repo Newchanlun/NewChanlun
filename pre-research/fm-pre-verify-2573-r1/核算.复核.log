@@ -1,0 +1,14 @@
+Chan.Audit.Math.LiteralRefutations.b36K1 : KBar
+Chan.Audit.Math.LiteralRefutations.b36K2 : KBar
+Chan.Audit.Math.LiteralRefutations.b36K3 : KBar
+Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong : List KBar
+Chan.Audit.Math.LiteralRefutations.b36FollowUpLong : List KBar
+Chan.Audit.Literal.b36_closedPostStandFailureTraceBool (k1 k2 k3 : KBar) (confirmBars followUp : List KBar) : Bool
+Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral :
+  ¬b36_standAboveEdgeEnsuresPenBeforeFailureLiteral
+Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct : B38SequentialCentersTrace
+Chan.Audit.Literal.b38_validSameLevelDecompChain (tr : B38SequentialCentersTrace) : Prop
+Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral :
+  ¬b38_centerTheorem2ExhaustiveSameLevelDecompLiteral
+@some : {α : Type u_1} → α → Option α
+@none : {α : Type u_1} → Option α
