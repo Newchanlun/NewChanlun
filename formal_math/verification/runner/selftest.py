@@ -942,6 +942,8 @@ if mode.startswith("snapshot-diagnostic:"):
 
     def snapshot_diagnostic(ctx):
         path = os.path.join(ctx.packages, "fixture")
+        if scenario in ("repin-boundary", "file-unavailable"):
+            path = os.path.join(ctx.packages, "nested", "fixture")
         optional = scenario in ("optional-missing", "optional-added")
         run.open_package_snapshot(ctx, [])
         if scenario.startswith("read-race"):
@@ -956,6 +958,9 @@ if mode.startswith("snapshot-diagnostic:"):
                 if next(checks, False):
                     if scenario == "read-race-missing":
                         os.unlink(path)
+                    elif scenario == "read-race-type":
+                        os.rename(path, path + ".old")
+                        os.mkdir(path)
                     else:
                         os.replace(path + ".next", path)
                     changed = True
@@ -976,10 +981,20 @@ if mode.startswith("snapshot-diagnostic:"):
             elif scenario == "real":
                 os.unlink(path)
                 os.symlink("other", path)
+            elif scenario == "file-type":
+                os.rename(path, path + ".old")
+                os.mkdir(path)
+            elif scenario == "file-unavailable":
+                parent = os.path.dirname(path)
+                os.rename(parent, parent + ".old")
+                open(parent, "wb").close()
+            elif scenario in ("repin-optional", "repin-boundary"):
+                pass
             else:
                 os.unlink(path)
-            if scenario == "repin":
-                run.pin_package_file(ctx, path, ctx.packages)
+            if scenario.startswith("repin"):
+                boundary = os.path.dirname(path) if scenario == "repin-boundary" else ctx.packages
+                run.pin_package_file(ctx, path, boundary, optional=scenario == "repin-optional")
             else:
                 run.check_package_snapshot(ctx)
         return [], "未发现测试夹具的变化"
@@ -990,6 +1005,8 @@ if mode.startswith("snapshot-directory:"):
 
     def snapshot_directory(ctx):
         path = os.path.join(ctx.packages, "fixture")
+        if scenario == "search-unavailable":
+            path = os.path.join(ctx.packages, "nested", "fixture")
         if scenario.startswith("search"):
             run.open_package_snapshot(ctx, [])
             ctx.package_search_dirs[path] = (ctx.packages,
@@ -1001,6 +1018,13 @@ if mode.startswith("snapshot-directory:"):
                 os.rmdir(path)
             elif scenario == "search-present":
                 os.mkdir(path)
+            elif scenario == "search-type":
+                os.rename(path, path + ".old")
+                open(path, "wb").close()
+            elif scenario == "search-unavailable":
+                parent = os.path.dirname(path)
+                os.rename(parent, parent + ".old")
+                open(parent, "wb").close()
             else:
                 os.unlink(path)
                 os.symlink("./target" if scenario == "search-links" else "other", path)
@@ -1009,7 +1033,7 @@ if mode.startswith("snapshot-directory:"):
             os.rename(path, path + ".old")
             if scenario == "fixed-inode":
                 os.mkdir(path, mode=0o700)
-            elif scenario == "fixed-type":
+            elif scenario in ("fixed-type", "fixed-long"):
                 open(path, "wb").close()
         run.check_package_snapshot(ctx)
         return [], "未发现测试目录的变化"
@@ -5963,24 +5987,28 @@ else:
 
     cases.append(("U25", u25))
 
+    def text_matches(lines, key, value):
+        pattern = re.escape(key) + r"\[(\d+)/(\d+)\]=(.*)"
+        chunks = [re.fullmatch(pattern, row) for row in lines if row.startswith(key + "[")]
+        escaped = value.replace("\\", r"\x5c").replace("\n", r"\x0a")
+        return (bool(chunks)
+                and all(m and (int(m[1]), int(m[2])) == (i, len(chunks)) for i, m in enumerate(chunks, 1))
+                and "".join(m[3] for m in chunks) == escaped)
+
     def u26():
         def observation(path):
             if not path.exists():
                 return {"presence": "missing"}
             st = path.stat()
             return dict(presence="present", real=str(path.resolve()), dev=st.st_dev, ino=st.st_ino,
-                        size=st.st_size, mtime_ns=st.st_mtime_ns, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                        size=st.st_size, mtime_ns=st.st_mtime_ns,
+                        sha256=hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "unavailable")
 
         def matches(lines, label, expected):
-            if expected["presence"] == "missing":
-                return [row for row in lines if row.startswith(label)] == [label + " missing"]
+            if expected["presence"] != "present":
+                return [row for row in lines if row.startswith(label)] == [label + " " + expected["presence"]]
             meta = " ".join(f"{key}={expected[key]}" for key in ("dev", "ino", "size", "mtime_ns", "sha256"))
-            real = expected["real"].replace("\\", r"\x5c").replace("\n", r"\x0a")
-            chunks = [re.fullmatch(re.escape(label) + r"\.real\[(\d+)/(\d+)\]=(.*)", row)
-                      for row in lines if row.startswith(label + ".real")]
-            return (label + " present " + meta in lines and bool(chunks)
-                    and all(m and (int(m[1]), int(m[2])) == (i, len(chunks)) for i, m in enumerate(chunks, 1))
-                    and "".join(m[3] for m in chunks) == real)
+            return label + " present " + meta in lines and text_matches(lines, label + ".real", expected["real"])
 
         ok = True
         for scenario, diff in (
@@ -5988,10 +6016,19 @@ else:
             ("required-missing", "presence"), ("optional-missing", "presence"), ("optional-added", "presence"),
             ("real", "real"), ("repin", "ino"), ("read-race", "ino,mtime_ns,sha256"),
             ("read-race-missing", "presence"), ("read-race-deadline", "ino,mtime_ns"),
+            ("file-type", "kind"), ("repin-optional", "optional"), ("repin-boundary", "boundary"),
+            ("file-unavailable", "availability"), ("read-race-type", "kind"),
         ):
             packages = Path(s.workdir("U26-" + scenario))
-            packages.mkdir()
+            if scenario == "repin-boundary":
+                packages = packages.joinpath(*(["A" * 145] * 3))
+            packages.mkdir(parents=True)
             path = packages / "fixture"
+            if scenario == "repin-boundary":
+                assert len(str(packages)) > 476
+            if scenario in ("repin-boundary", "file-unavailable"):
+                path = packages / "nested" / "fixture"
+                path.parent.mkdir()
             stamp = 1_700_000_002_000_000_000
             if scenario == "real":
                 # 真实路径跨过 LIMIT，且含可打断行协议的字符；改向同 inode 的另一个名称。
@@ -6015,9 +6052,19 @@ else:
             after = observation(path)
             if scenario == "read-race-deadline":
                 after["sha256"] = "unavailable"
+            elif scenario == "file-unavailable":
+                after["presence"] = "unavailable"
             fields = list(before) if before["presence"] == after["presence"] else ["presence"]
             actual = ",".join(k for k in fields if before[k] != after[k] and after[k] != "unavailable")
-            assert actual == diff, (scenario, actual)
+            if scenario in ("file-type", "read-race-type"):
+                assert "ino" in actual.split(",")
+                diff = actual + ",kind"
+            elif scenario.startswith("repin-"):
+                assert not actual, (scenario, actual)
+            elif scenario == "file-unavailable":
+                assert actual == ""
+            else:
+                assert actual == diff, (scenario, actual)
             prefix = "FM LOG package-snapshot "
             lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
             good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and last_step(r) == "fetch"
@@ -6025,7 +6072,16 @@ else:
                     and f"FM FAULT fetch PACKAGES {s.runner['safe'](path)} " in r["err"]
                     and [row for row in lines if row.startswith("diff=")] == [f"diff=[{diff}]"]
                     and matches(lines, "first", before) and matches(lines, "reread", after)
+                    and text_matches(lines, "path", str(path))
                     and not any("…[截断," in row for row in lines))
+            if scenario in ("file-type", "read-race-type"):
+                good = (good and "first.kind=regular mode=unavailable" in lines
+                        and f"reread.kind=directory mode={path.stat().st_mode:#o}" in lines)
+            elif scenario == "repin-optional":
+                good = good and "first.optional=false" in lines and "reread.optional=true" in lines
+            elif scenario == "repin-boundary":
+                good = (good and text_matches(lines, "first.boundary", str(packages))
+                        and text_matches(lines, "reread.boundary", str(path.parent)))
             ok = check(f"U26 {scenario}：完整快照和精确差异，PACKAGES 退 2", good, r) and ok
         return ok
 
@@ -6044,22 +6100,25 @@ else:
             st = path.stat()
             return f"present dev={st.st_dev} ino={st.st_ino}"
 
-        def text_matches(lines, key, value):
-            pattern = re.escape(key) + r"\[(\d+)/(\d+)\]=(.*)"
-            chunks = [re.fullmatch(pattern, row) for row in lines if row.startswith(key + "[")]
-            return (bool(chunks)
-                    and all(m and (int(m[1]), int(m[2])) == (i, len(chunks)) for i, m in enumerate(chunks, 1))
-                    and "".join(m[3] for m in chunks) == value)
-
         ok = True
         for scenario, diff in (
             ("search-inode", "ino"), ("search-missing", "presence"), ("search-present", "presence"),
             ("search-links", "links"), ("search-retarget", "current,links,ino"),
+            ("search-type", "ino,kind"),
+            ("search-unavailable", "availability"),
             ("fixed-inode", "mode,ino"), ("fixed-type", "mode,is_dir,ino"), ("fixed-missing", "presence"),
+            ("fixed-long", "mode,is_dir,ino"),
         ):
             packages = Path(s.workdir("U27-" + scenario))
-            packages.mkdir()
+            if scenario == "fixed-long":
+                packages = packages.joinpath(*(["A" * 145] * 3))
+            packages.mkdir(parents=True)
             path = packages / "fixture"
+            if scenario == "fixed-long":
+                assert len(str(path)) > 476
+            if scenario == "search-unavailable":
+                path = packages / "nested" / "fixture"
+                path.parent.mkdir()
             is_search = scenario.startswith("search")
             if scenario == "search-links":
                 (packages / "leaf").mkdir()
@@ -6089,12 +6148,17 @@ else:
             r = s.run("U27", s.lite_base, lite=True, packages=str(packages), mode="snapshot-directory:" + scenario)
             prefix = "FM LOG " + ("package-search-snapshot " if is_search else "package-dir-snapshot ")
             lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
+            after = "unavailable" if scenario == "search-unavailable" else metadata(path)
             good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and r["steps"][-1] == ("2", "fetch", "FAULT")
                     and "FM RESULT FAULT fetch PACKAGES\n" in r["out"]
                     and f"FM FAULT fetch PACKAGES {s.runner['safe'](path)} " in r["err"]
                     and [row for row in lines if row.startswith("diff=")] == [f"diff=[{diff}]"]
-                    and f"first {before}" in lines and f"reread {metadata(path)}" in lines
+                    and f"first {before}" in lines and f"reread {after}" in lines
+                    and text_matches(lines, "path", str(path))
                     and not any("…[截断," in row for row in lines))
+            if scenario == "search-type":
+                good = (good and "first.kind=directory mode=unavailable" in lines
+                        and f"reread.kind=regular mode={path.stat().st_mode:#o}" in lines)
             if is_search:
                 for label, real, chain in (("first", before_real, before_links), ("reread", str(path.resolve()), links())):
                     good = (good and text_matches(lines, label + ".current", real)
