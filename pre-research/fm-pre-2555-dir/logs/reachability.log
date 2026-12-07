@@ -1,213 +1,18 @@
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:68:63: error: Type mismatch
-  hk
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:170:10: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:182:93: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:190:95: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:203:89: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:204:89: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:244:48: error: Application type mismatch: The argument
+  hr
 has type
-  k < (d.marks.zip d.marks.tail).length
-but is expected to have type
-  k < d.marks.length - 1
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:127:12: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
-  decide
-      (b.stop = cut ∧
-        classifyTrend b =
-          some
-            (match side with
-            | Dir.up => TrendKind.downtrend
-            | Dir.down => TrendKind.uptrend)) &&
-    match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-    | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-      decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-        (List.range (z.start - prev.stop)).any fun n =>
-          Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-            d.steps[prev.stop + n]?
-    | x, x_1, x_2 => false
-in the target expression
-  (decide
-        (b.stop = cut ∧
-          classifyTrend b =
-            some
-              (match side, hall with
-              | Dir.up, hall => TrendKind.downtrend
-              | Dir.down, hall => TrendKind.uptrend)) &&
-      match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-          (List.range (z.start - prev.stop)).any fun n =>
-            Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-              d.steps[prev.stop + n]?
-      | x, x_1, x_2 => false) =
-    true
-
-case true
-P : Type u
-inst✝ : LinearOrder P
-sub : BlockRule
-rL rC : DirReader P
-d : Decomposition P
-judge : StrengthJudge P
-side : Dir
-cut : ℕ
-hrule : d.rule = sameLevelSearchLeadRule 1 sub
-hd : d.depth = 1
-hall :
-  ∀ b ∈ d.ledger.completed,
-    (decide
-          (b.stop = cut ∧
-            classifyTrend b =
-              some
-                (match side with
-                | Dir.up => TrendKind.downtrend
-                | Dir.down => TrendKind.uptrend)) &&
-        match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                d.steps[prev.stop + n]?
-        | x, x_1, x_2 => false) =
-      false
-hany :
-  (d.ledger.completed.any fun b =>
-      decide
-          (b.stop = cut ∧
-            classifyTrend b =
-              some
-                (match side, hall with
-                | Dir.up, hall => TrendKind.downtrend
-                | Dir.down, hall => TrendKind.uptrend)) &&
-        match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                d.steps[prev.stop + n]?
-        | x, x_1, x_2 => false) =
-    true
-b : Finished d.steps
-hb : b ∈ d.ledger.completed
-hbt :
-  (decide
-        (b.stop = cut ∧
-          classifyTrend b =
-            some
-              (match side, hall with
-              | Dir.up, hall => TrendKind.downtrend
-              | Dir.down, hall => TrendKind.uptrend)) &&
-      match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-          (List.range (z.start - prev.stop)).any fun n =>
-            Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-              d.steps[prev.stop + n]?
-      | x, x_1, x_2 => false) =
-    true
-⊢ true = false
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:129:8: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
-  d.ledger.completed.any fun b =>
-    decide
-        (b.stop = cut ∧
-          classifyTrend b =
-            some
-              (match side, hall with
-              | Dir.up, hall => TrendKind.downtrend
-              | Dir.down, hall => TrendKind.uptrend)) &&
-      match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-          (List.range (z.start - prev.stop)).any fun n =>
-            Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-              d.steps[prev.stop + n]?
-      | x, x_1, x_2 => false
-in the target expression
-  (decide (cut = d.origin ∧ phaseAt d cut = some Phase.transition) &&
-      d.ledger.completed.any fun b =>
-        decide
-            (b.stop = cut ∧
-              classifyTrend b =
-                some
-                  (match side with
-                  | Dir.up => TrendKind.downtrend
-                  | Dir.down => TrendKind.uptrend)) &&
-          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-          | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-              (List.range (z.start - prev.stop)).any fun n =>
-                Option.any
-                  (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                  d.steps[prev.stop + n]?
-          | x, x_1, x_2 => false) =
-    false
-
-P : Type u
-inst✝ : LinearOrder P
-sub : BlockRule
-rL rC : DirReader P
-d : Decomposition P
-judge : StrengthJudge P
-side : Dir
-cut : ℕ
-hrule : d.rule = sameLevelSearchLeadRule 1 sub
-hd : d.depth = 1
-hall :
-  ∀ b ∈ d.ledger.completed,
-    (decide
-          (b.stop = cut ∧
-            classifyTrend b =
-              some
-                (match side with
-                | Dir.up => TrendKind.downtrend
-                | Dir.down => TrendKind.uptrend)) &&
-        match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                d.steps[prev.stop + n]?
-        | x, x_1, x_2 => false) =
-      false
-hnone :
-  (d.ledger.completed.any fun b =>
-      decide
-          (b.stop = cut ∧
-            classifyTrend b =
-              some
-                (match side, hall with
-                | Dir.up, hall => TrendKind.downtrend
-                | Dir.down, hall => TrendKind.uptrend)) &&
-        match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                d.steps[prev.stop + n]?
-        | x, x_1, x_2 => false) =
-    false
-⊢ (decide (cut = d.origin ∧ phaseAt d cut = some Phase.transition) &&
-      d.ledger.completed.any fun b =>
-        decide
-            (b.stop = cut ∧
-              classifyTrend b =
-                some
-                  (match side with
-                  | Dir.up => TrendKind.downtrend
-                  | Dir.down => TrendKind.uptrend)) &&
-          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-          | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-              (List.range (z.start - prev.stop)).any fun n =>
-                Option.any
-                  (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                  d.steps[prev.stop + n]?
-          | x, x_1, x_2 => false) =
-    false
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:137:80: error: Type mismatch
-  hk
-has type
-  k < (d.marks.zip d.marks.tail).length
-but is expected to have type
-  k < d.marks.length - 1
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:148:20: error(lean.unknownIdentifier): Unknown identifier `firstSeedFrom_info`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:217:17: error: `simp` made no progress
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:221:17: error: unsolved goals
-case cons.none
+  realize CoarseDirPolicy.firstSegment pp.2 rs = some (q1, q2)
+of sort `Prop` but is expected to have type
+  List (Stage P × List ℕ)
+of sort `Type u` in the application
+  ih hr
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:241:22: error: unsolved goals
+case cons.some.some
 P : Type u
 inst✝ : LinearOrder P
 sub : BlockRule
@@ -228,276 +33,231 @@ left✝² : row[i] < row[i + 1]
 left✝¹ : readOpen d i = some base.items[row[i]].dir
 left✝ : readClose d i = some base.items[row[i + 1] - 1].dir
 hiff : readOpen d i = readClose d i ↔ (row[i + 1] - row[i]) % 2 = 1
-top : Stage P
 r : List ℕ
 rs : List (List ℕ)
+s0 : Stage P
+pp : List ℕ × Stage P
+ha : s0.ascend CoarseDirPolicy.firstSegment r = some pp
+q1 : List (Stage P × List ℕ)
+q2 : Stage P
+hr : realize CoarseDirPolicy.firstSegment pp.2 rs = some (q1, q2)
+hvalid :
+  (((s0, pp.1) :: q1).zipIdx.all fun entry =>
+      (entry.1.2.zip entry.1.2.tail).zipIdx.all fun p =>
+        ((sameLevelRule 0 sub).rank entry.2 entry.1.1.items (List.take p.2 entry.1.2).reverse p.1.1 p.1.2).isSome) =
+    true
 ih :
   ∀ (levels : List (Stage P × List ℕ)),
     (levels.zipIdx.all fun entry =>
           (entry.1.2.zip entry.1.2.tail).zipIdx.all fun p =>
             ((sameLevelRule 0 sub).rank entry.2 entry.1.1.items (List.take p.2 entry.1.2).reverse p.1.1 p.1.2).isSome) =
         true →
-      ∀ (s0 : Stage P), realize CoarseDirPolicy.firstSegment s0 t.cuts = some (levels, top) → levels.length = rs.length
-levels : List (Stage P × List ℕ)
-hvalid :
-  (levels.zipIdx.all fun entry =>
-      (entry.1.2.zip entry.1.2.tail).zipIdx.all fun p =>
-        ((sameLevelRule 0 sub).rank entry.2 entry.1.1.items (List.take p.2 entry.1.2).reverse p.1.1 p.1.2).isSome) =
-    true
-s0 : Stage P
-hs :
-  (match t.cuts with
-    | [] => some ([], s0)
-    | row :: rows =>
-      (s0.ascend CoarseDirPolicy.firstSegment row).bind fun __x =>
-        (realize CoarseDirPolicy.firstSegment __x.2 rows).bind fun __x_1 => some ((s0, __x.1) :: __x_1.1, __x_1.2)) =
-    some (levels, top)
-ha : s0.ascend CoarseDirPolicy.firstSegment r = none
-⊢ levels.length = (r :: rs).length
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:225:22: error: `simp` made no progress
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:228:14: error: `simp` made no progress
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:276:33: error(lean.unknownIdentifier): Unknown constant `List.idxOf_getElem`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:286:91: error: Type mismatch
-  hpair_lt
-has type
-  i < (row.zip row.tail).length
-but is expected to have type
-  i < row.length - 1
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:288:58: error: Type mismatch
-  hpair_lt
-has type
-  i < (row.zip row.tail).length
-but is expected to have type
-  i < row.length - 1
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:221:26: error: This simp argument is unused:
-  ha
+      ∀ (s0 : Stage P), realize CoarseDirPolicy.firstSegment s0 rs = some (levels, q2) → levels.length = rs.length
+⊢ q1.length = rs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:393:20: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  GetElem? (List (Seg P)) (List ℕ) ?m.164 ?m.165
 
-Hint: Omit it from the simp argument list.
-  [apply] simp at hs
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:393:8: error: Tactic `cases` failed: major premise type is not an inductive type
+  ?m.167
 
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:223:23: error: This simp argument is unused:
-  ha
+Explanation: the `cases` tactic is for constructor-based reasoning as well as for applying custom cases principles with a 'using' clause or a registered '@[cases_eliminator]' theorem. The above type neither is an inductive type nor has a registered theorem.
 
-Hint: Omit it from the simp argument list.
-  [apply] simp only [bind, Option.bind] at hs
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:303:2: error: Type mismatch
-  z.zZone.inside
-has type
-  z.zZone.hull.contains z.zZone.core
-but is expected to have type
-  z.zZone.hull.lo ≤ z.core.lo ∧ z.core.hi ≤ z.zZone.hull.hi
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:326:19: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `And.intro` has 2 explicit field, but only 1 was provided
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:326:42: error: Invalid `⟨...⟩` notation: The expected type of this term could not be determined
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:346:29: error: Application type mismatch: The argument
-  xs
-has type
-  List.{u} (Seg P)
-of sort `Type u` but is expected to have type
-  List.{0} (Seg ?m.2)
-of sort `Type` in the application
-  firstBreakOrExpand? xs
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:436:22: error: Type mismatch
-  noCapRule
-has type
-  BlockRule.{0}
-of sort `Type 1` but is expected to have type
-  BlockRule.{u}
-of sort `Type (u + 1)`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:449:36: error: unsolved goals
-P : Type u
+case some.some.isFalse
+P : Type
 inst✝ : LinearOrder P
-rL rC : DirReader P
-d : Decomposition P
-judge : StrengthJudge P
-side : Dir
-cut : ℕ
-hrule : sorry
-hall :
-  ∀ b ∈ d.ledger.completed,
-    (decide
-          (b.stop = cut ∧
-            classifyTrend b =
+xs : List (Seg P)
+seed stop : ℕ
+reqThird flag : Bool
+z0 : Center P
+hw : window? xs seed (seed + extRun xs seed) = some z0
+nxt : Seg P
+hnxt : xs[z0.stop]? = some nxt
+h :
+  List.findSome?
+      (fun k =>
+        match xs[k]?, fun leave =>
+          match xs[k + 1]?, fun back =>
+            if z0.thirdAt back.dir.flip xs k = true then
               some
-                (match side with
-                | Dir.up => TrendKind.downtrend
-                | Dir.down => TrendKind.uptrend)) &&
-        match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              Option.any (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                d.steps[prev.stop + n]?
-        | x, x_1, x_2 => false) =
-      false
-⊢ (decide (cut = d.origin ∧ phaseAt d cut = some Phase.transition) &&
-      d.ledger.completed.any fun b =>
-        decide
-            (b.stop = cut ∧
-              classifyTrend b =
+                (if
+                      (match back.dir.flip with
+                          | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                        true then
+                    k
+                  else k + 1,
+                  hasExpansionAfter xs z0 k)
+            else
+              if
+                  (!reqThird && decide (k ≤ z0.stop) && decide (z0.start + 3 ≤ k) &&
+                        (match back.dir.flip with
+                          | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).1 &&
+                      hasExpansionAfter xs z0 k) =
+                    true then
                 some
-                  (match side with
-                  | Dir.up => TrendKind.downtrend
-                  | Dir.down => TrendKind.uptrend)) &&
-          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
-          | z :: prev :: tail, some closing, some (fst, lastPrice) =>
-            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
-              (List.range (z.start - prev.stop)).any fun n =>
-                Option.any
-                  (fun x => decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1))
-                  d.steps[prev.stop + n]?
-          | x, x_1, x_2 => false) =
-    false
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:462:80: error: Type mismatch
-  hk
-has type
-  k < (d.marks.zip d.marks.tail).length
-but is expected to have type
-  k < d.marks.length - 1
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:464:40: error: Invalid argument: Variable `hrule` is not a proposition or let-declaration
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:465:33: error: Application type mismatch: The argument
-  d.steps
-has type
-  List.{u} (Seg P)
-of sort `Type u` but is expected to have type
-  List.{0} (Seg ?m.309)
-of sort `Type` in the application
-  completesUncapped d.steps
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:464:47: error: This simp argument is unused:
-  noCapRule
+                  (if
+                        (match back.dir.flip with
+                            | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                            | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                          true then
+                      k
+                    else k + 1,
+                    true)
+              else none with
+          | none, x => none
+          | some a, f => f a with
+        | none, x => none
+        | some a, f => f a)
+      (List.map (fun x => z0.stop - 1 + x) (List.range (xs.length - (z0.stop - 1)))) =
+    some (stop, flag)
+hnotext : ¬z0.extendsWith nxt
+k : List ℕ
+w✝ : ℕ
+hk :
+  ∃ l₂,
+    List.map (fun x => z0.stop - 1 + x) (List.range (xs.length - (z0.stop - 1))) = k ++ w✝ :: l₂ ∧
+      (match xs[w✝]?, fun leave =>
+            match xs[w✝ + 1]?, fun back =>
+              if z0.thirdAt back.dir.flip xs w✝ = true then
+                some
+                  (if
+                        (match back.dir.flip with
+                            | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                            | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                          true then
+                      w✝
+                    else w✝ + 1,
+                    hasExpansionAfter xs z0 w✝)
+              else
+                if
+                    (!reqThird && decide (w✝ ≤ z0.stop) && decide (z0.start + 3 ≤ w✝) &&
+                          (match back.dir.flip with
+                            | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                            | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).1 &&
+                        hasExpansionAfter xs z0 w✝) =
+                      true then
+                  some
+                    (if
+                          (match back.dir.flip with
+                              | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                              | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                            true then
+                        w✝
+                      else w✝ + 1,
+                      true)
+                else none with
+            | none, x => none
+            | some a, f => f a with
+          | none, x => none
+          | some a, f => f a) =
+          some (stop, flag) ∧
+        ∀ x ∈ k,
+          (match xs[x]?, fun leave =>
+              match xs[x + 1]?, fun back =>
+                if z0.thirdAt back.dir.flip xs x = true then
+                  some
+                    (if
+                          (match back.dir.flip with
+                              | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                              | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                            true then
+                        x
+                      else x + 1,
+                      hasExpansionAfter xs z0 x)
+                else
+                  if
+                      (!reqThird && decide (x ≤ z0.stop) && decide (z0.start + 3 ≤ x) &&
+                            (match back.dir.flip with
+                              | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                              | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).1 &&
+                          hasExpansionAfter xs z0 x) =
+                        true then
+                    some
+                      (if
+                            (match back.dir.flip with
+                                | Dir.up => (decide (z0.core.hi < leave.range.hi), decide (z0.leavesUp leave))
+                                | Dir.down => (decide (leave.range.lo < z0.core.lo), decide (z0.leavesDown leave))).2 =
+                              true then
+                          x
+                        else x + 1,
+                        true)
+                  else none with
+              | none, x => none
+              | some a, f => f a with
+            | none, x => none
+            | some a, f => f a) =
+            none
+x✝ : ?m.167
+hlv : sorry = x✝
+⊢ ∃ z0_1, some z0 = some z0_1 ∧ stop ≤ z0_1.stop
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:387:23: error: This simp argument is unused:
+  bind
 
 Hint: Omit it from the simp argument list.
-  [apply] simp only [List.getElem_zipIdx, hget, hrule] at hleg
+  [apply] simp only [hnxt, Option.bind] at h
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:716:39: error: Application type mismatch: The argument
-  hst0
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:387:29: error: This simp argument is unused:
+  Option.bind
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [hnxt, bind] at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:530:64: error: invalid `▸` notation, the equality
+  hcomp
+has type 
+  some res.1 = some b.stop
+but neither side of the equality is mentioned in the type
+  ∃ l₂,
+    List.range (d.steps.length + 1) = t ++ w✝ :: l₂ ∧
+      firstBreakOrExpand? (List.take w✝ d.steps) seed false = some res ∧
+        ∀ x ∈ t, firstBreakOrExpand? (List.take x d.steps) seed false = none
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:533:60: error: Application type mismatch: The argument
+  t
 has type
-  s0.range.lo < s0.range.hi
+  List ℕ
 but is expected to have type
-  max s0.range.lo s1.range.lo < s0.range.hi
+  ℕ
 in the application
-  le_of_lt hst0
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:742:39: error: Application type mismatch: The argument
-  hst0
+  List.take t
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:834:8: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 3
+  e ≥ 0
+  d ≥ 0
+  d + e ≤ 2
+where
+ d := ↑z.start
+ e := ↑z.cover.length
+ f := ↑((t.stages?.get hs).2.items.length - 0)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:835:40: error: Type mismatch
+  hwf.left
 has type
-  s0.range.lo < s0.range.hi
+  (t.stages?.get hs).2.items.extract 0 3 = ((window? (t.stages?.get hs).2.items 0 3).get hz).cover
 but is expected to have type
-  s0.range.lo < min s0.range.hi s1.range.hi
-in the application
-  le_of_lt hst0
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:742:79: error: Application type mismatch: The argument
-  hp3_le_p0
-has type
-  s2.range.lo ≤ s0.range.hi
-but is expected to have type
-  s2.range.lo ≤ min s0.range.hi s1.range.hi
-in the application
-  le_min hp3_le_p0
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:715:19: error: This simp argument is unused:
-  max_eq_left (le_refl _)
-
-Hint: Omit it from the simp argument list.
-  [apply] simp only [min_eq_left (le_refl _)]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:741:44: error: This simp argument is unused:
-  min_eq_right (le_refl _)
-
-Hint: Omit it from the simp argument list.
-  [apply] simp only [max_eq_left (le_refl _)]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:780:14: error(lean.unknownIdentifier): Unknown identifier `window?_le_len`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:780:54: error(lean.unknownIdentifier): Unknown identifier `window?_extract`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:959:60: error: Tactic `decide` proved that the proposition
-  (ValidDecomp tCN_cb_may_t = true ∧
-      IsCanonical tCN_cb_may_t = true ∧
-        oscillationPoint_open dCN_cb_may_t Dir.up 3 = false ∧
-          oscillationPoint_close dCN_cb_may_t Dir.up 3 = true ∧ oscillationPoint_price dCN_cb_may_t Dir.up 3 = true) ∧
-    (ValidDecomp tCN_cb_may_f = true ∧
-        IsCanonical tCN_cb_may_f = true ∧
-          oscillationPoint_open dCN_cb_may_f Dir.up 3 = false ∧
-            oscillationPoint_close dCN_cb_may_f Dir.up 3 = true ∧ oscillationPoint_price dCN_cb_may_f Dir.up 3 = true) ∧
-      (ValidDecomp tCN_cb_req_t = true ∧
-          IsCanonical tCN_cb_req_t = true ∧
-            oscillationPoint_open dCN_cb_req_t Dir.up 3 = false ∧
-              oscillationPoint_close dCN_cb_req_t Dir.up 3 = true ∧
-                oscillationPoint_price dCN_cb_req_t Dir.up 3 = true) ∧
-        (ValidDecomp tCN_cb_req_f = true ∧
-            IsCanonical tCN_cb_req_f = true ∧
-              oscillationPoint_open dCN_cb_req_f Dir.up 3 = false ∧
-                oscillationPoint_close dCN_cb_req_f Dir.up 3 = true ∧
-                  oscillationPoint_price dCN_cb_req_f Dir.up 3 = true) ∧
-          (ValidDecomp tCN_sd_req_t = true ∧
-              IsCanonical tCN_sd_req_t = true ∧
-                oscillationPoint_open dCN_sd_req_t Dir.up 3 = false ∧
-                  oscillationPoint_close dCN_sd_req_t Dir.up 3 = true ∧
-                    oscillationPoint_price dCN_sd_req_t Dir.up 3 = true) ∧
-            (ValidDecomp tCN_sd_req_f = true ∧
-                IsCanonical tCN_sd_req_f = true ∧
-                  oscillationPoint_open dCN_sd_req_f Dir.up 3 = false ∧
-                    oscillationPoint_close dCN_sd_req_f Dir.up 3 = true ∧
-                      oscillationPoint_price dCN_sd_req_f Dir.up 3 = true) ∧
-              (ValidDecomp tCN_sd_may_t = true ∧
-                  IsCanonical tCN_sd_may_t = true ∧
-                    oscillationPoint_open dCN_sd_may_t Dir.up 3 = false ∧
-                      oscillationPoint_close dCN_sd_may_t Dir.up 3 = true ∧
-                        oscillationPoint_price dCN_sd_may_t Dir.up 3 = true) ∧
-                (ValidDecomp tCN_sd_may_f = true ∧
-                    IsCanonical tCN_sd_may_f = true ∧
-                      oscillationPoint_open dCN_sd_may_f Dir.down 3 = true ∧
-                        oscillationPoint_close dCN_sd_may_f Dir.down 3 = false ∧
-                          oscillationPoint_price dCN_sd_may_f Dir.down 3 = true) ∧
-                  ValidDecomp tClean_osc = true ∧
-                    IsCanonical tClean_osc = true ∧
-                      oscillationPoint_open dClean_osc Dir.up 3 = false ∧
-                        oscillationPoint_close dClean_osc Dir.up 3 = true ∧
-                          oscillationPoint_price dClean_osc Dir.up 3 = true
-is false
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:1030:19: error: This simp argument is unused:
-  h1.1
-
-Hint: Omit it from the simp argument list.
-  [apply] simp [f, h1.2.1, h2.1, h2.2.1]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:1030:33: error: This simp argument is unused:
-  h2.1
-
-Hint: Omit it from the simp argument list.
-  [apply] simp [f, h1.1, h1.2.1, h2.2.1]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-'Research2555.Reachability.sameLevel0_firstPoint_false' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.sameLevelSearchLead0_firstPoint_false' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.sameLevelSearchLead1_firstPoint_false' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.sameLevel0_open_eq_close' depends on axioms: [propext, sorryAx, Quot.sound]
-'Research2555.Reachability.noCap_firstPoint_false' depends on axioms: [propext, sorryAx, Quot.sound]
-'Research2555.Reachability.searchLead_zigzag_len4_price_eq_close' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.sameLevel0_osc_flat_9segs' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.noCap_osc_13segs' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'Research2555.Reachability.carryNine_all8_and_cleanSplit_osc_reachable' depends on axioms: [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
-'Research2555.Reachability.carryNine_default_and_cleanSplit_firstPoint_33segs' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+  xs.extract z.start 3 = z.cover
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:976:6: error: `split` tactic failed to generalize discriminant(s) at
+  match (t.stages?.get hs).1[1].1.items.extract 0 3 with
+  | a :: b :: c :: tail =>
+    if k : (seedBounds a b c).1 ≤ (seedBounds a b c).2 then
+      if e : ∀ s ∈ tail, overlaps { lo := (seedBounds a b c).1, hi := (seedBounds a b c).2, ordered := k } s.range then
+        some { start := 0, a := a, b := b, c := c, more := tail, seed := k, extension := e }
+      else none
+    else none
+  | x => none
+resulting expression was not type correct
+possible solution: generalize discriminant(s) manually before using `split`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:986:4: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 3
+  0 ≤ e ≤ 2
+  d ≥ 2
+where
+ d := ↑(t.stages?.get hs).1.length
+ e := ↑z.cover.length
+ f := ↑((t.stages?.get hs).1[1].1.items.length - 0)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Reachability.lean:1002:95: error: omega could not prove the goal:
+a possible counterexample may satisfy the con

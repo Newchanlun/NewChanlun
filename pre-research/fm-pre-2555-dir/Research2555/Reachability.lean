@@ -6,6 +6,7 @@ import Chan.Defs.Level.CleanSplit
 import Chan.Defs.Level.Canonical
 import Chan.Defs.Alt.Zigzag
 import Chan.Proofs.CanonicalTowerBase
+import Chan.Proofs.InterfaceLaws
 import Chan.Proofs.SameLevelSearchLead
 import Research2555.Defs
 import Research2555.Structure
@@ -13,8 +14,8 @@ import Research2555.Structure
 namespace Research2555.Reachability
 
 open Chan.Defs Chan.Defs.Order Chan.Defs.Path Chan.Defs.Alt Chan.Defs.Center
-open Chan.Defs.Level Chan.Defs.Signal Chan.Proofs.CanonicalTower Chan.Proofs.SameLevelSearchLead
-open Research2555 Research2555.Structure
+open Chan.Defs.Level Chan.Defs.Signal Chan.Proofs.CanonicalTower Chan.Proofs.InterfaceLaws
+open Chan.Proofs.SameLevelSearchLead Research2555 Research2555.Structure
 
 set_option maxRecDepth 32768
 set_option maxHeartbeats 4000000
@@ -65,7 +66,7 @@ private theorem firstPointWith_eq_false_of_rank_none
     obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ hne
     have hidx : ∃ q ∈ (d.marks.zip d.marks.tail).zipIdx, q.1 = p := by
       obtain ⟨k, hk, hget⟩ := List.mem_iff_getElem.mp hp
-      refine ⟨((d.marks.zip d.marks.tail).zipIdx)[k]'(by simp; exact hk), List.getElem_mem _, ?_⟩
+      refine ⟨((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk), List.getElem_mem _, ?_⟩
       simp [hget]
     obtain ⟨q, hqmem, _⟩ := hidx
     have hleg := d.ledger.legal q hqmem
@@ -100,8 +101,9 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
     firstPointWith rL rC d judge side cut = false := by
   unfold firstPointWith
   dsimp only
+  let target : TrendKind := match side with | .up => .downtrend | .down => .uptrend
   suffices hall : ∀ b ∈ d.ledger.completed,
-      (decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) &&
+      (decide (b.stop = cut ∧ classifyTrend b = some target) &&
         match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
         | z :: prev :: _, some closing, some (_, lastPrice) =>
           decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
@@ -110,8 +112,19 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
               (d.steps[prev.stop + n]?).any fun _ =>
                 decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1)
         | _, _, _ => false) = false by
+    change (decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+      d.ledger.completed.any (fun b =>
+        decide (b.stop = cut ∧ classifyTrend b = some target) &&
+          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+          | z :: prev :: _, some closing, some (_, lastPrice) =>
+            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
+              firstExit z side.flip lastPrice &&
+              (List.range (z.start - prev.stop)).any fun n =>
+                (d.steps[prev.stop + n]?).any fun _ =>
+                  decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1)
+          | _, _, _ => false)) = false
     have hnone : d.ledger.completed.any (fun b =>
-        decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) &&
+        decide (b.stop = cut ∧ classifyTrend b = some target) &&
           match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
           | z :: prev :: _, some closing, some (_, lastPrice) =>
             decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
@@ -134,7 +147,7 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
     rw [← d.ledger.aligned]
     exact List.mem_map_of_mem hb
   obtain ⟨k, hk, hget⟩ := List.mem_iff_getElem.mp hmem_pair
-  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by simp; exact hk))
+  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))
     (List.getElem_mem _)
   simp only [List.getElem_zipIdx, hget, hrule, hd, sameLevelSearchLeadRule,
     lt_irrefl, ↓reduceIte, beq_self_eq_true] at hleg
@@ -153,7 +166,8 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
       | cons c1 rest =>
         cases rest with
         | nil =>
-          cases side <;> simp [classifyTrend, hcs]
+          simp [classifyTrend, hcs, target]
+          cases side <;> simp
         | cons c2 rest2 =>
           exfalso
           have hc1_in := b.inside c1 (by simp [hcs])
@@ -213,7 +227,8 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
       have hlen_cuts : levels.length = t.cuts.length := by
         unfold LevelTower.stages? at hs
         generalize Stage.bottom base = s0 at hs
-        induction t.cuts generalizing s0 levels with
+        generalize t.cuts = cs at hs
+        induction cs generalizing s0 levels with
         | nil => simp [realize] at hs; obtain ⟨rfl, _⟩ := hs; rfl
         | cons r rs ih =>
           unfold realize at hs
@@ -272,9 +287,21 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
                   have hmlt : m < base.items.length + 1 := by
                     simpa [Stage.bottom, List.mem_range] using hsub m hm_in
                   have hget : (List.range (base.items.length + 1)).idxOf m = m := by
-                    have hnd : (List.range (base.items.length + 1)).Nodup := List.nodup_range
-                    have hidx := List.idxOf_getElem hnd m (by simp; exact hmlt)
-                    simpa [List.getElem_range] using hidx
+                    have haux : ∀ n, m < n → (List.range n).idxOf m = m := by
+                      intro n
+                      induction n with
+                      | zero => intro h; omega
+                      | succ n ih =>
+                        intro h
+                        rw [List.range_succ, List.idxOf_append]
+                        by_cases hlt : m < n
+                        · have hmem : m ∈ List.range n := List.mem_range.mpr hlt
+                          simp [hmem, ih hlt]
+                        · have heq : m = n := by omega
+                          subst heq
+                          have hnot : m ∉ List.range m := by simp
+                          simp [hnot]
+                    exact haux _ hmlt
                   simpa [Stage.bottom] using hget
             simp [hlc_eq]
     have hall0 := List.all_eq_true.mp hvalid (levels[0]'h0lt, 0) (by
@@ -283,9 +310,9 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
     rw [hlev0] at hall0
     dsimp only at hall0
     have hpair_lt : i < (row.zip row.tail).length := by simp [List.length_zip, List.length_tail]; omega
-    have hpair_mem := List.getElem_mem (l := (row.zip row.tail).zipIdx) (n := i) (by simp; exact hpair_lt)
+    have hpair_mem := List.getElem_mem (l := (row.zip row.tail).zipIdx) (n := i) (by rw [List.length_zipIdx]; exact hpair_lt)
     have hr := List.all_eq_true.mp hall0 _ hpair_mem
-    have hpget : ((row.zip row.tail).zipIdx)[i]'(by simp; exact hpair_lt) =
+    have hpget : ((row.zip row.tail).zipIdx)[i]'(by rw [List.length_zipIdx]; exact hpair_lt) =
         ((row[i]'hri, row[i + 1]'hri1), i) := by
       simp [List.getElem_zipIdx, List.getElem_zip, List.getElem_tail]
     rw [hpget] at hr
@@ -296,11 +323,13 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
       omega
     · simp at hr
 
+end ImpossibilityTheorems
+
 /-! ### 2. `noCapRule` 上 `firstPoint` 不可达定理（全深度、全读取器） -/
 
-private theorem zZone_contains_core (z : Center P) :
-    z.zZone.hull.lo ≤ z.core.lo ∧ z.core.hi ≤ z.zZone.hull.hi :=
-  z.zZone.inside
+section NoCapImpossibility
+
+variable {P : Type} [LinearOrder P]
 
 private theorem zZone_contains_zSeg (z : Center P) {s : Seg P} (hs : s ∈ z.zSegs) :
     z.zZone.hull.lo ≤ s.range.lo ∧ s.range.hi ≤ z.zZone.hull.hi := by
@@ -323,7 +352,7 @@ private theorem zZone_contains_zSeg (z : Center P) {s : Seg P} (hs : s ∈ z.zSe
           le_trans (min_le_left _ _) u.inside.1, le_trans u.inside.2 (le_max_left _ _)⟩) acc).hull.hi) := by
     intro acc xs x
     induction xs generalizing acc with
-    | nil => exact ⟨fun hx => nomatch hx, ⟨le_rfl, le_rfl⟩⟩
+    | nil => exact ⟨(fun hx => nomatch hx), ⟨le_rfl, le_rfl⟩⟩
     | cons y ys ih =>
       simp only [List.foldl_cons]
       set acc' : CoreHull P := ⟨acc.core,
@@ -437,8 +466,9 @@ theorem noCap_firstPoint_false
     firstPointWith rL rC d judge side cut = false := by
   unfold firstPointWith
   dsimp only
+  let target : TrendKind := match side with | .up => .downtrend | .down => .uptrend
   suffices hall : ∀ b ∈ d.ledger.completed,
-      (decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) &&
+      (decide (b.stop = cut ∧ classifyTrend b = some target) &&
         match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
         | z :: prev :: _, some closing, some (_, lastPrice) =>
           decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
@@ -447,7 +477,27 @@ theorem noCap_firstPoint_false
               (d.steps[prev.stop + n]?).any fun _ =>
                 decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1)
         | _, _, _ => false) = false by
-    have hnone : d.ledger.completed.any _ = false := by
+    change (decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+      d.ledger.completed.any (fun b =>
+        decide (b.stop = cut ∧ classifyTrend b = some target) &&
+          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+          | z :: prev :: _, some closing, some (_, lastPrice) =>
+            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
+              firstExit z side.flip lastPrice &&
+              (List.range (z.start - prev.stop)).any fun n =>
+                (d.steps[prev.stop + n]?).any fun _ =>
+                  decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1)
+          | _, _, _ => false)) = false
+    have hnone : d.ledger.completed.any (fun b =>
+        decide (b.stop = cut ∧ classifyTrend b = some target) &&
+          match b.centers.reverse, rL d (cut - 1), d.prices? (cut - 1) with
+          | z :: prev :: _, some closing, some (_, lastPrice) =>
+            decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
+              firstExit z side.flip lastPrice &&
+              (List.range (z.start - prev.stop)).any fun n =>
+                (d.steps[prev.stop + n]?).any fun _ =>
+                  decide (rC d (prev.stop + n) = some closing) && judge d z (prev.stop + n) (cut - 1)
+          | _, _, _ => false) = false := by
       cases hany : d.ledger.completed.any _ with
       | false => rfl
       | true =>
@@ -459,7 +509,7 @@ theorem noCap_firstPoint_false
   have hmem_pair : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
     rw [← d.ledger.aligned]; exact List.mem_map_of_mem hb
   obtain ⟨k, hk, hget⟩ := List.mem_iff_getElem.mp hmem_pair
-  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by simp; exact hk))
+  have hleg := d.ledger.legal (((d.marks.zip d.marks.tail).zipIdx)[k]'(by rw [List.length_zipIdx]; exact hk))
     (List.getElem_mem _)
   simp only [List.getElem_zipIdx, hget, hrule, noCapRule] at hleg
   have hcomp : completesUncapped d.steps b.first b.stop = true := by
@@ -479,9 +529,9 @@ theorem noCap_firstPoint_false
       obtain ⟨t, _, hft⟩ := List.findSome?_eq_some_iff.mp hon
       obtain ⟨z0, hz0, hstople⟩ := firstBreakOrExpand?_stop_le (hcomp ▸ hft)
       have hinfo := firstSeedFrom_info hf
-      have hz0_info := window?_le_len hz0
+      have hz0_wf := win_fields hz0
       have hz0_stop : z0.stop = seed + extRun (d.steps.take t) seed := by
-        have hlen := congrArg List.length (window?_extract hz0)
+        have hlen := congrArg List.length hz0_wf.1
         simp only [List.extract, List.length_take, List.length_drop, Center.stop] at hlen ⊢
         omega
       -- 若 b.centers 有至少两个中枢 c0, c1，证明它们的 zZone.hull 必相交
@@ -489,7 +539,7 @@ theorem noCap_firstPoint_false
       | nil => simp [classifyTrend, hcs]
       | cons c0 rest =>
         cases rest with
-        | nil => cases side <;> simp [classifyTrend, hcs]
+        | nil => simp [classifyTrend, hcs, target]; cases side <;> simp
         | cons c1 rest2 =>
           -- c0 与 c1 均在 b 内
           have hc0_in := b.inside c0 (by simp [hcs])
@@ -533,8 +583,8 @@ theorem noCap_firstPoint_false
               have hc0_len : c0.start + 3 ≤ c0.stop := by simp [Center.stop, Center.cover]; omega
               omega
           -- c0.a 是 z0 的前三个成核段之一，因此 z0.core ⊆ c0.a.range ⊆ c0.zZone.hull
-          have hz0_ex := window?_extract hz0
-          have hz0_len : z0.stop ≤ (d.steps.take t).length := hz0_info.2
+          have hz0_ex : (d.steps.take t).extract seed z0.stop = z0.cover := hz0_stop ▸ hz0_wf.1
+          have hz0_len : z0.stop ≤ (d.steps.take t).length := hz0_stop ▸ hz0_wf.2.2
           have ht_ge_stop : z0.stop ≤ t := by
             have := List.length_take_le t d.steps; omega
           have hget_z0 : ∀ idx, seed ≤ idx → idx < z0.stop →
@@ -640,7 +690,7 @@ theorem noCap_firstPoint_false
             simp [h1, h2]
           cases side <;> simp [hct_none]
 
-end ImpossibilityTheorems
+end NoCapImpossibility
 
 /-! ### 3. `#2487` 前导搜索折线定理：`sameLevelSearchLeadRule 0` 在 Zigzag 上的 4 段偶数块恒有 `priceDir? = some close` -/
 
@@ -712,7 +762,7 @@ theorem searchLead_zigzag_len4_price_eq_close
       by_contra hge
       have hp0_le_p3 : s0.range.lo ≤ s2.range.hi := not_lt.mp hge
       have hmax : max (max s0.range.lo s1.range.lo) s1.range.lo ≤ min (min s0.range.hi s0.range.hi) s2.range.hi := by
-        simp only [max_eq_left (le_refl _), min_eq_left (le_refl _)]
+        rw [max_assoc, max_self, min_self]
         exact max_le (le_min (le_of_lt hst0) hp0_le_p3) (le_min (le_of_lt (hj01 ▸ hst1)) (le_of_lt (hj12 ▸ hst2)))
       exact not_lt_of_ge hmax hlt_sb
     have hex_lt_en : u.exit < u.entry := by
@@ -738,7 +788,7 @@ theorem searchLead_zigzag_len4_price_eq_close
       by_contra hge
       have hp3_le_p0 : s2.range.lo ≤ s0.range.hi := not_lt.mp hge
       have hmax : max (max s0.range.lo s0.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s1.range.hi := by
-        simp only [max_eq_left (le_refl _), min_eq_right (le_refl _)]
+        rw [max_self, min_assoc, min_self]
         exact max_le (le_min (le_of_lt hst0) (le_of_lt (hj01 ▸ hst1))) (le_min hp3_le_p0 (le_of_lt (hj12 ▸ hst2)))
       exact not_lt_of_ge hmax hlt_sb
     have hen_lt_ex : u.entry < u.exit := by
@@ -777,7 +827,12 @@ private def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
     actual := by
       intro c hc
       simp only [List.mem_singleton] at hc; subst hc
-      exact ⟨(window?_le_len (Option.get_mem hz)).2, (window?_extract (Option.get_mem hz)).symm⟩
+      have hwf := win_fields (Option.get_mem hz)
+      have hzstop : z.stop = 3 := by
+        have hl := congrArg List.length hwf.1
+        simp only [List.extract, List.length_take, List.length_drop, Center.stop] at hl ⊢
+        omega
+      exact ⟨hzstop ▸ hwf.2.2, hzstop ▸ hwf.1⟩
     respectsCuts := by
       intro c hc j hj
       simp only [List.mem_singleton] at hc hj; subst hc; subst hj
@@ -902,23 +957,109 @@ def dCN_cb_req_f := (mkOscDecomp rCN_cb_req_f baseReq tCN_cb_req_f (by decide) (
 def dCN_sd_req_t := (mkOscDecomp rCN_sd_req_t baseReq tCN_sd_req_t (by decide) (by decide)).get (by decide)
 def dCN_sd_req_f := (mkOscDecomp rCN_sd_req_f baseReq tCN_sd_req_f (by decide) (by decide)).get (by decide)
 
--- 组 7（seeded, mayIncludeFirst, searchLead = true）：10 段折线（与 sameLevelSearchLeadRule 0 共用）
+/-- 辅助：由双层塔（深度 1 恰含 1 个 3 段完成块 `[0, 3)`，同时 `origin = 0` 可在 `cut = 3` 观察该中枢震荡）构造分解。 -/
+private def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
+    (t : LevelTower r .firstSegment base)
+    (hs : t.stages?.isSome = true)
+    (hl : 1 < ((t.stages?).get hs).1.length)
+    (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 3).isSome = true)
+    (hz : (Center.window? (((t.stages?).get hs).1[1]'hl).1.items 0 3).isSome = true) :
+    Option (Decomposition Int) :=
+  let xs := (((t.stages?).get hs).1[1]'hl).1.items
+  let z := (Center.window? xs 0 3).get hz
+  have hwf := win_fields (Option.get_mem hz)
+  have hzstart : z.start = 0 := by
+    have hmem := Option.get_mem hz
+    unfold Center.window? at hmem
+    split at hmem
+    · contradiction
+    · split at hmem
+      · split at hmem
+        · split at hmem
+          · simp at hmem; subst hmem; rfl
+          · contradiction
+        · contradiction
+      · contradiction
+  have hzstop : z.stop = 3 := by
+    have hl' := congrArg List.length hwf.1
+    simp only [List.extract, List.length_take, List.length_drop, Center.stop, hzstart] at hl' ⊢
+    omega
+  let f : Finished xs := {
+    first := 0
+    stop := 3
+    bounded := ⟨by omega, hwf.2.2⟩
+    centers := [z]
+    inside := by
+      intro c hc; simp at hc; subst hc
+      exact ⟨by omega, by omega, hzstart ▸ hzstop ▸ hwf.1⟩
+    ordered := by simp
+    accounted := by
+      intro i _ _ hi3 _
+      simp only [List.any_cons, List.any_nil, Bool.or_false, decide_eq_true_eq]
+      omega
+  }
+  let led : StageLedger r 1 xs [0, 3] := {
+    validMarks := ⟨by simp, by decide, by intro j hj; simp at hj; rcases hj with rfl | rfl <;> omega⟩
+    price := fun i => DirectedEndpoints.fromSeg xs[i.val]
+    legal := by
+      intro p hp
+      have heq : p = ((0, 3), 0) := by simpa using hp
+      subst heq; simpa using hleg
+    completed := [f]
+    aligned := by simp [f]
+    centers := [z]
+    chronological := by simp
+    actual := by
+      intro c hc; simp at hc; subst hc
+      exact ⟨hzstop ▸ hwf.2.2, hzstart ▸ hzstop ▸ hwf.1⟩
+    respectsCuts := by
+      intro c hc j hj; simp at hc hj; subst hc
+      rcases hj with rfl | rfl
+      · exact Or.inl (Nat.zero_le _)
+      · exact Or.inr (by omega)
+    accounts := by
+      intro b hb; simp at hb; subst hb
+      simp [f, hzstart, hzstop]
+    origin := 0
+    originBounded := Nat.zero_le _
+  }
+  Decomposition.ofTowerStage? t 1 fun ys ms =>
+    if h1 : ys = xs then if h2 : ms = [0, 3] then some (h1 ▸ h2 ▸ led) else none else none
+
+-- 组 7（seeded, mayIncludeFirst, searchLead = true）：10 段折线（兼作 sameLevelSearchLeadRule 0 见证）
 def pathSdMayT : List Int := [10, 20, 10, 20, 10, 20, 10, 12, 5, 8, 4]
 def baseSdMayT : AltSeq Int := ⟨segsOfPath pathSdMayT, by decide⟩
 def zigSdMayT : Zigzag Int := ⟨baseSdMayT, by decide⟩
 def rowSdMayT : CutChain baseSdMayT.items.length := ⟨[0, 3, 6, 10], by decide, by decide, by decide⟩
+def rowSdMayT_1 : CutChain baseSdMayT.items.length := ⟨[0, 10], by decide, by decide, by decide⟩
+def rSLSearch0 : BlockRule.{0} := sameLevelSearchLeadRule 0 noCapRule
+def tSLSearch0 : LevelTower rSLSearch0 .firstSegment baseSdMayT := ⟨⟨[rowSdMayT], by decide⟩, by decide, by decide⟩
+def dSLSearch0 := (mkOscDecomp rSLSearch0 baseSdMayT tSLSearch0 (by decide) (by decide)).get (by decide)
+
 def rCN_sd_may_t : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, true⟩
-def tCN_sd_may_t : LevelTower rCN_sd_may_t .firstSegment baseSdMayT := ⟨⟨[rowSdMayT], by decide⟩, by decide, by decide⟩
-def dCN_sd_may_t := (mkOscDecomp rCN_sd_may_t baseSdMayT tCN_sd_may_t (by decide) (by decide)).get (by decide)
+def tCN_sd_may_t : LevelTower rCN_sd_may_t .firstSegment baseSdMayT :=
+  ⟨⟨[rowSdMayT, rowSdMayT_1], by decide⟩, by decide, by decide⟩
+def dCN_sd_may_t := (mkOscDecompCompleted rCN_sd_may_t baseSdMayT tCN_sd_may_t (by decide) (by decide) (by decide) (by decide)).get (by decide)
 
 -- 组 8（seeded, mayIncludeFirst, searchLead = false）：14 段折线，第 3 块经途径二切出 8 段偶数块 [6, 14)（震荡卖翻转）
 def pathSdMayF : List Int := [10, 20, 14, 26, 24, 25, 10, 20, 12, 18, 14, 30, 22, 32, 27]
 def baseSdMayF : AltSeq Int := ⟨segsOfPath pathSdMayF, by decide⟩
 def zigSdMayF : Zigzag Int := ⟨baseSdMayF, by decide⟩
 def rowSdMayF : CutChain baseSdMayF.items.length := ⟨[0, 3, 6, 14], by decide, by decide, by decide⟩
+def rowSdMayF_1 : CutChain baseSdMayF.items.length := ⟨[0, 14], by decide, by decide, by decide⟩
 def rCN_sd_may_f : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, false⟩
-def tCN_sd_may_f : LevelTower rCN_sd_may_f .firstSegment baseSdMayF := ⟨⟨[rowSdMayF], by decide⟩, by decide, by decide⟩
-def dCN_sd_may_f := (mkOscDecomp rCN_sd_may_f baseSdMayF tCN_sd_may_f (by decide) (by decide)).get (by decide)
+def tCN_sd_may_f : LevelTower rCN_sd_may_f .firstSegment baseSdMayF :=
+  ⟨⟨[rowSdMayF, rowSdMayF_1], by decide⟩, by decide, by decide⟩
+def dCN_sd_may_f := (mkOscDecompCompleted rCN_sd_may_f baseSdMayF tCN_sd_may_f (by decide) (by decide) (by decide) (by decide)).get (by decide)
+
+theorem sameLevelSearchLead0_osc_10segs :
+    baseSdMayT.items.length = 10 ∧
+    ValidDecomp tSLSearch0 = true ∧ IsCanonical tSLSearch0 = true ∧
+    readOpen dSLSearch0 2 = some .up ∧ readClose dSLSearch0 2 = some .down ∧
+    readPrice dSLSearch0 2 = some .down ∧
+    oscillationPoint_open dSLSearch0 .up 3 = false ∧
+    oscillationPoint_close dSLSearch0 .up 3 = true ∧
+    oscillationPoint_price dSLSearch0 .up 3 = true := by decide
 
 theorem carryNine_all8_and_cleanSplit_osc_reachable :
     -- 1. (coreBroken, mayIncludeFirst, true)
@@ -1027,7 +1168,7 @@ private def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment baseF
           simp at hb; subst hb
           have h1 := hfin.2.1 cA (by simp)
           have h2 := hfin.2.1 cB (by simp)
-          simp [f, h1.1, h1.2.1, h2.1, h2.2.1]
+          simp [f, h1.2.1, h2.2.1]
         origin := 9
         originBounded := hfin.1.2
       }
@@ -1072,6 +1213,7 @@ end RuleWitnesses
 #print axioms searchLead_zigzag_len4_price_eq_close
 #print axioms sameLevel0_osc_flat_9segs
 #print axioms noCap_osc_13segs
+#print axioms sameLevelSearchLead0_osc_10segs
 #print axioms carryNine_all8_and_cleanSplit_osc_reachable
 #print axioms carryNine_default_and_cleanSplit_firstPoint_33segs
 

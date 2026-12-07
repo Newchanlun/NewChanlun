@@ -122,3 +122,16 @@ FM LOG build ✔ [3709/3728] Built Chan.Proofs.SegLandPipeline (519ms)
 FM LOG build ✔ [3711/3728] Built Chan.Proofs.CleanSplitRelations (7.3s)
 FM LOG build ✔ [3713/3728] Built Chan.Proofs.SameLevelSearchLead (1.3s)
 FM LOG build ✔ [3715/3728] Built Chan.Proofs.CleanSplitUpper (2.6s)
+FM LOG build ✔ [3718/3728] Built ChanTest.CleanSplitWitnesses (1.4s)
+FM LOG build ✔ [3720/3728] Built ChanTest.SameLevelSearchLeadWitnesses (580ms)
+FM LOG build ✔ [3722/3728] Built ChanTest.SegLandCases (15s)
+FM LOG build ✔ [3724/3728] Built ChanTest.Fm2500RealEndpoints (21s)
+FM LOG build ✔ [3726/3728] Built ChanTest.SegLandWitnesses (3.0s)
+FM LOG build Some required targets logged failures:
+FM LOG build - ChanTest.Fm10dBaseRegressions
+FM LOG build error: build failed
+FM LOG build lake build --wfail 退出 1
+FM RED build BUILD_WFAIL formal_math/lakefile.toml lake build --wfail 失败
+FM STEP 6 build RED 57.6s -
+FM RESULT RED 第 6 步 build 判红，后面的步骤没有跑
+GATE_EXIT_CODE=1
