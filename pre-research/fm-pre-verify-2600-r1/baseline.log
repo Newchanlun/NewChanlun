@@ -1,0 +1,30 @@
+基线模块 127 公开定理常量 2081 候选 133
+同型 Chan.Proofs.OrderIntervals.overlapsList_nil : Chan.Defs.Order.Bar.ordered
+同型 Chan.Proofs.OrderIntervals.overlapsList_singleton : Chan.Proofs.InterfaceLaws.dualBar_overlaps
+同型 Chan.Proofs.SymmetryBasics.mapBarEmb_eq_mapBar : Chan.Defs.Path.mapBarEmb.eq_1
+比对结束
+Chan.Proofs.InterfaceLaws.emb_lt_iff.{u_1, u_2} {A : Type u_2} {B : Type u_1} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b : A) : f.apply a < f.apply b ↔ a < b
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b : Chan.Defs.Order.Bar A) :
+  Chan.Defs.Order.overlaps (Chan.Defs.Path.mapBarEmb f a) (Chan.Defs.Path.mapBarEmb f b) ↔ Chan.Defs.Order.overlaps a b
+Chan.Proofs.InterfaceLaws.mapBarEmb_hullInterval.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.hullInterval (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) =
+    Chan.Defs.Path.mapBarEmb f (Chan.Defs.Order.hullInterval a bs)
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.overlapsList (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) ↔
+    Chan.Defs.Order.overlapsList a bs
+Chan.Proofs.InterfaceLaws.relPos_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z1 z2 : Chan.Defs.Center A) :
+  Chan.Defs.Order.relPos (Chan.Proofs.InterfaceLaws.centerMapEmb f z1).zZone
+      (Chan.Proofs.InterfaceLaws.centerMapEmb f z2).zZone =
+    Chan.Defs.Order.relPos z1.zZone z2.zZone
+Chan.Proofs.SegLand.hullInterval_extrema.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) :
+  have h := Chan.Defs.Order.hullInterval a bs;
+  (∀ b ∈ a :: bs, h.lo ≤ b.lo) ∧
+    (∃ b ∈ a :: bs, b.lo = h.lo) ∧ (∀ b ∈ a :: bs, b.hi ≤ h.hi) ∧ ∃ b ∈ a :: bs, b.hi = h.hi
+Chan.Defs.Order.RelPos.Holds.{u_1} {P : Type u_1} [LinearOrder P] (a b : Chan.Defs.Order.CoreHull P) :
+  Chan.Defs.Order.RelPos → Prop

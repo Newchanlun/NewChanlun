@@ -1,0 +1,2 @@
+R2.normalized_free.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy) (raw : List (Bar P)) :
+  IsInclusionFree (klineNormalize policy raw)

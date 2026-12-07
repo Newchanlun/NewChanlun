@@ -1,1 +1,12 @@
-../../Lookup.lean:1:0: error: failed to open file '/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-penstate-r2/build/formal_math/.lake/build/lib/lean/ChanTest/Fm10dBaseRegressions.olean.server': No such file or directory
+ChanTest.Fm10dBaseRegressions.w1_klineNormalize_inclusionFree :
+  IsInclusionFree (klineNormalize ChanTest.Fm10dBaseRegressions.up ChanTest.Fm10dBaseRegressions.w1) ∧
+    IsInclusionFree (klineNormalize ChanTest.Fm10dBaseRegressions.down ChanTest.Fm10dBaseRegressions.w1)
+Chan.Defs.Base.klineNormalize.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy) :
+  List (Bar P) → List (MergedBar P)
+Chan.Defs.Base.IsInclusionFree.{u_1} {P : Type u_1} [LinearOrder P] (xs : List (MergedBar P)) : Prop
+List.isChain_reverse.{u_1} {α : Type u_1} {R : α → α → Prop} {l : List α} :
+  List.IsChain R l.reverse ↔ List.IsChain (fun a b => R b a) l
+List.isChain_cons.{u_1} {α : Type u_1} {R : α → α → Prop} {x : α} {l : List α} :
+  List.IsChain R (x :: l) ↔ (∀ y ∈ l.head?, R x y) ∧ List.IsChain R l
+List.isChain_cons_cons.{u_1} {α✝ : Type u_1} {R : α✝ → α✝ → Prop} {a b : α✝} {l : List α✝} :
+  List.IsChain R (a :: b :: l) ↔ R a b ∧ List.IsChain R (b :: l)

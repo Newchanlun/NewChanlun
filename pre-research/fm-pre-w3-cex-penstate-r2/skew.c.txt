@@ -1,0 +1,16 @@
+#define main hunt_main
+#include "hunt.c"
+#undef main
+int main(int argc,char**argv){
+ int num=atoi(argv[1]);seed=atoi(argv[2]);int mn=M,mx=0;
+ for(int j=0;j<num;j++){B a[M];int n=0,l=12,h=45,up=rnd(2);
+ a[n++]=(B){l,h};
+ for(int z=0,count=6+rnd(15);z<count&&n<63;z++){
+ int v=up?12+rnd(5):rnd(6),w=up?46+rnd(4):39+rnd(6);if(z==0){l=up?3:16;h=up?41:49;a[0]=(B){l,h};}
+ int len=1+rnd(5);for(int i=1;i<=len;i++){int x=l+(v-l)*i/len, y=h+(w-h)*i/len;a[n++]=(B){x,y};
+ if(rnd(6)==0)a[n++]=(B){x+(int)(seed%3),y-(int)(seed%2)};}
+ l=v;h=w;up=!up;}
+ a[n++]=(B){up?l+1:l-1,up?h+1:h-1};mn=min(mn,n);mx=max(mx,n);check(a,n);}
+ printf("统计 %d %d %d %d %ld %ld %ld %ld %ld\n",num,mn,mx,maxm,norms,mer,offset,roll,ret);
+ for(int r=0;r<8;r++)printf("规则 %d %ld %ld %ld %ld\n",r,cnt[r][0],cnt[r][1],cnt[r][2],cnt[r][3]);return 0;
+}

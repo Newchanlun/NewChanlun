@@ -1,0 +1,41 @@
+CheckCorner.lean:12:8: warning: declaration uses `sorry`
+@refAx.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] {n : ℕ} (Φ : List.{u_1} (Bar.{u_1} P) → Prop)
+  (φ : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1))) → Prop),
+  (∀ (xs : List.{u_1} (Bar.{u_1} P)) (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+      Eq.{1} (List.length.{u_1} xs) n → SameOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+        Eq.{1} (List.length.{0} ys) n → φ ys) →
+      ∀ (xs : List.{u_1} (Bar.{u_1} P)), Eq.{1} (List.length.{u_1} xs) n → Φ xs
+@refTh.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] {n : ℕ} (Φ : List.{u_1} (Bar.{u_1} P) → Prop)
+  (φ : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1))) → Prop),
+  (∀ (xs : List.{u_1} (Bar.{u_1} P)) (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+      Eq.{1} (List.length.{u_1} xs) n → SameOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+        Eq.{1} (List.length.{0} ys) n → φ ys) →
+      ∀ (xs : List.{u_1} (Bar.{u_1} P)), Eq.{1} (List.length.{u_1} xs) n → Φ xs
+@small_model_reduction.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] {n : ℕ}
+  (Φ : List.{u_1} (Bar.{u_1} P) → Prop)
+  (φ : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1))) → Prop),
+  (∀ (xs : List.{u_1} (Bar.{u_1} P)) (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+      Eq.{1} (List.length.{u_1} xs) n → SameOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+        Eq.{1} (List.length.{0} ys) n → φ ys) →
+      ∀ (xs : List.{u_1} (Bar.{u_1} P)), Eq.{1} (List.length.{u_1} xs) n → Φ xs
+Chan.Defs.Order.Bar.ordered.{u_1} {P : Type u_1} [LinearOrder.{u_1} P] (self : Bar.{u_1} P) :
+  LE.le.{u_1} (Bar.lo.{u_1} self) (Bar.hi.{u_1} self)
+Chan.Proofs.InterfaceLaws.dualBar_overlaps.{u_1} {A : Type u_1} [LinearOrder.{u_1} A] (a b : Bar.{u_1} A) :
+  overlaps.{u_1} (dualBar.{u_1} a) (dualBar.{u_1} b) ↔ overlaps.{u_1} a b
+Chan.Defs.Path.mapBarEmb.eq_1.{u_1, u_2} {P : Type u_1} {Q : Type u_2} [LinearOrder.{u_1} P] [LinearOrder.{u_2} Q]
+  (f : OrderEmb.{u_1, u_2} P Q) (b : Bar.{u_1} P) :
+  Eq.{u_2 + 1} (mapBarEmb.{u_1, u_2} f b)
+    (Bar.mk.{u_2} (OrderEmb.apply.{u_1, u_2} f (Bar.lo.{u_1} b)) (OrderEmb.apply.{u_1, u_2} f (Bar.hi.{u_1} b)) ⋯)
+theorem Chan.Proofs.OrderIntervals.overlapsList_nil.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a : Bar.{u_1} P), overlapsList.{u_1} a List.nil.{u_1} :=
+fun {P} [LinearOrder.{u_1} P] a => Bar.ordered.{u_1} a
+theorem Chan.Proofs.OrderIntervals.overlapsList_singleton.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (a b : Bar.{u_1} P), overlapsList.{u_1} a (List.cons.{u_1} b List.nil.{u_1}) ↔ overlaps.{u_1} a b :=
+fun {P} [LinearOrder.{u_1} P] a b => Iff.rfl
+@[defeq] theorem Chan.Proofs.SymmetryBasics.mapBarEmb_eq_mapBar.{u, v} : ∀ {P : Type u} {Q : Type v}
+  [inst : LinearOrder.{u} P] [inst_1 : LinearOrder.{v} Q] (f : OrderEmb.{u, v} P Q) (b : Bar.{u} P),
+  Eq.{v + 1} (mapBarEmb.{u, v} f b) (Quantizer.mapBar.{u, v} (embQuantizer.{u, v} f) b) :=
+fun {P} {Q} [LinearOrder.{u} P] [LinearOrder.{v} Q] f b => rfl.{v + 1}

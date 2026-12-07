@@ -1,0 +1,19 @@
+#define main hunt_main
+#include "hunt.c"
+#undef main
+static int good(B*a,int n){
+ B b[M],c[M];int k=norm(a,n,0,b),j=norm(a,n-1,0,c);
+ if(k!=j)return 0;int f=pivot(c,j,rules[3],0),g=pivot(b,k,rules[3],0);
+ return state(c,j,f)==2 && state(b,k,g)==1;
+}
+int main(void){
+ B a[M]={{5,5},{15,20},{0,0},{5,5},{25,30},{15,15},{10,15},{20,25},{5,5},{0,5},{0,0},{25,25},{25,30}};
+ int n=13;
+ for(int z=0;z<500000;z++){
+ int j=rnd(n-1),nn=n-1; B b[M];for(int i=0;i<nn;i++)b[i]=a[i+(i>=j)];
+ if(good(b,nn)){n=nn;for(int i=0;i<n;i++)a[i]=b[i];}
+ else{for(int i=0;i<n;i++)b[i]=a[i];j=rnd(n);int l=5*rnd(7),h=5*rnd(7);b[j].l=min(l,h);b[j].h=max(l,h);
+ if(good(b,n))a[j]=b[j];}
+ }
+ for(int i=0;i<n;i++)printf("%d,%d ",a[i].l,a[i].h);printf("\n");return 0;
+}

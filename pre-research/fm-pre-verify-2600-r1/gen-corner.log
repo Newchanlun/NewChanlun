@@ -1,0 +1,10 @@
+@Chan.Proofs.SymmetryBasics.VerifyFrozen_small_model_reduction.{u_1, u_2,
+    u_3} : ∀ {P : Type u_1} {Q : Type u_2} {R : Type u_3} [inst : LinearOrder.{u_1} P] [LinearOrder.{u_2} Q]
+  [LinearOrder.{u_3} R] {n : ℕ} (Φ : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P) → Prop)
+  (φ : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1))) → Prop),
+  (∀ (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P))
+      (ys : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+      Eq.{1} (List.length.{u_1} xs) n → Chan.Proofs.SymmetryBasics.SameOrderType.{u_1, 0} xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List.{0} (Chan.Defs.Order.Bar.{0} (Fin (HAdd.hAdd.{0, 0, 0} (HMul.hMul.{0, 0, 0} 2 n) 1)))),
+        Eq.{1} (List.length.{0} ys) n → φ ys) →
+      ∀ (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)), Eq.{1} (List.length.{u_1} xs) n → Φ xs

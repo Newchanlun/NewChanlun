@@ -1,0 +1,6 @@
+static void check(B *a,int n){
+ for(int i=0;i<n;i++)printf("%d,%d ",a[i].l,a[i].h);printf("|");
+ for(int p=0;p<2;p++){B b[M];int k=norm(a,n,p,b);for(int j=0;j<k;j++)printf("%d,%d,%d,%d ",b[j].l,b[j].h,b[j].la,b[j].ha);printf("|");
+ for(int r=0;r<8;r++)for(int t=0;t<2;t++)for(int len=k-1;len<=k;len++){int c=pivot(b,len,rules[r],t);printf("%d,%d ",c+1,state(b,len,c));}printf("|");}
+ printf("\n");
+}

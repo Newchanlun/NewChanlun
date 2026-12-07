@@ -1,0 +1,284 @@
+核同 Chan.Proofs.OrderIntervals.contains_refl
+'Chan.Proofs.OrderIntervals.contains_refl' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.contains_trans
+'Chan.Proofs.OrderIntervals.contains_trans' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.contains_antisymm
+'Chan.Proofs.OrderIntervals.contains_antisymm' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.strictUp_irrefl
+'Chan.Proofs.OrderIntervals.strictUp_irrefl' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.strictUp_trans
+'Chan.Proofs.OrderIntervals.strictUp_trans' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.contains_or_strict
+'Chan.Proofs.OrderIntervals.contains_or_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.strictUp_not_contains
+'Chan.Proofs.OrderIntervals.strictUp_not_contains' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.ofNonemptyInterval_toNonemptyInterval
+'Chan.Proofs.OrderIntervals.ofNonemptyInterval_toNonemptyInterval' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.toNonemptyInterval_ofNonemptyInterval
+'Chan.Proofs.OrderIntervals.toNonemptyInterval_ofNonemptyInterval' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_iff_exists_common
+'Chan.Proofs.OrderIntervals.overlaps_iff_exists_common' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_iff_lo_le_hi
+'Chan.Proofs.OrderIntervals.overlaps_iff_lo_le_hi' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_refl
+'Chan.Proofs.OrderIntervals.overlaps_refl' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_comm
+'Chan.Proofs.OrderIntervals.overlaps_comm' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_of_contains
+'Chan.Proofs.OrderIntervals.overlaps_of_contains' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_of_touch
+'Chan.Proofs.OrderIntervals.overlaps_of_touch' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlaps_iff_not_gap
+'Chan.Proofs.OrderIntervals.overlaps_iff_not_gap' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.gapUp_not_gapDown
+'Chan.Proofs.OrderIntervals.gapUp_not_gapDown' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.gapUp_imp_strictUp
+'Chan.Proofs.OrderIntervals.gapUp_imp_strictUp' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.interInterval_mem_iff
+'Chan.Proofs.OrderIntervals.interInterval_mem_iff' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.interInterval_contained
+'Chan.Proofs.OrderIntervals.interInterval_contained' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.interInterval_greatest
+'Chan.Proofs.OrderIntervals.interInterval_greatest' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlapsList_iff_exists_common
+'Chan.Proofs.OrderIntervals.overlapsList_iff_exists_common' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.overlapsList_iff_forall_lo_le_hi
+'Chan.Proofs.OrderIntervals.overlapsList_iff_forall_lo_le_hi' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.overlapsList_iff_pairwise_overlaps
+'Chan.Proofs.OrderIntervals.overlapsList_iff_pairwise_overlaps' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.overlapsList_nil
+'Chan.Proofs.OrderIntervals.overlapsList_nil' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlapsList_singleton
+'Chan.Proofs.OrderIntervals.overlapsList_singleton' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.overlapsList_perm
+'Chan.Proofs.OrderIntervals.overlapsList_perm' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.overlapsList_of_superset
+'Chan.Proofs.OrderIntervals.overlapsList_of_superset' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.overlapsList?_iff_exists_common
+'Chan.Proofs.OrderIntervals.overlapsList?_iff_exists_common' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.hullInterval_contains_head
+'Chan.Proofs.OrderIntervals.hullInterval_contains_head' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.hullInterval_contains_mem
+'Chan.Proofs.OrderIntervals.hullInterval_contains_mem' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.hullInterval_least
+'Chan.Proofs.OrderIntervals.hullInterval_least' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.hullInterval_lo_attained
+'Chan.Proofs.OrderIntervals.hullInterval_lo_attained' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.hullInterval_hi_attained
+'Chan.Proofs.OrderIntervals.hullInterval_hi_attained' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.hullInterval_perm
+'Chan.Proofs.OrderIntervals.hullInterval_perm' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.relPos_holds
+'Chan.Proofs.OrderIntervals.relPos_holds' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_eq_of_holds
+'Chan.Proofs.OrderIntervals.relPos_eq_of_holds' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_holds_iff
+'Chan.Proofs.OrderIntervals.relPos_holds_iff' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPosSwap
+核同 Chan.Proofs.OrderIntervals.relPos_swap
+'Chan.Proofs.OrderIntervals.relPos_swap' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_self
+'Chan.Proofs.OrderIntervals.relPos_self' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_separatedUp_iff
+'Chan.Proofs.OrderIntervals.relPos_separatedUp_iff' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_expansionUp_iff
+'Chan.Proofs.OrderIntervals.relPos_expansionUp_iff' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_coresOverlap_iff
+'Chan.Proofs.OrderIntervals.relPos_coresOverlap_iff' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_expansion_imp_hulls_overlap
+'Chan.Proofs.OrderIntervals.relPos_expansion_imp_hulls_overlap' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_of_mapBarEmb
+'Chan.Proofs.OrderIntervals.relPos_of_mapBarEmb' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.relPos_of_dualBar
+'Chan.Proofs.OrderIntervals.relPos_of_dualBar' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.mapBar_contains
+'Chan.Proofs.OrderIntervals.mapBar_contains' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.mapBar_overlaps
+'Chan.Proofs.OrderIntervals.mapBar_overlaps' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.mapBar_overlapsList
+'Chan.Proofs.OrderIntervals.mapBar_overlapsList' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.OrderIntervals.mapBar_hullInterval
+'Chan.Proofs.OrderIntervals.mapBar_hullInterval' depends on axioms: [propext]
+核同 Chan.Proofs.OrderIntervals.mapBar_gap_reflect
+'Chan.Proofs.OrderIntervals.mapBar_gap_reflect' depends on axioms: [propext]
+核同 ChanTest.OrderIntervalsWitnesses.Price
+核同 ChanTest.OrderIntervalsWitnesses.point
+核同 ChanTest.OrderIntervalsWitnesses.flat
+核同 ChanTest.OrderIntervalsWitnesses.seg
+核同 ChanTest.OrderIntervalsWitnesses.flat_loses_gapUp
+'ChanTest.OrderIntervalsWitnesses.flat_loses_gapUp' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 ChanTest.OrderIntervalsWitnesses.flat_loses_gapDown
+'ChanTest.OrderIntervalsWitnesses.flat_loses_gapDown' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 ChanTest.OrderIntervalsWitnesses.joined_three_no_common
+'ChanTest.OrderIntervalsWitnesses.joined_three_no_common' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 ChanTest.OrderIntervalsWitnesses.touch_single_price
+'ChanTest.OrderIntervalsWitnesses.touch_single_price' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 ChanTest.OrderIntervalsWitnesses.joined_three_single_price
+'ChanTest.OrderIntervalsWitnesses.joined_three_single_price' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.confirmed_append
+'Chan.Proofs.HistoryBasics.confirmed_append' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.confirmed_of_isPrefix
+'Chan.Proofs.HistoryBasics.confirmed_of_isPrefix' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.confirmed_iff_forall_extension
+'Chan.Proofs.HistoryBasics.confirmed_iff_forall_extension' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.confirmedOn_of_confirmed
+'Chan.Proofs.HistoryBasics.confirmedOn_of_confirmed' does not depend on any axioms
+核同 Chan.Proofs.HistoryBasics.confirmed_iff_forall_confirmedOn
+'Chan.Proofs.HistoryBasics.confirmed_iff_forall_confirmedOn' does not depend on any axioms
+核同 Chan.Proofs.HistoryBasics.pendingCandidates_mem
+'Chan.Proofs.HistoryBasics.pendingCandidates_mem' does not depend on any axioms
+核同 Chan.Proofs.HistoryBasics.pendingCandidates_witness
+'Chan.Proofs.HistoryBasics.pendingCandidates_witness' does not depend on any axioms
+核同 Chan.Proofs.HistoryBasics.finiteImage_values_perm
+'Chan.Proofs.HistoryBasics.finiteImage_values_perm' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.confirmed_iff_values_eq_singleton
+'Chan.Proofs.HistoryBasics.confirmed_iff_values_eq_singleton' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.sampleCandidatesOn_subset
+'Chan.Proofs.HistoryBasics.sampleCandidatesOn_subset' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.sampleCandidatesOn_nodup
+'Chan.Proofs.HistoryBasics.sampleCandidatesOn_nodup' does not depend on any axioms
+核同 Chan.Proofs.HistoryBasics.revision_rewritten_eq_zero_iff
+'Chan.Proofs.HistoryBasics.revision_rewritten_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.revision_deepest_eq_none_iff
+'Chan.Proofs.HistoryBasics.revision_deepest_eq_none_iff' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.revision_zero_of_confirmed
+'Chan.Proofs.HistoryBasics.revision_zero_of_confirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.revision_nil_tail
+'Chan.Proofs.HistoryBasics.revision_nil_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.revision_rewritten_le
+'Chan.Proofs.HistoryBasics.revision_rewritten_le' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.revision_deepest_spec
+'Chan.Proofs.HistoryBasics.revision_deepest_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.revision_unbounded
+'Chan.Proofs.HistoryBasics.revision_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.delayedCausal_succ
+'Chan.Proofs.HistoryBasics.delayedCausal_succ' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.delayedCausal_of_le
+'Chan.Proofs.HistoryBasics.delayedCausal_of_le' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.delayedCausal_iff_confirmed
+'Chan.Proofs.HistoryBasics.delayedCausal_iff_confirmed' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.delayedCausalOn_of_delayedCausal
+'Chan.Proofs.HistoryBasics.delayedCausalOn_of_delayedCausal' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.not_delayedCausal_length
+'Chan.Proofs.HistoryBasics.not_delayedCausal_length' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.limitStableTo_unique
+'Chan.Proofs.HistoryBasics.limitStableTo_unique' depends on axioms: [propext]
+核同 Chan.Proofs.HistoryBasics.limitStableTo_of_confirmed_prefix
+'Chan.Proofs.HistoryBasics.limitStableTo_of_confirmed_prefix' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.limitStableTo_iff_stableBetween
+'Chan.Proofs.HistoryBasics.limitStableTo_iff_stableBetween' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.HistoryBasics.limitStableTo_iff_spectrum_singleton
+'Chan.Proofs.HistoryBasics.limitStableTo_iff_spectrum_singleton' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.embId
+核同 Chan.Proofs.SymmetryBasics.embComp
+核同 Chan.Proofs.SymmetryBasics.embDual
+核同 Chan.Proofs.SymmetryBasics.embUndual
+核同 Chan.Proofs.SymmetryBasics.embQuantizer
+核同 Chan.Proofs.SymmetryBasics.SameOrderType
+核同 Chan.Proofs.SymmetryBasics.dualBar_injective
+'Chan.Proofs.SymmetryBasics.dualBar_injective' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_dualBar
+'Chan.Proofs.SymmetryBasics.dualBar_dualBar' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_contains
+'Chan.Proofs.SymmetryBasics.dualBar_contains' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_gapUp
+'Chan.Proofs.SymmetryBasics.dualBar_gapUp' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_gapDown
+'Chan.Proofs.SymmetryBasics.dualBar_gapDown' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_strictUp
+'Chan.Proofs.SymmetryBasics.dualBar_strictUp' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.dualBar_strictDown
+'Chan.Proofs.SymmetryBasics.dualBar_strictDown' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.emb_injective
+'Chan.Proofs.SymmetryBasics.emb_injective' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.emb_strictMono
+'Chan.Proofs.SymmetryBasics.emb_strictMono' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_injective
+'Chan.Proofs.SymmetryBasics.mapBarEmb_injective' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_id
+'Chan.Proofs.SymmetryBasics.mapBarEmb_id' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_comp
+'Chan.Proofs.SymmetryBasics.mapBarEmb_comp' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_dualBar
+'Chan.Proofs.SymmetryBasics.mapBarEmb_dualBar' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_eq_mapBar
+'Chan.Proofs.SymmetryBasics.mapBarEmb_eq_mapBar' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_contains
+'Chan.Proofs.SymmetryBasics.mapBarEmb_contains' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_gapUp
+'Chan.Proofs.SymmetryBasics.mapBarEmb_gapUp' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_gapDown
+'Chan.Proofs.SymmetryBasics.mapBarEmb_gapDown' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp
+'Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_strictDown
+'Chan.Proofs.SymmetryBasics.mapBarEmb_strictDown' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_strictAbove
+'Chan.Proofs.SymmetryBasics.mapBarEmb_strictAbove' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.mapBarEmb_strictBelow
+'Chan.Proofs.SymmetryBasics.mapBarEmb_strictBelow' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_refl
+'Chan.Proofs.SymmetryBasics.sameOrderType_refl' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_symm
+'Chan.Proofs.SymmetryBasics.sameOrderType_symm' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_trans
+'Chan.Proofs.SymmetryBasics.sameOrderType_trans' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_map_emb
+'Chan.Proofs.SymmetryBasics.sameOrderType_map_emb' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.compress_sameOrderType
+'Chan.Proofs.SymmetryBasics.compress_sameOrderType' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_overlaps
+'Chan.Proofs.SymmetryBasics.sameOrderType_overlaps' depends on axioms: [propext]
+核同 Chan.Proofs.SymmetryBasics.sameOrderType_overlapsList?
+'Chan.Proofs.SymmetryBasics.sameOrderType_overlapsList?' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.BarImage
+核同 Chan.Proofs.SymmetryBasics.HasBelow
+核同 Chan.Proofs.SymmetryBasics.common_bar_model
+'Chan.Proofs.SymmetryBasics.common_bar_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.bar_natural_invariant
+'Chan.Proofs.SymmetryBasics.bar_natural_invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+FrozenCompare.lean:872:0: error: 宇宙参数数不同 Chan.Proofs.SymmetryBasics.small_model_reduction
+'Chan.Proofs.SymmetryBasics.small_model_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.SymmetryBasics.nonnatural_witness
+'Chan.Proofs.SymmetryBasics.nonnatural_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.blocksOf
+核同 Chan.Proofs.CutChainBasics.allBlocks
+核同 Chan.Proofs.CutChainBasics.ThreeFold
+核同 Chan.Proofs.CutChainBasics.blocksOf_length
+'Chan.Proofs.CutChainBasics.blocksOf_length' depends on axioms: [propext]
+核同 Chan.Proofs.CutChainBasics.blocksOf_lt
+'Chan.Proofs.CutChainBasics.blocksOf_lt' depends on axioms: [propext]
+核同 Chan.Proofs.CutChainBasics.blocksOf_bounded
+'Chan.Proofs.CutChainBasics.blocksOf_bounded' depends on axioms: [propext]
+核同 Chan.Proofs.CutChainBasics.blocksOf_pairwise_disjoint
+'Chan.Proofs.CutChainBasics.blocksOf_pairwise_disjoint' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.blocksOf_length_le
+'Chan.Proofs.CutChainBasics.blocksOf_length_le' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.blocksOf_unique_cover
+'Chan.Proofs.CutChainBasics.blocksOf_unique_cover' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.blocksOf_cover_iff
+'Chan.Proofs.CutChainBasics.blocksOf_cover_iff' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.nested_trans
+'Chan.Proofs.CutChainBasics.nested_trans' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.nestedCuts_laminar
+'Chan.Proofs.CutChainBasics.nestedCuts_laminar' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.upper_block_union_of_lower
+'Chan.Proofs.CutChainBasics.upper_block_union_of_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.multiAddress_length
+'Chan.Proofs.CutChainBasics.multiAddress_length' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.multiAddress_some_iff
+'Chan.Proofs.CutChainBasics.multiAddress_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.multiAddress_none_iff
+'Chan.Proofs.CutChainBasics.multiAddress_none_iff' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.multiAddress_mono
+'Chan.Proofs.CutChainBasics.multiAddress_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.multiAddress_upper_some_imp_lower
+'Chan.Proofs.CutChainBasics.multiAddress_upper_some_imp_lower' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+核同 Chan.Proofs.CutChainBasics.threeFold_blocks_mul_le
+'Chan.Proofs.CutChainBasics.threeFold_blocks_mul_le' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.threeFold_blocks_pow_le
+'Chan.Proofs.CutChainBasics.threeFold_blocks_pow_le' depends on axioms: [propext, Quot.sound]
+核同 Chan.Proofs.CutChainBasics.threeFold_depth_bound
+'Chan.Proofs.CutChainBasics.threeFold_depth_bound' depends on axioms: [propext, Quot.sound]
