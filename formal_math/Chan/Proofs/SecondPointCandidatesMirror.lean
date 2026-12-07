@@ -2,6 +2,7 @@ module
 
 public import Chan.Proofs.SecondPointCandidatesDefs
 public import Chan.Proofs.DirectionReadersStructure
+import Chan.Proofs.SymmetryBasics
 
 /-!
 # #2597 二类买卖点候选入口的买卖镜像定理（Refs #2604）
@@ -115,12 +116,12 @@ private theorem dualCenter_zZone_hull (z : Center P) :
   rfl
 
 private theorem gapUp_dualBar (a b : Bar P) :
-    gapUp (dualBar a) (dualBar b) ↔ gapDown a b := by
-  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
+    gapUp (dualBar a) (dualBar b) ↔ gapDown a b :=
+  Chan.Proofs.SymmetryBasics.dualBar_gapUp a b
 
 private theorem gapDown_dualBar (a b : Bar P) :
-    gapDown (dualBar a) (dualBar b) ↔ gapUp a b := by
-  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
+    gapDown (dualBar a) (dualBar b) ↔ gapUp a b :=
+  Chan.Proofs.SymmetryBasics.dualBar_gapDown a b
 
 private theorem classifyTrend_dual {xs : List (Seg P)} {xs' : List (Seg (OrderDual P))}
     (b : Finished xs) (b' : Finished xs')

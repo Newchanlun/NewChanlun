@@ -6,19 +6,17 @@ public import Chan.Proofs.DivergenceLimitsSmallToBig
 /-!
 # #2597 二类买卖点候选入口的前缀因果性与事后谓词退化定理（Refs #2604）
 
-本模块收纳票 #2597 研究稿 `Structure.lean` 第二节的 8 条定理：
+本模块收纳票 #2597 研究稿 `Structure.lean` 第二节的 8 条定理
+（`realConsolRetestJudge_causal`、`divJudge_prefix_causal`、`secondStrengthWith_core_causal`、
+`c2b_prefix_causal`、`smallDivTriggersBigTurn_false_of_oldTrend_none`、
+`turnWithoutSameLevelDiv_false_of_oldTrend_none`、`c1a_empty_tail_at_turn_none`、
+`c1a_c1b_no_post_turn_block_none`）：
 
-1. `realConsolRetestJudge_causal`、`divJudge_prefix_causal`：固定分解 `d` 与配方时，
-   两项具体回调在相关段查表成功且截至该段原始右端的前缀相等时输出相同。
-2. `secondStrengthWith_core_causal`、`c2b_prefix_causal`：在固定同一个分解 `d`、
-   锚前段与回试段查表成功、两条价格历史在对应原始右端前缀相等的前提下（纯序族在 `subLevelFirst`
-   分支另假定次级锚值相等），纯序核全族与 `cfgC2b` 输出相同。
-   上述定理不量化从两条历史各自重新重建的分解、中枢账或分析器，不主张整条塔构造链前缀不变。
-3. `smallDivTriggersBigTurn_false_of_oldTrend_none`、`turnWithoutSameLevelDiv_false_of_oldTrend_none`、
-   `c1a_empty_tail_at_turn_none`、`c1a_c1b_no_post_turn_block_none`：事后小转大谓词与 `cfgC1a`、
-   `cfgC1b` 在锚点延拓为空或大级帧尚无 `oldTrend?` 时恒返回假或空。
-   其中 `c1a_empty_tail_at_turn_none` 的证明复用主干
-   `Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false`。
+固定分解、相应配方与比较模式，并满足对应段查表及两处前缀相等时，每个纯序配置在两条历史上的结果分别相等；次级一类锚另需锚值相等。C2b 另固定规则、分析器、小层参数、规格、力度及回试配方，在两份历史和任意两尾上比较 C2b 自身。锚前段存在且拼接延拓为空时 C1a 返回空。两种事后谓词分别在其大级帧旧趋势全空前提下为假；锚前段存在、其右端已观测且拼接历史大级帧均无对应旧趋势时，C1a、C1b 均为空。
+
+上述定理不量化从两条历史各自重新重建的分解、中枢账或分析器，不主张整条塔构造链前缀不变。
+其中 `c1a_empty_tail_at_turn_none` 的证明复用主干
+`Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false`。
 -/
 
 public section
@@ -49,7 +47,7 @@ theorem realConsolRetestJudge_causal (recipe : ForceRecipe) (mode : ForceCompare
     · simp only [hord, ↓reduceDIte]
 
 /-- 来源研究稿 `Research2597/Structure.lean`（`divJudge_prefix_causal`）。
-固定分解 `d`、中枢 `z`、下标 `i, j` 与配方时，若 `d.steps[j]? = some cSeg` 且两条历史截至
+固定分解 `d`、中枢 `z`、下标 `i, j` 与配方及比较模式时，若 `d.steps[j]? = some cSeg` 且两条历史截至
 `cSeg.source.last` 的前缀相等，则主干 `Chan.Defs.Dynamics.divJudge` 返回值相等。 -/
 theorem divJudge_prefix_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
     (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (h₁ h₂ : List ℚ)
@@ -61,9 +59,9 @@ theorem divJudge_prefix_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
   simp only [Id.run, pure, hpre]
 
 /-- 来源研究稿 `Research2597/Structure.lean`（`secondStrengthWith_core_causal`）。
-在固定同一个分解 `d`、使用 `divJudge` 与 `realConsolRetestJudge`、锚前段与回试段查表成功、
+在固定同一个分解 `d`、使用 `divJudge` 与 `realConsolRetestJudge` 并固定两者各自的配方与比较模式、锚前段与回试段查表成功、
 `h₁` 与 `h₂` 在两处原始右端前缀相等、且在 `subLevelFirst` 分支次级锚值相等的前提下，
-任意纯序配置 `cfg` 对任意动力学上下文 `dyn1`、`dyn2` 输出相等。
+同一纯序配置 `cfg` 在两条历史与任意动力学上下文 `dyn1`、`dyn2` 上输出相等。
 本定理不量化从两条历史分别重新构建的分解或分析器。 -/
 theorem secondStrengthWith_core_causal (cfg : CoreSecondConfig)
     (recipe cRecipe : ForceRecipe) (mode cMode : ForceCompareMode)
@@ -126,8 +124,9 @@ theorem secondStrengthWith_core_causal (cfg : CoreSecondConfig)
             rw [hRet]
 
 /-- 来源研究稿 `Research2597/Structure.lean`（`c2b_prefix_causal`）。
-固定同一分解 `d`、规则 `rule`、分析器 `analyse`、小层参数、规格与比较模式时，
-若锚前段与回试段查表成功且 `h₁` 与 `h₂` 在两处原始右端前缀相等，则 `cfgC2b` 对任意 `tail₁`、`tail₂` 返回值相等。
+固定同一分解 `d`、规则 `rule`、分析器 `analyse`、小层参数、规格、比较模式及同一回试配方与比较模式，
+使用各自历史的 `realConsolRetestJudge`，若锚前段与回试段查表成功且 `h₁` 与 `h₂` 在两处原始右端前缀相等，
+则 `cfgC2b` 在两条历史与任意 `tail₁`、`tail₂` 上返回值相等。
 本定理不量化从两条历史分别重新构建的分解或分析器。 -/
 theorem c2b_prefix_causal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (small subSince bigSince : Nat) (subSpec bigSpec : ForceSpec) (mode : ForceCompareMode)

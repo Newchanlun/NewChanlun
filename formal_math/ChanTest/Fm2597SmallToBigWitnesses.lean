@@ -50,10 +50,10 @@ def mkSegQ (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
     (hle : lo ≤ hi) (hfl : f ≤ l) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
   Seg.ofBounds d ⟨lo, hi, hle⟩ ⟨f, l, hfl⟩ en ex hen hex
 
-/-- 严格端点差力度配方（同 `Fm2556SmallToBigWitnesses.recipeS`）。 -/
+/-- 端点差力度配方，使用恒等势和 interiorOnly 端点约定；严格比较由调用方传入 .strict。 -/
 def recipe2597 : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
 
-/-- 常假力度回调（用于构造无本级背驰或无力度回调的测试场景）。 -/
+/-- 恒返回 false 的力度回调，用于让构造输入不通过相应力度门。 -/
 def alwaysFalseJudge : StrengthJudge ℚ := fun _ _ _ _ => false
 
 /-- 常假回试盘整背驰回调。 -/

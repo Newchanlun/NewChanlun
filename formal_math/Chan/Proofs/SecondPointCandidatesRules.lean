@@ -20,8 +20,8 @@ import Chan.Proofs.InterfaceLaws
    `sameLevelSearchLead1_d1_c0_c3_c1_none`、`noCap_c0_c3_c1_none`：在 `ℚ` 上、限定深度（前三者为
    `d.depth = 1`，`noCapRule` 任意深度）且动力学上下文满足同规则前提 `hdyn` 时，
    `secondStrength?`、`cfgC3`、`cfgC1a`、`cfgC1b` 恒为 `none`。
-   同规则前提 `hdyn` 对 `C1a`/`C1b` 不可省去（混用其他规则分析器的反例见
-   `ChanTest.Fm2597AuditCandidatesWitnesses.hdynMatters`）。
+   对这四条定理整体而言，至少在 `searchLead 1` 这项不能删除同规则前提 `hdyn`
+   （混用 `ruleS` 分析器的反例见 `ChanTest.Fm2597AuditCandidatesWitnesses.hdynMatters`）。
 4. `sameRule_c2a_none_on_three_rules`：在 `ℚ` 上、上下分解采用同规则（`sameLevelRule 0` 深度 1、
    `sameLevelSearchLeadRule 0` 深度 1 或 `noCapRule` 任意深度）时，`cfgC2a` 与 `cfgC2aPos` 恒为 `none`。
 5. `seamBad` 与 `cannotExtract`：若分解在段 2 与段 3 处违反 `tower_seam_alternates` 的接缝反向条件，

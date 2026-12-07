@@ -245,7 +245,7 @@ def secondStrengthCore (cfg : CoreSecondConfig) (d : Decomposition P) (judge : S
       else classifySecondStrength cfg.center d side cut test firstPrice secondPrice
     | _, _, _, _ => none
 
-/-- #2597 未落地候选纯序多态布尔投影。主干现行声明为 `Chan.Defs.Signal.isSecondBuy` 与 `Chan.Defs.Signal.isSecondSell`。 -/
+/-- #2597 未落地候选纯序多态布尔投影。主干分档入口为 Chan.Defs.Signal.secondStrength?，其买卖布尔投影分别为 isSecondBuy、isSecondSell。 -/
 def secondPointCore (cfg : CoreSecondConfig) (d : Decomposition P) (judge : StrengthJudge P)
     (consol : RetestConsolJudge P) (subCtx? : Option (SubFirstCtx P))
     (side : Dir) (cut : Nat) : Bool :=
@@ -307,7 +307,7 @@ def secondStrengthWith (cfg : SecondConfig) (d : Decomposition ℚ) (judge : Str
       else classifySecondStrength cfg.center d side cut test firstPrice secondPrice
     | _, _, _, _ => none
 
-/-- #2597 未落地候选完整参数化布尔投影。主干现行声明为 `Chan.Defs.Signal.isSecondBuy` 与 `Chan.Defs.Signal.isSecondSell`。 -/
+/-- #2597 未落地候选完整参数化布尔投影。主干分档入口为 Chan.Defs.Signal.secondStrength?，其买卖布尔投影分别为 isSecondBuy、isSecondSell。 -/
 def secondPointWith (cfg : SecondConfig) (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
     (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
     (dynCtx? : Option DynamicsCtx) (side : Dir) (cut : Nat) : Bool :=
@@ -326,18 +326,17 @@ end FullDefs
 
 /-! ### 一般性定理依赖的具名候选配置 -/
 
-/-- #2597 配置 C0：对应主干现行 `Chan.Defs.Signal.secondStrength?`（已有本级一类点之后的子入口；
-按全称定义用途淘汰，保留原函数）。 -/
+/-- #2597 配置 C0：这是 #2597 对现行子入口的研究配置，与 Chan.Defs.Signal.secondStrength? 等值；淘汰的是它覆盖全部二类点的读法。 -/
 def cfgC0 : CoreSecondConfig :=
   ⟨.sameLevelFirst, .positionOnly, .requireTransition, .requirePriorCenter⟩
 
 /-- #2597 配置 C1a：以事后谓词 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn` 为锚、带回试门与中阴门、
-先导枢可选（按在线入口用途淘汰，主干事后谓词照旧保留）。 -/
+先导枢可选（主干事后谓词照旧保留）。这是 #2597 未落地的研究配置，主干现行二类入口为 Chan.Defs.Signal.secondStrength?；淘汰仅针对在线用途。 -/
 def cfgC1a : SecondConfig :=
   ⟨.smallDivTurnExPost, .noNewExtremeOrConsolDiv, .requireTransition, .optionalPriorCenter⟩
 
 /-- #2597 配置 C1b：以事后谓词 `Chan.Defs.Dynamics.TurnWithoutSameLevelDiv` 为锚、带回试门与中阴门、
-先导枢可选（按在线入口用途淘汰，主干事后谓词照旧保留）。 -/
+先导枢可选（主干事后谓词照旧保留）。这是 #2597 未落地的研究配置，主干现行二类入口为 Chan.Defs.Signal.secondStrength?；淘汰仅针对在线用途。 -/
 def cfgC1b : SecondConfig :=
   ⟨.turnNoSameDivExPost, .noNewExtremeOrConsolDiv, .requireTransition, .optionalPriorCenter⟩
 
