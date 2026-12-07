@@ -76,7 +76,7 @@ d6d48f225d2a0bf4e12d479a9bfbb01c22c998c7875449fb6c475bd09034a3a6  RhythmF.lean
 
 完整同文件证明为 `formal_math/Collide.lean`。生成时只把两份封存稿的定义置于独立的 `Chan.Defs.Signal.F`、`Chan.Defs.Signal.N`，并把甲的辅助字段点记法展开为对同一函数的显式应用；根目录的两个原件保留封存字节。第 154 行之后是对应函数、辅助引理和逐点证明。没有第三份业务定义，没有入库证明。Orb 的普通构建只构建本项目模块并读取预编译依赖；未跑七步闸门。
 
-在同一基线、依赖已准备的 `formal_math/` 内可依次运行：
+任务结束时卸载本任务的只读绑定。若要在本机任务目录复跑，先在 Orb 把 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0` 以 `bind,ro` 挂到本任务的 `formal_math/.lake/packages`。在同一基线、依赖已准备的 `formal_math/` 内可依次运行：
 
 ```sh
 lake build --wfail Chan.Proofs.DirectionReadersCoupling ChanTest.Fm2555TrendReachabilityWitnesses
