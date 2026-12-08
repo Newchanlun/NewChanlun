@@ -1,0 +1,28 @@
+TMPDIR=/var/tmp/fm-pre-w4-cex-fm30-delay/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm30-delay/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+编译仓内模块 Chan.Defs.Order.Bar
+编译仓内模块 Chan.Defs.Path.Symmetry
+编译仓内模块 Chan.Defs.Alt.Basic
+编译仓内模块 Chan.Defs.Order.IntervalAlg
+编译仓内模块 Chan.Defs.Base.Kline
+编译仓内模块 Chan.Proofs.OrderIntervals
+编译仓内模块 Chan.Defs.Center.Center
+编译仓内模块 Chan.Defs.Alt.CutChain
+编译仓内模块 Chan.Defs.Level.Rule
+编译仓内模块 Chan.Defs.Level.Tower
+编译仓内模块 Chan.Defs.Level.Canonical
+编译仓内模块 Chan.Defs.Path.History
+编译仓内模块 Chan.Defs.Level.TrendType
+编译仓内模块 Chan.Defs.Signal.Phase
+编译仓内模块 Chan.Defs.Limits.Liveness
+编译仓内模块 Chan.Defs.Level.CarryNine
+编译仓内模块 Chan.Defs.Level.NoCap
+编译仓内模块 Chan.Defs.Level.SameLevel
+编译仓内模块 Chan.Proofs.CanonicalTowerBase
+编译仓内模块 Chan.Proofs.InterfaceLaws
+编译仓内模块 Chan.Proofs.SymmetryBasics
+编译仓内模块 Chan.Proofs.KlineBasics
+编译仓内模块 Chan.Proofs.HistoryBasics
+仓内依赖模块共 23 个。

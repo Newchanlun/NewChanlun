@@ -1,0 +1,28 @@
+--- .task/Interface.orig	2026-12-08 02:45:47.951108996 +0000
++++ formal_lab/ChanLab/Proved/Units2493/Interface.lean	2026-12-08 02:45:47.963835966 +0000
+@@ -1,5 +1,7 @@
+-import Chan.Proofs.CanonicalTowerBase
+-import Chan.Proofs.InterfaceLaws
++module
++
++public import Chan.Proofs.CanonicalTowerBase
++public import Chan.Proofs.InterfaceLaws
+ 
+ /-!
+ # 票 #2493 第 3 项：双类上层单元规则接口（含中枢块 + 连接单元）与规范塔基础
+@@ -20,6 +22,8 @@
+ 
+ namespace ChanExplore.Units2493
+ 
++@[expose] public section
++
+ open Chan.Defs Chan.Defs.Order Chan.Defs.Path Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+ open Chan.Proofs.CanonicalTower Chan.Proofs.InterfaceLaws
+ 
+@@ -1933,4 +1937,6 @@
+ 
+ end Evaluators
+ 
++end
++
+ end ChanExplore.Units2493

@@ -1,0 +1,35 @@
+Batch A (12): ['FM60A-001', 'FM60A-002', 'FM60A-003', 'FM60A-004', 'FM60A-005', 'FM60A-006', 'FM60A-029', 'FM60A-038', 'FM60A-049', 'FM60A-055', 'FM60A-056', 'FM60A-059']
+Kernel (9): ['FM60A-011', 'FM60A-012', 'FM60A-020', 'FM60A-021', 'FM60A-026', 'FM60A-027', 'FM60A-028', 'FM60A-031', 'FM60A-043']
+Intersection: []
+Market csvs: ['FM60A-001.csv', 'FM60A-001.qfq.csv', 'FM60A-002.csv', 'FM60A-002.qfq.csv', 'FM60A-003.csv', 'FM60A-003.qfq.csv', 'FM60A-004.csv', 'FM60A-004.qfq.csv', 'FM60A-005.csv', 'FM60A-005.qfq.csv', 'FM60A-006.csv', 'FM60A-006.qfq.csv', 'FM60A-029.csv', 'FM60A-038.csv', 'FM60A-049.csv', 'FM60A-055.csv', 'FM60A-056.csv', 'FM60A-056.daily.csv', 'FM60A-059.csv']
+REPORT.md table rows: 72, kernel-cases.jsonl statements: 72
+Exact match of ordered (case_id, AS) pairs: True
+
+=== admit & gate11 ===
+admit files: 55
+gate11 exists: True
+#!/usr/bin/env python3
+"""门禁 11 阻断检查：入库准入材料与语料的身份（#2317）。
+
+只回答一个问题：给定提交里的 `formal_math/sources/admit/` 与
+`docs/chanlun/text/blog/`，是否就是过审时的那一份。只读 git 对象，不读工作区文件。
+内容相同，过审时核实过的性质（790 行、重建零差分等）即随之成立，本脚本不再重算。
+
+退出码：0 相符；1 不符；2 无法运行。调用方只应把 0 当作通过。只用标准库，`python3 -I` 运行。
+"""
+import hashlib
+import os
+import subprocess
+import sys
+
+ADMIT = "formal_math/sources/admit"
+BLOG = "docs/chanlun/text/blog"
+CORPUS_BASELINE = "b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d"  # DevSkim: ignore DS173237 语料 SHA-256 基线
+HERE = os.path.dirname(os.path.abspath(__file__))
+PIN_PATH = "formal_math/verification/gate11/admit_identity.pin"
+ENV = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", LC_ALL="C")
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", root, *args], check=True,
+                          stdout=subprocess.PIPE, env=ENV).stdout

@@ -1,0 +1,17 @@
+Mac 开工：df -h，退出 0（任务相关挂载）
+Filesystem            Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5         926Gi   851Gi    30Gi     97%     16M  315M    5%   /System/Volumes/Data
+/dev/disk7s1         931Gi   912Gi    19Gi     98%     12M  199M    6%   /Volumes/AgentStorage
+OrbStack:/OrbStack   117Gi    77Gi    40Gi     66%       0     0     -   /Users/silencehan/OrbStack
+
+Orb 开工：df -h /var/tmp，退出 0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       117G   79G   39G  67% /
+
+Orb 独占依赖复制后：df -h /var/tmp，退出 0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       116G   85G   31G  74% /
+
+Orb 收尾：df -h /var/tmp，退出 0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       116G   72G   45G  62% /

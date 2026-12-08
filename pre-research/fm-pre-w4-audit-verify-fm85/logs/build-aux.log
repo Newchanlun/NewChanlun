@@ -1,0 +1,6 @@
+✔ [1288/1297] Built Chan.Audit.Literal.PenAndSegment (262ms)
+✔ [1290/1297] Built Chan.Audit.Literal.SignalsAndLevels (296ms)
+✔ [1292/1297] Built Chan.Defs.Alt.Zigzag (431ms)
+✔ [1294/1297] Built Chan.Audit.Literal.OrderAndCenter (471ms)
+✔ [1296/1297] Built Chan.Audit.Math.LiteralRefutations (210ms)
+Build completed successfully (1297 jobs).
