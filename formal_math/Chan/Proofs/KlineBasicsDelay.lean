@@ -246,6 +246,36 @@ theorem fm30DelaySpanAt_unbounded [Nonempty P] (policy : InitIncludePolicy) (k :
     Option.some.injEq, Prod.mk.injEq, hfirst1, hlast1, hfirst2, hlast2] at heq
   omega
 
+/-- 价格至少有两个不同值时，任一初始方向的整列输出根数都没有统一的有限确认延迟。 -/
+theorem fm30DelayOutputCount_unbounded [Nontrivial P]
+    (policy : InitIncludePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm30DelayOutputCount (P := P) policy) k := by
+  intro hdc
+  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+  let barA : Bar P := ⟨a, a, le_refl a⟩
+  let barB : Bar P := ⟨b, b, le_refl b⟩
+  let pref : History (Bar P) := List.replicate (k + 1) barA
+  let h : History (Bar P) := pref ++ [barB]
+  have hlt : 0 + k < h.length := by
+    simp only [h, pref, List.length_append, List.length_replicate, List.length_singleton]
+    omega
+  have htake : h.take (0 + k + 1) = pref := by simp [h, pref]
+  have heq := hdc h 0 hlt
+  rw [htake] at heq
+  obtain ⟨m, hm, hrange, _, _⟩ := klineNormalize_replicate_succ policy barA k
+  have hm_pref : klineNormalize policy pref = [m] := hm
+  have hnot : ¬ hasInclusion m.range barB := by
+    rw [hrange]
+    rintro (⟨_, hba⟩ | ⟨hba, _⟩)
+    · exact not_le_of_gt hab hba
+    · exact not_le_of_gt hab hba
+  have hlast? : (klineNormalize policy pref).getLast? = some m := by simp [hm_pref]
+  have hsnoc := klineNormalize_snoc_of_not_inclusion policy pref barB m hlast? hnot
+  rw [hm_pref] at hsnoc
+  have hnorm_h : klineNormalize policy h = [m, MergedBar.singleton barB (k + 1)] := by
+    simpa [h, pref] using hsnoc
+  simp [fm30DelayOutputCount, hm_pref, hnorm_h] at heq
+
 end
 
 end Chan.Proofs.KlineBasics
