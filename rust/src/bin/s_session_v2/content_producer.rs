@@ -6321,7 +6321,6 @@ mod tests {
 
     /// 同价高 revision 不改变比较价格，但新 session 必须生成新 source_refs；追加继续对拍。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parser_fractal_sources_revision_and_append_match_general_path() {
         let mut old = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);

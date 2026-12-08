@@ -2245,7 +2245,13 @@ pub(crate) mod s4_snapshot_helpers {
     }
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 pub(crate) mod tests {
     pub(crate) use super::s4_snapshot_helpers::runtime_root_tables;
     #[cfg(feature = "s_incremental")]
@@ -2453,7 +2459,10 @@ pub(crate) mod tests {
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
-    #[cfg(not(feature = "s_lock_subset_testonly"))]
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    ))]
     mod pending_source_tests {
         include!("pending_source_tests.rs");
     }

@@ -516,9 +516,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if dups:
         fail("Duplicate test names", f"duplicates={sorted(set(dups))[:5]}")
     names = sorted(seen)
-    shards = partition(names, load_weights(Path(args.weights)), args.count)
+    weights = load_weights(Path(args.weights))
+    shards = partition(names, weights, args.count)
     check_partition(names, shards)
     mine = shards[args.index]
+    if mine and args.order == "weight-desc":
+        known = [weights[n] for n in names if n in weights]
+        default_w = statistics.median(known) if known else 1.0
+        mine = sorted(mine, key=lambda n: (-weights.get(n, default_w), n))
     if mine:
         sys.stdout.write("".join(f"{name}\n" for name in mine))
     return 0
@@ -562,6 +567,7 @@ def main(argv: list[str]) -> int:
     plan.add_argument("--index", type=int, required=True)
     plan.add_argument("--count", type=int, required=True)
     plan.add_argument("--weights", required=True)
+    plan.add_argument("--order", choices=("name", "weight-desc"), default="name")
     head_parser = sub.add_parser("head")
     head_parser.add_argument("--weights", required=True)
     head_parser.add_argument("--min-weight", type=float, default=HEAD_START_MIN_WEIGHT)
