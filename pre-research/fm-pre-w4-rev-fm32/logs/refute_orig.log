@@ -1,0 +1,6 @@
+'ScratchRefuteOrig.refute_orig_merged_le_span' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ScratchRefuteOrig.refute_orig_merged_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ScratchRefuteOrig.refute_orig_raw_le_span' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ScratchRefuteOrig.refute_orig_raw_universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ScratchRefuteOrig.replacement_merged_implies_unbounded' depends on axioms: [propext, Quot.sound]
+'ScratchRefuteOrig.replacement_raw_implies_unbounded' depends on axioms: [propext, Quot.sound]

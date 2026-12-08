@@ -1,0 +1,79 @@
+=== EXP A: Checking ORIGINAL exact-k statements ===
+Exhaustive 0..3 inclusion-free len 1..9: seqs=39364, settled_hits=3598
+  rule=zero_false (M=0, R=0, disj=False): theoretical_min_k=4, empirical_min_k=4
+  rule=zero_true (M=0, R=0, disj=True): theoretical_min_k=4, empirical_min_k=4
+  rule=old (M=4, R=0, disj=False): theoretical_min_k=5, empirical_min_k=None
+  rule=new (M=3, R=3, disj=False): theoretical_min_k=4, empirical_min_k=None
+  rule=six (M=3, R=4, disj=False): theoretical_min_k=4, empirical_min_k=None
+  rule=disj_old (M=4, R=0, disj=True): theoretical_min_k=5, empirical_min_k=None
+  rule=disj_new (M=3, R=3, disj=True): theoretical_min_k=4, empirical_min_k=None
+  rule=disj_six (M=3, R=4, disj=True): theoretical_min_k=4, empirical_min_k=None
+Wave family W^N ++ [2] ++ [5,0,1] exact-k coverage for k=0..30:
+  zero_false preferEarlier: missing k in 0..30 = [0, 1, 2, 3]
+  zero_false preferLater  : missing k in 0..30 = [0, 1, 2, 3]
+  zero_true  preferEarlier: missing k in 0..30 = [0, 1, 2, 3]
+  zero_true  preferLater  : missing k in 0..30 = [0, 1, 2, 3]
+  old        preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  old        preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+  new        preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  new        preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+  six        preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  six        preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+  disj_old   preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  disj_old   preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+  disj_new   preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  disj_new   preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+  disj_six   preferEarlier: missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  disj_six   preferLater  : missing k in 0..30 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 25, 26, 27]
+
+=== EXP B: Replacement signature across standard, grid, and LARGE rules ===
+Standard 6 rules x 2 ties x k=0..30 (merged + 2 raw policies): 372 cases PASSED (0 failures)
+Grid 12x11x2=264 rules x 2 ties (k=10, up to M=100,R=100): 528 cases PASSED (0 failures)
+Very large rules (up to M=300,R=300) x 2 ties x 6 k-values: 96 cases PASSED (0 failures)
+
+=== EXP C: Price cardinality sufficiency (6, 5, 4, 3 prices) ===
+  6 prices: 130/130 rules x ties x k PASSED
+  5 prices: 130/130 rules x ties x k PASSED
+  4 prices: 130/130 rules x ties x k PASSED
+  3 prices (0..2), disj_old, len 6..14: total=49056, non-empty-pen=25996, erasure_hits={'preferEarlier': 0, 'preferLater': 0}
+
+=== EXP D: Audit fm32_witness_erasure_not_forced_by_validPenDecomp ===
+  len(pref25)=25, len(fs25)=8, centers=[(1, 'bottom', 1), (4, 'top', 4), (7, 'bottom', 1), (10, 'top', 4), (13, 'bottom', 1), (16, 'top', 4), (19, 'bottom', 1), (22, 'top', 4)]
+  len(full28)=28, len(fs28)=11, centers=[(1, 'bottom', 1), (4, 'top', 4), (7, 'bottom', 1), (10, 'top', 4), (13, 'bottom', 1), (16, 'top', 4), (19, 'bottom', 1), (22, 'top', 4), (24, 'bottom', 2), (25, 'top', 5), (26, 'bottom', 0)]
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=False) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=False) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=False) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=False) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=False) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=False) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=True) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=True) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=True) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=True) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=True) tie=preferEarlier: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=True) tie=preferLater: pref25 pivots=[1, 10, 19] (2 pens), full28 pivots=[26] (0 pens)
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=False): [[4, 13, 25], [1, 10, 19, 25], [26]]
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=False): [[4, 13, 25], [1, 10, 19, 25], [26]]
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=False): [[4, 13, 25], [1, 10, 19, 25], [26]]
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=True): [[7, 16], [1, 10, 19], [4, 13, 22], [25], [26]]
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=True): [[7, 16], [1, 10, 19], [4, 13, 22], [25], [26]]
+  All ValidPenDecomp on full28 for PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=True): [[7, 16], [1, 10, 19], [4, 13, 22], [25], [26]]
+
+=== EXP E: Check optional witness [1,0,1,0,2,0] ===
+  seq=[1, 0, 1, 0, 2, 0], inclusion_free=True
+  fs[0]: first=0, center=1, kind=bottom, extreme=0, range=(0,1), fractalEdge=1
+  fs[1]: first=1, center=2, kind=top, extreme=1, range=(0,1), fractalEdge=0
+  fs[2]: first=2, center=3, kind=bottom, extreme=0, range=(0,2), fractalEdge=2
+  fs[3]: first=3, center=4, kind=top, extreme=2, range=(0,2), fractalEdge=0
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=False) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=False) tie=preferLater: pivs=[3], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=False) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=False) tie=preferLater: pivs=[3], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=False) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=False) tie=preferLater: pivs=[3], pens=0
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=True) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=4, min_raw_span=0, require_disjoint_fractal=True) tie=preferLater: pivs=[3], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=True) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=3, require_disjoint_fractal=True) tie=preferLater: pivs=[3], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=True) tie=preferEarlier: pivs=[1], pens=0
+  rule=PenRule(min_merged_span=3, min_raw_span=4, require_disjoint_fractal=True) tie=preferLater: pivs=[3], pens=0

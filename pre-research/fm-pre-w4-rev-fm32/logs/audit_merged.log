@@ -1,0 +1,5 @@
+Fm32Stmts.lean public theorems: 38
+Fm32Witnesses.lean public theorems: 17 (private helpers: 6)
+SHA256 Fm32Stmts.lean: c5ef7463eb2e9011fac7d918cf58ee863c15b581d79bf922afa7e97ee0cffd70
+SHA256 Fm32Witnesses.lean: d16a523bebf79527093fc5eb53a0c159cefa849c896c312ef2f59f87074da8c0
+AUDIT PASSED
