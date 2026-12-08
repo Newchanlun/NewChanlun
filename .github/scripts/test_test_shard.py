@@ -1233,6 +1233,79 @@ class RunAndVerifyTests(unittest.TestCase):
             self.assertEqual([r[0] for r in flight], ["3", "4"])
             self.assertEqual(sorted(n for r in flight for n in r[1].split(",")), sorted(light_names))
 
+    def test_head_start_orders_light_heaviest_first_and_recovers_after_multi_chunk_even_for_heavy_head(self) -> None:
+        # 60 light tests with heaviest ones alphabetically at the end (z_slow_*), and head_weight=95.0 >= 40.0
+        light_fast = [f"tests::a_fast_{i:02d}" for i in range(54)]
+        light_slow = [f"tests::z_slow_{i:02d}" for i in range(6)]
+        light_names = light_fast + light_slow
+        weights = self.root / "multi-weights.tsv"
+        lines = ["95.00\ttests::very_heavy_head"]
+        lines += [f"8.00\t{n}" for n in light_slow]
+        lines += [f"0.10\t{n}" for n in light_fast]
+        weights.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        stub = self.root / "multi_chunk_stub"
+        stub.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys, time
+                names = os.environ["STUB_NAMES"].split(",")
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    for n in names:
+                        print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                thr = os.environ.get("RUST_TEST_THREADS", "")
+                if rest[1:] == ["tests::very_heavy_head"]:
+                    time.sleep(0.22)
+                elif thr == "3":
+                    time.sleep(0.12)
+                with open(os.environ["STUB_MULTI_LOG"], "a", encoding="utf-8") as f:
+                    f.write(f"{thr}\t{','.join(rest[1:])}\\n")
+                for n in rest[1:]:
+                    print(f"test {n} ... ok")
+                """
+            ),
+            encoding="utf-8",
+        )
+        stub.chmod(0o755)
+        stub_sha = shard.sha256_file(stub)
+        all_names = ["tests::very_heavy_head"] + light_names
+        mlog = self.root / "multi-chunk.log"
+        res = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "multi-out"),
+                "--prebuilt-bin",
+                str(stub),
+                "--expected-binary-sha256",
+                stub_sha,
+            ],
+            cwd=self.root,
+            env=dict(self.env, STUB_NAMES=",".join(all_names), STUB_MULTI_LOG=str(mlog), RUST_TEST_THREADS="4"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        rows = [line.split("\t") for line in mlog.read_text(encoding="utf-8").splitlines()]
+        light_batches = [r for r in rows if r[1] != "tests::very_heavy_head"]
+        # 60 tests -> chunk=20; 2 chunks at threads=3 (0.24s > head 0.22s), then remaining 20 merged at threads=4
+        self.assertEqual([r[0] for r in light_batches], ["3", "3", "4"])
+        first_batch = light_batches[0][1].split(",")
+        self.assertEqual(first_batch[:6], sorted(light_slow))
+        self.assertEqual(sorted(n for r in light_batches for n in r[1].split(",")), sorted(light_names))
+
 
 if __name__ == "__main__":
     unittest.main()
