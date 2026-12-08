@@ -17,6 +17,7 @@
   - `formal_math/Chan/Proofs/SameLevelNoCapBasics.lean`：2285 行
   - `formal_math/ChanTest/SameLevelNoCapWitnesses.lean`：316 行
 - 公理核验：全部 25 条定理与 11 条见证仅依赖 Lean 标准公理（`propext`、`Classical.choice`、`Quot.sound`），不含 `sorryAx`、`Lean.ofReduceBool` 或 `Lean.trustCompiler`。
+- 全包 `lake build --wfail`：退出码 0（3970 jobs，全部构建通过，日志见 `logs/lake_build_all.log`）。
 
 ## 逐条结果表
 
