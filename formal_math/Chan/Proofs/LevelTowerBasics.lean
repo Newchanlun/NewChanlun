@@ -152,7 +152,191 @@ private theorem ascend_extract {s up : Stage P} {dir : CoarseDirPolicy} {row lc 
       refine ⟨hgood.1, fun j hj => by simpa using List.all_eq_true.mp hgood.2 j hj,
         hlc.symm, by rw [← hup]⟩
 
+private theorem realize_levels_spec {dir : CoarseDirPolicy} {s top : Stage P}
+    {rows : List (List Nat)} {levels : List (Stage P × List Nat)}
+    (hreal : realize dir s rows = some (levels, top)) :
+    ∃ hlen : levels.length = rows.length,
+      (∀ (k : Nat) (hk : k < rows.length),
+        let st := (levels[k]'(by omega)).1
+        let lc := (levels[k]'(by omega)).2
+        lc = (rows[k]'hk).map (fun j => st.raw.idxOf j) ∧
+        (∀ j ∈ rows[k]'hk, j ∈ st.raw)) ∧
+      (∀ (h0 : 0 < rows.length), (levels[0]'(by omega)).1 = s) ∧
+      (∀ (m : Nat) (hm : m + 1 < rows.length),
+        (levels[m + 1]'(by omega)).1.raw = rows[m]'(by omega)) := by
+  induction rows generalizing s levels with
+  | nil =>
+    simp [realize] at hreal
+    obtain ⟨rfl, rfl⟩ := hreal
+    exact ⟨rfl, fun k hk => by simp at hk, fun h0 => by simp at h0, fun m hm => by simp at hm⟩
+  | cons row rest ih =>
+    simp only [realize, bind, Option.bind] at hreal
+    cases hasc : s.ascend dir row with
+    | none => simp [hasc] at hreal
+    | some p =>
+      obtain ⟨lc, up⟩ := p
+      simp only [hasc] at hreal
+      cases hrest : realize dir up rest with
+      | none => simp [hrest] at hreal
+      | some q =>
+        obtain ⟨lv', top'⟩ := q
+        simp only [hrest, Option.some.injEq, Prod.mk.injEq] at hreal
+        obtain ⟨rfl, rfl⟩ := hreal
+        obtain ⟨_, hsub, hlc, hup_raw⟩ := ascend_extract hasc
+        obtain ⟨hlen', hspec', h0', hraw'⟩ := ih hrest
+        refine ⟨by simp [hlen'], ?_, ?_, ?_⟩
+        · intro k hk
+          cases k with
+          | zero => exact ⟨hlc, hsub⟩
+          | succ k' => exact hspec' k' (by simp at hk; omega)
+        · intro _
+          rfl
+        · intro m hm
+          cases m with
+          | zero =>
+            have h0lt : 0 < rest.length := by simp at hm; omega
+            have hup0 := h0' h0lt
+            simpa [hup0] using hup_raw
+          | succ m' =>
+            exact hraw' m' (by simp at hm; omega)
+
+private theorem valid_local_step3 {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower r dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree r)
+    {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hreal : t.stages? = some (levels, top))
+    {k : Nat} (hk : k < levels.length) {p : Nat × Nat}
+    (hp : p ∈ (levels[k]'hk).2.zip (levels[k]'hk).2.tail) :
+    p.1 + 3 ≤ p.2 := by
+  unfold ValidDecomp at hvalid
+  rw [hreal] at hvalid
+  have hentry : (levels[k]'hk, k) ∈ levels.zipIdx :=
+    List.mk_mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hk])
+  have hrow := List.all_eq_true.mp hvalid (levels[k]'hk, k) hentry
+  obtain ⟨idx, hidx, hget⟩ := List.mem_iff_getElem.mp hp
+  have hp_mem : (p, idx) ∈ ((levels[k]'hk).2.zip (levels[k]'hk).2.tail).zipIdx :=
+    List.mk_mem_zipIdx_iff_getElem?.mpr (by simpa [hget] using List.getElem?_eq_getElem hidx)
+  have hrank := List.all_eq_true.mp hrow (p, idx) hp_mem
+  cases hr : r.rank k (levels[k]'hk).1.items ((levels[k]'hk).2.take idx).reverse p.1 p.2 with
+  | none => simp [hr] at hrank
+  | some sc => exact hmin k (levels[k]'hk).1.items _ p.1 p.2 sc hr
+
+private theorem filter_blocks_ge_sub {n : Nat} (low : CutChain n) {u v : Nat}
+    (huv : u ≤ v) (hv : v < low.marks.length) :
+    v - u ≤ ((blocksOf low).filter
+      (fun c => decide (low.marks[u]'(by omega) ≤ c.1 ∧ c.2 ≤ low.marks[v]'hv))).length := by
+  set L := blocksOf low
+  set pred : Nat × Nat → Bool :=
+    fun c => decide (low.marks[u]'(by omega) ≤ c.1 ∧ c.2 ≤ low.marks[v]'hv)
+  have hLlen : L.length = low.marks.length - 1 := blocksOf_length low
+  have hsplit : L = L.take u ++ ((L.drop u).take (v - u) ++ (L.drop u).drop (v - u)) := by
+    rw [List.take_append_drop, List.take_append_drop]
+  have hhp : low.marks.Pairwise (· < ·) := List.isChain_iff_pairwise.mp low.increasing
+  have hall : ∀ c ∈ (L.drop u).take (v - u), pred c = true := by
+    intro c hc
+    obtain ⟨t, ht, hget⟩ := List.mem_iff_getElem.mp hc
+    have ht_lt : t < v - u := by
+      simp only [List.length_take, List.length_drop, hLlen] at ht
+      omega
+    have hut_lt : u + t < L.length := by omega
+    have hc_eq : c = L[u + t]'hut_lt := by
+      rw [← hget]
+      simp [List.getElem_take, List.getElem_drop]
+    have hLget : L[u + t]'hut_lt =
+        (low.marks[u + t]'(by omega), low.marks[u + t + 1]'(by omega)) := by
+      simp [L, blocksOf, List.getElem_zip, List.getElem_tail]
+    rw [hc_eq, hLget]
+    simp only [pred, decide_eq_true_eq]
+    exact ⟨getElem_le_of_pairwise_lt hhp (by omega) (by omega) (by omega),
+           getElem_le_of_pairwise_lt hhp (by omega) hv (by omega)⟩
+  have hflt_eq : ((L.drop u).take (v - u)).filter pred = (L.drop u).take (v - u) :=
+    List.filter_eq_self.mpr hall
+  have hmid_len : ((L.drop u).take (v - u)).length = v - u := by
+    simp only [List.length_take, List.length_drop, hLlen]
+    omega
+  conv_rhs => rw [hsplit]
+  simp only [List.filter_append, List.length_append, hflt_eq, hmid_len]
+  omega
+
 public section
+
+/-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
+theorem valid_tower_threefold_and_base_width
+    {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower r dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree r) :
+    ThreeFold t.partition ∧
+      ∀ first ∈ t.partition.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2 := by
+  have hreal_some : t.stages?.isSome = true := t.realized
+  obtain ⟨⟨levels, top⟩, hreal⟩ := Option.isSome_iff_exists.mp hreal_some
+  obtain ⟨hlen, hspec, h0_st, hraw_next⟩ := realize_levels_spec hreal
+  have hcuts_len : t.cuts.length = t.partition.rows.length := by
+    simp [LevelTower.cuts]
+  constructor
+  · intro pair hpair b hb
+    obtain ⟨m, hm, hpeq⟩ := mem_zip_tail_iff_getElem.mp hpair
+    have hm1_cuts : m + 1 < t.cuts.length := by omega
+    have hm1_lv : m + 1 < levels.length := by omega
+    have hlow_eq : pair.1 = t.partition.rows[m]'(by omega) := by rw [hpeq]
+    have hhi_eq : pair.2 = t.partition.rows[m + 1]'hm := by rw [hpeq]
+    obtain ⟨hlc_eq, hsub⟩ := hspec (m + 1) hm1_cuts
+    have hst_raw : (levels[m + 1]'hm1_lv).1.raw = (t.partition.rows[m]'(by omega)).marks := by
+      simpa [LevelTower.cuts] using hraw_next m hm1_cuts
+    have hrow_hi : t.cuts[m + 1]'hm1_cuts = pair.2.marks := by
+      simp [LevelTower.cuts, hhi_eq]
+    obtain ⟨idx, hidx, hbeq⟩ := mem_zip_tail_iff_getElem.mp hb
+    have hlc_len : (levels[m + 1]'hm1_lv).2.length = pair.2.marks.length := by
+      rw [hlc_eq, hrow_hi, List.length_map]
+    have hidx_lc : idx + 1 < (levels[m + 1]'hm1_lv).2.length := by omega
+    set u := (levels[m + 1]'hm1_lv).2[idx]'(by omega)
+    set v := (levels[m + 1]'hm1_lv).2[idx + 1]'hidx_lc
+    have huv_mem : (u, v) ∈ (levels[m + 1]'hm1_lv).2.zip (levels[m + 1]'hm1_lv).2.tail :=
+      mem_zip_tail_iff_getElem.mpr ⟨idx, hidx_lc, rfl⟩
+    have hstep3 : u + 3 ≤ v := valid_local_step3 t hvalid hmin hreal hm1_lv huv_mem
+    have hb1_eq : b.1 = pair.2.marks[idx]'(by omega) := by rw [hbeq]
+    have hb2_eq : b.2 = pair.2.marks[idx + 1]'hidx := by rw [hbeq]
+    have hb1_in_low : b.1 ∈ pair.1.marks := by
+      have hmem_hi : b.1 ∈ t.cuts[m + 1]'hm1_cuts := by
+        rw [hrow_hi, hb1_eq]; exact List.getElem_mem (by omega)
+      simpa [hst_raw, hlow_eq] using hsub b.1 hmem_hi
+    have hb2_in_low : b.2 ∈ pair.1.marks := by
+      have hmem_hi : b.2 ∈ t.cuts[m + 1]'hm1_cuts := by
+        rw [hrow_hi, hb2_eq]; exact List.getElem_mem hidx
+      simpa [hst_raw, hlow_eq] using hsub b.2 hmem_hi
+    have hu_def : u = pair.1.marks.idxOf b.1 := by
+      have h1 : (levels[m + 1]'hm1_lv).2[idx]'(by omega) =
+          (levels[m + 1]'hm1_lv).1.raw.idxOf ((t.cuts[m + 1]'hm1_cuts)[idx]'(by rw [hrow_hi]; omega)) := by
+        simp [hlc_eq]
+      simpa [u, hst_raw, hlow_eq, hrow_hi, hb1_eq] using h1
+    have hv_def : v = pair.1.marks.idxOf b.2 := by
+      have h2 : (levels[m + 1]'hm1_lv).2[idx + 1]'hidx_lc =
+          (levels[m + 1]'hm1_lv).1.raw.idxOf ((t.cuts[m + 1]'hm1_cuts)[idx + 1]'(by rw [hrow_hi]; exact hidx)) := by
+        simp [hlc_eq]
+      simpa [v, hst_raw, hlow_eq, hrow_hi, hb2_eq] using h2
+    have hv_lt : v < pair.1.marks.length := by
+      rw [hv_def]; exact List.idxOf_lt_length_of_mem hb2_in_low
+    have hlu : pair.1.marks[u]'(by omega) = b.1 := by
+      simp [hu_def, List.getElem_idxOf]
+    have hlv : pair.1.marks[v]'hv_lt = b.2 := by
+      simp [hv_def, List.getElem_idxOf]
+    have hge := filter_blocks_ge_sub pair.1 (by omega : u ≤ v) hv_lt
+    rw [hlu, hlv] at hge
+    omega
+  · intro first hfirst b hb
+    cases hrows : t.partition.rows with
+    | nil => simp [hrows] at hfirst
+    | cons r0 rest =>
+      simp only [hrows, List.take_succ_cons, List.take_zero, List.mem_singleton] at hfirst
+      subst first
+      have h0_cuts : 0 < t.cuts.length := by simp [LevelTower.cuts, hrows]
+      have h0_lv : 0 < levels.length := by omega
+      obtain ⟨hlc_eq, _⟩ := hspec 0 h0_cuts
+      have hst0 : (levels[0]'h0_lv).1 = Stage.bottom base := h0_st h0_cuts
+      have hcut0 : t.cuts[0]'h0_cuts = r0.marks := by simp [LevelTower.cuts, hrows]
+      have hlc_r0 : (levels[0]'h0_lv).2 = r0.marks := by
+        rw [hlc_eq, hst0, hcut0]
+        exact map_idxOf_bottom_eq r0
+      have hb' : b ∈ (levels[0]'h0_lv).2.zip (levels[0]'h0_lv).2.tail := by
+        simpa [blocksOf, hlc_r0] using hb
+      exact valid_local_step3 t hvalid hmin hreal h0_lv hb'
 
 /-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
 theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
