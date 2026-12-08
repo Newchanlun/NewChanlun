@@ -1,0 +1,5 @@
+2026-12-08T04:32:33Z: edit history equals saved gh body (including gh final LF)
+2026-12-08T05:19:41Z: edit history equals saved gh body (including gh final LF)
+line=118, identical prefix=16763, identical suffix=708 bytes
+17738 -> 17928 bytes; only replacement: 267 -> 457 bytes
+主干这次的改动在 `formal_math/` 之内，不符合 `.agents/playbooks/shipping.md` 机械重绑定条款的方向 A（它要求追平带进来的改动不碰 `formal_math/`），所以追平后另派一轮非作者核验：核对追平是否改变本 PR 的内容、两组模块有无重名或相互导入、新头上的七步闸门，以及本次正文改动是否属实、是否使其他段落失实。证明内容沿用前三轮的核验结论。
