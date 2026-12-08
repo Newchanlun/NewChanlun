@@ -157,6 +157,44 @@ theorem sameLevel_zero_carryBounded3 (sub : BlockRule.{u}) :
     omega
   · simp at hr
 
+/-- 若上界 `bound ≥ 3` 且委托子规则 `sub` 满足单核延伸界 `bound`，
+则任意目标深度 `d` 的同级别规则 `sameLevelRule d sub` 亦满足单核延伸界 `bound`。 -/
+theorem sameLevel_carryBounded (d bound : Nat) (sub : BlockRule.{u})
+    (h3 : 3 ≤ bound) (hsub : CarryBoundedProp sub bound) :
+    CarryBoundedProp (sameLevelRule d sub) bound := by
+  intro P _ k xs past i
+  by_cases hk : k < d
+  · have hends : (sameLevelRule d sub).ends k xs past i = sub.ends k xs past i := by
+      unfold BlockRule.ends
+      congr 1
+      funext j
+      simp [sameLevelRule, hk]
+    unfold CarryBounded
+    rw [hends]
+    exact hsub k xs past i
+  · unfold CarryBounded
+    apply List.all_eq_true.mpr
+    intro ⟨j, sc⟩ hm
+    have ⟨_, _, hr⟩ := mem_ends (sameLevelRule d sub) k xs hm
+    simp only [sameLevelRule, hk, ↓reduceIte] at hr
+    split at hr
+    · rename_i hcond
+      simp only [Bool.and_eq_true, beq_iff_eq] at hcond
+      have hjeq : j = i + 3 := hcond.1.2
+      subst hjeq
+      simp only [Bool.and_eq_true, decide_eq_true_eq]
+      refine ⟨Nat.le_refl _, ?_⟩
+      unfold blockExtWithin
+      apply List.all_eq_true.mpr
+      intro start _
+      simp only [decide_eq_true_eq]
+      have hle := extRun_le_length (xs.extract i (i + 3)) start
+      have hex : (xs.extract i (i + 3)).length ≤ 3 := by
+        simp only [List.extract, List.length_take, List.length_drop]
+        omega
+      omega
+    · simp at hr
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
