@@ -611,6 +611,15 @@ theorem sameLevel_succ_nocap_not_carryBounded (d bound : Nat) :
   rw [h0] at hfalse
   exact Bool.noConfusion hfalse
 
+/-- 不设上限规则 `noCapRule` 对任意自然数上界 `bound` 均不满足全局单核延伸界 `CarryBoundedProp`。 -/
+theorem nocap_not_carryBounded (bound : Nat) :
+    ¬ CarryBoundedProp noCapRule bound := by
+  intro hcb
+  have h0 := hcb (P := Nat) 0 (gapBreakSeq (bound + 3)) [] 0
+  have hfalse := carryBounded_nocap_gapBreakSeq_false bound
+  rw [h0] at hfalse
+  exact Bool.noConfusion hfalse
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
