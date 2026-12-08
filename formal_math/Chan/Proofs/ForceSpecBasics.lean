@@ -384,5 +384,55 @@ theorem forceWeaker_strict_implies_nonStrict (spec : ForceSpec) (h : List ℚ) (
       simp only [he, hl, decide_eq_true_eq] at hs ⊢
       exact le_of_lt hs
 
+private theorem list_min?_map (f : ℚ → ℚ) (hf : StrictMono f) (xs : List ℚ) :
+    (xs.map f).min? = xs.min?.map f := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map_cons, List.min?_cons, ih]
+    cases xs.min? with
+    | none => rfl
+    | some m =>
+      simp only [Option.map_some, Option.elim_some, ← hf.monotone.map_min]
+
+private theorem list_max?_map (f : ℚ → ℚ) (hf : StrictMono f) (xs : List ℚ) :
+    (xs.map f).max? = xs.max?.map f := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.map_cons, List.max?_cons, ih]
+    cases xs.max? with
+    | none => rfl
+    | some m =>
+      simp only [Option.map_some, Option.elim_some, ← hf.monotone.map_max]
+
+private theorem bounds?_map_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List ℚ) (w : Span) :
+    DivGeometry.bounds? (h.map f) w = (DivGeometry.bounds? h w).map (fun (x, y) => (f x, f y)) := by
+  unfold DivGeometry.bounds? DivGeometry.samples
+  rw [List.length_map]
+  by_cases hlen : w.last ≥ h.length
+  · simp [hlen]
+  · simp only [hlen, ↓reduceIte, extract_map, list_min?_map f hf, list_max?_map f hf]
+    cases (h.extract w.first (w.last + 1)).min? with
+    | none => rfl
+    | some lo =>
+      cases (h.extract w.first (w.last + 1)).max? with
+      | none => rfl
+      | some hi => rfl
+
+/-- 固定闭跨度和方向，对历史逐点严格保序换价，创新极值的判定不变。 -/
+theorem makesNewExtreme_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List ℚ)
+    (side : Dir) (a c : Span) : MakesNewExtreme (h.map f) side a c = MakesNewExtreme h side a c := by
+  unfold MakesNewExtreme
+  rw [bounds?_map_strictMono f hf h a, bounds?_map_strictMono f hf h c]
+  cases DivGeometry.bounds? h a with
+  | none => rfl
+  | some x =>
+    cases DivGeometry.bounds? h c with
+    | none => rfl
+    | some y =>
+      cases side <;>
+        exact decide_eq_decide.mpr hf.lt_iff_lt
+
 end Chan.Proofs.ForceSpecBasics
 end
