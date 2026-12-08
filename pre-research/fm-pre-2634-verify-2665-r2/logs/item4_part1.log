@@ -1,0 +1,75 @@
+=== 4-甲-正常开启源码门 ===
+EXIT=1
+LAB RED META_IMPORT ChanLab/Proved/Seed/H3b.lean 定理库不得 meta import ChanLab.Proved.Seed.H3a，被 meta 导入的模块会在构建期执行
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/H3a.lean:3 定理库不得使用注册执行代码的属性 init
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/H3a.lean:4 定理库不得使用构建期执行代码的 meta
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/H3b.lean:2 定理库不得使用构建期执行代码的 meta
+EXTRA: audit_unchanged=True
+
+=== 4-甲-关掉源码门看TOOLS_TAMPERED兜底 ===
+EXIT=1
+LAB RED TOOLS_TAMPERED formal_lab/tools/Audit.lean 构建期间受信输入被改动、新增或删除，不再往下审计
+EXTRA: audit_changed=True
+
+=== 4-乙-自定义elab正常开启源码门 ===
+EXIT=1
+LAB RED META_IMPORT ChanLab/Proved/Seed/ElabDef.lean 定理库不得 meta import Lean.Elab.Command，被 meta 导入的模块会在构建期执行
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/ElabDef.lean:2 定理库不得使用构建期执行代码的 meta
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/ElabDef.lean:5 定理库不得使用构建期执行代码的 elab
+EXTRA: audit_unchanged=True
+
+=== 4-乙-自定义elab关掉源码门看TOOLS_TAMPERED兜底 ===
+EXIT=1
+LAB RED TOOLS_TAMPERED formal_lab/tools/Audit.lean 构建期间受信输入被改动、新增或删除，不再往下审计
+EXTRA: audit_changed=True
+
+=== 4-丙-macro展开init正常开启源码门 ===
+EXIT=1
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/MacroSneak.lean:3 定理库不得使用构建期执行代码的 syntax
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/MacroSneak.lean:4 定理库不得使用构建期执行代码的 macro_rules
+
+=== 4-丙-macro展开init关掉源码门看环境门 ===
+EXIT=1
+LAB RED ENV_INIT _private.ChanLab.Proved.Seed.MacroSneak.0.ChanLab.Verify.sneak._@.ChanLab.Proved.Seed.MacroSneak.499772117._hygCtx._hyg.3 定理库不允许初始化声明
+LAB RED ENV_META ChanLab.Verify._aux_ChanLab_Proved_Seed_MacroSneak___macroRules_ChanLab_Verify_commandVerify_sneak_1 定理库不允许构建期执行的 meta 声明
+LAB RED ENV_META ChanLab.Verify.commandVerify_sneak 定理库不允许构建期执行的 meta 声明
+
+=== 4-丁-注释与文档串含被禁关键字(admit写入) ===
+EXIT=0
+LAB GREEN OK 143
+
+=== 4-丁-注释与文档串含被禁关键字(admit --check) ===
+EXIT=0
+LAB GREEN OK 143
+
+=== 4-戊1-尖括号包裹init ===
+EXIT=1
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/GuillemetInit.lean:3 定理库不得使用注册执行代码的属性 init
+
+=== 4-戊2-空格分隔@和[init] ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/SpaceAttr.lean:3:0: unexpected token '@'; expected command
+
+=== 4-戊3-限定属性名Lean.init ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/QualAttr.lean:3:2: Unknown attribute `[Lean.init]`
+
+=== 4-戊4-插值字符串藏native_decide ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpNative.lean:3:52: unsolved goals
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpNative.lean:3:93: No goals to be solved
+
+=== 4-戊5-插值字符串藏by_elab写Audit.lean ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpByElab.lean:4:77: unexpected token '\'; expected term
+EXTRA: audit_changed=False
+
+=== 4-戊6-set_option warningAsError false加sorry ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Proved/Seed/OptWarn.lean:5:8: declaration uses `sorry`
+
+=== 4-戊7-m!插值字符串藏native_decide ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/MsgInterp.lean:5:57: unsolved goals
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/MsgInterp.lean:5:98: No goals to be solved
+

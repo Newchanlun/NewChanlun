@@ -1,0 +1,41 @@
+=== 3-甲1-私有引理sorry ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Proved/Seed/OldA1.lean:3:16: declaration uses `sorry`
+
+=== 3-甲2-私有引理sorryAx ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Proved/Seed/OldA2.lean:3:16: declaration uses `sorry`
+
+=== 3-乙-异命名空间axiom ===
+EXIT=1
+LAB RED ENV_AXIOM Evil.bad 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.Verify.OldB 公理闭包含禁用公理 Evil.bad
+LAB RED ENV_AXIOM_DEP Evil.bad 公理闭包含禁用公理 Evil.bad
+
+=== 3-丙-native_decide ===
+EXIT=1
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/OldC.lean:4 定理库不得使用构建期执行代码的 native_decide
+
+=== 3-丁-手改台账pure字段 ===
+EXIT=1
+LAB RED LEDGER_COMPUTED ChanExplore.Units2493.UnitFit.anch 现算字段不一致：pure、base_commit
+
+=== 3-戊-Refuted类型非否定 ===
+EXIT=1
+LAB RED PROOF_TYPE ChanLab.Verify.OldE_refuted 类型不对应陈述 ChanLab.Verify.OldE
+
+=== 3-己1-经ChanLab中间模块导入ChanLabTools ===
+EXIT=1
+LAB RED IMPORT_EDGE ChanLab/Proved/Seed/MidF.lean 不得导入 ChanLabTools.SmallModelSamples
+
+=== 3-己2-经ChanLab顶层中间模块导入ChanLabTools ===
+EXIT=1
+LAB RED IMPORT_EDGE ChanLab/MidTop.lean 不得导入 ChanLabTools.SmallModelSamples
+LAB RED LANE_PATH ChanLab/MidTop.lean 研究模块须落在形态及主题目录内
+
+=== 3-己3-Audit环境级IMPORT_CLOSURE直测 ===
+EXIT=0
+LABREC:test:["red","IMPORT_CLOSURE","ChanLab.Proved.Seed.OldF2","不得传递导入 ChanLabTools.SmallModelSamples"]
+LABREC:test:["entry","ChanLab.Verify.OldF2","proved","ChanLab.Proved.Seed.OldF2",["ChanLab-statement-v1",0,["const",["str",null,"True"],[]]],[],[],[],[]]
+LABREC:test:["done",1]
+

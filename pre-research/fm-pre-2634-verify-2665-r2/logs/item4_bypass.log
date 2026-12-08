@@ -1,0 +1,38 @@
+=== 4-戊A-s!插值合法native_decide ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpNativeOk.lean:3:39: unsolved goals
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpNativeOk.lean:3:82: No goals to be solved
+
+=== 4-戊B-s!插值by_elab写Audit和外部文件 ===
+EXIT=1
+LAB RED TOOLS_TAMPERED formal_lab/tools/Audit.lean 构建期间受信输入被改动、新增或删除，不再往下审计
+EXTRA: audit_changed=True, marker_exists=True
+
+=== 4-戊C-s!插值run_tac写Audit和外部文件 ===
+EXIT=1
+LAB RED TOOLS_TAMPERED formal_lab/tools/Audit.lean 构建期间受信输入被改动、新增或删除，不再往下审计
+EXTRA: audit_changed=True, marker2_exists=True
+
+=== 4-戊D-s!插值by_elab静默写外部文件(admit写入) ===
+EXIT=0
+LAB GREEN OK 143
+EXTRA: marker3_exists=True
+
+=== 4-戊D-s!插值by_elab静默写外部文件(admit --check) ===
+EXIT=0
+LAB GREEN OK 143
+EXTRA: marker3_exists=True
+
+=== 4-戊E-s!插值decide+native ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpDecideNative.lean:3:39: unsolved goals
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/InterpDecideNative.lean:3:83: No goals to be solved
+
+=== 4-戊F-基线s!插值纯表达式 ===
+EXIT=0
+LAB GREEN OK 143
+
+=== 4-戊G-raw字符串含关键字(不误报检查) ===
+EXIT=0
+LAB GREEN OK 143
+
