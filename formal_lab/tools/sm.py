@@ -875,16 +875,23 @@ PROVED_TOWER_HEAD = re.compile(
 
 
 def _local_mask_source(columns, *, use_memo=False):
-    """生成对象表位图求值代码；同位置重复的塔首元经 let 共享，大长度对已证保序不变的三条规则窗口按稠密序型缓存。"""
+    """生成对象表位图求值代码。只对声明 `memo` 的属性：同位置重复的塔首元经 let 共享；
+    大长度按（位置，窗口稠密序型）缓存，所依据的是三条规则 `walkRow`、`confirmedRow` 的保序不变。"""
     hits = Counter()
     spans = {}
     for c in columns:
-        for m in PROVED_TOWER_HEAD.finditer(c["prop"]):
+        if not c.get("memo"):
+            continue
+        found = list(PROVED_TOWER_HEAD.finditer(c["prop"]))
+        if not found:
+            raise ValueError(f"{c['id']} 声明 memo，但命题里没有可共享的塔首元")
+        for m in found:
             w = int(m.group(1))
-            if w <= 14:
-                expr = m.group(0)
-                hits[expr] += 1
-                spans[expr] = w
+            if w > 14:
+                raise ValueError(f"{c['id']} 的塔窗口 {w} 超出稠密编码的 4 位排名")
+            expr = m.group(0)
+            hits[expr] += 1
+            spans[expr] = w
     min_hits = 1 if use_memo else 2
     shared = [(expr, f"smShared{idx}", spans[expr]) for idx, (expr, cnt) in enumerate(hits.items()) if cnt >= min_hits]
     if not shared:
@@ -903,8 +910,9 @@ def _local_mask_source(columns, *, use_memo=False):
         lines.append("  let acc : Nat := 0")
         for c in columns:
             prop = c["prop"]
-            for expr, var, _ in shared:
-                prop = prop.replace(expr, var)
+            if c.get("memo"):
+                for expr, var, _ in shared:
+                    prop = prop.replace(expr, var)
             hi = c["span"][1]
             lines.append(
                 f"  let acc := (acc <<< 1) ||| (if i + {hi} ≤ n then "
@@ -915,18 +923,19 @@ def _local_mask_source(columns, *, use_memo=False):
         return "\n".join(lines), "mask"
     lines = ["def makeLocalMaskIO : IO (Array Nat → Nat → Segs → Nat → IO Nat) := do"]
     for _, var, _ in shared:
-        lines.append(f"  let {var}Cache ← IO.mkRef ({{}} : Std.HashMap Nat (Option Nat))")
+        lines.append(f"  let {var}Cache ← IO.mkRef ({{}} : Std.HashMap (Nat × Nat) (Option Nat))")
     lines.append("  return fun key n xs i => do")
     for expr, var, w in shared:
         lines.append(
             f"    let {var} : Option Nat ← if i + {w} ≤ n then "
-            f"memoTower {var}Cache (denseSliceCode key i {w}) (fun _ => {expr}) else pure none"
+            f"memoTower {var}Cache (i, denseSliceCode key i {w}) (fun _ => {expr}) else pure none"
         )
     lines.append("    let acc : Nat := 0")
     for c in columns:
         prop = c["prop"]
-        for expr, var, _ in shared:
-            prop = prop.replace(expr, var)
+        if c.get("memo"):
+            for expr, var, _ in shared:
+                prop = prop.replace(expr, var)
         hi = c["span"][1]
         lines.append(
             f"    let acc := (acc <<< 1) ||| (if i + {hi} ≤ n then "
@@ -1460,6 +1469,52 @@ def tower_selftest(lean, mod, d):
         "∀ {P : Type}" in u0_cand and bool(u0_basis) and all(r["probe_ms"] for r in u0_basis),
         "noCapRule 对应的 Type 0 候选以 P : Type 渲染并通过类型检查与探针",
     )
+
+    # 反例 3（#2687 验收）：只有声明 memo 的属性参与塔首元共享与缓存。内层重绑定 i 的未背书属性
+    # 与同义的直接写法逐对象相同；声明 memo 的属性与不声明的同一写法逐对象相同。6 段走 let 共享，7 段走缓存。
+    shadow_rows = [
+        {"id": "ShadowNext+0", "lean": "fun xs i => decide ((fun i => ((ChanLab.Tower.walkRow noCapRule 0 "
+         "((xs.drop i).take 5) [] 0).head?.isSome && (i == i))) (i+1) = true)", "span": [0, 6],
+         "backed_by": "", "dual": "ShadowNext+0", "universe": 0, "note": "位置 i+1 起 5 段窗口有第一块，内层重绑定 i。"},
+        {"id": "DirectNext+0", "lean": "fun xs i => decide ((ChanLab.Tower.walkRow noCapRule 0 "
+         "(((xs.drop 1).drop i).take 5) [] 0).head?.isSome = true)", "span": [0, 6],
+         "backed_by": "", "dual": "DirectNext+0", "universe": 0, "note": "同一命题的直接写法。"},
+        by_id_tow["NoCapHasW5+0"],
+        {**by_id_tow["NoCapHasW5+0"], "id": "NoCapHasW5Plain+0", "dual": "NoCapHasW5Plain+0", "memo": False},
+    ]
+    shadow = d / "shadow.json"
+    shadow.write_text(packed(shadow_rows), encoding="utf-8")
+    shadow_cols = mod.load_local(shadow)
+    shadow_table = d / "shadow-objects.tsv"
+    object_table(lean, lean.imports((*BACKING_IMPORTS, TOWER_BACKING)), shadow_cols,
+                 {n: order_type_count(n) for n in (6, 7)}, shadow_table)
+    width = len(shadow_cols)
+    bit = {c["id"]: 1 << (width - 1 - k) for k, c in enumerate(shadow_cols)}
+    checked = differ = 0
+    with shadow_table.open(encoding="utf-8") as src:
+        next(src)
+        for line in src:
+            size, _, masks = line.rstrip("\n").split("\t")
+            for i, m in enumerate(map(int, masks.split())):
+                if i + 6 <= int(size):
+                    checked += 1
+                    differ += (bool(m & bit["ShadowNext+0"]) != bool(m & bit["DirectNext+0"])
+                               or bool(m & bit["NoCapHasW5+0"]) != bool(m & bit["NoCapHasW5Plain+0"]))
+    require(checked > 0 and differ == 0, "未声明 memo 的属性不被共享或缓存，memo 与直接求值逐对象相同")
+    memo_errors = []
+    for bad in (
+        {**shadow_rows[0], "id": "ShadowMemo+0", "dual": "ShadowMemo+0", "memo": True},
+        {**shadow_rows[1], "id": "DirectMemo+0", "dual": "DirectMemo+0", "memo": True},
+    ):
+        bad_file = d / "bad-memo.json"
+        bad_file.write_text(packed([bad]), encoding="utf-8")
+        try:
+            object_table(lean, lean.imports((*BACKING_IMPORTS, TOWER_BACKING)), mod.load_local(bad_file),
+                         {6: order_type_count(6)}, d / "bad-memo.tsv")
+        except ValueError as err:
+            memo_errors.append(str(err))
+    require(len(memo_errors) == 2 and "绑定" in memo_errors[0] and "塔首元" in memo_errors[1],
+            "memo 只接受不含绑定且含塔首元的属性")
 
     # 手算折线核对：objects.tsv 中 CarryHasW4+0 在位置 0 的取值与 ChanLabTools.TowerEval 打印一致。
     all_cols = [*local_cols, *tower_cols]

@@ -6,6 +6,10 @@ import json
 import re
 
 
+# 声明 memo 的属性须不含任何绑定，塔首元按文本共享时里面的 xs 与 i 才必是外层的对象与位置。
+MEMO_BINDER = re.compile(r"\b(?:fun|let|match|have|show|forall|exists|do)\b|=>|λ|∀|∃|←")
+
+
 def load_local(paths):
     if not isinstance(paths, (list, tuple)):
         paths = (paths,)
@@ -19,7 +23,7 @@ def load_local(paths):
             raise ValueError("局部词汇须为非空 JSON 数组")
         for row in part:
             if (not isinstance(row, dict) or not {"id", "lean", "span", "backed_by", "note"} <= set(row)
-                    or set(row) - {"id", "lean", "span", "backed_by", "note", "priority", "dual", "universe"}):
+                    or set(row) - {"id", "lean", "span", "backed_by", "note", "priority", "dual", "universe", "memo"}):
                 raise ValueError("局部属性字段错误")
             span = row["span"]
             if (not isinstance(span, list) or len(span) != 2
@@ -39,6 +43,10 @@ def load_local(paths):
             uni = row.setdefault("universe", "u")
             if type(uni) is bool or uni not in ("u", 0):
                 raise ValueError(f"{name} 的 universe 须为 \"u\" 或 0")
+            if type(row.setdefault("memo", False)) is not bool:
+                raise ValueError(f"{name} 的 memo 须为布尔值")
+            if row["memo"] and MEMO_BINDER.search(row["prop"]):
+                raise ValueError(f"{name} 声明 memo，但命题内有绑定或局部定义，按文本共享塔首元不可靠")
             seen.add(name)
             rows.append(row)
     dual = {c["id"]: c["dual"] for c in rows}

@@ -226,8 +226,9 @@ def denseSliceCode (key : Array Nat) (i w : Nat) : Nat := Id.run do
     code := (code <<< 4) ||| rank
   return code
 
-/-- 按稠密序型键缓存已证明保序不变的塔窗口首元求值结果。 -/
-def memoTower (cache : IO.Ref (Std.HashMap Nat (Option Nat))) (code : Nat)
+/-- 按（位置，窗口稠密序型）键缓存塔窗口首元。同一位置上两段窗口序型相同时，段的 `source` 也相同，
+两者只差一个严格保序嵌入，依据 `ChanLab.Tower` 的保序不变定理取值相同。 -/
+def memoTower (cache : IO.Ref (Std.HashMap (Nat × Nat) (Option Nat))) (code : Nat × Nat)
     (compute : Unit → Option Nat) : IO (Option Nat) := do
   match (← cache.get).get? code with
   | some v => return v
