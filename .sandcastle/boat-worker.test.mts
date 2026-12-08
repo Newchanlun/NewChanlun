@@ -1,9 +1,10 @@
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DEEPAGENTS_OUTPUT_PROTOCOL, workerOutputSchema } from "./codex-child.ts";
 
 const valid = { status: "completed", summary: "已核查", findings: [], validation: ["离线"], confidence: "high", caveats: [] };
@@ -38,19 +39,119 @@ function getSeedRepo() {
   seedRepo = { root, repo, head: git("rev-parse", "HEAD") };
   return seedRepo;
 }
-after(() => { if (seedRepo) rmSync(seedRepo.root, { recursive: true, force: true }); });
 
-function runWorker(args: string[]) {
-  return new Promise<{ status: number | null; stderr: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
-    let stderr = "";
-    const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
-    child.stderr.on("data", (d) => { stderr += String(d); });
-    child.stdout.resume();
-    child.on("error", (err) => { clearTimeout(timer); reject(err); });
-    child.on("close", (status) => { clearTimeout(timer); resolve({ status, stderr }); });
-  });
+type WorkerFixture = { root: string; events: unknown[]; exit: number; actual: string } | { rejectCreate: true };
+type WorkerRun = { status: number | null; stderr: string };
+
+let workerHost: {
+  dir: string;
+  child: ChildProcess;
+  queue: Promise<void>;
+  close: () => void;
+} | undefined;
+
+function getWorkerHost() {
+  if (workerHost) return workerHost;
+  const dir = mkdtempSync(join(tmpdir(), "boat-worker-host-"));
+  const dockerMod = `import { writeFileSync } from "node:fs";
+    export const docker = () => ({ create: async () => {
+      const f = globalThis.__boatFixture;
+      if (!f || f.rejectCreate) throw new Error("should not create container");
+      return {
+        copyFileIn: async () => {},
+        copyFileOut: async (source, target) => writeFileSync(target, source === "/tmp/newchanlun-exit"
+          ? String(f.exit) : JSON.stringify({ type: "turn_context", payload: { model: f.actual } }) + "\\n"),
+        exec: async (command, options) => {
+          if (!options?.onLine) return { exitCode: 0, stdout: "/sessions/fixture-session.jsonl\\n" };
+          writeFileSync(f.root + "/observed.json", JSON.stringify({ command, stdin: options.stdin }));
+          for (const event of f.events) options.onLine(JSON.stringify(event));
+          return { exitCode: f.exit, stdout: "" };
+        },
+        close: async () => writeFileSync(f.root + "/closed", "yes"),
+      };
+    } });`;
+  const modules: Record<string, string> = {
+    "@ai-hero/sandcastle/sandboxes/docker": dockerMod,
+    "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
+  };
+  const loader = join(dir, "loader.mjs");
+  writeFileSync(loader, `import { registerHooks } from "node:module";
+    const modules = ${JSON.stringify(modules)};
+    registerHooks({ resolve(s, c, next) {
+      const base = c.parentURL?.split("?")[0];
+      return base?.endsWith("/boat-worker.mts") && s in modules
+        ? { url: "data:text/javascript," + encodeURIComponent(modules[s]), shortCircuit: true }
+        : next(s, c);
+    } });`);
+  const runner = join(dir, "runner.mjs");
+  const workerUrl = pathToFileURL(resolve(".sandcastle/boat-worker.mts")).href;
+  writeFileSync(runner, `
+    let seq = 0;
+    process.on("message", async (msg) => {
+      try {
+        globalThis.__boatFixture = msg.fixture;
+        process.argv[2] = msg.requestPath;
+        await import(${JSON.stringify(workerUrl)} + "?case=" + (++seq));
+        process.removeAllListeners("SIGTERM");
+        process.send({ id: msg.id, status: 0, stderr: "" });
+      } catch (err) {
+        process.removeAllListeners("SIGTERM");
+        process.send({ id: msg.id, status: 1, stderr: String(err?.stack ?? err) });
+      }
+    });
+  `);
+  const child = spawn(process.execPath, [
+    "--no-warnings", "--experimental-transform-types", "--import", loader, runner,
+  ], { stdio: ["ignore", "pipe", "pipe", "ipc"] });
+  child.stdout?.resume();
+  child.stderr?.resume();
+  workerHost = {
+    dir,
+    child,
+    queue: Promise.resolve(),
+    close() {
+      child.kill("SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+  return workerHost;
 }
+
+let nextReqId = 0;
+function runBoatCase(requestPath: string, fixture: WorkerFixture): Promise<WorkerRun> {
+  const host = getWorkerHost();
+  const id = ++nextReqId;
+  const result = host.queue.then(() => new Promise<WorkerRun>((res, rej) => {
+    const timer = setTimeout(() => { // DevSkim: ignore DS172411 回调为函数字面量而非字符串
+      cleanup();
+      rej(new Error("boat-worker host timed out"));
+    }, 15000);
+    const onMessage = (msg: { id: number; status: number | null; stderr: string }) => {
+      if (msg?.id !== id) return;
+      cleanup();
+      res({ status: msg.status, stderr: msg.stderr });
+    };
+    const onExit = (code: number | null) => {
+      cleanup();
+      rej(new Error(`boat-worker host exited early with code ${code}`));
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      host.child.off("message", onMessage);
+      host.child.off("exit", onExit);
+    };
+    host.child.on("message", onMessage);
+    host.child.on("exit", onExit);
+    host.child.send({ id, requestPath, fixture });
+  }));
+  host.queue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+after(() => {
+  if (workerHost) { workerHost.close(); workerHost = undefined; }
+  if (seedRepo) rmSync(seedRepo.root, { recursive: true, force: true });
+});
 
 describe("boat-worker", { concurrency: 4 }, () => {
 for (const sample of cases) test(sample.name, async () => {
@@ -73,31 +174,7 @@ for (const sample of cases) test(sample.name, async () => {
       package_id: "fixture", allowed_prefixes: ["demo/"], prompt: "完成离线任务",
       ...(sample.protocol === "legacy" ? {} : { output_protocol: DEEPAGENTS_OUTPUT_PROTOCOL }) };
     writeFileSync(join(root, "request.json"), JSON.stringify(request));
-    // 只替换容器边界：保留真实 Sandcastle buildPrintCommand、CodexTranscript 和结果消费。
-    const docker = `import {writeFileSync} from 'node:fs';
-      const f = ${JSON.stringify(fixture)};
-      export const docker = () => ({create: async () => ({
-        copyFileIn: async () => {},
-        copyFileOut: async (source, target) => writeFileSync(target, source === '/tmp/newchanlun-exit'
-          ? String(f.exit) : JSON.stringify({type:'turn_context', payload:{model:f.actual}})+'\\n'),
-        exec: async (command, options) => {
-          if (!options?.onLine) return {exitCode:0, stdout:'/sessions/fixture-session.jsonl\\n'};
-          writeFileSync(f.root+'/observed.json', JSON.stringify({command, stdin:options.stdin}));
-          for (const event of f.events) options.onLine(JSON.stringify(event));
-          return {exitCode:f.exit, stdout:''};
-        },
-        close: async () => writeFileSync(f.root+'/closed', 'yes'),
-      })});`;
-    const modules = {
-      "@ai-hero/sandcastle/sandboxes/docker": docker,
-      "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
-    };
-    const loader = join(dir, "loader.mjs");
-    writeFileSync(loader, `import {registerHooks} from 'node:module'; const modules=${JSON.stringify(modules)};
-      registerHooks({resolve(s,c,next) {return c.parentURL?.endsWith('/boat-worker.mts') && s in modules
-        ? {url:'data:text/javascript,'+encodeURIComponent(modules[s]),shortCircuit:true} : next(s,c)}});`);
-    const child = await runWorker(["--import", "tsx", "--import", loader,
-      resolve(".sandcastle/boat-worker.mts"), join(root, "request.json")]);
+    const child = await runBoatCase(join(root, "request.json"), fixture);
     assert.equal(child.status, 0, child.stderr);
     const observed = JSON.parse(readFileSync(join(root, "observed.json"), "utf8"));
     assert.match(observed.command, /--disable multi_agent/);
@@ -135,17 +212,7 @@ test("Boat 工蜂边界拒绝仅限正式独审的模型 gemini-4-neon-xhigh（�
       package_id: "fixture", allowed_prefixes: ["demo/"], prompt: "完成离线任务",
       output_protocol: DEEPAGENTS_OUTPUT_PROTOCOL,
     }));
-    const docker = `export const docker = () => ({create: async () => { throw new Error("should not create container"); }});`;
-    const modules = {
-      "@ai-hero/sandcastle/sandboxes/docker": docker,
-      "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
-    };
-    const loader = join(dir, "loader.mjs");
-    writeFileSync(loader, `import {registerHooks} from 'node:module'; const modules=${JSON.stringify(modules)};
-      registerHooks({resolve(s,c,next) {return c.parentURL?.endsWith('/boat-worker.mts') && s in modules
-        ? {url:'data:text/javascript,'+encodeURIComponent(modules[s]),shortCircuit:true} : next(s,c)}});`);
-    const child = await runWorker(["--import", "tsx", "--import", loader,
-      resolve(".sandcastle/boat-worker.mts"), join(root, "request.json")]);
+    const child = await runBoatCase(join(root, "request.json"), { rejectCreate: true });
     assert.equal(child.status, 0, child.stderr);
     const receipt = JSON.parse(readFileSync(join(claim, "receipt.json"), "utf8"));
     assert.equal(receipt.state, "unknown");
@@ -173,17 +240,7 @@ test("Boat 工蜂边界拒绝缺失或空字符串的 request.model（建容器�
       };
       if (badModel !== undefined) req.model = badModel;
       writeFileSync(join(root, "request.json"), JSON.stringify(req));
-      const docker = `export const docker = () => ({create: async () => { throw new Error("should not create container"); }});`;
-      const modules = {
-        "@ai-hero/sandcastle/sandboxes/docker": docker,
-        "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
-      };
-      const loader = join(dir, "loader.mjs");
-      writeFileSync(loader, `import {registerHooks} from 'node:module'; const modules=${JSON.stringify(modules)};
-        registerHooks({resolve(s,c,next) {return c.parentURL?.endsWith('/boat-worker.mts') && s in modules
-          ? {url:'data:text/javascript,'+encodeURIComponent(modules[s]),shortCircuit:true} : next(s,c)}});`);
-      const child = await runWorker(["--import", "tsx", "--import", loader,
-        resolve(".sandcastle/boat-worker.mts"), join(root, "request.json")]);
+      const child = await runBoatCase(join(root, "request.json"), { rejectCreate: true });
       assert.equal(child.status, 0, child.stderr);
       const receipt = JSON.parse(readFileSync(join(claim, "receipt.json"), "utf8"));
       assert.equal(receipt.state, "unknown");
