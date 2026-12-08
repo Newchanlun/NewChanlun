@@ -1784,6 +1784,17 @@ theorem carryNine_depthShiftRank (p : CarryNineParams) (k : Nat) :
   intro A _ j xs past i stop
   rfl
 
+/-- 对任意参数档 `p : CarryNineParams` 与满足 `IsLocalCanonical t = true` 的塔 `t`，
+从前 `k` 行切点实现出的阶段 `st` 按深度 0 重起运行 `carryNineRule p` 恰好对应剩余切点行 `t.cuts.drop k`。 -/
+theorem carryNine_local_canonical_restart_cuts_iff {P : Type u} [LinearOrder P]
+    (p : CarryNineParams) {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower (carryNineRule.{u} p) dir base) (hc : IsLocalCanonical t = true)
+    {k : Nat} {lower : List (Stage P × List Nat)} {st : Stage P}
+    (hprefix : realize dir (Stage.bottom base) (t.cuts.take k) = some (lower, st))
+    (hk : k ≤ t.cuts.length) (rows : List (List Nat)) :
+    Run (carryNineRule.{u} p) dir 0 st rows ↔ rows = t.cuts.drop k :=
+  local_canonical_restart_cuts_iff t hc hprefix hk (carryNine_depthShiftRank.{u} p k) rows
+
 end
 
 end Chan.Proofs.CarryNineBasics
