@@ -1,0 +1,104 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== 1. Build LiteralRefutations (--wfail) and Fm83NestLiteral (without --wfail for axiom probe) ===
+✔ [2/9] Built Chan.Audit.Literal.PenAndSegment (246ms)
+✔ [4/9] Built Chan.Audit.Literal.SignalsAndLevels (284ms)
+✔ [6/9] Built Chan.Audit.Literal.OrderAndCenter (453ms)
+✔ [8/9] Built Chan.Audit.Math.LiteralRefutations (206ms)
+Build completed successfully (9 jobs).
+⚠ [1844/1845] Replayed Chan.Audit.Math.Fm83NestLiteral
+warning: Chan/Audit/Math/Fm83NestLiteral.lean:181:10: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Build completed successfully (1845 jobs).
+=== 2. #print axioms for all public theorems ===
+'Chan.Audit.Math.Fm83NestLiteral.b20_marketTraceChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm83NestLiteral.refute_b20_everyValidNestChainHasAllSameLevelDivProposal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.Fm83Return.b17_trendNeedNotReturn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b15_singleCenterConsolNotTrend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_samePrefixDifferentConfirmation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_postHocCannotBePrefixSignal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_confirmationUsesOwnReturnGuard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b17_crossingNeedNotTouch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Nest.b20_mainAndStrictSeparate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83TrendKind.b22_formingAndFinishedSeparate' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_not_implies_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_and_reverseThird_both_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_reverseThird_not_implies_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b18_finishedTurnWithoutThreeLabels' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_smallTriggerWithoutBigDivergence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_bigTurnWithoutSmallTrigger' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b19_twoLegalDecompositions' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_independentDivergentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_directReversalWithoutIndependentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+=== 3. Test deleting set_option lines in each of the 5 files ===
+--- Testing Chan/Audit/Separation/Fm83Consol.lean WITHOUT set_option ---
+✔ [1842/1843] Built Chan.Audit.Separation.Fm83Consol (550ms)
+Build completed successfully (1843 jobs).
+RESULT Chan/Audit/Separation/Fm83Consol.lean: PASS_WITHOUT_SET_OPTION (zero warnings)
+--- Testing Chan/Audit/Separation/Fm83Nest.lean WITHOUT set_option ---
+✔ [1840/1841] Built Chan.Audit.Separation.Fm83Nest (650ms)
+Build completed successfully (1841 jobs).
+RESULT Chan/Audit/Separation/Fm83Nest.lean: PASS_WITHOUT_SET_OPTION (zero warnings)
+--- Testing Chan/Audit/Separation/Fm83Turn.lean WITHOUT set_option ---
+✔ [1838/1839] Built Chan.Audit.Separation.Fm83Turn (1.5s)
+Build completed successfully (1839 jobs).
+RESULT Chan/Audit/Separation/Fm83Turn.lean: PASS_WITHOUT_SET_OPTION (zero warnings)
+--- Testing Chan/Audit/Separation/Fm83Windows.lean WITHOUT set_option ---
+✔ [2056/2061] Built Chan.Audit.Separation.Fm83Consol (578ms)
+✔ [2058/2061] Built Chan.Audit.Separation.Fm83Turn (1.6s)
+✔ [2060/2061] Built Chan.Audit.Separation.Fm83Windows (1.2s)
+Build completed successfully (2061 jobs).
+RESULT Chan/Audit/Separation/Fm83Windows.lean: PASS_WITHOUT_SET_OPTION (zero warnings)
+--- Testing Chan/Audit/Math/Fm83NestLiteral.lean WITHOUT set_option ---
+⚠ [1844/1845] Building Chan.Audit.Math.Fm83NestLiteral (1.0s)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-w4-audit-verify-fm83/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/Chan/Audit/Math/Fm83NestLiteral.lean -o /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Math/Fm83NestLiteral.olean -i /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Math/Fm83NestLiteral.ilean -c /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/ir/Chan/Audit/Math/Fm83NestLiteral.c --setup /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/ir/Chan/Audit/Math/Fm83NestLiteral.setup.json --json
+warning: Chan/Audit/Math/Fm83NestLiteral.lean:179:10: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Chan.Audit.Math.Fm83NestLiteral
+error: build failed
+RESULT Chan/Audit/Math/Fm83NestLiteral.lean: FAILED_WITHOUT_SET_OPTION
+--- Testing Fm83NestLiteral WITHOUT set_option AND fixing unused hk on L181 ---
+✔ [1844/1845] Built Chan.Audit.Math.Fm83NestLiteral (956ms)
+Build completed successfully (1845 jobs).
+RESULT Fm83NestLiteral (no set_option + fix hk): PASS_ZERO_WARNINGS

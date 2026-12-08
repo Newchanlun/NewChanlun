@@ -1,0 +1,62 @@
+=== BUILDING Chan.Audit.Math.Fm84B31 ===
+✔ [1472/1489] Built Chan.Audit.Literal.DynamicsAndAudit (276ms)
+✔ [1474/1489] Built Chan.Defs.Base.Kline (404ms)
+✔ [1476/1489] Built Chan.Defs.Dynamics.Potential (372ms)
+✔ [1478/1489] Built Chan.Defs.Base.Fractal (415ms)
+✔ [1480/1489] Built Chan.Defs.Dynamics.ForceSpec (400ms)
+✔ [1482/1489] Built Chan.Defs.Base.Pen (626ms)
+✔ [1484/1489] Built Chan.Defs.Base.Segment (758ms)
+✔ [1486/1489] Built Chan.Defs.Base.Instance (413ms)
+✔ [1488/1489] Built Chan.Audit.Math.Fm84B31 (620ms)
+Build completed successfully (1489 jobs).
+=== BUILDING Chan.Audit.Math.Fm84B37 ===
+✔ [1304/1305] Built Chan.Audit.Math.Fm84B37 (426ms)
+Build completed successfully (1305 jobs).
+=== BUILDING Chan.Audit.Math.Fm84EmptyTower ===
+Build completed successfully (1729 jobs).
+=== BUILDING Chan.Audit.Math.Fm84M14 ===
+✔ [1978/1983] Built Chan.Proxy.Ema (532ms)
+✔ [1980/1983] Built Chan.Proxy.Macd (434ms)
+✔ [1982/1983] Built Chan.Audit.Math.Fm84M14 (662ms)
+Build completed successfully (1983 jobs).
+=== BUILDING Chan.Audit.Separation.Fm84BasesAndRules ===
+✔ [1738/1745] Built Chan.Defs.Level.CleanSplit (444ms)
+✔ [1740/1745] Built Chan.Defs.Alt.Zigzag (329ms)
+✔ [1742/1745] Built Chan.Proofs.CanonicalTowerHistory (3.3s)
+✔ [1744/1745] Built Chan.Audit.Separation.Fm84BasesAndRules (653ms)
+Build completed successfully (1745 jobs).
+=== BUILDING Chan.Audit.Separation.Fm84Pending ===
+✔ [1744/1745] Built Chan.Audit.Separation.Fm84Pending (451ms)
+Build completed successfully (1745 jobs).
+=== BUILDING Chan.Audit.Separation.Fm84TiedCuts ===
+✔ [1734/1737] Built Chan.Proofs.CleanSplitBase (1.4s)
+✔ [1736/1737] Built Chan.Audit.Separation.Fm84TiedCuts (445ms)
+Build completed successfully (1737 jobs).
+=== CHECKING AXIOMS ===
+'Chan.Audit.Math.Fm84EmptyTower.legacyExistenceByEmptyTower' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84EmptyTower.silentExistenceByEmptyTower' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84EmptyTower.emptyTowerCannotSupplyFirstCut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84M14.twoPricesDifferentSigns' depends on axioms: [propext]
+'Chan.Audit.Math.Fm84M14.proxyOnTwoPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84M14.refutePointwiseSignEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84B31.strengthenedPullbackClosure' does not depend on any axioms
+'Chan.Audit.Math.Fm84B31.pairwiseFiniteSeparation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84B31.pairwiseUpperSuffixOutside' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.seedCore' depends on axioms: [propext]
+'Chan.Audit.Math.Fm84B37.countBoundary' does not depend on any axioms
+'Chan.Audit.Math.Fm84B37.withinNineWindow' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.refuteNoUpgradeBoundary' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.endingGeometryDoesNotSupplyMonitor' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.midpointExitWithoutThird' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentFirstLayer' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentDepth' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentRulesDifferentFirstCut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.twoExtensionReads' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.exactExtensionImage' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.currentReadNotConfirmed' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.completedCanonical' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.tieRuleInterfaceLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.tiedFirstCuts' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.existsWithoutCanonicalUnique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

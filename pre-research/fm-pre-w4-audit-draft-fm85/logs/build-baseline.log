@@ -1,0 +1,100 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm85/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm85/baseline/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+info: mathlib: materializing new dependency
+info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
+info: mathlib: checking out revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+info: stderr:
+error: The following untracked working tree files would be overwritten by checkout:
+	.devcontainer/Dockerfile
+	.devcontainer/devcontainer.json
+	Mathlib/Algebra/AddConstMap/Basic.lean
+	Mathlib/Algebra/AddConstMap/Equiv.lean
+	Mathlib/Algebra/AddTorsor/Basic.lean
+	Mathlib/Algebra/AddTorsor/Defs.lean
+	Mathlib/Algebra/AffineMonoid/Basic.lean
+	Mathlib/Algebra/AffineMonoid/Embedding.lean
+	Mathlib/Algebra/AffineMonoid/Irreducible.lean
+	Mathlib/Algebra/AffineMonoid/UniqueSums.lean
+	Mathlib/Algebra/Algebra/Basic.lean
+	Mathlib/Algebra/Algebra/Bilinear.lean
+	Mathlib/Algebra/Algebra/Defs.lean
+	Mathlib/Algebra/Algebra/Epi.lean
+	Mathlib/Algebra/Algebra/Equiv.lean
+	Mathlib/Algebra/Algebra/Field.lean
+	Mathlib/Algebra/Algebra/Hom.lean
+	Mathlib/Algebra/Algebra/Hom/Rat.lean
+	Mathlib/Algebra/Algebra/IsSimpleRing.lean
+	Mathlib/Algebra/Algebra/NonUnitalHom.lean
+	Mathlib/Algebra/Algebra/NonUnitalSubalgebra.lean
+	Mathlib/Algebra/Algebra/Operations.lean
+	Mathlib/Algebra/Algebra/Opposite.lean
+	Mathlib/Algebra/Algebra/Pi.lean
+	Mathlib/Algebra/Algebra/Prod.lean
+	Mathlib/Algebra/Algebra/Rat.lean
+	Mathlib/Algebra/Algebra/RestrictScalars.lean
+	Mathlib/Algebra/Algebra/Shrink.lean
+	Mathlib/Algebra/Algebra/Spectrum/Basic.lean
+	Mathlib/Algebra/Algebra/Spectrum/Pi.lean
+	Mathlib/Algebra/Algebra/Spectrum/Quasispectrum.lean
+	Mathlib/Algebra/Algebra/StrictPositivity.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Basic.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Centralizer.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Directed.lean
+	Mathlib/Algebra/Algebra/Subalgebra/IsSimpleOrder.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Lattice.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Matrix.lean
+	Mathlib/Algebra/Algebra/Subalgebra/MulOpposite.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Operations.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Order.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Pi.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Pointwise.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Prod.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Rank.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Tower.lean
+	Mathlib/Algebra/Algebra/Subalgebra/Unitization.lean
+	Mathlib/Algebra/Algebra/Tower.lean
+	Mathlib/Algebra/Algebra/TransferInstance.lean
+	Mathlib/Algebra/Algebra/Unitization.lean
+	Mathlib/Algebra/Algebra/ZMod.lean
+	Mathlib/Algebra/AlgebraicCard.lean
+	Mathlib/Algebra/Azumaya/Basic.lean
+	Mathlib/Algebra/Azumaya/Defs.lean
+	Mathlib/Algebra/Azumaya/Matrix.lean
+	Mathlib/Algebra/BigOperators/Associated.lean
+	Mathlib/Algebra/BigOperators/Balance.lean
+	Mathlib/Algebra/BigOperators/Expect.lean
+	Mathlib/Algebra/BigOperators/Field.lean
+	Mathlib/Algebra/BigOperators/Fin.lean
+	Mathlib/Algebra/BigOperators/Finprod.lean
+	Mathlib/Algebra/BigOperators/Finsupp/Basic.lean
+	Mathlib/Algebra/BigOperators/Finsupp/Fin.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Basic.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Defs.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Gaps.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Indicator.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Interval.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Lemmas.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Pi.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Piecewise.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Powerset.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Preimage.lean
+	Mathlib/Algebra/BigOperators/Group/Finset/Sigma.lean
+	Mathlib/Algebra/BigOperators/Group/List/Basic.lean
+	Mathlib/Algebra/BigOperators/Group/List/Defs.lean
+	Mathlib/Algebra/BigOperators/Group/List/Lemmas.lean
+	Mathlib/Algebra/BigOperators/Group/Multiset/Basic.lean
+	Mathlib/Algebra/BigOperators/Group/Multiset/Defs.lean
+	Mathlib/Algebra/BigOperators/GroupWithZero/Action.lean
+	Mathlib/Algebra/BigOperators/GroupWithZero/Finset.lean
+	Mathlib/Algebra/BigOperators/Intervals.lean
+	Mathlib/Algebra/BigOperators/ModEq.lean
+	Mathlib/Algebra/BigOperators/Module.lean
+	Mathlib/Algebra/BigOperators/NatAntidiagonal.lean
+	Mathlib/Algebra/BigOperators/Option.lean
+	Mathlib/Algebra/BigOperators/Pi.lean
+	Mathlib/Algebra/BigOperators/Ring/Finset.lean
+	Mathlib/Algebra/BigOperators/Ring/List.lean
+	Mathlib/A
+Aborting
+error: external command 'git' exited with code 1

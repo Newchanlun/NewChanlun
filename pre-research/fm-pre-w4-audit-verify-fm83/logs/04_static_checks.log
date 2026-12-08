@@ -1,0 +1,111 @@
+=== 1. FORBIDDEN & SET_OPTION SCAN ===
+
+[Chan/Audit/Math/Fm83NestLiteral.lean] (225 lines):
+  L22 [set_option]: set_option maxRecDepth 10000
+  L23 [set_option]: set_option maxHeartbeats 6000000
+
+[Chan/Audit/Math/Fm83Return.lean] (281 lines):
+  (none)
+
+[Chan/Audit/Separation/Fm83Consol.lean] (177 lines):
+  L22 [set_option]: set_option maxRecDepth 10000
+  L23 [set_option]: set_option maxHeartbeats 4000000
+
+[Chan/Audit/Separation/Fm83Nest.lean] (192 lines):
+  L20 [set_option]: set_option maxRecDepth 10000
+  L21 [set_option]: set_option maxHeartbeats 4000000
+
+[Chan/Audit/Separation/Fm83TrendKind.lean] (50 lines):
+  (none)
+
+[Chan/Audit/Separation/Fm83Turn.lean] (532 lines):
+  L20 [set_option]: set_option maxRecDepth 8000
+  L21 [set_option]: set_option maxHeartbeats 3000000
+
+[Chan/Audit/Separation/Fm83Windows.lean] (358 lines):
+  L24 [set_option]: set_option maxRecDepth 10000
+  L25 [set_option]: set_option maxHeartbeats 4000000
+
+=== 2. CITATION SCAN (课行号 / 课号 / 博文引用) ===
+
+[Chan/Audit/Math/Fm83NestLiteral.lean]:
+  (none)
+
+[Chan/Audit/Math/Fm83Return.lean]:
+  L91 [ChanTest\.]: /-- 两中枢趋势背驰反模型在第 0 层且前缀匹配 `ChanTest.DynamicsCrossingWitnesses.obsT` 时的分解。 -/
+  L121 [ChanTest\.]: /-- 为给定前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 构造的读层器。 -/
+  L136 [ChanTest\.]: /-- 绑定 `ChanTest.DynamicsCrossingWitnesses.obsT` 的第 0 层背驰观测帧。 -/
+  L146 [ChanTest\.]: /-- 为给定前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 构造的分析器。 -/
+  L150 [ChanTest\.]: /-- 两中枢趋势背驰比较规格：以第 3 至 4 步为连接段 `b`、第 7 至 8 步为离开段 `c`，锚定核 `ChanTest.DynamicsCrossingWitnesses.anchorT`。 -/
+  L159 [ChanTest\.]: /-- 两中枢趋势背驰反模型价格路径：前 9 步取 `ChanTest.DynamicsCrossingWitnesses.obsT`，此后在 `9` 与 `8` 间交替，始终高于核上沿 `7`。 -/
+  L172 [ChanTest\.]: 在具体输入 `ChanTest.DynamicsCrossingWitnesses.trendNoBudget` 上，
+  L174 [ChanTest\.]: 在前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 上均求值为 `true`，
+  L177 [ChanTest\.]: `ChanTest.DynamicsCrossingWitnesses.signalT` 以及最近枢配准，
+
+[Chan/Audit/Separation/Fm83Consol.lean]:
+  (none)
+
+[Chan/Audit/Separation/Fm83Nest.lean]:
+  (none)
+
+[Chan/Audit/Separation/Fm83TrendKind.lean]:
+  (none)
+
+[Chan/Audit/Separation/Fm83Turn.lean]:
+  (none)
+
+[Chan/Audit/Separation/Fm83Windows.lean]:
+  (none)
+
+=== 3. HEADER / IMPORTS / NAMESPACE / DECLARATIONS ===
+
+[Chan/Audit/Math/Fm83NestLiteral.lean] -> module Chan.Audit.Math.Fm83NestLiteral
+  module_first=True, expose_public_section=True
+  namespaces=[(16, 'Chan.Audit.Math.Fm83NestLiteral')]
+  imports=[(3, True, 'Chan.Audit.Literal.DynamicsAndAudit'), (4, True, 'Chan.Audit.Separation.Fm83Turn'), (5, False, 'Mathlib.Tactic.FinCases')]
+  theorems (2): [(205, 'b20_marketTraceChecks'), (218, 'refute_b20_everyValidNestChainHasAllSameLevelDivProposal')]
+
+[Chan/Audit/Math/Fm83Return.lean] -> module Chan.Audit.Math.Fm83Return
+  module_first=True, expose_public_section=True
+  namespaces=[(26, 'Chan.Audit.Math.Fm83Return')]
+  imports=[(3, True, 'Chan.Proofs.DynamicsCrossing'), (4, True, 'Chan.Proofs.RealEndpoints'), (5, True, 'Chan.Defs.Dynamics.Divergence'), (6, True, 'Chan.Defs.Level.SameLevel'), (7, True, 'Chan.Defs.Level.NoCap'), (8, False, 'Mathlib.Algebra.Order.Archimedean.Basic'), (9, False, 'Mathlib.Algebra.BigOperators.Group.Finset.Piecewise'), (10, False, 'Mathlib.Algebra.Order.BigOperators.Group.Finset'), (11, False, 'Mathlib.Tactic.FinCases'), (12, False, 'Mathlib.Tactic.IntervalCases'), (13, False, 'Mathlib.Tactic.Linarith'), (14, False, 'Mathlib.Tactic.NormNum'), (15, False, 'Mathlib.Tactic.Ring')]
+  theorems (3): [(56, 'mem_observedFrom'), (127, 'mem_observedT'), (180, 'b17_trendNeedNotReturn')]
+
+[Chan/Audit/Separation/Fm83Consol.lean] -> module Chan.Audit.Separation.Fm83Consol
+  module_first=True, expose_public_section=True
+  namespaces=[(17, 'Chan.Audit.Separation.Fm83Consol')]
+  imports=[(3, True, 'Chan.Defs.Dynamics.Divergence'), (4, True, 'Chan.Proofs.RealEndpoints'), (5, True, 'Chan.Defs.Dynamics.StructImpulse'), (6, False, 'Mathlib.Tactic.FinCases')]
+  theorems (5): [(128, 'b15_singleCenterConsolNotTrend'), (141, 'b16_samePrefixDifferentConfirmation'), (149, 'b16_postHocCannotBePrefixSignal'), (157, 'b16_confirmationUsesOwnReturnGuard'), (172, 'b17_crossingNeedNotTouch')]
+
+[Chan/Audit/Separation/Fm83Nest.lean] -> module Chan.Audit.Separation.Fm83Nest
+  module_first=True, expose_public_section=True
+  namespaces=[(15, 'Chan.Audit.Separation.Fm83Nest')]
+  imports=[(3, True, 'Chan.Defs.Dynamics.Divergence'), (4, True, 'Chan.Proofs.RealEndpoints'), (5, False, 'Mathlib.Tactic.FinCases')]
+  theorems (1): [(181, 'b20_mainAndStrictSeparate')]
+
+[Chan/Audit/Separation/Fm83TrendKind.lean] -> module Chan.Audit.Separation.Fm83TrendKind
+  module_first=True, expose_public_section=True
+  namespaces=[(14, 'Chan.Audit.Separation.Fm83TrendKind')]
+  imports=[(3, True, 'Chan.Defs.Level.TrendType'), (4, False, 'Mathlib.Tactic.IntervalCases')]
+  theorems (1): [(43, 'b22_formingAndFinishedSeparate')]
+
+[Chan/Audit/Separation/Fm83Turn.lean] -> module Chan.Audit.Separation.Fm83Turn
+  module_first=True, expose_public_section=True
+  namespaces=[(15, 'Chan.Audit.Separation.Fm83Turn')]
+  imports=[(3, True, 'Chan.Defs.Dynamics.Divergence'), (4, True, 'Chan.Proofs.RealEndpoints')]
+  theorems (6): [(288, 'wit_C3_smallDiv_not_implies_reverseThird'), (450, 'wit_C3_smallDiv_and_reverseThird_both_true'), (475, 'wit_C3_reverseThird_not_implies_smallDiv'), (497, 'b18_finishedTurnWithoutThreeLabels'), (512, 'b21_smallTriggerWithoutBigDivergence'), (524, 'b21_bigTurnWithoutSmallTrigger')]
+
+[Chan/Audit/Separation/Fm83Windows.lean] -> module Chan.Audit.Separation.Fm83Windows
+  module_first=True, expose_public_section=True
+  namespaces=[(16, 'Chan.Audit.Separation.Fm83Windows')]
+  imports=[(3, True, 'Chan.Audit.Separation.Fm83Consol'), (4, True, 'Chan.Audit.Separation.Fm83Turn'), (5, False, 'Mathlib.Tactic.FinCases'), (6, False, 'Mathlib.Tactic.IntervalCases')]
+  theorems (3): [(97, 'b19_twoLegalDecompositions'), (150, 'b18_independentDivergentExit'), (349, 'b18_directReversalWithoutIndependentExit')]
+
+=== 4. FULL-QUALIFIED NAME COLLISION CHECK AGAINST BASELINE ===
+  Exact FQN collisions: (none)
+  Theorem short-name collisions across repo:
+    Chan/Audit/Math/Fm83Return.lean:56 Chan.Audit.Math.Fm83Return.mem_observedFrom <-> [('ChanTest.DynamicsCrossingWitnesses.mem_observedFrom', 'ChanTest/DynamicsCrossingWitnesses.lean:82')]
+    Chan/Audit/Math/Fm83Return.lean:127 Chan.Audit.Math.Fm83Return.mem_observedT <-> [('mem_observedT', 'ChanTest/DynamicsCrossingWitnesses.lean:536')]
+    Chan/Audit/Separation/Fm83Turn.lean:288 Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_not_implies_reverseThird <-> [('ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_not_implies_reverseThird', 'ChanTest/Fm2556Replay2479Witnesses.lean:296')]
+    Chan/Audit/Separation/Fm83Turn.lean:450 Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_and_reverseThird_both_true <-> [('ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_and_reverseThird_both_true', 'ChanTest/Fm2556Replay2479Witnesses.lean:458')]
+    Chan/Audit/Separation/Fm83Turn.lean:475 Chan.Audit.Separation.Fm83Turn.wit_C3_reverseThird_not_implies_smallDiv <-> [('ChanTest.Fm2556Replay2479Witnesses.wit_C3_reverseThird_not_implies_smallDiv', 'ChanTest/Fm2556Replay2479Witnesses.lean:483')]

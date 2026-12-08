@@ -1,0 +1,28 @@
+Chan.Audit.Math.Fm84B31:
+  direct=['Chan.Audit.Literal.DynamicsAndAudit', 'Chan.Defs.Base.Instance', 'Chan.Defs.Dynamics.ForceSpec']
+  local_closure_count=18 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Math.Fm84B37:
+  direct=['Chan.Audit.Literal.DynamicsAndAudit', 'Chan.Defs.Base.Instance', 'Chan.Defs.Center.Center']
+  local_closure_count=11 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Math.Fm84EmptyTower:
+  direct=['Chan.Proofs.CanonicalTowerExistence']
+  local_closure_count=19 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Math.Fm84M14:
+  direct=['Chan.Audit.Literal.DynamicsAndAudit', 'Chan.Proxy.Macd', 'Mathlib.Tactic.FieldSimp', 'Mathlib.Tactic.Positivity', 'Mathlib.Tactic.Linarith']
+  local_closure_count=3 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Separation.Fm84BasesAndRules:
+  direct=['Chan.Defs.Base.Instance', 'Chan.Defs.Level.CleanSplit', 'Chan.Proofs.CanonicalTowerHistory']
+  local_closure_count=27 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Separation.Fm84Pending:
+  direct=['Chan.Defs.Base.Instance', 'Chan.Defs.Level.CleanSplit', 'Chan.Defs.Path.History', 'Chan.Proofs.CanonicalTowerHistory']
+  local_closure_count=27 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]
+Chan.Audit.Separation.Fm84TiedCuts:
+  direct=['Chan.Proofs.CanonicalTowerHistory', 'Chan.Proofs.CleanSplitBase']
+  local_closure_count=23 ext_roots=['Mathlib']
+  bad_direct=[] bad_trans=[]

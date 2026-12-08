@@ -1,0 +1,201 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm85/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm85/baseline/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查 Chan/Audit/Cases/Fm85AuthorCases.lean
+Chan/Audit/Cases/Fm85AuthorCases.lean:33:32: error(lean.unknownIdentifier): Unknown identifier `legs`
+
+Note: A private declaration `legs` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:36:38: error(lean.unknownIdentifier): Unknown identifier `legs`
+
+Note: A private declaration `legs` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:45:2: error: Tactic `decide` failed to reduce
+  @decide
+    ((window? segs026 0 2).isNone = true ∧
+      Option.map (fun z => (z.core.lo, z.core.hi)) (window? segs026 0 3) = some (1848, 1849) ∧
+        Option.map (fun z => (z.stop, z.core.lo, z.core.hi)) (window? segs026 0 4) = some (4, 1848, 1849))
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match window? segs026 0 2 with
+  | some val => false
+  | none => true
+Chan/Audit/Cases/Fm85AuthorCases.lean:56:2: error: Tactic `decide` failed to reduce
+  @decide
+    (Option.map (fun z => (z.core.lo, z.core.hi, z.departureIndex? Dir.down (List.take 6 segs026)))
+          (window? segs026 0 5) =
+        some (1848, 1849, some 4) ∧
+      Option.map (fun z => (z.core.lo, z.core.hi, z.departureIndex? Dir.down (List.take 6 segs026)))
+          (window? segs026 1 5) =
+        some (1848, 1848, some 4))
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    Option.map (fun z => (z.core.lo, z.core.hi, z.departureIndex? Dir.down (List.take 6 segs026)))
+      (window? segs026 0 5) with
+  | none =>
+    match some (1848, 1849, some 4) with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some (1848, 1849, some 4) with
+    | none => isFalse ⋯
+    | some b =>
+      match (fun a b => instDecidableEqProd a b) a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+Chan/Audit/Cases/Fm85AuthorCases.lean:67:2: error: Tactic `decide` failed to reduce
+  @decide
+    (Option.map
+        (fun z =>
+          (segs026Strict[2]?.bind fun leave =>
+              Option.map (fun back => decide (z.thirdSellEvent leave back)) segs026Strict[3]?,
+            z.firstShapeIndex? Dir.down segs026Strict, decide (z.start + 3 ≤ 2), z.thirdSellAt segs026Strict 2))
+        (window? segs026Strict 0 3) =
+      some (some true, some 2, false, false))
+    ((Option.map
+          (fun z =>
+            (segs026Strict[2]?.bind fun leave =>
+                Option.map (fun back => decide (z.thirdSellEvent leave back)) segs026Strict[3]?,
+              z.firstShapeIndex? Dir.down segs026Strict, decide (z.start + 3 ≤ 2), z.thirdSellAt segs026Strict 2))
+          (window? segs026Strict 0 3)).instDecidableEq
+      (some (some true, some 2, false, false)))
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    Option.map
+      (fun z =>
+        (segs026Strict[2]?.bind fun leave =>
+            Option.map (fun back => decide (z.thirdSellEvent leave back)) segs026Strict[3]?,
+          z.firstShapeIndex? Dir.down segs026Strict, decide (z.start + 3 ≤ 2), z.thirdSellAt segs026Strict 2))
+      (window? segs026Strict 0 3) with
+  | none =>
+    match some (some true, some 2, false, false) with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some (some true, some 2, false, false) with
+    | none => isFalse ⋯
+    | some b =>
+      match (fun a b => instDecidableEqProd a b) a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+Chan/Audit/Cases/Fm85AuthorCases.lean:75:2: error: Tactic `decide` failed to reduce
+  @decide
+    (Option.map (fun z => (z.start, z.stop)) (window? segs026 1 4) = some (1, 4) ∧
+      Option.map (fun z => (z.start, z.stop)) (window? segs026 4 7) = some (4, 7) ∧ segs026.extract 4 4 = [])
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match Option.map (fun z => (z.start, z.stop)) (window? segs026 1 4) with
+  | none =>
+    match some (1, 4) with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some (1, 4) with
+    | none => isFalse ⋯
+    | some b =>
+      match (fun a b => instDecidableEqProd a b) a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+Chan/Audit/Cases/Fm85AuthorCases.lean:89:4: error(lean.unknownIdentifier): Unknown identifier `topRaw`
+
+Note: A private declaration `topRaw` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:90:4: error(lean.unknownIdentifier): Unknown identifier `topRaw`
+
+Note: A private declaration `topRaw` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:100:25: error(lean.unknownIdentifier): Unknown identifier `segs043`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:100:65: error(lean.unknownIdentifier): Unknown identifier `segs043`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:101:20: error(lean.unknownIdentifier): Unknown identifier `segs043`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:102:20: error(lean.unknownIdentifier): Unknown identifier `segs043`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:98:6: error(lean.unknownIdentifier): Unknown identifier `segs043.take`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:98:37: error(lean.unknownIdentifier): Unknown identifier `segs043.drop`
+
+Note: A private declaration `segs043` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:8: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.down` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.down`
+  [apply] `PULift.down`
+  [apply] `ULift.down`
+  [apply] `Plausible.Gen.down`
+  [apply] `Plausible.Rand.down`
+  [apply] `Plausible.RandT.down`
+  [apply] `String.Pos.down`
+  [apply] `Lean.Syntax.Traverser.down`
+  [apply] `String.Slice.Pos.down`
+  [apply] `Dir.down`
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:15: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.up` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.up`
+  [apply] `PULift.up`
+  [apply] `ULift.up`
+  [apply] `Plausible.Gen.up`
+  [apply] `Plausible.Rand.up`
+  [apply] `Plausible.RandT.up`
+  [apply] `Lean.Syntax.Traverser.up`
+  [apply] `Dir.up`
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:20: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.down` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.down`
+  [apply] `PULift.down`
+  [apply] `ULift.down`
+  [apply] `Plausible.Gen.down`
+  [apply] `Plausible.Rand.down`
+  [apply] `Plausible.RandT.down`
+  [apply] `String.Pos.down`
+  [apply] `Lean.Syntax.Traverser.down`
+  [apply] `String.Slice.Pos.down`
+  [apply] `Dir.down`
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:29: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.up` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.up`
+  [apply] `PULift.up`
+  [apply] `ULift.up`
+  [apply] `Plausible.Gen.up`
+  [apply] `Plausible.Rand.up`
+  [apply] `Plausible.RandT.up`
+  [apply] `Lean.Syntax.Traverser.up`
+  [apply] `Dir.up`
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:34: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.down` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.down`
+  [apply] `PULift.down`
+  [apply] `ULift.down`
+  [apply] `Plausible.Gen.down`
+  [apply] `Plausible.Rand.down`
+  [apply] `Plausible.RandT.down`
+  [apply] `String.Pos.down`
+  [apply] `Lean.Syntax.Traverser.down`
+  [apply] `String.Slice.Pos.down`
+  [apply] `Dir.down`
+Chan/Audit/Cases/Fm85AuthorCases.lean:99:41: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.up` could not be determined
+
+Hint: Using one of these would be unambiguous:
+  [apply] `PLift.up`
+  [apply] `PULift.up`
+  [apply] `ULift.up`
+  [apply] `Plausible.Gen.up`
+  [apply] `Plausible.Rand.up`
+  [apply] `Plausible.RandT.up`
+  [apply] `Lean.Syntax.Traverser.up`
+  [apply] `Dir.up`

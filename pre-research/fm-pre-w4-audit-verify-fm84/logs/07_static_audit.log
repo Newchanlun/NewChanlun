@@ -1,0 +1,63 @@
+=== 1. FORBIDDEN TOKENS CHECK ===
+Chan/Audit/Math/Fm84B31.lean: CLEAN
+Chan/Audit/Math/Fm84B37.lean: CLEAN
+Chan/Audit/Math/Fm84EmptyTower.lean: CLEAN
+Chan/Audit/Math/Fm84M14.lean: CLEAN
+Chan/Audit/Separation/Fm84BasesAndRules.lean: CLEAN
+Chan/Audit/Separation/Fm84Pending.lean: CLEAN
+Chan/Audit/Separation/Fm84TiedCuts.lean: CLEAN
+
+=== 2. CITATION CHECK IN DRAFTS ===
+Chan/Audit/Math/Fm84B31.lean: NO CITATIONS
+Chan/Audit/Math/Fm84B37.lean: NO CITATIONS
+Chan/Audit/Math/Fm84EmptyTower.lean: NO CITATIONS
+Chan/Audit/Math/Fm84M14.lean: NO CITATIONS
+Chan/Audit/Separation/Fm84BasesAndRules.lean: NO CITATIONS
+Chan/Audit/Separation/Fm84Pending.lean: NO CITATIONS
+Chan/Audit/Separation/Fm84TiedCuts.lean: NO CITATIONS
+
+=== 3. IMPORTS & MODULE HEADER CHECK ===
+Chan/Audit/Math/Fm84B31.lean:
+  line1='module'
+  expose=[(11, '@[expose] public section')]
+  namespace=[(13, 'namespace Chan.Audit.Math.Fm84B31')]
+  imports=[(3, 'public import Chan.Audit.Literal.DynamicsAndAudit'), (4, 'public import Chan.Defs.Base.Instance'), (5, 'public import Chan.Defs.Dynamics.ForceSpec')]
+Chan/Audit/Math/Fm84B37.lean:
+  line1='module'
+  expose=[(11, '@[expose] public section')]
+  namespace=[(13, 'namespace Chan.Audit.Math.Fm84B37')]
+  imports=[(3, 'public import Chan.Audit.Literal.DynamicsAndAudit'), (4, 'public import Chan.Defs.Base.Instance'), (5, 'public import Chan.Defs.Center.Center')]
+Chan/Audit/Math/Fm84EmptyTower.lean:
+  line1='module'
+  expose=[(9, '@[expose] public section')]
+  namespace=[(11, 'namespace Chan.Audit.Math.Fm84EmptyTower')]
+  imports=[(3, 'public import Chan.Proofs.CanonicalTowerExistence')]
+Chan/Audit/Math/Fm84M14.lean:
+  line1='module'
+  expose=[(13, '@[expose] public section')]
+  namespace=[(15, 'namespace Chan.Audit.Math.Fm84M14')]
+  imports=[(3, 'public import Chan.Audit.Literal.DynamicsAndAudit'), (4, 'public import Chan.Proxy.Macd'), (5, 'import Mathlib.Tactic.FieldSimp'), (6, 'import Mathlib.Tactic.Positivity'), (7, 'import Mathlib.Tactic.Linarith')]
+Chan/Audit/Separation/Fm84BasesAndRules.lean:
+  line1='module'
+  expose=[(11, '@[expose] public section')]
+  namespace=[(13, 'namespace Chan.Audit.Separation.Fm84BasesAndRules')]
+  imports=[(3, 'public import Chan.Defs.Base.Instance'), (4, 'public import Chan.Defs.Level.CleanSplit'), (5, 'public import Chan.Proofs.CanonicalTowerHistory')]
+Chan/Audit/Separation/Fm84Pending.lean:
+  line1='module'
+  expose=[(12, '@[expose] public section')]
+  namespace=[(14, 'namespace Chan.Audit.Separation.Fm84Pending')]
+  imports=[(3, 'public import Chan.Defs.Base.Instance'), (4, 'public import Chan.Defs.Level.CleanSplit'), (5, 'public import Chan.Defs.Path.History'), (6, 'public import Chan.Proofs.CanonicalTowerHistory')]
+Chan/Audit/Separation/Fm84TiedCuts.lean:
+  line1='module'
+  expose=[(12, '@[expose] public section')]
+  namespace=[(14, 'namespace Chan.Audit.Separation.Fm84TiedCuts')]
+  imports=[(3, 'public import Chan.Proofs.CanonicalTowerHistory'), (4, 'public import Chan.Proofs.CleanSplitBase')]
+
+=== 4. NAME COLLISION CHECK AGAINST BASELINE ===
+Chan/Audit/Math/Fm84B31.lean namespace Chan.Audit.Math.Fm84B31: NO COLLISION
+Chan/Audit/Math/Fm84B37.lean namespace Chan.Audit.Math.Fm84B37: NO COLLISION
+Chan/Audit/Math/Fm84EmptyTower.lean namespace Chan.Audit.Math.Fm84EmptyTower: NO COLLISION
+Chan/Audit/Math/Fm84M14.lean namespace Chan.Audit.Math.Fm84M14: NO COLLISION
+Chan/Audit/Separation/Fm84BasesAndRules.lean namespace Chan.Audit.Separation.Fm84BasesAndRules: NO COLLISION
+Chan/Audit/Separation/Fm84Pending.lean namespace Chan.Audit.Separation.Fm84Pending: NO COLLISION
+Chan/Audit/Separation/Fm84TiedCuts.lean namespace Chan.Audit.Separation.Fm84TiedCuts: NO COLLISION

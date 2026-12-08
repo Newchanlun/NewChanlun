@@ -1,0 +1,65 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== Building Chan.Audit.Separation.Fm83TrendKind ===
+✔ [1720/1739] Built Chan.Defs.Order.Bar (381ms)
+✔ [1722/1739] Built Chan.Defs.Alt.CutChain (359ms)
+✔ [1724/1739] Built Chan.Defs.Order.IntervalAlg (365ms)
+✔ [1726/1739] Built Chan.Defs.Path.Symmetry (395ms)
+✔ [1728/1739] Built Chan.Defs.Alt.Basic (432ms)
+✔ [1730/1739] Built Chan.Defs.Center.Center (481ms)
+✔ [1732/1739] Built Chan.Defs.Level.Rule (421ms)
+✔ [1734/1739] Built Chan.Defs.Level.Tower (352ms)
+✔ [1736/1739] Built Chan.Defs.Level.TrendType (403ms)
+✔ [1738/1739] Built Chan.Audit.Separation.Fm83TrendKind (434ms)
+Build completed successfully (1739 jobs).
+=== Building Chan.Audit.Separation.Fm83Consol ===
+✔ [1802/1843] Built Chan.Defs.Base.Kline (393ms)
+✔ [1804/1843] Built Chan.Defs.Level.Canonical (368ms)
+✔ [1806/1843] Built Chan.Defs.Path.History (381ms)
+✔ [1808/1843] Built Chan.Defs.Level.SameLevel (336ms)
+✔ [1810/1843] Built Chan.Defs.Signal.Phase (516ms)
+✔ [1812/1843] Built Chan.Defs.Level.CarryNine (548ms)
+✔ [1814/1843] Built Chan.Defs.Dynamics.Potential (392ms)
+✔ [1816/1843] Built Chan.Defs.Base.Fractal (447ms)
+✔ [1818/1843] Built Chan.Defs.Limits.Liveness (396ms)
+✔ [1820/1843] Built Chan.Defs.Signal.Points (475ms)
+✔ [1822/1843] Built Chan.Defs.Level.NoCap (376ms)
+✔ [1824/1843] Built Chan.Defs.Dynamics.ForceSpec (418ms)
+✔ [1826/1843] Built Chan.Defs.Base.Pen (669ms)
+✔ [1828/1843] Built Chan.Defs.Dynamics.StructImpulse (397ms)
+✔ [1830/1843] Built Chan.Defs.Dynamics.Divergence (664ms)
+✔ [1832/1843] Built Chan.Defs.Base.Segment (748ms)
+✔ [1834/1843] Built Chan.Proofs.CanonicalTowerBase (1.4s)
+✔ [1836/1843] Built Chan.Proofs.InterfaceLaws (1.8s)
+✔ [1838/1843] Built Chan.Proofs.CanonicalTowerExistence (1.2s)
+✔ [1840/1843] Built Chan.Proofs.RealEndpoints (2.5s)
+✔ [1842/1843] Built Chan.Audit.Separation.Fm83Consol (561ms)
+Build completed successfully (1843 jobs).
+=== Building Chan.Audit.Separation.Fm83Nest ===
+✔ [1840/1841] Built Chan.Audit.Separation.Fm83Nest (692ms)
+Build completed successfully (1841 jobs).
+=== Building Chan.Audit.Separation.Fm83Turn ===
+✔ [1838/1839] Built Chan.Audit.Separation.Fm83Turn (1.5s)
+Build completed successfully (1839 jobs).
+=== Building Chan.Audit.Separation.Fm83Windows ===
+✔ [2060/2061] Built Chan.Audit.Separation.Fm83Windows (1.1s)
+Build completed successfully (2061 jobs).
+=== Building Chan.Audit.Math.Fm83Return ===
+✔ [2186/2191] Built Chan.Hypotheses.Dynamics (401ms)
+✔ [2188/2191] Built Chan.Proofs.DynamicsCrossing (483ms)
+✔ [2190/2191] Built Chan.Audit.Math.Fm83Return (1.1s)
+Build completed successfully (2191 jobs).
+=== Building Chan.Audit.Math.Fm83NestLiteral ===
+✔ [1842/1845] Built Chan.Audit.Literal.DynamicsAndAudit (253ms)
+error: build failed
+⚠ [1844/1845] Building Chan.Audit.Math.Fm83NestLiteral (853ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-w4-audit-verify-fm83/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/Chan/Audit/Math/Fm83NestLiteral.lean -o /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Math/Fm83NestLiteral.olean -i /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Math/Fm83NestLiteral.ilean -c /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/ir/Chan/Audit/Math/Fm83NestLiteral.c --setup /var/tmp/fm-pre-w4-audit-verify-fm83/repo/formal_math/.lake/build/ir/Chan/Audit/Math/Fm83NestLiteral.setup.json --json
+warning: Chan/Audit/Math/Fm83NestLiteral.lean:181:10: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Chan.Audit.Math.Fm83NestLiteral

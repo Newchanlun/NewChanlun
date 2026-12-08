@@ -194,14 +194,14 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-audit-draft-fm82` | 27 | 7 | 49635 |
 | `fm-pre-w4-audit-draft-fm83` | 37 | 7 | 738355 |
 | `fm-pre-w4-audit-draft-fm84` | 31 | 7 | 100245 |
-| `fm-pre-w4-audit-draft-fm85` | 16 | 0 | 112331 |
+| `fm-pre-w4-audit-draft-fm85` | 31 | 1 | 159978 |
 | `fm-pre-w4-audit-survey-a` | 15 | 0 | 258415 |
 | `fm-pre-w4-audit-survey-b` | 23 | 0 | 359849 |
 | `fm-pre-w4-audit-verify-fm80` | 23 | 0 | 108892 |
 | `fm-pre-w4-audit-verify-fm81` | 16 | 0 | 64664 |
 | `fm-pre-w4-audit-verify-fm82` | 14 | 0 | 51882 |
-| `fm-pre-w4-audit-verify-fm83` | 6 | 0 | 27570 |
-| `fm-pre-w4-audit-verify-fm84` | 2 | 0 | 911 |
+| `fm-pre-w4-audit-verify-fm83` | 19 | 0 | 103493 |
+| `fm-pre-w4-audit-verify-fm84` | 15 | 0 | 46116 |
 | `fm-pre-w4-cex-fm20` | 61 | 10 | 550726 |
 | `fm-pre-w4-cex-fm30` | 48 | 15 | 226579 |
 | `fm-pre-w4-cex-fm40a` | 59 | 15 | 367280 |
@@ -243,4 +243,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **28968** | **17081** | **221014818** |
+| **TOTAL** | **29009** | **17082** | **221183593** |
