@@ -19,7 +19,7 @@ def mkRawPoints (xs : List Nat) : List (Bar Nat) :=
 def mkRawBars (xs : List (Nat × Nat)) : List (Bar Nat) :=
   xs.map fun (lo, hi) => ⟨min lo hi, max lo hi, (min_le_left _ _).trans (le_max_left _ _)⟩
 
-/-- 将原始 K 线列按位置打包为单根合并 K 线列。 -/
+/-- 由自然数点价列构造零宽单根合并 K 线列，每项以从零起算的位置作为原始来源跨度与极值下标。 -/
 def mkMergedPoints (xs : List Nat) : List (MergedBar Nat) :=
   xs.zipIdx.map fun (v, i) => MergedBar.singleton ⟨v, v, le_rfl⟩ i
 
@@ -44,27 +44,31 @@ theorem fm32_witness_nat_ordered_chains :
   ⟨⟨0, 1, 2, 3, by decide, by decide, by decide⟩,
    ⟨0, 1, 2, 3, 4, 5, by decide, by decide, by decide, by decide, by decide⟩⟩
 
-/-! ## 第 2 项见证：已完成笔被延拓抹除、区间内改写与全相邻成笔前缀稳定 -/
+/-! ## 去掉末一笔后的笔表被延拓抹除、区间内改写与全相邻成笔前缀稳定见证 -/
 
-/-- 六价循环单元 `[2, 1, 2, 3, 4, 3]`。 -/
+/-- 手给 6 根四价（取值 1 至 4）循环单元 `[2, 1, 2, 3, 4, 3]`。 -/
 def waveUnit : List Nat := [2, 1, 2, 3, 4, 3]
 
-/-- 25 根六价无包含前缀：在六种笔规则与两种破平下均至少产出 2 笔。 -/
+/-- 手给 25 根四价点价前缀（4 个 `waveUnit` 后接 `[2]`），用作延拓抹除见证的前缀输入。 -/
 def erasurePref25 : List Nat :=
   waveUnit ++ waveUnit ++ waveUnit ++ waveUnit ++ [2]
 
-/-- 23 根六价无包含前缀：末尾创新高至 4，在线状态为向上延伸，在六种规则下仍至少产出 2 笔。 -/
+/-- 手给 23 根四价点价前缀（3 个 `waveUnit` 后接 `[2, 1, 2, 3, 4]`），用作延拓抹除见证的另一前缀输入。 -/
 def erasurePref23 : List Nat :=
   waveUnit ++ waveUnit ++ waveUnit ++ [2, 1, 2, 3, 4]
 
-/-- 追加 3 根 `[5, 0, 1]` 构成 28 根无包含序列，抹除前缀的全部笔。 -/
+/-- 手给 28 根六价点价列，在 `erasurePref25` 后接 3 根 `[5, 0, 1]`（取值 0 至 5）。 -/
 def erasureFull28 : List Nat := erasurePref25 ++ [5, 0, 1]
 
-/-- 追加 3 根 `[5, 0, 1]` 到 23 根前缀构成 26 根无包含序列，同样抹除全部笔。 -/
+/-- 手给 26 根六价点价列，在 `erasurePref23` 后接 3 根 `[5, 0, 1]`（取值 0 至 5）。 -/
 def erasureFull26 : List Nat := erasurePref23 ++ [5, 0, 1]
 
-/-- 核验六种笔规则、两种破平与两种初始包含策略下，25 根前缀（在线状态为向上构造）的 `dropLast` 非空且 28 根整列归零；
-23 根前缀在线状态为向上延伸且 `dropLast` 非空，追加 3 根后整列同样归零。 -/
+/-- 在手给点价列 `erasurePref25` 与 `erasureFull28` 及 `erasurePref23` 与 `erasureFull26` 上：`mkMergedPoints erasureFull28` 与 `mkMergedPoints erasureFull26` 均无包含；
+在 `oldPenRule` 与 `.preferEarlier` 下，
+合并列 `mkMergedPoints erasurePref23` 与 `mkMergedPoints erasurePref25` 的 `penOnlineState` 分别为 `some ⟨.up, .extending⟩` 与 `some ⟨.up, .forming⟩`；
+在手给 `sixRules` 与 `bothTies` 下，两对合并列均满足前缀笔表的 `.dropLast` 非空而整列 `parsePens` 为空；在手给 `bothPolicies`、
+`sixRules` 与 `bothTies` 下，
+原始列 `erasurePref25` 与 `erasureFull28` 经 `klineNormalize` 后同样满足前缀笔表的 `.dropLast` 非空而整列 `parsePens` 为空。 -/
 theorem fm32_witness_dropLast_erased_all_rules :
     IsInclusionFree (mkMergedPoints erasureFull28) ∧
     IsInclusionFree (mkMergedPoints erasureFull26) ∧
@@ -82,12 +86,14 @@ theorem fm32_witness_dropLast_erased_all_rules :
       !(parsePens r rp tie).dropLast.isEmpty && (parsePens r rf tie).isEmpty))) = true := by
   decide +kernel
 
-/-- 18 根原始点价列：前 14 根合并项价格落在 `[0, 5]`，后续合并项价格全部落在 `[0, 4]` 内，
-但老笔取早下前缀两笔 `[(2, 7), (7, 11)]` 的 `dropLast` 仍被改写为单笔 `[(2, 13)]`。 -/
+/-- 手给 18 根自然数点价列，用作区间内延拓改写 `dropLast` 见证的原始输入。 -/
 def withinBoundsRaw : List Nat :=
   [4, 2, 0, 4, 2, 4, 0, 4, 3, 4, 4, 2, 1, 4, 5, 0, 4, 2]
 
-/-- 延拓价格不突破前缀最高最低价时，`parsePens oldPenRule ... .preferEarlier` 的 `dropLast` 仍被改写。 -/
+/-- 在手给 18 根点价列 `withinBoundsRaw` 经 `klineNormalize ⟨.up⟩` 得到的合并列 `full` 上，
+前 14 根合并项 `pref` 的价格均落在 `[0, 5]`、剩余合并项 `tail` 的价格均落在 `[0, 4]`；
+在 `oldPenRule` 与 `.preferEarlier` 下，`pref` 解析出 2 笔（起终点中心为 `[(2, 7), (7, 11)]`），
+`full` 解析出 1 笔（`[(2, 13)]`），且 `pref` 笔表的 `dropLast` 不是 `full` 笔表的前缀。 -/
 theorem fm32_witness_dropLast_rewritten_within_bounds :
     let full := klineNormalize ⟨.up⟩ (mkRawPoints withinBoundsRaw)
     let pref := full.take 14
@@ -102,13 +108,14 @@ theorem fm32_witness_dropLast_rewritten_within_bounds :
         parsePens oldPenRule full .preferEarlier) := by
   decide +kernel
 
-/-- 18 根三笔全相邻成笔序列，在六种笔规则下均满足 `fm32AllAdjValid`、`fm32RawAllAdjValid` 与
-`fm32RawSettledAllAdjValid`。 -/
+/-- 手给 18 根自然数点价列，用作全相邻成笔子类前提可满足性与延迟 0 反例的输入。 -/
 def allAdjRaw18 : List Nat :=
   [1, 0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 4]
 
-/-- 满足全相邻成笔前提的正例：六种规则与两种破平下，前 13 根（2 笔）均为整列 18 根（3 笔）的前缀，
-同时核验 `fm32AllAdjValid`、`fm32RawAllAdjValid` 与 `fm32RawSettledAllAdjValid` 前提可满足。 -/
+/-- 在手给点价列 `allAdjRaw18`（18 根）及其前 13 根前缀上：对手给 `sixRules`、`bothPolicies` 与 `bothTies`，
+合并列满足 `fm32AllAdjValid`、原始列满足 `fm32RawAllAdjValid` 与 `fm32RawSettledAllAdjValid`，且合并列笔表、
+原始列归并解析后去掉末一笔的笔表、原始列归并去末项后解析的笔表均保持前缀关系；
+同时在 `oldPenRule` 与 `.preferEarlier` 下，合并列前 13 根产出 2 笔、整列 18 根产出 3 笔。 -/
 theorem fm32_witness_allAdj_prefix_satisfiable :
     let mFull := mkMergedPoints allAdjRaw18
     let mPref := mFull.take 13
@@ -140,22 +147,30 @@ theorem fm32_witness_allAdj_prefix_satisfiable :
     by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-/-! ## 第 4 项见证：分型边沿规则的必要性边界与不充分性 -/
+/-! ## 分型边沿规则的必要性边界与不充分性见证 -/
 
-/-- 左翼高企的 7 根序列：底分型中心 1 的 `fractalEdge = 10`，顶分型中心 5 的 `extreme = 5 < 10`。 -/
+/-- 手给 7 根点价列 `[10, 0, 2, 3, 4, 5, 4]`：中心 1 处底分型的 `fractalEdge = 10`，
+中心 5 处顶分型的 `extreme = 5`（小于 10）。 -/
 def edgeBypassRaw7 : List Nat := [10, 0, 2, 3, 4, 5, 4]
 
-/-- 左翼高企的 8 根序列：同上且满足 `sixBarPenRule` 原始跨度，顶极值 `6 < 10`。 -/
+/-- 手给 8 根点价列 `[10, 0, 2, 3, 4, 5, 6, 5]`：中心 1 处底分型的 `fractalEdge = 10`，
+中心 6 处顶分型的 `extreme = 6`（小于 10）。 -/
 def edgeBypassRaw8 : List Nat := [10, 0, 2, 3, 4, 5, 6, 5]
 
-/-- 证明右翼上界紧性的 7 根区间序列：`a.right.range.hi = 5 = b.extreme` 而 `fractalEdge a = 10`。 -/
+/-- 手给 7 根区间原始 K 线列，
+用于构造 `oldPenRule` 下 `a.right.range.hi = b.extreme = 5` 而 `fractalEdge a = 10` 的等号例。 -/
 def rightWingTightRaw : List (Bar Nat) :=
   mkRawBars [(10, 10), (0, 2), (1, 5), (0, 3), (1, 4), (2, 5), (1, 4)]
 
-/-- 未开启 `requireDisjointFractal` 时，越过 `fractalEdge` 甚至不是成笔的必要条件：
-`oldPenRule`、`newPenRule` 在 7 根例上、`sixBarPenRule` 在 8 根例上均成笔，但终点极值严格低于起点 `fractalEdge`；
-开启 `disjointFractalPenRule` 后两者均拒成笔；在 `rightWingTightRaw` 上 `a.right.range.hi = b.extreme` 给出右翼不等式的等号紧例；
-同时在 `allAdjRaw18` 上核验 `fm32_disjoint_validPenPair_crosses_fractalEdge` 的正例前提可满足。 -/
+/-- 在手给输入上的具体见证（`parsePens` 取默认破平 `.preferEarlier`）：无包含合并列 `mkMergedPoints edgeBypassRaw7`（7 根，
+2 个局部分型 `(.bottom, 0, 10)` 与 `(.top, 5, 4)`）在 `oldPenRule` 与 `newPenRule` 下各成 1 笔、
+开启 `disjointFractalPenRule` 后均 0 笔；无包含合并列 `mkMergedPoints edgeBypassRaw8`（8 根，
+2 个局部分型 `(.bottom, 0, 10)` 与 `(.top, 6, 5)`）在 `sixBarPenRule` 下成 1 笔、
+开启 `disjointFractalPenRule` 后 0 笔；
+在 `klineNormalize ⟨.up⟩ rightWingTightRaw` 上首尾分型满足 `ValidPenPair oldPenRule`、
+`a.right.range.hi = b.extreme` 且 `b.extreme < fractalEdge a`；
+在 `mkMergedPoints allAdjRaw18` 上前两分型满足 `ValidPenPair (disjointFractalPenRule oldPenRule)` 且 `fractalEdge a < b.extreme`、
+`a.extreme < fractalEdge b`。 -/
 theorem fm32_witness_fractalEdge_not_necessary_without_disjoint :
     let m7 := mkMergedPoints edgeBypassRaw7
     let f7 := scanLocalFractals m7
@@ -189,14 +204,17 @@ theorem fm32_witness_fractalEdge_not_necessary_without_disjoint :
       | _, _ => false) = true := by
   decide +kernel
 
-/-- 底分型 `[2, 0, 1]`（`fractalEdge = 2`）之后三根严格站住边沿之上 `[3, 4, 5]` 却一直单调上升未出顶分型。 -/
+/-- 手给 6 根点价列 `[2, 0, 1, 3, 4, 5]`：前 3 根构成底分型（`extreme = 0`，`fractalEdge = 2`），后 3 根严格高于 2 且单调上升。 -/
 def standAboveMonotone : List Nat := [2, 0, 1, 3, 4, 5]
 
-/-- 底分型 `[2, 0, 1]`（`fractalEdge = 2`）之后先严格站住边沿之上（`3 > 2`），随后直接破底（`0` 下破前须用 `Nat` 改取底 `1`、破底 `0`）。 -/
+/-- 手给 6 根点价列 `[3, 1, 2, 4, 0, 1]`：前 3 根构成底分型（`extreme = 1`，`fractalEdge = 3`），下标 3 处取值 `4 > 3`，
+下标 4 处取值 `0 < 1`。 -/
 def standAboveThenBreak : List Nat := [3, 1, 2, 4, 0, 1]
 
-/-- 严格站住分型边沿之上不构成成笔的充分条件：无论持续单调上升还是站上后回落破底，
-在全部六种笔规则下均输出 0 笔。 -/
+/-- 在手给无包含合并列 `mkMergedPoints standAboveMonotone`（首分型为底 `0`、边沿 `2`，
+下标 3 起均满足 `2 < lo`）与 `mkMergedPoints standAboveThenBreak`（首分型为底 `1`、边沿 `3`，下标 3 满足 `3 < lo`、
+下标 4 满足 `lo < 1`）上，对手给 `sixRules` 与默认破平 `.preferEarlier`，`parsePens` 均为空，
+以此见证仅站上底分型 `fractalEdge` 不足以成笔。 -/
 theorem fm32_witness_fractalEdge_not_sufficient :
     let m1 := mkMergedPoints standAboveMonotone
     let m2 := mkMergedPoints standAboveThenBreak
@@ -212,19 +230,21 @@ theorem fm32_witness_fractalEdge_not_sufficient :
       (parsePens r m1).isEmpty && (parsePens r m2).isEmpty) = true := by
   decide +kernel
 
-/-! ## 第 5 项见证：三条笔规则两两分离与最小例 -/
+/-! ## 三条笔规则两两分离、非单调性与长度边界见证 -/
 
-/-- 7 根原始序列（归并为 6 根）：新笔 1 笔，老笔与六单位均 0 笔；也是老笔与新笔分离的最小例。 -/
+/-- 手给 7 根原始点价列 `[2, 0, 2, 2, 3, 5, 4]`，用作新笔成 1 笔而老笔与六单位均为 0 笔的分离输入。 -/
 def sepNewOnlyRaw7 : List Nat := [2, 0, 2, 2, 3, 5, 4]
 
-/-- 7 根原始无包含序列（归并为 7 根）：老笔与新笔均 1 笔，六单位 0 笔。 -/
+/-- 手给 7 根原始点价列 `[2, 0, 1, 2, 3, 4, 3]`，用作老笔与新笔各成 1 笔而六单位为 0 笔的分离输入。 -/
 def sepOldNewNotSixRaw7 : List Nat := [2, 0, 1, 2, 3, 4, 3]
 
-/-- 8 根原始序列（归并为 6 根）：新笔与六单位均 1 笔，老笔 0 笔；也是六单位成笔的最小原始长度例。 -/
+/-- 手给 8 根原始点价列 `[2, 0, 2, 2, 2, 3, 5, 4]`，用作新笔与六单位各成 1 笔而老笔为 0 笔的分离输入。 -/
 def sepSixNewNotOldRaw8 : List Nat := [2, 0, 2, 2, 2, 3, 5, 4]
 
-/-- 三条笔规则在归并输出上的两两全分离见证（两种初始包含策略与两种破平下均成立），
-同时给出老笔与新笔在原始 7 根、合并 6 根上的最小分离例，以及六单位在原始 8 根上的最小成笔例。 -/
+/-- 在手给原始点价列 `sepNewOnlyRaw7`（原始 7 根，归并 6 根）、`sepOldNewNotSixRaw7`（原始 7 根，
+归并 7 根）与 `sepSixNewNotOldRaw8`（原始 8 根，归并 6 根）上，
+对手给 `bothPolicies` 与 `bothTies`：`parsePens` 在三例上的笔数（依次对应 `oldPenRule`、`newPenRule`、
+`sixBarPenRule`）分别为 `(0, 1, 0)`、`(1, 1, 0)` 与 `(0, 1, 1)`，由此在归并输出上将三条规则两两区分。 -/
 theorem fm32_witness_three_rules_pairwise_separation :
     sepNewOnlyRaw7.length = 7 ∧
     sepOldNewNotSixRaw7.length = 7 ∧
@@ -245,8 +265,11 @@ theorem fm32_witness_three_rules_pairwise_separation :
       (parsePens oldPenRule m3 tie).length == 0)) = true := by
   decide +kernel
 
-/-- 在长度边界上直接核验下界定理的前提与紧性：合并长 5 在六种规则下全空，
-原始长 6 在老笔与新笔下全空，原始长 7 在六单位下为空。 -/
+/-- 在手给边界长度前缀 `m5 := (mkMergedPoints allAdjRaw18).take 5`（合并长 5）、
+`r6 := (mkRawPoints sepNewOnlyRaw7).take 6`（原始长 6）与 `r7 := (mkRawPoints sepSixNewNotOldRaw8).take 7`（原始长 7）上，
+见证长度下界定理前提非空：对手给 `sixRules` 与 `bothTies`，`parsePens r m5 tie` 为空；
+对手给 `bothPolicies` 与 `bothTies`，`r6` 经归并后在 `oldPenRule` 与 `newPenRule` 下笔表为空，
+`r7` 经归并后在 `sixBarPenRule` 下笔表为空（本定理不证下界紧性）。 -/
 theorem fm32_witness_min_len_bounds_satisfiable :
     let m5 := (mkMergedPoints allAdjRaw18).take 5
     let r6 := (mkRawPoints sepNewOnlyRaw7).take 6
@@ -260,14 +283,16 @@ theorem fm32_witness_min_len_bounds_satisfiable :
       (parsePens sixBarPenRule (klineNormalize p r7) tie).isEmpty)) = true := by
   decide +kernel
 
-/-- 非归并合并列：7 根无包含点价，前两根极值下标设为 0、后五根设为 1，
-使 `ValidPenPair oldPenRule` 成立而 `ValidPenPair newPenRule` 不成立。 -/
+/-- 手给 7 根非归并合并 K 线列：点价取 `[2, 0, 1, 2, 3, 4, 3]`，各根 `source` 均取 `⟨0, 0, le_rfl⟩`，
+前两根（下标 0 与 1）的 `lowAt` 与 `highAt` 取 `0`，后五根取 `1`。 -/
 def unnormalizedOldNotNew : List (MergedBar Nat) :=
   (([2, 0, 1, 2, 3, 4, 3] : List Nat).zipIdx).map fun (v, i) =>
     let idx := if i ≤ 1 then 0 else 1
     ⟨⟨v, v, le_rfl⟩, ⟨0, 0, le_rfl⟩, idx, idx⟩
 
-/-- 脱离 `klineNormalize` 来源约束时，`ValidPenPair oldPenRule` 不蕴含 `ValidPenPair newPenRule`。 -/
+/-- 在手给非归并合并列 `unnormalizedOldNotNew` 上：`IsInclusionFree` 成立，`scanLocalFractals` 恰扫出 2 个局部分型，
+且首尾一对满足 `ValidPenPair oldPenRule` 而不满足 `ValidPenPair newPenRule`，
+以此见证脱离 `klineNormalize` 来源约束时 `ValidPenPair oldPenRule` 不蕴含 `ValidPenPair newPenRule`。 -/
 theorem fm32_witness_old_not_imp_new_unnormalized :
     let fs := scanLocalFractals unnormalizedOldNotNew
     IsInclusionFree unnormalizedOldNotNew ∧
@@ -279,14 +304,15 @@ theorem fm32_witness_old_not_imp_new_unnormalized :
       | _, _ => false) = true := by
   decide +kernel
 
-/-- 14 根原始点价列：经归并后老笔输出 2 笔，新笔仅输出 1 笔。 -/
+/-- 手给 14 根原始点价列，用作 `oldPenRule` 笔数多于 `newPenRule` 的输入。 -/
 def oldMoreThanNewRaw : List Nat := [3, 5, 2, 5, 2, 0, 1, 6, 5, 3, 3, 1, 6, 4]
 
-/-- 15 根原始点价列：经归并后六单位输出 2 笔，新笔仅输出 1 笔。 -/
+/-- 手给 15 根原始点价列，用作 `sixBarPenRule` 笔数多于 `newPenRule` 的输入。 -/
 def sixMoreThanNewRaw : List Nat := [0, 4, 0, 0, 1, 0, 1, 4, 3, 1, 2, 2, 1, 3, 6]
 
-/-- 即使在归并序列上单边满足 `old -> new` 与 `sixBar -> new`，整列 `parsePens` 的总笔数也不单调：
-老笔与六单位各自存在比新笔产出更多笔的归并序列。 -/
+/-- 在手给原始点价列 `oldMoreThanNewRaw`（14 根）与 `sixMoreThanNewRaw`（15 根）经 `klineNormalize ⟨.up⟩` 得到的归并列上，
+取破平 `.preferEarlier`：`oldPenRule` 在前者上输出 2 笔而 `newPenRule` 输出 1 笔，
+`sixBarPenRule` 在后者上输出 2 笔而 `newPenRule` 输出 1 笔，见证 `parsePens` 总笔数不随单笔规则包含关系单调。 -/
 theorem fm32_witness_old_and_six_more_pens_than_new :
     let m1 := klineNormalize ⟨.up⟩ (mkRawPoints oldMoreThanNewRaw)
     let m2 := klineNormalize ⟨.up⟩ (mkRawPoints sixMoreThanNewRaw)
@@ -296,10 +322,12 @@ theorem fm32_witness_old_and_six_more_pens_than_new :
     (parsePens newPenRule m2 .preferEarlier).length = 1 := by
   decide +kernel
 
-/-! ## 第 6 项见证：同根单 K 线在两条历史中端点判定相反 -/
+/-! ## 单根合并 K 线在两条历史中保留分型与笔终点判定相反见证 -/
 
-/-- 合并列 `[1, 0]` 与 `[1, 0, 1]` 在下标 1 处拥有完全相同的 `MergedBar`；
-7 根无包含序列 `allAdjRaw18.take 7` 与其 6 根前缀在下标 6 处拥有完全相同的 `MergedBar`（前者终点、后者非终点）。 -/
+/-- 在手给无包含合并列上：点价列 `[1, 0]` 与 `[1, 0, 1]` 打包的合并列在下标 1 处拥有相同的 `MergedBar`，
+但在手给 `sixRules` 与 `bothTies` 下 `fm32MergedHasPivotAt` 在下标 1 处分别取 `false` 与 `true`；
+`(mkMergedPoints allAdjRaw18).take 7`（7 根）与 `.take 8`（8 根）在下标 6 处拥有相同的 `MergedBar`，
+但在手给 `sixRules` 与 `bothTies` 下 `fm32MergedPenEndingAt` 在下标 6 处的 `.isSome` 分别取 `false` 与 `true`。 -/
 theorem fm32_witness_single_bar_not_sufficient :
     let h1 := mkMergedPoints [1, 0]
     let h2 := mkMergedPoints [1, 0, 1]
@@ -317,11 +345,16 @@ theorem fm32_witness_single_bar_not_sufficient :
       (fm32MergedPenEndingAt r tie p2 6).isSome == true)) = true := by
   decide +kernel
 
-/-! ## 第 7 项见证：无条件延迟无界（排除三类假象）与全相邻成笔延迟 0 反例 -/
+/-! ## 延迟后撤销单点见证、全相邻成笔延迟 0 反例与右翼扩展见证 -/
 
-/-- 在 28 根六价序列 `erasureFull28` 上，取 `k = 14`，对 `j = 0` 与终点 `i = 10`（起点 `i = 1`）：
-截断前缀已存在去末一笔后的第 0 笔、终点在 `10` 的笔、起点在 `1` 的笔且计数至少为 1，
-而全列解析归零，三类读数在合并与原始两类历史上同时由非空/非零退回 `none`/`0`/`false`。 -/
+/-- 单点延迟撤销见证（非任意 `k` 的无界族）：在手给 28 根六价点价列 `erasureFull28` 及其前 25 根前缀（满足 `10 + 14 < 28` 与 `0 + 24 < 28`）上，
+对手给 `sixRules` 与 `bothTies`，合并列上 `fm32MergedSettledPenAt`（`j = 0`）、
+`fm32MergedSettledPenCountUpTo`（`i = 10`）、`fm32MergedSettledPenEndingAt`（终点中心 `10`）、
+`fm32MergedSettledPenStartingAt`（起点中心 `1`）与 `fm32MergedHasPivotAt`（`i = 10`）均由前缀的 `isSome`、
+大于 `0` 或 `true` 变为整列的 `isNone`、`0` 或 `false`；对手给 `bothPolicies`、`sixRules` 与 `bothTies`，
+原始列上 `fm32RawSettledPenAt`（`j = 0`）、`fm32RawSettledPenCountUpToEnd`（`i = 10`）、
+`fm32RawSettledPenEndingAtEnd`（`i = 10`）与 `fm32RawHasPivotAtEnd`（`i = 10`）同样由前缀的 `isSome`、
+大于 `0` 或 `true` 变为整列的 `isNone`、`0` 或 `false`。 -/
 theorem fm32_witness_delay_unbounded_all_readouts :
     let mFull := mkMergedPoints erasureFull28
     let rFull := mkRawPoints erasureFull28
@@ -349,9 +382,13 @@ theorem fm32_witness_delay_unbounded_all_readouts :
         !fm32RawHasPivotAtEnd p r tie rFull 10))) = true := by
   decide +kernel
 
-/-- 在满足全相邻成笔前提的 `allAdjRaw18` 上，核验延迟 `k = 0` 在三类读数（合并列与原始列）上均失败，
-同时核验 `k = 1` 读数相等以及 `fm32_merged_allAdj_penAt_end_window` 与
-`fm32_raw_settled_allAdj_penAt_end_window` 的窗口边界。 -/
+/-- 在手给 18 根点价列 `allAdjRaw18` 上，对手给 `sixRules` 与 `bothTies`：合并列在 `i = 6` 处，`fm32MergedPenEndingAt`、
+`fm32MergedPenCountUpTo` 与 `fm32MergedHasPivotAt` 在 `take 7`（`k = 0`）均与整列不同、
+在 `take 8`（`k = 1`）均与整列相同，第 0 笔 `fm32MergedPenAt` 在 `take 7` 为 `none`、在 `take 8` 与整列相同；
+对手给 `bothPolicies`、`sixRules` 与 `bothTies`，
+原始列在 `i = 6` 处 `fm32RawPenCountUpToEnd` 与 `fm32RawHasPivotAtEnd` 在 `take 7` 与整列不同、
+在 `take 8` 与整列相同，在 `i = 7` 处 `fm32RawSettledPenAtRightEnd` 与归并去末项第 0 笔在 `take 8` 为 `none`、
+在 `take 9` 与整列相同。 -/
 theorem fm32_witness_allAdj_delay_zero_counterexample :
     let mFull := mkMergedPoints allAdjRaw18
     let rFull := mkRawPoints allAdjRaw18
@@ -390,11 +427,14 @@ theorem fm32_witness_allAdj_delay_zero_counterexample :
           (parsePens r (klineNormalize p rFull).dropLast tie)[0]?)))) = true := by
   decide +kernel
 
-/-- 全相邻成笔原始列追加包含于末笔右翼的 K 线：完整第 1 笔对象因 `stop.pivot.right` 扩展而改变，
-但去掉末一笔后的第 0 笔、`fm32RawPenCountUpToEnd` 与 `fm32RawHasPivotAtEnd` 均不变。 -/
+/-- 手给 13 根原始点价 K 线前缀（取自 `allAdjRaw18.take 13`），用作末笔右翼包含延拓见证的前缀输入。 -/
 def rightWingExtendPref : List (Bar Nat) := mkRawPoints (allAdjRaw18.take 13)
+/-- 在 `rightWingExtendPref` 末尾接一根手给 K 线 `⟨1, 2, _⟩` 得到的原始列。 -/
 def rightWingExtendFull : List (Bar Nat) := rightWingExtendPref ++ [⟨1, 2, by decide⟩]
 
+/-- 在两种初始包含策略、两种破平下，按 `oldPenRule`：手给延拓列 `rightWingExtendFull` 满足 `fm32RawAllAdjValid`；
+前缀 `rightWingExtendPref` 与延拓列的 `parsePens` 都是 2 笔，去掉末笔后相同，第 2 笔（下标 1）不同；
+原始下标 11 处的 `fm32RawPenCountUpToEnd` 与 `fm32RawHasPivotAtEnd` 在两列上相同。 -/
 theorem fm32_witness_raw_full_pen_rewrites_at_right_wing :
     bothPolicies.all (fun p =>
       decide (fm32RawAllAdjValid p oldPenRule rightWingExtendFull) &&
@@ -410,10 +450,9 @@ theorem fm32_witness_raw_full_pen_rewrites_at_right_wing :
           fm32RawHasPivotAtEnd p oldPenRule tie rightWingExtendFull 11))) = true := by
   decide +kernel
 
-/-! ## 第 8 项见证：同首尾、同长度、无等值平局且仅一处相邻失败的双合法分解 -/
+/-! ## 同首尾、同长度且分型极值两两相异的双合法分解见证 -/
 
-/-- 20 根无包含点价序列：6 个局部分型极值两两严格相异（0, 10, 5, 12, 6, 20），
-5 对相邻分型中仅第 3 对（中心 9 到 10）不成笔；在老笔与新笔下存在两条同首端、同尾端、同长度的合法分解。 -/
+/-- 手给 20 根自然数点价列，用作同首尾、同长度双合法分解见证的输入。 -/
 def uniqueSharpRaw20 : List Nat :=
   [2, 0, 3, 5, 8, 10, 9, 8, 7, 5, 12, 11, 9, 8, 6, 9, 13, 17, 20, 18]
 
@@ -435,9 +474,10 @@ private theorem sublist_of_len6_0345 {α : Type _} (xs : List α) (h : xs.length
   rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, _ | ⟨f, _ | _⟩⟩⟩⟩⟩⟩ <;> simp at h
   exact sublist_6_0345 a b c d e f
 
-/-- 否证第 8 项两轮加强候选（无包含 + 无等值平局 + 同首端 + 同尾端 + 同长度 + 至多一处相邻失败）：
-在 `uniqueSharpRaw20` 上，`[1, 5, 9, 18]` 与 `[1, 10, 14, 18]` 同时满足 `ValidPenDecomp oldPenRule`
-与 `ValidPenDecomp newPenRule`。 -/
+/-- 在手给 20 根点价列 `uniqueSharpRaw20` 打包的无包含合并列上：`scanLocalFractals` 扫出 6 个极值两两相异的局部分型 `[(.bottom, 1, 0), (.top, 5, 10), (.bottom, 9, 5), (.top, 10, 12), (.bottom, 14, 6), (.top, 18, 20)]`；
+子列 `c1 = [fs[0], fs[1], fs[2], fs[5]]`（中心 `[1, 5, 9, 18]`）与 `c2 = [fs[0], fs[3], fs[4], fs[5]]`（中心 `[1, 10, 14, 18]`）不同但同首端、
+同尾端、同长度，且同时满足 `ValidPenDecomp oldPenRule` 与 `ValidPenDecomp newPenRule`；
+`penPivots oldPenRule` 在 `.preferEarlier` 与 `.preferLater` 下中心列均为 `[1, 10, 14, 18]`（本定理不额外断言相邻分型成笔失败的次数）。 -/
 theorem fm32_witness_uniqueness_same_head_last_no_tie :
     let bars := mkMergedPoints uniqueSharpRaw20
     let fs := scanLocalFractals bars
@@ -469,7 +509,7 @@ theorem fm32_witness_uniqueness_same_head_last_no_tie :
     by decide +kernel, by decide +kernel⟩
 
 
-/-! ## 第 7、8 项见证（追加，核验工位建议）：抹除不是声明式语义强制的 -/
+/-! ## 解析器清空笔表时声明式合法分解仍可保留前缀笔的见证 -/
 
 private theorem sublist_11_0369 {α : Type _} (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 : α) :
     [a0, a3, a6, a9].Sublist [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10] :=
@@ -482,9 +522,11 @@ private theorem sublist_of_len11_0369 {α : Type _} (xs : List α) (h : xs.lengt
     ⟨a8, _ | ⟨a9, _ | ⟨a10, _ | _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> simp at h
   exact sublist_11_0369 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
 
-/-- 手给输入：28 根六价点价无包含列 `erasureFull28`（前 25 根是 `fm32_witness_dropLast_erased_all_rules` 的前缀）。
-老笔规则下 `parsePens` 在整列上两种破平都输出空笔表（前缀已报出的笔全部撤销），而保留前缀三笔并续接到顶 `5` 的端点链
-（中心 `1, 10, 19, 25`）仍满足 `ValidPenDecomp`：整列笔表被抹除是解析器的回溯取舍，不是声明式合法性所强制。 -/
+/-- 在手给 28 根六价点价列 `erasureFull28` 打包的无包含合并列 `bars` 上：在 `oldPenRule` 下，
+前缀 `mkMergedPoints erasurePref25` 取 `.preferEarlier` 时 `(parsePens oldPenRule (mkMergedPoints erasurePref25) .preferEarlier).dropLast` 非空，
+而整列 `bars` 在 `.preferEarlier` 与 `.preferLater` 下 `parsePens` 均为空；
+同时 4 个端点的子列 `keep`（中心 `[1, 10, 19, 25]`，共 3 笔，
+即前缀保留端点 `[1, 10, 19]` 构成的两笔再续一笔至中心 `25`）仍满足 `ValidPenDecomp oldPenRule bars keep`（本定理正文对前缀仅断言 `.dropLast ≠ []`）。 -/
 theorem fm32_witness_erasure_not_forced_by_validPenDecomp :
     let bars := mkMergedPoints erasureFull28
     let fs := scanLocalFractals bars
@@ -503,7 +545,7 @@ theorem fm32_witness_erasure_not_forced_by_validPenDecomp :
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 
-/-! ## 第 4 项见证（追加，合稿工位补强）：站上边沿并出现非共根反向顶分型仍不成笔 -/
+/-! ## 站上边沿且出现非共根反向顶分型仍不成笔见证 -/
 
 /-- 手给输入：6 根无包含点价列 `[1, 0, 1, 0, 2, 0]`。
 首分型是中心在 `1` 的底分型（`first = 0`，`extreme = 0`，`fractalEdge = 1`），
@@ -511,8 +553,12 @@ theorem fm32_witness_erasure_not_forced_by_validPenDecomp :
 但六种常用笔规则与两种破平、两种初始包含策略下 `parsePens` 均输出 0 笔。 -/
 def standAboveWithTopRaw6 : List Nat := [1, 0, 1, 0, 2, 0]
 
-/-- 在 `standAboveWithTopRaw6` 上，底分型之后已出现严格站上其 `fractalEdge` 且首根相距 3 的顶分型，
-但在全部六种笔规则、两种破平与两种初始包含策略下仍产出 0 笔（跨度不足）。 -/
+/-- 在手给 6 根点价列 `standAboveWithTopRaw6` 上：合并列 `mkMergedPoints standAboveWithTopRaw6` 无包含且扫出 4 个局部分型，
+其中 `fs[0]` 为底分型（`first = 0`、`center = 1`、`extreme = 0`、`fractalEdge = 1`），
+`fs[3]` 为顶分型（`first = 3`、`center = 4`、`extreme = 2`），
+满足 `a.first + 3 ≤ b.first` 与 `fractalEdge a < b.extreme`；
+在手给 `sixRules` 与 `bothTies` 下合并列 `parsePens` 为空，且对手给 `bothPolicies`、
+`sixRules` 与 `bothTies` 原始列经 `klineNormalize` 后 `parsePens` 均为空。 -/
 theorem fm32_witness_fractalEdge_not_sufficient_with_top :
     let m := mkMergedPoints standAboveWithTopRaw6
     let fs := scanLocalFractals m

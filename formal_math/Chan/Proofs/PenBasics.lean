@@ -20,23 +20,26 @@ variable {P : Type*} [LinearOrder P]
 
 /-! ## 辅助定义：价格序链与笔读数 -/
 
-/-- 价格类型中存在四个严格递增的值，用于构造满足分型区间不相交条件的笔见证。 -/
+/-- 价格类型中存在四个严格递增的值，在本文件中作为充分前提用于构造单根合并 K 线不可判定笔终点的见证（非必要条件）。 -/
 def fm32HasFourOrdered (P : Type*) [LinearOrder P] : Prop :=
   ∃ p₀ p₁ p₂ p₃ : P, p₀ < p₁ ∧ p₁ < p₂ ∧ p₂ < p₃
 
-/-- 价格类型中存在六个严格递增的值，用于构造任意规则下跨任意步数抹除已成笔的见证。 -/
+/-- 价格类型中存在六个严格递增的值，在本文件中作为充分前提用于构造任意笔规则下撤销去掉末一笔后已存在笔的见证（非必要条件）。 -/
 def fm32HasSixOrdered (P : Type*) [LinearOrder P] : Prop :=
   ∃ p₀ p₁ p₂ p₃ p₄ p₅ : P, p₀ < p₁ ∧ p₁ < p₂ ∧ p₂ < p₃ ∧ p₃ < p₄ ∧ p₄ < p₅
 
-/-- 合并 K 线历史的全相邻成笔条件：整列无包含，且扫描得到的局部分型相邻两两满足 `ValidPenPair`。 -/
+/-- 合并 K 线历史的全相邻成笔条件：整列 `h` 满足 `IsInclusionFree h`，
+且 `scanLocalFractals h` 中相邻局部分型两两满足 `ValidPenPair r h`；该条件约束整条历史（事后已知整列无包含且无噪声分型），并非在线可判定条件。 -/
 abbrev fm32AllAdjValid (r : PenRule) (h : History (MergedBar P)) : Prop :=
   IsInclusionFree h ∧ (scanLocalFractals h).IsChain (ValidPenPair r h)
 
-/-- 原始 K 线历史经归并后的全相邻成笔条件：归并结果的局部分型相邻两两满足 `ValidPenPair`。 -/
+/-- 原始 K 线历史经 `klineNormalize policy h` 归并后的全相邻成笔条件：`scanLocalFractals (klineNormalize policy h)` 中相邻局部分型两两满足 `ValidPenPair r (klineNormalize policy h)`；
+该条件约束整条历史（事后已知整列归并后无噪声分型），并非在线可判定条件。 -/
 abbrev fm32RawAllAdjValid (policy : InitIncludePolicy) (r : PenRule) (h : History (Bar P)) : Prop :=
   (scanLocalFractals (klineNormalize policy h)).IsChain (ValidPenPair r (klineNormalize policy h))
 
-/-- 原始 K 线历史经归并并去掉末项后的全相邻成笔条件。 -/
+/-- 原始 K 线历史经 `klineNormalize policy h` 归并并去掉末项（`.dropLast`）后的全相邻成笔条件：`scanLocalFractals (klineNormalize policy h).dropLast` 中相邻局部分型两两满足 `ValidPenPair r (klineNormalize policy h).dropLast`；
+该条件约束整条历史（事后已知整列归并去末项后无噪声分型），并非在线可判定条件。 -/
 abbrev fm32RawSettledAllAdjValid (policy : InitIncludePolicy) (r : PenRule)
     (h : History (Bar P)) : Prop :=
   (scanLocalFractals (klineNormalize policy h).dropLast).IsChain
@@ -109,7 +112,7 @@ def fm32MergedSettledPenStartingAt (r : PenRule) (tie : PenTiePolicy) (h : Histo
     (i : Nat) : Option (Pen P) :=
   (parsePens r h tie).dropLast.find? fun q => q.start.pivot.center == i
 
-/-- 合并 K 线历史上合并下标 `i` 是否为保留笔端点（`penPivots` 的中心）。 -/
+/-- 合并 K 线历史上 `penPivots r h tie` 中是否存在中心合并下标恰为 `i` 的保留分型（单个保留分型未成笔时亦返回 `true`），无匹配返回 `false`。 -/
 def fm32MergedHasPivotAt (r : PenRule) (tie : PenTiePolicy) (h : History (MergedBar P))
     (i : Nat) : Bool :=
   (penPivots r h tie).any fun f => f.center == i
@@ -126,14 +129,16 @@ def fm32RawSettledPenAtRightEnd (policy : InitIncludePolicy) (r : PenRule) (tie 
   (parsePens r (klineNormalize policy h).dropLast tie).find? fun q =>
     q.stop.pivot.right.source.last == i
 
-/-- 原始 K 线历史经归并后，是否存在中心合并项的原始来源末端恰为 `i` 的保留笔端点。 -/
+/-- 原始 K 线历史经 `klineNormalize policy h` 归并后，
+`penPivots r (klineNormalize policy h) tie` 中是否存在中心合并项原始来源末端（`middle.source.last`）恰为 `i` 的保留分型（单个保留分型未成笔时亦返回 `true`），
+无匹配返回 `false`。 -/
 def fm32RawHasPivotAtEnd (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy)
     (h : History (Bar P)) (i : Nat) : Bool :=
   (penPivots r (klineNormalize policy h) tie).any fun f => f.middle.source.last == i
 
 end
 
-/-! ## 私有辅助引理：第 4、5 项 -/
+/-! ## 私有辅助引理：原始来源跨度与笔长度下界 -/
 
 private theorem source_chain_gap (ms : List (MergedBar P))
     (hch : ms.IsChain (fun a b => a.source.last + 1 = b.source.first)) :
@@ -258,11 +263,11 @@ private theorem parsePens_klineNormalize_eq_nil_of_raw_len_le (policy : InitIncl
 
 public section
 
-/-! ## 第 4 项：分型边沿规则的必要性边界 -/
+/-! ## 分型边沿规则的必要性边界 -/
 
-/-- 当笔规则开启 `requireDisjointFractal = true` 且 `ValidPenPair r bars a b` 成立时，
-两端的极值价格严格越过对方及自身的分型边沿：底到顶满足 `fractalEdge a < b.extreme` 且 `a.extreme < fractalEdge b`，
-顶到底满足 `b.extreme < fractalEdge a` 且 `fractalEdge b < a.extreme`。 -/
+/-- 当笔规则满足 `r.requireDisjointFractal = true` 且 `ValidPenPair r bars a b` 成立时，
+两端的极值价格各自严格越过对方的分型边沿：底到顶（`a.kind = .bottom`）时有 `fractalEdge a < b.extreme` 且 `a.extreme < fractalEdge b`，
+顶到底（`a.kind = .top`）时有 `b.extreme < fractalEdge a` 且 `fractalEdge b < a.extreme`。 -/
 theorem fm32_disjoint_validPenPair_crosses_fractalEdge (r : PenRule) (bars : List (MergedBar P))
     (a b : LocalFractal P) (hdisj : r.requireDisjointFractal = true)
     (hvp : ValidPenPair r bars a b) :
@@ -286,8 +291,10 @@ theorem fm32_disjoint_validPenPair_crosses_fractalEdge (r : PenRule) (bars : Lis
     rw [hae, hbe]
     exact ⟨hfr.1, hfr.2⟩
 
-/-- 不要求 `requireDisjointFractal = true`，只要 `a ∈ scanLocalFractals bars` 且 `ValidPenPair r bars a b`，
-终点极值必严格越过起点中心对应侧边界且不弱于起点右翼对应侧边界（左翼不受约束）。 -/
+/-- 对任意笔规则 `r`（不要求 `r.requireDisjointFractal = true`），
+若 `a ∈ scanLocalFractals bars` 且 `ValidPenPair r bars a b`，
+则底出发（`a.kind = .bottom`）时有 `a.middle.range.hi < b.extreme` 且 `a.right.range.hi ≤ b.extreme`，
+顶出发（`a.kind = .top`）时有 `b.extreme < a.middle.range.lo` 且 `b.extreme ≤ a.right.range.lo`。 -/
 theorem fm32_validPenPair_crosses_right_wing (r : PenRule) (bars : List (MergedBar P))
     (a b : LocalFractal P) (ha : a ∈ scanLocalFractals bars)
     (hvp : ValidPenPair r bars a b) :
@@ -331,7 +338,7 @@ theorem fm32_validPenPair_crosses_right_wing (r : PenRule) (bars : List (MergedB
     rw [hmin] at hright_env
     exact ⟨by rw [hb_ext]; exact hmid.1, hright_env.1⟩
 
-/-! ## 第 5 项：三条笔规则的单向包含与最小长度下界 -/
+/-! ## 三条笔规则的单向包含与最小长度下界 -/
 
 /-- 对任意合并 K 线列与分型对，满足 `sixBarPenRule` 的合法笔对必然满足 `newPenRule`。 -/
 theorem fm32_validPenPair_sixBar_imp_new (bars : List (MergedBar P)) (a b : LocalFractal P)
@@ -420,7 +427,7 @@ theorem fm32_sixBar_eq_nil_of_raw_len_le_seven (policy : InitIncludePolicy) (tie
 
 end
 
-/-! ## 私有辅助引理：点价构造、扫描定位与第 6 项 -/
+/-! ## 私有辅助引理：点价构造、扫描定位与单根不可判定构造 -/
 
 private def mkPt (p : P) : Bar P := ⟨p, p, le_rfl⟩
 
@@ -805,7 +812,7 @@ private theorem osc_fractal_props {p₀ p₁ p₂ p₃ : P} (h01 : p₀ < p₁) 
 
 public section
 
-/-! ## 第 6 项：单根 K 线不可判定笔端点 -/
+/-! ## 单根 K 线不可判定保留分型与笔终点 -/
 
 /-- 若价格类型至少有两个不同值，则对任意笔规则与破平策略，不存在只读当前单根合并 K 线的函数
 `g : MergedBar P → Bool`，能在全部无包含合并列上准确判定下标 `i` 是否为 `penPivots` 的中心。 -/
@@ -1303,7 +1310,7 @@ theorem fm32_no_single_merged_bar_pen_endpoint_decider (h4 : fm32HasFourOrdered 
 
 end
 
-/-! ## 私有辅助引理：全相邻成笔子类（第 2 项正向与第 7 项第二组） -/
+/-! ## 私有辅助引理：全相邻成笔子类上的前缀稳定性与延迟 1 -/
 
 private theorem scanFractalsFrom_append_tail_ge (i : Nat) (xs ys : List (MergedBar P)) :
     ∃ tail, scanFractalsFrom i (xs ++ ys) = scanFractalsFrom i xs ++ tail ∧
@@ -2025,10 +2032,11 @@ private theorem raw_settled_parsePens_decomp_at (policy : InitIncludePolicy)
 
 public section
 
-/-! ## 第 2 项（正向）：全相邻成笔子类上的前缀稳定性 -/
+/-! ## 全相邻成笔子类上的前缀稳定性 -/
 
-/-- 若合并 K 线延拓整列满足 `fm32AllAdjValid r (xs ++ ys)`，则原历史的保留端点列与笔表
-分别是延拓后保留端点列与笔表的前缀。 -/
+/-- 对任意笔规则 `r` 与破平策略 `tie`，
+若延拓后的合并 K 线整列 `xs ++ ys` 满足 `fm32AllAdjValid r (xs ++ ys)`（事后已知整列无包含且相邻局部分型两两成笔、无噪声分型），
+则 `penPivots r xs tie` 与 `parsePens r xs tie` 分别是 `penPivots r (xs ++ ys) tie` 与 `parsePens r (xs ++ ys) tie` 的前缀。 -/
 theorem fm32_merged_allAdj_append_prefix (r : PenRule) (tie : PenTiePolicy)
     (xs ys : History (MergedBar P))
     (hvalid : fm32AllAdjValid r (xs ++ ys)) :
@@ -2047,8 +2055,9 @@ theorem fm32_merged_allAdj_append_prefix (r : PenRule) (tie : PenTiePolicy)
   · obtain ⟨pTail, hpeq, _⟩ := merged_allAdj_parsePens_decomp r tie xs ys hvalid
     exact ⟨pTail, hpeq.symm⟩
 
-/-- 若原始 K 线延拓整列归并后满足 `fm32RawAllAdjValid policy r (xs ++ ys)`，
-则原历史归并解析后去掉末一笔所得的笔表是延拓后笔表的前缀。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若延拓后的原始 K 线整列 `xs ++ ys` 满足 `fm32RawAllAdjValid policy r (xs ++ ys)`（事后已知整列归并后相邻局部分型两两成笔、无噪声分型），
+则 `(parsePens r (klineNormalize policy xs) tie).dropLast` 是 `parsePens r (klineNormalize policy (xs ++ ys)) tie` 的前缀。 -/
 theorem fm32_raw_allAdj_dropLast_append_prefix (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P))
     (hvalid : fm32RawAllAdjValid policy r (xs ++ ys)) :
@@ -2101,8 +2110,10 @@ theorem fm32_raw_allAdj_dropLast_append_prefix (policy : InitIncludePolicy)
         ⟨f, none, by simp⟩ (g :: gs).dropLast sTail hch2
       exact ⟨pTail, hpeq.symm⟩
 
-/-- 若原始 K 线延拓整列归并并去掉末项后满足 `fm32RawSettledAllAdjValid policy r (xs ++ ys)`，
-则原历史归并去末项后解析出的笔表是延拓后对应笔表的前缀。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若延拓后的原始 K 线整列 `xs ++ ys` 满足 `fm32RawSettledAllAdjValid policy r (xs ++ ys)`（事后已知整列归并去末项后相邻局部分型两两成笔、
+无噪声分型），
+则 `parsePens r (klineNormalize policy xs).dropLast tie` 是 `parsePens r (klineNormalize policy (xs ++ ys)).dropLast tie` 的前缀。 -/
 theorem fm32_raw_settled_allAdj_append_prefix (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P))
     (hvalid : fm32RawSettledAllAdjValid policy r (xs ++ ys)) :
@@ -2119,10 +2130,11 @@ theorem fm32_raw_settled_allAdj_append_prefix (policy : InitIncludePolicy)
   have hres := (fm32_merged_allAdj_append_prefix r tie (klineNormalize policy xs).dropLast mTail hvalid').2
   rwa [hmTail_eq] at hres
 
-/-! ## 第 7 项（第二组）：全相邻成笔子类上的有限确认延迟（延迟 1） -/
+/-! ## 全相邻成笔子类上的确认延迟 1 与端窗边界 -/
 
-/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
-按终点中心下标 `i` 读取完整 `Pen` 的 `fm32MergedPenEndingAt` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+/-- 对任意笔规则 `r` 与破平策略 `tie`，
+若合并 K 线整列 `h` 满足 `fm32AllAdjValid r h`（事后已知整列无包含且无噪声分型）且 `i + 1 < h.length`，
+则按终点中心合并下标 `i` 读取首支笔的 `fm32MergedPenEndingAt r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_merged_allAdj_penEndingAt_causal_one (r : PenRule) (tie : PenTiePolicy)
     (h : History (MergedBar P)) (i : Nat)
     (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
@@ -2141,8 +2153,9 @@ theorem fm32_merged_allAdj_penEndingAt_causal_one (r : PenRule) (tie : PenTiePol
   unfold fm32MergedPenEndingAt
   rw [← hxy, hpeq, List.find?_append, htail_none, Option.or_none]
 
-/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
-终点中心不大于 `i` 的笔数 `fm32MergedPenCountUpTo` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+/-- 对任意笔规则 `r` 与破平策略 `tie`，
+若合并 K 线整列 `h` 满足 `fm32AllAdjValid r h`（事后已知整列无包含且无噪声分型）且 `i + 1 < h.length`，
+则统计终点中心合并下标不大于 `i` 的笔数 `fm32MergedPenCountUpTo r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_merged_allAdj_penCountUpTo_causal_one (r : PenRule) (tie : PenTiePolicy)
     (h : History (MergedBar P)) (i : Nat)
     (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
@@ -2162,8 +2175,9 @@ theorem fm32_merged_allAdj_penCountUpTo_causal_one (r : PenRule) (tie : PenTiePo
   unfold fm32MergedPenCountUpTo
   rw [← hxy, hpeq, List.filter_append, htail_nil, List.append_nil]
 
-/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
-下标 `i` 是否为笔端点的 `fm32MergedHasPivotAt` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+/-- 对任意笔规则 `r` 与破平策略 `tie`，
+若合并 K 线整列 `h` 满足 `fm32AllAdjValid r h`（事后已知整列无包含且无噪声分型）且 `i + 1 < h.length`，
+则判定合并下标 `i` 是否为 `penPivots` 保留分型中心的 `fm32MergedHasPivotAt r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_merged_allAdj_hasPivotAt_causal_one (r : PenRule) (tie : PenTiePolicy)
     (h : History (MergedBar P)) (i : Nat)
     (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
@@ -2183,8 +2197,9 @@ theorem fm32_merged_allAdj_hasPivotAt_causal_one (r : PenRule) (tie : PenTiePoli
   simpa [Chan.Proofs.FractalBasics.fm31MergedHasCenterAt,
     Chan.Proofs.FractalBasics.fm31MergedCenterAt, List.isSome_find?] using hc
 
-/-- 在满足 `fm32RawSettledAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
-先归并去末项再解析并按终点右翼原始末端 `i` 读取完整 `Pen` 的 `fm32RawSettledPenAtRightEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若原始 K 线整列 `h` 满足 `fm32RawSettledAllAdjValid policy r h`（事后已知整列归并去末项后无噪声分型）且 `i + 1 < h.length`，
+则先归并去末项再解析并按终点右翼合并项原始来源末端 `i` 读取首支笔的 `fm32RawSettledPenAtRightEnd policy r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_raw_allAdj_settledPenAtRightEnd_causal_one (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
     (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
@@ -2200,8 +2215,9 @@ theorem fm32_raw_allAdj_settledPenAtRightEnd_causal_one (policy : InitIncludePol
   unfold fm32RawSettledPenAtRightEnd
   rw [hpeq, List.find?_append, htail_none, Option.or_none]
 
-/-- 在满足 `fm32RawAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
-完整归并后统计终点中心原始末端不大于 `i` 的笔数 `fm32RawPenCountUpToEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若原始 K 线整列 `h` 满足 `fm32RawAllAdjValid policy r h`（事后已知整列归并后无噪声分型）且 `i + 1 < h.length`，
+则归并后统计终点中心合并项原始来源末端不大于 `i` 的笔数 `fm32RawPenCountUpToEnd policy r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_raw_allAdj_penCountUpToEnd_causal_one (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
     (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 < h.length) :
@@ -2297,8 +2313,9 @@ theorem fm32_raw_allAdj_penCountUpToEnd_causal_one (policy : InitIncludePolicy)
     simp only [List.cons_append, List.tail_cons, List.filter_append, hfTail_nil, List.append_nil]
     exact hlen_filter_eq _ _ htail_rel
 
-/-- 在满足 `fm32RawAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
-完整归并后按中心原始末端 `i` 读取是否为笔端点的 `fm32RawHasPivotAtEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若原始 K 线整列 `h` 满足 `fm32RawAllAdjValid policy r h`（事后已知整列归并后无噪声分型）且 `i + 1 < h.length`，
+则归并后判定是否存在中心合并项原始来源末端为 `i` 的 `penPivots` 保留分型的 `fm32RawHasPivotAtEnd policy r tie` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上读数相同。 -/
 theorem fm32_raw_allAdj_hasPivotAtEnd_causal_one (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
     (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 < h.length) :
@@ -2320,8 +2337,10 @@ theorem fm32_raw_allAdj_hasPivotAtEnd_causal_one (policy : InitIncludePolicy)
   simpa [Chan.Proofs.FractalBasics.fm31RawSettledHasCenterAtEnd,
     Chan.Proofs.FractalBasics.fm31RawSettledCenterAtEnd, List.isSome_find?] using hc
 
-/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，若第 `j` 笔为 `some q`，
-则终点中心后一根在历史内，截到终点中心时尚未产出第 `j` 笔，再多一根后即固定为 `some q`。 -/
+/-- 对任意笔规则 `r` 与破平策略 `tie`，
+若合并 K 线整列 `h` 满足 `fm32AllAdjValid r h`（事后已知整列无包含且无噪声分型）且 `fm32MergedPenAt r tie h j = some q`，
+则 `q.stop.pivot.center + 1 < h.length`，在 `h.take (q.stop.pivot.center + 1)` 上第 `j` 笔为 `none`，
+在 `h.take (q.stop.pivot.center + 2)` 上第 `j` 笔为 `some q`。 -/
 theorem fm32_merged_allAdj_penAt_end_window (r : PenRule) (tie : PenTiePolicy)
     (h : History (MergedBar P)) (j : Nat) (q : Pen P)
     (hvalid : fm32AllAdjValid r h)
@@ -2384,8 +2403,10 @@ theorem fm32_merged_allAdj_penAt_end_window (r : PenRule) (tie : PenTiePolicy)
     rw [hpeq, List.getElem?_append_left hj] at hq'
     exact hq'
 
-/-- 在满足 `fm32RawSettledAllAdjValid policy r h` 的原始 K 线历史上，若先归并去末项再解析的第 `j` 笔为 `some q`，
-记终点右翼的原始来源末端为 `e`，则 `e + 1 < h.length`，截到 `e` 时第 `j` 笔为 `none`，截到 `e + 1` 时已固定为 `some q`。 -/
+/-- 对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+若原始 K 线整列 `h` 满足 `fm32RawSettledAllAdjValid policy r h`（事后已知整列归并去末项后无噪声分型）且 `(parsePens r (klineNormalize policy h).dropLast tie)[j]? = some q`，
+记终点右翼合并项原始来源末端 `e := q.stop.pivot.right.source.last`，则 `e + 1 < h.length`，
+在 `h.take (e + 1)` 上归并去末项后的第 `j` 笔为 `none`，在 `h.take (e + 2)` 上归并去末项后的第 `j` 笔为 `some q`。 -/
 theorem fm32_raw_settled_allAdj_penAt_end_window (policy : InitIncludePolicy)
     (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (j : Nat) (q : Pen P)
     (hvalid : fm32RawSettledAllAdjValid policy r h)
@@ -2455,7 +2476,7 @@ theorem fm32_raw_settled_allAdj_penAt_end_window (policy : InitIncludePolicy)
 
 end
 
-/-! ## 私有辅助引理：第 7 项强形式抹除见证族 -/
+/-! ## 私有辅助引理：强形式延迟后撤销见证族 -/
 
 private def stackInv (S : List (LocalFractal P)) (botKind : FractalKind)
     (st : List (PenPivotCluster P)) : Prop :=
@@ -3617,11 +3638,12 @@ private theorem wave_erasure_witness (h6 : fm32HasSixOrdered P) (r : PenRule)
 
 public section
 
-/-! ## 第 7 项（追加，核验工位建议、复核工位修订）：已报出且已去末的笔在至少 `k` 步延迟后被整体撤销（强形式） -/
+/-! ## 去掉末一笔后已存在的笔在至少 `k` 步延迟后被撤销 -/
 
-/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，存在无包含合并 K 线历史 `h`、合并下标 `i` 与不小于 `k` 的延迟 `d`，
-使下标 `i + d` 在历史内，截到 `i + d` 的前缀上去掉末一笔后已有终点中心为 `i` 的笔且 `i` 是保留端点，
-而整列上 `i` 不再是保留端点、笔表为空：前缀上已有的读数在至少 `k` 步之后被延拓撤销，不是读数起初不存在或计数只增。 -/
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则 `r`、破平策略 `tie` 与自然数 `k`，存在无包含合并 K 线历史 `h`、
+合并下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上 `(fm32MergedSettledPenEndingAt r tie (h.take (i + d + 1)) i).isSome` 与 `fm32MergedHasPivotAt r tie (h.take (i + d + 1)) i = true` 均成立，
+而整列 `h` 上 `fm32MergedHasPivotAt r tie h i = false` 且 `parsePens r h tie = []`。 -/
 theorem fm32_merged_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P) (r : PenRule)
     (tie : PenTiePolicy) (k : Nat) :
     ∃ (h : History (MergedBar P)) (i d : Nat),
@@ -3635,9 +3657,10 @@ theorem fm32_merged_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P) (r
   exact ⟨mkPts vals, i, d, mkPts_isInclusionFree_of_adj_ne vals hadj, hkd,
     by simpa [mkPts_length] using hid_lt, hset, hhas1, hhas0, hnil⟩
 
-/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，存在原始 K 线历史 `h`、原始下标 `i` 与不小于 `k` 的延迟 `d`，
-使下标 `i + d` 在历史内，截到 `i + d` 的前缀归并解析并去掉末一笔后已有终点中心原始来源末端为 `i` 的笔且该处是保留端点，
-而整列上该处不再是保留端点、归并解析的笔表为空。 -/
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略 `policy`、笔规则 `r`、破平策略 `tie` 与自然数 `k`，存在原始 K 线历史 `h`、
+原始下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上 `(fm32RawSettledPenEndingAtEnd policy r tie (h.take (i + d + 1)) i).isSome` 与 `fm32RawHasPivotAtEnd policy r tie (h.take (i + d + 1)) i = true` 均成立，
+而整列 `h` 上 `fm32RawHasPivotAtEnd policy r tie h i = false` 且 `parsePens r (klineNormalize policy h) tie = []`。 -/
 theorem fm32_raw_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ∃ (h : History (Bar P)) (i d : Nat),
@@ -3732,7 +3755,7 @@ theorem fm32_raw_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P)
       exact ⟨f, hf_mem, hci⟩
     exact Bool.false_ne_true (hhas0.symm.trans htrue_m)
 
-/-! ## 第 2 项（否定方向）：去掉末一笔不具前缀稳定性 -/
+/-! ## 去掉末一笔不具前缀稳定性 -/
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则与破平策略，存在无包含合并 K 线历史及其无包含延拓，
 使原历史去掉末一笔后非空，而延拓后的整列笔表为空，从而去掉末一笔不是延拓后笔表的前缀。 -/
@@ -3773,7 +3796,7 @@ theorem fm32_raw_dropLast_not_prefix_stable (h6 : fm32HasSixOrdered P)
     obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
     exact List.ne_nil_of_mem (List.mem_of_find?_eq_some hq)
 
-/-! ## 第 7 项（第一组）：无条件确认延迟无界（三类读数乘合并与原始两类历史） -/
+/-! ## 一般历史上的确认延迟无界（以六价序链为充分前提） -/
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
 合并列上按序号读第 `j` 笔的 `fm32MergedPenAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
@@ -3865,7 +3888,7 @@ theorem fm32_merged_penCount_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
   omega
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
-合并列上去掉末一笔后统计终点中心不大于 `i` 的笔数 `fm32MergedSettledPenCountUpTo` 仍不满足延迟 `k`。 -/
+合并列上去掉末一笔后统计终点中心合并下标不大于 `i` 的笔数 `fm32MergedSettledPenCountUpTo` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_merged_settledPenCountUpTo_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
     (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32MergedSettledPenCountUpTo (P := P) r tie) k := by
@@ -3904,7 +3927,7 @@ theorem fm32_raw_penCount_unbounded (h6 : fm32HasSixOrdered P) (policy : InitInc
   omega
 
 /-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
-原始列上去掉末一笔后统计终点原始末端不大于 `i` 的笔数 `fm32RawSettledPenCountUpToEnd` 仍不满足延迟 `k`。 -/
+原始列经归并解析并去掉末一笔后统计终点中心合并项原始来源末端不大于 `i` 的笔数 `fm32RawSettledPenCountUpToEnd` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_raw_settledPenCountUpToEnd_unbounded (h6 : fm32HasSixOrdered P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32RawSettledPenCountUpToEnd (P := P) policy r tie) k := by
@@ -3929,7 +3952,7 @@ theorem fm32_raw_settledPenCountUpToEnd_unbounded (h6 : fm32HasSixOrdered P)
   omega
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
-合并列上去掉末一笔后按终点合并下标 `i` 读取笔的 `fm32MergedSettledPenEndingAt` 不满足延迟 `k`。 -/
+合并列上去掉末一笔后按终点中心合并下标 `i` 读取首支笔的 `fm32MergedSettledPenEndingAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_merged_settledPenEndingAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
     (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32MergedSettledPenEndingAt (P := P) r tie) k := by
@@ -3943,7 +3966,7 @@ theorem fm32_merged_settledPenEndingAt_unbounded (h6 : fm32HasSixOrdered P) (r :
   simp at hset
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
-合并列上去掉末一笔后按起点合并下标 `i` 读取笔的 `fm32MergedSettledPenStartingAt` 不满足延迟 `k`。 -/
+合并列上去掉末一笔后按起点中心合并下标 `i` 读取首支笔的 `fm32MergedSettledPenStartingAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_merged_settledPenStartingAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
     (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32MergedSettledPenStartingAt (P := P) r tie) k := by
@@ -3979,7 +4002,7 @@ theorem fm32_merged_settledPenStartingAt_unbounded (h6 : fm32HasSixOrdered P) (r
   simp at hsome
 
 /-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
-合并列上按合并下标 `i` 读取是否为笔端点的 `fm32MergedHasPivotAt` 不满足延迟 `k`。 -/
+合并列上按合并下标 `i` 判定是否为 `penPivots` 保留分型中心的 `fm32MergedHasPivotAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_merged_hasPivotAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
     (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32MergedHasPivotAt (P := P) r tie) k := by
@@ -3991,7 +4014,7 @@ theorem fm32_merged_hasPivotAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule
   cases heq
 
 /-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
-原始列上去掉末一笔后按终点中心原始来源末端 `i` 读取笔的 `fm32RawSettledPenEndingAtEnd` 不满足延迟 `k`。 -/
+原始列经归并解析并去掉末一笔后按终点中心合并项原始来源末端 `i` 读取首支笔的 `fm32RawSettledPenEndingAtEnd` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_raw_settledPenEndingAtEnd_unbounded (h6 : fm32HasSixOrdered P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32RawSettledPenEndingAtEnd (P := P) policy r tie) k := by
@@ -4005,7 +4028,7 @@ theorem fm32_raw_settledPenEndingAtEnd_unbounded (h6 : fm32HasSixOrdered P)
   simp at hset
 
 /-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
-原始列上按中心原始来源末端 `i` 读取是否为笔端点的 `fm32RawHasPivotAtEnd` 不满足延迟 `k`。 -/
+原始列经归并后判定是否存在中心合并项原始来源末端为 `i` 的 `penPivots` 保留分型的 `fm32RawHasPivotAtEnd` 不满足延迟 `k` 的 `DelayedCausal`。 -/
 theorem fm32_raw_hasPivotAtEnd_unbounded (h6 : fm32HasSixOrdered P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm32RawHasPivotAtEnd (P := P) policy r tie) k := by
