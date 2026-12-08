@@ -3,6 +3,7 @@ module
 public import Chan.Defs.Alt.Zigzag
 public import Chan.Defs.Level.CarryNine
 public import Chan.Proofs.LevelTowerBasics
+import Chan.Proofs.AltBasics
 import Chan.Proofs.CenterBasics
 import Chan.Proofs.Fm10bExpandBranch
 import Chan.Proofs.InterfaceLaws
@@ -1116,6 +1117,165 @@ theorem firstOnlineBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder 
             simp [hu, hd]
         rw [hw_t, Option.bind_some, hdep_t, Option.map_some,
           hasExpansionAfter_take_eq_false xs z (le_refl _)]
+
+end
+
+/-! ## 私有辅助引理：折线与 F/T 档一致 -/
+
+private theorem zigzag_alternating {P : Type u} [LinearOrder P] (z : Zigzag P) :
+    Chan.Proofs.Fm10bExpandBranch.Alternating z.val.items := by
+  intro n a b ha hb
+  have hflip := Chan.Proofs.AltBasics.altSeq_adjacent_dir z.val ha hb
+  cases ha_dir : a.dir <;> simp [ha_dir, Dir.flip] at hflip <;> simp [hflip]
+
+private theorem zigzag_joined {P : Type u} [LinearOrder P] (z : Zigzag P) :
+    Chan.Proofs.Fm10bExpandBranch.Joined z.val.items := by
+  intro n a b ha hb
+  obtain ⟨hn, ha'⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hn1, hb'⟩ := List.getElem?_eq_some_iff.mp hb
+  have hmem : (a, b) ∈ z.val.items.zip z.val.items.tail := by
+    have hlt : n < (z.val.items.zip z.val.items.tail).length := by
+      simp [List.length_zip, List.length_tail]
+      omega
+    have hget : (z.val.items.zip z.val.items.tail)[n]'hlt = (a, b) := by
+      simp only [List.getElem_zip, List.getElem_tail, ha', hb']
+    rw [← hget]
+    exact List.getElem_mem hlt
+  exact z.property (a, b) hmem
+
+private theorem scanStep_true_of_false_none {P : Type u} [LinearOrder P]
+    {gate : Center P → Nat → Bool} {xs : List (Seg P)} {c : Center P} {k : Nat}
+    (h : Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false k = none) :
+    Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c true k = none := by
+  unfold Chan.Proofs.Fm10bExpandBranch.scanStep at h ⊢
+  simp only [Bind.bind, Option.bind] at h ⊢
+  cases hl : xs[k]? with
+  | none => rfl
+  | some leave =>
+    rw [hl] at h; dsimp only at h ⊢
+    cases hb : xs[k + 1]? with
+    | none => rfl
+    | some back =>
+      rw [hb] at h; dsimp only at h ⊢
+      cases hth : c.thirdAt back.dir.flip xs k with
+      | true => simp [hth] at h
+      | false => simp
+
+private theorem scanStep_true_of_false_some_not_expand {P : Type u} [LinearOrder P]
+    {gate : Center P → Nat → Bool} {xs : List (Seg P)} {c : Center P} {k : Nat}
+    {hit : Chan.Proofs.Fm10bExpandBranch.ScanHit P}
+    (h : Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false k = some hit)
+    (hbr : hit.branch ≠ .viaExpand) :
+    Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c true k = some hit := by
+  unfold Chan.Proofs.Fm10bExpandBranch.scanStep at h ⊢
+  simp only [Bind.bind, Option.bind] at h ⊢
+  cases hl : xs[k]? with
+  | none => simp [hl] at h
+  | some leave =>
+    rw [hl] at h; dsimp only at h ⊢
+    cases hb : xs[k + 1]? with
+    | none => simp [hb] at h
+    | some back =>
+      rw [hb] at h; dsimp only at h ⊢
+      cases hside : back.dir.flip <;> rw [hside] at h <;> dsimp only at h ⊢
+      · cases hth : c.thirdAt .up xs k with
+        | true => rw [hth] at h; simpa [hth] using h
+        | false =>
+          rw [hth] at h
+          simp only [Bool.false_eq_true, ↓reduceIte] at h
+          split at h
+          · cases h; exact False.elim (hbr rfl)
+          · cases h
+      · cases hth : c.thirdAt .down xs k with
+        | true => rw [hth] at h; simpa [hth] using h
+        | false =>
+          rw [hth] at h
+          simp only [Bool.false_eq_true, ↓reduceIte] at h
+          split at h
+          · cases h; exact False.elim (hbr rfl)
+          · cases h
+
+private theorem findSome?_scanStep_false_eq_true_of_none {P : Type u} [LinearOrder P]
+    {gate : Center P → Nat → Bool} {xs : List (Seg P)} {c : Center P} (l : List Nat)
+    (h : l.findSome? (Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false) = none) :
+    l.findSome? (Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c true) = none := by
+  induction l with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [List.findSome?_cons] at h ⊢
+    cases ha : Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false a with
+    | some v => simp [ha] at h
+    | none =>
+      rw [ha] at h
+      rw [scanStep_true_of_false_none ha]
+      exact ih h
+
+private theorem findSome?_scanStep_false_eq_true_of_some {P : Type u} [LinearOrder P]
+    {gate : Center P → Nat → Bool} {xs : List (Seg P)} {c : Center P} (l : List Nat)
+    {hit : Chan.Proofs.Fm10bExpandBranch.ScanHit P}
+    (h : l.findSome? (Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false) = some hit)
+    (hbr : hit.branch ≠ .viaExpand) :
+    l.findSome? (Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c true) = some hit := by
+  induction l with
+  | nil => simp at h
+  | cons a t ih =>
+    simp only [List.findSome?_cons] at h ⊢
+    cases ha : Chan.Proofs.Fm10bExpandBranch.scanStep gate xs c false a with
+    | some v =>
+      rw [ha] at h
+      cases h
+      rw [scanStep_true_of_false_some_not_expand ha hbr]
+    | none =>
+      rw [ha] at h
+      rw [scanStep_true_of_false_none ha]
+      exact ih h
+
+public section
+
+/-- 对任意 `Type 0` 线性序价格载体上严格交替且相邻端点相接的折线 `z : Zigzag P`，
+离线扫描器 `firstBreakOrExpand?` 的 `requireThird = false` 档与 `requireThird = true` 档逐输入相等。 -/
+theorem firstBreakOrExpand_false_eq_true_of_zigzag {P : Type} [LinearOrder P]
+    (z : Zigzag P) (seed : Nat) :
+    firstBreakOrExpand? z.val.items seed false =
+      firstBreakOrExpand? z.val.items seed true := by
+  rw [Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandB_eq_scanHitB,
+    Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandB_eq_scanHitB]
+  congr 1
+  cases hf : Chan.Proofs.Fm10bExpandBranch.scanHitB? z.val.items seed false with
+  | none =>
+    symm
+    unfold Chan.Proofs.Fm10bExpandBranch.scanHitB? Chan.Proofs.Fm10bExpandBranch.scanHitWith? at hf ⊢
+    simp only [Bind.bind, Option.bind] at hf ⊢
+    cases hw : Center.window? z.val.items seed (seed + extRun z.val.items seed) with
+    | none => rfl
+    | some c =>
+      rw [hw] at hf; dsimp only at hf ⊢
+      cases hn : z.val.items[c.stop]? with
+      | none => rfl
+      | some next =>
+        rw [hn] at hf; dsimp only at hf ⊢
+        by_cases hext : decide (c.extendsWith next) = true
+        · simp only [hext, ↓reduceIte]
+        · simp only [hext, Bool.false_eq_true, ↓reduceIte] at hf ⊢
+          exact findSome?_scanStep_false_eq_true_of_none _ hf
+  | some hit =>
+    have hbr := Chan.Proofs.Fm10bExpandBranch.expandB_unreachable_on_zigzag
+      (zigzag_alternating z) (zigzag_joined z) hf
+    symm
+    unfold Chan.Proofs.Fm10bExpandBranch.scanHitB? Chan.Proofs.Fm10bExpandBranch.scanHitWith? at hf ⊢
+    simp only [Bind.bind, Option.bind] at hf ⊢
+    cases hw : Center.window? z.val.items seed (seed + extRun z.val.items seed) with
+    | none => simp [hw] at hf
+    | some c =>
+      rw [hw] at hf; dsimp only at hf ⊢
+      cases hn : z.val.items[c.stop]? with
+      | none => simp [hn] at hf
+      | some next =>
+        rw [hn] at hf; dsimp only at hf ⊢
+        by_cases hext : decide (c.extendsWith next) = true
+        · simp only [hext, ↓reduceIte] at hf; cases hf
+        · simp only [hext, Bool.false_eq_true, ↓reduceIte] at hf ⊢
+          exact findSome?_scanStep_false_eq_true_of_some _ hf hbr
 
 end
 
