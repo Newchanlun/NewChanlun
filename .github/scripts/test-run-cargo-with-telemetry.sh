@@ -288,7 +288,22 @@ set -e
 assert_status 0 "$direct_status" retry-direct "$direct_log"
 [[ "$(cat "$direct_calls")" == 2 ]] || { echo "FAIL retry-direct: expected 2 calls" >&2; exit 1; }
 
-printf 'PASS: 16 status-priority cells, guard boundaries, defaults, configuration validation, argv preservation, 9 transient-retry cases (EACCES, EXDEV rlib/rmeta), and 2 no-TMPDIR fail-closed cases\n'
+# #1875：管道消费方（如 `2>&1 | tee`）不得被采样器孤儿 sleep 拖住 EOF（采样间隔 10 s 下应在 < 3 s 内结束）。
+pipe_start=$(python3 -c 'import time; print(time.monotonic())')
+(
+  cd "$work_dir"
+  env \
+    PATH="$stub_dir:$PATH" \
+    STUB_ARGV_FILE="$tmp_dir/pipe.argv" \
+    STUB_DU_COUNTER="$tmp_dir/pipe.du" \
+    CARGO_TELEMETRY_TEST_SAMPLE_SECONDS=10 \
+    "$helper" cargo test --all-targets --jobs 1 2>&1 | cat > "$tmp_dir/pipe.log"
+)
+pipe_elapsed=$(python3 -c 'import sys, time; print(f"{time.monotonic() - float(sys.argv[1]):.3f}")' "$pipe_start")
+python3 -c 'import sys; e = float(sys.argv[1]); sys.exit(0 if e < 3.0 else 1)' "$pipe_elapsed" \
+  || { echo "FAIL pipe-eof: pipeline hung for ${pipe_elapsed}s (orphan sleep held pipe open)" >&2; exit 1; }
+
+printf 'PASS: 16 status-priority cells, guard boundaries, defaults, configuration validation, argv preservation, 9 transient-retry cases (EACCES, EXDEV rlib/rmeta), 2 no-TMPDIR fail-closed cases, and fast pipe EOF (%ss)\n' "$pipe_elapsed"
 
 # #2066：删脚本重试的删除范围（target 根、符号链接、只删紧跟 os error 13 的脚本）。
 "$script_dir/test-cargo-eacces-retry.sh"

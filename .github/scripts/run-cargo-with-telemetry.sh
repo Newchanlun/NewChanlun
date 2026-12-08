@@ -43,6 +43,10 @@ boundary_snapshot() {
 }
 
 sample_resources() {
+  local sleep_pid=""
+  # 收到 SIGTERM/SIGINT 时连同当前 sleep 子进程一并清理，防止通过 `| tee` 管道运行时
+  # 孤儿 sleep 持有管道写端造成最多 10 s 的 EOF 等待。
+  trap 'if [[ -n "$sleep_pid" ]]; then kill "$sleep_pid" 2>/dev/null || true; fi; exit 143' TERM INT
   while true; do
     echo "sample_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     free -b
@@ -53,7 +57,10 @@ sample_resources() {
       $1 == "rust-lld" { lld++ }
       END { printf "processes cargo=%d rustc=%d rust-lld=%d\n", cargo, rustc, lld }
     '
-    sleep "$SAMPLE_SECONDS"
+    sleep "$SAMPLE_SECONDS" &
+    sleep_pid=$!
+    wait "$sleep_pid"
+    sleep_pid=""
   done
 }
 

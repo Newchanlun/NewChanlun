@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import os
 import re
 import statistics
@@ -164,8 +165,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     for flt in args.filter:
         if not flt or flt.startswith("-"):
             fail("Invalid filter", f"--filter expects a non-empty test filter without leading '-', got {flt!r}")
+    if not math.isfinite(args.light_weight_scale) or args.light_weight_scale <= 0.0:
+        fail(
+            "Invalid light weight scale",
+            f"--light-weight-scale must be a finite positive number, got {args.light_weight_scale!r}",
+        )
     prebuilt_bin: Path | None = None
     expected_sha: str | None = None
+    heavy_prebuilt_bin: Path | None = None
+    expected_heavy_sha: str | None = None
     prebuilt_env: dict[str, str] | None = None
     if args.prebuilt_bin is not None or args.expected_binary_sha256 is not None:
         if args.prebuilt_bin is None or args.expected_binary_sha256 is None:
@@ -188,6 +196,30 @@ def cmd_run(args: argparse.Namespace) -> int:
         prebuilt_env = dict(os.environ)
         prebuilt_env["CARGO_MANIFEST_DIR"] = str(Path.cwd().resolve())
         verify_binary_sha256(prebuilt_bin, expected_sha, "before --list")
+    if args.heavy_prebuilt_bin is not None or args.expected_heavy_binary_sha256 is not None:
+        if args.heavy_prebuilt_bin is None or args.expected_heavy_binary_sha256 is None:
+            fail(
+                "Incomplete heavy prebuilt configuration",
+                "--heavy-prebuilt-bin and --expected-heavy-binary-sha256 must be provided together",
+            )
+        if prebuilt_bin is None:
+            fail(
+                "Incomplete heavy prebuilt configuration",
+                "--heavy-prebuilt-bin requires --prebuilt-bin",
+            )
+        expected_heavy_sha = args.expected_heavy_binary_sha256.strip()
+        if not SHA256_RE.fullmatch(expected_heavy_sha):
+            fail(
+                "Invalid expected heavy binary sha256",
+                f"expected 64 lowercase hex chars, got {args.expected_heavy_binary_sha256!r}",
+            )
+        heavy_prebuilt_bin = Path(args.heavy_prebuilt_bin).resolve()
+        verify_binary_sha256(heavy_prebuilt_bin, expected_heavy_sha, "before --list (heavy)")
+    elif args.light_weight_scale != 1.0:
+        fail(
+            "Invalid light weight scale",
+            "--light-weight-scale != 1.0 requires --heavy-prebuilt-bin",
+        )
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -198,14 +230,45 @@ def cmd_run(args: argparse.Namespace) -> int:
         prebuilt_env=prebuilt_env,
         filters=args.filter,
     )
+    heavy_set: set[str] = set()
+    if heavy_prebuilt_bin is not None:
+        heavy_names = list_tests(
+            [],
+            args.skip,
+            prebuilt_bin=heavy_prebuilt_bin,
+            prebuilt_env=prebuilt_env,
+            filters=args.filter,
+        )
+        heavy_set = set(heavy_names)
+        extra_heavy = sorted(heavy_set - set(names))
+        if extra_heavy:
+            fail(
+                "Heavy binary tests not subset of base",
+                f"extra={len(extra_heavy)} {extra_heavy[:5]}",
+            )
+
     weights = load_weights(Path(args.weights))
-    shards = partition(names, weights, args.count)
+    if heavy_prebuilt_bin is not None and args.light_weight_scale != 1.0:
+        known = [weights[n] for n in names if n in weights]
+        default_w = statistics.median(known) if known else 1.0
+        eff_weights = {
+            n: (weights.get(n, default_w) if n in heavy_set else weights.get(n, default_w) * args.light_weight_scale)
+            for n in names
+        }
+    else:
+        eff_weights = weights
+    shards = partition(names, eff_weights, args.count)
     check_partition(names, shards)
     mine = shards[args.index]
     write_lines(out / "all.txt", names)
     write_lines(out / "assigned.txt", mine)
     sizes = " ".join(str(len(s)) for s in shards)
-    print(f"shard_plan index={args.index} count={args.count} total={len(names)} sizes={sizes}", flush=True)
+    heavy_info = (
+        f" heavy={len(heavy_set)} light_scale={args.light_weight_scale:g}"
+        if heavy_prebuilt_bin is not None
+        else ""
+    )
+    print(f"shard_plan index={args.index} count={args.count} total={len(names)}{heavy_info} sizes={sizes}", flush=True)
     if not mine:
         fail("Empty shard", f"shard {args.index}/{args.count} has no tests; lower the shard count")
 
@@ -213,65 +276,101 @@ def cmd_run(args: argparse.Namespace) -> int:
     duplicates: list[str] = []
     threads = parse_test_threads(prebuilt_env)
     head = (
-        pick_head_test(mine, weights, HEAD_START_MIN_WEIGHT)
+        pick_head_test(mine, eff_weights, HEAD_START_MIN_WEIGHT)
         if prebuilt_bin is not None and threads >= 2
         else None
     )
     if prebuilt_bin is not None:
         assert expected_sha is not None
         verify_binary_sha256(prebuilt_bin, expected_sha, "before --exact")
+    if heavy_prebuilt_bin is not None:
+        assert expected_heavy_sha is not None
+        verify_binary_sha256(heavy_prebuilt_bin, expected_heavy_sha, "before --exact (heavy)")
+
+    io_lock = threading.Lock()
+
+    def _run_prebuilt_batch(binary: Path, batch: list[str], env: dict[str, str]) -> int:
+        proc = subprocess.Popen(
+            [str(binary), "--exact", *batch],
+            stdout=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=env,
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            with io_lock:
+                # 逐行刷出：日志时间戳是事后定位慢测试的唯一依据，缓冲会把它们挤到一起。
+                sys.stdout.write(line)
+                sys.stdout.flush()
+                match = RESULT_LINE.match(line)
+                if match:
+                    name, result = match.group(1), match.group(2)
+                    if name in executed:
+                        duplicates.append(name)
+                    executed[name] = result
+        return proc.wait()
 
     if head is not None:
         assert prebuilt_bin is not None and prebuilt_env is not None
         rest = [name for name in mine if name != head]
         if len(rest) != len(mine) - 1:
             fail("Head-start partition mismatch", f"head={head} mine={len(mine)} rest={len(rest)}")
+        head_bin = heavy_prebuilt_bin if (heavy_prebuilt_bin is not None and head in heavy_set) else prebuilt_bin
+        rest_heavy = [name for name in rest if name in heavy_set]
+        rest_light = [name for name in rest if name not in heavy_set]
         print(
-            f"shard_head_start index={args.index} head={head} weight={weights[head]:.2f} threads=1+{threads - 1}",
+            f"shard_head_start index={args.index} head={head} weight={eff_weights.get(head, 0.0):.2f} "
+            f"heavy={'1' if head in heavy_set else '0'} threads=1+{threads - 1}",
             flush=True,
         )
         head_env = dict(prebuilt_env, RUST_TEST_THREADS="1")
         rest_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads - 1))
-        proc_head = subprocess.Popen(
-            [str(prebuilt_bin), "--exact", head],
-            stdout=subprocess.PIPE,
-            text=True,
-            bufsize=1,
-            env=head_env,
-        )
-        proc_rest = subprocess.Popen(
-            [str(prebuilt_bin), "--exact", *rest],
-            stdout=subprocess.PIPE,
-            text=True,
-            bufsize=1,
-            env=rest_env,
-        )
-        io_lock = threading.Lock()
+        rc_head = [0]
+        rc_rest = [0]
+        thread_errors: list[BaseException] = []
 
-        def _drain(proc: subprocess.Popen[str]) -> None:
-            assert proc.stdout is not None
-            for line in proc.stdout:
+        def _run_head() -> None:
+            try:
+                rc_head[0] = _run_prebuilt_batch(head_bin, [head], head_env)
+            except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
-                    sys.stdout.write(line)
-                    sys.stdout.flush()
-                    match = RESULT_LINE.match(line)
-                    if match:
-                        name, result = match.group(1), match.group(2)
-                        if name in executed:
-                            duplicates.append(name)
-                        executed[name] = result
+                    thread_errors.append(exc)
 
-        t_head = threading.Thread(target=_drain, args=(proc_head,))
-        t_rest = threading.Thread(target=_drain, args=(proc_rest,))
+        def _run_rest() -> None:
+            try:
+                rc_h = 0
+                rc_l = 0
+                if rest_heavy:
+                    assert heavy_prebuilt_bin is not None
+                    rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, rest_heavy, rest_env)
+                if rest_light:
+                    rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, rest_env)
+                rc_rest[0] = rc_h if rc_h != 0 else rc_l
+            except BaseException as exc:  # pragma: no cover - defensive propagation
+                with io_lock:
+                    thread_errors.append(exc)
+
+        t_head = threading.Thread(target=_run_head)
+        t_rest = threading.Thread(target=_run_rest)
         t_head.start()
         t_rest.start()
-        rc_head = proc_head.wait()
-        rc_rest = proc_rest.wait()
         t_head.join()
         t_rest.join()
+        if thread_errors:
+            raise thread_errors[0]
         if duplicates:
             fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
-        status = rc_head if rc_head != 0 else rc_rest
+        status = rc_head[0] if rc_head[0] != 0 else rc_rest[0]
+    elif heavy_prebuilt_bin is not None:
+        assert prebuilt_bin is not None and prebuilt_env is not None
+        mine_heavy = [name for name in mine if name in heavy_set]
+        mine_light = [name for name in mine if name not in heavy_set]
+        rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, mine_heavy, prebuilt_env) if mine_heavy else 0
+        rc_l = _run_prebuilt_batch(prebuilt_bin, mine_light, prebuilt_env) if mine_light else 0
+        if duplicates:
+            fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
+        status = rc_h if rc_h != 0 else rc_l
     else:
         if prebuilt_bin is not None:
             exec_cmd = [str(prebuilt_bin), "--exact", *mine]
@@ -292,11 +391,19 @@ def cmd_run(args: argparse.Namespace) -> int:
             sys.stdout.flush()
             match = RESULT_LINE.match(line)
             if match:
-                executed[match.group(1)] = match.group(2)
+                name, result = match.group(1), match.group(2)
+                if name in executed:
+                    duplicates.append(name)
+                executed[name] = result
         status = proc.wait()
+        if duplicates:
+            fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
     if prebuilt_bin is not None:
         assert expected_sha is not None
         verify_binary_sha256(prebuilt_bin, expected_sha, "after --exact")
+    if heavy_prebuilt_bin is not None:
+        assert expected_heavy_sha is not None
+        verify_binary_sha256(heavy_prebuilt_bin, expected_heavy_sha, "after --exact (heavy)")
     write_lines(out / "executed.tsv", [f"{n}\t{r}" for n, r in sorted(executed.items())])
 
     assigned = set(mine)
@@ -420,6 +527,9 @@ def main(argv: list[str]) -> int:
     run.add_argument("--filter", action="append", default=[])
     run.add_argument("--prebuilt-bin", default=None)
     run.add_argument("--expected-binary-sha256", default=None)
+    run.add_argument("--heavy-prebuilt-bin", default=None)
+    run.add_argument("--expected-heavy-binary-sha256", default=None)
+    run.add_argument("--light-weight-scale", type=float, default=1.0)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
     plan = sub.add_parser("plan")
     plan.add_argument("--index", type=int, required=True)

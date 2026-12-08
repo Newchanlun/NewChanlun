@@ -28,6 +28,23 @@
 //!   不写第二份生产判定器；不调用 `ThetaPiStream` 资金推进冒充 S；不启动 E/B/X。
 //! - S 持久域是 S 自己的数据库文件（`--db`），不复用 `trading_system/persistence/database.py` 共库。
 
+#[cfg(all(not(test), feature = "s_session_heavy_subset_testonly"))]
+compile_error!(
+    "s_session_heavy_subset_testonly is only supported for --bin s_structure_session tests"
+);
+
+#[cfg(all(
+    feature = "s_session_heavy_subset_testonly",
+    any(
+        feature = "s_h1_lock_subset_testonly",
+        feature = "s_owned_lock_subset_testonly",
+        feature = "s_native_delta_subset_testonly"
+    )
+))]
+compile_error!(
+    "s_session_heavy_subset_testonly is mutually exclusive with other s_*_subset_testonly features"
+);
+
 #[path = "s_session_v2/mod.rs"]
 mod v2;
 // #1394 C §5.1/5.8：S3 新域（s-session/3）的隔离初始化与版本分派；本文件只挂模块与入口选择。
@@ -1650,6 +1667,7 @@ fn canonical_json_legacy_projected(value: &Value) -> String {
 mod canonical_legacy_projection_tests {
     use super::*;
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn streaming_canonical_legacy_projection_matches_cloned_projection_byte_for_byte() {
         let cases = [
@@ -6680,6 +6698,7 @@ pub(crate) mod test_input_helpers {
 
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6692,6 +6711,7 @@ pub(crate) mod test_input_helpers {
 
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6714,6 +6734,7 @@ pub(crate) mod test_input_helpers {
     /// 70 与 80 之间的历史插入位。O=C=floor((H+L)/2)。
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6753,7 +6774,13 @@ mod tests {
     };
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 mod tests {
     pub(super) use super::test_input_helpers::{
         accept_ohlc, advance_business, fixture, init_test_db, located_ohlc_input,
@@ -6846,6 +6873,7 @@ mod tests {
     /// #1769 Codex P1：v1 声明 init 把 `meta.structure_source` 与其余 meta、catalog 同一事务提交；
     /// 事务内任一步失败整体回滚，库里既无声明也无 session 等 meta，不留可被直接接纳的无声明库。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn declared_v1_init_commits_source_with_meta_or_rolls_back() {
         let files = TestFiles::new();
@@ -6891,6 +6919,7 @@ mod tests {
 
     /// #1774 AC7：synthetic v1 夹具（三项成本未签）经正式入口的绑定步在任何 Begin 之前拒绝。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn production_advance_rejects_unsigned_profile_before_begin() {
         use newchan_rust::theta_v0::run_records::{
@@ -6933,6 +6962,7 @@ mod tests {
 
     /// #1774 AC2：正式入口绑定已签 synthetic v2，advance 产出并在输出戳上写 synthetic 签署版本。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn production_advance_stamps_synthetic_record_versions() {
         let files = TestFiles::new();
@@ -6954,6 +6984,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixture_advance_stamps_record_versions() {
         let files = TestFiles::new();
@@ -7435,6 +7466,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_same_input_extension_emits_all_changes() {
         let files = TestFiles::new();
@@ -7466,6 +7498,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_historical_identity_insertion_opens_new_generation_and_keeps_old_cut() {
         let files = TestFiles::new();
@@ -7529,6 +7562,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_same_generation_tail_append_keeps_first_confirmation() {
         let files = TestFiles::new();
@@ -7550,6 +7584,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_successor_extension_preserves_confirmation_and_relation() {
         let files = TestFiles::new();
@@ -7596,6 +7631,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_revision_of_inserted_identity_opens_another_generation() {
         let files = TestFiles::new();
@@ -7692,6 +7728,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_strict_schema_discriminator_and_numeric_domain() {
         let valid = ohlc_input(&[(5, 10), (6, 12), (7, 11)], false);
@@ -7717,6 +7754,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_sealed_revision_history_and_independent_fact_index() {
         let files = TestFiles::new();
@@ -7776,6 +7814,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_three_groups_with_equal_roots_publish_shape_with_root_set() {
         // #1405（#1343 Q2/Q4）：组 {1,2} 的高点由两根同取 10——极值身份是根集合，不是未定态。
@@ -7885,6 +7924,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_window_external_direction_revision_disappearance_and_return() {
         let files = TestFiles::new();
@@ -8008,6 +8048,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_restored_numeric_shape_has_new_boundary_identity_without_reviving_history() {
         let files = TestFiles::new();
@@ -8076,6 +8117,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02a_raw_sidecar_tampering_is_not_tick_fallback() {
         let files = TestFiles::new();
@@ -8090,6 +8132,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r9_prefix_observation_retains_sealed_first_version() {
         let files = TestFiles::new();
@@ -8146,6 +8189,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r9_all_required_delta_collections_and_scope_gate_writes() {
         for key in [
@@ -8198,6 +8242,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r10_as_known_zero_is_stable_through_accept_publish_and_revision() {
         let files = TestFiles::new();
@@ -8231,6 +8276,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r10_pending_profile_corruption_fails_before_any_write() {
         for published in [false, true] {
@@ -8273,6 +8319,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn full_signed_catalog_preserves_both_declared_branch_shapes() {
         let files = TestFiles::new();
@@ -8311,6 +8358,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn complete_batch_is_visible_before_reachable_root_and_never_overwritten() {
         let files = TestFiles::new();
@@ -8386,6 +8434,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn cancellation_preserves_foreign_begin_and_reports_actual_release() {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -8412,6 +8461,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn accept_rejects_stale_epoch_without_writing_receipts_or_metadata() {
         let files = TestFiles::new();
@@ -8437,6 +8487,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn replay_does_not_rebind_profile_of_an_existing_cut() {
         let files = TestFiles::new();
@@ -8463,6 +8514,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn equal_prices_publish_domain_observation_and_corrupt_json_fails_read() {
         let files = TestFiles::new();
@@ -8507,6 +8559,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn wire_projection_rejects_corrupt_integer_types_without_mutating_input() {
         for value in [
@@ -8531,6 +8584,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn canonical_integer_rejects_non_canonical() {
         assert!(is_canonical_integer("0"));
@@ -8547,6 +8601,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn wire_projection_stringifies_coordinates_and_seq() {
         let refs = json!([
@@ -8573,6 +8628,7 @@ mod tests {
     // ── #1371 TB-01-B 新测试 ──
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_invalid_input_rolls_back_whole_accept_batch() {
         for bad in [
@@ -8611,6 +8667,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_collision_rejects_same_batch_and_other_business_identities() {
         let profile = fixture("profiles/testonly_tick_1_1_ohlc.json");
@@ -8662,6 +8719,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_revision_and_replay_keep_one_owner() {
         let files = TestFiles::new();
@@ -8708,6 +8766,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_exact_large_and_sparse_positions_remain_valid() {
         for valid in ["0", "7", "9007199254740993", "9223372036854775807"] {
@@ -8738,6 +8797,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_pending_corruption_blocks_all_root_operations() {
         for published in [false, true] {
@@ -8806,6 +8866,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn source_coord_stored_corruption_rejects_before_new_begin() {
         for published in [false, true] {
@@ -8852,6 +8913,7 @@ mod tests {
     /// 核心轨迹：e0/e1/e2=10000/11000/10500 先 TOP；e2 新 revision=11500 撤 TOP 成 RISING；追加 e3=10800
     /// 成新 TOP。旧 TOP 保留原身份/first_known/发生区间/撤回理由；as_of 回看 AsKnown 不提前出现。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn correction_revision_chain_withdraws_top_then_rising_then_new_top() {
         let files = TestFiles::new();
@@ -8952,6 +9014,7 @@ mod tests {
         assert!(rels.iter().any(|r| r["relation_type"] == "supersedes"));
     }
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     #[cfg(feature = "s_incremental")]
     fn native_batch_header_shares_original_text_permits_until_last_drop() {
@@ -9032,6 +9095,7 @@ mod tests {
         assert_eq!(budget.scratch_observation().2, 0);
     }
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     #[cfg(feature = "s_incremental")]
     fn native_cold_raw_sql_json_hash_receipt_revision_matches_plain() {
@@ -9055,6 +9119,7 @@ mod tests {
         assert_native_raw_matches_plain(&conn, 3, false);
     }
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     #[cfg(feature = "s_incremental")]
     fn native_raw_column_errors_precede_ohlc_cardinality_and_earlier_row_faults() {
@@ -9142,6 +9207,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     #[cfg(feature = "s_incremental")]
     fn native_cold_raw_ohlc_and_revision_matches_plain() {
@@ -9154,6 +9220,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn revision_replay_conflict_and_old_version_no_revive() {
         let files = TestFiles::new();
@@ -9191,6 +9258,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn out_of_order_late_revision_rejected() {
         let files = TestFiles::new();
@@ -9216,6 +9284,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn writer_epoch_invalid_persistence_rejects_all_writes() {
         for epoch in ["foo", "01", "-1", "", "9223372036854775808"] {
@@ -9252,6 +9321,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn writer_epoch_invalid_configuration_does_not_change_state() {
         let files = TestFiles::new();
@@ -9278,6 +9348,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn writer_epoch_zero_and_i64_max_are_exact_valid_epochs() {
         let files = TestFiles::new();
@@ -9296,6 +9367,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn writer_epoch_transition_rejects_old_writer_and_recovers_pending_begin() {
         let files = TestFiles::new();
@@ -9336,6 +9408,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn watch_returns_ordered_delta_and_gap_detection() {
         let files = TestFiles::new();
@@ -9424,6 +9497,7 @@ mod tests {
     /// 旧规则 /1 库带未检查点的 -wal（含未决 Begin）：业务读、写、恢复核全部不改写
     /// 主库与 -wal 字节；写与恢复在版本门拒绝；读经只读连接仍看到 -wal 中已提交的事实。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_old_rule_store_with_hot_wal_is_never_rewritten() {
         for rule in [
@@ -9524,6 +9598,7 @@ mod tests {
 
     /// #1527×#1602：迁移前形状由编译期 SCHEMA 去掉新增列得到；真实迁移把它变回严格当前形状。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn pre_policy_records_deltas_is_schema_without_the_column_and_migrates_to_schema() {
         let statement = |ddl: &'static str| {
@@ -9560,6 +9635,7 @@ mod tests {
 
     /// 历史规则库只读打开，旧域 mixed 准入也只读审计；两者都不执行 #1602 迁移。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn historical_pre_policy_records_store_is_never_migrated() {
         let files = TestFiles::new();
@@ -9605,6 +9681,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_cmd_accept_with_real_scope_preserves_historical_hot_wal() {
         let files = TestFiles::new();
@@ -9749,6 +9826,7 @@ mod tests {
 
     /// 已正常关闭（无 -wal）的旧规则库：读、写、恢复入口后主库字节不变，-wal 不存在或为空。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_cleanly_closed_old_rule_store_main_file_unchanged() {
         let files = TestFiles::new();
@@ -9778,6 +9856,7 @@ mod tests {
 
     /// 恢复入口不创建缺失的库。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_recover_does_not_create_missing_store() {
         let files = TestFiles::new();
@@ -9791,6 +9870,7 @@ mod tests {
     /// 新规则库：正常关闭后重开、以及写者在提交后崩溃（未检查点 -wal）的现场重开，
     /// 公共读数（catalog/snapshot/meta）与重开前逐位相同；重开后仍可恢复换代并继续推进。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_current_rule_store_reopen_reads_identical() {
         fn reads(db: &Path) -> (Value, Value, BTreeMap<String, String>) {
@@ -9842,6 +9922,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn financial_basis_pending_distinguishes_commit_history_and_unpublished_revision() {
         let files = TestFiles::new();
@@ -9891,6 +9972,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn financial_basis_pending_detects_active_begin_without_new_raw_input() {
         let files = TestFiles::new();
@@ -9910,6 +9992,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn recover_clears_pending_begin_and_keeps_reachable_root() {
         let files = TestFiles::new();
@@ -9953,6 +10036,7 @@ mod tests {
         assert_eq!(s["objects"].as_array().unwrap().len(), 1);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn as_known_cut_filters_all_fields_and_no_premature_top() {
         let files = TestFiles::new();
@@ -10041,6 +10125,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn recover_requires_strictly_increasing_epoch() {
         let files = TestFiles::new();
@@ -10087,6 +10172,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn advance_without_new_input_is_idempotent() {
         let files = TestFiles::new();
@@ -10121,6 +10207,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn as_of_unpublished_cut_is_rejected() {
         let files = TestFiles::new();
@@ -10144,6 +10231,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn current_snapshot_excludes_unpublished_accepted_revision() {
         let files = TestFiles::new();
@@ -10177,6 +10265,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn corrupt_reachable_root_blocks_writes() {
         let files = TestFiles::new();
@@ -10212,6 +10301,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn corrupt_root_variants_block_all_writes() {
         // gen1 TOP + gen2 更正（RISING 撤旧 TOP）→ 三个已发布 cut 的库。
@@ -10297,6 +10387,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn interior_delta_missing_blocks_writes_and_reads() {
         let files = TestFiles::new();
@@ -10352,6 +10443,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn bad_last_advance_frontier_blocks_reads_and_writes() {
         let files = TestFiles::new();
@@ -10392,6 +10484,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn future_withdrawn_object_is_rejected_as_corrupt() {
         let files = TestFiles::new();
@@ -10432,6 +10525,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn future_index_rows_block_current_history_and_writes() {
         for (table, id_column, withdrawn) in [
@@ -10520,6 +10614,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn zero_generation_rejects_published_index_but_allows_pending_input() {
         let files = TestFiles::new();
@@ -10550,6 +10645,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn empty_advance_is_valid_frontier_minus_one() {
         let files = TestFiles::new();
@@ -10575,6 +10671,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn wrong_root_tuple_blocks_writes_and_reads() {
         let build = |files: &TestFiles| {
@@ -10652,6 +10749,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn inner_delta_payload_mismatch_blocks_writes_and_reads() {
         let build = |files: &TestFiles| {
@@ -10730,6 +10828,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn large_predecessor_supersedes_and_evidence_wire_are_strings() {
         let files = TestFiles::new();
@@ -10813,6 +10912,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn wire_integer_projection_preserves_bool_null_float() {
         let v = json!({
@@ -10840,6 +10940,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn bigint_source_coords_and_revisions_roundtrip_wire() {
         let files = TestFiles::new();
@@ -11103,6 +11204,7 @@ mod tests {
 
     /// #1394：替换/撤回历史完整；三族 Delta 精确等于本代首次发布（首次 batch 不外移）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn changes_only_replacement_keeps_withdrawn_history_and_first_published_families() {
         let files = TestFiles::new();
@@ -11301,6 +11403,7 @@ mod tests {
 
     /// #1394：新域漏 birth / 伪旧 member 都必须拒绝（不做降级重判）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn changes_only_audit_rejects_missing_birth_and_fake_old_member() {
         let files = TestFiles::new();
@@ -11356,6 +11459,7 @@ mod tests {
 
     /// #1394：索引和 Delta 一起被改时，仍须由完整封存原件揭露漂移。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn changes_only_rejects_witness_index_and_delta_drift_from_sealed_source() {
         let files = TestFiles::new();
@@ -11410,6 +11514,7 @@ mod tests {
 
     /// #1394：旧 full 域（无登记表）保持旧判据——删掉冗余的未变对象 upsert 仍当损坏拒绝。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn legacy_full_domain_rejects_dropped_redundant_upsert() {
         let files = TestFiles::new();
@@ -11727,6 +11832,7 @@ mod tests {
 
     /// #1394 第二段：同 ID 异内容必须在**发布入口**拒绝，不能吞掉等将来读审计发现。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn evidence_graph_publish_rejects_same_id_different_content() {
         let files = TestFiles::new();
@@ -11912,6 +12018,7 @@ mod tests {
     /// 同一条输入链分别只改「有没有私有登记表」，逐代 batch_id 与 byte_len 必须完全相同；
     /// 变化只能落在 Delta 的 upserts 上（新域少发未变对象）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_bytes_and_hash_do_not_depend_on_delta_domain() {
         let build = |legacy: bool| -> (TestFiles, Vec<(i64, String, i64)>, Vec<usize>) {
@@ -12012,6 +12119,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     #[ignore = "#1394 显式测量入口（逐代增量状态 + 稳定对象复用 + 比较单元缓存）"]
     fn issue1394_incremental_prefix_measurement() {
@@ -12064,6 +12172,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn issue1394_same_price_revision_preserves_exact_current_source() {
         let bars = [(0, 1), (4, 8), (5, 7), (2, 4), (6, 9)];
@@ -12193,6 +12302,7 @@ mod staged_graph_audit_regressions {
     };
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_preverified_reuse_respects_transient_byte_cap() {
         let mut used = 0usize;
@@ -12364,6 +12474,7 @@ mod staged_graph_audit_regressions {
     /// 完整原始 bytes 必须逐字节一致；单一 source-byte 预算（保留量 + 本次捕获瞬时读集）在每一处
     /// 都实际满足。暖读必须真的命中已核句柄——原件逐字节比较通过才复用，不是摘要相等。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_cold_warm_and_budgeted_reads_are_byte_identical_and_budget_bounded() {
         let files = TestFiles::new();
@@ -12448,6 +12559,7 @@ mod staged_graph_audit_regressions {
     /// #1394 第三段：单一 source-byte 预算在**捕获进行中**（节点加入 / 句柄加入）、捕获结束、
     /// 以及 root 替换（前缀变长）之后都实际满足；超限只失去复用。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_source_byte_budget_holds_inside_and_after_captures() {
         let files = TestFiles::new();
@@ -12500,6 +12612,7 @@ mod staged_graph_audit_regressions {
     /// #1394 第三段：审计前缀复用必须是「同一份已核 Delta 原件」——末列摘要逐字节相同也不够。
     /// 丢掉原件证书后（同一个摘要、另一份证书对象）不得复用前缀，而查询结果必须完全一致。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_audit_prefix_reuse_requires_same_originals_and_keeps_results_identical() {
         let files = TestFiles::new();
@@ -12605,18 +12718,21 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_batch_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("batch", false);
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_fact_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("fact", false);
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph2_batch_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("batch", true);
@@ -12625,6 +12741,7 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：`evidence-graph/2`（只有 batch 走私有图）继续**只读**兼容；本 writer 明确
     /// 拒绝在 v2 域写入（不原地迁移、不降级猜测），且混代根（v2 名下出现 delta/fact 根）一律拒绝。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph2_domain_stays_read_only_and_mixed_roots_are_rejected() {
         // ① 真正的 v2 库：读全部通过，写一律 SchemaUnsupported。
@@ -12689,6 +12806,7 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：Delta 原件与结构事实三列原件的根/节点/行任一变化，都在**任何写入之前**拒绝，
     /// 且拒绝前后库摘要逐字节不变（热缓存与冷缓存都执行）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_delta_and_fact_damage_blocks_every_write_before_it_happens() {
         for (sql, warm) in [
@@ -12782,6 +12900,7 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：结构事实的同 ID 重复写只有**不可变内容逐字节一致**才幂等；异内容直接
     /// `IdentityConflict`（不得 `ON CONFLICT DO NOTHING` 吞掉、留待将来的读审计发现）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_fact_same_id_different_content_is_refused_at_publish() {
         let files = TestFiles::new();
@@ -12828,6 +12947,7 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph_cold_audit_reads_each_published_batch_once() {
         let files = TestFiles::new();
@@ -12868,6 +12988,7 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_header_preserves_legacy_fields_and_strict_full_parse() {
         cache::configure(0);
@@ -12919,6 +13040,7 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_header_never_promotes_before_public_identity_validation() {
         cache::configure(1 << 20);
@@ -12949,6 +13071,7 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph_unpublished_batch_still_requires_its_full_public_hash() {
         let conn = Connection::open_in_memory().unwrap();
@@ -13062,6 +13185,7 @@ mod record_borrow_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn borrowed_records_preserve_complete_canonical_set_semantics() {
         let mismatch = || rejected("StorageUnavailable：records 与封存批次/同 cut 持久快照不一致");
@@ -13176,6 +13300,7 @@ mod record_borrow_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn borrowed_records_preserve_actual_first_error_priority() {
         let array = || rejected("StorageUnavailable：集合非数组");
@@ -13232,6 +13357,7 @@ mod record_borrow_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn normalized_batch_reuse_matches_oracle_after_successful_index_comparison() {
         let index: Value = serde_json::from_str(r#"[
@@ -13342,6 +13468,7 @@ mod legacy_profile_owner_regressions {
         .unwrap();
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r13_native_legacy_profile_blob_matches_none_on_parent_scope() {
         use v3::audit_store::{CodecRead, NativeAdmission};
@@ -13391,6 +13518,7 @@ mod legacy_profile_owner_regressions {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r13_native_legacy_profile_graph_roots_match_none_and_keep_cache_gates() {
         use v3::audit_store::{CodecRead, NativeAdmission};
@@ -13479,6 +13607,7 @@ mod legacy_profile_owner_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_legacy_profile_fallback_blob_keeps_duplicate_policy_and_bytes_decode_peak() {
         let (conn, hash) = old_profile_fixture();
@@ -13508,6 +13637,7 @@ mod legacy_profile_owner_regressions {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_legacy_profile_fallback_graph_checks_slots_skips_empty_and_refuses_budget() {
         let (conn, hash) = old_profile_fixture();
@@ -13533,6 +13663,7 @@ mod legacy_profile_owner_regressions {
         assert_eq!(low.snapshot().live_requested_layout_bytes, 0);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_legacy_profile_fallback_keeps_bad_source_first_error_and_definition_gate() {
         let (conn, hash) = old_profile_fixture();
