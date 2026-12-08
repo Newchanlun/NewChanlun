@@ -1,0 +1,29 @@
+import Chan.Proofs.CarryNineBasics
+import ChanTest.CarryNineWitnesses
+import ChanTest.CarryNineBoundaryWitnesses
+
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_carryBounded
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_default_carryBounded
+#print axioms Chan.Proofs.CarryNineBasics.firstBreakOrExpand_true_eq_departureIndex
+#print axioms Chan.Proofs.CarryNineBasics.firstOnlineBreakOrExpand_true_eq_departureIndex
+#print axioms Chan.Proofs.CarryNineBasics.firstBreakOrExpand_false_eq_true_of_zigzag
+#print axioms Chan.Proofs.CarryNineBasics.earlyTimingPullback_implies_third_and_zZone_expansion
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_upgrade_cases
+#print axioms Chan.Proofs.CarryNineBasics.standardUp_not_upgrade
+#print axioms Chan.Proofs.CarryNineBasics.standardUp_zZone_separated_and_default_ordinary
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_depthShiftAgreement
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_depthShiftRank
+#print axioms Chan.Proofs.CarryNineBasics.carryNine_local_canonical_restart_cuts_iff
+
+#print axioms ChanTest.CarryNineWitnesses.default_carryBound_tight_at_9
+#print axioms ChanTest.CarryNineWitnesses.requireEntry_carryBound_tight_at_10
+#print axioms ChanTest.CarryNineWitnesses.default_blockLength_exceeds_9_with_lead
+#print axioms ChanTest.CarryNineWitnesses.scanner_online_vs_offline_hasExp_sep
+#print axioms ChanTest.CarryNineWitnesses.scanner_nonAlt_false_vs_true_sep
+#print axioms ChanTest.CarryNineWitnesses.pullback_witness_third_and_zZone
+#print axioms ChanTest.CarryNineWitnesses.standardUp_example_not_upgrade_and_uptrend
+#print axioms ChanTest.CarryNineWitnesses.default_multiple_upgrades_ranked_uniquely
+
+#print axioms ChanTest.CarryNineBoundaryWitnesses.altNonJoined_separates_false_vs_true
+#print axioms ChanTest.CarryNineBoundaryWitnesses.standardUp8_with_up_entry_upgrades_under_default
+#print axioms ChanTest.CarryNineBoundaryWitnesses.all8Params_carryBound_tight

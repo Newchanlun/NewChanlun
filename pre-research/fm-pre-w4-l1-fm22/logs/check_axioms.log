@@ -1,0 +1,36 @@
+'Chan.Proofs.CarryNineBasics.carryNine_carryBounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.CarryNineBasics.carryNine_default_carryBounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.CarryNineBasics.firstBreakOrExpand_true_eq_departureIndex' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.CarryNineBasics.firstOnlineBreakOrExpand_true_eq_departureIndex' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.CarryNineBasics.firstBreakOrExpand_false_eq_true_of_zigzag' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.CarryNineBasics.earlyTimingPullback_implies_third_and_zZone_expansion' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.CarryNineBasics.carryNine_upgrade_cases' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.CarryNineBasics.standardUp_not_upgrade' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.CarryNineBasics.standardUp_zZone_separated_and_default_ordinary' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.CarryNineBasics.carryNine_depthShiftAgreement' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.CarryNineBasics.carryNine_depthShiftRank' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.CarryNineBasics.carryNine_local_canonical_restart_cuts_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.CarryNineWitnesses.default_carryBound_tight_at_9' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.requireEntry_carryBound_tight_at_10' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.default_blockLength_exceeds_9_with_lead' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.scanner_online_vs_offline_hasExp_sep' depends on axioms: [propext]
+'ChanTest.CarryNineWitnesses.scanner_nonAlt_false_vs_true_sep' depends on axioms: [propext]
+'ChanTest.CarryNineWitnesses.pullback_witness_third_and_zZone' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.standardUp_example_not_upgrade_and_uptrend' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.default_multiple_upgrades_ranked_uniquely' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineBoundaryWitnesses.altNonJoined_separates_false_vs_true' depends on axioms: [propext]
+'ChanTest.CarryNineBoundaryWitnesses.standardUp8_with_up_entry_upgrades_under_default' depends on axioms: [propext,
+ Quot.sound]
+'ChanTest.CarryNineBoundaryWitnesses.all8Params_carryBound_tight' depends on axioms: [propext, Quot.sound]
