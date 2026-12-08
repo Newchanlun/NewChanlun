@@ -370,5 +370,19 @@ theorem scheduledSpeed_mirror (atTime : Nat → Option (Nat × Nat)) (k : Readin
         ring
       rw [h2, show -x = (-1) * x + 0 by ring, h1, neg_one_mul, orientValue_flip_neg])
 
+/-- 前后窗与力度配方不变时，严格减弱为真蕴含非严格减弱为真。 -/
+theorem forceWeaker_strict_implies_nonStrict (spec : ForceSpec) (h : List ℚ) (side : Dir)
+    (hs : forceWeaker .strict spec h side = true) :
+    forceWeaker .nonStrict spec h side = true := by
+  unfold forceWeaker at hs ⊢
+  cases he : evalForce spec h side .earlier with
+  | none => simp [he] at hs
+  | some a =>
+    cases hl : evalForce spec h side .later with
+    | none => simp [he, hl] at hs
+    | some b =>
+      simp only [he, hl, decide_eq_true_eq] at hs ⊢
+      exact le_of_lt hs
+
 end Chan.Proofs.ForceSpecBasics
 end
