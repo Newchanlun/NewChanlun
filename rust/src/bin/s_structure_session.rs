@@ -346,6 +346,12 @@ fn open_db(db: &Path) -> Result<Connection, String> {
         rusqlite::OpenFlags::default() | rusqlite::OpenFlags::SQLITE_OPEN_PRIVATE_CACHE,
     )
     .map_err(|e| format!("打开 SQLite 失败：{e}"))?;
+    if !conn
+        .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+        .map_err(|e| format!("启用 SQLITE_DBCONFIG_DEFENSIVE 失败：{e}"))?
+    {
+        return Err("启用 SQLITE_DBCONFIG_DEFENSIVE 未生效".into());
+    }
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")
         .map_err(|e| format!("设置 WAL/FULL 失败：{e}"))?;
     #[cfg(target_os = "macos")]
@@ -381,6 +387,16 @@ fn open_db_after_h1_certification(db: &Path) -> Result<Connection, String> {
                 Ok(())
             } else {
                 Err("H1交接连接未禁用关闭检查点".into())
+            }
+        })
+        .and_then(|()| {
+            if conn
+                .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .map_err(|error| error.to_string())?
+            {
+                Ok(())
+            } else {
+                Err("H1交接连接未启用 SQLITE_DBCONFIG_DEFENSIVE".into())
             }
         });
     h1_close_after_failure(&conn, configured, false)?;

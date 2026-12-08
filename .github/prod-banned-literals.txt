@@ -58,6 +58,9 @@ ContentRef 出现 exact 四字段之外的键 `extra`
 DB不得硬链到封存原件
 DB不得经symlink
 DEBUG_SHAPE
+DEFENSIVE 下 schema_version 写回必须退化为 no-op
+DROP + VIEW + cookie 写回必须令 cached_births 失效
+DROP TABLE main.s_content_objects 必须令 cached_births 失效并报错
 Driver open失败
 F 后不得多加计账前期限门
 F1 变体：过桥后被吞的资源失败不能为无关错误背书
@@ -235,6 +238,8 @@ StorageUnavailable：本次对象缺不可变字段 kind
 System 提交必须带封批读数
 TB1717_S_EXPORT
 TB1717_S_EXPORT 未设置
+TEMP DDL 使旧 sentinel 过期后必须回库重读 s_content_objects
+TEMP DDL 后旧 sentinel 必须立即过期
 TOP 窗口应产对象
 TOP/BOTTOM 窗口应产对象
 TOP/BOTTOM 窗口必产 CC007
@@ -365,6 +370,9 @@ keeper池按所在父账单列一组
 layout/1 分型载荷含后续发展
 layout/1 请求保持原线序
 legacy已超过S7
+main.meta DROP + VIEW + cookie 写回必须令 cached_births 失效
+main.s_content_objects RENAME + VIEW 替换必须令 cached_births 失效
+main.s_content_observations RENAME + VIEW 替换必须令 cached_births 失效
 memo 命中不应写节点
 memo 命中不应读节点
 memo 和正文随这次编码释放
@@ -379,6 +387,7 @@ null隔离子树费用，多个旧新buffer换代不遗留旧许可
 obj3 不是旧配方的换前缀
 obj3 配方必须是严格六字段
 obj3-正常身份
+objects 与独立索引成员数不符
 oracle 字段是合法 JSON
 oracle 字段是文本
 oracle 文本是合法 JSON
@@ -461,6 +470,10 @@ superseded_by 自指
 synthetic v2 已签，正式写入口可开
 s不得吸收进U
 tag转换先于复用和F
+temp DML 推进 total_changes 后必须令缓存失效
+temp DML 推进 total_changes 后必须清空 cached_births
+temp 已初始化的干净 BEGIN IMMEDIATE 仍须安装 cached_births
+temp 已初始化的干净 BEGIN IMMEDIATE 仍须安装预加载
 temp 遮蔽表必须令 cached_births 失效
 test.content/重
 testonly-q-content-measurement/1
@@ -910,6 +923,7 @@ writer/recover闭合后无SHM
 已有旧 cut 的后续代须真实保留来源池
 已核旧capture不因另一次失败而改动
 已核根只重读真实头
+已热 cached_births 被同名 TEMP VIEW 遮蔽必须立即失效并拒绝
 已见根也必须重新核对 extent
 已见根也必须重新核对 kind
 干净整账本依赖面
@@ -1163,6 +1177,7 @@ writer/recover闭合后无SHM
 未启用的线程不能签发
 未增长nodes不得再次占新块许可
 未声明的 recover 事件必须拒绝
+未开启 DEFENSIVE 的 clean_immediate 连接不得安装 cached_births
 未接纳实读wire=3
 未接线命令带选择器不得创建库
 未提交消费状态回滚后撤销
@@ -1175,6 +1190,9 @@ writer/recover闭合后无SHM
 未知tag，拒绝flush
 未知版本不得创建库
 未签 synthetic profile 不得打开 Driver
+未缓存路径在 meta 非法时同样报错
+未缓存路径在对象视图替换后同样报错
+未缓存路径在缺表时同样报错
 未被引用的历史身份不得读不可变内容
 未解析的批次占位不渲染
 未进账的追认许可必须使恒等式失败
@@ -1440,6 +1458,7 @@ writer/recover闭合后无SHM
 第一对象必须已写真实wire
 第一次错误直接返回，不重试全量
 第二个合法字节块
+第二次解析应直接命中 cached_births 零 SQL 读 s_content_objects
 第二次调用重新写入全部唯一材料
 签发后owner持有资格
 算法错误必须直传
@@ -1448,6 +1467,7 @@ writer/recover闭合后无SHM
 累计 11 超过上限 10
 纯 DDL 后 sentinel 必须过期
 纯 DDL 后消费端必须清空旧 cached_births
+纯 TEMP DDL 必须令 clean_immediate 缓存失效
 纯F复用不放行当前Public判据
 纯统计callback读取真实owner overlay峰值
 组对象必须带请求
@@ -1581,6 +1601,7 @@ writer/recover闭合后无SHM
 迁移后的幂等重投仍返回原消息与原 generation
 迁移和后续发布不得改写旧原件
 过期连接不得被读取
+运行期关闭 DEFENSIVE 后必须清空 cached_births
 返回Driver前已释放bootstrap原件
 返还离开codec后的字段entry+UTF8 key必须仍真实计量
 进入 epoch 2 的唯一换代不能同时结束该 epoch 原件的 Begin0
@@ -1669,6 +1690,7 @@ writer/recover闭合后无SHM
 预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births
 预先存在投出有效节点的 TEMP VIEW s_content_nodes 时不得安装 raw_staging
 预加载命中不发单条 SQL
+预加载命中不应再发 SQL 点查
 预算 0 无调度检查点
 预算 1 须出现耗尽
 预算前门拒绝不读SQL
