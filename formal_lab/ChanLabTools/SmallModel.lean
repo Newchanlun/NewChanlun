@@ -114,20 +114,34 @@ structure Scan where
   first : Option Hit := none
   deriving ToJson
 
+/-- 每个序型可派生多组输入。只为命中项保留最先遇到的键和值。 -/
+def scanInstances (n expected slots : Nat)
+    (cases : Zigzag Nat → ((Array (Nat × Array Json)) → IO Unit) → IO Unit) :
+    IO (Nat × Array Scan) := do
+  let shapes ← IO.mkRef 0
+  let instances ← IO.mkRef 0
+  let counts ← IO.mkRef (Array.replicate slots ({length := n} : Scan))
+  visitZigzag n fun key up => do
+    let some z := zigzag? key.toList
+      | throw (IO.userError "序型无法构造为主线 Zigzag")
+    shapes.modify (·+1)
+    cases z fun hits => do
+      instances.modify (·+1)
+      unless hits.isEmpty do
+        counts.modify fun acc => hits.foldl (init := acc) fun acc (i, values) =>
+          acc.modify i fun s => { s with
+            differences := s.differences + 1
+            first := s.first.orElse (fun _ => some ⟨key, dirName up, values⟩) }
+  let shapes ← shapes.get
+  unless shapes == expected do
+    throw (IO.userError "实际序型数与独立序型计数不符")
+  let total ← instances.get
+  return (shapes, (← counts.get).map (fun s => {s with instances := total}))
+
 /-- 一遍扫描可同时检验多个性质，找出首个反例后仍计完这一长度。 -/
 def scan (n expected : Nat) (checks : Array (Segs → Option (Array Json))) : IO (Array Scan) := do
-  let counts ← IO.mkRef (checks.map fun _ => ({length := n} : Scan))
-  zigzagSpace.visit n fun key up xs =>
-    counts.modify fun acc => acc.mapIdx fun i s =>
-      let s := {s with instances := s.instances+1}
-      match checks[i]?.bind (· xs) with
-      | none => s
-      | some values => { s with
-          differences := s.differences + 1
-          first := s.first.orElse (fun _ => some ⟨key, dirName up, values⟩) }
-  let results ← counts.get
-  unless results.all (·.instances == expected) do
-    throw (IO.userError "实际判定次数与独立序型计数不符")
+  let (_, results) ← scanInstances n expected checks.size fun z emit =>
+    emit <| (checks.mapIdx fun i test => (test z.toAltSeq.items).map (i, ·)).filterMap id
   return results
 
 def falsifies (p : Segs → Bool) (xs : Segs) : Option (Array Json) :=
