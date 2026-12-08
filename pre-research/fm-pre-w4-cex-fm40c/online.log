@@ -1,0 +1,19 @@
+TMPDIR=/var/tmp/fm-pre-w4-cex-fm40c/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm40c/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [2278/2305] Built Chan.Defs.Level.CleanSplit (500ms)
+✔ [2280/2305] Built Chan.Proxy.MaArea (412ms)
+✔ [2282/2305] Built Chan.Hypotheses.Dynamics (487ms)
+✔ [2284/2305] Built Chan.Defs.Base.Kline (442ms)
+✔ [2286/2305] Built ChanDyn.Agents (434ms)
+✔ [2288/2305] Built ChanDyn.Well (409ms)
+✔ [2290/2305] Built ChanDyn.Thrust (365ms)
+✔ [2292/2305] Built Chan.Defs.Base.Fractal (415ms)
+✔ [2294/2305] Built Chan.Proofs.CanonicalTowerExistence (1.3s)
+✔ [2296/2305] Built Chan.Defs.Base.Pen (606ms)
+✔ [2298/2305] Built Chan.Defs.Base.Segment (743ms)
+✔ [2300/2305] Built Chan.Proofs.CleanSplitBase (1.4s)
+✔ [2302/2305] Built Chan.Proofs.RealEndpoints (2.5s)
+✔ [2304/2305] Built ChanTest.Closeout2322Regressions (4.2s)
+Build completed successfully (2305 jobs).
+'IndependentOnline.observed_entry_can_flip_online' depends on axioms: [propext, Classical.choice, Quot.sound]

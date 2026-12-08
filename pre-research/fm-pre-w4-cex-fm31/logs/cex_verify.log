@@ -1,0 +1,7 @@
+[1/6] Item 1: classifyTriple & tripleShape on Fin 1..5
+[2/6] Item 2: LocalFractal extreme in range on Fin 1..4 (with garbage metadata)
+[3/6] Item 5 & 3 (merged): Fin 1 len<=6, Fin 2 len<=7 (clean & garbage), Fin 3 len<=6 (garbage)
+[4/6] Item 3 & 4 & 7 (raw Fin 1 len<=6, Fin 2 len<=7, both policies)
+[5/6] Item 3 & 4 & 7 (raw Fin 3 len<=6, both policies)
+[6/6] Parametric witness families (k=0..32)
+DONE in 8.11s -> /Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm31/logs/cex_verify.json

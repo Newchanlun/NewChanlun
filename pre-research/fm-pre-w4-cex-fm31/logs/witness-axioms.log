@@ -1,0 +1,17 @@
+'ChanTest.FractalBasicsWitnesses.fm31_four_shapes_pairwise_examples' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_adjacent_not_pairwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_loose_fractal_extreme_examples' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_merged_center_zero_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_merged_output_count_counterexamples' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_raw_counterexamples' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.FractalBasicsWitnesses.fm31_raw_output_rewrites_while_projections_stay' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
