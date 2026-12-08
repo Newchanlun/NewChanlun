@@ -195,4 +195,12 @@ theorem eventuallyStable_of_delayedCausal {P V : Type*} {f : History P → Nat �
   rw [prefixOf_take x hm] at h1
   exact h1.symm
 
+/-- 若 `readout` 沿无限路径 `x` 最终稳定，则对任意后复合函数 `g`，复合读数 `fun h => g (readout h)` 也沿 `x` 最终稳定。 -/
+theorem eventuallyStable_comp {P V W : Type*} {readout : History P → V} (g : V → W)
+    {x : InfPath P} (hs : EventuallyStable readout x) :
+    EventuallyStable (fun h => g (readout h)) x := by
+  rw [eventuallyStable_iff_exists_tail] at hs ⊢
+  obtain ⟨n, hn⟩ := hs
+  exact ⟨n, fun m hnm => congrArg g (hn m hnm)⟩
+
 end Chan.Proofs.LivenessBasics
