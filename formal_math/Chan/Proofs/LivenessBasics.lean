@@ -95,4 +95,15 @@ theorem prefixObservable_and {P : Type*} {Q₁ Q₂ : InfPath P → Prop}
   · exact hn₁ y (prefixOf_eq_of_le (Nat.le_max_left n₁ n₂) hpre)
   · exact hn₂ y (prefixOf_eq_of_le (Nat.le_max_right n₁ n₂) hpre)
 
+/-- 若两个路径性质都满足 `PrefixObservable`，则它们的析取也满足 `PrefixObservable`。 -/
+theorem prefixObservable_or {P : Type*} {Q₁ Q₂ : InfPath P → Prop}
+    (h₁ : PrefixObservable Q₁) (h₂ : PrefixObservable Q₂) :
+    PrefixObservable (fun x => Q₁ x ∨ Q₂ x) := by
+  intro x hx
+  rcases hx with hx₁ | hx₂
+  · obtain ⟨n, hn⟩ := h₁ x hx₁
+    exact ⟨n, fun y hpre => Or.inl (hn y hpre)⟩
+  · obtain ⟨n, hn⟩ := h₂ x hx₂
+    exact ⟨n, fun y hpre => Or.inr (hn y hpre)⟩
+
 end Chan.Proofs.LivenessBasics
