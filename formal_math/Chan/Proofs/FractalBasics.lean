@@ -84,6 +84,44 @@ end
 private theorem strictUp_not_strictDown {a b : Bar P} (h : a.strictUp b) : ¬ a.strictDown b :=
   fun hd => lt_asymm h.1 hd.1
 
+private theorem scanFractalsFrom_append_tail_ge (i : Nat) (xs ys : List (MergedBar P)) :
+    ∃ tail : List (LocalFractal P),
+      scanFractalsFrom i (xs ++ ys) = scanFractalsFrom i xs ++ tail ∧
+      ∀ f ∈ tail, i + xs.length ≤ f.first + 2 := by
+  match xs with
+  | [] =>
+    refine ⟨scanFractalsFrom i ys, by simp [scanFractalsFrom], fun f hf => ?_⟩
+    have hge : i ≤ f.first := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i _).2 f hf |>.1
+    simp only [List.length_nil]; omega
+  | [a] =>
+    refine ⟨scanFractalsFrom i (a :: ys), by simp [scanFractalsFrom], fun f hf => ?_⟩
+    have hge : i ≤ f.first := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i _).2 f hf |>.1
+    simp only [List.length_singleton]; omega
+  | [a, b] =>
+    refine ⟨scanFractalsFrom i (a :: b :: ys), by simp [scanFractalsFrom], fun f hf => ?_⟩
+    have hge : i ≤ f.first := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i _).2 f hf |>.1
+    simp only [List.length_cons, List.length_nil]; omega
+  | a :: b :: c :: rest =>
+    obtain ⟨tail, htail_eq, htail_ge⟩ := scanFractalsFrom_append_tail_ge (i + 1) (b :: c :: rest) ys
+    simp only [List.cons_append] at htail_eq
+    refine ⟨tail, ?_, ?_⟩
+    · simp only [List.cons_append, scanFractalsFrom]
+      split
+      · simp only [htail_eq, List.cons_append]
+      · simp only [htail_eq, List.cons_append]
+      · exact htail_eq
+    · intro f hf
+      have hge := htail_ge f hf
+      simp only [List.length_cons] at hge ⊢
+      omega
+termination_by xs.length
+
+private theorem scanLocalFractals_append_tail_ge (xs ys : History (MergedBar P)) :
+    ∃ tail : List (LocalFractal P),
+      scanLocalFractals (xs ++ ys) = scanLocalFractals xs ++ tail ∧
+      ∀ f ∈ tail, xs.length ≤ f.first + 2 := by
+  simpa [scanLocalFractals] using scanFractalsFrom_append_tail_ge 0 xs ys
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -157,6 +195,12 @@ theorem fm31_localFractal_extreme_in_range (f : LocalFractal P) :
   cases f.kind with
   | top => exact ⟨f.range.ordered, le_refl _⟩
   | bottom => exact ⟨le_refl _, f.range.ordered⟩
+
+/-- 合并 K 线历史上，已有分型列表是任意延拓后分型列表的前缀。 -/
+theorem fm31_merged_scan_append_prefix (xs ys : History (MergedBar P)) :
+    scanLocalFractals xs <+: scanLocalFractals (xs ++ ys) := by
+  obtain ⟨tail, htail_eq, _⟩ := scanLocalFractals_append_tail_ge xs ys
+  exact ⟨tail, htail_eq.symm⟩
 
 end
 
