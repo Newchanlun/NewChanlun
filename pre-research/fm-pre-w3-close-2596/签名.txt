@@ -1,0 +1,777 @@
+Chan.Defs.Base.PenOnlineState.code : Chan.Defs.Base.PenOnlineState → ℤ × ℕ
+@Chan.Defs.Base.klineNormalize : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → List (Chan.Defs.Order.Bar P) → List (Chan.Defs.Base.MergedBar P)
+@Chan.Defs.Base.LocalFractal.range : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → Chan.Defs.Order.Bar P
+@Chan.Defs.Base.fractalEdge : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → P
+Chan.Defs.Signal.ConstructionOutcome : Type
+@Chan.Defs.Signal.constructionOutcome? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P →
+      Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Option Chan.Defs.Signal.ConstructionOutcome
+@Chan.Defs.Signal.inConstruction : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+Chan.Defs.Signal.Rhythm : Type
+@Chan.Defs.Signal.rhythmAt? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option Chan.Defs.Signal.Rhythm
+Chan.Defs.Signal.RhythmPolicy : (P : Type u_1) → [LinearOrder P] → Type (u_1 + 1)
+@Chan.Defs.Signal.RhythmPolicy.latestPoint : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Signal.RhythmPolicy P
+@Chan.Defs.Signal.RhythmPolicy.active : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ) →
+      Chan.Defs.Signal.RhythmPolicy P
+@Chan.Defs.Signal.RhythmPolicy.latestActive : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Signal.RhythmPolicy P
+@Chan.Defs.Signal.Decomposition.reorigin? : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Option (Chan.Defs.Signal.Decomposition P)
+@Chan.Defs.Signal.firstPointAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.rhythmAnchor? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.RhythmPolicy P → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ
+@Chan.Defs.Signal.rhythmTimeline? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.RhythmPolicy P →
+      Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option Chan.Defs.Signal.Rhythm
+@Chan.Proofs.PenStateMachine.oneEvent091 : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      Chan.Defs.Base.PenTiePolicy →
+        List (Chan.Defs.Base.MergedBar P) → Chan.Defs.Base.MergedBar P → Chan.Defs.Base.PenOnlineState → Bool
+Chan.Proofs.PenStateMachine.code_injective : Function.Injective Chan.Defs.Base.PenOnlineState.code
+Chan.Proofs.PenStateMachine.code_mem : ∀ (s : Chan.Defs.Base.PenOnlineState),
+  s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+Chan.Proofs.PenStateMachine.code_surjective_on : ∀ c ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)], ∃ s, s.code = c
+Chan.Proofs.PenStateMachine.state_cases : ∀ (s : Chan.Defs.Base.PenOnlineState),
+  s = { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming } ∨
+    s = { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } ∨
+      s = { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming } ∨
+        s = { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending }
+Chan.Proofs.PenStateMachine.state_reachable : ∀ (s : Chan.Defs.Base.PenOnlineState),
+  ∃ bars, Chan.Defs.Base.IsInclusionFree bars ∧ Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule bars = some s
+@Chan.Proofs.PenStateMachine.transition_allowed091 : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  Chan.Defs.Base.IsInclusionFree (bars ++ [b]) →
+    ∀ {s t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie = some s →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          Chan.Proofs.PenStateMachine.oneEvent091 r tie bars b s = true →
+            Chan.Proofs.PenStateMachine.allowed091 s t = true
+@Chan.Proofs.PenStateMachine.transition_from_up_extending : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  Chan.Defs.Base.IsInclusionFree (bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          Chan.Proofs.PenStateMachine.oneEvent091 r tie bars b
+                { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } =
+              true →
+            t.dir = Chan.Defs.Alt.Dir.up
+@Chan.Proofs.PenStateMachine.transition_from_down_extending : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  Chan.Defs.Base.IsInclusionFree (bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          Chan.Proofs.PenStateMachine.oneEvent091 r tie bars b
+                { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } =
+              true →
+            t.dir = Chan.Defs.Alt.Dir.down
+Chan.Proofs.PenStateMachine.transition_realized : ∀ (s t : Chan.Defs.Base.PenOnlineState),
+  Chan.Proofs.PenStateMachine.allowed091 s t = true →
+    ∃ bars b,
+      Chan.Defs.Base.IsInclusionFree (bars ++ [b]) ∧
+        Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule bars = some s ∧
+          Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule (bars ++ [b]) = some t
+@Chan.Proofs.PenStateMachine.state_persists : ∀ {P : Type u_1} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P)) (b : Chan.Defs.Base.MergedBar P),
+  Chan.Defs.Base.IsInclusionFree (bars ++ [b]) →
+    (Chan.Defs.Base.penOnlineState r bars tie).isSome = true →
+      (Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie).isSome = true
+@Chan.Proofs.PenStateMachine.transition_from_up_forming_normalized : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_down_forming_normalized : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_up_extending_not_down_forming_normalized : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_down_extending_not_up_forming_normalized : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.AltSeq P)
+  {i j : ℕ} {a b : Chan.Defs.Alt.Seg P}, s.items[i]? = some a → s.items[j]? = some b → (a.dir = b.dir ↔ i % 2 = j % 2)
+Chan.Proofs.RhythmBlindDraft.outF : Chan.Proofs.RhythmBlindDraft.ConstructionOutcome →
+  Chan.Defs.Signal.ConstructionOutcome
+Chan.Proofs.RhythmBlindDraft.rhF : Chan.Proofs.RhythmBlindDraft.Rhythm → Chan.Defs.Signal.Rhythm
+Chan.Proofs.RhythmBlindDraft.outLeft : ∀ (x : Chan.Proofs.RhythmBlindDraft.ConstructionOutcome),
+  Chan.Proofs.RhythmBlindDraft.outN (Chan.Proofs.RhythmBlindDraft.outF x) = x
+Chan.Proofs.RhythmBlindDraft.outRight : ∀ (x : Chan.Defs.Signal.ConstructionOutcome),
+  Chan.Proofs.RhythmBlindDraft.outF (Chan.Proofs.RhythmBlindDraft.outN x) = x
+Chan.Proofs.RhythmBlindDraft.rhLeft : ∀ (x : Chan.Proofs.RhythmBlindDraft.Rhythm),
+  Chan.Proofs.RhythmBlindDraft.rhN (Chan.Proofs.RhythmBlindDraft.rhF x) = x
+Chan.Proofs.RhythmBlindDraft.rhRight : ∀ (x : Chan.Defs.Signal.Rhythm),
+  Chan.Proofs.RhythmBlindDraft.rhF (Chan.Proofs.RhythmBlindDraft.rhN x) = x
+@Chan.Proofs.RhythmBlindDraft.outcomeEq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (j : Chan.Defs.Signal.StrengthJudge P) (s : Chan.Defs.Alt.Dir) (k : ℕ),
+  Option.map Chan.Proofs.RhythmBlindDraft.outF (Chan.Proofs.RhythmBlindDraft.constructionOutcome? d j s k) =
+    Chan.Defs.Signal.constructionOutcome? d j s k
+@Chan.Proofs.RhythmBlindDraft.insideEq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (j : Chan.Defs.Signal.StrengthJudge P) (s : Chan.Defs.Alt.Dir) (k : ℕ),
+  Chan.Proofs.RhythmBlindDraft.inConstruction d j s k = Chan.Defs.Signal.inConstruction d j s k
+@Chan.Proofs.RhythmBlindDraft.rhythmEq : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (j : Chan.Defs.Signal.StrengthJudge P) (k : ℕ),
+  Option.map Chan.Proofs.RhythmBlindDraft.rhF (Chan.Proofs.RhythmBlindDraft.rhythmAt? d j k) =
+    Chan.Defs.Signal.rhythmAt? d j k
+@Chan.Proofs.RhythmBasics.constructionOutcome?_eq_none_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  Chan.Defs.Signal.constructionOutcome? d judge side cut = none ↔
+    cut < d.origin ∨ d.steps.length < cut ∨ Chan.Defs.Signal.firstPoint d judge side d.origin = false
+@Chan.Proofs.RhythmBasics.constructionOutcome?_origin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir),
+  Chan.Defs.Signal.firstPoint d judge side d.origin = true →
+    Chan.Defs.Signal.constructionOutcome? d judge side d.origin = some Chan.Defs.Signal.ConstructionOutcome.forming
+@Chan.Proofs.RhythmBasics.constructionOutcome?_settled : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  {c c' : ℕ},
+  c ≤ c' →
+    c' ≤ d.steps.length →
+      ∀ {o : Chan.Defs.Signal.ConstructionOutcome},
+        o ≠ Chan.Defs.Signal.ConstructionOutcome.forming →
+          Chan.Defs.Signal.constructionOutcome? d judge side c = some o →
+            Chan.Defs.Signal.constructionOutcome? d judge side c' = some o
+@Chan.Proofs.RhythmBasics.inConstruction_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  Chan.Defs.Signal.inConstruction d judge side cut = true ↔
+    Chan.Defs.Signal.constructionOutcome? d judge side cut = some Chan.Defs.Signal.ConstructionOutcome.forming
+@Chan.Proofs.RhythmBasics.inConstruction_of_le : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  {c c' : ℕ},
+  d.origin ≤ c →
+    c ≤ c' →
+      Chan.Defs.Signal.inConstruction d judge side c' = true → Chan.Defs.Signal.inConstruction d judge side c = true
+@Chan.Proofs.RhythmBasics.completed_imp_third : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  Chan.Defs.Signal.constructionOutcome? d judge side cut = some Chan.Defs.Signal.ConstructionOutcome.completed →
+    ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ Chan.Proofs.RhythmBasics.thirdOn d side k = true
+@Chan.Proofs.RhythmBasics.failed_imp_third : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  Chan.Defs.Signal.constructionOutcome? d judge side cut = some Chan.Defs.Signal.ConstructionOutcome.failed →
+    ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ Chan.Proofs.RhythmBasics.thirdOn d side.flip k = true
+@Chan.Proofs.RhythmBasics.constructionOutcome?_sides_exclusive : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  ¬((Chan.Defs.Signal.constructionOutcome? d judge Chan.Defs.Alt.Dir.up cut).isSome = true ∧
+      (Chan.Defs.Signal.constructionOutcome? d judge Chan.Defs.Alt.Dir.down cut).isSome = true)
+@Chan.Proofs.RhythmBasics.rhythmAt?_eq_bottom_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmAt? d judge cut = some Chan.Defs.Signal.Rhythm.bottom ↔
+    Chan.Defs.Signal.inConstruction d judge Chan.Defs.Alt.Dir.up cut = true
+@Chan.Proofs.RhythmBasics.rhythmAt?_eq_top_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmAt? d judge cut = some Chan.Defs.Signal.Rhythm.top ↔
+    Chan.Defs.Signal.inConstruction d judge Chan.Defs.Alt.Dir.down cut = true
+@Chan.Proofs.RhythmBasics.rhythmAt?_eq_middle_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmAt? d judge cut = some Chan.Defs.Signal.Rhythm.middle ↔
+    ∃ side o,
+      Chan.Defs.Signal.constructionOutcome? d judge side cut = some o ∧ o ≠ Chan.Defs.Signal.ConstructionOutcome.forming
+@Chan.Proofs.RhythmBasics.rhythmAt?_eq_none_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmAt? d judge cut = none ↔
+    Chan.Defs.Signal.constructionOutcome? d judge Chan.Defs.Alt.Dir.up cut = none ∧
+      Chan.Defs.Signal.constructionOutcome? d judge Chan.Defs.Alt.Dir.down cut = none
+@Chan.Proofs.RhythmBasics.rhythmAt?_origin_bottom_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P),
+  Chan.Defs.Signal.rhythmAt? d judge d.origin = some Chan.Defs.Signal.Rhythm.bottom ↔
+    Chan.Defs.Signal.firstPoint d judge Chan.Defs.Alt.Dir.up d.origin = true
+@Chan.Proofs.RhythmBasics.rhythmAt?_origin_top_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P),
+  Chan.Defs.Signal.rhythmAt? d judge d.origin = some Chan.Defs.Signal.Rhythm.top ↔
+    Chan.Defs.Signal.firstPoint d judge Chan.Defs.Alt.Dir.down d.origin = true
+@Chan.Proofs.RhythmBasics.rhythmAt?_isSome_of_le : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) {c c' : ℕ},
+  c ≤ c' →
+    c' ≤ d.steps.length →
+      (Chan.Defs.Signal.rhythmAt? d judge c).isSome = true → (Chan.Defs.Signal.rhythmAt? d judge c').isSome = true
+@Chan.Proofs.RhythmBasics.rhythm_step : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) {c : ℕ} {a b : Chan.Defs.Signal.Rhythm},
+  Chan.Defs.Signal.rhythmAt? d judge c = some a →
+    Chan.Defs.Signal.rhythmAt? d judge (c + 1) = some b → Chan.Proofs.RhythmBasics.rhythmStep a b = true
+@Chan.Proofs.RhythmBasics.rhythm_middle_absorbing : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) {c c' : ℕ},
+  c ≤ c' →
+    c' ≤ d.steps.length →
+      Chan.Defs.Signal.rhythmAt? d judge c = some Chan.Defs.Signal.Rhythm.middle →
+        Chan.Defs.Signal.rhythmAt? d judge c' = some Chan.Defs.Signal.Rhythm.middle
+@Chan.Proofs.RhythmTimelineBasics.reorigin?_isSome_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (o : ℕ), (d.reorigin? o).isSome = true ↔ o ≤ d.steps.length
+@Chan.Proofs.RhythmTimelineBasics.reorigin?_fields : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (o : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e →
+    e.origin = o ∧
+      e.steps = d.steps ∧
+        e.depth = d.depth ∧
+          e.rule = d.rule ∧ e.marks = d.marks ∧ e.closingDir? = d.closingDir? ∧ e.ledger.centers = d.ledger.centers
+@Chan.Proofs.RhythmTimelineBasics.reorigin?_reorigin? : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (o k : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e → e.reorigin? k = d.reorigin? k
+@Chan.Proofs.RhythmTimelineBasics.reorigin?_origin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P), d.reorigin? d.origin = some d
+@Chan.Proofs.RhythmTimelineBasics.firstPointAt_reorigin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (o : ℕ)
+  {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e →
+    ∀ (side : Chan.Defs.Alt.Dir) (k : ℕ),
+      Chan.Defs.Signal.firstPointAt e judge side k = Chan.Defs.Signal.firstPointAt d judge side k
+@Chan.Proofs.RhythmTimelineBasics.firstPointAt_origin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir),
+  Chan.Defs.Signal.firstPointAt d judge side d.origin = Chan.Defs.Signal.firstPoint d judge side d.origin
+@Chan.Proofs.RhythmTimelineBasics.firstPointAt_sides_exclusive : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (k : ℕ),
+  ¬(Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = true ∧
+      Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = true)
+@Chan.Proofs.RhythmTimelineBasics.firstPointAt_le_length : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (k : ℕ),
+  Chan.Defs.Signal.firstPointAt d judge side k = true → k ≤ d.steps.length
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_spec : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut o : ℕ),
+  Chan.Defs.Signal.rhythmAnchor? policy d judge cut = some o →
+    o ≤ cut ∧
+      cut ≤ d.steps.length ∧
+        (Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up o = true ∨
+          Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down o = true)
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_eq_some_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut o : ℕ),
+  Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut = some o ↔
+    cut ≤ d.steps.length ∧
+      o ≤ cut ∧
+        (Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up o = true ∨
+            Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down o = true) ∧
+          ∀ (k : ℕ),
+            o < k →
+              k ≤ cut →
+                Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = false ∧
+                  Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = false
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestActive_eq_some_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut o : ℕ),
+  Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestActive d judge cut = some o ↔
+    cut ≤ d.steps.length ∧
+      o ≤ cut ∧
+        ((Chan.Proofs.RhythmTimelineBasics.originActive d judge o cut = true ∧
+            ∀ (k : ℕ), o < k → k ≤ cut → Chan.Proofs.RhythmTimelineBasics.originActive d judge k cut = false) ∨
+          (∀ k ≤ cut, Chan.Proofs.RhythmTimelineBasics.originActive d judge k cut = false) ∧
+            Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut = some o)
+@Chan.Proofs.RhythmTimelineBasics.originActive_imp_firstPointAt : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (o cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.originActive d judge o cut = true →
+    o ≤ cut ∧
+      (Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up o = true ∨
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down o = true)
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_originActive : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut o k : ℕ),
+  Chan.Defs.Signal.rhythmAnchor? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut = some o →
+    k ≤ cut →
+      Chan.Proofs.RhythmTimelineBasics.originActive d judge k cut = true →
+        Chan.Proofs.RhythmTimelineBasics.originActive d judge o cut = true
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_of_choose : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut o : ℕ)
+  {e : Chan.Defs.Signal.Decomposition P},
+  cut ≤ d.steps.length →
+    Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up cut = false ∧
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down cut = false →
+      d.reorigin? 0 = some e →
+        choose e judge cut = some o →
+          o ≤ cut →
+            Chan.Proofs.RhythmTimelineBasics.originActive d judge o cut = true →
+              Chan.Defs.Signal.rhythmAnchor? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut = some o
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_fallback : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ)
+  {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? 0 = some e →
+    (∀ (o : ℕ),
+        choose e judge cut = some o → cut < o ∨ Chan.Proofs.RhythmTimelineBasics.originActive d judge o cut = false) →
+      Chan.Defs.Signal.rhythmAnchor? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut =
+        Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestActive d judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_eq_none_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmAnchor? policy d judge cut = none ↔
+    d.steps.length < cut ∨
+      ∀ k ≤ cut,
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = false ∧
+          Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = false
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_self : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (k : ℕ),
+  Chan.Defs.Signal.firstPointAt d judge side k = true → Chan.Defs.Signal.rhythmAnchor? policy d judge k = some k
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_mono : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) {c c' o o' : ℕ},
+  c ≤ c' →
+    Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge c = some o →
+      Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge c' = some o' → o ≤ o'
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_reorigin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (o : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e →
+    ∀ (cut : ℕ), Chan.Defs.Signal.rhythmAnchor? policy e judge cut = Chan.Defs.Signal.rhythmAnchor? policy d judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_reorigin : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (o : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e →
+    ∀ (cut : ℕ),
+      Chan.Defs.Signal.rhythmTimeline? policy e judge cut = Chan.Defs.Signal.rhythmTimeline? policy d judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_eq_rhythmAt? : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut o : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  Chan.Defs.Signal.rhythmAnchor? policy d judge cut = some o →
+    d.reorigin? o = some e →
+      Chan.Defs.Signal.rhythmTimeline? policy d judge cut = Chan.Defs.Signal.rhythmAt? e judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  (Chan.Defs.Signal.rhythmTimeline? policy d judge cut).isSome = true ↔
+    (Chan.Defs.Signal.rhythmAnchor? policy d judge cut).isSome = true
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_of_le : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) {k cut : ℕ},
+  Chan.Defs.Signal.firstPointAt d judge side k = true →
+    k ≤ cut → cut ≤ d.steps.length → (Chan.Defs.Signal.rhythmTimeline? policy d judge cut).isSome = true
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstBuy : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (k : ℕ),
+  Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = true →
+    Chan.Defs.Signal.rhythmTimeline? policy d judge k = some Chan.Defs.Signal.Rhythm.bottom
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstSell : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (k : ℕ),
+  Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = true →
+    Chan.Defs.Signal.rhythmTimeline? policy d judge k = some Chan.Defs.Signal.Rhythm.top
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_single : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (o : ℕ) {e : Chan.Defs.Signal.Decomposition P},
+  d.reorigin? o = some e →
+    Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up o = true ∨
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down o = true →
+      (∀ (k : ℕ),
+          Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = true ∨
+              Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = true →
+            k = o) →
+        ∀ (cut : ℕ), Chan.Defs.Signal.rhythmTimeline? policy d judge cut = Chan.Defs.Signal.rhythmAt? e judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestPoint_congr_prefix : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (a b : Chan.Defs.Signal.Decomposition P) (judge judge' : Chan.Defs.Signal.StrengthJudge P),
+  a.steps = b.steps →
+    a.ledger.centers = b.ledger.centers →
+      a.depth = b.depth →
+        (∀ (i : ℕ), a.prices? i = b.prices? i) →
+          ∀ (cut : ℕ),
+            (∀ k ≤ cut,
+                ∀ (s : Chan.Defs.Alt.Dir),
+                  Chan.Defs.Signal.firstPointAt a judge s k = Chan.Defs.Signal.firstPointAt b judge' s k) →
+              Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint a judge cut =
+                Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint b judge' cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestActive_congr_prefix : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (a b : Chan.Defs.Signal.Decomposition P) (judge judge' : Chan.Defs.Signal.StrengthJudge P),
+  a.steps = b.steps →
+    a.ledger.centers = b.ledger.centers →
+      a.depth = b.depth →
+        (∀ (i : ℕ), a.prices? i = b.prices? i) →
+          ∀ (cut : ℕ),
+            (∀ k ≤ cut,
+                ∀ (s : Chan.Defs.Alt.Dir),
+                  Chan.Defs.Signal.firstPointAt a judge s k = Chan.Defs.Signal.firstPointAt b judge' s k) →
+              Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestActive a judge cut =
+                Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestActive b judge' cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_step_of_anchor_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) {c o : ℕ},
+  c + 1 ≤ d.steps.length →
+    Chan.Defs.Signal.rhythmAnchor? policy d judge c = some o →
+      Chan.Defs.Signal.rhythmAnchor? policy d judge (c + 1) = some o →
+        ∀ {a b : Chan.Defs.Signal.Rhythm},
+          Chan.Defs.Signal.rhythmTimeline? policy d judge c = some a →
+            Chan.Defs.Signal.rhythmTimeline? policy d judge (c + 1) = some b →
+              Chan.Proofs.RhythmBasics.rhythmStep a b = true
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_latestPoint_step : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) {c : ℕ},
+  c + 1 ≤ d.steps.length →
+    Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up (c + 1) = false ∧
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down (c + 1) = false →
+      ∀ {a b : Chan.Defs.Signal.Rhythm},
+        Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge c = some a →
+          Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge (c + 1) = some b →
+            Chan.Proofs.RhythmBasics.rhythmStep a b = true
+@Chan.Proofs.RhythmTimelineBasics.bottom_imp_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmTimeline? policy d judge cut = some Chan.Defs.Signal.Rhythm.bottom →
+    Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true
+@Chan.Proofs.RhythmTimelineBasics.top_imp_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Signal.RhythmPolicy P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmTimeline? policy d judge cut = some Chan.Defs.Signal.Rhythm.top →
+    Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true
+@Chan.Proofs.RhythmTimelineBasics.active_eq_middle_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut =
+      some Chan.Defs.Signal.Rhythm.middle ↔
+    (Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut).isSome = true ∧
+      Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = false ∧
+        Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = false
+@Chan.Proofs.RhythmTimelineBasics.faithful_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut
+    (Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut)
+@Chan.Proofs.RhythmTimelineBasics.active_bottom_or_top_of_both_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true →
+    Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true →
+      Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut =
+          some Chan.Defs.Signal.Rhythm.bottom ∨
+        Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut =
+          some Chan.Defs.Signal.Rhythm.top
+@Chan.Proofs.RhythmTimelineBasics.faithfulAt_of_both_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true →
+    Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true →
+      ∀ (r : Option Chan.Defs.Signal.Rhythm), Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut r
+@Chan.Proofs.RhythmTimelineBasics.faithful_unique_of_not_both_active : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  ¬(Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true ∧
+        Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true) →
+    ∀ {r : Option Chan.Defs.Signal.Rhythm},
+      Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut r →
+        r = Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut
+@Chan.Proofs.RhythmTimelineBasics.active_representation : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P)
+  (r : ℕ → Option Chan.Defs.Signal.Rhythm),
+  (∀ (cut : ℕ), Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut (r cut)) →
+    (∀ (k : ℕ),
+        Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = true →
+          r k = some Chan.Defs.Signal.Rhythm.bottom) →
+      (∀ (k : ℕ),
+          Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = true →
+            r k = some Chan.Defs.Signal.Rhythm.top) →
+        (∀ (cut : ℕ),
+            Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true →
+              Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true →
+                r cut = some Chan.Defs.Signal.Rhythm.bottom ∨ r cut = some Chan.Defs.Signal.Rhythm.top) →
+          ∃ choose,
+            ∀ (cut : ℕ),
+              Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut = r cut
+@Chan.Proofs.RhythmTimelineBasics.active_representation_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P)
+  (r : ℕ → Option Chan.Defs.Signal.Rhythm),
+  (∃ choose,
+      ∀ (cut : ℕ), Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut = r cut) ↔
+    (∀ (cut : ℕ), Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut (r cut)) ∧
+      (∀ (k : ℕ),
+          Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.up k = true →
+            r k = some Chan.Defs.Signal.Rhythm.bottom) ∧
+        (∀ (k : ℕ),
+            Chan.Defs.Signal.firstPointAt d judge Chan.Defs.Alt.Dir.down k = true →
+              r k = some Chan.Defs.Signal.Rhythm.top) ∧
+          ∀ (cut : ℕ),
+            Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true →
+              Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true →
+                r cut = some Chan.Defs.Signal.Rhythm.bottom ∨ r cut = some Chan.Defs.Signal.Rhythm.top
+@Chan.Proofs.RhythmTimelineBasics.not_both_active_of_noOverlap : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.NoOverlap d judge cut →
+    ¬(Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.up cut = true ∧
+        Chan.Proofs.RhythmTimelineBasics.constructionActive d judge Chan.Defs.Alt.Dir.down cut = true)
+@Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_policy_eq_of_noOverlap : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.NoOverlap d judge cut →
+    Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut =
+      Chan.Defs.Signal.rhythmAnchor? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut
+@Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_policy_eq_of_noOverlap : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (choose : Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.NoOverlap d judge cut →
+    Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut =
+      Chan.Defs.Signal.rhythmTimeline? (Chan.Defs.Signal.RhythmPolicy.active choose) d judge cut
+@Chan.Proofs.RhythmTimelineBasics.faithful_latestPoint_of_noOverlap : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.RhythmTimelineBasics.NoOverlap d judge cut →
+    Chan.Proofs.RhythmTimelineBasics.FaithfulAt d judge cut
+      (Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint d judge cut)
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_extending_not_down_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_extending_not_up_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.tick_up_extending_cex : ChanTest.PenTransitionCounterexamples.obs false
+      ChanTest.PenTransitionCounterexamples.word =
+    some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } ∧
+  ChanTest.PenTransitionCounterexamples.obs false (ChanTest.PenTransitionCounterexamples.word ++ [(1, 6)]) =
+    some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.tick_down_extending_cex : ChanTest.PenTransitionCounterexamples.obs true
+      ChanTest.PenTransitionCounterexamples.word =
+    some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } ∧
+  ChanTest.PenTransitionCounterexamples.obs true (ChanTest.PenTransitionCounterexamples.word ++ [(1, 6)]) =
+    some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending : ChanTest.PenStateMachineWitnesses.jump [2, 1, 2] 0
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+ChanTest.PenStateMachineWitnesses.down_extending_to_up_extending : ChanTest.PenStateMachineWitnesses.jump [0, 1, 0] 2
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending_without_break : ChanTest.PenStateMachineWitnesses.jump
+    [1, 0, 1, 2, 3, 4] 3 { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+ChanTest.RhythmWitnesses.handBoundaries : Chan.Defs.Signal.firstPoint ChanTest.RhythmWitnesses.buyFail
+      ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 8 =
+    true ∧
+  Chan.Defs.Signal.isPseudoThirdSell ChanTest.RhythmWitnesses.buyFail 13 = true ∧
+    Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyFail ChanTest.RhythmWitnesses.j 12 =
+        some Chan.Defs.Signal.Rhythm.bottom ∧
+      Chan.Defs.Signal.inConstruction ChanTest.RhythmWitnesses.buyFail ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up
+            13 =
+          false ∧
+        Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyFail ChanTest.RhythmWitnesses.j
+              Chan.Defs.Alt.Dir.up 13 =
+            some Chan.Defs.Signal.ConstructionOutcome.failed ∧
+          Chan.Defs.Signal.firstPoint ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up
+                8 =
+              true ∧
+            Chan.Defs.Signal.isPseudoThirdBuy ChanTest.RhythmWitnesses.buyDone 14 = true ∧
+              Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j 13 =
+                  some Chan.Defs.Signal.Rhythm.bottom ∧
+                Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j
+                      Chan.Defs.Alt.Dir.up 14 =
+                    some Chan.Defs.Signal.ConstructionOutcome.completed ∧
+                  Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j 14 =
+                      some Chan.Defs.Signal.Rhythm.middle ∧
+                    Chan.Defs.Signal.firstPoint ChanTest.RhythmWitnesses.sellFail ChanTest.RhythmWitnesses.j
+                          Chan.Defs.Alt.Dir.down 8 =
+                        true ∧
+                      Chan.Defs.Signal.isThirdBuy ChanTest.RhythmWitnesses.sellFail 13 = true ∧
+                        Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.sellFail ChanTest.RhythmWitnesses.j 12 =
+                            some Chan.Defs.Signal.Rhythm.top ∧
+                          Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.sellFail
+                                ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.down 13 =
+                              some Chan.Defs.Signal.ConstructionOutcome.failed ∧
+                            Chan.Defs.Signal.firstPoint ChanTest.RhythmWitnesses.sellDone ChanTest.RhythmWitnesses.j
+                                  Chan.Defs.Alt.Dir.down 8 =
+                                true ∧
+                              Chan.Defs.Signal.isThirdSell ChanTest.RhythmWitnesses.sellDone 14 = true ∧
+                                Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.sellDone
+                                    ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.down 14 =
+                                  some Chan.Defs.Signal.ConstructionOutcome.completed
+ChanTest.RhythmWitnesses.fixedOrigin : Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.fromZero
+      ChanTest.RhythmWitnesses.j 8 =
+    none ∧
+  Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j 8 =
+    some Chan.Defs.Signal.Rhythm.bottom
+ChanTest.RhythmWitnesses.guards : Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyDone
+      ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 7 =
+    none ∧
+  Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up
+        15 =
+      none ∧
+    Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j
+          Chan.Defs.Alt.Dir.down 8 =
+        none ∧
+      Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j 7 = none ∧
+        Chan.Defs.Signal.rhythmAt? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j 15 = none ∧
+          Chan.Defs.Signal.inConstruction ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j
+                Chan.Defs.Alt.Dir.down 8 =
+              false ∧
+            Chan.Defs.Signal.firstPoint ChanTest.RhythmWitnesses.fromZero ChanTest.RhythmWitnesses.j
+                  Chan.Defs.Alt.Dir.up 0 =
+                false ∧
+              Chan.Defs.Signal.inConstruction ChanTest.RhythmWitnesses.fromZero ChanTest.RhythmWitnesses.j
+                    Chan.Defs.Alt.Dir.up 0 =
+                  false ∧
+                ChanTest.RhythmWitnesses.buyDone.recent 8 11 = none ∧
+                  Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j
+                        Chan.Defs.Alt.Dir.up 11 =
+                      some Chan.Defs.Signal.ConstructionOutcome.forming ∧
+                    (ChanTest.RhythmWitnesses.buyDone.recent 8 12).isSome = true ∧
+                      Chan.Defs.Signal.inConstruction ChanTest.RhythmWitnesses.buyDone ChanTest.RhythmWitnesses.j
+                          Chan.Defs.Alt.Dir.up 14 =
+                        false
+ChanTest.RhythmWitnesses.strictTouch : Chan.Defs.Signal.phaseAt ChanTest.RhythmWitnesses.touchDec 14 =
+    some Chan.Defs.Signal.Phase.oscillation ∧
+  Chan.Defs.Signal.isPseudoThirdBuy ChanTest.RhythmWitnesses.touchDec 14 = false ∧
+    Chan.Defs.Signal.constructionOutcome? ChanTest.RhythmWitnesses.touchDec ChanTest.RhythmWitnesses.j
+        Chan.Defs.Alt.Dir.up 14 =
+      some Chan.Defs.Signal.ConstructionOutcome.forming
+ChanTest.RhythmTimelineWitnesses.overlap : Chan.Defs.Signal.firstPointAt ChanTest.RhythmTimelineWitnesses.extended
+      ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 8 =
+    true ∧
+  Chan.Defs.Signal.firstPointAt ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j
+        Chan.Defs.Alt.Dir.down 19 =
+      true ∧
+    Option.any (fun e => Chan.Defs.Signal.inConstruction e ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 19)
+          (ChanTest.RhythmTimelineWitnesses.extended.reorigin? 8) =
+        true ∧
+      Option.any (fun e => Chan.Defs.Signal.inConstruction e ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.down 19)
+          (ChanTest.RhythmTimelineWitnesses.extended.reorigin? 19) =
+        true
+ChanTest.RhythmTimelineWitnesses.directSwitch : Chan.Defs.Signal.rhythmTimeline?
+      Chan.Defs.Signal.RhythmPolicy.latestPoint ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j
+      18 =
+    some Chan.Defs.Signal.Rhythm.bottom ∧
+  Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint ChanTest.RhythmTimelineWitnesses.extended
+      ChanTest.RhythmWitnesses.j 19 =
+    some Chan.Defs.Signal.Rhythm.top
+ChanTest.RhythmTimelineWitnesses.settledOverOlder : Chan.Defs.Signal.rhythmAnchor?
+      Chan.Defs.Signal.RhythmPolicy.latestPoint ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j
+      24 =
+    some 19 ∧
+  ChanTest.RhythmTimelineWitnesses.outcome 19 Chan.Defs.Alt.Dir.down 24 =
+      some Chan.Defs.Signal.ConstructionOutcome.failed ∧
+    ChanTest.RhythmTimelineWitnesses.outcome 8 Chan.Defs.Alt.Dir.up 24 =
+        some Chan.Defs.Signal.ConstructionOutcome.forming ∧
+      Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint
+          ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j 24 =
+        some Chan.Defs.Signal.Rhythm.middle
+ChanTest.RhythmTimelineWitnesses.stranded : ChanTest.RhythmTimelineWitnesses.extended.steps.length = 24 ∧
+  Option.map (fun x => x.start) (ChanTest.RhythmTimelineWitnesses.extended.recent 8 12) = some 9 ∧
+    Option.map (fun x => x.start) (ChanTest.RhythmTimelineWitnesses.extended.recent 8 18) = some 15 ∧
+      ((List.range 7).all fun n =>
+            Option.map (fun x => x.start) (ChanTest.RhythmTimelineWitnesses.extended.recent 8 (18 + n)) != some 9) =
+          true ∧
+        ((List.range 17).all fun n =>
+            ChanTest.RhythmTimelineWitnesses.outcome 8 Chan.Defs.Alt.Dir.up (8 + n) ==
+              some Chan.Defs.Signal.ConstructionOutcome.forming) =
+          true
+ChanTest.RhythmTimelineWitnesses.split24 : Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestPoint
+      ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j 24 =
+    some 19 ∧
+  Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestActive ChanTest.RhythmTimelineWitnesses.extended
+        ChanTest.RhythmWitnesses.j 24 =
+      some 8 ∧
+    Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint ChanTest.RhythmTimelineWitnesses.extended
+          ChanTest.RhythmWitnesses.j 24 =
+        some Chan.Defs.Signal.Rhythm.middle ∧
+      Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestActive
+          ChanTest.RhythmTimelineWitnesses.extended ChanTest.RhythmWitnesses.j 24 =
+        some Chan.Defs.Signal.Rhythm.bottom
+ChanTest.RhythmTimelineWitnesses.Four.points : List.filter
+      (Chan.Defs.Signal.firstPointAt ChanTest.RhythmTimelineWitnesses.Four.path ChanTest.RhythmWitnesses.j
+        Chan.Defs.Alt.Dir.up)
+      (List.range 41) =
+    [8, 30, 40] ∧
+  List.filter
+      (Chan.Defs.Signal.firstPointAt ChanTest.RhythmTimelineWitnesses.Four.path ChanTest.RhythmWitnesses.j
+        Chan.Defs.Alt.Dir.down)
+      (List.range 41) =
+    [19]
+ChanTest.RhythmTimelineWitnesses.Four.split35 : Option.any
+      (fun e =>
+        Chan.Defs.Signal.constructionOutcome? e ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 35 ==
+          some Chan.Defs.Signal.ConstructionOutcome.failed)
+      (ChanTest.RhythmTimelineWitnesses.Four.path.reorigin? 30) =
+    true ∧
+  Option.any (fun e => Chan.Defs.Signal.inConstruction e ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.up 35)
+        (ChanTest.RhythmTimelineWitnesses.Four.path.reorigin? 8) =
+      true ∧
+    Option.any (fun e => Chan.Defs.Signal.inConstruction e ChanTest.RhythmWitnesses.j Chan.Defs.Alt.Dir.down 35)
+          (ChanTest.RhythmTimelineWitnesses.Four.path.reorigin? 19) =
+        true ∧
+      Chan.Defs.Signal.rhythmAnchor? Chan.Defs.Signal.RhythmPolicy.latestActive
+            ChanTest.RhythmTimelineWitnesses.Four.path ChanTest.RhythmWitnesses.j 35 =
+          some 19 ∧
+        Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestPoint
+              ChanTest.RhythmTimelineWitnesses.Four.path ChanTest.RhythmWitnesses.j 35 =
+            some Chan.Defs.Signal.Rhythm.middle ∧
+          Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestActive
+              ChanTest.RhythmTimelineWitnesses.Four.path ChanTest.RhythmWitnesses.j 35 =
+            some Chan.Defs.Signal.Rhythm.top
+ChanTest.RhythmTimelineWitnesses.custom : Chan.Defs.Signal.rhythmTimeline?
+      (Chan.Defs.Signal.RhythmPolicy.active fun x x_1 x_2 => some 8) ChanTest.RhythmTimelineWitnesses.W17.path
+      ChanTest.RhythmWitnesses.j 17 =
+    some Chan.Defs.Signal.Rhythm.bottom ∧
+  Chan.Defs.Signal.rhythmTimeline? Chan.Defs.Signal.RhythmPolicy.latestActive ChanTest.RhythmTimelineWitnesses.W17.path
+      ChanTest.RhythmWitnesses.j 17 =
+    some Chan.Defs.Signal.Rhythm.top
+ChanTest.RhythmTimelineWitnesses.union17 : Chan.Defs.Signal.rhythmAnchor?
+      (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose false))
+      ChanTest.RhythmTimelineWitnesses.W17.path ChanTest.RhythmWitnesses.j 17 =
+    some 16 ∧
+  Chan.Defs.Signal.rhythmAnchor?
+        (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose true))
+        ChanTest.RhythmTimelineWitnesses.W17.path ChanTest.RhythmWitnesses.j 17 =
+      some 8 ∧
+    Chan.Defs.Signal.rhythmTimeline?
+          (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose false))
+          ChanTest.RhythmTimelineWitnesses.W17.path ChanTest.RhythmWitnesses.j 17 =
+        some Chan.Defs.Signal.Rhythm.top ∧
+      Chan.Defs.Signal.rhythmTimeline?
+          (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose true))
+          ChanTest.RhythmTimelineWitnesses.W17.path ChanTest.RhythmWitnesses.j 17 =
+        some Chan.Defs.Signal.Rhythm.bottom
+ChanTest.RhythmTimelineWitnesses.union29 : Chan.Defs.Signal.rhythmAnchor?
+      (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose false))
+      ChanTest.RhythmTimelineWitnesses.W29.path ChanTest.RhythmWitnesses.j 29 =
+    some 8 ∧
+  Chan.Defs.Signal.rhythmAnchor?
+        (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose true))
+        ChanTest.RhythmTimelineWitnesses.W29.path ChanTest.RhythmWitnesses.j 29 =
+      some 16 ∧
+    Chan.Defs.Signal.rhythmTimeline?
+          (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose false))
+          ChanTest.RhythmTimelineWitnesses.W29.path ChanTest.RhythmWitnesses.j 29 =
+        some Chan.Defs.Signal.Rhythm.bottom ∧
+      Chan.Defs.Signal.rhythmTimeline?
+          (Chan.Defs.Signal.RhythmPolicy.active (ChanTest.RhythmTimelineWitnesses.unionChoose true))
+          ChanTest.RhythmTimelineWitnesses.W29.path ChanTest.RhythmWitnesses.j 29 =
+        some Chan.Defs.Signal.Rhythm.top

@@ -1,0 +1,63 @@
+TARGET                                             VFS-OPTIONS
+/var/tmp/verify-2621-r1/formal_math/.lake/packages ro,relatime
+Chan.Defs.Alt.CutChain
+Chan.Defs.Order.Bar
+Chan.Defs.Path.History
+Chan.Defs.Order.IntervalAlg
+Chan.Defs.Path.Symmetry
+Chan.Defs.Alt.Basic
+Chan.Defs.Alt.Zigzag
+Chan.Defs.Base.Kline
+Chan.Defs.Center.Center
+Chan.Defs.Base.Fractal
+Chan.Defs.Level.Rule
+Chan.Defs.Level.SameLevel
+Chan.Defs.Level.Tower
+Chan.Defs.Level.CarryNine
+Chan.Defs.Base.Pen
+Chan.Defs.Level.Canonical
+Chan.Defs.Level.NoCap
+Chan.Defs.Level.TrendType
+Chan.Defs.Base.Segment
+ChanTest.PenStateMachineWitnesses
+Chan.Proofs.PenInvariantsBase
+ChanTest.PenTransitionCounterexamples
+Chan.Defs.Signal.Phase
+Chan.Proofs.PenBridge
+Chan.Proofs.PenInvariantsBudget
+Chan.Proofs.PenInvariantsPolarity
+Chan.Defs.Signal.Points
+Chan.Defs.Dynamics.Potential
+Chan.Proofs.PenSublist
+Chan.Proofs.TowerCloseout
+Chan.Defs.Limits.Liveness
+Chan.Defs.Signal.Rhythm
+Chan.Proofs.PenInvariantsState
+Chan.Defs.Dynamics.ForceSpec
+Chan.Hypotheses.Dynamics
+Chan.Proofs.CanonicalTowerBase
+Chan.Defs.Dynamics.Divergence
+Chan.Defs.Signal.RhythmTimeline
+Chan.Proofs.InterfaceLaws
+ChanTest.RhythmWitnesses
+Chan.Proofs.DirectionReadersDefs
+Chan.Proofs.PenStateMachine
+Chan.Proofs.SymmetryBasics
+Chan.Proofs.CanonicalTowerExistence
+ChanTest.RhythmTimelineWitnesses
+Chan.Proofs.RealEndpoints
+Chan.Proofs.AltBasics
+Chan.Proofs.DirectionReadersStructure
+Chan.Proofs.DirectionReadersCoupling
+Chan.Proofs.RhythmBasics
+Chan.Proofs.RhythmBlindDraft
+Chan.Proofs.RhythmTimelineBasics
+本仓模块数 52
+Chan.Proofs.RhythmBasics 17
+Chan.Proofs.RhythmTimelineBasics 43
+ChanTest.PenTransitionCounterexamples 6
+ChanTest.PenStateMachineWitnesses 3
+ChanTest.RhythmWitnesses 4
+ChanTest.RhythmTimelineWitnesses 10
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+#check 125
