@@ -1,0 +1,206 @@
+{
+  "merged_fin1_len6": {
+    "n": 1,
+    "max_len": 6,
+    "garbage": false,
+    "histories": 7,
+    "stats": {
+      "0": {
+        "checks": 21,
+        "violations": 0
+      },
+      "1": {
+        "checks": 15,
+        "violations": 0
+      }
+    }
+  },
+  "merged_fin2_len7_garbage": {
+    "n": 2,
+    "max_len": 7,
+    "garbage": true,
+    "histories": 3280,
+    "stats": {
+      "0": {
+        "checks": 21324,
+        "violations": 1094
+      },
+      "1": {
+        "checks": 18045,
+        "violations": 0
+      }
+    }
+  },
+  "merged_fin3_len6_garbage": {
+    "n": 3,
+    "max_len": 6,
+    "garbage": true,
+    "histories": 55987,
+    "stats": {
+      "0": {
+        "checks": 324726,
+        "violations": 27580
+      },
+      "1": {
+        "checks": 268740,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin1_len6_up": {
+    "n": 1,
+    "max_len": 6,
+    "policy": "up",
+    "histories": 7,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 21,
+        "violations": 0
+      },
+      "1": {
+        "checks": 15,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 21,
+        "violations": 0
+      },
+      "1": {
+        "checks": 15,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin1_len6_down": {
+    "n": 1,
+    "max_len": 6,
+    "policy": "down",
+    "histories": 7,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 21,
+        "violations": 0
+      },
+      "1": {
+        "checks": 15,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 21,
+        "violations": 0
+      },
+      "1": {
+        "checks": 15,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin2_len7_up": {
+    "n": 2,
+    "max_len": 7,
+    "policy": "up",
+    "histories": 3280,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 21324,
+        "violations": 2250
+      },
+      "1": {
+        "checks": 18045,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 21324,
+        "violations": 816
+      },
+      "1": {
+        "checks": 18045,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin2_len7_down": {
+    "n": 2,
+    "max_len": 7,
+    "policy": "down",
+    "histories": 3280,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 21324,
+        "violations": 2250
+      },
+      "1": {
+        "checks": 18045,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 21324,
+        "violations": 816
+      },
+      "1": {
+        "checks": 18045,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin3_len6_up": {
+    "n": 3,
+    "max_len": 6,
+    "policy": "up",
+    "histories": 55987,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 324726,
+        "violations": 48172
+      },
+      "1": {
+        "checks": 268740,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 324726,
+        "violations": 17660
+      },
+      "1": {
+        "checks": 268740,
+        "violations": 0
+      }
+    }
+  },
+  "raw_fin3_len6_down": {
+    "n": 3,
+    "max_len": 6,
+    "policy": "down",
+    "histories": 55987,
+    "center_end_countUpTo": {
+      "0": {
+        "checks": 324726,
+        "violations": 48172
+      },
+      "1": {
+        "checks": 268740,
+        "violations": 0
+      }
+    },
+    "right_end_dropLast_countUpTo": {
+      "0": {
+        "checks": 324726,
+        "violations": 17660
+      },
+      "1": {
+        "checks": 268740,
+        "violations": 0
+      }
+    }
+  }
+}
