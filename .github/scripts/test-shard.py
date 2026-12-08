@@ -327,7 +327,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         head_env = dict(prebuilt_env, RUST_TEST_THREADS="1")
         rest_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads - 1))
         full_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads))
-        head_weight = eff_weights.get(head, 0.0)
         head_done = threading.Event()
         rc_head = [0]
         rc_rest = [0]
@@ -348,19 +347,32 @@ def cmd_run(args: argparse.Namespace) -> int:
                 rc_l = 0
                 if rest_heavy:
                     assert heavy_prebuilt_bin is not None
-                    rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, rest_heavy, rest_env)
+                    ordered_heavy = sorted(rest_heavy, key=lambda n: (-eff_weights.get(n, 0.0), n))
+                    rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, ordered_heavy, rest_env)
                 if rest_light:
+                    # 按有效权重降序排列轻测试，避免慢测集中在字母序末尾造成单批长尾。
+                    ordered_light = sorted(rest_light, key=lambda n: (-eff_weights.get(n, 0.0), n))
                     if head_done.is_set():
                         # head 已先结束，回收全部核心运行轻尾批次避免空核。
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, full_env)
-                    elif len(rest_light) >= 12 and head_weight < 40.0:
-                        split = len(rest_light) // 3
-                        rc_l1 = _run_prebuilt_batch(prebuilt_bin, rest_light[:split], rest_env)
-                        tail_env = full_env if head_done.is_set() else rest_env
-                        rc_l2 = _run_prebuilt_batch(prebuilt_bin, rest_light[split:], tail_env)
-                        rc_l = rc_l1 if rc_l1 != 0 else rc_l2
+                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, full_env)
+                    elif len(ordered_light) >= 12:
+                        # head 仍在运行时按小块（约 1/3、上限 24 条）以 threads-1 推进；
+                        # 每次小块结束后若 head 已完成，立即将全部剩余轻测合并为单批切回满线程。
+                        chunk = min(max(len(ordered_light) // 3, 4), 24)
+                        pos = 0
+                        while pos < len(ordered_light):
+                            if head_done.is_set():
+                                rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:], full_env)
+                                if rc_l == 0 and rc_step != 0:
+                                    rc_l = rc_step
+                                break
+                            end = min(pos + chunk, len(ordered_light))
+                            rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:end], rest_env)
+                            if rc_l == 0 and rc_step != 0:
+                                rc_l = rc_step
+                            pos = end
                     else:
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, rest_env)
+                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, rest_env)
                 rc_rest[0] = rc_h if rc_h != 0 else rc_l
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
