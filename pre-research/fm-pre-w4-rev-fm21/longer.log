@@ -1,0 +1,8 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm21/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm21/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+CarryNine: firstEnds=[(9, 2)] seam=#[1, 0, 1, 1, 57, 1, 1, 0, 1, 1, 0]
+SameLevel0: firstEnds=[(3, 0)] seam=#[1, 0, 1, 1, 21, 1, 1, 0, 1, 1, 0]
+SameLevel1: firstEnds=[(9, 2)] seam=#[1, 0, 1, 1, 57, 1, 1, 0, 1, 1, 0]
+NoCap-top: firstEnds=[(4, 0)] seam=#[1, 0, 1, 1, 75, 4, 4, 0, 1, 4, 0]
+NoCap-nontop: firstEnds=[(4, 0)] seam=#[1, 0, 0, 1, 100, 4, 0, 4, 1, 4, 0]

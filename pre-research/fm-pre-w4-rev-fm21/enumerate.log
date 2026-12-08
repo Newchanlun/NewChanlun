@@ -1,3 +1,14 @@
 TMPDIR=/var/tmp/fm-pre-w4-rev-fm21/tmp
 .lake=/var/tmp/fm-pre-w4-rev-fm21/repo/formal_math/.lake
 Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+fields=false rule=CarryNine seam=#[7865, 59, 538, 59, 173986, 24768, 4080, 20688, 14312, 0, 0] empty=#[59, 59, 0, 0, 0, 0, 1, 6, 0]
+fields=false rule=SameLevel0 seam=#[7865, 59, 538, 101, 173986, 24768, 4080, 20688, 14312, 0, 0] empty=#[59, 17, 42, 0, 0, 0, 1, 6, 0]
+fields=false rule=SameLevel1 seam=#[7865, 59, 538, 59, 173986, 24768, 4080, 20688, 14312, 0, 0] empty=#[59, 59, 0, 0, 0, 0, 1, 6, 0]
+fields=false rule=NoCap seam=#[7865, 59, 538, 59, 173986, 24768, 4080, 20688, 14312, 0, 0] empty=#[59, 59, 0, 0, 0, 0, 1, 6, 0]
+fields=false rule=Hand seam=#[7865, 59, 538, 2883, 173986, 24768, 4080, 20688, 14312, 8614, 0] empty=#[59, 1, 58, 0, 0, 0, 1, 6, 0]
+fields=true rule=CarryNine seam=#[45241, 241, 2868, 261, 1022498, 147672, 24192, 123480, 84168, 0, 0] empty=#[241, 221, 20, 0, 0, 0, 1, 6, 0]
+fields=true rule=SameLevel0 seam=#[45241, 241, 2868, 313, 1022498, 147672, 24192, 123480, 84168, 0, 0] empty=#[241, 169, 72, 0, 0, 20, 1, 6, 0]
+fields=true rule=SameLevel1 seam=#[45241, 241, 2868, 261, 1022498, 147672, 24192, 123480, 84168, 0, 0] empty=#[241, 221, 20, 0, 0, 0, 1, 6, 0]
+fields=true rule=NoCap seam=#[45241, 241, 2868, 241, 1022498, 147672, 24192, 123480, 84168, 0, 0] empty=#[241, 241, 0, 0, 0, 0, 1, 6, 0]
+fields=true rule=Hand seam=#[45241, 241, 2868, 15793, 1022498, 147672, 24192, 123480, 84168, 49896, 0] empty=#[241, 1, 240, 0, 0, 0, 1, 6, 0]
+parent=#[21844, 7, 86916, 69072, 17844, 42966, 42966, 0, 61357, 40494, 39771]

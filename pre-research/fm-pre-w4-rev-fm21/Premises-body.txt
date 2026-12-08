@@ -1,0 +1,42 @@
+namespace FM21Premises
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Level Chan.Proofs.CanonicalTower
+open Chan.Proofs.LevelTowerBasics
+
+def base : AltSeq Nat := ⟨prices [0,2,1], by decide +kernel⟩
+def row : CutChain base.items.length := ⟨[0,1,2], by decide, by decide, by decide +kernel⟩
+def quiet : BlockRule.{0} := ⟨fun _ _ _ _ _ => none, fun _ _ _ _ _ => false⟩
+def onlyOne : BlockRule.{0} :=
+  ⟨fun _ xs _ i j => if j = i+1 && j ≤ xs.length then some 0 else none, fun _ _ _ _ _ => false⟩
+def geom : LevelTower quiet .firstSegment base :=
+  ⟨⟨[row,row],by decide⟩,by decide,by decide +kernel⟩
+
+-- 两次上升中，第 1 层既有相邻段，又不可能得到 [0,1,2] 所需的评分证书。
+example : (geom.stages?.map fun (lv,top) => (lv.map (·.1.raw),top.raw)) =
+    some ([[0,1,2],[0,1,2]],[0,1,2]) ∧
+    geom.closingDir? 1 0 = some .up ∧ geom.closingDir? 2 0 = some .up ∧
+    (quiet.rank 1 base.items [] 0 1).isNone = true ∧ ValidDecomp geom = false := by decide +kernel
+
+def nonEmptyLegal : LevelTower onlyOne .firstSegment base :=
+  History.mkOneRowTower onlyOne .firstSegment base row (by decide) (by decide +kernel)
+example : IsLocalCanonical (emptyTower onlyOne .firstSegment base) = false ∧
+    ValidDecomp nonEmptyLegal = true ∧ nonEmptyLegal.cuts = [[0,1,2]] := by decide +kernel
+example : IsLocalCanonical (emptyTower quiet .firstSegment base) = true := by decide +kernel
+
+def keep (_ : List Nat) := geom
+def vanish (h : List Nat) := if h.isEmpty then geom else emptyTower quiet .firstSegment base
+def lowOnly : LevelTower quiet .firstSegment base :=
+  History.mkOneRowTower quiet .firstSegment base row (by decide) (by decide +kernel)
+def appearLow (h : List Nat) := if h.isEmpty then emptyTower quiet .firstSegment base else lowOnly
+
+example : cutPresent keep 1 2 [] = true ∧ Path.Confirmed (cutPresent keep 1 2) [] :=
+  ⟨by decide +kernel, fun _ => rfl⟩
+example : cutPresent vanish 1 2 [] = true ∧ ¬ Path.Confirmed (cutPresent vanish 0 2) [] :=
+  ⟨by decide +kernel, fun h => by have bad := h [0]; contradiction⟩
+example : Path.Confirmed (cutPresent appearLow 1 2) [] ∧ ¬ Path.Confirmed (cutPresent appearLow 0 2) [] := by
+  constructor
+  · intro tail
+    cases tail <;> rfl
+  · intro h
+    have bad := h [0]
+    contradiction
+end FM21Premises
