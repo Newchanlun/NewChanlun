@@ -1,0 +1,119 @@
+module
+
+public import Chan.Defs.Base.Fractal
+public import Chan.Defs.Path.History
+import Chan.Proofs.HistoryBasics
+import Chan.Proofs.KlineBasics
+import Chan.Proofs.PenInvariantsBase
+
+namespace Chan.Proofs.FractalBasics
+
+open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+
+variable {P : Type*} [LinearOrder P]
+
+@[expose] public section
+
+/-- 四个方向形状由相邻两步的高、低端点严格升降给出，不约束首尾两根。 -/
+abbrev tripleShape (a b c : Bar P) : TripleKind → Prop
+  | .rising => a.strictUp b ∧ b.strictUp c
+  | .falling => a.strictDown b ∧ b.strictDown c
+  | .top => a.strictUp b ∧ b.strictDown c
+  | .bottom => a.strictDown b ∧ b.strictUp c
+
+/-- 按合并 K 线下标找以该位置为中心的首个分型。未出现时返回无值。 -/
+def fm31MergedCenterAt (h : History (MergedBar P)) (i : Nat) : Option (LocalFractal P) :=
+  (scanLocalFractals h).find? fun f => f.center == i
+
+/-- 是否有分型以指定合并 K 线下标为中心。 -/
+def fm31MergedHasCenterAt (h : History (MergedBar P)) (i : Nat) : Bool :=
+  (fm31MergedCenterAt h i).isSome
+
+/-- 指定合并中心下标处的分型种类。 -/
+def fm31MergedKindAt (h : History (MergedBar P)) (i : Nat) : Option FractalKind :=
+  (fm31MergedCenterAt h i).map LocalFractal.kind
+
+/-- 指定合并中心下标处的极值价格，不读取极值的原始下标。 -/
+def fm31MergedExtremeAt (h : History (MergedBar P)) (i : Nat) : Option P :=
+  (fm31MergedCenterAt h i).map LocalFractal.extreme
+
+/-- 统计合并中心下标不晚于 `i` 的局部分型总数。 -/
+def fm31MergedCountUpTo (h : History (MergedBar P)) (i : Nat) : Nat :=
+  ((scanLocalFractals h).filter fun f => decide (f.center ≤ i)).length
+
+/-- 输入是原始 K 线，归并并扫描后按中心合并项的原始来源末端 `i` 查找局部分型。 -/
+def fm31RawSettledCenterAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    Option (LocalFractal P) :=
+  (scanLocalFractals (klineNormalize p h)).find? fun f => f.middle.source.last == i
+
+/-- 原始 K 线历史上，是否存在中心合并项恰在原始下标 `i` 结束的局部分型。 -/
+def fm31RawSettledHasCenterAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) : Bool :=
+  (fm31RawSettledCenterAtEnd p h i).isSome
+
+/-- 原始 K 线历史上，中心合并项恰在原始下标 `i` 结束的局部分型种类。 -/
+def fm31RawSettledKindAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    Option FractalKind :=
+  (fm31RawSettledCenterAtEnd p h i).map LocalFractal.kind
+
+/-- 原始 K 线历史上，中心合并项恰在原始下标 `i` 结束的局部分型极值价格。 -/
+def fm31RawSettledExtremeAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    Option P :=
+  (fm31RawSettledCenterAtEnd p h i).map LocalFractal.extreme
+
+/-- 按分型输出序号读取整个分型，未出现时返回无值。 -/
+def fm31MergedOutputAt (h : History (MergedBar P)) (j : Nat) : Option (LocalFractal P) :=
+  (scanLocalFractals h)[j]?
+
+/-- 输入是原始 K 线，归并后按分型输出序号读整个分型。 -/
+def fm31RawOutputAt (p : InitIncludePolicy) (h : History (Bar P)) (j : Nat) :
+    Option (LocalFractal P) :=
+  fm31MergedOutputAt (klineNormalize p h) j
+
+/-- 原始 K 线历史上，统计中心合并项原始来源末端不晚于 `i` 的局部分型总数。 -/
+def fm31RawSettledCountUpToEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) : Nat :=
+  ((scanLocalFractals (klineNormalize p h)).filter fun f =>
+    decide (f.middle.source.last ≤ i)).length
+
+/-- 去掉当前归并输出的末项再扫描，按右根合并项的原始来源末端 `i` 读取完整局部分型。 -/
+def fm31RawSettledFractalAtRightEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    Option (LocalFractal P) :=
+  (scanLocalFractals (klineNormalize p h).dropLast).find? fun f => f.right.source.last == i
+
+end
+
+private theorem strictUp_not_strictDown {a b : Bar P} (h : a.strictUp b) : ¬ a.strictDown b :=
+  fun hd => lt_asymm h.1 hd.1
+
+public section
+
+/-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
+theorem fm31_classifyTriple_eq_some_iff_shape (a b c : Bar P) (kind : TripleKind) :
+    classifyTriple a b c = some kind ↔ tripleShape a b c kind := by
+  constructor
+  · intro h
+    unfold classifyTriple at h
+    split_ifs at h
+    all_goals cases h; exact ⟨‹_›, ‹_›⟩
+  · intro h
+    unfold classifyTriple
+    cases kind with
+    | rising =>
+      rcases h with ⟨hab, hbc⟩
+      split_ifs; rfl
+    | top =>
+      rcases h with ⟨hab, hbc⟩
+      have hnbcu : ¬ b.strictUp c := fun hu => strictUp_not_strictDown hu hbc
+      split_ifs; rfl
+    | falling =>
+      rcases h with ⟨hab, hbc⟩
+      have hnabu : ¬ a.strictUp b := fun hu => strictUp_not_strictDown hu hab
+      split_ifs; rfl
+    | bottom =>
+      rcases h with ⟨hab, hbc⟩
+      have hnabu : ¬ a.strictUp b := fun hu => strictUp_not_strictDown hu hab
+      have hnbcd : ¬ b.strictDown c := strictUp_not_strictDown hbc
+      split_ifs; rfl
+
+end
+
+end Chan.Proofs.FractalBasics
