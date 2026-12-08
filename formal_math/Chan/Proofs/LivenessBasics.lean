@@ -114,4 +114,12 @@ theorem prefixObservable_iExists {P : Type*} {ι : Type*} {Q : ι → InfPath P 
   obtain ⟨n, hn⟩ := h i x hxi
   exact ⟨n, fun y hpre => ⟨i, hn y hpre⟩⟩
 
+/-- 对任意有限历史谓词 `pred`，性质「存在某有限前缀满足 `pred`」必满足 `PrefixObservable`。 -/
+theorem prefixObservable_exists_prefixPred {P : Type*} (pred : History P → Prop) :
+    PrefixObservable (fun x => ∃ n, pred (prefixOf x n)) := by
+  intro x ⟨n, hn⟩
+  refine ⟨n, fun y hpre => ⟨n, ?_⟩⟩
+  rw [hpre]
+  exact hn
+
 end Chan.Proofs.LivenessBasics
