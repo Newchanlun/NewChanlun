@@ -1,0 +1,7 @@
+Git 进程可见的浅边界：37cb70ab3d02c490e6c244e5d694de530c5bad6b
+true
+判定台账基线是 HEAD 祖先：退出码 0
+37cb70ab3d02c490e6c244e5d694de530c5bad6b
+LAB GREEN OK 69
+admit --check 退出码 0
+台账逐字节比对退出码 0

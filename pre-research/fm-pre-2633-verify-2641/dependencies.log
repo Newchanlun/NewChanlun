@@ -1,0 +1,5 @@
+依赖与 Mathlib 均在独占目录内： /var/tmp/fm-pre-2633-verify-2641/repo/formal_math/.lake/packages
+TMPDIR=/var/tmp/fm-pre-2633-verify-2641/tmp
+.lake=/var/tmp/fm-pre-2633-verify-2641/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake

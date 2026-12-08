@@ -1,0 +1,1 @@
+[{"id": "存在但无关", "lean": "fun _ => true", "type": "bool", "backed_by": "Nat.add_comm", "note": "此定理只说加法交换。"}, {"id": "声明不存在", "lean": "fun _ => true", "type": "bool", "backed_by": "ChanLab.NoSuchTheorem2641", "note": "读取同一个常量列。"}]

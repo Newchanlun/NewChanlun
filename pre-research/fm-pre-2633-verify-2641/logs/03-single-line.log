@@ -1,0 +1,10 @@
+ee1cbbf0471611affa4c9aab341a190d8d95f72a
+1	0	formal_math/HISTORY.md
+head: admit --check 退出码 0
+LAB GREEN OK 69
+台账逐字节比对退出码 0
+3e8e0496eb43969c173dc11603290171561aee0c
+1	0	formal_math/HISTORY.md
+base: admit --check 退出码 1
+LAB RED LEDGER_COMPUTED _private.ChanLab.Proved.Units2493.Interface.0.ChanExplore.Units2493.window_start_eq 现算字段不一致：base_commit
+台账逐字节比对退出码 0

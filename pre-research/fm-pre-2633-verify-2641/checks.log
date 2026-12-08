@@ -1,0 +1,87 @@
+git rev-parse --is-shallow-repository 退出码 0 false 
+git rev-parse HEAD 退出码 0 4775b43c6a3d959a37edfd8227a5abe0145fecbb 
+02-head-check python3 -I formal_lab/tools/lab.py admit --check
+02-head-check 退出码 0 末行 ['LAB GREEN OK 69']
+02-head-check 台账逐字节相同 True 字节数 45659
+02-lab-selftest python3 -I formal_lab/tools/lab.py selftest
+02-lab-selftest 退出码 0 末行 ['LAB SELFTEST GREEN 29/29']
+02-sm-selftest python3 -I formal_lab/tools/sm.py selftest
+02-sm-selftest 退出码 0 末行 ['{"selftest":"通过"}']
+自查结束时台账逐字节相同 True
+git checkout --detach 4775b43c6a3d959a37edfd8227a5abe0145fecbb 退出码 0  HEAD is now at 4775b43c Merge remote-tracking branch 'origin/main' into infra/fm-lab-ledger-base
+git add -- formal_math/HISTORY.md 退出码 0  
+git -c 'user.name=独立验收' -c user.email=verifier@example.invalid -c commit.gpgSign=false commit -m 03-head-advance 退出码 0 [detached HEAD 5311bf0d] 03-head-advance
+ 1 file changed, 2 insertions(+) 
+git rev-parse HEAD 退出码 0 5311bf0d7d4ef5b66edaae6a594bb275b9e165e1 
+git diff --name-only 'HEAD^' HEAD 退出码 0 formal_math/HISTORY.md 
+git log -1 --format=%H -- formal_math ':(exclude)formal_math/README.md' 退出码 0 5311bf0d7d4ef5b66edaae6a594bb275b9e165e1 
+03-head-advance python3 -I formal_lab/tools/lab.py admit --check
+03-head-advance 退出码 0 末行 ['LAB GREEN OK 69']
+03-head-advance 台账逐字节相同 True 字节数 45659
+git checkout --detach 6077b25898ea3c35859929537bc75219837f418e 退出码 0  Warning: you are leaving 1 commit behind, not connected to
+any of your branches:
+
+  5311bf0d 03-head-advance
+
+If you want to keep it by creating a new branch, this may be a good time
+to do so with:
+
+ git branch <new-branch-name> 5311bf0d
+
+HEAD is now at 6077b258 perf(s_session): verified-closure budget fastpaths and TxMaterialStore owned read stmt (#2639)
+git add -- formal_math/HISTORY.md 退出码 0  
+git -c 'user.name=独立验收' -c user.email=verifier@example.invalid -c commit.gpgSign=false commit -m 03-base-advance 退出码 0 [detached HEAD 27625eb3] 03-base-advance
+ 1 file changed, 2 insertions(+) 
+git rev-parse HEAD 退出码 0 27625eb393fd71af823f42a67fa3014791c23030 
+git diff --name-only 'HEAD^' HEAD 退出码 0 formal_math/HISTORY.md 
+git log -1 --format=%H -- formal_math ':(exclude)formal_math/README.md' 退出码 0 27625eb393fd71af823f42a67fa3014791c23030 
+03-base-advance python3 -I formal_lab/tools/lab.py admit --check
+03-base-advance 退出码 1 末行 ['LAB RED LEDGER_COMPUTED _private.ChanLab.Proved.Units2493.Interface.0.ChanExplore.Units2493.window_start_eq 现算字段不一致：base_commit']
+03-base-advance 台账逐字节相同 True 字节数 45659
+git checkout --detach 4775b43c6a3d959a37edfd8227a5abe0145fecbb 退出码 0  Warning: you are leaving 1 commit behind, not connected to
+any of your branches:
+
+  27625eb3 03-base-advance
+
+If you want to keep it by creating a new branch, this may be a good time
+to do so with:
+
+ git branch <new-branch-name> 27625eb3
+
+HEAD is now at 4775b43c Merge remote-tracking branch 'origin/main' into infra/fm-lab-ledger-base
+git rev-parse --verify 'refs/remotes/origin/wip/fm-pre-research-mirror^{commit}' 退出码 0 0635f1709a33946255d11463b61fb9a7ec31e6a9 
+git merge-base --is-ancestor 0635f1709a33946255d11463b61fb9a7ec31e6a9 HEAD 退出码 1  
+git merge-base --is-ancestor 37cb70ab3d02c490e6c244e5d694de530c5bad6b HEAD 退出码 0  
+单行夹具 ChanLab.Seed.TwoPlusTwo 原基线 37cb70ab3d02c490e6c244e5d694de530c5bad6b
+04-zero python3 -I formal_lab/tools/lab.py admit --check
+04-zero 退出码 1 末行 ['LAB RED LEDGER_COMPUTED ChanLab.Seed.TwoPlusTwo 现算字段不一致：base_commit']
+04-zero 台账逐字节相同 True 字节数 45659
+04-side python3 -I formal_lab/tools/lab.py admit --check
+04-side 退出码 1 末行 ['LAB RED LEDGER_COMPUTED ChanLab.Seed.TwoPlusTwo 现算字段不一致：base_commit']
+04-side 台账逐字节相同 True 字节数 45659
+04-pure python3 -I formal_lab/tools/lab.py admit --check
+04-pure 退出码 1 末行 ['LAB RED LEDGER_COMPUTED ChanLab.Seed.TwoPlusTwo 现算字段不一致：pure、base_commit']
+04-pure 台账逐字节相同 True 字节数 45660
+04-missing python3 -I formal_lab/tools/lab.py admit --check
+04-missing 退出码 1 末行 ['LAB RED LEDGER_COMPUTED ChanLab.Seed.TwoPlusTwo 现算字段不一致：base_commit']
+04-missing 台账逐字节相同 True 字节数 45602
+git log -1 --format=%H -- formal_math ':(exclude)formal_math/README.md' 退出码 0 ce46b9dbd552095e368e2dd0253bb966b048b5d2 
+初始基线及其行数 [('37cb70ab3d02c490e6c244e5d694de530c5bad6b', 69)]
+05-write python3 -I formal_lab/tools/lab.py admit
+05-write 退出码 0 末行 ['LAB GREEN OK 69']
+写入模式差异 {"ChanLab.Seed.TwoPlusTwo": {"statement_hash": ["40769779875748c1e59200093a56d8f60b6510ff67f34c731636440254073917", "1fcd192afb5a7a3b8352a8f58d4f213ef1df699dcdd95badb5bb13701bc5593a"], "base_commit": ["37cb70ab3d02c490e6c244e5d694de530c5bad6b", "ce46b9dbd552095e368e2dd0253bb966b048b5d2"]}}
+条目名称集合相同 True 其余整行完全相同数 68 预期新基线 ce46b9dbd552095e368e2dd0253bb966b048b5d2
+06-first-admit python3 -I formal_lab/tools/lab.py admit
+06-first-admit 退出码 0 末行 ['LAB GREEN OK 69']
+仅有手填字段的条目入库后基线 ce46b9dbd552095e368e2dd0253bb966b048b5d2 预期 ce46b9dbd552095e368e2dd0253bb966b048b5d2
+06-history-mode git rev-parse --is-shallow-repository
+06-history-mode 退出码 0 末行 ['true']
+06-history-ancestor git merge-base --is-ancestor 37cb70ab3d02c490e6c244e5d694de530c5bad6b HEAD
+06-history-ancestor 退出码 1 末行 空
+06-history-short python3 -I formal_lab/tools/lab.py admit --check
+06-history-short 退出码 1 末行 ['LAB RED LEDGER_COMPUTED _private.ChanLab.Proved.Units2493.Interface.0.ChanExplore.Units2493.window_start_eq 现算字段不一致：base_commit']
+06-history-short 台账逐字节相同 True 字节数 45659
+06-vocab python3 -I formal_lab/tools/sm.py table --space zigzag --len 3 --vocab /var/tmp/fm-pre-2633-verify-2641/logs/vocab.json --out /var/tmp/fm-pre-2633-verify-2641/logs/table.jsonl
+06-vocab 退出码 0 末行 ['{"out":"/var/tmp/fm-pre-2633-verify-2641/logs/table.jsonl","row_count":22,"evidence":"启发式"}']
+自定义词汇结果 [('Nat.add_comm', True), ('ChanLab.NoSuchTheorem2641', False)] 实际行数 22
+git status --porcelain --untracked-files=no 退出码 0  
