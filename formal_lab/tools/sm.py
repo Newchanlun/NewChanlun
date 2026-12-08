@@ -893,7 +893,10 @@ def object_table(lean, modules, columns, counts, path):
         col["backed"] = flag
 
 
-def mine(lean, span, local, max_premises, min_support, out):
+DEFAULT_PROBE_MS = (20_000, 20_000, 20_000, 60_000)
+
+
+def mine(lean, span, local, max_premises, min_support, out, *, raw=False, probe_ms=DEFAULT_PROBE_MS):
     mod = mining_module()
     columns = mod.load_local(local)
     for c in columns:
@@ -913,17 +916,33 @@ def mine(lean, span, local, max_premises, min_support, out):
         tmp.replace(table)
     build_seconds = time.monotonic() - start
     start = time.monotonic()
-    rows, always = mod.Mining(columns, patterns).find(max_premises, min_support)
+    mining = mod.Mining(columns, patterns)
+    qualified, always = mining.qualify(max_premises, min_support)
+    rows = mining.display(qualified)
+    if raw:
+        statements_rows = rows
+    else:
+        classes, statements_rows, canonical = mod.Reduction(mining, qualified).reduce(rows, min_support)
+        put_json(classes, out / "classes.json")
+        for row in rows:
+            row.update(exact_theorems=[], probe=None, probe_timeouts=[], trivial=False)
     mining_seconds = time.monotonic() - start
     put_json(always, out / "always.json")
     candidate_program = imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead")) + (
         "\nopen Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Level\n"
         "set_option autoImplicit false\nuniverse u\n\n")
-    statements = candidate_program + "\n\n".join(row["lean"] for row in rows) + "\n"
-    lean.lean(statements)
+    statements = candidate_program + "\n\n".join(row["lean"] for row in statements_rows) + "\n"
+    if raw:
+        lean.lean(statements)
     (out / "Candidates.lean").write_text(statements, encoding="utf-8")
     start = time.monotonic()
-    probe_candidates(lean, candidate_program, rows)
+    if raw:
+        probe_candidates(lean, candidate_program, rows)
+    else:
+        probe_candidates(lean, candidate_program, statements_rows, probe_ms)
+        with (out / "basis.jsonl").open("w", encoding="utf-8") as sink:
+            for row in statements_rows:
+                sink.write(packed(row) + "\n")
     proof_seconds = time.monotonic() - start
     with (out / "candidates.jsonl").open("w", encoding="utf-8") as sink:
         for row in rows:
@@ -932,20 +951,32 @@ def mine(lean, span, local, max_premises, min_support, out):
                    shapes_by_length=counts, attributes=len(columns), literals=2*len(columns),
                    backed_attributes=sum(c["backed"] for c in columns),
                    candidate_counts=dict(Counter(r["type"] for r in rows)), candidates=len(rows),
-                   trivial=sum(r["trivial"] for r in rows),
-                   exact_mainline=sum(bool(r["exact_theorems"]) for r in rows),
+                   trivial=sum(r["trivial"] for r in statements_rows),
+                   exact_mainline=sum(bool(r["exact_theorems"]) for r in statements_rows),
                    backed=sum(r["backed"] for r in rows), always=len(always),
                    table_bytes=table.stat().st_size, object_seconds=round(build_seconds, 3),
                    mining_seconds=round(mining_seconds, 3), probe_seconds=round(proof_seconds, 3))
+    if not raw:
+        basis_counts = Counter("equivalence" if r["kind"] == "equivalence"
+                               else f"implication_{len(r['premises'])}" for r in statements_rows)
+        summary.update(equivalence_classes=len(classes["classes"]) + len(classes["direction_alternation"]["classes"]),
+                       canonical_implications=canonical,
+                       canonical_rules=canonical + basis_counts["equivalence"],
+                       basis=len(statements_rows),
+                       basis_counts={k: basis_counts[k] for k in ("equivalence", "implication_1", "implication_2")},
+                       probe_counts=dict(Counter(r["probe"] for r in statements_rows if r["probe"])),
+                       probe_budgets_ms=dict(zip(("decide", "simp", "intro_simp_all", "exact?"), probe_ms)))
     put_json(summary, out / "summary.json")
     return summary
 
 
-def probe_candidates(lean, program, rows):
+def probe_candidates(lean, program, rows, probe_ms=None):
     def classify(batch):
         src = "import ChanLabTools.MineProbe\n" + program
         src += "\n\n".join(row["lean"] for row in batch) + "\n\n"
-        src += "".join(f"run_cmd ChanLabTools.MineProbe.classify `{row['id']}\n" for row in batch)
+        entry = "classifyTimed" if probe_ms else "classify"
+        limits = (" " + " ".join(map(str, probe_ms))) if probe_ms else ""
+        src += "".join(f"run_cmd ChanLabTools.MineProbe.{entry} `{row['id']}{limits}\n" for row in batch)
         data = [json.loads(line) for line in lean.lean(src).splitlines()]
         for row, hit in zip(batch, data, strict=True):
             if row["id"] != hit.pop("id"):
@@ -954,8 +985,11 @@ def probe_candidates(lean, program, rows):
             hit["trivial"] = hit["probe"] is not None
             row.update(hit)
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(classify, (rows[i:i+64] for i in range(0, len(rows), 64))))
+    if probe_ms:
+        classify(rows)
+    else:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(classify, (rows[i:i+64] for i in range(0, len(rows), 64))))
 
 
 def require(ok, message):
@@ -964,8 +998,69 @@ def require(ok, message):
     print(f"小模型自测通过：{message}")
 
 
+def reduction_selftest(mod):
+    """同一张对象表核对代表星、变形合并、派生链和边界。"""
+    columns = []
+    names = "A B C E F G U D V W S T".split()
+    for i in range(4):
+        for name in names:
+            dual = {"U": "D", "D": "U", "V": "W", "W": "V"}.get(name, name)
+            columns.append(dict(id=f"{name}+{i}", dual=f"{dual}+{i}", prop="True", backed=True,
+                                priority=names.index(name), span=[i, i+1]))
+
+    # 相邻偏移轮换相位，不复制文字真值；两侧对偶各有实测支持。
+    def local(i, j):
+        a = (j // (4 ** i)) % 4
+        x = (j * (i+1) + i) % 7
+        y = (j // (3+i)) % 3
+        z = (j // (7+i)) % 3
+        v = (j // (5+i)) % 5
+        truth = set("CBA"[:a]) | (set("EFG") if x < 3 else set())
+        truth |= set(("V", "UV", "")[y] + ("W", "DW", "")[z])
+        if v in (0, 1):
+            truth.add("S")
+        if v == 0 or (i == 3 and v in (1, 2)):
+            truth.add("T")
+        return truth
+
+    values = [sum(1 << (len(columns)-1-k) for k, col in enumerate(columns)
+                  if col["id"].split("+")[0] in local(k//len(names), j)) for j in range(256)]
+    patterns = {n: Counter((n, value) for value in values) for n in (5, 6)}
+    miner = mod.Mining(columns, patterns)
+    # 只把待验的成立规则送入规范形，等价类仍遍历整张对象表。
+    selected = ([("A", "B", i) for i in range(4)]
+                + [("B", "C", 0), ("A", "C", 0), ("U", "V", 0), ("D", "W", 0), ("S", "T", 3)])
+    qualified = {}
+    raw = []
+    for a, b, i in selected:
+        p, y = (miner.index[f"{a}+{i}"],), miner.index[f"{b}+{i}"]
+        counts = miner.evaluate(p, y)
+        if not counts or len(counts) != 2 or min(counts.values()) <= 0:
+            raise ValueError("自测表缺少指定的成立规则")
+        qualified[p, y] = counts
+        raw.append(miner.render(p, y, "implication", counts))
+    reducer = mod.Reduction(miner, qualified)
+    classes, basis, _ = reducer.reduce(raw, 4)
+    by_id = {r["id"]: r for r in basis}
+    eq = [r for r in basis if r["kind"] == "equivalence" and r["premises"] == ["E+0"]]
+    require(any(c["members"] == ["E+0", "F+0", "G+0"] for c in classes["classes"])
+            and {r["conclusion"] for r in eq} == {"F+0", "G+0"},
+            "约简三成员等价类只出两条等价式")
+    require(len({r["canonical_id"] for r in raw[:4]}) == 1 and by_id[raw[0]["canonical_id"]]["merged"] == 4,
+            "约简四个平移副本共享一条规范形")
+    require(raw[6]["canonical_id"] == raw[7]["canonical_id"] and by_id[raw[6]["canonical_id"]]["merged"] == 2,
+            "约简上下对偶只出一条")
+    require(raw[5]["canonical_id"] not in by_id
+            and set(raw[5]["derived_from"]) == {raw[0]["canonical_id"], raw[4]["canonical_id"]},
+            "约简推理删除传递蕴含并指向两条前提规则")
+    require(miner.evaluate((miner.index["S+0"],), miner.index["T+0"]) is None
+            and by_id[raw[-1]["canonical_id"]]["shift_only"],
+            "约简不合并有反例的平移，原偏移仍在")
+
+
 def mine_selftest(lean, d):
     mod = mining_module()
+    reduction_selftest(mod)
     names = ("A", "B", "C", "E", "F", "G", "R", "U")
     columns = [dict(id=name, prop="True", backed=True, span=[0, 4 if name == "G" else 1]) for name in names]
 
@@ -1003,24 +1098,15 @@ def mine_selftest(lean, d):
         return (tuple(sorted((*p, y))) if kind == "equivalence"
                 else tuple(sorted((*p, y[1:] if y.startswith("!") else "!" + y))))
     a, b = d / "mine-a", d / "mine-b"
-    mine(lean, (3, 5), LOCAL, 2, 20, a)
-    mine(lean, (3, 5), LOCAL, 2, 20, b)
-    left, right = (path.joinpath("candidates.jsonl").read_bytes().splitlines(keepends=True) for path in (a, b))
-    comparable = set()
-    for one, two in zip(left, right, strict=True):
-        x, y = json.loads(one), json.loads(two)
-        if x["probe_timeouts"] or y["probe_timeouts"]:
-            for key in ("probe", "probe_timeouts", "trivial", "exact_theorems"):
-                x.pop(key)
-                y.pop(key)
-            if x != y:
-                raise ValueError("自测失败：探针超时行的候选内容不一致")
-        elif one != two:
-            raise ValueError("自测失败：未超时的候选行未能逐字节复现")
-        comparable.add(normalized(x))
+    mine(lean, (3, 5), LOCAL, 2, 20, a, probe_ms=(100, 100, 100, 200))
+    mine(lean, (3, 5), LOCAL, 2, 20, b, probe_ms=(100, 100, 100, 200))
+    left, right = (path.joinpath("candidates.jsonl").read_bytes().splitlines() for path in (a, b))
+    require(left == right, "真实候选和约简路径逐字节一致")
+    comparable = {normalized(json.loads(row)) for row in left}
     require({("EndOverlap+0", "Triple+0"), ("Seed+0", "Window3+0"),
              ("!Seed+0", "!Seed+1")} <= comparable, "真实出题找回三条校准规律")
-    require(True, "真实候选声明经 Lean 类型检查，未超时的候选行逐字节一致")
+    probes = [json.loads(line) for line in (a / "basis.jsonl").read_text().splitlines()]
+    require(bool(probes) and all(r["probe_ms"] for r in probes), "真实基声明经过同进程类型检查和实测探针")
 
 
 
@@ -1187,6 +1273,9 @@ def main():
     mining.add_argument("--max-premises", type=length, default=2)
     mining.add_argument("--min-support", type=length, default=20)
     mining.add_argument("--out", type=Path, required=True)
+    mining.add_argument("--raw", action="store_true", help="保留原出题和探针行为，不约简")
+    for label, ms in zip(("decide", "simp", "intro", "exact"), DEFAULT_PROBE_MS):
+        mining.add_argument(f"--{label}-seconds", type=positive_seconds, default=ms/1000, metavar="秒")
     cmds.add_parser("selftest", help="运行序型、谓词、见证、去前提、出题与入库夹具")
     args = parser.parse_args()
 
@@ -1200,7 +1289,9 @@ def main():
                           args.emit, args.timings)
             put_json(dict(out=str(args.out), counts=header["counts"]))
         elif args.cmd == "mine":
-            put_json(mine(lean, args.len, args.local, args.max_premises, args.min_support, args.out))
+            put_json(mine(lean, args.len, args.local, args.max_premises, args.min_support, args.out,
+                          raw=args.raw, probe_ms=tuple(max(1, round(seconds * 1000)) for seconds in
+                              (args.decide_seconds, args.simp_seconds, args.intro_seconds, args.exact_seconds))))
         elif args.cmd == "selftest":
             put_json(selftest(lean))
         else:
