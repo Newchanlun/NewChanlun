@@ -1,0 +1,138 @@
+=== 阻断项 3：local.json 共 78 项 ===
+归类模式数：21
+  [ 4 项] Triple+0 .. Triple+3 : fun xs i => decide (overlapsList? (((xs.drop (i+K)).take 3).map Seg.range))
+  [ 4 项] Seed+0 .. Seed+3 : fun xs i => decide (Center.CanSeedCenter xs (i+K) = true)
+  [ 4 项] Window3+0 .. Window3+3 : fun xs i => decide ((Center.window? xs (i+K) (i+K+3)).isSome = true)
+  [ 4 项] EndOverlap+0 .. EndOverlap+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+2]? with | some a, some b => overlaps a.range b.range | _, _ => False)
+  [ 4 项] GapUp1+0 .. GapUp1+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+1]? with | some a, some b => gapUp a.range b.range | _, _ => False)
+  [ 4 项] GapDown1+0 .. GapDown1+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+1]? with | some a, some b => gapDown a.range b.range | _, _ => False)
+  [ 4 项] Contains1+0 .. Contains1+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+1]? with | some a, some b => a.range.contains b.range | _, _ => False)
+  [ 4 项] GapUp2+0 .. GapUp2+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+2]? with | some a, some b => gapUp a.range b.range | _, _ => False)
+  [ 4 项] GapDown2+0 .. GapDown2+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+2]? with | some a, some b => gapDown a.range b.range | _, _ => False)
+  [ 4 项] Contains2+0 .. Contains2+3 : fun xs i => decide (match xs[i+K]?, xs[i+K+2]? with | some a, some b => a.range.contains b.range | _, _ => False)
+  [13 项] ExtRunGe3+0 .. ExtRunGe4+3 : fun xs i => decide (M ≤ extRun xs (i+K))
+  [ 4 项] ExtendsWith+0 .. ExtendsWith+3 : fun xs i => decide (match Center.window? xs (i+K) (i+K+3), xs[i+K+3]? with | some z, some s => z.extendsWith s | _, _ => False)
+  [ 4 项] LeavesUp+0 .. LeavesUp+3 : fun xs i => decide (match Center.window? xs (i+K) (i+K+3), xs[i+K+3]? with | some z, some s => z.leavesUp s | _, _ => False)
+  [ 4 项] LeavesDown+0 .. LeavesDown+3 : fun xs i => decide (match Center.window? xs (i+K) (i+K+3), xs[i+K+3]? with | some z, some s => z.leavesDown s | _, _ => False)
+  [ 4 项] Nine+0 .. Nine+3 : fun xs i => decide (nineAt xs (i+K) = true)
+  [ 4 项] Up+0 .. Up+3 : fun xs i => decide (match xs[i+K]? with | some s => s.dir = .up | none => False)
+  [ 1 项] SeparatedUp+0 .. SeparatedUp+0 : fun xs i => decide (match Center.window? xs (i) (i+K), Center.window? xs (i+K) (i+K+3) with | some a, some b => relPos a.zZone b.zZone = .separatedUp | _, _ => False)
+  [ 1 项] SeparatedDown+0 .. SeparatedDown+0 : fun xs i => decide (match Center.window? xs (i) (i+K), Center.window? xs (i+K) (i+K+3) with | some a, some b => relPos a.zZone b.zZone = .separatedDown | _, _ => False)
+  [ 1 项] ExpansionUp+0 .. ExpansionUp+0 : fun xs i => decide (match Center.window? xs (i) (i+K), Center.window? xs (i+K) (i+K+3) with | some a, some b => relPos a.zZone b.zZone = .expansionUp | _, _ => False)
+  [ 1 项] ExpansionDown+0 .. ExpansionDown+0 : fun xs i => decide (match Center.window? xs (i) (i+K), Center.window? xs (i+K) (i+K+3) with | some a, some b => relPos a.zZone b.zZone = .expansionDown | _, _ => False)
+  [ 1 项] CoresOverlap+0 .. CoresOverlap+0 : fun xs i => decide (match Center.window? xs (i) (i+K), Center.window? xs (i+K) (i+K+3) with | some a, some b => relPos a.zZone b.zZone = .coresOverlap | _, _ => False)
+可疑自算价位/端点项数：0
+
+=== 阻断项 4：local.json (78 项) 与 vocab.json (95 项) 背书核查 ===
+去重后非空 backed_by 定理数：13
+
+定理：Chan.Proofs.CenterBasics.extendsWith_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.CenterBasics
+  类型：∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)
+  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).extendsWith (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.extendsWith s
+  local.json 引用 (4): ['ExtendsWith+0', 'ExtendsWith+1', 'ExtendsWith+2', 'ExtendsWith+3']
+  vocab.json 引用 (7): ['extendsWith@0:3', 'extendsWith@1:4', 'extendsWith@2:5', 'extendsWith@3:6', 'extendsWith@4:7', 'extendsWith@5:8', 'extendsWith@6:9']
+
+定理：Chan.Proofs.CenterBasics.leavesDown_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.CenterBasics
+  类型：∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)
+  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesDown (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesDown s
+  local.json 引用 (4): ['LeavesDown+0', 'LeavesDown+1', 'LeavesDown+2', 'LeavesDown+3']
+  vocab.json 引用 (7): ['leavesDown@0:3', 'leavesDown@1:4', 'leavesDown@2:5', 'leavesDown@3:6', 'leavesDown@4:7', 'leavesDown@5:8', 'leavesDown@6:9']
+
+定理：Chan.Proofs.CenterBasics.leavesUp_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.CenterBasics
+  类型：∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)
+  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesUp (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesUp s
+  local.json 引用 (4): ['LeavesUp+0', 'LeavesUp+1', 'LeavesUp+2', 'LeavesUp+3']
+  vocab.json 引用 (7): ['leavesUp@0:3', 'leavesUp@1:4', 'leavesUp@2:5', 'leavesUp@3:6', 'leavesUp@4:7', 'leavesUp@5:8', 'leavesUp@6:9']
+
+定理：Chan.Proofs.CleanSplit.canSeedCenter_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.CleanSplitBase
+  类型：∀ {P Q : Type u} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)
+  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  Chan.Defs.Center.CanSeedCenter (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = Chan.Defs.Center.CanSeedCenter xs k
+  local.json 引用 (4): ['Seed+0', 'Seed+1', 'Seed+2', 'Seed+3']
+  vocab.json 引用 (9): ['CanSeedCenter@0', 'CanSeedCenter@1', 'CanSeedCenter@2', 'CanSeedCenter@3', 'CanSeedCenter@4', 'CanSeedCenter@5', 'CanSeedCenter@6', 'CanSeedCenter@7', 'SeedCount']
+
+定理：Chan.Proofs.InterfaceLaws.extRun_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (xs : List (Chan.Defs.Alt.Seg A)) (start : ℕ),
+  Chan.Defs.Level.extRun (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) start = Chan.Defs.Level.extRun xs start
+  local.json 引用 (13): ['ExtRunGe3+0', 'ExtRunGe4+0', 'ExtRunGe5+0', 'ExtRunGe6+0', 'ExtRunGe7+0', 'ExtRunGe8+0', 'ExtRunGe9+0', 'ExtRunGe3+1', 'ExtRunGe4+1', 'ExtRunGe3+2', 'ExtRunGe4+2', 'ExtRunGe3+3', 'ExtRunGe4+3']
+  vocab.json 引用 (8): ['extRun@0', 'extRun@1', 'extRun@2', 'extRun@3', 'extRun@4', 'extRun@5', 'extRun@6', 'extRun@7']
+
+定理：Chan.Proofs.InterfaceLaws.firstSeedFrom_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (xs : List (Chan.Defs.Alt.Seg A)) (start : ℕ),
+  Chan.Defs.Level.firstSeedFrom (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) start =
+    Chan.Defs.Level.firstSeedFrom xs start
+  local.json 引用 (0): []
+  vocab.json 引用 (9): ['firstSeedFrom@0', 'firstSeedFrom@1', 'firstSeedFrom@2', 'firstSeedFrom@3', 'firstSeedFrom@4', 'firstSeedFrom@5', 'firstSeedFrom@6', 'firstSeedFrom@7', 'AnySeed']
+
+定理：Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (a b : Chan.Defs.Order.Bar A),
+  Chan.Defs.Order.overlaps (Chan.Defs.Path.mapBarEmb f a) (Chan.Defs.Path.mapBarEmb f b) ↔ Chan.Defs.Order.overlaps a b
+  local.json 引用 (4): ['EndOverlap+0', 'EndOverlap+1', 'EndOverlap+2', 'EndOverlap+3']
+  vocab.json 引用 (0): []
+
+定理：Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)),
+  Chan.Defs.Order.overlapsList (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) ↔
+    Chan.Defs.Order.overlapsList a bs
+  local.json 引用 (4): ['Triple+0', 'Triple+1', 'Triple+2', 'Triple+3']
+  vocab.json 引用 (0): []
+
+定理：Chan.Proofs.InterfaceLaws.nineAt_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (xs : List (Chan.Defs.Alt.Seg A)) (i : ℕ),
+  Chan.Defs.Level.nineAt (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i = Chan.Defs.Level.nineAt xs i
+  local.json 引用 (4): ['Nine+0', 'Nine+1', 'Nine+2', 'Nine+3']
+  vocab.json 引用 (2): ['nineAt@0', 'nineAt@1']
+
+定理：Chan.Proofs.InterfaceLaws.relPos_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (z1 z2 : Chan.Defs.Center A),
+  Chan.Defs.Order.relPos (Chan.Proofs.InterfaceLaws.centerMapEmb f z1).zZone
+      (Chan.Proofs.InterfaceLaws.centerMapEmb f z2).zZone =
+    Chan.Defs.Order.relPos z1.zZone z2.zZone
+  local.json 引用 (5): ['SeparatedUp+0', 'SeparatedDown+0', 'ExpansionUp+0', 'ExpansionDown+0', 'CoresOverlap+0']
+  vocab.json 引用 (5): ['relPos@0:3', 'relPos@1:4', 'relPos@2:5', 'relPos@3:6', 'relPos@4:7']
+
+定理：Chan.Proofs.InterfaceLaws.thirdAt_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = z.thirdAt d xs k
+  local.json 引用 (0): []
+  vocab.json 引用 (18): ['thirdBuyAt@0:4:3', 'thirdBuyAt@0:4:4', 'thirdSellAt@0:4:3', 'thirdSellAt@0:4:4', 'thirdBuyAt@1:5:4', 'thirdBuyAt@1:5:5', 'thirdSellAt@1:5:4', 'thirdSellAt@1:5:5', 'thirdBuyAt@2:6:5', 'thirdBuyAt@2:6:6', 'thirdSellAt@2:6:5', 'thirdSellAt@2:6:6', 'thirdBuyAt@3:7:6', 'thirdBuyAt@3:7:7', 'thirdSellAt@3:7:6', 'thirdSellAt@3:7:7', 'thirdBuyAt@4:8:7', 'thirdSellAt@4:8:7']
+
+定理：Chan.Proofs.InterfaceLaws.window?_mapEmb
+  存在=True 类别=theorem 模块=Chan.Proofs.InterfaceLaws
+  类型：∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)
+  (xs : List (Chan.Defs.Alt.Seg A)) (i j : ℕ),
+  Chan.Defs.Center.window? (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i j =
+    Option.map (Chan.Proofs.InterfaceLaws.centerMapEmb f) (Chan.Defs.Center.window? xs i j)
+  local.json 引用 (4): ['Window3+0', 'Window3+1', 'Window3+2', 'Window3+3']
+  vocab.json 引用 (15): ['window?@0:3', 'window?@0:4', 'window?@1:4', 'window?@1:5', 'window?@2:5', 'window?@2:6', 'window?@3:6', 'window?@3:7', 'window?@4:7', 'window?@4:8', 'window?@5:8', 'window?@5:9', 'window?@6:9', 'window?@6:10', 'window?@7:10']
+
+定理：Chan.Proofs.SymmetryBasics.sameOrderType_overlapsList?
+  存在=True 类别=theorem 模块=Chan.Proofs.SymmetryBasics
+  类型：∀ {S : Type v} {T : Type w} [inst : LinearOrder S] [inst_1 : LinearOrder T] {xs : List (Chan.Defs.Order.Bar S)}
+  {ys : List (Chan.Defs.Order.Bar T)},
+  Chan.Proofs.SymmetryBasics.SameOrderType xs ys → (Chan.Defs.Order.overlapsList? xs ↔ Chan.Defs.Order.overlapsList? ys)
+  local.json 引用 (0): []
+  vocab.json 引用 (8): ['TripleOverlap@0', 'TripleOverlap@1', 'TripleOverlap@2', 'TripleOverlap@3', 'TripleOverlap@4', 'TripleOverlap@5', 'TripleOverlap@6', 'TripleOverlap@7']
+
+缺失或非定理的 backed_by 数量：0

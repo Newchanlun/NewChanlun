@@ -1,0 +1,248 @@
+[
+  {
+    "backed_by": "Chan.Proofs.CenterBasics.extendsWith_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.CenterBasics",
+    "type": "∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)\n  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),\n  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).extendsWith (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.extendsWith s",
+    "local_count": 4,
+    "local_sample": [
+      "ExtendsWith+0",
+      "ExtendsWith+1",
+      "ExtendsWith+2",
+      "ExtendsWith+3"
+    ],
+    "vocab_count": 7,
+    "vocab_sample": [
+      "extendsWith@0:3",
+      "extendsWith@1:4",
+      "extendsWith@2:5",
+      "extendsWith@3:6"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.CenterBasics.leavesDown_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.CenterBasics",
+    "type": "∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)\n  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),\n  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesDown (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesDown s",
+    "local_count": 4,
+    "local_sample": [
+      "LeavesDown+0",
+      "LeavesDown+1",
+      "LeavesDown+2",
+      "LeavesDown+3"
+    ],
+    "vocab_count": 7,
+    "vocab_sample": [
+      "leavesDown@0:3",
+      "leavesDown@1:4",
+      "leavesDown@2:5",
+      "leavesDown@3:6"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.CenterBasics.leavesUp_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.CenterBasics",
+    "type": "∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)\n  (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),\n  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesUp (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesUp s",
+    "local_count": 4,
+    "local_sample": [
+      "LeavesUp+0",
+      "LeavesUp+1",
+      "LeavesUp+2",
+      "LeavesUp+3"
+    ],
+    "vocab_count": 7,
+    "vocab_sample": [
+      "leavesUp@0:3",
+      "leavesUp@1:4",
+      "leavesUp@2:5",
+      "leavesUp@3:6"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.CleanSplit.canSeedCenter_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.CleanSplitBase",
+    "type": "∀ {P Q : Type u} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)\n  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),\n  Chan.Defs.Center.CanSeedCenter (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = Chan.Defs.Center.CanSeedCenter xs k",
+    "local_count": 4,
+    "local_sample": [
+      "Seed+0",
+      "Seed+1",
+      "Seed+2",
+      "Seed+3"
+    ],
+    "vocab_count": 9,
+    "vocab_sample": [
+      "CanSeedCenter@0",
+      "CanSeedCenter@1",
+      "CanSeedCenter@2",
+      "CanSeedCenter@3"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.extRun_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (xs : List (Chan.Defs.Alt.Seg A)) (start : ℕ),\n  Chan.Defs.Level.extRun (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) start = Chan.Defs.Level.extRun xs start",
+    "local_count": 13,
+    "local_sample": [
+      "ExtRunGe3+0",
+      "ExtRunGe4+0",
+      "ExtRunGe5+0",
+      "ExtRunGe6+0"
+    ],
+    "vocab_count": 8,
+    "vocab_sample": [
+      "extRun@0",
+      "extRun@1",
+      "extRun@2",
+      "extRun@3"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.firstSeedFrom_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (xs : List (Chan.Defs.Alt.Seg A)) (start : ℕ),\n  Chan.Defs.Level.firstSeedFrom (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) start =\n    Chan.Defs.Level.firstSeedFrom xs start",
+    "local_count": 0,
+    "local_sample": [],
+    "vocab_count": 9,
+    "vocab_sample": [
+      "firstSeedFrom@0",
+      "firstSeedFrom@1",
+      "firstSeedFrom@2",
+      "firstSeedFrom@3"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (a b : Chan.Defs.Order.Bar A),\n  Chan.Defs.Order.overlaps (Chan.Defs.Path.mapBarEmb f a) (Chan.Defs.Path.mapBarEmb f b) ↔ Chan.Defs.Order.overlaps a b",
+    "local_count": 4,
+    "local_sample": [
+      "EndOverlap+0",
+      "EndOverlap+1",
+      "EndOverlap+2",
+      "EndOverlap+3"
+    ],
+    "vocab_count": 0,
+    "vocab_sample": []
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)),\n  Chan.Defs.Order.overlapsList (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) ↔\n    Chan.Defs.Order.overlapsList a bs",
+    "local_count": 4,
+    "local_sample": [
+      "Triple+0",
+      "Triple+1",
+      "Triple+2",
+      "Triple+3"
+    ],
+    "vocab_count": 0,
+    "vocab_sample": []
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.nineAt_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (xs : List (Chan.Defs.Alt.Seg A)) (i : ℕ),\n  Chan.Defs.Level.nineAt (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i = Chan.Defs.Level.nineAt xs i",
+    "local_count": 4,
+    "local_sample": [
+      "Nine+0",
+      "Nine+1",
+      "Nine+2",
+      "Nine+3"
+    ],
+    "vocab_count": 2,
+    "vocab_sample": [
+      "nineAt@0",
+      "nineAt@1"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.relPos_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (z1 z2 : Chan.Defs.Center A),\n  Chan.Defs.Order.relPos (Chan.Proofs.InterfaceLaws.centerMapEmb f z1).zZone\n      (Chan.Proofs.InterfaceLaws.centerMapEmb f z2).zZone =\n    Chan.Defs.Order.relPos z1.zZone z2.zZone",
+    "local_count": 5,
+    "local_sample": [
+      "SeparatedUp+0",
+      "SeparatedDown+0",
+      "ExpansionUp+0",
+      "ExpansionDown+0"
+    ],
+    "vocab_count": 5,
+    "vocab_sample": [
+      "relPos@0:3",
+      "relPos@1:4",
+      "relPos@2:5",
+      "relPos@3:6"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.thirdAt_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),\n  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = z.thirdAt d xs k",
+    "local_count": 0,
+    "local_sample": [],
+    "vocab_count": 18,
+    "vocab_sample": [
+      "thirdBuyAt@0:4:3",
+      "thirdBuyAt@0:4:4",
+      "thirdSellAt@0:4:3",
+      "thirdSellAt@0:4:4"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.InterfaceLaws.window?_mapEmb",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.InterfaceLaws",
+    "type": "∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A] [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B)\n  (xs : List (Chan.Defs.Alt.Seg A)) (i j : ℕ),\n  Chan.Defs.Center.window? (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i j =\n    Option.map (Chan.Proofs.InterfaceLaws.centerMapEmb f) (Chan.Defs.Center.window? xs i j)",
+    "local_count": 4,
+    "local_sample": [
+      "Window3+0",
+      "Window3+1",
+      "Window3+2",
+      "Window3+3"
+    ],
+    "vocab_count": 15,
+    "vocab_sample": [
+      "window?@0:3",
+      "window?@0:4",
+      "window?@1:4",
+      "window?@1:5"
+    ]
+  },
+  {
+    "backed_by": "Chan.Proofs.SymmetryBasics.sameOrderType_overlapsList?",
+    "exists": true,
+    "kind": "theorem",
+    "module": "Chan.Proofs.SymmetryBasics",
+    "type": "∀ {S : Type v} {T : Type w} [inst : LinearOrder S] [inst_1 : LinearOrder T] {xs : List (Chan.Defs.Order.Bar S)}\n  {ys : List (Chan.Defs.Order.Bar T)},\n  Chan.Proofs.SymmetryBasics.SameOrderType xs ys → (Chan.Defs.Order.overlapsList? xs ↔ Chan.Defs.Order.overlapsList? ys)",
+    "local_count": 0,
+    "local_sample": [],
+    "vocab_count": 8,
+    "vocab_sample": [
+      "TripleOverlap@0",
+      "TripleOverlap@1",
+      "TripleOverlap@2",
+      "TripleOverlap@3"
+    ]
+  }
+]

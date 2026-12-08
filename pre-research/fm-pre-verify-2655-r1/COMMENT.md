@@ -8,7 +8,7 @@
 - 重算 `git diff c0fee55a.. 4c6eaaad | git patch-id --stable`：`de820f6dcce99808df4923daaf38c89df5fb80cd`（与任务书一致）
 - 任务书：`ad9cb2e3:pack/w4-stmts/briefs/REVIEW-2655.md`，SHA-256 `5d8fe8c2dad1d1ec67de80f43293500ecfa3b8e0be6bd5eb75c3e6955393faca`，一致。
 - 任务书第 14 行的正文摘要是未填充的占位符（`{c['bodysha']}`、`{c['bodylen']}`）。开工时自取 `gh pr view 2655 --json body -q .body | sha256sum` 为 `bd76c55aaca2b93d31f1ab6e7c1c792055ebe9c0d6ddd4b757efb36916af41e7`，`wc -c` 为 7954；发评前复读，头与正文摘要均未变。
-- 远端 `main`：开工时 `45472a75a0f72140f85ebdad99d4d9bc54fa38c6`，发评前 `__MAIN_AT_POST__`。主干前进照实记录，不影响对本组绑定的裁定。
+- 远端 `main`：开工时 `45472a75a0f72140f85ebdad99d4d9bc54fa38c6`，发评前 `45472a75a0f72140f85ebdad99d4d9bc54fa38c6`。主干前进照实记录，不影响对本组绑定的裁定。
 - 环境：Mac `/` 可用 59Gi，`/Volumes/AgentStorage` 可用 27Gi（98%）；Orb `/var/tmp` 可用 57G。Orb 内 `/var/tmp/fm-pre-verify-2655-r1/` 无 blob 稀疏克隆（`formal_math scripts docs/chanlun/text/blog`），Lean 4.36.0 经 `scripts/fm_env.sh`，依赖为金源 `cp -a` 的独占副本（两处 realpath 落在本任务目录）。
 
 ## 阻断项
@@ -105,4 +105,4 @@ FM_CI GREEN mode=pr base=c0fee55a1bc7de5a157c81b8a39c31fadf63305e head=4c6eaaad7
 
 ## 证据
 
-镜像提交：`__MIRROR_COMMIT__`（`pre-research/fm-pre-verify-2655-r1/`：REPORT.md、ci-lines.txt、v2655/ 下的 Dump.lean、cmp.py、cmp.txt、Axioms.lean、axioms.txt、DupBody.lean、dup2.txt、B1.lean、Check7.lean、Check7.txt，三个子工位的 FINDINGS.md 与实算文件）。
+镜像提交：`8ced836c44dee5ff902369fbaf560d4ff79179a1`（`pre-research/fm-pre-verify-2655-r1/`：REPORT.md、ci-lines.txt、v2655/ 下的 Dump.lean、cmp.py、cmp.txt、Axioms.lean、axioms.txt、DupBody.lean、dup2.txt、B1.lean、Check7.lean、Check7.txt，三个子工位的 FINDINGS.md 与实算文件）。

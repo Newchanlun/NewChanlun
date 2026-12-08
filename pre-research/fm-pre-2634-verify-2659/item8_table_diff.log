@@ -1,0 +1,26 @@
+base_sha 总行数=3619（表头 1 + 数据行 3618），row_count=3618，evidence=启发式
+head_sha 总行数=3619（表头 1 + 数据行 3618），row_count=3618，evidence=有限穷举
+表头词汇列背书变化数：21
+  extendsWith@0:3: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@0:3: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@0:3: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@1:4: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@1:4: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@1:4: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@2:5: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@2:5: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@2:5: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@3:6: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@3:6: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@3:6: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@4:7: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@4:7: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@4:7: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@5:8: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@5:8: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@5:8: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+  extendsWith@6:9: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.extendsWith_mapEmb'
+  leavesUp@6:9: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesUp_mapEmb'
+  leavesDown@6:9: backed False -> True, backed_by '' -> 'Chan.Proofs.CenterBasics.leavesDown_mapEmb'
+数据行逐字节差异数：0
+ITEM8 TABLE COMPARISON: PASS

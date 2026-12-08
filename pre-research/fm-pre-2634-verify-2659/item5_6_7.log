@@ -1,0 +1,26 @@
+对象表加载完成：长度分布（序型数）={3: 22, 4: 102, 5: 562}，总对象数=3284，属性数=78
+basis.jsonl 条数=28，candidates.jsonl 条数=510
+
+=== 阻断项 5 结果：检查 44 个方向（覆盖 28 条基规则），反例数=0 ===
+独立推理库共实例化有效规则：228 条
+
+=== 阻断项 6：未直接进基的候选共 496 条（总候选 510 条） ===
+全量未进基候选检查：496 条，失败数=0
+固定间隔抽样（索引 [0, 49, 99, 148, 198, 248, 297, 347, 396, 446]，对应 candidates.jsonl 行号 [2, 59, 110, 160, 210, 260, 309, 360, 409, 461]）：
+  行   2 | sm_implies_nGapDown2_p0_and_nGapUp2_p0_to_pTriple_p0 | ok=True | derived=True | used=['sm_iff_pSeed_p0_to_pTriple_p0', 'sm_implies_nGapDown2_p0_and_nGapUp2_p0_to_pSeed_p0'] | canon=[]
+  行  59 | sm_implies_pEndOverlap_p0_and_pExtRunGe3_p1_to_pExtendsWith_p0 | ok=True | derived=True | used=['sm_iff_pSeed_p0_to_pEndOverlap_p0', 'sm_iff_pSeed_p0_to_pExtRunGe3_p0', 'sm_implies_nExtendsWith_p0_and_pSeed_p0_to_nSeed_p1'] | canon=[]
+  行 110 | sm_implies_pExtendsWith_p0_to_nLeavesUp_p0 | ok=True | derived=True | used=['sm_iff_pLeavesDown_p0_to_pGapDown2_p1', 'sm_implies_nSeed_p1_to_nExtendsWith_p0', 'sm_implies_pGapDown2_p0_to_nSeed_p0'] | canon=[]
+  行 160 | sm_implies_pContains1_p1_and_pExtRunGe3_p0_to_pExtRunGe4_p0 | ok=True | derived=True | used=['sm_iff_pExtendsWith_p0_to_pExtRunGe4_p0', 'sm_iff_pSeed_p0_to_pExtRunGe3_p0', 'sm_implies_nExtendsWith_p0_and_pSeed_p0_to_nSeed_p1', 'sm_implies_nSeed_p0_to_nContains1_p0'] | canon=[]
+  行 210 | sm_implies_pContains2_p1_to_pContains1_p1 | ok=True | derived=True | used=['sm_implies_nContains1_p0_to_nContains2_p0'] | canon=['sm_implies_nContains1_p0_to_nContains2_p0']
+  行 260 | sm_implies_nEndOverlap_p0_to_pWindow3_p1 | ok=True | derived=True | used=['sm_iff_pSeed_p0_to_pEndOverlap_p0', 'sm_iff_pSeed_p0_to_pWindow3_p0', 'sm_implies_nContains1_p1_to_pSeed_p0', 'sm_implies_nSeed_p0_to_nContains1_p0'] | canon=[]
+  行 309 | sm_implies_nGapUp2_p0_and_nWindow3_p0_to_nUp_p1 | ok=True | derived=True | used=['direction_alternation', 'sm_iff_pSeed_p0_to_pWindow3_p0', 'sm_implies_nGapDown2_p0_and_nGapUp2_p0_to_pSeed_p0', 'sm_implies_nUp_p0_to_nGapDown2_p0'] | canon=[]
+  行 360 | sm_implies_nExtRunGe3_p1_and_nLeavesDown_p0_to_nUp_p1 | ok=True | derived=True | used=['sm_iff_pLeavesDown_p0_to_pGapDown2_p1', 'sm_iff_pSeed_p0_to_pExtRunGe3_p0', 'sm_implies_nGapDown2_p0_and_nGapUp2_p0_to_pSeed_p0', 'sm_implies_nUp_p0_to_nGapDown2_p0'] | canon=[]
+  行 409 | sm_implies_nLeavesUp_p0_and_nTriple_p1_to_nUp_p2 | ok=True | derived=True | used=['direction_alternation', 'sm_iff_pLeavesDown_p0_to_pGapDown2_p1', 'sm_iff_pSeed_p0_to_pTriple_p0', 'sm_implies_nGapDown2_p0_and_nGapUp2_p0_to_pSeed_p0', 'sm_implies_nUp_p0_to_nGapDown2_p0'] | canon=[]
+  行 461 | sm_implies_pGapUp2_p1_to_pTriple_p0 | ok=True | derived=True | used=['sm_iff_pSeed_p0_to_pTriple_p0', 'sm_implies_nContains1_p1_to_pSeed_p0', 'sm_implies_nSeed_p0_to_nContains1_p0', 'sm_implies_pGapDown2_p0_to_nSeed_p0'] | canon=[]
+
+=== 阻断项 7：三条校准规律核对 ===
+  校准1 (Triple+0 <-> EndOverlap+0): found=True, in_basis=[], classes=1
+  校准2 (Window3+0 <-> Seed+0): found=True, in_basis=['sm_iff_pSeed_p0_to_pWindow3_p0'], classes=1
+  校准3 (!Seed+0 -> Seed+1): found=True, in_basis=[], derived=True, used=['sm_implies_nContains1_p1_to_pSeed_p0', 'sm_implies_nSeed_p0_to_nContains1_p0']
+
+综合结论（项 5/6/7）：ALL PASS
