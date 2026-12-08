@@ -1,0 +1,7 @@
+module
+meta import ChanLab.Proved.Seed.H3a
+namespace ChanLab.Verify
+public section
+theorem H3b : True := trivial
+end
+end ChanLab.Verify

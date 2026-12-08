@@ -1141,10 +1141,47 @@ def constant_literals_selftest(mod):
     )
 
 
+def unqualified_constant_selftest(mod):
+    """只在一种长度上适用的常值文字照样写进 always.json，qualified 为假，不进等价类与基。"""
+    names = ("L6", "A", "B", "C")
+    columns = [dict(id=name, prop="True", backed=True, span=[0, 6 if name == "L6" else 1]) for name in names]
+
+    def bits(active):
+        return sum(1 << (len(names) - 1 - k) for k, name in enumerate(names) if name in active)
+
+    # L6 的窗口只容得下 6 段折线的起点，在那里恒假；A -> B 在两种长度上成立。
+    shapes = ({"A", "B"}, {"A", "B", "C"}, {"B"}, {"B", "C"}, {"C"}, set())
+    patterns = {n: Counter({(n, bits(shape)): 4 for shape in shapes}) for n in (5, 6)}
+    mining = mod.Mining(columns, patterns)
+    qualified, always = mining.qualify(2, 4)
+    rows = mining.display(qualified)
+    classes, basis, _ = mod.Reduction(mining, qualified).reduce(rows, 4)
+    with tempfile.TemporaryDirectory(prefix="sm-always-") as tmp:
+        path = Path(tmp) / "always.json"
+        put_json(always, path)
+        written = {r["literal"]: r for r in json.loads(path.read_text(encoding="utf-8"))}
+    class_lits = {
+        lit
+        for group in (*classes["classes"], *classes["direction_alternation"]["classes"])
+        for lit in group["members"]
+    }
+    basis_lits = {lit for r in basis for lit in (*r["premises"], r["conclusion"])}
+    row = written.get("!L6", {})
+    require(
+        set(written) == {"!L6"} and row.get("qualified") is False
+        and row.get("support") == 24 and row.get("support_by_length") == {"5": 0, "6": 24}
+        and not ({"L6", "!L6"} & (class_lits | basis_lits))
+        and len(basis) == 1
+        and {(tuple(r["premises"]), r["conclusion"]) for r in basis} <= {(("A",), "B"), (("!B",), "!A")},
+        "单一长度适用的常值文字列入 always.json 且 qualified 为假，不进 classes.json 与 basis.jsonl",
+    )
+
+
 def mine_selftest(lean, d):
     mod = mining_module()
     reduction_selftest(mod)
     constant_literals_selftest(mod)
+    unqualified_constant_selftest(mod)
     names = ("A", "B", "C", "E", "F", "G", "R", "U")
     columns = [dict(id=name, prop="True", backed=True, span=[0, 4 if name == "G" else 1]) for name in names]
 
@@ -1191,7 +1228,10 @@ def mine_selftest(lean, d):
              ("!Seed+0", "!Seed+1")} <= comparable, "真实出题找回三条校准规律")
     probes = [json.loads(line) for line in (a / "basis.jsonl").read_text().splitlines()]
     require(bool(probes) and all(r["probe_ms"] for r in probes), "真实基声明经过同进程类型检查和实测探针")
-    real_always = {r["literal"] for r in json.loads((a / "always.json").read_text())}
+    real_always_rows = json.loads((a / "always.json").read_text())
+    require(all(type(r.get("qualified")) is bool for r in real_always_rows),
+            "真实 3..5 挖掘的 always.json 每条带布尔 qualified")
+    real_always = {r["literal"] for r in real_always_rows}
     real_consts = real_always | {mod.opposite(lit) for lit in real_always}
     real_classes = json.loads((a / "classes.json").read_text())
     real_class_lits = {

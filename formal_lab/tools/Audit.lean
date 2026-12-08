@@ -40,6 +40,8 @@ private def headers (pfx path : String) : IO Unit := do
       if messages.hasErrors then red pfx "HEADER_PARSE" path "Lean 无法解析模块头"
     for imp in header.imports false do
       let m := imp.module
+      if lane == "study" && imp.isMeta then
+        red pfx "META_IMPORT" path s!"定理库不得 meta import {m}，被 meta 导入的模块会在构建期执行"
       if lane != "main" && m == `Mathlib then
         red pfx "WHOLE_MATHLIB" path "请改为所需的 Mathlib 子模块"
       if (lane == "study" && [`ChanLabTools, `ChanExplore].contains m.getRoot) ||
@@ -185,6 +187,30 @@ private def collectInitDecls (env : Environment) : Array Name := Id.run do
           result := result.push decl
   return result
 
+-- 研究模块里标成 meta 的声明会被编译成构建期可执行的代码，元程序、宏与展开器都走这一相位。
+private def collectMetaDecls (env : Environment) : Array Name := Id.run do
+  let mut result : Array Name := #[]
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if mod.getRoot == `ChanLab then
+      if let some data := env.header.moduleData[modIdx]? then
+        for n in data.constNames do
+          if isMarkedMeta env n then
+            result := result.push n
+  return result
+
+private def metaImports (env : Environment) : Array (Name × Name) := Id.run do
+  let mut result := #[]
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if mod.getRoot == `ChanLab then
+      if let some data := env.header.moduleData[modIdx]? then
+        -- 模块系统隐式 meta import Init，其余 meta 导入都不需要。
+        for imp in data.imports do
+          if imp.isMeta && imp.module != `Init then
+            result := result.push (mod, imp.module)
+  return result
+
 private def isCompilerAux (env : Environment) (matchers : NameHashSet) (n : Name) : MetaM Bool := do
   if matchers.contains n || Meta.isMatcherCore env n || Meta.isMatcherLikeCore env n then
     return true
@@ -258,6 +284,10 @@ private def audit (pfx : String) (entries : Array Entry) (locks : Json) : MetaM 
   let matchers := collectMatchers env
   for decl in collectInitDecls env do
     red pfx "ENV_INIT" decl.toString "定理库不允许初始化声明"
+  for decl in collectMetaDecls env do
+    red pfx "ENV_META" decl.toString "定理库不允许构建期执行的 meta 声明"
+  for (mod, dep) in metaImports env do
+    red pfx "ENV_META_IMPORT" mod.toString s!"定理库不得 meta import {dep}"
   let authoredEntries ← entries.filterM fun e => do
     -- 具名源码条目才入台账；自动生成的定理仍过公理门。
     return !env.isProjectionFn e.name && (env.getAuxParentProjectionInfo? e.name).isNone &&
@@ -354,9 +384,9 @@ public unsafe def main (args : List String) : IO UInt32 := do
       | throw (IO.userError "无法解码模块清单")
     let mods := files.map String.toName
     Lean.initSearchPath (← Lean.findSysroot)
-    -- 保持 loadExts := false 且不启用初始化执行，避免被导入模块在审计进程内执行代码。
+    -- 显式 loadExts := false 且不启用初始化执行，避免被导入模块在审计进程内执行代码。
     let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
-      (level := .private)).setExporting false
+      (loadExts := false) (level := .private)).setExporting false
     -- 在 importModules 完成之后才读取随机前缀并开始输出，隔离任何意外标准输出。
     let pfx ← readPrefix
     let entries := (env.constants.toList.filterMap fun (name, info) => do

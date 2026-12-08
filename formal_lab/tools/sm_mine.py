@@ -145,25 +145,23 @@ class Mining:
         return self.display(qualified), always
 
     def constants(self, min_support):
-        """先求出全部常值文字：在自身适用对象上取值恒定，且支持不少于 min_support、覆盖至少两种段数。"""
+        """全部常值文字：在自身全部适用对象上取值恒定。qualified 标明支持数与长度覆盖是否达到门槛。"""
         always_true = {}
         for y in range(len(self.names)):
             counts = self.evaluate((), y)
-            if (counts is not None
-                    and sum(counts.values()) >= min_support
-                    and sum(v > 0 for v in counts.values()) >= 2):
+            if counts is not None and sum(counts.values()):
                 always_true[y] = counts
         always_false = {y ^ 1 for y in always_true}
         always = [dict(literal=self.names[y], support=sum(counts.values()), support_by_length=counts,
-                       backed=self.columns[y//2]["backed"]) for y, counts in always_true.items()]
+                       backed=self.columns[y//2]["backed"],
+                       qualified=sum(counts.values()) >= min_support and sum(v > 0 for v in counts.values()) >= 2)
+                  for y, counts in always_true.items()]
         return always_true, always_false, always
 
     def qualify(self, max_premises, min_support):
         always_true, always_false, always = self.constants(min_support)
+        # 常值文字不论是否达到门槛，都不作前件或后件。
         const_lits = set(always_true) | always_false
-        # 适用域上无反例但未达支持门槛的恒真文字也不应被当成非平凡后件。
-        all_true = {y for y in range(len(self.names))
-                    if (counts := self.evaluate((), y)) is not None and sum(counts.values())}
         active = [x for x in range(len(self.names)) if x not in const_lits]
         # 比较真子集时不用支持门槛，否则低频的充分条件会被误报为非极小规律。
         valid = {}
@@ -178,7 +176,7 @@ class Mining:
                 smaller = set().union(*(valid.get(sub, ()) for j in range(1, k)
                                         for sub in combinations(p, j)))
                 for y in active:
-                    if y in p or y ^ 1 in p or y in all_true or y in smaller:
+                    if y in p or y ^ 1 in p or y in smaller:
                         continue
                     counts = self._supports(masks, y)
                     if counts is None or not sum(counts.values()):
