@@ -620,6 +620,22 @@ theorem nocap_not_carryBounded (bound : Nat) :
   rw [h0] at hfalse
   exact Bool.noConfusion hfalse
 
+/-- 对任意自然数上界 `bound`，均存在自然数价位段列使不设上限规则的总块长检查
+`BlockLengthBounded noCapRule bound 0 xs [] 0` 返回 `false`。 -/
+theorem nocap_not_blockLengthBounded (bound : Nat) :
+    ∃ (xs : List (Seg Nat)), BlockLengthBounded noCapRule bound 0 xs [] 0 = false := by
+  refine ⟨gapBreakSeq (bound + 3), ?_⟩
+  have hmem := mem_ends_nocap_gapBreakSeq (bound + 3) (by omega)
+  by_contra hne
+  have htrue : BlockLengthBounded noCapRule bound 0 (gapBreakSeq (bound + 3)) [] 0 = true := by
+    cases hb : BlockLengthBounded noCapRule bound 0 (gapBreakSeq (bound + 3)) [] 0 with
+    | true => rfl
+    | false => exact absurd hb hne
+  unfold BlockLengthBounded at htrue
+  have h0 := List.all_eq_true.mp htrue (bound + 3, 0) hmem
+  simp only [decide_eq_true_eq] at h0
+  omega
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
