@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+public section
+
+axiom BadAxiom : False
+
+end
+
+end ChanLab.Selftest

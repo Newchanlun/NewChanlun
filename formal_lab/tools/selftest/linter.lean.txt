@@ -1,0 +1,4 @@
+module
+
+set_option /- 嵌套 /- 注释 -/ 测试 -/ linter.unusedVariables false in
+example : True := trivial
