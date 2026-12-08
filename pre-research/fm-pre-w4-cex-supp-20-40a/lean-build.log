@@ -32,3 +32,10 @@ Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246
 编译仓内模块 Chan.Defs.Dynamics.Divergence
 编译仓内模块 Chan.Proofs.CanonicalTowerExistence
 编译仓内模块 Chan.Proofs.RealEndpoints
+编译仓内模块 Chan.Proofs.AltBasics
+编译仓内模块 Chan.Proofs.CenterBasics
+编译仓内模块 Chan.Proxy.Ema
+编译仓内模块 Chan.Proxy.Macd
+编译仓内模块 Chan.Proxy.MaArea
+编译仓内模块 Chan.Proofs.ProxyKernel
+编译仓内模块 ChanTest.ProxyKernelWitnesses
