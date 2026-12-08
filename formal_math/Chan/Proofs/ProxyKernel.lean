@@ -605,6 +605,433 @@ theorem macd_standard_gain :
       lag 26 - lag 12 = 7 := by
   norm_num [lag]
 
+/-! ## 五、零轴回拉界 -/
+
+private theorem q12_pow_le_q26_pow (n : ℕ) :
+    ZeroAxisBoundData.q12 ^ n ≤ ZeroAxisBoundData.q26 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hq12_nonneg : (0 : ℚ) ≤ ZeroAxisBoundData.q12 := by norm_num [ZeroAxisBoundData.q12]
+    have hq_le : ZeroAxisBoundData.q12 ≤ ZeroAxisBoundData.q26 := by
+      norm_num [ZeroAxisBoundData.q12, ZeroAxisBoundData.q26]
+    have hpow_nonneg : (0 : ℚ) ≤ ZeroAxisBoundData.q12 ^ n := pow_nonneg hq12_nonneg n
+    rw [pow_succ, pow_succ]
+    nlinarith
+
+private theorem sum_geom_step (q : ℚ) (m : ℕ) :
+    (1 - q) * ∑ j ∈ Finset.range m, q ^ j = 1 - q ^ m := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, mul_add, ih]
+    ring
+
+private theorem sum_difKernel (m : ℕ) :
+    ∑ j ∈ Finset.range m, difKernel j =
+      ZeroAxisBoundData.q26 ^ m - ZeroAxisBoundData.q12 ^ m := by
+  unfold difKernel
+  rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum, sum_geom_step, sum_geom_step]
+  ring
+
+private theorem foldl_max_ge_init {α : Type*} (f : α → ℚ) (l : List α) (init : ℚ) :
+    init ≤ l.foldl (fun acc a => max acc (f a)) init := by
+  induction l generalizing init with
+  | nil => exact le_rfl
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    exact le_trans (le_max_left _ _) (ih _)
+
+private theorem foldl_max_ge_mem {α : Type*} (f : α → ℚ) (l : List α) (init : ℚ)
+    {a : α} (ha : a ∈ l) :
+    f a ≤ l.foldl (fun acc x => max acc (f x)) init := by
+  induction l generalizing init with
+  | nil => cases ha
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp ha with rfl | hmem
+    · exact le_trans (le_max_right _ _) (foldl_max_ge_init f xs _)
+    · exact ih _ hmem
+
+private theorem foldl_max_le {α : Type*} (f : α → ℚ) (l : List α) (init B : ℚ)
+    (hi : init ≤ B) (hf : ∀ a ∈ l, f a ≤ B) :
+    l.foldl (fun acc x => max acc (f x)) init ≤ B := by
+  induction l generalizing init with
+  | nil => exact hi
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    apply ih
+    · exact max_le hi (hf x List.mem_cons_self)
+    · intro a ha
+      exact hf a (List.mem_cons_of_mem x ha)
+
+theorem difKernel_nonneg_of_lt_nine (j : ℕ) (h : j < 9) : 0 ≤ difKernel j := by
+  interval_cases j <;> norm_num [difKernel, ZeroAxisBoundData.q12, ZeroAxisBoundData.q26]
+
+theorem difKernel_nonpos_of_nine_le (j : ℕ) (h : 9 ≤ j) : difKernel j ≤ 0 := by
+  induction j, h using Nat.le_induction with
+  | base =>
+    norm_num [difKernel, ZeroAxisBoundData.q12, ZeroAxisBoundData.q26]
+  | succ k hk ih =>
+    unfold difKernel at ih ⊢
+    have hq12_nonneg : (0 : ℚ) ≤ ZeroAxisBoundData.q12 := by norm_num [ZeroAxisBoundData.q12]
+    have hq12_le_q26 : ZeroAxisBoundData.q12 ≤ ZeroAxisBoundData.q26 := by
+      norm_num [ZeroAxisBoundData.q12, ZeroAxisBoundData.q26]
+    have hq26_nonneg : (0 : ℚ) ≤ ZeroAxisBoundData.q26 := by norm_num [ZeroAxisBoundData.q26]
+    have hterm_nonneg : (0 : ℚ) ≤ (1 - ZeroAxisBoundData.q12) * ZeroAxisBoundData.q12 ^ k := by
+      have h1 : (0 : ℚ) ≤ 1 - ZeroAxisBoundData.q12 := by norm_num [ZeroAxisBoundData.q12]
+      exact mul_nonneg h1 (pow_nonneg hq12_nonneg k)
+    rw [pow_succ, pow_succ]
+    nlinarith
+
+theorem coefA_eq_kernel_sum :
+    ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j := by
+  rw [sum_difKernel, ZeroAxisBoundData.coefA]
+
+theorem coefA_pos : 0 < ZeroAxisBoundData.coefA := by
+  norm_num [ZeroAxisBoundData.coefA, ZeroAxisBoundData.q12, ZeroAxisBoundData.q26]
+
+theorem delta_nonneg (d : ZeroAxisBoundData) : 0 ≤ d.delta := by
+  unfold ZeroAxisBoundData.delta
+  exact foldl_max_ge_init
+    (fun t => max (d.lower - d.price t) (d.price t - (d.lower + d.R)))
+    (List.range d.oldCount) 0
+
+theorem seedWithinDelta_firstValue_delta (d : ZeroAxisBoundData) :
+    d.SeedWithinDelta .firstValue d.delta := by
+  refine ⟨delta_nonneg d, ?_, trivial⟩
+  intro i
+  have hmem : i.val ∈ List.range d.oldCount := List.mem_range.mpr i.isLt
+  have hle : max (d.lower - d.price i.val) (d.price i.val - (d.lower + d.R)) ≤ d.delta := by
+    unfold ZeroAxisBoundData.delta
+    exact foldl_max_ge_mem
+      (fun t => max (d.lower - d.price t) (d.price t - (d.lower + d.R)))
+      (List.range d.oldCount) 0 hmem
+  have h1 : d.lower - d.price i.val ≤ d.delta := le_trans (le_max_left _ _) hle
+  have h2 : d.price i.val - (d.lower + d.R) ≤ d.delta := le_trans (le_max_right _ _) hle
+  constructor <;> linarith
+
+theorem delta_le_of_seedWithinDelta (d : ZeroAxisBoundData) (δ : ℚ)
+    (h : d.SeedWithinDelta .firstValue δ) : d.delta ≤ δ := by
+  rcases h with ⟨hδ, hold, _⟩
+  unfold ZeroAxisBoundData.delta
+  apply foldl_max_le _ _ 0 δ hδ
+  intro t ht
+  have hlt : t < d.oldCount := List.mem_range.mp ht
+  have hbounds := hold ⟨t, hlt⟩
+  dsimp only at hbounds
+  exact max_le (by linarith) (by linarith)
+
+theorem bound_mono (d : ZeroAxisBoundData) (δ δ' : ℚ) (h : δ ≤ δ') : d.bound δ ≤ d.bound δ' := by
+  unfold ZeroAxisBoundData.bound
+  have hpow : ZeroAxisBoundData.q12 ^ d.n ≤ ZeroAxisBoundData.q26 ^ d.n := q12_pow_le_q26_pow d.n
+  nlinarith
+
+private theorem abs_kernel_combo_le_bound {n m : ℕ} (h9 : 9 ≤ n) (hnm : n ≤ m)
+    {lower R δ u : ℚ} {y : ℕ → ℚ}
+    (hrecent : ∀ i < n, lower ≤ y i ∧ y i ≤ lower + R)
+    (hold : ∀ i, n ≤ i → i < m → lower - δ ≤ y i ∧ y i ≤ lower + R + δ)
+    (hu : lower - δ ≤ u ∧ u ≤ lower + R + δ) :
+    |(ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * u +
+        ∑ i ∈ Finset.range m, difKernel i * y i| ≤
+      ZeroAxisBoundData.coefA * R + (ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n) * δ := by
+  set z : ℕ → ℚ := fun i => y i - lower
+  set w : ℚ := u - lower
+  have hshift :
+      (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * u +
+          ∑ i ∈ Finset.range m, difKernel i * y i =
+        (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * w +
+          ∑ i ∈ Finset.range m, difKernel i * z i := by
+    have hsum_const : ∑ i ∈ Finset.range m, difKernel i * lower =
+        (ZeroAxisBoundData.q26 ^ m - ZeroAxisBoundData.q12 ^ m) * lower := by
+      rw [← Finset.sum_mul, sum_difKernel]
+    have hsplit : ∑ i ∈ Finset.range m, difKernel i * y i =
+        (∑ i ∈ Finset.range m, difKernel i * z i) + ∑ i ∈ Finset.range m, difKernel i * lower := by
+      rw [← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro i _
+      dsimp only [z]
+      ring
+    rw [hsplit, hsum_const]
+    dsimp only [w]
+    ring
+  rw [hshift]
+  have hm_eq : m = n + (m - n) := by omega
+  have hn_eq : n = 9 + (n - 9) := by omega
+  have hsum_split :
+      ∑ i ∈ Finset.range m, difKernel i * z i =
+        (∑ i ∈ Finset.range 9, difKernel i * z i) +
+          (∑ i ∈ Finset.range (n - 9), difKernel (9 + i) * z (9 + i)) +
+          (∑ i ∈ Finset.range (m - n), difKernel (n + i) * z (n + i)) := by
+    have hsplit1 : ∑ i ∈ Finset.range m, difKernel i * z i =
+        (∑ i ∈ Finset.range n, difKernel i * z i) +
+          ∑ i ∈ Finset.range (m - n), difKernel (n + i) * z (n + i) := by
+      conv_lhs => rw [hm_eq, Finset.sum_range_add]
+    have hsplit2 : ∑ i ∈ Finset.range n, difKernel i * z i =
+        (∑ i ∈ Finset.range 9, difKernel i * z i) +
+          ∑ i ∈ Finset.range (n - 9), difKernel (9 + i) * z (9 + i) := by
+      conv_lhs => rw [hn_eq, Finset.sum_range_add]
+    rw [hsplit1, hsplit2]
+  have hk_mid :
+      ∑ i ∈ Finset.range (n - 9), difKernel (9 + i) =
+        (ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n) - ZeroAxisBoundData.coefA := by
+    have htot := sum_difKernel n
+    conv_lhs at htot => rw [hn_eq, Finset.sum_range_add]
+    rw [← coefA_eq_kernel_sum] at htot
+    linarith
+  have hk_tail :
+      ∑ i ∈ Finset.range (m - n), difKernel (n + i) =
+        (ZeroAxisBoundData.q26 ^ m - ZeroAxisBoundData.q12 ^ m) -
+          (ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n) := by
+    have htot := sum_difKernel m
+    conv_lhs at htot => rw [hm_eq, Finset.sum_range_add]
+    rw [sum_difKernel n] at htot
+    linarith
+  have hS1_lo : 0 ≤ ∑ i ∈ Finset.range 9, difKernel i * z i := by
+    apply Finset.sum_nonneg
+    intro i hi
+    have hi9 : i < 9 := Finset.mem_range.mp hi
+    have hk : 0 ≤ difKernel i := difKernel_nonneg_of_lt_nine i hi9
+    have hz : 0 ≤ z i := by
+      have := hrecent i (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_nonneg hk hz
+  have hS1_hi : ∑ i ∈ Finset.range 9, difKernel i * z i ≤ ZeroAxisBoundData.coefA * R := by
+    rw [coefA_eq_kernel_sum, Finset.sum_mul]
+    apply Finset.sum_le_sum
+    intro i hi
+    have hi9 : i < 9 := Finset.mem_range.mp hi
+    have hk : 0 ≤ difKernel i := difKernel_nonneg_of_lt_nine i hi9
+    have hz : z i ≤ R := by
+      have := hrecent i (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_le_mul_of_nonneg_left hz hk
+  have hS2_hi : ∑ i ∈ Finset.range (n - 9), difKernel (9 + i) * z (9 + i) ≤ 0 := by
+    apply Finset.sum_nonpos
+    intro i hi
+    have hi' : i < n - 9 := Finset.mem_range.mp hi
+    have hk : difKernel (9 + i) ≤ 0 := difKernel_nonpos_of_nine_le (9 + i) (by omega)
+    have hz : 0 ≤ z (9 + i) := by
+      have := hrecent (9 + i) (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_nonpos_of_nonpos_of_nonneg hk hz
+  have hS2_lo :
+      ((ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n) - ZeroAxisBoundData.coefA) * R ≤
+        ∑ i ∈ Finset.range (n - 9), difKernel (9 + i) * z (9 + i) := by
+    rw [← hk_mid, Finset.sum_mul]
+    apply Finset.sum_le_sum
+    intro i hi
+    have hi' : i < n - 9 := Finset.mem_range.mp hi
+    have hk : difKernel (9 + i) ≤ 0 := difKernel_nonpos_of_nine_le (9 + i) (by omega)
+    have hz : z (9 + i) ≤ R := by
+      have := hrecent (9 + i) (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_le_mul_of_nonpos_left hz hk
+  have hS3_hi :
+      ∑ i ∈ Finset.range (m - n), difKernel (n + i) * z (n + i) ≤
+        ((ZeroAxisBoundData.q26 ^ m - ZeroAxisBoundData.q12 ^ m) -
+          (ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n)) * (-δ) := by
+    rw [← hk_tail, Finset.sum_mul]
+    apply Finset.sum_le_sum
+    intro i hi
+    have hi' : i < m - n := Finset.mem_range.mp hi
+    have hk : difKernel (n + i) ≤ 0 := difKernel_nonpos_of_nine_le (n + i) (by omega)
+    have hz : -δ ≤ z (n + i) := by
+      have := hold (n + i) (by omega) (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_le_mul_of_nonpos_left hz hk
+  have hS3_lo :
+      ((ZeroAxisBoundData.q26 ^ m - ZeroAxisBoundData.q12 ^ m) -
+          (ZeroAxisBoundData.q26 ^ n - ZeroAxisBoundData.q12 ^ n)) * (R + δ) ≤
+        ∑ i ∈ Finset.range (m - n), difKernel (n + i) * z (n + i) := by
+    rw [← hk_tail, Finset.sum_mul]
+    apply Finset.sum_le_sum
+    intro i hi
+    have hi' : i < m - n := Finset.mem_range.mp hi
+    have hk : difKernel (n + i) ≤ 0 := difKernel_nonpos_of_nine_le (n + i) (by omega)
+    have hz : z (n + i) ≤ R + δ := by
+      have := hold (n + i) (by omega) (by omega)
+      dsimp only [z]
+      linarith
+    exact mul_le_mul_of_nonpos_left hz hk
+  have hq_nonpos : ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m ≤ 0 := by
+    have := q12_pow_le_q26_pow m
+    linarith
+  have hw_lo : -δ ≤ w := by
+    dsimp only [w]
+    linarith
+  have hw_hi : w ≤ R + δ := by
+    dsimp only [w]
+    linarith
+  have htail_hi :
+      (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * w ≤
+        (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * (-δ) :=
+    mul_le_mul_of_nonpos_left hw_lo hq_nonpos
+  have htail_lo :
+      (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * (R + δ) ≤
+        (ZeroAxisBoundData.q12 ^ m - ZeroAxisBoundData.q26 ^ m) * w :=
+    mul_le_mul_of_nonpos_left hw_hi hq_nonpos
+  rw [hsum_split, abs_le]
+  constructor <;> linarith
+
+private theorem emaSeq_kernel_priorState (p : EmaParams) (price : ℕ → ℚ) (pre : ℚ)
+    (h : p.seed = .priorState pre) (t : ℕ) :
+    emaSeq p price t = (1 - p.alpha) ^ (t + 1) * pre +
+      p.alpha * ∑ i ∈ Finset.range (t + 1), (1 - p.alpha) ^ i * price (t - i) := by
+  rw [emaSeq_kernel, Finset.sum_range_succ, Nat.sub_self]
+  simp only [EmaParams.init, h]
+  ring
+
+private theorem emaSeq_kernel_firstValue (p : EmaParams) (price : ℕ → ℚ)
+    (h : p.seed = .firstValue) (t : ℕ) :
+    emaSeq p price t = (1 - p.alpha) ^ (t + 1) * price 0 +
+      p.alpha * ∑ i ∈ Finset.range (t + 1), (1 - p.alpha) ^ i * price (t - i) := by
+  rw [emaSeq_kernel, Finset.sum_range_succ, Nat.sub_self]
+  simp only [EmaParams.init, h]
+  ring
+
+theorem abs_dif_le_bound (d : ZeroAxisBoundData) (seed : EmaSeed) (δ : ℚ)
+    (h : d.SeedWithinDelta seed δ) : |d.dif seed| ≤ d.bound δ := by
+  rcases h with ⟨hδ, hold, hseed⟩
+  unfold ZeroAxisBoundData.dif ZeroAxisBoundData.bound
+  dsimp only
+  set t := d.oldCount + d.n - 1
+  set pf : EmaParams := ⟨1 - ZeroAxisBoundData.q12,
+    by norm_num [ZeroAxisBoundData.q12], by norm_num [ZeroAxisBoundData.q12], seed⟩
+  set ps : EmaParams := ⟨1 - ZeroAxisBoundData.q26,
+    by norm_num [ZeroAxisBoundData.q26], by norm_num [ZeroAxisBoundData.q26], seed⟩
+  have h1f : 1 - pf.alpha = ZeroAxisBoundData.q12 := by
+    dsimp only [pf]
+    ring
+  have h1s : 1 - ps.alpha = ZeroAxisBoundData.q26 := by
+    dsimp only [ps]
+    ring
+  have hrecent_y : ∀ i < d.n, d.lower ≤ d.price (t - i) ∧ d.price (t - i) ≤ d.lower + d.R := by
+    intro i hi
+    have ht_eq : t - i = d.oldCount + (d.n - 1 - i) := by
+      have := d.nine_le
+      omega
+    rw [ht_eq]
+    exact d.recent_mem (d.n - 1 - i) (by have := d.nine_le; omega)
+  cases seed with
+  | firstValue =>
+    have hf := emaSeq_kernel_firstValue pf d.price rfl t
+    have hs := emaSeq_kernel_firstValue ps d.price rfl t
+    rw [h1f] at hf
+    rw [h1s] at hs
+    have hdif_eq : emaSeq pf d.price t - emaSeq ps d.price t =
+        (ZeroAxisBoundData.q12 ^ (t + 1) - ZeroAxisBoundData.q26 ^ (t + 1)) * d.price 0 +
+          ∑ i ∈ Finset.range (t + 1), difKernel i * d.price (t - i) := by
+      rw [hf, hs]
+      have hsub :
+          pf.alpha * (∑ i ∈ Finset.range (t + 1), ZeroAxisBoundData.q12 ^ i * d.price (t - i)) -
+            ps.alpha * (∑ i ∈ Finset.range (t + 1), ZeroAxisBoundData.q26 ^ i * d.price (t - i)) =
+          ∑ i ∈ Finset.range (t + 1), difKernel i * d.price (t - i) := by
+        rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
+        apply Finset.sum_congr rfl
+        intro i _
+        dsimp only [pf, ps, difKernel]
+        ring
+      linarith
+    rw [hdif_eq]
+    have hm : d.n ≤ t + 1 := by
+      have := d.nine_le
+      omega
+    have hold_y : ∀ i, d.n ≤ i → i < t + 1 →
+        d.lower - δ ≤ d.price (t - i) ∧ d.price (t - i) ≤ d.lower + d.R + δ := by
+      intro i hi1 hi2
+      have hlt : t - i < d.oldCount := by
+        have := d.nine_le
+        omega
+      exact hold ⟨t - i, hlt⟩
+    have hu : d.lower - δ ≤ d.price 0 ∧ d.price 0 ≤ d.lower + d.R + δ := by
+      by_cases hpos : 0 < d.oldCount
+      · exact hold ⟨0, hpos⟩
+      · have hzero : d.oldCount = 0 := by omega
+        have hrec0 := d.recent_mem 0 (by have := d.nine_le; omega)
+        rw [hzero, Nat.zero_add] at hrec0
+        constructor <;> linarith
+    exact abs_kernel_combo_le_bound d.nine_le hm hrecent_y hold_y hu
+  | atZero v =>
+    rcases hseed with ⟨hpos, hv⟩
+    have hf := emaSeq_kernel pf d.price t
+    have hs := emaSeq_kernel ps d.price t
+    rw [h1f] at hf
+    rw [h1s] at hs
+    have hinitf : pf.init (d.price 0) = v := rfl
+    have hinits : ps.init (d.price 0) = v := rfl
+    rw [hinitf] at hf
+    rw [hinits] at hs
+    have hdif_eq : emaSeq pf d.price t - emaSeq ps d.price t =
+        (ZeroAxisBoundData.q12 ^ t - ZeroAxisBoundData.q26 ^ t) * v +
+          ∑ i ∈ Finset.range t, difKernel i * d.price (t - i) := by
+      rw [hf, hs]
+      have hsub :
+          pf.alpha * (∑ i ∈ Finset.range t, ZeroAxisBoundData.q12 ^ i * d.price (t - i)) -
+            ps.alpha * (∑ i ∈ Finset.range t, ZeroAxisBoundData.q26 ^ i * d.price (t - i)) =
+          ∑ i ∈ Finset.range t, difKernel i * d.price (t - i) := by
+        rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
+        apply Finset.sum_congr rfl
+        intro i _
+        dsimp only [pf, ps, difKernel]
+        ring
+      linarith
+    rw [hdif_eq]
+    have hm : d.n ≤ t := by
+      have := d.nine_le
+      omega
+    have hold_y : ∀ i, d.n ≤ i → i < t →
+        d.lower - δ ≤ d.price (t - i) ∧ d.price (t - i) ≤ d.lower + d.R + δ := by
+      intro i hi1 hi2
+      have hlt : t - i < d.oldCount := by
+        have := d.nine_le
+        omega
+      exact hold ⟨t - i, hlt⟩
+    exact abs_kernel_combo_le_bound d.nine_le hm hrecent_y hold_y hv
+  | priorState pre =>
+    have hf := emaSeq_kernel_priorState pf d.price pre rfl t
+    have hs := emaSeq_kernel_priorState ps d.price pre rfl t
+    rw [h1f] at hf
+    rw [h1s] at hs
+    have hdif_eq : emaSeq pf d.price t - emaSeq ps d.price t =
+        (ZeroAxisBoundData.q12 ^ (t + 1) - ZeroAxisBoundData.q26 ^ (t + 1)) * pre +
+          ∑ i ∈ Finset.range (t + 1), difKernel i * d.price (t - i) := by
+      rw [hf, hs]
+      have hsub :
+          pf.alpha * (∑ i ∈ Finset.range (t + 1), ZeroAxisBoundData.q12 ^ i * d.price (t - i)) -
+            ps.alpha * (∑ i ∈ Finset.range (t + 1), ZeroAxisBoundData.q26 ^ i * d.price (t - i)) =
+          ∑ i ∈ Finset.range (t + 1), difKernel i * d.price (t - i) := by
+        rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
+        apply Finset.sum_congr rfl
+        intro i _
+        dsimp only [pf, ps, difKernel]
+        ring
+      linarith
+    rw [hdif_eq]
+    have hm : d.n ≤ t + 1 := by
+      have := d.nine_le
+      omega
+    have hold_y : ∀ i, d.n ≤ i → i < t + 1 →
+        d.lower - δ ≤ d.price (t - i) ∧ d.price (t - i) ≤ d.lower + d.R + δ := by
+      intro i hi1 hi2
+      have hlt : t - i < d.oldCount := by
+        have := d.nine_le
+        omega
+      exact hold ⟨t - i, hlt⟩
+    exact abs_kernel_combo_le_bound d.nine_le hm hrecent_y hold_y hseed
+
+theorem difWithinSeedBound_iff (d : ZeroAxisBoundData) (seed : EmaSeed) (δ : ℚ) :
+    d.difWithinSeedBound seed δ ↔ d.SeedWithinDelta seed δ :=
+  ⟨fun h => h.1, fun h => ⟨h, abs_dif_le_bound d seed δ h⟩⟩
+
+theorem difWithinBound_holds (d : ZeroAxisBoundData) : d.difWithinBound :=
+  abs_dif_le_bound d .firstValue d.delta (seedWithinDelta_firstValue_delta d)
+
 /-! ## 六、均线面积 -/
 
 theorem maSignedArea_eq_signedSum (fast slow : ℕ → ℚ) (s e : ℕ) :
