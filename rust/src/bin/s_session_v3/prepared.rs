@@ -1161,6 +1161,7 @@ impl Runtime {
                         &products.manifest.batch_id,
                         Some(material),
                     )?;
+                    material.clear_stage_memo();
                     catalog_evidence::stage_current(tx, &mut store, &products.axes)?;
                     *source_slot = Some(source);
                     Ok(products)
