@@ -298,6 +298,11 @@ theorem carryNine_carryBounded (p : CarryNineParams) :
           · rename_i hlt9
             exact blockExtWithin_of_le_seed_add_nine hs hjlen (by omega)
 
+/-- 默认参数九段规则满足块内单核连续延伸界 9（`CarryBoundedProp (carryNineRule CarryNineParams.default) 9`）。 -/
+theorem carryNine_default_carryBounded :
+    CarryBoundedProp (carryNineRule.{u} CarryNineParams.default) 9 :=
+  carryNine_carryBounded.{u} CarryNineParams.default
+
 end
 
 end Chan.Proofs.CarryNineBasics
