@@ -202,6 +202,18 @@ theorem fm31_merged_scan_append_prefix (xs ys : History (MergedBar P)) :
   obtain ⟨tail, htail_eq, _⟩ := scanLocalFractals_append_tail_ge xs ys
   exact ⟨tail, htail_eq.symm⟩
 
+/-- 合并 K 线历史上，已产出的第 `j` 个局部分型在任意延拓中保持同一输出下标与全部字段。 -/
+theorem fm31_merged_output_append (xs ys : History (MergedBar P))
+    (j : Nat) (f : LocalFractal P)
+    (_hf : (scanLocalFractals xs)[j]? = some f) :
+    (scanLocalFractals (xs ++ ys))[j]? = some f := by
+  obtain ⟨tail, htail_eq, _⟩ := scanLocalFractals_append_tail_ge xs ys
+  have hj : j < (scanLocalFractals xs).length := by
+    by_contra h
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at _hf
+    cases _hf
+  rw [htail_eq, List.getElem?_append_left hj, _hf]
+
 end
 
 end Chan.Proofs.FractalBasics
