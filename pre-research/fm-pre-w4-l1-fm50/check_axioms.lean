@@ -1,0 +1,44 @@
+import Chan.Proofs.LivenessBasics
+import ChanTest.LivenessWitnesses
+
+#print axioms Chan.Proofs.LivenessBasics.prefixOf_length
+#print axioms Chan.Proofs.LivenessBasics.prefixOf_eq_iff
+#print axioms Chan.Proofs.LivenessBasics.prefixOf_isPrefix_of_le
+#print axioms Chan.Proofs.LivenessBasics.prefixOf_eq_of_le
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_true
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_false
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_and
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_or
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_iExists
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_exists_prefixPred
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_iff_exists_prefixPred
+#print axioms Chan.Proofs.LivenessBasics.prefixObservable_confirmed_value
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_iff_exists_tail
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_iff_limitStable
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_of_confirmed_prefix
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_of_delayedCausal
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_comp
+#print axioms Chan.Proofs.LivenessBasics.eventuallyStable_const
+#print axioms Chan.Proofs.LivenessBasics.decompExistsSpec_all_rules
+#print axioms Chan.Proofs.LivenessBasics.weakSafety_of_unbounded_of_immediate_registration
+#print axioms Chan.Proofs.LivenessBasics.boundedTerminationSpec_mono_bound
+#print axioms Chan.Proofs.LivenessBasics.boundedTerminationPerLayer_mono_bound
+#print axioms Chan.Proofs.LivenessBasics.exists_uniform_iff_exists_bounded_perLayer
+#print axioms Chan.Proofs.LivenessBasics.not_boundedTerminationSpec_zero
+#print axioms Chan.Proofs.LivenessBasics.not_uniform_boundedTermination_of_minThree_tower
+#print axioms Chan.Proofs.LivenessBasics.three_pow_le_add_perLayer_of_minThree_tower
+#print axioms Chan.Proofs.LivenessBasics.three_pow_rows_le
+
+#print axioms ChanTest.LivenessWitnesses.wit_prefixOf_basic
+#print axioms ChanTest.LivenessWitnesses.wit_prefixObservable_open_and_complement_fails
+#print axioms ChanTest.LivenessWitnesses.wit_prefixObservable_countable_inter_fails
+#print axioms ChanTest.LivenessWitnesses.wit_eventuallyStable_not_prefixObservable_and_not_confirmed
+#print axioms ChanTest.LivenessWitnesses.wit_confirmed_and_delayedCausal_premises
+#print axioms ChanTest.LivenessWitnesses.wit_decompExistsSpec_badNoLawsRule
+#print axioms ChanTest.LivenessWitnesses.wit_wsCenter_props
+#print axioms ChanTest.LivenessWitnesses.wit_unboundedWeakSafety_without_weakSafety
+#print axioms ChanTest.LivenessWitnesses.wit_immediate_registration_premises
+#print axioms ChanTest.LivenessWitnesses.wit_carryNine_perLayer_true_uniform_false
+#print axioms ChanTest.LivenessWitnesses.wit_carryNine_uniform_bound_one
+#print axioms ChanTest.LivenessWitnesses.wit_minThree_tower_premises
+#print axioms ChanTest.LivenessWitnesses.wit_perLayer_tower_premises

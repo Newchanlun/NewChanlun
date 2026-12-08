@@ -1,0 +1,54 @@
+'Chan.Proofs.LivenessBasics.prefixOf_length' depends on axioms: [propext]
+'Chan.Proofs.LivenessBasics.prefixOf_eq_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.prefixOf_isPrefix_of_le' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.prefixOf_eq_of_le' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.prefixObservable_true' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.prefixObservable_false' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.prefixObservable_and' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.prefixObservable_or' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.prefixObservable_iExists' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.prefixObservable_exists_prefixPred' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.prefixObservable_iff_exists_prefixPred' depends on axioms: [propext]
+'Chan.Proofs.LivenessBasics.prefixObservable_confirmed_value' does not depend on any axioms
+'Chan.Proofs.LivenessBasics.eventuallyStable_iff_exists_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LivenessBasics.eventuallyStable_iff_limitStable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LivenessBasics.eventuallyStable_of_confirmed_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LivenessBasics.eventuallyStable_of_delayedCausal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LivenessBasics.eventuallyStable_comp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LivenessBasics.eventuallyStable_const' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LivenessBasics.decompExistsSpec_all_rules' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LivenessBasics.weakSafety_of_unbounded_of_immediate_registration' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.boundedTerminationSpec_mono_bound' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.boundedTerminationPerLayer_mono_bound' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.exists_uniform_iff_exists_bounded_perLayer' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.not_boundedTerminationSpec_zero' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LivenessBasics.not_uniform_boundedTermination_of_minThree_tower' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LivenessBasics.three_pow_le_add_perLayer_of_minThree_tower' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LivenessBasics.three_pow_rows_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_prefixOf_basic' does not depend on any axioms
+'ChanTest.LivenessWitnesses.wit_prefixObservable_open_and_complement_fails' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_prefixObservable_countable_inter_fails' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_eventuallyStable_not_prefixObservable_and_not_confirmed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_confirmed_and_delayedCausal_premises' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_decompExistsSpec_badNoLawsRule' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_wsCenter_props' depends on axioms: [propext]
+'ChanTest.LivenessWitnesses.wit_unboundedWeakSafety_without_weakSafety' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_immediate_registration_premises' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_carryNine_perLayer_true_uniform_false' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_carryNine_uniform_bound_one' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_minThree_tower_premises' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_perLayer_tower_premises' depends on axioms: [propext, Classical.choice, Quot.sound]
