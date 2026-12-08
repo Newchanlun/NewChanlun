@@ -1277,6 +1277,87 @@ theorem firstBreakOrExpand_false_eq_true_of_zigzag {P : Type} [LinearOrder P]
         · simp only [hext, Bool.false_eq_true, ↓reduceIte] at hf ⊢
           exact findSome?_scanStep_false_eq_true_of_some _ hf hbr
 
+/-! ## 第 4 项：途径二蕴含正式第三类事件且两枢按 `zZone` 扩展 -/
+
+/-- 当 `earlyTimingPullback xs seed j = true` 时，必有 `j ≤ xs.length`，
+且存在不超过九段的前枢 `z`、在原段列 `xs` 上成立的正式第三类事件 `z.thirdAt d xs k = true`、
+离开后首个成核点 `firstSeedFrom xs (k + 1) = some n` 以及不超过九段的后枢 `next`，
+且两枢按教义外缘 `zZone` 构成向上或向下扩展关系。 -/
+theorem earlyTimingPullback_implies_third_and_zZone_expansion {P : Type u} [LinearOrder P]
+    {xs : List (Seg P)} {seed j : Nat}
+    (h : earlyTimingPullback xs seed j = true) :
+    j ≤ xs.length ∧
+    ∃ (z next : Center P) (d : Dir) (k n : Nat),
+      Center.window? xs seed z.stop = some z ∧
+      z.cover.length ≤ 9 ∧
+      z.thirdAt d xs k = true ∧
+      firstSeedFrom xs (k + 1) = some n ∧
+      Center.window? xs n j = some next ∧
+      next.cover.length ≤ 9 ∧
+      (relPos z.zZone next.zZone = .expansionUp ∨ relPos z.zZone next.zZone = .expansionDown) := by
+  unfold earlyTimingPullback at h
+  dsimp only at h
+  obtain ⟨extra, hextra_mem, hextra⟩ := List.any_eq_true.mp h
+  have hextra_lt : extra < 7 := List.mem_range.mp hextra_mem
+  set ys := xs.take j
+  have hpre : ys <+: xs := List.take_prefix j xs
+  cases hwz : Center.window? ys seed (seed + 3 + extra) with
+  | none => simp [hwz] at hextra
+  | some z =>
+    rw [hwz] at hextra
+    dsimp only at hextra
+    cases hbn : (z.departureIndex? .up ys <|> z.departureIndex? .down ys).bind
+        (fun k => firstSeedFrom ys (k + 1)) with
+    | none => rw [hbn] at hextra; simp at hextra
+    | some n =>
+      rw [hbn] at hextra
+      simp only [Option.any_some] at hextra
+      obtain ⟨k, hdep, hfs_ys⟩ := Option.bind_eq_some_iff.mp hbn
+      cases hwn : Center.window? ys n j with
+      | none => simp [hwn] at hextra
+      | some next =>
+        rw [hwn] at hextra
+        simp only [Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at hextra
+        obtain ⟨hnext_le9, hexp⟩ := hextra
+        have hwn_len := Chan.Proofs.InterfaceLaws.window?_le_len hwn
+        have hj_le_ys : j ≤ ys.length := hwn_len.2
+        have hys_le_xs : ys.length ≤ xs.length := hpre.length_le
+        have hj_le_xs : j ≤ xs.length := le_trans hj_le_ys hys_le_xs
+        have hys_len : ys.length = j := by simp [ys, hj_le_xs]
+        have hwz_cov := Chan.Proofs.CenterBasics.window?_cover hwz
+        have hwz_len := Chan.Proofs.InterfaceLaws.window?_le_len hwz
+        have hz_cov_len : z.cover.length = 3 + extra := by
+          rw [hwz_cov.2]; simp [List.extract]; omega
+        have hz_stop : z.stop = seed + 3 + extra := by
+          simp only [Center.stop, hwz_cov.1, hz_cov_len]; omega
+        have hz_le9 : z.cover.length ≤ 9 := by omega
+        have hwz_xs : Center.window? xs seed z.stop = some z := by
+          rw [hz_stop, Chan.Proofs.InterfaceLaws.window?_prefix hpre hwz_len.2, hwz]
+        have hwn_xs : Center.window? xs n j = some next := by
+          rw [Chan.Proofs.InterfaceLaws.window?_prefix hpre hj_le_ys, hwn]
+        have hfs_xs : firstSeedFrom xs (k + 1) = some n :=
+          Chan.Proofs.InterfaceLaws.firstSeedFrom_prefix hpre hfs_ys
+        have hfs_info := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs_ys
+        have hd_ex : ∃ d, z.thirdAt d ys k = true := by
+          cases hu : z.departureIndex? .up ys with
+          | some ku =>
+            rw [hu] at hdep; simp at hdep; subst hdep
+            exact ⟨.up, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up ys ku).mp hu⟩
+          | none =>
+            rw [hu] at hdep; simp at hdep
+            exact ⟨.down, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down ys k).mp hdep⟩
+        obtain ⟨d, htd_ys⟩ := hd_ex
+        have htd_xs : z.thirdAt d xs k = true := by
+          rw [thirdAt_prefix_eq hpre (by omega) (by omega)]
+          exact htd_ys
+        have hrel : relPos z.zZone next.zZone = .expansionUp ∨
+            relPos z.zZone next.zZone = .expansionDown := by
+          unfold expandsWith at hexp
+          cases hr : relPos z.zZone next.zZone <;> simp [hr] at hexp
+          · exact Or.inl rfl
+          · exact Or.inr rfl
+        exact ⟨hj_le_xs, z, next, d, k, n, hwz_xs, hz_le9, htd_xs, hfs_xs, hwn_xs, hnext_le9, hrel⟩
+
 end
 
 end Chan.Proofs.CarryNineBasics
