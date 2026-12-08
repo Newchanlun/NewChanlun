@@ -256,10 +256,11 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-draft-fm31` | 13 | 2 | 50331 |
 | `fm-pre-w4-draft-fm40c` | 19 | 2 | 99262 |
 | `fm-pre-w4-l1-fm20` | 7 | 2 | 61664 |
+| `fm-pre-w4-l1-fm21` | 6 | 3 | 84444 |
 | `fm-pre-w4-l1-fm30` | 24 | 7 | 231603 |
 | `fm-pre-w4-l1-fm30-delay` | 10 | 3 | 43147 |
 | `fm-pre-w4-l1-fm30-settled` | 12 | 4 | 59866 |
-| `fm-pre-w4-l1-fm31` | 5 | 2 | 89435 |
+| `fm-pre-w4-l1-fm31` | 7 | 3 | 108220 |
 | `fm-pre-w4-l1-fm40a` | 7 | 2 | 61589 |
 | `fm-pre-w4-l1-fm40b` | 13 | 3 | 130917 |
 | `fm-pre-w4-l1-fm40c` | 10 | 3 | 108205 |
@@ -268,6 +269,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-rev-fm31` | 27 | 3 | 92828 |
 | `fm-pre-w4-shape-fm40b` | 26 | 2 | 151195 |
 | `fm-pre-w4-supp-20-40a` | 19 | 3 | 37871 |
+| `fm-pre-w4-text-fm40c` | 1 | 0 | 21912 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -296,4 +298,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **30496** | **17345** | **246194453** |
+| **TOTAL** | **30505** | **17349** | **246319594** |
