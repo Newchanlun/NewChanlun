@@ -596,9 +596,9 @@ jobs:
 
   # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
   #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
-  #   错峰排在 rust-build-s-economic-bin 之后，释放 s-observer 后的 Wave-2 槽位供 rust-check-s-incremental 先行，同入 ci-ok / rust-green。
+  #   错峰排在 rust-check-s-incremental（~158s）之后，避免在 t=96..138s 抢占 rust-test-s-economic 与 rust-test-s-session 槽位，同入 ci-ok / rust-green。
   rust-test-default-bins:
-    needs: [changes, rust-build-s-economic-bin]
+    needs: [changes, rust-check-s-incremental]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -858,9 +858,10 @@ jobs:
 
   # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
   #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
+  #   无下游作业且仅 ~21s：错峰排在 rust-check-s-incremental 之后，避免在 t=136s 与 rust-test-s-session 抢占并发槽位。
   rust-test-s-native-coverage:
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
-    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list]
+    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list, rust-check-s-incremental]
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     defaults:
@@ -1752,9 +1753,10 @@ jobs:
   #   s_structure_session（s_session,s_capture_native_testonly，-O1/debug=0/debug-assertions=true），
   #   不再在 Wave-1 重复编译一遍（原 ~216s）并释放一台 Wave-1 runner 给错峰作业；运行前按 SHA/tree/
   #   runner_environment/manifest_dir/features/SHA-256 及实测 --list 逐项核验后执行全部 5+80 条 bin 锁。
-  #   rust-test-s-native 与本作业共用同一 native-1488-locks.txt 去重清单，保持相同的 needs.changes.outputs.rust == 'true' 门控。
+  #   rust-test-s-native 与本作业共用同一 native-1488-locks.txt 去重清单，保持相同的 needs.changes.outputs.rust == 'true' 门控；
+  #   无下游作业且仅 ~23s：错峰排在 rust-check-s-incremental 之后，避免在 t=136s 与 rust-test-s-session 抢占并发槽位。
   s-fields-native-1488:
-    needs: [changes, rust-build-s-native-bin]
+    needs: [changes, rust-build-s-native-bin, rust-check-s-incremental]
     if: needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
