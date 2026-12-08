@@ -78,4 +78,10 @@ theorem prefixObservable_true {P : Type*} :
   intro _ _
   exact ⟨0, fun _ _ => trivial⟩
 
+/-- 恒假路径性质满足柱集可观测 `PrefixObservable`。 -/
+theorem prefixObservable_false {P : Type*} :
+    PrefixObservable (fun _ : InfPath P => False) := by
+  intro _ hf
+  exact False.elim hf
+
 end Chan.Proofs.LivenessBasics
