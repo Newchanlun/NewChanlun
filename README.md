@@ -189,9 +189,9 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w3-timeline-decl` | 20 | 2 | 86025 |
 | `fm-pre-w3-timeline-proof` | 13 | 5 | 70040 |
 | `fm-pre-w4-audit-survey-a` | 15 | 0 | 258415 |
-| `fm-pre-w4-audit-survey-b` | 21 | 0 | 328605 |
-| `fm-pre-w4-cex-fm20` | 30 | 3 | 291401 |
-| `fm-pre-w4-cex-fm30` | 3 | 2 | 11024 |
+| `fm-pre-w4-audit-survey-b` | 23 | 0 | 359849 |
+| `fm-pre-w4-cex-fm20` | 41 | 4 | 482635 |
+| `fm-pre-w4-cex-fm30` | 33 | 12 | 184261 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -220,4 +220,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **28287** | **16987** | **217298053** |
+| **TOTAL** | **28330** | **16998** | **217693768** |

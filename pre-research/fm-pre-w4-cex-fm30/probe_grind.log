@@ -1,0 +1,1292 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:27:53: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h :
+  ¬List.IsChain
+      (fun a b =>
+        (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧ (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+      (klineNormalize policy xs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            (klineNormalize policy xs)
+  [eqc] False propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (klineNormalize policy xs)
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:31:79: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h :
+  ¬List.IsChain
+      (fun a b => a.range.lo < b.range.lo ∧ a.range.hi < b.range.hi ∨ b.range.lo < a.range.lo ∧ b.range.hi < a.range.hi)
+      (klineNormalize policy xs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.IsChain
+            (fun a b =>
+              a.range.lo < b.range.lo ∧ a.range.hi < b.range.hi ∨ b.range.lo < a.range.lo ∧ b.range.hi < a.range.hi)
+            (klineNormalize policy xs)
+  [eqc] False propositions
+    [prop] List.IsChain
+          (fun a b =>
+            a.range.lo < b.range.lo ∧ a.range.hi < b.range.hi ∨ b.range.lo < a.range.lo ∧ b.range.hi < a.range.hi)
+          (klineNormalize policy xs)
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:37:64: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+x : Bar P
+h : ¬klineNormalize policy [x] = [MergedBar.singleton x 0]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬klineNormalize policy [x] = [MergedBar.singleton x 0]
+  [eqc] False propositions
+    [prop] klineNormalize policy [x] = [MergedBar.singleton x 0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:41:90: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : List.IsChain (fun a b => ¬hasInclusion a b) xs
+h_1 : ¬klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+    [prop] ¬klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+  [eqc] True propositions
+    [prop] List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+  [eqc] False propositions
+    [prop] klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:45:48: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+p q : InitIncludePolicy
+xs : List (Bar P)
+h :
+  ¬List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+      List.map (fun x => x.range) (klineNormalize p xs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+            List.map (fun x => x.range) (klineNormalize p xs)
+  [eqc] False propositions
+    [prop] List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+          List.map (fun x => x.range) (klineNormalize p xs)
+  [eqc] Equivalence classes
+    [eqc] {MergedBar.range, fun x => x.range}
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:49:55: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h :
+  ((klineNormalize policy xs).length = xs.length) =
+    ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+left : (klineNormalize policy xs).length = xs.length
+right : ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((klineNormalize policy xs).length = xs.length) =
+          ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+    [prop] (klineNormalize policy xs).length = xs.length
+    [prop] ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+  [eqc] True propositions
+    [prop] ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+    [prop] ((klineNormalize policy xs).length = xs.length) =
+          ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+    [prop] (klineNormalize policy xs).length = xs.length
+  [eqc] False propositions
+    [prop] List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+  [eqc] Equivalence classes
+    [eqc] {(klineNormalize policy xs).length, xs.length}
+    [eqc] {(klineNormalize policy xs).length = 0, xs.length = 0}
+  [cases] Case analyses
+    [cases] [1/2]: ((klineNormalize policy xs).length = xs.length) =
+          ¬List.IsChain (fun a b => (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)) xs
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] (klineNormalize policy xs).length := 1
+    [assign] xs.length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:52:50: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : (klineNormalize policy xs = []) = ¬xs = []
+left : klineNormalize policy xs = []
+right : ¬xs = []
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs = []) = ¬xs = []
+    [prop] klineNormalize policy xs = []
+    [prop] ¬xs = []
+  [eqc] True propositions
+    [prop] ¬xs = []
+    [prop] (klineNormalize policy xs = []) = ¬xs = []
+    [prop] klineNormalize policy xs = []
+  [eqc] False propositions
+    [prop] xs = []
+  [eqc] Equivalence classes
+    [eqc] {[], klineNormalize policy xs}
+  [cases] Case analyses
+    [cases] [1/2]: (klineNormalize policy xs = []) = ¬xs = []
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:55:56: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : xs.length + 1 ≤ (klineNormalize policy xs).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] xs.length + 1 ≤ (klineNormalize policy xs).length
+  [eqc] True propositions
+    [prop] xs.length + 1 ≤ (klineNormalize policy xs).length
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] (klineNormalize policy xs).length := 1
+    [assign] xs.length := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:58:78: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : ¬(List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+  [eqc] False propositions
+    [prop] (List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] xs.length := 2
+    [assign] (List.map MergedBar.rawCount (klineNormalize policy xs)).sum := 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:61:93: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : ¬List.IsChain (fun a b => a.source.last + 1 = b.source.first) (klineNormalize policy xs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.IsChain (fun a b => a.source.last + 1 = b.source.first) (klineNormalize policy xs)
+  [eqc] False propositions
+    [prop] List.IsChain (fun a b => a.source.last + 1 = b.source.first) (klineNormalize policy xs)
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:64:97: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+a : MergedBar P
+h : (klineNormalize policy xs).head? = some a
+h_1 : ¬a.source.first = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs).head? = some a
+    [prop] ¬a.source.first = 0
+  [eqc] False propositions
+    [prop] a.source.first = 0
+  [eqc] Equivalence classes
+    [eqc] {(klineNormalize policy xs).head?, some a}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] a.source.first := 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:68:40: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+a : MergedBar P
+h : (klineNormalize policy xs).getLast? = some a
+h_1 : ¬a.source.last + 1 = xs.length
+h_2 : -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs).getLast? = some a
+    [prop] ¬a.source.last + 1 = xs.length
+    [prop] (klineNormalize policy xs).getLast? = (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?
+    [prop] ↑((klineNormalize policy xs).length - 1) =
+          if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+  [eqc] True propositions
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+          some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length - 1 < (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+  [eqc] False propositions
+    [prop] a.source.last + 1 = xs.length
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1
+  [eqc] Equivalence classes
+    [eqc] {a, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] {(klineNormalize policy xs).getLast?,
+        some a,
+        (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?,
+        some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] others
+      [eqc] {if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0,
+          ↑(klineNormalize policy xs).length + -1,
+          ↑((klineNormalize policy xs).length - 1)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1
+        else 0
+      [cases] source: E-matching `List.getLast?_eq_getElem?`
+  [ematch] E-matching patterns
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] a.source.last := 0
+    [assign] xs.length := 2
+    [assign] (klineNormalize policy xs).length := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑(klineNormalize policy xs).length + -1 * ↑((klineNormalize policy xs).length - 1) + -1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] List.getLast?_eq_getElem? ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:72:59: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+m : MergedBar P
+h : m ∈ klineNormalize policy xs
+h_2 : ∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo
+h_3 : m.lowAt + 1 ≤ xs.length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] m ∈ klineNormalize policy xs
+    [prop] (∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo) ∨
+          m.source.last + 1 ≤ m.lowAt ∨ m.lowAt + 1 ≤ m.source.first
+    [prop] ∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo
+    [prop] ¬xs[m.lowAt]? = some m.range
+    [prop] xs.length ≤ m.lowAt → xs[m.lowAt]? = none
+    [prop] ∀ (h : m.lowAt + 1 ≤ xs.length), xs[m.lowAt]? = some xs[m.lowAt]
+    [prop] ¬xs[m.lowAt]? = some m.range
+    [prop] m.lowAt + 1 ≤ xs.length
+    [prop] xs[m.lowAt]? = some xs[m.lowAt] → ¬xs[m.lowAt].lo = m.range.lo
+  [eqc] True propositions
+    [prop] (∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo) ∨
+          m.source.last + 1 ≤ m.lowAt ∨ m.lowAt + 1 ≤ m.source.first
+    [prop] m ∈ klineNormalize policy xs
+    [prop] ∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo
+    [prop] xs[m.lowAt]? = some xs[m.lowAt]
+    [prop] m.lowAt + 1 ≤ xs.length
+    [prop] m.lowAt < xs.length
+    [prop] xs.length ≤ m.lowAt → xs[m.lowAt]? = none
+    [prop] ∀ (h : m.lowAt + 1 ≤ xs.length), xs[m.lowAt]? = some xs[m.lowAt]
+    [prop] ¬xs[m.lowAt].lo = m.range.lo
+    [prop] xs[m.lowAt]? = some xs[m.lowAt] → ¬xs[m.lowAt].lo = m.range.lo
+  [eqc] False propositions
+    [prop] xs[m.lowAt]? = some m.range
+    [prop] xs[m.lowAt]? = none
+    [prop] xs.length ≤ m.lowAt
+    [prop] xs[m.lowAt].lo = m.range.lo
+  [eqc] Equivalence classes
+    [eqc] {xs[m.lowAt]?, some xs[m.lowAt]}
+  [cases] Case analyses
+    [cases] [1/2]: (∀ (a : Bar P), xs[m.lowAt]? = some a → ¬a.lo = m.range.lo) ∨
+          m.source.last + 1 ≤ m.lowAt ∨ m.lowAt + 1 ≤ m.source.first
+      [cases] source: Initial goal
+    [cases] [1/2]: m.lowAt + 1 ≤ xs.length
+      [cases] source: E-matching `getElem?_pos`
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h_2: [@some `[Bar P] #1]
+    [thm] h_2: [@Bar.lo `[P] `[inst] #1]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] m.source.first := 0
+    [assign] m.source.last := 0
+    [assign] m.lowAt := 0
+    [assign] xs.length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h_2 ↦ 2
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:76:60: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+m : MergedBar P
+h : m ∈ klineNormalize policy xs
+h_2 : ∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi
+h_3 : m.highAt + 1 ≤ xs.length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] m ∈ klineNormalize policy xs
+    [prop] (∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi) ∨
+          m.source.last + 1 ≤ m.highAt ∨ m.highAt + 1 ≤ m.source.first
+    [prop] ∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi
+    [prop] ¬xs[m.highAt]? = some m.range
+    [prop] xs.length ≤ m.highAt → xs[m.highAt]? = none
+    [prop] ∀ (h : m.highAt + 1 ≤ xs.length), xs[m.highAt]? = some xs[m.highAt]
+    [prop] ¬xs[m.highAt]? = some m.range
+    [prop] m.highAt + 1 ≤ xs.length
+    [prop] xs[m.highAt]? = some xs[m.highAt] → ¬xs[m.highAt].hi = m.range.hi
+  [eqc] True propositions
+    [prop] (∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi) ∨
+          m.source.last + 1 ≤ m.highAt ∨ m.highAt + 1 ≤ m.source.first
+    [prop] m ∈ klineNormalize policy xs
+    [prop] ∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi
+    [prop] xs[m.highAt]? = some xs[m.highAt]
+    [prop] m.highAt + 1 ≤ xs.length
+    [prop] m.highAt < xs.length
+    [prop] xs.length ≤ m.highAt → xs[m.highAt]? = none
+    [prop] ∀ (h : m.highAt + 1 ≤ xs.length), xs[m.highAt]? = some xs[m.highAt]
+    [prop] ¬xs[m.highAt].hi = m.range.hi
+    [prop] xs[m.highAt]? = some xs[m.highAt] → ¬xs[m.highAt].hi = m.range.hi
+  [eqc] False propositions
+    [prop] xs[m.highAt]? = some m.range
+    [prop] xs[m.highAt]? = none
+    [prop] xs.length ≤ m.highAt
+    [prop] xs[m.highAt].hi = m.range.hi
+  [eqc] Equivalence classes
+    [eqc] {xs[m.highAt]?, some xs[m.highAt]}
+  [cases] Case analyses
+    [cases] [1/2]: (∀ (a : Bar P), xs[m.highAt]? = some a → ¬a.hi = m.range.hi) ∨
+          m.source.last + 1 ≤ m.highAt ∨ m.highAt + 1 ≤ m.source.first
+      [cases] source: Initial goal
+    [cases] [1/2]: m.highAt + 1 ≤ xs.length
+      [cases] source: E-matching `getElem?_pos`
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h_2: [@some `[Bar P] #1]
+    [thm] h_2: [@Bar.hi `[P] `[inst] #1]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] m.source.first := 0
+    [assign] m.source.last := 0
+    [assign] m.highAt := 0
+    [assign] xs.length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h_2 ↦ 2
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:81:98: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+m : MergedBar P
+h : m ∈ klineNormalize policy xs
+h_2 : ∀ (a : ℕ) (a_1 : Bar P), xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] m ∈ klineNormalize policy xs
+    [prop] (∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first) ∨
+          ∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → m.range.hi ≤ a_1.hi → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+    [prop] ∀ (a : ℕ) (a_1 : Bar P),
+          xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+  [eqc] True propositions
+    [prop] (∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first) ∨
+          ∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → m.range.hi ≤ a_1.hi → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+    [prop] m ∈ klineNormalize policy xs
+    [prop] ∀ (a : ℕ) (a_1 : Bar P),
+          xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+  [cases] Case analyses
+    [cases] [1/2]: (∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → a_1.lo ≤ m.range.lo → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first) ∨
+          ∀ (a : ℕ) (a_1 : Bar P),
+            xs[a]? = some a_1 → m.range.hi ≤ a_1.hi → m.source.last + 1 ≤ a ∨ a + 1 ≤ m.source.first
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h_2: [@getElem? `[List
+           (Bar P)] `[ℕ] `[Bar P] `[fun as i => i < as.length] `[List.instGetElem?NatLtLength] `[xs] #3,
+         @some `[Bar P] #2]
+    [thm] h_2: [@LE.le `[ℕ] `[instLENat] `[m.source.last + 1] #3, @Bar.lo `[P] `[inst] #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] m.source.last := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:84:72: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+b : Bar P
+h : ¬klineNormalize policy ([] ++ [b]) = [MergedBar.singleton b 0]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬klineNormalize policy ([] ++ [b]) = [MergedBar.singleton b 0]
+    [prop] [] ++ [b] = [b]
+  [eqc] False propositions
+    [prop] klineNormalize policy ([] ++ [b]) = [MergedBar.singleton b 0]
+  [eqc] Equivalence classes
+    [eqc] {[b], [] ++ [b]}
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.nil_append ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:91:106: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+b : Bar P
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+h_1 :
+  ¬klineNormalize policy (xs ++ [b]) =
+      (klineNormalize policy xs).dropLast ++
+        [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+h_2 : -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+left : a.range.lo ≤ b.lo
+right : b.hi ≤ a.range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs).getLast? = some a
+    [prop] a.range.lo ≤ b.lo ∧ b.hi ≤ a.range.hi ∨ b.lo ≤ a.range.lo ∧ a.range.hi ≤ b.hi
+    [prop] ¬klineNormalize policy (xs ++ [b]) =
+            (klineNormalize policy xs).dropLast ++
+              [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+    [prop] (klineNormalize policy xs).getLast? = (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?
+    [prop] ↑((klineNormalize policy xs).length - 1) =
+          if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] a.range.lo ≤ b.lo
+    [prop] b.hi ≤ a.range.hi
+  [eqc] True propositions
+    [prop] a.range.lo ≤ b.lo ∧ b.hi ≤ a.range.hi
+    [prop] a.range.lo ≤ b.lo ∧ b.hi ≤ a.range.hi ∨ b.lo ≤ a.range.lo ∧ a.range.hi ≤ b.hi
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] b.hi ≤ a.range.hi
+    [prop] a.range.lo ≤ b.lo
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+          some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length - 1 < (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+  [eqc] False propositions
+    [prop] klineNormalize policy (xs ++ [b]) =
+          (klineNormalize policy xs).dropLast ++
+            [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1
+  [eqc] Equivalence classes
+    [eqc] {a, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] {(klineNormalize policy xs).getLast?,
+        some a,
+        (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?,
+        some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] others
+      [eqc] {if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0,
+          ↑(klineNormalize policy xs).length + -1,
+          ↑((klineNormalize policy xs).length - 1)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1
+        else 0
+      [cases] source: E-matching `List.getLast?_eq_getElem?`
+    [cases] [1/2]: a.range.lo ≤ b.lo ∧ b.hi ≤ a.range.hi ∨ b.lo ≤ a.range.lo ∧ a.range.hi ≤ b.hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] List.getLast?_append: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.getLast?_cons: [@List.getLast? #2 (@List.cons _ #0 #1)]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getLast?_concat: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.getLast?_nil: [@List.getLast? #0 (@List.nil _)]
+    [thm] List.dropLast_concat: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.dropLast_append: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.dropLast_cons_cons: [@List.dropLast #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.dropLast_singleton: [@List.dropLast #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.dropLast_nil: [@List.dropLast #0 (@List.nil _)]
+    [thm] List.length_dropLast: [@List.length #1 (@List.dropLast _ #0)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.getElem?_dropLast: [@getElem? (List #2) `[ℕ] _ _ _ (@List.dropLast _ #1) #0]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] List.getElem_dropLast: [@getElem (List #3) `[ℕ] _ _ _ (@List.dropLast _ #2) #1 #0]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] xs.length := 2
+    [assign] (klineNormalize policy xs).length := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑(klineNormalize policy xs).length + -1 * ↑((klineNormalize policy xs).length - 1) + -1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] List.getLast?_eq_getElem? ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:97:74: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+b : Bar P
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+h : ¬hasInclusion a.range b
+h_1 : ¬klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+h_2 : -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+h_3 : ¬b.lo ≤ a.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs).getLast? = some a
+    [prop] (¬a.range.lo ≤ b.lo ∨ ¬b.hi ≤ a.range.hi) ∧ (¬b.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.hi)
+    [prop] ¬klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+    [prop] (klineNormalize policy xs).getLast? = (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?
+    [prop] ↑((klineNormalize policy xs).length - 1) =
+          if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] ¬b.lo ≤ a.range.lo
+  [eqc] True propositions
+    [prop] ¬b.hi ≤ a.range.hi
+    [prop] ¬b.lo ≤ a.range.lo
+    [prop] (¬a.range.lo ≤ b.lo ∨ ¬b.hi ≤ a.range.hi) ∧ (¬b.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.hi)
+    [prop] ¬b.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.hi
+    [prop] ¬a.range.lo ≤ b.lo ∨ ¬b.hi ≤ a.range.hi
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] a.range.hi ≤ b.hi
+    [prop] a.range.lo ≤ b.lo
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+          some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length - 1 < (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+  [eqc] False propositions
+    [prop] ¬a.range.hi ≤ b.hi
+    [prop] ¬a.range.lo ≤ b.lo
+    [prop] klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+    [prop] b.hi ≤ a.range.hi
+    [prop] b.lo ≤ a.range.lo
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1
+  [eqc] Equivalence classes
+    [eqc] {a, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] {(klineNormalize policy xs).getLast?,
+        some a,
+        (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?,
+        some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] others
+      [eqc] {if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0,
+          ↑(klineNormalize policy xs).length + -1,
+          ↑((klineNormalize policy xs).length - 1)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1
+        else 0
+      [cases] source: E-matching `List.getLast?_eq_getElem?`
+    [cases] [1/2]: ¬b.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] List.getLast?_append: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.getLast?_cons: [@List.getLast? #2 (@List.cons _ #0 #1)]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getLast?_concat: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.getLast?_nil: [@List.getLast? #0 (@List.nil _)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] xs.length := 2
+    [assign] (klineNormalize policy xs).length := 1
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑(klineNormalize policy xs).length + -1 * ↑((klineNormalize policy xs).length - 1) + -1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] List.getLast?_eq_getElem? ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:100:83: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+h : ¬(klineNormalize policy xs).dropLast <+: klineNormalize policy (xs ++ ys)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(klineNormalize policy xs).dropLast <+: klineNormalize policy (xs ++ ys)
+    [prop] (klineNormalize policy xs).dropLast <+: klineNormalize policy xs
+  [eqc] True propositions
+    [prop] (klineNormalize policy xs).dropLast <+: klineNormalize policy xs
+  [eqc] False propositions
+    [prop] (klineNormalize policy xs).dropLast <+: klineNormalize policy (xs ++ ys)
+  [ematch] E-matching patterns
+    [thm] List.IsPrefix.trans: [@List.IsPrefix #5 #4 #3, @List.IsPrefix _ #3 #2]
+    [thm] List.prefix_rfl: [@List.IsPrefix #1 #0 #0]
+    [thm] List.dropLast_prefix: [@List.IsPrefix #1 (@List.dropLast _ #0) _]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.prefix_append_of_prefix: [@List.IsPrefix #4 #3 #2, @HAppend.hAppend (List _) (List _) (List _) _ #2 #1]
+    [thm] List.prefix_append: [@List.IsPrefix #2 #1 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.dropLast_append: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.dropLast_nil: [@List.dropLast #0 (@List.nil _)]
+    [thm] List.nil_prefix: [@List.IsPrefix #1 (@List.nil _) #0]
+    [thm] List.prefix_nil: [@List.IsPrefix #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.dropLast_prefix ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:103:88: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+h : (klineNormalize policy (xs ++ ys)).length + 1 ≤ (klineNormalize policy xs).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy (xs ++ ys)).length + 1 ≤ (klineNormalize policy xs).length
+  [eqc] True propositions
+    [prop] (klineNormalize policy (xs ++ ys)).length + 1 ≤ (klineNormalize policy xs).length
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] (klineNormalize policy xs).length := 1
+    [assign] (klineNormalize policy (xs ++ ys)).length := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:109:78: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+h :
+  ∀ (a_1 : MergedBar P),
+    (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a_1 →
+      a_1.source.first = a.source.first → a_1.source.last + 1 ≤ a.source.last
+h_1 : -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+h_2 : (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (klineNormalize policy xs).getLast? = some a
+    [prop] ∀ (a_1 : MergedBar P),
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a_1 →
+            a_1.source.first = a.source.first → a_1.source.last + 1 ≤ a.source.last
+    [prop] ¬(klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a
+    [prop] ↑((klineNormalize policy xs).length - 1) =
+          if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0
+    [prop] (klineNormalize policy xs).getLast? = (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?
+    [prop] (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy (xs ++ ys)).length),
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]
+    [prop] ¬(klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1] →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first = a.source.first →
+            (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last + 1 ≤ a.source.last
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1
+    [prop] (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = none
+  [eqc] True propositions
+    [prop] -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0
+    [prop] ∀ (a_1 : MergedBar P),
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a_1 →
+            a_1.source.first = a.source.first → a_1.source.last + 1 ≤ a.source.last
+    [prop] (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = none
+    [prop] (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1
+    [prop] (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy (xs ++ ys)).length),
+          (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+          some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length - 1 < (klineNormalize policy xs).length
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1 →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] ∀ (h : (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy xs).length),
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first = a.source.first
+    [prop] (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? =
+            some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1] →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first = a.source.first →
+            (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last + 1 ≤ a.source.last
+  [eqc] False propositions
+    [prop] (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a
+    [prop] (klineNormalize policy xs).length - 1 + 1 ≤ (klineNormalize policy (xs ++ ys)).length
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]? = none
+    [prop] (klineNormalize policy xs).length ≤ (klineNormalize policy xs).length - 1
+    [prop] (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? =
+          some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last + 1 ≤ a.source.last
+    [prop] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first = a.source.first →
+          (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last + 1 ≤ a.source.last
+  [eqc] Equivalence classes
+    [eqc] {a, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] {a.source.last, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last}
+    [eqc] {(klineNormalize policy xs).getLast?,
+        some a,
+        (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]?,
+        some (klineNormalize policy xs)[(klineNormalize policy xs).length - 1]}
+    [eqc] {a.source, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source}
+    [eqc] {(klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]?, none}
+    [eqc] {a.source.first, (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first}
+    [eqc] others
+      [eqc] {↑a.source.last, ↑(klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last}
+      [eqc] {↑((klineNormalize policy xs).length - 1),
+          if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1 else 0,
+          ↑(klineNormalize policy xs).length + -1}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(klineNormalize policy xs).length + 1 ≤ 0 then ↑(klineNormalize policy xs).length + -1
+        else 0
+      [cases] source: Forall propagation at
+            ∀ (a_1 : MergedBar P),
+              (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a_1 →
+                a_1.source.first = a.source.first → a_1.source.last + 1 ≤ a.source.last
+    [cases] [1/2]: (klineNormalize policy (xs ++ ys)).length ≤ (klineNormalize policy xs).length - 1
+      [cases] source: E-matching `getElem?_neg`
+  [ematch] E-matching patterns
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.getLast?_append: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h: [@some `[MergedBar P] #2]
+    [thm] h: [Span.first (@MergedBar.source `[P] `[inst] #2)]
+    [thm] h: [@MergedBar.source `[P] `[inst] #2]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] (Span.last (@MergedBar.source `[P] `[inst] #2)) `[1]) `[a.source.last]]
+    [thm] h: [Span.last (@MergedBar.source `[P] `[inst] #2)]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] ((Span.last (@MergedBar.source `[P] `[inst] #2)) + 1) `[a.source.last]]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] List.getLast?_nil: [@List.getLast? #0 (@List.nil _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] a.source.last := 0
+    [assign] (klineNormalize policy xs).length := 1
+    [assign] (klineNormalize policy (xs ++ ys)).length := 0
+    [assign] a.source.first := 5
+    [assign] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.first := 5
+    [assign] (klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last := 0
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑(klineNormalize policy xs).length + -1 * ↑((klineNormalize policy xs).length - 1) + -1 = 0
+      [_] ↑(klineNormalize policy xs)[(klineNormalize policy xs).length - 1].source.last + -1 * ↑a.source.last = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+      [thm] h ↦ 2
+      [thm] List.getElem?_eq_none ↦ 1
+      [thm] List.getLast?_eq_getElem? ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:113:80: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+p q : InitIncludePolicy
+x y : Bar P
+rest : List (Bar P)
+h : ¬hasInclusion x y
+h_1 : ¬klineNormalize p (x :: y :: rest) = klineNormalize q (x :: y :: rest)
+h_2 : ¬y.lo ≤ x.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (¬x.lo ≤ y.lo ∨ ¬y.hi ≤ x.hi) ∧ (¬y.lo ≤ x.lo ∨ ¬x.hi ≤ y.hi)
+    [prop] ¬klineNormalize p (x :: y :: rest) = klineNormalize q (x :: y :: rest)
+    [prop] ¬y.lo ≤ x.lo
+  [eqc] True propositions
+    [prop] ¬y.hi ≤ x.hi
+    [prop] ¬y.lo ≤ x.lo
+    [prop] (¬x.lo ≤ y.lo ∨ ¬y.hi ≤ x.hi) ∧ (¬y.lo ≤ x.lo ∨ ¬x.hi ≤ y.hi)
+    [prop] ¬x.lo ≤ y.lo ∨ ¬y.hi ≤ x.hi
+    [prop] ¬y.lo ≤ x.lo ∨ ¬x.hi ≤ y.hi
+    [prop] x.hi ≤ y.hi
+    [prop] x.lo ≤ y.lo
+  [eqc] False propositions
+    [prop] ¬x.hi ≤ y.hi
+    [prop] ¬x.lo ≤ y.lo
+    [prop] klineNormalize p (x :: y :: rest) = klineNormalize q (x :: y :: rest)
+    [prop] y.hi ≤ x.hi
+    [prop] y.lo ≤ x.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬y.lo ≤ x.lo ∨ ¬x.hi ≤ y.hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:116:74: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+a b : Bar P
+h :
+  ((mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+      (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi) =
+    ((¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi))
+left_1 : ¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi
+right_1 : ¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi
+h_2 : ¬b.lo ≤ a.lo
+left_2 : (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo
+right_2 : (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+            (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi) =
+          ((¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi))
+    [prop] (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+          (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi
+    [prop] ¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi
+    [prop] ¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi
+    [prop] ¬b.lo ≤ a.lo
+    [prop] (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo
+    [prop] (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi
+  [eqc] True propositions
+    [prop] ¬b.hi ≤ a.hi
+    [prop] ¬b.lo ≤ a.lo
+    [prop] (¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi)
+    [prop] (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi
+    [prop] ¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi
+    [prop] ¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi
+    [prop] (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+          (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi
+    [prop] ((mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+            (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi) =
+          ((¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi))
+    [prop] a.hi ≤ b.hi
+    [prop] a.lo ≤ b.lo
+    [prop] (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi
+    [prop] (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo
+  [eqc] False propositions
+    [prop] ¬a.hi ≤ b.hi
+    [prop] ¬a.lo ≤ b.lo
+    [prop] b.hi ≤ a.hi
+    [prop] b.lo ≤ a.lo
+  [cases] Case analyses
+    [cases] [1/2]: ((mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+            (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi) =
+          ((¬a.lo ≤ b.lo ∨ ¬b.hi ≤ a.hi) ∧ (¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi))
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬b.lo ≤ a.lo ∨ ¬a.hi ≤ b.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: (mapBarEmb f a).lo ≤ (mapBarEmb f b).lo ∧ (mapBarEmb f b).hi ≤ (mapBarEmb f a).hi ∨
+          (mapBarEmb f b).lo ≤ (mapBarEmb f a).lo ∧ (mapBarEmb f a).hi ≤ (mapBarEmb f b).hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:119:95: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+d : Dir
+a b : MergedBar P
+h : ¬mergePair d (mapMergedBar f a) (mapMergedBar f b) = mapMergedBar f (mergePair d a b)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬mergePair d (mapMergedBar f a) (mapMergedBar f b) = mapMergedBar f (mergePair d a b)
+  [eqc] False propositions
+    [prop] mergePair d (mapMergedBar f a) (mapMergedBar f b) = mapMergedBar f (mergePair d a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:123:60: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : ¬klineNormalize policy (List.map (mapBarEmb f) xs) = List.map (mapMergedBar f) (klineNormalize policy xs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬klineNormalize policy (List.map (mapBarEmb f) xs) = List.map (mapMergedBar f) (klineNormalize policy xs)
+  [eqc] False propositions
+    [prop] klineNormalize policy (List.map (mapBarEmb f) xs) = List.map (mapMergedBar f) (klineNormalize policy xs)
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_grind.lean:126:77: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+bars : List (MergedBar P)
+h :
+  List.IsChain
+      (fun a b =>
+        (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧ (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+      (List.map (mapMergedBar f) bars) =
+    ¬List.IsChain
+        (fun a b =>
+          (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧ (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+        bars
+left :
+  List.IsChain
+    (fun a b =>
+      (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧ (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+    (List.map (mapMergedBar f) bars)
+right :
+  ¬List.IsChain
+      (fun a b =>
+        (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧ (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+      bars
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            (List.map (mapMergedBar f) bars) =
+          ¬List.IsChain
+              (fun a b =>
+                (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                  (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+              bars
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (List.map (mapMergedBar f) bars)
+    [prop] ¬List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            bars
+  [eqc] True propositions
+    [prop] ¬List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            bars
+    [prop] List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            (List.map (mapMergedBar f) bars) =
+          ¬List.IsChain
+              (fun a b =>
+                (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                  (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+              bars
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (List.map (mapMergedBar f) bars)
+  [eqc] False propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          bars
+  [cases] Case analyses
+    [cases] [1/2]: List.IsChain
+            (fun a b =>
+              (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+            (List.map (mapMergedBar f) bars) =
+          ¬List.IsChain
+              (fun a b =>
+                (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+                  (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+              bars
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 2

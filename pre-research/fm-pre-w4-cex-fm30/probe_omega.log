@@ -1,0 +1,96 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:27:53: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:31:79: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:34:61: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:37:64: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:41:90: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:45:48: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:49:55: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 0
+where
+ a := ↑xs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:52:50: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:55:56: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑(klineNormalize policy xs).length
+ b := ↑xs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:58:78: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑xs.length
+ b := ↑(List.map MergedBar.rawCount (klineNormalize policy xs)).sum
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:61:93: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:64:97: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 1
+where
+ b := ↑a.source.first
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:68:40: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  b - c ≥ 2
+where
+ b := ↑xs.length
+ c := ↑a.source.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:72:59: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑m.source.first
+ b := ↑m.lowAt
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:76:60: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑m.source.first
+ b := ↑m.highAt
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:81:98: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:84:72: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:91:106: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:97:74: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:100:83: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:103:88: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 1
+where
+ a := ↑(klineNormalize policy xs).length
+ b := ↑(klineNormalize policy (xs ++ ys)).length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:109:78: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:113:80: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:116:74: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:119:95: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:123:60: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_omega.lean:126:77: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.

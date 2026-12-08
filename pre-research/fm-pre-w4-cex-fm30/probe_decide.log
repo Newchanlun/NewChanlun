@@ -1,0 +1,117 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:27:53: error: Expected type must not contain free variables
+  IsInclusionFree (klineNormalize policy xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:31:79: error: Expected type must not contain free variables
+  List.IsChain (fun a b => a.range.strictUp b.range ∨ a.range.strictDown b.range) (klineNormalize policy xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:34:61: error: Expected type must not contain free variables
+  ¬hasInclusion a b ↔ a.strictUp b ∨ a.strictDown b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:37:64: error: Expected type must not contain free variables
+  klineNormalize policy [x] = [MergedBar.singleton x 0]
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:41:90: error: Expected type must not contain free variables
+  klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:45:48: error: Expected type must not contain free variables
+  List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+    List.map (fun x => x.range) (klineNormalize p xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:49:55: error: Expected type must not contain free variables
+  (klineNormalize policy xs).length = xs.length ↔ List.IsChain (fun a b => ¬hasInclusion a b) xs
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:52:50: error: Expected type must not contain free variables
+  klineNormalize policy xs = [] ↔ xs = []
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:55:56: error: Expected type must not contain free variables
+  (klineNormalize policy xs).length ≤ xs.length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:58:78: error: Expected type must not contain free variables
+  (List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:61:93: error: Expected type must not contain free variables
+  List.IsChain (fun a b => a.source.last + 1 = b.source.first) (klineNormalize policy xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:64:97: error: Expected type must not contain free variables
+  a.source.first = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:68:40: error: Expected type must not contain free variables
+  a.source.last + 1 = xs.length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:72:59: error: Expected type must not contain free variables
+  ∀ m ∈ klineNormalize policy xs,
+    m.source.first ≤ m.lowAt ∧ m.lowAt ≤ m.source.last ∧ ∃ b, xs[m.lowAt]? = some b ∧ b.lo = m.range.lo
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:76:60: error: Expected type must not contain free variables
+  ∀ m ∈ klineNormalize policy xs,
+    m.source.first ≤ m.highAt ∧ m.highAt ≤ m.source.last ∧ ∃ b, xs[m.highAt]? = some b ∧ b.hi = m.range.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:81:98: error: Expected type must not contain free variables
+  ∀ m ∈ klineNormalize policy xs,
+    (∃ i b, m.source.first ≤ i ∧ i ≤ m.source.last ∧ xs[i]? = some b ∧ b.lo ≤ m.range.lo) ∧
+      ∃ i b, m.source.first ≤ i ∧ i ≤ m.source.last ∧ xs[i]? = some b ∧ m.range.hi ≤ b.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:84:72: error: Expected type must not contain free variables
+  klineNormalize policy ([] ++ [b]) = [MergedBar.singleton b 0]
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:91:106: error: Expected type must not contain free variables
+  klineNormalize policy (xs ++ [b]) =
+    (klineNormalize policy xs).dropLast ++
+      [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:97:74: error: Expected type must not contain free variables
+  klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:100:83: error: Expected type must not contain free variables
+  (klineNormalize policy xs).dropLast <+: klineNormalize policy (xs ++ ys)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:103:88: error: Expected type must not contain free variables
+  (klineNormalize policy xs).length ≤ (klineNormalize policy (xs ++ ys)).length
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:109:78: error: Expected type must not contain free variables
+  ∃ a',
+    (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a' ∧
+      a'.source.first = a.source.first ∧ a.source.last ≤ a'.source.last
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:113:80: error: Expected type must not contain free variables
+  klineNormalize p (x :: y :: rest) = klineNormalize q (x :: y :: rest)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:116:74: error: Expected type must not contain free variables
+  hasInclusion (mapBarEmb f a) (mapBarEmb f b) ↔ hasInclusion a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:119:95: error: Expected type must not contain free variables
+  mergePair d (mapMergedBar f a) (mapMergedBar f b) = mapMergedBar f (mergePair d a b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:123:60: error: Expected type must not contain free variables
+  klineNormalize policy (List.map (mapBarEmb f) xs) = List.map (mapMergedBar f) (klineNormalize policy xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_decide.lean:126:77: error: Expected type must not contain free variables
+  IsInclusionFree (List.map (mapMergedBar f) bars) ↔ IsInclusionFree bars
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables

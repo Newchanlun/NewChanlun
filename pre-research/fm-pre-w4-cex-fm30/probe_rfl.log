@@ -1,0 +1,327 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:27:53: error: Tactic `rfl` failed: The left-hand side
+  fun a b => ¬hasInclusion a.range b.range
+is not definitionally equal to the right-hand side
+  klineNormalize policy xs
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ IsInclusionFree (klineNormalize policy xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:31:79: error: Tactic `rfl` failed: The left-hand side
+  fun a b => a.range.strictUp b.range ∨ a.range.strictDown b.range
+is not definitionally equal to the right-hand side
+  klineNormalize policy xs
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ List.IsChain (fun a b => a.range.strictUp b.range ∨ a.range.strictDown b.range) (klineNormalize policy xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:34:61: error: Tactic `rfl` failed: The left-hand side
+  ¬hasInclusion a b
+is not definitionally equal to the right-hand side
+  a.strictUp b ∨ a.strictDown b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ ¬hasInclusion a b ↔ a.strictUp b ∨ a.strictDown b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:41:90: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize policy xs
+is not definitionally equal to the right-hand side
+  List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+h : List.IsChain (fun a b => ¬hasInclusion a b) xs
+⊢ klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:45:48: error: Tactic `rfl` failed: The left-hand side
+  List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs)))
+is not definitionally equal to the right-hand side
+  List.map (fun x => x.range) (klineNormalize p xs)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+p q : InitIncludePolicy
+xs : List (Bar P)
+⊢ List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+    List.map (fun x => x.range) (klineNormalize p xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:49:55: error: Tactic `rfl` failed: The left-hand side
+  (klineNormalize policy xs).length = xs.length
+is not definitionally equal to the right-hand side
+  List.IsChain (fun a b => ¬hasInclusion a b) xs
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ (klineNormalize policy xs).length = xs.length ↔ List.IsChain (fun a b => ¬hasInclusion a b) xs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:52:50: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize policy xs = []
+is not definitionally equal to the right-hand side
+  xs = []
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ klineNormalize policy xs = [] ↔ xs = []
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:55:56: error: Tactic `rfl` failed: The left-hand side
+  (klineNormalize policy xs).length
+is not definitionally equal to the right-hand side
+  xs.length
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ (klineNormalize policy xs).length ≤ xs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:58:78: error: Tactic `rfl` failed: The left-hand side
+  (List.map MergedBar.rawCount (klineNormalize policy xs)).sum
+is not definitionally equal to the right-hand side
+  xs.length
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ (List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:61:93: error: Tactic `rfl` failed: The left-hand side
+  fun a b => a.source.last + 1 = b.source.first
+is not definitionally equal to the right-hand side
+  klineNormalize policy xs
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ List.IsChain (fun a b => a.source.last + 1 = b.source.first) (klineNormalize policy xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:64:97: error: Tactic `rfl` failed: The left-hand side
+  a.source.first
+is not definitionally equal to the right-hand side
+  0
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+a : MergedBar P
+h : (klineNormalize policy xs).head? = some a
+⊢ a.source.first = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:68:40: error: Tactic `rfl` failed: The left-hand side
+  a.source.last + 1
+is not definitionally equal to the right-hand side
+  xs.length
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+a : MergedBar P
+h : (klineNormalize policy xs).getLast? = some a
+⊢ a.source.last + 1 = xs.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:72:59: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ ∀ m ∈ klineNormalize policy xs,
+    m.source.first ≤ m.lowAt ∧ m.lowAt ≤ m.source.last ∧ ∃ b, xs[m.lowAt]? = some b ∧ b.lo = m.range.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:76:60: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ ∀ m ∈ klineNormalize policy xs,
+    m.source.first ≤ m.highAt ∧ m.highAt ≤ m.source.last ∧ ∃ b, xs[m.highAt]? = some b ∧ b.hi = m.range.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:81:98: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ ∀ m ∈ klineNormalize policy xs,
+    (∃ i b, m.source.first ≤ i ∧ i ≤ m.source.last ∧ xs[i]? = some b ∧ b.lo ≤ m.range.lo) ∧
+      ∃ i b, m.source.first ≤ i ∧ i ≤ m.source.last ∧ xs[i]? = some b ∧ m.range.hi ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:91:106: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize policy (xs ++ [b])
+is not definitionally equal to the right-hand side
+  (klineNormalize policy xs).dropLast ++
+    [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+b : Bar P
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+h : hasInclusion a.range b
+⊢ klineNormalize policy (xs ++ [b]) =
+    (klineNormalize policy xs).dropLast ++
+      [mergePair (lastDir policy (klineNormalize policy xs)) a (MergedBar.singleton b xs.length)]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:97:74: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize policy (xs ++ [b])
+is not definitionally equal to the right-hand side
+  klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+b : Bar P
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+h : ¬hasInclusion a.range b
+⊢ klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:100:83: error: Tactic `rfl` failed: The left-hand side
+  (klineNormalize policy xs).dropLast
+is not definitionally equal to the right-hand side
+  klineNormalize policy (xs ++ ys)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+⊢ (klineNormalize policy xs).dropLast <+: klineNormalize policy (xs ++ ys)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:103:88: error: Tactic `rfl` failed: The left-hand side
+  (klineNormalize policy xs).length
+is not definitionally equal to the right-hand side
+  (klineNormalize policy (xs ++ ys)).length
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+⊢ (klineNormalize policy xs).length ≤ (klineNormalize policy (xs ++ ys)).length
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:109:78: error: Tactic `rfl` failed: The left-hand side
+  MergedBar P
+is not definitionally equal to the right-hand side
+  fun a' =>
+    (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a' ∧
+      a'.source.first = a.source.first ∧ a.source.last ≤ a'.source.last
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs ys : List (Bar P)
+a : MergedBar P
+ha : (klineNormalize policy xs).getLast? = some a
+⊢ ∃ a',
+    (klineNormalize policy (xs ++ ys))[(klineNormalize policy xs).length - 1]? = some a' ∧
+      a'.source.first = a.source.first ∧ a.source.last ≤ a'.source.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:113:80: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize p (x :: y :: rest)
+is not definitionally equal to the right-hand side
+  klineNormalize q (x :: y :: rest)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+p q : InitIncludePolicy
+x y : Bar P
+rest : List (Bar P)
+h : ¬hasInclusion x y
+⊢ klineNormalize p (x :: y :: rest) = klineNormalize q (x :: y :: rest)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:116:74: error: Tactic `rfl` failed: The left-hand side
+  hasInclusion.{u_2} (mapBarEmb f a) (mapBarEmb f b)
+is not definitionally equal to the right-hand side
+  hasInclusion.{u_1} a b
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+a b : Bar P
+⊢ hasInclusion (mapBarEmb f a) (mapBarEmb f b) ↔ hasInclusion a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:119:95: error: Tactic `rfl` failed: The left-hand side
+  mergePair d (mapMergedBar f a) (mapMergedBar f b)
+is not definitionally equal to the right-hand side
+  mapMergedBar f (mergePair d a b)
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+d : Dir
+a b : MergedBar P
+⊢ mergePair d (mapMergedBar f a) (mapMergedBar f b) = mapMergedBar f (mergePair d a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:123:60: error: Tactic `rfl` failed: The left-hand side
+  klineNormalize policy (List.map (mapBarEmb f) xs)
+is not definitionally equal to the right-hand side
+  List.map (mapMergedBar f) (klineNormalize policy xs)
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ klineNormalize policy (List.map (mapBarEmb f) xs) = List.map (mapMergedBar f) (klineNormalize policy xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_rfl.lean:126:77: error: Tactic `rfl` failed: The left-hand side
+  IsInclusionFree.{u_2} (List.map (mapMergedBar f) bars)
+is not definitionally equal to the right-hand side
+  IsInclusionFree.{u_1} bars
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+bars : List (MergedBar P)
+⊢ IsInclusionFree (List.map (mapMergedBar f) bars) ↔ IsInclusionFree bars

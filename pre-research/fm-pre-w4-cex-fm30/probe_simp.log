@@ -1,0 +1,57 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:27:53: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:31:79: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:34:58: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ (a.lo ≤ b.lo → a.hi < b.hi) ∧ (b.lo ≤ a.lo → b.hi < a.hi) ↔ a.strictUp b ∨ a.strictDown b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:37:64: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:41:90: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:45:48: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:49:52: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ (klineNormalize policy xs).length = xs.length ↔
+    List.IsChain (fun a b => (a.lo ≤ b.lo → a.hi < b.hi) ∧ (b.lo ≤ a.lo → b.hi < a.hi)) xs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:52:50: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:55:56: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:58:78: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:61:93: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:64:97: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:68:40: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:72:59: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:76:60: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:81:95: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+xs : List (Bar P)
+⊢ ∀ m ∈ klineNormalize policy xs,
+    (∃ i, m.source.first ≤ i ∧ i ≤ m.source.last ∧ ∃ x, xs[i]? = some x ∧ x.lo ≤ m.range.lo) ∧
+      ∃ i, m.source.first ≤ i ∧ i ≤ m.source.last ∧ ∃ x, xs[i]? = some x ∧ m.range.hi ≤ x.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:84:69: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+policy : InitIncludePolicy
+b : Bar P
+⊢ klineNormalize policy [b] = [MergedBar.singleton b 0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:91:106: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:97:74: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:100:83: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:103:88: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:109:78: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:113:80: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:116:74: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:119:95: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:123:60: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Probe_simp.lean:126:77: error: `simp` made no progress
