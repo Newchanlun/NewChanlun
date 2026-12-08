@@ -81,6 +81,12 @@ private theorem dropLast_append_tail_ge (policy : InitIncludePolicy) (xs ys : Hi
           simp only [List.length_append, List.length_singleton] at hge
           omega
 
+private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := by
+  obtain ⟨x, y, hxy⟩ := exists_pair_ne P
+  rcases lt_or_gt_of_ne hxy with h | h
+  · exact ⟨x, y, h⟩
+  · exact ⟨y, x, h⟩
+
 public section
 
 /-- 读过来源末端后的第一根，就固定该下标的落定值域读数。 -/
@@ -104,6 +110,33 @@ theorem fm30SettledRangeAtEnd_causal_one (policy : InitIncludePolicy) :
       ((klineNormalize policy xs).dropLast).find? (fun a => a.source.last == i) := by
     rw [← hxy, htail_eq, List.find?_append, htail_none, Option.or_none]
   simp only [fm30SettledRangeAtEnd, hfind]
+
+/-- 价格至少有两个不同值时，只读到来源末端不足以固定落定值域读数。 -/
+theorem fm30SettledRangeAtEnd_not_causal_zero [Nontrivial P] (policy : InitIncludePolicy) :
+    ¬ DelayedCausal (fm30SettledRangeAtEnd (P := P) policy) 0 := by
+  intro hdc
+  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+  let barA : Bar P := ⟨a, a, le_refl a⟩
+  let barB : Bar P := ⟨b, b, le_refl b⟩
+  let h : History (Bar P) := [barA, barB]
+  have hlt : 0 + 0 < h.length := by simp [h]
+  have heq := hdc h 0 hlt
+  have htake : h.take (0 + 0 + 1) = [barA] := rfl
+  rw [htake] at heq
+  have h1 : klineNormalize policy [barA] = [MergedBar.singleton barA 0] :=
+    klineNormalize_singleton policy barA
+  have hnot : ¬ hasInclusion (MergedBar.singleton barA 0).range barB := by
+    rintro (⟨_, hba⟩ | ⟨hba, _⟩)
+    · exact not_le_of_gt hab hba
+    · exact not_le_of_gt hab hba
+  have hlast? : (klineNormalize policy [barA]).getLast? = some (MergedBar.singleton barA 0) := by
+    simp [h1]
+  have h2 : klineNormalize policy h =
+      [MergedBar.singleton barA 0, MergedBar.singleton barB 1] := by
+    have hsnoc := klineNormalize_snoc_of_not_inclusion policy [barA] barB
+      (MergedBar.singleton barA 0) hlast? hnot
+    simpa [h, h1] using hsnoc
+  simp [fm30SettledRangeAtEnd, h1, h2, MergedBar.singleton] at heq
 
 end
 
