@@ -84,4 +84,15 @@ theorem prefixObservable_false {P : Type*} :
   intro _ hf
   exact False.elim hf
 
+/-- 若两个路径性质都满足 `PrefixObservable`，则它们的合取也满足 `PrefixObservable`。 -/
+theorem prefixObservable_and {P : Type*} {Q₁ Q₂ : InfPath P → Prop}
+    (h₁ : PrefixObservable Q₁) (h₂ : PrefixObservable Q₂) :
+    PrefixObservable (fun x => Q₁ x ∧ Q₂ x) := by
+  intro x ⟨hx₁, hx₂⟩
+  obtain ⟨n₁, hn₁⟩ := h₁ x hx₁
+  obtain ⟨n₂, hn₂⟩ := h₂ x hx₂
+  refine ⟨max n₁ n₂, fun y hpre => ⟨?_, ?_⟩⟩
+  · exact hn₁ y (prefixOf_eq_of_le (Nat.le_max_left n₁ n₂) hpre)
+  · exact hn₂ y (prefixOf_eq_of_le (Nat.le_max_right n₁ n₂) hpre)
+
 end Chan.Proofs.LivenessBasics
