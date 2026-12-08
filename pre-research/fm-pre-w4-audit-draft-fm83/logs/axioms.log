@@ -1,3 +1,53 @@
 TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
 .lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
 Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'Chan.Audit.Math.Fm83NestLiteral.b20_marketTraceChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm83NestLiteral.refute_b20_everyValidNestChainHasAllSameLevelDivProposal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.Fm83Return.b17_trendNeedNotReturn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b15_singleCenterConsolNotTrend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_samePrefixDifferentConfirmation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_postHocCannotBePrefixSignal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_confirmationUsesOwnReturnGuard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b17_crossingNeedNotTouch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Nest.b20_mainAndStrictSeparate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83TrendKind.b22_formingAndFinishedSeparate' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_not_implies_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_and_reverseThird_both_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_reverseThird_not_implies_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b18_finishedTurnWithoutThreeLabels' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_smallTriggerWithoutBigDivergence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_bigTurnWithoutSmallTrigger' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b19_twoLegalDecompositions' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_independentDivergentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_directReversalWithoutIndependentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

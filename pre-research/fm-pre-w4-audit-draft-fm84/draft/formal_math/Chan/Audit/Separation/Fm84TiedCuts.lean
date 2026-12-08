@@ -13,7 +13,7 @@ public import Chan.Proofs.CleanSplitBase
 
 namespace Chan.Audit.Separation.Fm84TiedCuts
 
-open Chan.Defs Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
 open Chan.Proofs.CanonicalTower Chan.Proofs.CleanSplit
 
 def rankAt {P : Type} [LinearOrder P] (xs : List (Seg P)) (i j : Nat) : Option Nat :=
@@ -54,7 +54,9 @@ theorem existsWithoutCanonicalUnique :
     ¬ CanonicalUniqueSpec tieRule .firstSegment extract := by
   constructor
   · intro _
-    exact ⟨tower, tiedFirstCuts.1, fun _ => ⟨3, [], rfl, by decide +kernel⟩⟩
+    refine ⟨tower, tiedFirstCuts.1, fun _ => ⟨3, [], rfl, ?_⟩⟩
+    change (tieRule.rank 0 (extract []).items [] 0 3).isSome = true
+    decide +kernel
   · intro spec
     obtain ⟨a,_⟩ := spec tieRuleInterfaceLaws []
     have run := run_of_localCanonical a.val a.property.2

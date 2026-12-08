@@ -102,3 +102,12 @@
 ## 不可证报告
 
 无（60/60 全部证出）。
+
+## 全包构建与交付
+
+- 全包 `LEAN_NUM_THREADS=4 lake build --wfail` 退出码：`0`（`Build completed successfully (3858 jobs).`，耗时 1 分 42 秒，未触发 Mathlib 源码编译）
+- 推送分支：`proof/fm-w4-fm40b-struct-impulse`
+- 头提交：`013da325dde307d95922650ec65ca5b0b4db043c`
+- 基线提交：`37cb70ab3d02c490e6c244e5d694de530c5bad6b`
+- 收尾已清理 OrbStack 任务目录内独占依赖副本 `/var/tmp/fm-pre-w4-l1-fm40b/NewChanlun/formal_math/.lake/packages`，未改动只读金源与共享主检出。
+

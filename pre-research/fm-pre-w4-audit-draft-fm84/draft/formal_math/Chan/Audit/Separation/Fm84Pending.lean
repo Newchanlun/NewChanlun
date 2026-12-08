@@ -41,6 +41,11 @@ abbrev exactExtensionImage : PendingCandidates cutConfirmed initial (fun _ => Tr
     · exact ⟨fun _ => ⟨[0], trivial, by decide +kernel⟩, fun _ => by decide +kernel⟩
     · exact ⟨fun _ => ⟨[1], trivial, by decide +kernel⟩, fun _ => by decide +kernel⟩
 
+/-- B-28：同一前缀的布尔读数不满足主干全延拓不变性。 -/
+theorem currentReadNotConfirmed : ¬ Confirmed cutConfirmed initial := by
+  intro stable
+  exact (by decide +kernel : cutConfirmed (initial ++ [1]) ≠ cutConfirmed initial) (stable [1])
+
 def finishedBase := base (initial ++ [1])
 def finishedRow : CutChain finishedBase.items.length :=
   ⟨[0,3,6,9], by decide +kernel, by decide +kernel, by decide +kernel⟩
