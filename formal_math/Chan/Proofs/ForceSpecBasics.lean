@@ -504,5 +504,41 @@ theorem matchesWindow_mapEmb (f : OrderEmb ℚ ℚ) (w v : ForceWindow) :
   · intro h
     exact congrArg (Option.map (fun (s, core) => (s, mapBarEmb f core))) h
 
+private theorem pricedLeg_speedAlong_up (i j : Nat) (hij : i < j) (p q : ℚ) :
+    (pricedLeg i j hij p q).speedAlong .up = (q - p) / ((j - i : Nat) : ℚ) := by
+  unfold ImpulseLeg.speedAlong orientValue
+  rw [segSlope_eq_seg_prices]
+  rfl
+
+/-- 正回吐量 e 时，三段窗的末速为 1 加 e，正变差为 6 加两倍 e；合并窗两项均为 2。 -/
+theorem dip_readings_all (e : ℚ) (he : 0 < e) :
+    impulseFromRest .up (dipWindow e he) = ⟨1 + e, 6 + 2 * e⟩ ∧
+    impulseFromRest .up mergedDipWindow = ⟨2, 2⟩ := by
+  refine ⟨?_, by decide +kernel⟩
+  have hsp : speeds .up (dipWindow e he) = [5, -e, 1 + e] := by
+    simp only [speeds, dipWindow, List.map_cons, List.map_nil, pricedLeg_speedAlong_up]
+    have ha : ((5 : ℚ) - 0) / ((1 - 0 : Nat) : ℚ) = 5 := by norm_num
+    have hb : (5 - e - 5) / ((2 - 1 : Nat) : ℚ) = -e := by
+      have : ((2 - 1 : Nat) : ℚ) = 1 := by norm_num
+      rw [this]
+      ring
+    have hc : (6 - (5 - e)) / ((3 - 2 : Nat) : ℚ) = 1 + e := by
+      have : ((3 - 2 : Nat) : ℚ) = 1 := by norm_num
+      rw [this]
+      ring
+    rw [ha, hb, hc]
+  unfold impulseFromRest
+  congr 1
+  · rw [impulseZero_eq_readSamples, hsp, readSamples_endpointDiff_eq]
+    simp only [List.getLastD_cons, List.getLastD_nil]
+    ring
+  · rw [impulseZero_eq_readSamples, hsp, readSamples_posVar_cons, readSamples_posVar_cons,
+      readSamples_posVar_cons, readSamples_nil]
+    have h1 : (0 : ℚ) ≤ 5 - 0 := by norm_num
+    have h2 : -e - 5 ≤ 0 := by linarith
+    have h3 : (0 : ℚ) ≤ 1 + e - -e := by linarith
+    rw [max_eq_left h1, max_eq_right h2, max_eq_left h3]
+    ring
+
 end Chan.Proofs.ForceSpecBasics
 end
