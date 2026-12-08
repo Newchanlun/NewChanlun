@@ -150,6 +150,14 @@ theorem fm31_localFractal_extreme_eq_endpoint (f : LocalFractal P) :
       List.foldl_nil]
     rw [min_eq_left (le_of_lt hlm.1), min_eq_left (le_of_lt hmr.1)]
 
+/-- 任意合法局部分型的极值价格位于三根价格包络的闭区间内，包括扫描输出。 -/
+theorem fm31_localFractal_extreme_in_range (f : LocalFractal P) :
+    f.range.lo ≤ f.extreme ∧ f.extreme ≤ f.range.hi := by
+  rw [fm31_localFractal_extreme_eq_endpoint f]
+  cases f.kind with
+  | top => exact ⟨f.range.ordered, le_refl _⟩
+  | bottom => exact ⟨le_refl _, f.range.ordered⟩
+
 end
 
 end Chan.Proofs.FractalBasics
