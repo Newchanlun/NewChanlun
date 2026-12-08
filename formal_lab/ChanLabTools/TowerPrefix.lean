@@ -7,7 +7,9 @@ public import ChanLabTools.SmallModel
 # 规范塔第 0 层已确认比例与延拓改写率的读数工具（#2634）
 
 用法（在 `formal_lab/` 下，先 `lake build ChanLabTools`）：
-`printf 'import ChanLabTools.TowerPrefix\n#eval ChanLabTools.TowerPrefix.census 4 9\n' | lake env lean --stdin`
+`printf 'import ChanLabTools.TowerPrefix\n#eval ChanLabTools.TowerPrefix.census 4 7\n' | lake env lean --stdin`
+长统计用分片入口 `fastShard <段数> <规则名> <首价位> <输出文件>`，每次一片、结果追加写文件，
+避免单次长时间占用 Lean 槽。
 
 对 `zigzag` 空间每个长度 `n` 的全部稠密序型、三条现行规则分别统计：
 1. 第 0 层 `walkRow` 切点总数与其中已确认（`confirmedRow`）切点数；
@@ -171,5 +173,38 @@ def fastCensus (lo hi : Nat) (only : String := "") : IO Unit := do
           tab.get
         else fastLength n name r prev)
         prev := tab
+
+/-- 分片口径：只统计首价位为 `first` 的长度 `n` 序型，去末段序列直接重算（不查表），
+结果一行追加到 `out`。供长任务拆成多次短运行。 -/
+def fastShard (n : Nat) (name : String) (first : Nat) (out : System.FilePath) : IO Unit := do
+  let some (_, r) := rules.find? (·.1 == name) | throw (IO.userError s!"未知规则 {name}")
+  let t0 ← IO.monoMsNow
+  let ref ← IO.mkRef ({} : Tally)
+  visitZigzag n fun key _ => do
+    if key[0]! == first then
+      let ps := key.toList
+      let fw := fastWalk name r (Chan.Proofs.CanonicalTower.prices ps)
+      let fs := fastWalk name r (Chan.Proofs.CanonicalTower.prices ps.dropLast)
+      let w := fw.map Prod.fst
+      let c := (fw.takeWhile Prod.snd).map Prod.fst
+      let ws := fs.map Prod.fst
+      let cs := (fs.takeWhile Prod.snd).map Prod.fst
+      let rw := !(ws.isPrefixOf w)
+      let bad := !(cs.isPrefixOf w)
+      ref.modify fun t => { t with
+        total := t.total + 1
+        cuts := t.cuts + w.length
+        confirmed := t.confirmed + c.length
+        seqAllConfirmed := t.seqAllConfirmed + (if c.length == w.length then 1 else 0)
+        rewritten := t.rewritten + (if rw then 1 else 0)
+        violations := t.violations + (if bad then 1 else 0)
+        witness := if rw && t.witness.isNone then some (ps, ws, w, cs) else t.witness
+        witnessConfirmed := if rw && !cs.isEmpty && t.witnessConfirmed.isNone then some (ps, ws, w, cs)
+          else t.witnessConfirmed }
+  let t ← ref.get
+  let t1 ← IO.monoMsNow
+  let h ← IO.FS.Handle.mk out .append
+  h.putStrLn s!"len={n} rule={name} first={first} seqs={t.total} cuts={t.cuts} confirmed={t.confirmed} allConfirmedSeqs={t.seqAllConfirmed} rewrittenOnDropLast={t.rewritten} violations={t.violations} ms={t1 - t0} witness={repr t.witness} witnessConfirmed={repr t.witnessConfirmed}"
+  h.flush
 
 end ChanLabTools.TowerPrefix

@@ -10,7 +10,7 @@ public import Chan.Proofs.CanonicalTowerExistence
 1. 三条现行规则各给第一层稳定性的无前提推论，以及整塔形式的无前提推论；
 2. 无上限规则与 0 级同级别规则凡有评分即已确认，已确认行等于规范行，规范塔整体前缀稳定，
    因而这两条规则不存在「延拓改写未确认切点」的反面见证；
-3. 默认九段规则的反面见证：7 段折线在第 4 段末切出未确认块，延拓一段后该切点被改写为第 7 段末。
+3. 默认九段规则的反面见证：6 段折线在第 4 段末切出未确认块，延拓一段后该切点被改写为第 7 段末。
 -/
 
 namespace ChanLab.Tower
@@ -21,11 +21,11 @@ universe u
 
 @[expose] public section
 
-/-- 反面见证折线（7 段）`0,3,2,3,0,1,0`。 -/
+/-- 反面见证折线（6 段）`0,3,2,3,0,1,0`。 -/
 def rewriteShortSeq : AltSeq Nat :=
   ⟨prices [0, 3, 2, 3, 0, 1, 0], by decide +kernel⟩
 
-/-- 反面见证折线的一段延拓（8 段）`0,3,2,3,0,1,0,1`。 -/
+/-- 反面见证折线的一段延拓（7 段）`0,3,2,3,0,1,0,1`。 -/
 def rewriteLongSeq : AltSeq Nat :=
   ⟨prices [0, 3, 2, 3, 0, 1, 0, 1], by decide +kernel⟩
 
@@ -121,7 +121,7 @@ theorem canonicalCuts_stable_same0 {P : Type u} [LinearOrder P] {dir : CoarseDir
   canonicalCuts_stable_of_total (sameLevel_interfaceLaws 0 _ (carryNine_interfaceLaws _))
     (sameLevel_zero_det _) (same0_total _) hp m h
 
-/-- 反面见证（默认九段规则，第一层）：7 段折线 `0,3,2,3,0,1,0` 是 8 段折线 `0,3,2,3,0,1,0,1` 的前缀；
+/-- 反面见证（默认九段规则，第一层）：6 段折线 `0,3,2,3,0,1,0` 是 7 段折线 `0,3,2,3,0,1,0,1` 的前缀；
 前者第 0 层规范行为 `[4]` 而已确认行为空，延拓一段后规范行变为 `[7]`，切点 4 被改写。 -/
 theorem carry_unconfirmed_cut_rewritten :
     rewriteShortSeq.items <+: rewriteLongSeq.items ∧
