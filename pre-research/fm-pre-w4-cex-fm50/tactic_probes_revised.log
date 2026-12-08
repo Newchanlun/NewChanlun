@@ -1,0 +1,6 @@
+rfl     | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
+decide  | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
+simp    | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
+omega   | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
+grind   | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
+aesop   | weakSafety_of_unbounded_of_immediate_registration=FAIL | not_uniform_boundedTermination_of_minThree_tower=FAIL | three_pow_le_add_perLayer_of_minThree_tower=FAIL
