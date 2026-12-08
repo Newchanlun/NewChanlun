@@ -1239,6 +1239,24 @@ fn current_journal(tx: &Transaction<'_>) -> Result<Option<Arc<Mutex<Journal>>>, 
     })
 }
 
+struct StagePublicMemo {
+    gate: crate::content_store::WritePreservationGate,
+    memo: sc::AuditPublicMemo,
+    populated: bool,
+}
+
+impl StagePublicMemo {
+    fn new(tx: &Transaction<'_>) -> Self {
+        let mut gate = crate::content_store::WritePreservationGate::probe(tx);
+        gate.prime_read_stmt(tx);
+        Self {
+            gate,
+            memo: sc::AuditPublicMemo::new(),
+            populated: false,
+        }
+    }
+}
+
 /// 唯一实际事务材料读能力；既无通用来源参数，也没有自报来源身份接口。
 /// 构造只发生在父owner的有界闭包中；不能Clone，不能带scope离开闭包。
 pub(crate) struct MaterialAccess<'tx, 'work, 'db> {
@@ -1248,6 +1266,7 @@ pub(crate) struct MaterialAccess<'tx, 'work, 'db> {
     journal: Arc<Mutex<Journal>>,
     seal: SnapshotSeal,
     initial_material_epoch: u64,
+    stage_memo: std::cell::RefCell<StagePublicMemo>,
     #[cfg(test)]
     stage: Option<&'work crate::staged_nodes::StageOwner<'work>>,
 }
@@ -1760,6 +1779,7 @@ pub(super) fn with_material_in_publication<T>(
         journal: journal.clone(),
         seal,
         initial_material_epoch: epoch,
+        stage_memo: std::cell::RefCell::new(StagePublicMemo::new(tx)),
         #[cfg(test)]
         stage,
     };
@@ -1866,6 +1886,7 @@ pub(super) fn with_material_access<T>(
             journal: journal.clone(),
             seal,
             initial_material_epoch,
+            stage_memo: std::cell::RefCell::new(StagePublicMemo::new(tx)),
             #[cfg(test)]
             stage: None,
         };
@@ -2245,7 +2266,24 @@ impl StageGuard {
             }
             verify_storage(tx, self.kind.table(), originals.row())?;
             let mut source = material.reader()?;
+            let coverage_exact = j.coverage.as_ref().is_some_and(|c| {
+                c.exact
+                    && tx.total_changes().checked_sub(c.start)
+                        == c.hook_events.checked_add(c.node_inserts)
+            });
+            let mut stage_memo = material.stage_memo.borrow_mut();
+            let mut use_memo = coverage_exact
+                && stage_memo
+                    .gate
+                    .verify_preserved_at_changes(tx, tx.total_changes(), true);
+            if !use_memo && stage_memo.populated {
+                stage_memo.memo.clear();
+                stage_memo.populated = false;
+            }
             // 只从保存的actual tx回读根闭包；外来memory或未来stage均无补签入口。
+            // 仅在 coverage 覆盖账与 WritePreservationGate（含存活未过期 READ_NODE_SQL 语句）证明本事务
+            // 未改写既有节点时，跨 stage 复用受 WorkScope 计量的 AuditPublicMemo；若带旧 memo 遇错
+            // （含紧预算）或核后门控失效，清空 memo 并回退 fresh 重验以保持逐位一致的错误与峰值内存行为。
             for &column in self.kind.roots() {
                 let digest: [u8; 32] = match &originals.row()[column] {
                     SqlCell::Blob(value) => value.as_ref().try_into().map_err(invalid)?,
@@ -2253,10 +2291,50 @@ impl StageGuard {
                 };
                 let root = sc::FixedRoot::new(&digest);
                 let reference = source.content_ref_view(root.as_str()).map_err(invalid)?;
-                source
-                    .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
-                    .map_err(invalid)?;
+                if use_memo {
+                    match stage_memo
+                        .memo
+                        .verify_public_refs(&mut source, [reference.view()])
+                    {
+                        Ok(()) => {
+                            if stage_memo.gate.verify_preserved_at_changes(
+                                tx,
+                                tx.total_changes(),
+                                true,
+                            ) {
+                                stage_memo.populated = true;
+                            } else {
+                                stage_memo.memo.clear();
+                                stage_memo.populated = false;
+                                stage_memo.gate.disable();
+                                use_memo = false;
+                                source
+                                    .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
+                                    .map_err(invalid)?;
+                            }
+                        }
+                        Err(err_memo) => {
+                            let had_prior = stage_memo.populated;
+                            stage_memo.memo.clear();
+                            stage_memo.populated = false;
+                            stage_memo.gate.disable();
+                            use_memo = false;
+                            if had_prior {
+                                source
+                                    .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
+                                    .map_err(invalid)?;
+                            } else {
+                                return Err(invalid(err_memo));
+                            }
+                        }
+                    }
+                } else {
+                    source
+                        .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
+                        .map_err(invalid)?;
+                }
             }
+            drop(stage_memo);
             j.peak = j
                 .peak
                 .max(if j.resources.as_ref().is_some_and(|r| r.shared_parent) {

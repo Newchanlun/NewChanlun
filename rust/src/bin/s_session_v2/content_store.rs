@@ -1845,7 +1845,7 @@ impl NodeSink for TxStore<'_, '_> {
 /// `AuditPublicMemo` 时复核：要求 `!is_autocommit()`、`read_uncommitted=0`、
 /// `native_insert_can_preserve`、`SQLITE_FCNTL_DATA_VERSION`、无 `temp.s_content_nodes` 遮蔽、
 /// 每次真实 `INSERT` 满足 `native_insert_only_target` 且 `READ_NODE_SQL` 语句未失效。
-struct WritePreservationGate {
+pub(crate) struct WritePreservationGate {
     insert_can_preserve: bool,
     enabled: bool,
     expected_changes: u64,
@@ -1854,7 +1854,7 @@ struct WritePreservationGate {
 }
 
 impl WritePreservationGate {
-    fn probe(tx: &Transaction<'_>) -> Self {
+    pub(crate) fn probe(tx: &Transaction<'_>) -> Self {
         let mut enabled = !tx.is_autocommit();
         let mut insert_can_preserve = false;
         let mut data_version = None;
@@ -1915,9 +1915,59 @@ impl WritePreservationGate {
         }
     }
 
-    fn disable(&mut self) {
+    pub(crate) fn disable(&mut self) {
         self.enabled = false;
         self.read_stmt = 0;
+    }
+
+    /// 供同一事务内的 stage 根闭包核验复核：除 `WritePreservationGate` 的既有探针外，
+    /// 额外复检无 `temp.s_content_nodes` 遮蔽、`tx.total_changes()` 精确等于调用方按
+    /// update_hook + note_node 覆盖账算出的 `expected_changes`，并按 `require_live_stmt`
+    /// 复核 `READ_NODE_SQL` 预编译语句存活未过期（覆盖 `CREATE TEMP VIEW` / DDL / 0 语句缓存）。
+    #[cfg(feature = "s_incremental")]
+    pub(crate) fn verify_preserved_at_changes(
+        &mut self,
+        tx: &Transaction<'_>,
+        expected_changes: u64,
+        require_live_stmt: bool,
+    ) -> bool {
+        if !self.enabled || !self.insert_can_preserve || tx.total_changes() != expected_changes {
+            self.disable();
+            return false;
+        }
+        use rusqlite::ffi;
+        let db = unsafe { tx.handle() };
+        let shadowed = unsafe {
+            ffi::sqlite3_table_column_metadata(
+                db,
+                c"temp".as_ptr(),
+                c"s_content_nodes".as_ptr(),
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        } == ffi::SQLITE_OK;
+        if shadowed {
+            self.disable();
+            return false;
+        }
+        self.expected_changes = expected_changes;
+        self.check(tx, require_live_stmt)
+    }
+
+    #[cfg(feature = "s_incremental")]
+    pub(crate) fn prime_read_stmt(&mut self, tx: &Transaction<'_>) {
+        if !self.enabled || !self.insert_can_preserve {
+            return;
+        }
+        if tx.prepare_cached(READ_NODE_SQL).is_ok() {
+            let _ = self.check(tx, false);
+        } else {
+            self.disable();
+        }
     }
 
     #[cfg(feature = "s_incremental")]
@@ -1956,7 +2006,6 @@ impl WritePreservationGate {
         true
     }
 
-    #[cfg(any(not(feature = "s_incremental"), test))]
     fn check(&mut self, tx: &Transaction<'_>, require_live_stmt: bool) -> bool {
         if !self.enabled || tx.is_autocommit() || tx.total_changes() != self.expected_changes {
             self.read_stmt = 0;
@@ -5457,6 +5506,52 @@ mod tests {
             cold_nc_reads * 2,
             "复用后门控失败必须立即对当前根执行冷核验"
         );
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    fn write_preservation_gate_verify_preserved_at_changes_guards_tampering_and_temp_view() {
+        let mut conn = database("s-session/3");
+        let tx = conn.transaction().unwrap();
+        init_schema(&tx).unwrap();
+        let mut gate = WritePreservationGate::probe(&tx);
+        gate.prime_read_stmt(&tx);
+        assert!(gate.verify_preserved_at_changes(&tx, tx.total_changes(), true));
+        {
+            let mut store = TxStore::new(&tx).unwrap();
+            s_content::write_value(&mut store, &s_content::Value::String("stage-ok".into()))
+                .unwrap();
+        }
+        let changes_after_insert = tx.total_changes();
+        assert!(gate.verify_preserved_at_changes(&tx, changes_after_insert, true));
+
+        // 1. 绕过覆盖账的直接 UPDATE：expected_changes 与 tx.total_changes() 不等 -> 立即关门。
+        tx.execute("UPDATE s_content_nodes SET body = body", [])
+            .unwrap();
+        assert!(!gate.verify_preserved_at_changes(&tx, changes_after_insert, true));
+        assert!(!gate.enabled);
+
+        // 2. 探针后新建 TEMP VIEW 遮蔽 s_content_nodes -> 预编译语句过期 -> 立即关门。
+        let mut gate_view = WritePreservationGate::probe(&tx);
+        gate_view.prime_read_stmt(&tx);
+        assert!(gate_view.verify_preserved_at_changes(&tx, tx.total_changes(), true));
+        tx.execute_batch(
+            "CREATE TEMP VIEW s_content_nodes AS SELECT * FROM main.s_content_nodes WHERE 0",
+        )
+        .unwrap();
+        assert!(!gate_view.verify_preserved_at_changes(&tx, tx.total_changes(), true));
+        assert!(!gate_view.enabled);
+        tx.commit().unwrap();
+
+        // 3. 语句缓存容量为 0 时无存活预编译语句 -> require_live_stmt=true 必须拒绝。
+        let mut conn_nc = database("s-session/3");
+        conn_nc.set_prepared_statement_cache_capacity(0);
+        let tx_nc = conn_nc.transaction().unwrap();
+        init_schema(&tx_nc).unwrap();
+        let mut gate_nc = WritePreservationGate::probe(&tx_nc);
+        gate_nc.prime_read_stmt(&tx_nc);
+        assert!(!gate_nc.verify_preserved_at_changes(&tx_nc, tx_nc.total_changes(), true));
+        tx_nc.commit().unwrap();
     }
 
     #[cfg(feature = "s_incremental")]
