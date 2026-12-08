@@ -346,6 +346,41 @@ theorem fm31_raw_settled_scan_append_prefix (p : InitIncludePolicy)
   rw [htail_eq]
   exact fm31_merged_scan_append_prefix (klineNormalize p xs).dropLast tail
 
+/-- 任一初始方向下，右根来源末端 `i` 后已有一根时，已落定完整分型对象与全历史相同。 -/
+theorem fm31_raw_settled_fractal_at_rightEnd_causal_one (p : InitIncludePolicy) :
+    DelayedCausal (fm31RawSettledFractalAtRightEnd (P := P) p) 1 := by
+  intro h i hi
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by
+    simp only [xs, List.length_take]
+    omega
+  obtain ⟨mTail, hmTail_eq, hmTail_ge⟩ := klineNormalize_dropLast_append_tail_ge p xs ys
+  set L1 := (klineNormalize p xs).dropLast
+  set L2 := (klineNormalize p h).dropLast
+  have hL2 : L2 = L1 ++ mTail := by
+    simpa only [L1, L2, hxy] using hmTail_eq
+  obtain ⟨fTail, hfTail_eq, hfTail_ge⟩ := scanLocalFractals_append_tail_ge L1 mTail
+  have hscan : scanLocalFractals L2 = scanLocalFractals L1 ++ fTail := by
+    rw [hL2, hfTail_eq]
+  have hfTail_none : fTail.find? (fun f => f.right.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro f hf
+    have hf_mem : f ∈ scanLocalFractals L2 := by
+      rw [hscan]
+      exact List.mem_append_right _ hf
+    have hright_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? L2 hf_mem).2.2
+    have hge_idx : L1.length ≤ f.first + 2 := hfTail_ge f hf
+    rw [hL2, List.getElem?_append_right hge_idx] at hright_get
+    have hright_mem : f.right ∈ mTail := List.mem_of_getElem? hright_get
+    have hlast_ge := hmTail_ge f.right hright_mem
+    simp only [beq_iff_eq]
+    omega
+  unfold fm31RawSettledFractalAtRightEnd
+  change (scanLocalFractals L1).find? _ = (scanLocalFractals L2).find? _
+  rw [hscan, List.find?_append, hfTail_none, Option.or_none]
+
 end
 
 end Chan.Proofs.FractalBasics
