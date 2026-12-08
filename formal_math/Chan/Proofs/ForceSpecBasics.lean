@@ -607,5 +607,23 @@ theorem impulseIn_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
   · exact Or.inl ⟨le_rfl, le_rfl⟩
   · exact commonSpeedBranch_mem hbranch t hmem
 
+/-- 窗与相邻前驱端价按非负权重组合，带前驱的对应速度增量同支时，带前驱正变差也线性组合。 -/
+theorem impulsePre_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (w w₁ w₂ : ImpulseWindow)
+    (p p₁ p₂ : ImpulseLeg) (hp : LegPriceMix a b p p₁ p₂)
+    (adj : p.followedBy w.first) (adj₁ : p₁.followedBy w₁.first) (adj₂ : p₂.followedBy w₂.first)
+    (hmix : WindowPriceMix a b w w₁ w₂)
+    (hbranch : CommonSpeedBranch (speedIncrements (p₁.speedAlong side) (speeds side w₁))
+      (speedIncrements (p₂.speedAlong side) (speeds side w₂))) :
+    impulsePre .posVar side p w adj =
+      a * impulsePre .posVar side p₁ w₁ adj₁ + b * impulsePre .posVar side p₂ w₂ adj₂ := by
+  rw [impulsePre_eq_impulseZero, impulsePre_eq_impulseZero, impulsePre_eq_impulseZero]
+  have hpv : p.speedAlong side = a * p₁.speedAlong side + b * p₂.speedAlong side :=
+    speedAlong_linear side p p₁ p₂ a b
+      hp.2.2.1 hp.2.2.2.1 hp.2.2.2.2.1 hp.2.2.2.2.2
+  exact impulseZero_posVar_linear_on_common_branch side a b
+    (p.speedAlong side) (p₁.speedAlong side) (p₂.speedAlong side)
+    ha hb w w₁ w₂ hpv hmix (commonSpeedBranch_mem hbranch)
+
 end Chan.Proofs.ForceSpecBasics
 end
