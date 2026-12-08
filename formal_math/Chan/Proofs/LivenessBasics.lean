@@ -47,4 +47,21 @@ theorem prefixOf_eq_iff {P : Type*} (x y : InfPath P) (n : Nat) :
       have hin : i < n := by simpa [prefixOf] using hi
       simpa [prefixOf] using h i hin
 
+/-- 当 `m ≤ n` 时，无限路径 `x` 的前 `m` 项前缀是前 `n` 项前缀的列表前缀。 -/
+theorem prefixOf_isPrefix_of_le {P : Type*} (x : InfPath P) {m n : Nat} (h : m ≤ n) :
+    IsPrefix (prefixOf x m) (prefixOf x n) := by
+  refine ⟨List.ofFn (fun i : Fin (n - m) => x (m + i.val)), ?_⟩
+  apply List.ext_getElem
+  · simp [prefixOf]
+    omega
+  · intro i hi _
+    rw [List.getElem_append]
+    split
+    · simp [prefixOf]
+    · rename_i hge
+      have hlen : (prefixOf x m).length = m := prefixOf_length x m
+      simp only [prefixOf, List.getElem_ofFn, List.length_ofFn]
+      congr 1
+      omega
+
 end Chan.Proofs.LivenessBasics
