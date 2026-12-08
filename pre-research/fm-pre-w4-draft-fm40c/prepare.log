@@ -1,0 +1,4 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm40c/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm40c/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+依赖副本存在符号链接，先检查链接目标。

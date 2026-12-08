@@ -185,7 +185,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2643-r1` | 37 | 2 | 115258 |
 | `fm-pre-verify-2643-r2` | 19 | 1 | 82389 |
 | `fm-pre-verify-2646-r1` | 37 | 0 | 615956 |
-| `fm-pre-verify-2646-r2` | 23 | 1 | 88583 |
+| `fm-pre-verify-2646-r2` | 24 | 1 | 106280 |
 | `fm-pre-w3-cex-fm12` | 103 | 14 | 362305 |
 | `fm-pre-w3-cex-fm13` | 24 | 6 | 242292 |
 | `fm-pre-w3-cex-fm14` | 30 | 11 | 1233215 |
@@ -240,13 +240,17 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-cex-fm40a` | 59 | 15 | 367280 |
 | `fm-pre-w4-cex-fm40b` | 23 | 2 | 95345 |
 | `fm-pre-w4-cex-supp-20-40a` | 14 | 0 | 68294 |
+| `fm-pre-w4-closeout-audit` | 7 | 0 | 55802 |
 | `fm-pre-w4-closeout-proof` | 17 | 0 | 95454 |
 | `fm-pre-w4-closeout-proof-check` | 52 | 1 | 992843 |
 | `fm-pre-w4-decl-audit` | 3 | 0 | 55581 |
 | `fm-pre-w4-delta-fm40b` | 17 | 0 | 69026 |
 | `fm-pre-w4-docprecheck-b1b` | 6 | 1 | 303844 |
+| `fm-pre-w4-draft-fm21` | 9 | 0 | 14000 |
 | `fm-pre-w4-draft-fm30-delay` | 11 | 2 | 24260 |
 | `fm-pre-w4-draft-fm30-settled` | 22 | 2 | 42202 |
+| `fm-pre-w4-draft-fm31` | 3 | 0 | 3240 |
+| `fm-pre-w4-draft-fm40c` | 7 | 0 | 28720 |
 | `fm-pre-w4-l1-fm20` | 7 | 2 | 61664 |
 | `fm-pre-w4-l1-fm30` | 24 | 7 | 231603 |
 | `fm-pre-w4-l1-fm30-delay` | 10 | 3 | 43147 |
@@ -284,4 +288,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **30241** | **17296** | **244938506** |
+| **TOTAL** | **30268** | **17296** | **245057965** |

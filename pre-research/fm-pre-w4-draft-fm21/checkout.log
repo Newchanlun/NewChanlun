@@ -1,0 +1,14 @@
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+From /Users/silencehan/Projects/NewChanlun
+ * branch              10cd29857b1805699638177e05324c6cf152c2e5 -> FETCH_HEAD
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+warning: config remote shorthand cannot begin with '/': /Users/silencehan/Projects/NewChanlun.promisor
+warning: config remote shorthand cannot begin with '/': /Users/silencehan/Projects/NewChanlun.partialclonefilter
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+warning: promisor remote name cannot begin with '/': /Users/silencehan/Projects/NewChanlun
+warning: config remote shorthand cannot begin with '/': /Users/silencehan/Projects/NewChanlun.promisor
+warning: config remote shorthand cannot begin with '/': /Users/silencehan/Projects/NewChanlun.partialclonefilter
+HEAD is now at 10cd2985 perf(s_session): allow hardened fd_wal sessions to verify main tables via sqlite_master (#1875) (#2648)
+10cd29857b1805699638177e05324c6cf152c2e5
