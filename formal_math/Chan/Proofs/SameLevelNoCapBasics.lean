@@ -2215,6 +2215,15 @@ theorem sameLevel_shifted_depthShiftRank_of_lt
         simp [beq_false_of_ne heq, beq_false_of_ne heq']
     simp only [sameLevelRule, hlt, hlt', ↓reduceIte, hbeq]
 
+/-- 当 `k ≤ d` 且委托规则满足 `DepthShiftRank sub subRestart k` 时，
+平移目标深度后的同级别规则满足 `DepthShiftRank (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k`。 -/
+theorem sameLevel_shifted_depthShiftRank
+    (d k : Nat) (hk : k ≤ d) (sub subRestart : BlockRule.{u})
+    (hsub : DepthShiftRank sub subRestart k) :
+    DepthShiftRank (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k :=
+  sameLevel_shifted_depthShiftRank_of_lt d k hk sub subRestart
+    (fun j xs past i stop _ => hsub j xs past i stop)
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
