@@ -2153,6 +2153,14 @@ theorem nocap_empty_canonical_of_len_le_four {A : Type} [LinearOrder A]
     emptyTower_unique (hall 0),
     emptyTower_legacy_unique hall⟩
 
+/-! ## 六、第 7 项：塔的移位（`DepthShiftRank` 与 `DepthShiftAgreement`） -/
+
+/-- 不设上限规则对任意移位深度 `k` 自身满足 `DepthShiftRank noCapRule noCapRule k`。 -/
+theorem nocap_depthShiftRank (k : Nat) :
+    DepthShiftRank noCapRule noCapRule k := by
+  intro _ _ _ _ _ _ _
+  rfl
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
