@@ -1,0 +1,9 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Order/Bar.olean Chan/Defs/Order/Bar.lean
+info: mathlib: materializing new dependency
+info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
+info: mathlib: checking out revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+info: LeanSearchClient: materializing new dependency
+info: LeanSearchClient: fetching revision '4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9' from https://github.com/leanprover-community/LeanSearchClient

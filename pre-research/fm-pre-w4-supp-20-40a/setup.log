@@ -1,0 +1,22 @@
+Cloning into '/var/tmp/fm-pre-w4-supp-20-40a/repo'...
+From https://github.com/Newchanlun/NewChanlun
+ * branch              proof/fm-w4-fm20-center-basics -> FETCH_HEAD
+ * branch              proof/fm-w4-fm40a-proxy-kernel -> FETCH_HEAD
+Switched to a new branch 'supp-20-40a'
+Updating 37cb70ab..130bb38e
+Updating files: 100% (2/2)Updating files: 100% (2/2), done.
+Fast-forward
+ formal_math/Chan/Proofs/CenterBasics.lean       | 801 ++++++++++++++++++++++++
+ formal_math/ChanTest/CenterBasicsWitnesses.lean | 123 ++++
+ 2 files changed, 924 insertions(+)
+ create mode 100644 formal_math/Chan/Proofs/CenterBasics.lean
+ create mode 100644 formal_math/ChanTest/CenterBasicsWitnesses.lean
+Merge made by the 'ort' strategy.
+ formal_math/Chan/Proofs/ProxyKernel.lean       | 1100 ++++++++++++++++++++++++
+ formal_math/ChanTest/ProxyKernelWitnesses.lean |   46 +
+ 2 files changed, 1146 insertions(+)
+ create mode 100644 formal_math/Chan/Proofs/ProxyKernel.lean
+ create mode 100644 formal_math/ChanTest/ProxyKernelWitnesses.lean
+7afd65ea61941605964099c8d07c134f5085ff11 Merge commit '745259cd300ec6a11c1107604278fb275f2c00fb' into supp-20-40a
+130bb38e6ed8d9d2e506a44f45c12b4ce156a8f5 proof(formal_math): #2622 M5 中枢的核与外缘、第三类事件定位、延伸判据、换价与对偶等变
+745259cd300ec6a11c1107604278fb275f2c00fb proof(formal_math): #2624 M16a 第五节零轴回拉界 11 条定理

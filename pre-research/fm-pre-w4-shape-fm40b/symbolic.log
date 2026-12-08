@@ -1,0 +1,4 @@
+'ChanTest.StructImpulseWitnesses.readings_dip_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.readings_uniform_gap_across_merge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

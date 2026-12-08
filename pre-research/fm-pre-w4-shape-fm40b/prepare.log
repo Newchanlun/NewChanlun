@@ -1,0 +1,21 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       113G   79G   34G  70% /
+mac             932G  912G   21G  98% /Volumes
+37cb70ab3d02c490e6c244e5d694de530c5bad6b
+ro,relatime
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+基线模块 Chan.Defs.Order.Bar
+基线模块 Chan.Defs.Path.Symmetry
+基线模块 Chan.Defs.Alt.Basic
+基线模块 Chan.Defs.Order.IntervalAlg
+基线模块 Chan.Defs.Center.Center
+基线模块 Chan.Defs.Alt.CutChain
+基线模块 Chan.Defs.Level.Rule
+基线模块 Chan.Defs.Level.Tower
+基线模块 Chan.Defs.Level.TrendType
+基线模块 Chan.Defs.Signal.Phase
+基线模块 Chan.Defs.Dynamics.Potential
+基线模块 Chan.Defs.Dynamics.ForceSpec
+基线模块 Chan.Defs.Dynamics.StructImpulse
+基线模块 Chan.Proxy.Ema
+基线模块 Chan.Proxy.Macd

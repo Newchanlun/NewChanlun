@@ -1,0 +1,11 @@
+ChanTest.StructImpulseWitnesses.readings_dip_formula (eps : ℚ) (h : 0 < eps) :
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up (ChanTest.StructImpulseWitnesses.dip eps h) =
+    { terminalSpeed := 1 + eps, positiveVariation := 6 + 2 * eps }
+ChanTest.StructImpulseWitnesses.readings_uniform_gap_across_merge (eps : ℚ) (h : 0 < eps) (small : eps ≤ 1 / 10) :
+  have smallDip := Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up (ChanTest.StructImpulseWitnesses.dip eps h);
+  have merged :=
+    Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      (ChanTest.StructImpulseWitnesses.single
+        (ChanTest.StructImpulseWitnesses.leg 0 3
+          ChanTest.StructImpulseWitnesses.readings_uniform_gap_across_merge._proof_1 0 6));
+  9 / 10 ≤ merged.terminalSpeed - smallDip.terminalSpeed ∧ 4 ≤ smallDip.positiveVariation - merged.positiveVariation

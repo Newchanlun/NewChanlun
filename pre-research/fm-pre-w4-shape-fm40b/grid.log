@@ -1,0 +1,43 @@
+函数全集 (0, 1, 0) 输入数 4096 切口 4 分类 [(('(0, 1, 0)', False, False, False), 3513), (('(0, 1, 0)', False, False, True), 501), (('(0, 1, 0)', False, True, False), 15), (('(0, 1, 0)', False, True, True), 3), (('(0, 1, 0)', True, False, False), 53), (('(0, 1, 0)', True, False, True), 7), (('(0, 1, 0)', True, True, False), 3), (('(0, 1, 0)', True, True, True), 1), (('None', False, False, False), 3958), (('None', False, False, True), 56), (('None', False, True, False), 18), (('None', True, False, False), 53), (('None', True, False, True), 7), (('None', True, True, False), 3), (('None', True, True, True), 1)]
+函数全集 (-1, 1) 输入数 729 切口 1 分类 [(('(-1, 1)', False, False, False), 586), (('(-1, 1)', False, False, True), 72), (('(-1, 1)', False, True, False), 38), (('(-1, 1)', False, True, True), 6), (('(-1, 1)', True, False, False), 18), (('(-1, 1)', True, False, True), 2), (('(-1, 1)', True, True, False), 6), (('(-1, 1)', True, True, True), 1), (('None', False, False, False), 652), (('None', False, False, True), 6), (('None', False, True, False), 44), (('None', True, False, False), 18), (('None', True, False, True), 2), (('None', True, True, False), 6), (('None', True, True, True), 1)]
+方向与读法 -1 0 反侧数 {'非局部': 234, '严格单': 6, '固定单': 6, '和单': 6, '窗内切口': 126, '固定切口': 126}
+方向与读法 -1 1 反侧数 {'非局部': 130, '严格单': 3, '固定单': 3, '和单': 6, '窗内切口': 63, '固定切口': 63}
+方向与读法 1 0 反侧数 {'非局部': 234, '严格单': 6, '固定单': 6, '和单': 6, '窗内切口': 126, '固定切口': 126}
+方向与读法 1 1 反侧数 {'非局部': 130, '严格单': 3, '固定单': 3, '和单': 6, '窗内切口': 63, '固定切口': 63}
+G首值播种红柱和 0.5329847530577367 5.687779474601035
+字段和删前提 {'合法原窗': 272, '方向反填': 116, '不共端': 128, '删同分片后的反例': 77312, '非零系数且同升同降': 18688}
+cutAdditive_all_singles_zero 2 反例 0
+endpoint_trilemma 14 反例 0
+single_scopes_agree_on_local 620 反例 0
+incoming_same_value_iff 1404 反例 0
+incoming_at_first 468 反例 0
+inside_profile.局部 468 反例 0
+inside_profile.单 36 反例 0
+incoming_profile.单 36 反例 0
+compensated_profile.单 108 反例 0
+compensated_profile.非局部 9828 反例 0
+sumSingles_profile.可加 756 反例 0
+incoming_profile.可加 756 反例 0
+compensated_profile.可加 18468 反例 0
+非全称反侧.非局部 4 反例 0
+非全称反侧.严格单 4 反例 0
+非全称反侧.固定单 4 反例 0
+非全称反侧.和单 4 反例 0
+非全称反侧.窗内切口 4 反例 0
+非全称反侧.固定切口 4 反例 0
+speedIncrements 1635 反例 0
+峰取等 1176 反例 0
+WindowPriceMix 463872 反例 0
+LegPriceMix 463872 反例 0
+窗内端点差 133120 反例 0
+起速端点差 532480 反例 0
+前驱端点差 266240 反例 0
+同分片正变差 125568 反例 0
+判例.回吐通式 555 反例 0
+判例.统一间隔 26 反例 0
+判例.A 1 反例 0
+判例.B 1 反例 0
+判例.C 1 反例 0
+判例.G 1 反例 0
+判例.跨分片 1 反例 0
+判例.负峰 1 反例 0

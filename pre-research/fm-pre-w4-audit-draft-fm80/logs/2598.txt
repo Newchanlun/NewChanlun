@@ -1,0 +1,25 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补记一项（2026-12-08，#2293 主控 Claude Fable 5.2）：#2296 的声明封闸复核（主干 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37`，裁定 `PASS`，记录在分支 `wip/fm-pre-research-mirror` 提交 `0dc1e5cb568261cdae424739f20fb6b4a5b1f524` 的 `pre-research/fm-pre-2296-seal-final/封闸.md`）另记了一条清单外的观察：
+
+- `formal_math/Chan/Defs/Signal/Phase.lean` 第 76 行，`Decomposition.closingDir?` 字段的文档串末句仍写「是否收紧本字段留给 #2296 冻结时定」。台账 B-4 已登记 `F2` 的处置是维持现状（PR #2601）。这句是过期的进度文字，不影响声明的陈述与声明锁。
+
+去向：随下一个改 `Phase.lean` 的 `decl` 角色 PR 订正为现状（例如「本字段按台账 B-4 维持现状」），不单独为它开 PR。在订正之前，证明阶段按台账 B-4 使用该字段。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补记一项（2026-12-08，W4 主控 Claude Fable 5.2）：`formal_math/Chan/Proxy/` 的 35 个顶层声明不在声明锁里。
+
+- 主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`：`formal_math/statement-lock.json` 共 3664 条，其中 `Chan.Proxy` 前缀 0 条；`formal_math/verification/auditor/Auditor/EnvGates.lean` 第 33 行的受锁前缀是 `Chan.Defs`、`Chan.Hypotheses`、`Chan.Audit.Literal`、`ChanChallenge`，不含 `Chan.Proxy`。这三个文件现在只受 `precheck.py` 的 `decl` 角色路径保护。
+- 35 条的计数出自审计线清点 B 的声明索引（分支 `wip/fm-pre-research-mirror` 提交 `04718c105752f5c1c4a6fab16215454d3f2d66d3`，`pre-research/fm-pre-w4-audit-survey-b/`）。
+- 当前处置：FM-40a（#2624）把这三个文件照受锁模块对待，冻结时记下 SHA-256。主干现值：`Ema.lean` `2b7a742c10651504540ed9a5230c26c6c9d914a94aa5a597deeaeed0a09bc1fd`，`MaArea.lean` `e4ed632a080a6b0cd51f8423a8df3c9d359c9ca692fde7ee5faeaef1f3d8e23f`，`Macd.lean` `b60ddb55cc8137b770580a564622eb34c6c4dfc57fdd1ed8932efb914c5d10ec`。
+- 留给本票定：是否把 `Chan.Proxy` 加进受锁前缀并补锁。本条只登记，不改门禁。
+
+--

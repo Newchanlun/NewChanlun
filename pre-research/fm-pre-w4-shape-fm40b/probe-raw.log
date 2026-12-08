@@ -1,0 +1,1313 @@
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:8:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:12:2: error: Expected type must not contain free variables
+  ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:16:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:20:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:24:2: error: `grind` failed
+case grind
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+u : ℚ
+w : ImpulseWindow
+h : ¬F u w = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] WindowLocal F
+    [prop] CutAdditive side F
+    [prop] SingleZero test F
+    [prop] ¬F u w = 0
+  [eqc] True propositions
+    [prop] WindowLocal F
+    [prop] CutAdditive side F
+    [prop] SingleZero test F
+  [eqc] False propositions
+    [prop] F u w = 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] u := 3
+    [assign] F u w := 2
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:28:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:27:75: error: unsolved goals
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+u : ℚ
+w : ImpulseWindow
+⊢ F u w = 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:32:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:36:2: error: Expected type must not contain free variables
+  ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:40:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:44:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:48:2: error: `grind` failed
+case grind
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+u : ℚ
+w : ImpulseWindow
+h : ¬F u w = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] CutAdditive side F
+    [prop] SingleZero none F
+    [prop] ¬F u w = 0
+  [eqc] True propositions
+    [prop] CutAdditive side F
+    [prop] SingleZero none F
+  [eqc] False propositions
+    [prop] F u w = 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] u := 3
+    [assign] F u w := 2
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:52:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:51:48: error: unsolved goals
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+u : ℚ
+w : ImpulseWindow
+⊢ F u w = 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:55:2: error: Tactic `rfl` failed: The left-hand side
+  SingleZero (some s) F
+is not definitionally equal to the right-hand side
+  SingleZero none F
+
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:58:2: error: Expected type must not contain free variables
+  SingleZero (some s) F ↔ SingleZero none F
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:61:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:64:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:67:2: error: `grind` failed
+case grind.1
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+h : SingleZero (some s) F = ¬SingleZero none F
+left : SingleZero (some s) F
+right : ¬SingleZero none F
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] WindowLocal F
+    [prop] SingleZero (some s) F = ¬SingleZero none F
+    [prop] SingleZero (some s) F
+    [prop] ¬SingleZero none F
+  [eqc] True propositions
+    [prop] WindowLocal F
+    [prop] ¬SingleZero none F
+    [prop] SingleZero (some s) F
+    [prop] SingleZero (some s) F = ¬SingleZero none F
+  [eqc] False propositions
+    [prop] SingleZero none F
+  [cases] Case analyses
+    [cases] [1/2]: SingleZero (some s) F = ¬SingleZero none F
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:70:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:69:72: error: unsolved goals
+case mp
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+a : SingleZero (some s) F
+⊢ SingleZero none F
+
+case mpr
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+a : SingleZero none F
+⊢ SingleZero (some s) F
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:74:2: error: Tactic `rfl` failed: The left-hand side
+  WindowLocal fun x => impulseIn k d
+is not definitionally equal to the right-hand side
+  (SingleZero none fun x => impulseIn k d) ∧ ¬CutAdditive d fun x => impulseIn k d
+
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:78:2: error: Expected type must not contain free variables
+  (WindowLocal fun x => impulseIn k d) ∧
+    (SingleZero none fun x => impulseIn k d) ∧ ¬CutAdditive d fun x => impulseIn k d
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:81:61: error: unsolved goals
+k : ReadingKind
+d : Dir
+⊢ (WindowLocal fun x => impulseIn k d) ∧
+    (SingleZero none fun x => impulseIn k d) ∧ ¬CutAdditive d fun x => impulseIn k d
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:86:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:90:2: error: `grind` failed
+case grind.1
+k : ReadingKind
+d : Dir
+h_1 : ¬WindowLocal fun x => impulseIn k d
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (¬WindowLocal fun x => impulseIn k d) ∨
+          (¬SingleZero none fun x => impulseIn k d) ∨ CutAdditive d fun x => impulseIn k d
+    [prop] ¬WindowLocal fun x => impulseIn k d
+  [eqc] True propositions
+    [prop] ¬WindowLocal fun x => impulseIn k d
+    [prop] (¬WindowLocal fun x => impulseIn k d) ∨
+          (¬SingleZero none fun x => impulseIn k d) ∨ CutAdditive d fun x => impulseIn k d
+  [eqc] False propositions
+    [prop] WindowLocal fun x => impulseIn k d
+  [cases] Case analyses
+    [cases] [1/2]: (¬WindowLocal fun x => impulseIn k d) ∨
+          (¬SingleZero none fun x => impulseIn k d) ∨ CutAdditive d fun x => impulseIn k d
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:94:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:93:61: error: unsolved goals
+case left
+k : ReadingKind
+d : Dir
+F : EndpointReading := ⋯
+⊢ WindowLocal fun x => impulseIn k d
+
+case right.left
+k : ReadingKind
+d : Dir
+F : EndpointReading := ⋯
+⊢ SingleZero none fun x => impulseIn k d
+
+case right.right
+k : ReadingKind
+d : Dir
+F : EndpointReading := fun x => impulseIn k d
+a : CutAdditive d fun x => impulseIn k d
+⊢ False
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:98:2: error: Tactic `rfl` failed: The left-hand side
+  WindowLocal (sumSingles d)
+is not definitionally equal to the right-hand side
+  CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:102:2: error: Expected type must not contain free variables
+  WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:106:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:110:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:114:2: error: `grind` failed
+case grind.1
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+h_1 : ¬WindowLocal (sumSingles d)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬WindowLocal (sumSingles d) ∨ ¬CutAdditive d (sumSingles d) ∨ SingleZero test (sumSingles d)
+    [prop] ¬WindowLocal (sumSingles d)
+  [eqc] True propositions
+    [prop] ¬WindowLocal (sumSingles d)
+    [prop] ¬WindowLocal (sumSingles d) ∨ ¬CutAdditive d (sumSingles d) ∨ SingleZero test (sumSingles d)
+  [eqc] False propositions
+    [prop] WindowLocal (sumSingles d)
+  [cases] Case analyses
+    [cases] [1/2]: ¬WindowLocal (sumSingles d) ∨ ¬CutAdditive d (sumSingles d) ∨ SingleZero test (sumSingles d)
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:118:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:117:42: error: unsolved goals
+case left
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d)
+
+case right.left
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ CutAdditive d (sumSingles d)
+
+case right.right
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+a : SingleZero test (sumSingles d)
+⊢ False
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:123:2: error: Tactic `rfl` failed: The left-hand side
+  CutAdditive d (impulseZero k d)
+is not definitionally equal to the right-hand side
+  SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∧
+    ¬WindowLocal (impulseZero k d) ∧ ¬SingleZero none (impulseZero k d)
+
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:128:2: error: Expected type must not contain free variables
+  CutAdditive d (impulseZero k d) ∧
+    SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∧
+      ¬WindowLocal (impulseZero k d) ∧ ¬SingleZero none (impulseZero k d)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:132:47: error: unsolved goals
+k : ReadingKind
+d : Dir
+⊢ CutAdditive d (impulseZero k d) ∧
+    SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∧
+      ¬WindowLocal (impulseZero k d) ∧ ¬SingleZero none (impulseZero k d)
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:138:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:143:2: error: `grind` failed
+case grind.1
+k : ReadingKind
+d : Dir
+h_1 : ¬CutAdditive d (impulseZero k d)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬CutAdditive d (impulseZero k d) ∨
+          ¬SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∨
+            WindowLocal (impulseZero k d) ∨ SingleZero none (impulseZero k d)
+    [prop] ¬CutAdditive d (impulseZero k d)
+  [eqc] True propositions
+    [prop] ¬CutAdditive d (impulseZero k d)
+    [prop] ¬CutAdditive d (impulseZero k d) ∨
+          ¬SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∨
+            WindowLocal (impulseZero k d) ∨ SingleZero none (impulseZero k d)
+  [eqc] False propositions
+    [prop] CutAdditive d (impulseZero k d)
+  [cases] Case analyses
+    [cases] [1/2]: ¬CutAdditive d (impulseZero k d) ∨
+          ¬SingleZero (some fun l => l.speedAlong d) (impulseZero k d) ∨
+            WindowLocal (impulseZero k d) ∨ SingleZero none (impulseZero k d)
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:148:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:147:47: error: unsolved goals
+case left
+k : ReadingKind
+d : Dir
+F : ℚ → ImpulseWindow → ℚ := ⋯
+⊢ CutAdditive d (impulseZero k d)
+
+case right.left
+k : ReadingKind
+d : Dir
+F : ℚ → ImpulseWindow → ℚ := ⋯
+⊢ SingleZero (some fun l => l.speedAlong d) (impulseZero k d)
+
+case right.right.left
+k : ReadingKind
+d : Dir
+F : ℚ → ImpulseWindow → ℚ := impulseZero k d
+a : WindowLocal (impulseZero k d)
+⊢ False
+
+case right.right.right
+k : ReadingKind
+d : Dir
+F : ℚ → ImpulseWindow → ℚ := impulseZero k d
+a : SingleZero none (impulseZero k d)
+⊢ False
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:152:2: error: Tactic `rfl` failed: The left-hand side
+  WindowLocal fun x => impulseZero k d 0
+is not definitionally equal to the right-hand side
+  (¬CutAdditive d fun x => impulseZero k d 0) ∧ ¬SingleZero test fun x => impulseZero k d 0
+
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:156:2: error: Expected type must not contain free variables
+  (WindowLocal fun x => impulseZero k d 0) ∧
+    (¬CutAdditive d fun x => impulseZero k d 0) ∧ ¬SingleZero test fun x => impulseZero k d 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:159:63: error: unsolved goals
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ (WindowLocal fun x => impulseZero k d 0) ∧
+    (¬CutAdditive d fun x => impulseZero k d 0) ∧ ¬SingleZero test fun x => impulseZero k d 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:164:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:168:2: error: `grind` failed
+case grind.1
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+h_1 : ¬WindowLocal fun x => impulseZero k d 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (¬WindowLocal fun x => impulseZero k d 0) ∨
+          (CutAdditive d fun x => impulseZero k d 0) ∨ SingleZero test fun x => impulseZero k d 0
+    [prop] ¬WindowLocal fun x => impulseZero k d 0
+  [eqc] True propositions
+    [prop] ¬WindowLocal fun x => impulseZero k d 0
+    [prop] (¬WindowLocal fun x => impulseZero k d 0) ∨
+          (CutAdditive d fun x => impulseZero k d 0) ∨ SingleZero test fun x => impulseZero k d 0
+  [eqc] False propositions
+    [prop] WindowLocal fun x => impulseZero k d 0
+  [cases] Case analyses
+    [cases] [1/2]: (¬WindowLocal fun x => impulseZero k d 0) ∨
+          (CutAdditive d fun x => impulseZero k d 0) ∨ SingleZero test fun x => impulseZero k d 0
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:172:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:171:63: error: unsolved goals
+case left
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading := ⋯
+⊢ WindowLocal fun x => impulseZero k d 0
+
+case right.left
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading := fun x => impulseZero k d 0
+a : CutAdditive d fun x => impulseZero k d 0
+⊢ False
+
+case right.right
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading := fun x => impulseZero k d 0
+a : SingleZero test fun x => impulseZero k d 0
+⊢ False
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:176:2: error: Tactic `rfl` failed: The left-hand side
+  CutAdditive d (compensated d s)
+is not definitionally equal to the right-hand side
+  SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:180:2: error: Expected type must not contain free variables
+  CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:184:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:188:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:192:2: error: `grind` failed
+case grind.1
+d : Dir
+s : ImpulseLeg → ℚ
+h_1 : ¬CutAdditive d (compensated d s)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬CutAdditive d (compensated d s) ∨ ¬SingleZero (some s) (compensated d s) ∨ WindowLocal (compensated d s)
+    [prop] ¬CutAdditive d (compensated d s)
+  [eqc] True propositions
+    [prop] ¬CutAdditive d (compensated d s)
+    [prop] ¬CutAdditive d (compensated d s) ∨ ¬SingleZero (some s) (compensated d s) ∨ WindowLocal (compensated d s)
+  [eqc] False propositions
+    [prop] CutAdditive d (compensated d s)
+  [cases] Case analyses
+    [cases] [1/2]: ¬CutAdditive d (compensated d s) ∨
+          ¬SingleZero (some s) (compensated d s) ∨ WindowLocal (compensated d s)
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:196:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:195:41: error: unsolved goals
+case left
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s)
+
+case right.left
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ SingleZero (some s) (compensated d s)
+
+case right.right
+d : Dir
+s : ImpulseLeg → ℚ
+a : WindowLocal (compensated d s)
+⊢ False
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:199:2: error: Tactic `rfl` failed: The left-hand side
+  impulseZero k d (w.first.speedAlong d) w
+is not definitionally equal to the right-hand side
+  impulseIn k d w
+
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:202:2: error: Expected type must not contain free variables
+  impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:205:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:208:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:211:2: error: `grind` failed
+case grind
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+h : ¬impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+  [eqc] False propositions
+    [prop] impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:214:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  k : ReadingKind
+  d : Dir
+  w : ImpulseWindow
+  ⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:220:2: error: Tactic `rfl` failed: The left-hand side
+  impulseZero k d u w = impulseZero k d v w
+is not definitionally equal to the right-hand side
+  match k with
+  | ReadingKind.endpointDiff => u = v
+  | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:226:2: error: Expected type must not contain free variables
+  impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:232:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:238:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:244:2: error: `grind` failed
+case grind.1.1
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+h :
+  (impulseZero k d u w = impulseZero k d v w) =
+    ¬match k with
+      | ReadingKind.endpointDiff => u = v
+      | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+h_1 : k = ReadingKind.endpointDiff
+left : impulseZero k d u w = impulseZero k d v w
+right :
+  ¬match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (impulseZero k d u w = impulseZero k d v w) =
+          ¬match k with
+            | ReadingKind.endpointDiff => u = v
+            | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+    [prop] k = ReadingKind.endpointDiff
+    [prop] (match k with
+          | ReadingKind.endpointDiff => u = v
+          | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0) =
+          (u = v)
+    [prop] impulseZero k d u w = impulseZero k d v w
+    [prop] ¬match k with
+          | ReadingKind.endpointDiff => u = v
+          | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+  [eqc] True propositions
+    [prop] ¬match k with
+          | ReadingKind.endpointDiff => u = v
+          | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+    [prop] (impulseZero k d u w = impulseZero k d v w) =
+          ¬match k with
+            | ReadingKind.endpointDiff => u = v
+            | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+    [prop] impulseZero k d u w = impulseZero k d v w
+    [prop] (match k with
+          | ReadingKind.endpointDiff => u = v
+          | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0) =
+          (u = v)
+  [eqc] False propositions
+    [prop] match k with
+        | ReadingKind.endpointDiff => u = v
+        | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+    [prop] u = v
+  [eqc] Equivalence classes
+    [eqc] {k, ReadingKind.endpointDiff}
+    [eqc] {impulseZero k d u w, impulseZero k d v w}
+  [cases] Case analyses
+    [cases] [1/2]: match k with
+        | ReadingKind.endpointDiff => u = v
+        | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+      [cases] source: Initial goal
+    [cases] [1/2]: (impulseZero k d u w = impulseZero k d v w) =
+          ¬match k with
+            | ReadingKind.endpointDiff => u = v
+            | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] _example.match_1.congr_eq_1: [_example.match_1 #4 (@Lean.Grind.genPattern `[ReadingKind] #0 #3 `[ReadingKind.endpointDiff]) #2 #1]
+    [thm] _example.match_1.congr_eq_2: [_example.match_1 #4 (@Lean.Grind.genPattern `[ReadingKind] #0 #3 `[ReadingKind.posVar]) #2 #1]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] _example.match_1.congr_eq_1 ↦ 1
+  [cases] Cases instances
+    [cases] PUnit ↦ 1
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:250:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:249:90: error: unsolved goals
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+k : ReadingKind
+a : impulseZero ReadingKind.endpointDiff d u w = impulseZero ReadingKind.endpointDiff d v w
+⊢ u = v
+
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+k : ReadingKind
+a : impulseZero ReadingKind.posVar d u w = impulseZero ReadingKind.posVar d v w
+⊢ max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+k : ReadingKind
+a : max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+⊢ impulseZero ReadingKind.posVar d u w = impulseZero ReadingKind.posVar d v w
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:256:2: error: Tactic `rfl` failed: The left-hand side
+  impulseZero ReadingKind.endpointDiff side v w
+is not definitionally equal to the right-hand side
+  a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+
+side : Dir
+a b v v₁ v₂ : ℚ
+w w₁ w₂ : ImpulseWindow
+hv : v = a * v₁ + b * v₂
+hmix : WindowPriceMix a b w w₁ w₂
+⊢ impulseZero ReadingKind.endpointDiff side v w =
+    a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:262:2: error: Expected type must not contain free variables
+  impulseZero ReadingKind.endpointDiff side v w =
+    a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:268:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:274:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:280:2: error: `grind` failed
+case grind
+side : Dir
+a b v v₁ v₂ : ℚ
+w w₁ w₂ : ImpulseWindow
+hv : v = a * v₁ + b * v₂
+hmix : WindowPriceMix a b w w₁ w₂
+h :
+  ¬impulseZero ReadingKind.endpointDiff side v w =
+      a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] v = a * v₁ + b * v₂
+    [prop] WindowPriceMix a b w w₁ w₂
+    [prop] ¬impulseZero ReadingKind.endpointDiff side v w =
+            a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+  [eqc] True propositions
+    [prop] WindowPriceMix a b w w₁ w₂
+  [eqc] False propositions
+    [prop] impulseZero ReadingKind.endpointDiff side v w =
+          a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+  [eqc] Equivalence classes
+    [eqc] {v, a * v₁ + b * v₂}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 2
+    [assign] b := 3
+    [assign] v := 0
+    [assign] v₁ := 4
+    [assign] v₂ := 5
+    [assign] impulseZero ReadingKind.endpointDiff side v w := 7
+    [assign] impulseZero ReadingKind.endpointDiff side v₁ w₁ := 8
+    [assign] impulseZero ReadingKind.endpointDiff side v₂ w₂ := 9
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:286:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:285:93: error: unsolved goals
+side : Dir
+a b v₁ v₂ : ℚ
+w w₁ w₂ : ImpulseWindow
+hmix : WindowPriceMix a b w w₁ w₂
+⊢ impulseZero ReadingKind.endpointDiff side (a * v₁ + b * v₂) w =
+    a * impulseZero ReadingKind.endpointDiff side v₁ w₁ + b * impulseZero ReadingKind.endpointDiff side v₂ w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:291:2: error: Tactic `rfl` failed: The left-hand side
+  impulseIn ReadingKind.endpointDiff side w
+is not definitionally equal to the right-hand side
+  a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+hmix : WindowPriceMix a b w w₁ w₂
+⊢ impulseIn ReadingKind.endpointDiff side w =
+    a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:296:2: error: Expected type must not contain free variables
+  impulseIn ReadingKind.endpointDiff side w =
+    a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:301:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:306:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:311:2: error: `grind` failed
+case grind
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+hmix : WindowPriceMix a b w w₁ w₂
+h :
+  ¬impulseIn ReadingKind.endpointDiff side w =
+      a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] WindowPriceMix a b w w₁ w₂
+    [prop] ¬impulseIn ReadingKind.endpointDiff side w =
+            a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+  [eqc] True propositions
+    [prop] WindowPriceMix a b w w₁ w₂
+  [eqc] False propositions
+    [prop] impulseIn ReadingKind.endpointDiff side w =
+          a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 2
+    [assign] b := 3
+    [assign] impulseIn ReadingKind.endpointDiff side w := 4
+    [assign] impulseIn ReadingKind.endpointDiff side w₁ := 5
+    [assign] impulseIn ReadingKind.endpointDiff side w₂ := 6
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:316:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  side : Dir
+  a b : ℚ
+  w w₁ w₂ : ImpulseWindow
+  hmix : WindowPriceMix a b w w₁ w₂
+  ⊢ impulseIn ReadingKind.endpointDiff side w =
+      a * impulseIn ReadingKind.endpointDiff side w₁ + b * impulseIn ReadingKind.endpointDiff side w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:323:2: error: Tactic `rfl` failed: The left-hand side
+  impulsePre ReadingKind.endpointDiff side p w adj
+is not definitionally equal to the right-hand side
+  a * impulsePre ReadingKind.endpointDiff side p₁ w₁ adj₁ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ adj₂
+
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+adj : p.followedBy w.first
+adj₁ : p₁.followedBy w₁.first
+adj₂ : p₂.followedBy w₂.first
+hmix : WindowPriceMix a b w w₁ w₂
+⊢ impulsePre ReadingKind.endpointDiff side p w adj =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ adj₁ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ adj₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:330:2: error: Expected type must not contain free variables
+  impulsePre ReadingKind.endpointDiff side p w adj =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ adj₁ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ adj₂
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:337:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:344:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  c ≥ 0
+where
+ c := ↑w₂.first.seg.source.first
+ d := ↑w₁.first.seg.source.first
+ e := ↑w.first.seg.source.first
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:351:2: error: `grind` failed
+case grind.1.1.1
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+adj : p.followedBy w.first
+adj₁ : p₁.followedBy w₁.first
+adj₂ : p₂.followedBy w₂.first
+hmix : WindowPriceMix a b w w₁ w₂
+h :
+  ¬impulsePre ReadingKind.endpointDiff side p w ⋯ =
+      a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+h_1 : p₂.seg.source.last = w₂.first.seg.source.first
+h_2 : p₁.seg.source.last = w₁.first.seg.source.first
+h_3 : p.seg.source.last = w.first.seg.source.first
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] LegPriceMix a b p p₁ p₂
+    [prop] ¬p.seg.dir = w.first.seg.dir ∧
+          (p.seg.source.last = w.first.seg.source.first ∨ p.seg.source.last + 1 = w.first.seg.source.first)
+    [prop] ¬p₁.seg.dir = w₁.first.seg.dir ∧
+          (p₁.seg.source.last = w₁.first.seg.source.first ∨ p₁.seg.source.last + 1 = w₁.first.seg.source.first)
+    [prop] ¬p₂.seg.dir = w₂.first.seg.dir ∧
+          (p₂.seg.source.last = w₂.first.seg.source.first ∨ p₂.seg.source.last + 1 = w₂.first.seg.source.first)
+    [prop] WindowPriceMix a b w w₁ w₂
+    [prop] ¬impulsePre ReadingKind.endpointDiff side p w ⋯ =
+            a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+    [prop] p₂.seg.source.last = w₂.first.seg.source.first
+    [prop] p₁.seg.source.last = w₁.first.seg.source.first
+    [prop] p.seg.source.last = w.first.seg.source.first
+  [eqc] True propositions
+    [prop] ¬p.seg.dir = w.first.seg.dir
+    [prop] ¬p₁.seg.dir = w₁.first.seg.dir
+    [prop] ¬p₂.seg.dir = w₂.first.seg.dir
+    [prop] ¬p.seg.dir = w.first.seg.dir ∧
+          (p.seg.source.last = w.first.seg.source.first ∨ p.seg.source.last + 1 = w.first.seg.source.first)
+    [prop] ¬p₁.seg.dir = w₁.first.seg.dir ∧
+          (p₁.seg.source.last = w₁.first.seg.source.first ∨ p₁.seg.source.last + 1 = w₁.first.seg.source.first)
+    [prop] ¬p₂.seg.dir = w₂.first.seg.dir ∧
+          (p₂.seg.source.last = w₂.first.seg.source.first ∨ p₂.seg.source.last + 1 = w₂.first.seg.source.first)
+    [prop] p.seg.source.last = w.first.seg.source.first ∨ p.seg.source.last + 1 = w.first.seg.source.first
+    [prop] p₁.seg.source.last = w₁.first.seg.source.first ∨ p₁.seg.source.last + 1 = w₁.first.seg.source.first
+    [prop] p₂.seg.source.last = w₂.first.seg.source.first ∨ p₂.seg.source.last + 1 = w₂.first.seg.source.first
+    [prop] p.seg.source.last = w.first.seg.source.first
+    [prop] p₁.seg.source.last = w₁.first.seg.source.first
+    [prop] p₂.seg.source.last = w₂.first.seg.source.first
+    [prop] LegPriceMix a b p p₁ p₂
+    [prop] WindowPriceMix a b w w₁ w₂
+  [eqc] False propositions
+    [prop] p.seg.dir = w.first.seg.dir
+    [prop] p₁.seg.dir = w₁.first.seg.dir
+    [prop] p₂.seg.dir = w₂.first.seg.dir
+    [prop] impulsePre ReadingKind.endpointDiff side p w ⋯ =
+          a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+  [eqc] Equivalence classes
+    [eqc] {w.first.seg.source.first, p.seg.source.last}
+    [eqc] {w₁.first.seg.source.first, p₁.seg.source.last}
+    [eqc] {w₂.first.seg.source.first, p₂.seg.source.last}
+  [cases] Case analyses
+    [cases] [1/2]: p₂.seg.source.last = w₂.first.seg.source.first ∨ p₂.seg.source.last + 1 = w₂.first.seg.source.first
+      [cases] source: Initial goal
+    [cases] [1/2]: p₁.seg.source.last = w₁.first.seg.source.first ∨ p₁.seg.source.last + 1 = w₁.first.seg.source.first
+      [cases] source: Initial goal
+    [cases] [1/2]: p.seg.source.last = w.first.seg.source.first ∨ p.seg.source.last + 1 = w.first.seg.source.first
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] w.first.seg.source.first := 0
+    [assign] w₁.first.seg.source.first := 0
+    [assign] w₂.first.seg.source.first := 0
+    [assign] p.seg.source.last := 0
+    [assign] p₁.seg.source.last := 0
+    [assign] p₂.seg.source.last := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 2
+    [assign] b := 3
+    [assign] impulsePre ReadingKind.endpointDiff side p w ⋯ := 4
+    [assign] impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ := 5
+    [assign] impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯ := 6
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:358:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:357:101: error: unsolved goals
+case inl.inl.inl
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h : p.seg.source.last = w.first.seg.source.first
+h_1 : p₁.seg.source.last = w₁.first.seg.source.first
+h_2 : p₂.seg.source.last = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inl.inl.inr
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h : p.seg.source.last = w.first.seg.source.first
+h_1 : p₁.seg.source.last = w₁.first.seg.source.first
+h_3 : p₂.seg.source.last + 1 = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inl.inr.inl
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h : p.seg.source.last = w.first.seg.source.first
+h_2 : p₁.seg.source.last + 1 = w₁.first.seg.source.first
+h_1 : p₂.seg.source.last = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inl.inr.inr
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h : p.seg.source.last = w.first.seg.source.first
+h_2 : p₁.seg.source.last + 1 = w₁.first.seg.source.first
+h_3 : p₂.seg.source.last + 1 = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inr.inl.inl
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h_1 : p.seg.source.last + 1 = w.first.seg.source.first
+h : p₁.seg.source.last = w₁.first.seg.source.first
+h_2 : p₂.seg.source.last = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inr.inl.inr
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h_1 : p.seg.source.last + 1 = w.first.seg.source.first
+h : p₁.seg.source.last = w₁.first.seg.source.first
+h_3 : p₂.seg.source.last + 1 = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inr.inr.inl
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h_1 : p.seg.source.last + 1 = w.first.seg.source.first
+h_2 : p₁.seg.source.last + 1 = w₁.first.seg.source.first
+h : p₂.seg.source.last = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+
+case inr.inr.inr
+side : Dir
+a b : ℚ
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+hmix : WindowPriceMix a b w w₁ w₂
+left : p.seg.dir ≠ w.first.seg.dir
+left_1 : p₁.seg.dir ≠ w₁.first.seg.dir
+left_2 : p₂.seg.dir ≠ w₂.first.seg.dir
+h_1 : p.seg.source.last + 1 = w.first.seg.source.first
+h_2 : p₁.seg.source.last + 1 = w₁.first.seg.source.first
+h_3 : p₂.seg.source.last + 1 = w₂.first.seg.source.first
+⊢ impulsePre ReadingKind.endpointDiff side p w ⋯ =
+    a * impulsePre ReadingKind.endpointDiff side p₁ w₁ ⋯ + b * impulsePre ReadingKind.endpointDiff side p₂ w₂ ⋯
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:367:2: error: Tactic `rfl` failed: The left-hand side
+  impulseZero ReadingKind.posVar side v w
+is not definitionally equal to the right-hand side
+  a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+
+side : Dir
+a b v v₁ v₂ : ℚ
+ha : 0 ≤ a
+hb : 0 ≤ b
+w w₁ w₂ : ImpulseWindow
+hv : v = a * v₁ + b * v₂
+hmix : WindowPriceMix a b w w₁ w₂
+hbranch :
+  ∀ t ∈ (speedIncrements v₁ (speeds side w₁)).zip (speedIncrements v₂ (speeds side w₂)),
+    0 ≤ t.1 ∧ 0 ≤ t.2 ∨ t.1 ≤ 0 ∧ t.2 ≤ 0
+⊢ impulseZero ReadingKind.posVar side v w =
+    a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:376:2: error: Expected type must not contain free variables
+  impulseZero ReadingKind.posVar side v w =
+    a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:385:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:394:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:403:2: error: `grind` failed
+case grind
+side : Dir
+a b v v₁ v₂ : ℚ
+ha : 0 ≤ a
+hb : 0 ≤ b
+w w₁ w₂ : ImpulseWindow
+hv : v = a * v₁ + b * v₂
+hmix : WindowPriceMix a b w w₁ w₂
+hbranch :
+  ∀ t ∈ (speedIncrements v₁ (speeds side w₁)).zip (speedIncrements v₂ (speeds side w₂)),
+    0 ≤ t.1 ∧ 0 ≤ t.2 ∨ t.1 ≤ 0 ∧ t.2 ≤ 0
+h :
+  ¬impulseZero ReadingKind.posVar side v w =
+      a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 0 ≤ a
+    [prop] 0 ≤ b
+    [prop] v = a * v₁ + b * v₂
+    [prop] WindowPriceMix a b w w₁ w₂
+    [prop] ∀ t ∈ (speedIncrements v₁ (speeds side w₁)).zip (speedIncrements v₂ (speeds side w₂)),
+          0 ≤ t.1 ∧ 0 ≤ t.2 ∨ t.1 ≤ 0 ∧ t.2 ≤ 0
+    [prop] ¬impulseZero ReadingKind.posVar side v w =
+            a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+  [eqc] True propositions
+    [prop] 0 ≤ a
+    [prop] 0 ≤ b
+    [prop] WindowPriceMix a b w w₁ w₂
+    [prop] ∀ t ∈ (speedIncrements v₁ (speeds side w₁)).zip (speedIncrements v₂ (speeds side w₂)),
+          0 ≤ t.1 ∧ 0 ≤ t.2 ∨ t.1 ≤ 0 ∧ t.2 ≤ 0
+  [eqc] False propositions
+    [prop] impulseZero ReadingKind.posVar side v w =
+          a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+  [eqc] Equivalence classes
+    [eqc] {v, a * v₁ + b * v₂}
+  [ematch] E-matching patterns
+    [thm] hbranch: [@Membership.mem `[ℚ ×
+           ℚ] `[List
+           (ℚ ×
+             ℚ)] `[List.instMembership] `[(speedIncrements v₁ (speeds side w₁)).zip
+           (speedIncrements v₂ (speeds side w₂))] #1]
+    [thm] hbranch: [@LE.le `[ℚ] `[Rat.instLE] `[0] (@Prod.fst `[ℚ] `[ℚ] #1)]
+    [thm] hbranch: [@Prod.fst `[ℚ] `[ℚ] #1]
+    [thm] hbranch: [@LE.le `[ℚ] `[Rat.instLE] `[0] (@Prod.snd `[ℚ] `[ℚ] #1)]
+    [thm] hbranch: [@Prod.snd `[ℚ] `[ℚ] #1]
+    [thm] hbranch: [@LE.le `[ℚ] `[Rat.instLE] (@Prod.fst `[ℚ] `[ℚ] #1) `[0]]
+    [thm] hbranch: [@LE.le `[ℚ] `[Rat.instLE] (@Prod.snd `[ℚ] `[ℚ] #1) `[0]]
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 1
+    [assign] b := 1
+    [assign] v := 0
+    [assign] v₁ := 2
+    [assign] v₂ := 3
+    [assign] impulseZero ReadingKind.posVar side v w := 11
+    [assign] impulseZero ReadingKind.posVar side v₁ w₁ := 12
+    [assign] impulseZero ReadingKind.posVar side v₂ w₂ := 13
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:412:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:411:81: error: unsolved goals
+side : Dir
+a b v₁ v₂ : ℚ
+ha : 0 ≤ a
+hb : 0 ≤ b
+w w₁ w₂ : ImpulseWindow
+hmix : WindowPriceMix a b w w₁ w₂
+hbranch :
+  ∀ (a b : ℚ),
+    (a, b) ∈ (speedIncrements v₁ (speeds side w₁)).zip (speedIncrements v₂ (speeds side w₂)) →
+      0 ≤ a ∧ 0 ≤ b ∨ a ≤ 0 ∧ b ≤ 0
+⊢ impulseZero ReadingKind.posVar side (a * v₁ + b * v₂) w =
+    a * impulseZero ReadingKind.posVar side v₁ w₁ + b * impulseZero ReadingKind.posVar side v₂ w₂
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:421:2: error: Tactic `rfl` failed: The left-hand side
+  (impulseFromRest side w).positiveVariation
+is not definitionally equal to the right-hand side
+  peak.speedAlong side
+
+side : Dir
+w : ImpulseWindow
+up down : List ℚ
+hsplit : speeds side w = up ++ down
+hup : List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up)
+hdown : List.IsChain (fun x1 x2 => x1 ≥ x2) (up.getLastD 0 :: down)
+peak : ImpulseLeg
+hmem : peak ∈ w.first :: w.rest
+hmax : ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side
+hpeak : 0 ≤ peak.speedAlong side
+⊢ (impulseFromRest side w).positiveVariation = peak.speedAlong side
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:430:2: error: Expected type must not contain free variables
+  (impulseFromRest side w).positiveVariation = peak.speedAlong side
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:439:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:448:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:457:2: error: `grind` failed
+case grind.1.1
+side : Dir
+w : ImpulseWindow
+up down : List ℚ
+hsplit : speeds side w = up ++ down
+hup : List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up)
+hdown : List.IsChain (fun x1 x2 => x1 ≥ x2) (up.getLastD 0 :: down)
+peak : ImpulseLeg
+hmem : peak ∈ w.first :: w.rest
+hmax : ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side
+hpeak : 0 ≤ peak.speedAlong side
+h : ¬(impulseFromRest side w).positiveVariation = peak.speedAlong side
+h_1 : -1 * ↑up.length + 1 ≤ 0
+h_2 : peak = w.first
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] speeds side w = up ++ down
+    [prop] List.IsChain LE.le (0 :: up)
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] peak ∈ w.first :: w.rest
+    [prop] ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side
+    [prop] 0 ≤ peak.speedAlong side
+    [prop] ¬(impulseFromRest side w).positiveVariation = peak.speedAlong side
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) →
+          List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] List.IsChain LE.le (0 :: up) → List.Pairwise LE.le (0 :: up)
+    [prop] up.getLastD 0 = up.getLast?.getD 0
+    [prop] (peak ∈ w.first :: w.rest) = (peak = w.first ∨ peak ∈ w.rest)
+    [prop] peak ∈ w.first :: w.rest → peak.speedAlong side ≤ peak.speedAlong side
+    [prop] peak ∈ w.first :: w.rest → peak = w.first ∨ peak ∈ w.rest
+    [prop] List.Pairwise LE.le (0 :: up) → List.IsChain LE.le (0 :: up)
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) →
+          List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] List.Pairwise LE.le (0 :: up) → List.Pairwise LE.le up
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) → List.Pairwise (fun x1 x2 => x2 ≤ x1) down
+    [prop] up.getLast? = up[up.length - 1]?
+    [prop] ↑(up.length - 1) = if -1 * ↑up.length + 1 ≤ 0 then ↑up.length + -1 else 0
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) down → List.IsChain (fun x1 x2 => x2 ≤ x1) down
+    [prop] List.Pairwise LE.le up → List.IsChain LE.le up
+    [prop] up.length ≤ up.length - 1 → up[up.length - 1]? = none
+    [prop] ∀ (h : up.length - 1 + 1 ≤ up.length), up[up.length - 1]? = some up[up.length - 1]
+    [prop] List.IsChain LE.le up → List.Pairwise LE.le up
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) down → List.Pairwise (fun x1 x2 => x2 ≤ x1) down
+    [prop] -1 * ↑up.length + 1 ≤ 0
+    [prop] (some up[up.length - 1]).getD 0 = up[up.length - 1]
+    [prop] peak = w.first
+  [eqc] True propositions
+    [prop] List.IsChain LE.le (0 :: up)
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] -1 * ↑up.length + 1 ≤ 0
+    [prop] 0 ≤ peak.speedAlong side
+    [prop] peak ∈ w.first :: w.rest
+    [prop] ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side
+    [prop] peak = w.first ∨ peak ∈ w.rest
+    [prop] (peak ∈ w.first :: w.rest) = (peak = w.first ∨ peak ∈ w.rest)
+    [prop] peak = w.first
+    [prop] List.Pairwise LE.le (0 :: up)
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] peak.speedAlong side ≤ peak.speedAlong side
+    [prop] List.IsChain LE.le (0 :: up) → List.Pairwise LE.le (0 :: up)
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) →
+          List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] peak ∈ w.first :: w.rest → peak.speedAlong side ≤ peak.speedAlong side
+    [prop] List.Pairwise LE.le up
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) down
+    [prop] List.Pairwise LE.le (0 :: up) → List.IsChain LE.le (0 :: up)
+    [prop] List.Pairwise LE.le (0 :: up) → List.Pairwise LE.le up
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) →
+          List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down)
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) (up.getLastD 0 :: down) → List.Pairwise (fun x1 x2 => x2 ≤ x1) down
+    [prop] peak ∈ w.first :: w.rest → peak = w.first ∨ peak ∈ w.rest
+    [prop] up[up.length - 1]? = some up[up.length - 1]
+    [prop] List.IsChain LE.le up
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) down
+    [prop] up.length - 1 + 1 ≤ up.length
+    [prop] up.length - 1 < up.length
+    [prop] List.Pairwise LE.le up → List.IsChain LE.le up
+    [prop] List.Pairwise (fun x1 x2 => x2 ≤ x1) down → List.IsChain (fun x1 x2 => x2 ≤ x1) down
+    [prop] up.length ≤ up.length - 1 → up[up.length - 1]? = none
+    [prop] ∀ (h : up.length - 1 + 1 ≤ up.length), up[up.length - 1]? = some up[up.length - 1]
+    [prop] List.IsChain LE.le up → List.Pairwise LE.le up
+    [prop] List.IsChain (fun x1 x2 => x2 ≤ x1) down → List.Pairwise (fun x1 x2 => x2 ≤ x1) down
+  [eqc] False propositions
+    [prop] (impulseFromRest side w).positiveVariation = peak.speedAlong side
+    [prop] up[up.length - 1]? = none
+    [prop] up.length ≤ up.length - 1
+  [eqc] Equivalence classes
+    [eqc] {peak, w.first}
+    [eqc] {speeds side w, up ++ down}
+    [eqc] {up.getLastD 0, up.getLast?.getD 0, up[up.length - 1], (some up[up.length - 1]).getD 0}
+    [eqc] {up.getLast?, up[up.length - 1]?, some up[up.length - 1]}
+    [eqc] others
+      [eqc] {if -1 * ↑up.length + 1 ≤ 0 then ↑up.length + -1 else 0, ↑up.length + -1, ↑(up.length - 1)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑up.length + 1 ≤ 0 then ↑up.length + -1 else 0
+      [cases] source: E-matching `List.getLast?_eq_getElem?`
+    [cases] [1/2]: peak = w.first ∨ peak ∈ w.rest
+      [cases] source: E-matching `List.mem_cons`
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getLastD_eq_getLast?: [@List.getLastD #2 #0 #1]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] List.mem_append: [@Membership.mem #3 (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0) #2]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+    [thm] hmax: [@Membership.mem `[ImpulseLeg] `[List ImpulseLeg] `[List.instMembership] `[w.first :: w.rest] #1]
+    [thm] hmax: [@LE.le `[ℚ] `[Rat.instLE] (ImpulseLeg.speedAlong #1 `[side]) `[peak.speedAlong side]]
+    [thm] hmax: [ImpulseLeg.speedAlong #1 `[side]]
+    [thm] List.Pairwise.isChain: [@List.Pairwise #3 #2 #1]
+    [thm] List.pairwise_cons_cons: [@List.Pairwise #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.Pairwise.nil: [@List.Pairwise #1 #0 (@List.nil _)]
+    [thm] List.pairwise_middle: [@List.Pairwise #5 #4 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #2 #0))]
+    [thm] List.pairwise_append: [@List.Pairwise #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.pairwise_pair: [@List.Pairwise #3 #2 (@List.cons _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.pairwise_singleton: [@List.Pairwise #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.Pairwise.of_cons: [@List.Pairwise #4 #1 (@List.cons _ #3 #2)]
+    [thm] List.getLast?_append: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getLast?_concat: [@List.getLast? #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.getLast?_cons: [@List.getLast? #2 (@List.cons _ #0 #1)]
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] List.getLast?_nil: [@List.getLast? #0 (@List.nil _)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.getD_none: [@Option.getD #1 (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.getD_some: [@Option.getD #2 (@some _ #1) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] up.length := 1
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (impulseFromRest side w).positiveVariation := 6
+    [assign] peak.speedAlong side := 1
+    [assign] up.getLastD 0 := 7
+    [assign] up.getLast?.getD 0 := 7
+    [assign] up[up.length - 1] := 7
+    [assign] (some up[up.length - 1]).getD 0 := 7
+  [ring] Ring `ℤ`
+    [basis] Basis
+      [_] ↑up.length + -1 * ↑(up.length - 1) + -1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 4
+      [thm] List.IsChain.pairwise ↦ 4
+      [thm] List.Pairwise.isChain ↦ 4
+      [thm] List.Pairwise.of_cons ↦ 2
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] hmax ↦ 1
+      [thm] List.eq_or_mem_of_mem_cons ↦ 1
+      [thm] List.getLast?_eq_getElem? ↦ 1
+      [thm] List.getLastD_eq_getLast? ↦ 1
+      [thm] List.mem_cons ↦ 1
+      [thm] Option.getD_some ↦ 1
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:466:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-shape-fm40b/Probe.lean:465:73: error: unsolved goals
+case inl
+side : Dir
+w : ImpulseWindow
+up down : List ℚ
+hsplit : speeds side w = up ++ down
+hup : List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up)
+hdown : List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLast?.getD 0 :: down)
+hpeak : 0 ≤ w.first.speedAlong side
+right : ∀ a ∈ w.rest, a.speedAlong side ≤ w.first.speedAlong side
+⊢ (impulseFromRest side w).positiveVariation = w.first.speedAlong side
+
+case inr
+side : Dir
+w : ImpulseWindow
+up down : List ℚ
+hsplit : speeds side w = up ++ down
+hup : List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up)
+peak : ImpulseLeg
+hdown : List.IsChain (fun x1 x2 => x2 ≤ x1) (up.getLast?.getD 0 :: down)
+hpeak : 0 ≤ peak.speedAlong side
+left : w.first.speedAlong side ≤ peak.speedAlong side
+right : ∀ a ∈ w.rest, a.speedAlong side ≤ peak.speedAlong side
+h_1 : peak ∈ w.rest
+⊢ (impulseFromRest side w).positiveVariation = peak.speedAlong side
