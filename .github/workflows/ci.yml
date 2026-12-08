@@ -1293,10 +1293,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # #1875：与 rust-test-s-session 同一判断式；托管 4 核分 3 片压低经济分片长尾（LPT 246.29/246.28/246.28s），Boat 保持 2 片。
-        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
+        # #1875：托管与 Boat 统一分 2 片（最大单测仅 15.6 s、单作业 ~68 s 于 ~+147 s 收尾远低于关键路径），
+        #   在 Wave-2/Wave-3 峰值窗口释放 1 个并发槽位并省去 1 片固定 checkout/download/verify 开销。
+        shard: [0, 1]
     env:
-      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
+      S_ECONOMIC_SHARDS: "2"
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1364,8 +1365,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-economic 同一判断式：Boat 为 2 片，托管机为 3 片。
-      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
+      # 与 rust-test-s-economic 同步：托管与 Boat 统一 2 片。
+      S_ECONOMIC_SHARDS: "2"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -2168,8 +2169,9 @@ jobs:
           fi
 
           # 车道 4：#1488 A/B/C 具名锁（唯一调用 cargo --no-run 的进程，零锁竞争）
+          # Owned 在 4 核 runner 上并行跑 2 线程 v3::history，abc_jobs 降为 2 避争抢；Plain 无 history 车道，保留 4 并发吃满 4 核。
           abc_jobs="${CI_1488_TEST_JOBS:-4}"
-          if (( $(nproc) <= 4 )); then
+          if (( $(nproc) <= 4 )) && [[ "${{ matrix.mode }}" == "Owned" ]]; then
             abc_jobs=2
           fi
           rc_abc=0
