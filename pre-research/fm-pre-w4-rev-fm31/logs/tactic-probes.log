@@ -1,0 +1,495 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm31/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm31/baseline/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+fm31_merged_output_append rfl exit=1
+ProbeFM31.lean:101:2: error: Tactic `rfl` failed: The left-hand side
+  (scanLocalFractals (xs ++ ys))[j]?
+is not definitionally equal to the right-hand side
+  some f
+
+P : Type u_1
+inst✝ : LinearOrder P
+xs ys : History (MergedBar P)
+j : ℕ
+f : LocalFractal P
+_hf : (scanLocalFractals xs)[j]? = some f
+⊢ (scanLocalFractals (xs ++ ys))[j]? = some f
+fm31_merged_output_append decide exit=1
+ProbeFM31.lean:101:2: error: Expected type must not contain free variables
+  (scanLocalFractals (xs ++ ys))[j]? = some f
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_merged_output_append simp exit=1
+ProbeFM31.lean:101:2: error: `simp` made no progress
+fm31_merged_output_append omega exit=1
+ProbeFM31.lean:101:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_merged_output_append grind exit=1
+ProbeFM31.lean:101:2: error: `grind` failed
+case grind.1
+P : Type u_1
+inst : LinearOrder P
+xs ys : History (MergedBar P)
+j : ℕ
+f : LocalFractal P
+_hf : (scanLocalFractals xs)[j]? = some f
+h : ¬(scanLocalFractals (xs ++ ys))[j]? = some f
+h_1 : j + 1 ≤ (scanLocalFractals (xs ++ ys)).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (scanLocalFractals xs)[j]? = some f
+    [prop] ¬(scanLocalFractals (xs ++ ys))[j]? = some f
+    [prop] (scanLocalFractals (xs ++ ys)).length ≤ j → (scanLocalFractals (xs ++ ys))[j]? = none
+    [prop] (scanLocalFractals xs).length ≤ j → (scanLocalFractals xs)[j]? = none
+    [prop] ∀ (h : j + 1 ≤ (scanLocalFractals (xs ++ ys)).length),
+          (scanLocalFractals (xs ++ ys))[j]? = some (scanLocalFractals (xs ++ ys))[j]
+    [prop] ∀ (h : j + 1 ≤ (scanLocalFractals xs).length), (scanLocalFractals xs)[j]? = some (scanLocalFractals xs)[j]
+    [prop] j + 1 ≤ (scanLocalFractals (xs ++ ys)).length
+  [eqc] True propositions
+    [prop] (scanLocalFractals xs)[j]? = some (scanLocalFractals xs)[j]
+    [prop] (scanLocalFractals (xs ++ ys))[j]? = some (scanLocalFractals (xs ++ ys))[j]
+    [prop] j + 1 ≤ (scanLocalFractals xs).length
+    [prop] j + 1 ≤ (scanLocalFractals (xs ++ ys)).length
+    [prop] j < (scanLocalFractals xs).length
+    [prop] j < (scanLocalFractals (xs ++ ys)).length
+    [prop] (scanLocalFractals xs).length ≤ j → (scanLocalFractals xs)[j]? = none
+    [prop] (scanLocalFractals (xs ++ ys)).length ≤ j → (scanLocalFractals (xs ++ ys))[j]? = none
+    [prop] ∀ (h : j + 1 ≤ (scanLocalFractals xs).length), (scanLocalFractals xs)[j]? = some (scanLocalFractals xs)[j]
+    [prop] ∀ (h : j + 1 ≤ (scanLocalFractals (xs ++ ys)).length),
+          (scanLocalFractals (xs ++ ys))[j]? = some (scanLocalFractals (xs ++ ys))[j]
+  [eqc] False propositions
+    [prop] (scanLocalFractals (xs ++ ys))[j]? = some f
+    [prop] (scanLocalFractals xs)[j]? = none
+    [prop] (scanLocalFractals (xs ++ ys))[j]? = none
+    [prop] (scanLocalFractals xs).length ≤ j
+    [prop] (scanLocalFractals (xs ++ ys)).length ≤ j
+  [eqc] Equivalence classes
+    [eqc] {f, (scanLocalFractals xs)[j]}
+    [eqc] {some f, (scanLocalFractals xs)[j]?, some (scanLocalFractals xs)[j]}
+    [eqc] {(scanLocalFractals (xs ++ ys))[j]?, some (scanLocalFractals (xs ++ ys))[j]}
+  [cases] Case analyses
+    [cases] [1/2]: j + 1 ≤ (scanLocalFractals (xs ++ ys)).length
+      [cases] source: E-matching `getElem?_pos`
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] j := 0
+    [assign] (scanLocalFractals xs).length := 1
+    [assign] (scanLocalFractals (xs ++ ys)).length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+fm31_merged_output_append aesop exit=1
+ProbeFM31.lean:101:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  xs ys : History (MergedBar P)
+  j : ℕ
+  f : LocalFractal P
+  _hf : (scanLocalFractals xs)[j]? = some f
+  ⊢ (scanLocalFractals (xs ++ ys))[j]? = some f
+fm31_merged_countUpTo_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31MergedCountUpTo
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+⊢ DelayedCausal fm31MergedCountUpTo 1
+fm31_merged_countUpTo_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal fm31MergedCountUpTo 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_merged_countUpTo_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_merged_countUpTo_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_merged_countUpTo_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+h : ¬DelayedCausal fm31MergedCountUpTo 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal fm31MergedCountUpTo 1
+  [eqc] False propositions
+    [prop] DelayedCausal fm31MergedCountUpTo 1
+fm31_merged_countUpTo_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  ⊢ DelayedCausal fm31MergedCountUpTo 1
+fm31_raw_settled_hasCenter_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31RawSettledHasCenterAtEnd p
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+⊢ DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+fm31_raw_settled_hasCenter_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_hasCenter_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_raw_settled_hasCenter_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_hasCenter_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+h : ¬DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+  [eqc] False propositions
+    [prop] DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+fm31_raw_settled_hasCenter_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  ⊢ DelayedCausal (fm31RawSettledHasCenterAtEnd p) 1
+fm31_raw_settled_kind_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31RawSettledKindAtEnd p
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+⊢ DelayedCausal (fm31RawSettledKindAtEnd p) 1
+fm31_raw_settled_kind_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal (fm31RawSettledKindAtEnd p) 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_kind_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_raw_settled_kind_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_kind_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+h : ¬DelayedCausal (fm31RawSettledKindAtEnd p) 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal (fm31RawSettledKindAtEnd p) 1
+  [eqc] False propositions
+    [prop] DelayedCausal (fm31RawSettledKindAtEnd p) 1
+fm31_raw_settled_kind_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  ⊢ DelayedCausal (fm31RawSettledKindAtEnd p) 1
+fm31_raw_settled_extreme_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31RawSettledExtremeAtEnd p
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+⊢ DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+fm31_raw_settled_extreme_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_extreme_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_raw_settled_extreme_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_extreme_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+h : ¬DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+  [eqc] False propositions
+    [prop] DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+fm31_raw_settled_extreme_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  ⊢ DelayedCausal (fm31RawSettledExtremeAtEnd p) 1
+fm31_raw_settled_countUpToEnd_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31RawSettledCountUpToEnd p
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+⊢ DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+fm31_raw_settled_countUpToEnd_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_countUpToEnd_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_raw_settled_countUpToEnd_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_countUpToEnd_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+h : ¬DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+  [eqc] False propositions
+    [prop] DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+fm31_raw_settled_countUpToEnd_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  ⊢ DelayedCausal (fm31RawSettledCountUpToEnd p) 1
+fm31_merged_center_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31MergedCenterAt
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+⊢ DelayedCausal fm31MergedCenterAt 1
+fm31_merged_center_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal fm31MergedCenterAt 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_merged_center_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_merged_center_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_merged_center_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+h : ¬DelayedCausal fm31MergedCenterAt 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal fm31MergedCenterAt 1
+  [eqc] False propositions
+    [prop] DelayedCausal fm31MergedCenterAt 1
+fm31_merged_center_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  ⊢ DelayedCausal fm31MergedCenterAt 1
+fm31_merged_scan_append_prefix rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  scanLocalFractals xs
+is not definitionally equal to the right-hand side
+  scanLocalFractals (xs ++ ys)
+
+P : Type u_1
+inst✝ : LinearOrder P
+xs ys : History (MergedBar P)
+⊢ scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+fm31_merged_scan_append_prefix decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_merged_scan_append_prefix simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_merged_scan_append_prefix omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_merged_scan_append_prefix grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+xs ys : History (MergedBar P)
+h : ¬scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+  [eqc] False propositions
+    [prop] scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+  [ematch] E-matching patterns
+    [thm] List.IsPrefix.trans: [@List.IsPrefix #5 #4 #3, @List.IsPrefix _ #3 #2]
+    [thm] List.prefix_rfl: [@List.IsPrefix #1 #0 #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.prefix_append_of_prefix: [@List.IsPrefix #4 #3 #2, @HAppend.hAppend (List _) (List _) (List _) _ #2 #1]
+    [thm] List.prefix_append: [@List.IsPrefix #2 #1 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.nil_prefix: [@List.IsPrefix #1 (@List.nil _) #0]
+    [thm] List.prefix_nil: [@List.IsPrefix #1 #0 (@List.nil _)]
+fm31_merged_scan_append_prefix aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  xs ys : History (MergedBar P)
+  ⊢ scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+fm31_raw_settled_fractal_at_rightEnd_causal_one rfl exit=1
+ProbeFM31.lean:99:2: error: Tactic `rfl` failed: The left-hand side
+  fm31RawSettledFractalAtRightEnd p
+is not definitionally equal to the right-hand side
+  1
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+⊢ DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+fm31_raw_settled_fractal_at_rightEnd_causal_one decide exit=1
+ProbeFM31.lean:99:2: error: Expected type must not contain free variables
+  DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_fractal_at_rightEnd_causal_one simp exit=1
+ProbeFM31.lean:99:2: error: `simp` made no progress
+fm31_raw_settled_fractal_at_rightEnd_causal_one omega exit=1
+ProbeFM31.lean:99:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_fractal_at_rightEnd_causal_one grind exit=1
+ProbeFM31.lean:99:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+h : ¬DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+  [eqc] False propositions
+    [prop] DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+fm31_raw_settled_fractal_at_rightEnd_causal_one aesop exit=1
+ProbeFM31.lean:99:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  ⊢ DelayedCausal (fm31RawSettledFractalAtRightEnd p) 1
+fm31_raw_settled_scan_append_prefix rfl exit=1
+ProbeFM31.lean:101:2: error: Tactic `rfl` failed: The left-hand side
+  scanLocalFractals (klineNormalize p xs).dropLast
+is not definitionally equal to the right-hand side
+  scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+
+P : Type u_1
+inst✝ : LinearOrder P
+p : InitIncludePolicy
+xs ys : History (Bar P)
+⊢ scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+fm31_raw_settled_scan_append_prefix decide exit=1
+ProbeFM31.lean:101:2: error: Expected type must not contain free variables
+  scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+fm31_raw_settled_scan_append_prefix simp exit=1
+ProbeFM31.lean:101:2: error: `simp` made no progress
+fm31_raw_settled_scan_append_prefix omega exit=1
+ProbeFM31.lean:101:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+fm31_raw_settled_scan_append_prefix grind exit=1
+ProbeFM31.lean:101:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+p : InitIncludePolicy
+xs ys : History (Bar P)
+h : ¬scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬scanLocalFractals (klineNormalize p xs).dropLast <+:
+            scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+  [eqc] False propositions
+    [prop] scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast
+  [ematch] E-matching patterns
+    [thm] List.IsPrefix.trans: [@List.IsPrefix #5 #4 #3, @List.IsPrefix _ #3 #2]
+    [thm] List.prefix_rfl: [@List.IsPrefix #1 #0 #0]
+    [thm] List.dropLast_prefix: [@List.IsPrefix #1 (@List.dropLast _ #0) _]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.prefix_append_of_prefix: [@List.IsPrefix #4 #3 #2, @HAppend.hAppend (List _) (List _) (List _) _ #2 #1]
+    [thm] List.prefix_append: [@List.IsPrefix #2 #1 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.dropLast_append: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.dropLast_nil: [@List.dropLast #0 (@List.nil _)]
+    [thm] List.nil_prefix: [@List.IsPrefix #1 (@List.nil _) #0]
+    [thm] List.prefix_nil: [@List.IsPrefix #1 #0 (@List.nil _)]
+fm31_raw_settled_scan_append_prefix aesop exit=1
+ProbeFM31.lean:101:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  p : InitIncludePolicy
+  xs ys : History (Bar P)
+  ⊢ scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast

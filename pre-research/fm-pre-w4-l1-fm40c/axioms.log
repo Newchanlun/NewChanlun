@@ -1,0 +1,24 @@
+'Chan.Proofs.ForceSpecBasics.price_shift_nonrest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.price_posAffine_nonrest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.price_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.scheduledSpeed_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.scheduledSpeed_posAffine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.scheduledSpeed_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.forceWeaker_strict_implies_nonStrict' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.ForceSpecBasics.makesNewExtreme_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.progresses_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.bounds_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.touches_mapEmb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.trendSide_mapEmb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.matchesWindow_mapEmb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.dip_readings_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.dip_positiveVariation_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.dip_jump_in_every_neighborhood' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.ForceSpecBasics.impulseIn_posVar_linear_on_common_branch' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.ForceSpecBasics.impulsePre_posVar_linear_on_common_branch' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

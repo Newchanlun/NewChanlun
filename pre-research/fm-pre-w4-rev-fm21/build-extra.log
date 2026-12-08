@@ -1,0 +1,6 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm21/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm21/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [1728/1731] Built Chan.Defs.Level.CleanSplit (458ms)
+✔ [1730/1731] Built Chan.Proofs.CleanSplitBase (1.3s)
+Build completed successfully (1731 jobs).

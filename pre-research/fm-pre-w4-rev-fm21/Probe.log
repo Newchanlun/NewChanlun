@@ -1,0 +1,557 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm21/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm21/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:26:2: error: Tactic `rfl` failed: The left-hand side
+  t.closingDir? (k + 1) i
+is not definitionally equal to the right-hand side
+  Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k i : ℕ
+hr : t.stages? = some (levels, top)
+hs : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hi : i + 1 < upper.items.length
+⊢ t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:36:2: error: Expected type must not contain free variables
+  t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:46:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:56:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 2
+where
+ a := ↑upper.items.length
+ b := ↑i
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:66:2: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k i : ℕ
+hr : t.stages? = some (levels, top)
+hs : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hi : i + 1 < upper.items.length
+h : ¬t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+h_1 : k + 2 ≤ (List.map Prod.fst levels).length
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] t.stages? = some (levels, top)
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+    [prop] i + 2 ≤ upper.items.length
+    [prop] ¬t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+    [prop] upper.items.length ≤ i + 1 → upper.items[i + 1]? = none
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1 → (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] ∀ (h : i + 2 ≤ upper.items.length), upper.items[i + 1]? = some upper.items[i + 1]
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels ++ [top]).length),
+          (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? =
+          if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+          else [top][k + 1 - (List.map Prod.fst levels).length]?
+    [prop] (List.map Prod.fst levels ++ [top]).length = [top].length + (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length = levels.length
+    [prop] Option.map (fun s => s.dir.flip) (some upper.items[i + 1]) = some upper.items[i + 1].dir.flip
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1] =
+          if h : k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]
+          else [top][k + 1 - (List.map Prod.fst levels).length]
+    [prop] [top].length = [].length + 1
+    [prop] [].length = 0
+    [prop] k + 2 ≤ (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length ≤ k + 1 → (List.map Prod.fst levels)[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels).length),
+          (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] (List.map Prod.fst levels)[k + 1]? = Option.map Prod.fst levels[k + 1]?
+    [prop] (List.map Prod.fst levels)[k + 1] = levels[k + 1].1
+    [prop] levels.length ≤ k + 1 → levels[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ levels.length), levels[k + 1]? = some levels[k + 1]
+    [prop] Option.map Prod.fst (some levels[k + 1]) = some levels[k + 1].1
+  [eqc] True propositions
+    [prop] i + 2 ≤ upper.items.length
+    [prop] upper.items[i + 1]? = some upper.items[i + 1]
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] k + 2 ≤ (List.map Prod.fst levels).length
+    [prop] k + 2 ≤ (List.map Prod.fst levels ++ [top]).length
+    [prop] k + 1 < (List.map Prod.fst levels ++ [top]).length
+    [prop] i + 1 < upper.items.length
+    [prop] upper.items.length ≤ i + 1 → upper.items[i + 1]? = none
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1 → (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels ++ [top]).length),
+          (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] ∀ (h : i + 2 ≤ upper.items.length), upper.items[i + 1]? = some upper.items[i + 1]
+    [prop] (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] k + 1 < (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length ≤ k + 1 → (List.map Prod.fst levels)[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels).length),
+          (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] levels[k + 1]? = some levels[k + 1]
+    [prop] k + 2 ≤ levels.length
+    [prop] k + 1 < levels.length
+    [prop] levels.length ≤ k + 1 → levels[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ levels.length), levels[k + 1]? = some levels[k + 1]
+    [prop] [].length = 0
+  [eqc] False propositions
+    [prop] t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+    [prop] upper.items[i + 1]? = none
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] upper.items.length ≤ i + 1
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1
+    [prop] (List.map Prod.fst levels)[k + 1]? = none
+    [prop] (List.map Prod.fst levels).length ≤ k + 1
+    [prop] levels[k + 1]? = none
+    [prop] levels.length ≤ k + 1
+  [eqc] Equivalence classes
+    [eqc] {upper, (List.map Prod.fst levels ++ [top])[k + 1], (List.map Prod.fst levels)[k + 1], levels[k + 1].1}
+      [eqc] {if h : k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]
+          else [top][k + 1 - (List.map Prod.fst levels).length],
+          (levels[k + 1].1, levels[k + 1].2).1}
+    [eqc] {some upper,
+        (List.map Prod.fst levels ++ [top])[k + 1]?,
+        some (List.map Prod.fst levels ++ [top])[k + 1],
+        (List.map Prod.fst levels)[k + 1]?,
+        some (List.map Prod.fst levels)[k + 1],
+        Option.map Prod.fst levels[k + 1]?,
+        some levels[k + 1].1,
+        Option.map Prod.fst (some levels[k + 1])}
+      [eqc] {if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+          else [top][k + 1 - (List.map Prod.fst levels).length]?}
+    [eqc] {some (levels, top), t.stages?}
+    [eqc] {0, [].length}
+    [eqc] {Option.map (fun s => s.dir.flip) upper.items[i + 1]?,
+        some upper.items[i + 1].dir.flip,
+        Option.map (fun s => s.dir.flip) (some upper.items[i + 1])}
+    [eqc] {upper.items[i + 1]?, some upper.items[i + 1]}
+    [eqc] {(List.map Prod.fst levels).length, levels.length}
+    [eqc] {(List.map Prod.fst levels ++ [top]).length, [top].length + (List.map Prod.fst levels).length}
+    [eqc] {[top].length, [].length + 1}
+    [eqc] {(List.map Prod.fst levels).length = 0, levels.length = 0}
+    [eqc] {levels[k + 1]?, some levels[k + 1]}
+    [eqc] {(levels[k + 1].1, levels[k + 1].2), levels[k + 1]}
+    [eqc] others
+      [eqc] {↑0, ↑[].length}
+      [eqc] {↑(List.map Prod.fst levels).length, ↑levels.length}
+      [eqc] {↑(List.map Prod.fst levels ++ [top]).length, ↑([top].length + (List.map Prod.fst levels).length)}
+      [eqc] {↑[top].length, ↑([].length + 1)}
+      [eqc] {(levels[k + 1].1, levels[k + 1].2).2, levels[k + 1].2}
+  [cases] Case analyses
+    [cases] [1/2]: if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+        else [top][k + 1 - (List.map Prod.fst levels).length]?
+      [cases] source: E-matching `List.getElem?_append`
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.getElem?_map: [@getElem? (List #3) `[ℕ] _ _ _ (@List.map #4 _ #2 #1) #0]
+    [thm] List.map_append: [@List.map #4 #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.map_nil: [@List.map #2 #1 #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.map_some: [@Option.map #3 #2 #0 (@some _ #1)]
+    [thm] Option.map_none: [@Option.map #2 #1 #0 (@none _)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_map: [@getElem (List #4) `[ℕ] _ _ _ (@List.map #5 _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] i := 0
+    [assign] upper.items.length := 2
+    [assign] (List.map Prod.fst levels).length := 2
+    [assign] (List.map Prod.fst levels ++ [top]).length := 3
+    [assign] [top].length := 1
+    [assign] levels.length := 2
+    [assign] [].length := 0
+  [ring] Rings
+    [ring] Ring `Lean.Grind.Ring.OfSemiring.Q ℕ`
+      [basis] Basis
+        [_] ↑[top].length + -1 * ↑[].length + -1 = 0
+        [_] ↑[].length = 0
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑(List.map Prod.fst levels).length + -1 * ↑levels.length = 0
+        [_] ↑[].length = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 4
+      [thm] getElem?_pos ↦ 4
+      [thm] Option.map_some ↦ 2
+      [thm] List.eq_nil_of_length_eq_zero ↦ 1
+      [thm] List.getElem?_append ↦ 1
+      [thm] List.getElem?_map ↦ 1
+      [thm] List.getElem_append ↦ 1
+      [thm] List.getElem_map ↦ 1
+      [thm] List.length_append ↦ 1
+      [thm] List.length_cons ↦ 1
+      [thm] List.length_map ↦ 1
+      [thm] List.length_nil ↦ 1
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:76:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:75:77: error: unsolved goals
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k i : ℕ
+hr : t.stages? = some (levels, top)
+hs : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hi : i + 1 < upper.items.length
+⊢ t.closingDir? (k + 1) i = some upper.items[i + 1].dir.flip
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:85:2: error: Tactic `rfl` failed: The left-hand side
+  cutPresent snap lo j h = true
+is not definitionally equal to the right-hand side
+  Defs.Path.Confirmed (cutPresent snap lo j) h
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+baseOf : List P → AltSeq P
+snap : (h : List P) → LevelTower r dir (baseOf h)
+lo hi j : ℕ
+hle : lo ≤ hi
+h : List P
+hpos : cutPresent snap hi j h = true
+hstable : Defs.Path.Confirmed (cutPresent snap hi j) h
+⊢ cutPresent snap lo j h = true ∧ Defs.Path.Confirmed (cutPresent snap lo j) h
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:94:2: error: Expected type must not contain free variables
+  cutPresent snap lo j h = true ∧ Defs.Path.Confirmed (cutPresent snap lo j) h
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:103:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:112:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 0
+where
+ a := ↑hi
+ b := ↑lo
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:121:2: error: `grind` failed
+case grind.1.2
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+baseOf : List P → AltSeq P
+snap : (h : List P) → LevelTower r dir (baseOf h)
+lo hi j : ℕ
+hle : lo ≤ hi
+h : List P
+hpos : cutPresent snap hi j h = true
+hstable : Defs.Path.Confirmed (cutPresent snap hi j) h
+h_2 : cutPresent snap lo j h = false
+h_3 : ¬lo = hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] lo ≤ hi
+    [prop] cutPresent snap hi j h = true
+    [prop] Defs.Path.Confirmed (cutPresent snap hi j) h
+    [prop] cutPresent snap lo j h = false ∨ ¬Defs.Path.Confirmed (cutPresent snap lo j) h
+    [prop] cutPresent snap lo j h = false
+    [prop] ¬lo = hi
+  [eqc] True propositions
+    [prop] cutPresent snap lo j h = false ∨ ¬Defs.Path.Confirmed (cutPresent snap lo j) h
+    [prop] cutPresent snap lo j h = false
+    [prop] Defs.Path.Confirmed (cutPresent snap hi j) h
+    [prop] lo ≤ hi
+  [eqc] False propositions
+    [prop] lo = hi
+  [eqc] Equivalence classes
+    [eqc] {dir, CoarseDirPolicy.firstSegment}
+    [eqc] {false, cutPresent snap lo j h}
+    [eqc] {true, cutPresent snap hi j h}
+  [cases] Case analyses
+    [cases] [1/2]: cutPresent snap lo j h = false ∨ ¬Defs.Path.Confirmed (cutPresent snap lo j) h
+      [cases] source: Initial goal
+    [cases] [2/2]: lo = hi
+      [cases] source: Model-based theory combination at argument #6 of
+            cutPresent snap lo j
+          and
+            cutPresent snap hi j
+  [cutsat] Assignment satisfying linear constraints
+    [assign] lo := 0
+    [assign] hi := 1
+    [assign] j := 2
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:130:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:129:89: error: unsolved goals
+case left
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+baseOf : List P → AltSeq P
+snap : (h : List P) → LevelTower r dir (baseOf h)
+lo hi j : ℕ
+hle : lo ≤ hi
+h : List P
+hpos : cutPresent snap hi j h = true
+hstable : Defs.Path.Confirmed (cutPresent snap hi j) h
+⊢ cutPresent snap lo j h = true
+
+case right
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+baseOf : List P → AltSeq P
+snap : (h : List P) → LevelTower r dir (baseOf h)
+lo hi j : ℕ
+hle : lo ≤ hi
+h : List P
+hpos : cutPresent snap hi j h = true
+hstable : Defs.Path.Confirmed (cutPresent snap hi j) h
+⊢ Defs.Path.Confirmed (cutPresent snap lo j) h
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:138:2: error: Tactic `rfl` failed: The left-hand side
+  ℕ × ℕ
+is not definitionally equal to the right-hand side
+  fun c => c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+
+P : Type u
+inst✝ : LinearOrder P
+n : ℕ
+part : NestedCuts n
+i k : ℕ
+low high : CutChain n
+hlt : i < k
+hl : part.rows[i]? = some low
+hh : part.rows[k]? = some high
+b : ℕ × ℕ
+hb : b ∈ blocksOf high
+⊢ ∃! c, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:146:2: error: Expected type must not contain free variables
+  ∃! c, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:154:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:162:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  a ≥ 0
+  a - c ≥ 1
+where
+ a := ↑k
+ c := ↑i
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:170:2: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+n : ℕ
+part : NestedCuts n
+i k : ℕ
+low high : CutChain n
+hlt : i < k
+hl : part.rows[i]? = some low
+hh : part.rows[k]? = some high
+b : ℕ × ℕ
+hb : b ∈ blocksOf high
+h : ¬∃! c, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+fst snd : ℕ
+h_1 : (fst, snd) = b
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] i + 1 ≤ k
+    [prop] part.rows[i]? = some low
+    [prop] part.rows[k]? = some high
+    [prop] b ∈ blocksOf high
+    [prop] ¬∃! c, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+    [prop] part.rows.length ≤ k → part.rows[k]? = none
+    [prop] part.rows.length ≤ i → part.rows[i]? = none
+    [prop] ∀ (h : k + 1 ≤ part.rows.length), part.rows[k]? = some part.rows[k]
+    [prop] ∀ (h : i + 1 ≤ part.rows.length), part.rows[i]? = some part.rows[i]
+    [prop] (fst, snd) = b
+  [eqc] True propositions
+    [prop] i + 1 ≤ k
+    [prop] b ∈ blocksOf high
+    [prop] part.rows[i]? = some part.rows[i]
+    [prop] part.rows[k]? = some part.rows[k]
+    [prop] i + 1 ≤ part.rows.length
+    [prop] k + 1 ≤ part.rows.length
+    [prop] i < part.rows.length
+    [prop] k < part.rows.length
+    [prop] part.rows.length ≤ i → part.rows[i]? = none
+    [prop] part.rows.length ≤ k → part.rows[k]? = none
+    [prop] ∀ (h : i + 1 ≤ part.rows.length), part.rows[i]? = some part.rows[i]
+    [prop] ∀ (h : k + 1 ≤ part.rows.length), part.rows[k]? = some part.rows[k]
+  [eqc] False propositions
+    [prop] ∃! c, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2
+    [prop] part.rows[i]? = none
+    [prop] part.rows[k]? = none
+    [prop] part.rows.length ≤ i
+    [prop] part.rows.length ≤ k
+  [eqc] Equivalence classes
+    [eqc] {low, part.rows[i]}
+    [eqc] {high, part.rows[k]}
+    [eqc] {b, (fst, snd), (b.1, b.2)}
+    [eqc] {fst, b.1}
+      [eqc] {(b.1, b.2).1}
+    [eqc] {snd, b.2}
+      [eqc] {(b.1, b.2).2}
+    [eqc] {some low, part.rows[i]?, some part.rows[i]}
+    [eqc] {some high, part.rows[k]?, some part.rows[k]}
+  [cases] Case analyses
+    [cases] [1/1]: b
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Multiset.mem_add: [@Membership.mem #3 _ _ (@HAdd.hAdd _ _ _ _ #1 #0) #2]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] n := 3
+    [assign] i := 0
+    [assign] k := 1
+    [assign] fst := 5
+    [assign] snd := 6
+    [assign] b.1 := 5
+    [assign] (b.1, b.2).1 := 5
+    [assign] b.2 := 6
+    [assign] (b.1, b.2).2 := 6
+    [assign] part.rows.length := 2
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 2
+      [thm] getElem?_pos ↦ 2
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:178:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:177:66: error: unsolved goals
+P : Type u
+inst : LinearOrder P
+n : ℕ
+part : NestedCuts n
+i k : ℕ
+low high : CutChain n
+hlt : i < k
+hl : part.rows[i]? = some low
+hh : part.rows[k]? = some high
+fst snd : ℕ
+hb : (fst, snd) ∈ blocksOf high
+⊢ ∃! c, c ∈ blocksOf low ∧ fst ≤ c.1 ∧ c.2 = snd
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:185:2: error: Tactic `rfl` failed: The left-hand side
+  IsLocalCanonical (emptyTower r dir base) = true
+is not definitionally equal to the right-hand side
+  ∀ (t : LevelTower r dir base), ValidDecomp t = true → t.cuts = []
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+⊢ IsLocalCanonical (emptyTower r dir base) = true ↔ ∀ (t : LevelTower r dir base), ValidDecomp t = true → t.cuts = []
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:192:2: error: Expected type must not contain free variables
+  IsLocalCanonical (emptyTower r dir base) = true ↔ ∀ (t : LevelTower r dir base), ValidDecomp t = true → t.cuts = []
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:199:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:206:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:213:2: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+h : (IsLocalCanonical (emptyTower r dir base) = true) = ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+left : IsLocalCanonical (emptyTower r dir base) = true
+w : LevelTower r dir base
+left_1 : ValidDecomp w = true
+right_1 : ¬w.cuts = []
+w_1 : LevelTower r dir base
+left_2 : ValidDecomp w_1 = true
+right_2 : ¬w_1.cuts = []
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (IsLocalCanonical (emptyTower r dir base) = true) = ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+    [prop] IsLocalCanonical (emptyTower r dir base) = true
+    [prop] ValidDecomp w = true
+    [prop] ¬w.cuts = []
+    [prop] ValidDecomp w_1 = true
+    [prop] ¬w_1.cuts = []
+  [eqc] True propositions
+    [prop] ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+    [prop] (IsLocalCanonical (emptyTower r dir base) = true) = ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+    [prop] IsLocalCanonical (emptyTower r dir base) = true
+  [eqc] False propositions
+    [prop] w_1.cuts = []
+    [prop] w.cuts = []
+  [eqc] Equivalence classes
+    [eqc] {dir, CoarseDirPolicy.firstSegment}
+    [eqc] {true, IsLocalCanonical (emptyTower r dir base), ValidDecomp w_1, ValidDecomp w}
+  [cases] Case analyses
+    [cases] [1/2]: (IsLocalCanonical (emptyTower r dir base) = true) = ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+      [cases] source: Initial goal
+    [cases] [1/1]: ∃ t, ValidDecomp t = true ∧ ¬t.cuts = []
+      [cases] source: Initial goal
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:220:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm21/Probe.lean:219:73: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+a : IsLocalCanonical (emptyTower r dir base) = true
+t : LevelTower r dir base
+a_1 : ValidDecomp t = true
+⊢ t.cuts = []
+
+case mpr
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+a : ∀ (t : LevelTower r dir base), ValidDecomp t = true → t.cuts = []
+⊢ IsLocalCanonical (emptyTower r dir base) = true
+exit=1

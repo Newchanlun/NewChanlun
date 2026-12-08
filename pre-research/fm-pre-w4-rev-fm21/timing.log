@@ -1,0 +1,1 @@
+{'assignments': 16384, 'checks': 5734400, 'holds': 382101, 'fail': 0, 'without_hpos': 4411482, 'without_hstable': 202341, 'high_missing': 4300800, 'low_missing_only': 0, 'holds_strict': 138374, 'holds_same': 243727}

@@ -1,0 +1,21 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm31/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm31/baseline/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fm31Stmts.lean:22:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:26:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:32:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:89:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:93:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:97:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:101:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:107:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:111:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:115:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:119:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:123:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:127:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:136:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:140:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:144:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:148:8: warning: declaration uses `sorry`
+Fm31Stmts.lean:154:8: warning: declaration uses `sorry`

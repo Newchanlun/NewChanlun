@@ -1,0 +1,23 @@
+TMPDIR=/var/tmp/fm-pre-w4-rev-fm21/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm21/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'ChanTest.LevelTowerWitnesses.reported_prices_top_checks' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.confirmation_flag_not_inherited' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.rightmost_completed_blocks_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.distinct_full_legal_trees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.LevelTowerWitnesses.free_extension_no_uniform_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.fixed_singleton_unbounded' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.deterministic_without_local_existence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.samelevel_unshifted_restart_changes_cuts' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.verified' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.LevelTowerWitnesses.both_finite' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.ChanTest.LevelTowerWitnesses.lawful' depends on axioms: [propext, Classical.choice, Quot.sound]
+exit=0
