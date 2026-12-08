@@ -126,6 +126,406 @@ private theorem extRun_le_length {P : Type u} [LinearOrder P] (xs : List (Seg P)
           omega
         · exact Nat.zero_le _
 
+private def unitSegNat : Seg Nat :=
+  Seg.ofBounds .up ⟨0, 1, by decide⟩ ⟨0, 1, by decide⟩ 0 1 (by decide) (by decide)
+
+private def gapUpSegNat : Seg Nat :=
+  Seg.ofBounds .up ⟨2, 3, by decide⟩ ⟨0, 1, by decide⟩ 2 3 (by decide) (by decide)
+
+private def gapBackSegNat : Seg Nat :=
+  Seg.ofBounds .down ⟨2, 3, by decide⟩ ⟨0, 1, by decide⟩ 3 2 (by decide) (by decide)
+
+private def gapBreakSeq (m : Nat) : List (Seg Nat) :=
+  List.replicate m unitSegNat ++ [gapUpSegNat, gapBackSegNat]
+
+private theorem takeWhile_replicate_true {α : Type*} (p : α → Bool) (x : α) (hx : p x = true) :
+    ∀ n : Nat, (List.replicate n x).takeWhile p = List.replicate n x
+  | 0 => rfl
+  | n + 1 => by
+    simp only [List.replicate_succ, List.takeWhile_cons, hx, ↓reduceIte]
+    rw [takeWhile_replicate_true p x hx n]
+
+private theorem takeWhile_append_of_all_false_head {α : Type*} (p : α → Bool) (x y : α)
+    (hx : p x = true) (hy : p y = false) (ys : List α) :
+    ∀ n : Nat, (List.replicate n x ++ y :: ys).takeWhile p = List.replicate n x
+  | 0 => by simp [hy]
+  | n + 1 => by
+    simp only [List.replicate_succ, List.cons_append, List.takeWhile_cons, hx, ↓reduceIte]
+    rw [takeWhile_append_of_all_false_head p x y hx hy ys n]
+
+private theorem extRun_replicate_unit (m : Nat) (hm : 3 ≤ m) :
+    extRun (List.replicate m unitSegNat) 0 = m := by
+  obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
+  have hrep : List.replicate (k + 3) unitSegNat =
+      unitSegNat :: unitSegNat :: unitSegNat :: List.replicate k unitSegNat := by
+    simp [List.replicate_succ]
+  unfold extRun
+  rw [List.drop_zero, hrep]
+  dsimp only
+  have hsb : (seedBounds unitSegNat unitSegNat unitSegNat).1 ≤
+      (seedBounds unitSegNat unitSegNat unitSegNat).2 := by decide
+  rw [dite_eq_left_of_eq_true (eq_true hsb)]
+  have hov : decide (overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+      (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ unitSegNat.range) = true := by
+    simp [overlaps, seedBounds, unitSegNat, Seg.ofBounds]
+  rw [takeWhile_replicate_true (fun s : Seg Nat =>
+      decide (overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+        (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ s.range)) unitSegNat hov k,
+    List.length_replicate]
+  omega
+
+private theorem extRun_gapBreakSeq_take (m t : Nat) (hm : 3 ≤ m) (ht : 3 ≤ t) :
+    extRun ((gapBreakSeq m).take t) 0 = min t m := by
+  by_cases hle : t ≤ m
+  · have htake : (gapBreakSeq m).take t = List.replicate t unitSegNat := by
+      unfold gapBreakSeq
+      rw [List.take_append_of_le_length (by simp [hle]), List.take_replicate, Nat.min_eq_left hle]
+    rw [htake, extRun_replicate_unit t ht, Nat.min_eq_left hle]
+  · have hgt : m < t := by omega
+    obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
+    have htake : (gapBreakSeq (k + 3)).take t =
+        List.replicate (k + 3) unitSegNat ++ ([gapUpSegNat, gapBackSegNat].take (t - (k + 3))) := by
+      unfold gapBreakSeq
+      rw [List.take_append, List.take_replicate, Nat.min_eq_right (by omega), List.length_replicate]
+    obtain ⟨r, hr⟩ : ∃ r, t - (k + 3) = r + 1 := ⟨t - (k + 3) - 1, by omega⟩
+    rw [htake, hr]
+    simp only [List.take_succ_cons]
+    have hrep : List.replicate (k + 3) unitSegNat ++ gapUpSegNat :: List.take r [gapBackSegNat] =
+        unitSegNat :: unitSegNat :: unitSegNat ::
+          (List.replicate k unitSegNat ++ gapUpSegNat :: List.take r [gapBackSegNat]) := by
+      simp [List.replicate_succ]
+    unfold extRun
+    rw [List.drop_zero, hrep]
+    dsimp only
+    have hsb : (seedBounds unitSegNat unitSegNat unitSegNat).1 ≤
+        (seedBounds unitSegNat unitSegNat unitSegNat).2 := by decide
+    rw [dite_eq_left_of_eq_true (eq_true hsb)]
+    have hov : decide (overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+        (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ unitSegNat.range) = true := by
+      simp [overlaps, seedBounds, unitSegNat, Seg.ofBounds]
+    have hno : decide (overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+        (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ gapUpSegNat.range) = false := by
+      simp [overlaps, seedBounds, unitSegNat, gapUpSegNat, Seg.ofBounds]
+    rw [takeWhile_append_of_all_false_head (fun s : Seg Nat =>
+        decide (overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+          (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ s.range))
+      unitSegNat gapUpSegNat hov hno _ k, List.length_replicate]
+    omega
+
+private theorem window?_replicate_unit (n : Nat) (hn : 3 ≤ n) :
+    ∃ z : Center Nat,
+      Center.window? (List.replicate n unitSegNat) 0 n = some z ∧
+      z.start = 0 ∧ z.stop = n ∧ z.core = ⟨0, 1, by decide⟩ := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
+  have hex : (List.replicate (k + 3) unitSegNat).extract 0 (k + 3) =
+      unitSegNat :: unitSegNat :: unitSegNat :: List.replicate k unitSegNat := by
+    simp [List.extract, List.replicate_succ]
+  have hsb : (seedBounds unitSegNat unitSegNat unitSegNat).1 ≤
+      (seedBounds unitSegNat unitSegNat unitSegNat).2 := by decide
+  have hext : ∀ s ∈ List.replicate k unitSegNat,
+      overlaps ⟨(seedBounds unitSegNat unitSegNat unitSegNat).1,
+        (seedBounds unitSegNat unitSegNat unitSegNat).2, hsb⟩ s.range := by
+    intro s hs
+    have rfls := List.eq_of_mem_replicate hs
+    subst rfls
+    simp [overlaps, seedBounds, unitSegNat, Seg.ofBounds]
+  refine ⟨⟨0, unitSegNat, unitSegNat, unitSegNat, List.replicate k unitSegNat, hsb, hext⟩,
+    ?_, rfl, ?_, ?_⟩
+  · unfold Center.window?
+    simp only [List.length_replicate, Nat.lt_irrefl, ↓reduceIte, hex,
+      dite_eq_left_of_eq_true (eq_true hsb), dite_eq_left_of_eq_true (eq_true hext)]
+  · simp only [Center.stop, Center.cover, List.length_cons, List.length_replicate]; omega
+  · simp [Center.core, seedBounds, unitSegNat, Seg.ofBounds]
+
+private theorem firstSeedFrom_gapBreakSeq (m : Nat) (hm : 3 ≤ m) :
+    firstSeedFrom (gapBreakSeq m) 0 = some 0 := by
+  have hlen : (gapBreakSeq m).length = m + 2 := by simp [gapBreakSeq]
+  have hwin : (Center.window? (gapBreakSeq m) 0 3).isSome = true := by
+    have hpre : List.replicate 3 unitSegNat <+: gapBreakSeq m := by
+      unfold gapBreakSeq
+      obtain ⟨k, rfl⟩ : ∃ k, m = 3 + k := ⟨m - 3, by omega⟩
+      rw [List.replicate_add, List.append_assoc]
+      exact List.prefix_append _ _
+    rw [Chan.Proofs.InterfaceLaws.window?_prefix hpre (by simp)]
+    obtain ⟨z, hz, _⟩ := window?_replicate_unit 3 (Nat.le_refl 3)
+    rw [hz]
+    rfl
+  unfold firstSeedFrom
+  rw [hlen, Nat.sub_zero]
+  have hrange : (List.range (m + 2)).map (0 + ·) = 0 :: (List.range (m + 1)).map (fun x => x + 1) := by
+    rw [List.range_succ_eq_map, List.map_cons, List.map_map]
+    simp [Function.comp_def]
+  rw [hrange, List.find?_cons, hwin]
+
+private theorem firstBreakOrExpand?_gapBreakSeq_take_le (m t : Nat) (hm : 3 ≤ m) (ht : t ≤ m + 1) :
+    firstBreakOrExpand? ((gapBreakSeq m).take t) 0 false = none := by
+  by_cases ht3 : t < 3
+  · unfold firstBreakOrExpand?
+    have hlen : ((gapBreakSeq m).take t).length < 3 := by
+      simp [gapBreakSeq]; omega
+    have hnone : Center.window? ((gapBreakSeq m).take t) 0 (0 + extRun ((gapBreakSeq m).take t) 0) = none := by
+      unfold Center.window?
+      split
+      · rfl
+      · cases hex : ((gapBreakSeq m).take t).extract 0 (0 + extRun ((gapBreakSeq m).take t) 0) with
+        | nil => rfl
+        | cons a r1 =>
+          cases r1 with
+          | nil => rfl
+          | cons b r2 =>
+            cases r2 with
+            | nil => rfl
+            | cons c r3 =>
+              have hlen_ex : (((gapBreakSeq m).take t).extract 0 (0 + extRun ((gapBreakSeq m).take t) 0)).length ≤
+                  ((gapBreakSeq m).take t).length := by
+                simp only [List.extract, List.length_take, List.length_drop]; omega
+              rw [hex] at hlen_ex
+              simp at hlen_ex
+              omega
+    rw [hnone]
+    rfl
+  · have ht3' : 3 ≤ t := by omega
+    by_cases htm : t ≤ m
+    · have hextr : extRun ((gapBreakSeq m).take t) 0 = t := by
+        rw [extRun_gapBreakSeq_take m t hm ht3', Nat.min_eq_left htm]
+      have htake : (gapBreakSeq m).take t = List.replicate t unitSegNat := by
+        unfold gapBreakSeq
+        rw [List.take_append_of_le_length (by simp [htm]), List.take_replicate, Nat.min_eq_left htm]
+      unfold firstBreakOrExpand?
+      rw [hextr, Nat.zero_add, htake]
+      obtain ⟨z, hz, _, hstop, _⟩ := window?_replicate_unit t ht3'
+      rw [hz]
+      dsimp only [bind, Option.bind]
+      rw [hstop, List.getElem?_eq_none (by simp)]
+    · have hteq : t = m + 1 := by omega
+      subst hteq
+      have hextr : extRun ((gapBreakSeq m).take (m + 1)) 0 = m := by
+        rw [extRun_gapBreakSeq_take m (m + 1) hm ht3', Nat.min_eq_right (by omega)]
+      have htake : (gapBreakSeq m).take (m + 1) = List.replicate m unitSegNat ++ [gapUpSegNat] := by
+        unfold gapBreakSeq
+        rw [List.take_append, List.take_replicate, Nat.min_eq_right (by omega), List.length_replicate]
+        have h1 : m + 1 - m = 1 := by omega
+        rw [h1]
+        rfl
+      unfold firstBreakOrExpand?
+      rw [hextr, Nat.zero_add, htake]
+      have hpre : List.replicate m unitSegNat <+: List.replicate m unitSegNat ++ [gapUpSegNat] :=
+        List.prefix_append _ _
+      rw [Chan.Proofs.InterfaceLaws.window?_prefix hpre (by simp)]
+      obtain ⟨z, hz, _, hstop, hcore⟩ := window?_replicate_unit m hm
+      rw [hz]
+      dsimp only [bind, Option.bind]
+      have hgetm : (List.replicate m unitSegNat ++ [gapUpSegNat])[m]? = some gapUpSegNat := by
+        rw [List.getElem?_append_right (by simp)]
+        simp
+      rw [hstop, hgetm]
+      dsimp only
+      have hnoext : ¬ z.extendsWith gapUpSegNat := by
+        unfold Center.extendsWith
+        rw [hcore]
+        decide
+      simp only [decide_eq_false hnoext, Bool.false_eq_true, ↓reduceIte]
+      have hlen_l : (List.replicate m unitSegNat ++ [gapUpSegNat]).length = m + 1 := by simp
+      rw [hlen_l]
+      have hsub : m + 1 - (m - 1) = 2 := by omega
+      rw [hsub]
+      have hm1 : m - 1 + 1 = m := by omega
+      have hrange2 : (List.range 2).map (m - 1 + ·) = [m - 1, m] := by
+        simp [List.range_succ, hm1]
+      rw [hrange2, List.findSome?_cons, List.findSome?_cons, List.findSome?_nil]
+      have hget_m1 : (List.replicate m unitSegNat ++ [gapUpSegNat])[m - 1]? = some unitSegNat := by
+        rw [List.getElem?_append_left (by simp; omega), List.getElem?_replicate]
+        simp [show m - 1 < m by omega]
+      have hget_mp1 : (List.replicate m unitSegNat ++ [gapUpSegNat])[m + 1]? = none := by
+        rw [List.getElem?_eq_none (by simp)]
+      rw [hget_m1, hm1, hgetm, hget_mp1]
+      dsimp only
+      have hflip : gapUpSegNat.dir.flip = .down := by decide
+      have hncross : decide (unitSegNat.range.lo < z.core.lo) = false := by
+        simp [hcore, unitSegNat, Seg.ofBounds]
+      have hsh_m1 : z.thirdShapeAt .down (List.replicate m unitSegNat ++ [gapUpSegNat]) (m - 1) = false := by
+        unfold Center.thirdShapeAt
+        rw [hget_m1, hm1, hgetm]
+        have hnsell : ¬ z.thirdSellEvent unitSegNat gapUpSegNat := by
+          unfold Center.thirdSellEvent
+          simp [hcore, unitSegNat, Seg.ofBounds]
+        simp [hnsell]
+      have hsh_m : z.thirdShapeAt .down (List.replicate m unitSegNat ++ [gapUpSegNat]) m = false := by
+        unfold Center.thirdShapeAt
+        rw [hgetm, hget_mp1]
+        simp
+      have hnth : z.thirdAt .down (List.replicate m unitSegNat ++ [gapUpSegNat]) (m - 1) = false := by
+        unfold Center.thirdAt Center.firstShapeIndex?
+        rw [hstop]
+        simp [hsh_m1, hsh_m]
+      simp [hflip, hncross, hnth]
+
+private theorem firstBreakOrExpand?_gapBreakSeq_full (m : Nat) (hm : 3 ≤ m) :
+    ∃ b : Bool, firstBreakOrExpand? (gapBreakSeq m) 0 false = some (m, b) := by
+  have hextr : extRun (gapBreakSeq m) 0 = m := by
+    have htake : (gapBreakSeq m).take (m + 2) = gapBreakSeq m :=
+      List.take_of_length_le (by simp [gapBreakSeq])
+    have h := extRun_gapBreakSeq_take m (m + 2) hm (by omega)
+    rw [htake] at h
+    omega
+  unfold firstBreakOrExpand?
+  rw [hextr, Nat.zero_add]
+  have hpre : List.replicate m unitSegNat <+: gapBreakSeq m := List.prefix_append _ _
+  rw [Chan.Proofs.InterfaceLaws.window?_prefix hpre (by simp)]
+  obtain ⟨z, hz, hstart, hstop, hcore⟩ := window?_replicate_unit m hm
+  rw [hz]
+  dsimp only [bind, Option.bind]
+  have hgetm : (gapBreakSeq m)[m]? = some gapUpSegNat := by
+    unfold gapBreakSeq
+    rw [List.getElem?_append_right (by simp)]
+    simp
+  have hget_m1 : (gapBreakSeq m)[m - 1]? = some unitSegNat := by
+    unfold gapBreakSeq
+    rw [List.getElem?_append_left (by simp; omega), List.getElem?_replicate]
+    simp [show m - 1 < m by omega]
+  have hget_mp1 : (gapBreakSeq m)[m + 1]? = some gapBackSegNat := by
+    unfold gapBreakSeq
+    rw [List.getElem?_append_right (by simp)]
+    have h1 : m + 1 - m = 1 := by omega
+    simp [h1]
+  rw [hstop, hgetm]
+  dsimp only
+  have hnoext : ¬ z.extendsWith gapUpSegNat := by
+    unfold Center.extendsWith
+    rw [hcore]
+    decide
+  simp only [decide_eq_false hnoext, Bool.false_eq_true, ↓reduceIte]
+  have hlen_l : (gapBreakSeq m).length = m + 2 := by simp [gapBreakSeq]
+  rw [hlen_l]
+  have hsub : m + 2 - (m - 1) = 3 := by omega
+  rw [hsub]
+  have hm1 : m - 1 + 1 = m := by omega
+  have hrange3 : (List.range 3).map (m - 1 + ·) = [m - 1, m, m + 1] := by
+    simp [List.range_succ]; omega
+  rw [hrange3, List.findSome?_cons, List.findSome?_cons]
+  rw [hget_m1, hm1, hgetm, hget_mp1]
+  dsimp only
+  have hflip1 : gapUpSegNat.dir.flip = .down := by decide
+  have hncross1 : decide (unitSegNat.range.lo < z.core.lo) = false := by
+    simp [hcore, unitSegNat, Seg.ofBounds]
+  have hsh1_m1 : z.thirdShapeAt .down (gapBreakSeq m) (m - 1) = false := by
+    unfold Center.thirdShapeAt
+    rw [hget_m1, hm1, hgetm]
+    have hnsell : ¬ z.thirdSellEvent unitSegNat gapUpSegNat := by
+      unfold Center.thirdSellEvent
+      simp [hcore, unitSegNat, Seg.ofBounds]
+    simp [hnsell]
+  have hsh1_m : z.thirdShapeAt .down (gapBreakSeq m) m = false := by
+    unfold Center.thirdShapeAt
+    rw [hgetm, hget_mp1]
+    have hnsell : ¬ z.thirdSellEvent gapUpSegNat gapBackSegNat := by
+      unfold Center.thirdSellEvent
+      simp [hcore, gapUpSegNat, Seg.ofBounds]
+    simp [hnsell]
+  have hnth1 : z.thirdAt .down (gapBreakSeq m) (m - 1) = false := by
+    unfold Center.thirdAt Center.firstShapeIndex?
+    rw [hstop]
+    simp [hsh1_m1, hsh1_m]
+  have hflip2 : gapBackSegNat.dir.flip = .up := by decide
+  have hlu2 : z.leavesUp gapUpSegNat := by
+    unfold Center.leavesUp strictAbove
+    simp [hcore, gapUpSegNat, Seg.ofBounds]
+  have hgap2 : decide (z.leavesUp gapUpSegNat) = true := decide_eq_true hlu2
+  have hex_z : (gapBreakSeq m).extract z.start z.stop = z.cover := by
+    rw [hstart, hstop, Chan.Proofs.InterfaceLaws.extract_prefix hpre (by simp)]
+    have hwin_cov : ∀ {xs : List (Seg Nat)} {i j : Nat} {c : Center Nat},
+        Center.window? xs i j = some c → xs.extract i j = c.cover := by
+      intro xs i j c hwc
+      unfold Center.window? at hwc
+      split at hwc
+      · simp at hwc
+      · cases hex0 : xs.extract i j with
+        | nil => simp [hex0] at hwc
+        | cons a r1 =>
+          cases r1 with
+          | nil => simp [hex0] at hwc
+          | cons b r2 =>
+            cases r2 with
+            | nil => simp [hex0] at hwc
+            | cons d tail =>
+              simp only [hex0] at hwc
+              split at hwc
+              · split at hwc
+                · simp at hwc; subst hwc; rfl
+                · simp at hwc
+              · simp at hwc
+    exact hwin_cov hz
+  have hshape_m1 : z.thirdShapeAt .up (gapBreakSeq m) (m - 1) = false := by
+    unfold Center.thirdShapeAt
+    rw [hget_m1, hm1, hgetm]
+    have hnbuy : ¬ z.thirdBuyEvent unitSegNat gapUpSegNat := by
+      unfold Center.thirdBuyEvent
+      simp [hcore, unitSegNat, Seg.ofBounds]
+    simp [hnbuy]
+  have hshape_m : z.thirdShapeAt .up (gapBreakSeq m) m = true := by
+    unfold Center.thirdShapeAt
+    rw [hex_z, hgetm, hget_mp1, hstop]
+    have hbuy : z.thirdBuyEvent gapUpSegNat gapBackSegNat := by
+      unfold Center.thirdBuyEvent Center.leavesUp strictAbove
+      simp [hcore, gapUpSegNat, gapBackSegNat, Seg.ofBounds]
+    simp [hbuy, hlu2]
+  have hth2 : z.thirdAt .up (gapBreakSeq m) m = true := by
+    unfold Center.thirdAt Center.firstShapeIndex?
+    rw [hstart, hstop]
+    simp [hm, hshape_m1, hshape_m]
+  simp [hflip1, hncross1, hnth1, hflip2, hgap2, hth2]
+
+private theorem mem_ends_nocap_gapBreakSeq (m : Nat) (hm : 3 ≤ m) :
+    (m, 0) ∈ noCapRule.ends 0 (gapBreakSeq m) [] 0 := by
+  have honline : ∃ b : Bool, firstOnlineBreakOrExpand? (gapBreakSeq m) 0 false = some (m, b) := by
+    unfold firstOnlineBreakOrExpand?
+    have hlen : (gapBreakSeq m).length = m + 2 := by simp [gapBreakSeq]
+    rw [hlen, List.range_succ, List.findSome?_append, List.findSome?_singleton]
+    have hprev : (List.range (m + 2)).findSome?
+        (fun t => firstBreakOrExpand? ((gapBreakSeq m).take t) 0 false) = none := by
+      rw [List.findSome?_eq_none_iff]
+      intro t ht
+      have hlt := List.mem_range.mp ht
+      exact firstBreakOrExpand?_gapBreakSeq_take_le m t hm (by omega)
+    rw [hprev]
+    have htake : (gapBreakSeq m).take (m + 2) = gapBreakSeq m :=
+      List.take_of_length_le (by simp [gapBreakSeq])
+    rw [htake]
+    obtain ⟨b, hb⟩ := firstBreakOrExpand?_gapBreakSeq_full m hm
+    exact ⟨b, by simp [hb]⟩
+  have hcomp : completesUncapped (gapBreakSeq m) 0 m = true := by
+    unfold completesUncapped
+    rw [firstSeedFrom_gapBreakSeq m hm]
+    obtain ⟨b, hb⟩ := honline
+    simp [hb]
+  have hrank : noCapRule.rank 0 (gapBreakSeq m) [] 0 m = some 0 := by
+    simp [noCapRule, hcomp]
+  exact ranked_mem noCapRule (by omega) (by simp [gapBreakSeq]) hrank
+
+private theorem carryBounded_nocap_gapBreakSeq_false (bound : Nat) :
+    CarryBounded noCapRule bound 0 (gapBreakSeq (bound + 3)) [] 0 = false := by
+  let m := bound + 3
+  have hm : 3 ≤ m := by omega
+  have hmem := mem_ends_nocap_gapBreakSeq m hm
+  by_contra hne
+  have htrue : CarryBounded noCapRule bound 0 (gapBreakSeq m) [] 0 = true := by
+    cases hc : CarryBounded noCapRule bound 0 (gapBreakSeq m) [] 0 with
+    | true => rfl
+    | false => exact absurd hc hne
+  unfold CarryBounded at htrue
+  have hall := List.all_eq_true.mp htrue (m, 0) hmem
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hall
+  have hblk := hall.2
+  unfold blockExtWithin at hblk
+  have hex : (gapBreakSeq m).extract 0 m = List.replicate m unitSegNat := by
+    unfold gapBreakSeq
+    simp [List.extract]
+  rw [hex, List.length_replicate] at hblk
+  have h0 := List.all_eq_true.mp hblk 0 (List.mem_range.mpr (by omega))
+  simp only [decide_eq_true_eq] at h0
+  rw [extRun_replicate_unit m hm] at h0
+  omega
+
 public section
 
 /-! ## 二、第 1 项与第 3 项：延伸界（`CarryBoundedProp` 与 `BlockLengthBounded`） -/
@@ -194,6 +594,22 @@ theorem sameLevel_carryBounded (d bound : Nat) (sub : BlockRule.{u})
         omega
       omega
     · simp at hr
+
+/-- 委托不设上限规则的正深度同级别规则 `sameLevelRule (d + 1) noCapRule`
+对任意自然数上界 `bound` 均不满足全局单核延伸界 `CarryBoundedProp`。 -/
+theorem sameLevel_succ_nocap_not_carryBounded (d bound : Nat) :
+    ¬ CarryBoundedProp (sameLevelRule (d + 1) noCapRule) bound := by
+  intro hcb
+  have h0 := hcb (P := Nat) 0 (gapBreakSeq (bound + 3)) [] 0
+  have hends : (sameLevelRule (d + 1) noCapRule).ends 0 (gapBreakSeq (bound + 3)) [] 0 =
+      noCapRule.ends 0 (gapBreakSeq (bound + 3)) [] 0 := by
+    unfold BlockRule.ends
+    simp [sameLevelRule]
+  have hfalse := carryBounded_nocap_gapBreakSeq_false bound
+  unfold CarryBounded at h0 hfalse
+  rw [hends] at h0
+  rw [h0] at hfalse
+  exact Bool.noConfusion hfalse
 
 end
 
