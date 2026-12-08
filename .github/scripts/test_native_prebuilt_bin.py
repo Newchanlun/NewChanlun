@@ -1570,5 +1570,125 @@ class NativePrebuiltBinTest(unittest.TestCase):
         setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
         self.assertIn("rust-build-s-native-list", setup_text)
 
+    def test_base_heavy_profile_package_unpack_and_cross_profile_rejection(self):
+        heavy_features = [
+            "default",
+            "s_bin_slim_lib_testonly",
+            "s_lock_subset_testonly",
+            "s_s4_lock_subset_testonly",
+            "s_session",
+            "s_session_heavy_subset_testonly",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, _, _ = _make_fake_repo(root, base_tests=["a::b", "c::d"], native_tests=["a::b"])
+            heavy_bin = rust / "target/debug/deps/s_structure_session-heavy"
+            heavy_bin.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                "  printf 'a::b: test\\n'\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            heavy_bin.chmod(0o755)
+            heavy_log = root / "heavy.json"
+            heavy_log.write_text(
+                json.dumps(
+                    {
+                        "reason": "compiler-artifact",
+                        "profile": {"test": True},
+                        "executable": str(heavy_bin),
+                        "features": heavy_features,
+                        "target": {
+                            "name": "s_structure_session",
+                            "kind": ["bin"],
+                            "src_path": str(rust / "src/bin/s_structure_session.rs"),
+                        },
+                        "manifest_path": str(rust / "Cargo.toml"),
+                    }
+                )
+                + "\n"
+                + json.dumps({"reason": "build-finished", "success": True})
+                + "\n",
+                encoding="utf-8",
+            )
+            art = root / "art-heavy"
+            unpacked = root / "unpacked/s_structure_session_heavy"
+            env_out = root / "heavy.env"
+            fake_git = ("7" * 40, "8" * 40)
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--profile",
+                            "base-heavy",
+                            "--build-log",
+                            str(heavy_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "base-heavy",
+                            "--bin-artifact",
+                            str(art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                            "--write-env",
+                            str(env_out),
+                        ]
+                    ),
+                    0,
+                )
+                env_map = dict(
+                    line.split("=", 1)
+                    for line in env_out.read_text(encoding="utf-8").splitlines()
+                    if "=" in line
+                )
+                self.assertEqual(env_map["PREBUILT_BASE_HEAVY_BIN"], str(unpacked.resolve()))
+                self.assertEqual(env_map["PREBUILT_BASE_HEAVY_SHA256"], MODULE.sha256_file(unpacked))
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "base",
+                            "--bin-artifact",
+                            str(art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(root / "wrong/bin"),
+                        ]
+                    ),
+                    1,
+                )
+
+        ci_text = (SCRIPTS_DIR.parent / "workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("rust-build-s-session-heavy-bin:", ci_text)
+        self.assertIn("s_session_heavy_subset_testonly", ci_text)
+        self.assertIn("--heavy-prebuilt-bin", ci_text)
+        setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
+        self.assertIn("rust-build-s-session-heavy-bin", setup_text)
+
 if __name__ == "__main__":
     unittest.main()

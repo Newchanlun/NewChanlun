@@ -3827,9 +3827,16 @@ pub(super) fn stage_in_material(
     Ok(())
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 mod tests {
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_aux_tables_retain_owners_across_scope_and_release_on_drop() {
         let rows = [("alpha", 3), ("beta", 1), ("alpha", 2)];
@@ -3855,6 +3862,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_aux_failed_table_construction_releases_partial_owners() {
         let rows = [("alpha", 1), ("beta", 2)];
@@ -3899,6 +3907,7 @@ mod tests {
     use rusqlite::Connection;
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn r12_cold_object_aux_shared_scope_matches_complete_plain_outputs() {
         use super::super::{audit_owner::native::Budget, history::HashReader, object_index};
@@ -4040,6 +4049,7 @@ mod tests {
     /// 预留都变红。槽数按转换前 Legacy 节点数
     /// 独立推得（next_pow2(n)×4+16），不读被测实现的中间值。
     #[cfg(feature = "s_capture_native_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn p50_legacy_to_native_index_permit_counts_control_byte_per_slot() {
         use super::super::audit_owner::native::Budget;
@@ -4099,6 +4109,7 @@ mod tests {
 
     // 此夹具只验证真实生成器→辅助索引→SQLite，不声称完整 S3 控制/对象发布已接线。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_aux_owner_prefix_duplicates_reference_and_overlay_matrix() {
         fn state(s: &mut impl CodecStore, relations: &[RefValue]) -> RefValue {
@@ -4508,6 +4519,7 @@ mod tests {
     }
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_aux_actual_sql_load_matches_normal_types_order_refs_and_projection() {
         let mut conn = owned_aux_fixture();
@@ -4683,6 +4695,7 @@ mod tests {
     }
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_aux_public_sets_sequence_keys_growth_one_byte_short_preserves_roots_and_discard_releases(
     ) {
@@ -4743,6 +4756,7 @@ mod tests {
     }
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_aux_existing_rows_clone_and_growth_one_byte_short_refuse_before_change() {
         let mut conn = owned_aux_fixture();
@@ -5494,6 +5508,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn observation_detail_remains_a_shared_edge_and_identity_matches_both_old_recipes() {
         let mut conn = database();
@@ -5520,6 +5535,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn staged_observation_rolls_back_with_its_content_and_rejects_repeated_insert() {
         let mut conn = database();
@@ -5561,6 +5577,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn persisted_index_metadata_and_wire_cannot_be_rebound() {
         let mut f = super::super::commit::tests::fixture();

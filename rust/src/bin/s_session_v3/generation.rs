@@ -2614,6 +2614,7 @@ fn codec_error(error: sc::CodecError) -> String {
     test,
     any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -2624,6 +2625,7 @@ fn codec_error(error: sc::CodecError) -> String {
 mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn borrowed_json_write_keeps_old_integer_oracle_and_rejects_before_put() {
         let original = serde_json::json!({"items": [i64::MIN, u64::MAX], "text": "1.5"});
@@ -2645,6 +2647,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_axis_view_uses_same_integer_guard_and_codec_root() {
         let original = serde_json::json!({"CC-004": {"count": 2, "ids": ["a", "b"]}});
@@ -2699,6 +2702,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn event_radix_memo_hit_requires_current_native_scope_and_keeps_root_recipe() {
         let event = serde_json::json!({"source_coord":"0","revision":1,"value":7});
@@ -2742,6 +2746,7 @@ mod tests {
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_shape_observations_match_old_json_roots() {
         // Oracles copy the frozen pre-G1 JSON recipes, independently of helper inputs.
@@ -2785,6 +2790,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_stable_sort_matches_old_equal_key_order_and_refuses_atomically() {
         let input = (0..128usize).map(|i| ((i * 37) % 9, i)).collect::<Vec<_>>();
@@ -2831,6 +2837,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_sequence_cross_generation_same_parent_foreign_refusal_and_discard() {
         let mut nodes = MemoryNodes::new();
@@ -2903,6 +2910,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_generated_results_match_plain_and_keep_permits_until_drop() {
         let events = delta_raw_fixture();
@@ -2991,6 +2999,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn finish_axes_resource_rejection_preserves_published_roots() {
         let events = delta_raw_fixture();
@@ -3241,6 +3250,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_six_roots_revision_swap_insertion_and_metadata_match_full() {
         let events = delta_raw_fixture();
@@ -3297,6 +3307,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_direction_correction_competing_extremes_and_coordinate_removal_match_full() {
         let mut events: Vec<Value> = [(10,10,5),(11,15,8),(37,15,6),(900,12,6),(9001,9,4),(12345,9,3)]
@@ -3331,6 +3342,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_cold_matches_independent_sealed_v2_oracle() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3382,6 +3394,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_foreign_expired_and_consumer_failure_revoke_without_fallback() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3472,6 +3485,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_identity_preflight_preserves_full_first_error_and_zero_write_attempts() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3580,6 +3594,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_node_write_failures_revoke_pending_generation_and_all_six_memos() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3655,6 +3670,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_owned_is_explicitly_rejected_and_lease_revoked() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3795,6 +3811,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_raw_plain_append_revision_swap_and_roots_match_full_oracle() {
         delta_raw_four_paths(None);
@@ -3802,6 +3819,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_raw_owned_append_revision_swap_and_roots_match_full_oracle() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 24);
@@ -3809,6 +3827,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_raw_expired_foreign_domain_and_rollback_cannot_reuse_pending_state() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3860,6 +3879,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_raw_initial_write_failure_revokes_token_and_requires_new_owner_domain() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3895,6 +3915,7 @@ mod tests {
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn streamed_witness_identity_matches_normal_recipe_at_decimal_boundaries() {
         let raw = json!([{"source_coord":"0", "open":"12.5", "note":"原件"}]);
@@ -3921,6 +3942,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_keys_empty_sync_freezes_actual_mode_and_same_ledger_until_discard() {
         let budget = sc::capture_allocation::OwnedBudget::new(96);
@@ -3955,6 +3977,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_keys_owned_growth_counts_old_and_new_blocks_preserves_failure_and_drops_on_discard()
     {
@@ -4003,6 +4026,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_sync_rebuild_stack_uses_keys_ledger_and_propagates_refusal_until_discard() {
         let budget = sc::capture_allocation::OwnedBudget::new(96);
@@ -4056,6 +4080,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_keys_first_reserve_or_node_failure_does_not_freeze_ledger_and_plain_discard_reuses_capacity(
     ) {
@@ -4112,6 +4137,7 @@ mod tests {
 
     #[cfg(not(feature = "s_allocation_json_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_keys_some_without_owned_build_refuses_plain_fallback() {
         let mut memo = SequenceMemo::default();
@@ -4260,12 +4286,14 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_matches_full_oracle_and_writes_only_reachable() {
         sequence_memo_full_oracle_transitions(None);
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_sync_owned_matches_full_oracle_and_writes_only_reachable() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4328,12 +4356,14 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback() {
         sequence_memo_failure_preserves_state(None);
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_sync_owned_errors_release_stack_and_preserve_keys_and_root() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4396,6 +4426,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_sequence_plain_rank_splice_matches_independent_full_writer() {
         delta_splice_matches_full_writer(None);
@@ -4403,6 +4434,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_sequence_owned_rank_splice_matches_independent_full_writer() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4482,6 +4514,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_sequence_plain_failures_do_not_advance_keys_or_root() {
         delta_splice_failures(None);
@@ -4489,6 +4522,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_sequence_owned_failures_do_not_advance_keys_or_root() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4497,6 +4531,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_sequence_foreign_budget_and_allocation_failure_preserve_binding() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -5090,6 +5125,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn oracle_prefix_parity_two_prefixes() {
         let rows = tb02b_oracle_rows();
@@ -5132,6 +5168,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn oracle_historical_revision_parity() {
         let rows = tb02b_oracle_rows();
@@ -5199,6 +5236,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn oracle_incremental_second_generation_parity() {
         let rows = tb02b_oracle_rows();
@@ -5898,6 +5936,7 @@ mod tests {
     /// `5123c9e273`（ADR 0037 段 B 之前）同一输入的逐代 `state_without_axes` 根（独审探针
     /// `1780-review-7cf8-probes/neutral-main-roots.txt`），锁住「本段 B 对 layout/1 生产逐位中性」。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout1_generation_roots_frozen_from_base_main() {
         fn run(events: &[Value], cuts: &[usize], rule: &str, expected: &[&str]) {
@@ -6019,6 +6058,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout1_generation_has_no_development_batch_and_keeps_line_order_requests() {
         let events = delta_long_fixture();

@@ -756,6 +756,261 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(drop_rest.returncode, 0)
         self.assertIn("Shard executed != assigned", drop_rest.stderr)
 
+    def test_dual_prebuilt_heavy_and_light_routing_scaling_and_guards(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                skips = [rest[i + 1] for i, a in enumerate(rest) if a == "--skip"]
+                for n in names:
+                    if not any(s in n for s in skips):
+                        print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            if role == "HEAVY" and os.environ.get("STUB_MUTATE_HEAVY") == "1":
+                with open(__file__, "a", encoding="utf-8") as f:
+                    f.write("# mutated\\n")
+            log_path = os.environ.get("STUB_ROUTE_LOG")
+            if log_path:
+                with open(log_path, "a", encoding="utf-8") as f:
+                    for n in rest[1:]:
+                        f.write(f"{role}\t{n}\\n")
+            status = 0
+            for n in rest[1:]:
+                if n == os.environ.get("STUB_FAIL"):
+                    print(f"test {n} ... FAILED")
+                    status = 101
+                else:
+                    print(f"test {n} ... ok")
+            sys.exit(status)
+            """
+        )
+        base_bin = self.root / "base_bin"
+        heavy_bin = self.root / "heavy_bin"
+        for p in (base_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        base_sha = shard.sha256_file(base_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        base_names = [
+            "tests::heavy_a",
+            "tests::heavy_b",
+            "tests::light_1",
+            "tests::light_2",
+            "tests::light_3",
+            "tests::light_4",
+            "v3::financial_session::tests::skip_me",
+        ]
+        heavy_names = ["tests::heavy_a", "tests::heavy_b"]
+        weights = self.root / "dual-weights.tsv"
+        weights.write_text(
+            "20.0\ttests::heavy_a\n"
+            "18.0\ttests::heavy_b\n"
+            "3.0\ttests::light_1\n"
+            "3.0\ttests::light_2\n"
+            "2.0\ttests::light_3\n"
+            "1.0\ttests::light_4\n",
+            encoding="utf-8",
+        )
+        route_log = self.root / "route.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_base_bin="BASE",
+            STUB_ROLE_heavy_bin="HEAVY",
+            STUB_NAMES_BASE=",".join(base_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_ROUTE_LOG=str(route_log),
+            RUST_TEST_THREADS="4",
+        )
+        dirs: list[str] = []
+        for idx in range(2):
+            out_dir = self.root / f"dual-shard-{idx}"
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--out",
+                    str(out_dir),
+                    "--skip",
+                    "v3::financial_session",
+                    "--prebuilt-bin",
+                    str(base_bin),
+                    "--expected-binary-sha256",
+                    base_sha,
+                    "--heavy-prebuilt-bin",
+                    str(heavy_bin),
+                    "--expected-heavy-binary-sha256",
+                    heavy_sha,
+                    "--light-weight-scale",
+                    "3.5",
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("heavy=2 light_scale=3.5", done.stdout)
+            dirs.append(str(out_dir))
+
+        verified = self.verify(2, dirs)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=6 ok=6 ignored=0 failed=0", verified.stdout)
+
+        routes = [tuple(line.split("\t")) for line in route_log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(routes), 6)
+        by_test = {name: role for role, name in routes}
+        self.assertEqual(by_test["tests::heavy_a"], "HEAVY")
+        self.assertEqual(by_test["tests::heavy_b"], "HEAVY")
+        for ln in ("tests::light_1", "tests::light_2", "tests::light_3", "tests::light_4"):
+            self.assertEqual(by_test[ln], "BASE")
+
+        # Non-head-start dual-bin branch (RUST_TEST_THREADS=1) routes both heavy and light cleanly
+        seq_log = self.root / "route-seq.log"
+        seq_done = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "dual-seq"),
+                "--skip",
+                "v3::financial_session",
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+                "--light-weight-scale",
+                "3.5",
+            ],
+            cwd=self.root,
+            env=dict(env, RUST_TEST_THREADS="1", STUB_ROUTE_LOG=str(seq_log)),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(seq_done.returncode, 0, seq_done.stderr)
+        self.assertNotIn("shard_head_start", seq_done.stdout)
+        seq_routes = [tuple(line.split("\t")) for line in seq_log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(seq_routes), 6)
+        seq_by_test = {name: role for role, name in seq_routes}
+        self.assertEqual(seq_by_test["tests::heavy_a"], "HEAVY")
+        self.assertEqual(seq_by_test["tests::heavy_b"], "HEAVY")
+        for ln in ("tests::light_1", "tests::light_2", "tests::light_3", "tests::light_4"):
+            self.assertEqual(seq_by_test[ln], "BASE")
+
+        # Heavy test not in base set must fail closed
+        non_subset = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "dual-non-subset"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_NAMES_HEAVY="tests::heavy_a,tests::phantom_only_in_heavy"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(non_subset.returncode, 0)
+        self.assertIn("Heavy binary tests not subset of base", non_subset.stderr)
+
+        # Light weight scale without heavy binary rejected
+        bad_scale = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "dual-bad-scale"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--light-weight-scale",
+                "3.5",
+            ],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(bad_scale.returncode, 0)
+        self.assertIn("Invalid light weight scale", bad_scale.stderr)
+
+        # Heavy binary mutation after --exact fails closed
+        mutated_heavy = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "dual-mutated-heavy"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_MUTATE_HEAVY="1"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(mutated_heavy.returncode, 0)
+        self.assertIn("after --exact (heavy)", mutated_heavy.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
