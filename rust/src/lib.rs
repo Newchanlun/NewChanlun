@@ -3575,6 +3575,16 @@ fn newchan_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
 #[cfg(feature = "s_session")]
 pub mod economic_session;
 
+/// #1875：CI 窄库测试（`s_1488_slim_lib_testonly`）在运行 `--test s_content_sequence` 时，
+/// Cargo 会按 `required-features = ["s_session"]` 一并编译 `e_economic_session` / `b_chong_session`；
+/// 提供空桩避开拉入完整 `economic_session` 子树。生产构建永不启用 `*_testonly` feature。
+#[cfg(all(feature = "s_session", feature = "s_1488_slim_lib_testonly"))]
+pub mod economic_session {
+    pub fn cli(_chong_only: bool) -> Result<(), String> {
+        Err(String::new())
+    }
+}
+
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly"
