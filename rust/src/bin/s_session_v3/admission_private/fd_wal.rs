@@ -1017,6 +1017,90 @@ mod authorization_tests {
             .unwrap();
         assert_eq!(actual, [[1, 1], [4, 4]], "完整行与顺序不能被授权修复改变");
     }
+
+    #[test]
+    fn hardened_readonly_session_tracks_handle_lifetime_and_unshadowed_check() {
+        struct NoopIo;
+        impl IoAccounting for NoopIo {
+            fn before_io(&mut self) -> Result<()> {
+                Ok(())
+            }
+            fn after_read(&mut self, _actual: u64) -> Result<()> {
+                Ok(())
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("hardened_unshadowed.sqlite");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE s_content_nodes(id INTEGER PRIMARY KEY, val TEXT NOT NULL);
+                 INSERT INTO s_content_nodes VALUES(1, 'ok');
+                 CREATE VIEW s_fake_view AS SELECT id, val FROM s_content_nodes;",
+            )
+            .unwrap();
+        }
+        // 1) 普通加固只读会话：活期注册，read 事务内 main_tables_unshadowed 识别真表、拒绝视图与缺表且零授权拒绝；close() 后摘除句柄。
+        {
+            let mut io = NoopIo;
+            let main_file = File::open(&db_path).unwrap();
+            let reg = Registration::new(main_file, None, &mut io).unwrap();
+            let session = reg.connect(true).unwrap();
+            let raw = unsafe { session.connection().handle() };
+            assert!(is_hardened_readonly_session(raw));
+            session.connection().execute_batch("BEGIN").unwrap();
+            let val: String = session
+                .connection()
+                .query_row("SELECT val FROM main.s_content_nodes LIMIT 1", [], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert_eq!(val, "ok");
+            assert!(crate::content_store::main_tables_unshadowed(
+                session.connection(),
+                &["s_content_nodes"]
+            ));
+            assert!(!crate::content_store::main_tables_unshadowed(
+                session.connection(),
+                &["s_fake_view"]
+            ));
+            assert!(!crate::content_store::main_tables_unshadowed(
+                session.connection(),
+                &["missing_table"]
+            ));
+            assert_eq!(reg.sql_denials(), 0);
+            session.connection().execute_batch("ROLLBACK").unwrap();
+            session.close().unwrap();
+            assert!(!is_hardened_readonly_session(raw));
+            reg.finish().unwrap();
+        }
+        // 2) 未显式 close() 时，Drop 也必须先于关闭摘除句柄。
+        {
+            let mut io = NoopIo;
+            let main_file = File::open(&db_path).unwrap();
+            let reg = Registration::new(main_file, None, &mut io).unwrap();
+            let raw = {
+                let session = reg.connect(false).unwrap();
+                let raw = unsafe { session.connection().handle() };
+                assert!(is_hardened_readonly_session(raw));
+                raw
+            };
+            assert!(!is_hardened_readonly_session(raw));
+            reg.finish().unwrap();
+        }
+        // 3) Mixed 会话不得进入加固纯审计集合。
+        {
+            let mut io = NoopIo;
+            let policy = std::cell::Cell::new(super::super::mixed_sql::MixedPolicy::Bootstrap);
+            let main_file = File::open(&db_path).unwrap();
+            let reg = Registration::new_mixed(main_file, None, &mut io, &policy).unwrap();
+            let session = reg.connect(false).unwrap();
+            let raw = unsafe { session.connection().handle() };
+            assert!(!is_hardened_readonly_session(raw));
+            session.close().unwrap();
+            reg.finish().unwrap();
+        }
+    }
 }
 
 pub(super) struct Registration<'a> {
@@ -1026,9 +1110,45 @@ pub(super) struct Registration<'a> {
     _not_send_or_sync: PhantomData<Rc<()>>,
 }
 
+static HARDENED_READONLY_HANDLES: std::sync::OnceLock<
+    std::sync::Mutex<std::collections::HashSet<usize>>,
+> = std::sync::OnceLock::new();
+
+fn hardened_handles() -> &'static std::sync::Mutex<std::collections::HashSet<usize>> {
+    HARDENED_READONLY_HANDLES
+        .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+}
+
+pub(crate) fn is_hardened_readonly_session(db: *mut ffi::sqlite3) -> bool {
+    if db.is_null() {
+        return false;
+    }
+    hardened_handles()
+        .lock()
+        .map(|set| set.contains(&(db as usize)))
+        .unwrap_or(false)
+}
+
+fn unregister_hardened_handle(handle: Option<usize>) {
+    if let Some(addr) = handle {
+        let mut set = hardened_handles()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        set.remove(&addr);
+    }
+}
+
 pub(super) struct Session<'r, 'a> {
     connection: Option<Connection>,
+    hardened_handle: Option<usize>,
     owner: &'r Registration<'a>,
+}
+
+impl Drop for Session<'_, '_> {
+    fn drop(&mut self) {
+        // 先于 Option<Connection> 析构摘除句柄，防止关闭后 SQLite 复用地址。
+        unregister_hardened_handle(self.hardened_handle.take());
+    }
 }
 
 impl Session<'_, '_> {
@@ -1036,6 +1156,7 @@ impl Session<'_, '_> {
         self.connection.as_ref().expect("live session")
     }
     pub fn close(mut self) -> Result<()> {
+        unregister_hardened_handle(self.hardened_handle.take());
         let c = self.connection.take().ok_or("already closed")?;
         match c.close() {
             Ok(()) => {
@@ -1235,8 +1356,20 @@ impl<'a> Registration<'a> {
             }
         }
         c.execute_batch("PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;")?;
+        let hardened_handle = if self.ctx().mixed_tables.is_none() {
+            let addr = unsafe { c.handle() } as usize;
+            if let Ok(mut set) = hardened_handles().lock() {
+                set.insert(addr);
+                Some(addr)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         Ok(Session {
             connection: Some(c),
+            hardened_handle,
             owner: self,
         })
     }

@@ -726,7 +726,79 @@ pub(crate) fn owner_node_insert_gate(tx: &Transaction<'_>) -> Result<bool, Codec
 
 /// 核验 `required` 全部是 `main` 真实普通表（非 view / virtual）且未被任何 `temp` 同名表或视图遮蔽；
 /// 沿用 `native_pragma_rows` 列名与 `sqlite_temp_schema` 见证，authorizer 忽略 PRAGMA 时自动拒装。
+fn main_tables_present_in_master(conn: &Connection, required: &[&str]) -> bool {
+    let Ok(mut stmt) = newchan_rust::sqlite_checked::CheckedStatement::prepare(
+        conn,
+        c"SELECT name, type, sql FROM main.sqlite_master",
+    ) else {
+        return false;
+    };
+    let mut rows: Vec<(String, String, Option<String>)> = Vec::new();
+    loop {
+        match stmt.next() {
+            Ok(Some(mut row)) => {
+                let Ok(name) = row.text(0).map(str::to_owned) else {
+                    return false;
+                };
+                let Ok(kind) = row.text(1).map(str::to_owned) else {
+                    return false;
+                };
+                let Ok(sql) = row.optional_text(2).map(|opt| opt.map(str::to_owned)) else {
+                    return false;
+                };
+                rows.push((name, kind, sql));
+            }
+            Ok(None) => break,
+            Err(_) => return false,
+        }
+    }
+    if stmt.finalize().is_err() {
+        return false;
+    }
+    let is_plain_create_table = |sql: Option<&str>| {
+        sql.is_some_and(|s| {
+            let mut words = s.split_whitespace();
+            words
+                .next()
+                .is_some_and(|w| w.eq_ignore_ascii_case("CREATE"))
+                && words.next().is_some_and(|w| w.eq_ignore_ascii_case("TABLE"))
+        })
+    };
+    // 若 main 中存在任何非普通 CREATE TABLE 的表项（如 VIRTUAL TABLE），无法仅靠 sqlite_master
+    // 区分其 shadow 表，保守拒绝。
+    if rows
+        .iter()
+        .any(|(_, kind, sql)| kind == "table" && !is_plain_create_table(sql.as_deref()))
+    {
+        return false;
+    }
+    required.iter().all(|name| {
+        let mut found = rows.iter().filter(|r| r.0.eq_ignore_ascii_case(name));
+        let Some((_, kind, sql)) = found.next() else {
+            return false;
+        };
+        if found.next().is_some() || kind != "table" {
+            return false;
+        }
+        is_plain_create_table(sql.as_deref())
+    })
+}
+
 pub(crate) fn main_tables_unshadowed(conn: &Connection, required: &[&str]) -> bool {
+    let db = unsafe { conn.handle() };
+    // 加固只读 fd_wal 会话已由私有 VFS 构造器锁定 SQLITE_OPEN_READ_ONLY + DEFENSIVE +
+    // audit_sql_allowed（禁止一切 temp、视图与 DDL/DML），PRAGMA table_list 被白名单拒绝；
+    // 在此严格限定条件下经 main.sqlite_master 核对真表身份，不放宽任何非加固连接。
+    if crate::v3::is_hardened_readonly_session(db)
+        && conn.is_readonly(rusqlite::MAIN_DB).unwrap_or(false)
+        && sqlite_defensive_enabled(db)
+        && unsafe { rusqlite::ffi::sqlite3_txn_state(db, std::ptr::null()) }
+            == rusqlite::ffi::SQLITE_TXN_READ
+        && unsafe { rusqlite::ffi::sqlite3_txn_state(db, c"main".as_ptr()) }
+            == rusqlite::ffi::SQLITE_TXN_READ
+    {
+        return main_tables_present_in_master(conn, required);
+    }
     fn table_list(
         conn: &Connection,
         schema: &str,
