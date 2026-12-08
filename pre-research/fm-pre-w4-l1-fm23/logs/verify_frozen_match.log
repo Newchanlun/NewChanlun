@@ -1,0 +1,35 @@
+WITNESS_SHA256_MATCH: 8caef78b456fe7be914604bb50f5c280b7ed7d48603dae5dbb0fdc28de640f2f
+HELPER_DEFS_EXACT_MATCH: OK (5 defs)
+THEOREM_SIGNATURES_EXACT_MATCH: 25/25 OK
+PUBLIC_DECLS_EXACT: 30 (5 defs + 25 theorems)
+NOTICE: pattern \bsorry\b in SameLevelNoCapWitnesses.lean: 1 matches
+  L8: 本文件包含票 #2668 对应的具体见证与反例，全部以内核可核验方式证完，不含 `sorry`。
+
+PROOF_LINE_COUNTS:
+   1. sameLevel_zero_carryBounded3: 23 lines (L1458-L1482)
+   2. sameLevel_carryBounded: 32 lines (L1486-L1520)
+   3. sameLevel_succ_nocap_not_carryBounded: 11 lines (L1524-L1536)
+   4. nocap_not_carryBounded: 5 lines (L1539-L1545)
+   5. nocap_not_blockLengthBounded: 11 lines (L1549-L1561)
+   6. nocap_allExtendInitialCore_ends_nil: 15 lines (L1567-L1584)
+   7. nocap_allExtendInitialCore_unique_empty_tower: 2 lines (L1588-L1594)
+   8. nocap_oscAltSeq_never_upgrades: 43 lines (L1598-L1645)
+   9. three_rules_no_separation_len_le_four: 106 lines (L1651-L1762)
+  10. three_rules_no_zigzag_separation_len_le_five: 307 lines (L1766-L2078)
+  11. three_rules_no_all_nonempty_separation_len_le_six: 1 lines (L2082-L2088)
+  12. sameLevel_zero_unseeded_head_local_empty: 2 lines (L2094-L2101)
+  13. sameLevel_zero_unseeded_head_with_later_seed_no_legacy: 21 lines (L2105-L2131)
+  14. nocap_rank_none_of_len_le_four: 1 lines (L2135-L2139)
+  15. nocap_empty_canonical_of_len_le_four: 5 lines (L2143-L2154)
+  16. nocap_depthShiftRank: 2 lines (L2159-L2162)
+  17. nocap_depthShiftAgreement: 2 lines (L2165-L2168)
+  18. sameLevel_unshifted_not_depthShiftRank: 21 lines (L2172-L2195)
+  19. sameLevel_shifted_depthShiftRank_of_lt: 13 lines (L2199-L2216)
+  20. sameLevel_shifted_depthShiftRank: 2 lines (L2220-L2225)
+  21. sameLevel_shifted_depthShiftAgreement: 13 lines (L2229-L2245)
+  22. sameLevel_shifted_to_zero_depthShiftAgreement: 9 lines (L2249-L2260)
+  23. sameLevel_shifted_nocap_depthShiftRank: 1 lines (L2263-L2265)
+  24. sameLevel_shifted_carry_depthShiftRank: 2 lines (L2268-L2271)
+  25. sameLevel_past_target_depthShiftAgreement: 5 lines (L2275-L2281)
+
+FILE_LINES: SameLevelNoCapBasics.lean=2285, SameLevelNoCapWitnesses.lean=316

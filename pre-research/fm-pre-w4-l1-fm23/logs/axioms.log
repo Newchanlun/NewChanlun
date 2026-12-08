@@ -1,0 +1,58 @@
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_carryBounded3' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_carryBounded' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_succ_nocap_not_carryBounded' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_not_carryBounded' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_not_blockLengthBounded' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_allExtendInitialCore_ends_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_allExtendInitialCore_unique_empty_tower' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_oscAltSeq_never_upgrades' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.three_rules_no_separation_len_le_four' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.three_rules_no_zigzag_separation_len_le_five' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.three_rules_no_all_nonempty_separation_len_le_six' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_unseeded_head_local_empty' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_unseeded_head_with_later_seed_no_legacy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_rank_none_of_len_le_four' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_empty_canonical_of_len_le_four' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_depthShiftRank' depends on axioms: [propext]
+'Chan.Proofs.SameLevelNoCapBasics.nocap_depthShiftAgreement' depends on axioms: [propext]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_unshifted_not_depthShiftRank' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftRank_of_lt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftRank' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftAgreement' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_to_zero_depthShiftAgreement' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_nocap_depthShiftRank' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_carry_depthShiftRank' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SameLevelNoCapBasics.sameLevel_past_target_depthShiftAgreement' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.nocap_violates_carryBounded_9_and_10' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.osc9_nocap_empty_vs_carry_upgrade' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep5_general_altseq_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep6_zigzag_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep7_all_nonempty_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel0_unseeded_head_legacy_vs_local' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_continuous_breakout_no_block' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_gap_breakout_no_block' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel1_carry_27_unshifted_vs_shifted' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_requires_subrule_match' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_past_target_truncation_counterexample' depends on axioms: [propext,
+ Quot.sound]
