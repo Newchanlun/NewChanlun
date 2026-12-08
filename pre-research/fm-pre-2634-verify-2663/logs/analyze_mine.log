@@ -1,0 +1,100 @@
+summary.json: {
+  "main_commit": "b39a675e24bd9bbc53292fc1e1b5f6d895dc138f",
+  "objects_by_length": {
+    "3": 66,
+    "4": 408,
+    "5": 2810,
+    "6": 21708,
+    "7": 186102
+  },
+  "shapes_by_length": {
+    "3": 22,
+    "4": 102,
+    "5": 562,
+    "6": 3618,
+    "7": 26586
+  },
+  "attributes": 86,
+  "literals": 172,
+  "backed_attributes": 58,
+  "candidate_counts": {
+    "implication": 3673,
+    "equivalence": 56
+  },
+  "candidates": 3729,
+  "trivial": 4,
+  "exact_mainline": 4,
+  "backed": 1553,
+  "always": 12,
+  "table_bytes": 5674796,
+  "object_seconds": 21.812,
+  "mining_seconds": 1.795,
+  "probe_seconds": 57.743,
+  "equivalence_classes": 31,
+  "canonical_implications": 351,
+  "canonical_rules": 388,
+  "basis": 91,
+  "basis_counts": {
+    "equivalence": 37,
+    "implication_1": 28,
+    "implication_2": 26
+  },
+  "probe_counts": {
+    "exact?": 4
+  },
+  "probe_budgets_ms": {
+    "decide": 20000,
+    "simp": 20000,
+    "intro_simp_all": 20000,
+    "exact?": 60000
+  }
+}
+
+always.json (12 entries):
+  NEW: {'literal': '!Break3Up+0', 'support': 118424, 'support_by_length': {'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344}, 'backed': True}
+  NEW: {'literal': '!Break3Down+0', 'support': 118424, 'support_by_length': {'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344}, 'backed': True}
+
+classes involving new props:
+  {'representative': '!Break3Down+0', 'members': ['!Break3Down+0', '!Break3Up+0', '!SeparatedDown+0', '!SeparatedUp+0', '!GapDown1+0', '!GapUp1+0', '!GapDown1+1', '!GapUp1+1', '!GapDown1+2', '!GapUp1+2', '!GapDown1+3', '!GapUp1+3'], 'support': 56790, 'support_by_length': {'3': 0, '4': 0, '5': 0, '6': 3618, '7': 53172}, 'backed': False}
+
+basis.jsonl total=91, involving new props=32:
+  [equivalence] !Break3Down+0 -> !Break3Up+0  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=True probe=None
+  [equivalence] !Break3Down+0 -> !SeparatedDown+0  support=56790 by_len={'3': 0, '4': 0, '5': 0, '6': 3618, '7': 53172} backed=True probe=None
+  [equivalence] !Break3Down+0 -> !SeparatedUp+0  support=56790 by_len={'3': 0, '4': 0, '5': 0, '6': 3618, '7': 53172} backed=True probe=None
+  [equivalence] !Break3Down+0 -> !GapDown1+0  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapUp1+0  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapDown1+1  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapUp1+1  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapDown1+2  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapUp1+2  support=118424 by_len={'3': 0, '4': 102, '5': 1124, '6': 10854, '7': 106344} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapDown1+3  support=87556 by_len={'3': 0, '4': 0, '5': 562, '6': 7236, '7': 79758} backed=False probe=None
+  [equivalence] !Break3Down+0 -> !GapUp1+3  support=87556 by_len={'3': 0, '4': 0, '5': 562, '6': 7236, '7': 79758} backed=False probe=None
+  [implication] !Contains1+3 -> !Break4Down+0  support=4358 by_len={'3': 0, '4': 0, '5': 38, '6': 354, '7': 3966} backed=False probe=None
+  [implication] !ExtendsWith+0 -> !Break4Down+0  support=4358 by_len={'3': 0, '4': 0, '5': 38, '6': 354, '7': 3966} backed=True probe=None
+  [implication] !Up+0 -> !Break4Down+0  support=4358 by_len={'3': 0, '4': 0, '5': 38, '6': 354, '7': 3966} backed=False probe=None
+  [implication] Break4Down+0 -> !ExtRunGe5+0  support=4358 by_len={'3': 0, '4': 0, '5': 38, '6': 354, '7': 3966} backed=True probe=None
+  [implication] !ExtRunGe5+0 -> !Break5Down+0  support=2401 by_len={'3': 0, '4': 0, '5': 0, '6': 173, '7': 2228} backed=True probe=None
+  [implication] !Up+0 -> !Break5Up+0  support=2401 by_len={'3': 0, '4': 0, '5': 0, '6': 173, '7': 2228} backed=False probe=None
+  [implication] Break5Down+0 -> !CoresOverlap+0  support=2401 by_len={'3': 0, '4': 0, '5': 0, '6': 173, '7': 2228} backed=True probe=None
+  [implication] Break5Down+0 -> !ExpansionUp+0  support=2401 by_len={'3': 0, '4': 0, '5': 0, '6': 173, '7': 2228} backed=True probe=None
+  [implication] !ExpansionDown+0 -> !Break4Down+0  support=2338 by_len={'3': 0, '4': 0, '5': 0, '6': 142, '7': 2196} backed=True probe=None
+  [implication] !Break4Down+0 ∧ !GapDown2+0 -> !LeavesDown+1  support=80338 by_len={'3': 0, '4': 0, '5': 501, '6': 6650, '7': 73187} backed=False probe=None
+  [implication] !ExpansionDown+0 ∧ !LeavesDown+2 -> !Break5Down+0  support=50161 by_len={'3': 0, '4': 0, '5': 0, '6': 3183, '7': 46978} backed=True probe=None
+  [implication] !Break4Down+0 ∧ !Up+1 -> !ExpansionDown+0  support=26057 by_len={'3': 0, '4': 0, '5': 0, '6': 1667, '7': 24390} backed=False probe=None
+  [implication] !ExtendsWith+1 ∧ !LeavesDown+1 -> !Break4Down+0  support=7164 by_len={'3': 0, '4': 0, '5': 41, '6': 556, '7': 6567} backed=True probe=None
+  [implication] !Break4Down+0 ∧ !ExtendsWith+2 -> !ExpansionDown+0  support=5426 by_len={'3': 0, '4': 0, '5': 0, '6': 386, '7': 5040} backed=True probe=None
+  [implication] !ExtendsWith+2 ∧ !LeavesDown+1 -> !Break4Down+0  support=5379 by_len={'3': 0, '4': 0, '5': 0, '6': 383, '7': 4996} backed=True probe=None
+  [implication] !ExtendsWith+2 ∧ !LeavesDown+2 -> !Break5Down+0  support=4899 by_len={'3': 0, '4': 0, '5': 0, '6': 313, '7': 4586} backed=True probe=None
+  [implication] !Break4Down+0 ∧ Contains1+1 -> !ExpansionDown+0  support=1583 by_len={'3': 0, '4': 0, '5': 0, '6': 101, '7': 1482} backed=False probe=None
+  [implication] !Break5Down+0 ∧ ExtRunGe5+0 -> !LeavesDown+2  support=1489 by_len={'3': 0, '4': 0, '5': 0, '6': 109, '7': 1380} backed=True probe=None
+  [implication] !Break5Down+0 ∧ ExtendsWith+0 -> !LeavesDown+2  support=1489 by_len={'3': 0, '4': 0, '5': 0, '6': 109, '7': 1380} backed=True probe=None
+  [implication] !Break5Down+0 ∧ ExpansionDown+0 -> !ExtRunGe5+0  support=912 by_len={'3': 0, '4': 0, '5': 0, '6': 64, '7': 848} backed=True probe=None
+  [implication] !Contains2+3 ∧ Break5Down+0 -> !Contains1+3  support=456 by_len={'3': 0, '4': 0, '5': 0, '6': 32, '7': 424} backed=False probe=None
+
+Target 3 rules lookup in basis & candidates:
+  ['!ExpansionDown+0'] -> !Break4Down+0: in_basis=1 in_cands=0
+    support=2338 by_len={'3': 0, '4': 0, '5': 0, '6': 142, '7': 2196} span=[0, 6] backed=True id=sm_implies_nExpansionDown_p0_to_nBreak4Down_p0
+  ['Break5Down+0'] -> !CoresOverlap+0: in_basis=1 in_cands=1
+    support=2401 by_len={'3': 0, '4': 0, '5': 0, '6': 173, '7': 2228} span=[0, 6] backed=True id=sm_implies_pBreak5Down_p0_to_nCoresOverlap_p0
+  ['!Up+0'] -> !Break4Down+0: in_basis=1 in_cands=0
+    support=4358 by_len={'3': 0, '4': 0, '5': 38, '6': 354, '7': 3966} span=[0, 5] backed=False id=sm_implies_nUp_p0_to_nBreak4Down_p0

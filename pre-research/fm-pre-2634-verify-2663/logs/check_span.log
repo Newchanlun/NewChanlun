@@ -1,0 +1,5 @@
+len=5 shapes=562 checks=10116 trunc_mismatch=0 alt_mismatch=0 drop_mismatch=0
+len=6 shapes=3618 checks=130248 trunc_mismatch=0 alt_mismatch=0 drop_mismatch=0
+len=7 shapes=26586 checks=1595160 trunc_mismatch=0 alt_mismatch=0 drop_mismatch=0
+len=8 shapes=219798 checks=18463032 trunc_mismatch=0 alt_mismatch=0 drop_mismatch=0
+CRITERION_3_SPAN_OK

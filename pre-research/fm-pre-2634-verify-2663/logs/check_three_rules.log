@@ -1,0 +1,5 @@
+Rule 1 (!ExpansionDown+0 -> !Break4Down+0): {'ce': 0, 'sup': {5: 0, 6: 3334, 7: 48780}}
+Rule 2 (Break5Down+0 -> !CoresOverlap+0): {'ce': 0, 'sup': {5: 0, 6: 173, 7: 2228}}
+Rule 3 (!Up+0 -> !Break4Down+0): {'ce': 0, 'sup': {5: 281, 6: 3618, 7: 39879}}
+When Break4Down+0 holds (span 6), relPos(win[i,i+3], win[i+3,i+6]) distribution: {'expansionDown': 2338}
+When Break5Down+0 holds (span 6), relPos(win[i,i+3], win[i+3,i+6]) distribution: {None: 1489, 'expansionDown': 912}

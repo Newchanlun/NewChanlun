@@ -1,0 +1,30 @@
+patch_id=b4f286787143d69e5dadcf400dbe76ce02c3ede1
+name_status=['M\tformal_lab/tools/smallmodel/local.json']
+base_lines=80, head_lines=88
+base_count=78, head_count=86
+new_ids=['Break3Up+0', 'Break3Down+0', 'Break4Up+0', 'Break4Down+0', 'Break5Up+0', 'Break5Down+0', 'BreakW7Up+0', 'BreakW7Down+0']
+  Break3Up+0 span=[0, 4] dual=Break3Down+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+4)) i (i+3) with | some z => (z.departureIndex? .up (xs.take (i+4))).isSome = true | none => False)
+    note: 位置 i 起的前 3 段构成中枢（全部触及成核三段的核），且在前 4 段内发生向上第三类事件，即中枢恰在 3 段后被向上破坏。
+  Break3Down+0 span=[0, 4] dual=Break3Up+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+4)) i (i+3) with | some z => (z.departureIndex? .down (xs.take (i+4))).isSome = true | none => False)
+    note: 位置 i 起的前 3 段构成中枢（全部触及成核三段的核），且在前 4 段内发生向下第三类事件，即中枢恰在 3 段后被向下破坏。
+  Break4Up+0 span=[0, 5] dual=Break4Down+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+5)) i (i+4) with | some z => (z.departureIndex? .up (xs.take (i+5))).isSome = true | none => False)
+    note: 位置 i 起的前 4 段构成中枢（全部触及成核三段的核），且在前 5 段内发生向上第三类事件，即中枢恰在 4 段后被向上破坏。
+  Break4Down+0 span=[0, 5] dual=Break4Up+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+5)) i (i+4) with | some z => (z.departureIndex? .down (xs.take (i+5))).isSome = true | none => False)
+    note: 位置 i 起的前 4 段构成中枢（全部触及成核三段的核），且在前 5 段内发生向下第三类事件，即中枢恰在 4 段后被向下破坏。
+  Break5Up+0 span=[0, 6] dual=Break5Down+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+6)) i (i+5) with | some z => (z.departureIndex? .up (xs.take (i+6))).isSome = true | none => False)
+    note: 位置 i 起的前 5 段构成中枢（全部触及成核三段的核），且在前 6 段内发生向上第三类事件，即中枢恰在 5 段后被向上破坏。
+  Break5Down+0 span=[0, 6] dual=Break5Up+0 priority=25 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+6)) i (i+5) with | some z => (z.departureIndex? .down (xs.take (i+6))).isSome = true | none => False)
+    note: 位置 i 起的前 5 段构成中枢（全部触及成核三段的核），且在前 6 段内发生向下第三类事件，即中枢恰在 5 段后被向下破坏。
+  BreakW7Up+0 span=[0, 7] dual=BreakW7Down+0 priority=26 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+7)) i (i + extRun (xs.take (i+7)) i) with | some z => (z.departureIndex? .up (xs.take (i+7))).isSome = true | none => False)
+    note: 只看位置 i 起的 7 段：以其中从 i 起同核延伸到底的最大中枢为准，在这 7 段内发生向上第三类事件（中枢破坏）。
+  BreakW7Down+0 span=[0, 7] dual=BreakW7Up+0 priority=26 backed_by=Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb
+    lean: fun xs i => decide (match Center.window? (xs.take (i+7)) i (i + extRun (xs.take (i+7)) i) with | some z => (z.departureIndex? .down (xs.take (i+7))).isSome = true | none => False)
+    note: 只看位置 i 起的 7 段：以其中从 i 起同核延伸到底的最大中枢为准，在这 7 段内发生向下第三类事件（中枢破坏）。
+CRITERION_1_OK

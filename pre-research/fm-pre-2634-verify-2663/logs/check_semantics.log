@@ -1,0 +1,19 @@
+len=4: rows=102 cols=2 mismatches_A=0 mismatches_B=0 dual_checks=102 dual_mismatches=0
+len=5: rows=562 cols=6 mismatches_A=0 mismatches_B=0 dual_checks=1686 dual_mismatches=0
+len=6: rows=3618 cols=12 mismatches_A=0 mismatches_B=0 dual_checks=21708 dual_mismatches=0
+len=7: rows=26586 cols=20 mismatches_A=0 mismatches_B=0 dual_checks=265860 dual_mismatches=0
+
+--- Support counts (true / total) across len 4..7 ---
+  Break3Up+0    : total=0/118424  (len4:0/102, len5:0/1124, len6:0/10854, len7:0/106344)
+  Break3Down+0  : total=0/118424  (len4:0/102, len5:0/1124, len6:0/10854, len7:0/106344)
+  Break4Up+0    : total=4358/87556  (len5:38/562, len6:354/7236, len7:3966/79758)
+  Break4Down+0  : total=4358/87556  (len5:38/562, len6:354/7236, len7:3966/79758)
+  Break5Up+0    : total=2401/56790  (len6:173/3618, len7:2228/53172)
+  Break5Down+0  : total=2401/56790  (len6:173/3618, len7:2228/53172)
+  BreakW7Up+0   : total=3522/26586  (len7:3522/26586)
+  BreakW7Down+0 : total=3522/26586  (len7:3522/26586)
+
+Full-zigzag gap-departure check (k = z.stop across all centers in len 4..7):
+  thirdShapeAt(z, d, segs, z.stop) hits = 0
+  leaves(core, d, segs[z.stop]) hits (ignoring back.dir) = 23632
+CRITERION_4_SEMANTICS_OK
