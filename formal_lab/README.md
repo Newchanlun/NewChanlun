@@ -94,3 +94,23 @@ python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /tmp/sm-tab
 - `falsify --emit <主题>` 将发现的反例写入已否证区，登记搜索界并运行 `lab.py admit`。入库件不能依赖工具模块；工具定义会被展开并核对与原谓词定义等价，不能无损导出的依赖会报错。独立见证文件仍可使用原谓词核验。
 - `table --vocab <文件>` 可改用自己的词汇表。每列记录 `id`、`lean`、`type`、`backed_by` 与 `note`；`lean` 是接收段表的 Lean 项，类型可为 `bool`、`nat`、`option_nat`，后者用 JSON `null` 表示无值。只用受信的本地 Lean 文件和词汇表。默认列的下标从 0 开始，覆盖至 10 段的成核位置；自定义列可读取更多位置。窗尾采用右开下标，超界列按列注释读。
 - 用 `python3 -I formal_lab/tools/sm.py selftest` 核对计数、两类搜索、见证、背书标记和确定性。
+
+
+### 证明完成后，检查每个前提能不能删
+
+```sh
+python3 -I formal_lab/tools/sm.py drop --module Chan.Proofs.AltBasics --len 1..7 --out /tmp/alt-drop.jsonl
+```
+
+结果按定理全名和绑定下标排序。下标从 0 开始，包含类型和实例的原始绑定位置，但只给非类型类的命题前提判定。用 `--theorem <定理全名>` 可只查一个定理；不指定 `--module` 时只扫描 `Chan.Proofs` 的证明项，不搜反例。公开与私有定理分别计数。
+
+| 状态 | 怎样判定 |
+| :--- | :--- |
+| `redundant` 多余 | 原证明项不依赖此前提，后续绑定类型与结论也不依赖。 |
+| `necessary` 必要 | 其余前提成立，此前提和结论都不成立。见证在输出旁的 `DropWitnesses/`，经 Lean 内核复核。 |
+| `undecided` 未决 | 证明使用此前提，尚无反例。`searched` 写实际搜索界；只扫证明项时为 `null`。 |
+| `unsupported` 不支持 | 缺证明体，或前提依赖、定理形状、实例合成、求值、见证复核未过；看 `detail`。 |
+
+反例搜索只在 `zigzag` 空间内运行：价格取 `Nat`，枚举各长度的稠密序型，下标取 `0..n`。独立段参数从同一折线各段选取，中枢从主线窗口计算。见证按长度、价位键、参数下标排序；无反例的结果是启发式，不能推广到一般段表。默认到 7 段，同一定理的前提共用一次扫描，墙钟上限默认 120 秒，可用 `--timeout` 调整。`--timings <文件>` 单独记录耗时，不改变结果文件内容。
+
+加 `--emit <主题>` 可把多余、必要、有搜索读数的未决结果分别送入 `Proved`、`Refuted`、`Open`，并运行 `lab.py admit`。如果原证明项不能在研究库重精化，只登记为未决。

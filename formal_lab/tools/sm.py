@@ -1,17 +1,22 @@
 """共端折线小模型。谓词的求值、比较及见证检查都由 Lean 完成。"""
 
 import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 import hashlib
 from itertools import product
 import json
 from math import comb
+import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 
 LAB = Path(__file__).resolve().parents[1]
@@ -398,6 +403,396 @@ def search(lean, mode, names, span, out, extra=(), topic=None):
     return result
 
 
+DROP_RUN = "tools/DropRun.lean"
+DROP_TOOL = "ChanLabTools.Drop"
+DROP_SAMPLES = "ChanLabTools.DropSamples"
+DROP_DETAIL = {
+    "proof_unavailable": "私有级导入后仍无可读的内核证明项",
+    "unused_in_proof_and_type": "证明项、后续绑定类型和结论均不依赖此前提",
+    "proof_uses_premise": "证明项使用此前提；本次只做甲步",
+    "dependent_premise": "后续绑定类型或结论依赖命题证明，不能直接删除",
+    "shape_primary": "缺少单一有线性序的价格类型与主折线输入",
+    "shape_price": "无法专化为单一的自然数价格类型",
+    "shape_instance": "含价格线性序以外的类型类参数",
+    "shape_multiple_primary": "含多份独立的主输入",
+    "shape_input": "其余输入不是自然数下标、段表里的段或可求出的中枢",
+    "shape_conclusion": "结论不是命题",
+    "shape_telescope": "具体化前后的命题前提绑定不一一对应",
+    "decidable": "不能合成可用于计算的 Decidable 实例",
+    "evaluation": "无法编译或求值命题的 Decidable 实例",
+    "witness_check": "候选反例没有通过独立 Lean 内核复核",
+    "timeout": "搜索超时",
+    "exhausted": "指定 zigzag 搜索界内无反例",
+    "counterexample": "其余前提均真，此前提及结论均假",
+    "proof_export": "原证明项无法在独立的研究库模块中重精化",
+    "statement_export": "加强陈述无法在不导入工具的研究库模块中重精化",
+}
+
+
+def drop_process(lean, *args, timeout=None):
+    cmd = ("lake", "env", "lean", "-DwarningAsError=true", "--run", DROP_RUN, *args)
+    started = time.monotonic()
+    with subprocess.Popen(cmd, cwd=lean.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          start_new_session=True) as child:
+        timed_out = False
+        try:
+            stdout, stderr = child.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            stdout, stderr = child.communicate()
+    elapsed = time.monotonic() - started
+    if child.returncode and not timed_out:
+        diagnostic = (stderr or stdout[-8192:]).decode("utf-8", errors="replace")
+        raise ValueError(f"去前提程序退出 {child.returncode}：{diagnostic}")
+    # 超时时可能刚好中断最后一条 JSON 行；只采信已完整写出的记录。
+    if timed_out and stdout and not stdout.endswith(b"\n"):
+        stdout = stdout.rpartition(b"\n")[0]
+    return [json.loads(line) for line in stdout.splitlines()], timed_out, elapsed
+
+
+def drop_modules(lean, include):
+    root = lean.root.parent / "formal_math"
+    all_modules = [".".join(p.relative_to(root).with_suffix("").parts)
+                   for p in sorted((root / "Chan" / "Proofs").rglob("*.lean"))]
+    if not include:
+        return all_modules
+    result = sorted(set(map(module_name, include)))
+    if unknown := set(result) - {*all_modules, DROP_SAMPLES}:
+        raise ValueError(f"不在主线证明模块中：{', '.join(sorted(unknown))}")
+    return result
+
+
+def drop_row(theorem, premise):
+    status, code = premise["status"], premise["detail"]
+    if status == "pending":
+        status = "unsupported" if code == "dependent_premise" else "undecided"
+    return dict(theorem=theorem["theorem"], module=theorem["module"], private=theorem["private"],
+                premise={k: premise[k] for k in ("index", "name", "type")}, status=status,
+                detail=DROP_DETAIL[code], reason=code, witness=None, searched=None,
+                evidence=HEURISTIC if status == "undecided" else "证明项检查")
+
+
+def drop_status(row, status, reason, *, detail=None, evidence=HEURISTIC):
+    row.update(status=status, reason=reason, detail=detail or DROP_DETAIL[reason], evidence=evidence)
+
+
+def drop_stem(row):
+    # 直接保留原名的层次和可见标识；标点用编号编码，避免同名条目互相覆盖。
+    name = re.sub(r"[^A-Za-z0-9]", lambda m: f"_{ord(m[0]):x}_", row["theorem"])
+    return f"Drop_{name}_p{row['premise']['index']}"
+
+
+def drop_entry_stem(row):
+    stem = drop_stem(row)
+    if "__" not in stem:
+        return stem
+    # Lean 的风格门拒绝连续下划线。另一命名域逐记号编码，仍能读出原定理名。
+    tokens = re.findall(r"[A-Za-z0-9]+|[^A-Za-z0-9]", row["theorem"])
+    names = [("escx" + t if t.startswith("esc") else t) if t.isascii() and t.isalnum()
+             else f"esc{ord(t):x}" for t in tokens]
+    return "DropEsc_" + "_".join(names) + f"_p{row['premise']['index']}"
+
+
+def drop_concrete(model, key, args, level=None):
+    price = f"ULift.{{{level}}} Nat" if level else "Nat"
+    if level:
+        lines = [f"let xs := Chan.Proofs.CanonicalTower.prices {key}",
+                 f"let priceEmb : Chan.Defs.Path.OrderEmb Nat ({price}) := ⟨ULift.up, fun _ _ => Iff.rfl⟩",
+                 "let ys := xs.map (Chan.Defs.Alt.Seg.mapEmb priceEmb)",
+                 f"let smZ : Chan.Defs.Alt.Zigzag ({price}) := ⟨⟨ys, by decide⟩, by decide⟩"]
+    else:
+        lines = [concrete(key).replace("let z :", "let smZ :").strip()]
+    keys = iter(args)
+    actual = []
+    for i, kind in model["kinds"]:
+        name = f"smArg{i}"
+        if kind in ("zigzag", "alt", "list", "price", "order"):
+            actual.append(dict(zigzag="smZ", alt="smZ.toAltSeq", list="smZ.toAltSeq.items",
+                               price=price, order="inferInstance")[kind])
+        else:
+            a = next(keys)
+            if kind == "index":
+                lines.append(f"let {name} : Nat := {a}")
+            elif kind == "seg":
+                lines.append(f"let {name} := smZ.toAltSeq.items[{a}]'(by decide)")
+            elif kind == "center":
+                b = next(keys)
+                lines.append(f"let {name} := (Chan.Defs.Center.window? smZ.toAltSeq.items {a} {b}).get (by decide)")
+            actual.append(name)
+    assert next(keys, None) is None
+    return "\n  ".join(lines), actual
+
+
+def drop_imports(theorem):
+    # 夹具只引用主线类型和定义，生成件不需要导入夹具自身。
+    selected = () if theorem["module"] == DROP_SAMPLES else (theorem["module"],)
+    return tuple(dict.fromkeys((*BASE_IMPORTS, *selected)))
+
+
+def drop_witness(lean, theorem, row, model, slot, key, args, directory):
+    lets, _ = drop_concrete(model, key, args)
+    props = [f"({p})" for p in model["formulas"]]
+    props[slot] = "¬ " + props[slot]
+    props[-1] = "¬ " + props[-1]
+    # 脱离扫描器重精化。实例构造、前提真值和结论为假均由内核复核。
+    program = imports(drop_imports(theorem)) + f"""
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 2000000 in
+set_option linter.unusedVariables false in
+/-- {theorem['theorem']}，删除绑定 {row['premise']['index']} 的必要性见证。 -/
+theorem dropWitness :
+  {lets}
+  {" ∧ ".join(props)} := by decide +kernel
+"""
+    lean.lean(program)
+    suffix = "_".join(map(str, (*key, "a", *args)))
+    path = Path("DropWitnesses") / f"{drop_stem(row)}_{suffix}.lean"
+    (directory / path.parent).mkdir(exist_ok=True)
+    (directory / path).write_text(program, encoding="utf-8")
+    return dict(key=key, args=args, length=len(key)-1, file=path.as_posix())
+
+
+def drop_search(lean, theorem, rows, span, timeout, directory):
+    slots = [i for i, p in enumerate(theorem["premises"]) if p["detail"] == "proof_uses_premise"]
+    if not slots:
+        return None
+    if theorem["shape"]:
+        for slot in slots:
+            drop_status(rows[slot], "unsupported", theorem["shape"])
+        return dict(theorem=theorem["theorem"], seconds=0.0, timeout=False,
+                    premises=[rows[s]["premise"]["index"] for s in slots], lengths=[], supported=False)
+    records, timed_out, elapsed = drop_process(
+        lean, "search", theorem["module"], theorem["theorem"], str(span[0]),
+        ",".join(str(order_type_count(n)) for n in range(span[0], span[1]+1)),
+        *map(str, slots), timeout=timeout,
+    )
+    error = next((r["error"] for r in records if "error" in r), None)
+    model = next((r for r in records if "formulas" in r), None)
+    lengths = [r for r in records if "length" in r]
+    if model is not None and model["indices"] != [p["index"] for p in theorem["premises"]]:
+        error, model, lengths = "shape_telescope", None, []
+    hits, instances, max_len = {}, 0, None
+    for i, record in enumerate(lengths):
+        n = record["length"]
+        if n != span[0]+i or record["shapes"] != order_type_count(n):
+            raise ValueError(f"{theorem['theorem']}：实际序型数或顺序不符")
+        instances += record["instances"]
+        max_len = n
+        for slot, (key, args) in record["hits"]:
+            hits.setdefault(slot, (key, args, n, instances))
+    if not (error or timed_out or (model and (max_len == span[1] or set(hits) == set(slots)))):
+        raise ValueError(f"{theorem['theorem']}：搜索进程缺少完成记录")
+    for slot in slots:
+        row = rows[slot]
+        bound, count = max_len, instances
+        if slot in hits:
+            key, args, bound, count = hits[slot]
+        if model is not None or timed_out:
+            row["searched"] = dict(space="zigzag", max_len=bound, instances=count)
+        if slot in hits:
+            try:
+                row["witness"] = drop_witness(lean, theorem, row, model, slot, key, args, directory)
+            except ValueError as e:
+                drop_status(row, "unsupported", "witness_check")
+                print(f"{theorem['theorem']} 前提 {row['premise']['index']}：{e}", file=sys.stderr)
+            else:
+                drop_status(row, "necessary", "counterexample", evidence="内核见证")
+                row["_model"] = model
+        elif error:
+            code, _, context = error.splitlines()[0].partition(": ")
+            reason = code if code in DROP_DETAIL else "evaluation"
+            detail = DROP_DETAIL[reason] + (f"：{context}" if context and reason in {"shape_input", "decidable"} else "")
+            drop_status(row, "unsupported", reason, detail=detail)
+            if reason == "evaluation":
+                print(f"{theorem['theorem']}：{error}", file=sys.stderr)
+        elif timed_out:
+            progress = f"已计完 {bound} 段，正在处理 {bound+1} 段" if bound is not None else f"尚未计完首个长度 {span[0]} 段"
+            drop_status(row, "undecided", "timeout", detail=f"{timeout:g} 秒超时；{progress}")
+        else:
+            drop_status(row, "undecided", "exhausted")
+    return dict(theorem=theorem["theorem"], seconds=round(elapsed, 3), timeout=timed_out,
+                premises=[rows[s]["premise"]["index"] for s in slots],
+                lengths=[{k: r[k] for k in ("length", "instances", "elapsed_ms")} for r in lengths],
+                supported=model is not None)
+
+
+def drop_module_source(theorem, row, raw, topic, lane):
+    name = drop_entry_stem(row)
+    ns = f"ChanLab.{lane}.{topic}"
+    universes = "universe " + " ".join(theorem["levels"]) if theorem["levels"] else ""
+    dependencies = drop_imports(theorem)
+    if lane == "Refuted" and theorem["levels"]:
+        dependencies += ("Mathlib.Order.Lattice",)
+    program = "module\n\n" + imports(dependencies, public=True) + f"""
+namespace {ns}
+
+{universes}
+
+@[expose] public section
+
+/-- 加强 {theorem['theorem']}：删去第 {raw['index']} 号绑定 `{raw['name']}`（从 0 开始）。 -/
+def {name} : Prop :=
+  {raw['statement']}
+
+end
+"""
+    if lane != "Open":
+        program += "\npublic section\n\nset_option maxRecDepth 10000 in\nset_option maxHeartbeats 2000000 in\n"
+        if lane == "Proved":
+            program += f"theorem {name}_proved : {name} :=\n  {raw['proof']}\n"
+        else:
+            model, hit = row["_model"], row["witness"]
+            level = theorem["levels"][0] if theorem["levels"] else None
+            if len(theorem["levels"]) > 1:
+                raise ValueError(f"反例入库暂不支持多个宇宙参数：{theorem['theorem']}")
+            target = f"{name}.{{{level}}}" if level else name
+            lets, data = drop_concrete(model, hit["key"], hit["args"], level)
+            by_index = dict(zip((i for i, _ in model["kinds"]), data))
+            for i in model["indices"]:
+                if i != raw["index"]:
+                    by_index[i] = "by decide +kernel"
+            args = " ".join(f"({by_index[i]})" for i in sorted(by_index))
+            program += (f"theorem {name}_refuted : ¬ {target} := by\n  intro greater\n  {lets}\n"
+                        f"  have impossible := @greater {args}\n"
+                        "  exact (of_decide_eq_false (by decide +kernel)) impossible\n")
+        program += "\nend\n"
+    return program + f"\nend {ns}\n", f"{ns}.{name}"
+
+
+def drop_emit(lean, pairs, topic, span):
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", topic):
+        raise ValueError("主题须为单个 ASCII Lean 模块名")
+    ledger = lean.root / "ledger.jsonl"
+    old = ledger.read_bytes()
+    known = {item["name"]: item for item in map(json.loads, old.splitlines()) if item}
+    lanes = {"redundant": "Proved", "necessary": "Refuted", "undecided": "Open"}
+    candidates = []
+    for theorem, raw, row in pairs:
+        lane = lanes.get(row["status"])
+        if not lane or not raw["statement"] or row["reason"] == "proof_uses_premise":
+            continue
+        while True:
+            program, name = drop_module_source(theorem, row, raw, topic, lane)
+            try:
+                lean.lean(program)
+                break
+            except ValueError as e:
+                print(f"{name}：{e}", file=sys.stderr)
+                if lane == "Proved":
+                    drop_status(row, "undecided", "proof_export")
+                    lane = "Open"
+                elif lane == "Open":
+                    drop_status(row, "unsupported", "statement_export")
+                    break
+                else:
+                    raise ValueError(f"已验证的反例未能生成加强陈述的否定证明：{name}") from e
+        if row["status"] == "unsupported":
+            continue
+        path = lean.root / "ChanLab" / lane / topic / (drop_entry_stem(row) + ".lean")
+        span_text = ""
+        if row["status"] == "necessary":
+            span_text = f"zigzag 见证在 {row['witness']['length']} 段"
+        elif row["searched"] is not None:
+            n = row["searched"]["max_len"]
+            if n is None:
+                span_text = "zigzag 未完成任何长度"
+            else:
+                span_text = (f"zigzag 至 {n} 段无反例" if span[0] == 1
+                             else f"zigzag {span[0]}..{n} 段无反例")
+        if row["reason"] == "timeout":
+            span_text += "；搜索超时"
+        entry = dict(name=name, topic=topic, source="#2634 去前提", search_bound=span_text,
+                     note=f"删除 {theorem['theorem']} 的第 {raw['index']} 号绑定（从 0 开始）。{row['detail']}。")
+        candidates.append((path, program, entry))
+    if not candidates:
+        return 0
+    new = []
+    for path, source, entry in candidates:
+        if any((lean.root / "ChanLab" / lane / topic / path.name).exists()
+               for lane in lanes.values() if lane != path.parent.parent.name):
+            raise ValueError(f"同一条目已在另一个区；请先迁移其源码和台账：{path.name}")
+        if path.exists():
+            if path.read_text(encoding="utf-8") != source or any(
+                known.get(entry["name"], {}).get(k) != v for k, v in entry.items()
+            ):
+                raise ValueError(f"同名条目已存在且内容不同：{path}")
+        elif entry["name"] in known:
+            raise ValueError(f"台账中已有同名条目：{entry['name']}")
+        else:
+            new.append((path, source, entry))
+    if not new:
+        return len(candidates)
+    written = []
+    try:
+        for path, source, _ in new:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8") as sink:
+                written.append(path)
+                sink.write(source)
+        with ledger.open("a", encoding="utf-8") as sink:
+            for _, _, entry in new:
+                sink.write(packed(entry) + "\n")
+        print(lean.run(sys.executable, "-I", "tools/lab.py", "admit"), end="")
+    except BaseException:
+        ledger.write_bytes(old)
+        for path in written:
+            path.unlink()
+        raise
+    return len(candidates)
+
+
+def drop(lean, include, wanted, span, timeout, out, topic=None, timings=None, *, selection=None):
+    modules = drop_modules(lean, include)
+    base = lean.main_commit()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # 甲步读的是这些精确模块的预编译证明体，不靠源码文字推断。
+    lean.build(DROP_TOOL, *modules)
+    theorems, _, scan_seconds = drop_process(lean, "inventory", wanted or "", "yes" if topic else "no",
+                                                "yes" if include else "no", *modules)
+    if selection is not None:
+        theorems = [t for t in theorems if selection(t)]
+    theorems.sort(key=lambda t: t["theorem"])
+    rows = [[drop_row(t, p) for p in t["premises"]] for t in theorems]
+    stats = []
+    if include:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            stats = [s for s in pool.map(lambda a: drop_search(lean, *a, span, timeout, out.parent),
+                                        zip(theorems, rows)) if s is not None]
+    pairs = [(t, p, row) for t, rs in zip(theorems, rows) for p, row in zip(t["premises"], rs)]
+    emitted = drop_emit(lean, pairs, topic, span) if topic else 0
+    counts = Counter(row["status"] for _, _, row in pairs)
+    header = dict(main_commit=base, space="zigzag" if include else None, lengths=list(span) if include else None,
+                  exhaustive=bool(include) and not any(s["timeout"] for s in stats),
+                  exhaustive_scope="仅已支持的有限折线空间；见证只计至首个命中长度" if include else None,
+                  counts={s: counts[s] for s in ("redundant", "necessary", "undecided", "unsupported")},
+                  theorems=dict(public=sum(not t["private"] for t in theorems),
+                                private=sum(t["private"] for t in theorems),
+                                proof_unavailable=sum(not t["proof_available"] for t in theorems),
+                                without_premises=sum(not t["premises"] for t in theorems)),
+                  search=dict(attempted_theorems=len(stats), attempted_premises=sum(len(s["premises"]) for s in stats),
+                              supported_theorems=sum(s["supported"] for s in stats),
+                              supported_premises=sum(len(s["premises"]) for s in stats if s["supported"])),
+                  emitted=emitted)
+    for _, _, row in pairs:
+        row.pop("_model", None)
+    with tempfile.NamedTemporaryFile(dir=out.parent, prefix=".drop-", delete=False, mode="w", encoding="utf-8") as sink:
+        tmp = Path(sink.name)
+        try:
+            for line in (header, *(row for _, _, row in pairs)):
+                sink.write(packed(line) + "\n")
+            sink.close()
+            tmp.replace(out)
+        finally:
+            tmp.unlink(missing_ok=True)
+    if timings is not None:
+        put_json(dict(inventory_seconds=round(scan_seconds, 3), searches=stats), timings)
+    return header
+
 def require(ok, message):
     if not ok:
         raise ValueError(f"自测失败：{message}")
@@ -469,11 +864,49 @@ def selftest(lean):
                                 (3, 3), cases[0][0]["first"])
         require(Path(entry["path"]).is_file() and entry["name"] in (isolated / "ledger.jsonl").read_text(),
                 "工具谓词展开后通过研究库 admit")
+        report = d / "drop.jsonl"
+        drop(trial, (DROP_SAMPLES,), None, (1, 3), 120, report, "DropSelftest")
+        header, *rows = map(json.loads, report.read_bytes().splitlines())
+        by_short = {r["theorem"].rsplit(".", 1)[-1]: r for r in rows}
+        require(by_short["unused"]["status"] == "redundant"
+                and by_short["invisible"]["private"] and by_short["invisible"]["status"] == "redundant"
+                and any(r["reason"] == "dependent_premise" for r in rows if r["theorem"].endswith(".dependent"))
+                and sum(r["theorem"].endswith(".classBinder") for r in rows) == 1,
+                "去前提识别私有定理与未用前提，保留依赖绑定，排除类型类")
+        hit = by_short["essential"]["witness"]
+        require(by_short["essential"]["status"] == "necessary" and hit["key"] == [0, 1]
+                and hit["args"] == [1] and (d / hit["file"]).is_file(), "必要前提的最小见证通过内核")
+        by_name = {r["premise"]["name"]: r["witness"]["args"] for r in rows if r["theorem"].endswith(".both")}
+        require(by_name == {"hi": [1, 0], "hj": [0, 1]}, "必要性逐一保留其余前提")
+        require(by_short["indirect"]["status"] == "undecided" and by_short["indirect"]["searched"]["max_len"] == 3
+                and by_short["wrongShape"]["reason"] == "shape_price"
+                and by_short["noDecision"]["reason"] == "decidable", "区分未决、形状不支持与实例不支持")
+        require(header["emitted"] >= 3 and all(any((isolated / "ChanLab" / lane / "DropSelftest").glob("*.lean"))
+                for lane in ("Proved", "Refuted", "Open")), "三种去前提条目在隔离包完成入库")
+        admit = trial.run(sys.executable, "-I", "tools/lab.py", "admit", "--check")
+        require("LAB GREEN OK" in admit, "隔离包去前提入库复查通过")
+        plain = d / "drop-plain.jsonl"
+        drop(trial, (DROP_SAMPLES,), None, (1, 3), 120, plain)
+        original = plain.read_bytes()
+        drop(trial, (DROP_SAMPLES,), None, (1, 3), 120, plain)
+        require(plain.read_bytes() == original, "同一去前提输入逐字节一致")
+        limited = d / "drop-timeout.jsonl"
+        drop(trial, (DROP_SAMPLES,), f"{DROP_SAMPLES}.indirect", (1, 3), 0.001, limited)
+        limited_header, limited_row = map(json.loads, limited.read_bytes().splitlines())
+        require(not limited_header["exhaustive"] and limited_row["reason"] == "timeout"
+                and limited_row["status"] == "undecided", "超时保留未决状态，不冒充穷举")
     return dict(selftest="通过")
 
 
+def positive_seconds(text):
+    value = float(text)
+    if not 0 < value < float("inf"):
+        raise argparse.ArgumentTypeError("超时秒数须为正有限数")
+    return value
+
+
 def main():
-    parser = argparse.ArgumentParser(description="共端折线序型真值表、证伪与分离")
+    parser = argparse.ArgumentParser(description="共端折线序型真值表、证伪、分离与去前提")
     cmds = parser.add_subparsers(dest="cmd", required=True)
     table = cmds.add_parser("table", help="输出真值表（JSON Lines）")
     table.add_argument("--space", choices=("zigzag",), required=True)
@@ -493,7 +926,15 @@ def main():
     for p in (table, *[cmds.choices[name] for name in ("falsify", "separate")]):
         p.add_argument("--import", action="append", default=[], dest="modules",
                        metavar="模块", help="显式指定要导入的 Lean 模块，可重复")
-    cmds.add_parser("selftest", help="运行序型、谓词、见证与入库夹具")
+    drop_parser = cmds.add_parser("drop", help="逐前提查证明是否使用，并在指定模块中搜必要性反例")
+    drop_parser.add_argument("--module", action="append", default=[], dest="modules", metavar="模块")
+    drop_parser.add_argument("--theorem", metavar="定理全名")
+    drop_parser.add_argument("--len", type=bounds, default=(1, 7))
+    drop_parser.add_argument("--timeout", type=positive_seconds, default=120.0, metavar="秒")
+    drop_parser.add_argument("--out", type=Path, required=True)
+    drop_parser.add_argument("--emit", metavar="主题")
+    drop_parser.add_argument("--timings", type=Path, metavar="耗时文件")
+    cmds.add_parser("selftest", help="运行序型、谓词、见证、去前提与入库夹具")
     args = parser.parse_args()
 
     try:
@@ -501,6 +942,10 @@ def main():
         if args.cmd == "table":
             header = write_table(lean, args.len, args.vocab, args.out, args.modules)
             put_json(dict(out=str(args.out), row_count=header["row_count"], evidence=header["evidence"]))
+        elif args.cmd == "drop":
+            header = drop(lean, args.modules, args.theorem, args.len, args.timeout, args.out,
+                          args.emit, args.timings)
+            put_json(dict(out=str(args.out), counts=header["counts"]))
         elif args.cmd == "selftest":
             put_json(selftest(lean))
         else:
