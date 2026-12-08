@@ -1,0 +1,12 @@
+formal-math-pr	Static preflight and non-formal_math fast-path	2026-12-08T21:42:45.4326289Z FM_CI PREFLIGHT_OK mode=pr base=4feb7777268e30022817a5d7d4ed25eb58a380d8 head=5f8e1891da18d3527b65c6fac240eb00c74a39dd
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8605839Z FM MODE baseline trusted=4feb7777268e30022817a5d7d4ed25eb58a380d8 base=4feb7777268e30022817a5d7d4ed25eb58a380d8 head=5f8e1891da18d3527b65c6fac240eb00c74a39dd 受信代码取自基线
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8606705Z FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=4feb7777268e30022817a5d7d4ed25eb58a380d8:formal_math/verification/runner/run.py
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8607213Z FM STEP 1 precheck GREEN 0.4s role=proof
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8608733Z FM STEP 2 fetch GREEN 1.8s 受信 840 个文件，内容 218 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8609449Z FM STEP 3 auditor GREEN 7.0s binary=/home/runner/work/_temp/fm-gate-3fHCs8/run_workdir/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=31cabd2b4d027225877da915ed56dcadc2028ef4f9e4b5c75245220589a026d8
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8610133Z FM STEP 4 headers GREEN 0.2s 218 个文件头
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8610643Z FM STEP 5 shape GREEN 323.7s 218 个文件分 48 组库导入，8713 条命令，134 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8611066Z FM STEP 6 build GREEN 315.7s 218 个模块都有产物，.lake 全部目录项合乎形状表
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8611361Z FM STEP 7 env GREEN 10.0s 218 个模块，3664 条锁行
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T21:55:39.8611599Z FM RESULT GREEN 七步全绿
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T22:11:16.2142025Z FM_CI GREEN mode=pr base=4feb7777268e30022817a5d7d4ed25eb58a380d8 head=5f8e1891da18d3527b65c6fac240eb00c74a39dd

@@ -1,0 +1,61 @@
+=== 1. RUNNER BLOB ===
+rc=0 runner_blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 match=True
+
+=== 2. PARENTS & ANCESTRY ===
+parents=['ca93083bff4c2db9a551d4f55cb2f7623787e69c', '4feb7777268e30022817a5d7d4ed25eb58a380d8'] expected=[ca93083bff4c2db9a551d4f55cb2f7623787e69c, 4feb7777268e30022817a5d7d4ed25eb58a380d8] match=True
+is-ancestor old_base -> old_head: rc=0
+is-ancestor old_base -> new_base: rc=0
+is-ancestor new_base -> new_head: rc=0
+is-ancestor old_head -> new_head: rc=0
+
+=== 3. RAW DIFF BYTE IDENTITY & PATCH-ID & FORMAL_MATH TREE ===
+raw_old rc=0 len=1306 sha256=2b54480dd34e937b61f9b790a79c07d31027a6db4e4b44916ae0025af377aff1
+raw_new rc=0 len=1306 sha256=2b54480dd34e937b61f9b790a79c07d31027a6db4e4b44916ae0025af377aff1
+byte_identical=True
+patch_id_new=a1bf3d8fc27e467b917dff6ce1281643e0c4a753 match_expected=True
+patch_id_old=a1bf3d8fc27e467b917dff6ce1281643e0c4a753 match_expected=True
+tree_old=0d411acab31aaf5b7b295cd38cab5e46c8ee1041 (rc=0) tree_new=0d411acab31aaf5b7b295cd38cab5e46c8ee1041 (rc=0) equal=True
+
+=== 4. PATH ENUMERATION & INTERSECTION ===
+PR path count=9
+  PR: A 000000->100644 formal_math/Chan/Proofs/CarryNineBasics.lean
+  PR: A 000000->100644 formal_math/Chan/Proofs/LivenessBasics.lean
+  PR: A 000000->100644 formal_math/Chan/Proofs/PenBasics.lean
+  PR: A 000000->100644 formal_math/Chan/Proofs/SameLevelNoCapBasics.lean
+  PR: A 000000->100644 formal_math/ChanTest/CarryNineBoundaryWitnesses.lean
+  PR: A 000000->100644 formal_math/ChanTest/CarryNineWitnesses.lean
+  PR: A 000000->100644 formal_math/ChanTest/LivenessWitnesses.lean
+  PR: A 000000->100644 formal_math/ChanTest/PenBasicsWitnesses.lean
+  PR: A 000000->100644 formal_math/ChanTest/SameLevelNoCapWitnesses.lean
+Main catch-up path count=8
+  MAIN: M 100644->100644 .agents/playbooks/shipping.md
+  MAIN: M 100644->100644 .github/scripts/s-session-test-weights.tsv
+  MAIN: M 100755->100755 .github/scripts/test-feature-delta.sh
+  MAIN: M 100644->100644 .github/scripts/test-shard.py
+  MAIN: M 100644->100644 .github/scripts/test_native_prebuilt_bin.py
+  MAIN: M 100644->100644 .github/scripts/test_test_shard.py
+  MAIN: M 100644->100644 .github/workflows/ci.yml
+  MAIN: M 100644->100644 rust/src/bin/s_session_v3/state.rs
+intersection_exact=[] intersection_ci=[]
+
+=== 5. EXCLUSION & HIGH-RISK CHECKS ON MAIN CATCH-UP ===
+  .agents/playbooks/shipping.md: exclusion_hits=['shipping.md']
+  .github/scripts/s-session-test-weights.tsv: exclusion_hits=[]
+  .github/scripts/test-feature-delta.sh: exclusion_hits=[]
+  .github/scripts/test-shard.py: exclusion_hits=[]
+  .github/scripts/test_native_prebuilt_bin.py: exclusion_hits=[]
+  .github/scripts/test_test_shard.py: exclusion_hits=[]
+  .github/workflows/ci.yml: exclusion_hits=[]
+  rust/src/bin/s_session_v3/state.rs: exclusion_hits=[]
+high_risk_hits=[]
+
+=== 6. CI.YML CONTRACT COMPARISON ===
+ci.yml modes: old=100644 new=100644 both_100644=True
+non_jobs_equal=True keys=['True', 'concurrency', 'name']
+jobs.changes equal=True
+jobs.test equal=True
+jobs.ci-ok equal=True
+all_changed_jobs_in_ci_yml=['rust-test-s-session']
+
+=== 7. SHIPPING.MD DIRECTION A TEXT CHECK ===
+dir_a_clause_lines_count old=3 new=3 exact_equal=True
