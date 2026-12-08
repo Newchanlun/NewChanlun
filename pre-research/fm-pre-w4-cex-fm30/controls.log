@@ -1,0 +1,59 @@
+Chan.Defs.Base.Instance
+ChanTest.Fm10dBaseRegressions
+ChanExplore.Search
+ChanExplore.Examples
+ChanTest.PenBridge
+ChanExplore.outerDropsHigh_found :
+  have witness := (ChanExplore.outerSearch 3 8).witness;
+  Option.map (List.map fun bar => (↑bar.low, ↑bar.high)) witness = some [(1, 1), (0, 0), (0, 2)] ∧
+    Option.any ChanExplore.outerDropsHigh witness = true ∧
+      Option.any
+          (fun x =>
+            match x with
+            | (fst, losses) =>
+              losses.any fun x =>
+                match x with
+                | (dir, price) => dir == ChanExplore.Direction.down && ↑price == 2)
+          (witness.bind ChanExplore.normalize) =
+        true
+ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys :
+  ChanTest.Fm10dBaseRegressions.barKeys id
+        (Chan.Defs.Base.klineNormalize ChanTest.Fm10dBaseRegressions.up ChanTest.Fm10dBaseRegressions.w1) =
+      [{ lo := 12, hi := 20, source := (0, 1), count := 2, extrema := (1, 0) },
+        { lo := 11, hi := 19, source := (2, 2), count := 1, extrema := (2, 2) }] ∧
+    ChanTest.Fm10dBaseRegressions.barKeys id
+        (Chan.Defs.Base.klineNormalize ChanTest.Fm10dBaseRegressions.down ChanTest.Fm10dBaseRegressions.w1) =
+      [{ lo := 10, hi := 18, source := (0, 1), count := 2, extrema := (0, 1) },
+        { lo := 11, hi := 19, source := (2, 2), count := 1, extrema := (2, 2) }]
+ChanTest.Fm10dBaseRegressions.w1_klineNormalize_inclusionFree :
+  Chan.Defs.Base.IsInclusionFree
+      (Chan.Defs.Base.klineNormalize ChanTest.Fm10dBaseRegressions.up ChanTest.Fm10dBaseRegressions.w1) ∧
+    Chan.Defs.Base.IsInclusionFree
+      (Chan.Defs.Base.klineNormalize ChanTest.Fm10dBaseRegressions.down ChanTest.Fm10dBaseRegressions.w1)
+ChanTest.Fm10dBaseRegressions.w1_klineNormalize_equal_cascade :
+  ChanTest.Fm10dBaseRegressions.barKeys id
+      (Chan.Defs.Base.klineNormalize ChanTest.Fm10dBaseRegressions.up
+        (ChanTest.Fm10dBaseRegressions.bars [(10, 20), (10, 20), (12, 19), (12, 20)])) =
+    [{ lo := 12, hi := 20, source := (0, 3), count := 4, extrema := (2, 0) }]
+ChanTest.Fm10dBaseRegressions.w1_klineNormalize_mirror_ok :
+  (ChanTest.Fm10dBaseRegressions.mirrorBarsOK ChanTest.Fm10dBaseRegressions.up ChanTest.Fm10dBaseRegressions.w1 &&
+        ChanTest.Fm10dBaseRegressions.mirrorBarsOK ChanTest.Fm10dBaseRegressions.down
+          ChanTest.Fm10dBaseRegressions.w1 &&
+      decide
+        (ChanTest.Fm10dBaseRegressions.mirrorBarsOK ChanTest.Fm10dBaseRegressions.up
+            (ChanTest.Fm10dBaseRegressions.bars [(10, 20), (10, 20), (12, 19), (12, 20)]) =
+          true)) =
+    true
+ChanTest.PenBridge.witness_kline_append_not_pen_prefix :
+  have p1 :=
+    Chan.Defs.Base.parsePens Chan.Defs.Base.oldPenRule
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.PenBridge.klinePrefixBase);
+  have p2 :=
+    Chan.Defs.Base.parsePens Chan.Defs.Base.oldPenRule
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up }
+        (ChanTest.PenBridge.klinePrefixBase ++ ChanTest.PenBridge.klinePrefixExtra));
+  p1.length = 1 ∧
+    p2.length = 1 ∧
+      List.map (fun p => (p.dir, p.start.pivot.extreme, p.stop.pivot.extreme)) p1 = [(Chan.Defs.Alt.Dir.up, 0, 4)] ∧
+        List.map (fun p => (p.dir, p.start.pivot.extreme, p.stop.pivot.extreme)) p2 = [(Chan.Defs.Alt.Dir.up, 0, 5)] ∧
+          p1.isPrefixOf p2 = false

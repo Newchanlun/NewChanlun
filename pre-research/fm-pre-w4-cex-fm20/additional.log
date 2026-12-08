@@ -1,0 +1,21 @@
+Chan.Proofs.OrderIntervals.overlaps_iff_lo_le_hi.{u_1} {P : Type u_1} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  Chan.Defs.Order.overlaps a b ↔ a.lo ≤ b.hi ∧ b.lo ≤ a.hi
+Chan.Proofs.OrderIntervals.overlaps_of_touch.{u_1} {P : Type u_1} [LinearOrder P] {a b : Chan.Defs.Order.Bar P}
+  (h : a.hi = b.lo) : Chan.Defs.Order.overlaps a b
+Chan.Proofs.OrderIntervals.overlaps_iff_not_gap.{u_1} {P : Type u_1} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  Chan.Defs.Order.overlaps a b ↔ ¬Chan.Defs.Order.gapUp a b ∧ ¬Chan.Defs.Order.gapDown a b
+Chan.Proofs.OrderIntervals.gapUp_not_gapDown.{u_1} {P : Type u_1} [LinearOrder P] {a b : Chan.Defs.Order.Bar P}
+  (h : Chan.Defs.Order.gapUp a b) : ¬Chan.Defs.Order.gapDown a b
+Chan.Proofs.OrderIntervals.hullInterval_contains_head.{u_1} {P : Type u_1} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) : (Chan.Defs.Order.hullInterval a bs).contains a
+Chan.Proofs.OrderIntervals.hullInterval_contains_mem.{u_1} {P : Type u_1} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) {b : Chan.Defs.Order.Bar P} (hb : b ∈ bs) :
+  (Chan.Defs.Order.hullInterval a bs).contains b
+Chan.Proofs.OrderIntervals.hullInterval_least.{u_1} {P : Type u_1} [LinearOrder P] (a c : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) (hca : c.contains a) (hcb : ∀ b ∈ bs, c.contains b) :
+  c.contains (Chan.Defs.Order.hullInterval a bs)
+Chan.Audit.Literal.segExtractOddPosElems : List Chan.Audit.Literal.PenStroke → List Chan.Audit.Literal.RangeBounds
+Chan.Audit.Literal.b37_validSubOscillation (a b : ℤ) (o : Chan.Audit.Literal.SubOscillation) : Prop
+Chan.Audit.Literal.b37_midpointExitsBand (a b : ℤ) (o : Chan.Audit.Literal.SubOscillation) : Prop
+Array.getEvenElems.{u} {α : Type u} (as : Array α) : Array α
+Stream'.even.{u} {α : Type u} (s : Stream' α) : Stream' α

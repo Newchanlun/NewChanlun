@@ -1,0 +1,560 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:40:2: error: Tactic `rfl` failed: The left-hand side
+  1 - (EmaParams.ofPeriod N seed).alpha
+is not definitionally equal to the right-hand side
+  emaDecay N
+
+N : ℕ+
+seed : EmaSeed
+⊢ 1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:46:2: error: Tactic `rfl` failed: The left-hand side
+  p.alpha * (price (t + 1) - emaSeq p price (t + 1))
+is not definitionally equal to the right-hand side
+  (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+⊢ p.alpha * (price (t + 1) - emaSeq p price (t + 1)) = (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:53:2: error: Tactic `rfl` failed: The left-hand side
+  price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1)
+is not definitionally equal to the right-hand side
+  lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+
+N : ℕ+
+seed : EmaSeed
+price : ℕ → ℚ
+t : ℕ
+⊢ price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+    lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:58:2: error: Tactic `rfl` failed: The left-hand side
+  price 0 - emaSeq p price 0
+is not definitionally equal to the right-hand side
+  0
+
+p : EmaParams
+price : ℕ → ℚ
+h : p.seed = EmaSeed.firstValue
+⊢ price 0 - emaSeq p price 0 = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:64:2: error: Tactic `rfl` failed: The left-hand side
+  p.alpha * (price 0 - emaSeq p price 0)
+is not definitionally equal to the right-hand side
+  (1 - p.alpha) * (emaSeq p price 0 - pre)
+
+p : EmaParams
+price : ℕ → ℚ
+pre : ℚ
+h : p.seed = EmaSeed.priorState pre
+⊢ p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:70:2: error: Tactic `rfl` failed: The left-hand side
+  emaSeq p price t
+is not definitionally equal to the right-hand side
+  (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+⊢ emaSeq p price t =
+    (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:77:2: error: Tactic `rfl` failed: The left-hand side
+  lo ≤ emaSeq p price t
+is not definitionally equal to the right-hand side
+  emaSeq p price t ≤ hi
+
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+lo hi : ℚ
+h0 : lo ≤ p.init (price 0) ∧ p.init (price 0) ≤ hi
+h : ∀ (k : ℕ), 1 ≤ k → k ≤ t → lo ≤ price k ∧ price k ≤ hi
+⊢ lo ≤ emaSeq p price t ∧ emaSeq p price t ≤ hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:82:2: error: Tactic `rfl` failed: The left-hand side
+  emaSeq p (fun x => c) t
+is not definitionally equal to the right-hand side
+  c
+
+p : EmaParams
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+⊢ emaSeq p (fun x => c) t = c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:88:2: error: Tactic `rfl` failed: The left-hand side
+  emaSeq p (fun k => price k + c) t
+is not definitionally equal to the right-hand side
+  emaSeq p price t + c
+
+p : EmaParams
+price : ℕ → ℚ
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+⊢ emaSeq p (fun k => price k + c) t = emaSeq p price t + c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:94:2: error: Tactic `rfl` failed: The left-hand side
+  emaSeq p (fun k => c * price k) t
+is not definitionally equal to the right-hand side
+  c * emaSeq p price t
+
+p : EmaParams
+price : ℕ → ℚ
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+⊢ emaSeq p (fun k => c * price k) t = c * emaSeq p price t
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:100:2: error: Tactic `rfl` failed: The left-hand side
+  p.alpha * emaSeq p (fun k => a + v * ↑k) t
+is not definitionally equal to the right-hand side
+  p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+
+p : EmaParams
+a v : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+⊢ p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:107:2: error: Tactic `rfl` failed: The left-hand side
+  p.alpha * emaSeq p (fun k => a + v * ↑k) t
+is not definitionally equal to the right-hand side
+  p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+
+p : EmaParams
+a v : ℚ
+t : ℕ
+h : p.seed = EmaSeed.priorState (a - v / p.alpha)
+⊢ p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:111:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  posSum bars s e
+
+bars : ℕ → ℚ
+s e : ℕ
+⊢ 0 ≤ posSum bars s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:115:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  negSum bars s e
+
+bars : ℕ → ℚ
+s e : ℕ
+⊢ 0 ≤ negSum bars s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:120:2: error: Tactic `rfl` failed: The left-hand side
+  posSum bars s e - negSum bars s e
+is not definitionally equal to the right-hand side
+  signedSum bars s e
+
+bars : ℕ → ℚ
+s e : ℕ
+⊢ posSum bars s e - negSum bars s e = signedSum bars s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:125:2: error: Tactic `rfl` failed: The left-hand side
+  posSum bars s e + negSum bars s e
+is not definitionally equal to the right-hand side
+  absSum bars s e
+
+bars : ℕ → ℚ
+s e : ℕ
+⊢ posSum bars s e + negSum bars s e = absSum bars s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:130:2: error: Tactic `rfl` failed: The left-hand side
+  signedSum bars s m + signedSum bars (m + 1) e
+is not definitionally equal to the right-hand side
+  signedSum bars s e
+
+bars : ℕ → ℚ
+s m e : ℕ
+hs : s ≤ m + 1
+he : m ≤ e
+⊢ signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:134:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  posVar x s e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ 0 ≤ posVar x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:138:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  negVar x s e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ 0 ≤ negVar x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:143:2: error: Tactic `rfl` failed: The left-hand side
+  posVar x s m + posVar x m e
+is not definitionally equal to the right-hand side
+  posVar x s e
+
+x : ℕ → ℚ
+s m e : ℕ
+hs : s ≤ m
+he : m ≤ e
+⊢ posVar x s m + posVar x m e = posVar x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:148:2: error: Tactic `rfl` failed: The left-hand side
+  posVar x s e - negVar x s e
+is not definitionally equal to the right-hand side
+  endpointDiff x s e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ posVar x s e - negVar x s e = endpointDiff x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:153:2: error: Tactic `rfl` failed: The left-hand side
+  |endpointDiff x s e|
+is not definitionally equal to the right-hand side
+  totalVar x s e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ |endpointDiff x s e| ≤ totalVar x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:157:2: error: Tactic `rfl` failed: The left-hand side
+  endpointDiff x s e
+is not definitionally equal to the right-hand side
+  posVar x s e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ endpointDiff x s e ≤ posVar x s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:163:2: error: Tactic `rfl` failed: The left-hand side
+  posVar x s e = endpointDiff x s e
+is not definitionally equal to the right-hand side
+  negVar x s e = 0
+
+x : ℕ → ℚ
+s e : ℕ
+h : ∀ (t : ℕ), s ≤ t → t < e → x t ≤ x (t + 1)
+⊢ posVar x s e = endpointDiff x s e ∧ negVar x s e = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:168:2: error: Tactic `rfl` failed: The left-hand side
+  posVar x s e
+is not definitionally equal to the right-hand side
+  posSum (fun t => x t - x (t - 1)) (s + 1) e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:173:2: error: Tactic `rfl` failed: The left-hand side
+  negVar x s e
+is not definitionally equal to the right-hand side
+  negSum (fun t => x t - x (t - 1)) (s + 1) e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:178:2: error: Tactic `rfl` failed: The left-hand side
+  totalVar x s e
+is not definitionally equal to the right-hand side
+  absSum (fun t => x t - x (t - 1)) (s + 1) e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:183:2: error: Tactic `rfl` failed: The left-hand side
+  endpointDiff x s e
+is not definitionally equal to the right-hand side
+  signedSum (fun t => x t - x (t - 1)) (s + 1) e
+
+x : ℕ → ℚ
+s e : ℕ
+⊢ endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:190:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price t).dif
+is not definitionally equal to the right-hand side
+  emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t - emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+⊢ (macdSeq p price t).dif =
+    emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t - emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:196:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price t).dea
+is not definitionally equal to the right-hand side
+  emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+⊢ (macdSeq p price t).dea = emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:210:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price (t + 1)).dif
+is not definitionally equal to the right-hand side
+  lag p.slow *
+      (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+        emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+    lag p.fast *
+      (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+        emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+⊢ (macdSeq p price (t + 1)).dif =
+    lag p.slow *
+        (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+      lag p.fast *
+        (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:216:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price (t + 1)).hist
+is not definitionally equal to the right-hand side
+  (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+⊢ (macdSeq p price (t + 1)).hist = (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:221:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price 0).hist
+is not definitionally equal to the right-hand side
+  0
+
+p : MacdParams
+price : ℕ → ℚ
+h : p.sigSeed = EmaSeed.firstValue
+⊢ (macdSeq p price 0).hist = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:227:2: error: Tactic `rfl` failed: The left-hand side
+  0 < (macdSeq p price (t + 1)).hist
+is not definitionally equal to the right-hand side
+  (macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : 1 < p.signal
+⊢ 0 < (macdSeq p price (t + 1)).hist ↔ (macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:233:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price (t + 1)).hist < 0
+is not definitionally equal to the right-hand side
+  (macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : 1 < p.signal
+⊢ (macdSeq p price (t + 1)).hist < 0 ↔ (macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:238:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price (t + 1)).hist
+is not definitionally equal to the right-hand side
+  0
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : p.signal = 1
+⊢ (macdSeq p price (t + 1)).hist = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:244:2: error: Tactic `rfl` failed: The left-hand side
+  posSum (fun t => (macdSeq p price t).hist) (s + 1) e
+is not definitionally equal to the right-hand side
+  (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+⊢ posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:250:2: error: Tactic `rfl` failed: The left-hand side
+  negSum (fun t => (macdSeq p price t).hist) (s + 1) e
+is not definitionally equal to the right-hand side
+  (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+⊢ negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:256:2: error: Tactic `rfl` failed: The left-hand side
+  absSum (fun t => (macdSeq p price t).hist) (s + 1) e
+is not definitionally equal to the right-hand side
+  (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+⊢ absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:262:2: error: Tactic `rfl` failed: The left-hand side
+  signedSum (fun t => (macdSeq p price t).hist) (s + 1) e
+is not definitionally equal to the right-hand side
+  (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+⊢ signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:270:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq
+      { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+        fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+        sigSeed := sig }
+      (fun k => v * ↑k) t).dif
+is not definitionally equal to the right-hand side
+  v * (lag slow - lag fast)
+
+fast slow signal : ℕ+
+h : fast < slow
+sig : EmaSeed
+v : ℚ
+t : ℕ
+⊢ (macdSeq
+        { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+          fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+          sigSeed := sig }
+        (fun k => v * ↑k) t).dif =
+    v * (lag slow - lag fast)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:279:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq
+      { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+        fastSeed := EmaSeed.priorState ((fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)) fast),
+        slowSeed := EmaSeed.priorState ((fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)) slow),
+        sigSeed :=
+          EmaSeed.priorState
+            ((fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)) fast -
+                (fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)) slow -
+              lag signal * (2 * c * (lag slow - lag fast))) }
+      (fun k => c * ↑k ^ 2) t).hist
+is not definitionally equal to the right-hand side
+  (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+
+fast slow signal : ℕ+
+h : fast < slow
+c : ℚ
+t : ℕ
+⊢ let st := fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N);
+  let g := 2 * c * (lag slow - lag fast);
+  (macdSeq
+        { fast := fast, slow := slow, signal := signal, fast_lt_slow := h, fastSeed := EmaSeed.priorState (st fast),
+          slowSeed := EmaSeed.priorState (st slow), sigSeed := EmaSeed.priorState (st fast - st slow - lag signal * g) }
+        (fun k => c * ↑k ^ 2) t).hist =
+    (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:285:2: error: Tactic `rfl` failed: The left-hand side
+  2 * lag 9 * (lag 26 - lag 12) = 56
+is not definitionally equal to the right-hand side
+  lag 9 * (lag 26 - lag 12) = 28 ∧ lag 26 - lag 12 = 7
+
+⊢ 2 * lag 9 * (lag 26 - lag 12) = 56 ∧ lag 9 * (lag 26 - lag 12) = 28 ∧ lag 26 - lag 12 = 7
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:289:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  difKernel j
+
+j : ℕ
+h : j < 9
+⊢ 0 ≤ difKernel j
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:293:2: error: Tactic `rfl` failed: The left-hand side
+  difKernel j
+is not definitionally equal to the right-hand side
+  0
+
+j : ℕ
+h : 9 ≤ j
+⊢ difKernel j ≤ 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:298:2: error: Tactic `rfl` failed: The left-hand side
+  ZeroAxisBoundData.coefA
+is not definitionally equal to the right-hand side
+  ∑ j ∈ Finset.range 9, difKernel j
+
+⊢ ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:302:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  ZeroAxisBoundData.coefA
+
+⊢ 0 < ZeroAxisBoundData.coefA
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:306:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  d.delta
+
+d : ZeroAxisBoundData
+⊢ 0 ≤ d.delta
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:311:2: error: Tactic `rfl` failed: The left-hand side
+  0 ≤ d.delta
+is not definitionally equal to the right-hand side
+  (∀ (i : Fin d.oldCount), (fun x => d.lower - d.delta ≤ x ∧ x ≤ d.lower + d.R + d.delta) (d.price ↑i)) ∧
+    match EmaSeed.firstValue with
+    | EmaSeed.firstValue => True
+    | EmaSeed.atZero v => 0 < d.oldCount ∧ (fun x => d.lower - d.delta ≤ x ∧ x ≤ d.lower + d.R + d.delta) v
+    | EmaSeed.priorState pre => (fun x => d.lower - d.delta ≤ x ∧ x ≤ d.lower + d.R + d.delta) pre
+
+d : ZeroAxisBoundData
+⊢ d.SeedWithinDelta EmaSeed.firstValue d.delta
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:316:2: error: Tactic `rfl` failed: The left-hand side
+  d.delta
+is not definitionally equal to the right-hand side
+  δ
+
+d : ZeroAxisBoundData
+δ : ℚ
+h : d.SeedWithinDelta EmaSeed.firstValue δ
+⊢ d.delta ≤ δ
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:320:2: error: Tactic `rfl` failed: The left-hand side
+  d.bound δ
+is not definitionally equal to the right-hand side
+  d.bound δ'
+
+d : ZeroAxisBoundData
+δ δ' : ℚ
+h : δ ≤ δ'
+⊢ d.bound δ ≤ d.bound δ'
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:325:2: error: Tactic `rfl` failed: The left-hand side
+  |d.dif seed|
+is not definitionally equal to the right-hand side
+  d.bound δ
+
+d : ZeroAxisBoundData
+seed : EmaSeed
+δ : ℚ
+h : d.SeedWithinDelta seed δ
+⊢ |d.dif seed| ≤ d.bound δ
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:330:2: error: Tactic `rfl` failed: The left-hand side
+  d.difWithinSeedBound seed δ
+is not definitionally equal to the right-hand side
+  d.SeedWithinDelta seed δ
+
+d : ZeroAxisBoundData
+seed : EmaSeed
+δ : ℚ
+⊢ d.difWithinSeedBound seed δ ↔ d.SeedWithinDelta seed δ
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:334:2: error: Tactic `rfl` failed: The left-hand side
+  |d.dif EmaSeed.firstValue|
+is not definitionally equal to the right-hand side
+  d.bound d.delta
+
+d : ZeroAxisBoundData
+⊢ d.difWithinBound
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:344:2: error: Tactic `rfl` failed: The left-hand side
+  maPosArea fast slow s e - maNegArea fast slow s e
+is not definitionally equal to the right-hand side
+  maSignedArea fast slow s e
+
+fast slow : ℕ → ℚ
+s e : ℕ
+⊢ maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:349:2: error: Tactic `rfl` failed: The left-hand side
+  0
+is not definitionally equal to the right-hand side
+  maAvgForce fast slow s e h
+
+fast slow : ℕ → ℚ
+s e : ℕ
+h : s ≤ e
+⊢ 0 ≤ maAvgForce fast slow s e h
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:354:2: error: Tactic `rfl` failed: The left-hand side
+  |maSignedAvgForce fast slow s e h|
+is not definitionally equal to the right-hand side
+  maAvgForce fast slow s e h
+
+fast slow : ℕ → ℚ
+s e : ℕ
+h : s ≤ e
+⊢ |maSignedAvgForce fast slow s e h| ≤ maAvgForce fast slow s e h
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:358:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+⊢ ∀ (t : ℕ), fineA (2 * t + 1) = fineB (2 * t + 1)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_rfl.lean:363:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+p : EmaParams
+h : p.alpha < 1
+⊢ emaSeq p fineA 3 ≠ emaSeq p fineB 3

@@ -1,0 +1,181 @@
+Chan.Proofs.InterfaceLaws.mapSeg_seedBounds.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b c : Chan.Defs.Alt.Seg A) :
+  Chan.Defs.Center.seedBounds (Chan.Defs.Alt.Seg.mapEmb f a) (Chan.Defs.Alt.Seg.mapEmb f b)
+      (Chan.Defs.Alt.Seg.mapEmb f c) =
+    (f.apply (Chan.Defs.Center.seedBounds a b c).1, f.apply (Chan.Defs.Center.seedBounds a b c).2)
+Chan.Proofs.InterfaceLaws.dualSeg_seedBounds.{u_1} {A : Type u_1} [LinearOrder A] (a b c : Chan.Defs.Alt.Seg A) :
+  Chan.Defs.Center.seedBounds (Chan.Defs.Alt.dualSeg a) (Chan.Defs.Alt.dualSeg b) (Chan.Defs.Alt.dualSeg c) =
+    (OrderDual.toDual (Chan.Defs.Center.seedBounds a b c).2, OrderDual.toDual (Chan.Defs.Center.seedBounds a b c).1)
+Chan.Proofs.InterfaceLaws.centerMapEmb_start.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).start = z.start
+Chan.Proofs.InterfaceLaws.centerMapEmb_core.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).core = Chan.Defs.Path.mapBarEmb f z.core
+Chan.Proofs.InterfaceLaws.centerMapEmb_cover.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).cover = List.map (Chan.Defs.Alt.Seg.mapEmb f) z.cover
+Chan.Proofs.InterfaceLaws.centerMapEmb_stop.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).stop = z.stop
+Chan.Proofs.InterfaceLaws.dual_start.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) :
+  z.dual.start = z.start
+Chan.Proofs.InterfaceLaws.dual_core.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) :
+  z.dual.core = Chan.Defs.Path.dualBar z.core
+Chan.Proofs.InterfaceLaws.dual_cover.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) :
+  z.dual.cover = List.map Chan.Defs.Alt.dualSeg z.cover
+Chan.Proofs.InterfaceLaws.dual_stop.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) : z.dual.stop = z.stop
+Chan.Proofs.InterfaceLaws.window?_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (xs : List (Chan.Defs.Alt.Seg A)) (i j : ℕ) :
+  Chan.Defs.Center.window? (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i j =
+    Option.map (Chan.Proofs.InterfaceLaws.centerMapEmb f) (Chan.Defs.Center.window? xs i j)
+Chan.Proofs.InterfaceLaws.window?_dual.{u_1} {A : Type u_1} [LinearOrder A] (xs : List (Chan.Defs.Alt.Seg A))
+  (i j : ℕ) :
+  Chan.Defs.Center.window? (List.map Chan.Defs.Alt.dualSeg xs) i j =
+    Option.map Chan.Defs.Center.dual (Chan.Defs.Center.window? xs i j)
+Chan.Proofs.InterfaceLaws.zSegs_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).zSegs = List.map (Chan.Defs.Alt.Seg.mapEmb f) z.zSegs
+Chan.Proofs.InterfaceLaws.zSegs_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) :
+  z.dual.zSegs = List.map Chan.Defs.Alt.dualSeg z.zSegs
+Chan.Proofs.InterfaceLaws.zZone_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).zZone = Chan.Proofs.InterfaceLaws.coreHullMapEmb f z.zZone
+Chan.Proofs.InterfaceLaws.zZone_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A) :
+  z.dual.zZone = Chan.Proofs.InterfaceLaws.dualCoreHull z.zZone
+Chan.Proofs.InterfaceLaws.thirdShapeAt_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A))
+  (k : ℕ) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdShapeAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k =
+    z.thirdShapeAt d xs k
+Chan.Proofs.InterfaceLaws.thirdShapeAt_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ) :
+  z.dual.thirdShapeAt d (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdShapeAt d.flip xs k
+Chan.Proofs.InterfaceLaws.firstShapeIndex?_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).firstShapeIndex? d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) =
+    z.firstShapeIndex? d xs
+Chan.Proofs.InterfaceLaws.firstShapeIndex?_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) :
+  z.dual.firstShapeIndex? d (List.map Chan.Defs.Alt.dualSeg xs) = z.firstShapeIndex? d.flip xs
+Chan.Proofs.InterfaceLaws.thirdAt_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A))
+  (k : ℕ) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = z.thirdAt d xs k
+Chan.Proofs.InterfaceLaws.thirdAt_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ) :
+  z.dual.thirdAt d (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdAt d.flip xs k
+Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).departureIndex? d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) =
+    z.departureIndex? d xs
+Chan.Proofs.InterfaceLaws.departureIndex?_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) :
+  z.dual.departureIndex? d (List.map Chan.Defs.Alt.dualSeg xs) = z.departureIndex? d.flip xs
+Chan.Proofs.InterfaceLaws.canSeedCenter_of_window3.{u_1} {P : Type u_1} [LinearOrder P]
+  {xs : List (Chan.Defs.Alt.Seg P)} {i : ℕ} (h : (Chan.Defs.Center.window? xs i (i + 3)).isSome = true) :
+  Chan.Defs.Center.CanSeedCenter xs i = true
+Chan.Proofs.InterfaceLaws.departureIndex?_up_at_stop.{u_1} {A : Type u_1} [LinearOrder A] {z : Chan.Defs.Center A}
+  {xs : List (Chan.Defs.Alt.Seg A)} {k : ℕ} (h : z.departureIndex? Chan.Defs.Alt.Dir.up xs = some k) :
+  ∃ s, xs[z.stop]? = some s ∧ z.core.hi < s.range.lo
+Chan.Proofs.InterfaceLaws.departureIndex?_down_at_stop.{u_1} {A : Type u_1} [LinearOrder A] {z : Chan.Defs.Center A}
+  {xs : List (Chan.Defs.Alt.Seg A)} {k : ℕ} (h : z.departureIndex? Chan.Defs.Alt.Dir.down xs = some k) :
+  ∃ s, xs[z.stop]? = some s ∧ s.range.hi < z.core.lo
+Chan.Proofs.InterfaceLaws.departureIndex?_orElse_comm.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (xs : List (Chan.Defs.Alt.Seg A)) :
+  (z.departureIndex? Chan.Defs.Alt.Dir.down xs <|> z.departureIndex? Chan.Defs.Alt.Dir.up xs) =
+    (z.departureIndex? Chan.Defs.Alt.Dir.up xs <|> z.departureIndex? Chan.Defs.Alt.Dir.down xs)
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b : Chan.Defs.Order.Bar A) :
+  Chan.Defs.Order.overlaps (Chan.Defs.Path.mapBarEmb f a) (Chan.Defs.Path.mapBarEmb f b) ↔ Chan.Defs.Order.overlaps a b
+Chan.Proofs.InterfaceLaws.dualBar_overlaps.{u_1} {A : Type u_1} [LinearOrder A] (a b : Chan.Defs.Order.Bar A) :
+  Chan.Defs.Order.overlaps (Chan.Defs.Path.dualBar a) (Chan.Defs.Path.dualBar b) ↔ Chan.Defs.Order.overlaps a b
+Chan.Proofs.CleanSplit.canSeedCenter_mapEmb.{u} {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) :
+  Chan.Defs.Center.CanSeedCenter (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = Chan.Defs.Center.CanSeedCenter xs k
+Chan.Proofs.CleanSplit.canSeedCenter_dual.{u} {P : Type u} [LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) :
+  Chan.Defs.Center.CanSeedCenter (List.map Chan.Defs.Alt.dualSeg xs) k = Chan.Defs.Center.CanSeedCenter xs k
+Chan.Audit.Separation.CenterChoice.geom_spec.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) :
+  z.thirdShapeAt d xs k = true ↔
+    xs.extract z.start z.stop = z.cover ∧
+      ∃ l b,
+        xs[k]? = some l ∧
+          xs[k + 1]? = some b ∧
+            (k + 1 = z.stop ∨ k = z.stop ∧ Chan.Audit.Separation.CenterChoice.away z d l) ∧
+              Chan.Audit.Separation.CenterChoice.crosses z d l ∧
+                b.dir = d.flip ∧ Chan.Audit.Separation.CenterChoice.away z d b
+Chan.Audit.Separation.CenterChoice.geom_loc.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ} (h : z.thirdShapeAt d xs k = true) :
+  k = z.stop - 1 ∨ k = z.stop
+Chan.Audit.Separation.CenterChoice.firstShapeCases.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg P)) :
+  z.firstShapeIndex? d xs =
+    if z.thirdShapeAt d xs (z.stop - 1) = true then some (z.stop - 1)
+    else if z.thirdShapeAt d xs z.stop = true then some z.stop else none
+Chan.Audit.Separation.CenterChoice.F0_spec.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ} :
+  z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.firstShapeIndex? d xs = some k
+Chan.Audit.Separation.CenterChoice.first_implies_geom.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ} (h : z.firstShapeIndex? d xs = some k) :
+  z.thirdShapeAt d xs k = true
+Chan.Audit.Separation.CenterChoice.B1.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg P)) (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) :
+  ¬(z.thirdShapeAt d xs (z.stop - 1) = true ∧ z.thirdShapeAt d xs z.stop = true)
+Chan.Audit.Separation.CenterChoice.B2.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) :
+  z.thirdAt d xs k = (decide (z.start + 3 ≤ k) && z.thirdShapeAt d xs k)
+Chan.Audit.Separation.CenterChoice.coreBounds_of_mem.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {s : Chan.Defs.Alt.Seg P} (h : s ∈ z.cover) : s.range.lo ≤ z.core.hi ∧ z.core.lo ≤ s.range.hi
+Chan.Audit.Separation.CenterChoice.geom_back.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ} (h : z.thirdShapeAt d xs k = true) :
+  ∃ b, xs[k + 1]? = some b ∧ ¬Chan.Defs.Order.overlaps z.core b.range
+Chan.Audit.Separation.CenterChoice.away_disjoint.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {b : Chan.Defs.Alt.Seg P} (h : Chan.Audit.Separation.CenterChoice.away z d b) :
+  ¬Chan.Defs.Order.overlaps z.core b.range
+Chan.Audit.Separation.CenterChoice.S3_F0.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) (h : z.thirdAt d xs k = true) :
+  ∃ b, xs[k + 1]? = some b ∧ ¬Chan.Defs.Order.overlaps z.core b.range
+Chan.Proofs.CanonicalTower.win_fields.{u} {P : Type u} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {s j : ℕ}
+  {z : Chan.Defs.Center P} (h : Chan.Defs.Center.window? xs s j = some z) :
+  xs.extract s j = z.cover ∧ s + 3 ≤ j ∧ j ≤ xs.length
+Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity.{u} {P : Type u} [LinearOrder P] (s : Chan.Defs.Alt.AltSeq P) {i j : ℕ}
+  {a b : Chan.Defs.Alt.Seg P} (ha : s.items[i]? = some a) (hb : s.items[j]? = some b) : a.dir = b.dir ↔ i % 2 = j % 2
+Chan.Proofs.AltBasics.zigzag_thirdEvent_iff.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Alt.Zigzag P)
+  (w : Chan.Defs.Center P) {i : ℕ} {a b : Chan.Defs.Alt.Seg P} (ha : z.toAltSeq.items[i]? = some a)
+  (hb : z.toAltSeq.items[i + 1]? = some b) :
+  (w.thirdBuyEvent a b ↔ b.dir = Chan.Defs.Alt.Dir.down ∧ w.core.hi < b.zigEnd) ∧
+    (w.thirdSellEvent a b ↔ b.dir = Chan.Defs.Alt.Dir.up ∧ b.zigEnd < w.core.lo)
+Chan.Proofs.AltBasics.dualSeg_dualSeg.{u} {P : Type u} [LinearOrder P] (s : Chan.Defs.Alt.Seg P) :
+  Chan.Defs.Alt.Seg.mapEmb Chan.Proofs.SymmetryBasics.embUndual (Chan.Defs.Alt.dualSeg (Chan.Defs.Alt.dualSeg s)) = s
+Chan.Proofs.AltBasics.seg_mapEmb_dualSeg.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (s : Chan.Defs.Alt.Seg P) :
+  Chan.Defs.Alt.dualSeg (Chan.Defs.Alt.Seg.mapEmb f s) =
+    Chan.Defs.Alt.Seg.mapEmb (Chan.Proofs.SymmetryBasics.embDual f) (Chan.Defs.Alt.dualSeg s)
+Chan.Proofs.SymmetryBasics.embDual.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) : Chan.Defs.Path.OrderEmb Pᵒᵈ Qᵒᵈ
+Chan.Proofs.SymmetryBasics.embUndual.{u} {P : Type u} [LinearOrder P] : Chan.Defs.Path.OrderEmb Pᵒᵈᵒᵈ P
+Array.getEvenElems.{u} {α : Type u} (as : Array α) : Array α
+Chan.Proofs.Fm10bExpandBranch.window_start_stop.{u_1} {P : Type u_1} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)}
+  {i j : ℕ} {z : Chan.Defs.Center P} (hw : Chan.Defs.Center.window? xs i j = some z) :
+  z.start = i ∧ z.stop = j ∧ j ≤ xs.length ∧ xs.extract z.start z.stop = z.cover
+Chan.Proofs.Fm10bExpandBranch.thirdAt_bounds.{u_1} {P : Type u_1} [LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ} (h : z.thirdAt d xs k = true) :
+  z.start + 3 ≤ k ∧ (k = z.stop - 1 ∨ k = z.stop) ∧ z.thirdShapeAt d xs k = true
+Chan.Proofs.DirectionReadersStructure.dualCenter_extendsWith.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P) : z.dual.extendsWith (Chan.Defs.Alt.dualSeg s) ↔ z.extendsWith s
+Chan.Proofs.SecondPointCandidatesMirror.dualCenter_extendsWith.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P) : z.dual.extendsWith (Chan.Defs.Alt.dualSeg s) ↔ z.extendsWith s
+Chan.Proofs.RhythmBlindDraft.shapeOf.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {xs : List (Chan.Defs.Alt.Seg P)} {s : Chan.Defs.Alt.Dir} {i : ℕ} (h : z.thirdAt s xs i = true) :
+  z.thirdShapeAt s xs i = true
+Chan.Proofs.RhythmBlindDraft.thirdAtDisjoint.{u} {P : Type u} [LinearOrder P] {z : Chan.Defs.Center P}
+  {xs : List (Chan.Defs.Alt.Seg P)} {i : ℕ} (hu : z.thirdAt Chan.Defs.Alt.Dir.up xs i = true)
+  (hd : z.thirdAt Chan.Defs.Alt.Dir.down xs i = true) : False
+Chan.Proofs.SameLevelSearchLead.window3_isSome_iff_canSeed.{u} {P : Type u} [LinearOrder P]
+  (xs : List (Chan.Defs.Alt.Seg P)) (i : ℕ) :
+  (Chan.Defs.Center.window? xs i (i + 3)).isSome = true ↔ Chan.Defs.Center.CanSeedCenter xs i = true
+Chan.Proofs.CanonicalTower.window_start.{u} {P : Type u} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {i j : ℕ}
+  {z : Chan.Defs.Center P} (h : Chan.Defs.Center.window? xs i j = some z) : z.start = i

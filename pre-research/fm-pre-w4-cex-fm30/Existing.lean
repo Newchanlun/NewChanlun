@@ -1,3 +1,5 @@
+module
+
 import all Chan.Proofs.PenStateMachine
 import all Chan.Proofs.PenInvariantsDual
 import all Chan.Proofs.PenInvariantsUniqueness
@@ -20,3 +22,4 @@ import Chan.Proofs.PenBridge
 #check Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion
 #check Chan.Proofs.OrderIntervals.contains_or_strict
 #check Chan.Proofs.OrderIntervals.strictUp_not_contains
+#check Chan.Proofs.SymmetryBasics.mapBarEmb_contains

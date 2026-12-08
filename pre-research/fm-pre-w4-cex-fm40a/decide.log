@@ -1,0 +1,307 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:35:2: error: Expected type must not contain free variables
+  (EmaParams.ofPeriod N seed).alpha = 2 / (↑↑N + 1)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:40:2: error: Expected type must not contain free variables
+  1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:46:2: error: Expected type must not contain free variables
+  p.alpha * (price (t + 1) - emaSeq p price (t + 1)) = (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:53:2: error: Expected type must not contain free variables
+  price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+    lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:58:2: error: Expected type must not contain free variables
+  price 0 - emaSeq p price 0 = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:64:2: error: Expected type must not contain free variables
+  p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:70:2: error: Expected type must not contain free variables
+  emaSeq p price t =
+    (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:77:2: error: Expected type must not contain free variables
+  lo ≤ emaSeq p price t ∧ emaSeq p price t ≤ hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:82:2: error: Expected type must not contain free variables
+  emaSeq p (fun x => c) t = c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:88:2: error: Expected type must not contain free variables
+  emaSeq p (fun k => price k + c) t = emaSeq p price t + c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:94:2: error: Expected type must not contain free variables
+  emaSeq p (fun k => c * price k) t = c * emaSeq p price t
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:100:2: error: Expected type must not contain free variables
+  p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:107:2: error: Expected type must not contain free variables
+  p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:111:2: error: Expected type must not contain free variables
+  0 ≤ posSum bars s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:115:2: error: Expected type must not contain free variables
+  0 ≤ negSum bars s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:120:2: error: Expected type must not contain free variables
+  posSum bars s e - negSum bars s e = signedSum bars s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:125:2: error: Expected type must not contain free variables
+  posSum bars s e + negSum bars s e = absSum bars s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:130:2: error: Expected type must not contain free variables
+  signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:134:2: error: Expected type must not contain free variables
+  0 ≤ posVar x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:138:2: error: Expected type must not contain free variables
+  0 ≤ negVar x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:143:2: error: Expected type must not contain free variables
+  posVar x s m + posVar x m e = posVar x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:148:2: error: Expected type must not contain free variables
+  posVar x s e - negVar x s e = endpointDiff x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:153:2: error: Expected type must not contain free variables
+  |endpointDiff x s e| ≤ totalVar x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:157:2: error: Expected type must not contain free variables
+  endpointDiff x s e ≤ posVar x s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:163:2: error: Expected type must not contain free variables
+  posVar x s e = endpointDiff x s e ∧ negVar x s e = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:168:2: error: Expected type must not contain free variables
+  posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:173:2: error: Expected type must not contain free variables
+  negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:178:2: error: Expected type must not contain free variables
+  totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:183:2: error: Expected type must not contain free variables
+  endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:190:2: error: Expected type must not contain free variables
+  (macdSeq p price t).dif =
+    emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t - emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:196:2: error: Expected type must not contain free variables
+  (macdSeq p price t).dea = emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:201:2: error: Expected type must not contain free variables
+  (macdSeq p price t).hist = 2 * ((macdSeq p price t).dif - (macdSeq p price t).dea)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:210:2: error: Expected type must not contain free variables
+  (macdSeq p price (t + 1)).dif =
+    lag p.slow *
+        (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+      lag p.fast *
+        (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:216:2: error: Expected type must not contain free variables
+  (macdSeq p price (t + 1)).hist = (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:221:2: error: Expected type must not contain free variables
+  (macdSeq p price 0).hist = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:227:2: error: Expected type must not contain free variables
+  0 < (macdSeq p price (t + 1)).hist ↔ (macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:233:2: error: Expected type must not contain free variables
+  (macdSeq p price (t + 1)).hist < 0 ↔ (macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:238:2: error: Expected type must not contain free variables
+  (macdSeq p price (t + 1)).hist = 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:244:2: error: Expected type must not contain free variables
+  posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:250:2: error: Expected type must not contain free variables
+  negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:256:2: error: Expected type must not contain free variables
+  absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:262:2: error: Expected type must not contain free variables
+  signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:270:2: error: Expected type must not contain free variables
+  (macdSeq
+        { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+          fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+          sigSeed := sig }
+        (fun k => v * ↑k) t).dif =
+    v * (lag slow - lag fast)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:279:2: error: Expected type must not contain free variables
+  (macdSeq
+        { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+          fastSeed := EmaSeed.priorState (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast)),
+          slowSeed := EmaSeed.priorState (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)),
+          sigSeed :=
+            EmaSeed.priorState
+              (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast) -
+                  (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)) -
+                lag signal * (2 * c * (lag slow - lag fast))) }
+        (fun k => c * ↑k ^ 2) t).hist =
+    (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:285:2: error: Tactic `decide` failed to reduce
+  @decide (2 * lag 9 * (lag 26 - lag 12) = 56 ∧ lag 9 * (lag 26 - lag 12) = 28 ∧ lag 26 - lag 12 = 7) instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqRat`, `Int.decEq`, `Int.instDecidableEq`, and `instDecidableEqRat.decEq`, reduction got stuck at
+  match ((2 * lag 9).mul (lag 26 - lag 12)).num, ↑56 with
+  | Int.ofNat a, Int.ofNat b =>
+    match decEq a b with
+    | { decide := true, reflects_decide := h } => isTrue ⋯
+    | { decide := false, reflects_decide := h } => isFalse ⋯
+  | Int.ofNat a, Int.negSucc a_1 => isFalse ⋯
+  | Int.negSucc a, Int.ofNat a_1 => isFalse ⋯
+  | Int.negSucc a, Int.negSucc b =>
+    match decEq a b with
+    | { decide := true, reflects_decide := h } => isTrue ⋯
+    | { decide := false, reflects_decide := h } => isFalse ⋯
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:289:2: error: Expected type must not contain free variables
+  0 ≤ difKernel j
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:293:2: error: Expected type must not contain free variables
+  difKernel j ≤ 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:298:2: error: Tactic `decide` failed to reduce
+  @decide (ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j)
+    (instDecidableEqRat ZeroAxisBoundData.coefA (∑ j ∈ Finset.range 9, difKernel j))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableEqRat`, `Int.decEq`, `Int.instDecidableEq`, and `instDecidableEqRat.decEq`, reduction got stuck at
+  match ((ZeroAxisBoundData.q26 ^ 9).sub (ZeroAxisBoundData.q12 ^ 9)).num,
+    (((fun j => difKernel j) 0).add
+        (List.foldr (fun x1 x2 => x1 + x2) 0 (List.map (fun j => difKernel j) [1, 2, 3, 4, 5, 6, 7, 8]))).num with
+  | Int.ofNat a, Int.ofNat b =>
+    match decEq a b with
+    | { decide := true, reflects_decide := h } => isTrue ⋯
+    | { decide := false, reflects_decide := h } => isFalse ⋯
+  | Int.ofNat a, Int.negSucc a_1 => isFalse ⋯
+  | Int.negSucc a, Int.ofNat a_1 => isFalse ⋯
+  | Int.negSucc a, Int.negSucc b =>
+    match decEq a b with
+    | { decide := true, reflects_decide := h } => isTrue ⋯
+    | { decide := false, reflects_decide := h } => isFalse ⋯
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:302:2: error: Tactic `decide` failed to reduce
+  @decide (0 < ZeroAxisBoundData.coefA) (Rat.instDecidableLt 0 ZeroAxisBoundData.coefA)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `Nat.decEq`, and `Rat.instDecidableLt`, reduction got stuck at
+  match ZeroAxisBoundData.coefA.num - (0 + 1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:306:2: error: Expected type must not contain free variables
+  0 ≤ d.delta
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:311:2: error: Expected type must not contain free variables
+  d.SeedWithinDelta EmaSeed.firstValue d.delta
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:316:2: error: Expected type must not contain free variables
+  d.delta ≤ δ
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:320:2: error: Expected type must not contain free variables
+  d.bound δ ≤ d.bound δ'
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:325:2: error: Expected type must not contain free variables
+  |d.dif seed| ≤ d.bound δ
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:330:2: error: Expected type must not contain free variables
+  d.difWithinSeedBound seed δ ↔ d.SeedWithinDelta seed δ
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:334:2: error: Expected type must not contain free variables
+  d.difWithinBound
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:339:2: error: Expected type must not contain free variables
+  maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:344:2: error: Expected type must not contain free variables
+  maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:349:2: error: Expected type must not contain free variables
+  0 ≤ maAvgForce fast slow s e h
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:354:2: error: Expected type must not contain free variables
+  |maSignedAvgForce fast slow s e h| ≤ maAvgForce fast slow s e h
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:358:2: error: failed to synthesize
+  Decidable (∀ (t : ℕ), fineA (2 * t + 1) = fineB (2 * t + 1))
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_decide.lean:363:2: error: Expected type must not contain free variables
+  emaSeq p fineA 3 ≠ emaSeq p fineB 3
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables

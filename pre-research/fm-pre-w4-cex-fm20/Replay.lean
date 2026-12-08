@@ -9,456 +9,456 @@ def evens {α : Type _} : List α → List α
   | [a] => [a]
   | a :: _ :: t => a :: evens t
 
-namespace 正序
+namespace Ord
 abbrev Pr := Fin 4
-def 嵌一 : OrderEmb Pr (Fin 8) := ⟨fun x => (⟨x.val + 1, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
-def 嵌二 : OrderEmb Pr (Fin 8) := ⟨fun x => (⟨2 * x.val, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
-def 段0 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段1 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段2 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段3 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段4 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段5 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段6 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段7 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段8 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段9 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段10 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段11 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段12 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段13 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段14 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段15 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段16 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段17 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
-def 段18 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段19 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段20 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段21 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段22 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段23 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段24 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
-def 段25 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段26 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段27 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段28 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
-def 段29 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
-def 段30 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段31 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段32 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
-def 段33 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段34 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段35 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段36 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段37 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段38 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段39 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段40 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段41 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段42 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段43 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段44 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段45 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
-def 段46 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
-def 段47 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段48 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
-def 段49 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段50 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段51 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段52 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
-def 段53 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
-def 段54 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段55 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段56 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段57 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段58 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段59 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
-def 段60 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
-def 段61 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
-def 段62 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段63 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
-def 段64 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段65 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
-def 段66 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段67 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段68 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段69 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段70 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
-def 段71 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段72 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段73 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段74 : Seg Pr := ⟨.up, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段75 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段76 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段77 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段78 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段79 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段80 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段81 : Seg Pr := ⟨.up, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段82 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段83 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
-def 段84 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 0, by decide, by decide⟩
-def 段85 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段86 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段87 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段88 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段89 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段90 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段91 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段92 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段93 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段94 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
-def 段95 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
-def 段96 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段97 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段98 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段99 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段100 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
-def 段101 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段102 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段103 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段104 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段105 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 0, by decide, by decide⟩
-def 段106 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段107 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段108 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段109 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段110 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段111 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段112 : Seg Pr := ⟨.up, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段113 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段114 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段115 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段116 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段117 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段118 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段119 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段120 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段121 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 0, by decide, by decide⟩
-def 段122 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
-def 段123 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段124 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
-def 段125 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段126 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段127 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段128 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段129 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段130 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段131 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段132 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段133 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段134 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段135 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段136 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段137 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段138 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段139 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段140 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段141 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
-def 段142 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段143 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段144 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段145 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段146 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段147 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段148 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段149 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段150 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段151 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段152 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 0, by decide, by decide⟩
-def 段153 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段154 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段155 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段156 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段157 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段158 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 2, by decide, by decide⟩
-def 段159 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段160 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段161 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段162 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段163 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段164 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段165 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段166 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段167 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段168 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段169 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段170 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段171 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段172 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段173 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段174 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段175 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段176 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段177 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段178 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段179 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 0, by decide, by decide⟩
-def 段180 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段181 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段182 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段183 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段184 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段185 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段186 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段187 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段188 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段189 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段190 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段191 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 0, by decide, by decide⟩
-def 段192 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段193 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段194 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段195 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段196 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
-def 段197 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
-def 段198 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段199 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 3, by decide, by decide⟩
-def 段200 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段201 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段202 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段203 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段204 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段205 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段206 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
-def 段207 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段208 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段209 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段210 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段211 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段212 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段213 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段214 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
-def 段215 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段216 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段217 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段218 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段219 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 2, by decide, by decide⟩
-def 段220 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段221 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段222 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-namespace 检1原嵌一
-def z : Center Pr := ⟨0, 段0, 段1, 段2, [], by decide +kernel, by decide +kernel⟩
+def embA : OrderEmb Pr (Fin 8) := ⟨fun x => (⟨x.val + 1, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
+def embB : OrderEmb Pr (Fin 8) := ⟨fun x => (⟨2 * x.val, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
+def seg0 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg1 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg2 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg3 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg4 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg5 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg6 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg7 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg8 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg9 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg10 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg11 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg12 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg13 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg14 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg15 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg16 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg17 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
+def seg18 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg19 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg20 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg21 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg22 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg23 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg24 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
+def seg25 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg26 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg27 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg28 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
+def seg29 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
+def seg30 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg31 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg32 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
+def seg33 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg34 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg35 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg36 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg37 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg38 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg39 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg40 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg41 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg42 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg43 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg44 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg45 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
+def seg46 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
+def seg47 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg48 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
+def seg49 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg50 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg51 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg52 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
+def seg53 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
+def seg54 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg55 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg56 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg57 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg58 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg59 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
+def seg60 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
+def seg61 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
+def seg62 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg63 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
+def seg64 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg65 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
+def seg66 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg67 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg68 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg69 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg70 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
+def seg71 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg72 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg73 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg74 : Seg Pr := ⟨.up, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg75 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg76 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg77 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg78 : Seg Pr := ⟨.up, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg79 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg80 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg81 : Seg Pr := ⟨.up, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg82 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg83 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
+def seg84 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 0, by decide, by decide⟩
+def seg85 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg86 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg87 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg88 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg89 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg90 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg91 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg92 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg93 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg94 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
+def seg95 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
+def seg96 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg97 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg98 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg99 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg100 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
+def seg101 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg102 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg103 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg104 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg105 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 0, by decide, by decide⟩
+def seg106 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg107 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg108 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg109 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg110 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg111 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg112 : Seg Pr := ⟨.up, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg113 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg114 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg115 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg116 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg117 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg118 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg119 : Seg Pr := ⟨.up, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg120 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg121 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 0, by decide, by decide⟩
+def seg122 : Seg Pr := ⟨.up, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
+def seg123 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg124 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
+def seg125 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg126 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg127 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg128 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg129 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg130 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg131 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg132 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg133 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg134 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg135 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg136 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg137 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg138 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg139 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg140 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg141 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
+def seg142 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg143 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg144 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg145 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg146 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg147 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg148 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg149 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg150 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg151 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg152 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 0, by decide, by decide⟩
+def seg153 : Seg Pr := ⟨.down, ⟨2, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg154 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg155 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg156 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg157 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg158 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 0, 2, by decide, by decide⟩
+def seg159 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg160 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg161 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg162 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg163 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg164 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg165 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg166 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg167 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg168 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg169 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg170 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg171 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg172 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg173 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg174 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg175 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg176 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg177 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg178 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg179 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 0, by decide, by decide⟩
+def seg180 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg181 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg182 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg183 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg184 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg185 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg186 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg187 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg188 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg189 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg190 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg191 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 0, by decide, by decide⟩
+def seg192 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg193 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg194 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg195 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg196 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
+def seg197 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
+def seg198 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg199 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 1, by decide⟩, 1, 3, by decide, by decide⟩
+def seg200 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg201 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg202 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg203 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg204 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg205 : Seg Pr := ⟨.up, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg206 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
+def seg207 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg208 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg209 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg210 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg211 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg212 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg213 : Seg Pr := ⟨.down, ⟨0, 1, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg214 : Seg Pr := ⟨.down, ⟨1, 2, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
+def seg215 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg216 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg217 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg218 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg219 : Seg Pr := ⟨.down, ⟨0, 2, by decide⟩, ⟨0, 1, by decide⟩, 0, 2, by decide, by decide⟩
+def seg220 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg221 : Seg Pr := ⟨.down, ⟨0, 3, by decide⟩, ⟨2, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg222 : Seg Pr := ⟨.down, ⟨1, 3, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+namespace caseN1origembA
+def z : Center Pr := ⟨0, seg0, seg1, seg2, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.core = z.core := by decide +kernel
-end 检1原嵌一
-namespace 检2原嵌一
-def z : Center Pr := ⟨0, 段3, 段4, 段5, [], by decide +kernel, by decide +kernel⟩
+end caseN1origembA
+namespace caseN2origembA
+def z : Center Pr := ⟨0, seg3, seg4, seg5, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.core = z.core := by decide +kernel
-end 检2原嵌一
-namespace 检3原嵌一
-def z : Center Pr := ⟨0, 段6, 段7, 段8, [], by decide +kernel, by decide +kernel⟩
+end caseN2origembA
+namespace caseN3origembA
+def z : Center Pr := ⟨0, seg6, seg7, seg8, [], by decide +kernel, by decide +kernel⟩
 example : z.a.range.contains z.core ∧ z.b.range.contains z.core ∧ z.c.range.contains z.core := by decide +kernel
-end 检3原嵌一
-namespace 检4原嵌一
-def z : Center Pr := ⟨0, 段9, 段10, 段11, [], by decide +kernel, by decide +kernel⟩
+end caseN3origembA
+namespace caseN4origembA
+def z : Center Pr := ⟨0, seg9, seg10, seg11, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.cover, overlaps z.core s.range := by decide +kernel
-end 检4原嵌一
-namespace 检5原嵌一
-def z : Center Pr := ⟨0, 段12, 段13, 段14, [], by decide +kernel, by decide +kernel⟩
+end caseN4origembA
+namespace caseN5origembA
+def z : Center Pr := ⟨0, seg12, seg13, seg14, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull = hullInterval z.core (z.cover.map (·.range)) := by decide +kernel
-end 检5原嵌一
-namespace 检6原嵌一
-def z : Center Pr := ⟨0, 段15, 段16, 段17, [], by decide +kernel, by decide +kernel⟩
+end caseN5origembA
+namespace caseN6origembA
+def z : Center Pr := ⟨0, seg15, seg16, seg17, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.hull = hullInterval z.core (z.zSegs.map (·.range)) := by decide +kernel
-end 检6原嵌一
-namespace 检7原嵌一
-def z : Center Pr := ⟨0, 段18, 段19, 段20, [], by decide +kernel, by decide +kernel⟩
+end caseN6origembA
+namespace caseN7origembA
+def z : Center Pr := ⟨0, seg18, seg19, seg20, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull = hullInterval z.a.range ((z.b :: z.c :: z.more).map (·.range)) := by decide +kernel
-end 检7原嵌一
-namespace 检8原嵌一
-def z : Center Pr := ⟨0, 段21, 段22, 段10, [], by decide +kernel, by decide +kernel⟩
+end caseN7origembA
+namespace caseN8origembA
+def z : Center Pr := ⟨0, seg21, seg22, seg10, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.cover, z.zone.hull.contains s.range := by decide +kernel
-end 检8原嵌一
-namespace 检9原嵌一
-def z : Center Pr := ⟨0, 段23, 段24, 段25, [], by decide +kernel, by decide +kernel⟩
+end caseN8origembA
+namespace caseN9origembA
+def z : Center Pr := ⟨0, seg23, seg24, seg25, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.zSegs, z.zZone.hull.contains s.range := by decide +kernel
-end 检9原嵌一
-namespace 检10原嵌一
-def z : Center Pr := ⟨0, 段26, 段27, 段28, [], by decide +kernel, by decide +kernel⟩
+end caseN9origembA
+namespace caseN10origembA
+def z : Center Pr := ⟨0, seg26, seg27, seg28, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.hull.contains z.core := by decide +kernel
-end 检10原嵌一
-namespace 检11原嵌一
-def z : Center Pr := ⟨0, 段23, 段29, 段30, [], by decide +kernel, by decide +kernel⟩
+end caseN10origembA
+namespace caseN11origembA
+def z : Center Pr := ⟨0, seg23, seg29, seg30, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull.contains z.zZone.hull := by decide +kernel
-end 检11原嵌一
-namespace 检12原嵌一
-def z : Center Pr := ⟨0, 段6, 段31, 段32, [], by decide +kernel, by decide +kernel⟩
+end caseN11origembA
+namespace caseN12origembA
+def z : Center Pr := ⟨0, seg6, seg31, seg32, [], by decide +kernel, by decide +kernel⟩
 def b : Bar Pr := ⟨0, 3, by decide⟩
 example : ∀ s ∈ z.cover, b.contains s.range := by decide +kernel
 example : b.contains z.zone.hull := by decide +kernel
-end 检12原嵌一
-namespace 检13原嵌一
-def z : Center Pr := ⟨0, 段33, 段34, 段35, [], by decide +kernel, by decide +kernel⟩
+end caseN12origembA
+namespace caseN13origembA
+def z : Center Pr := ⟨0, seg33, seg34, seg35, [], by decide +kernel, by decide +kernel⟩
 def b : Bar Pr := ⟨0, 3, by decide⟩
 example : ∀ s ∈ z.zSegs, b.contains s.range := by decide +kernel
 example : b.contains z.zZone.hull := by decide +kernel
-end 检13原嵌一
-namespace 检14原嵌一
-def z : Center Pr := ⟨0, 段36, 段37, 段38, [], by decide +kernel, by decide +kernel⟩
+end caseN13origembA
+namespace caseN14origembA
+def z : Center Pr := ⟨0, seg36, seg37, seg38, [], by decide +kernel, by decide +kernel⟩
 example : z.a ∈ z.zSegs := by decide +kernel
-end 检14原嵌一
-namespace 检15原嵌一
-def z : Center Pr := ⟨0, 段9, 段39, 段40, [], by decide +kernel, by decide +kernel⟩
+end caseN14origembA
+namespace caseN15origembA
+def z : Center Pr := ⟨0, seg9, seg39, seg40, [], by decide +kernel, by decide +kernel⟩
 example : z.zSegs.Sublist z.cover := by decide +kernel
-end 检15原嵌一
-namespace 检16原嵌一
-def z : Center Pr := ⟨0, 段41, 段35, 段42, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段43
+end caseN15origembA
+namespace caseN16origembA
+def z : Center Pr := ⟨0, seg41, seg35, seg42, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg43
 example : s ∈ z.zSegs ↔ s ∈ z.cover ∧ s.dir = z.a.dir := by decide +kernel
-end 检16原嵌一
-namespace 检17原嵌一
-def z : Center Pr := ⟨0, 段44, 段45, 段46, [], by decide +kernel, by decide +kernel⟩
+end caseN16origembA
+namespace caseN17origembA
+def z : Center Pr := ⟨0, seg44, seg45, seg46, [], by decide +kernel, by decide +kernel⟩
 example : z.cover.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.zSegs = evens z.cover := by decide +kernel
-end 检17原嵌一
-namespace 检17交替嵌一
-def z : Center Pr := ⟨0, 段47, 段48, 段22, [段9, 段49], by decide +kernel, by decide +kernel⟩
+end caseN17origembA
+namespace caseN17altembA
+def z : Center Pr := ⟨0, seg47, seg48, seg22, [seg9, seg49], by decide +kernel, by decide +kernel⟩
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : ¬ (z.zSegs = evens z.cover) := by decide +kernel
-end 检17交替嵌一
-namespace 检18原嵌一
-def z : Center Pr := ⟨4, 段50, 段51, 段52, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段53, 段54, 段55, 段56, 段50, 段51, 段52]
+end caseN17altembA
+namespace caseN18origembA
+def z : Center Pr := ⟨4, seg50, seg51, seg52, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg53, seg54, seg55, seg56, seg50, seg51, seg52]
 def i : Nat := 4
 def j : Nat := 7
 example : window? xs i j = some z := by decide +kernel
 example : z.start = i ∧ z.cover = xs.extract i j := by decide +kernel
-end 检18原嵌一
-namespace 检18窗口嵌一
-def z : Center Pr := ⟨6, 段23, 段57, 段58, [段59, 段60, 段61, 段62], by decide +kernel, by decide +kernel⟩
+end caseN18origembA
+namespace caseN18winembA
+def z : Center Pr := ⟨6, seg23, seg57, seg58, [seg59, seg60, seg61, seg62], by decide +kernel, by decide +kernel⟩
 def xs : List (Seg Pr) := []
 def i : Nat := 7
 def j : Nat := 0
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.start = i ∧ z.cover = xs.extract i j) := by decide +kernel
-end 检18窗口嵌一
-namespace 检19原嵌一
-def z : Center Pr := ⟨3, 段63, 段64, 段65, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段66, 段67, 段68, 段63, 段64, 段65]
+end caseN18winembA
+namespace caseN19origembA
+def z : Center Pr := ⟨3, seg63, seg64, seg65, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg66, seg67, seg68, seg63, seg64, seg65]
 def i : Nat := 3
 def j : Nat := 6
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : z.cover.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
-end 检19原嵌一
-namespace 检19交替嵌一
-def z : Center Pr := ⟨0, 段64, 段69, 段70, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段64, 段69, 段70]
+end caseN19origembA
+namespace caseN19altembA
+def z : Center Pr := ⟨0, seg64, seg69, seg70, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg64, seg69, seg70]
 def i : Nat := 0
 def j : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
-end 检19交替嵌一
-namespace 检19窗口嵌一
-def z : Center Pr := ⟨0, 段0, 段35, 段71, [段72], by decide +kernel, by decide +kernel⟩
+end caseN19altembA
+namespace caseN19winembA
+def z : Center Pr := ⟨0, seg0, seg35, seg71, [seg72], by decide +kernel, by decide +kernel⟩
 def xs : List (Seg Pr) := []
 def i : Nat := 0
 def j : Nat := 0
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
-end 检19窗口嵌一
-namespace 检20原嵌一
-def z : Center Pr := ⟨4, 段73, 段74, 段75, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段50, 段76, 段77, 段78, 段73, 段74, 段75]
+end caseN19winembA
+namespace caseN20origembA
+def z : Center Pr := ⟨4, seg73, seg74, seg75, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg50, seg76, seg77, seg78, seg73, seg74, seg75]
 def i : Nat := 4
 def j : Nat := 7
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : z.zSegs = evens (xs.extract i j) := by decide +kernel
-end 检20原嵌一
-namespace 检20交替嵌一
-def z : Center Pr := ⟨0, 段79, 段80, 段81, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段79, 段80, 段81]
+end caseN20origembA
+namespace caseN20altembA
+def z : Center Pr := ⟨0, seg79, seg80, seg81, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg79, seg80, seg81]
 def i : Nat := 0
 def j : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (z.zSegs = evens (xs.extract i j)) := by decide +kernel
-end 检20交替嵌一
-namespace 检20窗口嵌一
-def z : Center Pr := ⟨0, 段82, 段83, 段84, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段9]
+end caseN20altembA
+namespace caseN20winembA
+def z : Center Pr := ⟨0, seg82, seg83, seg84, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg9]
 def i : Nat := 0
 def j : Nat := 0
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.zSegs = evens (xs.extract i j)) := by decide +kernel
-end 检20窗口嵌一
-namespace 检21原嵌一
-def z : Center Pr := ⟨0, 段85, 段86, 段87, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段85, 段86, 段87, 段88, 段89]
+end caseN20winembA
+namespace caseN21origembA
+def z : Center Pr := ⟨0, seg85, seg86, seg87, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg85, seg86, seg87, seg88, seg89]
 def k : Nat := 3
 example : z.thirdShapeAt .up xs k = true := by decide +kernel
 example : 
       xs.extract z.start z.stop = z.cover ∧
-      ( xs[k]? = some 段88 ∧ xs[k+1]? = some 段89 ∧
-        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesUp 段88)) ∧ z.thirdBuyEvent 段88 段89) := by decide +kernel
-end 检21原嵌一
-namespace 检22原嵌一
-def z : Center Pr := ⟨0, 段54, 段40, 段90, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段54, 段40, 段90, 段91, 段92]
+      ( xs[k]? = some seg88 ∧ xs[k+1]? = some seg89 ∧
+        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesUp seg88)) ∧ z.thirdBuyEvent seg88 seg89) := by decide +kernel
+end caseN21origembA
+namespace caseN22origembA
+def z : Center Pr := ⟨0, seg54, seg40, seg90, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg54, seg40, seg90, seg91, seg92]
 def k : Nat := 3
 example : z.thirdShapeAt .down xs k = true := by decide +kernel
 example : 
       xs.extract z.start z.stop = z.cover ∧
-      ( xs[k]? = some 段91 ∧ xs[k+1]? = some 段92 ∧
-        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesDown 段91)) ∧ z.thirdSellEvent 段91 段92) := by decide +kernel
-end 检22原嵌一
-namespace 检23原嵌一
-def z : Center Pr := ⟨3, 段93, 段41, 段94, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段93, 段95, 段12, 段93, 段41, 段94, 段96]
+      ( xs[k]? = some seg91 ∧ xs[k+1]? = some seg92 ∧
+        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesDown seg91)) ∧ z.thirdSellEvent seg91 seg92) := by decide +kernel
+end caseN22origembA
+namespace caseN23origembA
+def z : Center Pr := ⟨3, seg93, seg41, seg94, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg93, seg95, seg12, seg93, seg41, seg94, seg96]
 def d : Dir := .up
 def k : Nat := 5
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : k + 1 = z.stop ∨ k = z.stop := by decide +kernel
-end 检23原嵌一
-namespace 检24原嵌一
-def z : Center Pr := ⟨0, 段44, 段32, 段97, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段44, 段32, 段97, 段98, 段99]
+end caseN23origembA
+namespace caseN24origembA
+def z : Center Pr := ⟨0, seg44, seg32, seg97, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg44, seg32, seg97, seg98, seg99]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
-end 检24原嵌一
-namespace 检25原嵌一
-def z : Center Pr := ⟨0, 段44, 段100, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段44, 段100, 段12, 段88, 段98]
+end caseN24origembA
+namespace caseN25origembA
+def z : Center Pr := ⟨0, seg44, seg100, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg44, seg100, seg12, seg88, seg98]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.start + 3 ≤ k := by decide +kernel
-end 检25原嵌一
-namespace 检26原嵌一
-def z : Center Pr := ⟨0, 段101, 段102, 段103, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段101, 段102, 段103, 段14, 段104]
+end caseN25origembA
+namespace caseN26origembA
+def z : Center Pr := ⟨0, seg101, seg102, seg103, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg101, seg102, seg103, seg14, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : (List.range k).all (fun j => !z.thirdShapeAt d xs j) = true := by decide +kernel
-end 检26原嵌一
-namespace 检27原嵌一
-def z : Center Pr := ⟨0, 段105, 段106, 段107, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段105, 段106, 段107, 段98, 段108]
+end caseN26origembA
+namespace caseN27origembA
+def z : Center Pr := ⟨0, seg105, seg106, seg107, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg105, seg106, seg107, seg98, seg108]
 def d : Dir := .up
 def k : Nat := 3
 def k' : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.thirdAt d xs k' = true := by decide +kernel
 example : k = k' := by decide +kernel
-end 检27原嵌一
-namespace 检28原嵌一
-def z : Center Pr := ⟨0, 段109, 段48, 段110, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段109, 段48, 段110, 段79, 段111]
+end caseN27origembA
+namespace caseN28origembA
+def z : Center Pr := ⟨0, seg109, seg48, seg110, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg109, seg48, seg110, seg79, seg111]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true ↔
       z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true ∧
         (k + 1 = z.stop ∨ (k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false)) := by decide +kernel
-end 检28原嵌一
-namespace 检29原嵌一
-def z : Center Pr := ⟨0, 段112, 段97, 段113, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段112, 段97, 段113, 段103, 段114]
+end caseN28origembA
+namespace caseN29origembA
+def z : Center Pr := ⟨0, seg112, seg97, seg113, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg112, seg97, seg113, seg103, seg114]
 def d : Dir := .down
 def k : Nat := 3
 def k' : Nat := 3
@@ -466,10 +466,10 @@ example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k' = true := by decide +kernel
 example : k = k' := by decide +kernel
-end 检29原嵌一
-namespace 检29交替嵌一
-def z : Center Pr := ⟨0, 段115, 段116, 段93, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段115, 段116, 段93, 段117, 段117]
+end caseN29origembA
+namespace caseN29altembA
+def z : Center Pr := ⟨0, seg115, seg116, seg93, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg115, seg116, seg93, seg117, seg117]
 def d : Dir := .down
 def k : Nat := 2
 def k' : Nat := 3
@@ -477,863 +477,864 @@ example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k' = true := by decide +kernel
 example : ¬ (k = k') := by decide +kernel
-end 检29交替嵌一
-namespace 检30原嵌一
-def z : Center Pr := ⟨0, 段118, 段51, 段119, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段118, 段51, 段119, 段18, 段120, 段121, 段122]
+end caseN29altembA
+namespace caseN30origembA
+def z : Center Pr := ⟨0, seg118, seg51, seg119, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg118, seg51, seg119, seg18, seg120, seg121, seg122]
 def d : Dir := .down
 def k : Nat := 3
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true := by decide +kernel
-end 检30原嵌一
-namespace 检30交替嵌一
-def z : Center Pr := ⟨0, 段89, 段123, 段124, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段89, 段123, 段124, 段98, 段104]
+end caseN30origembA
+namespace caseN30altembA
+def z : Center Pr := ⟨0, seg89, seg123, seg124, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg89, seg123, seg124, seg98, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : ¬ (z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true) := by decide +kernel
-end 检30交替嵌一
-namespace 检31原嵌一
-def z : Center Pr := ⟨2, 段125, 段126, 段127, [段128], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段129, 段50, 段125, 段126, 段127, 段128, 段79]
+end caseN30altembA
+namespace caseN31origembA
+def z : Center Pr := ⟨2, seg125, seg126, seg127, [seg128], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg129, seg50, seg125, seg126, seg127, seg128, seg79]
 def d : Dir := .up
 example : z.thirdAt d xs (z.stop - 1) = true := by decide +kernel
 example : z.more ≠ [] := by decide +kernel
-end 检31原嵌一
-namespace 检32原嵌一
-def z : Center Pr := ⟨0, 段130, 段131, 段37, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段130, 段131, 段37, 段132, 段133]
+end caseN31origembA
+namespace caseN32origembA
+def z : Center Pr := ⟨0, seg130, seg131, seg37, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg130, seg131, seg37, seg132, seg133]
 def d : Dir := .up
 example : z.more = [] := by decide +kernel
 example : z.thirdShapeAt d xs z.stop = true := by decide +kernel
 example : z.thirdAt d xs z.stop = true ↔ z.thirdShapeAt d xs (z.stop - 1) = false := by decide +kernel
-end 检32原嵌一
-namespace 检33原嵌一
-def z : Center Pr := ⟨0, 段36, 段13, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段36, 段13, 段12, 段104, 段104]
+end caseN32origembA
+namespace caseN33origembA
+def z : Center Pr := ⟨0, seg36, seg13, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg36, seg13, seg12, seg104, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : z.departureIndex? d xs = some k ↔ z.thirdAt d xs k = true := by decide +kernel
-end 检33原嵌一
-namespace 检34原嵌一
-def z : Center Pr := ⟨0, 段134, 段5, 段54, [段121], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段134, 段5, 段54, 段121, 段88]
+end caseN33origembA
+namespace caseN34origembA
+def z : Center Pr := ⟨0, seg134, seg5, seg54, [seg121], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg134, seg5, seg54, seg121, seg88]
 def k : Nat := 3
 example : z.thirdBuyAt xs k = true ↔ z.departureIndex? .up xs = some k := by decide +kernel
-end 检34原嵌一
-namespace 检35原嵌一
-def z : Center Pr := ⟨1, 段75, 段52, 段73, [段21], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段135, 段75, 段52, 段73, 段21, 段136]
+end caseN34origembA
+namespace caseN35origembA
+def z : Center Pr := ⟨1, seg75, seg52, seg73, [seg21], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg135, seg75, seg52, seg73, seg21, seg136]
 def k : Nat := 4
 example : z.thirdSellAt xs k = true ↔ z.departureIndex? .down xs = some k := by decide +kernel
-end 检35原嵌一
-namespace 检36原嵌一
-def z : Center Pr := ⟨0, 段134, 段137, 段138, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段134, 段137, 段138, 段73, 段139]
+end caseN35origembA
+namespace caseN36origembA
+def z : Center Pr := ⟨0, seg134, seg137, seg138, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg134, seg137, seg138, seg73, seg139]
 example : z.destroyed xs = ([Dir.up, .down].any fun d => (List.range xs.length).any (z.thirdAt d xs)) := by decide +kernel
-end 检36原嵌一
-namespace 检37原嵌一
-def z : Center Pr := ⟨0, 段73, 段140, 段141, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段88
+end caseN36origembA
+namespace caseN37origembA
+def z : Center Pr := ⟨0, seg73, seg140, seg141, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg88
 example : ¬ (z.leavesUp s ∧ z.leavesDown s) := by decide +kernel
-end 检37原嵌一
-namespace 检38原嵌一
-def z : Center Pr := ⟨0, 段23, 段142, 段143, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段52
-def back : Seg Pr := 段73
+end caseN37origembA
+namespace caseN38origembA
+def z : Center Pr := ⟨0, seg23, seg142, seg143, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg52
+def back : Seg Pr := seg73
 example : ¬ (z.thirdBuyEvent leave back ∧ z.thirdSellEvent leave back) := by decide +kernel
-end 检38原嵌一
-namespace 检39原嵌一
-def z : Center Pr := ⟨0, 段23, 段144, 段145, [], by decide +kernel, by decide +kernel⟩
-def l₁ : Seg Pr := 段146
-def l₂ : Seg Pr := 段147
-def back : Seg Pr := 段3
+end caseN38origembA
+namespace caseN39origembA
+def z : Center Pr := ⟨0, seg23, seg144, seg145, [], by decide +kernel, by decide +kernel⟩
+def l₁ : Seg Pr := seg146
+def l₂ : Seg Pr := seg147
+def back : Seg Pr := seg3
 example : ¬ (z.thirdBuyEvent l₁ back ∧ z.thirdSellEvent l₂ back) := by decide +kernel
-end 检39原嵌一
-namespace 检40原嵌一
-def z : Center Pr := ⟨0, 段116, 段148, 段100, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段116, 段148, 段100, 段104, 段96]
+end caseN39origembA
+namespace caseN40origembA
+def z : Center Pr := ⟨0, seg116, seg148, seg100, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg116, seg148, seg100, seg104, seg96]
 def k : Nat := 3
 example : ¬ (z.thirdShapeAt .up xs k = true ∧ z.thirdShapeAt .down xs k = true) := by decide +kernel
-end 检40原嵌一
-namespace 检41原嵌一
-def z : Center Pr := ⟨0, 段149, 段150, 段80, [段54], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段149, 段150, 段80, 段54, 段96]
+end caseN40origembA
+namespace caseN41origembA
+def z : Center Pr := ⟨0, seg149, seg150, seg80, [seg54], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg149, seg150, seg80, seg54, seg96]
 def k : Nat := 3
 def k' : Nat := 0
 example : ¬ (z.thirdAt .up xs k = true ∧ z.thirdAt .down xs k' = true) := by decide +kernel
-end 检41原嵌一
-namespace 检42原嵌一
-def z : Center Pr := ⟨0, 段21, 段137, 段151, [段152], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段21, 段137, 段151, 段152, 段104]
+end caseN41origembA
+namespace caseN42origembA
+def z : Center Pr := ⟨0, seg21, seg137, seg151, [seg152], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg21, seg137, seg151, seg152, seg104]
 def k : Nat := 3
 def k' : Nat := 0
 example : ¬ (z.thirdBuyAt xs k = true ∧ z.thirdSellAt xs k' = true) := by decide +kernel
-end 检42原嵌一
-namespace 检43原嵌一
-def z : Center Pr := ⟨0, 段109, 段31, 段153, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段109, 段31, 段153, 段154, 段79]
+end caseN42origembA
+namespace caseN43origembA
+def z : Center Pr := ⟨0, seg109, seg31, seg153, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg109, seg31, seg153, seg154, seg79]
 example : ¬ ((z.departureIndex? .up xs).isSome = true ∧ (z.departureIndex? .down xs).isSome = true) := by decide +kernel
-end 检43原嵌一
-namespace 检44原嵌一
-def z : Center Pr := ⟨0, 段155, 段68, 段156, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段103
+end caseN43origembA
+namespace caseN44origembA
+def z : Center Pr := ⟨0, seg155, seg68, seg156, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg103
 example : ¬ z.extendsWith s ↔ z.leavesUp s ∨ z.leavesDown s := by decide +kernel
-end 检44原嵌一
-namespace 检45原嵌一
-def z : Center Pr := ⟨0, 段18, 段142, 段157, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段103
+end caseN44origembA
+namespace caseN45origembA
+def z : Center Pr := ⟨0, seg18, seg142, seg157, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg103
 example : (z.extendsWith s ∧ ¬ z.leavesUp s ∧ ¬ z.leavesDown s) ∨
     (¬ z.extendsWith s ∧ z.leavesUp s ∧ ¬ z.leavesDown s) ∨
     (¬ z.extendsWith s ∧ ¬ z.leavesUp s ∧ z.leavesDown s) := by decide +kernel
-end 检45原嵌一
-namespace 检46原嵌一
-def z : Center Pr := ⟨0, 段50, 段158, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段44
+end caseN45origembA
+namespace caseN46origembA
+def z : Center Pr := ⟨0, seg50, seg158, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg44
 example : s.range.hi = z.core.lo := by decide +kernel
 example : z.extendsWith s := by decide +kernel
-end 检46原嵌一
-namespace 检47原嵌一
-def z : Center Pr := ⟨0, 段9, 段126, 段160, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段6
+end caseN46origembA
+namespace caseN47origembA
+def z : Center Pr := ⟨0, seg9, seg126, seg160, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg6
 example : s.range.lo = z.core.hi := by decide +kernel
 example : z.extendsWith s := by decide +kernel
-end 检47原嵌一
-namespace 检48原嵌一
-def z : Center Pr := ⟨0, 段9, 段161, 段162, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段163
-def back : Seg Pr := 段12
+end caseN47origembA
+namespace caseN48origembA
+def z : Center Pr := ⟨0, seg9, seg161, seg162, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg163
+def back : Seg Pr := seg12
 example : z.thirdBuyEvent leave back := by decide +kernel
 example : ¬ z.extendsWith back := by decide +kernel
-end 检48原嵌一
-namespace 检49原嵌一
-def z : Center Pr := ⟨0, 段0, 段164, 段165, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段13
-def back : Seg Pr := 段166
+end caseN48origembA
+namespace caseN49origembA
+def z : Center Pr := ⟨0, seg0, seg164, seg165, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg13
+def back : Seg Pr := seg166
 example : z.thirdSellEvent leave back := by decide +kernel
 example : ¬ z.extendsWith back := by decide +kernel
-end 检49原嵌一
-namespace 检50原嵌一
-def z : Center Pr := ⟨0, 段50, 段167, 段152, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段168
-def back : Seg Pr := 段169
+end caseN49origembA
+namespace caseN50origembA
+def z : Center Pr := ⟨0, seg50, seg167, seg152, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg168
+def back : Seg Pr := seg169
 example : back.range.hi = z.core.lo := by decide +kernel
 example : ¬ z.thirdSellEvent leave back := by decide +kernel
-end 检50原嵌一
-namespace 检51原嵌一
-def z : Center Pr := ⟨0, 段9, 段145, 段170, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段25
-def back : Seg Pr := 段171
+end caseN50origembA
+namespace caseN51origembA
+def z : Center Pr := ⟨0, seg9, seg145, seg170, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg25
+def back : Seg Pr := seg171
 example : back.range.lo = z.core.hi := by decide +kernel
 example : ¬ z.thirdBuyEvent leave back := by decide +kernel
-end 检51原嵌一
-namespace 检52原嵌一
-def z : Center Pr := ⟨3, 段26, 段172, 段173, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段163, 段174, 段156, 段26, 段172, 段173, 段73]
+end caseN51origembA
+namespace caseN52origembA
+def z : Center Pr := ⟨3, seg26, seg172, seg173, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg163, seg174, seg156, seg26, seg172, seg173, seg73]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段73
+def s : Seg Pr := seg73
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : (window? xs i (j+1)).isSome = true ↔ z.extendsWith s := by decide +kernel
-end 检52原嵌一
-namespace 检52窗口嵌一
-def z : Center Pr := ⟨0, 段89, 段175, 段176, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段170]
+end caseN52origembA
+namespace caseN52winembA
+def z : Center Pr := ⟨0, seg89, seg175, seg176, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg170]
 def i : Nat := 7
 def j : Nat := 0
-def s : Seg Pr := 段170
+def s : Seg Pr := seg170
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ ((window? xs i (j+1)).isSome = true ↔ z.extendsWith s) := by decide +kernel
-end 检52窗口嵌一
-namespace 检53原嵌一
-def z : Center Pr := ⟨3, 段23, 段177, 段40, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨3, 段23, 段177, 段40, [段178], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段19, 段75, 段179, 段23, 段177, 段40, 段178]
+end caseN52winembA
+namespace caseN53origembA
+def z : Center Pr := ⟨3, seg23, seg177, seg40, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨3, seg23, seg177, seg40, [seg178], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg19, seg75, seg179, seg23, seg177, seg40, seg178]
 def i : Nat := 3
 def j : Nat := 6
 example : window? xs i j = some z := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : z'.core = z.core := by decide +kernel
-end 检53原嵌一
-namespace 检53原窗嵌一
-def z : Center Pr := ⟨0, 段73, 段131, 段180, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨4, 段181, 段182, 段183, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段183, 段184, 段123, 段27, 段181, 段182, 段183]
+end caseN53origembA
+namespace caseN53oldWinembA
+def z : Center Pr := ⟨0, seg73, seg131, seg180, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨4, seg181, seg182, seg183, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg183, seg184, seg123, seg27, seg181, seg182, seg183]
 def i : Nat := 4
 def j : Nat := 6
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : ¬ (z'.core = z.core) := by decide +kernel
-end 检53原窗嵌一
-namespace 检53后窗嵌一
-def z : Center Pr := ⟨4, 段52, 段94, 段13, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨0, 段155, 段185, 段131, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段96, 段186, 段36, 段187, 段52, 段94, 段13]
+end caseN53oldWinembA
+namespace caseN53newWinembA
+def z : Center Pr := ⟨4, seg52, seg94, seg13, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨0, seg155, seg185, seg131, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg96, seg186, seg36, seg187, seg52, seg94, seg13]
 def i : Nat := 4
 def j : Nat := 7
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (window? xs i (j+1) = some z') := by decide +kernel
 example : ¬ (z'.core = z.core) := by decide +kernel
-end 检53后窗嵌一
-namespace 检54原嵌一
-def z : Center Pr := ⟨3, 段155, 段165, 段188, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨3, 段155, 段165, 段188, [段189], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段190, 段191, 段61, 段155, 段165, 段188, 段189]
+end caseN53newWinembA
+namespace caseN54origembA
+def z : Center Pr := ⟨3, seg155, seg165, seg188, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨3, seg155, seg165, seg188, [seg189], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg190, seg191, seg61, seg155, seg165, seg188, seg189]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段189
+def s : Seg Pr := seg189
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : z'.cover = z.cover ++ [s] := by decide +kernel
-end 检54原嵌一
-namespace 检54原窗嵌一
-def z : Center Pr := ⟨0, 段177, 段192, 段193, [段194, 段195, 段196, 段129], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨2, 段130, 段27, 段197, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段188, 段150, 段130, 段27, 段197]
+end caseN54origembA
+namespace caseN54oldWinembA
+def z : Center Pr := ⟨0, seg177, seg192, seg193, [seg194, seg195, seg196, seg129], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨2, seg130, seg27, seg197, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg188, seg150, seg130, seg27, seg197]
 def i : Nat := 2
 def j : Nat := 4
-def s : Seg Pr := 段197
+def s : Seg Pr := seg197
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : ¬ (z'.cover = z.cover ++ [s]) := by decide +kernel
-end 检54原窗嵌一
-namespace 检54后窗嵌一
-def z : Center Pr := ⟨1, 段14, 段198, 段85, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨0, 段9, 段199, 段71, [段9, 段193], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段3, 段14, 段198, 段85, 段79]
+end caseN54oldWinembA
+namespace caseN54newWinembA
+def z : Center Pr := ⟨1, seg14, seg198, seg85, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨0, seg9, seg199, seg71, [seg9, seg193], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg3, seg14, seg198, seg85, seg79]
 def i : Nat := 1
 def j : Nat := 4
-def s : Seg Pr := 段79
+def s : Seg Pr := seg79
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ (window? xs i (j+1) = some z') := by decide +kernel
 example : ¬ (z'.cover = z.cover ++ [s]) := by decide +kernel
-end 检54后窗嵌一
-namespace 检55原嵌一
-def z : Center Pr := ⟨3, 段9, 段150, 段200, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段95, 段89, 段201, 段9, 段150, 段200, 段85]
+end caseN54newWinembA
+namespace caseN55origembA
+def z : Center Pr := ⟨3, seg9, seg150, seg200, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg95, seg89, seg201, seg9, seg150, seg200, seg85]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段85
+def s : Seg Pr := seg85
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = none ↔ z.leavesUp s ∨ z.leavesDown s := by decide +kernel
-end 检55原嵌一
-namespace 检55窗口嵌一
-def z : Center Pr := ⟨0, 段202, 段46, 段203, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段97]
+end caseN55origembA
+namespace caseN55winembA
+def z : Center Pr := ⟨0, seg202, seg46, seg203, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg97]
 def i : Nat := 7
 def j : Nat := 0
-def s : Seg Pr := 段97
+def s : Seg Pr := seg97
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ (window? xs i (j+1) = none ↔ z.leavesUp s ∨ z.leavesDown s) := by decide +kernel
-end 检55窗口嵌一
-namespace 检56原嵌一
-def z : Center Pr := ⟨1, 段116, 段204, 段80, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段175, 段116, 段204, 段80, 段120, 段205]
+end caseN55winembA
+namespace caseN56origembA
+def z : Center Pr := ⟨1, seg116, seg204, seg80, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg175, seg116, seg204, seg80, seg120, seg205]
 example : z.destroyed xs = true := by decide +kernel
 example : (List.range xs.length).any (fun k => match xs[k+1]? with | none => false | some back => decide ((k+1 = z.stop ∨ k = z.stop) ∧ (z.leavesUp back ∨ z.leavesDown back))) = true := by decide +kernel
-end 检56原嵌一
-namespace 检57原嵌一
-def xs : List (Seg Pr) := [段3, 段206, 段180]
+end caseN56origembA
+namespace caseN57origembA
+def xs : List (Seg Pr) := [seg3, seg206, seg180]
 def i : Nat := 0
 example : CanSeedCenter xs i = true ↔ (window? xs i (i+3)).isSome = true := by decide +kernel
-end 检57原嵌一
-namespace 检58原嵌一
-def z : Center Pr := ⟨0, 段3, 段8, 段28, [], by decide +kernel, by decide +kernel⟩
-abbrev f := 嵌一
+end caseN57origembA
+namespace caseN58origembA
+def z : Center Pr := ⟨0, seg3, seg8, seg28, [], by decide +kernel, by decide +kernel⟩
+abbrev f := embA
 example : (centerMapEmb f z).zone = coreHullMapEmb f z.zone := by decide +kernel
-end 检58原嵌一
-namespace 检58原嵌二
-def z : Center Pr := ⟨0, 段3, 段8, 段28, [], by decide +kernel, by decide +kernel⟩
-abbrev f := 嵌二
+end caseN58origembA
+namespace caseN58origembB
+def z : Center Pr := ⟨0, seg3, seg8, seg28, [], by decide +kernel, by decide +kernel⟩
+abbrev f := embB
 example : (centerMapEmb f z).zone = coreHullMapEmb f z.zone := by decide +kernel
-end 检58原嵌二
-namespace 检59原嵌一
-def z : Center Pr := ⟨0, 段116, 段207, 段208, [], by decide +kernel, by decide +kernel⟩
+end caseN58origembB
+namespace caseN59origembA
+def z : Center Pr := ⟨0, seg116, seg207, seg208, [], by decide +kernel, by decide +kernel⟩
 example : z.dual.zone = dualCoreHull z.zone := by decide +kernel
-end 检59原嵌一
-namespace 检60原嵌一
-def z : Center Pr := ⟨0, 段9, 段30, 段170, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段89
-abbrev f := 嵌一
+end caseN59origembA
+namespace caseN60origembA
+def z : Center Pr := ⟨0, seg9, seg30, seg170, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg89
+abbrev f := embA
 example : (centerMapEmb f z).extendsWith (s.mapEmb f) ↔ z.extendsWith s := by decide +kernel
-end 检60原嵌一
-namespace 检60原嵌二
-def z : Center Pr := ⟨0, 段9, 段30, 段170, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段89
-abbrev f := 嵌二
+end caseN60origembA
+namespace caseN60origembB
+def z : Center Pr := ⟨0, seg9, seg30, seg170, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg89
+abbrev f := embB
 example : (centerMapEmb f z).extendsWith (s.mapEmb f) ↔ z.extendsWith s := by decide +kernel
-end 检60原嵌二
-namespace 检61原嵌一
-def z : Center Pr := ⟨0, 段26, 段57, 段10, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段138
-abbrev f := 嵌一
+end caseN60origembB
+namespace caseN61origembA
+def z : Center Pr := ⟨0, seg26, seg57, seg10, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg138
+abbrev f := embA
 example : (centerMapEmb f z).leavesUp (s.mapEmb f) ↔ z.leavesUp s := by decide +kernel
-end 检61原嵌一
-namespace 检61原嵌二
-def z : Center Pr := ⟨0, 段26, 段57, 段10, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段138
-abbrev f := 嵌二
+end caseN61origembA
+namespace caseN61origembB
+def z : Center Pr := ⟨0, seg26, seg57, seg10, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg138
+abbrev f := embB
 example : (centerMapEmb f z).leavesUp (s.mapEmb f) ↔ z.leavesUp s := by decide +kernel
-end 检61原嵌二
-namespace 检62原嵌一
-def z : Center Pr := ⟨0, 段155, 段84, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段206
-abbrev f := 嵌一
+end caseN61origembB
+namespace caseN62origembA
+def z : Center Pr := ⟨0, seg155, seg84, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg206
+abbrev f := embA
 example : (centerMapEmb f z).leavesDown (s.mapEmb f) ↔ z.leavesDown s := by decide +kernel
-end 检62原嵌一
-namespace 检62原嵌二
-def z : Center Pr := ⟨0, 段155, 段84, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段206
-abbrev f := 嵌二
+end caseN62origembA
+namespace caseN62origembB
+def z : Center Pr := ⟨0, seg155, seg84, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg206
+abbrev f := embB
 example : (centerMapEmb f z).leavesDown (s.mapEmb f) ↔ z.leavesDown s := by decide +kernel
-end 检62原嵌二
-namespace 检63原嵌一
-def z : Center Pr := ⟨0, 段130, 段105, 段209, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段128
-def back : Seg Pr := 段210
-abbrev f := 嵌一
+end caseN62origembB
+namespace caseN63origembA
+def z : Center Pr := ⟨0, seg130, seg105, seg209, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg128
+def back : Seg Pr := seg210
+abbrev f := embA
 example : (centerMapEmb f z).thirdBuyEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdBuyEvent leave back := by decide +kernel
-end 检63原嵌一
-namespace 检63原嵌二
-def z : Center Pr := ⟨0, 段130, 段105, 段209, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段128
-def back : Seg Pr := 段210
-abbrev f := 嵌二
+end caseN63origembA
+namespace caseN63origembB
+def z : Center Pr := ⟨0, seg130, seg105, seg209, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg128
+def back : Seg Pr := seg210
+abbrev f := embB
 example : (centerMapEmb f z).thirdBuyEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdBuyEvent leave back := by decide +kernel
-end 检63原嵌二
-namespace 检64原嵌一
-def z : Center Pr := ⟨0, 段211, 段17, 段212, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段22
-def back : Seg Pr := 段159
-abbrev f := 嵌一
+end caseN63origembB
+namespace caseN64origembA
+def z : Center Pr := ⟨0, seg211, seg17, seg212, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg22
+def back : Seg Pr := seg159
+abbrev f := embA
 example : (centerMapEmb f z).thirdSellEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdSellEvent leave back := by decide +kernel
-end 检64原嵌一
-namespace 检64原嵌二
-def z : Center Pr := ⟨0, 段211, 段17, 段212, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段22
-def back : Seg Pr := 段159
-abbrev f := 嵌二
+end caseN64origembA
+namespace caseN64origembB
+def z : Center Pr := ⟨0, seg211, seg17, seg212, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg22
+def back : Seg Pr := seg159
+abbrev f := embB
 example : (centerMapEmb f z).thirdSellEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdSellEvent leave back := by decide +kernel
-end 检64原嵌二
-namespace 检65原嵌一
-def z : Center Pr := ⟨0, 段213, 段13, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段213, 段13, 段41, 段3, 段108]
-abbrev f := 嵌一
+end caseN64origembB
+namespace caseN65origembA
+def z : Center Pr := ⟨0, seg213, seg13, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg213, seg13, seg41, seg3, seg108]
+abbrev f := embA
 example : (centerMapEmb f z).destroyed (xs.map (Seg.mapEmb f)) = z.destroyed xs := by decide +kernel
-end 检65原嵌一
-namespace 检65原嵌二
-def z : Center Pr := ⟨0, 段213, 段13, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段213, 段13, 段41, 段3, 段108]
-abbrev f := 嵌二
+end caseN65origembA
+namespace caseN65origembB
+def z : Center Pr := ⟨0, seg213, seg13, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg213, seg13, seg41, seg3, seg108]
+abbrev f := embB
 example : (centerMapEmb f z).destroyed (xs.map (Seg.mapEmb f)) = z.destroyed xs := by decide +kernel
-end 检65原嵌二
-namespace 检66原嵌一
-def z : Center Pr := ⟨0, 段134, 段183, 段13, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段214
+end caseN65origembB
+namespace caseN66origembA
+def z : Center Pr := ⟨0, seg134, seg183, seg13, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg214
 example : z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s := by decide +kernel
-end 检66原嵌一
-namespace 检67原嵌一
-def z : Center Pr := ⟨0, 段26, 段29, 段215, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段216
+end caseN66origembA
+namespace caseN67origembA
+def z : Center Pr := ⟨0, seg26, seg29, seg215, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg216
 example : z.dual.leavesUp (dualSeg s) ↔ z.leavesDown s := by decide +kernel
-end 检67原嵌一
-namespace 检68原嵌一
-def z : Center Pr := ⟨0, 段15, 段217, 段8, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段170
+end caseN67origembA
+namespace caseN68origembA
+def z : Center Pr := ⟨0, seg15, seg217, seg8, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg170
 example : z.dual.leavesDown (dualSeg s) ↔ z.leavesUp s := by decide +kernel
-end 检68原嵌一
-namespace 检69原嵌一
-def z : Center Pr := ⟨0, 段9, 段157, 段191, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段89
-def back : Seg Pr := 段23
+end caseN68origembA
+namespace caseN69origembA
+def z : Center Pr := ⟨0, seg9, seg157, seg191, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg89
+def back : Seg Pr := seg23
 example : z.dual.thirdBuyEvent (dualSeg leave) (dualSeg back) ↔ z.thirdSellEvent leave back := by decide +kernel
-end 检69原嵌一
-namespace 检70原嵌一
-def z : Center Pr := ⟨0, 段89, 段210, 段77, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段96
-def back : Seg Pr := 段18
+end caseN69origembA
+namespace caseN70origembA
+def z : Center Pr := ⟨0, seg89, seg210, seg77, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg96
+def back : Seg Pr := seg18
 example : z.dual.thirdSellEvent (dualSeg leave) (dualSeg back) ↔ z.thirdBuyEvent leave back := by decide +kernel
-end 检70原嵌一
-namespace 检71原嵌一
-def z : Center Pr := ⟨2, 段37, 段218, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段219, 段43, 段37, 段218, 段41, 段220, 段166]
+end caseN70origembA
+namespace caseN71origembA
+def z : Center Pr := ⟨2, seg37, seg218, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg219, seg43, seg37, seg218, seg41, seg220, seg166]
 def k : Nat := 0
 example : z.dual.thirdBuyAt (xs.map dualSeg) k = z.thirdSellAt xs k := by decide +kernel
-end 检71原嵌一
-namespace 检72原嵌一
-def z : Center Pr := ⟨0, 段55, 段221, 段23, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段55, 段221, 段23, 段3, 段3]
+end caseN71origembA
+namespace caseN72origembA
+def z : Center Pr := ⟨0, seg55, seg221, seg23, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg55, seg221, seg23, seg3, seg3]
 def k : Nat := 0
 example : z.dual.thirdSellAt (xs.map dualSeg) k = z.thirdBuyAt xs k := by decide +kernel
-end 检72原嵌一
-namespace 检73原嵌一
-def z : Center Pr := ⟨0, 段222, 段52, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段222, 段52, 段12, 段79, 段88]
+end caseN72origembA
+namespace caseN73origembA
+def z : Center Pr := ⟨0, seg222, seg52, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg222, seg52, seg12, seg79, seg88]
 example : z.dual.destroyed (xs.map dualSeg) = z.destroyed xs := by decide +kernel
-end 检73原嵌一
-end 正序
-namespace 反序
+end caseN73origembA
+end Ord
+namespace Rev
 abbrev Pr := OrderDual (Fin 4)
-def 嵌一 : OrderEmb Pr (OrderDual (Fin 8)) := ⟨fun x => (⟨x.val + 1, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
-def 嵌二 : OrderEmb Pr (OrderDual (Fin 8)) := ⟨fun x => (⟨2 * x.val, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
-def 段0 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段1 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段2 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段3 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段4 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段5 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段6 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段7 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段8 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段9 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段10 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段11 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段12 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段13 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段14 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段15 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段16 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段17 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
-def 段18 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段19 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段20 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段21 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段22 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段23 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段24 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
-def 段25 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段26 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段27 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段28 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
-def 段29 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
-def 段30 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段31 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段32 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
-def 段33 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段34 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段35 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段36 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段37 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段38 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段39 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段40 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段41 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段42 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段43 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段44 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段45 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
-def 段46 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
-def 段47 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段48 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
-def 段49 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段50 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段51 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段52 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
-def 段53 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
-def 段54 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段55 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段56 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段57 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段58 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段59 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
-def 段60 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
-def 段61 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
-def 段62 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段63 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
-def 段64 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段65 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
-def 段66 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段67 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段68 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段69 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段70 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
-def 段71 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段72 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段73 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段74 : Seg Pr := ⟨.up, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段75 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段76 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段77 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段78 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段79 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段80 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段81 : Seg Pr := ⟨.up, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段82 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段83 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
-def 段84 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 3, by decide, by decide⟩
-def 段85 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段86 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段87 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段88 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段89 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段90 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段91 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段92 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段93 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段94 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
-def 段95 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
-def 段96 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段97 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段98 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段99 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段100 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
-def 段101 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段102 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段103 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段104 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段105 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 3, by decide, by decide⟩
-def 段106 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段107 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段108 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段109 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段110 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段111 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段112 : Seg Pr := ⟨.up, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段113 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段114 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段115 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段116 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段117 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段118 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段119 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段120 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段121 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 3, by decide, by decide⟩
-def 段122 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
-def 段123 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段124 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
-def 段125 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段126 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段127 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段128 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段129 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段130 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段131 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段132 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段133 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段134 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段135 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段136 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段137 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段138 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段139 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段140 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段141 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
-def 段142 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
-def 段143 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段144 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
-def 段145 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段146 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段147 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段148 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段149 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段150 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段151 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段152 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 3, by decide, by decide⟩
-def 段153 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段154 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段155 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段156 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段157 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段158 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 1, by decide, by decide⟩
-def 段159 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段160 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段161 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段162 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段163 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
-def 段164 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
-def 段165 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段166 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段167 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段168 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段169 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
-def 段170 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
-def 段171 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段172 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段173 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段174 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段175 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段176 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
-def 段177 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
-def 段178 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段179 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 3, by decide, by decide⟩
-def 段180 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段181 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段182 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段183 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段184 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
-def 段185 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 0, by decide, by decide⟩
-def 段186 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
-def 段187 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
-def 段188 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段189 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段190 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
-def 段191 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 3, by decide, by decide⟩
-def 段192 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
-def 段193 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
-def 段194 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
-def 段195 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段196 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
-def 段197 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
-def 段198 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段199 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 0, by decide, by decide⟩
-def 段200 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
-def 段201 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段202 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段203 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段204 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
-def 段205 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段206 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
-def 段207 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
-def 段208 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
-def 段209 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
-def 段210 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
-def 段211 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段212 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
-def 段213 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段214 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
-def 段215 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
-def 段216 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段217 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
-def 段218 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
-def 段219 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 1, by decide, by decide⟩
-def 段220 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
-def 段221 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
-def 段222 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
-namespace 检1原嵌一
-def z : Center Pr := ⟨0, 段0, 段1, 段2, [], by decide +kernel, by decide +kernel⟩
+local instance (n : Nat) : OfNat Pr n := ⟨OrderDual.toDual (OfNat.ofNat n : Fin 4)⟩
+def embA : OrderEmb Pr (OrderDual (Fin 8)) := ⟨fun x => (⟨x.val + 3, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
+def embB : OrderEmb Pr (OrderDual (Fin 8)) := ⟨fun x => (⟨1 + 2*x.val, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩
+def seg0 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg1 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg2 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg3 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg4 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg5 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg6 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg7 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg8 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg9 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg10 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg11 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg12 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg13 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg14 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg15 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg16 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg17 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
+def seg18 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg19 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg20 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg21 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg22 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg23 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg24 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
+def seg25 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg26 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg27 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg28 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
+def seg29 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
+def seg30 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg31 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg32 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
+def seg33 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg34 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg35 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg36 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg37 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg38 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg39 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg40 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg41 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg42 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg43 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg44 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg45 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 2, by decide, by decide⟩
+def seg46 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 3, by decide, by decide⟩
+def seg47 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg48 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
+def seg49 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg50 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg51 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg52 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
+def seg53 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 0, by decide, by decide⟩
+def seg54 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg55 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg56 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg57 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg58 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg59 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
+def seg60 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 3, by decide, by decide⟩
+def seg61 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 3, by decide, by decide⟩
+def seg62 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg63 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
+def seg64 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg65 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
+def seg66 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg67 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg68 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg69 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg70 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
+def seg71 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg72 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg73 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg74 : Seg Pr := ⟨.up, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg75 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg76 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg77 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg78 : Seg Pr := ⟨.up, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg79 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg80 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg81 : Seg Pr := ⟨.up, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg82 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg83 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 3, by decide, by decide⟩
+def seg84 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 3, by decide, by decide⟩
+def seg85 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg86 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg87 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg88 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg89 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg90 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg91 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg92 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg93 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg94 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
+def seg95 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 0, by decide, by decide⟩
+def seg96 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg97 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg98 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg99 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg100 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 2, by decide, by decide⟩
+def seg101 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg102 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg103 : Seg Pr := ⟨.down, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg104 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg105 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 3, by decide, by decide⟩
+def seg106 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg107 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg108 : Seg Pr := ⟨.down, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg109 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg110 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg111 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg112 : Seg Pr := ⟨.up, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg113 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg114 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg115 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg116 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg117 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg118 : Seg Pr := ⟨.up, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg119 : Seg Pr := ⟨.up, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg120 : Seg Pr := ⟨.up, ⟨2, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg121 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 3, by decide, by decide⟩
+def seg122 : Seg Pr := ⟨.up, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 3, 2, by decide, by decide⟩
+def seg123 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg124 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 0, by decide, by decide⟩
+def seg125 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg126 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg127 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg128 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg129 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg130 : Seg Pr := ⟨.down, ⟨2, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg131 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg132 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg133 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg134 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg135 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg136 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨1, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg137 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg138 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg139 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg140 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg141 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
+def seg142 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 2, by decide, by decide⟩
+def seg143 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg144 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
+def seg145 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg146 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg147 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg148 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg149 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg150 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg151 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg152 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 3, by decide, by decide⟩
+def seg153 : Seg Pr := ⟨.down, ⟨1, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg154 : Seg Pr := ⟨.up, ⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg155 : Seg Pr := ⟨.down, ⟨1, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg156 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg157 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg158 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 3, 1, by decide, by decide⟩
+def seg159 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg160 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg161 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg162 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg163 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 1, by decide, by decide⟩
+def seg164 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 1, by decide, by decide⟩
+def seg165 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg166 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg167 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg168 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨0, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg169 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 2, by decide, by decide⟩
+def seg170 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 0, by decide⟩, 3, 3, by decide, by decide⟩
+def seg171 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg172 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg173 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg174 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg175 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg176 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 0, by decide, by decide⟩
+def seg177 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 2, by decide, by decide⟩
+def seg178 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨2, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg179 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 3, by decide, by decide⟩
+def seg180 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg181 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg182 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg183 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg184 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 0, 0, by decide, by decide⟩
+def seg185 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 1, 0, by decide, by decide⟩
+def seg186 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 3, by decide, by decide⟩
+def seg187 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨1, 1, by decide⟩, 2, 2, by decide, by decide⟩
+def seg188 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg189 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg190 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 1, by decide⟩, 0, 0, by decide, by decide⟩
+def seg191 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 3, by decide, by decide⟩
+def seg192 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 0, 2, by decide, by decide⟩
+def seg193 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 3, by decide, by decide⟩
+def seg194 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 2, by decide⟩, 1, 1, by decide, by decide⟩
+def seg195 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg196 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 3, 0, by decide, by decide⟩
+def seg197 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 3, 1, by decide, by decide⟩
+def seg198 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨1, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg199 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 1, by decide⟩, 2, 0, by decide, by decide⟩
+def seg200 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 1, by decide, by decide⟩
+def seg201 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg202 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg203 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg204 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 1, by decide⟩, 1, 2, by decide, by decide⟩
+def seg205 : Seg Pr := ⟨.up, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg206 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨0, 0, by decide⟩, 0, 1, by decide, by decide⟩
+def seg207 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 1, 0, by decide, by decide⟩
+def seg208 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 2, by decide⟩, 2, 0, by decide, by decide⟩
+def seg209 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 2, 1, by decide, by decide⟩
+def seg210 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 2, by decide, by decide⟩
+def seg211 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg212 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨0, 0, by decide⟩, 1, 1, by decide, by decide⟩
+def seg213 : Seg Pr := ⟨.down, ⟨3, 2, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg214 : Seg Pr := ⟨.down, ⟨2, 1, by decide⟩, ⟨0, 0, by decide⟩, 2, 1, by decide, by decide⟩
+def seg215 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 1, 3, by decide, by decide⟩
+def seg216 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg217 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨1, 2, by decide⟩, 3, 3, by decide, by decide⟩
+def seg218 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨2, 2, by decide⟩, 3, 2, by decide, by decide⟩
+def seg219 : Seg Pr := ⟨.down, ⟨3, 1, by decide⟩, ⟨0, 1, by decide⟩, 3, 1, by decide, by decide⟩
+def seg220 : Seg Pr := ⟨.up, ⟨3, 3, by decide⟩, ⟨0, 1, by decide⟩, 3, 3, by decide, by decide⟩
+def seg221 : Seg Pr := ⟨.down, ⟨3, 0, by decide⟩, ⟨2, 2, by decide⟩, 2, 1, by decide, by decide⟩
+def seg222 : Seg Pr := ⟨.down, ⟨2, 0, by decide⟩, ⟨1, 2, by decide⟩, 2, 1, by decide, by decide⟩
+namespace caseN1origembA
+def z : Center Pr := ⟨0, seg0, seg1, seg2, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.core = z.core := by decide +kernel
-end 检1原嵌一
-namespace 检2原嵌一
-def z : Center Pr := ⟨0, 段3, 段4, 段5, [], by decide +kernel, by decide +kernel⟩
+end caseN1origembA
+namespace caseN2origembA
+def z : Center Pr := ⟨0, seg3, seg4, seg5, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.core = z.core := by decide +kernel
-end 检2原嵌一
-namespace 检3原嵌一
-def z : Center Pr := ⟨0, 段6, 段7, 段8, [], by decide +kernel, by decide +kernel⟩
+end caseN2origembA
+namespace caseN3origembA
+def z : Center Pr := ⟨0, seg6, seg7, seg8, [], by decide +kernel, by decide +kernel⟩
 example : z.a.range.contains z.core ∧ z.b.range.contains z.core ∧ z.c.range.contains z.core := by decide +kernel
-end 检3原嵌一
-namespace 检4原嵌一
-def z : Center Pr := ⟨0, 段9, 段10, 段11, [], by decide +kernel, by decide +kernel⟩
+end caseN3origembA
+namespace caseN4origembA
+def z : Center Pr := ⟨0, seg9, seg10, seg11, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.cover, overlaps z.core s.range := by decide +kernel
-end 检4原嵌一
-namespace 检5原嵌一
-def z : Center Pr := ⟨0, 段12, 段13, 段14, [], by decide +kernel, by decide +kernel⟩
+end caseN4origembA
+namespace caseN5origembA
+def z : Center Pr := ⟨0, seg12, seg13, seg14, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull = hullInterval z.core (z.cover.map (·.range)) := by decide +kernel
-end 检5原嵌一
-namespace 检6原嵌一
-def z : Center Pr := ⟨0, 段15, 段16, 段17, [], by decide +kernel, by decide +kernel⟩
+end caseN5origembA
+namespace caseN6origembA
+def z : Center Pr := ⟨0, seg15, seg16, seg17, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.hull = hullInterval z.core (z.zSegs.map (·.range)) := by decide +kernel
-end 检6原嵌一
-namespace 检7原嵌一
-def z : Center Pr := ⟨0, 段18, 段19, 段20, [], by decide +kernel, by decide +kernel⟩
+end caseN6origembA
+namespace caseN7origembA
+def z : Center Pr := ⟨0, seg18, seg19, seg20, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull = hullInterval z.a.range ((z.b :: z.c :: z.more).map (·.range)) := by decide +kernel
-end 检7原嵌一
-namespace 检8原嵌一
-def z : Center Pr := ⟨0, 段21, 段22, 段10, [], by decide +kernel, by decide +kernel⟩
+end caseN7origembA
+namespace caseN8origembA
+def z : Center Pr := ⟨0, seg21, seg22, seg10, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.cover, z.zone.hull.contains s.range := by decide +kernel
-end 检8原嵌一
-namespace 检9原嵌一
-def z : Center Pr := ⟨0, 段23, 段24, 段25, [], by decide +kernel, by decide +kernel⟩
+end caseN8origembA
+namespace caseN9origembA
+def z : Center Pr := ⟨0, seg23, seg24, seg25, [], by decide +kernel, by decide +kernel⟩
 example : ∀ s ∈ z.zSegs, z.zZone.hull.contains s.range := by decide +kernel
-end 检9原嵌一
-namespace 检10原嵌一
-def z : Center Pr := ⟨0, 段26, 段27, 段28, [], by decide +kernel, by decide +kernel⟩
+end caseN9origembA
+namespace caseN10origembA
+def z : Center Pr := ⟨0, seg26, seg27, seg28, [], by decide +kernel, by decide +kernel⟩
 example : z.zZone.hull.contains z.core := by decide +kernel
-end 检10原嵌一
-namespace 检11原嵌一
-def z : Center Pr := ⟨0, 段23, 段29, 段30, [], by decide +kernel, by decide +kernel⟩
+end caseN10origembA
+namespace caseN11origembA
+def z : Center Pr := ⟨0, seg23, seg29, seg30, [], by decide +kernel, by decide +kernel⟩
 example : z.zone.hull.contains z.zZone.hull := by decide +kernel
-end 检11原嵌一
-namespace 检12原嵌一
-def z : Center Pr := ⟨0, 段6, 段31, 段32, [], by decide +kernel, by decide +kernel⟩
+end caseN11origembA
+namespace caseN12origembA
+def z : Center Pr := ⟨0, seg6, seg31, seg32, [], by decide +kernel, by decide +kernel⟩
 def b : Bar Pr := ⟨3, 0, by decide⟩
 example : ∀ s ∈ z.cover, b.contains s.range := by decide +kernel
 example : b.contains z.zone.hull := by decide +kernel
-end 检12原嵌一
-namespace 检13原嵌一
-def z : Center Pr := ⟨0, 段33, 段34, 段35, [], by decide +kernel, by decide +kernel⟩
+end caseN12origembA
+namespace caseN13origembA
+def z : Center Pr := ⟨0, seg33, seg34, seg35, [], by decide +kernel, by decide +kernel⟩
 def b : Bar Pr := ⟨3, 0, by decide⟩
 example : ∀ s ∈ z.zSegs, b.contains s.range := by decide +kernel
 example : b.contains z.zZone.hull := by decide +kernel
-end 检13原嵌一
-namespace 检14原嵌一
-def z : Center Pr := ⟨0, 段36, 段37, 段38, [], by decide +kernel, by decide +kernel⟩
+end caseN13origembA
+namespace caseN14origembA
+def z : Center Pr := ⟨0, seg36, seg37, seg38, [], by decide +kernel, by decide +kernel⟩
 example : z.a ∈ z.zSegs := by decide +kernel
-end 检14原嵌一
-namespace 检15原嵌一
-def z : Center Pr := ⟨0, 段9, 段39, 段40, [], by decide +kernel, by decide +kernel⟩
+end caseN14origembA
+namespace caseN15origembA
+def z : Center Pr := ⟨0, seg9, seg39, seg40, [], by decide +kernel, by decide +kernel⟩
 example : z.zSegs.Sublist z.cover := by decide +kernel
-end 检15原嵌一
-namespace 检16原嵌一
-def z : Center Pr := ⟨0, 段41, 段35, 段42, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段43
+end caseN15origembA
+namespace caseN16origembA
+def z : Center Pr := ⟨0, seg41, seg35, seg42, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg43
 example : s ∈ z.zSegs ↔ s ∈ z.cover ∧ s.dir = z.a.dir := by decide +kernel
-end 检16原嵌一
-namespace 检17原嵌一
-def z : Center Pr := ⟨0, 段44, 段45, 段46, [], by decide +kernel, by decide +kernel⟩
+end caseN16origembA
+namespace caseN17origembA
+def z : Center Pr := ⟨0, seg44, seg45, seg46, [], by decide +kernel, by decide +kernel⟩
 example : z.cover.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.zSegs = evens z.cover := by decide +kernel
-end 检17原嵌一
-namespace 检17交替嵌一
-def z : Center Pr := ⟨0, 段47, 段48, 段22, [段9, 段49], by decide +kernel, by decide +kernel⟩
+end caseN17origembA
+namespace caseN17altembA
+def z : Center Pr := ⟨0, seg47, seg48, seg22, [seg9, seg49], by decide +kernel, by decide +kernel⟩
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : ¬ (z.zSegs = evens z.cover) := by decide +kernel
-end 检17交替嵌一
-namespace 检18原嵌一
-def z : Center Pr := ⟨4, 段50, 段51, 段52, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段53, 段54, 段55, 段56, 段50, 段51, 段52]
+end caseN17altembA
+namespace caseN18origembA
+def z : Center Pr := ⟨4, seg50, seg51, seg52, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg53, seg54, seg55, seg56, seg50, seg51, seg52]
 def i : Nat := 4
 def j : Nat := 7
 example : window? xs i j = some z := by decide +kernel
 example : z.start = i ∧ z.cover = xs.extract i j := by decide +kernel
-end 检18原嵌一
-namespace 检18窗口嵌一
-def z : Center Pr := ⟨6, 段23, 段57, 段58, [段59, 段60, 段61, 段62], by decide +kernel, by decide +kernel⟩
+end caseN18origembA
+namespace caseN18winembA
+def z : Center Pr := ⟨6, seg23, seg57, seg58, [seg59, seg60, seg61, seg62], by decide +kernel, by decide +kernel⟩
 def xs : List (Seg Pr) := []
 def i : Nat := 7
 def j : Nat := 0
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.start = i ∧ z.cover = xs.extract i j) := by decide +kernel
-end 检18窗口嵌一
-namespace 检19原嵌一
-def z : Center Pr := ⟨3, 段63, 段64, 段65, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段66, 段67, 段68, 段63, 段64, 段65]
+end caseN18winembA
+namespace caseN19origembA
+def z : Center Pr := ⟨3, seg63, seg64, seg65, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg66, seg67, seg68, seg63, seg64, seg65]
 def i : Nat := 3
 def j : Nat := 6
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : z.cover.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
-end 检19原嵌一
-namespace 检19交替嵌一
-def z : Center Pr := ⟨0, 段64, 段69, 段70, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段64, 段69, 段70]
+end caseN19origembA
+namespace caseN19altembA
+def z : Center Pr := ⟨0, seg64, seg69, seg70, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg64, seg69, seg70]
 def i : Nat := 0
 def j : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
-end 检19交替嵌一
-namespace 检19窗口嵌一
-def z : Center Pr := ⟨0, 段0, 段35, 段71, [段72], by decide +kernel, by decide +kernel⟩
+end caseN19altembA
+namespace caseN19winembA
+def z : Center Pr := ⟨0, seg0, seg35, seg71, [seg72], by decide +kernel, by decide +kernel⟩
 def xs : List (Seg Pr) := []
 def i : Nat := 0
 def j : Nat := 0
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.cover.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
-end 检19窗口嵌一
-namespace 检20原嵌一
-def z : Center Pr := ⟨4, 段73, 段74, 段75, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段50, 段76, 段77, 段78, 段73, 段74, 段75]
+end caseN19winembA
+namespace caseN20origembA
+def z : Center Pr := ⟨4, seg73, seg74, seg75, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg50, seg76, seg77, seg78, seg73, seg74, seg75]
 def i : Nat := 4
 def j : Nat := 7
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : z.zSegs = evens (xs.extract i j) := by decide +kernel
-end 检20原嵌一
-namespace 检20交替嵌一
-def z : Center Pr := ⟨0, 段79, 段80, 段81, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段79, 段80, 段81]
+end caseN20origembA
+namespace caseN20altembA
+def z : Center Pr := ⟨0, seg79, seg80, seg81, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg79, seg80, seg81]
 def i : Nat := 0
 def j : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (z.zSegs = evens (xs.extract i j)) := by decide +kernel
-end 检20交替嵌一
-namespace 检20窗口嵌一
-def z : Center Pr := ⟨0, 段82, 段83, 段84, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段9]
+end caseN20altembA
+namespace caseN20winembA
+def z : Center Pr := ⟨0, seg82, seg83, seg84, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg9]
 def i : Nat := 0
 def j : Nat := 0
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : ¬ (z.zSegs = evens (xs.extract i j)) := by decide +kernel
-end 检20窗口嵌一
-namespace 检21原嵌一
-def z : Center Pr := ⟨0, 段85, 段86, 段87, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段85, 段86, 段87, 段88, 段89]
+end caseN20winembA
+namespace caseN21origembA
+def z : Center Pr := ⟨0, seg85, seg86, seg87, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg85, seg86, seg87, seg88, seg89]
 def k : Nat := 3
 example : z.thirdShapeAt .up xs k = true := by decide +kernel
 example : 
       xs.extract z.start z.stop = z.cover ∧
-      ( xs[k]? = some 段88 ∧ xs[k+1]? = some 段89 ∧
-        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesUp 段88)) ∧ z.thirdBuyEvent 段88 段89) := by decide +kernel
-end 检21原嵌一
-namespace 检22原嵌一
-def z : Center Pr := ⟨0, 段54, 段40, 段90, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段54, 段40, 段90, 段91, 段92]
+      ( xs[k]? = some seg88 ∧ xs[k+1]? = some seg89 ∧
+        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesUp seg88)) ∧ z.thirdBuyEvent seg88 seg89) := by decide +kernel
+end caseN21origembA
+namespace caseN22origembA
+def z : Center Pr := ⟨0, seg54, seg40, seg90, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg54, seg40, seg90, seg91, seg92]
 def k : Nat := 3
 example : z.thirdShapeAt .down xs k = true := by decide +kernel
 example : 
       xs.extract z.start z.stop = z.cover ∧
-      ( xs[k]? = some 段91 ∧ xs[k+1]? = some 段92 ∧
-        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesDown 段91)) ∧ z.thirdSellEvent 段91 段92) := by decide +kernel
-end 检22原嵌一
-namespace 检23原嵌一
-def z : Center Pr := ⟨3, 段93, 段41, 段94, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段93, 段95, 段12, 段93, 段41, 段94, 段96]
+      ( xs[k]? = some seg91 ∧ xs[k+1]? = some seg92 ∧
+        (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesDown seg91)) ∧ z.thirdSellEvent seg91 seg92) := by decide +kernel
+end caseN22origembA
+namespace caseN23origembA
+def z : Center Pr := ⟨3, seg93, seg41, seg94, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg93, seg95, seg12, seg93, seg41, seg94, seg96]
 def d : Dir := .up
 def k : Nat := 5
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : k + 1 = z.stop ∨ k = z.stop := by decide +kernel
-end 检23原嵌一
-namespace 检24原嵌一
-def z : Center Pr := ⟨0, 段44, 段32, 段97, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段44, 段32, 段97, 段98, 段99]
+end caseN23origembA
+namespace caseN24origembA
+def z : Center Pr := ⟨0, seg44, seg32, seg97, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg44, seg32, seg97, seg98, seg99]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
-end 检24原嵌一
-namespace 检25原嵌一
-def z : Center Pr := ⟨0, 段44, 段100, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段44, 段100, 段12, 段88, 段98]
+end caseN24origembA
+namespace caseN25origembA
+def z : Center Pr := ⟨0, seg44, seg100, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg44, seg100, seg12, seg88, seg98]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.start + 3 ≤ k := by decide +kernel
-end 检25原嵌一
-namespace 检26原嵌一
-def z : Center Pr := ⟨0, 段101, 段102, 段103, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段101, 段102, 段103, 段14, 段104]
+end caseN25origembA
+namespace caseN26origembA
+def z : Center Pr := ⟨0, seg101, seg102, seg103, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg101, seg102, seg103, seg14, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : (List.range k).all (fun j => !z.thirdShapeAt d xs j) = true := by decide +kernel
-end 检26原嵌一
-namespace 检27原嵌一
-def z : Center Pr := ⟨0, 段105, 段106, 段107, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段105, 段106, 段107, 段98, 段108]
+end caseN26origembA
+namespace caseN27origembA
+def z : Center Pr := ⟨0, seg105, seg106, seg107, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg105, seg106, seg107, seg98, seg108]
 def d : Dir := .up
 def k : Nat := 3
 def k' : Nat := 3
 example : z.thirdAt d xs k = true := by decide +kernel
 example : z.thirdAt d xs k' = true := by decide +kernel
 example : k = k' := by decide +kernel
-end 检27原嵌一
-namespace 检28原嵌一
-def z : Center Pr := ⟨0, 段109, 段48, 段110, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段109, 段48, 段110, 段79, 段111]
+end caseN27origembA
+namespace caseN28origembA
+def z : Center Pr := ⟨0, seg109, seg48, seg110, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg109, seg48, seg110, seg79, seg111]
 def d : Dir := .up
 def k : Nat := 3
 example : z.thirdAt d xs k = true ↔
       z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true ∧
         (k + 1 = z.stop ∨ (k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false)) := by decide +kernel
-end 检28原嵌一
-namespace 检29原嵌一
-def z : Center Pr := ⟨0, 段112, 段97, 段113, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段112, 段97, 段113, 段103, 段114]
+end caseN28origembA
+namespace caseN29origembA
+def z : Center Pr := ⟨0, seg112, seg97, seg113, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg112, seg97, seg113, seg103, seg114]
 def d : Dir := .down
 def k : Nat := 3
 def k' : Nat := 3
@@ -1341,10 +1342,10 @@ example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k' = true := by decide +kernel
 example : k = k' := by decide +kernel
-end 检29原嵌一
-namespace 检29交替嵌一
-def z : Center Pr := ⟨0, 段115, 段116, 段93, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段115, 段116, 段93, 段117, 段117]
+end caseN29origembA
+namespace caseN29altembA
+def z : Center Pr := ⟨0, seg115, seg116, seg93, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg115, seg116, seg93, seg117, seg117]
 def d : Dir := .down
 def k : Nat := 2
 def k' : Nat := 3
@@ -1352,411 +1353,411 @@ example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : z.thirdShapeAt d xs k = true := by decide +kernel
 example : z.thirdShapeAt d xs k' = true := by decide +kernel
 example : ¬ (k = k') := by decide +kernel
-end 检29交替嵌一
-namespace 检30原嵌一
-def z : Center Pr := ⟨0, 段118, 段51, 段119, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段118, 段51, 段119, 段18, 段120, 段121, 段122]
+end caseN29altembA
+namespace caseN30origembA
+def z : Center Pr := ⟨0, seg118, seg51, seg119, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg118, seg51, seg119, seg18, seg120, seg121, seg122]
 def d : Dir := .down
 def k : Nat := 3
 example : xs.IsChain (fun a b => a.dir ≠ b.dir) := by decide +kernel
 example : z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true := by decide +kernel
-end 检30原嵌一
-namespace 检30交替嵌一
-def z : Center Pr := ⟨0, 段89, 段123, 段124, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段89, 段123, 段124, 段98, 段104]
+end caseN30origembA
+namespace caseN30altembA
+def z : Center Pr := ⟨0, seg89, seg123, seg124, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg89, seg123, seg124, seg98, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : ¬ (xs.IsChain (fun a b => a.dir ≠ b.dir)) := by decide +kernel
 example : ¬ (z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d xs k = true) := by decide +kernel
-end 检30交替嵌一
-namespace 检31原嵌一
-def z : Center Pr := ⟨2, 段125, 段126, 段127, [段128], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段129, 段50, 段125, 段126, 段127, 段128, 段79]
+end caseN30altembA
+namespace caseN31origembA
+def z : Center Pr := ⟨2, seg125, seg126, seg127, [seg128], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg129, seg50, seg125, seg126, seg127, seg128, seg79]
 def d : Dir := .up
 example : z.thirdAt d xs (z.stop - 1) = true := by decide +kernel
 example : z.more ≠ [] := by decide +kernel
-end 检31原嵌一
-namespace 检32原嵌一
-def z : Center Pr := ⟨0, 段130, 段131, 段37, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段130, 段131, 段37, 段132, 段133]
+end caseN31origembA
+namespace caseN32origembA
+def z : Center Pr := ⟨0, seg130, seg131, seg37, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg130, seg131, seg37, seg132, seg133]
 def d : Dir := .up
 example : z.more = [] := by decide +kernel
 example : z.thirdShapeAt d xs z.stop = true := by decide +kernel
 example : z.thirdAt d xs z.stop = true ↔ z.thirdShapeAt d xs (z.stop - 1) = false := by decide +kernel
-end 检32原嵌一
-namespace 检33原嵌一
-def z : Center Pr := ⟨0, 段36, 段13, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段36, 段13, 段12, 段104, 段104]
+end caseN32origembA
+namespace caseN33origembA
+def z : Center Pr := ⟨0, seg36, seg13, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg36, seg13, seg12, seg104, seg104]
 def d : Dir := .up
 def k : Nat := 3
 example : z.departureIndex? d xs = some k ↔ z.thirdAt d xs k = true := by decide +kernel
-end 检33原嵌一
-namespace 检34原嵌一
-def z : Center Pr := ⟨0, 段134, 段5, 段54, [段121], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段134, 段5, 段54, 段121, 段88]
+end caseN33origembA
+namespace caseN34origembA
+def z : Center Pr := ⟨0, seg134, seg5, seg54, [seg121], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg134, seg5, seg54, seg121, seg88]
 def k : Nat := 3
 example : z.thirdBuyAt xs k = true ↔ z.departureIndex? .up xs = some k := by decide +kernel
-end 检34原嵌一
-namespace 检35原嵌一
-def z : Center Pr := ⟨1, 段75, 段52, 段73, [段21], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段135, 段75, 段52, 段73, 段21, 段136]
+end caseN34origembA
+namespace caseN35origembA
+def z : Center Pr := ⟨1, seg75, seg52, seg73, [seg21], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg135, seg75, seg52, seg73, seg21, seg136]
 def k : Nat := 4
 example : z.thirdSellAt xs k = true ↔ z.departureIndex? .down xs = some k := by decide +kernel
-end 检35原嵌一
-namespace 检36原嵌一
-def z : Center Pr := ⟨0, 段134, 段137, 段138, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段134, 段137, 段138, 段73, 段139]
+end caseN35origembA
+namespace caseN36origembA
+def z : Center Pr := ⟨0, seg134, seg137, seg138, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg134, seg137, seg138, seg73, seg139]
 example : z.destroyed xs = ([Dir.up, .down].any fun d => (List.range xs.length).any (z.thirdAt d xs)) := by decide +kernel
-end 检36原嵌一
-namespace 检37原嵌一
-def z : Center Pr := ⟨0, 段73, 段140, 段141, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段88
+end caseN36origembA
+namespace caseN37origembA
+def z : Center Pr := ⟨0, seg73, seg140, seg141, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg88
 example : ¬ (z.leavesUp s ∧ z.leavesDown s) := by decide +kernel
-end 检37原嵌一
-namespace 检38原嵌一
-def z : Center Pr := ⟨0, 段23, 段142, 段143, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段52
-def back : Seg Pr := 段73
+end caseN37origembA
+namespace caseN38origembA
+def z : Center Pr := ⟨0, seg23, seg142, seg143, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg52
+def back : Seg Pr := seg73
 example : ¬ (z.thirdBuyEvent leave back ∧ z.thirdSellEvent leave back) := by decide +kernel
-end 检38原嵌一
-namespace 检39原嵌一
-def z : Center Pr := ⟨0, 段23, 段144, 段145, [], by decide +kernel, by decide +kernel⟩
-def l₁ : Seg Pr := 段146
-def l₂ : Seg Pr := 段147
-def back : Seg Pr := 段3
+end caseN38origembA
+namespace caseN39origembA
+def z : Center Pr := ⟨0, seg23, seg144, seg145, [], by decide +kernel, by decide +kernel⟩
+def l₁ : Seg Pr := seg146
+def l₂ : Seg Pr := seg147
+def back : Seg Pr := seg3
 example : ¬ (z.thirdBuyEvent l₁ back ∧ z.thirdSellEvent l₂ back) := by decide +kernel
-end 检39原嵌一
-namespace 检40原嵌一
-def z : Center Pr := ⟨0, 段116, 段148, 段100, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段116, 段148, 段100, 段104, 段96]
+end caseN39origembA
+namespace caseN40origembA
+def z : Center Pr := ⟨0, seg116, seg148, seg100, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg116, seg148, seg100, seg104, seg96]
 def k : Nat := 3
 example : ¬ (z.thirdShapeAt .up xs k = true ∧ z.thirdShapeAt .down xs k = true) := by decide +kernel
-end 检40原嵌一
-namespace 检41原嵌一
-def z : Center Pr := ⟨0, 段149, 段150, 段80, [段54], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段149, 段150, 段80, 段54, 段96]
+end caseN40origembA
+namespace caseN41origembA
+def z : Center Pr := ⟨0, seg149, seg150, seg80, [seg54], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg149, seg150, seg80, seg54, seg96]
 def k : Nat := 3
 def k' : Nat := 0
 example : ¬ (z.thirdAt .up xs k = true ∧ z.thirdAt .down xs k' = true) := by decide +kernel
-end 检41原嵌一
-namespace 检42原嵌一
-def z : Center Pr := ⟨0, 段21, 段137, 段151, [段152], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段21, 段137, 段151, 段152, 段104]
+end caseN41origembA
+namespace caseN42origembA
+def z : Center Pr := ⟨0, seg21, seg137, seg151, [seg152], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg21, seg137, seg151, seg152, seg104]
 def k : Nat := 3
 def k' : Nat := 0
 example : ¬ (z.thirdBuyAt xs k = true ∧ z.thirdSellAt xs k' = true) := by decide +kernel
-end 检42原嵌一
-namespace 检43原嵌一
-def z : Center Pr := ⟨0, 段109, 段31, 段153, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段109, 段31, 段153, 段154, 段79]
+end caseN42origembA
+namespace caseN43origembA
+def z : Center Pr := ⟨0, seg109, seg31, seg153, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg109, seg31, seg153, seg154, seg79]
 example : ¬ ((z.departureIndex? .up xs).isSome = true ∧ (z.departureIndex? .down xs).isSome = true) := by decide +kernel
-end 检43原嵌一
-namespace 检44原嵌一
-def z : Center Pr := ⟨0, 段155, 段68, 段156, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段103
+end caseN43origembA
+namespace caseN44origembA
+def z : Center Pr := ⟨0, seg155, seg68, seg156, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg103
 example : ¬ z.extendsWith s ↔ z.leavesUp s ∨ z.leavesDown s := by decide +kernel
-end 检44原嵌一
-namespace 检45原嵌一
-def z : Center Pr := ⟨0, 段18, 段142, 段157, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段103
+end caseN44origembA
+namespace caseN45origembA
+def z : Center Pr := ⟨0, seg18, seg142, seg157, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg103
 example : (z.extendsWith s ∧ ¬ z.leavesUp s ∧ ¬ z.leavesDown s) ∨
     (¬ z.extendsWith s ∧ z.leavesUp s ∧ ¬ z.leavesDown s) ∨
     (¬ z.extendsWith s ∧ ¬ z.leavesUp s ∧ z.leavesDown s) := by decide +kernel
-end 检45原嵌一
-namespace 检46原嵌一
-def z : Center Pr := ⟨0, 段50, 段158, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段44
+end caseN45origembA
+namespace caseN46origembA
+def z : Center Pr := ⟨0, seg50, seg158, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg44
 example : s.range.hi = z.core.lo := by decide +kernel
 example : z.extendsWith s := by decide +kernel
-end 检46原嵌一
-namespace 检47原嵌一
-def z : Center Pr := ⟨0, 段9, 段126, 段160, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段6
+end caseN46origembA
+namespace caseN47origembA
+def z : Center Pr := ⟨0, seg9, seg126, seg160, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg6
 example : s.range.lo = z.core.hi := by decide +kernel
 example : z.extendsWith s := by decide +kernel
-end 检47原嵌一
-namespace 检48原嵌一
-def z : Center Pr := ⟨0, 段9, 段161, 段162, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段163
-def back : Seg Pr := 段12
+end caseN47origembA
+namespace caseN48origembA
+def z : Center Pr := ⟨0, seg9, seg161, seg162, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg163
+def back : Seg Pr := seg12
 example : z.thirdBuyEvent leave back := by decide +kernel
 example : ¬ z.extendsWith back := by decide +kernel
-end 检48原嵌一
-namespace 检49原嵌一
-def z : Center Pr := ⟨0, 段0, 段164, 段165, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段13
-def back : Seg Pr := 段166
+end caseN48origembA
+namespace caseN49origembA
+def z : Center Pr := ⟨0, seg0, seg164, seg165, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg13
+def back : Seg Pr := seg166
 example : z.thirdSellEvent leave back := by decide +kernel
 example : ¬ z.extendsWith back := by decide +kernel
-end 检49原嵌一
-namespace 检50原嵌一
-def z : Center Pr := ⟨0, 段50, 段167, 段152, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段168
-def back : Seg Pr := 段169
+end caseN49origembA
+namespace caseN50origembA
+def z : Center Pr := ⟨0, seg50, seg167, seg152, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg168
+def back : Seg Pr := seg169
 example : back.range.hi = z.core.lo := by decide +kernel
 example : ¬ z.thirdSellEvent leave back := by decide +kernel
-end 检50原嵌一
-namespace 检51原嵌一
-def z : Center Pr := ⟨0, 段9, 段145, 段170, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段25
-def back : Seg Pr := 段171
+end caseN50origembA
+namespace caseN51origembA
+def z : Center Pr := ⟨0, seg9, seg145, seg170, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg25
+def back : Seg Pr := seg171
 example : back.range.lo = z.core.hi := by decide +kernel
 example : ¬ z.thirdBuyEvent leave back := by decide +kernel
-end 检51原嵌一
-namespace 检52原嵌一
-def z : Center Pr := ⟨3, 段26, 段172, 段173, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段163, 段174, 段156, 段26, 段172, 段173, 段73]
+end caseN51origembA
+namespace caseN52origembA
+def z : Center Pr := ⟨3, seg26, seg172, seg173, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg163, seg174, seg156, seg26, seg172, seg173, seg73]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段73
+def s : Seg Pr := seg73
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : (window? xs i (j+1)).isSome = true ↔ z.extendsWith s := by decide +kernel
-end 检52原嵌一
-namespace 检52窗口嵌一
-def z : Center Pr := ⟨0, 段89, 段175, 段176, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段170]
+end caseN52origembA
+namespace caseN52winembA
+def z : Center Pr := ⟨0, seg89, seg175, seg176, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg170]
 def i : Nat := 7
 def j : Nat := 0
-def s : Seg Pr := 段170
+def s : Seg Pr := seg170
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ ((window? xs i (j+1)).isSome = true ↔ z.extendsWith s) := by decide +kernel
-end 检52窗口嵌一
-namespace 检53原嵌一
-def z : Center Pr := ⟨3, 段23, 段177, 段40, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨3, 段23, 段177, 段40, [段178], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段19, 段75, 段179, 段23, 段177, 段40, 段178]
+end caseN52winembA
+namespace caseN53origembA
+def z : Center Pr := ⟨3, seg23, seg177, seg40, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨3, seg23, seg177, seg40, [seg178], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg19, seg75, seg179, seg23, seg177, seg40, seg178]
 def i : Nat := 3
 def j : Nat := 6
 example : window? xs i j = some z := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : z'.core = z.core := by decide +kernel
-end 检53原嵌一
-namespace 检53原窗嵌一
-def z : Center Pr := ⟨0, 段73, 段131, 段180, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨4, 段181, 段182, 段183, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段183, 段184, 段123, 段27, 段181, 段182, 段183]
+end caseN53origembA
+namespace caseN53oldWinembA
+def z : Center Pr := ⟨0, seg73, seg131, seg180, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨4, seg181, seg182, seg183, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg183, seg184, seg123, seg27, seg181, seg182, seg183]
 def i : Nat := 4
 def j : Nat := 6
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : ¬ (z'.core = z.core) := by decide +kernel
-end 检53原窗嵌一
-namespace 检53后窗嵌一
-def z : Center Pr := ⟨4, 段52, 段94, 段13, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨0, 段155, 段185, 段131, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段96, 段186, 段36, 段187, 段52, 段94, 段13]
+end caseN53oldWinembA
+namespace caseN53newWinembA
+def z : Center Pr := ⟨4, seg52, seg94, seg13, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨0, seg155, seg185, seg131, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg96, seg186, seg36, seg187, seg52, seg94, seg13]
 def i : Nat := 4
 def j : Nat := 7
 example : window? xs i j = some z := by decide +kernel
 example : ¬ (window? xs i (j+1) = some z') := by decide +kernel
 example : ¬ (z'.core = z.core) := by decide +kernel
-end 检53后窗嵌一
-namespace 检54原嵌一
-def z : Center Pr := ⟨3, 段155, 段165, 段188, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨3, 段155, 段165, 段188, [段189], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段190, 段191, 段61, 段155, 段165, 段188, 段189]
+end caseN53newWinembA
+namespace caseN54origembA
+def z : Center Pr := ⟨3, seg155, seg165, seg188, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨3, seg155, seg165, seg188, [seg189], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg190, seg191, seg61, seg155, seg165, seg188, seg189]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段189
+def s : Seg Pr := seg189
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : z'.cover = z.cover ++ [s] := by decide +kernel
-end 检54原嵌一
-namespace 检54原窗嵌一
-def z : Center Pr := ⟨0, 段177, 段192, 段193, [段194, 段195, 段196, 段129], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨2, 段130, 段27, 段197, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段188, 段150, 段130, 段27, 段197]
+end caseN54origembA
+namespace caseN54oldWinembA
+def z : Center Pr := ⟨0, seg177, seg192, seg193, [seg194, seg195, seg196, seg129], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨2, seg130, seg27, seg197, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg188, seg150, seg130, seg27, seg197]
 def i : Nat := 2
 def j : Nat := 4
-def s : Seg Pr := 段197
+def s : Seg Pr := seg197
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = some z' := by decide +kernel
 example : ¬ (z'.cover = z.cover ++ [s]) := by decide +kernel
-end 检54原窗嵌一
-namespace 检54后窗嵌一
-def z : Center Pr := ⟨1, 段14, 段198, 段85, [], by decide +kernel, by decide +kernel⟩
-def z' : Center Pr := ⟨0, 段9, 段199, 段71, [段9, 段193], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段3, 段14, 段198, 段85, 段79]
+end caseN54oldWinembA
+namespace caseN54newWinembA
+def z : Center Pr := ⟨1, seg14, seg198, seg85, [], by decide +kernel, by decide +kernel⟩
+def z' : Center Pr := ⟨0, seg9, seg199, seg71, [seg9, seg193], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg3, seg14, seg198, seg85, seg79]
 def i : Nat := 1
 def j : Nat := 4
-def s : Seg Pr := 段79
+def s : Seg Pr := seg79
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ (window? xs i (j+1) = some z') := by decide +kernel
 example : ¬ (z'.cover = z.cover ++ [s]) := by decide +kernel
-end 检54后窗嵌一
-namespace 检55原嵌一
-def z : Center Pr := ⟨3, 段9, 段150, 段200, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段95, 段89, 段201, 段9, 段150, 段200, 段85]
+end caseN54newWinembA
+namespace caseN55origembA
+def z : Center Pr := ⟨3, seg9, seg150, seg200, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg95, seg89, seg201, seg9, seg150, seg200, seg85]
 def i : Nat := 3
 def j : Nat := 6
-def s : Seg Pr := 段85
+def s : Seg Pr := seg85
 example : window? xs i j = some z := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : window? xs i (j+1) = none ↔ z.leavesUp s ∨ z.leavesDown s := by decide +kernel
-end 检55原嵌一
-namespace 检55窗口嵌一
-def z : Center Pr := ⟨0, 段202, 段46, 段203, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段97]
+end caseN55origembA
+namespace caseN55winembA
+def z : Center Pr := ⟨0, seg202, seg46, seg203, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg97]
 def i : Nat := 7
 def j : Nat := 0
-def s : Seg Pr := 段97
+def s : Seg Pr := seg97
 example : ¬ (window? xs i j = some z) := by decide +kernel
 example : xs[j]? = some s := by decide +kernel
 example : ¬ (window? xs i (j+1) = none ↔ z.leavesUp s ∨ z.leavesDown s) := by decide +kernel
-end 检55窗口嵌一
-namespace 检56原嵌一
-def z : Center Pr := ⟨1, 段116, 段204, 段80, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段175, 段116, 段204, 段80, 段120, 段205]
+end caseN55winembA
+namespace caseN56origembA
+def z : Center Pr := ⟨1, seg116, seg204, seg80, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg175, seg116, seg204, seg80, seg120, seg205]
 example : z.destroyed xs = true := by decide +kernel
 example : (List.range xs.length).any (fun k => match xs[k+1]? with | none => false | some back => decide ((k+1 = z.stop ∨ k = z.stop) ∧ (z.leavesUp back ∨ z.leavesDown back))) = true := by decide +kernel
-end 检56原嵌一
-namespace 检57原嵌一
-def xs : List (Seg Pr) := [段3, 段206, 段180]
+end caseN56origembA
+namespace caseN57origembA
+def xs : List (Seg Pr) := [seg3, seg206, seg180]
 def i : Nat := 0
 example : CanSeedCenter xs i = true ↔ (window? xs i (i+3)).isSome = true := by decide +kernel
-end 检57原嵌一
-namespace 检58原嵌一
-def z : Center Pr := ⟨0, 段3, 段8, 段28, [], by decide +kernel, by decide +kernel⟩
-abbrev f := 嵌一
+end caseN57origembA
+namespace caseN58origembA
+def z : Center Pr := ⟨0, seg3, seg8, seg28, [], by decide +kernel, by decide +kernel⟩
+abbrev f := embA
 example : (centerMapEmb f z).zone = coreHullMapEmb f z.zone := by decide +kernel
-end 检58原嵌一
-namespace 检58原嵌二
-def z : Center Pr := ⟨0, 段3, 段8, 段28, [], by decide +kernel, by decide +kernel⟩
-abbrev f := 嵌二
+end caseN58origembA
+namespace caseN58origembB
+def z : Center Pr := ⟨0, seg3, seg8, seg28, [], by decide +kernel, by decide +kernel⟩
+abbrev f := embB
 example : (centerMapEmb f z).zone = coreHullMapEmb f z.zone := by decide +kernel
-end 检58原嵌二
-namespace 检59原嵌一
-def z : Center Pr := ⟨0, 段116, 段207, 段208, [], by decide +kernel, by decide +kernel⟩
+end caseN58origembB
+namespace caseN59origembA
+def z : Center Pr := ⟨0, seg116, seg207, seg208, [], by decide +kernel, by decide +kernel⟩
 example : z.dual.zone = dualCoreHull z.zone := by decide +kernel
-end 检59原嵌一
-namespace 检60原嵌一
-def z : Center Pr := ⟨0, 段9, 段30, 段170, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段89
-abbrev f := 嵌一
+end caseN59origembA
+namespace caseN60origembA
+def z : Center Pr := ⟨0, seg9, seg30, seg170, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg89
+abbrev f := embA
 example : (centerMapEmb f z).extendsWith (s.mapEmb f) ↔ z.extendsWith s := by decide +kernel
-end 检60原嵌一
-namespace 检60原嵌二
-def z : Center Pr := ⟨0, 段9, 段30, 段170, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段89
-abbrev f := 嵌二
+end caseN60origembA
+namespace caseN60origembB
+def z : Center Pr := ⟨0, seg9, seg30, seg170, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg89
+abbrev f := embB
 example : (centerMapEmb f z).extendsWith (s.mapEmb f) ↔ z.extendsWith s := by decide +kernel
-end 检60原嵌二
-namespace 检61原嵌一
-def z : Center Pr := ⟨0, 段26, 段57, 段10, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段138
-abbrev f := 嵌一
+end caseN60origembB
+namespace caseN61origembA
+def z : Center Pr := ⟨0, seg26, seg57, seg10, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg138
+abbrev f := embA
 example : (centerMapEmb f z).leavesUp (s.mapEmb f) ↔ z.leavesUp s := by decide +kernel
-end 检61原嵌一
-namespace 检61原嵌二
-def z : Center Pr := ⟨0, 段26, 段57, 段10, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段138
-abbrev f := 嵌二
+end caseN61origembA
+namespace caseN61origembB
+def z : Center Pr := ⟨0, seg26, seg57, seg10, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg138
+abbrev f := embB
 example : (centerMapEmb f z).leavesUp (s.mapEmb f) ↔ z.leavesUp s := by decide +kernel
-end 检61原嵌二
-namespace 检62原嵌一
-def z : Center Pr := ⟨0, 段155, 段84, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段206
-abbrev f := 嵌一
+end caseN61origembB
+namespace caseN62origembA
+def z : Center Pr := ⟨0, seg155, seg84, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg206
+abbrev f := embA
 example : (centerMapEmb f z).leavesDown (s.mapEmb f) ↔ z.leavesDown s := by decide +kernel
-end 检62原嵌一
-namespace 检62原嵌二
-def z : Center Pr := ⟨0, 段155, 段84, 段159, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段206
-abbrev f := 嵌二
+end caseN62origembA
+namespace caseN62origembB
+def z : Center Pr := ⟨0, seg155, seg84, seg159, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg206
+abbrev f := embB
 example : (centerMapEmb f z).leavesDown (s.mapEmb f) ↔ z.leavesDown s := by decide +kernel
-end 检62原嵌二
-namespace 检63原嵌一
-def z : Center Pr := ⟨0, 段130, 段105, 段209, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段128
-def back : Seg Pr := 段210
-abbrev f := 嵌一
+end caseN62origembB
+namespace caseN63origembA
+def z : Center Pr := ⟨0, seg130, seg105, seg209, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg128
+def back : Seg Pr := seg210
+abbrev f := embA
 example : (centerMapEmb f z).thirdBuyEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdBuyEvent leave back := by decide +kernel
-end 检63原嵌一
-namespace 检63原嵌二
-def z : Center Pr := ⟨0, 段130, 段105, 段209, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段128
-def back : Seg Pr := 段210
-abbrev f := 嵌二
+end caseN63origembA
+namespace caseN63origembB
+def z : Center Pr := ⟨0, seg130, seg105, seg209, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg128
+def back : Seg Pr := seg210
+abbrev f := embB
 example : (centerMapEmb f z).thirdBuyEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdBuyEvent leave back := by decide +kernel
-end 检63原嵌二
-namespace 检64原嵌一
-def z : Center Pr := ⟨0, 段211, 段17, 段212, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段22
-def back : Seg Pr := 段159
-abbrev f := 嵌一
+end caseN63origembB
+namespace caseN64origembA
+def z : Center Pr := ⟨0, seg211, seg17, seg212, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg22
+def back : Seg Pr := seg159
+abbrev f := embA
 example : (centerMapEmb f z).thirdSellEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdSellEvent leave back := by decide +kernel
-end 检64原嵌一
-namespace 检64原嵌二
-def z : Center Pr := ⟨0, 段211, 段17, 段212, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段22
-def back : Seg Pr := 段159
-abbrev f := 嵌二
+end caseN64origembA
+namespace caseN64origembB
+def z : Center Pr := ⟨0, seg211, seg17, seg212, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg22
+def back : Seg Pr := seg159
+abbrev f := embB
 example : (centerMapEmb f z).thirdSellEvent (leave.mapEmb f) (back.mapEmb f) ↔
       z.thirdSellEvent leave back := by decide +kernel
-end 检64原嵌二
-namespace 检65原嵌一
-def z : Center Pr := ⟨0, 段213, 段13, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段213, 段13, 段41, 段3, 段108]
-abbrev f := 嵌一
+end caseN64origembB
+namespace caseN65origembA
+def z : Center Pr := ⟨0, seg213, seg13, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg213, seg13, seg41, seg3, seg108]
+abbrev f := embA
 example : (centerMapEmb f z).destroyed (xs.map (Seg.mapEmb f)) = z.destroyed xs := by decide +kernel
-end 检65原嵌一
-namespace 检65原嵌二
-def z : Center Pr := ⟨0, 段213, 段13, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段213, 段13, 段41, 段3, 段108]
-abbrev f := 嵌二
+end caseN65origembA
+namespace caseN65origembB
+def z : Center Pr := ⟨0, seg213, seg13, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg213, seg13, seg41, seg3, seg108]
+abbrev f := embB
 example : (centerMapEmb f z).destroyed (xs.map (Seg.mapEmb f)) = z.destroyed xs := by decide +kernel
-end 检65原嵌二
-namespace 检66原嵌一
-def z : Center Pr := ⟨0, 段134, 段183, 段13, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段214
+end caseN65origembB
+namespace caseN66origembA
+def z : Center Pr := ⟨0, seg134, seg183, seg13, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg214
 example : z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s := by decide +kernel
-end 检66原嵌一
-namespace 检67原嵌一
-def z : Center Pr := ⟨0, 段26, 段29, 段215, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段216
+end caseN66origembA
+namespace caseN67origembA
+def z : Center Pr := ⟨0, seg26, seg29, seg215, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg216
 example : z.dual.leavesUp (dualSeg s) ↔ z.leavesDown s := by decide +kernel
-end 检67原嵌一
-namespace 检68原嵌一
-def z : Center Pr := ⟨0, 段15, 段217, 段8, [], by decide +kernel, by decide +kernel⟩
-def s : Seg Pr := 段170
+end caseN67origembA
+namespace caseN68origembA
+def z : Center Pr := ⟨0, seg15, seg217, seg8, [], by decide +kernel, by decide +kernel⟩
+def s : Seg Pr := seg170
 example : z.dual.leavesDown (dualSeg s) ↔ z.leavesUp s := by decide +kernel
-end 检68原嵌一
-namespace 检69原嵌一
-def z : Center Pr := ⟨0, 段9, 段157, 段191, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段89
-def back : Seg Pr := 段23
+end caseN68origembA
+namespace caseN69origembA
+def z : Center Pr := ⟨0, seg9, seg157, seg191, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg89
+def back : Seg Pr := seg23
 example : z.dual.thirdBuyEvent (dualSeg leave) (dualSeg back) ↔ z.thirdSellEvent leave back := by decide +kernel
-end 检69原嵌一
-namespace 检70原嵌一
-def z : Center Pr := ⟨0, 段89, 段210, 段77, [], by decide +kernel, by decide +kernel⟩
-def leave : Seg Pr := 段96
-def back : Seg Pr := 段18
+end caseN69origembA
+namespace caseN70origembA
+def z : Center Pr := ⟨0, seg89, seg210, seg77, [], by decide +kernel, by decide +kernel⟩
+def leave : Seg Pr := seg96
+def back : Seg Pr := seg18
 example : z.dual.thirdSellEvent (dualSeg leave) (dualSeg back) ↔ z.thirdBuyEvent leave back := by decide +kernel
-end 检70原嵌一
-namespace 检71原嵌一
-def z : Center Pr := ⟨2, 段37, 段218, 段41, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段219, 段43, 段37, 段218, 段41, 段220, 段166]
+end caseN70origembA
+namespace caseN71origembA
+def z : Center Pr := ⟨2, seg37, seg218, seg41, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg219, seg43, seg37, seg218, seg41, seg220, seg166]
 def k : Nat := 0
 example : z.dual.thirdBuyAt (xs.map dualSeg) k = z.thirdSellAt xs k := by decide +kernel
-end 检71原嵌一
-namespace 检72原嵌一
-def z : Center Pr := ⟨0, 段55, 段221, 段23, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段55, 段221, 段23, 段3, 段3]
+end caseN71origembA
+namespace caseN72origembA
+def z : Center Pr := ⟨0, seg55, seg221, seg23, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg55, seg221, seg23, seg3, seg3]
 def k : Nat := 0
 example : z.dual.thirdSellAt (xs.map dualSeg) k = z.thirdBuyAt xs k := by decide +kernel
-end 检72原嵌一
-namespace 检73原嵌一
-def z : Center Pr := ⟨0, 段222, 段52, 段12, [], by decide +kernel, by decide +kernel⟩
-def xs : List (Seg Pr) := [段222, 段52, 段12, 段79, 段88]
+end caseN72origembA
+namespace caseN73origembA
+def z : Center Pr := ⟨0, seg222, seg52, seg12, [], by decide +kernel, by decide +kernel⟩
+def xs : List (Seg Pr) := [seg222, seg52, seg12, seg79, seg88]
 example : z.dual.destroyed (xs.map dualSeg) = z.destroyed xs := by decide +kernel
-end 检73原嵌一
-end 反序
+end caseN73origembA
+end Rev
 end Recheck

@@ -35,7 +35,9 @@ for rev in [False,True]:
  out+=['namespace '+('反序' if rev else '正序')]
  P='OrderDual (Fin 4)' if rev else 'Fin 4'
  out+=['abbrev Pr := '+P]
+ if rev:out.append('local instance (n : Nat) : OfNat Pr n := ⟨OrderDual.toDual (OfNat.ofNat n : Fin 4)⟩')
  for ff,expr in [('嵌一','x.val + 1'),('嵌二','2 * x.val')]:
+  if rev:expr='x.val + 3' if ff=='嵌一' else '1 + 2*x.val'
   q='OrderDual (Fin 8)' if rev else 'Fin 8'
   out += [f'def {ff} : OrderEmb Pr ({q}) := ⟨fun x => (⟨{expr}, by have := x.isLt; omega⟩ : Fin 8), by decide +kernel⟩']
  seen={}
@@ -92,5 +94,7 @@ for rev in [False,True]:
  out+=blocks
  out+=['end '+('反序' if rev else '正序')]
 out.append('end Recheck')
-(D/'Replay.lean').write_text('\n'.join(out)+'\n')
+data='\n'.join(out)+'\n'
+for a,b in [('反序','Rev'),('正序','Ord'),('段','seg'),('原窗','oldWin'),('后窗','newWin'),('窗口','win'),('交替','alt'),('检','caseN'),('原','orig'),('嵌一','embA'),('嵌二','embB')]: data=data.replace(a,b)
+(D/'Replay.lean').write_text(data)
 

@@ -1,0 +1,2060 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:35:2: error: `grind` failed
+case grind.2
+N : ℕ+
+seed : EmaSeed
+h : ¬(EmaParams.ofPeriod N seed).alpha = 2 * (↑↑N + 1)⁻¹
+h_1 : ¬↑↑N + 1 = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(EmaParams.ofPeriod N seed).alpha = 2 * (↑↑N + 1)⁻¹
+    [prop] if ↑↑N + 1 = 0 then (↑↑N + 1)⁻¹ = 0 else (↑↑N + 1) * (↑↑N + 1)⁻¹ = 1
+    [prop] ¬↑↑N + 1 = 0
+    [prop] 0 ≤ ↑↑N
+    [prop] 0 ≤ ↑↑N
+  [eqc] True propositions
+    [prop] (↑↑N + 1) * (↑↑N + 1)⁻¹ = 1
+    [prop] 0 ≤ ↑↑N
+    [prop] if ↑↑N + 1 = 0 then (↑↑N + 1)⁻¹ = 0 else (↑↑N + 1) * (↑↑N + 1)⁻¹ = 1
+  [eqc] False propositions
+    [prop] (EmaParams.ofPeriod N seed).alpha = 2 * (↑↑N + 1)⁻¹
+    [prop] ↑↑N + 1 = 0
+  [eqc] Equivalence classes
+    [eqc] {1, (↑↑N + 1) * (↑↑N + 1)⁻¹}
+  [cases] Case analyses
+    [cases] [2/2]: if ↑↑N + 1 = 0 then (↑↑N + 1)⁻¹ = 0 else (↑↑N + 1) * (↑↑N + 1)⁻¹ = 1
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] ↑N := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (EmaParams.ofPeriod N seed).alpha := 2
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] ↑↑N * (↑↑N + 1)⁻¹ + (↑↑N + 1)⁻¹ + -1 = 0
+[grind] Issues
+  [issue] failed to canonicalize instance
+        Classical.propDecidable (↑↑N + 1 = 0)
+      synthesized instance is not definitionally equal
+        instDecidableEqRat (↑↑N + 1) 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:40:2: error: `grind` failed
+case grind
+N : ℕ+
+seed : EmaSeed
+h : ¬1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N
+  [eqc] False propositions
+    [prop] 1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (EmaParams.ofPeriod N seed).alpha := 0
+    [assign] emaDecay N := 4
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:46:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+h : ¬p.alpha * (price (t + 1) - emaSeq p price (t + 1)) = (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬p.alpha * (price (t + 1) - emaSeq p price (t + 1)) =
+            (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+  [eqc] False propositions
+    [prop] p.alpha * (price (t + 1) - emaSeq p price (t + 1)) =
+          (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)
+  [eqc] Equivalence classes
+    [eqc] {1,
+        (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+            (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t)) *
+          (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+              (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t))⁻¹}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] price (t + 1) := 4
+    [assign] p.alpha := 2
+    [assign] emaSeq p price t := 1
+    [assign] emaSeq p price (t + 1) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] price (t + 1) * p.alpha *
+                      (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+                          (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t))⁻¹ +
+                    -1 *
+                      (p.alpha * emaSeq p price t *
+                        (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+                            (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t))⁻¹) +
+                  -1 *
+                    (emaSeq p price (t + 1) *
+                      (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+                          (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t))⁻¹) +
+                emaSeq p price t *
+                  (p.alpha * (price (t + 1) - emaSeq p price (t + 1)) -
+                      (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t))⁻¹ +
+              -1 =
+            0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:53:2: error: `grind` failed
+case grind
+N : ℕ+
+seed : EmaSeed
+price : ℕ → ℚ
+t : ℕ
+h :
+  ¬price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+      lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+            lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+  [eqc] False propositions
+    [prop] price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+          lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)
+  [eqc] Equivalence classes
+    [eqc] {1,
+        (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+            lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t)) *
+          (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+              lag N *
+                (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price t))⁻¹}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] price (t + 1) := 0
+    [assign] lag N := 3
+    [assign] emaSeq (EmaParams.ofPeriod N seed) price t := 5
+    [assign] emaSeq (EmaParams.ofPeriod N seed) price (t + 1) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] emaSeq (EmaParams.ofPeriod N seed) price (t + 1) * lag N *
+                      (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                          lag N *
+                            (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                              emaSeq (EmaParams.ofPeriod N seed) price t))⁻¹ +
+                    -1 *
+                      (emaSeq (EmaParams.ofPeriod N seed) price t * lag N *
+                        (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                            lag N *
+                              (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                                emaSeq (EmaParams.ofPeriod N seed) price t))⁻¹) +
+                  -1 *
+                    (price (t + 1) *
+                      (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                          lag N *
+                            (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                              emaSeq (EmaParams.ofPeriod N seed) price t))⁻¹) +
+                emaSeq (EmaParams.ofPeriod N seed) price (t + 1) *
+                  (price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                      lag N *
+                        (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+                          emaSeq (EmaParams.ofPeriod N seed) price t))⁻¹ +
+              1 =
+            0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:58:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+h : p.seed = EmaSeed.firstValue
+h_1 : ¬price 0 - emaSeq p price 0 = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.firstValue
+    [prop] ¬price 0 - emaSeq p price 0 = 0
+  [eqc] False propositions
+    [prop] price 0 - emaSeq p price 0 = 0
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.seed}
+    [eqc] {1, (price 0 - emaSeq p price 0) * (price 0 - emaSeq p price 0)⁻¹}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] price 0 := 0
+    [assign] emaSeq p price 0 := 1
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] price 0 * (price 0 - emaSeq p price 0)⁻¹ + -1 * (emaSeq p price 0 * (price 0 - emaSeq p price 0)⁻¹) + -1 = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:64:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+pre : ℚ
+h : p.seed = EmaSeed.priorState pre
+h_1 : ¬p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.priorState pre
+    [prop] ¬p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre)
+  [eqc] False propositions
+    [prop] p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre)
+  [eqc] Equivalence classes
+    [eqc] {p.seed, EmaSeed.priorState pre}
+    [eqc] {1,
+        (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre)) *
+          (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre))⁻¹}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] pre := 1
+    [assign] price 0 := 4
+    [assign] p.alpha := 2
+    [assign] emaSeq p price 0 := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] price 0 * p.alpha * (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre))⁻¹ +
+                    -1 *
+                      (p.alpha * pre *
+                        (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre))⁻¹) +
+                  -1 *
+                    (emaSeq p price 0 *
+                      (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre))⁻¹) +
+                pre * (p.alpha * (price 0 - emaSeq p price 0) - (1 - p.alpha) * (emaSeq p price 0 - pre))⁻¹ +
+              -1 =
+            0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:70:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+h :
+  ¬emaSeq p price t =
+      (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬emaSeq p price t =
+            (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+  [eqc] False propositions
+    [prop] emaSeq p price t =
+          (1 - p.alpha) ^ t * p.init (price 0) + p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i)
+  [ematch] E-matching patterns
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] price 0 := 7
+    [assign] p.alpha := 0
+    [assign] p.init (price 0) := 6
+    [assign] emaSeq p price t := 2
+    [assign] ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i) := 8
+    [assign] 「(1 - p.alpha) ^ t」 := 3
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:77:2: error: `grind` failed
+case grind.1
+p : EmaParams
+price : ℕ → ℚ
+t : ℕ
+lo hi : ℚ
+h0 : lo ≤ p.init (price 0) ∧ p.init (price 0) ≤ hi
+h : ∀ (k : ℕ), 1 ≤ k → k ≤ t → lo ≤ price k ∧ price k ≤ hi
+h_2 : ¬lo ≤ emaSeq p price t
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] lo ≤ p.init (price 0) ∧ p.init (price 0) ≤ hi
+    [prop] (∀ (k : ℕ), 1 ≤ k → k ≤ t → lo ≤ price k) ∧ ∀ (k : ℕ), 1 ≤ k → k ≤ t → price k ≤ hi
+    [prop] ¬lo ≤ emaSeq p price t ∨ ¬emaSeq p price t ≤ hi
+    [prop] ¬lo ≤ emaSeq p price t
+  [eqc] True propositions
+    [prop] ¬lo ≤ emaSeq p price t
+    [prop] lo ≤ p.init (price 0) ∧ p.init (price 0) ≤ hi
+    [prop] (∀ (k : ℕ), 1 ≤ k → k ≤ t → lo ≤ price k) ∧ ∀ (k : ℕ), 1 ≤ k → k ≤ t → price k ≤ hi
+    [prop] ¬lo ≤ emaSeq p price t ∨ ¬emaSeq p price t ≤ hi
+    [prop] lo ≤ p.init (price 0)
+    [prop] p.init (price 0) ≤ hi
+    [prop] emaSeq p price t ≤ hi
+    [prop] ∀ (k : ℕ), 1 ≤ k → k ≤ t → lo ≤ price k
+    [prop] ∀ (k : ℕ), 1 ≤ k → k ≤ t → price k ≤ hi
+  [eqc] False propositions
+    [prop] ¬emaSeq p price t ≤ hi
+    [prop] lo ≤ emaSeq p price t
+  [cases] Case analyses
+    [cases] [1/2]: ¬lo ≤ emaSeq p price t ∨ ¬emaSeq p price t ≤ hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@LE.le `[ℕ] `[instLENat] `[1] #2]
+    [thm] local_0: [@LE.le `[ℕ] `[instLENat] #2 `[t]]
+    [thm] local_0: [@LE.le `[ℚ] `[Rat.instLE] (price #2) `[hi]]
+    [thm] local_0: [price #2]
+    [thm] local_1: [@LE.le `[ℕ] `[instLENat] `[1] #2]
+    [thm] local_1: [@LE.le `[ℕ] `[instLENat] #2 `[t]]
+    [thm] local_1: [@LE.le `[ℚ] `[Rat.instLE] `[lo] (price #2)]
+    [thm] local_1: [price #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] lo := -1
+    [assign] hi := 1
+    [assign] price 0 := 2
+    [assign] p.init (price 0) := 0
+    [assign] emaSeq p price t := -2
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] local_0 ↦ 1
+      [thm] local_1 ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:82:2: error: `grind` failed
+case grind
+p : EmaParams
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+h_1 : ¬emaSeq p (fun x => c) t = c
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.firstValue
+    [prop] ¬emaSeq p (fun x => c) t = c
+  [eqc] False propositions
+    [prop] emaSeq p (fun x => c) t = c
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.seed}
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:88:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+h_1 : ¬emaSeq p (fun k => price k + c) t = emaSeq p price t + c
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.firstValue
+    [prop] ¬emaSeq p (fun k => price k + c) t = emaSeq p price t + c
+  [eqc] False propositions
+    [prop] emaSeq p (fun k => price k + c) t = emaSeq p price t + c
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.seed}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] c := 0
+    [assign] emaSeq p price t := 0
+    [assign] emaSeq p (fun k => price k + c) t := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:94:2: error: `grind` failed
+case grind
+p : EmaParams
+price : ℕ → ℚ
+c : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+h_1 : ¬emaSeq p (fun k => c * price k) t = c * emaSeq p price t
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.firstValue
+    [prop] ¬emaSeq p (fun k => c * price k) t = c * emaSeq p price t
+  [eqc] False propositions
+    [prop] emaSeq p (fun k => c * price k) t = c * emaSeq p price t
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.seed}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] c := 2
+    [assign] emaSeq p price t := 4
+    [assign] emaSeq p (fun k => c * price k) t := 3
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:100:2: error: `grind` failed
+case grind
+p : EmaParams
+a v : ℚ
+t : ℕ
+h : p.seed = EmaSeed.firstValue
+h_1 : ¬p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.firstValue
+    [prop] ¬p.alpha * emaSeq p (fun k => a + v * ↑k) t =
+            p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+  [eqc] False propositions
+    [prop] p.alpha * emaSeq p (fun k => a + v * ↑k) t =
+          p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.seed}
+    [eqc] {1,
+        (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+            (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t))) *
+          (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+              (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹}
+  [ematch] E-matching patterns
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 2
+    [assign] v := 1
+    [assign] p.alpha := 0
+    [assign] emaSeq p (fun k => a + v * ↑k) t := 3
+    [assign] 「(1 - p.alpha) ^ t」 := 11
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] p.alpha * v * ↑t *
+                            (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                                (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹ +
+                          -1 *
+                            (p.alpha * v * (1 - p.alpha) ^ t *
+                              (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                                  (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹) +
+                        -1 *
+                          (p.alpha * emaSeq p (fun k => a + v * ↑k) t *
+                            (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                                (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹) +
+                      p.alpha * a *
+                        (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                            (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹ +
+                    p.alpha * v *
+                      (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                          (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹ +
+                  v * (1 - p.alpha) ^ t *
+                    (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                        (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹ +
+                -1 *
+                  (v *
+                    (p.alpha * emaSeq p (fun k => a + v * ↑k) t -
+                        (p.alpha * (a + v * ↑t) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t)))⁻¹) +
+              1 =
+            0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:107:2: error: `grind` failed
+case grind.1
+p : EmaParams
+a v : ℚ
+t : ℕ
+h : p.seed = EmaSeed.priorState (a - v / p.alpha)
+h_1 : ¬p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+h_2 : p.alpha = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.seed = EmaSeed.priorState (a - v * p.alpha⁻¹)
+    [prop] if p.alpha = 0 then p.alpha⁻¹ = 0 else p.alpha * p.alpha⁻¹ = 1
+    [prop] ¬p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+    [prop] p.alpha = 0
+  [eqc] True propositions
+    [prop] p.alpha = 0
+    [prop] p.alpha⁻¹ = 0
+    [prop] if p.alpha = 0 then p.alpha⁻¹ = 0 else p.alpha * p.alpha⁻¹ = 1
+  [eqc] False propositions
+    [prop] p.alpha * emaSeq p (fun k => a + v * ↑k) t = p.alpha * (a + v * ↑t) - v * (1 - p.alpha)
+  [eqc] Equivalence classes
+    [eqc] {a, a - v * p.alpha⁻¹}
+    [eqc] {v, p.alpha * emaSeq p (fun k => a + v * ↑k) t - (p.alpha * (a + v * ↑t) - v * (1 - p.alpha))}
+    [eqc] {p.alpha, p.alpha⁻¹, 0, p.alpha * emaSeq p (fun k => a + v * ↑k) t}
+    [eqc] {p.seed, EmaSeed.priorState (a - v * p.alpha⁻¹)}
+    [eqc] {1,
+        (p.alpha * emaSeq p (fun k => a + v * ↑k) t - (p.alpha * (a + v * ↑t) - v * (1 - p.alpha))) *
+          (p.alpha * emaSeq p (fun k => a + v * ↑k) t - (p.alpha * (a + v * ↑t) - v * (1 - p.alpha)))⁻¹}
+    [eqc] {-1 • (v * p.alpha) + 0 • One.one, -1 • (v * p.alpha⁻¹) + 0 • One.one}
+    [eqc] {1 • (v * p.alpha) + 0 • One.one, 1 • (v * p.alpha⁻¹) + 0 • One.one}
+    [eqc] {v * p.alpha, v * p.alpha⁻¹}
+    [eqc] {-1 • (v * p.alpha), -1 • (v * p.alpha⁻¹)}
+    [eqc] {1 • (v * p.alpha), 1 • (v * p.alpha⁻¹)}
+  [cases] Case analyses
+    [cases] [1/2]: if p.alpha = 0 then p.alpha⁻¹ = 0 else p.alpha * p.alpha⁻¹ = 1
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 0
+    [assign] v := 1
+    [assign] p.alpha := 0
+    [assign] emaSeq p (fun k => a + v * ↑k) t := 3
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] v * (p.alpha * emaSeq p (fun k => a + v * ↑k) t - (p.alpha * (a + v * ↑t) - v * (1 - p.alpha)))⁻¹ + -1 = 0
+      [_] p.alpha⁻¹ = 0
+      [_] p.alpha = 0
+[grind] Issues
+  [issue] failed to canonicalize instance
+        Classical.propDecidable (p.alpha = 0)
+      synthesized instance is not definitionally equal
+        instDecidableEqRat p.alpha 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:111:2: error: `grind` failed
+case grind
+bars : ℕ → ℚ
+s e : ℕ
+h : ¬0 ≤ posSum bars s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ posSum bars s e
+  [eqc] False propositions
+    [prop] 0 ≤ posSum bars s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] posSum bars s e := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:115:2: error: `grind` failed
+case grind
+bars : ℕ → ℚ
+s e : ℕ
+h : ¬0 ≤ negSum bars s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ negSum bars s e
+  [eqc] False propositions
+    [prop] 0 ≤ negSum bars s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] negSum bars s e := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:120:2: error: `grind` failed
+case grind
+bars : ℕ → ℚ
+s e : ℕ
+h : ¬posSum bars s e - negSum bars s e = signedSum bars s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬posSum bars s e - negSum bars s e = signedSum bars s e
+  [eqc] False propositions
+    [prop] posSum bars s e - negSum bars s e = signedSum bars s e
+  [linarith] Linarith assignment for `ℚ`
+    [assign] negSum bars s e := 0
+    [assign] posSum bars s e := 0
+    [assign] signedSum bars s e := 3
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:125:2: error: `grind` failed
+case grind
+bars : ℕ → ℚ
+s e : ℕ
+h : ¬posSum bars s e + negSum bars s e = absSum bars s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬posSum bars s e + negSum bars s e = absSum bars s e
+  [eqc] False propositions
+    [prop] posSum bars s e + negSum bars s e = absSum bars s e
+  [linarith] Linarith assignment for `ℚ`
+    [assign] absSum bars s e := 3
+    [assign] negSum bars s e := 0
+    [assign] posSum bars s e := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:130:2: error: `grind` failed
+case grind.1
+bars : ℕ → ℚ
+s m e : ℕ
+hs : s ≤ m + 1
+he : m ≤ e
+h : ¬signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e
+h_1 : m = e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ≤ m + 1
+    [prop] m ≤ e
+    [prop] ¬signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e
+    [prop] m = e
+  [eqc] True propositions
+    [prop] m = e
+    [prop] s ≤ m + 1
+    [prop] m ≤ e
+  [eqc] False propositions
+    [prop] signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e
+  [eqc] Equivalence classes
+    [eqc] {m, e}
+    [eqc] {signedSum bars s m, signedSum bars s e}
+    [eqc] {signedSum bars (m + 1) e, signedSum bars s m + signedSum bars (m + 1) e - signedSum bars s m}
+    [eqc] {1,
+        (signedSum bars s m + signedSum bars (m + 1) e - signedSum bars s m) *
+          (signedSum bars s m + signedSum bars (m + 1) e - signedSum bars s m)⁻¹}
+    [eqc] others
+      [eqc] {↑m, ↑e}
+  [cases] Case analyses
+    [cases] [1/2]: m = e
+      [cases] source: Model-based theory combination at argument #2 of
+            signedSum bars (m + 1) e
+          and
+            signedSum bars s m
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] m := 0
+    [assign] e := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] signedSum bars s m := 3
+    [assign] signedSum bars s e := 3
+    [assign] signedSum bars (m + 1) e := 4
+  [ring] Rings
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑m + -1 * ↑e = 0
+    [ring] Ring `ℚ`
+      [basis] Basis
+        [_] signedSum bars (m + 1) e * (signedSum bars s m + signedSum bars (m + 1) e - signedSum bars s m)⁻¹ + -1 = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:134:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬0 ≤ posVar x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ posVar x s e
+  [eqc] False propositions
+    [prop] 0 ≤ posVar x s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] posVar x s e := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:138:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬0 ≤ negVar x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ negVar x s e
+  [eqc] False propositions
+    [prop] 0 ≤ negVar x s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] negVar x s e := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:143:2: error: `grind` failed
+case grind.1.1
+x : ℕ → ℚ
+s m e : ℕ
+hs : s ≤ m
+he : m ≤ e
+h : ¬posVar x s m + posVar x m e = posVar x s e
+h_1 : m = e
+h_2 : s = m
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ≤ m
+    [prop] m ≤ e
+    [prop] ¬posVar x s m + posVar x m e = posVar x s e
+    [prop] m = e
+    [prop] s = m
+  [eqc] True propositions
+    [prop] s = m
+    [prop] m = e
+    [prop] s ≤ m
+    [prop] m ≤ e
+  [eqc] False propositions
+    [prop] posVar x s m + posVar x m e = posVar x s e
+  [eqc] Equivalence classes
+    [eqc] {s, m, e}
+    [eqc] {posVar x s m, posVar x s e, posVar x m e, posVar x s m + posVar x m e - posVar x s m}
+    [eqc] {1, (posVar x s m + posVar x m e - posVar x s m) * (posVar x s m + posVar x m e - posVar x s m)⁻¹}
+    [eqc] {-1 • posVar x s m, -1 • posVar x m e}
+    [eqc] {1 • posVar x s m, 1 • posVar x m e}
+    [eqc] others
+      [eqc] {↑s, ↑m, ↑e}
+  [cases] Case analyses
+    [cases] [1/2]: m = e
+      [cases] source: Model-based theory combination at argument #2 of
+            posVar x m e
+          and
+            posVar x s m
+    [cases] [1/2]: s = m
+      [cases] source: Model-based theory combination at argument #1 of
+            posVar x m e
+          and
+            posVar x s m
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] m := 0
+    [assign] e := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] posVar x s m := 3
+    [assign] posVar x s e := 3
+    [assign] posVar x m e := 3
+  [ring] Rings
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑s + -1 * ↑e = 0
+        [_] ↑m + -1 * ↑e = 0
+    [ring] Ring `ℚ`
+      [basis] Basis
+        [_] posVar x m e * (posVar x s m + posVar x m e - posVar x s m)⁻¹ + -1 = 0
+        [_] posVar x s m + -1 * posVar x m e = 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:148:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬posVar x s e - negVar x s e = endpointDiff x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬posVar x s e - negVar x s e = endpointDiff x s e
+  [eqc] False propositions
+    [prop] posVar x s e - negVar x s e = endpointDiff x s e
+  [linarith] Linarith assignment for `ℚ`
+    [assign] endpointDiff x s e := 3
+    [assign] negVar x s e := 0
+    [assign] posVar x s e := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:153:2: error: `grind` failed
+case grind.1
+x : ℕ → ℚ
+s e : ℕ
+h : ¬|endpointDiff x s e| ≤ totalVar x s e
+h_1 : endpointDiff x s e ≤ -endpointDiff x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬|endpointDiff x s e| ≤ totalVar x s e
+    [prop] |endpointDiff x s e| = max (endpointDiff x s e) (-endpointDiff x s e)
+    [prop] max (endpointDiff x s e) (-endpointDiff x s e) =
+          if endpointDiff x s e ≤ -endpointDiff x s e then -endpointDiff x s e else endpointDiff x s e
+    [prop] max (endpointDiff x s e) (-endpointDiff x s e) =
+          if endpointDiff x s e ≤ -endpointDiff x s e then -endpointDiff x s e else endpointDiff x s e
+    [prop] endpointDiff x s e ≤ -endpointDiff x s e
+  [eqc] True propositions
+    [prop] endpointDiff x s e ≤ -endpointDiff x s e
+  [eqc] False propositions
+    [prop] |endpointDiff x s e| ≤ totalVar x s e
+  [eqc] Equivalence classes
+    [eqc] {|endpointDiff x s e|, -endpointDiff x s e, max (endpointDiff x s e) (-endpointDiff x s e)}
+      [eqc] {if endpointDiff x s e ≤ -endpointDiff x s e then -endpointDiff x s e else endpointDiff x s e}
+  [cases] Case analyses
+    [cases] [1/2]: if endpointDiff x s e ≤ -endpointDiff x s e then -endpointDiff x s e else endpointDiff x s e
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 3
+    [assign] e := 4
+  [linarith] Linarith assignment for `ℚ`
+    [assign] endpointDiff x s e := 0
+    [assign] totalVar x s e := -1
+    [assign] |endpointDiff x s e| := 0
+    [assign] max (endpointDiff x s e) (-endpointDiff x s e) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] |endpointDiff x s e| + endpointDiff x s e = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (endpointDiff x s e) (-endpointDiff x s e) = -endpointDiff x s e
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] Rat.max_def ↦ 1
+      [thm] abs.eq_1 ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:157:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬endpointDiff x s e ≤ posVar x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬endpointDiff x s e ≤ posVar x s e
+  [eqc] False propositions
+    [prop] endpointDiff x s e ≤ posVar x s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] endpointDiff x s e := 0
+    [assign] posVar x s e := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:163:2: error: `grind` failed
+case grind.1
+x : ℕ → ℚ
+s e : ℕ
+h : ∀ (t : ℕ), s ≤ t → t < e → x t ≤ x (t + 1)
+h_2 : ¬posVar x s e = endpointDiff x s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ (t : ℕ), s ≤ t → t + 1 ≤ e → x t ≤ x (t + 1)
+    [prop] ¬posVar x s e = endpointDiff x s e ∨ ¬negVar x s e = 0
+    [prop] ¬posVar x s e = endpointDiff x s e
+  [eqc] True propositions
+    [prop] ¬posVar x s e = endpointDiff x s e
+    [prop] ¬posVar x s e = endpointDiff x s e ∨ ¬negVar x s e = 0
+    [prop] ∀ (t : ℕ), s ≤ t → t + 1 ≤ e → x t ≤ x (t + 1)
+  [eqc] False propositions
+    [prop] posVar x s e = endpointDiff x s e
+  [cases] Case analyses
+    [cases] [1/2]: ¬posVar x s e = endpointDiff x s e ∨ ¬negVar x s e = 0
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] h: [@LE.le `[ℕ] `[instLENat] `[s] #2]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1]) `[e]]
+    [thm] h: [@LE.le `[ℚ] `[Rat.instLE] (x #2) (x (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1]))]
+    [thm] h: [x #2]
+    [thm] h: [x (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1])]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] endpointDiff x s e := 3
+    [assign] negVar x s e := 4
+    [assign] posVar x s e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:168:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e
+  [eqc] False propositions
+    [prop] posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:173:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e
+  [eqc] False propositions
+    [prop] negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:178:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e
+  [eqc] False propositions
+    [prop] totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:183:2: error: `grind` failed
+case grind
+x : ℕ → ℚ
+s e : ℕ
+h : ¬endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e
+  [eqc] False propositions
+    [prop] endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:190:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h :
+  ¬(macdSeq p price t).dif =
+      emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t - emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price t).dif =
+            emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t -
+              emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+  [eqc] False propositions
+    [prop] (macdSeq p price t).dif =
+          emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t - emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).dif := 2
+    [assign] emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t := 0
+    [assign] emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:196:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : ¬(macdSeq p price t).dea = emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price t).dea =
+            emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+  [eqc] False propositions
+    [prop] (macdSeq p price t).dea = emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:201:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : ¬(macdSeq p price t).hist = 2 * ((macdSeq p price t).dif - (macdSeq p price t).dea)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price t).hist = 2 * ((macdSeq p price t).dif - (macdSeq p price t).dea)
+  [eqc] False propositions
+    [prop] (macdSeq p price t).hist = 2 * ((macdSeq p price t).dif - (macdSeq p price t).dea)
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).dea := 6
+    [assign] (macdSeq p price t).dif := 5
+    [assign] (macdSeq p price t).hist := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:210:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h :
+  ¬(macdSeq p price (t + 1)).dif =
+      lag p.slow *
+          (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+            emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+        lag p.fast *
+          (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+            emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price (t + 1)).dif =
+            lag p.slow *
+                (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+                  emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+              lag p.fast *
+                (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+                  emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+  [eqc] False propositions
+    [prop] (macdSeq p price (t + 1)).dif =
+          lag p.slow *
+              (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+                emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+            lag p.fast *
+              (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+                emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t)
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] lag p.fast := 7
+    [assign] lag p.slow := 3
+    [assign] (macdSeq p price (t + 1)).dif := 2
+    [assign] emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t := 10
+    [assign] emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) := 9
+    [assign] emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t := 6
+    [assign] emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) := 5
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:216:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : ¬(macdSeq p price (t + 1)).hist = (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price (t + 1)).hist =
+            (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+  [eqc] False propositions
+    [prop] (macdSeq p price (t + 1)).hist = (↑↑p.signal - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea)
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+    [assign] ↑p.signal := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).dea := 8
+    [assign] (macdSeq p price (t + 1)).dea := 7
+    [assign] (macdSeq p price (t + 1)).hist := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:221:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+h : p.sigSeed = EmaSeed.firstValue
+h_1 : ¬(macdSeq p price 0).hist = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.sigSeed = EmaSeed.firstValue
+    [prop] ¬(macdSeq p price 0).hist = 0
+  [eqc] False propositions
+    [prop] (macdSeq p price 0).hist = 0
+  [eqc] Equivalence classes
+    [eqc] {EmaSeed.firstValue, p.sigSeed}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price 0).hist := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:227:2: error: `grind` failed
+case grind.1
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : 1 < p.signal
+h_1 : (0 < (macdSeq p price (t + 1)).hist) = ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+left : 0 < (macdSeq p price (t + 1)).hist
+right : ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 1 < p.signal
+    [prop] (0 < (macdSeq p price (t + 1)).hist) = ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+    [prop] 0 < (macdSeq p price (t + 1)).hist
+    [prop] ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+  [eqc] True propositions
+    [prop] ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+    [prop] (0 < (macdSeq p price (t + 1)).hist) = ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+    [prop] 1 < p.signal
+    [prop] 0 < (macdSeq p price (t + 1)).hist
+  [eqc] False propositions
+    [prop] (macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+  [cases] Case analyses
+    [cases] [1/2]: (0 < (macdSeq p price (t + 1)).hist) = ¬(macdSeq p price t).dea < (macdSeq p price (t + 1)).dea
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).dea := 0
+    [assign] (macdSeq p price (t + 1)).dea := -1
+    [assign] (macdSeq p price (t + 1)).hist := 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:233:2: error: `grind` failed
+case grind.1
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : 1 < p.signal
+h_1 : ((macdSeq p price (t + 1)).hist < 0) = ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+left : (macdSeq p price (t + 1)).hist < 0
+right : ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 1 < p.signal
+    [prop] ((macdSeq p price (t + 1)).hist < 0) = ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+    [prop] (macdSeq p price (t + 1)).hist < 0
+    [prop] ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+  [eqc] True propositions
+    [prop] ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+    [prop] ((macdSeq p price (t + 1)).hist < 0) = ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+    [prop] 1 < p.signal
+    [prop] (macdSeq p price (t + 1)).hist < 0
+  [eqc] False propositions
+    [prop] (macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+  [cases] Case analyses
+    [cases] [1/2]: ((macdSeq p price (t + 1)).hist < 0) = ¬(macdSeq p price (t + 1)).dea < (macdSeq p price t).dea
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).dea := -1
+    [assign] (macdSeq p price (t + 1)).dea := 0
+    [assign] (macdSeq p price (t + 1)).hist := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:238:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h : p.signal = 1
+h_1 : ¬(macdSeq p price (t + 1)).hist = 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.signal = 1
+    [prop] ¬(macdSeq p price (t + 1)).hist = 0
+  [eqc] False propositions
+    [prop] (macdSeq p price (t + 1)).hist = 0
+  [eqc] Equivalence classes
+    [eqc] {p.signal, 1}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price (t + 1)).hist := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:244:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+h :
+  ¬posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+            (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+  [eqc] False propositions
+    [prop] posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+          (↑↑p.signal - 1) * posVar (fun t => (macdSeq p price t).dea) s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+    [assign] ↑p.signal := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] posSum (fun t => (macdSeq p price t).hist) (s + 1) e := 2
+    [assign] posVar (fun t => (macdSeq p price t).dea) s e := 6
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:250:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+h :
+  ¬negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+            (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+  [eqc] False propositions
+    [prop] negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+          (↑↑p.signal - 1) * negVar (fun t => (macdSeq p price t).dea) s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+    [assign] ↑p.signal := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] negSum (fun t => (macdSeq p price t).hist) (s + 1) e := 2
+    [assign] negVar (fun t => (macdSeq p price t).dea) s e := 6
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:256:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+h :
+  ¬absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+            (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+  [eqc] False propositions
+    [prop] absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+          (↑↑p.signal - 1) * totalVar (fun t => (macdSeq p price t).dea) s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+    [assign] ↑p.signal := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] absSum (fun t => (macdSeq p price t).hist) (s + 1) e := 2
+    [assign] totalVar (fun t => (macdSeq p price t).dea) s e := 6
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:262:2: error: `grind` failed
+case grind
+p : MacdParams
+price : ℕ → ℚ
+s e : ℕ
+h :
+  ¬signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+            (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+  [eqc] False propositions
+    [prop] signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+          (↑↑p.signal - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 2
+    [assign] ↑p.signal := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] endpointDiff (fun t => (macdSeq p price t).dea) s e := 6
+    [assign] signedSum (fun t => (macdSeq p price t).hist) (s + 1) e := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:270:2: error: `grind` failed
+case grind
+fast slow signal : ℕ+
+h : fast < slow
+sig : EmaSeed
+v : ℚ
+t : ℕ
+h_1 :
+  ¬(macdSeq
+          { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+            fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+            sigSeed := sig }
+          (fun k => v * ↑k) t).dif =
+      v * (lag slow - lag fast)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] fast < slow
+    [prop] ¬(macdSeq
+                { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+                  fastSeed := EmaSeed.priorState (-v - v * lag fast),
+                  slowSeed := EmaSeed.priorState (-v - v * lag slow), sigSeed := sig }
+                (fun k => v * ↑k) t).dif =
+            v * (lag slow - lag fast)
+  [eqc] True propositions
+    [prop] fast < slow
+  [eqc] False propositions
+    [prop] (macdSeq
+              { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+                fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+                sigSeed := sig }
+              (fun k => v * ↑k) t).dif =
+          v * (lag slow - lag fast)
+  [linarith] Linarith assignment for `ℚ`
+    [assign] v := 0
+    [assign] lag fast := 4
+    [assign] lag slow := 6
+    [assign] (macdSeq
+            { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+              fastSeed := EmaSeed.priorState (-v - v * lag fast), slowSeed := EmaSeed.priorState (-v - v * lag slow),
+              sigSeed := sig }
+            (fun k => v * ↑k) t).dif := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:279:2: error: `grind` failed
+case grind
+fast slow signal : ℕ+
+h : fast < slow
+c : ℚ
+t : ℕ
+h_1 :
+  ¬(macdSeq
+          { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+            fastSeed := EmaSeed.priorState (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast)),
+            slowSeed := EmaSeed.priorState (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)),
+            sigSeed :=
+              EmaSeed.priorState
+                (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast) -
+                    (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)) -
+                  lag signal * (2 * c * (lag slow - lag fast))) }
+          (fun k => c * ↑k ^ 2) t).hist =
+      (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] fast < slow
+    [prop] ¬(macdSeq
+                { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+                  fastSeed := EmaSeed.priorState (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast)),
+                  slowSeed := EmaSeed.priorState (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)),
+                  sigSeed :=
+                    EmaSeed.priorState
+                      (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast) -
+                          (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)) -
+                        lag signal * (2 * c * (lag slow - lag fast))) }
+                (fun k => c * ↑k ^ 2) t).hist =
+            (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+  [eqc] True propositions
+    [prop] fast < slow
+  [eqc] False propositions
+    [prop] (macdSeq
+              { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+                fastSeed := EmaSeed.priorState (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast)),
+                slowSeed := EmaSeed.priorState (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)),
+                sigSeed :=
+                  EmaSeed.priorState
+                    (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast) -
+                        (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)) -
+                      lag signal * (2 * c * (lag slow - lag fast))) }
+              (fun k => c * ↑k ^ 2) t).hist =
+          (↑↑signal - 1) * (↑↑slow - ↑↑fast) * c
+  [ematch] E-matching patterns
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+  [linarith] Linarith assignment for `ℚ`
+    [assign] c := 0
+    [assign] lag fast := 6
+    [assign] lag slow := 13
+    [assign] lag signal := 18
+    [assign] (macdSeq
+            { fast := fast, slow := slow, signal := signal, fast_lt_slow := ⋯,
+              fastSeed := EmaSeed.priorState (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast)),
+              slowSeed := EmaSeed.priorState (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)),
+              sigSeed :=
+                EmaSeed.priorState
+                  (c + 2 * c * lag fast + c * lag fast * (1 + 2 * lag fast) -
+                      (c + 2 * c * lag slow + c * lag slow * (1 + 2 * lag slow)) -
+                    lag signal * (2 * c * (lag slow - lag fast))) }
+            (fun k => c * ↑k ^ 2) t).hist := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:285:2: error: `grind` failed
+case grind.1
+h_1 : ¬2 * lag 9 * (lag 26 - lag 12) = 56
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬2 * lag 9 * (lag 26 - lag 12) = 56 ∨ ¬lag 9 * (lag 26 - lag 12) = 28 ∨ ¬lag 26 - lag 12 = 7
+    [prop] ¬2 * lag 9 * (lag 26 - lag 12) = 56
+  [eqc] True propositions
+    [prop] ¬2 * lag 9 * (lag 26 - lag 12) = 56
+    [prop] ¬2 * lag 9 * (lag 26 - lag 12) = 56 ∨ ¬lag 9 * (lag 26 - lag 12) = 28 ∨ ¬lag 26 - lag 12 = 7
+  [eqc] False propositions
+    [prop] 2 * lag 9 * (lag 26 - lag 12) = 56
+  [eqc] Equivalence classes
+    [eqc] {1, (2 * lag 9 * (lag 26 - lag 12) - 56) * (2 * lag 9 * (lag 26 - lag 12) - 56)⁻¹}
+  [cases] Case analyses
+    [cases] [1/2]: ¬2 * lag 9 * (lag 26 - lag 12) = 56 ∨ ¬lag 9 * (lag 26 - lag 12) = 28 ∨ ¬lag 26 - lag 12 = 7
+      [cases] source: Initial goal
+  [linarith] Linarith assignment for `ℚ`
+    [assign] lag 9 := 4
+    [assign] lag 12 := 0
+    [assign] lag 26 := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] 2 * (lag 26 * lag 9 * (2 * lag 9 * (lag 26 - lag 12) - 56)⁻¹) +
+                  -2 * (lag 12 * lag 9 * (2 * lag 9 * (lag 26 - lag 12) - 56)⁻¹) +
+                -56 * (2 * lag 9 * (lag 26 - lag 12) - 56)⁻¹ +
+              -1 =
+            0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:289:2: error: `grind` failed
+case grind
+j : ℕ
+h : j < 9
+h_1 : ¬0 ≤ difKernel j
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] j ≤ 8
+    [prop] ¬0 ≤ difKernel j
+  [eqc] True propositions
+    [prop] j ≤ 8
+  [eqc] False propositions
+    [prop] 0 ≤ difKernel j
+  [cutsat] Assignment satisfying linear constraints
+    [assign] j := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] difKernel j := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:293:2: error: `grind` failed
+case grind
+j : ℕ
+h : 9 ≤ j
+h_1 : ¬difKernel j ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 9 ≤ j
+    [prop] ¬difKernel j ≤ 0
+  [eqc] True propositions
+    [prop] 9 ≤ j
+  [eqc] False propositions
+    [prop] difKernel j ≤ 0
+  [cutsat] Assignment satisfying linear constraints
+    [assign] j := 9
+  [linarith] Linarith assignment for `ℚ`
+    [assign] difKernel j := 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:298:2: error: `grind` failed
+case grind
+h : ¬ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j
+  [eqc] False propositions
+    [prop] ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j
+  [eqc] Equivalence classes
+    [eqc] {difKernel, fun j => difKernel j}
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:302:2: error: `grind` failed
+case grind
+h : ¬0 < ZeroAxisBoundData.coefA
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 < ZeroAxisBoundData.coefA
+  [eqc] False propositions
+    [prop] 0 < ZeroAxisBoundData.coefA
+  [linarith] Linarith assignment for `ℚ`
+    [assign] ZeroAxisBoundData.coefA := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:306:2: error: `grind` failed
+case grind
+d : ZeroAxisBoundData
+h : ¬0 ≤ d.delta
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ d.delta
+  [eqc] False propositions
+    [prop] 0 ≤ d.delta
+  [linarith] Linarith assignment for `ℚ`
+    [assign] d.delta := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:311:2: error: `grind` failed
+case grind.1
+d : ZeroAxisBoundData
+h_1 : ¬0 ≤ d.delta
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬0 ≤ d.delta ∨ (∃ i, ¬d.lower - d.delta ≤ d.price ↑i) ∨ ∃ i, ¬d.price ↑i ≤ d.lower + d.R + d.delta
+    [prop] ¬0 ≤ d.delta
+  [eqc] True propositions
+    [prop] ¬0 ≤ d.delta
+    [prop] ¬0 ≤ d.delta ∨ (∃ i, ¬d.lower - d.delta ≤ d.price ↑i) ∨ ∃ i, ¬d.price ↑i ≤ d.lower + d.R + d.delta
+  [eqc] False propositions
+    [prop] 0 ≤ d.delta
+  [cases] Case analyses
+    [cases] [1/2]: ¬0 ≤ d.delta ∨ (∃ i, ¬d.lower - d.delta ≤ d.price ↑i) ∨ ∃ i, ¬d.price ↑i ≤ d.lower + d.R + d.delta
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] d.oldCount := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] d.delta := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:316:2: error: `grind` failed
+case grind
+d : ZeroAxisBoundData
+δ : ℚ
+h : d.SeedWithinDelta EmaSeed.firstValue δ
+h_1 : ¬d.delta ≤ δ
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 0 ≤ δ ∧
+          (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧ ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ¬d.delta ≤ δ
+  [eqc] True propositions
+    [prop] 0 ≤ δ ∧
+          (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧ ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧ ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] 0 ≤ δ
+    [prop] ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+  [eqc] False propositions
+    [prop] d.delta ≤ δ
+  [ematch] E-matching patterns
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] local_0: [@LE.le `[ℚ] `[Rat.instLE] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)) `[d.lower +
+             d.R +
+           δ]]
+    [thm] local_0: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] local_0: [@Fin.val `[d.oldCount] #0]
+    [thm] local_1: [@LE.le `[ℚ] `[Rat.instLE] `[d.lower - δ] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0))]
+    [thm] local_1: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] local_1: [@Fin.val `[d.oldCount] #0]
+    [thm] Fin.val_neg: [@Fin.val #2 (@Neg.neg (Fin _) _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] d.oldCount := 2
+  [linarith] Linarith assignment for `ℚ`
+    [assign] δ := 1
+    [assign] d.R := 6
+    [assign] d.delta := 2
+    [assign] d.lower := 5
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:320:2: error: `grind` failed
+case grind
+d : ZeroAxisBoundData
+δ δ' : ℚ
+h : δ ≤ δ'
+h_1 : ¬d.bound δ ≤ d.bound δ'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] δ ≤ δ'
+    [prop] ¬d.bound δ ≤ d.bound δ'
+  [eqc] True propositions
+    [prop] δ ≤ δ'
+  [eqc] False propositions
+    [prop] d.bound δ ≤ d.bound δ'
+  [linarith] Linarith assignment for `ℚ`
+    [assign] δ := 0
+    [assign] δ' := 1
+    [assign] d.bound δ := 0
+    [assign] d.bound δ' := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:325:2: error: `grind` failed
+case grind.1.1
+d : ZeroAxisBoundData
+seed : EmaSeed
+δ : ℚ
+h : d.SeedWithinDelta seed δ
+h_1 : ¬|d.dif seed| ≤ d.bound δ
+h_2 : seed = EmaSeed.firstValue
+h_3 : d.dif seed ≤ -d.dif seed
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 0 ≤ δ ∧
+          (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+            (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+              match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] ¬|d.dif seed| ≤ d.bound δ
+    [prop] |d.dif seed| = max (d.dif seed) (-d.dif seed)
+    [prop] max (d.dif seed) (-d.dif seed) = if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+    [prop] max (d.dif seed) (-d.dif seed) = if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+    [prop] seed = EmaSeed.firstValue
+    [prop] match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] d.dif seed ≤ -d.dif seed
+  [eqc] True propositions
+    [prop] 0 ≤ δ ∧
+          (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+            (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+              match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+          match seed with
+          | EmaSeed.firstValue => True
+          | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+          | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+          (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+            match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] 0 ≤ δ
+    [prop] match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+    [prop] d.dif seed ≤ -d.dif seed
+  [eqc] False propositions
+    [prop] |d.dif seed| ≤ d.bound δ
+  [eqc] Equivalence classes
+    [eqc] {seed, EmaSeed.firstValue}
+    [eqc] {|d.dif seed|, -d.dif seed, max (d.dif seed) (-d.dif seed)}
+      [eqc] {if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed}
+  [cases] Case analyses
+    [cases] [1/3]: match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+      [cases] source: Initial goal
+    [cases] [1/2]: if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] EmaParams.init.match_1.congr_eq_1: [EmaParams.init.match_1 #5 (@Lean.Grind.genPattern `[EmaSeed] #0 #4 `[EmaSeed.firstValue]) #3 #2 #1]
+    [thm] EmaParams.init.match_1.congr_eq_2: [EmaParams.init.match_1 #6 (@Lean.Grind.genPattern `[EmaSeed] #0 #5 (EmaSeed.atZero #1)) #4 #3 #2]
+    [thm] EmaParams.init.match_1.congr_eq_3: [EmaParams.init.match_1 #6 (@Lean.Grind.genPattern `[EmaSeed] #0 #5 (EmaSeed.priorState #1)) #4 #3 #2]
+    [thm] local_0: [@LE.le `[ℚ] `[Rat.instLE] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)) `[d.lower +
+             d.R +
+           δ]]
+    [thm] local_0: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] local_0: [@Fin.val `[d.oldCount] #0]
+    [thm] local_1: [@LE.le `[ℚ] `[Rat.instLE] `[d.lower - δ] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0))]
+    [thm] local_1: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] local_1: [@Fin.val `[d.oldCount] #0]
+    [thm] Fin.val_neg: [@Fin.val #2 (@Neg.neg (Fin _) _ #0)]
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] d.oldCount := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] δ := 1
+    [assign] d.R := 6
+    [assign] d.lower := 5
+    [assign] d.bound δ := -1
+    [assign] d.dif seed := 0
+    [assign] |d.dif seed| := 0
+    [assign] max (d.dif seed) (-d.dif seed) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] |d.dif seed| + d.dif seed = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (d.dif seed) (-d.dif seed) = -d.dif seed
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] Rat.max_def ↦ 1
+      [thm] abs.eq_1 ↦ 1
+      [thm] EmaParams.init.match_1.congr_eq_1 ↦ 1
+  [cases] Cases instances
+    [cases] PUnit ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:330:2: error: `grind` failed
+case grind.2.1.2.2.1
+d : ZeroAxisBoundData
+seed : EmaSeed
+δ : ℚ
+h :
+  (0 ≤ δ ∧
+      (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+        (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+          (match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+            |d.dif seed| ≤ d.bound δ) =
+    (¬0 ≤ δ ∨
+      (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+        (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+          ¬match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ)
+left :
+  ¬0 ≤ δ ∨
+    (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+      (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+        (¬match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+          ¬|d.dif seed| ≤ d.bound δ
+left_1 : 0 ≤ δ
+left_2 : ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+left_3 : ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+right_3 :
+  match seed with
+  | EmaSeed.firstValue => True
+  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+h_2 : seed = EmaSeed.firstValue
+h_4 :
+  (¬match seed with
+      | EmaSeed.firstValue => True
+      | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+      | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+    ¬|d.dif seed| ≤ d.bound δ
+h_5 : d.dif seed ≤ -d.dif seed
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (0 ≤ δ ∧
+            (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+              (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+                (match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+                  |d.dif seed| ≤ d.bound δ) =
+          (¬0 ≤ δ ∨
+            (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+              (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+                ¬match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ)
+    [prop] |d.dif seed| = max (d.dif seed) (-d.dif seed)
+    [prop] max (d.dif seed) (-d.dif seed) = if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+    [prop] max (d.dif seed) (-d.dif seed) = if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+    [prop] ¬0 ≤ δ ∨
+          (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+            (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+              (¬match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+                ¬|d.dif seed| ≤ d.bound δ
+    [prop] 0 ≤ δ
+    [prop] ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+    [prop] ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] seed = EmaSeed.firstValue
+    [prop] match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+          (¬match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+            ¬|d.dif seed| ≤ d.bound δ
+    [prop] (¬match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+          ¬|d.dif seed| ≤ d.bound δ
+    [prop] ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+    [prop] d.dif seed ≤ -d.dif seed
+  [eqc] True propositions
+    [prop] (0 ≤ δ ∧
+            (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+              (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+                (match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+                  |d.dif seed| ≤ d.bound δ) =
+          (¬0 ≤ δ ∨
+            (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+              (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+                ¬match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ)
+    [prop] 0 ≤ δ
+    [prop] match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i
+    [prop] ¬|d.dif seed| ≤ d.bound δ
+    [prop] ¬0 ≤ δ ∨
+          (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+            (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+              (¬match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+                ¬|d.dif seed| ≤ d.bound δ
+    [prop] (¬match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+          ¬|d.dif seed| ≤ d.bound δ
+    [prop] (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+          (¬match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+            ¬|d.dif seed| ≤ d.bound δ
+    [prop] (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+          (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+            (¬match seed with
+                | EmaSeed.firstValue => True
+                | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+              ¬|d.dif seed| ≤ d.bound δ
+    [prop] d.dif seed ≤ -d.dif seed
+  [eqc] False propositions
+    [prop] ¬0 ≤ δ
+    [prop] ¬match seed with
+          | EmaSeed.firstValue => True
+          | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+          | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] 0 ≤ δ ∧
+          (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+            (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+              (match seed with
+                | EmaSeed.firstValue => True
+                | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+                |d.dif seed| ≤ d.bound δ
+    [prop] (match seed with
+          | EmaSeed.firstValue => True
+          | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+          | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+          |d.dif seed| ≤ d.bound δ
+    [prop] (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+          (match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+            |d.dif seed| ≤ d.bound δ
+    [prop] (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+          (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+            (match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+              |d.dif seed| ≤ d.bound δ
+    [prop] ∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ
+    [prop] ∃ i, ¬d.lower - δ ≤ d.price ↑i
+    [prop] ¬0 ≤ δ ∨
+          (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+            (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+              ¬match seed with
+                | EmaSeed.firstValue => True
+                | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+          ¬match seed with
+            | EmaSeed.firstValue => True
+            | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+            | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+          (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+            ¬match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+    [prop] |d.dif seed| ≤ d.bound δ
+  [eqc] Equivalence classes
+    [eqc] {seed, EmaSeed.firstValue}
+    [eqc] {|d.dif seed|, -d.dif seed, max (d.dif seed) (-d.dif seed)}
+      [eqc] {if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed}
+  [cases] Case analyses
+    [cases] [2/2]: (0 ≤ δ ∧
+            (∀ (i : Fin d.oldCount), d.lower - δ ≤ d.price ↑i) ∧
+              (∀ (i : Fin d.oldCount), d.price ↑i ≤ d.lower + d.R + δ) ∧
+                (match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∧
+                  |d.dif seed| ≤ d.bound δ) =
+          (¬0 ≤ δ ∨
+            (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+              (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+                ¬match seed with
+                  | EmaSeed.firstValue => True
+                  | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                  | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ)
+      [cases] source: Initial goal
+    [cases] [1/3]: match seed with
+        | EmaSeed.firstValue => True
+        | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+        | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ
+      [cases] source: Initial goal
+    [cases] [2/2]: (∃ i, ¬d.lower - δ ≤ d.price ↑i) ∨
+          (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+            (¬match seed with
+                | EmaSeed.firstValue => True
+                | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+                | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+              ¬|d.dif seed| ≤ d.bound δ
+      [cases] source: E-matching `Rat.max_def`
+    [cases] [2/2]: (∃ i, ¬d.price ↑i ≤ d.lower + d.R + δ) ∨
+          (¬match seed with
+              | EmaSeed.firstValue => True
+              | EmaSeed.atZero v => 1 ≤ d.oldCount ∧ d.lower - δ ≤ v ∧ v ≤ d.lower + d.R + δ
+              | EmaSeed.priorState pre => d.lower - δ ≤ pre ∧ pre ≤ d.lower + d.R + δ) ∨
+            ¬|d.dif seed| ≤ d.bound δ
+      [cases] source: E-matching `Rat.max_def`
+    [cases] [1/2]: if d.dif seed ≤ -d.dif seed then -d.dif seed else d.dif seed
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] Fin.isLt: [@Fin.val #1 #0]
+    [thm] EmaParams.init.match_1.congr_eq_1: [EmaParams.init.match_1 #5 (@Lean.Grind.genPattern `[EmaSeed] #0 #4 `[EmaSeed.firstValue]) #3 #2 #1]
+    [thm] EmaParams.init.match_1.congr_eq_2: [EmaParams.init.match_1 #6 (@Lean.Grind.genPattern `[EmaSeed] #0 #5 (EmaSeed.atZero #1)) #4 #3 #2]
+    [thm] EmaParams.init.match_1.congr_eq_3: [EmaParams.init.match_1 #6 (@Lean.Grind.genPattern `[EmaSeed] #0 #5 (EmaSeed.priorState #1)) #4 #3 #2]
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] Fin.val_neg: [@Fin.val #2 (@Neg.neg (Fin _) _ #0)]
+    [thm] left_2: [@LE.le `[ℚ] `[Rat.instLE] `[d.lower - δ] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0))]
+    [thm] left_2: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] left_2: [@Fin.val `[d.oldCount] #0]
+    [thm] left_3: [@LE.le `[ℚ] `[Rat.instLE] (ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)) `[d.lower +
+             d.R +
+           δ]]
+    [thm] left_3: [ZeroAxisBoundData.price `[d] (@Fin.val `[d.oldCount] #0)]
+    [thm] left_3: [@Fin.val `[d.oldCount] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] d.oldCount := 3
+  [linarith] Linarith assignment for `ℚ`
+    [assign] δ := 1
+    [assign] d.R := 11
+    [assign] d.lower := 8
+    [assign] d.bound δ := -1
+    [assign] d.dif seed := 0
+    [assign] |d.dif seed| := 0
+    [assign] max (d.dif seed) (-d.dif seed) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] d.dif seed + |d.dif seed| = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (d.dif seed) (-d.dif seed) = -d.dif seed
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] Fin.isLt ↦ 4
+      [thm] left_1 ↦ 2
+      [thm] left_2 ↦ 2
+      [thm] left_2 ↦ 2
+      [thm] left_3 ↦ 2
+      [thm] max_def ↦ 1
+      [thm] Rat.max_def ↦ 1
+      [thm] abs.eq_1 ↦ 1
+      [thm] EmaParams.init.match_1.congr_eq_1 ↦ 1
+  [cases] Cases instances
+    [cases] PUnit ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:334:2: error: `grind` failed
+case grind.1
+d : ZeroAxisBoundData
+h : ¬|d.dif EmaSeed.firstValue| ≤ d.bound d.delta
+h_1 : d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬|d.dif EmaSeed.firstValue| ≤ d.bound d.delta
+    [prop] |d.dif EmaSeed.firstValue| = max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue)
+    [prop] max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue) =
+          if d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue then -d.dif EmaSeed.firstValue
+          else d.dif EmaSeed.firstValue
+    [prop] max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue) =
+          if d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue then -d.dif EmaSeed.firstValue
+          else d.dif EmaSeed.firstValue
+    [prop] d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue
+  [eqc] True propositions
+    [prop] d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue
+  [eqc] False propositions
+    [prop] |d.dif EmaSeed.firstValue| ≤ d.bound d.delta
+  [eqc] Equivalence classes
+    [eqc] {|d.dif EmaSeed.firstValue|,
+        -d.dif EmaSeed.firstValue,
+        max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue)}
+      [eqc] {if d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue then -d.dif EmaSeed.firstValue
+          else d.dif EmaSeed.firstValue}
+  [cases] Case analyses
+    [cases] [1/2]: if d.dif EmaSeed.firstValue ≤ -d.dif EmaSeed.firstValue then -d.dif EmaSeed.firstValue
+        else d.dif EmaSeed.firstValue
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+  [linarith] Linarith assignment for `ℚ`
+    [assign] d.delta := 2
+    [assign] d.bound d.delta := -1
+    [assign] d.dif EmaSeed.firstValue := 0
+    [assign] |d.dif EmaSeed.firstValue| := 0
+    [assign] max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] |d.dif EmaSeed.firstValue| + d.dif EmaSeed.firstValue = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (d.dif EmaSeed.firstValue) (-d.dif EmaSeed.firstValue) = -d.dif EmaSeed.firstValue
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] Rat.max_def ↦ 1
+      [thm] abs.eq_1 ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:339:2: error: `grind` failed
+case grind
+fast slow : ℕ → ℚ
+s e : ℕ
+h : ¬maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e
+  [eqc] False propositions
+    [prop] maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:344:2: error: `grind` failed
+case grind
+fast slow : ℕ → ℚ
+s e : ℕ
+h : ¬maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e
+  [eqc] False propositions
+    [prop] maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e
+  [linarith] Linarith assignment for `ℚ`
+    [assign] maNegArea fast slow s e := 0
+    [assign] maPosArea fast slow s e := 0
+    [assign] maSignedArea fast slow s e := 3
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:349:2: error: `grind` failed
+case grind
+fast slow : ℕ → ℚ
+s e : ℕ
+h : s ≤ e
+h_1 : ¬0 ≤ maAvgForce fast slow s e ⋯
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ≤ e
+    [prop] ¬0 ≤ maAvgForce fast slow s e ⋯
+  [eqc] True propositions
+    [prop] s ≤ e
+  [eqc] False propositions
+    [prop] 0 ≤ maAvgForce fast slow s e ⋯
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] maAvgForce fast slow s e ⋯ := -1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:354:2: error: `grind` failed
+case grind.1
+fast slow : ℕ → ℚ
+s e : ℕ
+h : s ≤ e
+h_1 : ¬|maSignedAvgForce fast slow s e ⋯| ≤ maAvgForce fast slow s e ⋯
+h_2 : maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ≤ e
+    [prop] ¬|maSignedAvgForce fast slow s e ⋯| ≤ maAvgForce fast slow s e ⋯
+    [prop] |maSignedAvgForce fast slow s e ⋯| =
+          max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯)
+    [prop] max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯) =
+          if maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯ then -maSignedAvgForce fast slow s e ⋯
+          else maSignedAvgForce fast slow s e ⋯
+    [prop] max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯) =
+          if maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯ then -maSignedAvgForce fast slow s e ⋯
+          else maSignedAvgForce fast slow s e ⋯
+    [prop] maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯
+  [eqc] True propositions
+    [prop] s ≤ e
+    [prop] maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯
+  [eqc] False propositions
+    [prop] |maSignedAvgForce fast slow s e ⋯| ≤ maAvgForce fast slow s e ⋯
+  [eqc] Equivalence classes
+    [eqc] {|maSignedAvgForce fast slow s e ⋯|,
+        -maSignedAvgForce fast slow s e ⋯,
+        max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯)}
+      [eqc] {if maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯ then
+            -maSignedAvgForce fast slow s e ⋯
+          else maSignedAvgForce fast slow s e ⋯}
+  [cases] Case analyses
+    [cases] [1/2]: if maSignedAvgForce fast slow s e ⋯ ≤ -maSignedAvgForce fast slow s e ⋯ then
+          -maSignedAvgForce fast slow s e ⋯
+        else maSignedAvgForce fast slow s e ⋯
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] e := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] |maSignedAvgForce fast slow s e ⋯| := 0
+    [assign] maAvgForce fast slow s e ⋯ := -1
+    [assign] maSignedAvgForce fast slow s e ⋯ := 0
+    [assign] max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯) := 0
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] |maSignedAvgForce fast slow s e ⋯| + maSignedAvgForce fast slow s e ⋯ = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (maSignedAvgForce fast slow s e ⋯) (-maSignedAvgForce fast slow s e ⋯) = -maSignedAvgForce fast slow s e ⋯
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] Rat.max_def ↦ 1
+      [thm] abs.eq_1 ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:358:2: error: `grind` failed
+case grind
+t : ℕ
+h : ¬fineA (2 * t + 1) = fineB (2 * t + 1)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬fineA (2 * t + 1) = fineB (2 * t + 1)
+  [eqc] False propositions
+    [prop] fineA (2 * t + 1) = fineB (2 * t + 1)
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a/Probe_grind.lean:363:2: error: `grind` failed
+case grind
+p : EmaParams
+h : p.alpha < 1
+h_1 : emaSeq p fineA 3 = emaSeq p fineB 3
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] p.alpha < 1
+    [prop] emaSeq p fineA 3 = emaSeq p fineB 3
+  [eqc] True propositions
+    [prop] p.alpha < 1
+  [eqc] Equivalence classes
+    [eqc] {emaSeq p fineA 3, emaSeq p fineB 3}
+  [linarith] Linarith assignment for `ℚ`
+    [assign] p.alpha := 0
+    [assign] emaSeq p fineA 3 := 7
+    [assign] emaSeq p fineB 3 := 7

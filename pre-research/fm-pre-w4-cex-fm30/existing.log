@@ -1,21 +1,56 @@
-Chan.Proofs.PenInvariantsDecomp
-Chan.Proofs.PenInvariantsUniqueness
-Chan.Defs.Center.Center
-Chan.Defs.Alt.CutChain
-Chan.Defs.Level.Rule
-Chan.Defs.Level.Tower
-Chan.Defs.Level.Canonical
-Chan.Defs.Path.History
-Chan.Defs.Level.TrendType
-Chan.Defs.Signal.Phase
-Chan.Defs.Limits.Liveness
-Chan.Defs.Level.CarryNine
-Chan.Defs.Level.NoCap
-Chan.Defs.Level.SameLevel
-Chan.Proofs.CanonicalTowerBase
-Chan.Proofs.InterfaceLaws
-Chan.Proofs.SymmetryBasics
-Chan.Proofs.OrderIntervals
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Existing.lean:1:7: error: cannot use `import all` without `module`
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Existing.lean:2:7: error: cannot use `import all` without `module`
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30/Existing.lean:3:7: error: cannot use `import all` without `module`
+Chan.Proofs.PenStateMachine.normalized_free.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (raw : List (Chan.Defs.Order.Bar P)) :
+  Chan.Defs.Base.IsInclusionFree (Chan.Defs.Base.klineNormalize policy raw)
+Chan.Proofs.PenStateMachine.normalized_provenance.{u_1} {P : Type u_1} [LinearOrder P]
+  (p : Chan.Defs.Base.InitIncludePolicy) (raw : List (Chan.Defs.Order.Bar P)) :
+  have bs := Chan.Defs.Base.klineNormalize p raw;
+  (∀ x ∈ bs, Chan.Proofs.PenStateMachine.normInside x) ∧ List.IsChain (fun x y => x.source.last + 1 = y.source.first) bs
+Chan.Proofs.PenStateMachine.normTurn.{u_1} {P : Type u_1} [LinearOrder P] (p a : Chan.Defs.Base.MergedBar P)
+  (h : ¬Chan.Defs.Base.hasInclusion p.range a.range) :
+  Chan.Proofs.PenStateMachine.normAligns
+    (if p.range.hi < a.range.hi then Chan.Defs.Alt.Dir.up else Chan.Defs.Alt.Dir.down) p a
+Chan.Proofs.PenStateMachine.normFreeOfAlign.{u_1} {P : Type u_1} [LinearOrder P] {d : Chan.Defs.Alt.Dir}
+  {p a : Chan.Defs.Base.MergedBar P} (h : Chan.Proofs.PenStateMachine.normAligns d p a) :
+  ¬Chan.Defs.Base.hasInclusion p.range a.range
+Chan.Proofs.PenStateMachine.normPersist.{u_1} {P : Type u_1} [LinearOrder P] (d : Chan.Defs.Alt.Dir)
+  (p a b : Chan.Defs.Base.MergedBar P) (h : Chan.Proofs.PenStateMachine.normAligns d p a) :
+  Chan.Proofs.PenStateMachine.normAligns d p (Chan.Defs.Base.mergePair d a b)
+Chan.Proofs.PenStateMachine.tail_locality_normalized.{u_1} {P : Type u_1} [LinearOrder P]
+  {policy : Chan.Defs.Base.InitIncludePolicy} {raw : List (Chan.Defs.Order.Bar P)} {r : Chan.Defs.Base.PenRule}
+  {tie : Chan.Defs.Base.PenTiePolicy} {bars : List (Chan.Defs.Base.MergedBar P)} {b : Chan.Defs.Base.MergedBar P}
+  (hnorm : Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) {f g : Chan.Defs.Base.LocalFractal P}
+  (hf : (Chan.Defs.Base.penPivots r bars tie).getLast? = some f)
+  (hg : (Chan.Defs.Base.penPivots r (bars ++ [b]) tie).getLast? = some g) : g = f ∨ g.center + 1 = bars.length
+Chan.Proofs.PenInvariantsDual.klineNormalize_dual.{u} {P : Type u} [LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)) :
+  Chan.Defs.Base.klineNormalize { initial := policy.initial.flip } (List.map Chan.Defs.Path.dualBar xs) =
+    List.map Chan.Proofs.PenInvariantsDual.dualMergedBar (Chan.Defs.Base.klineNormalize policy xs)
+Chan.Proofs.PenInvariantsDual.isInclusionFree_dualMergedBar_iff.{u} {P : Type u} [LinearOrder P]
+  (bars : List (Chan.Defs.Base.MergedBar P)) :
+  Chan.Defs.Base.IsInclusionFree (List.map Chan.Proofs.PenInvariantsDual.dualMergedBar bars) ↔
+    Chan.Defs.Base.IsInclusionFree bars
+Chan.Proofs.PenInvariantsDual.hasInclusion_dualBar_iff.{u} {P : Type u} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  Chan.Defs.Base.hasInclusion (Chan.Defs.Path.dualBar a) (Chan.Defs.Path.dualBar b) ↔ Chan.Defs.Base.hasInclusion a b
+Chan.Proofs.PenInvariantsDual.mergePair_dual.{u} {P : Type u} [LinearOrder P] (d : Chan.Defs.Alt.Dir)
+  (a b : Chan.Defs.Base.MergedBar P) :
+  Chan.Defs.Base.mergePair d.flip (Chan.Proofs.PenInvariantsDual.dualMergedBar a)
+      (Chan.Proofs.PenInvariantsDual.dualMergedBar b) =
+    Chan.Proofs.PenInvariantsDual.dualMergedBar (Chan.Defs.Base.mergePair d a b)
+Chan.Proofs.PenInvariantsDual.klineNormalize_loop_dual.{u} {P : Type u} [LinearOrder P] (i : ℕ) (d : Chan.Defs.Alt.Dir)
+  (doneRev : List (Chan.Defs.Base.MergedBar P)) (a : Chan.Defs.Base.MergedBar P) (xs : List (Chan.Defs.Order.Bar P)) :
+  Chan.Defs.Base.klineNormalize.loop i d.flip (List.map Chan.Proofs.PenInvariantsDual.dualMergedBar doneRev)
+      (Chan.Proofs.PenInvariantsDual.dualMergedBar a) (List.map Chan.Defs.Path.dualBar xs) =
+    List.map Chan.Proofs.PenInvariantsDual.dualMergedBar (Chan.Defs.Base.klineNormalize.loop i d doneRev a xs)
+Chan.Proofs.PenBridge.parsePens_klineNormalize_isChain_links.{u} {P : Type u} [LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule) (xs : List (Chan.Defs.Order.Bar P))
+  (tie : Chan.Defs.Base.PenTiePolicy := Chan.Defs.Base.PenTiePolicy.preferEarlier) :
+  List.IsChain Chan.Proofs.PenBridge.penLinks (Chan.Defs.Base.parsePens r (Chan.Defs.Base.klineNormalize policy xs) tie)
+Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion.{u} {P : Type u} [LinearOrder P]
+  {a b : Chan.Defs.Order.Bar P} (h : ¬Chan.Defs.Base.hasInclusion a b) : a.strictUp b ∨ b.strictUp a
+Chan.Proofs.OrderIntervals.contains_or_strict.{u_1} {P : Type u_1} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  a.contains b ∨ b.contains a ∨ a.strictUp b ∨ a.strictDown b
+Chan.Proofs.OrderIntervals.strictUp_not_contains.{u_1} {P : Type u_1} [LinearOrder P] {a b : Chan.Defs.Order.Bar P}
+  (h : a.strictUp b) : ¬a.contains b ∧ ¬b.contains a ∧ ¬a.strictDown b
+Chan.Proofs.SymmetryBasics.mapBarEmb_contains.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (a b : Chan.Defs.Order.Bar P) :
+  (Chan.Defs.Path.mapBarEmb f a).contains (Chan.Defs.Path.mapBarEmb f b) ↔ a.contains b

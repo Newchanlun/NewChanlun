@@ -1,0 +1,8 @@
+Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide (f g : ℕ → ℚ) (s e : ℕ) (h : s ≤ e)
+  (hs : Chan.Proxy.MaSameSide f g s e) : Chan.Proxy.maAvgForce f g s e h = |Chan.Proxy.maSignedAvgForce f g s e h|
+Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff (p q : Chan.Proxy.EmaParams) (x : ℕ → ℚ) (s e : ℕ)
+  (hs : 1 ≤ s) (he : s ≤ e) :
+  have f := Chan.Proxy.emaSeq p x;
+  have g := Chan.Proxy.emaSeq q x;
+  have ψ := fun t => (1 - q.alpha) / q.alpha * g t - (1 - p.alpha) / p.alpha * f t;
+  Chan.Proxy.maSignedArea f g s e = ψ e - ψ (s - 1)

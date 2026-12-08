@@ -1,0 +1,3 @@
+import Chan.Proofs.DivergenceCloseout
+#check Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide
+#check Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff

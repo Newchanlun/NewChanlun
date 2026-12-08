@@ -1,0 +1,2 @@
+fun f z => (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual : OrderEmb P Q → Center P → Prop
+fun z => centerMapEmb embUndual z.dual.dual = z : Center P → Prop

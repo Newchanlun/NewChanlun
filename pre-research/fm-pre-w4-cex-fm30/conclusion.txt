@@ -1,0 +1,59 @@
+
+统计：可冻结 27 条，须改 0 条，须删 0 条。27 条中只有三条被所试战术一步证完。第 3 行由 `grind` 证完，是线序区间的实质分类；第 4、17 行均可由 `rfl` 或 `aesop` 单独证完，给非空单根输出及空前缀递推定基。两行定义等价，但承担的票面位置不同。没有把“已有同题”或“战术一步成功”算作阻断。
+
+## 3. 须改与须删
+
+无。没有替换签名。原陈述均未触发反例、前提不可能、偏离对应目标或类型检查失败这四项。
+
+## 4. 遗漏
+
+七项目标均有落点。第 1 项由表第 1 至 3 行覆盖，第 2 项由第 4 至 7 行覆盖，第 3 项由第 8 至 13 行覆盖，第 7 项由第 14 至 16 行覆盖，第 5 项由第 17 至 22 行覆盖，第 23 行另作初始方向的补充，第 4 项的严格换价部分由第 24 至 27 行覆盖。不在 27 行里的是第 4 项的镜像部分和第 6 项的实物判例：前者引用现有 `Chan.Proofs.PenInvariantsDual.klineNormalize_dual`，后者由本次独立通过内核的两组外包线补齐。合并这三处材料，没有待证清单遗漏。
+
+## 5. 观察
+
+### 追加一根：三种情形互斥且穷尽
+
+输入为空时直接生成下标 0 的单根。输入非空时，由第 8 行可知已有输出非空，因此必有且只有一个末项 a。它与新根要么包含，要么不包含，分别对应第 18、19 行，可据此完整续算。在包含分支，先前只有一个输出项时没有过非包含步，方向仍为初始方向；已有两项以上时，最近一次非包含步使两个高点严格有序。其后连续包含只会向上取较大值或向下取较小值，不能跨回前一项的高点，所以从末两项读到的方向仍对。第 19 行不必调用 lastDir，因为当前根独立落位。另将任意字段的空列、单项和两项逐一与只保留相同值域的版本对照，两个方向合计 39,556 组，lastDir 结果完全一致。对更长列该函数也只读末两项。
+
+### 幂等：值域不变，来源必须按新坐标解释
+
+设 z 是第一遍输出，第二遍输入只是 z 的各项值域。第一次合并的原始来源不能从这些值域单独复原。更强的结论是第二遍的第 j 项恰为 `MergedBar.singleton z[j].range j`：跨度是 [j,j]，低、高下标均是 j，策略 q 任意。严格的列表签名如下。它在“第一遍输出无包含”和“无包含输入逐根成为 singleton”两个草稿命题成立时就是直接推论，这个条件推导由 Lean 核过。
+
+```lean
+def fullIdem {P : Type} [LinearOrder P]
+    (p q : InitIncludePolicy) (xs : List (Bar P)) : Prop :=
+    let z := klineNormalize p xs
+    klineNormalize q (z.map (·.range)) =
+      (z.map (·.range)).zipIdx.map (fun t => MergedBar.singleton t.1 t.2)
+```
+
+若要在原始坐标下比整个记录，保留 z：分别用第二遍的 source.first、source.last 查 z 中相应项的来源首、来源末；用第二遍的 lowAt、highAt 分别查 z 中相应项的 lowAt、highAt。值域保留第二遍自己的值域。`Strong.lean` 的 `liftToRaw` 实现四处查表，越界返回 none。上述单根公式与 `twice.mapM (liftToRaw z) = some z` 共同检过 481,768 组。若不重排，向上规范化 [[0,3],[1,2]] 的首轮来源为 [0,1]，低、高下标为 1、0；第二轮同一值域的来源为 [0,0]，低、高下标均为 0。这个不等式已由 `decide +kernel` 核过。反例针对未重排的强化式，不针对第 6 行。
+
+### 主干同题与复用边界
+
+下列行号均属于指定基线。普通导入看不到的私有名用 `import all` 作 `#check`；精化输出在 `existing.log`，具体回归的检查在 `controls.log`。
+
+| 草稿或票面 | 主干全限定名与行号 | 能复用的结论 |
+|:---|:---|:---|
+| 第 1 行 | `Chan.Proofs.PenStateMachine.normalized_free`，PenStateMachine.lean:501，private | 命题完全相同。 |
+| 第 11、14、15 行 | `Chan.Proofs.PenStateMachine.normalized_provenance`，PenStateMachine.lean:538，private | 第二合取就是第 11 行；第一合取的 normInside 给出了两处下标的跨度界。它没有原始下标处低价或高价相等的结论。 |
+| 票面第 4 项镜像 | `Chan.Proofs.PenInvariantsDual.klineNormalize_dual`，PenInvariantsDual.lean:1205 | 正是目标，策略要翻转，映射交换低、高下标。公开定理可直接引用。 |
+| 第 3 行的区间二分 | `Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion`，PenInvariantsUniqueness.lean:39，private；`Chan.Proofs.OrderIntervals.contains_or_strict`、`Chan.Proofs.OrderIntervals.strictUp_not_contains`，OrderIntervals.lean:50、63 | 前者已证正向；后两条公开结果合用，下降时交换两根，可得整个双向式。PenStateMachine.lean:468、478 的私有 `Chan.Proofs.PenStateMachine.normFreeOfAlign`、`Chan.Proofs.PenStateMachine.normTurn` 则是有方向参数的两侧。 |
+| 第 24 行 | `Chan.Proofs.SymmetryBasics.mapBarEmb_contains`，SymmetryBasics.lean:151 | 已证单向 contains 在换价前后的双向等价；交换 a、b 再取析取，得到第 24 行。 |
+
+`Chan.Proofs.PenInvariantsDual.hasInclusion_dualBar_iff`（:58，private）、`Chan.Proofs.PenInvariantsDual.isInclusionFree_dualMergedBar_iff`（:64）、`Chan.Proofs.PenInvariantsDual.mergePair_dual`（:1145，private）和 `Chan.Proofs.PenInvariantsDual.klineNormalize_loop_dual`（:1149，private）属于镜像族，不是 24 至 27 行的保序嵌入版。`Chan.Proofs.PenStateMachine.normPersist`（:472，private）给出方向在连续合并中的保持。PenBridge 没有与 27 行同题的一般定理：例如 :158 的 `Chan.Proofs.PenBridge.parsePens_klineNormalize_isChain_links` 判的是输出的笔链；PenStateMachine.lean:7867 的私有 `Chan.Proofs.PenStateMachine.tail_locality_normalized` 也判末分型，不判规范化输出前缀。私有结论建议在其所在模块提供公开入口，或提取公共引理，不必重证。
+
+具体回归不是一般定理：Fm10dBaseRegressions.lean:56、59、61、64 分别是 `ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys`、`w1_klineNormalize_inclusionFree`、`w1_klineNormalize_equal_cascade`、`w1_klineNormalize_mirror_ok`。ChanTest/PenBridge.lean:83 的 `ChanTest.PenBridge.witness_kline_append_not_pen_prefix` 是追加后笔前缀可变的例子，不能反驳第 20 行。
+
+### 六条判例实际说明了什么
+
+| 判例 | 内核与语义 |
+|:---|:---|
+| `swallowA_drops_unique_high` | 通过。原始高点 [1,0,2] 中只有末根取 2；两种初始方向的输出高点均为 [1,0]。这个输入也是 ChanExplore/Examples.lean:128 的 `ChanExplore.outerDropsHigh_found` 在探索版搜索器找到的输入，本次检的是正式函数。 |
+| `swallowB_drops_unique_high` | 通过。三根都非单价，输入高点 [11,10,12]，输出高点 [11,10]。原始最高价 12 只出现一次，所有输出高点严格低于它。该陈述显式覆盖初始向上。 |
+| `policy_matters_on_first_inclusion` | 通过。首对包含时，向上得 [6,10]，向下得 [5,9]，所以“首对不含”的前提不可任意删去。首对包含并非策略必然改变输出，例如两根完全相同。 |
+| `append_rewrites_last_only` | 通过。第一项整条记录不动，末项由 [3,8] 变成 [4,8]，来源末与低点下标都变为 2。 |
+| `inclusion_not_transitive` | 通过。A 含于 B，B 包含 C，但 A 与 C 互不包含。等式给出 A、B、C 次序的唯一输出 [3,9]；标题若还意指“两个排列输出不同”，判例正文只计算了一个排列，没有写出第二个比较。 |
+| `quantizer_does_not_commute` | 通过。除 4 取整前输出两项，取整后只剩一项；先规范化再逐项映射不会改变项数，所以两条路线不相等。 |
+
+复核入口：`Enum30.lean` 与 `enum.log` 对应有界模型；`Probe_*.lean` 与 `probe_*.log` 对应一步战术；`Strong.lean` 与 `strong.log` 对应强化式和坐标；`WitnessKernel.lean` 是实际运行的内核判例。表中“可冻结”指本次检查没有命中四种阻断条件。

@@ -1,0 +1,10 @@
+module
+import ChanExplore.Examples
+import ChanTest.Fm10dBaseRegressions
+import ChanTest.PenBridge
+#check ChanExplore.outerDropsHigh_found
+#check ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys
+#check ChanTest.Fm10dBaseRegressions.w1_klineNormalize_inclusionFree
+#check ChanTest.Fm10dBaseRegressions.w1_klineNormalize_equal_cascade
+#check ChanTest.Fm10dBaseRegressions.w1_klineNormalize_mirror_ok
+#check ChanTest.PenBridge.witness_kline_append_not_pen_prefix
