@@ -2259,6 +2259,11 @@ theorem sameLevel_shifted_to_zero_depthShiftAgreement
       simp [beq_false_of_ne hj, beq_false_of_ne hne]
   simp only [sameLevelRule, hlt1, hlt2, ↓reduceIte, hbeq, and_self]
 
+/-- 当 `k ≤ d` 时，委托不设上限规则的同级别规则平移目标深度为 `d - k` 后满足 `DepthShiftRank`。 -/
+theorem sameLevel_shifted_nocap_depthShiftRank (d k : Nat) (hk : k ≤ d) :
+    DepthShiftRank (sameLevelRule d noCapRule) (sameLevelRule (d - k) noCapRule) k :=
+  sameLevel_shifted_depthShiftRank d k hk noCapRule noCapRule (nocap_depthShiftRank k)
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
