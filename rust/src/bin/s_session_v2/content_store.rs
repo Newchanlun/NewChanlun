@@ -1845,7 +1845,7 @@ impl NodeSink for TxStore<'_, '_> {
 /// `AuditPublicMemo` 时复核：要求 `!is_autocommit()`、`read_uncommitted=0`、
 /// `native_insert_can_preserve`、`SQLITE_FCNTL_DATA_VERSION`、无 `temp.s_content_nodes` 遮蔽、
 /// 每次真实 `INSERT` 满足 `native_insert_only_target` 且 `READ_NODE_SQL` 语句未失效。
-pub(crate) struct WritePreservationGate {
+struct WritePreservationGate {
     insert_can_preserve: bool,
     enabled: bool,
     expected_changes: u64,
@@ -1854,7 +1854,7 @@ pub(crate) struct WritePreservationGate {
 }
 
 impl WritePreservationGate {
-    pub(crate) fn probe(tx: &Transaction<'_>) -> Self {
+    fn probe(tx: &Transaction<'_>) -> Self {
         let mut enabled = !tx.is_autocommit();
         let mut insert_can_preserve = false;
         let mut data_version = None;
@@ -1915,59 +1915,9 @@ impl WritePreservationGate {
         }
     }
 
-    pub(crate) fn disable(&mut self) {
+    fn disable(&mut self) {
         self.enabled = false;
         self.read_stmt = 0;
-    }
-
-    /// 供同一事务内的 stage 根闭包核验复核：除 `WritePreservationGate` 的既有探针外，
-    /// 额外复检无 `temp.s_content_nodes` 遮蔽、`tx.total_changes()` 精确等于调用方按
-    /// update_hook + note_node 覆盖账算出的 `expected_changes`，并按 `require_live_stmt`
-    /// 复核 `READ_NODE_SQL` 预编译语句存活未过期（覆盖 `CREATE TEMP VIEW` / DDL / 0 语句缓存）。
-    #[cfg(feature = "s_incremental")]
-    pub(crate) fn verify_preserved_at_changes(
-        &mut self,
-        tx: &Transaction<'_>,
-        expected_changes: u64,
-        require_live_stmt: bool,
-    ) -> bool {
-        if !self.enabled || !self.insert_can_preserve || tx.total_changes() != expected_changes {
-            self.disable();
-            return false;
-        }
-        use rusqlite::ffi;
-        let db = unsafe { tx.handle() };
-        let shadowed = unsafe {
-            ffi::sqlite3_table_column_metadata(
-                db,
-                c"temp".as_ptr(),
-                c"s_content_nodes".as_ptr(),
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        } == ffi::SQLITE_OK;
-        if shadowed {
-            self.disable();
-            return false;
-        }
-        self.expected_changes = expected_changes;
-        self.check(tx, require_live_stmt)
-    }
-
-    #[cfg(feature = "s_incremental")]
-    pub(crate) fn prime_read_stmt(&mut self, tx: &Transaction<'_>) {
-        if !self.enabled || !self.insert_can_preserve {
-            return;
-        }
-        if tx.prepare_cached(READ_NODE_SQL).is_ok() {
-            let _ = self.check(tx, false);
-        } else {
-            self.disable();
-        }
     }
 
     #[cfg(feature = "s_incremental")]
@@ -2006,6 +1956,7 @@ impl WritePreservationGate {
         true
     }
 
+    #[cfg(any(not(feature = "s_incremental"), test))]
     fn check(&mut self, tx: &Transaction<'_>, require_live_stmt: bool) -> bool {
         if !self.enabled || tx.is_autocommit() || tx.total_changes() != self.expected_changes {
             self.read_stmt = 0;
@@ -2112,6 +2063,117 @@ impl WritePreservationGate {
                 }
             }
         }
+    }
+}
+
+/// 单事务内跨 stage 复用公开闭包核验记忆的保存门控（#1875）。
+/// 私有持有 `OwnedReadStmt` 与 `OwnedMainSchemaSentinel`（生命周期绑 `&'tx Transaction`），
+/// 不依赖共享 `StatementCache` 或 `sqlite3_next_stmt` 扫描：
+/// - `SQLITE_DBCONFIG_DEFENSIVE` 阻断 `PRAGMA main.schema_version` 覆写；
+/// - 私有 `OwnedReadStmt::is_expired()` 捕获 `CREATE TEMP VIEW s_content_nodes` / 授权器变更 / DDL；
+/// - 私有 `OwnedMainSchemaSentinel::is_unchanged()` 捕获同事务 `main` DDL（`ALTER TABLE RENAME` +
+///   `CREATE VIEW/TABLE` / `DROP TABLE`）；
+/// - `sqlite3_table_column_metadata(temp, s_content_nodes)` 捕获 `CREATE TEMP TABLE s_content_nodes`；
+/// - `WritePreservationGate` 核验 `!is_autocommit()`、`SQLITE_FCNTL_DATA_VERSION`、
+///   `native_insert_can_preserve` 与精确 `total_changes`。
+/// 前置条件：调用方在门控有效期间不得发起同事务 `SAVEPOINT` + `ROLLBACK TO`
+/// （生产 `prepared.rs` 在 `publication_material` 闭包内不发起 savepoint）。
+#[cfg(feature = "s_incremental")]
+pub(crate) struct StagePreservationGate<'tx> {
+    _tx: std::marker::PhantomData<&'tx ()>,
+    gate: WritePreservationGate,
+    read_stmt: Option<OwnedReadStmt>,
+    main_schema_sentinel: Option<OwnedMainSchemaSentinel>,
+}
+
+#[cfg(feature = "s_incremental")]
+impl<'tx> StagePreservationGate<'tx> {
+    pub(crate) fn probe(tx: &'tx Transaction<'_>) -> Self {
+        let mut gate = WritePreservationGate::probe(tx);
+        let db = unsafe { tx.handle() };
+        if gate.enabled && gate.insert_can_preserve && sqlite_defensive_enabled(db) {
+            let read_stmt = OwnedReadStmt::prepare(tx).ok();
+            let main_schema_sentinel =
+                OwnedMainSchemaSentinel::prepare(tx, MAIN_NODES_SCHEMA_SENTINEL_C);
+            if read_stmt.is_some() && main_schema_sentinel.is_some() {
+                return Self {
+                    _tx: std::marker::PhantomData,
+                    gate,
+                    read_stmt,
+                    main_schema_sentinel,
+                };
+            }
+        }
+        gate.disable();
+        Self {
+            _tx: std::marker::PhantomData,
+            gate,
+            read_stmt: None,
+            main_schema_sentinel: None,
+        }
+    }
+
+    pub(crate) fn disable(&mut self) {
+        self.gate.disable();
+        self.read_stmt = None;
+        self.main_schema_sentinel = None;
+    }
+
+    pub(crate) fn verify_at_changes(
+        &mut self,
+        tx: &Transaction<'_>,
+        expected_changes: u64,
+    ) -> bool {
+        if !self.gate.enabled
+            || !self.gate.insert_can_preserve
+            || tx.is_autocommit()
+            || tx.total_changes() != expected_changes
+        {
+            self.disable();
+            return false;
+        }
+        use rusqlite::ffi;
+        let db = unsafe { tx.handle() };
+        if !sqlite_defensive_enabled(db)
+            || !self
+                .read_stmt
+                .as_ref()
+                .is_some_and(|stmt| stmt.db_handle == db as usize)
+        {
+            self.disable();
+            return false;
+        }
+        let shadowed = unsafe {
+            ffi::sqlite3_table_column_metadata(
+                db,
+                c"temp".as_ptr(),
+                c"s_content_nodes".as_ptr(),
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        } == ffi::SQLITE_OK;
+        if shadowed {
+            self.disable();
+            return false;
+        }
+        self.gate.expected_changes = expected_changes;
+        if !self.gate.check_owned(tx, self.read_stmt.as_ref()) {
+            self.disable();
+            return false;
+        }
+        if !self
+            .main_schema_sentinel
+            .as_ref()
+            .is_some_and(OwnedMainSchemaSentinel::is_unchanged)
+        {
+            self.disable();
+            return false;
+        }
+        true
     }
 }
 
@@ -5510,48 +5572,117 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[test]
-    fn write_preservation_gate_verify_preserved_at_changes_guards_tampering_and_temp_view() {
-        let mut conn = database("s-session/3");
-        let tx = conn.transaction().unwrap();
-        init_schema(&tx).unwrap();
-        let mut gate = WritePreservationGate::probe(&tx);
-        gate.prime_read_stmt(&tx);
-        assert!(gate.verify_preserved_at_changes(&tx, tx.total_changes(), true));
+    fn stage_preservation_gate_guards_tampering_temp_view_main_ddl_and_zero_cache() {
+        use rusqlite::config::DbConfig;
+        // 0. 未启用 SQLITE_DBCONFIG_DEFENSIVE 的连接必须 fail-closed 拒绝。
         {
-            let mut store = TxStore::new(&tx).unwrap();
-            s_content::write_value(&mut store, &s_content::Value::String("stage-ok".into()))
+            let mut conn = database("s-session/3");
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
                 .unwrap();
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let mut gate = StagePreservationGate::probe(&tx);
+            assert!(!gate.verify_at_changes(&tx, tx.total_changes()));
+            tx.commit().unwrap();
         }
-        let changes_after_insert = tx.total_changes();
-        assert!(gate.verify_preserved_at_changes(&tx, changes_after_insert, true));
 
-        // 1. 绕过覆盖账的直接 UPDATE：expected_changes 与 tx.total_changes() 不等 -> 立即关门。
-        tx.execute("UPDATE s_content_nodes SET body = body", [])
+        // 1. 开启 SQLITE_DBCONFIG_DEFENSIVE：合法 INSERT 随精确 expected_changes 放行，
+        //    绕过覆盖账的直接 UPDATE 与运行期关闭 DEFENSIVE 立即关门。
+        {
+            let mut conn = database("s-session/3");
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let mut gate = StagePreservationGate::probe(&tx);
+            assert!(gate.verify_at_changes(&tx, tx.total_changes()));
+            {
+                let mut store = TxStore::new(&tx).unwrap();
+                s_content::write_value(&mut store, &s_content::Value::String("stage-ok".into()))
+                    .unwrap();
+            }
+            let changes_after_insert = tx.total_changes();
+            assert!(gate.verify_at_changes(&tx, changes_after_insert));
+
+            tx.execute("UPDATE s_content_nodes SET body = body", [])
+                .unwrap();
+            assert!(!gate.verify_at_changes(&tx, changes_after_insert));
+            assert!(!gate.verify_at_changes(&tx, tx.total_changes()));
+
+            let mut gate_def = StagePreservationGate::probe(&tx);
+            assert!(gate_def.verify_at_changes(&tx, tx.total_changes()));
+            tx.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
+                .unwrap();
+            assert!(!gate_def.verify_at_changes(&tx, tx.total_changes()));
+            tx.commit().unwrap();
+        }
+
+        // 2. 语句缓存容量为 0 + 活 TxStore 在 TEMP VIEW 之后重编 READ_NODE_SQL：
+        //    私有 OwnedReadStmt 不受 StatementCache 驱逐或外部重编影响，必须拦截 TEMP VIEW。
+        {
+            let mut conn = database("s-session/3");
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            conn.set_prepared_statement_cache_capacity(0);
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let built = {
+                let mut store = TxStore::new(&tx).unwrap();
+                s_content::write_value(&mut store, &s_content::Value::String("temp-view".into()))
+                    .unwrap()
+            };
+            let mut live_store = TxStore::new(&tx).unwrap();
+            assert!(s_content::NodeSource::read(&mut live_store, &built.digest).is_ok());
+
+            let mut gate = StagePreservationGate::probe(&tx);
+            assert!(gate.verify_at_changes(&tx, tx.total_changes()));
+
+            tx.execute_batch(
+                "CREATE TEMP VIEW s_content_nodes AS SELECT * FROM main.s_content_nodes WHERE 0",
+            )
             .unwrap();
-        assert!(!gate.verify_preserved_at_changes(&tx, changes_after_insert, true));
-        assert!(!gate.enabled);
+            // 模拟生产闭包里外部 TxStore 先读并自动 finalize+重编新 READ_NODE_SQL。
+            assert!(s_content::NodeSource::read(&mut live_store, &built.digest).is_ok());
+            assert!(!gate.verify_at_changes(&tx, tx.total_changes()));
+            tx.commit().unwrap();
+        }
 
-        // 2. 探针后新建 TEMP VIEW 遮蔽 s_content_nodes -> 预编译语句过期 -> 立即关门。
-        let mut gate_view = WritePreservationGate::probe(&tx);
-        gate_view.prime_read_stmt(&tx);
-        assert!(gate_view.verify_preserved_at_changes(&tx, tx.total_changes(), true));
-        tx.execute_batch(
-            "CREATE TEMP VIEW s_content_nodes AS SELECT * FROM main.s_content_nodes WHERE 0",
-        )
-        .unwrap();
-        assert!(!gate_view.verify_preserved_at_changes(&tx, tx.total_changes(), true));
-        assert!(!gate_view.enabled);
-        tx.commit().unwrap();
+        // 3. 同事务 main DDL（ALTER TABLE RENAME + CREATE VIEW，total_changes 不变）必须拦截。
+        {
+            let mut conn = database("s-session/3");
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let mut gate = StagePreservationGate::probe(&tx);
+            let changes = tx.total_changes();
+            assert!(gate.verify_at_changes(&tx, changes));
+            tx.execute_batch(
+                "ALTER TABLE main.s_content_nodes RENAME TO old_nodes; \
+                 CREATE VIEW main.s_content_nodes AS SELECT digest, tag, x'01' AS body FROM old_nodes;",
+            )
+            .unwrap();
+            assert_eq!(tx.total_changes(), changes);
+            assert!(!gate.verify_at_changes(&tx, changes));
+            tx.commit().unwrap();
+        }
 
-        // 3. 语句缓存容量为 0 时无存活预编译语句 -> require_live_stmt=true 必须拒绝。
-        let mut conn_nc = database("s-session/3");
-        conn_nc.set_prepared_statement_cache_capacity(0);
-        let tx_nc = conn_nc.transaction().unwrap();
-        init_schema(&tx_nc).unwrap();
-        let mut gate_nc = WritePreservationGate::probe(&tx_nc);
-        gate_nc.prime_read_stmt(&tx_nc);
-        assert!(!gate_nc.verify_preserved_at_changes(&tx_nc, tx_nc.total_changes(), true));
-        tx_nc.commit().unwrap();
+        // 4. 同事务 main DROP TABLE（total_changes 不变）必须拦截。
+        {
+            let mut conn = database("s-session/3");
+            conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            let tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let mut gate = StagePreservationGate::probe(&tx);
+            let changes = tx.total_changes();
+            assert!(gate.verify_at_changes(&tx, changes));
+            tx.execute_batch("DROP TABLE main.s_content_nodes;")
+                .unwrap();
+            assert_eq!(tx.total_changes(), changes);
+            assert!(!gate.verify_at_changes(&tx, changes));
+            tx.commit().unwrap();
+        }
     }
 
     #[cfg(feature = "s_incremental")]

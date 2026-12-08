@@ -1239,21 +1239,45 @@ fn current_journal(tx: &Transaction<'_>) -> Result<Option<Arc<Mutex<Journal>>>, 
     })
 }
 
-struct StagePublicMemo {
-    gate: crate::content_store::WritePreservationGate,
+const STAGE_MEMO_MIN_HEADROOM: usize = 2 * 1024 * 1024;
+const STAGE_MEMO_MAX_LIVE: usize = 16 * 1024 * 1024;
+
+struct StagePublicMemo<'tx> {
+    gate: crate::content_store::StagePreservationGate<'tx>,
     memo: sc::AuditPublicMemo,
     populated: bool,
+    live_bytes: usize,
 }
 
-impl StagePublicMemo {
-    fn new(tx: &Transaction<'_>) -> Self {
-        let mut gate = crate::content_store::WritePreservationGate::probe(tx);
-        gate.prime_read_stmt(tx);
+impl<'tx> StagePublicMemo<'tx> {
+    fn new(tx: &'tx Transaction<'_>) -> Self {
         Self {
-            gate,
+            gate: crate::content_store::StagePreservationGate::probe(tx),
             memo: sc::AuditPublicMemo::new(),
             populated: false,
+            live_bytes: 0,
         }
+    }
+
+    fn clear(&mut self) {
+        if self.populated || self.live_bytes != 0 {
+            self.memo.clear();
+            self.populated = false;
+            self.live_bytes = 0;
+        }
+    }
+
+    fn disable_and_clear(&mut self) {
+        self.clear();
+        self.gate.disable();
+    }
+
+    fn within_budget(&self, budget: &native::Budget) -> bool {
+        budget.remaining() >= STAGE_MEMO_MIN_HEADROOM
+            && self.live_bytes <= STAGE_MEMO_MAX_LIVE
+            && budget
+                .total_limit()
+                .is_ok_and(|limit| self.live_bytes <= limit / 4)
     }
 }
 
@@ -1266,7 +1290,7 @@ pub(crate) struct MaterialAccess<'tx, 'work, 'db> {
     journal: Arc<Mutex<Journal>>,
     seal: SnapshotSeal,
     initial_material_epoch: u64,
-    stage_memo: std::cell::RefCell<StagePublicMemo>,
+    stage_memo: std::cell::RefCell<StagePublicMemo<'tx>>,
     #[cfg(test)]
     stage: Option<&'work crate::staged_nodes::StageOwner<'work>>,
 }
@@ -1301,6 +1325,9 @@ impl CodecRead for ActualRead<'_, '_> {
 impl<'tx, 'work, 'db> MaterialAccess<'tx, 'work, 'db> {
     pub(crate) fn work(&self) -> &'work WorkScope {
         self.work
+    }
+    pub(crate) fn clear_stage_memo(&self) {
+        self.stage_memo.borrow_mut().clear();
     }
     fn check(&self, j: &Journal) -> Result<(), String> {
         let actual = current_journal(self.tx)?
@@ -1891,6 +1918,7 @@ pub(super) fn with_material_access<T>(
             stage: None,
         };
         let result = f(Some(&access));
+        drop(access);
         #[cfg(test)]
         if result.is_err() {
             if let Ok(j) = journal.lock() {
@@ -2266,24 +2294,39 @@ impl StageGuard {
             }
             verify_storage(tx, self.kind.table(), originals.row())?;
             let mut source = material.reader()?;
-            let coverage_exact = j.coverage.as_ref().is_some_and(|c| {
-                c.exact
-                    && tx.total_changes().checked_sub(c.start)
-                        == c.hook_events.checked_add(c.node_inserts)
+            let shared_parent = j.resources.as_ref().is_some_and(|r| r.shared_parent);
+            let expected_changes = j.coverage.as_ref().and_then(|c| {
+                if !c.exact {
+                    return None;
+                }
+                let delta = c.hook_events.checked_add(c.node_inserts)?;
+                let expected = c.start.checked_add(delta)?;
+                (tx.total_changes() == expected).then_some(expected)
             });
             let mut stage_memo = material.stage_memo.borrow_mut();
-            let mut use_memo = coverage_exact
-                && stage_memo
-                    .gate
-                    .verify_preserved_at_changes(tx, tx.total_changes(), true);
-            if !use_memo && stage_memo.populated {
-                stage_memo.memo.clear();
-                stage_memo.populated = false;
-            }
+            let mut use_memo = if !shared_parent {
+                stage_memo.disable_and_clear();
+                false
+            } else if let Some(expected) = expected_changes {
+                if !stage_memo.gate.verify_at_changes(tx, expected) {
+                    stage_memo.disable_and_clear();
+                    false
+                } else if !stage_memo.within_budget(budget) {
+                    stage_memo.clear();
+                    false
+                } else {
+                    true
+                }
+            } else {
+                stage_memo.disable_and_clear();
+                false
+            };
             // 只从保存的actual tx回读根闭包；外来memory或未来stage均无补签入口。
-            // 仅在 coverage 覆盖账与 WritePreservationGate（含存活未过期 READ_NODE_SQL 语句）证明本事务
-            // 未改写既有节点时，跨 stage 复用受 WorkScope 计量的 AuditPublicMemo；若带旧 memo 遇错
-            // （含紧预算）或核后门控失效，清空 memo 并回退 fresh 重验以保持逐位一致的错误与峰值内存行为。
+            // 仅在共享父账且余量充足、coverage 覆盖账与 StagePreservationGate（私有 OwnedReadStmt +
+            // OwnedMainSchemaSentinel + SQLITE_DBCONFIG_DEFENSIVE）证明本事务未改写既有节点时，
+            // 跨 stage 复用受 WorkScope 计量的 AuditPublicMemo。
+            // 遇错立即清理并传播原始错误（绝不在已锁存失败的 WorkScope 上重试吞错）；仅核后门控失效
+            // 且 verify_public_refs 返回 Ok（WorkScope 未锁存）时清空回退 fresh 重验。
             for &column in self.kind.roots() {
                 let digest: [u8; 32] = match &originals.row()[column] {
                     SqlCell::Blob(value) => value.as_ref().try_into().map_err(invalid)?,
@@ -2292,21 +2335,32 @@ impl StageGuard {
                 let root = sc::FixedRoot::new(&digest);
                 let reference = source.content_ref_view(root.as_str()).map_err(invalid)?;
                 if use_memo {
+                    let expected =
+                        expected_changes.expect("use_memo 仅在 expected_changes 成立时启用");
+                    let work_live_before = material.work.snapshot().live;
                     match stage_memo
                         .memo
                         .verify_public_refs(&mut source, [reference.view()])
                     {
                         Ok(()) => {
-                            if stage_memo.gate.verify_preserved_at_changes(
-                                tx,
-                                tx.total_changes(),
-                                true,
-                            ) {
-                                stage_memo.populated = true;
+                            let work_live_after = material.work.snapshot().live;
+                            if work_live_after >= work_live_before {
+                                stage_memo.live_bytes = stage_memo
+                                    .live_bytes
+                                    .saturating_add(work_live_after - work_live_before);
                             } else {
-                                stage_memo.memo.clear();
-                                stage_memo.populated = false;
-                                stage_memo.gate.disable();
+                                stage_memo.live_bytes = stage_memo
+                                    .live_bytes
+                                    .saturating_sub(work_live_before - work_live_after);
+                            }
+                            if stage_memo.gate.verify_at_changes(tx, expected) {
+                                stage_memo.populated = true;
+                                if !stage_memo.within_budget(budget) {
+                                    stage_memo.clear();
+                                    use_memo = false;
+                                }
+                            } else {
+                                stage_memo.disable_and_clear();
                                 use_memo = false;
                                 source
                                     .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
@@ -2314,18 +2368,8 @@ impl StageGuard {
                             }
                         }
                         Err(err_memo) => {
-                            let had_prior = stage_memo.populated;
-                            stage_memo.memo.clear();
-                            stage_memo.populated = false;
-                            stage_memo.gate.disable();
-                            use_memo = false;
-                            if had_prior {
-                                source
-                                    .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
-                                    .map_err(invalid)?;
-                            } else {
-                                return Err(invalid(err_memo));
-                            }
+                            stage_memo.disable_and_clear();
+                            return Err(invalid(err_memo));
                         }
                     }
                 } else {
@@ -3081,6 +3125,248 @@ mod construction_coverage_tests {
         assert!(result.is_err());
         assert!(with_material_access(&tx, None, |_| Ok(())).is_err());
         assert!(recording.finish(&tx, &mut [], 16 << 20).is_err());
+    }
+    #[test]
+    fn stage_public_memo_preserves_second_column_semantic_error_and_reuses_valid_subtrees() {
+        use rusqlite::config::DbConfig;
+        let mut db = database();
+        db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap();
+        let tx = db.transaction().unwrap();
+        tx.execute_batch(crate::v3::aux_index::SCHEMA).unwrap();
+        let (recording, state) = set_recording(&tx);
+        let before = recording
+            .journal
+            .lock()
+            .unwrap()
+            .set_seed
+            .as_ref()
+            .unwrap()
+            .seal;
+        let budget = native::Budget::new(16 << 20, 0).unwrap();
+        recording.attach_parent(&budget, 16 << 20).unwrap();
+        let resources = PublicationResources {
+            budget: budget.clone(),
+            parent_limit: 16 << 20,
+            before,
+            connection: unsafe { tx.handle() } as usize,
+        };
+        let mut store = crate::content_store::TxStore::new(&tx).unwrap();
+        let valid_root = sc::write_value(
+            &mut store,
+            &sc::Value::Array(vec![
+                sc::Value::String("shared-alpha".into()),
+                sc::Value::String("shared-beta".into()),
+            ]),
+        )
+        .unwrap();
+        let mut memory = sc::MemoryNodes::default();
+        let missing_child_root = sc::write_value(
+            &mut memory,
+            &sc::Value::Array(vec![sc::Value::String("missing-child-leaf".into())]),
+        )
+        .unwrap();
+        let (tag, body) = memory.get(&missing_child_root.digest).unwrap();
+        store.put(missing_child_root.digest, tag, body).unwrap();
+        drop(store);
+
+        let err_msg = budget
+            .codec_work()
+            .unwrap()
+            .run(|work| {
+                let parent = PublicationScope {
+                    resources: &resources,
+                    work,
+                };
+                attach_recording_resources(&tx, &parent)?;
+                let res = with_material_in_publication(&tx, &parent, None, |material| {
+                    let material = material.unwrap();
+                    note_source_cut(material, (&state).into())?;
+                    // Stage 1：两列均为合法闭包 -> stage_memo 填充生效。
+                    let s1 = begin_stage(&tx, StageKind::Observation)?;
+                    tx.execute(
+                        "INSERT INTO s_content_observations VALUES('ob1','kind',NULL,'batch',?1,?1,1)",
+                        [&valid_root.digest[..]],
+                    )
+                    .unwrap();
+                    s1.finish(Some(material))?;
+                    assert!(material.stage_memo.borrow().populated);
+                    assert!(material.stage_memo.borrow().live_bytes > 0);
+
+                    // Stage 2：第 1 列命中 memo，第 2 列缺子节点 -> 必须保留原始 NODE_MISSING 语义错，
+                    // 绝不可在同一已锁存的 WorkScope 上重试把它改成 INCOMPLETE。
+                    let s2 = begin_stage(&tx, StageKind::Observation)?;
+                    tx.execute(
+                        "INSERT INTO s_content_observations VALUES('ob2','kind',NULL,'batch',?1,?2,1)",
+                        rusqlite::params![&valid_root.digest[..], &missing_child_root.digest[..]],
+                    )
+                    .unwrap();
+                    s2.finish(Some(material))
+                });
+                assert_eq!(work.snapshot().live, 0);
+                res
+            })
+            .unwrap_err();
+        let text = match err_msg {
+            WorkError::Operation(e) => e,
+            other => panic!("第 2 列语义失败不得变成资源错：{other:?}"),
+        };
+        assert!(
+            text.contains(sc::code::NODE_MISSING),
+            "必须保留原始 NODE_MISSING 错误码，实际：{text}"
+        );
+        assert!(
+            !text.contains("codec 工作域已因语义错误结束"),
+            "不得在已锁存的 WorkScope 上重试吞错：{text}"
+        );
+        let _ = recording.finish(&tx, &mut [], 16 << 20);
+        drop(tx);
+        drop(db);
+        assert_eq!(budget.live(), native::Budget::metadata_bytes());
+    }
+    #[test]
+    fn stage_public_memo_backs_off_under_tight_budget_and_invalidates_on_main_ddl() {
+        use rusqlite::config::DbConfig;
+        // 1. 紧预算（剩余 < STAGE_MEMO_MIN_HEADROOM）：memo 主动退让保持空态，多 stage 正常完成。
+        {
+            let mut db = database();
+            db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            let tx = db.transaction().unwrap();
+            tx.execute_batch(crate::v3::aux_index::SCHEMA).unwrap();
+            let (recording, state) = set_recording(&tx);
+            let before = recording
+                .journal
+                .lock()
+                .unwrap()
+                .set_seed
+                .as_ref()
+                .unwrap()
+                .seal;
+            let budget = native::Budget::new(1 << 20, 0).unwrap();
+            recording.attach_parent(&budget, 1 << 20).unwrap();
+            let resources = PublicationResources {
+                budget: budget.clone(),
+                parent_limit: 1 << 20,
+                before,
+                connection: unsafe { tx.handle() } as usize,
+            };
+            let valid_root = {
+                let mut store = crate::content_store::TxStore::new(&tx).unwrap();
+                sc::write_value(&mut store, &sc::Value::String("tight-ok".into())).unwrap()
+            };
+            budget
+                .codec_work()
+                .unwrap()
+                .run(|work| {
+                    let parent = PublicationScope {
+                        resources: &resources,
+                        work,
+                    };
+                    attach_recording_resources(&tx, &parent)?;
+                    with_material_in_publication(&tx, &parent, None, |material| {
+                        let material = material.unwrap();
+                        note_source_cut(material, (&state).into())?;
+                        for id in ["tight-1", "tight-2"] {
+                            let s = begin_stage(&tx, StageKind::Observation)?;
+                            tx.execute(
+                                "INSERT INTO s_content_observations VALUES(?1,'kind',NULL,'batch',?2,?2,1)",
+                                rusqlite::params![id, &valid_root.digest[..]],
+                            )
+                            .unwrap();
+                            s.finish(Some(material))?;
+                            assert!(!material.stage_memo.borrow().populated);
+                            assert_eq!(material.stage_memo.borrow().live_bytes, 0);
+                        }
+                        Ok::<_, String>(())
+                    })?;
+                    assert_eq!(work.snapshot().live, 0);
+                    Ok::<_, String>(())
+                })
+                .unwrap();
+            let _ = recording.finish(&tx, &mut [], 1 << 20);
+            drop(tx);
+            drop(db);
+            assert_eq!(budget.live(), native::Budget::metadata_bytes());
+        }
+
+        // 2. Stage 1 填充 memo 后，同事务 main DDL 篡改 s_content_nodes（total_changes 不变）：
+        //    StagePreservationGate 经 OwnedMainSchemaSentinel 立即失效清空 memo 并捕获坏节点。
+        {
+            let mut db = database();
+            db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap();
+            let tx = db.transaction().unwrap();
+            tx.execute_batch(crate::v3::aux_index::SCHEMA).unwrap();
+            let (recording, state) = set_recording(&tx);
+            let before = recording
+                .journal
+                .lock()
+                .unwrap()
+                .set_seed
+                .as_ref()
+                .unwrap()
+                .seal;
+            let budget = native::Budget::new(16 << 20, 0).unwrap();
+            recording.attach_parent(&budget, 16 << 20).unwrap();
+            let resources = PublicationResources {
+                budget: budget.clone(),
+                parent_limit: 16 << 20,
+                before,
+                connection: unsafe { tx.handle() } as usize,
+            };
+            let valid_root = {
+                let mut store = crate::content_store::TxStore::new(&tx).unwrap();
+                sc::write_value(
+                    &mut store,
+                    &sc::Value::Array(vec![sc::Value::String("ddl-tamper-leaf".into())]),
+                )
+                .unwrap()
+            };
+            let result = budget.codec_work().unwrap().run(|work| {
+                let parent = PublicationScope {
+                    resources: &resources,
+                    work,
+                };
+                attach_recording_resources(&tx, &parent)?;
+                with_material_in_publication(&tx, &parent, None, |material| {
+                    let material = material.unwrap();
+                    note_source_cut(material, (&state).into())?;
+                    let s1 = begin_stage(&tx, StageKind::Observation)?;
+                    tx.execute(
+                        "INSERT INTO s_content_observations VALUES('ddl-1','kind',NULL,'batch',?1,?1,1)",
+                        [&valid_root.digest[..]],
+                    )
+                    .unwrap();
+                    s1.finish(Some(material))?;
+                    assert!(material.stage_memo.borrow().populated);
+
+                    let changes_before_ddl = tx.total_changes();
+                    tx.execute_batch(
+                        "ALTER TABLE main.s_content_nodes RENAME TO old_nodes; \
+                         CREATE VIEW main.s_content_nodes AS SELECT digest, tag, x'01' AS body FROM old_nodes;",
+                    )
+                    .unwrap();
+                    assert_eq!(tx.total_changes(), changes_before_ddl);
+
+                    let s2 = begin_stage(&tx, StageKind::Observation)?;
+                    tx.execute(
+                        "INSERT INTO s_content_observations VALUES('ddl-2','kind',NULL,'batch',?1,?1,1)",
+                        [&valid_root.digest[..]],
+                    )
+                    .unwrap();
+                    s2.finish(Some(material))
+                })
+            });
+            assert!(
+                result.is_err(),
+                "同事务 main DDL 篡改既有节点后不得借旧 stage_memo 放行"
+            );
+            let _ = recording.finish(&tx, &mut [], 16 << 20);
+            drop(tx);
+            drop(db);
+            assert_eq!(budget.live(), native::Budget::metadata_bytes());
+        }
     }
     #[test]
     fn owner_set_stage_drop_foreign_connection_and_omitted_business_row_reject() {
