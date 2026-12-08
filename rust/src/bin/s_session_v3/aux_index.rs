@@ -2067,7 +2067,7 @@ fn verify_generated_members_in_view(
 
     let use_verified_fast =
         verified_ordinary && native.is_none() && owned_budget.is_none() && s.codec_work().is_none();
-    let use_witness_digest_fast = use_verified_fast && s.ordinary_unmetered_fast_qualified();
+    let use_witness_digest_fast = use_verified_fast && s.ordinary_verified_fast_qualified();
     let mut witness_by_id = work_map::<&str, &Witness>(owned_budget.as_ref());
     let mut witness_by_digest =
         use_witness_digest_fast.then(|| std::collections::HashMap::<NodeDigest, &Witness>::new());
@@ -2102,6 +2102,7 @@ fn verify_generated_members_in_view(
         if let Some(by_d) = witness_by_digest.as_ref() {
             if let Some(&row) = by_d.get(&generated_digest) {
                 if row.generated == generated {
+                    s.precheck_audit_gate().map_err(err)?;
                     s.native_map_room(&mut seen).map_err(err)?;
                     if seen
                         .insert(s.native_text(row.id.as_str())?, generated_digest)
@@ -2513,7 +2514,7 @@ pub(super) fn load(
         s.verify_many_ref(refs.iter().map(RefValue::view), sc::Mode::Public)
             .map_err(err)?;
         drop(refs);
-        let fast_aux = Runtime::can_fast_verify_witness(s) && s.ordinary_unmetered_fast_qualified();
+        let fast_aux = Runtime::can_fast_verify_witness(s) && s.ordinary_audit_memo_qualified();
         const WITNESS_GEN_FIELDS: [&str; 9] = [
             "witness_id",
             "object_id",
@@ -2542,14 +2543,21 @@ pub(super) fn load(
             std::sync::OnceLock::new();
         for (id, object_id, slot, merged_index, generated, wire, first) in raw_w {
             exact(&generated, 9)?;
-            if let Some(fields) = fast_aux
-                .then(|| {
-                    let sorted = WITNESS_GEN_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_GEN_FIELDS));
-                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
-                })
-                .flatten()
-            {
+            let fast_fields = if fast_aux {
+                let sorted = WITNESS_GEN_SORTED
+                    .get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_GEN_FIELDS));
+                match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            if let Some(fields) = fast_fields {
+                s.precheck_audit_gate().map_err(err)?;
                 let wit_id_ok = match fields.get("witness_id") {
                     Some(v) if v.kind() == Kind::String => {
                         v.digest().map_err(err)? == aux_str_digest(&id)
@@ -2629,8 +2637,14 @@ pub(super) fn load(
             let r = if fast_aux {
                 let sorted = REL_GEN_SORTED
                     .get_or_init(|| sc::path::sorted_verified_field_keys(&REL_GEN_FIELDS));
-                let fields = s.lookup_fields_verified_ref(generated.view(), sorted);
-                let fast_match = if let Ok(fields) = fields {
+                let fields = match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                };
+                let fast_match = if let Some(fields) = fields {
                     let s_ok = fields.get("subject").is_some_and(|v| {
                         v.kind() == Kind::String
                             && v.digest().ok() == Some(aux_str_digest(&subject))
@@ -2647,6 +2661,7 @@ pub(super) fn load(
                     false
                 };
                 if fast_match && generated.kind() == Kind::Object && generated.extent() == Some(3) {
+                    s.precheck_audit_gate().map_err(err)?;
                     audit_count(2);
                     let mut buf =
                         Vec::with_capacity(32 + subject.len() + relation_type.len() + object.len());
@@ -2701,14 +2716,21 @@ pub(super) fn load(
         }
         for (id, kind, window_start, batch, generated, wire, first) in raw_o {
             exact(&generated, 6)?;
-            if let Some(fields) = fast_aux
-                .then(|| {
-                    let sorted = OBS_GEN_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&OBS_GEN_FIELDS));
-                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
-                })
-                .flatten()
-            {
+            let fast_fields = if fast_aux {
+                let sorted = OBS_GEN_SORTED
+                    .get_or_init(|| sc::path::sorted_verified_field_keys(&OBS_GEN_FIELDS));
+                match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            if let Some(fields) = fast_fields {
+                s.precheck_audit_gate().map_err(err)?;
                 let kind_ok = match fields.get("kind") {
                     Some(v) if v.kind() == Kind::String => {
                         v.digest().map_err(err)? == aux_str_digest(&kind)

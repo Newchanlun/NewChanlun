@@ -913,7 +913,7 @@ impl VerifiedObjectOriginals<'_, '_> {
     ) -> Result<(), sc::CodecError> {
         if !snap.same(self.transaction)
             || self.reader != (store as *const HashReader<'_>).cast()
-            || !store.ordinary_unmetered_fast_qualified()
+            || !store.ordinary_audit_memo_qualified()
         {
             return Err(sc::CodecError::new(
                 sc::code::SOURCE,
@@ -945,7 +945,7 @@ impl VerifiedObjectOriginals<'_, '_> {
     ) -> Result<(), sc::CodecError> {
         if !snap.same(self.transaction)
             || self.reader != (store as *const HashReader<'_>).cast()
-            || (!store.ordinary_unmetered_fast_qualified()
+            || (!store.ordinary_audit_memo_qualified()
                 && !snap
                     .is_readonly_main()
                     .map_err(|e| sc::CodecError::new(sc::code::SOURCE, e.to_string()))?)
@@ -956,7 +956,7 @@ impl VerifiedObjectOriginals<'_, '_> {
                 "对象Public覆盖不属于当前普通只读事务",
             ));
         }
-        if store.overlay.is_empty() && store.ordinary_unmetered_fast_qualified() {
+        if store.overlay.is_empty() && store.ordinary_audit_memo_qualified() {
             if let Some(mut memo) = store.audit_public_memo.take() {
                 let res = memo.verify_public_refs(store, roots.iter().map(RefValue::view));
                 if res.is_ok() {
@@ -1120,6 +1120,8 @@ fn read_indexed_history_inner(
         audit_same_material && (policy == SourcePolicy::NativeMeasured || budget.is_none());
     if materials_sealed && store.ordinary_unmetered_fast_qualified() {
         snap.preload_unmetered_raw_nodes();
+    }
+    if materials_sealed && store.ordinary_audit_memo_qualified() {
         store.audit_public_memo = Some(sc::AuditPublicMemo::new());
     }
     let mut records = records.take().filter(|memo| {
@@ -1184,7 +1186,7 @@ fn read_indexed_history_inner(
     };
     #[cfg(test)]
     snap.trace_window("template", "begin", true);
-    let template_result = if materials_sealed && store.ordinary_unmetered_fast_qualified() {
+    let template_result = if materials_sealed && store.ordinary_audit_memo_qualified() {
         VerifiedObjectOriginals {
             transaction: snap,
             reader: (&store as *const HashReader<'_>).cast(),
@@ -1213,9 +1215,9 @@ fn read_indexed_history_inner(
     }
     #[cfg(test)]
     snap.trace_window("public", "begin", true);
-    let unmetered_public = materials_sealed && store.ordinary_unmetered_fast_qualified();
-    let public_result = if bound_births_qualified || unmetered_public {
-        let aux_for_public = unmetered_public.then_some(&auxiliary);
+    let memo_public = materials_sealed && store.ordinary_audit_memo_qualified();
+    let public_result = if bound_births_qualified || memo_public {
+        let aux_for_public = memo_public.then_some(&auxiliary);
         VerifiedObjectOriginals {
             transaction: snap,
             reader: (&store as *const HashReader<'_>).cast(),
@@ -1523,26 +1525,26 @@ fn audit_one_published_cut<'capture>(
     if let Some(sweep) = object_sweep.as_mut() {
         sweep.advance_admitted(generation, store)?;
     }
-    let members_result =
-        if verified_templates.is_some() && store.ordinary_unmetered_fast_qualified() {
-            object_index::verify_generated_members_swept_with_records_verified(
-                store,
-                objects.entries(),
-                roots.generated_state.view(),
-                generation,
-                object_sweep.as_ref(),
-                records.as_deref_mut(),
-            )
-        } else {
-            object_index::verify_generated_members_swept_with_records(
-                store,
-                objects.entries(),
-                roots.generated_state.view(),
-                generation,
-                object_sweep.as_ref(),
-                records.as_deref_mut(),
-            )
-        };
+    let members_result = if verified_templates.is_some() && store.ordinary_verified_fast_qualified()
+    {
+        object_index::verify_generated_members_swept_with_records_verified(
+            store,
+            objects.entries(),
+            roots.generated_state.view(),
+            generation,
+            object_sweep.as_ref(),
+            records.as_deref_mut(),
+        )
+    } else {
+        object_index::verify_generated_members_swept_with_records(
+            store,
+            objects.entries(),
+            roots.generated_state.view(),
+            generation,
+            object_sweep.as_ref(),
+            records.as_deref_mut(),
+        )
+    };
     #[cfg(test)]
     snap.trace_end("ord_obj_members", &members_result);
     members_result?;
@@ -3858,7 +3860,7 @@ impl<'a> HashReader<'a> {
             && self.work.is_none()
             && matches!(self.source, ReadOwner::Dynamic(_))
     }
-    pub(crate) fn ordinary_verified_fast_qualified(&self) -> bool {
+    pub(crate) fn ordinary_audit_memo_qualified(&self) -> bool {
         let native_budget_none = {
             #[cfg(feature = "s_incremental")]
             {
@@ -3874,6 +3876,9 @@ impl<'a> HashReader<'a> {
             && self.native_measure().is_none()
             && !self.preserve_sequence_read_trace()
             && native_budget_none
+    }
+    pub(crate) fn ordinary_verified_fast_qualified(&self) -> bool {
+        self.ordinary_audit_memo_qualified()
             && (self.budget.is_none() || self.history_public_budget_matched)
     }
     pub(crate) fn precheck_audit_gate(&self) -> Result<(), sc::CodecError> {
@@ -4122,6 +4127,9 @@ impl NodeSource for HashReader<'_> {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
         }
+    }
+    fn check_verify_gate(&self) -> Result<(), sc::CodecError> {
+        self.precheck_audit_gate()
     }
     fn read(&mut self, d: &NodeDigest) -> Result<NodeRead, sc::CodecError> {
         self.read_scoped(d)?.into_plain()
@@ -4376,6 +4384,9 @@ impl CodecRead for HashReader<'_> {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         HashReader::ordinary_unmetered_fast_qualified(self)
     }
+    fn ordinary_audit_memo_qualified(&self) -> bool {
+        HashReader::ordinary_audit_memo_qualified(self)
+    }
     fn ordinary_verified_fast_qualified(&self) -> bool {
         HashReader::ordinary_verified_fast_qualified(self)
     }
@@ -4508,7 +4519,13 @@ impl CodecRead for HashReader<'_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if HashReader::ordinary_verified_fast_qualified(self) {
+        if HashReader::ordinary_verified_fast_qualified(self)
+            || (HashReader::ordinary_audit_memo_qualified(self)
+                && self
+                    .audit_public_memo
+                    .as_ref()
+                    .is_some_and(|m| !m.is_empty()))
+        {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, false)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -4624,7 +4641,7 @@ impl CodecRead for HashReader<'_> {
                 {
                     if m == sc::Mode::Public
                         && self.overlay.is_empty()
-                        && self.ordinary_unmetered_fast_qualified()
+                        && self.ordinary_audit_memo_qualified()
                     {
                         if let Some(mut memo) = self.audit_public_memo.take() {
                             let res = memo.verify_public_refs(self, r);
@@ -7108,8 +7125,15 @@ pub(super) mod tests {
             let mut job = make_job();
             let meter = super::audit_budget::AuditJob::new(&mut job);
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-            let state =
-                super::state::audit_with_budget(&tx, Some(deadline), None, Some(&meter)).unwrap();
+            // 显式传 max_render_bytes = Some(...) 关闭全部 ordinary_audit_memo_qualified /
+            // ordinary_verified_fast_qualified 快路径与 AuditPublicMemo，构成真正未优化计费基线。
+            let state = super::state::audit_with_budget(
+                &tx,
+                Some(deadline),
+                Some(10_485_760),
+                Some(&meter),
+            )
+            .unwrap();
             let receipt = meter.finish();
             (state.cuts.len(), job.snapshot(), receipt.node_digests())
         });
