@@ -97,7 +97,7 @@ def turnStage (e : PathCase) : Decomposition ℚ where
 def amplitude : ForceRecipe := ⟨⟨fun _ p => p⟩, .endpointDiff, .interiorOnly⟩
 def judge (e : PathCase) : StrengthJudge ℚ := divJudge amplitude .strict (history e)
 
-/-- 先独立确认一买与反弹、回试的完成段，再读取三个实际末价；不调用版本四信号。 -/
+/-- 检查一买，从分解的已完成次级段表中取紧随其后的两段，检查方向依次为上、下，再读三个末价；不调用版本四信号。 -/
 def completedPairPrices? (d : Decomposition ℚ) (j : StrengthJudge ℚ) (cut : Nat) :
     Option (ℚ × ℚ × ℚ) := do
   if cut < 3 || !isFirstBuy d j (cut - 2) then none else

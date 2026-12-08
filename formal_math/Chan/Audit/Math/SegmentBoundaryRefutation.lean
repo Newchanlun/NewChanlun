@@ -18,8 +18,7 @@ open Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Order Chan.Audit.Literal
 /-- 整数点价作为一根 K 线。 -/
 def point (x : Int) : Bar Int := ⟨x, x, le_refl _⟩
 
-/-- 首笔向上的测试行情：端点价放大四倍，相邻端点间插三根严格单调的点 K 线。
-左翼高于首底，右翼在末端极值的内侧。 -/
+/-- 将端点价放大四倍，在每对端点之间插入三根点 K 线。相邻端点不等时，插值严格单调；本文件的八笔见证从底向上起笔，两翼位于相应极值的内侧。 -/
 def risingChainBars (start : Int) (ends : List Int) : List (Bar Int) :=
   let (rev, _, wing) := ends.foldl (fun (acc, a, _) b =>
     (([4*b, 3*b+a, 2*b+2*a, b+3*a] : List Int) ++ acc, b,

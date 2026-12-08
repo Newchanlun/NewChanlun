@@ -13,7 +13,7 @@ namespace Chan.Audit.Cases.SegmentStandardizationCase
 open Chan.Defs.Base Chan.Defs.Alt
 open Chan.Audit.Math.SegmentBoundaryRefutation (risingChainPens)
 
-/-- 点价行情经主干老笔规则生成八笔；第六笔到达缩放价 44 时，第一段已可确认。 -/
+/-- 完整点价行情经主干老笔规则生成八笔。取已识别的前六笔时，第一段已确认；在原始行情刚到 44 的那根 K 线上，只识别出五笔，下一根到 53 后才识别出第六笔并确认第一段。 -/
 def pens := risingChainPens 0 [15, 10, 16, 12, 14, 11, 20, 6]
 
 /-- B-9：这组主线输出由一条已确认上段和一条开放下段组成。真实端价在 64 相接；

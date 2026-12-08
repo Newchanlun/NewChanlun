@@ -21,7 +21,7 @@ def dirOf (p : Int × Int) : Dir := if p.1 < p.2 then .up else .down
 def evenBlock (i : Nat) (p : Int × Int) : Bool :=
   edges[i+1]?.any (fun q => decide (dirOf p = dirOf q))
 
-/-- 用底层段表复现既有反例的上层价格区间。相邻同起笔方向处取四段块，
+/-- 用底层段表复现既有反例各价格区间的十倍缩放。相邻同起笔方向处取四段块，
 首段和后续三段之间留缺口，使含前导段的四段块按三段成核档合法。 -/
 def block (p : Int × Int) (even : Bool) : List (Dir × Int × Int) :=
   let lo := 10 * min p.1 p.2
