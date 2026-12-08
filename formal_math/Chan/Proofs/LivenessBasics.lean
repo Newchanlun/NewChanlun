@@ -360,4 +360,19 @@ theorem boundedTerminationPerLayer_mono_bound {P : Type u} [LinearOrder P] {Id :
   obtain ⟨m, hnm, hmle, hres⟩ := h x hl n depth id hp
   exact ⟨m, hnm, Nat.le_trans hmle (Nat.add_le_add_left (hle depth) n), hres⟩
 
+/-- 存在跨层共用常数界使 `BoundedTerminationSpec` 成立，当且仅当存在有统一上界的按层界函数 `boundFn` 使 `BoundedTerminationPerLayer` 成立。 -/
+theorem exists_uniform_iff_exists_bounded_perLayer {P : Type u} [LinearOrder P] {Id : Type*}
+    (rule : BlockRule.{u}) (readStage : StageReader P rule)
+    (live : InfPath P → Prop)
+    (pending complete promoted : Id → Decomposition P → Prop) :
+    (∃ bound : Nat, BoundedTerminationSpec rule readStage live bound pending complete promoted) ↔
+    (∃ boundFn : Nat → Nat, (∃ B : Nat, ∀ d, boundFn d ≤ B) ∧
+      BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted) := by
+  constructor
+  · rintro ⟨bound, hb⟩
+    exact ⟨fun _ => bound, ⟨bound, fun _ => le_rfl⟩,
+      t1_implies_t2 rule readStage live bound pending complete promoted hb⟩
+  · rintro ⟨boundFn, ⟨B, hle⟩, hbt⟩
+    exact ⟨B, boundedTerminationPerLayer_mono_bound hle hbt⟩
+
 end Chan.Proofs.LivenessBasics
