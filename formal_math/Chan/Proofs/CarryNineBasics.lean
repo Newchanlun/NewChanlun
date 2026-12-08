@@ -639,4 +639,484 @@ theorem firstBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder P]
 
 end
 
+/-! ## 私有辅助引理：在线扫描器与前缀提升 -/
+
+private theorem takeWhile_append_of_getElem?_false {α : Type _} (p : α → Bool)
+    (l rest : List α) {s : α} (hget : l[(l.takeWhile p).length]? = some s) :
+    (l ++ rest).takeWhile p = l.takeWhile p := by
+  induction l with
+  | nil => simp at hget
+  | cons a t ih =>
+    cases hpa : p a with
+    | false => simp [hpa]
+    | true =>
+      simp [hpa] at hget ⊢
+      exact ih hget
+
+private theorem takeWhile_take_of_getElem?_false {α : Type _} (p : α → Bool)
+    (l : List α) {m : Nat} {s : α} (hget : l[(l.takeWhile p).length]? = some s)
+    (hm : (l.takeWhile p).length + 1 ≤ m) :
+    (l.take m).takeWhile p = l.takeWhile p := by
+  induction l generalizing m with
+  | nil => simp at hget
+  | cons a t ih =>
+    cases hpa : p a with
+    | false =>
+      cases m with
+      | zero => simp [hpa] at hm
+      | succ m' => simp [hpa]
+    | true =>
+      cases m with
+      | zero => simp [hpa] at hm
+      | succ m' =>
+        simp [hpa] at hget hm ⊢
+        exact ih hget (by omega)
+
+private theorem extRun_prefix_eq {P : Type u} [LinearOrder P]
+    {ys xs : List (Seg P)} {seed : Nat} {z : Center P} {s : Seg P}
+    (hpre : ys <+: xs)
+    (hw : Center.window? ys seed (seed + extRun ys seed) = some z)
+    (hs : ys[z.stop]? = some s) (hnoext : ¬ z.extendsWith s) :
+    extRun xs seed = extRun ys seed := by
+  have hcov := Chan.Proofs.CenterBasics.window?_cover hw
+  have hlen_w := Chan.Proofs.InterfaceLaws.window?_le_len hw
+  have hcov_len : z.cover.length = extRun ys seed := by
+    rw [hcov.2]
+    simp only [List.extract, List.length_take, List.length_drop]
+    omega
+  have hstop : z.stop = seed + extRun ys seed := by
+    simp only [Center.stop, hcov.1, hcov_len]
+  obtain ⟨rest, rfl⟩ := hpre
+  have hseed_le : seed ≤ ys.length := by omega
+  have hdrop_app : (ys ++ rest).drop seed = ys.drop seed ++ rest :=
+    List.drop_append_of_le_length hseed_le
+  unfold extRun at hcov_len hstop hw ⊢
+  rw [hdrop_app]
+  cases hd : ys.drop seed with
+  | nil =>
+    rw [hd] at hcov_len
+    simp only [Center.cover, List.length_cons] at hcov_len
+    omega
+  | cons a l1 =>
+    cases l1 with
+    | nil =>
+      rw [hd] at hcov_len
+      simp only [Center.cover, List.length_cons] at hcov_len
+      omega
+    | cons b l2 =>
+      cases l2 with
+      | nil =>
+        rw [hd] at hcov_len
+        simp only [Center.cover, List.length_cons] at hcov_len
+        omega
+      | cons c tail =>
+        rw [hd] at hcov_len hstop
+        dsimp only at hcov_len hstop ⊢
+        split at hcov_len
+        · rename_i hbd
+          rw [dite_eq_left hbd]
+          split at hstop
+          · let p0 : Seg P → Bool := fun seg =>
+              decide (overlaps (⟨(seedBounds a b c).1, (seedBounds a b c).2, hbd⟩ : Bar P) seg.range)
+            have habc : z.a = a ∧ z.b = b ∧ z.c = c := by
+              have h1 : z.cover = (a :: b :: c :: tail).take (3 + (tail.takeWhile p0).length) := by
+                rw [hcov.2, List.extract, hd]
+                have hsub : seed + extRun ys seed - seed = 3 + (tail.takeWhile p0).length := by
+                  rw [Nat.add_sub_cancel_left]
+                  unfold extRun
+                  rw [hd]; dsimp only; rw [dite_eq_left hbd]
+                rw [hsub]
+              simp only [Center.cover] at h1
+              have h2 : (a :: b :: c :: tail).take (3 + (tail.takeWhile p0).length) =
+                  a :: b :: c :: tail.take (tail.takeWhile p0).length := by
+                rw [show 3 + (tail.takeWhile p0).length = (tail.takeWhile p0).length + 3 by omega]
+                rfl
+              rw [h2] at h1
+              simp only [List.cons.injEq] at h1
+              exact ⟨h1.1, h1.2.1, h1.2.2.1⟩
+            have hcore : z.core = ⟨(seedBounds a b c).1, (seedBounds a b c).2, hbd⟩ := by
+              cases z; simp only [Center.core] at habc ⊢; obtain ⟨rfl, rfl, rfl⟩ := habc; rfl
+            have htw_eq : tail[(tail.takeWhile p0).length]? = some s := by
+              have hdrop : (ys.drop seed)[3 + (tail.takeWhile p0).length]? = some s := by
+                rw [List.getElem?_drop]
+                have hidx : seed + (3 + (tail.takeWhile p0).length) = z.stop := by
+                  rw [hstop]
+                rw [hidx]
+                exact hs
+              rw [hd] at hdrop
+              rw [show 3 + (tail.takeWhile p0).length = (tail.takeWhile p0).length + 3 by omega] at hdrop
+              exact hdrop
+            have htw_app := takeWhile_append_of_getElem?_false p0 tail rest htw_eq
+            simp only [List.cons_append]
+            rw [dite_eq_left hbd]
+            change 3 + ((tail ++ rest).takeWhile p0).length = 3 + (tail.takeWhile p0).length
+            rw [htw_app]
+          · contradiction
+        · simp only [Center.cover, List.length_cons] at hcov_len
+          omega
+
+private theorem extRun_take_eq {P : Type u} [LinearOrder P]
+    {xs : List (Seg P)} {seed t : Nat} {z : Center P} {s : Seg P}
+    (hw : Center.window? xs seed (seed + extRun xs seed) = some z)
+    (hs : xs[z.stop]? = some s) (hnoext : ¬ z.extendsWith s) (ht : z.stop + 1 ≤ t) :
+    extRun (xs.take t) seed = extRun xs seed := by
+  have hcov := Chan.Proofs.CenterBasics.window?_cover hw
+  have hlen_w := Chan.Proofs.InterfaceLaws.window?_le_len hw
+  have hcov_len : z.cover.length = extRun xs seed := by
+    rw [hcov.2]
+    simp only [List.extract, List.length_take, List.length_drop]
+    omega
+  have hstop : z.stop = seed + extRun xs seed := by
+    simp only [Center.stop, hcov.1, hcov_len]
+  have hdrop_take : (xs.take t).drop seed = (xs.drop seed).take (t - seed) := by
+    rw [List.drop_take]
+  unfold extRun at hcov_len hstop hw ⊢
+  rw [hdrop_take]
+  cases hd : xs.drop seed with
+  | nil =>
+    rw [hd] at hcov_len
+    simp only [Center.cover, List.length_cons] at hcov_len
+    omega
+  | cons a l1 =>
+    cases l1 with
+    | nil =>
+      rw [hd] at hcov_len
+      simp only [Center.cover, List.length_cons] at hcov_len
+      omega
+    | cons b l2 =>
+      cases l2 with
+      | nil =>
+        rw [hd] at hcov_len
+        simp only [Center.cover, List.length_cons] at hcov_len
+        omega
+      | cons c tail =>
+        rw [hd] at hcov_len hstop
+        dsimp only at hcov_len hstop ⊢
+        split at hcov_len
+        · rename_i hbd
+          split at hstop
+          · let p0 : Seg P → Bool := fun seg =>
+              decide (overlaps (⟨(seedBounds a b c).1, (seedBounds a b c).2, hbd⟩ : Bar P) seg.range)
+            have habc : z.a = a ∧ z.b = b ∧ z.c = c := by
+              have h1 : z.cover = (a :: b :: c :: tail).take (3 + (tail.takeWhile p0).length) := by
+                rw [hcov.2, List.extract, hd]
+                have hsub : seed + extRun xs seed - seed = 3 + (tail.takeWhile p0).length := by
+                  rw [Nat.add_sub_cancel_left]
+                  unfold extRun
+                  rw [hd]; dsimp only; rw [dite_eq_left hbd]
+                rw [hsub]
+              simp only [Center.cover] at h1
+              have h2 : (a :: b :: c :: tail).take (3 + (tail.takeWhile p0).length) =
+                  a :: b :: c :: tail.take (tail.takeWhile p0).length := by
+                rw [show 3 + (tail.takeWhile p0).length = (tail.takeWhile p0).length + 3 by omega]
+                rfl
+              rw [h2] at h1
+              simp only [List.cons.injEq] at h1
+              exact ⟨h1.1, h1.2.1, h1.2.2.1⟩
+            have hcore : z.core = ⟨(seedBounds a b c).1, (seedBounds a b c).2, hbd⟩ := by
+              cases z; simp only [Center.core] at habc ⊢; obtain ⟨rfl, rfl, rfl⟩ := habc; rfl
+            have htw_eq : tail[(tail.takeWhile p0).length]? = some s := by
+              have hdrop : (xs.drop seed)[3 + (tail.takeWhile p0).length]? = some s := by
+                rw [List.getElem?_drop]
+                have hidx : seed + (3 + (tail.takeWhile p0).length) = z.stop := by
+                  rw [hstop]
+                rw [hidx]
+                exact hs
+              rw [hd] at hdrop
+              rw [show 3 + (tail.takeWhile p0).length = (tail.takeWhile p0).length + 3 by omega] at hdrop
+              exact hdrop
+            have _ := hnoext
+            have _ := hcore
+            have hstop_p0 : z.stop = seed + (3 + (tail.takeWhile p0).length) := hstop
+            have hts : t - seed = (t - seed - 3) + 3 := by omega
+            rw [hts]
+            change (if h : (seedBounds a b c).1 ≤ (seedBounds a b c).2 then
+                3 + ((tail.take (t - seed - 3)).takeWhile
+                  (fun seg => decide (overlaps (⟨(seedBounds a b c).1, (seedBounds a b c).2, h⟩ : Bar P) seg.range))).length
+              else 0) =
+              if h : (seedBounds a b c).1 ≤ (seedBounds a b c).2 then
+                3 + (tail.takeWhile
+                  (fun seg => decide (overlaps (⟨(seedBounds a b c).1, (seedBounds a b c).2, h⟩ : Bar P) seg.range))).length
+              else 0
+            rw [dite_eq_left hbd, dite_eq_left hbd]
+            have htw_take := takeWhile_take_of_getElem?_false p0 tail (m := t - seed - 3) htw_eq (by omega)
+            change 3 + ((tail.take (t - seed - 3)).takeWhile p0).length = 3 + (tail.takeWhile p0).length
+            rw [htw_take]
+          · contradiction
+        · simp only [Center.cover, List.length_cons] at hcov_len
+          omega
+
+private theorem getElem?_prefix_eq {α : Type _} {ys xs : List α} (hpre : ys <+: xs)
+    {idx : Nat} (hidx : idx < ys.length) : xs[idx]? = ys[idx]? := by
+  obtain ⟨rest, rfl⟩ := hpre
+  rw [List.getElem?_append_left hidx]
+
+private theorem thirdShapeAt_prefix_eq {P : Type u} [LinearOrder P]
+    {ys xs : List (Seg P)} (hpre : ys <+: xs) {z : Center P} {d : Dir} {m : Nat}
+    (hstop : z.stop ≤ ys.length) (hm : m + 1 < ys.length) :
+    z.thirdShapeAt d xs m = z.thirdShapeAt d ys m := by
+  unfold Center.thirdShapeAt
+  rw [Chan.Proofs.InterfaceLaws.extract_prefix hpre hstop,
+    getElem?_prefix_eq hpre (by omega), getElem?_prefix_eq hpre hm]
+
+private theorem thirdAt_prefix_eq {P : Type u} [LinearOrder P]
+    {ys xs : List (Seg P)} (hpre : ys <+: xs) {z : Center P} {d : Dir} {k : Nat}
+    (hstop : z.stop ≤ ys.length) (hk : k + 1 < ys.length) :
+    z.thirdAt d xs k = z.thirdAt d ys k := by
+  have hge3 : z.start + 3 ≤ z.stop := by
+    simp only [Center.stop, Center.cover, List.length_cons]
+    omega
+  by_cases h1 : k = z.stop - 1
+  · subst h1
+    unfold Center.thirdAt Center.firstShapeIndex?
+    simp only [List.find?_cons, List.find?_nil]
+    rw [thirdShapeAt_prefix_eq hpre hstop hk]
+    cases hsh : z.thirdShapeAt d ys (z.stop - 1) with
+    | true => simp
+    | false =>
+      cases z.thirdShapeAt d xs z.stop <;> cases z.thirdShapeAt d ys z.stop <;>
+        simp [show z.stop ≠ z.stop - 1 by omega]
+  · by_cases h2 : k = z.stop
+    · subst h2
+      unfold Center.thirdAt Center.firstShapeIndex?
+      simp only [List.find?_cons, List.find?_nil]
+      rw [thirdShapeAt_prefix_eq hpre hstop (by omega),
+        thirdShapeAt_prefix_eq hpre hstop hk]
+    · have hf : ∀ zs : List (Seg P), z.thirdAt d zs k = false := by
+        intro zs
+        cases ht : z.thirdAt d zs k with
+        | false => rfl
+        | true =>
+          have hpos := Chan.Proofs.CenterBasics.thirdShapeAt_position
+            (Chan.Proofs.CenterBasics.thirdAt_imp_thirdShapeAt ht)
+          omega
+      rw [hf xs, hf ys]
+
+private theorem hasExpansionAfter_take_eq_false {P : Type u} [LinearOrder P]
+    (xs : List (Seg P)) (z : Center P) {k t : Nat} (ht : t ≤ k + 2) :
+    hasExpansionAfter (xs.take t) z k = false := by
+  unfold hasExpansionAfter
+  cases hfs : firstSeedFrom (xs.take t) (k + 1) with
+  | none => rfl
+  | some n =>
+    exfalso
+    have hinfo := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs
+    obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hinfo.2.1
+    have hlen := Chan.Proofs.InterfaceLaws.window?_le_len hw
+    have htl : (xs.take t).length ≤ t := List.length_take_le t xs
+    omega
+
+private theorem findSome?_range_first {α : Type _} (n t0 : Nat) (f : Nat → Option α) {v : α}
+    (ht0 : t0 < n) (hbefore : ∀ t < t0, f t = none) (hat : f t0 = some v) :
+    (List.range n).findSome? f = some v := by
+  have hsplit : List.range n = List.range t0 ++ t0 :: (List.range (n - t0 - 1)).map (t0 + 1 + ·) := by
+    apply List.ext_getElem
+    · simp; omega
+    · intro i hi _
+      simp only [List.length_range] at hi
+      rw [List.getElem_range]
+      by_cases hlt : i < t0
+      · rw [List.getElem_append_left (by simp; omega), List.getElem_range]
+      · rw [List.getElem_append_right (by simp; omega)]
+        simp only [List.length_range]
+        by_cases heq : i = t0
+        · subst heq; simp
+        · obtain ⟨d, rfl⟩ : ∃ d, i = t0 + (d + 1) := ⟨i - t0 - 1, by omega⟩
+          simp only [Nat.add_sub_cancel_left, List.getElem_cons_succ, List.getElem_map, List.getElem_range]
+          omega
+  rw [hsplit]
+  have hnone : ∀ l : List Nat, (∀ x ∈ l, f x = none) → ∀ rest, (l ++ rest).findSome? f = rest.findSome? f := by
+    intro l hl rest
+    induction l with
+    | nil => rfl
+    | cons a as ih =>
+      simp only [List.cons_append, List.findSome?_cons, hl a List.mem_cons_self]
+      exact ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+  rw [hnone (List.range t0) (fun x hx => hbefore x (List.mem_range.mp hx))]
+  simp [hat]
+
+public section
+
+/-- 对任意 `Type 0` 线性序价格载体、任意段列与任意起点 `seed`，在线扫描器 `firstOnlineBreakOrExpand?`
+的 `requireThird = true` 档命中当且仅当最大延伸枢存在 `departureIndex?`，
+命中切点恒等于该枢的 `stop`，且第二分量扩展标志恒为 `false`。 -/
+theorem firstOnlineBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder P]
+    (xs : List (Seg P)) (seed : Nat) :
+    firstOnlineBreakOrExpand? xs seed true =
+      (Center.window? xs seed (seed + extRun xs seed)).bind fun z =>
+        (z.departureIndex? .up xs <|> z.departureIndex? .down xs).map fun _ =>
+          (z.stop, false) := by
+  have hprefix_hit : ∀ t ≤ xs.length, ∀ v,
+      firstBreakOrExpand? (xs.take t) seed true = some v →
+      ∃ z k,
+        Center.window? xs seed (seed + extRun xs seed) = some z ∧
+        (z.departureIndex? .up xs <|> z.departureIndex? .down xs) = some k ∧
+        k + 2 ≤ t ∧ v = (z.stop, hasExpansionAfter (xs.take t) z k) := by
+    intro t ht v hv
+    rw [firstBreakOrExpand_true_eq_departureIndex] at hv
+    simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at hv
+    obtain ⟨z, hw_t, k, hdep_t, rfl⟩ := hv
+    have hpre : xs.take t <+: xs := List.take_prefix t xs
+    have hlen_t : (xs.take t).length = t := by simp [ht]
+    have hd_ex : ∃ d, z.thirdAt d (xs.take t) k = true := by
+      cases hu : z.departureIndex? .up (xs.take t) with
+      | some ku =>
+        rw [hu] at hdep_t
+        simp at hdep_t
+        subst hdep_t
+        exact ⟨.up, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up (xs.take t) ku).mp hu⟩
+      | none =>
+        rw [hu] at hdep_t
+        simp at hdep_t
+        exact ⟨.down, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down (xs.take t) k).mp hdep_t⟩
+    obtain ⟨d, htd_t⟩ := hd_ex
+    obtain ⟨leave, back, _, hb_t, _⟩ := thirdAt_exists_segs htd_t
+    have hk2_le : k + 2 ≤ t := by
+      have := (List.getElem?_eq_some_iff.mp hb_t).1
+      omega
+    have hstop_s : ∃ s, (xs.take t)[z.stop]? = some s ∧ ¬ z.extendsWith s := by
+      cases d with
+      | up =>
+        have hu := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up (xs.take t) k).mpr htd_t
+        obtain ⟨s, hs, hlu⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_up_at_stop hu
+        exact ⟨s, hs, (Chan.Proofs.CenterBasics.not_extendsWith_iff z s).mpr (Or.inl hlu)⟩
+      | down =>
+        have hd := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down (xs.take t) k).mpr htd_t
+        obtain ⟨s, hs, hld⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_down_at_stop hd
+        exact ⟨s, hs, (Chan.Proofs.CenterBasics.not_extendsWith_iff z s).mpr (Or.inr hld)⟩
+    obtain ⟨s, hs_t, hnoext⟩ := hstop_s
+    have hext_eq : extRun xs seed = extRun (xs.take t) seed :=
+      extRun_prefix_eq hpre hw_t hs_t hnoext
+    have hw_len := Chan.Proofs.InterfaceLaws.window?_le_len hw_t
+    have hw_xs : Center.window? xs seed (seed + extRun xs seed) = some z := by
+      rw [hext_eq, Chan.Proofs.InterfaceLaws.window?_prefix hpre hw_len.2, hw_t]
+    have hstop_le : z.stop ≤ (xs.take t).length := by
+      have hcov := Chan.Proofs.CenterBasics.window?_cover hw_t
+      have hcov_len : z.cover.length = extRun (xs.take t) seed := by
+        rw [hcov.2]; simp [List.extract]; omega
+      simp only [Center.stop, hcov.1, hcov_len]
+      exact hw_len.2
+    have htd_xs : z.thirdAt d xs k = true := by
+      rw [thirdAt_prefix_eq hpre hstop_le (by omega)]
+      exact htd_t
+    have hdep_xs : (z.departureIndex? .up xs <|> z.departureIndex? .down xs) = some k := by
+      cases d with
+      | up =>
+        have hu := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up xs k).mpr htd_xs
+        simp [hu]
+      | down =>
+        have hd := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down xs k).mpr htd_xs
+        have hu : z.departureIndex? .up xs = none := by
+          cases hu' : z.departureIndex? .up xs with
+          | none => rfl
+          | some ku =>
+            exfalso
+            exact Chan.Proofs.CenterBasics.departureIndex?_up_down_exclusive z xs
+              ⟨by simp [hu'], by simp [hd]⟩
+        simp [hu, hd]
+    exact ⟨z, k, hw_xs, hdep_xs, hk2_le, rfl⟩
+  unfold firstOnlineBreakOrExpand?
+  cases hw : Center.window? xs seed (seed + extRun xs seed) with
+  | none =>
+    simp only [Option.bind_none]
+    have hall : ∀ t ∈ List.range (xs.length + 1), firstBreakOrExpand? (xs.take t) seed true = none := by
+      intro t ht
+      cases hft : firstBreakOrExpand? (xs.take t) seed true with
+      | none => rfl
+      | some v =>
+        obtain ⟨z, _, hw', _, _, _⟩ := hprefix_hit t (by have := List.mem_range.mp ht; omega) v hft
+        rw [hw] at hw'; cases hw'
+    exact List.findSome?_eq_none_iff.mpr hall
+  | some z =>
+    simp only [Option.bind_some]
+    cases hdep : z.departureIndex? .up xs <|> z.departureIndex? .down xs with
+    | none =>
+      simp only [Option.map_none]
+      have hall : ∀ t ∈ List.range (xs.length + 1), firstBreakOrExpand? (xs.take t) seed true = none := by
+        intro t ht
+        cases hft : firstBreakOrExpand? (xs.take t) seed true with
+        | none => rfl
+        | some v =>
+          obtain ⟨z', k', hw', hdep', _, _⟩ := hprefix_hit t (by have := List.mem_range.mp ht; omega) v hft
+          rw [hw] at hw'; cases hw'
+          rw [hdep] at hdep'; cases hdep'
+      exact List.findSome?_eq_none_iff.mpr hall
+    | some k =>
+      simp only [Option.map_some]
+      have hd_ex : ∃ d, z.thirdAt d xs k = true := by
+        cases hu : z.departureIndex? .up xs with
+        | some ku =>
+          rw [hu] at hdep
+          simp at hdep
+          subst hdep
+          exact ⟨.up, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up xs ku).mp hu⟩
+        | none =>
+          rw [hu] at hdep
+          simp at hdep
+          exact ⟨.down, (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down xs k).mp hdep⟩
+      obtain ⟨d, htd⟩ := hd_ex
+      obtain ⟨leave, back, _, hb, _⟩ := thirdAt_exists_segs htd
+      have hk2_le : k + 2 ≤ xs.length := by
+        have := (List.getElem?_eq_some_iff.mp hb).1
+        omega
+      have hstop_s : ∃ s, xs[z.stop]? = some s ∧ ¬ z.extendsWith s := by
+        cases d with
+        | up =>
+          have hu := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up xs k).mpr htd
+          obtain ⟨s, hs, hlu⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_up_at_stop hu
+          exact ⟨s, hs, (Chan.Proofs.CenterBasics.not_extendsWith_iff z s).mpr (Or.inl hlu)⟩
+        | down =>
+          have hd := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down xs k).mpr htd
+          obtain ⟨s, hs, hld⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_down_at_stop hd
+          exact ⟨s, hs, (Chan.Proofs.CenterBasics.not_extendsWith_iff z s).mpr (Or.inr hld)⟩
+      obtain ⟨s, hs, hnoext⟩ := hstop_s
+      have hpos := Chan.Proofs.CenterBasics.thirdShapeAt_position
+        (Chan.Proofs.CenterBasics.thirdAt_imp_thirdShapeAt htd)
+      have hstop_lt : z.stop + 1 ≤ k + 2 := by omega
+      apply findSome?_range_first (xs.length + 1) (k + 2) _ (by omega)
+      · intro t ht
+        cases hft : firstBreakOrExpand? (xs.take t) seed true with
+        | none => rfl
+        | some v =>
+          obtain ⟨z', k', hw', hdep', hk2', _⟩ := hprefix_hit t (by omega) v hft
+          rw [hw] at hw'; cases hw'
+          rw [hdep] at hdep'; cases hdep'
+          omega
+      · rw [firstBreakOrExpand_true_eq_departureIndex]
+        have hext_t : extRun (xs.take (k + 2)) seed = extRun xs seed :=
+          extRun_take_eq hw hs hnoext hstop_lt
+        have hpre : xs.take (k + 2) <+: xs := List.take_prefix (k + 2) xs
+        have hlen_t : (xs.take (k + 2)).length = k + 2 := by simp [hk2_le]
+        have hcov := Chan.Proofs.CenterBasics.window?_cover hw
+        have hcov_len : z.cover.length = extRun xs seed := by
+          rw [hcov.2]; simp [List.extract]
+          have := (Chan.Proofs.InterfaceLaws.window?_le_len hw).2
+          omega
+        have hstop_eq : z.stop = seed + extRun xs seed := by
+          simp only [Center.stop, hcov.1, hcov_len]
+        have hw_t : Center.window? (xs.take (k + 2)) seed (seed + extRun (xs.take (k + 2)) seed) = some z := by
+          rw [hext_t, ← Chan.Proofs.InterfaceLaws.window?_prefix hpre (by omega : seed + extRun xs seed ≤ (xs.take (k + 2)).length), hw]
+        have htd_t : z.thirdAt d (xs.take (k + 2)) k = true := by
+          rw [← thirdAt_prefix_eq hpre (by omega) (by omega)]
+          exact htd
+        have hdep_t : (z.departureIndex? .up (xs.take (k + 2)) <|> z.departureIndex? .down (xs.take (k + 2))) = some k := by
+          cases d with
+          | up =>
+            have hu := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up (xs.take (k + 2)) k).mpr htd_t
+            simp [hu]
+          | down =>
+            have hd := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down (xs.take (k + 2)) k).mpr htd_t
+            have hu : z.departureIndex? .up (xs.take (k + 2)) = none := by
+              cases hu' : z.departureIndex? .up (xs.take (k + 2)) with
+              | none => rfl
+              | some ku =>
+                exfalso
+                exact Chan.Proofs.CenterBasics.departureIndex?_up_down_exclusive z (xs.take (k + 2))
+                  ⟨by simp [hu'], by simp [hd]⟩
+            simp [hu, hd]
+        rw [hw_t, Option.bind_some, hdep_t, Option.map_some,
+          hasExpansionAfter_take_eq_false xs z (le_refl _)]
+
+end
+
 end Chan.Proofs.CarryNineBasics
