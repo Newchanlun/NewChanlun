@@ -50,6 +50,7 @@ mod atomic_init_tests;
 pub(crate) mod admission;
 pub(crate) mod admission_anchor;
 mod admission_private;
+pub(crate) use admission_private::is_hardened_readonly_session;
 mod admission_provider;
 pub(crate) mod audit_budget;
 mod audit_header;
