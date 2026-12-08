@@ -122,6 +122,71 @@ private theorem scanLocalFractals_append_tail_ge (xs ys : History (MergedBar P))
       ∀ f ∈ tail, xs.length ≤ f.first + 2 := by
   simpa [scanLocalFractals] using scanFractalsFrom_append_tail_ge 0 xs ys
 
+private theorem klineNormalize_dropLast_snoc_cases (p : InitIncludePolicy) (xs : History (Bar P))
+    (b : Bar P) :
+    (klineNormalize p (xs ++ [b])).dropLast = (klineNormalize p xs).dropLast ∨
+      ∃ a, (klineNormalize p xs).getLast? = some a ∧
+        a.source.last + 1 = xs.length ∧
+        (klineNormalize p (xs ++ [b])).dropLast = (klineNormalize p xs).dropLast ++ [a] := by
+  open Chan.Proofs.KlineBasics in
+  cases xs with
+  | nil =>
+    left
+    rfl
+  | cons x rest =>
+    set L := klineNormalize p (x :: rest)
+    have hL_ne : L ≠ [] := fun hnil => by
+      have := (klineNormalize_eq_nil_iff p (x :: rest)).mp hnil
+      cases this
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha
+        exact Option.some.inj ha
+      rw [← hlast]
+      exact (List.dropLast_append_getLast hL_ne).symm
+    by_cases hinc : hasInclusion a.range b
+    · left
+      have hsnoc := klineNormalize_snoc_of_inclusion p (x :: rest) b a ha hinc
+      rw [hsnoc]
+      simp [L]
+    · right
+      have hsnoc := klineNormalize_snoc_of_not_inclusion p (x :: rest) b a ha hinc
+      have hsrc := klineNormalize_getLast_source p (x :: rest) a ha
+      refine ⟨a, ha, hsrc, ?_⟩
+      rw [hsnoc, List.dropLast_concat]
+      exact hL_eq
+
+private theorem klineNormalize_dropLast_append_tail_ge (p : InitIncludePolicy)
+    (xs ys : History (Bar P)) :
+    ∃ tail : List (MergedBar P),
+      (klineNormalize p (xs ++ ys)).dropLast = (klineNormalize p xs).dropLast ++ tail ∧
+      ∀ m ∈ tail, xs.length ≤ m.source.last + 1 := by
+  induction ys generalizing xs with
+  | nil =>
+    exact ⟨[], by simp, fun m hm => by cases hm⟩
+  | cons b bs ih =>
+    have happ : xs ++ b :: bs = (xs ++ [b]) ++ bs := by simp [List.append_assoc]
+    rw [happ]
+    obtain ⟨tail, htail_eq, htail_ge⟩ := ih (xs ++ [b])
+    rcases klineNormalize_dropLast_snoc_cases p xs b with hsame | ⟨a, _, ha_last, hpush⟩
+    · refine ⟨tail, ?_, ?_⟩
+      · rw [htail_eq, hsame]
+      · intro m hm
+        have hge := htail_ge m hm
+        simp only [List.length_append, List.length_singleton] at hge
+        omega
+    · refine ⟨a :: tail, ?_, ?_⟩
+      · rw [htail_eq, hpush, List.append_assoc]
+        rfl
+      · intro m hm
+        rcases List.mem_cons.mp hm with rfl | hm'
+        · omega
+        · have hge := htail_ge m hm'
+          simp only [List.length_append, List.length_singleton] at hge
+          omega
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -271,6 +336,15 @@ theorem fm31_merged_countUpTo_causal_one :
     omega
   unfold fm31MergedCountUpTo
   rw [← hxy, htail_eq, List.filter_append, htail_nil, List.append_nil]
+
+/-- 任一初始方向下，去掉未落定末项后扫描得到的已落定分型列表在任意延拓中作为前缀保持不变。 -/
+theorem fm31_raw_settled_scan_append_prefix (p : InitIncludePolicy)
+    (xs ys : History (Bar P)) :
+    scanLocalFractals (klineNormalize p xs).dropLast <+:
+      scanLocalFractals (klineNormalize p (xs ++ ys)).dropLast := by
+  obtain ⟨tail, htail_eq, _⟩ := klineNormalize_dropLast_append_tail_ge p xs ys
+  rw [htail_eq]
+  exact fm31_merged_scan_append_prefix (klineNormalize p xs).dropLast tail
 
 end
 
