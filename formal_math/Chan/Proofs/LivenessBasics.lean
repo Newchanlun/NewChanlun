@@ -167,4 +167,14 @@ theorem eventuallyStable_iff_limitStable {P V : Type*} (readout : History P → 
     refine ⟨n, fun m hnm => ?_⟩
     exact (hn m hnm).trans (hn n le_rfl).symm
 
+/-- 若读数器 `readout` 在无限路径 `x` 的某有限前缀 `prefixOf x n` 上已确认，则 `readout` 沿 `x` 最终稳定。 -/
+theorem eventuallyStable_of_confirmed_prefix {P V : Type*} {readout : History P → V}
+    {x : InfPath P} {n : Nat} (hc : Confirmed readout (prefixOf x n)) :
+    EventuallyStable readout x := by
+  rw [eventuallyStable_iff_exists_tail]
+  refine ⟨n, fun m hnm => ?_⟩
+  rcases prefixOf_isPrefix_of_le x hnm with ⟨tail, htail⟩
+  rw [← htail]
+  exact hc tail
+
 end Chan.Proofs.LivenessBasics
