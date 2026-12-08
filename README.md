@@ -192,7 +192,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-audit-survey-b` | 23 | 0 | 359849 |
 | `fm-pre-w4-cex-fm20` | 61 | 10 | 550726 |
 | `fm-pre-w4-cex-fm30` | 48 | 15 | 226579 |
-| `fm-pre-w4-cex-fm40a` | 49 | 13 | 339268 |
+| `fm-pre-w4-cex-fm40a` | 59 | 15 | 367280 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -221,4 +221,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **28414** | **17020** | **218143445** |
+| **TOTAL** | **28424** | **17022** | **218171457** |
