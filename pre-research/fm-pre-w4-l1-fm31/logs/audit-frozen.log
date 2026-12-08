@@ -1,0 +1,28 @@
+Forbidden token check: PASS
+Frozen decl count: 32, Proof public decl count: 32
+Public decl set exact match: PASS
+
+Per-theorem comparison & proof line counts:
+  fm31_classifyTriple_eq_some_iff_shape: sig_match=OK, proof_lines=24
+  fm31_classifyTriple_adjacent_unique_shape: sig_match=OK, proof_lines=11
+  fm31_localFractal_extreme_in_range: sig_match=OK, proof_lines=4
+  fm31_merged_hasCenter_causal_one: sig_match=OK, proof_lines=2
+  fm31_merged_kind_causal_one: sig_match=OK, proof_lines=2
+  fm31_merged_extreme_causal_one: sig_match=OK, proof_lines=2
+  fm31_merged_output_append: sig_match=OK, proof_lines=6
+  fm31_merged_countUpTo_causal_one: sig_match=OK, proof_lines=16
+  fm31_raw_settled_hasCenter_causal_one: sig_match=OK, proof_lines=12
+  fm31_raw_settled_kind_causal_one: sig_match=OK, proof_lines=12
+  fm31_raw_settled_extreme_causal_one: sig_match=OK, proof_lines=12
+  fm31_raw_output_unbounded: sig_match=OK, proof_lines=52
+  fm31_raw_settled_countUpToEnd_causal_one: sig_match=OK, proof_lines=11
+  fm31_merged_center_causal_one: sig_match=OK, proof_lines=16
+  fm31_merged_scan_append_prefix: sig_match=OK, proof_lines=2
+  fm31_raw_settled_fractal_at_rightEnd_causal_one: sig_match=OK, proof_lines=31
+  fm31_raw_settled_scan_append_prefix: sig_match=OK, proof_lines=3
+  fm31_localFractal_extreme_eq_endpoint: sig_match=OK, proof_lines=15
+
+File line counts:
+  FractalBasics.lean: 839
+  FractalBasicsWitnesses.lean: 171
+ALL FROZEN CHECKS PASSED!

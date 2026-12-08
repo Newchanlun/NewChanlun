@@ -1,0 +1,34 @@
+import Chan.Proofs.FractalBasics
+import ChanTest.FractalBasicsWitnesses
+
+#print axioms Chan.Proofs.FractalBasics.fm31_classifyTriple_eq_some_iff_shape
+#print axioms Chan.Proofs.FractalBasics.fm31_classifyTriple_adjacent_unique_shape
+#print axioms Chan.Proofs.FractalBasics.fm31_localFractal_extreme_in_range
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_hasCenter_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_kind_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_extreme_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_output_append
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_countUpTo_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_hasCenter_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_kind_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_extreme_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_output_unbounded
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_countUpToEnd_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_center_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_merged_scan_append_prefix
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_fractal_at_rightEnd_causal_one
+#print axioms Chan.Proofs.FractalBasics.fm31_raw_settled_scan_append_prefix
+#print axioms Chan.Proofs.FractalBasics.fm31_localFractal_extreme_eq_endpoint
+
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_four_shapes_pairwise_examples
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_adjacent_not_pairwise
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_loose_fractal_extreme_examples
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_merged_center_zero_counterexample
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_merged_full_count_zero_counterexample
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_center_count_zero_counterexample
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_rightEnd_zero_counterexample
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_merged_append_prefix_example
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_output_span_rewrite_example
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_settled_prefix_dropLast_example
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_settled_dropLast_before_scan_example
+#print axioms ChanTest.FractalBasicsWitnesses.fm31_raw_output_rewrites_while_projections_stay
