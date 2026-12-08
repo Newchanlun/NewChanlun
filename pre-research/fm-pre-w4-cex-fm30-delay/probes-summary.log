@@ -1,0 +1,68 @@
+战术 rfl，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeRflFm30DelayStmts.lean:37:2: error: Tactic `rfl` failed: The left-hand side
+ProbeRflFm30DelayStmts.lean:42:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+ProbeRflFm30DelayStmts.lean:47:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+ProbeRflFm30DelayStmts.lean:53:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+退出码 1
+战术 rfl，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+ProbeRflFm30DelayWitnesses.lean:33:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+ProbeRflFm30DelayWitnesses.lean:43:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+ProbeRflFm30DelayWitnesses.lean:53:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+ProbeRflFm30DelayWitnesses.lean:62:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+退出码 1
+战术 decide，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeDecideFm30DelayStmts.lean:37:2: error: Expected type must not contain free variables
+ProbeDecideFm30DelayStmts.lean:42:2: error: Expected type must not contain free variables
+ProbeDecideFm30DelayStmts.lean:47:2: error: Expected type must not contain free variables
+ProbeDecideFm30DelayStmts.lean:53:2: error: Expected type must not contain free variables
+退出码 1
+战术 decide，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+退出码 0
+战术 simp，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeSimpFm30DelayStmts.lean:37:2: error: `simp` made no progress
+ProbeSimpFm30DelayStmts.lean:42:2: error: `simp` made no progress
+ProbeSimpFm30DelayStmts.lean:47:2: error: `simp` made no progress
+ProbeSimpFm30DelayStmts.lean:53:2: error: `simp` made no progress
+退出码 1
+战术 simp，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+ProbeSimpFm30DelayWitnesses.lean:32:56: error: unsolved goals
+ProbeSimpFm30DelayWitnesses.lean:42:55: error: unsolved goals
+ProbeSimpFm30DelayWitnesses.lean:52:60: error: unsolved goals
+ProbeSimpFm30DelayWitnesses.lean:61:44: error: unsolved goals
+退出码 1
+战术 omega，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeOmegaFm30DelayStmts.lean:37:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayStmts.lean:42:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayStmts.lean:47:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayStmts.lean:53:2: error: omega could not prove the goal:
+退出码 1
+战术 omega，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+ProbeOmegaFm30DelayWitnesses.lean:33:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayWitnesses.lean:43:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayWitnesses.lean:53:2: error: omega could not prove the goal:
+ProbeOmegaFm30DelayWitnesses.lean:62:2: error: omega could not prove the goal:
+退出码 1
+战术 grind，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeGrindFm30DelayStmts.lean:37:2: error: `grind` failed
+ProbeGrindFm30DelayStmts.lean:42:2: error: `grind` failed
+ProbeGrindFm30DelayStmts.lean:47:2: error: `grind` failed
+ProbeGrindFm30DelayStmts.lean:53:2: error: `grind` failed
+退出码 1
+战术 grind，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+ProbeGrindFm30DelayWitnesses.lean:33:2: error: `grind` failed
+ProbeGrindFm30DelayWitnesses.lean:43:2: error: `grind` failed
+ProbeGrindFm30DelayWitnesses.lean:53:2: error: `grind` failed
+ProbeGrindFm30DelayWitnesses.lean:62:2: error: `grind` failed
+退出码 1
+战术 aesop，输入 Fm30DelayStmts.lean，位置 {37: 'fm30DelayOwnerAt_causal_zero', 42: 'fm30DelayRangeAt_unbounded', 47: 'fm30DelaySpanAt_unbounded', 53: 'fm30DelayOutputCount_unbounded'}
+ProbeAesopFm30DelayStmts.lean:37:2: error: Tactic `aesop` failed, made no progress
+ProbeAesopFm30DelayStmts.lean:41:60: error: unsolved goals
+ProbeAesopFm30DelayStmts.lean:46:59: error: unsolved goals
+ProbeAesopFm30DelayStmts.lean:52:64: error: unsolved goals
+退出码 1
+战术 aesop，输入 Fm30DelayWitnesses.lean，位置 {33: 'fm30Delay_range_rewrite_witness', 43: 'fm30Delay_span_rewrite_witness', 53: 'fm30Delay_count_growth_witness', 62: 'fm30Delay_owner_zero_witness'}
+ProbeAesopFm30DelayWitnesses.lean:32:56: error: unsolved goals
+ProbeAesopFm30DelayWitnesses.lean:42:55: error: unsolved goals
+ProbeAesopFm30DelayWitnesses.lean:52:60: error: unsolved goals
+ProbeAesopFm30DelayWitnesses.lean:61:44: error: unsolved goals
+退出码 1

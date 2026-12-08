@@ -1,0 +1,145 @@
+    ¬fm30DelaySpanAt { initial := Dir.up } (List.take (x + 4 + 1) (fm30DelaySpanHistory 4)) x =
+        fm30DelaySpanAt { initial := Dir.up } (fm30DelaySpanHistory 4) x
+
+case inl.inr.inr.inr.left
+h : History (Bar (Fin 1)) := ⋯
+⊢ 16 < List.length (fm30DelaySpanHistory 16)
+
+case inl.inr.inr.inr.right.right.right
+h : History (Bar (Fin 1)) := ⋯
+⊢ ∃ x < List.length (fm30DelaySpanHistory 16) - 16,
+    ¬fm30DelaySpanAt { initial := Dir.up } (List.take (x + 16 + 1) (fm30DelaySpanHistory 16)) x =
+        fm30DelaySpanAt { initial := Dir.up } (fm30DelaySpanHistory 16) x
+
+case inr.inl.left
+h : History (Bar (Fin 1)) := ⋯
+⊢ 0 < List.length (fm30DelaySpanHistory 0)
+
+case inr.inl.right.right.right
+h : History (Bar (Fin 1)) := ⋯
+⊢ ∃ x < List.length (fm30DelaySpanHistory 0),
+    ¬fm30DelaySpanAt { initial := Dir.down } (List.take (x + 1) (fm30DelaySpanHistory 0)) x =
+        fm30DelaySpanAt { initial := Dir.down } (fm30DelaySpanHistory 0) x
+
+case inr.inr.inl.left
+h : History (Bar (Fin 1)) := ⋯
+⊢ 1 < List.length (fm30DelaySpanHistory 1)
+
+case inr.inr.inl.right.right.right
+h : History (Bar (Fin 1)) := ⋯
+⊢ ∃ x < List.length (fm30DelaySpanHistory 1) - 1,
+    ¬fm30DelaySpanAt { initial := Dir.down } (List.take (x + 1 + 1) (fm30DelaySpanHistory 1)) x =
+        fm30DelaySpanAt { initial := Dir.down } (fm30DelaySpanHistory 1) x
+
+case inr.inr.inr.inl.left
+h : History (Bar (Fin 1)) := ⋯
+⊢ 4 < List.length (fm30DelaySpanHistory 4)
+
+case inr.inr.inr.inl.right.right.right
+h : History (Bar (Fin 1)) := ⋯
+⊢ ∃ x < List.length (fm30DelaySpanHistory 4) - 4,
+    ¬fm30DelaySpanAt { initial := Dir.down } (List.take (x + 4 + 1) (fm30DelaySpanHistory 4)) x =
+        fm30DelaySpanAt { initial := Dir.down } (fm30DelaySpanHistory 4) x
+
+case inr.inr.inr.inr.left
+h : History (Bar (Fin 1)) := ⋯
+⊢ 16 < List.length (fm30DelaySpanHistory 16)
+
+case inr.inr.inr.inr.right.right.right
+h : History (Bar (Fin 1)) := ⋯
+⊢ ∃ x < List.length (fm30DelaySpanHistory 16) - 16,
+    ¬fm30DelaySpanAt { initial := Dir.down } (List.take (x + 16 + 1) (fm30DelaySpanHistory 16)) x =
+        fm30DelaySpanAt { initial := Dir.down } (fm30DelaySpanHistory 16) x
+ProbeAesopFm30DelayWitnesses.lean:53:2: warning: aesop: failed to prove the goal after exhaustive search.
+ProbeAesopFm30DelayWitnesses.lean:52:60: error: unsolved goals
+case inl.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 0 < List.length (fm30DelayGrowHistory 0)
+
+case inl.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 0),
+    ¬fm30DelayOutputCount { initial := Dir.up } (List.take (x + 1) (fm30DelayGrowHistory 0)) x =
+        fm30DelayOutputCount { initial := Dir.up } (fm30DelayGrowHistory 0) x
+
+case inl.inr.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 1 < List.length (fm30DelayGrowHistory 1)
+
+case inl.inr.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 1) - 1,
+    ¬fm30DelayOutputCount { initial := Dir.up } (List.take (x + 1 + 1) (fm30DelayGrowHistory 1)) x =
+        fm30DelayOutputCount { initial := Dir.up } (fm30DelayGrowHistory 1) x
+
+case inl.inr.inr.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 4 < List.length (fm30DelayGrowHistory 4)
+
+case inl.inr.inr.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 4) - 4,
+    ¬fm30DelayOutputCount { initial := Dir.up } (List.take (x + 4 + 1) (fm30DelayGrowHistory 4)) x =
+        fm30DelayOutputCount { initial := Dir.up } (fm30DelayGrowHistory 4) x
+
+case inl.inr.inr.inr.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 16 < List.length (fm30DelayGrowHistory 16)
+
+case inl.inr.inr.inr.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 16) - 16,
+    ¬fm30DelayOutputCount { initial := Dir.up } (List.take (x + 16 + 1) (fm30DelayGrowHistory 16)) x =
+        fm30DelayOutputCount { initial := Dir.up } (fm30DelayGrowHistory 16) x
+
+case inr.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 0 < List.length (fm30DelayGrowHistory 0)
+
+case inr.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 0),
+    ¬fm30DelayOutputCount { initial := Dir.down } (List.take (x + 1) (fm30DelayGrowHistory 0)) x =
+        fm30DelayOutputCount { initial := Dir.down } (fm30DelayGrowHistory 0) x
+
+case inr.inr.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 1 < List.length (fm30DelayGrowHistory 1)
+
+case inr.inr.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 1) - 1,
+    ¬fm30DelayOutputCount { initial := Dir.down } (List.take (x + 1 + 1) (fm30DelayGrowHistory 1)) x =
+        fm30DelayOutputCount { initial := Dir.down } (fm30DelayGrowHistory 1) x
+
+case inr.inr.inr.inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 4 < List.length (fm30DelayGrowHistory 4)
+
+case inr.inr.inr.inl.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 4) - 4,
+    ¬fm30DelayOutputCount { initial := Dir.down } (List.take (x + 4 + 1) (fm30DelayGrowHistory 4)) x =
+        fm30DelayOutputCount { initial := Dir.down } (fm30DelayGrowHistory 4) x
+
+case inr.inr.inr.inr.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ 16 < List.length (fm30DelayGrowHistory 16)
+
+case inr.inr.inr.inr.right.right.right
+h : History (Bar (Fin 2)) := ⋯
+⊢ ∃ x < List.length (fm30DelayGrowHistory 16) - 16,
+    ¬fm30DelayOutputCount { initial := Dir.down } (List.take (x + 16 + 1) (fm30DelayGrowHistory 16)) x =
+        fm30DelayOutputCount { initial := Dir.down } (fm30DelayGrowHistory 16) x
+ProbeAesopFm30DelayWitnesses.lean:62:2: warning: aesop: failed to prove the goal after exhaustive search.
+ProbeAesopFm30DelayWitnesses.lean:61:44: error: unsolved goals
+case inl.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ DelayedCausalOn [fm30DelayGrowHistory 1 ++ [{ lo := 1, hi := 1, ordered := fm30DelayRewriteHistory._proof_4 }]]
+    (fm30DelayOwnerAt { initial := Dir.up }) 0
+
+case inr.left
+h : History (Bar (Fin 2)) := ⋯
+⊢ DelayedCausalOn [fm30DelayGrowHistory 1 ++ [{ lo := 1, hi := 1, ordered := fm30DelayRewriteHistory._proof_4 }]]
+    (fm30DelayOwnerAt { initial := Dir.down }) 0
+退出码 1

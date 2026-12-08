@@ -1,0 +1,5 @@
+/var/tmp/fm-pre-w4-cex-fm30-delay/repo/formal_math/.lake/packages
+/var/tmp/fm-pre-w4-cex-fm30-delay/repo/formal_math/.lake/packages/mathlib
+/var/tmp/fm-pre-w4-cex-fm30-delay/repo/formal_math/.lake/packages/batteries/docs/README.md 指向副本内 /var/tmp/fm-pre-w4-cex-fm30-delay/repo/formal_math/.lake/packages/batteries/README.md
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       116G   72G   45G  62% /
