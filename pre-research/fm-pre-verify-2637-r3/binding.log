@@ -1,0 +1,21 @@
+ancestor 6ee0c9cdf6ba31283d94883f2830aa833cde8109 05352f98e8ecba6f5c013ce3e626a69a597daea4 rc 0
+ancestor 6ee0c9cdf6ba31283d94883f2830aa833cde8109 f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d rc 0
+ancestor f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d 69eba28b275f6512b3423a0a5cc75033322d4752 rc 0
+git diff rc=0,0; cmp rc= 0 bytes= 2209 2209 records= 15 15
+git diff rc=0,0; cmp rc= 0 bytes= 6239 6239 records= 43 43
+parents 05352f98e8ecba6f5c013ce3e626a69a597daea4 f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d
+paths 15 43 overlap []
+upstream log f8464b477 proof(formal_math): #2622 #2623 #2624 #2625 W4 批 1：中枢、K 线包含规范化、均线与 MACD 核、结构冲量的基础定理（222 条） (#2635)
+7506cfb45 fix(formal-lab): #2633 台账基线字段不再随主线前进而失配 (#2641)
+c0b5cffbd ci: stagger Wave-3 leaf jobs behind rust-check-s-incremental to clear s-session slot contention (#2642)
+6077b2589 perf(s_session): verified-closure budget fastpaths and TxMaterialStore owned read stmt (#2639)
+0d780eedc feat(formal-lab): #2634 共端折线小模型、证伪与分离 (#2640)
+ce46b9dbd audit(formal_math): #2626 #2627 #2628 审计线 B-1 至 B-14 的分离见证、否证与判例（50 条） (#2636)
+
+module totals [140, 155, 167, 182]
+lean roots 6ee0c9cdf6ba31283d94883f2830aa833cde8109 Counter({'verification': 546, 'Chan': 98, 'ChanTest': 42, 'ChanDyn': 5, 'ChanExplore': 5, 'Chan.lean': 1, 'ChanChallenge': 1, 'ChanExplore.lean': 1})
+lean roots f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d Counter({'verification': 546, 'Chan': 121, 'ChanTest': 46, 'ChanDyn': 5, 'ChanExplore': 5, 'Chan.lean': 1, 'ChanChallenge': 1, 'ChanExplore.lean': 1})
+lean roots 69eba28b275f6512b3423a0a5cc75033322d4752 Counter({'verification': 546, 'Chan': 136, 'ChanTest': 46, 'ChanDyn': 5, 'ChanExplore': 5, 'Chan.lean': 1, 'ChanChallenge': 1, 'ChanExplore.lean': 1})
+upstream additions 27 deleted []
+runner ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+git diff rc=0, git patch-id --stable rc=0: 2bbc9afae24d17fbce41234fae58a4bacefef619 0000000000000000000000000000000000000000

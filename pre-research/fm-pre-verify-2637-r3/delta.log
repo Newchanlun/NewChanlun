@@ -1,0 +1,32 @@
+2636 19 {'A'} all Lean True
+2635 8 {'A'} all Lean True
+6ee0c9cdf6ba31283d94883f2830aa833cde8109 153
+f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d 180
+69eba28b275f6512b3423a0a5cc75033322d4752 195
+formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean # FM-82：B-14 底部三卖之后回落但不破底 旧视角保留同一核并把离开段计作末覆盖段；新视角把离开段留给已完成趋势的末段。 两者在同一段表读数，显式区分旧枢的卖点与本级转折后的买点。
+formal_math/Chan/Audit/Cases/Fm82Lesson54.lean # FM-82：B-11 第 54 课的四段卖点反事实 两条折线只保留反事实及正文触边例所需的价格次序，不是原图价格复算。 W19a 与 W19b 保留在测试道；此处另算正文条件与正式结构门的差别。
+formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean # B-9：主线段输出和标准化视图（#2627）
+formal_math/Chan/Audit/Math/Fm80FixedExpansion.lean # FM-80：固定分解下的成核与扩展途径
+formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean # FM-80：级别字面函数的输出一致性否证
+formal_math/Chan/Audit/Math/Fm82ThirdPointRefutation.lean # FM-82：B-11 固定首对读法仅加交替前提仍不等价
+formal_math/Chan/Audit/Math/PrecisionRefutation.lean # B-8：容差传递性反例与合成行情精度对照（#2627） 合成行情以百分之一点为刻度。量化规则在读取前统一选定。
+formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean # B-6：指定候选分界的禁包含反例（#2627） 输入从点价行情消包含并成笔；字面层只接收从主干笔上投影出的特征区间。
+formal_math/Chan/Audit/Separation/Fm80Base.lean # FM-80：同源 K 线和成交的最低层中枢
+formal_math/Chan/Audit/Separation/Fm80Centers.lean # FM-80：中枢外缘与上级 Z 段筛选
+formal_math/Chan/Audit/Separation/Fm80Decomp.lean # FM-80：一条折线的两种合法分解与同一原始切点
+formal_math/Chan/Audit/Separation/Fm80LevelRules.lean # FM-80：同一折线上的级别规则与字面模型
+formal_math/Chan/Audit/Separation/Fm80UpperScan.lean # FM-80：上级段表上的旧扩展扫描器
+formal_math/Chan/Audit/Separation/Fm82Oscillation.lean # FM-82：B-13 震荡买点不被一二三类信号覆盖 构造在 #2555 正深度判例的折线后加一个合法三段块，用同一个账本和切点核对在线、 确认及一二三类信号。此处只检验信号归类，不检验必然获利或所有结构切点覆盖。
+formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean # FM-82：B-10 二买的位置定义与不破前低条件 共享底背驰行情由价格折线生成段表。已完成趋势由同一段表的两窗口认证， 力度取严格的端点差，不以常真回调代替。这里构造分解的局部账本，不声称它来自规范塔。
+formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean # FM-82：B-11 三类事件、模板与信号的分离 以下只比较各组构造段表上观察到的读数。由段表构造的账本不冒称规范塔提取结果。
+formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean # FM-82：B-12 平价退出不推出严格获利 在实际力度一买之后，追加三个段并由主干形成同级中枢。分别校验成枢期限内的 平价退出后件和整条指定延长路径上的严格获利失败。
+formal_math/Chan/Audit/Separation/PenRuleSeparation.lean # B-7：同一行情上的新笔与老笔（#2627） 用同一份整数原始 K 线核验主干与字面层。主干的区间包含处理负责选择实际极值下标。
+formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean # B-6：同一笔表上的分段规则与撤回次序（#2627） 固定输入由点 K 线走主干消包含和成笔。读数属于所列候选、前缀或起点。
+formal_math/Chan/Proofs/CenterBasics.lean ## 辅助定义
+formal_math/Chan/Proofs/KlineBasics.lean ## 辅助定义
+formal_math/Chan/Proofs/ProxyKernel.lean ## 辅助定义
+formal_math/Chan/Proofs/StructImpulseBasics.lean ## 辅助定义
+formal_math/ChanTest/CenterBasicsWitnesses.lean ## 仿 `054:24` 的数值：回抽恰好触及核边界归核内震荡 这一组把回试放在第 5 段，比原文的转折次序晚两段，为的是满足正式判定的 `start + 3 ≤ k`。 原文次序上的读数见本文件末尾「`054:24` 的原文次序」一节。
+formal_math/ChanTest/KlineBasicsWitnesses.lean ## 外包线吞掉唯一最高价
+formal_math/ChanTest/ProxyKernelWitnesses.lean ## 红柱和与带号和给出相反的强弱次序
+formal_math/ChanTest/StructImpulseWitnesses.lean ## 六种读数在同一个窗上的取值
