@@ -6,8 +6,15 @@ import json
 import re
 
 
-# 声明 memo 的属性须不含任何绑定，塔首元按文本共享时里面的 xs 与 i 才必是外层的对象与位置。
-MEMO_BINDER = re.compile(r"\b(?:fun|let|match|have|show|forall|exists|do)\b|=>|λ|∀|∃|←")
+# 可共享的塔首元：三条规则在窗口 (xs.drop i).take w 上的 walkRow 或 confirmedRow 首元。
+TOWER_HEAD = re.compile(
+    r"\(ChanLab\.Tower\.(?:walkRow|confirmedRow)\s+"
+    r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
+    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
+)
+# 声明 memo 的命题去掉塔首元后，只许剩下比较、字面量与逻辑连接（白名单）。这些记号都不能绑定变量，
+# 也不提 xs、i，于是按文本共享的塔首元里的 xs 与 i 必是外层的对象与位置。
+MEMO_REST = re.compile(r"(?:\s*(?:\x00|\.isSome|\.isNone|some|none|true|false|\d+|=|≠|∧|∨|¬|&&|\|\||!|\(|\)))*\s*")
 
 
 def load_local(paths):
@@ -45,8 +52,14 @@ def load_local(paths):
                 raise ValueError(f"{name} 的 universe 须为 \"u\" 或 0")
             if type(row.setdefault("memo", False)) is not bool:
                 raise ValueError(f"{name} 的 memo 须为布尔值")
-            if row["memo"] and MEMO_BINDER.search(row["prop"]):
-                raise ValueError(f"{name} 声明 memo，但命题内有绑定或局部定义，按文本共享塔首元不可靠")
+            if row["memo"]:
+                heads = [int(m[1]) for m in TOWER_HEAD.finditer(row["prop"])]
+                if not heads:
+                    raise ValueError(f"{name} 声明 memo，但命题里没有可共享的塔首元")
+                if max(heads) > 14:
+                    raise ValueError(f"{name} 的塔窗口超出稠密编码的 4 位排名")
+                if not MEMO_REST.fullmatch(TOWER_HEAD.sub("\x00", row["prop"])):
+                    raise ValueError(f"{name} 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接")
             seen.add(name)
             rows.append(row)
     dual = {c["id"]: c["dual"] for c in rows}

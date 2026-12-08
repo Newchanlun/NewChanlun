@@ -867,31 +867,20 @@ def mining_module():
     return module
 
 
-PROVED_TOWER_HEAD = re.compile(
-    r"\(ChanLab\.Tower\.(?:walkRow|confirmedRow)\s+"
-    r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
-    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
-)
-
-
 def _local_mask_source(columns, *, use_memo=False):
     """生成对象表位图求值代码。只对声明 `memo` 的属性：同位置重复的塔首元经 let 共享；
     大长度按（位置，窗口稠密序型）缓存，所依据的是三条规则 `walkRow`、`confirmedRow` 的保序不变。"""
+    # memo 属性已在 load_local 按白名单校验：塔首元之外没有任何绑定，窗口不超过 14。
+    tower_head = mining_module().TOWER_HEAD
     hits = Counter()
     spans = {}
     for c in columns:
         if not c.get("memo"):
             continue
-        found = list(PROVED_TOWER_HEAD.finditer(c["prop"]))
-        if not found:
-            raise ValueError(f"{c['id']} 声明 memo，但命题里没有可共享的塔首元")
-        for m in found:
-            w = int(m.group(1))
-            if w > 14:
-                raise ValueError(f"{c['id']} 的塔窗口 {w} 超出稠密编码的 4 位排名")
+        for m in tower_head.finditer(c["prop"]):
             expr = m.group(0)
             hits[expr] += 1
-            spans[expr] = w
+            spans[expr] = int(m.group(1))
     min_hits = 1 if use_memo else 2
     shared = [(expr, f"smShared{idx}", spans[expr]) for idx, (expr, cnt) in enumerate(hits.items()) if cnt >= min_hits]
     if not shared:
@@ -1501,20 +1490,26 @@ def tower_selftest(lean, mod, d):
                     differ += (bool(m & bit["ShadowNext+0"]) != bool(m & bit["DirectNext+0"])
                                or bool(m & bit["NoCapHasW5+0"]) != bool(m & bit["NoCapHasW5Plain+0"]))
     require(checked > 0 and differ == 0, "未声明 memo 的属性不被共享或缓存，memo 与直接求值逐对象相同")
+    # 第二轮验收的绕过：依赖箭头与 letI 重绑定 i、xs。memo 按白名单校验，这些写法在载入时就报错。
+    head5 = "(ChanLab.Tower.walkRow noCapRule 0 ((xs.drop i).take 5) [] 0).head?.isSome = true"
+    bypasses = [
+        shadow_rows[0]["lean"],
+        f"fun xs i => decide ((i : Fin 2) → {head5})",
+        f"fun xs i => decide (letI i : Nat := i + 1; {head5})",
+        f"fun xs i => decide (letI xs := xs.drop 1; {head5})",
+    ]
     memo_errors = []
-    for bad in (
-        {**shadow_rows[0], "id": "ShadowMemo+0", "dual": "ShadowMemo+0", "memo": True},
-        {**shadow_rows[1], "id": "DirectMemo+0", "dual": "DirectMemo+0", "memo": True},
-    ):
-        bad_file = d / "bad-memo.json"
-        bad_file.write_text(packed([bad]), encoding="utf-8")
+    for k, lean_term in enumerate([*bypasses, shadow_rows[1]["lean"]]):
+        bad_file = d / f"bad-memo-{k}.json"
+        bad_file.write_text(packed([{**shadow_rows[1], "id": "BadMemo+0", "dual": "BadMemo+0",
+                                     "lean": lean_term, "memo": True}]), encoding="utf-8")
         try:
-            object_table(lean, lean.imports((*BACKING_IMPORTS, TOWER_BACKING)), mod.load_local(bad_file),
-                         {6: order_type_count(6)}, d / "bad-memo.tsv")
+            mod.load_local(bad_file)
         except ValueError as err:
             memo_errors.append(str(err))
-    require(len(memo_errors) == 2 and "绑定" in memo_errors[0] and "塔首元" in memo_errors[1],
-            "memo 只接受不含绑定且含塔首元的属性")
+    require(len(memo_errors) == len(bypasses) + 1
+            and all("只允许比较" in e for e in memo_errors[:-1]) and "没有可共享" in memo_errors[-1],
+            "memo 属性在塔首元之外只许比较、字面量与逻辑连接，且须含塔首元")
 
     # 手算折线核对：objects.tsv 中 CarryHasW4+0 在位置 0 的取值与 ChanLabTools.TowerEval 打印一致。
     all_cols = [*local_cols, *tower_cols]
