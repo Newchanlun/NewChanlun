@@ -6,8 +6,8 @@ public import Chan.Proofs.CutChainBasics
 /-!
 # 级别塔基础性质
 
-本模块给出级别塔已实现层的交替与衔接、合法塔的三倍覆盖与首行宽度、直接粗化等价、
-重起运行后缀等价、稳定切点存在下传、父块最右后代唯一性与空塔规范等价。
+本模块收关于级别塔已实现层、合法塔、重起运行、切点存在读数、嵌套切点族与空塔的若干定理。
+各条的前提与结论见各自的陈述。
 -/
 
 namespace Chan.Proofs.LevelTowerBasics
@@ -20,12 +20,14 @@ variable {P : Type u} [LinearOrder P]
 
 @[expose] public section
 
-/-- 比较绝对深度 k+j 与重起深度 j 的评分；运行切点只依赖这个条件。 -/
+/-- 规则深度平移的评分一致谓词：对任意线序价格载体、局部深度 j、段列、历史与起止下标，
+重起规则 restart 在深度 j 的 rank 与原规则 r 在深度 k + j 的 rank 相等（不约束 confirmed 标志）。 -/
 def DepthShiftRank (r restart : BlockRule.{u}) (k : Nat) : Prop :=
   ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
     (i stop : Nat), restart.rank j xs past i stop = r.rank (k+j) xs past i stop
 
-/-- 重起规则在局部深度 j 的评分和确认，与原规则在绝对深度 k+j 一致。 -/
+/-- 规则深度平移的评分与确认标志一致谓词：对任意线序价格载体、局部深度 j、段列、历史与起止下标，
+重起规则 restart 在深度 j 的 rank 与 confirmed 标志均与原规则 r 在深度 k + j 的对应值相等。 -/
 def DepthShiftAgreement (r restart : BlockRule.{u}) (k : Nat) : Prop :=
   ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
     (i stop : Nat),
@@ -801,7 +803,8 @@ private theorem mem_dropLast_zip_tail_iff {α : Type*} {l : List α} {x : α × 
 
 public section
 
-/-- 实现出的正深度层，其相邻块起笔交替，当且仅当该层每个非末块覆盖奇数个底层段。 -/
+/-- 在首段方向策略 .firstSegment 下，对塔 t 已实现出的正深度层 upper（层号 k + 1，对应切点行 t.cuts[k]? = some row），
+其段列相邻块方向交替（dir 互异），当且仅当该行每个非末块覆盖奇数个底层段（(block.2 - block.1) % 2 = 1）。 -/
 theorem realized_stage_alternates_iff_odd_nonlast
     {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
     {levels : List (Stage P × List Nat)} {top upper : Stage P}
@@ -860,7 +863,8 @@ theorem realized_stage_alternates_iff_odd_nonlast
       mem_dropLast_zip_tail_iff.mpr ⟨i, hi_raw, rfl⟩
     exact (hpoint i hi).mpr (hall _ hmem)
 
-/-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
+/-- 对任意规则 r、粗化方向策略 dir 与底层交替段列 base，若塔 t 满足 ValidDecomp t = true 且 r 满足三段下界 MinThree r，
+则 t.partition 满足相邻两行之间的三倍覆盖 ThreeFold，且首行（若存在）的每个块满足 b.1 + 3 ≤ b.2。 -/
 theorem valid_tower_threefold_and_base_width
     {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
     (t : LevelTower r dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree r) :
@@ -939,7 +943,9 @@ theorem valid_tower_threefold_and_base_width
         simpa [blocksOf, hlc_r0] using hb
       exact valid_local_step3 t hvalid hmin hreal h0_lv hb'
 
-/-- 对任意已实现层的块，在原始坐标中直接粗化其底层切片，得到与逐层粗化完全相同的段。 -/
+/-- 在首段方向策略 .firstSegment 下，对塔 t 已实现的任一阶段 st（含顶层）中的第 i 个段 s，
+若其左右原始坐标为 st.raw[i]? = some l 与 st.raw[i + 1]? = some h，
+则在底层 base.items 上直接粗化 [l, h) 所得结果 BlockRule.coarsen base.items l h .firstSegment 等于 some s。 -/
 theorem stage_segment_eq_direct_coarsen
     {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
     {levels : List (Stage P × List Nat)} {top st : Stage P}
@@ -968,7 +974,9 @@ theorem stage_segment_eq_direct_coarsen
   rw [← hl_eq, ← hr_eq, ← hget]
   exact hblk i hi
 
-/-- 在已实现的第 k 层用匹配的规则从深度零重起，保留原始坐标，其唯一运行切点表正是原规范塔的后缀。 -/
+/-- 对满足 IsLocalCanonical t = true 的塔 t，若前 k 行切点（k ≤ t.cuts.length）按同一策略 dir 实现出阶段 st（保留原始坐标），
+且重起规则 restart 满足 DepthShiftRank r restart k，
+则从深度 0 与阶段 st 出发满足 Run restart dir 0 st rows 当且仅当 rows = t.cuts.drop k。 -/
 theorem local_canonical_restart_cuts_iff
     {r restart : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
     (t : LevelTower r dir base) (hc : IsLocalCanonical t = true)
@@ -989,7 +997,8 @@ theorem local_canonical_restart_cuts_iff
     rw [heq]
     exact hrun_restart
 
-/-- 已实现层的块按原始坐标衔接，无须先构造分解账本。 -/
+/-- 在首段方向策略 .firstSegment 下，对塔 t 已实现出的正深度层 upper（层号 k + 1）中满足 i + 1 < upper.items.length 的相邻两块，
+第 i 块的收笔方向 t.closingDir? (k + 1) i 等于第 i + 1 块方向取反（(upper.items[i + 1]?).map (fun s => s.dir.flip)）。 -/
 theorem realized_stage_seam
     {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
     {levels : List (Stage P × List Nat)} {top upper : Stage P} {k i : Nat}
@@ -1034,7 +1043,10 @@ theorem realized_stage_seam
   cases ha : (base.items[m]'hm_lt).dir <;> cases hb : (base.items[q]'hq_lt).dir <;>
     simp_all [Dir.flip]
 
-/-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
+/-- 对任意塔快照函数 snap、历史 h、原始切点 j 与层号 lo ≤ hi，
+若 cutPresent snap hi j h = true 且满足 Chan.Defs.Path.Confirmed (cutPresent snap hi j) h（在全部有限延拓中保持为 true），
+则第 lo 层同样满足 cutPresent snap lo j h = true 且 Chan.Defs.Path.Confirmed (cutPresent snap lo j) h。
+这里的确认指 Path.Confirmed 下的切点存在稳定性，不是规则接口的 BlockRule.confirmed 标志。 -/
 theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
     {baseOf : List P → AltSeq P} (snap : (h : List P) → LevelTower r dir (baseOf h))
     {lo hi j : Nat} (hle : lo ≤ hi) (h : List P)
@@ -1048,7 +1060,9 @@ theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolic
     rw [hstable tail, hpos]
   rw [cutPresent_mono snap hle (h ++ tail) hhi_tail, hlo]
 
-/-- 锁定父块后，任一下层中恰有一个包含于父块且与之共享右边界的块。 -/
+/-- 在嵌套切点族 part : NestedCuts n 中，
+对上层第 k 行（part.rows[k]? = some high）中的任意块 b ∈ blocksOf high 与任一严格更低层 i < k（part.rows[i]? = some low），
+blocksOf low 中恰有一个块 c 满足 b.1 ≤ c.1 ∧ c.2 = b.2。 -/
 theorem parent_has_unique_rightmost_descendant {n : Nat} (part : NestedCuts n)
     {i k : Nat} {low high : CutChain n} (hlt : i < k)
     (hl : part.rows[i]? = some low) (hh : part.rows[k]? = some high)
@@ -1078,7 +1092,9 @@ theorem parent_has_unique_rightmost_descendant {n : Nat} (part : NestedCuts n)
     subst hm'_eq
     rfl
 
-/-- 在固定的锚零塔语义中，空塔规范当且仅当同一输入没有非空合法塔。 -/
+/-- 对任意规则 r、粗化方向策略 dir 与底层交替段列 base，在各行锚定于 0 且可实现的 LevelTower 语义下，
+空塔 emptyTower r dir base 满足 IsLocalCanonical = true，
+当且仅当所有满足 ValidDecomp t = true 的塔 t : LevelTower r dir base 均满足 t.cuts = []。 -/
 theorem empty_canonical_iff_all_valid_empty
     (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
     IsLocalCanonical (emptyTower r dir base) = true ↔

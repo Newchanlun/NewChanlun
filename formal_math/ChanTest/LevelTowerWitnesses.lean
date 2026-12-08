@@ -17,7 +17,9 @@ abbrev exactTriples := sameLevelRule 1 (sameLevelRule 0 noCapRule)
 
 def reportedBase : AltSeq Nat := ⟨prices [5,6,0,2,1], by decide +kernel⟩
 
-/-- 票面的具体折线从 0 无候选、从 1 有候选；现式接受空塔，旧式拒绝这座塔。 -/
+/-- 在手给 4 段共端折线 reportedBase（价位 [5, 6, 0, 2, 1]）、
+同级别规则实例 sameLevelRule 0 noCapRule 与首段方向策略 .firstSegment 下，深度 0 从起点 0 的候选块尾为 []、从起点 1 为 [(4, 0)]；
+空塔满足 IsLocalCanonical = true，而 History.IsLegacyAllStartsCanonical = false。 -/
 theorem reported_prices_top_checks :
     (sameLevelRule 0 noCapRule).ends 0 reportedBase.items [] 0 = [] ∧
     (sameLevelRule 0 noCapRule).ends 0 reportedBase.items [] 1 = [(4,0)] ∧
@@ -73,7 +75,11 @@ private theorem confirmation_omitted_interface : InterfaceLaws confirmationOmitt
       (sameLevel_stable 0 _ nocap_stable) k xs ys past i j hc pre
     exact ⟨ha,hb,hr,hb',by simp [confirmationOmitted, hk, hc']⟩
 
-/-- 在两层局部规范塔上，上一级块可返回已确认，而其首个下级子块未确认。 -/
+/-- 对手构规则 confirmationOmitted（复用 exactTriples.rank，并将深度 0 的 confirmed 置为 false）、
+手给 9 段 0/1 交替折线 alternating9、
+首段方向策略 .firstSegment 与手给两行塔 confirmationTower（切点 [[0, 3, 6, 9], [0, 9]]），
+confirmationOmitted 满足 InterfaceLaws，该塔满足 IsLocalCanonical = true，
+且按 BlockRule.confirmed 标志读取各层首块（firstFlag）时第 0 层为 some false、第 1 层为 some true。 -/
 theorem confirmation_flag_not_inherited :
     InterfaceLaws confirmationOmitted ∧ IsLocalCanonical confirmationTower = true ∧
     firstFlag confirmationOmitted confirmationTower 0 = some false ∧
@@ -88,7 +94,10 @@ def rightmostTower : LevelTower exactTriples policy alternating12 :=
 
 def rowLastBlock (row : List Nat) : Option (Nat × Nat) := (row.zip row.tail).getLast?
 
-/-- 各层各自取最右完成块，可以得到互不包含的两个块。 -/
+/-- 在手给 12 段 0/1 交替折线 alternating12、
+同级别组合规则实例 exactTriples（sameLevelRule 1 (sameLevelRule 0 noCapRule)）、
+首段方向策略 .firstSegment 与手给两行塔 rightmostTower（切点 [[0, 3, 6, 9, 12], [0, 9]]）上，
+该塔满足 IsLocalCanonical = true，且各行末块 rowLastBlock 依次为 some (9, 12) 与 some (0, 9)（作为半开区间互不相交且互不包含）。 -/
 theorem rightmost_completed_blocks_disjoint :
     IsLocalCanonical rightmostTower = true ∧
     rightmostTower.cuts.map rowLastBlock = [some (9,12), some (0,9)] :=
@@ -129,7 +138,10 @@ def groupedFour : LevelTower freeExtension policy alternating12 :=
     ⟨[0,12], by decide, by decide, by decide +kernel⟩
     (by decide) (by decide) (by decide +kernel)
 
-/-- 同一十二段可形成两棵满覆盖合法树；它们的底层切点不同，且规则在此不满足界 10。 -/
+/-- 在手给 12 段 0/1 交替折线 alternating12、手构规则 freeExtension 与首段方向策略 .firstSegment 下，
+freeExtension 满足 InterfaceLaws，手给两座塔 groupedThree 与 groupedFour 均满足 ValidDecomp = true，
+其切点表分别为 [[0, 3, 6, 12], [0, 12]] 与 [[0, 4, 8, 12], [0, 12]]（两表不等，两行均覆盖至 12），
+且 CarryBounded freeExtension 10 0 alternating12.items [] 0 = false。 -/
 theorem distinct_full_legal_trees :
     InterfaceLaws freeExtension ∧ ValidDecomp groupedThree = true ∧ ValidDecomp groupedFour = true ∧
     groupedThree.cuts = [[0,3,6,12],[0,12]] ∧
@@ -141,7 +153,7 @@ theorem distinct_full_legal_trees :
 private def flat : Seg Nat :=
   Seg.ofBounds .up ⟨0,1,by decide⟩ ⟨0,1,by decide⟩ 0 1 (by decide) (by decide)
 
-/-- 任给进位界，固定的自由延伸规则都在同值域的长段列上违反该界。 -/
+/-- 对任意自然数上界 bound，手构规则 freeExtension 均不满足全局进位有界律 CarryBoundedProp freeExtension bound。 -/
 theorem free_extension_no_uniform_bound (bound : Nat) : ¬ CarryBoundedProp freeExtension bound := by
   intro hb
   let xs := flat :: flat :: flat :: List.replicate (bound+1) flat
@@ -194,7 +206,8 @@ def repeatSingleton (n : Nat) : LevelTower singletonRule policy soleSegment := b
     simp [List.eq_of_mem_replicate h, soleRow, CutChain.anchoredZero]
   · simp [soleRow, geometry_repeats]
 
-/-- 只用一个底层段即可反复上升：对任意高度，复用同一切点行能得到该高度的合法塔。 -/
+/-- 在手给单段折线 soleSegment（价位 [0, 1]）、手构单段规则 singletonRule 与首段方向策略 .firstSegment 下，对任意自然数 n，
+重复 n 次切点行 [0, 1] 构造的塔 repeatSingleton n 满足 (repeatSingleton n).cuts.length = n 且 ValidDecomp (repeatSingleton n) = true。 -/
 theorem fixed_singleton_unbounded (n : Nat) :
     (repeatSingleton n).cuts.length = n ∧ ValidDecomp (repeatSingleton n) = true := by
   have hg : (repeatSingleton n).stages? =
@@ -250,7 +263,8 @@ private theorem no_singleton_run (rows : List (List Nat)) (k : Nat) :
       cases ha
       exact ih _ tail
 
-/-- 只要求规则级唯一占优时，单段规则不停粗化，在这个固定的有限基底上没有局部规范塔。 -/
+/-- 手构单段规则 singletonRule 满足 DeterministicRule singletonRule，
+但在首段方向策略 .firstSegment 与手给单段折线 soleSegment（价位 [0, 1]）上不存在 LocalCanonicalDecomp singletonRule policy soleSegment。 -/
 theorem deterministic_without_local_existence :
     DeterministicRule singletonRule ∧ ¬ Nonempty (LocalCanonicalDecomp singletonRule policy soleSegment) := by
   refine ⟨singleton_det, ?_⟩
@@ -266,7 +280,10 @@ def shiftedBaseTower : LevelTower (sameLevelRule 0 noCapRule) policy alternating
     (t : LevelTower r policy b) (k : Nat) : Option (List (Nat × Nat)) :=
   t.stages?.map (fun (_,top) => r.ends k top.items [] 0)
 
-/-- SameLevel 0 的塔顶在绝对深度 1 停止；固定同一规则重置深度 0 后却会继续成块。 -/
+/-- 在手给 9 段 0/1 交替折线 alternating9、同级别规则实例 sameLevelRule 0 noCapRule、
+首段方向策略 .firstSegment 与手给单行塔 shiftedBaseTower（切点 [[0, 3, 6, 9]]）上，
+该塔满足 IsLocalCanonical = true 且 cuts = [[0, 3, 6, 9]]；
+在塔顶从起点 0 读取候选块尾 restartFirstEnds 时，绝对深度 1 返回 some []，而未做深度平移重设为深度 0 返回 some [(3, 0)]。 -/
 theorem samelevel_unshifted_restart_changes_cuts :
     IsLocalCanonical shiftedBaseTower = true ∧ shiftedBaseTower.cuts = [[0,3,6,9]] ∧
     restartFirstEnds shiftedBaseTower 1 = some [] ∧
@@ -282,8 +299,11 @@ def lo : CutChain b.items.length := ⟨r1, by decide, by decide, by decide +kern
 def hi : CutChain b.items.length := ⟨r2, by decide, by decide, by decide +kernel⟩
 def tower : LevelTower noCapRule .firstSegment b :=
  ⟨⟨[lo,hi],by decide +kernel⟩,by decide +kernel,by decide +kernel⟩
-/-- 手给一条 24 段共端折线并选用不设上限规则，指定两行的塔合法且局部规范。
-第一层原始切点为 [0,4,9,14,18,23]；在该层重起，局部切点 [0,4] 对应原始切点 [0,18]，随后停止。 -/
+/-- 在手给 24 段共端交替折线 b（由 25 点价位表 ps 经 prices 生成）、不设上限规则实例 noCapRule 与首段方向策略 .firstSegment 下，
+手给两行塔 tower（切点行 r1 = [0, 4, 9, 14, 18, 23] 与 r2 = [0, 18]）满足 IsLocalCanonical = true、
+ValidDecomp = true 且 tower.cuts.drop 1 = [[0, 18]]；自底层沿 r1 上升至阶段 s 后，
+深度 0 满足 DeterministicBlocks noCapRule 0 s.items [0, 4] = true（按 r1 下标对应原始切点 [0, 18]），
+将 s 坐标重置为局部下标并沿 [0, 4] 再上升至 u 后，深度 1 从起点 0 满足 (noCapRule.ends 1 u.items [] 0).isEmpty = true。 -/
 theorem nocap_restart_keeps_suffix_on_joined24 : IsLocalCanonical tower = true ∧ ValidDecomp tower = true ∧
  tower.cuts.drop 1 = [[0,18]] ∧
  (((Stage.bottom b).ascend .firstSegment r1).any fun (_,s) =>
@@ -331,8 +351,12 @@ def reads (n : Nat) : Bool × Bool × Bool := Id.run do
  let high := (rows[1]?).any (fun row => row.contains 9) &&
     (lv[1]?).any (fun (s,_) => delayed.confirmed 1 s.items [] 0 3)
  return (canonical,low,high)
-/-- 手给交替折线和延后底层确认的规则，逐一检查 0 至 10 段的局部规范读数。
-同一原始切点 9 的接口标志在上层首次报真于第 9 段，在下层首次报真于第 10 段。 -/
+/-- 在手给 0/1 交替折线族（段数 n 从 0 至 10）、手构规则 delayed（复用 exactTriples.rank，
+将深度 0 的 confirmed 延后至 10 ≤ xs.length）、首段方向策略 .firstSegment 与手给切点行读数函数 reads 下，
+(List.range 11).map reads 对 n = 0..8 返回 (true, false, false)，对 n = 9 返回 (true, false, true)，
+对 n = 10 返回 (true, true, true)：各步均通过局部规范性检查（未显式构造 LevelTower），
+而原始切点 9 对应的 BlockRule.confirmed 标志在上层块 (0, 3)（深度 1）于段数 n = 9 首次为 true，在下层块 (6, 9)（深度 0，
+past = [3, 0]）于段数 n = 10 首次为 true。 -/
 theorem confirmed_flag_upper_before_lower :
  (List.range 11).map reads = List.replicate 9 (true,false,false) ++ [(true,false,true),(true,true,true)] := by decide +kernel
 
