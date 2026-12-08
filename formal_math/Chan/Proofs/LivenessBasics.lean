@@ -203,4 +203,10 @@ theorem eventuallyStable_comp {P V W : Type*} {readout : History P → V} (g : V
   obtain ⟨n, hn⟩ := hs
   exact ⟨n, fun m hnm => congrArg g (hn m hnm)⟩
 
+/-- 常值读数器沿任意无限路径 `x` 均最终稳定。 -/
+theorem eventuallyStable_const {P V : Type*} (v : V) (x : InfPath P) :
+    EventuallyStable (fun _ : History P => v) x := by
+  rw [eventuallyStable_iff_exists_tail]
+  exact ⟨0, fun _ _ => rfl⟩
+
 end Chan.Proofs.LivenessBasics
