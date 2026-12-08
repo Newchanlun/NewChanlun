@@ -1,0 +1,7 @@
+[Chan/Audit/Math/Fm83NestLiteral.lean] lane=Chan.Audit role_audit_ok=True direct=3 transitive=40 issues=NONE
+[Chan/Audit/Math/Fm83Return.lean] lane=Chan.Audit role_audit_ok=True direct=13 transitive=49 issues=NONE
+[Chan/Audit/Separation/Fm83Consol.lean] lane=Chan.Audit role_audit_ok=True direct=4 transitive=39 issues=NONE
+[Chan/Audit/Separation/Fm83Nest.lean] lane=Chan.Audit role_audit_ok=True direct=3 transitive=38 issues=NONE
+[Chan/Audit/Separation/Fm83TrendKind.lean] lane=Chan.Audit role_audit_ok=True direct=2 transitive=16 issues=NONE
+[Chan/Audit/Separation/Fm83Turn.lean] lane=Chan.Audit role_audit_ok=True direct=2 transitive=37 issues=NONE
+[Chan/Audit/Separation/Fm83Windows.lean] lane=Chan.Audit role_audit_ok=True direct=4 transitive=42 issues=NONE
