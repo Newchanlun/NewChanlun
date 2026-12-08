@@ -549,5 +549,22 @@ theorem dip_positiveVariation_gap (e : ℚ) (he : 0 < e) :
   dsimp only
   linarith
 
+/-- 任意正邻域内都有正回吐量，三段窗的末速比合并窗低逾半单位，正变差高逾四单位。 -/
+theorem dip_jump_in_every_neighborhood (δ : ℚ) (hδ : 0 < δ) :
+    ∃ (e : ℚ) (he : 0 < e), e < δ ∧
+      (1 / 2 : ℚ) < (impulseFromRest .up mergedDipWindow).terminalSpeed -
+        (impulseFromRest .up (dipWindow e he)).terminalSpeed ∧
+      4 < (impulseFromRest .up (dipWindow e he)).positiveVariation -
+        (impulseFromRest .up mergedDipWindow).positiveVariation := by
+  let e : ℚ := min (δ / 2) (1 / 4)
+  have he : 0 < e := lt_min (by linarith) (by norm_num)
+  have hed : e ≤ δ / 2 := min_le_left _ _
+  have heq : e ≤ 1 / 4 := min_le_right _ _
+  refine ⟨e, he, by linarith, ?_, dip_positiveVariation_gap e he⟩
+  obtain ⟨h1, h2⟩ := dip_readings_all e he
+  rw [h1, h2]
+  dsimp only
+  linarith
+
 end Chan.Proofs.ForceSpecBasics
 end
