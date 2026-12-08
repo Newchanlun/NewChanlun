@@ -652,14 +652,15 @@ pub(super) fn without_ordinary_materials_for_test<T>(action: impl FnOnce() -> T)
     action()
 }
 
-pub(super) struct VerifiedPublicHistory<'scope, 'tx> {
+pub(super) struct VerifiedPublicHistory<'scope, 'tx, 'budget> {
     history: IndexedHistory,
     transaction: &'scope ReadSnapshot<'tx>,
     qualified: bool,
     manifest_covered: bool,
+    verified_budget: Option<&'budget dyn super::audit_budget::Budget>,
     materials: Option<std::cell::RefCell<super::ordinary_materials::OrdinaryAuditMaterials>>,
 }
-impl<'scope, 'tx> VerifiedPublicHistory<'scope, 'tx> {
+impl<'scope, 'tx, 'budget> VerifiedPublicHistory<'scope, 'tx, 'budget> {
     pub(super) fn history(&self) -> &IndexedHistory {
         &self.history
     }
@@ -701,7 +702,9 @@ impl<'scope, 'tx> VerifiedPublicHistory<'scope, 'tx> {
         store.count_history_coverage = prev_count;
         result
     }
-    pub(super) fn ordinary_source_session(&self) -> Option<OrdinarySourceSession<'_, 'scope, 'tx>> {
+    pub(super) fn ordinary_source_session(
+        &self,
+    ) -> Option<OrdinarySourceSession<'_, 'scope, 'tx, 'budget>> {
         (self.qualified && ordinary_proofs_enabled()).then(|| OrdinarySourceSession {
             history: self,
             proofs: Some(Default::default()),
@@ -741,14 +744,22 @@ impl<'scope, 'tx> VerifiedPublicHistory<'scope, 'tx> {
             cut.roots.generated_state.view().digest().map_err(err)?,
             cut.delta.view().digest().map_err(err)?,
         ]);
+        reader.history_public_budget_matched = match (self.verified_budget, budget) {
+            (_, None) => true,
+            (Some(a), Some(b)) => std::ptr::eq(
+                a as *const dyn super::audit_budget::Budget as *const (),
+                b as *const dyn super::audit_budget::Budget as *const (),
+            ),
+            (None, Some(_)) => false,
+        };
         action(&mut reader)
     }
 }
-pub(super) struct OrdinarySourceSession<'audit, 'scope, 'tx> {
-    history: &'audit VerifiedPublicHistory<'scope, 'tx>,
+pub(super) struct OrdinarySourceSession<'audit, 'scope, 'tx, 'budget> {
+    history: &'audit VerifiedPublicHistory<'scope, 'tx, 'budget>,
     proofs: Option<super::source_audit::OrdinaryProofs>,
 }
-impl OrdinarySourceSession<'_, '_, '_> {
+impl OrdinarySourceSession<'_, '_, '_, '_> {
     pub(super) fn audit_cut<R>(
         &mut self,
         snap: &ReadSnapshot<'_>,
@@ -783,19 +794,19 @@ impl OrdinarySourceSession<'_, '_, '_> {
     }
 }
 
-pub(super) fn read_verified_public_history<'scope, 'tx, 'raw>(
+pub(super) fn read_verified_public_history<'scope, 'tx, 'raw, 'budget>(
     snap: &'scope ReadSnapshot<'tx>,
     raw: impl Into<RawEventsView<'raw>>,
     control: v2::ControlHistory,
     deadline: Option<std::time::Instant>,
     max_render_bytes: Option<u64>,
-    budget: Option<&dyn super::audit_budget::Budget>,
+    budget: Option<&'budget dyn super::audit_budget::Budget>,
     capture: Option<&sc::AuditCapture>,
     records: Option<&mut NativeRecordFields<'_>>,
     work: Option<&sc::capture_allocation::scratch::WorkScope>,
     materials: Option<&mut super::ordinary_materials::OrdinaryAuditMaterials>,
     policy: SourcePolicy,
-) -> Result<VerifiedPublicHistory<'scope, 'tx>, String> {
+) -> Result<VerifiedPublicHistory<'scope, 'tx, 'budget>, String> {
     let manifest_covered = policy == SourcePolicy::Ordinary
         && capture.is_none()
         && work.is_none()
@@ -850,6 +861,7 @@ pub(super) fn read_verified_public_history<'scope, 'tx, 'raw>(
         transaction: snap,
         qualified,
         manifest_covered,
+        verified_budget: budget,
         materials: originals.map(std::cell::RefCell::new),
     })
 }
@@ -1188,6 +1200,7 @@ fn read_indexed_history_inner(
     #[cfg(test)]
     snap.trace_window("template", "end", template_result.is_ok());
     template_result.map_err(err)?;
+    store.history_public_budget_matched = true;
     // manifest 先过完整 Template 才解码；其 scope/generated_state 并入同一次 Public 联合全核。
     if manifest_coverage {
         for manifest in template_roots.iter() {
@@ -3472,6 +3485,7 @@ pub(crate) enum SourcePolicy {
 
 pub(crate) struct HashReader<'a> {
     history_public_roots: Option<[NodeDigest; 2]>,
+    history_public_budget_matched: bool,
     count_history_coverage: bool,
     policy: SourcePolicy,
     source: ReadOwner<'a>,
@@ -3827,6 +3841,7 @@ impl<'a> HashReader<'a> {
             audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
+            history_public_budget_matched: false,
             count_history_coverage: true,
         }
     }
@@ -3843,7 +3858,7 @@ impl<'a> HashReader<'a> {
             && self.work.is_none()
             && matches!(self.source, ReadOwner::Dynamic(_))
     }
-    pub(crate) fn ordinary_unmetered_fast_qualified(&self) -> bool {
+    pub(crate) fn ordinary_verified_fast_qualified(&self) -> bool {
         let native_budget_none = {
             #[cfg(feature = "s_incremental")]
             {
@@ -3855,12 +3870,21 @@ impl<'a> HashReader<'a> {
             }
         };
         self.ordinary_bound_births_qualified()
-            && self.budget.is_none()
-            && self.deadline.is_none()
             && self.max_render_bytes().is_none()
             && self.native_measure().is_none()
             && !self.preserve_sequence_read_trace()
             && native_budget_none
+            && (self.budget.is_none() || self.history_public_budget_matched)
+    }
+    pub(crate) fn precheck_audit_gate(&self) -> Result<(), sc::CodecError> {
+        check_deadline(self.deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+        if let Some(budget) = self.budget {
+            budget.precheck()?;
+        }
+        Ok(())
+    }
+    pub(crate) fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        self.ordinary_verified_fast_qualified() && self.budget.is_none() && self.deadline.is_none()
     }
     pub(crate) fn owned_codec_active(&self) -> bool {
         self.owned.is_some()
@@ -3959,6 +3983,7 @@ impl<'a> HashReader<'a> {
             audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
+            history_public_budget_matched: false,
             count_history_coverage: true,
         }
     }
@@ -3983,6 +4008,7 @@ impl<'a> HashReader<'a> {
             audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
+            history_public_budget_matched: false,
             count_history_coverage: true,
         }
     }
@@ -4008,6 +4034,7 @@ impl<'a> HashReader<'a> {
             audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
+            history_public_budget_matched: false,
             count_history_coverage: true,
         }
     }
@@ -4037,6 +4064,7 @@ impl<'a> HashReader<'a> {
             audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
+            history_public_budget_matched: false,
             count_history_coverage: true,
         }
     }
@@ -4348,6 +4376,12 @@ impl CodecRead for HashReader<'_> {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         HashReader::ordinary_unmetered_fast_qualified(self)
     }
+    fn ordinary_verified_fast_qualified(&self) -> bool {
+        HashReader::ordinary_verified_fast_qualified(self)
+    }
+    fn precheck_audit_gate(&self) -> Result<(), sc::CodecError> {
+        HashReader::precheck_audit_gate(self)
+    }
     fn has_verified_history_public_root(&self) -> bool {
         self.history_public_roots.is_some()
     }
@@ -4474,7 +4508,7 @@ impl CodecRead for HashReader<'_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if HashReader::ordinary_unmetered_fast_qualified(self) {
+        if HashReader::ordinary_verified_fast_qualified(self) {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, false)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -4487,7 +4521,7 @@ impl CodecRead for HashReader<'_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if HashReader::ordinary_unmetered_fast_qualified(self) {
+        if HashReader::ordinary_verified_fast_qualified(self) {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -7008,6 +7042,168 @@ pub(super) mod tests {
             )
             .is_err());
         assert!(malformed.proofs.is_none());
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
+    #[test]
+    fn metered_verified_fastpaths_match_uncached_receipt_and_enforce_budget_identity_and_gates() {
+        use newchan_rust::s_content::job::{Existing, Job, JobLimits};
+        let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
+        for (i, bar) in [
+            ("a", 0, 6, 12, 3, 7),
+            ("b", 1, 7, 13, 4, 8),
+            ("c", 2, 8, 11, 2, 5),
+            ("d", 3, 5, 14, 4, 12),
+            ("e", 4, 12, 16, 10, 15),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (envelope, token) = f.accept_begin(i as i64 + 1, bar, i as i64 + 1);
+            f.publish(&envelope, &token).unwrap();
+        }
+        let make_job = || {
+            Job::new(
+                JobLimits::from_canonical_json(&serde_json::json!({
+                    "max_total_wire_bytes": "10485760",
+                    "max_total_node_bytes": "10485760",
+                    "max_total_nodes": "100000",
+                    "max_total_records": "100000",
+                    "max_total_requests": "100",
+                    "max_elapsed_ms": "60000",
+                    "max_staged_bytes": "10485760",
+                    "max_store_bytes": "67108864"
+                }))
+                .unwrap(),
+                Existing {
+                    store_bytes: 0,
+                    staged_bytes: 0,
+                },
+                Box::new(std::time::Instant::now),
+            )
+            .unwrap()
+        };
+        let mut conn = Connection::open_with_flags(
+            f.conn.path().unwrap(),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
+        let tx = conn.transaction().unwrap();
+        // 1) 同预算计费完整只读审计：快速路径与关闭 ordinary proofs 的基线产生逐项一致的
+        //    cuts、nodes、node_bytes、records 与完整计费节点集合。
+        let (fast_cuts, fast_snap, fast_digests) = {
+            let mut job = make_job();
+            let meter = super::audit_budget::AuditJob::new(&mut job);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            let state =
+                super::state::audit_with_budget(&tx, Some(deadline), None, Some(&meter)).unwrap();
+            let receipt = meter.finish();
+            (state.cuts.len(), job.snapshot(), receipt.node_digests())
+        };
+        let (base_cuts, base_snap, base_digests) = without_ordinary_proofs_for_test(|| {
+            let mut job = make_job();
+            let meter = super::audit_budget::AuditJob::new(&mut job);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            let state =
+                super::state::audit_with_budget(&tx, Some(deadline), None, Some(&meter)).unwrap();
+            let receipt = meter.finish();
+            (state.cuts.len(), job.snapshot(), receipt.node_digests())
+        });
+        assert_eq!(fast_cuts, 5);
+        assert_eq!(fast_cuts, base_cuts);
+        assert_eq!(fast_snap.nodes, base_snap.nodes);
+        assert_eq!(fast_snap.node_bytes, base_snap.node_bytes);
+        assert_eq!(fast_snap.records, base_snap.records);
+        assert_eq!(fast_digests, base_digests);
+
+        // 2) VerifiedPublicHistory 绑定原 budget 身份：同预算放行，异预算或未计费历史转计费审计必须降级。
+        let control1 = super::control_audit::prepare_s3_control_history(&tx).unwrap();
+        let control2 = super::control_audit::prepare_s3_control_history(&tx).unwrap();
+        let raw = read_raw_events(&tx).unwrap();
+        let snap = ReadSnapshot::new(&tx);
+        let mut job1 = make_job();
+        let mut job2 = make_job();
+        let meter1 = super::audit_budget::AuditJob::new(&mut job1);
+        let meter2 = super::audit_budget::AuditJob::new(&mut job2);
+        let verified = read_verified_public_history(
+            &snap,
+            &raw,
+            control1,
+            None,
+            None,
+            Some(&meter1),
+            None,
+            None,
+            None,
+            None,
+            SourcePolicy::Ordinary,
+        )
+        .unwrap();
+        let cut = verified.history().cuts.last().unwrap();
+        let same_ok = verified
+            .audit_cut(&snap, cut, None, None, Some(&meter1), |reader| {
+                Ok(reader.ordinary_verified_fast_qualified())
+            })
+            .unwrap();
+        let other_ok = verified
+            .audit_cut(&snap, cut, None, None, Some(&meter2), |reader| {
+                Ok(reader.ordinary_verified_fast_qualified())
+            })
+            .unwrap();
+        assert!(same_ok, "同 budget 身份的已核历史应放行已核快速路径");
+        assert!(
+            !other_ok,
+            "异 budget 身份不得复用另一 budget 的已核快速路径"
+        );
+
+        let verified_unmetered = read_verified_public_history(
+            &snap,
+            &raw,
+            control2,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            SourcePolicy::Ordinary,
+        )
+        .unwrap();
+        let cut_u = verified_unmetered.history().cuts.last().unwrap();
+        let unmetered_to_metered = verified_unmetered
+            .audit_cut(&snap, cut_u, None, None, Some(&meter1), |reader| {
+                Ok(reader.ordinary_verified_fast_qualified())
+            })
+            .unwrap();
+        assert!(
+            !unmetered_to_metered,
+            "无计费历史不得向计费 cut 放行已核快速路径"
+        );
+
+        // 3) 即使已核快速路径放行，过期 deadline 仍必须在 precheck_audit_gate 拦下。
+        let past_deadline = std::time::Instant::now()
+            .checked_sub(std::time::Duration::from_secs(1))
+            .unwrap_or_else(std::time::Instant::now);
+        let expired_gate = verified.audit_cut(
+            &snap,
+            cut,
+            Some(past_deadline),
+            None,
+            Some(&meter1),
+            |reader| {
+                assert!(reader.ordinary_verified_fast_qualified());
+                reader.precheck_audit_gate().map_err(|e| e.to_string())
+            },
+        );
+        assert!(
+            expired_gate.is_err(),
+            "已核快速路径放行时过期 deadline 仍须被 precheck_audit_gate 拒绝"
+        );
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]

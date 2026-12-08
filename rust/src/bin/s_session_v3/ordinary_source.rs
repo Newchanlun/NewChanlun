@@ -357,17 +357,32 @@ pub(in crate::v3) struct OrdinaryProofs {
     semantic_current: HashMap<(u8, SemanticKey), Rc<Proof>>,
     profile: String,
     rule: String,
+    budget_id: Option<usize>,
     object_records: HashMap<String, Key>,
     object_semantic: HashMap<String, SemanticKey>,
     stats: ProofStats,
 }
 impl OrdinaryProofs {
+    #[cfg(all(test, feature = "s_incremental"))]
     pub(in crate::v3) fn begin(&mut self, profile: &str, rule: &str) {
+        self.begin_for_budget(profile, rule, None);
+    }
+    pub(in crate::v3) fn begin_for_budget(
+        &mut self,
+        profile: &str,
+        rule: &str,
+        budget_id: Option<usize>,
+    ) {
         if self.profile != profile || self.rule != rule {
             self.previous.clear();
             self.semantic_previous.clear();
             self.profile = profile.into();
             self.rule = rule.into();
+            self.budget_id = budget_id;
+        } else if self.budget_id != budget_id {
+            self.previous.clear();
+            self.semantic_previous.clear();
+            self.budget_id = budget_id;
         }
         self.current.clear();
         self.semantic_current.clear();
@@ -535,7 +550,8 @@ impl OrdinaryProofs {
         budget: Option<&dyn super::super::audit_budget::Budget>,
     ) -> Result<Object, String> {
         let k = key(record.view());
-        let fast_sem = s.ordinary_unmetered_fast_qualified()
+        let fast_sem = (s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root()))
             && record.view().format() == sc::CONTENT_FORMAT
             && record.kind() == Kind::Object
             && matches!(record.extent(), Some(10) | Some(15));
@@ -602,6 +618,7 @@ impl OrdinaryProofs {
                         if let Some(p) =
                             self.semantic_candidate(0, &sk, raw, &EmptyGroups, &EmptyShapes)
                         {
+                            s.precheck_audit_gate().map_err(err)?;
                             let Output::Object(o, g) = &p.output else {
                                 unreachable!()
                             };
@@ -691,8 +708,9 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let sk = s
-            .ordinary_unmetered_fast_qualified()
+        let allow_sem = s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root());
+        let sk = allow_sem
             .then(|| self.object_semantic.get(object.id.as_str()).cloned())
             .flatten();
         let exact_candidate = self.candidate(1, &k, raw, groups, &EmptyShapes);
@@ -709,6 +727,7 @@ impl OrdinaryProofs {
         if matches!(exact_candidate, Candidate::Miss) {
             if let Some(sk_ref) = sk.as_ref() {
                 if let Some(p) = self.semantic_candidate(1, sk_ref, raw, groups, &EmptyShapes) {
+                    s.precheck_audit_gate().map_err(err)?;
                     let Output::Shape(groups) = p.output else {
                         unreachable!()
                     };
@@ -950,8 +969,9 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let sk = s
-            .ordinary_unmetered_fast_qualified()
+        let allow_sem = s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root());
+        let sk = allow_sem
             .then(|| self.object_semantic.get(object.id.as_str()).cloned())
             .flatten();
         let exact_candidate = self.candidate(3, &k, raw, &EmptyGroups, &EmptyShapes);
@@ -970,6 +990,7 @@ impl OrdinaryProofs {
             if let Some(sk_ref) = sk.as_ref() {
                 if let Some(p) = self.semantic_candidate(3, sk_ref, raw, &EmptyGroups, &EmptyShapes)
                 {
+                    s.precheck_audit_gate().map_err(err)?;
                     let Output::Step(data) = &p.output else {
                         unreachable!()
                     };

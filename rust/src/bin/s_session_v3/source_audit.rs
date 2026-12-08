@@ -613,6 +613,14 @@ impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
             && self.fields.is_none()
             && self.source.ordinary_unmetered_fast_qualified()
     }
+    fn ordinary_verified_fast_qualified(&self) -> bool {
+        self.fields.is_none() && self.source.ordinary_verified_fast_qualified()
+    }
+    fn precheck_audit_gate(&self) -> Result<(), sc::CodecError> {
+        super::history::check_deadline(self.deadline)
+            .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+        self.source.precheck_audit_gate()
+    }
     fn has_verified_history_public_root(&self) -> bool {
         self.source.has_verified_history_public_root()
     }
@@ -670,7 +678,7 @@ impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if self.ordinary_unmetered_fast_qualified() {
+        if self.ordinary_verified_fast_qualified() {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -1826,7 +1834,11 @@ pub(super) fn audit_generated_with_proofs_and_raw_cache(
     proofs: &mut OrdinaryProofs,
     raw_cache: Option<&mut OrdinaryRawCache>,
 ) -> Result<Counts, String> {
-    proofs.begin(profile, rule);
+    proofs.begin_for_budget(
+        profile,
+        rule,
+        budget.map(|b| b as *const dyn super::audit_budget::Budget as *const () as usize),
+    );
     audit_generated_in_store_with_raw_cache(
         &mut super::audit_store::StoreView::for_audit(s),
         state,
@@ -2152,7 +2164,7 @@ fn audit_object_record_with_slots_preloaded(
         if tb02b::KINDS.contains(&kind.as_str()) {
             let contract = tb02b::contract_for_rule(producer.rule_revision())
                 .ok_or_else(|| err("新笔来源审计规则修订未声明"))?;
-            let fast_tb02b = if no_work && s.ordinary_unmetered_fast_qualified() {
+            let fast_tb02b = if no_work && s.ordinary_verified_fast_qualified() {
                 const TB02B_PAYLOAD_FIELDS: [&str; 5] = [
                     "policy_version",
                     "schema_revision",
@@ -2500,7 +2512,7 @@ fn audit_witness_record_with_slots(
         "merged_close",
         "raw_bars",
     ];
-    let fields = if s.has_verified_history_public_root() && s.ordinary_unmetered_fast_qualified() {
+    let fields = if s.has_verified_history_public_root() && s.ordinary_verified_fast_qualified() {
         static WITNESS_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 9]> =
             std::sync::OnceLock::new();
         let sorted =

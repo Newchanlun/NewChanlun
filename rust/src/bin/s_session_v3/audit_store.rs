@@ -168,6 +168,15 @@ pub(crate) trait CodecRead: NodeSource {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         false
     }
+    /// 普通只读已核闭包快速路径资格门：要求同一次计费上下文（或无计费）已完成闭包全核，
+    /// 保留每次命中时的期限与预算前检，绝不跳过外源 F 核验或节点计费。
+    fn ordinary_verified_fast_qualified(&self) -> bool {
+        self.ordinary_unmetered_fast_qualified()
+    }
+    /// 已核缓存命中时复核截止时间与预算前检，保持取消/超限即停语义。
+    fn precheck_audit_gate(&self) -> Result<(), CodecError> {
+        Ok(())
+    }
     fn has_verified_history_public_root(&self) -> bool {
         false
     }
@@ -841,6 +850,18 @@ impl CodecRead for StoreView<'_, '_> {
         match &self.backend {
             Backend::Generic(_) => false,
             Backend::Audit(s) => s.ordinary_unmetered_fast_qualified(),
+        }
+    }
+    fn ordinary_verified_fast_qualified(&self) -> bool {
+        match &self.backend {
+            Backend::Generic(_) => false,
+            Backend::Audit(s) => s.ordinary_verified_fast_qualified(),
+        }
+    }
+    fn precheck_audit_gate(&self) -> Result<(), CodecError> {
+        match &self.backend {
+            Backend::Generic(_) => Ok(()),
+            Backend::Audit(s) => s.precheck_audit_gate(),
         }
     }
     fn has_verified_history_public_root(&self) -> bool {
