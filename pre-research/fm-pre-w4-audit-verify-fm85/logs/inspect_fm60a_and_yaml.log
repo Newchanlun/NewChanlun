@@ -1,0 +1,371 @@
+=== 1. formalization.yaml B-41 .. B-46 ===
+
+--- B-41 (line 2355) ---
+2355: - id: "B-41"
+2356:   title: "登记 12 个实盘与图例候选判例（含 025:282,284 读者提问由作者澄清定义口径，待回归核验）"
+2357:   target_modules:
+2358:     - "Chan.Audit.Cases"
+2359:     - "#2323"
+2360:   disposition: "审计"
+2361:   delivery_state: "待实证回归"
+2362:   audit_status: "判例记录"
+2363:   target_audit_status: "判例记录"
+2364:   exact_proposition: "此处登记原典中 12 处候选判例供后续结合独立历史行情数据逐案导入 Audit 回归核验（当前仅作台账登记，尚未完成回归集载入）：其中 025:282,284 为读者提出驰宏锌锗两中枢外缘重叠疑问后，由作者澄清高低点旧定义向精确中枢定义的口径切换（不混称为作者自认划错）；其余 11 处为作者自行更正不严谨表述、笔误、改稿遗漏、数据源差异或划分错误（周线中枢、GG/ZG 混淆、点位/代码/卖点低点笔误、068:96 同花顺分段更正、080:220 严重错误、081:22/26/30 课图与 0.08 点成笔更正、102:426 成笔纠正）。"
+2365:   citations:
+2366:     - cite: "081:22"
+2367:       tier: 1
+2368:       source_tag: "[一级正文]"
+2369:       admit_id: 1255
+2370:       quote: "下午，本ID回答问题时，一边电话不断，所以给出的答案是不大完整的，因为本ID按图中看出的7不低于5来回答的。"
+2371:     - cite: "081:26"
+2372:       tier: 1
+2373:       source_tag: "[一级正文]"
+2374:       admit_id: 1256
+2375:       quote: "另外，有人提到71课里最后一个图，那个图显然是错的，问题就在于与这里类似的，把7的位置画高了，应该类似7的位置比类似5的位置低才对，那才是三段，当时画的时候，没特别注意。所以这里必须指出。"
+2376:     - cite: "081:30"
+2377:       tier: 1
+2378:       source_tag: "[一级正文]"
+2379:       admit_id: 1257
+2380:       quote: "另外，提一个问题，今天走势的划分，有一些特别的地方，本ID下午说的，有点问题，主要出在，1017的低点5386.47比前一分钟的5386.39点高，所以顶分型的顶在1017那时间，所以那里就是一笔，但图形上粗略看顶在16分那点，下午写东西太快，没有仔细去比较，晚上回来，仔细对比一下数据，才发现那里应该构成一笔，所以整个划分就要有点改变，也就是今天形成1分钟中枢了，该中枢前面一段很简单，关键是第二、三段，究竟怎么划的，能正确划出的，对线段划分也就有点及格了，明天下午再公布答案，可以对比一下。"
+2381:     - cite: "025:282"
+2382:       tier: 2
+2383:       source_tag: "[二级旁证]"
+2384:       admit_id: null
+2385:       quote: "我发现600497在05年3月14日开始到05年7月27日结束的下跌趋势中,两个日线中枢的外缘是重叠的."
+2386:     - cite: "025:284"
+2387:       tier: 2
+2388:       source_tag: "[二级旁证]"
+2389:       admit_id: null
+2390:       quote: "用高点比高点低、低点比低点低来定义下跌，这算是下跌，但用最精确的中枢来定义，这不构成下跌，只是一个中枢的复杂延伸构成，没有两个中枢。"
+2391:     - cite: "031:736"
+2392:       tier: 2
+2393:       source_tag: "[二级旁证]"
+2394:       admit_id: null
+2395:       quote: "你说的对，上面说的不太严谨，周线中枢，首先要形成一个日线中枢，然后扩张开去，严格说，目前只是第一段里面的第三小段。"
+2396:     - cite: "032:100"
+2397:       tier: 2
+2398:       source_tag: "[二级旁证]"
+2399:       admit_id: null
+2400:       quote: "对不起，说得不太严谨，是围绕中枢波动的最高点GG，中枢的上沿在2894附近"
+2401:     - cite: "034:68"
+2402:       tier: 2
+2403:       source_tag: "[二级旁证]"
+2404:       admit_id: null
+2405:       quote: "对不起，有一个笔误，是2858"
+2406:     - cite: "023:1202"
+2407:       tier: 2
+2408:       source_tag: "[二级旁证]"
+2409:       admit_id: null
+
+--- B-42 (line 2434) ---
+2434: - id: "B-42"
+2435:   title: "关键笔误、衍字、数字与逻辑方向写反（含 077:44 不等号写反与 052:22/017:66）"
+2436:   target_modules:
+2437:     - "Chan.Defs.Pen"
+2438:     - "Chan.Audit.Literal.PenAndSegment"
+2439:     - "#2323"
+2440:   disposition: "定义"
+2441:   delivery_state: "待证反例陈述"
+2442:   audit_status: "已否证"
+2443:   target_audit_status: "已否证"
+2444:   exact_proposition: "原典存在影响逻辑命题的实质笔误：077:44 笔唯一性证明将“不高于”写反成“不低于”（局部转写为 b42_penProofCase1Literal 与 b42_penProofCase2Literal，独立于 B-7 的新老笔分离），导致与 077:42 情形在 d1 > d2 重叠且遗漏 d1 < d2 情形；017:66 买卖点定律一漏写第一类卖点侧；052:22 将“转折级别不小于背驰级别”方向写反；另有 044:26/049:42/077:38/034:22/107:16/108:18 及二级旁证 047:116/051:128 等衍字与点位笔误。待下游 Chan/Audit/Math 证伪 b42_penProofCasesPartitionLiteral。"
+2445:   citations:
+2446:     - cite: "017:66"
+2447:       tier: 1
+2448:       source_tag: "[一级正文]"
+2449:       admit_id: 147
+2450:       quote: "“缠中说禅买卖点定律一”：任何级别的第二类买卖点都由次级别相应走势的第一类买点构成。"
+2451:     - cite: "044:26"
+2452:       tier: 1
+2453:       source_tag: "[一级正文]"
+2454:       admit_id: 723
+2455:       quote: "小级别底背驰引发大级别向上的必要条件提是该级别走势的最后一个次级别中枢出现第三类买点。"
+2456:     - cite: "049:42"
+2457:       tier: 1
+2458:       source_tag: "[一级正文]"
+2459:       admit_id: 785
+2460:       quote: "对于第二种第2类，如果离该买点的形成与位置不远，可以介入，但最好就是刚形成时介入，若一旦从该买点开始已出现次级别走势的完成并形成盘整顶背驰，后面就必须等待，因为后面将是一个大级别盘整的形成，按照上面的习惯，可以不参与的，等待该盘整结束再说。"
+2461:     - cite: "052:22"
+2462:       tier: 1
+2463:       source_tag: "[一级正文]"
+2464:       admit_id: 834
+2465:       quote: "而背驰的级别一定不小于转折的级别，是市场预测的最基础手段。"
+2466:     - cite: "077:42"
+2467:       tier: 1
+2468:       source_tag: "[一级正文]"
+2469:       admit_id: 1200
+2470:       quote: "如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。"
+2471:     - cite: "077:44"
+2472:       tier: 1
+2473:       source_tag: "[一级正文]"
+2474:       admit_id: 1201
+2475:       quote: "如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；"
+2476:     - cite: "077:38"
+2477:       tier: 1
+2478:       source_tag: "[一级正文]"
+2479:       admit_id: 1198
+2480:       quote: "有了上面这基础工作，那这个图就可以看成只有这些分型，分型之间的K线都可以暂时不用管。下面的工作，就是确定笔了。笔，必须是一顶一底，而且顶和底之间至少有一个K线不属于顶分型与底分型。当然，还有一个最显然的，就是在同一笔中，顶分型中最高那K线的区间至少要有一部分高于底分型中最低那K线的区间，如果这条都不满足，也就是顶都在低的范围内或顶比底还低，这显然是不可接受的。"
+2481:     - cite: "034:22"
+2482:       tier: 1
+2483:       source_tag: "[一级正文]"
+2484:       admit_id: 1595
+2485:       quote: "当然，走势是千变万化而有级别性的，任何的当下，并不就意味着1秒种的变化，而是根据你的资金以及承受所可能的操作级别来决定的。一直所说的操作级别，就是针对此而说。"
+2486:     - cite: "107:16"
+2487:       tier: 1
+2488:       source_tag: "[一级正文]"
+
+--- B-43 (line 2522) ---
+2522: - id: "B-43"
+2523:   title: "承诺后续讲解而全库未展开的六项内容及作者自列未解开放问题（081:62）"
+2524:   target_modules:
+2525:     - "Chan.Audit.Ledger"
+2526:     - "#2323"
+2527:   disposition: "审计"
+2528:   delivery_state: "仅台账登记"
+2529:   audit_status: "不可证伪"
+2530:   target_audit_status: "不可证伪"
+2531:   exact_proposition: "截至语料最后一帖（2008-10-10），原典预告后续展开但全库未见兑现的六项内容为：第 104 课能量动力结构续篇（104:28）、第二重表里关系（091:56）、盘整形态详解（二级旁证 106:174）、走势演化具体分析（二级旁证 107:124）、价值中枢定义（二级旁证 016:410）及背驰精确定义与证明（B-31）；另 081:62 的自相似结构容量与起始交易条件影响属作者明确标注的“暂时没有解决的问题”（开放研究问题），与未兑现课程预告分开登记。"
+2532:   citations:
+2533:     - cite: "104:28"
+2534:       tier: 1
+2535:       source_tag: "[一级正文]"
+2536:       admit_id: 1489
+2537:       quote: "具体怎么样，以后慢慢说来。"
+2538:     - cite: "091:56"
+2539:       tier: 1
+2540:       source_tag: "[一级正文]"
+2541:       admit_id: 1370
+2542:       quote: "当然，光是笔这重表里关系，不足以精确地诊断市场走势，这就象光搞清楚肺和大肠的关系，是治不好人的。"
+2543:     - cite: "081:62"
+2544:       tier: 1
+2545:       source_tag: "[一级正文]"
+2546:       admit_id: 1264
+2547:       quote: "本ID的理论上还有一个暂时没有解决的问题，就是走势中究竟可以容纳多少自相似性结构，还有一个更有趣的问题，就是起始交易条件对自相似性结构生成的影响，如果这个问题解决了，那么，对市场科学的调控才能真正解决。"
+2548:     - cite: "106:174"
+2549:       tier: 2
+2550:       source_tag: "[二级旁证]"
+2551:       admit_id: null
+2552:       quote: "关于盘整形态的问题，以后在课程里再详细说。"
+2553:     - cite: "107:124"
+2554:       tier: 2
+2555:       source_tag: "[二级旁证]"
+2556:       admit_id: null
+2557:       quote: "具体的分析以后课程里都有。"
+2558:     - cite: "016:410"
+2559:       tier: 2
+2560:       source_tag: "[二级旁证]"
+2561:       admit_id: null
+2562:       quote: "由于现在没说到价值中枢的概念，所以有关趋势与盘整的最严格定义没法给出，该定义是本ID独此一家，以后会说到的。"
+2563:   literal_lean_defs: []
+2564:   history_revision: null
+2565: 
+
+--- B-44 (line 2566) ---
+2566: - id: "B-44"
+2567:   title: "整理版文本中编者意见与作者判定相反或并存处的归属隔离"
+2568:   target_modules:
+2569:     - "Chan.Audit.Cases"
+2570:     - "#2323"
+2571:   disposition: "审计"
+2572:   delivery_state: "仅台账登记"
+2573:   audit_status: "判例记录"
+2574:   target_audit_status: "判例记录"
+2575:   exact_proposition: "整理版博文至少在四处核心判例附近存在编者注对作者判定提出异议：第 69 课月线图笔划分（069:20/34 旁）、第 78 课点 81 修正（078:42 旁）、第 102 课绿箭头是否成笔（102:426 同行）、第 105 课 2990 点反弹确保幅度（105:518 同行）。按 #2317 正本归属准则，所有编者注与娇注已彻底剥离，绝不作为作者断言、硬证据或事后定论引用，仅在此登记存在外部编者异议的对应作者原句位置。"
+2576:   citations:
+2577:     - cite: "069:20"
+2578:       tier: 1
+2579:       source_tag: "[一级正文]"
+2580:       admit_id: 1097
+2581:       quote: "例如，第一个红箭头和第二个绿箭头之间显然不能构成一笔，也就是说，这两个，只能取一个：如果取第一个红箭头，那么第二个绿箭头就不是笔中分型，那么第二个红箭头，显然是一个底分型，因此，就形成两个底分型连续的划分，显然，这时候，第一个就不算了，这和前面说取第一个红箭头对着的底分型矛盾。所以，这里，只能取第二个绿箭头，这时候，第一个绿箭头对应的顶分型，自然就不算笔中的顶了。"
+2582:     - cite: "078:42"
+2583:       tier: 1
+2584:       source_tag: "[一级正文]"
+2585:       admit_id: 1216
+2586:       quote: "这种情况下，如果那向上笔突破线段B的高点，这时候就会出现，线段的开始点并不是最高点的情况。"
+2587:     - cite: "102:426"
+2588:       tier: 2
+2589:       source_tag: "[二级旁证]"
+2590:       admit_id: null
+2591:       quote: "这里，必须有一个纠正，图上绿箭头所指位置其实已经足够构成一笔，而这笔没有回到4431点上，刚好构成类第三类卖点"
+2592:     - cite: "105:518"
+2593:       tier: 2
+2594:       source_tag: "[二级旁证]"
+2595:       admit_id: null
+2596:       quote: "这里，必须把理论上严密确认的最后一跌后最小的反弹幅度事先指出：按照本ID的理论，一旦这次的下跌最终完成，针对6124点下来的最低反弹理论确保幅度是必然回到2990点之上，换言之，只要这反弹以相应级别回到过2990点之上，那么，继续下跌下去，都是理论所允许的。"
+2597:   literal_lean_defs: []
+2598:   history_revision: null
+2599: 
+
+--- B-45 (line 2600) ---
+2600: - id: "B-45"
+2601:   title: "实盘方向预判、条件预案与“理论所允许”边界（不沿用娇注结论，待独立数据回归）"
+2602:   target_modules:
+2603:     - "Chan.Audit.Cases"
+2604:     - "#2323"
+2605:   disposition: "审计"
+2606:   delivery_state: "待实证回归"
+2607:   audit_status: "不可证伪"
+2608:   target_audit_status: "不可证伪"
+2609:   exact_proposition: "实盘解盘中的判断须严格按作者实际报告区分，不得沿用任何编者注/娇注结论并在缺乏独立历史行情数据前笼统称其“事后落空”：108:178 作者实际报告最基本升幅已达到而大盘选择最恶劣情形（属“理论所允许”范围）；102:376 仅公开记录当日尾盘开始买入；103:44 给出宽幅底部区域判断；105:526 自注 99% 把握且明言非理论 100% 确保（因可有大的第三中枢）；106:168 则是条件式预案（一旦构成第三类卖点则还有更断崖下跌）。对照 107:16 与 105:342 原则，带豁免条款的开放方向预判不可在纯形式逻辑下证伪，具体行情检验统一留待独立数据实证回归。"
+2610:   citations:
+2611:     - cite: "107:16"
+2612:       tier: 1
+2613:       source_tag: "[一级正文]"
+2614:       admit_id: 1549
+2615:       quote: "首先，你必须搞清楚反弹可能的具体走势形式，因为同样是30分钟级别，不同形式，对应的对应的操作难度与方式都是不同的，而最大的难点在于，你并不能事先知道反弹究竟用什么的方式，因为这涉及预测，而一切预测都不能纳入操作计划的范围，只能聊天吹牛时使用。所以要解决这难点，必须从绝对性出发，里面不能涉及任何预测。"
+2616:     - cite: "108:178"
+2617:       tier: 2
+2618:       source_tag: "[二级旁证]"
+2619:       admit_id: null
+2620:       quote: "这次反弹的技术性由此可见，昨天中午强调最恶劣情况下，最基本升幅已经达到，结果大盘无情选择最恶劣的情况，这是理论所允许，感情所必须接受的。"
+2621:     - cite: "105:526"
+2622:       tier: 2
+2623:       source_tag: "[二级旁证]"
+2624:       admit_id: null
+2625:       quote: "目前的大盘的中线判断，本ID已经多次说过，从3700点上开始的这一段下跌就是6124点下来的最后一个下跌（注意，这不是理论100%确保的，因为可以有大的第三中枢，但根据基本面与其他判断，基本可以否定这种情况，用最严密的理论语言，这是一种有99%把握的判断）。"
+2626:     - cite: "102:376"
+2627:       tier: 2
+2628:       source_tag: "[二级旁证]"
+2629:       admit_id: null
+2630:       quote: "很多人好象很想知道本ID的操作，今天可以公开宣告，今天尾盘，本ID开始买入股票。"
+2631:     - cite: "103:44"
+2632:       tier: 2
+2633:       source_tag: "[二级旁证]"
+2634:       admit_id: null
+2635:       quote: "但可以明确说，目前已经处在宽幅的底部区域里，任何一个洗盘，都给题材股一个轮动的机会。"
+2636:     - cite: "106:168"
+2637:       tier: 2
+2638:       source_tag: "[二级旁证]"
+2639:       admit_id: null
+2640:       quote: "是否构成第三类卖点，就看这次了，一旦构成该卖点，后面还有更断崖的下跌。"
+2641:     - cite: "105:342"
+2642:       tier: 2
+2643:       source_tag: "[二级旁证]"
+2644:       admit_id: null
+2645:       quote: "绝对的预测归根结底都是笑话，而非绝对的操作归根结底是死路一条。"
+2646:   literal_lean_defs: []
+2647:   history_revision: null
+2648: 
+
+--- B-46 (line 2649) ---
+2649: - id: "B-46"
+2650:   title: "速率线、八分位、3% 目标位宽容、波浪类比与时间周期等非理论内容"
+2651:   target_modules:
+2652:     - "Chan.Audit.Ledger"
+2653:     - "#2323"
+2654:   disposition: "排除"
+2655:   delivery_state: "已排除"
+2656:   audit_status: null
+2657:   target_audit_status: null
+2658:   exact_proposition: "解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均由本项目归为辅助方法，不纳入主线 Defs。080:314 谈一次未用本理论的预测分析，096:174 区分机会显发与点位、时间预测，105:566 明称前述 K 线方法属于经验辅助。"
+2659:   citations:
+2660:     - cite: "051:100"
+2661:       tier: 2
+2662:       source_tag: "[二级旁证]"
+2663:       admit_id: null
+2664:       quote: "以每天上涨360点为基准，相关压力线速率以其1/4、1/2、3/4等比例构成。"
+2665:     - cite: "072:100"
+2666:       tier: 2
+2667:       source_tag: "[二级旁证]"
+2668:       admit_id: null
+2669:       quote: "突破1/2线，上一条就是2/3线，这涉及预测，但有比较大的经验值保证，但本ID为了彻底反对预测，所以只以问题的形式和各位讲，就是不希望让各位先入为主，影响当下的判断，那才是真工夫。"
+2670:     - cite: "092:264"
+2671:       tier: 2
+2672:       source_tag: "[二级旁证]"
+2673:       admit_id: null
+2674:       quote: "所有人都知道3600的1/8是多少吧？这次从6124点下来，就是3/8的3600，1350点，精确位置是4774点，结果搞了一个4778点，差了4点，真够差劲的。"
+2675:     - cite: "103:58"
+2676:       tier: 2
+2677:       source_tag: "[二级旁证]"
+2678:       admit_id: null
+2679:       quote: "5522点，是6124点下来的600点，3600点的1/6，这是一个值得关注的点位节奏，如果该节奏继续保持，那么4922点就是中线一个强的压力点。"
+2680:     - cite: "104:64"
+2681:       tier: 2
+2682:       source_tag: "[二级旁证]"
+2683:       admit_id: null
+2684:       quote: "注意，一个最基本的技术常识，任何技术位置都有一个上下3%的允许空间。"
+2685:     - cite: "105:352"
+2686:       tier: 2
+2687:       source_tag: "[二级旁证]"
+2688:       admit_id: null
+2689:       quote: "如果一定要套用各位更熟悉的所谓波浪理论，那么从6100点下来，4778点的反弹是2浪，3000点的反弹是4浪，然后构成所谓第5浪的下跌，当然，波浪理论是很不精确的东西，这里只是因为各位可能更熟悉其中的语言，借题发挥一下。"
+2690:     - cite: "107:100"
+2691:       tier: 2
+2692:       source_tag: "[二级旁证]"
+2693:       admit_id: null
+2694:       quote: "第一轮调整时间越长，正规的走势中，后续最终结束全部调整的时间也将成N倍地延长，这是很关键的。"
+2695:     - cite: "080:314"
+2696:       tier: 2
+2697:       source_tag: "[二级旁证]"
+2698:       admit_id: null
+2699:       quote: "没有用本ID的理论分析"
+2700:     - cite: "096:174"
+2701:       tier: 2
+2702:       source_tag: "[二级旁证]"
+2703:       admit_id: null
+
+=== 2. kernel-cases.jsonl summary ===
+Total kernel-cases records: 9
+  FM60A-011: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=6
+  FM60A-012: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=7
+  FM60A-020: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=7
+  FM60A-021: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=9
+  FM60A-026: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=12
+  FM60A-027: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=7
+  FM60A-028: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=11
+  FM60A-031: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=6
+  FM60A-043: keys=['schema_version', 'case_id', 'group', 'category', 'exemplar', 'target_concepts', 'evidence_grade', 'base_and_pen', 'paired_cases', 'real_market_dependency', 'cites', 'author_statements'], num_stmts=7
+Total statements: 72
+
+=== 3. inventory/cases.jsonl & market/ ===
+Total inventory cases: 61
+Total classification cases: 61
+market files: ['cases-digitized.jsonl', 'check.py', 'raw-manifest.json', 'windows/FM60A-001.csv', 'windows/FM60A-001.qfq.csv', 'windows/FM60A-002.csv', 'windows/FM60A-002.qfq.csv', 'windows/FM60A-003.csv', 'windows/FM60A-003.qfq.csv', 'windows/FM60A-004.csv', 'windows/FM60A-004.qfq.csv', 'windows/FM60A-005.csv', 'windows/FM60A-005.qfq.csv', 'windows/FM60A-006.csv', 'windows/FM60A-006.qfq.csv', 'windows/FM60A-029.csv', 'windows/FM60A-038.csv', 'windows/FM60A-049.csv', 'windows/FM60A-055.csv', 'windows/FM60A-056.csv', 'windows/FM60A-056.daily.csv', 'windows/FM60A-059.csv']
+
+--- Inventory FM60A-011 ---
+inv: {"case_id": "FM60A-011", "group": "G05-上证5分钟盘整背驰", "instrument": "上证（行内字面「上海的5 分钟图」）", "timeframe": "5 分钟", "period": "12 日 14:35 至 17 日 13:05", "period_basis": "月、年行内未给；课文发表日 2007-01-18 15:02（024:8）且行内「昨天」，据此推断 2007-01-12 至 01-17", "cites": [{"lesson": "024", "line": 40, "speaker": "作者", "quote": "12 日14 点35到16 日9 点45 构成A 段，16 日9点45 到16 日13 点30 构成B 段，16日13 点30 到17 日13 点05 构成C 段。", "char_span": [24, 106], "zone": "正文", "zone_certain": true, "zone_basis": "该行 024:40 在 024:52 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 373, "tier": "硬证据"}, {"lesson": "024", "line": 40, "speaker": "作者", "quote": "昨天上海的5 分钟图上，就构成一个标准盘整背驰", "char_span": [0, 23], "zone": "正文", "zone_certain": true, "zone_basis": "该行 024:40 在 024:52 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "024", "line": 40, "speaker": "作者", "quote": "其中B 段制造了MACD 黄白线对0 轴的回拉，C 段与A 段构成背驰", "char_span": [106, 141], "zone": "正文", "zone_certain": true, "zone_basis": "该行 024:40 在 024:52 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": null, "tier": "二级，未提升"}], "assertion": "5 分钟图：12 日 14:35 到 16 日 9:45 为 A 段；16 日 9:45 到 16 日 13:30 为 B 段；16 日 13:30 到 17 日 13:05 为 C 段；B 段造成 MACD 黄白线对 0 轴的回拉。", "asserted_values": [{"value": "12 日14 点35到16 日9 点45", "cite": 0}, {"value": "16 日9点45 到16 日13 点30", "cite": 0}, {"value": "16日13 点30 到17 日13 点05", "cite": 0}, {"value": "B 段制造了MACD 黄白线对0 轴的回拉", "cite": 2}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "上证指数 5 分钟 OHLC+MACD，2007-01-11 至 2007-01-18", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖（024:36 前后有图，但时刻字面给出）"}, "status": "需补数据", "status_reason": "时刻字面给出，缺数据；A/B/C 段的划分规则（用什么基底）原文未交代，需回归时逐一试", "register_discrepancy": [], "uncertain": null}
+cls: {"case_id": "FM60A-011", "group": "G05-上证5分钟盘整背驰", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "需补数据", "inventory_image_dependent": false, "reason": "实盘义：验证上证 2007-01-12 至 17 5 分钟图 A/B/C 时刻；内核义：原文给出 A-B-C 标准盘整背驰结构（B 回拉 0 轴、A 两红柱 vs C 三红柱、随后回跌入大中枢故无三买），可脱离行情检验。"}
+
+--- Inventory FM60A-012 ---
+inv: {"case_id": "FM60A-012", "group": "G05-上证5分钟盘整背驰", "instrument": "上证", "timeframe": "5 分钟", "period": "C 段内三个红柱子：9:35、10:40、13:05（17 日）", "period_basis": "时刻行内字面；日期推断同 FM60A-011", "cites": [{"lesson": "024", "line": 40, "speaker": "作者", "quote": "对C 段进行更仔细的分析，9 点35的第一个红柱，由于并没创新高，所以不构成背驰，10 点40 的第二个红柱子，由于这时候的C 段还没有形成一个中枢，根据走势必完美，这C 段肯定没完，所以继续。", "char_span": [142, 239], "zone": "正文", "zone_certain": true, "zone_basis": "该行 024:40 在 024:52 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 374, "tier": "硬证据"}, {"lesson": "024", "line": 40, "speaker": "作者", "quote": "13 点05 分，第三个红柱子，这时候，把三个红柱子的面积加起来，也没有A段两个红柱子面积和大，显然背驰了，所以要走人了。", "char_span": [239, 300], "zone": "正文", "zone_certain": true, "zone_basis": "该行 024:40 在 024:52 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 375, "tier": "硬证据"}], "assertion": "C 段内三个红柱子：9:35 的第一个未创新高故不背驰；10:40 的第二个时 C 段尚未形成中枢，不结束；13:05 的第三个，三个红柱子面积之和仍小于 A 段两个红柱子面积和，构成盘整背驰。", "asserted_values": [{"value": "9 点35", "cite": 0}, {"value": "10 点40", "cite": 0}, {"value": "13 点05", "cite": 1}, {"value": "把三个红柱子的面积加起来", "cite": 1}, {"value": "A段两个红柱子面积和", "cite": 1}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "同 FM60A-011（含 MACD 红绿柱面积）", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖"}, "status": "需补数据", "status_reason": "比较的量（三红柱面积和 vs A 段两红柱面积和）字面给出，缺数据", "register_discrepancy": [], "uncertain": null}
+cls: {"case_id": "FM60A-012", "group": "G05-上证5分钟盘整背驰", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "需补数据", "inventory_image_dependent": false, "reason": "实盘义：验证 2007-01-17 09:35/10:40/13:05 三个 5 分钟红柱；内核义：原文逐点给出 C 段背驰的三道在线门禁（未创新高→否、未成内部中枢→否、三柱面积和<A两柱和→背驰），是极高价值的内核判例。"}
+
+--- Inventory FM60A-020 ---
+inv: {"case_id": "FM60A-020", "group": "G09-上证1分钟530", "instrument": "上证（行内未点名）", "timeframe": "1 分钟", "period": "56 段（线段编号，时刻未给）", "period_basis": "线段编号来自 057:24 配图，时刻行内未给", "cites": [{"lesson": "057", "line": 32, "speaker": "作者", "quote": "显然，这个的45、56，就构成了标准的次级别离开中枢与反抽中枢，而这1分钟中枢的区间是[4087，4122]，而56段只到了4077，所以这就是第三类卖点了。", "char_span": [285, 364], "zone": "正文", "zone_certain": true, "zone_basis": "该行 057:32 在 057:48 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 920, "tier": "硬证据"}, {"lesson": "057", "line": 32, "speaker": "作者", "quote": "前面12、23、34构成的中枢只有1分钟级别的", "char_span": [112, 135], "zone": "正文", "zone_certain": true, "zone_basis": "该行 057:32 在 057:48 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 919, "tier": "硬证据"}], "assertion": "45、56 构成次级别离开中枢与反抽中枢；该 1 分钟中枢区间 [4087, 4122]，而 56 段只到 4077，所以这是第三类卖点。", "asserted_values": [{"value": "45、56", "cite": 0}, {"value": "[4087，4122]", "cite": 0}, {"value": "4077", "cite": 0}, {"value": "第三类卖点", "cite": 0}], "base_and_pen": "线段为基底：057:26—28「…所有1分钟级别以下的，都是线段」「所有[N，N+1]，都是线段」（原文，非本行引文；笔规则：未说明）。", "data_needed": "上证指数 1 分钟 OHLC，候选日同 FM60A-017；另需把线段编号 0—10 对应到时刻", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "线段编号 1…10 只在 057:24 的配图上标出，文字只给编号与价位，无编号对应的时刻"}, "status": "依赖图片", "status_reason": "价位（4087、4122、4077）字面给出，但 12/23/34/45/56 这些线段对应哪些 K 线要看图；无图时只能按价位在候选日扫描，不能保证对上", "register_discrepancy": [], "uncertain": "线段编号无时刻"}
+cls: {"case_id": "FM60A-020", "group": "G09-上证1分钟530", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "依赖图片", "inventory_image_dependent": true, "reason": "实盘义：需配图与 530 1 分钟 K 线定位线段 1..6；内核义：原文给出 12/23/34 成 1 分钟中枢 [4087,4122]、45/56 离开反抽且 56 止步 4077 ⟹ 6 为第三类卖点，无需行情与原图即可精确检验。"}
+
+--- Inventory FM60A-021 ---
+inv: {"case_id": "FM60A-021", "group": "G09-上证1分钟530", "instrument": "上证（行内未点名）", "timeframe": "1 分钟→5 分钟", "period": "10 个线段（编号 1 至 10）", "period_basis": "线段编号来自 057:24 配图", "cites": [{"lesson": "057", "line": 42, "speaker": "作者", "quote": "显然，这10个线段，已经组成了一个更高级别的5分钟中枢，结合方式如下：（12+23+34）+（45+56+67）+（78+89+910），该中枢的区间是[4015，4122]。这一点其实由6这个第三类卖点的存在以及后面的背驰，就可以知道，这中枢级别的扩展，是必然的。", "char_span": [0, 133], "zone": "正文", "zone_certain": true, "zone_basis": "该行 057:42 在 057:48 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 924, "tier": "硬证据"}, {"lesson": "057", "line": 40, "speaker": "作者", "quote": "当行情走到6点时，34、45、56这三段，就可以看成是一个1分钟中枢了，当然，这种分法和原来[4087，4122]中枢的分解不同，但站在多义性的角度，这是绝对符合结合律的，当然是一个分解的方法。", "char_span": [0, 97], "zone": "正文", "zone_certain": true, "zone_basis": "该行 057:40 在 057:48 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 922, "tier": "硬证据"}], "assertion": "这些线段按（12+23+34）+（45+56+67）+（78+89+910）结合，组成一个更高级别的 5 分钟中枢，区间 [4015, 4122]；057:40 另给的分解 34、45、56 构成 1 分钟中枢，与原来 [4087,4122] 中枢的分解不同。", "asserted_values": [{"value": "（12+23+34）+（45+56+67）+（78+89+910）", "cite": 0}, {"value": "[4015，4122]", "cite": 0}, {"value": "10个线段", "cite": 0}, {"value": "34、45、56", "cite": 1}, {"value": "不同", "cite": 1}], "base_and_pen": "线段为基底（同 FM60A-020）；笔规则：未说明。", "data_needed": "同 FM60A-020", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "编号与时刻对应只在配图上"}, "status": "依赖图片", "status_reason": "区间字面给出，但「10 个线段」与算式里列出的 9 个线段（12 至 910）原文不一致，且编号靠图", "register_discrepancy": ["［归纳］登记册 D-1 把 056 的 ABC 分解与 057 的线段编号合成「最完整的一例」：057:40 作者明说「这种分法和原来[4087，4122]中枢的分解不同」，同一段行情有两种分解，不是同一套分解的连续展开；且 057:42「这10个线段」与算式里九项（12 至 910）字面不一致，登记册写「九段合成」是按算式计，没有标注与「10个线段」的出入。"], "uncertain": "「10个线段」与算式九项不一致"}
+cls: {"case_id": "FM60A-021", "group": "G09-上证1分钟530", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "依赖图片", "inventory_image_dependent": true, "reason": "实盘义：需配图与 530 1 分钟 K 线核对 0..10 线段；内核义：057:42 给出 (12+23+34)+(45+56+67)+(78+89+910) 组成 5 分钟中枢 [4015,4122]（分组、级别与区间由作者给定；4077<4087 排除直接交核，但块外缘算法属整理者跨例建模假设而非原文唯一算法），057:40 另给 34/45/56 多义性分解与条件句二买（把 7 当一买时 9 为二买，含不创新低或盘整背驰两支）。"}
+
+--- Inventory FM60A-026 ---
+inv: {"case_id": "FM60A-026", "group": "G13-第54课抽象折线", "instrument": "无（抽象折线 g0…g7，054:20「这图有个条件，就是d1=g2，d2=g4」）", "timeframe": "1 分钟级别（抽象）", "period": "无", "period_basis": "无行情", "cites": [{"lesson": "054", "line": 24, "speaker": "作者", "quote": "由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡", "char_span": [143, 174], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:24 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 869, "tier": "硬证据"}, {"lesson": "054", "line": 24, "speaker": "作者", "quote": "区间是[d1,g1]", "char_span": [101, 111], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:24 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 869, "tier": "硬证据"}, {"lesson": "054", "line": 24, "speaker": "作者", "quote": "而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三类卖点", "char_span": [175, 211], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:24 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 869, "tier": "硬证据"}, {"lesson": "054", "line": 20, "speaker": "作者", "quote": "这图有个条件，就是d1=g2，d2=g4", "char_span": [0, 20], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:20 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 868, "tier": "硬证据"}], "assertion": "当 d1=g2 时，d2g2 一段属于 [d1,g1] 中枢的震荡，不构成第三类买卖点；d3g3 不能触及 [d1,g1]，所以 g3 是第三类卖点。", "asserted_values": [{"value": "d1=g2", "cite": 0}, {"value": "[d1,g1]", "cite": 0}, {"value": "d2g2", "cite": 0}, {"value": "d3g3", "cite": 2}, {"value": "g3", "cite": 2}], "base_and_pen": "线段为基底：054:22「当你以某级别分析图形时，就先假设了次级别是线段」（原文）；笔规则：未说明。", "data_needed": "无行情；需要图上 g0…g7、d1…d7 的坐标（图片）", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "折线坐标在 054 课的配图（图在 054:76 之前共 3 张），文字只给 d1=g2、d2=g4 两个等式；其余大小关系要看图"}, "status": "依赖图片", "status_reason": "断言在抽象图上，文字只给等式条件，其余大小关系要看图；不是登记册说的「不依赖行情的单元测试」就能直接写，需先从图取坐标", "register_discrepancy": ["［归纳］登记册称 054 行是「不依赖行情的单元测试」：折线的各点大小关系在 054 课配图上，文字只给 d1=g2、d2=g4，直接单测需先从图取坐标。"], "uncertain": null}
+cls: {"case_id": "FM60A-026", "group": "G13-第54课抽象折线", "category": "kernel_only", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "依赖图片", "inventory_image_dependent": true, "reason": "第 54 课抽象折线 g0..g3（d1=g2）：检验三段成中枢 [d1,g1]、闭区间边界触及 d1=g2 属震荡 vs d1>g2 变三卖、单点退化中枢 [d1,g2] 与 g3 三卖；全凭正文偏序与等式即可测试，不依赖行情或原图坐标。"}
+
+--- Inventory FM60A-027 ---
+inv: {"case_id": "FM60A-027", "group": "G13-第54课抽象折线", "instrument": "无（抽象折线）", "timeframe": "5 分钟级别（抽象）", "period": "无", "period_basis": "无行情", "cites": [{"lesson": "054", "line": 54, "speaker": "作者", "quote": "三个小括弧里的1分钟中枢重叠构成了大括弧里的5分钟高一级别中枢。中枢的区间是[d2，g5]，注意，这时候，就要把1分钟的走势当成线段，小括弧里的都是线段，高低点就是这线段的端点。", "char_span": [0, 89], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:54 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 875, "tier": "硬证据"}], "assertion": "三个小括号里的 1 分钟中枢重叠，构成大括号里的 5 分钟高一级别中枢，区间 [d2, g5]；此时把 1 分钟走势当线段。", "asserted_values": [{"value": "[d2，g5]", "cite": 0}, {"value": "5分钟高一级别中枢", "cite": 0}], "base_and_pen": "线段为基底（054:54 原文「把1分钟的走势当成线段」）；笔规则：未说明。", "data_needed": "无行情；图坐标", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "括号分组在配图"}, "status": "依赖图片", "status_reason": "区间名义字面给出，要图才知道三个小括号怎么分", "register_discrepancy": [], "uncertain": null}
+cls: {"case_id": "FM60A-027", "group": "G13-第54课抽象折线", "category": "kernel_only", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "依赖图片", "inventory_image_dependent": true, "reason": "第 54 课分解一 g0g5：三个 1 分钟中枢小括弧按块外缘重叠构成 5 分钟中枢 [d2,g5]，且 d7g7（内部含 1 分钟中枢）不触及 d2 故 g7 为三卖；完全抽象，不依赖行情。"}
+
+--- Inventory FM60A-028 ---
+inv: {"case_id": "FM60A-028", "group": "G13-第54课抽象折线", "instrument": "无（抽象折线）", "timeframe": "5 分钟级别（抽象）", "period": "无", "period_basis": "无行情", "cites": [{"lesson": "054", "line": 58, "speaker": "作者", "quote": "相应的5分钟中枢区间就是[d3，g5]，在这种情况下，d7g7也是一个中枢震荡，但不构成第三类卖点，因为不符合条件。", "char_span": [0, 58], "zone": "正文", "zone_certain": true, "zone_basis": "该行 054:58 在 054:76 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 876, "tier": "硬证据"}], "assertion": "相应 5 分钟中枢区间是 [d3, g5]；此时 d7g7 是中枢震荡，但因不符合条件，不构成第三类卖点。", "asserted_values": [{"value": "[d3，g5]", "cite": 0}, {"value": "d7g7", "cite": 0}, {"value": "第三类卖点", "cite": 0}], "base_and_pen": "线段为基底（同上）；笔规则：未说明。", "data_needed": "无行情；图坐标", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "同上"}, "status": "依赖图片", "status_reason": "同 FM60A-027；本行同时给出两个区间 [d2,g5] 与 [d3,g5]，原文未说明它们的关系（见 054:54 与 054:58）", "register_discrepancy": [], "uncertain": "[d2,g5] 与 [d3,g5] 两处不同区间的关系原文未说明"}
+cls: {"case_id": "FM60A-028", "group": "G13-第54课抽象折线", "category": "kernel_only", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "依赖图片", "inventory_image_dependent": true, "reason": "第 54 课分解二 g0g6：换括弧后 5 分钟中枢变为 [d3,g5]，同段 d7g7 仅为中枢震荡而非三卖；与 027 配对检验多义性分解对高级别中枢区间与买卖点判定的影响，完全抽象。"}
+
+--- Inventory FM60A-031 ---
+inv: {"case_id": "FM60A-031", "group": "G15-上证1分钟第三类卖点与0.08", "instrument": "未说明（081:30 无标的名，081:36「整个大盘」）", "timeframe": "1 分钟", "period": "2007-09-17（今天，课文署时间 22:57:16）的 10:16—10:17", "period_basis": "「今天」+署时间推断；「1017」读作 10:17、「16分那点」读作 10:16，是我的读法", "cites": [{"lesson": "081", "line": 30, "speaker": "作者", "quote": "1017的低点5386.47比前一分钟的5386.39点高，所以顶分型的顶在1017那时间，所以那里就是一笔", "char_span": [44, 98], "zone": "正文", "zone_certain": true, "zone_basis": "该行 081:30 在 081:78 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 1257, "tier": "硬证据"}, {"lesson": "081", "line": 30, "speaker": "作者", "quote": "也就是今天形成1分钟中枢了", "char_span": [169, 182], "zone": "正文", "zone_certain": true, "zone_basis": "该行 081:30 在 081:78 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 1257, "tier": "硬证据"}, {"lesson": "081", "line": 36, "speaker": "作者", "quote": "有人可能要问，难道就那0.08的差别就可以影响整个大盘？这有什么奇怪的，如果你知道某些物理学的理论，就知道，在那些理论看来，我们的世界之所以这样，就是因为一些极其微小的差别造成了，没有那些差别，世界一定不是这个样子了。", "char_span": [0, 109], "zone": "正文", "zone_certain": true, "zone_basis": "该行 081:36 在 081:78 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 1258, "tier": "硬证据"}], "assertion": "「1017」那一分钟的低点 5386.47 高于前一分钟的 5386.39，所以顶分型的顶在 1017 那一根，那里就是一笔；整个划分要改，当天形成 1 分钟中枢。（0.08 的差别决定分型顶与笔。）", "asserted_values": [{"value": "1017", "cite": 0}, {"value": "5386.47", "cite": 0}, {"value": "5386.39", "cite": 0}, {"value": "1分钟中枢", "cite": 1}, {"value": "0.08", "cite": 2}], "base_and_pen": "未说明。参照：081:30 的发帖日 2007-09-17 早于 081:110 放松笔条件的帖（2007-09-18 22:53:57），按时间先后可能是老笔，但 081:30 本身没说，不当结论；081:34 作者提醒「对那些只有5、6根K线的，一定要看好其中是否有包含关系」——包含处理被用到。基底：未说明。", "data_needed": "上证指数 1 分钟 OHLC（需到小数点后两位），2007-09-17 10:10—10:20 前后；供应商问题：081:36 作者要求「一定要用同一种软件」，原文数据来源未说", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "数值断言不靠图；整体划分（中枢第二、三段怎么划）依 081:32 配图，另 081:30 称「明天下午再公布答案」"}, "status": "需补数据", "status_reason": "价位与分钟字面给出，可检验；但 0.08 的差在不同行情软件之间可能不复现（081:36「一定要用同一种软件」），所以取数后要先核对该分钟的 K 线值是否与原文数相同", "register_discrepancy": ["［归纳］登记册写「0.08 点改变是否成笔」：原文说的是 0.08 的差别决定顶分型的顶在 1017 还是 16 分那根，进而「那里应该构成一笔」，不是简单的成笔与否；且数字比较的是「低点」与「前一分钟的5386.39点」，后者没说是高点还是低点。"], "uncertain": "「前一分钟的5386.39点」是前一分钟的什么价没说；10:17/10:16 的读法"}
+cls: {"case_id": "FM60A-031", "group": "G15-上证1分钟第三类卖点与0.08", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "需补数据", "inventory_image_dependent": false, "reason": "实盘义：核对 2007-09-17 10:16-10:17 上证 1 分钟两位小数（受软件 0.08 误差风险制约）；内核义：以 5386.47 vs 5386.39 的 0.08 差直接检验 5–6 根 K 线包含关系消除/触发对顶分型顶点位置与成笔的临界翻转。"}
+
+--- Inventory FM60A-043 ---
+inv: {"case_id": "FM60A-043", "group": "G20-上证2008-03", "instrument": "未说明", "timeframe": "60 分钟", "period": "6124 点下来至 2008-03-17", "period_basis": "帖头日期", "cites": [{"lesson": "102", "line": 346, "speaker": "作者", "quote": "看看下面6124点下来的60分钟图，大的走势就一目了然。这次下来，目前只走了4个线段，连一个1分钟的中枢都没形成，注意，这是60分钟图上的1分钟中枢", "char_span": [29, 103], "zone": "拿不准", "zone_certain": false, "zone_basis": "帖「(2008-03-17 15:17:29)」（102:340）标题「多杀多蔓延加速短期底部来临」；登记册标「解盘」", "register_zone": "解盘", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}], "assertion": "在 6124 点下来的 60 分钟图上，目前只走了 4 个线段，连一个「60 分钟图上的 1 分钟中枢」都没形成。", "asserted_values": [{"value": "6124点", "cite": 0}, {"value": "60分钟图", "cite": 0}, {"value": "4个线段", "cite": 0}, {"value": "1分钟的中枢", "cite": 0}], "base_and_pen": "线段为基底；笔规则：未说明。", "data_needed": "上证指数 60 分钟 OHLC，2007-10-16 至 2008-03-17", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": true, "note": "102:346 开头「下面」指其后配图，但断言的线段数与中枢数可数"}, "status": "需补数据", "status_reason": "线段数与中枢数字面可检验；「60 分钟图上的 1 分钟中枢」的定义行内未说（更多是级别名依采样基底的例子）", "register_discrepancy": [], "uncertain": "zone 拿不准"}
+cls: {"case_id": "FM60A-043", "group": "G20-上证2008-03", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "author_statements_v1", "batch_a_status": "未纳入甲批", "inventory_status": "需补数据", "inventory_image_dependent": true, "reason": "实盘义：验证 6124 至 2008-03-17 上证 60 分钟图实际线段数与点位次序；内核义：102:346 给出「6124 下来 60 分钟图目前只走了 4 个线段，连一个 60 分钟图上的 1 分钟中枢都没形成」（体现相对基底级别命名），可并列建模「额外假定任意相交即成核+排除首段」与「不假定任意相交即成核（024:70 方向/资格约束）」两种候选解释。"}
+
+--- Inventory FM60A-006 ---
+inv: {"case_id": "FM60A-006", "group": "G02-驰宏锌锗日线下跌盘整下跌", "instrument": "驰宏锌锗 600497（提问行给出代码与「05年3月14日…07月27日」）", "timeframe": "日线（提问行称「日线中枢」）", "period": "2005-03-14 至 2005-07-27（年份用「05年」字面，经 016:60 对照）", "period_basis": "提问行字面为「05年3月14日开始到05年7月27日」；作者回复 025:284 本身不含日期", "cites": [{"lesson": "025", "line": 284, "speaker": "作者", "quote": "用高点比高点低、低点比低点低来定义下跌，这算是下跌，但用最精确的中枢来定义，这不构成下跌，只是一个中枢的复杂延伸构成，没有两个中枢", "char_span": [2, 67], "zone": "答疑", "zone_certain": true, "zone_basis": "该行以「==」开头，上文 025:276—282 是「缠中说禅：」帖头（2007-01-23 21:19:44）+ 网友「恒旧常新」的提问，本行是针对该提问的作者回复；不在准入表（准入表只收正文区）。登记册标「答疑」，与此一致", "register_zone": "答疑", "zone_candidates": null, "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "025", "line": 282, "speaker": "网友", "quote": "我发现600497在05年3月14日开始到05年7月27日结束的下跌趋势中,两个日线中枢的外缘是重叠的", "char_span": [39, 90], "zone": "答疑", "zone_certain": true, "zone_basis": "网友提问行（上文 025:280 为署名「恒旧常新」+时间 2007-01-23 20:35:41），非作者文字", "register_zone": null, "zone_candidates": null, "in_admit_table": false, "admit_id": null, "tier": "非作者，不作证据"}, {"lesson": "017", "line": 78, "speaker": "作者", "quote": "驰宏锌锗：为什么从2004年6月2日到2005年7月27日，构成标准的“下跌+盘整+下跌”的走势，而类似的图形在580991上不算，这唯一的原因就是因为后者在日线的下跌中并不构成日线级别的缠中说禅走势中枢，而在30分钟线上，这个中枢是明确的。", "char_span": [0, 121], "zone": "正文", "zone_certain": true, "zone_basis": "该行 017:78 在 017:98 的「↑正文」界标之前", "register_zone": null, "zone_candidates": null, "in_admit_table": true, "admit_id": 152, "tier": "硬证据"}], "assertion": "作者回复：对 600497 的 2005-03-14 至 2005-07-27 这一段，按「高点比高点低、低点比低点低」的旧口径算下跌；按最精确的中枢口径，不构成下跌，只是一个中枢的复杂延伸，没有两个中枢。", "asserted_values": [{"value": "用高点比高点低、低点比低点低来定义下跌", "cite": 0}, {"value": "用最精确的中枢来定义", "cite": 0}, {"value": "没有两个中枢", "cite": 0}], "base_and_pen": "同一回复内并列两版：高低点版（判下跌）与中枢版（判不是下跌）。笔规则：未说明。作者在 017:78（2006-12-18 正文）仍把 2004-06-02 至 2005-07-27 当作标准「下跌+盘整+下跌」，且以日线中枢解释（cites[2]），与 025:284 对同一段的第二次下跌的中枢版判断是否一致，原文未说明。", "data_needed": "驰宏锌锗 600497 日线 OHLC，2005-01 至 2005-08，用于数中枢个数", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖（提问文字给出两个日线中枢的区间，但回复否认）"}, "status": "需补数据", "status_reason": "断言是对一段已知日期的走势数中枢个数，缺数据；注意它只涉及第二次下跌（03-14 至 07-27），不涉及 016:62 的整段", "register_discrepancy": ["［归纳］登记册 D-1 驰宏行称「后被作者按中枢版推翻」：025:284 只否定第二次下跌（2005-03-14 至 07-27）为「下跌」，没有说 2004-06-02 至 2005-07-27 的整体判断被推翻；而 017:78（2006-12-18，中枢版课程）仍把整段当标准「下跌+盘整+下跌」用，两处作者说法是否冲突，原文没有表态。"], "uncertain": "017:78 与 025:284 是否冲突，原文未表态"}
+cls: {"case_id": "FM60A-006", "group": "G02-驰宏锌锗日线下跌盘整下跌", "category": "market_only", "digitized_in_kernel": false, "kernel_digitization_status": "not_kernel", "batch_a_status": "已数字化", "inventory_status": "需补数据", "inventory_image_dependent": false, "reason": "检验驰宏锌锗 2005-03-14 至 07-27 日线按高低点版 vs 中枢版是否只有一个复杂延伸中枢；作者回复本身不含价位/线段参数，真值取决于真实日线（甲批已落）。"}
+
+--- Inventory FM60A-052 ---
+inv: {"case_id": "FM60A-052", "group": "G23-上证30分钟条件预测", "instrument": "上证（行内说「6124点下来」，未点名标的；「30分」只出现在编者注）", "timeframe": "「相应级别」（作者句内）；30 分钟（只在编者注内）", "period": "自 6124 点下来；帖日 2008-07-01 22:56", "period_basis": "帖头日期", "cites": [{"lesson": "105", "line": 518, "speaker": "作者", "quote": "按照本ID的理论，一旦这次的下跌最终完成，针对6124点下来的最低反弹理论确保幅度是必然回到2990点之上，换言之，只要这反弹以相应级别回到过2990点之上，那么，继续下跌下去，都是理论所允许的。", "char_span": [31, 129], "zone": "拿不准", "zone_certain": false, "zone_basis": "帖「忍着没去桌球，赶回来写帖子。(2008-07-01 22:56:39)」（105:506—508），无「解盘」字样；晚间 22:56 发布；登记册标「课间」", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "105", "line": 516, "speaker": "作者", "quote": "这个前提就是这次按部就班的破底不能形成标准的区间套背驰", "char_span": [27, 54], "zone": "拿不准", "zone_certain": false, "zone_basis": "同 105:518 所在帖", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "105", "line": 518, "speaker": "编者", "quote": "（娇：禅师解盘认为这里出现了30分趋势背驰区间套，但是实际走势没有到2990上，形成第三个30分中枢）", "char_span": [129, 180], "zone": "拿不准", "zone_certain": false, "zone_basis": "105:518 行尾括注，以「娇：」开头，是编者加的注（与 106:168 的「娇注」「注:」同形），非作者原话；准入表对其无记录", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "非作者，不作证据"}], "assertion": "作者给的条件预测：一旦这次下跌最终完成（作者以「不能形成标准的区间套背驰」为前提划界），针对 6124 点下来的最低反弹理论确保幅度是必然回到 2990 点之上；只要反弹以相应级别回到过 2990 点之上，之后继续下跌都是理论所允许的。", "asserted_values": [{"value": "6124点", "cite": 0}, {"value": "2990点", "cite": 0}, {"value": "相应级别", "cite": 0}, {"value": "区间套背驰", "cite": 1}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "上证指数 30 分钟（并含 5/1 分钟用于区间套）OHLC+MACD，2008-04-15 至 2008-12-31（含 2008-10 低点及随后反弹）", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖"}, "status": "需补数据", "status_reason": "断言可落成条件命题（若在某级别出现区间套背驰完成下跌，则其后以相应级别回到 2990 之上）；但条件「这次的下跌最终完成」要由形式化的背驰/区间套判定给出；缺数据。「30 分」与「实际没到 2990 上、形成第三个 30 分中枢」都只在编者「娇」注里，不是作者原话，不作证据；是否归为「不可回归」留给主控裁决", "register_discrepancy": ["［归纳］登记册行写「上证，30 分钟」：作者句内无「30 分钟」，该级别来自 105:518 行尾的「娇」注（编者注）。"], "uncertain": "「下跌最终完成」如何判、「相应级别」是哪一级，原文不给；30 分钟仅见编者注"}
+cls: {"case_id": "FM60A-052", "group": "G23-上证30分钟条件预测", "category": "both", "digitized_in_kernel": true, "kernel_digitization_status": "v1_legacy_unreviewed", "batch_a_status": "未纳入甲批", "inventory_status": "需补数据", "inventory_image_dependent": false, "reason": "实盘义：结合 2008-04 至 12 历史行情检验下跌完成与否；内核义：105:514-518 构成严格两分支条件命题（若区间套背驰完成下跌则反弹确保回 2990 上且之后续跌仍合理论；若未成区间套背驰则允许第三中枢），彻底剔除编者娇注。"}
+
+--- Inventory FM60A-058 ---
+inv: {"case_id": "FM60A-058", "group": "G26-上证2008-09", "instrument": "未说明", "timeframe": "未说明", "period": "2008-09-10 中午的判断与 2008-09-11 的回顾", "period_basis": "帖头日期", "cites": [{"lesson": "108", "line": 178, "speaker": "作者", "quote": "股市还是逃不掉5日线，这在昨天中午已经特别强调。这次反弹的技术性由此可见，昨天中午强调最恶劣情况下，最基本升幅已经达到，结果大盘无情选择最恶劣的情况，这是理论所允许，感情所必须接受的。", "char_span": [0, 92], "zone": "拿不准", "zone_certain": false, "zone_basis": "帖「5日线继续主宰大盘短线(2008-09-11 16:14:14)」（108:172—174）；本行紧邻后文 108:180 有「（娇：现在这个还真没有。）」编者注；登记册标「解盘」", "register_zone": "解盘", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "108", "line": 166, "speaker": "作者", "quote": "从最恶劣的情况看，最小级别的升幅已经完成，所以5日线能否攻克是这两天的关键", "char_span": [0, 37], "zone": "拿不准", "zone_certain": false, "zone_basis": "108:160 所在帖（2008-09-10 11:18:07）的正文，即 108:178 所称「昨天中午」", "register_zone": "解盘", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}], "assertion": "作者在 09-11 称：昨天中午强调最恶劣情况下最基本升幅已达到，结果大盘选择了最恶劣的情况；「理论所允许，感情所必须接受」。", "asserted_values": [{"value": "昨天中午", "cite": 0}, {"value": "最基本升幅已经达到", "cite": 0}, {"value": "最恶劣的情况", "cite": 0}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "无法确定：「最基本升幅」「最恶劣情况」两个量都没有数值定义", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖"}, "status": "不可回归", "status_reason": "原文断言里的「最基本升幅」「最恶劣的情况」都没有数值或结构定义；108:166（09-10）只说「最小级别的升幅已经完成」，也无价位；无法落成可检验命题。若要回归，须先有作者在别处对该升幅的数字，目前语料内未找到", "register_discrepancy": ["［归纳］登记册写「作者称最小升幅已达到后转跌」：108:178 行内没有「转跌」；其后 108:180 说「由于反弹构成较大中枢后继续下跌」是假设句，并紧跟编者注「（娇：现在这个还真没有。）」；「转跌」是登记册推断，不是该行字面。"], "uncertain": "无数值定义"}
+cls: {"case_id": "FM60A-058", "group": "G26-上证2008-09", "category": "unusable", "digitized_in_kernel": false, "kernel_digitization_status": "not_kernel", "batch_a_status": "未纳入甲批", "inventory_status": "不可回归", "inventory_image_dependent": false, "reason": "108:178 与 108:166 的「最基本升幅」「最恶劣的情况」均无数值或结构定义，无法落成可检验命题（清点表已标不可回归）。"}

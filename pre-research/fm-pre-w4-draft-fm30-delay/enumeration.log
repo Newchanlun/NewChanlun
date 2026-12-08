@@ -1,0 +1,76 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm30-delay/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm30-delay/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+合法 K 线数：10，各长度历史数：[1, 10, 100, 1000, 10000, 100000]
+初始向上
+k=0: { checks := 543210,
+  ownerChanges := 0,
+  rangeChanges := 169261,
+  rangeRewrites := 63741,
+  spanChanges := 211442,
+  spanRewrites := 105922,
+  countChanges := 302362 }
+k=1: { checks := 432100,
+  ownerChanges := 0,
+  rangeChanges := 84944,
+  rangeRewrites := 41544,
+  spanChanges := 126860,
+  spanRewrites := 83460,
+  countChanges := 207338 }
+k=2: { checks := 321000,
+  ownerChanges := 0,
+  rangeChanges := 28095,
+  rangeRewrites := 18679,
+  spanChanges := 54272,
+  spanRewrites := 44856,
+  countChanges := 119378 }
+k=3: { checks := 210000,
+  ownerChanges := 0,
+  rangeChanges := 4704,
+  rangeRewrites := 4704,
+  spanChanges := 13364,
+  spanRewrites := 13364,
+  countChanges := 45638 }
+k=4: { checks := 100000,
+  ownerChanges := 0,
+  rangeChanges := 0,
+  rangeRewrites := 0,
+  spanChanges := 0,
+  spanRewrites := 0,
+  countChanges := 0 }
+初始向下
+k=0: { checks := 543210,
+  ownerChanges := 0,
+  rangeChanges := 169261,
+  rangeRewrites := 63741,
+  spanChanges := 211442,
+  spanRewrites := 105922,
+  countChanges := 302362 }
+k=1: { checks := 432100,
+  ownerChanges := 0,
+  rangeChanges := 84944,
+  rangeRewrites := 41544,
+  spanChanges := 126860,
+  spanRewrites := 83460,
+  countChanges := 207338 }
+k=2: { checks := 321000,
+  ownerChanges := 0,
+  rangeChanges := 28095,
+  rangeRewrites := 18679,
+  spanChanges := 54272,
+  spanRewrites := 44856,
+  countChanges := 119378 }
+k=3: { checks := 210000,
+  ownerChanges := 0,
+  rangeChanges := 4704,
+  rangeRewrites := 4704,
+  spanChanges := 13364,
+  spanRewrites := 13364,
+  countChanges := 45638 }
+k=4: { checks := 100000,
+  ownerChanges := 0,
+  rangeChanges := 0,
+  rangeRewrites := 0,
+  spanChanges := 0,
+  spanRewrites := 0,
+  countChanges := 0 }

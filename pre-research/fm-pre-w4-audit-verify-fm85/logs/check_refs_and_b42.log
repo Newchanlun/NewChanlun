@@ -1,0 +1,601 @@
+=== 1. B-42 in Literal/PenAndSegment.lean and Math/LiteralRefutations.lean ===
+
+--- Chan/Audit/Literal/PenAndSegment.lean ---
+[lines 373-393]
+  373:   ∃ raw : List KBar,
+  374:     b7_newPenFromBars raw ∧ ¬ b7_oldPenFromBars raw
+  375: 
+  376: /-- B-42 笔唯一性证明第一情形局部转写（`077:42`，独立于 B-7 新老笔分离）：前面的底高于后面的底（`d1 > d2`）。
+  377: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」 -/
+  378: def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
+  379:   d1 > d2
+  380: 
+  381: /-- `b42_penProofCase1Literal` 的可判定实例。 -/
+  382: instance instDecidableB42PenProofCase1Literal (d1 d2 : Int) :
+  383:     Decidable (b42_penProofCase1Literal d1 d2) :=
+  384:   inferInstanceAs (Decidable (d1 > d2))
+  385: 
+  386: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+[lines 376-396]
+  376: /-- B-42 笔唯一性证明第一情形局部转写（`077:42`，独立于 B-7 新老笔分离）：前面的底高于后面的底（`d1 > d2`）。
+  377: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」 -/
+  378: def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
+  379:   d1 > d2
+  380: 
+  381: /-- `b42_penProofCase1Literal` 的可判定实例。 -/
+  382: instance instDecidableB42PenProofCase1Literal (d1 d2 : Int) :
+  383:     Decidable (b42_penProofCase1Literal d1 d2) :=
+  384:   inferInstanceAs (Decidable (d1 > d2))
+  385: 
+  386: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+[lines 377-397]
+  377: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」 -/
+  378: def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
+  379:   d1 > d2
+  380: 
+  381: /-- `b42_penProofCase1Literal` 的可判定实例。 -/
+  382: instance instDecidableB42PenProofCase1Literal (d1 d2 : Int) :
+  383:     Decidable (b42_penProofCase1Literal d1 d2) :=
+  384:   inferInstanceAs (Decidable (d1 > d2))
+  385: 
+  386: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+[lines 378-398]
+  378: def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
+  379:   d1 > d2
+  380: 
+  381: /-- `b42_penProofCase1Literal` 的可判定实例。 -/
+  382: instance instDecidableB42PenProofCase1Literal (d1 d2 : Int) :
+  383:     Decidable (b42_penProofCase1Literal d1 d2) :=
+  384:   inferInstanceAs (Decidable (d1 > d2))
+  385: 
+  386: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+[lines 384-404]
+  384:   inferInstanceAs (Decidable (d1 > d2))
+  385: 
+  386: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+[lines 387-407]
+  387: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+[lines 388-408]
+  388: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+  408: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+[lines 389-409]
+  389: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  390:   d1 ≥ d2
+  391: 
+  392: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  393: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  394:     Decidable (b42_penProofCase2Literal d1 d2) :=
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+  408: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  409: def b36_bottomFractalUpperEdge (k1 k2 k3 : KBar) : Int :=
+[lines 395-415]
+  395:   inferInstanceAs (Decidable (d1 ≥ d2))
+  396: 
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+  408: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  409: def b36_bottomFractalUpperEdge (k1 k2 k3 : KBar) : Int :=
+  410:   let m12 := if k1.hi ≤ k2.hi then k2.hi else k1.hi
+  411:   if m12 ≤ k3.hi then k3.hi else m12
+  412: 
+  413: /-- 检查后续序列中是否出现低于 `minLo` 的新低（`108:18`“跌破分型最低点意味着底部构成失败”）。
+  414: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  415: def b36_breaksBelowLo (minLo : Int) : List KBar → Bool
+[lines 397-417]
+  397: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+  408: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  409: def b36_bottomFractalUpperEdge (k1 k2 k3 : KBar) : Int :=
+  410:   let m12 := if k1.hi ≤ k2.hi then k2.hi else k1.hi
+  411:   if m12 ≤ k3.hi then k3.hi else m12
+  412: 
+  413: /-- 检查后续序列中是否出现低于 `minLo` 的新低（`108:18`“跌破分型最低点意味着底部构成失败”）。
+  414: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  415: def b36_breaksBelowLo (minLo : Int) : List KBar → Bool
+  416:   | [] => false
+  417:   | k :: rest => decide (k.lo < minLo) || b36_breaksBelowLo minLo rest
+[lines 398-418]
+  398: 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」
+  399: 引文：[077:44]「如果前面的底不低于后面的底，那么如果再下面一个顶分型出现前，如果有一个底分型低于前面的底，那么，这两种划分都是不正确的，所划分的笔都是没完成的；」 -/
+  400: def b42_penProofCasesPartitionLiteral : Prop :=
+  401:   ∀ d1 d2 : Int,
+  402:     (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  403:     ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  404: 
+  405: /-! ### B-36：以首次破底为严格观察终点的闭合追踪（区分项目选定站稳确认标准与 `108:18` 原句） -/
+  406: 
+  407: /-- 底分型区间的上边沿（三根构成 K 线的最高点）。
+  408: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  409: def b36_bottomFractalUpperEdge (k1 k2 k3 : KBar) : Int :=
+  410:   let m12 := if k1.hi ≤ k2.hi then k2.hi else k1.hi
+  411:   if m12 ≤ k3.hi then k3.hi else m12
+  412: 
+  413: /-- 检查后续序列中是否出现低于 `minLo` 的新低（`108:18`“跌破分型最低点意味着底部构成失败”）。
+  414: 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
+  415: def b36_breaksBelowLo (minLo : Int) : List KBar → Bool
+  416:   | [] => false
+  417:   | k :: rest => decide (k.lo < minLo) || b36_breaksBelowLo minLo rest
+  418: 
+
+--- Chan/Audit/Math/LiteralRefutations.lean ---
+[lines 23-43]
+  23: 4. B-23：否定的是剥离活性前提后的无条件命题，不否定带活性前提后的高一级中枢结论。
+  24: 5. B-36：否定的是本项目所选因果站稳标准（以首次跌破 `k2.lo` 截断观察窗口）下的闭合命题，
+  25:    本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+  26: 6. B-38：两个否定分别对应含等号字面破坏连续链与允许盘整衔接的同级别分解连续链，
+  27:    严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。
+  28: 7. B-42：否定的是 `b42_penProofCase1Literal` 与 `b42_penProofCase2Literal` 构成互斥且穷尽划分的
+  29:    局部命题，不替同条其他勘误作证。
+  30: -/
+  31: 
+  32: @[expose] public section
+  33: 
+  34: namespace Chan.Audit.Math.LiteralRefutations
+  35: 
+  36: open Chan.Audit.Literal
+  37: 
+  38: /-! ## B-2：答疑相连三段与同向上线段相邻向上笔的三个字面命题 -/
+  39: 
+  40: /-- B-2 第一见证段 A：向上折线段 `10 -> 20`，区间 `[10, 20]`。 -/
+  41: def b2OverlapSegA : DirectedSeg :=
+  42:   { dir := .up, startPrice := 10, endPrice := 20, lo := 10, hi := 20 }
+  43: 
+[lines 421-439]
+  421:        b38_centerRelHigherLiteral b38TraceSameLevelDistinct.c1 b38TraceSameLevelDistinct.c2) := by
+  422:   decide
+  423: 
+  424: /-! ## B-42：笔证明分情形讨论的互斥且穷尽划分命题 -/
+  425: 
+  426: /-- 否定字面命题 `Chan.Audit.Literal.b42_penProofCasesPartitionLiteral`（台账组 B-42）。
+  427: 见证数据为整数对 `(d1, d2) = (0, 1)`（该全称命题无附加前提，任意整数对均在定义域内）。
+  428: 在 `(0, 1)` 处，情形一 `b42_penProofCase1Literal 0 1`（`0 > 1`）与情形二
+  429: `b42_penProofCase2Literal 0 1`（`0 ≥ 1`）均为假，违反穷尽性结论；
+  430: （注：在 `(1, 0)` 处两情形又同时为真，同样不满足互斥性。）
+  431: 适用范围：该字面形式化在此见证上不成立；本定理仅否定这两个情形构成的互斥且穷尽划分命题，
+  432: 不替 B-42 同条的其他勘误作证。 -/
+  433: theorem refute_b42_penProofCasesPartitionLiteral :
+  434:     ¬ b42_penProofCasesPartitionLiteral := by
+  435:   intro h
+  436:   have h01 := (h 0 1).1
+  437:   exact absurd h01 (by decide)
+  438: 
+  439: end Chan.Audit.Math.LiteralRefutations
+[lines 423-439]
+  423: 
+  424: /-! ## B-42：笔证明分情形讨论的互斥且穷尽划分命题 -/
+  425: 
+  426: /-- 否定字面命题 `Chan.Audit.Literal.b42_penProofCasesPartitionLiteral`（台账组 B-42）。
+  427: 见证数据为整数对 `(d1, d2) = (0, 1)`（该全称命题无附加前提，任意整数对均在定义域内）。
+  428: 在 `(0, 1)` 处，情形一 `b42_penProofCase1Literal 0 1`（`0 > 1`）与情形二
+  429: `b42_penProofCase2Literal 0 1`（`0 ≥ 1`）均为假，违反穷尽性结论；
+  430: （注：在 `(1, 0)` 处两情形又同时为真，同样不满足互斥性。）
+  431: 适用范围：该字面形式化在此见证上不成立；本定理仅否定这两个情形构成的互斥且穷尽划分命题，
+  432: 不替 B-42 同条的其他勘误作证。 -/
+  433: theorem refute_b42_penProofCasesPartitionLiteral :
+  434:     ¬ b42_penProofCasesPartitionLiteral := by
+  435:   intro h
+  436:   have h01 := (h 0 1).1
+  437:   exact absurd h01 (by decide)
+  438: 
+  439: end Chan.Audit.Math.LiteralRefutations
+[lines 424-439]
+  424: /-! ## B-42：笔证明分情形讨论的互斥且穷尽划分命题 -/
+  425: 
+  426: /-- 否定字面命题 `Chan.Audit.Literal.b42_penProofCasesPartitionLiteral`（台账组 B-42）。
+  427: 见证数据为整数对 `(d1, d2) = (0, 1)`（该全称命题无附加前提，任意整数对均在定义域内）。
+  428: 在 `(0, 1)` 处，情形一 `b42_penProofCase1Literal 0 1`（`0 > 1`）与情形二
+  429: `b42_penProofCase2Literal 0 1`（`0 ≥ 1`）均为假，违反穷尽性结论；
+  430: （注：在 `(1, 0)` 处两情形又同时为真，同样不满足互斥性。）
+  431: 适用范围：该字面形式化在此见证上不成立；本定理仅否定这两个情形构成的互斥且穷尽划分命题，
+  432: 不替 B-42 同条的其他勘误作证。 -/
+  433: theorem refute_b42_penProofCasesPartitionLiteral :
+  434:     ¬ b42_penProofCasesPartitionLiteral := by
+  435:   intro h
+  436:   have h01 := (h 0 1).1
+  437:   exact absurd h01 (by decide)
+  438: 
+  439: end Chan.Audit.Math.LiteralRefutations
+[lines 428-439]
+  428: 在 `(0, 1)` 处，情形一 `b42_penProofCase1Literal 0 1`（`0 > 1`）与情形二
+  429: `b42_penProofCase2Literal 0 1`（`0 ≥ 1`）均为假，违反穷尽性结论；
+  430: （注：在 `(1, 0)` 处两情形又同时为真，同样不满足互斥性。）
+  431: 适用范围：该字面形式化在此见证上不成立；本定理仅否定这两个情形构成的互斥且穷尽划分命题，
+  432: 不替 B-42 同条的其他勘误作证。 -/
+  433: theorem refute_b42_penProofCasesPartitionLiteral :
+  434:     ¬ b42_penProofCasesPartitionLiteral := by
+  435:   intro h
+  436:   have h01 := (h 0 1).1
+  437:   exact absurd h01 (by decide)
+  438: 
+  439: end Chan.Audit.Math.LiteralRefutations
+[lines 429-439]
+  429: `b42_penProofCase2Literal 0 1`（`0 ≥ 1`）均为假，违反穷尽性结论；
+  430: （注：在 `(1, 0)` 处两情形又同时为真，同样不满足互斥性。）
+  431: 适用范围：该字面形式化在此见证上不成立；本定理仅否定这两个情形构成的互斥且穷尽划分命题，
+  432: 不替 B-42 同条的其他勘误作证。 -/
+  433: theorem refute_b42_penProofCasesPartitionLiteral :
+  434:     ¬ b42_penProofCasesPartitionLiteral := by
+  435:   intro h
+  436:   have h01 := (h 0 1).1
+  437:   exact absurd h01 (by decide)
+  438: 
+  439: end Chan.Audit.Math.LiteralRefutations
+
+=== 2. FM60A-052 and FM60A-058 in inventory/cases.jsonl ===
+FM60A-052 {"case_id": "FM60A-052", "group": "G23-上证30分钟条件预测", "instrument": "上证（行内说「6124点下来」，未点名标的；「30分」只出现在编者注）", "timeframe": "「相应级别」（作者句内）；30 分钟（只在编者注内）", "period": "自 6124 点下来；帖日 2008-07-01 22:56", "period_basis": "帖头日期", "cites": [{"lesson": "105", "line": 518, "speaker": "作者", "quote": "按照本ID的理论，一旦这次的下跌最终完成，针对6124点下来的最低反弹理论确保幅度是必然回到2990点之上，换言之，只要这反弹以相应级别回到过2990点之上，那么，继续下跌下去，都是理论所允许的。", "char_span": [31, 129], "zone": "拿不准", "zone_certain": false, "zone_basis": "帖「忍着没去桌球，赶回来写帖子。(2008-07-01 22:56:39)」（105:506—508），无「解盘」字样；晚间 22:56 发布；登记册标「课间」", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "105", "line": 516, "speaker": "作者", "quote": "这个前提就是这次按部就班的破底不能形成标准的区间套背驰", "char_span": [27, 54], "zone": "拿不准", "zone_certain": false, "zone_basis": "同 105:518 所在帖", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "105", "line": 518, "speaker": "编者", "quote": "（娇：禅师解盘认为这里出现了30分趋势背驰区间套，但是实际走势没有到2990上，形成第三个30分中枢）", "char_span": [129, 180], "zone": "拿不准", "zone_certain": false, "zone_basis": "105:518 行尾括注，以「娇：」开头，是编者加的注（与 106:168 的「娇注」「注:」同形），非作者原话；准入表对其无记录", "register_zone": "课间", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "非作者，不作证据"}], "assertion": "作者给的条件预测：一旦这次下跌最终完成（作者以「不能形成标准的区间套背驰」为前提划界），针对 6124 点下来的最低反弹理论确保幅度是必然回到 2990 点之上；只要反弹以相应级别回到过 2990 点之上，之后继续下跌都是理论所允许的。", "asserted_values": [{"value": "6124点", "cite": 0}, {"value": "2990点", "cite": 0}, {"value": "相应级别", "cite": 0}, {"value": "区间套背驰", "cite": 1}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "上证指数 30 分钟（并含 5/1 分钟用于区间套）OHLC+MACD，2008-04-15 至 2008-12-31（含 2008-10 低点及随后反弹）", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖"}, "status": "需补数据", "status_reason": "断言可落成条件命题（若在某级别出现区间套背驰完成下跌，则其后以相应级别回到 2990 之上）；但条件「这次的下跌最终完成」要由形式化的背驰/区间套判定给出；缺数据。「30 分」与「实际没到 2990 上、形成第三个 30 分中枢」都只在编者「娇」注里，不是作者原话，不作证据；是否归为「不可回归」留给主控裁决", "register_discrepancy": ["［归纳］登记册行写「上证，30 分钟」：作者句内无「30 分钟」，该级别来自 105:518 行尾的「娇」注（编者注）。"], "uncertain": "「下跌最终完成」如何判、「相应级别」是哪一级，原文不给；30 分钟仅见编者注"}
+FM60A-058 {"case_id": "FM60A-058", "group": "G26-上证2008-09", "instrument": "未说明", "timeframe": "未说明", "period": "2008-09-10 中午的判断与 2008-09-11 的回顾", "period_basis": "帖头日期", "cites": [{"lesson": "108", "line": 178, "speaker": "作者", "quote": "股市还是逃不掉5日线，这在昨天中午已经特别强调。这次反弹的技术性由此可见，昨天中午强调最恶劣情况下，最基本升幅已经达到，结果大盘无情选择最恶劣的情况，这是理论所允许，感情所必须接受的。", "char_span": [0, 92], "zone": "拿不准", "zone_certain": false, "zone_basis": "帖「5日线继续主宰大盘短线(2008-09-11 16:14:14)」（108:172—174）；本行紧邻后文 108:180 有「（娇：现在这个还真没有。）」编者注；登记册标「解盘」", "register_zone": "解盘", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}, {"lesson": "108", "line": 166, "speaker": "作者", "quote": "从最恶劣的情况看，最小级别的升幅已经完成，所以5日线能否攻克是这两天的关键", "char_span": [0, 37], "zone": "拿不准", "zone_certain": false, "zone_basis": "108:160 所在帖（2008-09-10 11:18:07）的正文，即 108:178 所称「昨天中午」", "register_zone": "解盘", "zone_candidates": ["解盘", "课间"], "in_admit_table": false, "admit_id": null, "tier": "二级，未提升"}], "assertion": "作者在 09-11 称：昨天中午强调最恶劣情况下最基本升幅已达到，结果大盘选择了最恶劣的情况；「理论所允许，感情所必须接受」。", "asserted_values": [{"value": "昨天中午", "cite": 0}, {"value": "最基本升幅已经达到", "cite": 0}, {"value": "最恶劣的情况", "cite": 0}], "base_and_pen": "基底与笔规则：未说明。", "data_needed": "无法确定：「最基本升幅」「最恶劣情况」两个量都没有数值定义", "data_status": "仓内没有", "data_paths": [], "data_note": "仓内未提交 2003—2008 年的 A 股/指数行情文件；仓内有取数代码 src/newchan/data_astock.py（akshare，代码不是数据）与 analysis/hk_china_index_backtest_shcomp.md（上证日线回测报告，数据来自 yfinance，报告不含逐条行情）", "external_availability": "未查", "image_dependent": {"value": false, "note": "无图依赖"}, "status": "不可回归", "status_reason": "原文断言里的「最基本升幅」「最恶劣的情况」都没有数值或结构定义；108:166（09-10）只说「最小级别的升幅已经完成」，也无价位；无法落成可检验命题。若要回归，须先有作者在别处对该升幅的数字，目前语料内未找到", "register_discrepancy": ["［归纳］登记册写「作者称最小升幅已达到后转跌」：108:178 行内没有「转跌」；其后 108:180 说「由于反弹构成较大中枢后继续下跌」是假设句，并紧跟编者注「（娇：现在这个还真没有。）」；「转跌」是登记册推断，不是该行字面。"], "uncertain": "无数值定义"}
+
+=== 3. ChanTest witnesses referenced in draft REPORT.md ===
+
+--- ChanTest/Fm2555CasesWitnesses.lean ---
+  12: 本模块收纳票 #2555 研究稿 `Cases.lean` 中的三个数字化算例，**仅作回归入库，不作读法选型依据**。
+  13: 依 #2555 结论与独审订正表：三个算例中的价格、切点与侧别均为研究者的构造选择，
+  14: **不是缠论博文原文实例的复算**：
+  15: 
+  16: 1. `ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree`：
+  17:    以第 54 课 `d1 = g2` 情形为蓝本构造的深度 0 输入（截到 `g3`，未覆盖 `d2 = g4`），
+  18:    中枢核为 `[160, 160]`；在 `cut = 4` 处卖侧七种触边候选全真，买侧前三候选全假
+  19:    （买侧七种全假由 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 补齐）。
+  20:    原文仅称该段属震荡，未在该切点明定震荡卖点。
+  21: 2. `ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree`：
+  22:    四组 3 段奇数块构造的深度 1 规范塔示意，本定理核验合法与规范性、中枢核为 `[150, 165]`，
+  23:    在 `cut = 4` 买侧七种触边候选全真、卖侧前三候选全假（卖侧七种全假见
+  24:    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。
+  25:    第 54 课原文 `d7g7` 向上且三卖与否随分解而变，本例不对应 `d7g7` 的数字化复算。
+  26: 3. `ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree`：
+  27:    基于 28 段构造输入 `path033_d1` 与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
+  28:    C1 至 C8 在 `cut = 9` 买侧全真、卖侧前三候选全假（卖侧八种全假与非规范性由
+  29:    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 核验）。
+  30:    **特别说明**：本例所用的塔 `ChanTest.Fm2555CasesWitnesses.tower033_cn` 满足 `ValidDecomp = true`，
+  31:    但**不是规范塔**（`IsCanonical = false`）。
+  32: -/
+  33: 
+  34: @[expose] public section
+  17:    以第 54 课 `d1 = g2` 情形为蓝本构造的深度 0 输入（截到 `g3`，未覆盖 `d2 = g4`），
+  18:    中枢核为 `[160, 160]`；在 `cut = 4` 处卖侧七种触边候选全真，买侧前三候选全假
+  19:    （买侧七种全假由 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 补齐）。
+  20:    原文仅称该段属震荡，未在该切点明定震荡卖点。
+  21: 2. `ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree`：
+  22:    四组 3 段奇数块构造的深度 1 规范塔示意，本定理核验合法与规范性、中枢核为 `[150, 165]`，
+  23:    在 `cut = 4` 买侧七种触边候选全真、卖侧前三候选全假（卖侧七种全假见
+  24:    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。
+  25:    第 54 课原文 `d7g7` 向上且三卖与否随分解而变，本例不对应 `d7g7` 的数字化复算。
+  26: 3. `ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree`：
+  27:    基于 28 段构造输入 `path033_d1` 与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
+  28:    C1 至 C8 在 `cut = 9` 买侧全真、卖侧前三候选全假（卖侧八种全假与非规范性由
+  29:    `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 核验）。
+  30:    **特别说明**：本例所用的塔 `ChanTest.Fm2555CasesWitnesses.tower033_cn` 满足 `ValidDecomp = true`，
+  31:    但**不是规范塔**（`IsCanonical = false`）。
+  32: -/
+  33: 
+  34: @[expose] public section
+  35: 
+  36: namespace ChanTest.Fm2555CasesWitnesses
+  37: 
+  38: open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Signal
+  39: open Chan.Proofs.DirectionReadersDefs ChanTest.Fm2555StructureWitnesses
+  68: def decomp054_d0 : Decomposition Int :=
+  69:   ⟨0, ruleSL0Cases, base054_d0.items, [0], led054_d0,
+  70:     fun i => base054_d0.items[i]?.map Seg.dir, by intro _ _; rfl⟩
+  71: 
+  72: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d0_all_agree`），仅作回归。
+  73: 构造的深度 0 单点核输入（非原文实例复算）：中枢核 `[160, 160]`，
+  74: `cut = 4` 处卖侧 C1 至 C7 全为 `true`，买侧 C1 至 C3 为 `false`
+  75: （买侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+  76: theorem case054_d0_all_agree :
+  77:     z054_d0.core = ⟨160, 160, by decide⟩ ∧
+  78:     oscillationPoint_open decomp054_d0 .down 4 = true ∧
+  79:     oscillationPoint_close decomp054_d0 .down 4 = true ∧
+  80:     oscillationPoint_price decomp054_d0 .down 4 = true ∧
+  81:     oscillationPoint_openClose decomp054_d0 .down 4 = true ∧
+  82:     oscillationPoint_openPrice decomp054_d0 .down 4 = true ∧
+  83:     oscillationPoint_closePrice decomp054_d0 .down 4 = true ∧
+  84:     oscillationPoint_allThree decomp054_d0 .down 4 = true ∧
+  85:     oscillationPoint_open decomp054_d0 .up 4 = false ∧
+  86:     oscillationPoint_close decomp054_d0 .up 4 = false ∧
+  87:     oscillationPoint_price decomp054_d0 .up 4 = false := by decide
+  88: 
+  89: /-! ### 回归算例 2（深度 1 四组 3 段奇数块示意） -/
+  90: 
+  72: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d0_all_agree`），仅作回归。
+  73: 构造的深度 0 单点核输入（非原文实例复算）：中枢核 `[160, 160]`，
+  74: `cut = 4` 处卖侧 C1 至 C7 全为 `true`，买侧 C1 至 C3 为 `false`
+  75: （买侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+  76: theorem case054_d0_all_agree :
+  77:     z054_d0.core = ⟨160, 160, by decide⟩ ∧
+  78:     oscillationPoint_open decomp054_d0 .down 4 = true ∧
+  79:     oscillationPoint_close decomp054_d0 .down 4 = true ∧
+  80:     oscillationPoint_price decomp054_d0 .down 4 = true ∧
+  81:     oscillationPoint_openClose decomp054_d0 .down 4 = true ∧
+  82:     oscillationPoint_openPrice decomp054_d0 .down 4 = true ∧
+  83:     oscillationPoint_closePrice decomp054_d0 .down 4 = true ∧
+  84:     oscillationPoint_allThree decomp054_d0 .down 4 = true ∧
+  85:     oscillationPoint_open decomp054_d0 .up 4 = false ∧
+  86:     oscillationPoint_close decomp054_d0 .up 4 = false ∧
+  87:     oscillationPoint_price decomp054_d0 .up 4 = false := by decide
+  88: 
+  89: /-! ### 回归算例 2（深度 1 四组 3 段奇数块示意） -/
+  90: 
+  91: def path054_d1 : List Int := [150, 165, 155, 170, 145, 160, 140, 162, 148, 165, 145, 155, 148]
+  92: def base054_d1 : AltSeq Int := ⟨segsOfPathInt path054_d1, by decide⟩
+  93: def zig054_d1 : Zigzag Int := ⟨base054_d1, by decide⟩
+  94: def row054_d1 : CutChain base054_d1.items.length := ⟨[0, 3, 6, 9, 12], by decide, by decide, by decide⟩
+  116: 
+  117: def decomp054_d1 : Decomposition Int :=
+  118:   (Decomposition.ofTowerStage? tower054_d1 1 cert054_d1).get (by decide)
+  119: 
+  120: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d1_all_agree`），仅作回归。
+  121: 构造的四组 3 段奇数块深度 1 规范塔示意（非第 54 课 `d7g7` 原文实例复算）：中枢核 `[150, 165]`，
+  122: `cut = 4` 处买侧 C1 至 C7 全为 `true`，卖侧 C1 至 C3 为 `false`
+  123: （卖侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+  124: theorem case054_d1_all_agree :
+  125:     ValidDecomp tower054_d1 = true ∧ IsCanonical tower054_d1 = true ∧
+  126:     z054_d1.core = ⟨150, 165, by decide⟩ ∧
+  127:     oscillationPoint_open decomp054_d1 .up 4 = true ∧
+  128:     oscillationPoint_close decomp054_d1 .up 4 = true ∧
+  129:     oscillationPoint_price decomp054_d1 .up 4 = true ∧
+  130:     oscillationPoint_openClose decomp054_d1 .up 4 = true ∧
+  131:     oscillationPoint_openPrice decomp054_d1 .up 4 = true ∧
+  132:     oscillationPoint_closePrice decomp054_d1 .up 4 = true ∧
+  133:     oscillationPoint_allThree decomp054_d1 .up 4 = true ∧
+  134:     oscillationPoint_open decomp054_d1 .down 4 = false ∧
+  135:     oscillationPoint_close decomp054_d1 .down 4 = false ∧
+  136:     oscillationPoint_price decomp054_d1 .down 4 = false := by decide
+  137: 
+  138: /-! ### 回归算例 3（深度 1 九个 3 段奇数块构造算例，塔合法但非规范） -/
+  120: /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d1_all_agree`），仅作回归。
+  121: 构造的四组 3 段奇数块深度 1 规范塔示意（非第 54 课 `d7g7` 原文实例复算）：中枢核 `[150, 165]`，
+  122: `cut = 4` 处买侧 C1 至 C7 全为 `true`，卖侧 C1 至 C3 为 `false`
+  123: （卖侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+  124: theorem case054_d1_all_agree :
+  125:     ValidDecomp tower054_d1 = true ∧ IsCanonical tower054_d1 = true ∧
+  126:     z054_d1.core = ⟨150, 165, by decide⟩ ∧
+  127:     oscillationPoint_open decomp054_d1 .up 4 = true ∧
+  128:     oscillationPoint_close decomp054_d1 .up 4 = true ∧
+  129:     oscillationPoint_price decomp054_d1 .up 4 = true ∧
+  130:     oscillationPoint_openClose decomp054_d1 .up 4 = true ∧
+  131:     oscillationPoint_openPrice decomp054_d1 .up 4 = true ∧
+  132:     oscillationPoint_closePrice decomp054_d1 .up 4 = true ∧
+  133:     oscillationPoint_allThree decomp054_d1 .up 4 = true ∧
+  134:     oscillationPoint_open decomp054_d1 .down 4 = false ∧
+  135:     oscillationPoint_close decomp054_d1 .down 4 = false ∧
+  136:     oscillationPoint_price decomp054_d1 .down 4 = false := by decide
+  137: 
+  138: /-! ### 回归算例 3（深度 1 九个 3 段奇数块构造算例，塔合法但非规范） -/
+  139: 
+  140: def path033_d1 : List Int :=
+  141:   [ 70, 55, 68, 50,
+  142:     54, 49, 65,
+
+--- ChanTest/Fm2597CasesAndReachWitnesses.lean ---
+  18: 3. `eval_T4_101_oscillation_eliminates_noPhase`：构造满足 `phaseAt dT4 6 = some .oscillation` 与
+  19:    `oscillationPoint dT4 .up 6 = true` 的输入，复现无中阴门配置 `cfgC4b`、`cfgC5b` 报出 `.intermediate`
+  20:    （淘汰依据为 `101:42` 同一观察级别、中阴结束后的阶段排除；合法零行塔上的复现见
+  21:    `ChanTest.Fm2597AuditPhaseAndCompatWitnesses.extractedPhase`）。
+  22: 4. `eval_T7_054_depth0_no_prior_center`：构造三段输入（多给了一段前史 `gPrev`），与 `054:24` 从 `g0`
+  23:    起步只走两段的输入不同（两段输入上的结果见 `ChanTest.Fm2597AuditCandidatesWitnesses.startTwo`）。
+  24: 5. `wit_shortest_3seg_c5a_vs_c6` 给出三段输入上 `cfgC5a` 与 `cfgC6` 的具体分歧（在本接口 `cut < 3`
+  25:    恒空的前提下达段数下界，不是市场最短路径，也不含本级一类为真的前提）。
+  26: 6. `wit_reach_four_rules_c2b_c4a_c5a_c6` 与 `wit_reach_sameLevelSearchLead1_c2a_sameRule` 为层深 1、
+  27:    具体持证分解与特定子规则上的存在见证，不声称任意深度或任意规范塔上可达。
+  28: 7. 并列分歧见证仅区分给定输入上的函数行为，不含逐对最短性或充要一致域证明。
+  29: -/
+  30: 
+  31: @[expose] public section
+  32: 
+  33: namespace ChanTest.Fm2597CasesAndReachWitnesses
+  34: 
+  35: open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+  36: open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+  37: open Chan.Proofs.SecondPointCandidatesDefs
+  38: open ChanTest.Fm2556SmallToBigWitnesses
+  39: open ChanTest.Fm2597SmallToBigWitnesses
+  40: 
+  204:     origin := 1
+  205:     originBounded := by decide
+  206:   }
+  207: 
+  208: /-- 来源研究稿 `Research2597/CasesAndWitnesses.lean`（`eval_T7_054_depth0_no_prior_center`）。
+  209: 在深度 0、无前枢、且多给了一段前史 `gPrev` 的三段构造输入 `dT7`（`origin = 1`、`cut = 3`，非原图行情）上：
+  210: `cfgC5a` 与 `cfgC6` 返回 `some .intermediate`，所列其余候选返回 `none`。
+  211: 注：博文 `054:24` 从 `g0` 起只走两段，未指定层号或强弱档；只给两段时研究稿参数族全配置均返回 `none`
+  212: （见 `Chan.Proofs.SecondPointCandidatesDefs.allWith_needPrior` 与
+  213: `ChanTest.Fm2597AuditCandidatesWitnesses.startTwo`），不可据此称 `cfgC5a`/`cfgC6` 覆盖了两段冷启动输入。 -/
+  214: theorem eval_T7_054_depth0_no_prior_center :
+  215:     secondStrength? dT7 alwaysFalseJudge .down 3 = none ∧
+  216:     secondStrengthCore cfgC2a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  217:     secondStrengthCore cfgC2aPos dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  218:     secondStrengthWith cfgC2b dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = none ∧
+  219:     secondStrengthCore cfgC3 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  220:     secondStrengthCore cfgC4a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  221:     secondStrengthCore cfgC5a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate ∧
+  222:     secondStrengthCore cfgC6 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate := by
+  223:   decide +kernel
+  224: 
+  225: def gTestBreak : Seg ℚ := mkSegQ .up 12 22 12 22 2 3 (by decide) (by decide) (by decide) (by decide)
+  226: def gStepsBreak : List (Seg ℚ) := [gPrev, gReb, gTestBreak]
+  210: `cfgC5a` 与 `cfgC6` 返回 `some .intermediate`，所列其余候选返回 `none`。
+  211: 注：博文 `054:24` 从 `g0` 起只走两段，未指定层号或强弱档；只给两段时研究稿参数族全配置均返回 `none`
+  212: （见 `Chan.Proofs.SecondPointCandidatesDefs.allWith_needPrior` 与
+  213: `ChanTest.Fm2597AuditCandidatesWitnesses.startTwo`），不可据此称 `cfgC5a`/`cfgC6` 覆盖了两段冷启动输入。 -/
+  214: theorem eval_T7_054_depth0_no_prior_center :
+  215:     secondStrength? dT7 alwaysFalseJudge .down 3 = none ∧
+  216:     secondStrengthCore cfgC2a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  217:     secondStrengthCore cfgC2aPos dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  218:     secondStrengthWith cfgC2b dT7 alwaysFalseJudge alwaysFalseConsol none none .down 3 = none ∧
+  219:     secondStrengthCore cfgC3 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  220:     secondStrengthCore cfgC4a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = none ∧
+  221:     secondStrengthCore cfgC5a dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate ∧
+  222:     secondStrengthCore cfgC6 dT7 alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate := by
+  223:   decide +kernel
+  224: 
+  225: def gTestBreak : Seg ℚ := mkSegQ .up 12 22 12 22 2 3 (by decide) (by decide) (by decide) (by decide)
+  226: def gStepsBreak : List (Seg ℚ) := [gPrev, gReb, gTestBreak]
+  227: 
+  228: def dShortC5aVsC6 : Decomposition ℚ where
+  229:   depth := 0
+  230:   rule := ruleS
+  231:   steps := gStepsBreak
+  232:   marks := [0]
+
+=== 4. Check Lean identifiers mentioned in draft REPORT.md ===
+  ConsolDiv: 10 files -> ['Chan/Proofs/DivergenceLimitsInternalBranch.lean', 'Chan/Proofs/DivergenceLimitsNestedRightEnd.lean', 'Chan/Proofs/SecondPointCandidatesCausality.lean']
+  macdSeq: 2 files -> ['Chan/Proxy/Macd.lean', 'ChanTest/Closeout2322Regressions.lean']
+  posSum: 1 files -> ['Chan/Proxy/Macd.lean']
+  negSum: 1 files -> ['Chan/Proxy/Macd.lean']
+  thirdBuyAt: 3 files -> ['Chan/Defs/Center/Center.lean', 'Chan/Audit/Literal/OrderAndCenter.lean', 'Chan/Audit/Math/LiteralRefutations.lean']
+  thirdSellAt: 3 files -> ['Chan/Defs/Center/Center.lean', 'Chan/Audit/Literal/OrderAndCenter.lean', 'Chan/Audit/Cases/Fm85AuthorCases.lean']
+  thirdBuyEvent: 7 files -> ['Chan/Proofs/AltBasics.lean', 'Chan/Proofs/Fm10bExpandBranch.lean', 'Chan/Proofs/InterfaceLaws.lean']
+  thirdSellEvent: 8 files -> ['Chan/Proofs/AltBasics.lean', 'Chan/Proofs/Fm10bExpandBranch.lean', 'Chan/Proofs/InterfaceLaws.lean']
+  isFirstBuy: 4 files -> ['Chan/Defs/Dynamics/Divergence.lean', 'Chan/Defs/Signal/Points.lean', 'ChanTest/Closeout2320Regressions.lean']
+  isSecondBuy: 3 files -> ['Chan/Proofs/SecondPointCandidatesDefs.lean', 'Chan/Defs/Signal/Points.lean', 'ChanTest/Closeout2320Regressions.lean']
+  isSecondSell: 3 files -> ['Chan/Proofs/SecondPointCandidatesDefs.lean', 'Chan/Defs/Signal/Points.lean', 'ChanTest/Closeout2320Regressions.lean']
+  isThirdBuy: 9 files -> ['Chan/Proofs/RhythmBasics.lean', 'Chan/Proofs/RhythmBlindDraft.lean', 'Chan/Proofs/RhythmTimelineBasics.lean']
+  isThirdSell: 8 files -> ['Chan/Proofs/RhythmBasics.lean', 'Chan/Proofs/RhythmBlindDraft.lean', 'Chan/Proofs/RhythmTimelineBasics.lean']
+  isPseudoThirdSell: 7 files -> ['Chan/Proofs/RhythmBasics.lean', 'Chan/Proofs/RhythmBlindDraft.lean', 'Chan/Proofs/RhythmTimelineBasics.lean']
+  MakesNewExtreme: 6 files -> ['Chan/Proofs/DivergenceLimitsExtremeRef.lean', 'Chan/Proofs/SecondPointCandidatesDefs.lean', 'Chan/Defs/Dynamics/Divergence.lean']
+  CanSeedCenter: 25 files -> ['Chan/Proofs/AltBasics.lean', 'Chan/Proofs/CleanSplitBase.lean', 'Chan/Proofs/CleanSplitUpper.lean']
+  seedBounds: 14 files -> ['Chan/Proofs/CleanSplitBase.lean', 'Chan/Proofs/CleanSplitLaws.lean', 'Chan/Proofs/CleanSplitRelations.lean']
+  LevelTower: 26 files -> ['Chan/Proofs/CanonicalTowerBase.lean', 'Chan/Proofs/CanonicalTowerExistence.lean', 'Chan/Proofs/CanonicalTowerHistory.lean']
+  BlockRule: 57 files -> ['Chan/Hypotheses/Dynamics.lean', 'Chan/Proofs/CanonicalTowerBase.lean', 'Chan/Proofs/CanonicalTowerExistence.lean']
+  nineAt: 10 files -> ['Chan/Proofs/CleanSplitBase.lean', 'Chan/Proofs/CleanSplitLaws.lean', 'Chan/Proofs/CleanSplitRelations.lean']
+  NestedDivChain: 6 files -> ['Chan/Proofs/DivergenceCloseout.lean', 'Chan/Proofs/DivergenceLimitsNestedRightEnd.lean', 'Chan/Defs/Dynamics/Divergence.lean']
+  extendsWith: 19 files -> ['Chan/Proofs/CanonicalTowerBase.lean', 'Chan/Proofs/CanonicalTowerExistence.lean', 'Chan/Proofs/CleanSplitBase.lean']
+  newPenRule: 9 files -> ['Chan/Proofs/PenBridge.lean', 'Chan/Defs/Base/Pen.lean', 'ChanTest/Closeout2321Regressions.lean']
+  ValidPenPair: 14 files -> ['Chan/Proofs/PenBridge.lean', 'Chan/Proofs/PenInvariantsBudget.lean', 'Chan/Proofs/PenInvariantsDecomp.lean']
+  parsePens: 13 files -> ['Chan/Proofs/PenBridge.lean', 'Chan/Proofs/PenInvariantsDecomp.lean', 'Chan/Proofs/PenInvariantsDual.lean']
+  SmallDivTriggersBigTurn: 7 files -> ['Chan/Proofs/DivergenceLimitsSmallToBig.lean', 'Chan/Proofs/SecondPointCandidatesCausality.lean', 'Chan/Proofs/SecondPointCandidatesDefs.lean']
+  klineNormalize: 14 files -> ['Chan/Proofs/PenBridge.lean', 'Chan/Proofs/PenInvariantsDual.lean', 'Chan/Proofs/PenStateMachine.lean']
+  scanLocalFractals: 20 files -> ['Chan/Proofs/PenBridge.lean', 'Chan/Proofs/PenInvariantsBase.lean', 'Chan/Proofs/PenInvariantsBudget.lean']
+  extremeAt: 8 files -> ['Chan/Proofs/PenInvariantsDual.lean', 'Chan/Proofs/PenInvariantsUniqueness.lean', 'Chan/Proofs/PenStateMachine.lean']
+  b42_penProofCase1Literal: 2 files -> ['Chan/Audit/Literal/PenAndSegment.lean', 'Chan/Audit/Math/LiteralRefutations.lean']
+  b42_penProofCase2Literal: 2 files -> ['Chan/Audit/Literal/PenAndSegment.lean', 'Chan/Audit/Math/LiteralRefutations.lean']
+  b42_penProofCasesPartitionLiteral: 2 files -> ['Chan/Audit/Literal/PenAndSegment.lean', 'Chan/Audit/Math/LiteralRefutations.lean']
+  refute_b42_penProofCasesPartitionLiteral: 1 files -> ['Chan/Audit/Math/LiteralRefutations.lean']

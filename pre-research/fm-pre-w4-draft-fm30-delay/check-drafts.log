@@ -1,0 +1,22 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm30-delay/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm30-delay/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fm30DelayStmts.lean:35:8: warning: declaration uses `sorry`
+Fm30DelayStmts.lean:39:8: warning: declaration uses `sorry`
+Fm30DelayStmts.lean:43:8: warning: declaration uses `sorry`
+Fm30DelayStmts.lean:47:8: warning: declaration uses `sorry`
+Fin.instLinearOrder
+Fin.instLinearOrder
+Fin.instNontrivial
+instNonemptyOfInhabited
+'ChanTest.KlineBasicsWitnesses.fm30Delay_range_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_span_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_count_growth_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_owner_zero_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+四条草案精化成功，四条内核见证通过。

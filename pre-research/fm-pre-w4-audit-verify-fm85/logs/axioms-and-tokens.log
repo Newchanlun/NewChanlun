@@ -1,0 +1,10 @@
+=== #print axioms ===
+'Chan.Audit.Cases.Fm85AuthorCases.case026_seed_and_touch' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_two_windows_at_g3' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_as6_geometry_yes_formal_no' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_as9_adjacent_windows' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case031_as1_lows_do_not_locate_top' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case043_as5_both_orientations_seed' depends on axioms: [propext]
+
+=== Forbidden token scan ===
+FORBIDDEN_TOKENS: NONE

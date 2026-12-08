@@ -38,7 +38,7 @@ structure Totals where
   spanChanges : Nat := 0
   spanRewrites : Nat := 0
   countChanges : Nat := 0
-  deriving Repr
+  deriving Repr, Inhabited
 
 def run (dir : Dir) (samples : List (History (Bar Price))) : IO Unit := do
   let mut totals : Array Totals := Array.replicate 5 {}
