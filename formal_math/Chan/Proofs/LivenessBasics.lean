@@ -387,4 +387,135 @@ theorem not_boundedTerminationSpec_zero {P : Type u} [LinearOrder P] {Id : Type*
   obtain ⟨m, hnm, hmle, _⟩ := hbt x hl n depth id hp
   omega
 
+private theorem realize_rows_two_le {P : Type u} [LinearOrder P] {dir : CoarseDirPolicy} :
+    ∀ (rows : List (List Nat)) (s : Stage P),
+      (realize dir s rows).isSome = true → ∀ row ∈ rows, 2 ≤ row.length
+  | [], _, _, _, hrow => by cases hrow
+  | r :: rs, s, hs, row, hrow => by
+    cases ha : s.ascend dir r with
+    | none => simp [realize, ha] at hs
+    | some p =>
+      obtain ⟨lc, up⟩ := p
+      have h2 : 2 ≤ r.length := by
+        by_contra hlt
+        have hlt' : r.length < 2 := by omega
+        simp [Stage.ascend, hlt'] at ha
+      have hrest : (realize dir up rs).isSome = true := by
+        cases hr : realize dir up rs with
+        | none => simp [realize, ha, hr] at hs
+        | some _ => rfl
+      rcases List.mem_cons.mp hrow with rfl | htl
+      · exact h2
+      · exact realize_rows_two_le rs up hrest row htl
+
+private theorem levelTower_row_blocks_ne_nil {P : Type u} [LinearOrder P]
+    {rule : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower rule dir base) {r : Nat} {row : CutChain base.items.length}
+    (hrow : t.partition.rows[r]? = some row) : blocksOf row ≠ [] := by
+  have hmem : row.marks ∈ t.partition.rows.map CutChain.marks :=
+    List.mem_map_of_mem (List.mem_of_getElem? hrow)
+  have h2 := realize_rows_two_le _ _ t.realized row.marks hmem
+  unfold blocksOf
+  match hm : row.marks with
+  | [] => rw [hm] at h2; simp at h2
+  | [_] => rw [hm] at h2; simp at h2
+  | _ :: _ :: _ => simp
+
+private theorem three_pow_rows_le_aux {P : Type u} [LinearOrder P]
+    {rule : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower rule dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree rule)
+    (hne : 0 < t.partition.rows.length) :
+    3 ^ t.partition.rows.length ≤ base.items.length := by
+  cases hL : t.partition.rows.length with
+  | zero => omega
+  | succ k =>
+    have hk : k < t.partition.rows.length := by omega
+    have hrow : t.partition.rows[k]? = some (t.partition.rows[k]'hk) := List.getElem?_eq_getElem hk
+    have htf := Chan.Proofs.LevelTowerBasics.valid_tower_threefold_and_base_width t hvalid hmin
+    exact threeFold_depth_bound t.partition htf.1 htf.2 hrow (levelTower_row_blocks_ne_nil t hrow)
+
+private theorem three_pow_le_add_perLayer_aux {P : Type u} [LinearOrder P] {Id : Type*}
+    (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+    (extractBase : History P → AltSeq P)
+    (towerOf : (h : History P) → LevelTower rule dir (extractBase h))
+    (readStage : StageReader P rule)
+    (live : InfPath P → Prop)
+    (boundFn : Nat → Nat)
+    (pending complete promoted : Id → Decomposition P → Prop)
+    (hmin : MinThree rule)
+    (hlen : ∀ h, (extractBase h).items.length ≤ h.length)
+    (hvalid : ∀ h, ValidDecomp (towerOf h) = true)
+    (hcomp : ∀ h depth id, 0 < depth →
+      complete id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hprom : ∀ h depth id, 0 < depth →
+      promoted id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hbt : BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted)
+    {n depth : Nat} (hdep : 0 < depth)
+    (hpend : ∃ x id, live x ∧ pending id (readStage depth (prefixOf x n)).val) :
+    3 ^ depth ≤ n + boundFn depth := by
+  obtain ⟨x, id, hlive, hp⟩ := hpend
+  obtain ⟨m, _, hmle, hres⟩ := hbt x hlive n depth id hp
+  have key : ∀ d, 0 < d → (∃ row, (towerOf (prefixOf x m)).partition.rows[d - 1]? = some row) →
+      3 ^ d ≤ m := by
+    intro d hd ⟨row, hrow⟩
+    have hlt : d - 1 < (towerOf (prefixOf x m)).partition.rows.length := by
+      by_contra hge
+      rw [List.getElem?_eq_none (by omega)] at hrow
+      cases hrow
+    have h3 := three_pow_rows_le_aux (towerOf (prefixOf x m)) (hvalid _) hmin (by omega)
+    have hl := hlen (prefixOf x m)
+    have hpl : (prefixOf x m).length = m := prefixOf_length x m
+    have hmono : 3 ^ d ≤ 3 ^ (towerOf (prefixOf x m)).partition.rows.length :=
+      Nat.pow_le_pow_right (by decide) (by omega)
+    omega
+  have hdm : 3 ^ depth ≤ m := by
+    rcases hres with hc | ⟨higher, hgt, hpr⟩
+    · exact key depth hdep (hcomp _ depth id hdep hc)
+    · have hhi : 0 < higher := by omega
+      have := key higher hhi (hprom _ higher id hhi hpr)
+      exact le_trans (Nat.pow_le_pow_right (by decide) (Nat.le_of_lt hgt)) this
+  omega
+
+private theorem succ_lt_three_pow_succ (B : Nat) : 1 + B < 3 ^ (B + 1) := by
+  induction B with
+  | zero => decide
+  | succ k ih =>
+    have hpow : 3 ^ (k + 2) = 3 ^ (k + 1) * 3 := Nat.pow_succ 3 (k + 1)
+    omega
+
+/-- 若规则满足三段下界 `MinThree`，基底抽取段数不超过历史长度，合法塔族为读层器正层深的完成与升级提供对应行支撑，
+且对任意深度阈值 `k` 存在活性路径在首项非空前缀 `prefixOf x 1` 上于某层深 `depth ≥ k` 具有待决对象，
+则任意跨层共用常数界 `B` 的 `BoundedTerminationSpec` 均不成立。 -/
+theorem not_uniform_boundedTermination_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*}
+    (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+    (extractBase : History P → AltSeq P)
+    (towerOf : (h : History P) → LevelTower rule dir (extractBase h))
+    (readStage : StageReader P rule)
+    (live : InfPath P → Prop)
+    (pending complete promoted : Id → Decomposition P → Prop)
+    (hmin : MinThree rule)
+    (hlen : ∀ h, (extractBase h).items.length ≤ h.length)
+    (hvalid : ∀ h, ValidDecomp (towerOf h) = true)
+    (hcomp : ∀ h depth id, 0 < depth →
+      complete id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hprom : ∀ h depth id, 0 < depth →
+      promoted id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hpend : ∀ k, ∃ x depth id, live x ∧ k ≤ depth ∧
+      pending id (readStage depth (prefixOf x 1)).val) :
+    ∀ B : Nat, ¬ BoundedTerminationSpec rule readStage live B pending complete promoted := by
+  intro B hB
+  obtain ⟨x, depth, id, hl, hk, hp⟩ := hpend (B + 1)
+  have hdep : 0 < depth := by omega
+  have hpl : 3 ^ depth ≤ 1 + B :=
+    three_pow_le_add_perLayer_aux rule dir extractBase towerOf readStage live (fun _ => B)
+      pending complete promoted hmin hlen hvalid hcomp hprom
+      (t1_implies_t2 rule readStage live B pending complete promoted hB) hdep ⟨x, id, hl, hp⟩
+  have h1 : 1 + B < 3 ^ (B + 1) := succ_lt_three_pow_succ B
+  have h2 : 3 ^ (B + 1) ≤ 3 ^ depth := Nat.pow_le_pow_right (by decide) hk
+  omega
+
 end Chan.Proofs.LivenessBasics
