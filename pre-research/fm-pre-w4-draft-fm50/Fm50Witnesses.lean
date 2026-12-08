@@ -10,7 +10,7 @@ public import Chan.Proofs.CutChainBasics
 # FM-50（#2669）M18 无限走势与可观测性具体见证与反例
 
 本文件给出 FM-50 各缺失项的反例见证、规格分离见证，以及 `Fm50Stmts.lean` 中所有带前提陈述的
-前提可满足性实例。所有证明均在内核完成，不留 `sorry`。
+前提可满足性实例。所有证明均在内核写完，不含未证占位。
 -/
 
 @[expose] public section
@@ -31,7 +31,7 @@ def altBoolPath : InfPath Bool := fun t => decide (t % 2 = 1)
 def zeroBoolPath : InfPath Bool := fun _ => false
 
 /-- 读取历史末项的布尔读数器（空历史取 `false`）。 -/
-def lastBoolReadout (h : History Bool) : Bool := h.getLastD false
+def lastBoolReadout (h : History Bool) : Bool := h.getLast?.getD false
 
 /-- 仅在首项处取值的布尔读数器（空历史取 `false`）。 -/
 def headBoolReadout (h : History Bool) : Bool := h.headD false
@@ -55,7 +55,7 @@ private theorem prefixOf_modify_eq {P : Type*} (x : InfPath P) (n : Nat) (v : P)
   · simp [prefixOf]
   · intro i hi _
     have hin : i < n := by simpa [prefixOf] using hi
-    simp [prefixOf, hin]
+    simp [prefixOf]
 
 private theorem prefixOf_alt_tail_eq (x : InfPath Bool) (n : Nat) :
     prefixOf (fun i => if i < n then x i else decide (i % 2 = 1)) n = prefixOf x n := by
@@ -63,16 +63,16 @@ private theorem prefixOf_alt_tail_eq (x : InfPath Bool) (n : Nat) :
   · simp [prefixOf]
   · intro i hi _
     have hin : i < n := by simpa [prefixOf] using hi
-    simp [prefixOf, hin]
+    simp [prefixOf]
 
 private theorem lastBoolReadout_prefixOf_succ (x : InfPath Bool) (k : Nat) :
     lastBoolReadout (prefixOf x (k + 1)) = x k := by
   unfold lastBoolReadout
-  rw [List.getLastD_eq_getLast?_getD, List.getLast?_eq_getElem?]
+  rw [List.getLast?_eq_getElem?]
   have hlen : (prefixOf x (k + 1)).length = k + 1 := by simp [prefixOf]
   rw [hlen, Nat.add_sub_cancel]
   have hlt : k < k + 1 := Nat.lt_succ_self k
-  simp [prefixOf, hlt]
+  simp only [prefixOf, List.getElem?_ofFn, dite_eq_left hlt, Option.getD_some]
 
 /-- 第 1 项（a）补集反例与前提见证：在 `InfPath Bool` 上，「存在时刻取 `true`」满足 `PrefixObservable`，
 但其补集「一切时刻取 `false`」不满足 `PrefixObservable`；同时见证 `prefixObservable_and`、
@@ -131,8 +131,10 @@ theorem wit_eventuallyStable_not_prefixObservable_and_not_confirmed :
     rw [Filter.HasBasis.eventuallyConst_iff' Filter.atTop_basis (fun _ _ => le_rfl)] at hy
     obtain ⟨N, _, hN⟩ := hy
     let k := max n N
-    have h1 := hN (2 * k + 1) (by omega)
-    have h2 := hN (2 * k + 2) (by omega)
+    have hkN : N ≤ k := Nat.le_max_right n N
+    have hkn : n ≤ k := Nat.le_max_left n N
+    have h1 := hN (2 * k + 1) (show N ≤ 2 * k + 1 by omega)
+    have h2 := hN (2 * k + 2) (show N ≤ 2 * k + 2 by omega)
     have h12 : lastBoolReadout (prefixOf y (2 * k + 1)) = lastBoolReadout (prefixOf y (2 * k + 2)) :=
       h1.trans h2.symm
     have hv1 : lastBoolReadout (prefixOf y (2 * k + 1)) = false := by
@@ -330,20 +332,25 @@ theorem wit_unboundedWeakSafety_without_weakSafety :
       · simp only [h1, ↓reduceIte] at hbuy
         cases h0 : (prefixOf x (buy + 1))[0]? <;> cases h4 : (prefixOf x (buy + 1))[4]? <;>
           simp [h0, h4, stepsNoCenterDecomp, wsSteps] at hbuy
-        split at hbuy <;> simp [formedWsDecomp, stepsNoCenterDecomp, wsSteps] at hbuy
+        split at hbuy <;> simp [formedWsDecomp, wsSteps] at hbuy
     subst hbuy_zero
     unfold delayedWsReader at hz
     have hne1 : (prefixOf x (t + 1)).length ≠ 1 := by
       simp [prefixOf]
       omega
-    simp only [hne1, ↓reduceIte] at hz
+    rw [ite_eq_right hne1] at hz
     cases h0 : (prefixOf x (t + 1))[0]? with
-    | none => simp [h0, stepsNoCenterDecomp] at hz
+    | none =>
+      rw [h0] at hz
+      simp [stepsNoCenterDecomp] at hz
     | some a =>
       cases h4 : (prefixOf x (t + 1))[4]? with
-      | none => simp [h0, h4, stepsNoCenterDecomp] at hz
+      | none =>
+        rw [h0, h4] at hz
+        simp [stepsNoCenterDecomp] at hz
       | some b =>
-        simp only [h0, h4] at hz
+        rw [h0, h4] at hz
+        dsimp only at hz
         by_cases hab : a ≤ b
         · have ha : x 0 = a := by
             have h0' : (prefixOf x (t + 1))[0]? = some (x 0) := by
@@ -362,14 +369,17 @@ theorem wit_unboundedWeakSafety_without_weakSafety :
               simp [prefixOf, hlt4]
             exact Option.some.inj (h4'.symm.trans h4)
           exact ⟨4, by decide, by rw [ha, hb]; exact hab⟩
-        · simp [hab, stepsNoCenterDecomp] at hz
+        · rw [ite_eq_right hab] at hz
+          simp [stepsNoCenterDecomp] at hz
   · intro hweak
     have hbuy : wsBuyNow (delayedWsReader 0 (prefixOf delayedExitPath 1)).val := by
       simp [wsBuyNow, delayedWsReader, prefixOf, emptyCarryDecomp]
     have hcen : wsCenter ∈ (delayedWsReader 0 (prefixOf delayedExitPath 5)).val.ledger.centers := by
       have hpre5 : prefixOf delayedExitPath 5 = [10, 6, 8, 5, 10] := by decide
       rw [hpre5]
-      simp [delayedWsReader, formedWsDecomp]
+      unfold delayedWsReader
+      change wsCenter ∈ (formedWsDecomp 0).val.ledger.centers
+      simp [formedWsDecomp]
     obtain ⟨exitTime, hgt, hle, hprice⟩ :=
       hweak delayedExitPath 0 0 4 (by decide) hbuy wsCenter hcen 3
         wit_wsCenter_props.2.2.2.2.symm (by decide) (by decide)
@@ -405,17 +415,24 @@ theorem wit_immediate_registration_premises :
     intro x depth t z hz
     unfold immediateWsReader at hz
     by_cases h1 : (prefixOf x (t + 1)).length = 1
-    · simp [h1, emptyCarryDecomp] at hz
-    · simp only [h1, ↓reduceIte] at hz
+    · rw [ite_eq_left h1] at hz
+      simp [emptyCarryDecomp] at hz
+    · rw [ite_eq_right h1] at hz
       cases h0 : (prefixOf x (t + 1))[0]? with
-      | none => simp [h0, stepsNoCenterDecomp] at hz
+      | none =>
+        rw [h0] at hz
+        simp [stepsNoCenterDecomp] at hz
       | some a =>
         cases h3 : (prefixOf x (t + 1))[3]? with
-        | none => simp [h0, h3, stepsNoCenterDecomp] at hz
+        | none =>
+          rw [h0, h3] at hz
+          simp [stepsNoCenterDecomp] at hz
         | some b =>
-          simp only [h0, h3] at hz
+          rw [h0, h3] at hz
+          dsimp only at hz
           by_cases hab : a ≤ b
-          · simp only [hab, ↓reduceIte, formedWsDecomp, List.mem_singleton] at hz
+          · rw [ite_eq_left hab] at hz
+            simp only [formedWsDecomp, List.mem_singleton] at hz
             have hlt3 : 3 < t + 1 := by
               by_contra hge
               have hnone : (prefixOf x (t + 1))[3]? = none := by
@@ -431,7 +448,8 @@ theorem wit_immediate_registration_premises :
               have h3' : (prefixOf x (t + 1))[3]? = some (x 3) := by simp [prefixOf, hlt3]
               exact Option.some.inj (h3'.symm.trans h3)
             exact ⟨hz, by omega, by rw [ha, hb]; exact hab⟩
-          · simp [hab, stepsNoCenterDecomp] at hz
+          · rw [ite_eq_right hab] at hz
+            simp [stepsNoCenterDecomp] at hz
   have hreg : ∀ (x : InfPath Int) (depth t : Nat) (z : Center Int),
       z ∈ (immediateWsReader depth (prefixOf x (t + 1))).val.ledger.centers →
       z.c.source.last ≤ t →
@@ -443,7 +461,10 @@ theorem wit_immediate_registration_premises :
     have hne1 : (prefixOf x 4).length ≠ 1 := by simp [prefixOf]
     have h0 : (prefixOf x 4)[0]? = some (x 0) := by simp [prefixOf]
     have h3 : (prefixOf x 4)[3]? = some (x 3) := by simp [prefixOf]
-    simp [hne1, h0, h3, hle, formedWsDecomp]
+    rw [ite_eq_right hne1, h0, h3]
+    dsimp only
+    rw [ite_eq_left hle]
+    simp [formedWsDecomp]
   have hweak : WeakSafetySpec carryDefault immediateWsReader wsBuyNow := by
     intro x depth buy t _ hbuy z hz m hm _ _
     have hbuy_zero : buy = 0 := by
@@ -454,7 +475,7 @@ theorem wit_immediate_registration_premises :
       · simp only [h1, ↓reduceIte] at hbuy
         cases h0 : (prefixOf x (buy + 1))[0]? <;> cases h3 : (prefixOf x (buy + 1))[3]? <;>
           simp [h0, h3, stepsNoCenterDecomp, wsSteps] at hbuy
-        split at hbuy <;> simp [formedWsDecomp, stepsNoCenterDecomp, wsSteps] at hbuy
+        split at hbuy <;> simp [formedWsDecomp, wsSteps] at hbuy
     subst hbuy_zero
     obtain ⟨rfl, _, hle⟩ := hmem_iff x depth t z hz
     rw [hm, wit_wsCenter_props.2.2.2.2]
@@ -542,17 +563,24 @@ def bPosCarryRow : CutChain bPos.items.length :=
 def bPosCarryTower : LevelTower carryDefault .firstSegment bPos :=
   ⟨⟨[bPosCarryRow], by decide +kernel⟩, by decide +kernel, by decide +kernel⟩
 
-/-- 按历史长度切换基底的抽取器：长度不少于 5 时返回 `bPos`（5 段），否则返回空段列。 -/
-def extractBPosOrEmpty (h : History Nat) : AltSeq Nat :=
-  if 5 ≤ h.length then bPos else emptyNatAlt
+/-- 布尔开关基底：`true` 取 `bPos`（6 段），`false` 取空段列。 -/
+def bPosOrEmpty : Bool → AltSeq Nat
+  | true => bPos
+  | false => emptyNatAlt
 
-/-- 对应 `extractBPosOrEmpty` 的合法塔族：长度不少于 5 时交出单行非空塔 `bPosCarryTower`，否则空塔。 -/
+/-- 对应 `bPosOrEmpty` 的合法塔：`true` 取单行非空塔 `bPosCarryTower`，`false` 取空塔。 -/
+def towerBPosOrEmptyBool : (flag : Bool) → LevelTower carryDefault .firstSegment (bPosOrEmpty flag)
+  | true => bPosCarryTower
+  | false => emptyTower carryDefault .firstSegment emptyNatAlt
+
+/-- 按历史长度切换基底的抽取器：长度不少于 6 时返回 `bPos`（6 段），否则返回空段列。 -/
+def extractBPosOrEmpty (h : History Nat) : AltSeq Nat :=
+  bPosOrEmpty (decide (6 ≤ h.length))
+
+/-- 对应 `extractBPosOrEmpty` 的合法塔族：长度不少于 6 时交出单行非空塔 `bPosCarryTower`，否则空塔。 -/
 def towerBPosOrEmpty (h : History Nat) :
-    LevelTower carryDefault .firstSegment (extractBPosOrEmpty h) := by
-  unfold extractBPosOrEmpty
-  split
-  · exact bPosCarryTower
-  · exact emptyTower carryDefault .firstSegment emptyNatAlt
+    LevelTower carryDefault .firstSegment (extractBPosOrEmpty h) :=
+  towerBPosOrEmptyBool (decide (6 ≤ h.length))
 
 /-- 自然数价位上的空段表分解（绑定 `carryDefault`）。 -/
 def emptyNatDecomp (depth : Nat) :
@@ -606,16 +634,16 @@ def bPosNatDecomp (depth : Nat) :
     }
   }, rfl, rfl⟩
 
-/-- 与 `towerBPosOrEmpty` 对齐的读层器：仅在层 `1` 且 `5 ≤ h.length` 时返回非空段表。 -/
+/-- 与 `towerBPosOrEmpty` 对齐的读层器：仅在层 `1` 且 `6 ≤ h.length` 时返回非空段表。 -/
 def towerBackedReader : StageReader Nat carryDefault := fun depth h =>
-  if depth = 1 ∧ 5 ≤ h.length then bPosNatDecomp depth else emptyNatDecomp depth
+  if depth = 1 ∧ 6 ≤ h.length then bPosNatDecomp depth else emptyNatDecomp depth
 
 /-- 自然数价位完成谓词：段表非空。 -/
 def completeNonEmptyNat (_ : Unit) (d : Decomposition Nat) : Prop := d.steps ≠ []
 
 /-- 第 4 项（b）塔支撑否证定理前提非空见证：在真实主干规则 `carryDefault`（`carry_minThree`）与
 真实非空单行塔 `bPosCarryTower` 上，同时满足 `not_uniform_boundedTermination_of_minThree_tower`
-的全部六项前提，且在长度为 5 的历史上确实发生一次非空完成。 -/
+的全部六项前提，且在长度为 6 的历史上确实发生一次非空完成。 -/
 theorem wit_minThree_tower_premises :
     MinThree carryDefault ∧
     (∀ h : History Nat, (extractBPosOrEmpty h).items.length ≤ h.length) ∧
@@ -629,29 +657,31 @@ theorem wit_minThree_tower_premises :
     (∃ x : InfPath Nat, True ∧ ∀ k, ∃ (depth : Nat) (id : Unit), k ≤ depth ∧
       (fun (_ : Unit) (_ : Decomposition Nat) => True) id
         (towerBackedReader depth (prefixOf x 0)).val) ∧
-    completeNonEmptyNat () (towerBackedReader 1 [0, 0, 0, 0, 0]).val := by
-  have hbPosLen : bPos.items.length = 5 := by decide +kernel
+    completeNonEmptyNat () (towerBackedReader 1 [0, 0, 0, 0, 0, 0]).val := by
+  have hbPosLen : bPos.items.length = 6 := by decide +kernel
   have hbPosValid : ValidDecomp bPosCarryTower = true := by decide +kernel
   have hbPosBlocks : blocksOf bPosCarryRow ≠ [] := by decide +kernel
   refine ⟨carry_minThree, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro h
     unfold extractBPosOrEmpty
-    split
-    · rename_i h5
-      omega
-    · simp [emptyNatAlt]
+    cases hb : decide (6 ≤ h.length)
+    · simp [bPosOrEmpty, emptyNatAlt]
+    · have h6 : 6 ≤ h.length := of_decide_eq_true hb
+      simpa [bPosOrEmpty, hbPosLen] using h6
   · intro h
-    unfold towerBPosOrEmpty
-    split
-    · exact hbPosValid
+    unfold towerBPosOrEmpty extractBPosOrEmpty
+    cases decide (6 ≤ h.length)
     · exact validDecomp_emptyTower carryDefault .firstSegment emptyNatAlt
+    · exact hbPosValid
   · intro h depth _ _ hcomp
     unfold completeNonEmptyNat towerBackedReader at hcomp
     split at hcomp
     · rename_i hcond
-      obtain ⟨rfl, h5⟩ := hcond
-      refine ⟨bPosCarryRow, ?_, hbPosBlocks⟩
-      simp [towerBPosOrEmpty, h5, bPosCarryTower]
+      obtain ⟨rfl, h6⟩ := hcond
+      have hdec : decide (6 ≤ h.length) = true := decide_eq_true h6
+      unfold towerBPosOrEmpty extractBPosOrEmpty
+      rw [hdec]
+      exact ⟨bPosCarryRow, rfl, hbPosBlocks⟩
     · simp [emptyNatDecomp] at hcomp
   · intro _ _ _ _ hf
     exact False.elim hf
