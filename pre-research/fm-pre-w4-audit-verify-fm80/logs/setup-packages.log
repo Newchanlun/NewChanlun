@@ -1,0 +1,13 @@
+PACKAGES_READY: /var/tmp/fm-pre-w4-audit-verify-fm80/repo/formal_math/.lake/packages
+total 0
+dr-xr-xr-x 1 silencehan silencehan 148 Dec  7 07:49 .
+drwxr-xr-x 1 silencehan silencehan  16 Dec  8 02:12 ..
+dr-xr-xr-x 1 silencehan silencehan 200 Dec  7 07:49 Cli
+dr-xr-xr-x 1 silencehan silencehan 338 Dec  7 07:50 LeanSearchClient
+dr-xr-xr-x 1 silencehan silencehan 204 Dec  7 07:49 Qq
+dr-xr-xr-x 1 silencehan silencehan 222 Dec  7 07:49 aesop
+dr-xr-xr-x 1 silencehan silencehan 336 Dec  7 07:49 batteries
+dr-xr-xr-x 1 silencehan silencehan 444 Dec  7 07:49 importGraph
+dr-xr-xr-x 1 silencehan silencehan 708 Dec  7 07:49 mathlib
+dr-xr-xr-x 1 silencehan silencehan 282 Dec  7 07:49 plausible
+dr-xr-xr-x 1 silencehan silencehan 294 Dec  7 07:49 proofwidgets
