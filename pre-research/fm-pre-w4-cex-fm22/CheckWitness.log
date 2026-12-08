@@ -1,0 +1,8 @@
+'ChanTest.CarryNineWitnesses.default_carryBound_tight_at_9' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.requireEntry_carryBound_tight_at_10' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.default_blockLength_exceeds_9_with_lead' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.scanner_online_vs_offline_hasExp_sep' depends on axioms: [propext]
+'ChanTest.CarryNineWitnesses.scanner_nonAlt_false_vs_true_sep' depends on axioms: [propext]
+'ChanTest.CarryNineWitnesses.pullback_witness_third_and_zZone' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.standardUp_example_not_upgrade_and_uptrend' depends on axioms: [propext, Quot.sound]
+'ChanTest.CarryNineWitnesses.default_multiple_upgrades_ranked_uniquely' depends on axioms: [propext, Quot.sound]

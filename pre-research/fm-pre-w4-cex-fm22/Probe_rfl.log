@@ -1,0 +1,168 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:49:2: error: Tactic `rfl` failed: The left-hand side
+  carryNineRule p
+is not definitionally equal to the right-hand side
+  p.carryBound
+
+p : CarryNineParams
+⊢ CarryBoundedProp (carryNineRule p) p.carryBound
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:54:2: error: Tactic `rfl` failed: The left-hand side
+  carryNineRule CarryNineParams.default
+is not definitionally equal to the right-hand side
+  9
+
+⊢ CarryBoundedProp (carryNineRule CarryNineParams.default) 9
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:67:2: error: Tactic `rfl` failed: The left-hand side
+  firstBreakOrExpand? xs seed true
+is not definitionally equal to the right-hand side
+  (window? xs seed (seed + extRun xs seed)).bind fun z =>
+    Option.map (fun k => (z.stop, hasExpansionAfter xs z k))
+      (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+⊢ firstBreakOrExpand? xs seed true =
+    (window? xs seed (seed + extRun xs seed)).bind fun z =>
+      Option.map (fun k => (z.stop, hasExpansionAfter xs z k))
+        (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:78:2: error: Tactic `rfl` failed: The left-hand side
+  firstOnlineBreakOrExpand? xs seed true
+is not definitionally equal to the right-hand side
+  (window? xs seed (seed + extRun xs seed)).bind fun z =>
+    Option.map (fun x => (z.stop, false)) (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+⊢ firstOnlineBreakOrExpand? xs seed true =
+    (window? xs seed (seed + extRun xs seed)).bind fun z =>
+      Option.map (fun x => (z.stop, false)) (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:86:2: error: Tactic `rfl` failed: The left-hand side
+  firstBreakOrExpand? (↑z).items seed false
+is not definitionally equal to the right-hand side
+  firstBreakOrExpand? (↑z).items seed true
+
+P : Type
+inst✝ : LinearOrder P
+z : Zigzag P
+seed : ℕ
+⊢ firstBreakOrExpand? (↑z).items seed false = firstBreakOrExpand? (↑z).items seed true
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:106:2: error: Tactic `rfl` failed: The left-hand side
+  j ≤ xs.length
+is not definitionally equal to the right-hand side
+  ∃ z next d k n,
+    window? xs seed z.stop = some z ∧
+      z.cover.length ≤ 9 ∧
+        z.thirdAt d xs k = true ∧
+          firstSeedFrom xs (k + 1) = some n ∧
+            window? xs n j = some next ∧
+              next.cover.length ≤ 9 ∧
+                (relPos z.zZone next.zZone = RelPos.expansionUp ∨ relPos z.zZone next.zZone = RelPos.expansionDown)
+
+P : Type u
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed j : ℕ
+h : earlyTimingPullback xs seed j = true
+⊢ j ≤ xs.length ∧
+    ∃ z next d k n,
+      window? xs seed z.stop = some z ∧
+        z.cover.length ≤ 9 ∧
+          z.thirdAt d xs k = true ∧
+            firstSeedFrom xs (k + 1) = some n ∧
+              window? xs n j = some next ∧
+                next.cover.length ≤ 9 ∧
+                  (relPos z.zZone next.zZone = RelPos.expansionUp ∨ relPos z.zZone next.zZone = RelPos.expansionDown)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:116:2: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun seed =>
+    carrySeed? p xs (carryStart p i) = some seed ∧
+      (j = seed + 9 ∧ (window? xs seed (seed + 9)).isSome = true ∧ nineAt xs seed = true ∨
+        earlyTimingPullback xs seed j = true ∧ blockExtWithin p.carryBound (xs.extract i j) = true)
+
+P : Type u
+inst✝ : LinearOrder P
+p : CarryNineParams
+xs : List (Seg P)
+past : List ℕ
+i j : ℕ
+h : carryClass p xs past i j = some 1
+⊢ ∃ seed,
+    carrySeed? p xs (carryStart p i) = some seed ∧
+      (j = seed + 9 ∧ (window? xs seed (seed + 9)).isSome = true ∧ nineAt xs seed = true ∨
+        earlyTimingPullback xs seed j = true ∧ blockExtWithin p.carryBound (xs.extract i j) = true)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:129:2: error: Tactic `rfl` failed: The left-hand side
+  earlyTimingPullback (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 j = false
+is not definitionally equal to the right-hand side
+  carryClass p (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) past 0 j ≠ some 1
+
+P : Type u
+inst✝ : LinearOrder P
+p0 p1 p2 p3 p4 p5 p6 p7 : P
+h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7
+p : CarryNineParams
+past : List ℕ
+j : ℕ
+⊢ let xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7];
+  earlyTimingPullback xs 0 j = false ∧ carryClass p xs past 0 j ≠ some 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:145:2: error: Tactic `rfl` failed: The left-hand side
+  ∃ z1 z2,
+    window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 4 = some z1 ∧
+      window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 4 7 = some z2 ∧
+        relPos z1.zone z2.zone = RelPos.expansionUp ∧
+          relPos z1.zZone z2.zZone = RelPos.separatedUp ∧ expandsWith z1 z2 = false
+is not definitionally equal to the right-hand side
+  ∀ (j : ℕ),
+    carryClass CarryNineParams.default (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) past 0 j =
+      if (j == 4) = true then some 0 else none
+
+P : Type u
+inst✝ : LinearOrder P
+p0 p1 p2 p3 p4 p5 p6 p7 : P
+h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7
+past : List ℕ
+⊢ let xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7];
+  (∃ z1 z2,
+      window? xs 0 4 = some z1 ∧
+        window? xs 4 7 = some z2 ∧
+          relPos z1.zone z2.zone = RelPos.expansionUp ∧
+            relPos z1.zZone z2.zZone = RelPos.separatedUp ∧ expandsWith z1 z2 = false) ∧
+    ∀ (j : ℕ), carryClass CarryNineParams.default xs past 0 j = if (j == 4) = true then some 0 else none
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:153:2: error: Tactic `rfl` failed: The left-hand side
+  carryNineRule p
+is not definitionally equal to the right-hand side
+  k
+
+p : CarryNineParams
+k : ℕ
+⊢ DepthShiftAgreement (carryNineRule p) (carryNineRule p) k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:159:2: error: Tactic `rfl` failed: The left-hand side
+  carryNineRule p
+is not definitionally equal to the right-hand side
+  k
+
+p : CarryNineParams
+k : ℕ
+⊢ DepthShiftRank (carryNineRule p) (carryNineRule p) k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_rfl.lean:170:2: error: Tactic `rfl` failed: The left-hand side
+  Run (carryNineRule p) dir 0 st rows
+is not definitionally equal to the right-hand side
+  rows = List.drop k t.cuts
+
+P : Type u
+inst✝ : LinearOrder P
+p : CarryNineParams
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower (carryNineRule p) dir base
+hc : IsLocalCanonical t = true
+k : ℕ
+lower : List (Stage P × List ℕ)
+st : Stage P
+hprefix : realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+hk : k ≤ t.cuts.length
+rows : List (List ℕ)
+⊢ Run (carryNineRule p) dir 0 st rows ↔ rows = List.drop k t.cuts

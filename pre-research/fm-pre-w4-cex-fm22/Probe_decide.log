@@ -1,0 +1,72 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:49:2: error: Expected type must not contain free variables
+  CarryBoundedProp (carryNineRule p) p.carryBound
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:54:2: error: failed to synthesize
+  Decidable (CarryBoundedProp (carryNineRule CarryNineParams.default) 9)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:67:2: error: Expected type must not contain free variables
+  firstBreakOrExpand? xs seed true =
+    (window? xs seed (seed + extRun xs seed)).bind fun z =>
+      Option.map (fun k => (z.stop, hasExpansionAfter xs z k))
+        (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:78:2: error: Expected type must not contain free variables
+  firstOnlineBreakOrExpand? xs seed true =
+    (window? xs seed (seed + extRun xs seed)).bind fun z =>
+      Option.map (fun x => (z.stop, false)) (z.departureIndex? Dir.up xs <|> z.departureIndex? Dir.down xs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:86:2: error: Expected type must not contain free variables
+  firstBreakOrExpand? (↑z).items seed false = firstBreakOrExpand? (↑z).items seed true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:106:2: error: Expected type must not contain free variables
+  j ≤ xs.length ∧
+    ∃ z next d k n,
+      window? xs seed z.stop = some z ∧
+        z.cover.length ≤ 9 ∧
+          z.thirdAt d xs k = true ∧
+            firstSeedFrom xs (k + 1) = some n ∧
+              window? xs n j = some next ∧
+                next.cover.length ≤ 9 ∧
+                  (relPos z.zZone next.zZone = RelPos.expansionUp ∨ relPos z.zZone next.zZone = RelPos.expansionDown)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:116:2: error: Expected type must not contain free variables
+  ∃ seed,
+    carrySeed? p xs (carryStart p i) = some seed ∧
+      (j = seed + 9 ∧ (window? xs seed (seed + 9)).isSome = true ∧ nineAt xs seed = true ∨
+        earlyTimingPullback xs seed j = true ∧ blockExtWithin p.carryBound (xs.extract i j) = true)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:129:2: error: Expected type must not contain free variables
+  earlyTimingPullback (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 j = false ∧
+    carryClass p (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) past 0 j ≠ some 1
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:145:2: error: Expected type must not contain free variables
+  (∃ z1 z2,
+      window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 4 = some z1 ∧
+        window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 4 7 = some z2 ∧
+          relPos z1.zone z2.zone = RelPos.expansionUp ∧
+            relPos z1.zZone z2.zZone = RelPos.separatedUp ∧ expandsWith z1 z2 = false) ∧
+    ∀ (j : ℕ),
+      carryClass CarryNineParams.default (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) past 0 j =
+        if (j == 4) = true then some 0 else none
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:153:2: error: Expected type must not contain free variables
+  DepthShiftAgreement (carryNineRule p) (carryNineRule p) k
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:159:2: error: Expected type must not contain free variables
+  DepthShiftRank (carryNineRule p) (carryNineRule p) k
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/Probe_decide.lean:170:2: error: Expected type must not contain free variables
+  Run (carryNineRule p) dir 0 st rows ↔ rows = List.drop k t.cuts
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
