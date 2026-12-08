@@ -195,5 +195,14 @@ theorem price_shift_nonrest (k : ReadingKind) (e : EndpointConv)
     (by norm_num) (fun _ x => by simp [pricePotential])
   simpa using h1
 
+/-- 恒等势在窗内起算或以前驱起算时，正仿射换价使有值读数同比缩放，且保留无值。 -/
+theorem price_posAffine_nonrest (k : ReadingKind) (e : EndpointConv)
+    (he : e ≠ .fromRest) : PositiveAffineEquiv ⟨pricePotential, k, e⟩ := by
+  intro w a b ha h side leg
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  exact evalSpan_map_affine_nonrest pricePotential k e he
+    (match leg with | .earlier => w.earlier | .later => w.later) h side
+    (fun x => a * x + b) a b (le_of_lt ha) (fun _ _ => rfl)
+
 end Chan.Proofs.ForceSpecBasics
 end
