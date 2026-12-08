@@ -1323,6 +1323,7 @@ pub fn snapshot_nodes(
     out
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

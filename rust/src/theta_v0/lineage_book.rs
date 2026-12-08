@@ -53,6 +53,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
 use super::classifier::center_lifecycle::CenterId;
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 use super::strategy::center_oscillation_trade::{LineageLookup, LineageVerdict};
 
 /// 反证开关：置 `1` ⟹ 建簿与迁移全关，回到 D1a 前的旧行为（锚重订常例必需）。
@@ -321,6 +322,7 @@ pub struct LineageView {
     pub level: usize,
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 impl LineageLookup for LineageView {
     fn lookup(&self, old: CenterId) -> LineageVerdict {
         match lookup(self.bar, self.level, old) {
@@ -385,6 +387,7 @@ counters! {
 }
 
 /// 累加一次重基的迁移分桶读数（接线层在 `on_chain_rebase_lineage` 之后调用）。
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 pub fn record_tally(t: &super::strategy::center_oscillation_trade::RebaseMigrationTally) {
     MIGRATED.fetch_add(t.migrated as u64, Ordering::Relaxed);
     REMOVED.fetch_add(t.removed as u64, Ordering::Relaxed);
@@ -414,6 +417,7 @@ pub fn report_line() -> String {
     )
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

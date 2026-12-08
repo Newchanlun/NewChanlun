@@ -1159,6 +1159,80 @@ class RunAndVerifyTests(unittest.TestCase):
         executed_light = [n for r in light_batches for n in r[1].split(",")]
         self.assertEqual(sorted(executed_light), sorted(light_names))
 
+        # Two-batch split non-zero exit propagation (first batch fails -> second batch still runs, rc propagates)
+        fail_stub = self.root / "split_fail_bin"
+        fail_stub.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys, time
+                names = os.environ["STUB_NAMES"].split(",")
+                fail_target = os.environ["STUB_FAIL_TARGET"]
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    for n in names:
+                        print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                thr = os.environ.get("RUST_TEST_THREADS", "")
+                if rest[1:] == ["tests::heavy_head"]:
+                    time.sleep(0.05)
+                elif thr == "3":
+                    time.sleep(0.15)
+                with open(os.environ["STUB_FAIL_LOG"], "a", encoding="utf-8") as f:
+                    f.write(f"{thr}\t{','.join(rest[1:])}\\n")
+                failed = False
+                for n in rest[1:]:
+                    if n == fail_target:
+                        print(f"test {n} ... FAILED")
+                        failed = True
+                    else:
+                        print(f"test {n} ... ok")
+                sys.exit(101 if failed else 0)
+                """
+            ),
+            encoding="utf-8",
+        )
+        fail_stub.chmod(0o755)
+        fail_sha = shard.sha256_file(fail_stub)
+        for fail_idx, fail_target in enumerate((light_names[0], light_names[-1])):
+            fail_log = self.root / f"split-fail-{fail_idx}.log"
+            res_fail = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    "0",
+                    "--count",
+                    "1",
+                    "--weights",
+                    str(weights),
+                    "--out",
+                    str(self.root / f"thr-split-fail-{fail_idx}"),
+                    "--prebuilt-bin",
+                    str(fail_stub),
+                    "--expected-binary-sha256",
+                    fail_sha,
+                ],
+                cwd=self.root,
+                env=dict(
+                    self.env,
+                    STUB_NAMES=",".join(split_names),
+                    STUB_FAIL_TARGET=fail_target,
+                    STUB_FAIL_LOG=str(fail_log),
+                    RUST_TEST_THREADS="4",
+                ),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_fail.returncode, 101, res_fail.stderr)
+            frows = [line.split("\t") for line in fail_log.read_text(encoding="utf-8").splitlines()]
+            flight = [r for r in frows if r[1] != "tests::heavy_head"]
+            self.assertEqual(len(flight), 2)
+            self.assertEqual([r[0] for r in flight], ["3", "4"])
+            self.assertEqual(sorted(n for r in flight for n in r[1].split(",")), sorted(light_names))
+
 
 if __name__ == "__main__":
     unittest.main()

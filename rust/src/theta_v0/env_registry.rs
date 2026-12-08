@@ -632,6 +632,7 @@ pub fn find(key: &str) -> Option<&'static EnvKeyMeta> {
     REGISTRY.iter().find(|m| m.key == key)
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;
