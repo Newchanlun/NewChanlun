@@ -1,0 +1,72 @@
+=== Chan/Defs files ===
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Alt/Basic.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Alt/CutChain.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Alt/Zigzag.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Base/Fractal.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Base/Instance.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Base/Kline.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Base/Pen.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Base/Segment.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Center/Center.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Dynamics/Divergence.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Dynamics/ForceSpec.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Dynamics/Potential.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Dynamics/StructImpulse.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/Canonical.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/CarryNine.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/CleanSplit.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/NoCap.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/Rule.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/SameLevel.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/SameLevelSearchLead.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/Tower.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/TrendType.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Order/Bar.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Order/IntervalAlg.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Path/History.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Path/Symmetry.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Phase.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Rhythm.lean
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/RhythmTimeline.lean
+=== grep Topology / Dense / PiNat / Monitor / B37 / SubOsc in Chan/Defs ===
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Center/Center.lean:138:def thirdAt (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) : Bool :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Center/Center.lean:146:def thirdBuyAt (z : Center P) (xs : List (Seg P)) (k : Nat) : Bool := z.thirdAt .up xs k
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Center/Center.lean:152:def thirdSellAt (z : Center P) (xs : List (Seg P)) (k : Nat) : Bool := z.thirdAt .down xs k
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Center/Center.lean:156:  [z.stop - 1, z.stop].find? (z.thirdAt d xs)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Level/CarryNine.lean:99:      let third := z.thirdAt back.dir.flip xs k
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Phase.lean:16:  | transition | oscillation | departure
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Phase.lean:144:def phaseAt (d : Decomposition P) (cut : Nat) : Option Phase :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Phase.lean:149:      if cut ≤ z.stop then some .oscillation
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Phase.lean:151:        | some s => if z.extendsWith s then some .oscillation else some .departure
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:76:  decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:110:/-- 最近同级枢的末覆盖段或紧随其后的跳空段通过 `thirdAt` 的时序门后可以离开。连续离开前的起价须在已见波动内。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:121:      z.thirdAt side d.steps i &&
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:142:      phaseAt d cut != some .transition then none else
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:174:  thirdGeometry d side cut && decide (phaseAt d cut = some .departure) &&
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:175:    decide (phaseAt d (cut-2) = some .oscillation)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:204:（对应参数化定义与主干组合充分相等见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith` 与
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:205:`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`，不主张唯一性）。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:209:则该侧即时后继段的起笔方向门为假，从而这一次同侧现行确认版 `Chan.Defs.Signal.isConfirmedOscillationBuy` 或
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:210:`Chan.Defs.Signal.isConfirmedOscillationSell` 为假（见
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:212:`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:214:（`Chan.Proofs.DirectionReadersDefs.oscillationPoint_close`）为真，则该侧的后继起笔方向门自动为真；
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:215:此结论不要求偶数块（见 `Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`）。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:216:以下三个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:223:def oscillationPoint (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:224:  decide (0 < cut ∧ phaseAt d cut = some .oscillation) &&
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:234:def isOscillationBuy (d : Decomposition P) (cut : Nat) := oscillationPoint d .up cut
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:240:def isOscillationSell (d : Decomposition P) (cut : Nat) := oscillationPoint d .down cut
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:243:本函数检查在线版 `Chan.Defs.Signal.isOscillationBuy` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:251:`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:253:`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:256:def isConfirmedOscillationBuy (d : Decomposition P) (cut : Nat) : Bool :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:257:  isOscillationBuy d cut && (d.steps[cut]?).any (fun s => s.dir == .up)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:260:本函数检查在线版 `Chan.Defs.Signal.isOscillationSell` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:268:`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:270:`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:273:def isConfirmedOscillationSell (d : Decomposition P) (cut : Nat) : Bool :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Signal/Points.lean:274:  isOscillationSell d cut && (d.steps[cut]?).any (fun s => s.dir == .down)
+=== grep valid_tower_threefold ===
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/LevelTowerBasics.lean:868:theorem valid_tower_threefold_and_base_width

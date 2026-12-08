@@ -1,0 +1,66 @@
+Chan.Defs.Level.InterfaceLaws : Chan.Defs.Level.BlockRule → Prop
+Chan.Defs.Level.CarryBoundedProp : Chan.Defs.Level.BlockRule → ℕ → Prop
+@Chan.Defs.Level.BlockLengthBounded : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Level.BlockRule → ℕ → ℕ → List (Chan.Defs.Alt.Seg P) → List ℕ → ℕ → Bool
+Chan.Defs.Level.noCapRule : Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.sameLevelRule : optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+@Chan.Proofs.InterfaceLaws.nocap_interfaceLaws : Chan.Defs.Level.InterfaceLaws Chan.Defs.Level.noCapRule
+Chan.Proofs.InterfaceLaws.sameLevel_interfaceLaws : ∀ (d : ℕ) (sub : Chan.Defs.Level.BlockRule),
+  Chan.Defs.Level.InterfaceLaws sub → Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.sameLevelRule d sub)
+Chan.Proofs.InterfaceLaws.sameLevel_zero_interfaceLaws : ∀ (sub : Chan.Defs.Level.BlockRule),
+  Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.sameLevelRule 0 sub)
+Chan.Proofs.InterfaceLaws.sameLevel_carry_interfaceLaws : ∀ (d : ℕ) (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.sameLevelRule d (Chan.Defs.Level.carryNineRule p))
+Chan.Proofs.InterfaceLaws.sameLevel_nocap_interfaceLaws : ∀ (d : ℕ),
+  Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.sameLevelRule d Chan.Defs.Level.noCapRule)
+@Chan.Proofs.CanonicalTower.sameCuts_of_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (a b : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical a = true → Chan.Defs.Level.IsLocalCanonical b = true → a.sameCuts b
+@Chan.Proofs.CanonicalTower.localCanonical_sameLevel_unique : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P} (d : ℕ) (sub : Chan.Defs.Level.BlockRule),
+  Chan.Defs.Level.DeterministicRule sub →
+    Chan.Proofs.CanonicalTower.MinThree sub →
+      Chan.Proofs.CanonicalTower.LocalCanonicalUnique (Chan.Defs.Level.sameLevelRule d sub) dir base
+@Chan.Proofs.CanonicalTower.localCanonical_sameLevel_zero_unique : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P} (sub : Chan.Defs.Level.BlockRule),
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique (Chan.Defs.Level.sameLevelRule 0 sub) dir base
+@Chan.Proofs.CanonicalTower.localCanonical_sameLevel_carry_param_unique : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P} (d : ℕ) (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique (Chan.Defs.Level.sameLevelRule d (Chan.Defs.Level.carryNineRule p))
+    dir base
+@Chan.Proofs.CanonicalTower.localCanonical_sameLevel_nocap_unique : ∀ {dir : Chan.Defs.Level.CoarseDirPolicy} {A : Type}
+  [inst : LinearOrder A] {b : Chan.Defs.Alt.AltSeq A} (d : ℕ),
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique (Chan.Defs.Level.sameLevelRule d Chan.Defs.Level.noCapRule) dir b
+@Chan.Proofs.CanonicalTower.History.legacy_sameCuts_of_local : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (a b : Chan.Proofs.CanonicalTower.History.LegacyAllStartsDecomp r dir base), (↑a).sameCuts ↑b
+Chan.Proofs.CanonicalTower.History.legacy_missing_sameLevel0_nocap : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy),
+  ¬Nonempty
+      (Chan.Proofs.CanonicalTower.History.LegacyAllStartsDecomp
+        (Chan.Defs.Level.sameLevelRule 0 Chan.Defs.Level.noCapRule) dir Chan.Proofs.CanonicalTower.History.bS)
+Chan.Proofs.CanonicalTower.History.legacy_missing_sameLevel0_any : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy)
+  (sub : Chan.Defs.Level.BlockRule),
+  ¬Nonempty
+      (Chan.Proofs.CanonicalTower.History.LegacyAllStartsDecomp (Chan.Defs.Level.sameLevelRule 0 sub) dir
+        Chan.Proofs.CanonicalTower.History.bS)
+Chan.Proofs.CanonicalTower.History.empty_localCanonical_sameLevel0_bS : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy)
+  (sub : Chan.Defs.Level.BlockRule),
+  ∃ a,
+    (↑a).cuts = [] ∧
+      ∀
+        (b :
+          Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelRule 0 sub) dir
+            Chan.Proofs.CanonicalTower.History.bS),
+        (↑b).cuts = []
+Chan.Proofs.LevelTowerBasics.DepthShiftRank : Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule → ℕ → Prop
+Chan.Proofs.LevelTowerBasics.DepthShiftAgreement : Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule → ℕ → Prop
+@Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r restart : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical t = true →
+    ∀ {k : ℕ} {lower : List (Chan.Defs.Level.Stage P × List ℕ)} {st : Chan.Defs.Level.Stage P},
+      Chan.Defs.Level.realize dir (Chan.Defs.Level.Stage.bottom base) (List.take k t.cuts) = some (lower, st) →
+        k ≤ t.cuts.length →
+          Chan.Proofs.LevelTowerBasics.DepthShiftRank r restart k →
+            ∀ (rows : List (List ℕ)), Chan.Proofs.CanonicalTower.Run restart dir 0 st rows ↔ rows = List.drop k t.cuts

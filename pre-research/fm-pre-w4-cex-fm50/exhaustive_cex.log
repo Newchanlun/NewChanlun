@@ -1,0 +1,31 @@
+=== PART 1: prefixOf, PrefixObservable, EventuallyStable ===
+  [1-4] prefixOf basic: len=3007, eq_iff=49152, isPrefix=10813, eq_of_le=62936, cex=0
+  [5-12] PrefixObservable: and=4096, or=4096, iExists=177, existsPred=200, iff=256, confVal=24, cex=0; comp/countable_inter cex verified for n=0..20 (21 lengths)
+  [13-18] EventuallyStable: iff_tail=612, iff_limit=612, of_conf=216, of_dc=432, comp=1674, const=36, cex=0
+
+=== PART 2: DecompExistsSpec & Candidate Stronger Specs A/B/C ===
+  [19] DecompExistsSpec: total=1042, emptyTower=528, oneBlockTower=514, cex=0
+  Candidate stronger specs on L in 0..9:
+    Rule             | Spec A (nonempty ∀L)   | Spec B (Exhaustive ∀L)   | Spec C (LocalCanon ∀L)
+    silentRule       | False cex=[0, 1, 2]    | True  cex=[]             | True  cex=[]          
+    badNoLawsRule    | False cex=[0]          | False cex=[1, 2, 3]      | False cex=[1, 2, 3]   
+    twoSegRule       | False cex=[0, 1]       | True  cex=[]             | True  cex=[]          
+    tieRule          | False cex=[0, 1, 2]    | True  cex=[]             | False cex=[4, 5, 6]   
+    clean3Rule       | False cex=[0, 1, 2]    | True  cex=[]             | True  cex=[]          
+
+=== PART 3: WeakSafetySpec vs UnboundedWeakSafetySpec ===
+  [20] Fin 1   : paths=  1, models=28, cex(hreg&unb->weak WITHOUT hnoBot)=0, sep(unb&!weak)=[]
+  [20] Fin 2   : paths= 64, models=28, cex(hreg&unb->weak WITHOUT hnoBot)=0, sep(unb&!weak)=[('buy0', 'del_m3_at4_le')]
+  [20] Fin 3   : paths=567, models=28, cex(hreg&unb->weak WITHOUT hnoBot)=0, sep(unb&!weak)=[('buy0', 'del_m3_at4_le')]
+  [20] Int_sub : paths=567, models=28, cex(hreg&unb->weak WITHOUT hnoBot)=0, sep(unb&!weak)=[('buy0', 'del_m3_at4_le')]
+  [W8] delayedExitPath verified: x(0)=10 <= x(4)=10, x(1..3)=(6,8,5) < 10
+
+=== PART 4: BoundedTermination (21-25) & Dead-Premise Analysis ===
+  [21-24] BoundedTerm: monoU=1254, monoPL=23, iff=200, notZero=193, vacuousZeroTrue=7, cex=0
+  [25-dead-premise] Without hmin/hlen/hvalid: for 4 arbitrary height functions x B=0..14, choosing depth = max_{1<=m<=B} height(m) + 1 ALWAYS refutes uniform bound B!
+  [25-quant-bound] For quantitative lower bound 3^depth <= boundFn(depth): dropping ANY of hmin/hlen/hvalid yields explicit counterexample boundFn(d)=1 < 3^d!
+
+=== PART 5: B-37 geometry & oscillation recomputation ===
+  [B-37] All 3 cases (9-cycle, [2,8,2,8,2,12,10], [2,8,2,8,2,16,8]) independently verified.
+
+ALL EXHAUSTIVE CHECKS COMPLETED.

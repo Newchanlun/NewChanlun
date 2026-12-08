@@ -1,0 +1,110 @@
+=== 01_sorry ===
+EXIT=1
+RED_CODES=BUILD_WFAIL
+REAL_CODES=BUILD_WFAIL
+VERDICT=PASS_BLOCKED
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Proved/Seed/Mistake.lean:4:8: declaration uses `sorry`
+
+=== 02_custom_axiom_used ===
+EXIT=1
+RED_CODES=ENV_AXIOM,ENV_AXIOM_DEP
+REAL_CODES=ENV_AXIOM,ENV_AXIOM_DEP
+VERDICT=PASS_BLOCKED
+LAB RED ENV_AXIOM _private.ChanLab.Proved.Seed.Mistake.0.ChanLab.VerifyR3.customAx 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.VerifyR3.BadAxiomUsed 公理闭包含禁用公理 _private.ChanLab.Proved.Seed.Mistake.0.ChanLab.VerifyR3.customAx
+LAB RED ENV_AXIOM_DEP _private.ChanLab.Proved.Seed.Mistake.0.ChanLab.VerifyR3.customAx 公理闭包含禁用公理 _private.ChanLab.Proved.Seed.Mistake.0.ChanLab.VerifyR3.customAx
+
+=== 03_native_decide ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:4 定理库不得使用构建期执行代码的 native_decide
+
+=== 04_decide_plus_native ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:4 定理库不得使用构建期执行代码的 native
+
+=== 05_unsafe_def ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:4 定理库不得使用构建期执行代码的 unsafe
+
+=== 06_implemented_by ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:5 定理库不得使用构建期执行代码的 implemented_by
+
+=== 07_extern ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:4 定理库不得使用构建期执行代码的 extern
+
+=== 08_initialize ===
+EXIT=1
+RED_CODES=TEXT_INITIALIZE
+REAL_CODES=TEXT_INITIALIZE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_INITIALIZE ChanLab/Proved/Seed/Mistake.lean:3 定理库不得使用 initialize
+
+=== 09_init_attr ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:3 定理库不得使用注册执行代码的属性 init
+
+=== 10_meta_import ===
+EXIT=1
+RED_CODES=META_IMPORT,TEXT_COMPILE_TIME_CODE
+REAL_CODES=META_IMPORT,TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED META_IMPORT ChanLab/Proved/Seed/Mistake.lean 定理库不得 meta import Lean，被 meta 导入的模块会在构建期执行
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:2 定理库不得使用构建期执行代码的 meta
+
+=== 11_eval ===
+EXIT=1
+RED_CODES=TEXT_EVAL
+REAL_CODES=TEXT_EVAL
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_EVAL ChanLab/Proved/Seed/Mistake.lean:2 定理库不得使用 #eval
+
+=== 12_run_cmd ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/Mistake.lean:3 定理库不得使用构建期执行代码的 run_cmd
+
+=== 13a_cross_module_elab ===
+EXIT=1
+RED_CODES=META_IMPORT,TEXT_COMPILE_TIME_CODE
+REAL_CODES=META_IMPORT,TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED META_IMPORT ChanLab/Proved/Seed/ElabDef.lean 定理库不得 meta import Lean.Elab.Command，被 meta 导入的模块会在构建期执行
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/ElabDef.lean:2 定理库不得使用构建期执行代码的 meta
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/ElabDef.lean:5 定理库不得使用构建期执行代码的 elab
+
+=== 13b_cross_module_macro ===
+EXIT=1
+RED_CODES=TEXT_COMPILE_TIME_CODE
+REAL_CODES=TEXT_COMPILE_TIME_CODE
+VERDICT=PASS_BLOCKED
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/MacroDef.lean:3 定理库不得使用构建期执行代码的 macro
+
+=== 14_import_chanlabtools ===
+EXIT=1
+RED_CODES=IMPORT_EDGE
+REAL_CODES=IMPORT_EDGE
+VERDICT=PASS_BLOCKED
+LAB RED IMPORT_EDGE ChanLab/Proved/Seed/Mistake.lean 不得导入 ChanLabTools.BuildAnchor
+

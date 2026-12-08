@@ -1,0 +1,199 @@
+{
+  "A_exhaustive_general_2val_len0_6": {
+    "lists": 55987,
+    "zigzag_lists_incl_degenerate": 169,
+    "scanner_checks": 436700,
+    "s3_hits": 6768,
+    "s3_cex": 0,
+    "s4_hits": 6768,
+    "s4_cex": 0,
+    "s5_zigzag_cex": 0,
+    "etp_hits_len6": 0,
+    "s6_cex": 0,
+    "cb_checks_len0_5_all8params": 507616,
+    "cb_cex": 0
+  },
+  "B_exhaustive_zigzag_incl_degenerate_3val_len0_7": {
+    "zigzag_lists": 2849,
+    "scanner_checks": 23420,
+    "s3_hits": 1396,
+    "s3_cex": 0,
+    "s4_cex": 0,
+    "s5_cex": 0,
+    "etp_hits": 166,
+    "s6_cex": 0
+  },
+  "C_exhaustive_109225_paths_5val_len0_7": {
+    "total_paths": 109225,
+    "alt_zigzag_paths": 17963,
+    "allseed_scanner_checks": 557510,
+    "seed0_s3_hits": 20140,
+    "seed0_online_offline_sep": 4970,
+    "seed0_alt_f_t_diff": 0,
+    "seed0_nonalt_f_t_diff": 3072,
+    "s3_cex": 0,
+    "s4_cex": 0,
+    "s5_cex": 0,
+    "len7_etp_hits": 4970,
+    "s6_cex": 0
+  },
+  "D_exhaustive_alt_poly_3val_len0_11_all8params": {
+    "alt_paths": 1967,
+    "cb_checks": 35144,
+    "cb_cex": 0,
+    "upg_hits": 18808,
+    "upg_nine": 18808,
+    "upg_pullback": 0,
+    "upg_both": 0,
+    "upg_cex": 0,
+    "etp_hits": 0,
+    "etp_cex": 0,
+    "max_ext_per_param": {
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True)": 10,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True)": 10
+    },
+    "max_blklen_per_param": {
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True)": 10,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True)": 10
+    }
+  },
+  "E_complete_standardUpPrices_8val": {
+    "total_tuples_in_0_7": 1890,
+    "distinct_order_types": 100,
+    "s8_cex": 0,
+    "s9_cex": 0,
+    "requireEntry_nonNone_classes": [
+      "(CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False), 4, 0)",
+      "(CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True), 4, 0)",
+      "(CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False), 4, 0)",
+      "(CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True), 4, 0)"
+    ]
+  },
+  "F_adversarial_malformed_fuzz_40k": {
+    "trials": 40000,
+    "s3_hits": 1853,
+    "s3_cex": 0,
+    "s4_hits": 1853,
+    "s4_offline_sep": 519,
+    "s4_cex": 0,
+    "etp_hits": 679,
+    "s6_cex": 0,
+    "cb_cex": 0,
+    "upg_hits": 44942,
+    "upg_nine": 23498,
+    "upg_pullback": 21444,
+    "upg_both": 0,
+    "s7_cex": 0
+  },
+  "G_8seg_standardUp_with_up_entry": {
+    "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=False)": {
+      "ends_0": [
+        [
+          3,
+          0
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=True)": {
+      "ends_0": [
+        [
+          3,
+          0
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False)": {
+      "ends_0": [
+        [
+          4,
+          0
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True)": {
+      "ends_0": [
+        [
+          4,
+          0
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=False)": {
+      "ends_0": [
+        [
+          5,
+          0
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=True)": {
+      "ends_0": [
+        [
+          5,
+          0
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False)": {
+      "ends_0": [
+        [
+          5,
+          0
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    },
+    "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True)": {
+      "ends_0": [
+        [
+          5,
+          0
+        ]
+      ],
+      "etp_0_8": true,
+      "etp_1_8": false
+    }
+  },
+  "elapsed_sec": 32.18
+}

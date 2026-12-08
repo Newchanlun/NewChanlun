@@ -1,0 +1,4 @@
+LAB RED ENV_AXIOM _private.ChanLab.Proved.Seed.ObsBv.0.ChanLab.VerifyR3.BadBvDecide2._native.bv_decide.ax_1_5 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.VerifyR3.BadBvDecide2 公理闭包含禁用公理 _private.ChanLab.Proved.Seed.ObsBv.0.ChanLab.VerifyR3.BadBvDecide2._native.bv_decide.ax_1_5
+LAB RED ENV_AXIOM_DEP _private.ChanLab.Proved.Seed.ObsBv.0.ChanLab.VerifyR3.BadBvDecide2._native.bv_decide.ax_1_5 公理闭包含禁用公理 _private.ChanLab.Proved.Seed.ObsBv.0.ChanLab.VerifyR3.BadBvDecide2._native.bv_decide.ax_1_5
+EXIT=1

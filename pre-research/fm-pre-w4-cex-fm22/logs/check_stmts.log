@@ -1,0 +1,13 @@
+=== CHECK Fm22Stmts.lean ===
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:47:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:52:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:61:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:72:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:82:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:94:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:110:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:122:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:134:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:151:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:157:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm22/inputs/Fm22Stmts.lean:163:8: warning: declaration uses `sorry`

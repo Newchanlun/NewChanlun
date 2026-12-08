@@ -1,0 +1,37 @@
+共识别 25 条 theorem：
+
+=== 批量探针：rfl (rc=1) ===
+=== 批量探针：decide (rc=1) ===
+=== 批量探针：simp (rc=1) ===
+=== 批量探针：omega (rc=1) ===
+=== 批量探针：grind (rc=1) ===
+=== 批量探针：aesop (rc=1) ===
+
+=== 25 条陈述平凡战术探针汇总表 ===
+ # | theorem                                              | rfl    | decide | simp   | omega  | grind  | aesop 
+---------------------------------------------------------------------------------------------------------------
+ 1 | sameLevel_zero_carryBounded3                         | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 2 | sameLevel_carryBounded                               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 3 | sameLevel_succ_nocap_not_carryBounded                | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 4 | nocap_not_carryBounded                               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 5 | nocap_not_blockLengthBounded                         | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 6 | nocap_allExtendInitialCore_ends_nil                  | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 7 | nocap_allExtendInitialCore_unique_empty_tower        | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 8 | nocap_oscAltSeq_never_upgrades                       | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+ 9 | three_rules_no_separation_len_le_four                | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+10 | three_rules_no_zigzag_separation_len_le_five         | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+11 | three_rules_no_all_nonempty_separation_len_le_six    | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+12 | sameLevel_zero_unseeded_head_local_empty             | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+13 | sameLevel_zero_unseeded_head_with_later_seed_no_legacy | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+14 | nocap_rank_none_of_len_le_four                       | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+15 | nocap_empty_canonical_of_len_le_four                 | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+16 | nocap_depthShiftRank                                 | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+17 | nocap_depthShiftAgreement                            | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+18 | sameLevel_unshifted_not_depthShiftRank               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+19 | sameLevel_shifted_depthShiftRank_of_lt               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+20 | sameLevel_shifted_depthShiftRank                     | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+21 | sameLevel_shifted_depthShiftAgreement                | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+22 | sameLevel_shifted_to_zero_depthShiftAgreement        | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+23 | sameLevel_shifted_nocap_depthShiftRank               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+24 | sameLevel_shifted_carry_depthShiftRank               | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  
+25 | sameLevel_past_target_depthShiftAgreement            | FAIL   | FAIL   | FAIL   | FAIL   | FAIL   | FAIL  

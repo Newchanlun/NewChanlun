@@ -1,0 +1,9 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'CexAuditFm50.weakSafety_of_unbounded_of_immediate_registration_noBot' depends on axioms: [propext, Quot.sound]
+'CexAuditFm50.not_uniform_boundedTermination_without_minThree_hlen_hvalid' depends on axioms: [propext, Quot.sound]
+'CexAuditFm50.three_pow_le_perLayer_of_minThree_tower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CexAuditFm50.badNoLawsRule_not_minThree' depends on axioms: [propext, Quot.sound]
+'CexAuditFm50.cex_three_pow_without_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CexAuditFm50.badNoLaws_no_topZeroExhaust' depends on axioms: [propext, Classical.choice, Quot.sound]

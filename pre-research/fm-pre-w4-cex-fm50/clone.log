@@ -1,1 +1,21 @@
+Cloning into '/var/tmp/fm-pre-w4-cex-fm50/repo'...
+Note: switching to '93e86d558563463f1765b880ae1eb91b454ee6b6'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 93e86d55 proof(formal_math): #2649 #2650 #2651 W4 批 2：级别塔基础性质、分型分类与确认延迟、力度配方判定表（44 条） (#2655)
 93e86d558563463f1765b880ae1eb91b454ee6b6
+mac on /var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/.lake/packages type virtiofs (ro,relatime)

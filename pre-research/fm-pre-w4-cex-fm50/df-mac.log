@@ -1,16 +1,16 @@
 Filesystem            Size    Used   Avail Capacity iused ifree %iused  Mounted on
-/dev/disk3s1s1       926Gi    15Gi    55Gi    22%    459k  578M    0%   /
-devfs                210Ki   210Ki     0Bi   100%     726     0  100%   /dev
-/dev/disk3s6         926Gi    11Gi    55Gi    17%      11  578M    0%   /System/Volumes/VM
-/dev/disk3s2         926Gi    15Gi    55Gi    22%    1.8k  578M    0%   /System/Volumes/Preboot
-/dev/disk3s4         926Gi   932Mi    55Gi     2%     507  578M    0%   /System/Volumes/Update
+/dev/disk3s1s1       926Gi    15Gi    58Gi    22%    459k  609M    0%   /
+devfs                208Ki   208Ki     0Bi   100%     721     0  100%   /dev
+/dev/disk3s6         926Gi    11Gi    58Gi    16%      11  609M    0%   /System/Volumes/VM
+/dev/disk3s2         926Gi    15Gi    58Gi    21%    1.8k  609M    0%   /System/Volumes/Preboot
+/dev/disk3s4         926Gi   932Mi    58Gi     2%     507  609M    0%   /System/Volumes/Update
 /dev/disk1s2         500Mi   6.0Mi   483Mi     2%       1  4.9M    0%   /System/Volumes/xarts
 /dev/disk1s1         500Mi   5.6Mi   483Mi     2%      38  4.9M    0%   /System/Volumes/iSCPreboot
 /dev/disk1s3         500Mi   596Ki   483Mi     1%      60  4.9M    0%   /System/Volumes/Hardware
-/dev/disk3s5         926Gi   826Gi    55Gi    94%     16M  578M    3%   /System/Volumes/Data
+/dev/disk3s5         926Gi   823Gi    58Gi    94%     16M  609M    3%   /System/Volumes/Data
 map auto_home          0Bi     0Bi     0Bi   100%       0     0     -   /System/Volumes/Data/home
-/dev/disk7s1         931Gi   906Gi    26Gi    98%     13M  268M    5%   /Volumes/AgentStorage
+/dev/disk7s1         931Gi   906Gi    26Gi    98%     13M  269M    5%   /Volumes/AgentStorage
 /dev/disk2s1         5.0Gi   2.4Gi   2.6Gi    48%      64   28M    0%   /System/Volumes/Update/SFR/mnt1
 /dev/disk5s1         520Mi   421Mi    96Mi    82%    2.0k  982k    0%   /Volumes/DuoPlus 1.0.25-arm64
-/dev/disk3s1         926Gi    15Gi    55Gi    22%    459k  578M    0%   /System/Volumes/Update/mnt1
-OrbStack:/OrbStack   113Gi    61Gi    52Gi    54%       0     0     -   /Users/silencehan/OrbStack
+/dev/disk3s1         926Gi    15Gi    58Gi    22%    459k  609M    0%   /System/Volumes/Update/mnt1
+OrbStack:/OrbStack   113Gi    58Gi    55Gi    52%       0     0     -   /Users/silencehan/OrbStack

@@ -1,0 +1,62 @@
+=== patch-id ===
+3673763a8d7353a99873a292bfd654cdc59a2d34 0000000000000000000000000000000000000000
+=== rev-parse formal_lab/tools ===
+730fd7775ae4e5b92b81e8becf054983a92df45d
+730fd7775ae4e5b92b81e8becf054983a92df45d
+=== diff r2..r3 formal_lab formal_math ===
+M	formal_lab/README.md
+=== first-parent log r2..r3 ===
+commit 1c3c711ff5284e4aac03405b0d32e914f3c51709
+Merge: 1a42c214 c5bd33b8
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Wed Dec 9 02:04:58 2026 +0900
+
+    Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+
+ .github/actions/rust-job-setup/action.yml          |  40 +-
+ .github/scripts/clone-cargo-target-deps.py         | 254 +++++++
+ .github/scripts/run-cargo-with-telemetry.sh        |   2 +-
+ .github/scripts/test_clone_cargo_target_deps.py    | 126 ++++
+ .../scripts/test_verify_default_lib_partition.py   | 131 ++++
+ .github/scripts/verify-default-lib-partition.py    | 243 +++++++
+ .github/workflows/ci.yml                           | 744 ++++++++++++++-------
+ rust/Cargo.toml                                    |   7 +
+ rust/src/lib.rs                                    | 254 ++++---
+ rust/src/theta_v0/backtest/incremental.rs          |   1 +
+ rust/src/theta_v0/backtest/mod.rs                  | 190 ++++--
+ rust/src/theta_v0/config.rs                        |   3 +-
+ rust/src/theta_v0/mod.rs                           |   8 +-
+ rust/src/theta_v0/policy_records.rs                |  24 +-
+ rust/src/theta_v0/strategy/coverage/sizing.rs      |   5 +-
+ 15 files changed, 1652 insertions(+), 380 deletions(-)
+
+commit 1a42c21410005bf4455e25eb20ba8fca805b8575
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Wed Dec 9 02:04:40 2026 +0900
+
+    docs(formal-lab): #2665 写明入库检查只防失误、不防故意的构建期代码
+    
+    两轮独审都用构建期执行的代码绕过了入库检查。主控检验了共用前提：一个只有 import Lean 的普通文件，
+    用 by_elab 就能在编译期写到审计器所在的临时目录，同一信任域里构建再事后检查补不完。
+    用户选定把检查定位为拦住工位的失误写法，README 写明残余风险，不改代码。
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ formal_lab/README.md | 2 ++
+ 1 file changed, 2 insertions(+)
+=== diff base..head ===
+M	formal_lab/README.md
+M	formal_lab/ledger.jsonl
+M	formal_lab/tools/Audit.lean
+M	formal_lab/tools/lab.py
+A	formal_lab/tools/selftest/compile_time_elab_def.lean.txt
+A	formal_lab/tools/selftest/compile_time_elab_use.lean.txt
+A	formal_lab/tools/selftest/compile_time_h3a.lean.txt
+A	formal_lab/tools/selftest/compile_time_h3b.lean.txt
+A	formal_lab/tools/selftest/compile_time_macro.lean.txt
+A	formal_lab/tools/selftest/init_attr.lean.txt
+A	formal_lab/tools/selftest/initialize.lean.txt
+A	formal_lab/tools/selftest/local_impure.lean.txt
+A	formal_lab/tools/selftest/match_pure.lean.txt
+M	formal_lab/tools/sm.py
+M	formal_lab/tools/sm_mine.py

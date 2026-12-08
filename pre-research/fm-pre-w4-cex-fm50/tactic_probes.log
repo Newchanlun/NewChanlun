@@ -1,0 +1,31 @@
+aesop_available_with_original_imports=True
+
+ # | theorem                                          | rfl  | dec  | simp | omeg | grnd | aesp
+--------------------------------------------------------------------------------------------
+ 1 | prefixOf_length                                  | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 2 | prefixOf_eq_iff                                  | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 3 | prefixOf_isPrefix_of_le                          | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 4 | prefixOf_eq_of_le                                | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 5 | prefixObservable_true                            | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 6 | prefixObservable_false                           | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 7 | prefixObservable_and                             | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 8 | prefixObservable_or                              | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+ 9 | prefixObservable_iExists                         | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+10 | prefixObservable_exists_prefixPred               | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+11 | prefixObservable_iff_exists_prefixPred           | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+12 | prefixObservable_confirmed_value                 | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+13 | eventuallyStable_iff_exists_tail                 | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+14 | eventuallyStable_iff_limitStable                 | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+15 | eventuallyStable_of_confirmed_prefix             | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+16 | eventuallyStable_of_delayedCausal                | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+17 | eventuallyStable_comp                            | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+18 | eventuallyStable_const                           | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+19 | decompExistsSpec_all_rules                       | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+20 | weakSafety_of_unbounded_of_immediate_registration | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+21 | boundedTerminationSpec_mono_bound                | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+22 | boundedTerminationPerLayer_mono_bound            | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+23 | exists_uniform_iff_exists_bounded_perLayer       | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+24 | not_boundedTerminationSpec_zero                  | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+25 | not_uniform_boundedTermination_of_minThree_tower | FAIL | FAIL | FAIL | FAIL | FAIL | FAIL
+
+--- Single-theorem Verification ---

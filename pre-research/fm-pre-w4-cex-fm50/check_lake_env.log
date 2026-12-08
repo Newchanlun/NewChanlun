@@ -1,0 +1,26 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+LEAN=/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+-r--------+ 1 silencehan silencehan 803632 Dec  7 07:49 .lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean
+✖ [1277/1773] Building Chan.Defs.Alt.CutChain
+error: target is out-of-date and needs to be rebuilt
+✖ [1279/1773] Building Chan.Defs.Path.History
+error: target is out-of-date and needs to be rebuilt
+✖ [1573/2167] Building Chan.Defs.Order.Bar
+error: target is out-of-date and needs to be rebuilt
+✖ [2124/2167] Building Chan.Proxy.MaArea
+error: target is out-of-date and needs to be rebuilt
+✖ [2150/2167] Building Chan.Audit.Literal.DynamicsAndAudit
+error: target is out-of-date and needs to be rebuilt
+✖ [2164/2167] Building Chan.Proxy.Ema
+error: target is out-of-date and needs to be rebuilt
+Some required targets logged failures:
+- Chan.Defs.Alt.CutChain
+- Chan.Defs.Path.History
+- Chan.Defs.Order.Bar
+- Chan.Proxy.MaArea
+- Chan.Audit.Literal.DynamicsAndAudit
+- Chan.Proxy.Ema

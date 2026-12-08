@@ -1,0 +1,94 @@
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:351:def b37_validSubOscillation (a b : Int) (o : SubOscillation) : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:354:/-- `b37_validSubOscillation` 的可判定实例。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:355:instance instDecidableB37ValidSubOscillation (a b : Int) (o : SubOscillation) :
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:356:    Decidable (b37_validSubOscillation a b o) :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:362:def b37_midpointExitsBand (a b : Int) (o : SubOscillation) : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:365:/-- `b37_midpointExitsBand` 的可判定实例。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:366:instance instDecidableB37MidpointExitsBand (a b : Int) (o : SubOscillation) :
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:367:    Decidable (b37_midpointExitsBand a b o) :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:372:inductive B37MonitorPhase where
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:381:def b37_classifyOscillationCount (count : Nat) : B37MonitorPhase :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:387:def b37_withinNineWindowMayStayInside : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:391:      b37_validSubOscillation a b (osc n) ∧ ¬ b37_midpointExitsBand a b (osc n))
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:398:def b37_noUpgradeBoundaryModelExitProposal : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:401:    (∀ n : Nat, b37_validSubOscillation a b (osc n)) →
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean:402:    ∃ n : Nat, b37_midpointExitsBand a b (osc n)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:13:namespace Chan.Audit.Math.Fm84B37
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:39:    b37_classifyOscillationCount 9 = .withinNineCount 9 ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:40:    b37_classifyOscillationCount 10 = .upgradedBeyondNine 10 := by decide +kernel
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:43:    b37_validSubOscillation lo hi (osc n) ∧ ¬ b37_midpointExitsBand lo hi (osc n) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:49:      (show b37_validSubOscillation 2 8 ⟨2,8⟩ ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:50:        ¬ b37_midpointExitsBand 2 8 ⟨2,8⟩ by decide)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:53:      (show b37_validSubOscillation 2 8 ⟨2,8⟩ ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:54:        ¬ b37_midpointExitsBand 2 8 ⟨2,8⟩ by decide)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:57:theorem withinNineWindow : b37_withinNineWindowMayStayInside :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:61:theorem refuteNoUpgradeBoundary : ¬ b37_noUpgradeBoundaryModelExitProposal := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:77:  let valid := fun s => decide (b37_validSubOscillation z.core.lo z.core.hi (read s))
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:78:  let exits := fun s => decide (b37_midpointExitsBand z.core.lo z.core.hi (read s))
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:92:end Chan.Audit.Math.Fm84B37
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Math/Fm84EmptyTower.lean:28:    DecompExistsSpec (silentRule.{u}) dir extract := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:53:    DecompExistsSpec tieRule .firstSegment extract ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:29:def PrefixObservable (property : InfPath P → Prop) : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:34:def EventuallyStable (readout : History P → V) (x : InfPath P) : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:41:def DecompExistsSpec (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:65:def BoundedTerminationSpec {Id : Type*} (rule : BlockRule.{u}) (readStage : StageReader P rule)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:77:def WeakSafetySpec (rule : BlockRule.{u}) (readStage : StageReader P rule)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Limits/Liveness.lean:88:def UnboundedWeakSafetySpec (rule : BlockRule.{u}) (readStage : StageReader P rule)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Defs/Path/History.lean:111:def LimitStable (f : History A → B) (stream : Nat → A) : Prop :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceCloseout.lean:185:在同一块规则 `r`、读层器 `rs` 与买点谓词 `b` 下，有期限弱安全规格（`WeakSafetySpec`）推出
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceCloseout.lean:186:无期限弱安全规格（`UnboundedWeakSafetySpec`）。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceCloseout.lean:189:    WeakSafetySpec r rs b → UnboundedWeakSafetySpec r rs b := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:19:（`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:20:`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:21:`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth`、
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:30:1. `Chan.Defs.Limits.BoundedTerminationSpec` 的界量的是同一条输入价格路径新增的底层样本数。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:56:主干现行的是 `Chan.Defs.Limits.BoundedTerminationSpec`，两者逐定义相等，
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:58:def BoundedTerminationUniform {P : Type u} [LinearOrder P] {Id : Type*}
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:62:  BoundedTerminationSpec rule readStage live bound pending complete promoted
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:65:主干现行的是跨层常数界 `Chan.Defs.Limits.BoundedTerminationSpec`（对应
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:66:`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`，相等见
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:68:def BoundedTerminationPerLayer {P : Type u} [LinearOrder P] {Id : Type*}
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:78:主干现行的是跨层常数界 `Chan.Defs.Limits.BoundedTerminationSpec`（对应
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:79:`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`，相等见
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:81:def BoundedTerminationAtDepth {P : Type u} [LinearOrder P] {Id : Type*}
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:90:/-- T1 记号 `Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform` 与主干现行
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:91:`Chan.Defs.Limits.BoundedTerminationSpec` 逐定义相等。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:96:    BoundedTerminationUniform rule readStage live bound pending complete promoted =
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:97:    BoundedTerminationSpec rule readStage live bound pending complete promoted :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:107:    BoundedTerminationUniform rule readStage live bound pending complete promoted →
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:108:    BoundedTerminationPerLayer rule readStage live (fun _ => bound) pending complete promoted :=
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:111:/-- T2 等价于对每个层深 `depth` 成立 `BoundedTerminationAtDepth ... depth ... (boundFn depth)`。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:116:    BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted ↔
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:117:    ∀ depth, BoundedTerminationAtDepth rule readStage depth live (boundFn depth)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:130:    BoundedTerminationUniform rule readStage live bound pending complete promoted ↔
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:131:    ∀ depth, BoundedTerminationAtDepth rule readStage depth live bound
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:147:    (BoundedTerminationUniform rule readStage live bound pending complete promoted ↔
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:148:      BoundedTerminationAtDepth rule readStage d₀ live bound pending complete promoted) ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:149:    (BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted ↔
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:150:      BoundedTerminationAtDepth rule readStage d₀ live bound pending complete promoted) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:201:    BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted →
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:202:    BoundedTerminationUniform rule readStage live (maxUpTo boundFn K) pending complete promoted := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:215:（不要求顺序不变）。主干现行 `Chan.Defs.Limits.BoundedTerminationSpec` 不内置此前提
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:274:`Chan.Defs.Level.carryNineRule` 证出；主干现行 `Chan.Defs.Limits.BoundedTerminationSpec`
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:295:    BoundedTerminationAtDepth rule readStage d₀
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:316:    BoundedTerminationPerLayer rule readStage
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:631:/-- 来源票 #2322，历史见证 W19（原历史定理 `sep_prefix_observable_open_vs_clopen`，独审原名 `w19`）。有理无限路径上的性质「存在时刻 `t` 使 `x t = 1`」满足 `PrefixObservable`。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:632:theorem w19 : PrefixObservable (fun x : Nat → ℚ => ∃ t, x t = 1) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1408:/-- 来源票 #2322，历史见证 W23（对撞盘点组，保留原名）。前缀在时刻 4 成核 `[6, 7]`，买于时刻 0（价 10），成枢窗内无平价卖出机会故 `¬ WeakSafetySpec`，但该路径在时刻 5 可平价退出。本断言区分具体路径与全路径规格。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1410:    ¬ Chan.Defs.Limits.WeakSafetySpec rule w23Read w23Buy ∧
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1553:/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。#2556 已裁定：统一界、按层界、指定层三种规格并列，现行定义不改；此处只陈述现行取值，不判对错。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1555:    ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1562:/-- 来源票 #2322，历史见证 W22（对撞盘点组，独审原名 `w22`）。本例固定 `live`、`pending`、`complete` 恒真，`promoted` 恒假；`bound = 0` 时不存在 `n < m ≤ n`，故任意读层器在这组参数下均不满足 `BoundedTerminationSpec`。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1564:    ¬ BoundedTerminationSpec rule rs (fun _ => True) 0 (fun (_ : Unit) _ => True) (fun _ _ => True) (fun _ _ => False) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1871:/-- 来源票 #2322，历史见证 W23 全局无界规格反例（对撞盘点组，保留原名）。对同一读层器 `w23Read` 与买点 `w23Buy`，同前缀后续恒为 `0` 的路径反驳全路径规格 `UnboundedWeakSafetySpec`，说明单路径退出不等同于全路径规格。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1872:theorem w23_global_unbounded_fails : ¬UnboundedWeakSafetySpec rule w23Read w23Buy := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1906:/-- 来源票 #2322，历史见证 W20（对撞盘点组，独审原名 `Ties.w20`）。对满足接口律的平局规则 `Ties.r` 与常值抽取器，`DecompExistsSpec` 成立。 -/
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Closeout2322Regressions.lean:1907:theorem w20 : DecompExistsSpec r .firstSegment (fun _ => base) := by
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:28:   `Chan.Defs.Limits.BoundedTerminationSpec` 不改。`wit_geometric_t2_true_t1_false`
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:290:    BoundedTerminationPerLayer ruleL geometricClock (fun _ => True) (fun k => 3 ^ k)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:292:    (∀ k, BoundedTerminationAtDepth ruleL geometricClock k (fun _ => True) (3 ^ k)
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:294:    (∀ B : Nat, ¬ BoundedTerminationUniform ruleL geometricClock (fun _ => True) B
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:419:    BoundedTerminationAtDepth ruleL layer0OnlyReader 0
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:423:      ¬ BoundedTerminationPerLayer ruleL layer0OnlyReader
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:443:（`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`）成立。
+/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:447:    BoundedTerminationUniform ruleL clockOne (fun _ => True) 1

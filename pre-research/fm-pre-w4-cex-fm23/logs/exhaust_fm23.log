@@ -1,0 +1,37 @@
+=== 0. 自检：已知见证交叉对拍 ===
+sep5 cuts: [[0, 4]] [] [[0, 3]]
+sep6 cuts: [[0, 3]] [] [[0, 3, 6]]
+sep7 cuts: [[0, 7]] [[0, 4]] [[0, 3, 6]]
+
+=== 1. 实验 E1：延伸界 (第 1b、3b 项，陈述 1-5) ===
+  E1 段列样本数 (len 0..4, 含退化/非交替/乱填字段): 3109
+  陈述 1 (sameLevel_zero_carryBounded3): 检查 187992 次, 反例 0
+  陈述 2 (sameLevel_carryBounded): 检查 288000 次, 反例 0; 省去 3<=bound 反例存在=True, 省去 hsub(d>=1) 反例存在=True
+  陈述 3/4/5 (bound=0..15 反例族实测): 全部成立=True
+
+=== 2. 实验 E2：永久震荡 (第 4 项，陈述 6-8) ===
+  陈述 6/7 (AllExtendInitialCore, len=3..6, V=0..2): 满足前提 8128 例, 反例 0
+  AllExtendInitialCore 非零起点破核致旧式无塔见证: cuts=[], legacy_ok=False, ends(i=3)=[(7, 0)]
+  oscAltSeq n=8: noCap cuts=[] (legacy=True), carryNine cuts=[]
+  oscAltSeq n=9: noCap cuts=[] (legacy=True), carryNine cuts=[[0, 9]]
+  oscAltSeq n=18: noCap cuts=[] (legacy=True), carryNine cuts=[[0, 9, 18]]
+  oscAltSeq n=27: noCap cuts=[] (legacy=True), carryNine cuts=[[0, 9, 18, 27]]
+  oscAltSeq n=81: noCap cuts=[] (legacy=True), carryNine cuts=[[0, 9, 18, 27, 36, 45, 54, 63, 72, 81], [0, 81]]
+  陈述 8 (oscAltSeq n=0..30,81): 反例 0
+
+=== 3. 实验 E3：三实例分块分离下界 (第 5 项，陈述 9-11) ===
+  陈述 9 (一般 AltSeq len<=4, V=0..5 含退化段): 实测 204205 例, 反例=None
+  陈述 10 (Zigzag len<=5, 全序型完备 max_val=len 含退化平段): 实测 7179 例, 反例=None
+  陈述 11a (Zigzag len=5..6 全序型完备含退化段): 实测 78707 例 (tN非空 21864), 反例=None
+  陈述 11b (一般 AltSeq len=5全V0..3 + len=6全V0..2 + 15万随机V0..11): 实测 296656 例 (tN非空 29803), 反例=None
+
+=== 4. 实验 E4：第 6 项两条负面结果 (陈述 12-15) ===
+  陈述 12 (首三段不成核->现式唯一空塔): 命中前提 3634, 反例 0
+  陈述 13 (首三段不成核+后续成核->旧式无塔): 命中前提 1548, 反例 0; 缺后续成核时存在旧空塔例=(3, ((0, 0), (0, 0), (1, 1)))
+  陈述 14 (len<=4 noCapRule.rank=none): 实测 632256 点, 反例 0
+  陈述 15 (len<=4 noCapRule现式旧式均唯一空塔): 实测 1597 例, 反例 0
+
+=== 5. 实验 E5：第 7 项塔的移位 (陈述 16-25) ===
+  陈述 16/17 (nocap DepthShiftRank/Agreement): 反例 0
+  陈述 18 (sameLevel不平移否定DepthShiftRank, d=0..4, k=1..4, 7种sub): 失败 0
+  陈述 19-25 (k<=d, k=d任意委托, d<k静默规则, 弱前提j<d-k): 反例 0

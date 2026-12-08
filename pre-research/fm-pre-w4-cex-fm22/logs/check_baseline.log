@@ -1,0 +1,56 @@
+RC=0
+STDOUT:
+Chan.Proofs.InterfaceLaws.carryNine_contracts : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.InterfaceLaws.LawContracts (Chan.Defs.Level.carryNineRule p)
+Chan.Proofs.InterfaceLaws.carryNine_seeded : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.InterfaceLaws.LawSeeded (Chan.Defs.Level.carryNineRule p)
+Chan.Proofs.InterfaceLaws.carryNine_orderInvariant : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.InterfaceLaws.LawOrderInvariant (Chan.Defs.Level.carryNineRule p)
+Chan.Proofs.InterfaceLaws.carryNine_mirrorInvariant : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.InterfaceLaws.LawMirrorInvariant (Chan.Defs.Level.carryNineRule p)
+Chan.Proofs.InterfaceLaws.carryNine_stable : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.InterfaceLaws.LawStable (Chan.Defs.Level.carryNineRule p)
+Chan.Proofs.InterfaceLaws.carryNine_interfaceLaws : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.carryNineRule p)
+@Chan.Proofs.InterfaceLaws.carryNine_default_interfaceLaws : Chan.Defs.Level.InterfaceLaws
+  (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+'Chan.Proofs.InterfaceLaws.carryNine_interfaceLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.InterfaceLaws.carryNine_default_interfaceLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+Chan.Proofs.CanonicalTower.carry_det_param : ∀ (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Defs.Level.DeterministicRule (Chan.Defs.Level.carryNineRule p)
+@Chan.Proofs.CanonicalTower.carry_det : Chan.Defs.Level.DeterministicRule
+  (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+@Chan.Proofs.CanonicalTower.localCanonical_carry_param_unique : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P} (p : Chan.Defs.Level.CarryNineParams),
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique (Chan.Defs.Level.carryNineRule p) dir base
+@Chan.Proofs.CanonicalTower.localCanonical_carry_default_unique : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P},
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique
+    (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir base
+@Chan.Proofs.CanonicalTower.canonicalUniqueSpec_carry_default : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} (extract : Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P),
+  Chan.Defs.Limits.CanonicalUniqueSpec (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+    extract
+@Chan.Proofs.CanonicalTower.closed_unique_carry : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} (p : Chan.Defs.Level.CarryNineParams)
+  (extract : Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P) (h : Chan.Defs.Path.History P),
+  ∃ a, ∀ (b : Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.carryNineRule p) dir (extract h)), a = b
+'Chan.Proofs.CanonicalTower.carry_det_param' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.CanonicalTower.carry_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+Chan.Proofs.LevelTowerBasics.DepthShiftRank : Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule → ℕ → Prop
+Chan.Proofs.LevelTowerBasics.DepthShiftAgreement : Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule → ℕ → Prop
+@Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r restart : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical t = true →
+    ∀ {k : ℕ} {lower : List (Chan.Defs.Level.Stage P × List ℕ)} {st : Chan.Defs.Level.Stage P},
+      Chan.Defs.Level.realize dir (Chan.Defs.Level.Stage.bottom base) (List.take k t.cuts) = some (lower, st) →
+        k ≤ t.cuts.length →
+          Chan.Proofs.LevelTowerBasics.DepthShiftRank r restart k →
+            ∀ (rows : List (List ℕ)), Chan.Proofs.CanonicalTower.Run restart dir 0 st rows ↔ rows = List.drop k t.cuts
+'Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+
+STDERR:
+

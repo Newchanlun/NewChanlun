@@ -1,0 +1,26 @@
+=== Banned constructs check on Fm50Witnesses.lean ===
+NONE
+=== Banned constructs check on Fm50Stmts.lean (excluding sorry) ===
+NONE
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== #print axioms ===
+'ChanTest.LivenessWitnesses.wit_prefixOf_basic' does not depend on any axioms
+'ChanTest.LivenessWitnesses.wit_prefixObservable_open_and_complement_fails' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_prefixObservable_countable_inter_fails' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_eventuallyStable_not_prefixObservable_and_not_confirmed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_confirmed_and_delayedCausal_premises' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_decompExistsSpec_badNoLawsRule' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_wsCenter_props' depends on axioms: [propext]
+'ChanTest.LivenessWitnesses.wit_unboundedWeakSafety_without_weakSafety' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_immediate_registration_premises' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LivenessWitnesses.wit_carryNine_perLayer_true_uniform_false' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_carryNine_uniform_bound_one' depends on axioms: [propext, Quot.sound]
+'ChanTest.LivenessWitnesses.wit_minThree_tower_premises' depends on axioms: [propext, Classical.choice, Quot.sound]

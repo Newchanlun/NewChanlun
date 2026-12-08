@@ -1,0 +1,33 @@
+=== probe_by_elab_lake_env_lean ===
+EXIT=0
+MARKER_EXISTS=True
+MARKER_TEXT='written_at_compile_time'
+
+=== probe_bare_by_elab_admit_check ===
+EXIT=1
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/BareByElab.lean:5 定理库不得使用构建期执行代码的 by_elab
+
+=== obs_by_admit ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Proved/Seed/ObsProbe.lean:4:8: declaration uses `sorry`
+
+=== obs_hash_check ===
+EXIT=0
+LAB GREEN OK 142
+
+=== obs_hash_print ===
+EXIT=0
+LAB GREEN OK 142
+
+=== obs_hash_reduce ===
+EXIT=0
+LAB GREEN OK 142
+
+=== obs_decide_config_native ===
+EXIT=1
+LAB RED TEXT_COMPILE_TIME_CODE ChanLab/Proved/Seed/ObsProbe.lean:4 定理库不得使用构建期执行代码的 native
+
+=== obs_bv_decide ===
+EXIT=1
+LAB RED BUILD_WFAIL ChanLab error: ChanLab/Proved/Seed/ObsProbe.lean:4:49: to use `bv_decide`, please include `import Std.Tactic.BVDecide`
+
