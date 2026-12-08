@@ -122,4 +122,23 @@ theorem prefixObservable_exists_prefixPred {P : Type*} (pred : History P → Pro
   rw [hpre]
   exact hn
 
+/-- 路径性质 `Q` 满足 `PrefixObservable`，当且仅当存在有限历史谓词 `pred` 使得对一切路径 `x`，`Q x` 等价于存在有限前缀满足 `pred`。 -/
+theorem prefixObservable_iff_exists_prefixPred {P : Type*} (Q : InfPath P → Prop) :
+    PrefixObservable Q ↔ ∃ pred : History P → Prop, ∀ x, Q x ↔ ∃ n, pred (prefixOf x n) := by
+  constructor
+  · intro hQ
+    refine ⟨fun h => ∀ y, prefixOf y h.length = h → Q y, fun x => ⟨?_, ?_⟩⟩
+    · intro hx
+      obtain ⟨n, hn⟩ := hQ x hx
+      refine ⟨n, fun y hpre => hn y ?_⟩
+      simpa [prefixOf_length] using hpre
+    · rintro ⟨n, hn⟩
+      exact hn x (by simp [prefixOf_length])
+  · rintro ⟨pred, hiff⟩
+    intro x hx
+    obtain ⟨n, hn⟩ := (hiff x).mp hx
+    refine ⟨n, fun y hpre => (hiff y).mpr ⟨n, ?_⟩⟩
+    rw [hpre]
+    exact hn
+
 end Chan.Proofs.LivenessBasics
