@@ -187,6 +187,271 @@ private theorem klineNormalize_dropLast_append_tail_ge (p : InitIncludePolicy)
           simp only [List.length_append, List.length_singleton] at hge
           omega
 
+private theorem classifyTriple_congr_right {a b c c' : Bar P}
+    (hu : b.strictUp c ↔ b.strictUp c') (hd : b.strictDown c ↔ b.strictDown c') :
+    classifyTriple a b c = classifyTriple a b c' := by
+  unfold classifyTriple
+  simp only [hu, hd]
+
+private theorem scanFractalsFrom_append_last_forall₂ (idx : Nat) (pref : List (MergedBar P))
+    (a a' : MergedBar P)
+    (hdir : ∀ prev, pref.getLast? = some prev →
+      (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+      (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range)) :
+    List.Forall₂ (fun f₁ f₂ => f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind)
+      (scanFractalsFrom idx (pref ++ [a]))
+      (scanFractalsFrom idx (pref ++ [a'])) := by
+  match pref with
+  | [] =>
+    simp [scanFractalsFrom]
+  | [x] =>
+    simp [scanFractalsFrom]
+  | [x, y] =>
+    obtain ⟨hu, hd⟩ := hdir y rfl
+    have hcls : classifyTriple x.range y.range a.range = classifyTriple x.range y.range a'.range :=
+      classifyTriple_congr_right hu hd
+    simp only [List.cons_append, List.nil_append, scanFractalsFrom]
+    split <;> split
+    all_goals try exact List.Forall₂.cons ⟨rfl, rfl⟩ List.Forall₂.nil
+    all_goals try exact List.Forall₂.nil
+    all_goals exfalso; simp_all
+  | x :: y :: z :: rest =>
+    have hdir' : ∀ prev, (y :: z :: rest).getLast? = some prev →
+        (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+        (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range) := fun prev hp =>
+      hdir prev (by simpa using hp)
+    have ih := scanFractalsFrom_append_last_forall₂ (idx + 1) (y :: z :: rest) a a' hdir'
+    simp only [List.cons_append] at ih
+    simp only [List.cons_append, scanFractalsFrom]
+    split
+    · exact List.Forall₂.cons ⟨rfl, rfl⟩ ih
+    · exact List.Forall₂.cons ⟨rfl, rfl⟩ ih
+    · exact ih
+termination_by pref.length
+
+private theorem klineNormalize_snoc_inclusion_preserves_dir (p : InitIncludePolicy)
+    (xs : History (Bar P)) (b : Bar P) (a : MergedBar P)
+    (ha : (klineNormalize p xs).getLast? = some a) :
+    let a1 := mergePair (Chan.Proofs.KlineBasics.lastDir p (klineNormalize p xs)) a
+      (MergedBar.singleton b xs.length)
+    ∀ prev, (klineNormalize p xs).dropLast.getLast? = some prev →
+      (prev.range.strictUp a.range ↔ prev.range.strictUp a1.range) ∧
+      (prev.range.strictDown a.range ↔ prev.range.strictDown a1.range) := by
+  intro a1 prev hprev
+  set L := klineNormalize p xs
+  have hL_ne : L ≠ [] := by
+    intro hnil
+    rw [hnil] at ha
+    cases ha
+  have hL_eq : L = L.dropLast ++ [a] := by
+    have hlast : L.getLast hL_ne = a := by
+      rw [List.getLast?_eq_some_getLast hL_ne] at ha
+      exact Option.some.inj ha
+    rw [← hlast]
+    exact (List.dropLast_append_getLast hL_ne).symm
+  have hdL_ne : L.dropLast ≠ [] := by
+    intro hnil
+    rw [hnil] at hprev
+    cases hprev
+  set pref0 := L.dropLast.dropLast
+  have hdL_eq : L.dropLast = pref0 ++ [prev] := by
+    have hlast : L.dropLast.getLast hdL_ne = prev := by
+      rw [List.getLast?_eq_some_getLast hdL_ne] at hprev
+      exact Option.some.inj hprev
+    rw [← hlast]
+    exact (List.dropLast_append_getLast hdL_ne).symm
+  have hL_two : L = pref0 ++ [prev, a] := by
+    calc
+      L = L.dropLast ++ [a] := hL_eq
+      _ = (pref0 ++ [prev]) ++ [a] := by rw [hdL_eq]
+      _ = pref0 ++ [prev, a] := by simp [List.append_assoc]
+  have hL_rev : L.reverse = a :: prev :: pref0.reverse := by
+    rw [hL_two, List.reverse_append]
+    rfl
+  have hldir : Chan.Proofs.KlineBasics.lastDir p L =
+      if prev.range.hi < a.range.hi then .up else .down := by
+    simp only [Chan.Proofs.KlineBasics.lastDir, hL_rev]
+  have hadj : prev.range.strictUp a.range ∨ prev.range.strictDown a.range := by
+    have hchain := Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict p xs
+    change L.IsChain _ at hchain
+    rw [hL_two] at hchain
+    have htail : [prev, a].IsChain (fun u v => u.range.strictUp v.range ∨ u.range.strictDown v.range) :=
+      (List.isChain_append.mp hchain).2.1
+    exact (List.isChain_cons_cons.mp htail).1
+  rcases hadj with hup | hdn
+  · have hdir_up : Chan.Proofs.KlineBasics.lastDir p L = .up := by
+      simp only [hldir, hup.2, ↓reduceIte]
+    have hup1 : prev.range.strictUp a1.range := by
+      have ha1 : a1 = mergePair .up a (MergedBar.singleton b xs.length) := by
+        simp only [a1, L] at *
+        rw [hdir_up]
+      rw [ha1]
+      exact ⟨lt_of_lt_of_le hup.1 (le_max_left _ _), lt_of_lt_of_le hup.2 (le_max_left _ _)⟩
+    exact ⟨⟨fun _ => hup1, fun _ => hup⟩,
+      ⟨fun hd => False.elim (strictUp_not_strictDown hup hd),
+       fun hd => False.elim (strictUp_not_strictDown hup1 hd)⟩⟩
+  · have hnhi : ¬ prev.range.hi < a.range.hi := not_lt_of_gt hdn.2
+    have hdir_dn : Chan.Proofs.KlineBasics.lastDir p L = .down := by
+      simp only [hldir, hnhi, ↓reduceIte]
+    have hdn1 : prev.range.strictDown a1.range := by
+      have ha1 : a1 = mergePair .down a (MergedBar.singleton b xs.length) := by
+        simp only [a1, L] at *
+        rw [hdir_dn]
+      rw [ha1]
+      exact ⟨lt_of_le_of_lt (min_le_left _ _) hdn.1, lt_of_le_of_lt (min_le_left _ _) hdn.2⟩
+    exact ⟨⟨fun hu => False.elim (strictUp_not_strictDown hu hdn),
+            fun hu => False.elim (strictUp_not_strictDown hu hdn1)⟩,
+      ⟨fun _ => hdn1, fun _ => hdn⟩⟩
+
+private theorem klineNormalize_append_last_decomp (p : InitIncludePolicy)
+    (xs ys : History (Bar P)) (hxs : xs ≠ []) :
+    ∃ a a' : MergedBar P, ∃ rest : List (MergedBar P),
+      klineNormalize p xs = (klineNormalize p xs).dropLast ++ [a] ∧
+      klineNormalize p (xs ++ ys) = (klineNormalize p xs).dropLast ++ a' :: rest ∧
+      xs.length ≤ a'.source.last + 1 ∧
+      (∀ m ∈ rest, xs.length ≤ m.source.last + 1) ∧
+      (∀ prev, (klineNormalize p xs).dropLast.getLast? = some prev →
+        (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+        (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range)) := by
+  open Chan.Proofs.KlineBasics in
+  induction ys generalizing xs with
+  | nil =>
+    set L := klineNormalize p xs
+    have hL_ne : L ≠ [] := fun hnil => hxs ((klineNormalize_eq_nil_iff p xs).mp hnil)
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha
+        exact Option.some.inj ha
+      rw [← hlast]
+      exact (List.dropLast_append_getLast hL_ne).symm
+    have hsrc := klineNormalize_getLast_source p xs a ha
+    refine ⟨a, a, [], hL_eq, (by simpa using hL_eq), (by omega), (fun m hm => by cases hm),
+      fun _ _ => ⟨Iff.rfl, Iff.rfl⟩⟩
+  | cons b bs ih =>
+    set L := klineNormalize p xs
+    have hL_ne : L ≠ [] := fun hnil => hxs ((klineNormalize_eq_nil_iff p xs).mp hnil)
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha
+        exact Option.some.inj ha
+      rw [← hlast]
+      exact (List.dropLast_append_getLast hL_ne).symm
+    have hsrc := klineNormalize_getLast_source p xs a ha
+    have happ : xs ++ b :: bs = (xs ++ [b]) ++ bs := by simp [List.append_assoc]
+    have hxsb_ne : xs ++ [b] ≠ [] := by simp
+    obtain ⟨a1, a', rest', hL1_eq, hL2_eq, ha'_ge, hrest'_ge, hdir'⟩ := ih (xs ++ [b]) hxsb_ne
+    by_cases hinc : hasInclusion a.range b
+    · have hsnoc := klineNormalize_snoc_of_inclusion p xs b a ha hinc
+      have hd_eq : (klineNormalize p (xs ++ [b])).dropLast = L.dropLast := by
+        rw [hsnoc]; simp [L]
+      have ha1_eq : a1 = mergePair (lastDir p L) a (MergedBar.singleton b xs.length) := by
+        have hboth : L.dropLast ++ [a1] = L.dropLast ++
+            [mergePair (lastDir p L) a (MergedBar.singleton b xs.length)] := by
+          calc
+            L.dropLast ++ [a1] = (klineNormalize p (xs ++ [b])).dropLast ++ [a1] := by rw [hd_eq]
+            _ = klineNormalize p (xs ++ [b]) := hL1_eq.symm
+            _ = L.dropLast ++ [mergePair (lastDir p L) a (MergedBar.singleton b xs.length)] := hsnoc
+        exact List.singleton_inj.mp (List.append_cancel_left hboth)
+      have hdir1 := klineNormalize_snoc_inclusion_preserves_dir p xs b a ha
+      refine ⟨a, a', rest', hL_eq, ?_, ?_, ?_, ?_⟩
+      · rw [happ, hL2_eq, hd_eq]
+      · simp only [List.length_append, List.length_singleton] at ha'_ge
+        omega
+      · intro m hm
+        have hge := hrest'_ge m hm
+        simp only [List.length_append, List.length_singleton] at hge
+        omega
+      · intro prev hprev
+        have h1 := hdir1 prev hprev
+        have h2 := hdir' prev (by rw [hd_eq]; exact hprev)
+        rw [ha1_eq] at h2
+        exact ⟨h1.1.trans h2.1, h1.2.trans h2.2⟩
+    · have hsnoc := klineNormalize_snoc_of_not_inclusion p xs b a ha hinc
+      have hd_eq : (klineNormalize p (xs ++ [b])).dropLast = L.dropLast ++ [a] := by
+        rw [hsnoc, List.dropLast_concat]
+        exact hL_eq
+      refine ⟨a, a, a' :: rest', hL_eq, ?_, by omega, ?_, fun _ _ => ⟨Iff.rfl, Iff.rfl⟩⟩
+      · rw [happ, hL2_eq, hd_eq, List.append_assoc]
+        rfl
+      · intro m hm
+        rcases List.mem_cons.mp hm with rfl | hm'
+        · simp only [List.length_append, List.length_singleton] at ha'_ge
+          omega
+        · have hge := hrest'_ge m hm'
+          simp only [List.length_append, List.length_singleton] at hge
+          omega
+
+private theorem raw_settled_scan_core_eq (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat)
+    (hi : i + 1 < h.length) :
+    ∃ s2 fTail : List (LocalFractal P),
+      scanLocalFractals (klineNormalize p h) = s2 ++ fTail ∧
+      List.Forall₂ (fun f₁ f₂ => f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind)
+        (scanLocalFractals (klineNormalize p (h.take (i + 1 + 1)))) s2 ∧
+      ∀ f ∈ fTail, i < f.middle.source.last := by
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by
+    simp only [xs, List.length_take]
+    omega
+  have hxs_ne : xs ≠ [] := by
+    intro hnil
+    rw [hnil] at hxs_len
+    simp at hxs_len
+  obtain ⟨a, a', rest, hL1_eq, hL2_eq, ha'_ge, hrest_ge, hdir⟩ :=
+    klineNormalize_append_last_decomp p xs ys hxs_ne
+  set pref := (klineNormalize p xs).dropLast
+  have hL2_h : klineNormalize p h = (pref ++ [a']) ++ rest := by
+    rw [← hxy, hL2_eq, List.append_assoc]
+    rfl
+  obtain ⟨fTail, hfTail_eq, hfTail_ge⟩ := scanLocalFractals_append_tail_ge (pref ++ [a']) rest
+  refine ⟨scanLocalFractals (pref ++ [a']), fTail, ?_, ?_, ?_⟩
+  · rw [hL2_h, hfTail_eq]
+  · rw [hL1_eq]
+    exact scanFractalsFrom_append_last_forall₂ 0 pref a a' hdir
+  · intro f hf
+    have hf_mem : f ∈ scanLocalFractals (klineNormalize p h) := by
+      rw [hL2_h, hfTail_eq]
+      exact List.mem_append_right _ hf
+    have hmid_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem?
+      (klineNormalize p h) hf_mem).2.1
+    have hge_idx : (pref ++ [a']).length ≤ f.first + 2 := hfTail_ge f hf
+    have hcenter_ge : pref.length ≤ f.center := by
+      simp only [List.length_append, List.length_singleton, LocalFractal.center] at hge_idx ⊢
+      omega
+    have hL2_h' : klineNormalize p h = pref ++ (a' :: rest) := by
+      rw [← hxy, hL2_eq]
+    rw [hL2_h', List.getElem?_append_right hcenter_ge] at hmid_get
+    have hmid_mem : f.middle ∈ a' :: rest := List.mem_of_getElem? hmid_get
+    rcases List.mem_cons.mp hmid_mem with hma | hmrest
+    · rw [hma]
+      omega
+    · have hge := hrest_ge f.middle hmrest
+      omega
+
+private theorem forall₂_find?_core_rel {s1 s2 : List (LocalFractal P)}
+    (hrel : List.Forall₂ (fun f₁ f₂ => f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind) s1 s2)
+    (i : Nat) :
+    Option.Rel (fun f₁ f₂ => f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind)
+      (s1.find? fun f => f.middle.source.last == i)
+      (s2.find? fun f => f.middle.source.last == i) := by
+  induction hrel with
+  | nil =>
+    exact Option.Rel.none
+  | cons hab _ ih =>
+    simp only [List.find?_cons, hab.1]
+    cases (‹LocalFractal P›.middle.source.last == i) with
+    | true => exact Option.Rel.some hab
+    | false => exact ih
+
+private theorem option_rel_isSome {α : Type*} {R : α → α → Prop} {o1 o2 : Option α}
+    (h : Option.Rel R o1 o2) : o1.isSome = o2.isSome := by
+  cases h <;> rfl
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -380,6 +645,22 @@ theorem fm31_raw_settled_fractal_at_rightEnd_causal_one (p : InitIncludePolicy) 
   unfold fm31RawSettledFractalAtRightEnd
   change (scanLocalFractals L1).find? _ = (scanLocalFractals L2).find? _
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
+
+/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型是否存在与全历史相同。 -/
+theorem fm31_raw_settled_hasCenter_causal_one (p : InitIncludePolicy) :
+    DelayedCausal (fm31RawSettledHasCenterAtEnd (P := P) p) 1 := by
+  intro h i hi
+  obtain ⟨s2, fTail, hscan, hrel, htail_gt⟩ := raw_settled_scan_core_eq p h i hi
+  have hfTail_none : fTail.find? (fun f => f.middle.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro f hf
+    have hgt := htail_gt f hf
+    simp only [beq_iff_eq]
+    omega
+  have hopt := forall₂_find?_core_rel hrel i
+  unfold fm31RawSettledHasCenterAtEnd fm31RawSettledCenterAtEnd
+  rw [hscan, List.find?_append, hfTail_none, Option.or_none]
+  exact option_rel_isSome hopt
 
 end
 
