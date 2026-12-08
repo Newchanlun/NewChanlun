@@ -114,6 +114,23 @@ theorem fm31_classifyTriple_eq_some_iff_shape (a b c : Bar P) (kind : TripleKind
       have hnbcd : ¬ b.strictDown c := strictUp_not_strictDown hbc
       split_ifs; rfl
 
+/-- 相邻两对均无包含时，四种方向形状恰有一种成立。首尾无包含不是前提。 -/
+theorem fm31_classifyTriple_adjacent_unique_shape (a b c : Bar P)
+    (_hab : ¬ hasInclusion a b) (_hbc : ¬ hasInclusion b c) :
+    ∃ kind, tripleShape a b c kind ∧
+      ∀ other, tripleShape a b c other → other = kind := by
+  have huniq : ∀ k1 k2, tripleShape a b c k1 → tripleShape a b c k2 → k2 = k1 := by
+    intro k1 k2 h1 h2
+    have e1 := (fm31_classifyTriple_eq_some_iff_shape a b c k1).mpr h1
+    have e2 := (fm31_classifyTriple_eq_some_iff_shape a b c k2).mpr h2
+    exact Option.some.inj (e2.symm.trans e1)
+  rcases (Chan.Proofs.KlineBasics.not_hasInclusion_iff_strict a b).mp _hab with habu | habd <;>
+    rcases (Chan.Proofs.KlineBasics.not_hasInclusion_iff_strict b c).mp _hbc with hbcu | hbcd
+  · exact ⟨.rising, ⟨habu, hbcu⟩, fun other ho => huniq .rising other ⟨habu, hbcu⟩ ho⟩
+  · exact ⟨.top, ⟨habu, hbcd⟩, fun other ho => huniq .top other ⟨habu, hbcd⟩ ho⟩
+  · exact ⟨.bottom, ⟨habd, hbcu⟩, fun other ho => huniq .bottom other ⟨habd, hbcu⟩ ho⟩
+  · exact ⟨.falling, ⟨habd, hbcd⟩, fun other ho => huniq .falling other ⟨habd, hbcd⟩ ho⟩
+
 end
 
 end Chan.Proofs.FractalBasics
