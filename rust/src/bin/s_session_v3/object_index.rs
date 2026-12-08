@@ -1804,29 +1804,296 @@ fn is_canonical_batch3_id(batch_id: &str) -> bool {
     })
 }
 
-fn shape_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn null_node_digest() -> NodeDigest {
+    static D: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *D.get_or_init(|| sc::frame(sc::tag::NULL, &[]))
+}
+
+fn active_str_digest() -> NodeDigest {
+    static D: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *D.get_or_init(|| str_node_digest("active"))
+}
+
+fn shape_sealed_sorted_arr() -> &'static [(&'static str, NodeDigest); 15] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_SEALED_FIELDS))
 }
-fn typed_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn typed_sealed_sorted_arr() -> &'static [(&'static str, NodeDigest); 10] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 10]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_SEALED_FIELDS))
 }
-fn shape_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn shape_record_sorted_arr() -> &'static [(&'static str, NodeDigest); 17] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 17]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_RECORD_FIELDS))
 }
-fn typed_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn typed_record_sorted_arr() -> &'static [(&'static str, NodeDigest); 13] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 13]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_RECORD_FIELDS))
 }
-fn shape_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn shape_wire_sorted_arr() -> &'static [(&'static str, NodeDigest); 20] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 20]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_WIRE_FIELDS))
 }
-fn typed_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+fn typed_wire_sorted_arr() -> &'static [(&'static str, NodeDigest); 15] {
     static S: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> = std::sync::OnceLock::new();
     S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_WIRE_FIELDS))
+}
+
+fn shape_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+    shape_sealed_sorted_arr()
+}
+fn typed_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+    typed_sealed_sorted_arr()
+}
+fn shape_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+    shape_record_sorted_arr()
+}
+fn typed_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+    typed_record_sorted_arr()
+}
+fn shape_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+    shape_wire_sorted_arr()
+}
+fn typed_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+    typed_wire_sorted_arr()
+}
+
+fn sorted_key_index(sorted: &[(&str, NodeDigest)], name: &str) -> usize {
+    sorted
+        .iter()
+        .position(|(k, _)| *k == name)
+        .expect("fixed object field must exist in sorted table")
+}
+
+#[derive(Clone, Copy)]
+struct ShapeBindIdx {
+    r_eq_i: [(usize, usize); 14],
+    r_object_id: usize,
+    r_object_revision: usize,
+    r_kind: usize,
+    r_first_known_generation: usize,
+    r_first_known_cut: usize,
+    r_published_generation: usize,
+    r_window_start: usize,
+    r_window_mid: usize,
+    r_window_end: usize,
+    r_comparisons_json: usize,
+    r_immut: [(usize, NodeDigest); 11],
+    i_input_refs_json: usize,
+    i_input_refs: usize,
+    i_source_coords_json: usize,
+    i_source_coords: usize,
+    i_branch: usize,
+    i_dir_ab: usize,
+    i_dir_bc: usize,
+    i_comparisons: usize,
+    w_source_coords: usize,
+    w_branch: usize,
+    w_dir_ab: usize,
+    w_dir_bc: usize,
+    w_window_start: usize,
+    w_window_mid: usize,
+    w_window_end: usize,
+    w_comparisons: usize,
+    w_input_refs: usize,
+    w_object_id: usize,
+    w_kind: usize,
+    w_object_revision: usize,
+    w_batch_id: usize,
+    w_first_known_generation: usize,
+    w_first_known_cut: usize,
+    w_published_generation: usize,
+    w_withdrawn_generation: usize,
+    w_withdrawal_reason: usize,
+    w_superseded_by: usize,
+    w_lifecycle: usize,
+}
+
+fn shape_bind_idx() -> &'static ShapeBindIdx {
+    static IDX: std::sync::OnceLock<ShapeBindIdx> = std::sync::OnceLock::new();
+    IDX.get_or_init(|| {
+        let r = shape_sealed_sorted_arr();
+        let i = shape_record_sorted_arr();
+        let w = shape_wire_sorted_arr();
+        let ri = |k: &str| (sorted_key_index(r, k), sorted_key_index(i, k));
+        let mut immut_names: [&str; 11] = [
+            SHAPE_IMMUTABLE[0],
+            SHAPE_IMMUTABLE[1],
+            SHAPE_IMMUTABLE[2],
+            SHAPE_IMMUTABLE[3],
+            SHAPE_IMMUTABLE[4],
+            SHAPE_IMMUTABLE[5],
+            SHAPE_IMMUTABLE[6],
+            SHAPE_IMMUTABLE[7],
+            SHAPE_IMMUTABLE[8],
+            SHAPE_IMMUTABLE[9],
+            SHAPE_IMMUTABLE[10],
+        ];
+        immut_names.sort_unstable_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        let r_immut = immut_names.map(|k| {
+            let pos = sorted_key_index(r, k);
+            (pos, r[pos].1)
+        });
+        ShapeBindIdx {
+            r_eq_i: [
+                ri("object_id"),
+                ri("object_revision"),
+                ri("kind"),
+                ri("first_known_generation"),
+                ri("first_known_cut"),
+                ri("published_generation"),
+                ri("branch"),
+                ri("dir_ab"),
+                ri("dir_bc"),
+                ri("window_start"),
+                ri("window_mid"),
+                ri("window_end"),
+                ri("input_refs_json"),
+                ri("source_coords_json"),
+            ],
+            r_object_id: sorted_key_index(r, "object_id"),
+            r_object_revision: sorted_key_index(r, "object_revision"),
+            r_kind: sorted_key_index(r, "kind"),
+            r_first_known_generation: sorted_key_index(r, "first_known_generation"),
+            r_first_known_cut: sorted_key_index(r, "first_known_cut"),
+            r_published_generation: sorted_key_index(r, "published_generation"),
+            r_window_start: sorted_key_index(r, "window_start"),
+            r_window_mid: sorted_key_index(r, "window_mid"),
+            r_window_end: sorted_key_index(r, "window_end"),
+            r_comparisons_json: sorted_key_index(r, "comparisons_json"),
+            r_immut,
+            i_input_refs_json: sorted_key_index(i, "input_refs_json"),
+            i_input_refs: sorted_key_index(i, "input_refs"),
+            i_source_coords_json: sorted_key_index(i, "source_coords_json"),
+            i_source_coords: sorted_key_index(i, "source_coords"),
+            i_branch: sorted_key_index(i, "branch"),
+            i_dir_ab: sorted_key_index(i, "dir_ab"),
+            i_dir_bc: sorted_key_index(i, "dir_bc"),
+            i_comparisons: sorted_key_index(i, "comparisons"),
+            w_source_coords: sorted_key_index(w, "source_coords"),
+            w_branch: sorted_key_index(w, "branch"),
+            w_dir_ab: sorted_key_index(w, "dir_ab"),
+            w_dir_bc: sorted_key_index(w, "dir_bc"),
+            w_window_start: sorted_key_index(w, "window_start"),
+            w_window_mid: sorted_key_index(w, "window_mid"),
+            w_window_end: sorted_key_index(w, "window_end"),
+            w_comparisons: sorted_key_index(w, "comparisons"),
+            w_input_refs: sorted_key_index(w, "input_refs"),
+            w_object_id: sorted_key_index(w, "object_id"),
+            w_kind: sorted_key_index(w, "kind"),
+            w_object_revision: sorted_key_index(w, "object_revision"),
+            w_batch_id: sorted_key_index(w, "batch_id"),
+            w_first_known_generation: sorted_key_index(w, "first_known_generation"),
+            w_first_known_cut: sorted_key_index(w, "first_known_cut"),
+            w_published_generation: sorted_key_index(w, "published_generation"),
+            w_withdrawn_generation: sorted_key_index(w, "withdrawn_generation"),
+            w_withdrawal_reason: sorted_key_index(w, "withdrawal_reason"),
+            w_superseded_by: sorted_key_index(w, "superseded_by"),
+            w_lifecycle: sorted_key_index(w, "lifecycle"),
+        }
+    })
+}
+
+#[derive(Clone, Copy)]
+struct TypedBindIdx {
+    r_eq_i: [(usize, usize); 10],
+    r_object_id: usize,
+    r_object_revision: usize,
+    r_kind: usize,
+    r_fact_key: usize,
+    r_first_known_generation: usize,
+    r_first_known_cut: usize,
+    r_published_generation: usize,
+    r_immut: [(usize, NodeDigest); 6],
+    i_input_refs_json: usize,
+    i_input_refs: usize,
+    i_source_coords_json: usize,
+    i_source_coords: usize,
+    i_payload_json: usize,
+    i_payload: usize,
+    i_fact_key: usize,
+    w_source_coords: usize,
+    w_fact_key: usize,
+    w_payload: usize,
+    w_input_refs: usize,
+    w_object_id: usize,
+    w_kind: usize,
+    w_object_revision: usize,
+    w_batch_id: usize,
+    w_first_known_generation: usize,
+    w_first_known_cut: usize,
+    w_published_generation: usize,
+    w_withdrawn_generation: usize,
+    w_withdrawal_reason: usize,
+    w_superseded_by: usize,
+    w_lifecycle: usize,
+}
+
+fn typed_bind_idx() -> &'static TypedBindIdx {
+    static IDX: std::sync::OnceLock<TypedBindIdx> = std::sync::OnceLock::new();
+    IDX.get_or_init(|| {
+        let r = typed_sealed_sorted_arr();
+        let i = typed_record_sorted_arr();
+        let w = typed_wire_sorted_arr();
+        let ri = |k: &str| (sorted_key_index(r, k), sorted_key_index(i, k));
+        let mut immut_names: [&str; 6] = [
+            TYPED_IMMUTABLE[0],
+            TYPED_IMMUTABLE[1],
+            TYPED_IMMUTABLE[2],
+            TYPED_IMMUTABLE[3],
+            TYPED_IMMUTABLE[4],
+            TYPED_IMMUTABLE[5],
+        ];
+        immut_names.sort_unstable_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        let r_immut = immut_names.map(|k| {
+            let pos = sorted_key_index(r, k);
+            (pos, r[pos].1)
+        });
+        TypedBindIdx {
+            r_eq_i: [
+                ri("object_id"),
+                ri("object_revision"),
+                ri("kind"),
+                ri("first_known_generation"),
+                ri("first_known_cut"),
+                ri("published_generation"),
+                ri("fact_key"),
+                ri("payload_json"),
+                ri("input_refs_json"),
+                ri("source_coords_json"),
+            ],
+            r_object_id: sorted_key_index(r, "object_id"),
+            r_object_revision: sorted_key_index(r, "object_revision"),
+            r_kind: sorted_key_index(r, "kind"),
+            r_fact_key: sorted_key_index(r, "fact_key"),
+            r_first_known_generation: sorted_key_index(r, "first_known_generation"),
+            r_first_known_cut: sorted_key_index(r, "first_known_cut"),
+            r_published_generation: sorted_key_index(r, "published_generation"),
+            r_immut,
+            i_input_refs_json: sorted_key_index(i, "input_refs_json"),
+            i_input_refs: sorted_key_index(i, "input_refs"),
+            i_source_coords_json: sorted_key_index(i, "source_coords_json"),
+            i_source_coords: sorted_key_index(i, "source_coords"),
+            i_payload_json: sorted_key_index(i, "payload_json"),
+            i_payload: sorted_key_index(i, "payload"),
+            i_fact_key: sorted_key_index(i, "fact_key"),
+            w_source_coords: sorted_key_index(w, "source_coords"),
+            w_fact_key: sorted_key_index(w, "fact_key"),
+            w_payload: sorted_key_index(w, "payload"),
+            w_input_refs: sorted_key_index(w, "input_refs"),
+            w_object_id: sorted_key_index(w, "object_id"),
+            w_kind: sorted_key_index(w, "kind"),
+            w_object_revision: sorted_key_index(w, "object_revision"),
+            w_batch_id: sorted_key_index(w, "batch_id"),
+            w_first_known_generation: sorted_key_index(w, "first_known_generation"),
+            w_first_known_cut: sorted_key_index(w, "first_known_cut"),
+            w_published_generation: sorted_key_index(w, "published_generation"),
+            w_withdrawn_generation: sorted_key_index(w, "withdrawn_generation"),
+            w_withdrawal_reason: sorted_key_index(w, "withdrawal_reason"),
+            w_superseded_by: sorted_key_index(w, "superseded_by"),
+            w_lifecycle: sorted_key_index(w, "lifecycle"),
+        }
+    })
 }
 
 #[derive(Default)]
@@ -1834,6 +2101,354 @@ struct OrdinaryBindMemo {
     leaves: std::collections::HashSet<[NodeDigest; 2]>,
     groups: std::collections::HashSet<[NodeDigest; 2]>,
     comparisons: std::collections::HashSet<[NodeDigest; 2]>,
+    json_binds: std::collections::HashSet<[NodeDigest; 2]>,
+    shape_refs: std::collections::HashSet<[NodeDigest; 2]>,
+}
+
+fn check_json_bind_digest(
+    s: &mut (impl CodecStore + ?Sized),
+    json_digest: NodeDigest,
+    value_digest: NodeDigest,
+    memo: &mut OrdinaryBindMemo,
+) -> Result<bool, String> {
+    let key = [json_digest, value_digest];
+    if memo.json_binds.contains(&key) {
+        s.precheck_audit_gate().map_err(err)?;
+        return Ok(true);
+    }
+    let Ok(json_ref) = sc::path::verified_member_ref_from_digest(s.generic_source(), json_digest)
+    else {
+        return Ok(false);
+    };
+    let Ok(parsed) = s.lookup_ref((&json_ref).into(), &[PathStep::JsonText]) else {
+        return Ok(false);
+    };
+    if parsed.view().format() != sc::CONTENT_FORMAT
+        || parsed.view().digest().ok() != Some(value_digest)
+    {
+        return Ok(false);
+    }
+    memo.json_binds.insert(key);
+    Ok(true)
+}
+
+fn immutable_digest_from_field_digests<const M: usize>(
+    r_digs: &[NodeDigest],
+    immut_spec: &[(usize, NodeDigest); M],
+) -> Option<Built> {
+    let null_d = null_node_digest();
+    let mut field_digests = [[0u8; 32]; M];
+    for (idx, &(pos, k_digest)) in immut_spec.iter().enumerate() {
+        let v_digest = r_digs[pos];
+        if v_digest == null_d {
+            return None;
+        }
+        let mut fbody = [0u8; 64];
+        fbody[..32].copy_from_slice(&k_digest);
+        fbody[32..].copy_from_slice(&v_digest);
+        field_digests[idx] = sc::frame(sc::tag::OBJECT_FIELD, &fbody);
+    }
+    let fields_root = sc::seq_root(&field_digests);
+    let mut obj_body = [0u8; 40];
+    obj_body[..8].copy_from_slice(&(M as u64).to_be_bytes());
+    obj_body[8..].copy_from_slice(&fields_root);
+    Some(Built {
+        digest: sc::frame(sc::tag::OBJECT, &obj_body),
+        kind: Kind::Object,
+        extent: Some(M as u64),
+    })
+}
+
+/// 仅用于已在同一 ReadSnapshot 中完成 Public 闭包核验的无计量普通审计。
+/// 直接对拍三份对象的定长字段摘要，免读 38–52 个值节点头及 hex 字符串构造；
+/// 任何不匹配或非常规形态均返回 `Ok(false)` 回退原 `bind_originals`，逐位保持首报错误。
+fn try_bind_originals_digest_fast(
+    s: &mut (impl CodecStore + ?Sized),
+    e: &Entry,
+    memo: &mut OrdinaryBindMemo,
+) -> Result<bool, String> {
+    if e.generated.kind != Kind::Object
+        || e.internal.kind != Kind::Object
+        || e.birth_wire.view().format() != sc::CONTENT_FORMAT
+        || e.birth_wire.kind() != Kind::Object
+        || e.life.published_generation != e.life.first_known_generation
+    {
+        return Ok(false);
+    }
+    let BatchView::Existing(saved_batch) = e.life.view().batch else {
+        return Ok(false);
+    };
+    if !is_canonical_batch3_id(saved_batch) {
+        return Ok(false);
+    }
+    let Ok(birth_wire_digest) = e.birth_wire.view().digest() else {
+        return Ok(false);
+    };
+    let Ok(birth_life) = effective_life(e, e.life.first_known_generation) else {
+        return Ok(false);
+    };
+    if object_records::validate_life_view(birth_life, e.life.first_known_generation, e.id.as_str())
+        .is_err()
+    {
+        return Ok(false);
+    }
+    s.precheck_audit_gate().map_err(err)?;
+
+    let id_d = str_node_digest(e.id.as_str());
+    let rev_num_d = num_node_digest(e.revision);
+    let rev_str_d = str_node_digest(bj::Decimal::new(e.revision).text());
+    let kind_d = str_node_digest(e.kind.as_str());
+    let first_num_d = num_node_digest(e.life.first_known_generation);
+    let first_str_d = str_node_digest(bj::Decimal::new(e.life.first_known_generation).text());
+    let cut_d = str_node_digest(e.life.first_known_cut.as_str());
+    let batch_d = str_node_digest(saved_batch);
+    let null_d = null_node_digest();
+    let active_d = active_str_digest();
+
+    match &e.slot {
+        Slot::Shape([ws, wm, we]) => {
+            if e.kind.as_str() != SHAPE
+                || e.generated.extent != Some(15)
+                || e.internal.extent != Some(17)
+                || e.birth_wire.extent() != Some(20)
+            {
+                return Ok(false);
+            }
+            let Some(r) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &e.generated.digest,
+                shape_sealed_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let Some(i) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &e.internal.digest,
+                shape_record_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let Some(w) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &birth_wire_digest,
+                shape_wire_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let idx = shape_bind_idx();
+            if idx.r_eq_i.iter().any(|&(rk, ik)| r[rk] != i[ik]) {
+                return Ok(false);
+            }
+            if r[idx.r_object_id] != id_d
+                || r[idx.r_object_revision] != rev_num_d
+                || r[idx.r_kind] != kind_d
+                || r[idx.r_first_known_generation] != first_num_d
+                || r[idx.r_published_generation] != first_num_d
+                || r[idx.r_first_known_cut] != cut_d
+                || r[idx.r_window_start] != num_node_digest(*ws)
+                || r[idx.r_window_mid] != num_node_digest(*wm)
+                || r[idx.r_window_end] != num_node_digest(*we)
+            {
+                return Ok(false);
+            }
+            if !check_json_bind_digest(s, i[idx.i_input_refs_json], i[idx.i_input_refs], memo)?
+                || !check_json_bind_digest(
+                    s,
+                    i[idx.i_source_coords_json],
+                    i[idx.i_source_coords],
+                    memo,
+                )?
+            {
+                return Ok(false);
+            }
+            if i[idx.i_source_coords] != w[idx.w_source_coords]
+                || i[idx.i_branch] != w[idx.w_branch]
+                || i[idx.i_dir_ab] != w[idx.w_dir_ab]
+                || i[idx.i_dir_bc] != w[idx.w_dir_bc]
+                || i[idx.i_comparisons] != w[idx.w_comparisons]
+                || w[idx.w_window_start] != str_node_digest(bj::Decimal::new(*ws).text())
+                || w[idx.w_window_mid] != str_node_digest(bj::Decimal::new(*wm).text())
+                || w[idx.w_window_end] != str_node_digest(bj::Decimal::new(*we).text())
+            {
+                return Ok(false);
+            }
+            let cmp_key = [r[idx.r_comparisons_json], i[idx.i_comparisons]];
+            if memo.comparisons.contains(&cmp_key) {
+                s.precheck_audit_gate().map_err(err)?;
+            } else {
+                let Ok(cmp_json_ref) = sc::path::verified_member_ref_from_digest(
+                    s.generic_source(),
+                    r[idx.r_comparisons_json],
+                ) else {
+                    return Ok(false);
+                };
+                if cmp_json_ref.kind != Kind::String {
+                    return Ok(false);
+                }
+                let Ok(cmp_ref) = sc::path::verified_member_ref_from_digest(
+                    s.generic_source(),
+                    i[idx.i_comparisons],
+                ) else {
+                    return Ok(false);
+                };
+                let mut out = Vec::new();
+                if s.render_ref((&cmp_ref).into(), &mut out).is_err() {
+                    return Ok(false);
+                }
+                let Ok(json_text) = bj::read_text(s, (&cmp_json_ref).into()) else {
+                    return Ok(false);
+                };
+                if json_text.as_bytes() != out.as_slice() {
+                    return Ok(false);
+                }
+                memo.comparisons.insert(cmp_key);
+            }
+            let refs_key = [i[idx.i_input_refs], w[idx.w_input_refs]];
+            if memo.shape_refs.contains(&refs_key) {
+                s.precheck_audit_gate().map_err(err)?;
+            } else {
+                let Ok(gen_refs) = sc::path::verified_member_ref_from_digest(
+                    s.generic_source(),
+                    i[idx.i_input_refs],
+                ) else {
+                    return Ok(false);
+                };
+                let Ok(wire_refs) = sc::path::verified_member_ref_from_digest(
+                    s.generic_source(),
+                    w[idx.w_input_refs],
+                ) else {
+                    return Ok(false);
+                };
+                if bind_shape_refs_view(
+                    s,
+                    (&gen_refs).into(),
+                    (&wire_refs).into(),
+                    &mut None,
+                    Some(memo),
+                    true,
+                )
+                .is_err()
+                {
+                    return Ok(false);
+                }
+                memo.shape_refs.insert(refs_key);
+            }
+            if w[idx.w_object_id] != id_d
+                || w[idx.w_kind] != kind_d
+                || w[idx.w_object_revision] != rev_str_d
+                || w[idx.w_batch_id] != batch_d
+                || w[idx.w_first_known_generation] != first_str_d
+                || w[idx.w_first_known_cut] != cut_d
+                || w[idx.w_published_generation] != first_str_d
+                || w[idx.w_withdrawn_generation] != null_d
+                || w[idx.w_withdrawal_reason] != null_d
+                || w[idx.w_superseded_by] != null_d
+                || w[idx.w_lifecycle] != active_d
+            {
+                return Ok(false);
+            }
+            let Some(immut) = immutable_digest_from_field_digests(&r, &idx.r_immut) else {
+                return Ok(false);
+            };
+            if immut != e.immutable {
+                return Ok(false);
+            }
+            Ok(true)
+        }
+        Slot::Typed { kind, fact_key } => {
+            if e.kind.as_str() == SHAPE
+                || e.kind.as_str() != kind.as_str()
+                || e.generated.extent != Some(10)
+                || e.internal.extent != Some(13)
+                || e.birth_wire.extent() != Some(15)
+            {
+                return Ok(false);
+            }
+            let Some(r) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &e.generated.digest,
+                typed_sealed_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let Some(i) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &e.internal.digest,
+                typed_record_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let Some(w) = sc::path::lookup_exact_field_digests_verified(
+                s.generic_source(),
+                &birth_wire_digest,
+                typed_wire_sorted_arr(),
+            )
+            .map_err(err)?
+            else {
+                return Ok(false);
+            };
+            let idx = typed_bind_idx();
+            if idx.r_eq_i.iter().any(|&(rk, ik)| r[rk] != i[ik]) {
+                return Ok(false);
+            }
+            if r[idx.r_object_id] != id_d
+                || r[idx.r_object_revision] != rev_num_d
+                || r[idx.r_kind] != kind_d
+                || r[idx.r_fact_key] != str_node_digest(fact_key.as_str())
+                || r[idx.r_first_known_generation] != first_num_d
+                || r[idx.r_published_generation] != first_num_d
+                || r[idx.r_first_known_cut] != cut_d
+            {
+                return Ok(false);
+            }
+            if !check_json_bind_digest(s, i[idx.i_input_refs_json], i[idx.i_input_refs], memo)?
+                || !check_json_bind_digest(
+                    s,
+                    i[idx.i_source_coords_json],
+                    i[idx.i_source_coords],
+                    memo,
+                )?
+                || !check_json_bind_digest(s, i[idx.i_payload_json], i[idx.i_payload], memo)?
+            {
+                return Ok(false);
+            }
+            if i[idx.i_source_coords] != w[idx.w_source_coords]
+                || i[idx.i_fact_key] != w[idx.w_fact_key]
+                || i[idx.i_payload] != w[idx.w_payload]
+                || i[idx.i_input_refs] != w[idx.w_input_refs]
+                || w[idx.w_object_id] != id_d
+                || w[idx.w_kind] != kind_d
+                || w[idx.w_object_revision] != rev_str_d
+                || w[idx.w_batch_id] != batch_d
+                || w[idx.w_first_known_generation] != first_str_d
+                || w[idx.w_first_known_cut] != cut_d
+                || w[idx.w_published_generation] != first_str_d
+                || w[idx.w_withdrawn_generation] != null_d
+                || w[idx.w_withdrawal_reason] != null_d
+                || w[idx.w_superseded_by] != null_d
+                || w[idx.w_lifecycle] != active_d
+            {
+                return Ok(false);
+            }
+            let Some(immut) = immutable_digest_from_field_digests(&r, &idx.r_immut) else {
+                return Ok(false);
+            };
+            if immut != e.immutable {
+                return Ok(false);
+            }
+            Ok(true)
+        }
+    }
 }
 
 /// 对持久三种记录逐字段对拍，不展开 payload/input_refs/source_coords 大载荷。
@@ -1844,6 +2459,13 @@ fn bind_originals(
     mut ordinary_memo: Option<&mut OrdinaryBindMemo>,
 ) -> Result<(), String> {
     let ordinary_fast = ordinary_memo.is_some() && s.ordinary_audit_memo_qualified();
+    if ordinary_fast && leaf_bindings.is_none() && s.ordinary_unmetered_fast_qualified() {
+        if let Some(memo) = ordinary_memo.as_deref_mut() {
+            if try_bind_originals_digest_fast(s, e, memo)? {
+                return Ok(());
+            }
+        }
+    }
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
