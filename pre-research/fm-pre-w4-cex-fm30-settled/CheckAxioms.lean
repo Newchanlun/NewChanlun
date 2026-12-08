@@ -1,0 +1,11 @@
+module
+
+public import Chan.Proofs.Fm30SettledStmts
+public import ChanTest.Fm30SettledWitnesses
+
+@[expose] public section
+
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample

@@ -1,0 +1,73 @@
+Chan.Audit.Separation.CenterChoice.geom_spec.{u} {P : Type u} [LinearOrder P] (z : Center P) (d : Dir)
+  (xs : List (Seg P)) (k : ℕ) :
+  z.thirdShapeAt d xs k = true ↔
+    xs.extract z.start z.stop = z.cover ∧
+      ∃ l b,
+        xs[k]? = some l ∧
+          xs[k + 1]? = some b ∧
+            (k + 1 = z.stop ∨ k = z.stop ∧ Chan.Audit.Separation.CenterChoice.away z d l) ∧
+              Chan.Audit.Separation.CenterChoice.crosses z d l ∧
+                b.dir = d.flip ∧ Chan.Audit.Separation.CenterChoice.away z d b
+Chan.Audit.Separation.CenterChoice.geom_loc.{u} {P : Type u} [LinearOrder P] {z : Center P} {d : Dir}
+  {xs : List (Seg P)} {k : ℕ} (h : z.thirdShapeAt d xs k = true) : k = z.stop - 1 ∨ k = z.stop
+Chan.Audit.Separation.CenterChoice.F0_spec.{u} {P : Type u} [LinearOrder P] {z : Center P} {d : Dir} {xs : List (Seg P)}
+  {k : ℕ} : z.thirdAt d xs k = true ↔ z.start + 3 ≤ k ∧ z.firstShapeIndex? d xs = some k
+Chan.Audit.Separation.CenterChoice.first_implies_geom.{u} {P : Type u} [LinearOrder P] {z : Center P} {d : Dir}
+  {xs : List (Seg P)} {k : ℕ} (h : z.firstShapeIndex? d xs = some k) : z.thirdShapeAt d xs k = true
+Chan.Audit.Separation.CenterChoice.B2.{u} {P : Type u} [LinearOrder P] (z : Center P) (d : Dir) (xs : List (Seg P))
+  (k : ℕ) (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) :
+  z.thirdAt d xs k = (decide (z.start + 3 ≤ k) && z.thirdShapeAt d xs k)
+Chan.Audit.Separation.CenterChoice.S3_F0.{u} {P : Type u} [LinearOrder P] (z : Center P) (d : Dir) (xs : List (Seg P))
+  (k : ℕ) (h : z.thirdAt d xs k = true) : ∃ b, xs[k + 1]? = some b ∧ ¬overlaps z.core b.range
+Chan.Proofs.InterfaceLaws.thirdAt_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Center A) (d : Dir) (xs : List (Seg A))
+  (k : ℕ) : z.dual.thirdAt d (List.map dualSeg xs) k = z.thirdAt d.flip xs k
+Chan.Proofs.DirectionReadersStructure.dualCenter_extendsWith.{u} {P : Type u} [LinearOrder P] (z : Center P)
+  (s : Seg P) : z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s
+Chan.Proofs.SecondPointCandidatesMirror.dualCenter_extendsWith.{u} {P : Type u} [LinearOrder P] (z : Center P)
+  (s : Seg P) : z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s
+Chan.Proofs.RhythmBlindDraft.shapeOf.{u} {P : Type u} [LinearOrder P] {z : Center P} {xs : List (Seg P)} {s : Dir}
+  {i : ℕ} (h : z.thirdAt s xs i = true) : z.thirdShapeAt s xs i = true
+Chan.Proofs.PenStateMachine.normalized_free.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy)
+  (raw : List (Bar P)) : IsInclusionFree (klineNormalize policy raw)
+Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff (p q : Chan.Proxy.EmaParams) (x : ℕ → ℚ) (s e : ℕ)
+  (hs : 1 ≤ s) (he : s ≤ e) :
+  have f := Chan.Proxy.emaSeq p x;
+  have g := Chan.Proxy.emaSeq q x;
+  have ψ := fun t => (1 - q.alpha) / q.alpha * g t - (1 - p.alpha) / p.alpha * f t;
+  Chan.Proxy.maSignedArea f g s e = ψ e - ψ (s - 1)
+Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide (f g : ℕ → ℚ) (s e : ℕ) (h : s ≤ e)
+  (hs : Chan.Proxy.MaSameSide f g s e) : Chan.Proxy.maAvgForce f g s e h = |Chan.Proxy.maSignedAvgForce f g s e h|
+ChanExplore.outerDropsHigh_found :
+  have witness := (ChanExplore.outerSearch 3 8).witness;
+  Option.map (List.map fun bar => (↑bar.low, ↑bar.high)) witness = some [(1, 1), (0, 0), (0, 2)] ∧
+    Option.any ChanExplore.outerDropsHigh witness = true ∧
+      Option.any
+          (fun x =>
+            match x with
+            | (fst, losses) =>
+              losses.any fun x =>
+                match x with
+                | (dir, price) => dir == ChanExplore.Direction.down && ↑price == 2)
+          (witness.bind ChanExplore.normalize) =
+        true
+equations:
+@[backward_defeq] private theorem Chan.Defs.Dynamics.readSamples.eq_1 : ∀ (first : ℚ) (rest : List ℚ),
+  readSamples ReadingKind.endpointDiff first rest = rest.getLastD first - first
+@[backward_defeq] private theorem Chan.Defs.Dynamics.readSamples.eq_2 : ∀ (first : ℚ) (rest : List ℚ),
+  readSamples ReadingKind.posVar first rest = (List.foldl (fun st x => (x, st.2 + max (x - st.1) 0)) (first, 0) rest).2
+equations:
+@[backward_defeq] private theorem Chan.Defs.Dynamics.impulseIn.eq_1 : ∀ (kind : ReadingKind) (side : Dir)
+  (w : ImpulseWindow),
+  impulseIn kind side w = readSamples kind (w.first.speedAlong side) (List.map (fun x => x.speedAlong side) w.rest)
+equations:
+@[backward_defeq] private theorem Chan.Defs.Dynamics.impulsePre.eq_1 : ∀ (kind : ReadingKind) (side : Dir)
+  (prev : ImpulseLeg) (w : ImpulseWindow) (_adjacent : prev.followedBy w.first),
+  impulsePre kind side prev w _adjacent =
+    readSamples kind (prev.speedAlong side) (List.map (fun x => x.speedAlong side) (w.first :: w.rest))
+equations:
+@[backward_defeq] private theorem Chan.Defs.Dynamics.impulseZero.eq_1 : ∀ (kind : ReadingKind) (side : Dir) (v0 : ℚ)
+  (w : ImpulseWindow),
+  impulseZero kind side v0 w = readSamples kind v0 (List.map (fun x => x.speedAlong side) (w.first :: w.rest))
+equations:
+@[backward_defeq] private theorem Chan.Proxy.maSignedArea.eq_1 : ∀ (fast slow : ℕ → ℚ) (s e : ℕ),
+  Chan.Proxy.maSignedArea fast slow s e = ∑ i ∈ Finset.range (e + 1 - s), (fast (s + i) - slow (s + i))

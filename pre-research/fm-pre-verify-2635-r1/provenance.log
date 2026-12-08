@@ -1,0 +1,20 @@
+Original40b.lean Fm40bStmts.lean 相同 46 改写 ['impulseIn_endpointDiff_linear', 'impulseZero_endpointDiff_linear'] 删除 {'impulseZero_posVar_linear_of_speeds'} 新增 {'impulsePre_endpointDiff_linear', 'impulseZero_posVar_linear_on_common_branch', 'fromRest_positiveVariation_eq_peak_of_unimodal'}
+Fm40bStmts.lean Fm40bStmts.lean 相同 50 改写 ['endpoint_trilemma'] 删除 set() 新增 {'compensated_profile', 'fixed_rest_profile', 'single_scopes_agree_on_local', 'cutAdditive_all_singles_zero', 'sumSingles_profile', 'incoming_same_value_iff', 'incoming_profile', 'incoming_at_first', 'inside_profile'}
+Original40b.lean Fm40bFrozen.lean 相同 45 改写 ['impulseIn_endpointDiff_linear', 'impulseZero_endpointDiff_linear', 'endpoint_trilemma'] 删除 {'impulseZero_posVar_linear_of_speeds'} 新增 {'compensated_profile', 'fixed_rest_profile', 'impulseZero_posVar_linear_on_common_branch', 'single_scopes_agree_on_local', 'fromRest_positiveVariation_eq_peak_of_unimodal', 'cutAdditive_all_singles_zero', 'sumSingles_profile', 'incoming_same_value_iff', 'impulsePre_endpointDiff_linear', 'incoming_profile', 'incoming_at_first', 'inside_profile'}
+20 轮 Counter()
+30 轮 Counter()
+40a 轮 Counter({'1': 54, '2': 8})
+40b 轮 Counter({'1': 52, '2': 8})
+冻结、提交 evens 导入 ['module', '', 'public import Chan.Proofs.InterfaceLaws', 'public import Chan.Proofs.CenterBasics', '', '@[expose] public section', '', 'namespace ChanTest.CenterBasicsWitnesses', '', 'open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Order Chan.Defs.Path', 'open Chan.Proofs.CenterBasics (evens)', '', '/-- 第 `i` 段：方向、值域 `[lo, hi]`、来源跨度 `[i, i]`；向上段从低到高，向下段从高到低。 -/']
+CenterBasicsWitnesses.lean 逐字节相同 False
+KlineBasicsWitnesses.lean 逐字节相同 False
+ProxyKernelWitnesses.lean 逐字节相同 False
+StructImpulseWitnesses.lean 逐字节相同 True
+lean-AuditProxyKernel.log 公理 62 ['Classical.choice', 'Quot.sound', 'propext']
+lean-AuditProxyKernelWitnesses.log 公理 3 ['Classical.choice', 'Quot.sound', 'propext']
+lean-AuditStructImpulseWitnesses.log 公理 23 ['Classical.choice', 'Quot.sound', 'propext']
+lean-AuditStructImpulseBasics.log 公理 60 ['Classical.choice', 'Quot.sound', 'propext']
+lean-AuditKlineBasicsWitnesses.log 公理 6 ['propext']
+lean-AuditCenterBasicsWitnesses.log 公理 11 ['propext']
+lean-AuditKlineBasics.log 公理 27 ['Classical.choice', 'Quot.sound', 'propext']
+lean-AuditCenterBasics.log 公理 73 ['Classical.choice', 'Quot.sound', 'propext']

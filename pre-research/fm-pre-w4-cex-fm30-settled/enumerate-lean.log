@@ -1,0 +1,13 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm30-settled/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fin 0 len<=5 policy=up: hist=1 uniqViol=0 s1Cmp=0 (bothSome=0, strictSome=0, bothNone=0, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=0 s3Chk=0 s3Fail=0 s4Chk=0 s4Fail=(0,0,0)
+Fin 0 len<=5 policy=down: hist=1 uniqViol=0 s1Cmp=0 (bothSome=0, strictSome=0, bothNone=0, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=0 s3Chk=0 s3Fail=0 s4Chk=0 s4Fail=(0,0,0)
+Fin 1 len<=5 policy=up: hist=6 uniqViol=0 s1Cmp=10 (bothSome=0, strictSome=0, bothNone=10, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=0 s3Chk=0 s3Fail=0 s4Chk=0 s4Fail=(0,0,0)
+Fin 1 len<=5 policy=down: hist=6 uniqViol=0 s1Cmp=10 (bothSome=0, strictSome=0, bothNone=10, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=0 s3Chk=0 s3Fail=0 s4Chk=0 s4Fail=(0,0,0)
+Fin 2 len<=6 policy=up: hist=1093 uniqViol=0 s1Cmp=4923 (bothSome=1218, strictSome=912, bothNone=3705, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=1218 s3Chk=3300 s3Fail=0 s4Chk=1218 s4Fail=(0,0,0)
+Fin 2 len<=6 policy=down: hist=1093 uniqViol=0 s1Cmp=4923 (bothSome=1218, strictSome=912, bothNone=3705, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=1218 s3Chk=3300 s3Fail=0 s4Chk=1218 s4Fail=(0,0,0)
+Fin 3 len<=5 policy=up: hist=9331 uniqViol=0 s1Cmp=35460 (bothSome=12688, strictSome=9084, bothNone=22772, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=12688 s3Chk=30052 s3Fail=0 s4Chk=12688 s4Fail=(0,0,0)
+Fin 3 len<=5 policy=down: hist=9331 uniqViol=0 s1Cmp=35460 (bothSome=12688, strictSome=9084, bothNone=22772, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=12688 s3Chk=30052 s3Fail=0 s4Chk=12688 s4Fail=(0,0,0)
+Fin 4 len<=4 policy=up: hist=11111 uniqViol=0 s1Cmp=32100 (bothSome=13400, strictSome=8540, bothNone=18700, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=13400 s3Chk=25940 s3Fail=0 s4Chk=13400 s4Fail=(0,0,0)
+Fin 4 len<=4 policy=down: hist=11111 uniqViol=0 s1Cmp=32100 (bothSome=13400, strictSome=8540, bothNone=18700, pSomeFNone=0, pNoneFSome=0, neq=0) s2Dis=13400 s3Chk=25940 s3Fail=0 s4Chk=13400 s4Fail=(0,0,0)

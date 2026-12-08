@@ -1,0 +1,12 @@
+Fin 0 len<= 7 policy=up: hist=1 s1_cmp=0 (both_some=0, strict_some=0, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=0 s3_chk=0 cex=0 s4_chk=0 fail=(0,0,0) uniq_viol=(0,0) [0.0s]
+Fin 0 len<= 7 policy=down: hist=1 s1_cmp=0 (both_some=0, strict_some=0, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=0 s3_chk=0 cex=0 s4_chk=0 fail=(0,0,0) uniq_viol=(0,0) [0.0s]
+Fin 1 len<= 7 policy=up: hist=8 s1_cmp=21 (both_some=0, strict_some=0, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=0 s3_chk=0 cex=0 s4_chk=0 fail=(0,0,0) uniq_viol=(0,0) [0.0s]
+Fin 1 len<= 7 policy=down: hist=8 s1_cmp=21 (both_some=0, strict_some=0, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=0 s3_chk=0 cex=0 s4_chk=0 fail=(0,0,0) uniq_viol=(0,0) [0.0s]
+Fin 2 len<= 7 policy=up: hist=3280 s1_cmp=18045 (both_some=4626, strict_some=3654, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=4626 s3_chk=14526 cex=0 s4_chk=4626 fail=(0,0,0) uniq_viol=(0,0) [0.016s]
+Fin 2 len<= 7 policy=down: hist=3280 s1_cmp=18045 (both_some=4626, strict_some=3654, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=4626 s3_chk=14526 cex=0 s4_chk=4626 fail=(0,0,0) uniq_viol=(0,0) [0.016s]
+Fin 3 len<= 7 policy=up: hist=335923 s1_cmp=1948356 (both_some=728154, strict_some=591144, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=728154 s3_chk=2401170 cex=0 s4_chk=728154 fail=(0,0,0) uniq_viol=(0,0) [1.846s]
+Fin 3 len<= 7 policy=down: hist=335923 s1_cmp=1948356 (both_some=728154, strict_some=591144, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=728154 s3_chk=2401170 cex=0 s4_chk=728154 fail=(0,0,0) uniq_viol=(0,0) [1.845s]
+Fin 4 len<= 6 policy=up: hist=1111111 s1_cmp=5432100 (both_some=2359498, strict_some=1844980, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=2359498 s3_chk=6798478 cex=0 s4_chk=2359498 fail=(0,0,0) uniq_viol=(0,0) [5.716s]
+Fin 4 len<= 6 policy=down: hist=1111111 s1_cmp=5432100 (both_some=2359498, strict_some=1844980, pSome_fNone=0, pNone_fSome=0, neq=0) s2_dis=2359498 s3_chk=6798478 cex=0 s4_chk=2359498 fail=(0,0,0) uniq_viol=(0,0) [5.717s]
+Targeted constructions: 26 runs, failures=0
+Wrote /Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm30-settled/enumerate_independent.json in 15.159s

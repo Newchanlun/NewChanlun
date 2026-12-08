@@ -1,0 +1,20 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm30-settled/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== CheckAxioms ===
+'ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+=== CheckNecessity ===
+'NecessityCheck.fin0_causal_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NecessityCheck.fin1_causal_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NecessityCheck.check_s3_direct' depends on axioms: [propext, Quot.sound]
+'NecessityCheck.targeted_new_item_reabsorbed_up' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NecessityCheck.s4_without_dropLast_fails' depends on axioms: [propext, Classical.choice, Quot.sound]
