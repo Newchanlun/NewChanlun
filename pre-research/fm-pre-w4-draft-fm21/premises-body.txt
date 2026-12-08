@@ -1,0 +1,59 @@
+open Chan.Defs.Alt Chan.Defs.Level
+open Chan.Proofs.CanonicalTower Chan.Proofs.CutChainBasics Chan.Proofs.LevelTowerBasics
+open ChanTest.LevelTowerWitnesses
+
+private def rightReal := rightmostTower.stages?.getD ([], Stage.bottom alternating12)
+private def rightFirst := (rightReal.1.map Prod.fst ++ [rightReal.2])[1]?.getD (Stage.bottom alternating12)
+private def rootReal := groupedThree.stages?.getD ([], Stage.bottom alternating12)
+private def rootSegment :=
+  rootReal.2.items.head?.getD ((Stage.bottom alternating12).items.head?.getD
+    ((Stage.bottom soleSegment).items[0]'(by decide)))
+
+-- 第 2 项：四块正深度层，三个非末块都是奇长。
+example :
+    rightmostTower.stages? = some (rightReal.1,rightReal.2) ∧
+    (rightReal.1.map Prod.fst ++ [rightReal.2])[1]? = some rightFirst ∧
+    rightmostTower.cuts[0]? = some [0,3,6,9,12] :=
+  ⟨rfl,rfl,rfl⟩
+
+-- 第 4 项：同一座两行非空塔合法，并且规则在所有输入上至少取三段。
+example : ValidDecomp rightmostTower = true ∧ MinThree exactTriples :=
+  ⟨by decide +kernel, sameLevel_minThree 1 _ (sameLevel_zero_minThree noCapRule)⟩
+
+-- 第 8 项：第二次粗化后的顶段原始区间是 [0,12)。
+example :
+    groupedThree.stages? = some (rootReal.1,rootReal.2) ∧
+    rootReal.2 ∈ rootReal.1.map Prod.fst ++ [rootReal.2] ∧
+    rootReal.2.items[0]? = some rootSegment ∧
+    rootReal.2.raw[0]? = some 0 ∧ rootReal.2.raw[1]? = some 12 :=
+  ⟨rfl,by simp,rfl,rfl,rfl⟩
+
+-- 第 10 项：对确实还有上层的正深度重起；规则目标相应由 1 移为 0。
+private def prefix9 := (realize policy (Stage.bottom alternating9) (confirmationTower.cuts.take 1)).getD
+  ([], Stage.bottom alternating9)
+private def restart9 : BlockRule.{0} := sameLevelRule 0 noCapRule
+
+private theorem restart9_agreement : DepthShiftAgreement confirmationOmitted restart9 1 := by
+  intro A _ j xs past i stop
+  cases j with
+  | zero => simp [restart9, confirmationOmitted, exactTriples, sameLevelRule]
+  | succ j =>
+    have hlt : ¬ 1 + (j+1) < 1 := by omega
+    have he : (1 + (j + 1) == 1) = false := by simp; omega
+    simp [restart9, confirmationOmitted, exactTriples, sameLevelRule, hlt, he]
+
+example :
+    IsLocalCanonical confirmationTower = true ∧
+    realize policy (Stage.bottom alternating9) (confirmationTower.cuts.take 1) =
+      some (prefix9.1,prefix9.2) ∧
+    1 ≤ confirmationTower.cuts.length ∧
+    DepthShiftAgreement confirmationOmitted restart9 1 :=
+  ⟨by decide +kernel,rfl,by decide,restart9_agreement⟩
+
+-- 这两条深度不读取性质是定义直接给出的，参数或基底不受样本域限制。
+example (k : Nat) : DepthShiftAgreement noCapRule noCapRule k :=
+  fun _ _ _ _ _ => ⟨rfl,rfl⟩
+
+example (p : CarryNineParams) (k : Nat) :
+    DepthShiftAgreement (carryNineRule p) (carryNineRule p) k :=
+  fun _ _ _ _ _ => ⟨rfl,rfl⟩

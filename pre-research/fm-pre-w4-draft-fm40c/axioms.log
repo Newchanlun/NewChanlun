@@ -1,0 +1,84 @@
+'ChanTest.ForceSpecWitnesses.price_rest_singleton_shift_values' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.price_endpointDiff_fromRest_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.price_endpointDiff_fromRest_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.price_posVar_fromRest_not_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.price_posVar_fromRest_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_interiorOnly_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_interiorOnly_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_interiorOnly_not_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_withPredecessor_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_withPredecessor_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_withPredecessor_not_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_fromRest_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_fromRest_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_endpointDiff_fromRest_not_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_interiorOnly_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_interiorOnly_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_interiorOnly_not_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_withPredecessor_not_shift' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_withPredecessor_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_withPredecessor_not_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_fromRest_not_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_fromRest_not_posAffine' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.clip_posVar_fromRest_not_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.nonrest_affine_premises' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.scheduled_speed_matches_three_structural_origins' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.strict_premise_and_nonStrict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.nonStrict_not_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.hinge_strictMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.nonaffine_flips_strict_passes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.eighteen_recipes_separate_on_defined_readings' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.dip_terminal_can_equal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.dip_neighborhood_premise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.common_branch_premises_and_readings' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.shape_center_and_anchor_observed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ForceSpecWitnesses.impulseIn_needs_common_branch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ForceSpecWitnesses.impulsePre_needs_initial_branch' depends on axioms: [propext, Classical.choice, Quot.sound]

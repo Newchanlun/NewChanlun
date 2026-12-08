@@ -21,3 +21,4 @@ Fm40cStmts.lean:141:8: warning: declaration uses `sorry`
 Fm40cStmts.lean:149:8: warning: declaration uses `sorry`
 陈述类型检查退出 0
 见证类型检查退出 0
+见证与保序辅助引理均不依赖 sorryAx

@@ -48,20 +48,25 @@ private def firstFlag (r : BlockRule.{0}) (t : LevelTower r policy alternating9)
   let j ← cuts[1]?
   some (r.confirmed k s.items [] 0 j)
 
+open Chan.Proofs.InterfaceLaws in
 private theorem confirmation_omitted_interface : InterfaceLaws confirmationOmitted := by
-  intro A B _ _ k xs ys f past i j
-  have hl : InterfaceLaws exactTriples :=
-    Chan.Proofs.InterfaceLaws.sameLevel_interfaceLaws 1 _
-      (Chan.Proofs.InterfaceLaws.sameLevel_zero_interfaceLaws noCapRule)
-  have h := hl k xs ys f past i j
-  by_cases hk : k = 0
-  · subst k
-    simp only [checkStageInterfaceLaws, Bool.and_eq_true, decide_eq_true_eq] at h
-    simpa [checkStageInterfaceLaws, confirmationOmitted, decide_eq_true_eq] using
-      And.intro (And.intro h.1.1.1 h.1.1.2.1) h.1.2.1
-  · have hb : (k != 0) = true := by simpa using hk
-    simpa [checkStageInterfaceLaws, confirmationOmitted, hb, BlockRule.preferred,
-      BlockRule.ends, decide_eq_true_eq] using h
+  apply interfaceLaws_of_clauses
+  · exact sameLevel_contracts 1 _ (sameLevel_contracts 0 _ nocap_contracts)
+  · exact sameLevel_seeded 1 _ (sameLevel_seeded 0 _ nocap_seeded)
+  · intro A B _ _ k xs f past i j
+    obtain ⟨hr,hc⟩ := sameLevel_orderInvariant 1 _
+      (sameLevel_orderInvariant 0 _ nocap_orderInvariant) k xs f past i j
+    exact ⟨hr, by simp only [confirmationOmitted, hc]⟩
+  · intro A _ k xs past i j
+    obtain ⟨hr,hc⟩ := sameLevel_mirrorInvariant 1 _
+      (sameLevel_mirrorInvariant 0 _ nocap_mirrorInvariant) k xs past i j
+    exact ⟨hr, by simp only [confirmationOmitted, hc]⟩
+  · intro A _ k xs ys past i j h pre
+    change ((k != 0) && exactTriples.confirmed k xs past i j) = true at h
+    obtain ⟨hk,hc⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨ha,hb,hr,hb',hc'⟩ := sameLevel_stable 1 _
+      (sameLevel_stable 0 _ nocap_stable) k xs ys past i j hc pre
+    exact ⟨ha,hb,hr,hb',by simp [confirmationOmitted, hk, hc']⟩
 
 /-- 在两层局部规范塔上，上一级块可返回已确认，而其首个下级子块未确认。 -/
 theorem confirmation_flag_not_inherited :
@@ -109,6 +114,31 @@ theorem distinct_full_legal_trees :
     groupedThree.cuts ≠ groupedFour.cuts ∧
     CarryBounded freeExtension 10 0 alternating12.items [] 0 = false :=
   by decide +kernel
+
+private def flat : Seg Nat :=
+  Seg.ofBounds .up ⟨0,1,by decide⟩ ⟨0,1,by decide⟩ 0 1 (by decide) (by decide)
+
+/-- 任给进位界，固定的自由延伸规则都在同值域的长段列上违反该界。 -/
+theorem free_extension_no_uniform_bound (bound : Nat) : ¬ CarryBoundedProp freeExtension bound := by
+  intro hb
+  let xs := flat :: flat :: flat :: List.replicate (bound+1) flat
+  have hl : xs.length = 3 + (bound+1) := by simp [xs]; omega
+  have seed : CanSeedCenter xs 0 = true := rfl
+  have hr : freeExtension.rank 0 xs [] 0 xs.length = some xs.length := by
+    have h3 : 3 ≤ xs.length := by omega
+    simp [freeExtension, h3, seed]
+  have hm := ranked_mem freeExtension (by omega : 0 < xs.length) (Nat.le_refl _) hr
+  have hall := List.all_eq_true.mp (hb 0 xs [] 0) (xs.length,xs.length) hm
+  have hx : xs.extract 0 xs.length = xs := by simp
+  have he := List.all_eq_true.mp (Bool.and_eq_true_iff.mp hall).2 0
+    (List.mem_range.mpr (by simpa [hx] using (show 0 < xs.length by omega)))
+  have run : extRun xs 0 = xs.length := by
+    change 3 + ((List.replicate (bound+1) flat).takeWhile
+      (fun s => decide (Chan.Defs.Order.overlaps flat.range s.range))).length = xs.length
+    rw [List.takeWhile_replicate, if_pos (by decide)]
+    simp [hl]
+  simp [hx, run] at he
+  omega
 
 def soleSegment : AltSeq Nat := ⟨prices [0,1], by decide⟩
 
