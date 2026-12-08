@@ -1,4 +1,0 @@
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm21/Fm21Witnesses.lean:138:34: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲

@@ -1,0 +1,207 @@
+Probe_rfl.lean:72:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+k : ReadingKind
+e : EndpointConv
+he : e ≠ EndpointConv.fromRest
+⊢ ReadingShiftInvariant { potential := pricePotential, reading := k, endpoint := e }
+Probe_rfl.lean:77:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+k : ReadingKind
+e : EndpointConv
+he : e ≠ EndpointConv.fromRest
+⊢ PositiveAffineEquiv { potential := pricePotential, reading := k, endpoint := e }
+Probe_rfl.lean:82:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+k : ReadingKind
+e : EndpointConv
+w : ForceWindow
+⊢ ReadingMirrorSymmetric ({ potential := pricePotential, reading := k, endpoint := e }.atWindow w)
+Probe_rfl.lean:87:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+atTime : ℕ → Option (ℕ × ℕ)
+k : ReadingKind
+e : EndpointConv
+⊢ ReadingShiftInvariant { potential := scheduledSpeedPotential atTime, reading := k, endpoint := e }
+Probe_rfl.lean:92:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+atTime : ℕ → Option (ℕ × ℕ)
+k : ReadingKind
+e : EndpointConv
+⊢ PositiveAffineEquiv { potential := scheduledSpeedPotential atTime, reading := k, endpoint := e }
+Probe_rfl.lean:98:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+atTime : ℕ → Option (ℕ × ℕ)
+k : ReadingKind
+e : EndpointConv
+w : ForceWindow
+⊢ ReadingMirrorSymmetric ({ potential := scheduledSpeedPotential atTime, reading := k, endpoint := e }.atWindow w)
+Probe_rfl.lean:104:2: error: Tactic `rfl` failed: The left-hand side
+  forceWeaker ForceCompareMode.nonStrict spec h side
+is not definitionally equal to the right-hand side
+  true
+
+spec : ForceSpec
+h : List ℚ
+side : Dir
+hs : forceWeaker ForceCompareMode.strict spec h side = true
+⊢ forceWeaker ForceCompareMode.nonStrict spec h side = true
+Probe_rfl.lean:109:2: error: Tactic `rfl` failed: The left-hand side
+  MakesNewExtreme (List.map f h) side a c
+is not definitionally equal to the right-hand side
+  MakesNewExtreme h side a c
+
+f : ℚ → ℚ
+hf : StrictMono f
+h : List ℚ
+side : Dir
+a c : Span
+⊢ MakesNewExtreme (List.map f h) side a c = MakesNewExtreme h side a c
+Probe_rfl.lean:114:2: error: Tactic `rfl` failed: The left-hand side
+  DivGeometry.progresses (List.map f h) w side
+is not definitionally equal to the right-hand side
+  DivGeometry.progresses h w side
+
+f : ℚ → ℚ
+hf : StrictMono f
+h : List ℚ
+side : Dir
+w : Span
+⊢ DivGeometry.progresses (List.map f h) w side = DivGeometry.progresses h w side
+Probe_rfl.lean:119:2: error: Tactic `rfl` failed: The left-hand side
+  DivGeometry.bounds? (List.map f h) w
+is not definitionally equal to the right-hand side
+  Option.map
+    (fun x =>
+      match x with
+      | (x, y) => (f x, f y))
+    (DivGeometry.bounds? h w)
+
+f : ℚ → ℚ
+hf : StrictMono f
+h : List ℚ
+w : Span
+⊢ DivGeometry.bounds? (List.map f h) w =
+    Option.map
+      (fun x =>
+        match x with
+        | (x, y) => (f x, f y))
+      (DivGeometry.bounds? h w)
+Probe_rfl.lean:124:2: error: Tactic `rfl` failed: The left-hand side
+  DivGeometry.touches (centerMapEmb f z) (f.apply x)
+is not definitionally equal to the right-hand side
+  DivGeometry.touches z x
+
+f : OrderEmb ℚ ℚ
+z : Defs.Center ℚ
+x : ℚ
+⊢ DivGeometry.touches (centerMapEmb f z) (f.apply x) = DivGeometry.touches z x
+Probe_rfl.lean:129:2: error: Tactic `rfl` failed: The left-hand side
+  DivGeometry.trendSide side (List.map (centerMapEmb f) zs)
+is not definitionally equal to the right-hand side
+  DivGeometry.trendSide side zs
+
+f : OrderEmb ℚ ℚ
+side : Dir
+zs : List (Defs.Center ℚ)
+⊢ DivGeometry.trendSide side (List.map (centerMapEmb f) zs) = DivGeometry.trendSide side zs
+Probe_rfl.lean:135:2: error: Tactic `rfl` failed: The left-hand side
+  DivGeometry.matchesWindow (mapWindowPrices f w) (mapWindowPrices f v)
+is not definitionally equal to the right-hand side
+  DivGeometry.matchesWindow w v
+
+f : OrderEmb ℚ ℚ
+w v : ForceWindow
+⊢ DivGeometry.matchesWindow (mapWindowPrices f w) (mapWindowPrices f v) = DivGeometry.matchesWindow w v
+Probe_rfl.lean:141:2: error: Tactic `rfl` failed: The left-hand side
+  impulseFromRest Dir.up (dipWindow e he) = { terminalSpeed := 1 + e, positiveVariation := 6 + 2 * e }
+is not definitionally equal to the right-hand side
+  impulseFromRest Dir.up mergedDipWindow = { terminalSpeed := 2, positiveVariation := 2 }
+
+e : ℚ
+he : 0 < e
+⊢ impulseFromRest Dir.up (dipWindow e he) = { terminalSpeed := 1 + e, positiveVariation := 6 + 2 * e } ∧
+    impulseFromRest Dir.up mergedDipWindow = { terminalSpeed := 2, positiveVariation := 2 }
+Probe_rfl.lean:147:2: error: Tactic `rfl` failed: The left-hand side
+  4
+is not definitionally equal to the right-hand side
+  (impulseFromRest Dir.up (dipWindow e he)).positiveVariation -
+    (impulseFromRest Dir.up mergedDipWindow).positiveVariation
+
+e : ℚ
+he : 0 < e
+⊢ 4 <
+    (impulseFromRest Dir.up (dipWindow e he)).positiveVariation -
+      (impulseFromRest Dir.up mergedDipWindow).positiveVariation
+Probe_rfl.lean:156:2: error: Tactic `rfl` failed: The left-hand side
+  ℚ
+is not definitionally equal to the right-hand side
+  fun e =>
+    ∃ (he : 0 < e),
+      e < δ ∧
+        1 / 2 <
+            (impulseFromRest Dir.up mergedDipWindow).terminalSpeed -
+              (impulseFromRest Dir.up (dipWindow e he)).terminalSpeed ∧
+          4 <
+            (impulseFromRest Dir.up (dipWindow e he)).positiveVariation -
+              (impulseFromRest Dir.up mergedDipWindow).positiveVariation
+
+δ : ℚ
+hδ : 0 < δ
+⊢ ∃ e,
+    ∃ (he : 0 < e),
+      e < δ ∧
+        1 / 2 <
+            (impulseFromRest Dir.up mergedDipWindow).terminalSpeed -
+              (impulseFromRest Dir.up (dipWindow e he)).terminalSpeed ∧
+          4 <
+            (impulseFromRest Dir.up (dipWindow e he)).positiveVariation -
+              (impulseFromRest Dir.up mergedDipWindow).positiveVariation
+Probe_rfl.lean:165:2: error: Tactic `rfl` failed: The left-hand side
+  impulseIn ReadingKind.posVar side w
+is not definitionally equal to the right-hand side
+  a * impulseIn ReadingKind.posVar side w₁ + b * impulseIn ReadingKind.posVar side w₂
+
+side : Dir
+a b : ℚ
+ha : 0 ≤ a
+hb : 0 ≤ b
+w w₁ w₂ : ImpulseWindow
+hmix : WindowPriceMix a b w w₁ w₂
+hbranch :
+  CommonSpeedBranch (speedIncrements (w₁.first.speedAlong side) (speeds side w₁).tail)
+    (speedIncrements (w₂.first.speedAlong side) (speeds side w₂).tail)
+⊢ impulseIn ReadingKind.posVar side w =
+    a * impulseIn ReadingKind.posVar side w₁ + b * impulseIn ReadingKind.posVar side w₂
+Probe_rfl.lean:177:2: error: Tactic `rfl` failed: The left-hand side
+  impulsePre ReadingKind.posVar side p w adj
+is not definitionally equal to the right-hand side
+  a * impulsePre ReadingKind.posVar side p₁ w₁ adj₁ + b * impulsePre ReadingKind.posVar side p₂ w₂ adj₂
+
+side : Dir
+a b : ℚ
+ha : 0 ≤ a
+hb : 0 ≤ b
+w w₁ w₂ : ImpulseWindow
+p p₁ p₂ : ImpulseLeg
+hp : LegPriceMix a b p p₁ p₂
+adj : p.followedBy w.first
+adj₁ : p₁.followedBy w₁.first
+adj₂ : p₂.followedBy w₂.first
+hmix : WindowPriceMix a b w w₁ w₂
+hbranch :
+  CommonSpeedBranch (speedIncrements (p₁.speedAlong side) (speeds side w₁))
+    (speedIncrements (p₂.speedAlong side) (speeds side w₂))
+⊢ impulsePre ReadingKind.posVar side p w adj =
+    a * impulsePre ReadingKind.posVar side p₁ w₁ adj₁ + b * impulsePre ReadingKind.posVar side p₂ w₂ adj₂

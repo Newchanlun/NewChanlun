@@ -1,0 +1,49 @@
+[
+  {
+    "url": "https://api.github.com/repos/Newchanlun/NewChanlun/issues/comments/7512330510",
+    "html_url": "https://github.com/Newchanlun/NewChanlun/issues/2650#issuecomment-7512330510",
+    "issue_url": "https://api.github.com/repos/Newchanlun/NewChanlun/issues/2650",
+    "id": 7512330510,
+    "node_id": "IC_kwDORJC4uM8AAAABv8URDg",
+    "user": {
+      "login": "xy7365527-lang",
+      "id": 221749430,
+      "node_id": "U_kgDODTegtg",
+      "avatar_url": "https://avatars.githubusercontent.com/u/221749430?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/xy7365527-lang",
+      "html_url": "https://github.com/xy7365527-lang",
+      "followers_url": "https://api.github.com/users/xy7365527-lang/followers",
+      "following_url": "https://api.github.com/users/xy7365527-lang/following{/other_user}",
+      "gists_url": "https://api.github.com/users/xy7365527-lang/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/xy7365527-lang/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/xy7365527-lang/subscriptions",
+      "organizations_url": "https://api.github.com/users/xy7365527-lang/orgs",
+      "repos_url": "https://api.github.com/users/xy7365527-lang/repos",
+      "events_url": "https://api.github.com/users/xy7365527-lang/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/xy7365527-lang/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "created_at": "2026-12-08T09:24:35Z",
+    "updated_at": "2026-12-08T09:24:35Z",
+    "body": "立项草稿（未审，未冻结）：13 条一般陈述与 7 条见证，在主干 `10cd29857b1805699638177e05324c6cf152c2e5` 上过类型检查。\n\n- 分支 `pack/w4-stmts` 提交 `321449b5d75e8ef9f8ff8d3aa1b494371d6b0e8f`：`pack/w4-stmts/draft/Fm31Stmts.lean`（SHA-256 `8e018f10e550f3263ce87b7db1886ea254055c016ed07c4879d7d142ccf9fcc8`）、`pack/w4-stmts/draft/Fm31Witnesses.lean`（SHA-256 `773424703239ae01061bc4e471b24310ca01ac62f43b83b661a123a4042db730`）。\n- 起草报告（逐项对照主干、穷举结果）：分支 `wip/fm-pre-research-mirror` 提交 `eda66454eb932fe6ed9e2b5459d24a81dff2e096` 的 `pre-research/fm-pre-w4-draft-fm31/REPORT.md`。\n- 起草方的读数：合并 K 线历史上「中心是否存在、种类、极值」候选最小延迟为 1；按输出下标读的分型与分型个数、以及原始 K 线历史上的各读数为无界。这些是待核的目标，不是已证事实。\n\n下一步：非作者做反例先行（任务书 `pack/w4-stmts/briefs/CEX-FM-31.md`，提交 `7f28d1fcf85f20355d3c71fc3e14ad79777c8774`），重点核各条「无界」是否只是定义上的假象，并探「已稳定」式的读数。\n",
+    "author_association": "MEMBER",
+    "pin": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/Newchanlun/NewChanlun/issues/comments/7512330510/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "performed_via_github_app": null,
+    "minimized": null
+  }
+]

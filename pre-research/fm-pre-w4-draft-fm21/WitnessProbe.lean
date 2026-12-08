@@ -55,3 +55,10 @@ def t27 := onPrices ((List.range 28).map (· % 2))
 #eval (t27.ascend .firstSegment [0,9,18,27]).map (fun (cuts,up) =>
   (DeterministicBlocks same1 0 t27.items cuts, same1.ends 1 up.items [] 0, same1.ends 0 up.items [] 0,
    (sameLevelRule 0 c9).ends 0 up.items [] 0))
+
+def repeatSingle : BlockRule.{0} where
+  rank _ xs _ i j := if j = i+1 ∧ j ≤ xs.length then some 0 else none
+  confirmed _ _ _ _ _ := false
+#eval (List.range 8).map (fun k =>
+  (repeatSingle.ends k (prices [0,1]) [] 0,
+    DeterministicBlocks repeatSingle k (prices [0,1]) [0,1]))

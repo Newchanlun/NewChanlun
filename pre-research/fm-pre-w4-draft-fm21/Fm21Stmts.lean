@@ -41,6 +41,11 @@ theorem stage_segment_eq_direct_coarsen
     BlockRule.coarsen base.items l h .firstSegment = some s := by
   sorry
 
+/-- 比较绝对深度 k+j 与重起深度 j 的评分；运行切点只依赖这个条件。 -/
+def DepthShiftRank (r restart : BlockRule.{u}) (k : Nat) : Prop :=
+  ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
+    (i stop : Nat), restart.rank j xs past i stop = r.rank (k+j) xs past i stop
+
 /-- 重起规则在局部深度 j 的评分和确认，与原规则在绝对深度 k+j 一致。 -/
 def DepthShiftAgreement (r restart : BlockRule.{u}) (k : Nat) : Prop :=
   ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
@@ -54,7 +59,7 @@ theorem local_canonical_restart_cuts_iff
     (t : LevelTower r dir base) (hc : IsLocalCanonical t = true)
     {k : Nat} {lower : List (Stage P × List Nat)} {st : Stage P}
     (hprefix : realize dir (Stage.bottom base) (t.cuts.take k) = some (lower,st))
-    (hk : k ≤ t.cuts.length) (hshift : DepthShiftAgreement r restart k)
+    (hk : k ≤ t.cuts.length) (hshift : DepthShiftRank r restart k)
     (rows : List (List Nat)) :
     Run restart dir 0 st rows ↔ rows = t.cuts.drop k := by
   sorry

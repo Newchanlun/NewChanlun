@@ -1,0 +1,16 @@
+'ChanTest.LevelTowerWitnesses.reported_prices_top_checks' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.confirmation_flag_not_inherited' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.rightmost_completed_blocks_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.distinct_full_legal_trees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.LevelTowerWitnesses.free_extension_no_uniform_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.fixed_singleton_unbounded' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.deterministic_without_local_existence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.samelevel_unshifted_restart_changes_cuts' depends on axioms: [propext, Quot.sound]

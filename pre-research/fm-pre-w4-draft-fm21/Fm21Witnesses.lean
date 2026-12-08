@@ -1,5 +1,6 @@
 import Chan.Proofs.CanonicalTowerHistory
 import Chan.Proofs.CutChainBasics
+import Chan.Proofs.CleanSplitBase
 import Chan.Proofs.InterfaceLaws
 
 namespace ChanTest.LevelTowerWitnesses
@@ -94,6 +95,24 @@ def freeExtension : BlockRule.{0} where
     if i+3 ≤ j && j ≤ xs.length && CanSeedCenter xs i then some (j-i) else none
   confirmed _ _ _ _ _ := false
 
+open Chan.Proofs.InterfaceLaws in
+private theorem free_extension_interface : InterfaceLaws freeExtension := by
+  apply interfaceLaws_of_clauses
+  · intro A _ k xs past i j h
+    have hr : i+3 ≤ j ∧ j ≤ xs.length ∧ CanSeedCenter xs i = true := by
+      simpa [freeExtension, and_assoc] using h
+    exact ⟨by omega,hr.2.1⟩
+  · intro A _ k xs past i j h
+    have hr : i+3 ≤ j ∧ j ≤ xs.length ∧ CanSeedCenter xs i = true := by
+      simpa [freeExtension, and_assoc] using h
+    exact ⟨hr.1, List.any_eq_true.mpr ⟨0,List.mem_range.mpr (by omega),by simpa using hr.2.2⟩⟩
+  · intro A B _ _ k xs f past i j
+    simp [freeExtension, Chan.Proofs.CleanSplit.canSeedCenter_mapEmb]
+  · intro A _ k xs past i j
+    simp [freeExtension, Chan.Proofs.CleanSplit.canSeedCenter_dual]
+  · intro A _ k xs ys past i j h pre
+    simp [freeExtension] at h
+
 def groupedThree : LevelTower freeExtension policy alternating12 :=
   twoRows freeExtension alternating12
     ⟨[0,3,6,12], by decide, by decide, by decide +kernel⟩
@@ -108,12 +127,12 @@ def groupedFour : LevelTower freeExtension policy alternating12 :=
 
 /-- 同一十二段可形成两棵满覆盖合法树；它们的底层切点不同，且规则在此不满足界 10。 -/
 theorem distinct_full_legal_trees :
-    ValidDecomp groupedThree = true ∧ ValidDecomp groupedFour = true ∧
+    InterfaceLaws freeExtension ∧ ValidDecomp groupedThree = true ∧ ValidDecomp groupedFour = true ∧
     groupedThree.cuts = [[0,3,6,12],[0,12]] ∧
     groupedFour.cuts = [[0,4,8,12],[0,12]] ∧
     groupedThree.cuts ≠ groupedFour.cuts ∧
     CarryBounded freeExtension 10 0 alternating12.items [] 0 = false :=
-  by decide +kernel
+  ⟨free_extension_interface, by decide +kernel⟩
 
 private def flat : Seg Nat :=
   Seg.ofBounds .up ⟨0,1,by decide⟩ ⟨0,1,by decide⟩ 0 1 (by decide) (by decide)
@@ -135,7 +154,7 @@ theorem free_extension_no_uniform_bound (bound : Nat) : ¬ CarryBoundedProp free
   have run : extRun xs 0 = xs.length := by
     change 3 + ((List.replicate (bound+1) flat).takeWhile
       (fun s => decide (Chan.Defs.Order.overlaps flat.range s.range))).length = xs.length
-    rw [List.takeWhile_replicate, if_pos (by decide)]
+    rw [List.takeWhile_replicate, ite_eq_left (by decide)]
     simp [hl]
   simp [hx, run] at he
   omega
@@ -186,6 +205,54 @@ theorem fixed_singleton_unbounded (n : Nat) :
   have h' : e.1 = (Stage.bottom soleSegment,[0,1]) :=
     List.eq_of_mem_replicate (List.mem_of_getElem? h)
   simp [h', singletonRule, soleSegment, Stage.bottom, prices]
+
+private theorem singleton_det : DeterministicRule singletonRule := by
+  intro A _ k xs past i ends h
+  apply det_at singletonRule k xs past i ?_ h
+  intro j l hj hl
+  obtain ⟨_,hj,_,_,_⟩ := pref_info singletonRule hj
+  obtain ⟨_,hl,_,_,_⟩ := pref_info singletonRule hl
+  have eqj : j = i+1 := by
+    by_cases e : j = i+1
+    · exact e
+    · simp [singletonRule, e] at hj
+  have eql : l = i+1 := by
+    by_cases e : l = i+1
+    · exact e
+    · simp [singletonRule, e] at hl
+  simp [eqj,eql]
+
+private theorem no_singleton_run (rows : List (List Nat)) (k : Nat) :
+    ¬ Run singletonRule policy k (Stage.bottom soleSegment) rows := by
+  induction rows generalizing k with
+  | nil =>
+    intro h
+    cases h with
+    | top h =>
+      have hn : singletonRule.ends 0 soleSegment.items [] 0 ≠ [] := by decide
+      exact hn h
+  | cons row rows ih =>
+    intro h
+    cases h with
+    | next ha hd tail =>
+      have hdet : DeterministicBlocks singletonRule k (Stage.bottom soleSegment).items [0,1] = true := by
+        change DeterministicBlocks singletonRule 0 (Stage.bottom soleSegment).items [0,1] = true
+        decide
+      have lc := unique_local_row singletonRule k (Stage.bottom soleSegment).items hd hdet
+      have erow : row = [0,1] := by
+        simpa [lc, Stage.bottom, soleSegment, prices] using
+          (ascend_info (Stage.bottom soleSegment) _ _ _ ha).2
+      rw [erow, ascend_one_repeats] at ha
+      cases ha
+      exact ih _ tail
+
+/-- 只要求规则级唯一占优时，单段规则不停粗化，在这个固定的有限基底上没有局部规范塔。 -/
+theorem deterministic_without_local_existence :
+    DeterministicRule singletonRule ∧ ¬ Nonempty (LocalCanonicalDecomp singletonRule policy soleSegment) := by
+  refine ⟨singleton_det, ?_⟩
+  intro h
+  rcases h with ⟨t⟩
+  exact no_singleton_run t.val.cuts 0 (run_of_localCanonical t.val t.property.2)
 
 def shiftedBaseTower : LevelTower (sameLevelRule 0 noCapRule) policy alternating9 :=
   History.mkOneRowTower (sameLevelRule 0 noCapRule) policy alternating9

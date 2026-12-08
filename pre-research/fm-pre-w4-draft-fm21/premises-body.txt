@@ -38,17 +38,16 @@ private theorem restart9_agreement : DepthShiftAgreement confirmationOmitted res
   cases j with
   | zero => simp [restart9, confirmationOmitted, exactTriples, sameLevelRule]
   | succ j =>
-    have hlt : ¬ 1 + (j+1) < 1 := by omega
-    have he : (1 + (j + 1) == 1) = false := by simp; omega
-    simp [restart9, confirmationOmitted, exactTriples, sameLevelRule, hlt, he]
+    have he : (1 + (j + 1) == 1) = false := by simp
+    simp [restart9, confirmationOmitted, exactTriples, sameLevelRule, he]
 
 example :
     IsLocalCanonical confirmationTower = true ∧
     realize policy (Stage.bottom alternating9) (confirmationTower.cuts.take 1) =
       some (prefix9.1,prefix9.2) ∧
     1 ≤ confirmationTower.cuts.length ∧
-    DepthShiftAgreement confirmationOmitted restart9 1 :=
-  ⟨by decide +kernel,rfl,by decide,restart9_agreement⟩
+    DepthShiftRank confirmationOmitted restart9 1 :=
+  ⟨by decide +kernel,rfl,by decide,fun j xs past i stop => (restart9_agreement j xs past i stop).1⟩
 
 -- 这两条深度不读取性质是定义直接给出的，参数或基底不受样本域限制。
 example (k : Nat) : DepthShiftAgreement noCapRule noCapRule k :=
