@@ -1,0 +1,41 @@
+=== 1. Patch-ID & Runner Blob ===
+patch-id: a6973f0c66f5bbca12ce4a3d49ac833be9edc16c 0000000000000000000000000000000000000000
+run.py blob at BASE2: ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+
+=== 2. Rework Diff & Pure Merge ===
+raw_a len=1016 sha256=ba796f9e6b3b6f79e5ae44845b8c6e785d0be441fc3818d5c55d87506540d70a
+raw_b len=1016 sha256=ba796f9e6b3b6f79e5ae44845b8c6e785d0be441fc3818d5c55d87506540d70a
+raw_a == raw_b: True
+rework files (1): ['formal_math/Chan/Proofs/LevelTowerBasics.lean']
+LTB line counts: HEAD1=1193, REWORK=1193, HEAD2=1193
+LTB REWORK == HEAD2: True
+LTB changed 1-based line numbers (HEAD1 -> REWORK): [1046, 1048]
+PR paths (7): ['formal_math/Chan/Proofs/ForceSpecBasics.lean', 'formal_math/Chan/Proofs/FractalBasics.lean', 'formal_math/Chan/Proofs/LevelTowerBasics.lean', 'formal_math/ChanTest/ForceSpecOnlineWitness.lean', 'formal_math/ChanTest/ForceSpecWitnesses.lean', 'formal_math/ChanTest/FractalBasicsWitnesses.lean', 'formal_math/ChanTest/LevelTowerWitnesses.lean']
+BASE1..BASE2 paths (5): ['.github/scripts/s-native-delta-weights.tsv', '.github/workflows/ci.yml', 'rust/src/bin/s_session_v3/aux_index.rs', 'rust/src/bin/s_session_v3/object_index.rs', 'rust/src/s_content/path.rs']
+Intersection(PR, BASE1..BASE2): []
+formal_math/ in BASE1..BASE2: []
+formal_math/ in BASE2..MAIN_NOW: []
+
+=== 2b. Other 6 files blob identity HEAD1 vs HEAD2 ===
+  formal_math/Chan/Proofs/ForceSpecBasics.lean: same=True (c5174b5afb0e -> c5174b5afb0e)
+  formal_math/Chan/Proofs/FractalBasics.lean: same=True (e5e55ccd79f5 -> e5e55ccd79f5)
+  formal_math/Chan/Proofs/LevelTowerBasics.lean: same=False (4c71f8623fb3 -> a68d499a5b26)
+  formal_math/ChanTest/ForceSpecOnlineWitness.lean: same=True (a9b2384a0ae8 -> a9b2384a0ae8)
+  formal_math/ChanTest/ForceSpecWitnesses.lean: same=True (c94f40a31645 -> c94f40a31645)
+  formal_math/ChanTest/FractalBasicsWitnesses.lean: same=True (74beed4c2c0d -> 74beed4c2c0d)
+  formal_math/ChanTest/LevelTowerWitnesses.lean: same=True (85c25dd6f5b4 -> 85c25dd6f5b4)
+
+=== 3. Exact Line Comparison for B1 ===
+Line 1046 actual  : /-- 对任意塔快照函数 snap、历史 h、原始切点 j 与切点行下标 lo ≤ hi（第 k 个切点行是 (snap h).cuts[k]?，按本模块口径对应层号 k + 1），
+Line 1046 expected: /-- 对任意塔快照函数 snap、历史 h、原始切点 j 与切点行下标 lo ≤ hi（第 k 个切点行是 (snap h).cuts[k]?，按本模块口径对应层号 k + 1），
+Line 1046 EXACT MATCH: True
+Line 1048 actual  : 则第 lo 个切点行同样满足 cutPresent snap lo j h = true 且 Chan.Defs.Path.Confirmed (cutPresent snap lo j) h。
+Line 1048 expected: 则第 lo 个切点行同样满足 cutPresent snap lo j h = true 且 Chan.Defs.Path.Confirmed (cutPresent snap lo j) h。
+Line 1048 EXACT MATCH: True
+
+=== 5. Regression checks on LTB & PR body ===
+LTB counts at HEAD2: lines=1193, pub_thm=8, pub_def=3, priv_thm=42, priv_def=3
+LTB forbidden hits at HEAD2: []
+LTB stripped(HEAD2) == stripped(FM21_HEAD): True
+Doc block counts: FM21=12, HEAD1=12, HEAD2=12
+Doc blocks changed vs FM21: HEAD1=11, HEAD2=11; changed HEAD1->HEAD2 indices=[9]

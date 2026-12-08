@@ -1,0 +1,30 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-verify-2655-r2/NewChanlun/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+@realized_stage_alternates_iff_odd_nonlast : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule}
+  {base : Chan.Defs.Alt.AltSeq P} (t : LevelTower r CoarseDirPolicy.firstSegment base)
+  {levels : List (Stage P × List ℕ)} {top upper : Stage P} {k : ℕ} {row : List ℕ},
+  t.stages? = some (levels, top) →
+    (List.map Prod.fst levels ++ [top])[k + 1]? = some upper →
+      t.cuts[k]? = some row →
+        (List.IsChain (fun a b => a.dir ≠ b.dir) upper.items ↔
+          ∀ block ∈ (row.zip row.tail).dropLast, (block.2 - block.1) % 2 = 1)
+@realized_stage_seam : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : LevelTower r CoarseDirPolicy.firstSegment base) {levels : List (Stage P × List ℕ)} {top upper : Stage P}
+  {k i : ℕ},
+  t.stages? = some (levels, top) →
+    (List.map Prod.fst levels ++ [top])[k + 1]? = some upper →
+      i + 1 < upper.items.length → t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+@confirmed_present_cut_descends : ∀ {P : Type u_1} [inst : LinearOrder P] {r : BlockRule} {dir : CoarseDirPolicy}
+  {baseOf : List P → Chan.Defs.Alt.AltSeq P} (snap : (h : List P) → LevelTower r dir (baseOf h)) {lo hi j : ℕ},
+  lo ≤ hi →
+    ∀ (h : List P),
+      cutPresent snap hi j h = true →
+        Chan.Defs.Path.Confirmed (cutPresent snap hi j) h →
+          cutPresent snap lo j h = true ∧ Chan.Defs.Path.Confirmed (cutPresent snap lo j) h
+@cutPresent : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {dir : CoarseDirPolicy} →
+        {baseOf : List P → Chan.Defs.Alt.AltSeq P} →
+          ((h : List P) → LevelTower r dir (baseOf h)) → ℕ → ℕ → List P → Bool
