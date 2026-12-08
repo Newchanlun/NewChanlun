@@ -334,4 +334,18 @@ theorem weakSafety_of_unbounded_of_immediate_registration {P : Type u} [LinearOr
       rw [hyb, hye'] at hye
       exact absurd hye (not_le.mpr hlt)
 
+/-! ## 第 4 项（补充）：有界终结的界单调性、有界按层界刻画、零界不可行与 `MinThree` 塔支撑指数下界及共用界否证 -/
+
+/-- 若 `b₁ ≤ b₂` 且跨层共用界 `b₁` 的 `BoundedTerminationSpec` 成立，则更大共用界 `b₂` 的 `BoundedTerminationSpec` 也成立。 -/
+theorem boundedTerminationSpec_mono_bound {P : Type u} [LinearOrder P] {Id : Type*}
+    {rule : BlockRule.{u}} {readStage : StageReader P rule}
+    {live : InfPath P → Prop} {b₁ b₂ : Nat}
+    {pending complete promoted : Id → Decomposition P → Prop}
+    (hle : b₁ ≤ b₂)
+    (h : BoundedTerminationSpec rule readStage live b₁ pending complete promoted) :
+    BoundedTerminationSpec rule readStage live b₂ pending complete promoted := by
+  intro x hl n depth id hp
+  obtain ⟨m, hnm, hmle, hres⟩ := h x hl n depth id hp
+  exact ⟨m, hnm, Nat.le_trans hmle (Nat.add_le_add_left hle n), hres⟩
+
 end Chan.Proofs.LivenessBasics
