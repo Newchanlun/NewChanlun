@@ -1230,6 +1230,7 @@ class RunAndVerifyTests(unittest.TestCase):
             frows = [line.split("\t") for line in fail_log.read_text(encoding="utf-8").splitlines()]
             flight = [r for r in frows if r[1] != "tests::heavy_head"]
             self.assertEqual(len(flight), 2)
+            self.assertEqual([r[0] for r in flight], ["3", "4"])
             self.assertEqual(sorted(n for r in flight for n in r[1].split(",")), sorted(light_names))
 
 

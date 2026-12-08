@@ -1083,9 +1083,9 @@ pub(crate) fn move_range_envelope(
 
 #[cfg(not(any(
     feature = "s_1488_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
-#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -727,7 +727,7 @@ jobs:
           retention-days: 14
 
   # #1875：默认 --lib 的重尾互补集（theta_v0::parser:: 与 a3_oracle_minparts_reentry，共 247 条），
-  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（Belay 实测编译 60.2s + 运行 28.4s = 88.8s）；
+  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（裁剪后 Belay 实测编译 26.1s / CI 21.9s，运行 ~27s）；
   #   排在 s-observer（~30s）之后起跑，不占 Wave-1 并发槽位，结论经 rust-test-default-coverage 与主集机械对账。
   rust-test-default-theta-o1:
     needs: [changes, s-observer]
