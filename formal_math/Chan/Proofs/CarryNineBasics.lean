@@ -1358,6 +1358,57 @@ theorem earlyTimingPullback_implies_third_and_zZone_expansion {P : Type u} [Line
           · exact Or.inr rfl
         exact ⟨hj_le_xs, z, next, d, k, n, hwz_xs, hz_le9, htd_xs, hfs_xs, hwn_xs, hnext_le9, hrel⟩
 
+/-- 任一参数档九段规则判为升级块（`carryClass p xs past i j = some 1`）时，
+必由途径一九段进位或途径二波动回拉之一触发。 -/
+theorem carryNine_upgrade_cases {P : Type u} [LinearOrder P]
+    (p : CarryNineParams) {xs : List (Seg P)} {past : List Nat} {i j : Nat}
+    (h : carryClass p xs past i j = some 1) :
+    ∃ seed, carrySeed? p xs (carryStart p i) = some seed ∧
+      ((j = seed + 9 ∧ (Center.window? xs seed (seed + 9)).isSome = true ∧ nineAt xs seed = true) ∨
+       (earlyTimingPullback xs seed j = true ∧ blockExtWithin p.carryBound (xs.extract i j) = true)) := by
+  unfold carryClass at h
+  cases hs : carrySeed? p xs (carryStart p i) with
+  | none => simp [hs] at h
+  | some seed =>
+    simp only [hs, Option.bind_eq_bind, Option.bind_some] at h
+    refine ⟨seed, rfl, ?_⟩
+    split at h
+    · cases h
+    · split at h
+      · rename_i hcap
+        have hwin9 := (Bool.and_eq_true_iff.mp hcap).2
+        split at h
+        · cases h
+        · rename_i hne
+          have hjeq : j = seed + 9 := by simpa using hne
+          split at h
+          · rename_i hnine
+            have hne' : nineEnd? p xs seed = some j := beq_iff_eq.mp hnine
+            unfold nineEnd? at hne'
+            cases hna : nineAt xs seed with
+            | false => simp [hna] at hne'
+            | true => exact Or.inl ⟨hjeq, hwin9, rfl⟩
+          · split at h <;> cases h
+      · split at h
+        · rename_i hpb
+          exact Or.inr (Bool.and_eq_true_iff.mp hpb)
+        · split at h
+          · cases h
+          · cases htim : p.timing with
+            | seeded =>
+              simp only [htim] at h
+              split at h <;> cases h
+            | coreBroken =>
+              simp only [htim] at h
+              cases hw : Center.window? xs seed j with
+              | none => simp [hw] at h
+              | some z =>
+                cases hl : xs[j]? with
+                | none => simp [hw, hl] at h
+                | some leave =>
+                  simp only [hw, hl] at h
+                  split at h <;> cases h
+
 end
 
 end Chan.Proofs.CarryNineBasics
