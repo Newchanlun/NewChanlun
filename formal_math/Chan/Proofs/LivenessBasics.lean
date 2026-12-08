@@ -146,4 +146,14 @@ theorem prefixObservable_confirmed_value {P V : Type*} (readout : History P → 
     PrefixObservable (fun x => ∃ n, Confirmed readout (prefixOf x n) ∧ readout (prefixOf x n) = v) := by
   exact prefixObservable_exists_prefixPred (fun h => Confirmed readout h ∧ readout h = v)
 
+/-! ## 第 1 项（b）：`EventuallyStable` 基本引理与 `History` 桥接 -/
+
+/-- `readout` 沿无限路径 `x` 最终稳定，当且仅当存在起始长度 `n` 使所有不短于 `n` 的前缀都给出与 `prefixOf x n` 相同的读数。 -/
+theorem eventuallyStable_iff_exists_tail {P V : Type*} (readout : History P → V) (x : InfPath P) :
+    EventuallyStable readout x ↔
+      ∃ n, ∀ m, n ≤ m → readout (prefixOf x m) = readout (prefixOf x n) := by
+  unfold EventuallyStable
+  rw [Filter.HasBasis.eventuallyConst_iff' Filter.atTop_basis (fun _ _ => le_rfl)]
+  simp
+
 end Chan.Proofs.LivenessBasics
