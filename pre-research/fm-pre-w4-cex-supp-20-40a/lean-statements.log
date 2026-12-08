@@ -16,3 +16,11 @@ Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246
 TMPDIR=/var/tmp/fm-pre-w4-cex-supp-20-40a/tmp
 .lake=/var/tmp/fm-pre-w4-cex-supp-20-40a/repo/formal_math/.lake
 Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过：Fm40aSuppWitnesses
+TMPDIR=/var/tmp/fm-pre-w4-cex-supp-20-40a/tmp
+.lake=/var/tmp/fm-pre-w4-cex-supp-20-40a/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

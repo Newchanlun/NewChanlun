@@ -1,0 +1,674 @@
+rfl centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:18:2: error: Tactic `rfl` failed: The left-hand side
+  (centerMapEmb f z).dual
+is not definitionally equal to the right-hand side
+  centerMapEmb (embDual f) z.dual
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+⊢ (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:39: error: unexpected token 'end'; expected 'lemma'
+rfl centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:14:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: Tactic `rfl` failed: The left-hand side
+  centerMapEmb embUndual z.dual.dual
+is not definitionally equal to the right-hand side
+  z
+
+P : Type u_1
+inst✝ : LinearOrder P
+z : Center P
+⊢ centerMapEmb embUndual z.dual.dual = z
+rfl maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:2: error: Tactic `rfl` failed: The left-hand side
+  IsMaximalMacdColorRun false red p price s e
+is not definitionally equal to the right-hand side
+  IsMaximalMacdDeaLeg false red p price s e
+
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+⊢ IsMaximalMacdColorRun false red p price s e ↔ IsMaximalMacdDeaLeg false red p price s e
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+rfl maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:2: error: Tactic `rfl` failed: The left-hand side
+  IsMaximalMacdColorRun true red p price s e
+is not definitionally equal to the right-hand side
+  IsMaximalMacdDeaLeg true red p price s e
+
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+⊢ IsMaximalMacdColorRun true red p price s e ↔ IsMaximalMacdDeaLeg true red p price s e
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+rfl macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq p price t).hist
+is not definitionally equal to the right-hand side
+  ∑ j ∈ Finset.range (t - 1), macdSecondDiffKernel p j * (price (t - j) - 2 * price (t - j - 1) + price (t - j - 2)) +
+    macdSeedBoundary p price t
+
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+⊢ (macdSeq p price t).hist =
+    ∑ j ∈ Finset.range (t - 1), macdSecondDiffKernel p j * (price (t - j) - 2 * price (t - j - 1) + price (t - j - 2)) +
+      macdSeedBoundary p price t
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:83:43: error: unexpected token 'end'; expected 'lemma'
+rfl macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: Tactic `rfl` failed: The left-hand side
+  56
+is not definitionally equal to the right-hand side
+  SummationFilter.unconditional ℕ
+
+fastSeed slowSeed sigSeed : EmaSeed
+⊢ HasSum
+    (fun n =>
+      ↑(macdSecondDiffKernel
+          { fast := 12, slow := 26, signal := 9, fast_lt_slow := macdSecondDiffKernel_hasSum_standard._proof_1,
+            fastSeed := fastSeed, slowSeed := slowSeed, sigSeed := sigSeed }
+          n))
+    56
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+rfl macdSeq_linear_firstValue_transient 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:74:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:90:2: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dif =
+    v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t))
+is not definitionally equal to the right-hand side
+  (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dea =
+      v *
+        ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+            lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+          lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∧
+    (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).hist =
+      2 *
+        (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+          v *
+            ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+              lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+
+fast slow signal : ℕ+
+hOrder : fast < slow
+a v : ℚ
+t : ℕ
+⊢ let x := macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t;
+  let qf := emaDecay fast;
+  let qs := emaDecay slow;
+  let qg := emaDecay signal;
+  let lf := lag fast;
+  let ls := lag slow;
+  let dif := v * (ls * (1 - qs ^ t) - lf * (1 - qf ^ t));
+  let dea := v * ((ls - lf) * (1 - qg ^ t) - ls * macdExpResponse qg qs t + lf * macdExpResponse qg qf t);
+  x.dif = dif ∧ x.dea = dea ∧ x.hist = 2 * (dif - dea)
+decide centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:18:2: error: Expected type must not contain free variables
+  (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:39: error: unexpected token 'end'; expected 'lemma'
+decide centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:14:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: Expected type must not contain free variables
+  centerMapEmb embUndual z.dual.dual = z
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+decide maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:2: error: Expected type must not contain free variables
+  IsMaximalMacdColorRun false red p price s e ↔ IsMaximalMacdDeaLeg false red p price s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+decide maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:2: error: Expected type must not contain free variables
+  IsMaximalMacdColorRun true red p price s e ↔ IsMaximalMacdDeaLeg true red p price s e
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+decide macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: Expected type must not contain free variables
+  (macdSeq p price t).hist =
+    ∑ j ∈ Finset.range (t - 1), macdSecondDiffKernel p j * (price (t - j) - 2 * price (t - j - 1) + price (t - j - 2)) +
+      macdSeedBoundary p price t
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:83:43: error: unexpected token 'end'; expected 'lemma'
+decide macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: Expected type must not contain free variables
+  HasSum
+    (fun n =>
+      ↑(macdSecondDiffKernel
+          { fast := 12, slow := 26, signal := 9, fast_lt_slow := macdSecondDiffKernel_hasSum_standard._proof_1,
+            fastSeed := fastSeed, slowSeed := slowSeed, sigSeed := sigSeed }
+          n))
+    56
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+decide macdSeq_linear_firstValue_transient 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:74:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:90:2: error: Expected type must not contain free variables
+  (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dif =
+      v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) ∧
+    (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dea =
+        v *
+          ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+              lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+            lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∧
+      (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).hist =
+        2 *
+          (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+            v *
+              ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                  lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+simp centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:18:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:39: error: unexpected token 'end'; expected 'lemma'
+simp centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:14:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: `simp` made no progress
+simp maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+simp maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+simp macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:83:43: error: unexpected token 'end'; expected 'lemma'
+simp macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+simp macdSeq_linear_firstValue_transient 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:74:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:89:60: error: unsolved goals
+fast slow signal : ℕ+
+hOrder : fast < slow
+a v : ℚ
+t : ℕ
+⊢ (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dif =
+      v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) ∧
+    (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).dea =
+        v *
+          ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+              lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+            lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∧
+      (macdSeq (MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t).hist =
+        2 *
+          (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+            v *
+              ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                  lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+omega centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:18:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:39: error: unexpected token 'end'; expected 'lemma'
+omega centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:14:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+omega maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+omega maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+omega macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:83:43: error: unexpected token 'end'; expected 'lemma'
+omega macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+omega macdSeq_linear_firstValue_transient 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:74:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:90:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+grind centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:18:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+h : ¬(centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+  [eqc] False propositions
+    [prop] (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:39: error: unexpected token 'end'; expected 'lemma'
+grind centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:14:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+z : Center P
+h : ¬centerMapEmb embUndual z.dual.dual = z
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬centerMapEmb embUndual z.dual.dual = z
+  [eqc] False propositions
+    [prop] centerMapEmb embUndual z.dual.dual = z
+grind maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:2: error: `grind` failed
+case grind.1
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+h : IsMaximalMacdColorRun false red p price s e = ¬IsMaximalMacdDeaLeg false red p price s e
+left : IsMaximalMacdColorRun false red p price s e
+right : ¬IsMaximalMacdDeaLeg false red p price s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 1 < p.signal
+    [prop] IsMaximalMacdColorRun false red p price s e = ¬IsMaximalMacdDeaLeg false red p price s e
+    [prop] IsMaximalMacdColorRun false red p price s e
+    [prop] ¬IsMaximalMacdDeaLeg false red p price s e
+  [eqc] True propositions
+    [prop] ¬IsMaximalMacdDeaLeg false red p price s e
+    [prop] IsMaximalMacdColorRun false red p price s e = ¬IsMaximalMacdDeaLeg false red p price s e
+    [prop] 1 < p.signal
+    [prop] IsMaximalMacdColorRun false red p price s e
+  [eqc] False propositions
+    [prop] IsMaximalMacdDeaLeg false red p price s e
+  [cases] Case analyses
+    [cases] [1/2]: IsMaximalMacdColorRun false red p price s e = ¬IsMaximalMacdDeaLeg false red p price s e
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+grind maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:2: error: `grind` failed
+case grind.1
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+h : IsMaximalMacdColorRun true red p price s e = ¬IsMaximalMacdDeaLeg true red p price s e
+left : IsMaximalMacdColorRun true red p price s e
+right : ¬IsMaximalMacdDeaLeg true red p price s e
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 1 < p.signal
+    [prop] IsMaximalMacdColorRun true red p price s e = ¬IsMaximalMacdDeaLeg true red p price s e
+    [prop] IsMaximalMacdColorRun true red p price s e
+    [prop] ¬IsMaximalMacdDeaLeg true red p price s e
+  [eqc] True propositions
+    [prop] ¬IsMaximalMacdDeaLeg true red p price s e
+    [prop] IsMaximalMacdColorRun true red p price s e = ¬IsMaximalMacdDeaLeg true red p price s e
+    [prop] 1 < p.signal
+    [prop] IsMaximalMacdColorRun true red p price s e
+  [eqc] False propositions
+    [prop] IsMaximalMacdDeaLeg true red p price s e
+  [cases] Case analyses
+    [cases] [1/2]: IsMaximalMacdColorRun true red p price s e = ¬IsMaximalMacdDeaLeg true red p price s e
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 2
+    [assign] e := 3
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:77:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+grind macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: `grind` failed
+case grind.1
+p : MacdParams
+price : ℕ → ℚ
+t : ℕ
+h :
+  ¬(macdSeq p price t).hist =
+      ∑ x ∈ Finset.range (t - 1),
+          macdSecondDiffKernel p x * (price (t - x) - 2 * price (t - (x + 1)) + price (t - (x + 2))) +
+        macdSeedBoundary p price t
+h_1 : -1 * ↑t + 1 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(macdSeq p price t).hist =
+            ∑ x ∈ Finset.range (t - 1),
+                macdSecondDiffKernel p x * (price (t - x) - 2 * price (t - (x + 1)) + price (t - (x + 2))) +
+              macdSeedBoundary p price t
+    [prop] ↑(t - 1) = if -1 * ↑t + 1 ≤ 0 then ↑t + -1 else 0
+    [prop] -1 * ↑t + 1 ≤ 0
+  [eqc] True propositions
+    [prop] -1 * ↑t + 1 ≤ 0
+  [eqc] False propositions
+    [prop] (macdSeq p price t).hist =
+          ∑ x ∈ Finset.range (t - 1),
+              macdSecondDiffKernel p x * (price (t - x) - 2 * price (t - (x + 1)) + price (t - (x + 2))) +
+            macdSeedBoundary p price t
+  [eqc] Equivalence classes
+    [eqc] others
+      [eqc] {↑(t - 1), if -1 * ↑t + 1 ≤ 0 then ↑t + -1 else 0, ↑t + -1}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑t + 1 ≤ 0 then ↑t + -1 else 0
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] Finset.range_subset: [@LE.le `[Finset ℕ] `[Finset.instPartialOrder.toLE] (Finset.range #1) #0]
+    [thm] Finset.subset_iff: [@LE.le (Finset #2) _ #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 1
+  [linarith] Linarith assignment for `ℚ`
+    [assign] (macdSeq p price t).hist := 2
+    [assign] macdSeedBoundary p price t := 0
+    [assign] ∑ x ∈ Finset.range (t - 1),
+          macdSecondDiffKernel p x * (price (t - x) - 2 * price (t - (x + 1)) + price (t - (x + 2))) := 0
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:83:43: error: unexpected token 'end'; expected 'lemma'
+grind macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:79:2: error: `grind` failed
+case grind
+fastSeed slowSeed sigSeed : EmaSeed
+h :
+  ¬HasSum
+      (fun n =>
+        RatCast.ratCast
+          (macdSecondDiffKernel
+            { fast := 12, slow := 26, signal := 9, fast_lt_slow := ⋯, fastSeed := fastSeed, slowSeed := slowSeed,
+              sigSeed := sigSeed }
+            n))
+      56
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬HasSum
+            (fun n =>
+              RatCast.ratCast
+                (macdSecondDiffKernel
+                  { fast := 12, slow := 26, signal := 9, fast_lt_slow := ⋯, fastSeed := fastSeed, slowSeed := slowSeed,
+                    sigSeed := sigSeed }
+                  n))
+            56
+  [eqc] False propositions
+    [prop] HasSum
+          (fun n =>
+            RatCast.ratCast
+              (macdSecondDiffKernel
+                { fast := 12, slow := 26, signal := 9, fast_lt_slow := ⋯, fastSeed := fastSeed, slowSeed := slowSeed,
+                  sigSeed := sigSeed }
+                n))
+          56
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:81:43: error: unexpected token 'end'; expected 'lemma'
+grind macdSeq_linear_firstValue_transient 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:40:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:42:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:72:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:74:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:90:2: error: `grind` failed
+case grind.1
+fast slow signal : ℕ+
+hOrder : fast < slow
+a v : ℚ
+t : ℕ
+h_1 :
+  ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+      v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t))
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] fast < slow
+    [prop] ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+              v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) ∨
+          ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dea =
+                v *
+                  ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                      lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                    lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∨
+            ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).hist =
+                2 *
+                  (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+                    v *
+                      ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                          lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                        lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+    [prop] ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+            v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t))
+  [eqc] True propositions
+    [prop] ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+            v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t))
+    [prop] ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+              v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) ∨
+          ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dea =
+                v *
+                  ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                      lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                    lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∨
+            ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).hist =
+                2 *
+                  (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+                    v *
+                      ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                          lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                        lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+    [prop] fast < slow
+  [eqc] False propositions
+    [prop] (macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+          v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t))
+  [cases] Case analyses
+    [cases] [1/2]: ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif =
+              v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) ∨
+          ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dea =
+                v *
+                  ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                      lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                    lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t) ∨
+            ¬(macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).hist =
+                2 *
+                  (v * (lag slow * (1 - emaDecay slow ^ t) - lag fast * (1 - emaDecay fast ^ t)) -
+                    v *
+                      ((lag slow - lag fast) * (1 - emaDecay signal ^ t) -
+                          lag slow * macdExpResponse (emaDecay signal) (emaDecay slow) t +
+                        lag fast * macdExpResponse (emaDecay signal) (emaDecay fast) t))
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] Nat.pow_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+    [thm] Nat.div_pow_of_pos: [@HPow.hPow `[ℕ] `[ℕ] `[ℕ] `[instHPow] #2 #1]
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 2
+    [assign] v := 3
+    [assign] lag fast := 13
+    [assign] lag slow := 7
+    [assign] (macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dea := 18
+    [assign] (macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).dif := 4
+    [assign] (macdSeq (MacdParams.firstValue fast slow signal ⋯) (fun k => a + v * ↑k) t).hist := 30
+    [assign] emaDecay fast := 16
+    [assign] emaDecay slow := 11
+    [assign] emaDecay signal := 25
+    [assign] macdExpResponse (emaDecay signal) (emaDecay fast) t := 29
+    [assign] macdExpResponse (emaDecay signal) (emaDecay slow) t := 27
+    [assign] 「emaDecay fast ^ t」 := 15
+    [assign] 「emaDecay slow ^ t」 := 10
+    [assign] 「emaDecay signal ^ t」 := 24
+aesop centerMapEmb_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:19:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type u_2
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  f : OrderEmb P Q
+  z : Center P
+  ⊢ (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:21:39: error: unexpected token 'end'; expected 'lemma'
+aesop centerMapEmb_undual_dual_dual 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:15:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:20:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  z : Center P
+  ⊢ centerMapEmb embUndual z.dual.dual = z
+aesop maximalMacdColorRun_iff_strictDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:46:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:45:51: error: unsolved goals
+case mp
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+a : IsMaximalMacdColorRun false red p price s e
+⊢ IsMaximalMacdDeaLeg false red p price s e
+
+case mpr
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+a : IsMaximalMacdDeaLeg false red p price s e
+⊢ IsMaximalMacdColorRun false red p price s e
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:48:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:78:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:80:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:82:43: error: unexpected token 'end'; expected 'lemma'
+aesop maximalMacdColorRun_iff_weakDeaLeg 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:41:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:48:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:47:50: error: unsolved goals
+case mp
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+a : IsMaximalMacdColorRun true red p price s e
+⊢ IsMaximalMacdDeaLeg true red p price s e
+
+case mpr
+p : MacdParams
+price : ℕ → ℚ
+red : Bool
+s e : ℕ
+hSignal : 1 < p.signal
+a : IsMaximalMacdDeaLeg true red p price s e
+⊢ IsMaximalMacdColorRun true red p price s e
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:78:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:80:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:82:43: error: unexpected token 'end'; expected 'lemma'
+aesop macdSeq_hist_eq_secondDiffKernel_add_boundary 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:41:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:43:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:80:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  p : MacdParams
+  price : ℕ → ℚ
+  t : ℕ
+  ⊢ (macdSeq p price t).hist =
+      ∑ j ∈ Finset.range (t - 1),
+          macdSecondDiffKernel p j * (price (t - j) - 2 * price (t - j - 1) + price (t - j - 2)) +
+        macdSeedBoundary p price t
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:82:38: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:84:43: error: unexpected token 'end'; expected 'lemma'
+aesop macdSecondDiffKernel_hasSum_standard 未证完
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:41:43: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:43:50: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:73:41: error: unexpected token '/--'; expected 'lemma'
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:80:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  fastSeed slowSeed sigSeed : EmaSeed
+  ⊢ HasSum
+      (fun n =>
+        ↑(macdSecondDiffKernel
+            { fast := 12, slow := 26, signal := 9, fast_lt_slow := macdSecondDiffKernel_hasSum_standard._proof_1,
+              fastSeed := fastSeed, slowSeed := slowSeed, sigSeed := sigSeed }
+            n))
+      56
+/var/tmp/fm-pre-w4-cex-supp-20-40a/SingleProbe.lean:82:43: error: unexpected token 'end'; expected 'lemma'

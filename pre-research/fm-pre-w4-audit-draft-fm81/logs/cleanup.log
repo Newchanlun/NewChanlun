@@ -1,0 +1,6 @@
+?? formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+?? formal_math/Chan/Audit/Math/PrecisionRefutation.lean
+?? formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+?? formal_math/Chan/Audit/Separation/PenRuleSeparation.lean
+?? formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean
+已清理本任务的 Orb 检出、依赖副本和构建输出。
