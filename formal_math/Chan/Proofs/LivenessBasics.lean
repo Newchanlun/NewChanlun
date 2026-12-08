@@ -6,14 +6,9 @@ public import Chan.Proofs.CanonicalTowerBase
 public import Chan.Proofs.CutChainBasics
 import Chan.Proofs.LevelTowerBasics
 
-/-!
-# 无限走势、柱集可观测性、最终稳定与有界终结基础定理
+/-! # 无限走势、柱集可观测性、最终稳定与有界终结基础定理
 
-本模块给出 `prefixOf`、`PrefixObservable`、`EventuallyStable`、`DecompExistsSpec`、
-`WeakSafetySpec` 与 `UnboundedWeakSafetySpec`、`BoundedTerminationSpec` 与
-`BoundedTerminationPerLayer` 以及 `MinThree` 塔深度下界的相关定理。
-各条的前提与结论见各自的陈述。
--/
+本模块收录 `prefixOf`、`PrefixObservable`、`EventuallyStable`、`DecompExistsSpec`、`WeakSafetySpec` 与 `UnboundedWeakSafetySpec`、`BoundedTerminationSpec` 与 `BoundedTerminationPerLayer` 以及 `MinThree` 合法塔指数界的相关定理。 -/
 
 @[expose] public section
 
@@ -26,7 +21,7 @@ open Chan.Proofs.DivergenceLimitsBoundedTerm
 
 universe u
 
-/-! ## 第 1 项（a）：`prefixOf` 与 `PrefixObservable` 基本引理 -/
+/-! ## `prefixOf` 与 `PrefixObservable` 基本引理 -/
 
 /-- 无限路径 `x` 的前 `n` 项前缀 `prefixOf x n` 长度等于 `n`。 -/
 theorem prefixOf_length {P : Type*} (x : InfPath P) (n : Nat) :
@@ -64,7 +59,7 @@ theorem prefixOf_isPrefix_of_le {P : Type*} (x : InfPath P) {m n : Nat} (h : m �
       congr 1
       omega
 
-/-- 若两条无限路径在较长前缀 `n` 上相等且 `m ≤ n`，则它们在较短前缀 `m` 上也相等。 -/
+/-- 若 `m ≤ n` 且两条无限路径的前 `n` 项前缀相等，则它们的前 `m` 项前缀也相等。 -/
 theorem prefixOf_eq_of_le {P : Type*} {x y : InfPath P} {m n : Nat}
     (hmn : m ≤ n) (h : prefixOf x n = prefixOf y n) :
     prefixOf x m = prefixOf y m := by
@@ -146,7 +141,7 @@ theorem prefixObservable_confirmed_value {P V : Type*} (readout : History P → 
     PrefixObservable (fun x => ∃ n, Confirmed readout (prefixOf x n) ∧ readout (prefixOf x n) = v) := by
   exact prefixObservable_exists_prefixPred (fun h => Confirmed readout h ∧ readout h = v)
 
-/-! ## 第 1 项（b）：`EventuallyStable` 基本引理与 `History` 桥接 -/
+/-! ## `EventuallyStable` 基本引理与 `History` 桥接 -/
 
 /-- `readout` 沿无限路径 `x` 最终稳定，当且仅当存在起始长度 `n` 使所有不短于 `n` 的前缀都给出与 `prefixOf x n` 相同的读数。 -/
 theorem eventuallyStable_iff_exists_tail {P V : Type*} (readout : History P → V) (x : InfPath P) :
@@ -209,7 +204,7 @@ theorem eventuallyStable_const {P V : Type*} (v : V) (x : InfPath P) :
   rw [eventuallyStable_iff_exists_tail]
   exact ⟨0, fun _ _ => rfl⟩
 
-/-! ## 第 2 项：新式 `DecompExistsSpec` 对一切规则成立 -/
+/-! ## `DecompExistsSpec` 由空塔或单块塔无条件满足 -/
 
 private theorem idxOf_range_eq {n k : Nat} (hk : k < n) : (List.range n).idxOf k = k := by
   have hget : (List.range n)[k]'(by simp [hk]) = k := List.getElem_range (by simp [hk])
@@ -230,7 +225,8 @@ private theorem coarsen_exists {P : Type u} [LinearOrder P]
   | cons a tail =>
     exact ⟨_, rfl⟩
 
-/-- 新式存在规格 `DecompExistsSpec` 对任意线序载体、任意块规则、任意粗化方向策略与任意基底抽取器无条件成立，不要求接口律、确定性或三段下界。 -/
+/-- `DecompExistsSpec` 对任意线序载体、任意块规则、任意粗化方向策略与任意基底抽取器均成立，不要求接口律、确定性或三段下界；
+这是因为该规格本身较宽，零点无合法块尾时取空塔、存在合法块尾时取单行单块塔即可满足，并非有内容的完整分解存在性。 -/
 theorem decompExistsSpec_all_rules {P : Type u} [LinearOrder P]
     (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
     (extractBase : History P → AltSeq P) :
@@ -292,7 +288,7 @@ theorem decompExistsSpec_all_rules {P : Type u} [LinearOrder P]
       change (rule.rank 0 b.items [] 0 j).isSome = true
       simp [hrank]
 
-/-! ## 第 3 项（补充）：弱安全两读法在即时登记下的反方向等价 -/
+/-! ## 弱安全两读法在即时登记下的反方向蕴含 -/
 
 private theorem prefixOf_trunc {P : Type u} (x : InfPath P) (m k : Nat) (hk : k ≤ m + 1) :
     prefixOf (fun i => if i ≤ m then x i else x m) k = prefixOf x k := by
@@ -301,7 +297,10 @@ private theorem prefixOf_trunc {P : Type u} (x : InfPath P) (m k : Nat) (hk : k 
   have him : i ≤ m := by omega
   simp [him]
 
-/-- 对任意价格线序（允许有最小元），若读层器保证任一在时刻 `t` 账本中出现且成枢末时刻不晚于 `t` 的中枢在成枢前缀 `z.c.source.last + 1` 上即已入账，则无期限弱安全 `UnboundedWeakSafetySpec` 推出有期限弱安全 `WeakSafetySpec`。 -/
+/-- 对任意线序价格 `P`（允许有最小元）、块规则 `rule`、读层器 `readStage` 与买点谓词 `buyNow`，若满足即时登记前提（对任意无限路径 `x`、层深 `depth`、
+时刻 `t` 与中枢 `z`，只要 `z` 出现在 `readStage depth (prefixOf x (t + 1))` 的账本中枢列表且 `z.c.source.last ≤ t`，
+则 `z` 已出现在 `readStage depth (prefixOf x (z.c.source.last + 1))` 的账本中枢列表），
+则无期限弱安全 `UnboundedWeakSafetySpec` 推出有期限弱安全 `WeakSafetySpec`。 -/
 theorem weakSafety_of_unbounded_of_immediate_registration {P : Type u} [LinearOrder P]
     (rule : BlockRule.{u}) (readStage : StageReader P rule)
     (buyNow : Decomposition P → Prop)
@@ -334,9 +333,9 @@ theorem weakSafety_of_unbounded_of_immediate_registration {P : Type u} [LinearOr
       rw [hyb, hye'] at hye
       exact absurd hye (not_le.mpr hlt)
 
-/-! ## 第 4 项（补充）：有界终结的界单调性、有界按层界刻画、零界不可行与 `MinThree` 塔支撑指数下界及共用界否证 -/
+/-! ## 有界终结（`BoundedTerminationSpec` 与 `BoundedTerminationPerLayer`）的界单调性、有界按层界刻画、带待决实例的零界否证与 `MinThree` 塔指数下界 -/
 
-/-- 若 `b₁ ≤ b₂` 且跨层共用界 `b₁` 的 `BoundedTerminationSpec` 成立，则更大共用界 `b₂` 的 `BoundedTerminationSpec` 也成立。 -/
+/-- 若 `b₁ ≤ b₂` 且跨层共用界 `b₁` 的 `BoundedTerminationSpec` 成立，则共用界 `b₂` 的 `BoundedTerminationSpec` 也成立。 -/
 theorem boundedTerminationSpec_mono_bound {P : Type u} [LinearOrder P] {Id : Type*}
     {rule : BlockRule.{u}} {readStage : StageReader P rule}
     {live : InfPath P → Prop} {b₁ b₂ : Nat}
@@ -348,7 +347,8 @@ theorem boundedTerminationSpec_mono_bound {P : Type u} [LinearOrder P] {Id : Typ
   obtain ⟨m, hnm, hmle, hres⟩ := h x hl n depth id hp
   exact ⟨m, hnm, Nat.le_trans hmle (Nat.add_le_add_left hle n), hres⟩
 
-/-- 若按层界函数逐层满足 `f d ≤ g d` 且 `f` 的按层有界终结成立，则 `g` 的按层有界终结也成立。 -/
+/-- 若按层界函数逐层满足 `f d ≤ g d` 且按层界 `f` 的 `BoundedTerminationPerLayer` 成立，
+则按层界 `g` 的 `BoundedTerminationPerLayer` 也成立。 -/
 theorem boundedTerminationPerLayer_mono_bound {P : Type u} [LinearOrder P] {Id : Type*}
     {rule : BlockRule.{u}} {readStage : StageReader P rule}
     {live : InfPath P → Prop} {f g : Nat → Nat}
@@ -485,8 +485,9 @@ private theorem succ_lt_three_pow_succ (B : Nat) : 1 + B < 3 ^ (B + 1) := by
     have hpow : 3 ^ (k + 2) = 3 ^ (k + 1) * 3 := Nat.pow_succ 3 (k + 1)
     omega
 
-/-- 若规则满足三段下界 `MinThree`，基底抽取段数不超过历史长度，合法塔族为读层器正层深的完成与升级提供对应行支撑，
-且对任意深度阈值 `k` 存在活性路径在首项非空前缀 `prefixOf x 1` 上于某层深 `depth ≥ k` 具有待决对象，
+/-- 若规则满足三段下界 `MinThree`，对任意有限历史 `h` 基底抽取段数不超过 `h.length` 且 `ValidDecomp (towerOf h) = true`，
+塔族对任意正层深 `depth`（`0 < depth`）的完成与升级均提供第 `depth - 1` 行支撑（`rows[depth - 1]? = some row`），
+且对任意深度阈值 `k` 存在满足 `live x` 的路径 `x` 与 `k ≤ depth`、对象 `id` 在 `prefixOf x 1` 上处于待决状态，
 则任意跨层共用常数界 `B` 的 `BoundedTerminationSpec` 均不成立。 -/
 theorem not_uniform_boundedTermination_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*}
     (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
@@ -518,9 +519,11 @@ theorem not_uniform_boundedTermination_of_minThree_tower {P : Type u} [LinearOrd
   have h2 : 3 ^ (B + 1) ≤ 3 ^ depth := Nat.pow_le_pow_right (by decide) hk
   omega
 
-/-- 定量逐层指数下界：若规则满足三段下界 `MinThree`，基底抽取段数不超过历史长度，
-合法塔族为读层器正层深的完成与升级提供对应行支撑，且按层界 `boundFn` 满足 `BoundedTerminationPerLayer`，
-则对任意起始前缀长度 `n` 与存在待决对象的正层深 `depth`，必有 `3 ^ depth ≤ n + boundFn depth`。 -/
+/-- 若规则满足三段下界 `MinThree`，对任意有限历史 `h` 基底抽取段数不超过 `h.length` 且 `ValidDecomp (towerOf h) = true`，
+塔族对任意正层深 `depth`（`0 < depth`）的完成与升级均提供第 `depth - 1` 行支撑（`rows[depth - 1]? = some row`），
+且按层界 `boundFn` 满足 `BoundedTerminationPerLayer`，则对任意起始前缀长度 `n` 与正层深 `depth`（`0 < depth`），
+只要存在满足 `live x` 的路径 `x` 与对象 `id` 在 `prefixOf x n` 上于层深 `depth` 处于待决状态，
+必有 `3 ^ depth ≤ n + boundFn depth`。 -/
 theorem three_pow_le_add_perLayer_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*}
     (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
     (extractBase : History P → AltSeq P)
