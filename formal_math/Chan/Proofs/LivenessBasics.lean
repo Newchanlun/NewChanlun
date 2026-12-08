@@ -292,4 +292,46 @@ theorem decompExistsSpec_all_rules {P : Type u} [LinearOrder P]
       change (rule.rank 0 b.items [] 0 j).isSome = true
       simp [hrank]
 
+/-! ## 第 3 项（补充）：弱安全两读法在即时登记下的反方向等价 -/
+
+private theorem prefixOf_trunc {P : Type u} (x : InfPath P) (m k : Nat) (hk : k ≤ m + 1) :
+    prefixOf (fun i => if i ≤ m then x i else x m) k = prefixOf x k := by
+  rw [prefixOf_eq_iff]
+  intro i hi
+  have him : i ≤ m := by omega
+  simp [him]
+
+/-- 对任意价格线序（允许有最小元），若读层器保证任一在时刻 `t` 账本中出现且成枢末时刻不晚于 `t` 的中枢在成枢前缀 `z.c.source.last + 1` 上即已入账，则无期限弱安全 `UnboundedWeakSafetySpec` 推出有期限弱安全 `WeakSafetySpec`。 -/
+theorem weakSafety_of_unbounded_of_immediate_registration {P : Type u} [LinearOrder P]
+    (rule : BlockRule.{u}) (readStage : StageReader P rule)
+    (buyNow : Decomposition P → Prop)
+    (hreg : ∀ (x : InfPath P) (depth t : Nat) (z : Center P),
+      z ∈ (readStage depth (prefixOf x (t + 1))).val.ledger.centers →
+      z.c.source.last ≤ t →
+      z ∈ (readStage depth (prefixOf x (z.c.source.last + 1))).val.ledger.centers) :
+    UnboundedWeakSafetySpec rule readStage buyNow →
+    WeakSafetySpec rule readStage buyNow := by
+  intro hU x depth buy t _ hbuy z hz m hm hbm hmt
+  by_cases hle : x buy ≤ x m
+  · exact ⟨m, hbm, le_rfl, hle⟩
+  · have hlt : x m < x buy := lt_of_not_ge hle
+    let y : InfPath P := fun i => if i ≤ m then x i else x m
+    have hz' : z ∈ (readStage depth (prefixOf y (m + 1))).val.ledger.centers := by
+      rw [prefixOf_trunc x m (m + 1) le_rfl, hm]
+      exact hreg x depth t z hz (hm ▸ hmt)
+    have hbuy' : buyNow (readStage depth (prefixOf y (buy + 1))).val := by
+      rw [prefixOf_trunc x m (buy + 1) (by omega)]
+      exact hbuy
+    obtain ⟨e, he, hye⟩ := hU y depth buy m hbm hbuy' ⟨z, hz', hm ▸ hbm, hm ▸ le_rfl⟩
+    have hyb : y buy = x buy := by simp [y, show buy ≤ m by omega]
+    by_cases hem : e ≤ m
+    · refine ⟨e, he, hem, ?_⟩
+      have hye' : y e = x e := by simp [y, hem]
+      rw [← hyb, ← hye']
+      exact hye
+    · exfalso
+      have hye' : y e = x m := by simp [y, hem]
+      rw [hyb, hye'] at hye
+      exact absurd hye (not_le.mpr hlt)
+
 end Chan.Proofs.LivenessBasics
