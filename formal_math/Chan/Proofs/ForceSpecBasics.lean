@@ -1,0 +1,199 @@
+module
+
+public import Chan.Defs.Dynamics.Divergence
+public import Chan.Proofs.StructImpulseBasics
+public import Chan.Proofs.InterfaceLaws
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+@[expose] public section
+
+namespace Chan.Proofs.ForceSpecBasics
+
+open Chan.Defs.Alt Chan.Defs.Dynamics Chan.Defs.Order Chan.Defs.Signal
+open Chan.Defs.Path
+open Chan.Proofs.StructImpulseBasics Chan.Proofs.InterfaceLaws
+
+/-- 恒等势，直接读取当前价格。 -/
+def pricePotential : CausalPotential := ⟨fun _ x => x⟩
+
+/-- 固定时刻表指定本时刻所读的段起止索引。只读取已到达的合法正历时段；
+没有该段时取零。时刻表是外部输入，不从换价后的价格重新分段。 -/
+def scheduledSpeedPotential (atTime : Nat → Option (Nat × Nat)) : CausalPotential :=
+  ⟨fun past x =>
+    match atTime past.length with
+    | none => 0
+    | some (i, j) =>
+      if i < j ∧ j ≤ past.length then
+        let seen := past ++ [x]
+        match seen[i]?, seen[j]? with
+        | some p, some q => (q - p) / ((j - i : Nat) : ℚ)
+        | _, _ => 0
+      else 0⟩
+
+/-- 每段历时一格的结构速度特例；第一个原始样本之前没有段。 -/
+def unitSpeedPotential : CausalPotential :=
+  scheduledSpeedPotential fun t => if t = 0 then none else some (t - 1, t)
+
+/-- 裁去负价的非线性势，用来区分三种变换义务。 -/
+def clippedPotential : CausalPotential := ⟨fun _ x => max x 0⟩
+
+/-- 窗跨度不变；有锚时把锚的价格核两端换价。 -/
+def mapWindowPrices (f : OrderEmb ℚ ℚ) (w : ForceWindow) : ForceWindow :=
+  {w with anchor := w.anchor.map (fun (s, core) => (s, mapBarEmb f core))}
+
+/-- 匹配位置的速度增量同属非负支或同属非正支，允许零落在任一支。 -/
+def CommonSpeedBranch (xs ys : List ℚ) : Prop :=
+  (xs.zip ys).all (fun p => decide ((0 ≤ p.1 ∧ 0 ≤ p.2) ∨ (p.1 ≤ 0 ∧ p.2 ≤ 0))) = true
+
+def pricedLeg (i j : Nat) (hij : i < j) (p q : ℚ) : ImpulseLeg :=
+  let s := Seg.ofBounds (if p ≤ q then .up else .down) ⟨min p q, max p q, min_le_max⟩
+    ⟨i, j, Nat.le_of_lt hij⟩ p q
+    ⟨min_le_left .., le_max_left ..⟩ ⟨min_le_right .., le_max_right ..⟩
+  ⟨s, DirectedEndpoints.fromSeg s, hij⟩
+
+/-- 正回吐量 e 给出三段，端价依次为 0、5、5 减 e、6，每段历时一格。 -/
+def dipWindow (e : ℚ) (he : 0 < e) : ImpulseWindow :=
+  ⟨pricedLeg 0 1 (by decide) 0 5,
+    [pricedLeg 1 2 (by decide) 5 (5 - e), pricedLeg 2 3 (by decide) (5 - e) 6], by
+      have hd : ¬ (5 : ℚ) ≤ 5 - e := by linarith
+      have hu : (5 : ℚ) - e ≤ 6 := by linarith
+      simp [ImpulseLeg.followedBy, pricedLeg, Seg.ofBounds, hd, hu, List.isChain_cons_cons]⟩
+
+/-- 合并后只有一段，端价仍是 0 与 6，总历时仍为三格。 -/
+def mergedDipWindow : ImpulseWindow :=
+  ⟨pricedLeg 0 3 (by decide) 0 6, [], List.IsChain.singleton _⟩
+
+end Chan.Proofs.ForceSpecBasics
+
+end
+
+public section
+
+namespace Chan.Proofs.ForceSpecBasics
+
+open Chan.Defs.Alt Chan.Defs.Dynamics Chan.Defs.Order Chan.Defs.Signal
+open Chan.Defs.Path
+open Chan.Proofs.StructImpulseBasics Chan.Proofs.InterfaceLaws
+
+private theorem orientValue_add (side : Dir) (x y : ℚ) :
+    orientValue side (x + y) = orientValue side x + orientValue side y := by
+  cases side with
+  | up => rfl
+  | down =>
+    simp only [orientValue]
+    ring
+
+private theorem orientValue_mul (side : Dir) (a x : ℚ) :
+    orientValue side (a * x) = a * orientValue side x := by
+  cases side <;> simp [orientValue]
+
+private theorem orientValue_flip_neg (side : Dir) (x : ℚ) :
+    orientValue side.flip (-x) = orientValue side x := by
+  cases side <;> simp [Dir.flip, orientValue]
+
+private theorem mapIdx_map_eq {α β γ δ : Type _} (xs : List α) (g : α → β)
+    (f₁ : Nat → α → γ) (f₂ : Nat → β → δ) (φ : γ → δ)
+    (h : ∀ i x, f₂ i (g x) = φ (f₁ i x)) :
+    (xs.map g).mapIdx f₂ = (xs.mapIdx f₁).map φ := by
+  apply List.ext_getElem
+  · simp
+  · intro i hi _
+    simp only [List.length_mapIdx, List.length_map] at hi
+    simp only [List.getElem_mapIdx, List.getElem_map]
+    exact h i xs[i]
+
+private theorem readSamples_affine (kind : ReadingKind) (first a c : ℚ) (rest : List ℚ)
+    (ha : 0 ≤ a) :
+    readSamples kind (a * first + c) (rest.map (fun x => a * x + c)) =
+      a * readSamples kind first rest := by
+  have hmap : rest.map (fun x => a * x + c) = (rest.map (a * ·)).map (· + c) := by
+    simp [List.map_map, Function.comp_def]
+  rw [hmap, readSamples_shift, readSamples_scale kind first a rest ha]
+
+private def evalSpan (pot : CausalPotential) (k : ReadingKind) (e : EndpointConv)
+    (s : Span) (h : List ℚ) (side : Dir) : Option ℚ :=
+  if s.last ≥ h.length then none else
+    let value := fun t x => orientValue side (pot.sample (h.take t) x)
+    let points := (h.extract s.first (s.last + 1)).mapIdx (fun i x => value (s.first + i) x)
+    match points with
+    | [] => none
+    | first :: rest =>
+      match e with
+      | .interiorOnly => some (readSamples k first rest)
+      | .fromRest => some (readSamples k 0 points)
+      | .withPredecessor =>
+        if s.first = 0 then none else
+          let prev := s.first - 1
+          do
+            let x ← h[prev]?
+            some (readSamples k (value prev x) points)
+
+private theorem evalForce_eq_evalSpan (pot : CausalPotential) (k : ReadingKind)
+    (e : EndpointConv) (w : ForceWindow) (h : List ℚ) (side : Dir) (leg : ForceLeg) :
+    evalForce (ForceRecipe.atWindow ⟨pot, k, e⟩ w) h side leg =
+      evalSpan pot k e (match leg with | .earlier => w.earlier | .later => w.later) h side := by
+  cases leg <;> rfl
+
+private theorem evalSpan_map_affine_nonrest (pot : CausalPotential) (k : ReadingKind)
+    (e : EndpointConv) (he : e ≠ .fromRest) (s : Span) (h : List ℚ)
+    (side : Dir) (g : ℚ → ℚ) (a b : ℚ) (ha : 0 ≤ a)
+    (hpot : ∀ past x, pot.sample (past.map g) (g x) = a * pot.sample past x + b) :
+    evalSpan pot k e s (h.map g) side = (evalSpan pot k e s h side).map (a * ·) := by
+  unfold evalSpan
+  rw [List.length_map]
+  by_cases hlen : s.last ≥ h.length
+  · simp [hlen]
+  · simp only [hlen, ↓reduceIte, extract_map]
+    set c := orientValue side b
+    have hval : ∀ t x,
+        orientValue side (pot.sample ((h.map g).take t) (g x)) =
+          a * orientValue side (pot.sample (h.take t) x) + c := by
+      intro t x
+      rw [take_map, hpot (h.take t) x, orientValue_add, orientValue_mul]
+    have hpts :
+        ((h.extract s.first (s.last + 1)).map g).mapIdx
+            (fun i x => orientValue side (pot.sample ((h.map g).take (s.first + i)) x)) =
+          ((h.extract s.first (s.last + 1)).mapIdx
+            (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))).map
+            (fun y => a * y + c) :=
+      mapIdx_map_eq _ g _ _ (fun y => a * y + c) (fun i x => hval (s.first + i) x)
+    rw [hpts]
+    generalize
+      ((h.extract s.first (s.last + 1)).mapIdx
+        (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))) = pts
+    cases pts with
+    | nil => rfl
+    | cons first rest =>
+      cases e with
+      | fromRest => exact absurd rfl he
+      | interiorOnly =>
+        simp only [List.map_cons, Option.map_some]
+        exact congrArg some (readSamples_affine k first a c rest ha)
+      | withPredecessor =>
+        simp only [List.map_cons]
+        by_cases hf0 : s.first = 0
+        · simp [hf0]
+        · simp only [hf0, ↓reduceIte, List.getElem?_map]
+          cases h[s.first - 1]? with
+          | none => rfl
+          | some x =>
+            simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+            rw [hval (s.first - 1) x]
+            exact congrArg some (by
+              simpa [List.map_cons] using readSamples_affine k
+                (orientValue side (pot.sample (h.take (s.first - 1)) x)) a c (first :: rest) ha)
+
+/-- 恒等势在窗内起算或以前驱起算时，两种读法均不受整体平移影响。 -/
+theorem price_shift_nonrest (k : ReadingKind) (e : EndpointConv)
+    (he : e ≠ .fromRest) : ReadingShiftInvariant ⟨pricePotential, k, e⟩ := by
+  intro w h side leg b
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  have h1 := evalSpan_map_affine_nonrest pricePotential k e he
+    (match leg with | .earlier => w.earlier | .later => w.later) h side (· + b) 1 b
+    (by norm_num) (fun _ x => by simp [pricePotential])
+  simpa using h1
+
+end Chan.Proofs.ForceSpecBasics
+end
