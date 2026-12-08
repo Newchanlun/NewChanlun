@@ -1,0 +1,819 @@
+[
+  {
+    "label": "#2641",
+    "pr": 2641,
+    "verified_head": "c22fc9818889658f915c516ffd6623e785571455",
+    "new_head": "269ce23235c469365f6875a94839a75a064e62ee",
+    "verified_base": "6077b25898ea3c35859929537bc75219837f418e",
+    "new_base": "c0b5cffbd2ff443725cf380fc441773415401935",
+    "hit_direction_c": true,
+    "reasons": [],
+    "prev_verdict": "PASS+NOTES",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506753102",
+    "details": {
+      "pr_paths": [
+        "formal_lab/README.md",
+        "formal_lab/tools/lab.py"
+      ],
+      "main_paths": [
+        ".github/workflows/ci.yml"
+      ],
+      "ci_contract": {
+        "ok": true,
+        "reasons": []
+      },
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "b6c2d5d8cc95078ef70e434c580a71206917b7e1fe79e44811185334a5595b91",
+      "new_pr_raw_sha256": "b6c2d5d8cc95078ef70e434c580a71206917b7e1fe79e44811185334a5595b91",
+      "patch_id_old": "0b2a57d540646ea1a9a12a5988a9d89c42b72b20",
+      "patch_id_new": "0b2a57d540646ea1a9a12a5988a9d89c42b72b20",
+      "patch_id_recorded": "0b2a57d540646ea1a9a12a5988a9d89c42b72b20",
+      "trees": {
+        "vh_lab": [
+          true,
+          "696c6782eeefa9041d23eacf3308110ba610c1a5"
+        ],
+        "nh_lab": [
+          true,
+          "696c6782eeefa9041d23eacf3308110ba610c1a5"
+        ],
+        "vh_fm": [
+          true,
+          "939d5e38b83bd261bd674f48801205e9602232a3"
+        ],
+        "nh_fm": [
+          true,
+          "939d5e38b83bd261bd674f48801205e9602232a3"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147228177040,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T05:13:46Z"
+          },
+          {
+            "id": 147226248886,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T05:10:28Z"
+          },
+          {
+            "id": 147226230250,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T05:10:02Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2644",
+    "pr": 2644,
+    "verified_head": "78bd371bd4e9ccdbe913bcd88f4493bb46283cbd",
+    "new_head": "8dde87bbca74145fbdba18cfb15e7f07f040dfad",
+    "verified_base": "dbb91e0dbb40e51c31210d7258e54891cb4b56ec",
+    "new_base": "5310bd6b3e243f46c095e83f213e7281d05f0afb",
+    "hit_direction_c": true,
+    "reasons": [],
+    "prev_verdict": "PASS+NOTES",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7509717746",
+    "details": {
+      "pr_paths": [
+        "formal_lab/ChanLabTools/Drop.lean",
+        "formal_lab/ChanLabTools/DropSamples.lean",
+        "formal_lab/ChanLabTools/DropSamplesRemoved.lean",
+        "formal_lab/ChanLabTools/SmallModel.lean",
+        "formal_lab/README.md",
+        "formal_lab/tools/DropRun.lean",
+        "formal_lab/tools/lab.py",
+        "formal_lab/tools/sm.py"
+      ],
+      "main_paths": [
+        ".github/workflows/ci.yml",
+        "rust/src/bin/s_session_v2/content_publication.rs",
+        "rust/src/bin/s_session_v3/audit_store.rs",
+        "rust/src/bin/s_session_v3/aux_index.rs",
+        "rust/src/bin/s_session_v3/history.rs",
+        "rust/src/bin/s_session_v3/object_index.rs",
+        "rust/src/s_content.rs",
+        "rust/src/s_content/closed.rs"
+      ],
+      "ci_contract": {
+        "ok": true,
+        "reasons": []
+      },
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "9dc1ac736e7059e2c48c5ad3e2f13e699650f16bababdc4219139ce8c517649a",
+      "new_pr_raw_sha256": "9dc1ac736e7059e2c48c5ad3e2f13e699650f16bababdc4219139ce8c517649a",
+      "patch_id_old": "fb09034655b94dea22cfd5cd7365779db21d7ed4",
+      "patch_id_new": "fb09034655b94dea22cfd5cd7365779db21d7ed4",
+      "patch_id_recorded": "fb09034655b94dea22cfd5cd7365779db21d7ed4",
+      "trees": {
+        "vh_lab": [
+          true,
+          "bf25ccb838a8e237577ff3e8e2db9b0f7012d02b"
+        ],
+        "nh_lab": [
+          true,
+          "bf25ccb838a8e237577ff3e8e2db9b0f7012d02b"
+        ],
+        "vh_fm": [
+          true,
+          "0a8ccb6daeba52fd10859916e6dddbe45e920ac8"
+        ],
+        "nh_fm": [
+          true,
+          "0a8ccb6daeba52fd10859916e6dddbe45e920ac8"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147289788718,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T07:31:33Z"
+          },
+          {
+            "id": 147288056596,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T07:28:33Z"
+          },
+          {
+            "id": 147288031207,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T07:28:15Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2654 (第1次)",
+    "pr": 2654,
+    "verified_head": "142e215f5c1d5a45d3ca3bca0c03d940441244c3",
+    "new_head": "830a08c6f89e0e3f517ebab09b8d7575071ba0eb",
+    "verified_base": "45472a75a0f72140f85ebdad99d4d9bc54fa38c6",
+    "new_base": "32dcee8581d27429a5b829b87372424c01d66611",
+    "hit_direction_c": false,
+    "reasons": [
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLabTools/MineProbe.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLabTools/SmallModel.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/README.md",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/sm.py",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/sm_mine.py",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/smallmodel/local.json",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/smallmodel/vocab.json",
+      "formal_lab 树对象 ID 不一致: ed3ccf47dccc6be6bd2448189bd2502c9a39a35e vs 0a3b6e9a2b4b516b50c7277558ef84e9ceca289e"
+    ],
+    "prev_verdict": "PASS+NOTES",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517502380",
+    "details": {
+      "pr_paths": [
+        "formal_lab/ChanLab/Proved/Mined2634/AdjacentCenters.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Containment.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Extension.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/LeavingAndGap.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Seeding.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "main_paths": [
+        "formal_lab/ChanLabTools/MineProbe.lean",
+        "formal_lab/ChanLabTools/SmallModel.lean",
+        "formal_lab/README.md",
+        "formal_lab/tools/sm.py",
+        "formal_lab/tools/sm_mine.py",
+        "formal_lab/tools/smallmodel/local.json",
+        "formal_lab/tools/smallmodel/vocab.json"
+      ],
+      "ci_contract": null,
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c",
+      "new_pr_raw_sha256": "c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c",
+      "patch_id_old": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "patch_id_new": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "patch_id_recorded": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "trees": {
+        "vh_lab": [
+          true,
+          "ed3ccf47dccc6be6bd2448189bd2502c9a39a35e"
+        ],
+        "nh_lab": [
+          true,
+          "0a3b6e9a2b4b516b50c7277558ef84e9ceca289e"
+        ],
+        "vh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ],
+        "nh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147471626702,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T12:56:04Z"
+          },
+          {
+            "id": 147467683350,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T12:49:57Z"
+          },
+          {
+            "id": 147467657597,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T12:49:53Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2654 (第2次)",
+    "pr": 2654,
+    "verified_head": "142e215f5c1d5a45d3ca3bca0c03d940441244c3",
+    "new_head": "a678c5b9e3a9e049758f71e818785a24cf7f303c",
+    "verified_base": "45472a75a0f72140f85ebdad99d4d9bc54fa38c6",
+    "new_base": "96b43ebd206f2d9c7589cd8f99af294aa21abaa6",
+    "hit_direction_c": false,
+    "reasons": [
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLabTools/MineProbe.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLabTools/SmallModel.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/README.md",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/sm.py",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/sm_mine.py",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/smallmodel/local.json",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/tools/smallmodel/vocab.json",
+      "formal_lab 树对象 ID 不一致: ed3ccf47dccc6be6bd2448189bd2502c9a39a35e vs 0a3b6e9a2b4b516b50c7277558ef84e9ceca289e"
+    ],
+    "prev_verdict": "PASS+NOTES",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517720097",
+    "details": {
+      "pr_paths": [
+        "formal_lab/ChanLab/Proved/Mined2634/AdjacentCenters.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Containment.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Extension.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/LeavingAndGap.lean",
+        "formal_lab/ChanLab/Proved/Mined2634/Seeding.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "main_paths": [
+        "formal_lab/ChanLabTools/MineProbe.lean",
+        "formal_lab/ChanLabTools/SmallModel.lean",
+        "formal_lab/README.md",
+        "formal_lab/tools/sm.py",
+        "formal_lab/tools/sm_mine.py",
+        "formal_lab/tools/smallmodel/local.json",
+        "formal_lab/tools/smallmodel/vocab.json",
+        "rust/src/bin/s_session_v2/audit.rs",
+        "rust/src/bin/s_session_v2/evidence_store.rs",
+        "rust/src/bin/s_structure_session.rs"
+      ],
+      "ci_contract": null,
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c",
+      "new_pr_raw_sha256": "c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c",
+      "patch_id_old": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "patch_id_new": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "patch_id_recorded": "ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd",
+      "trees": {
+        "vh_lab": [
+          true,
+          "ed3ccf47dccc6be6bd2448189bd2502c9a39a35e"
+        ],
+        "nh_lab": [
+          true,
+          "0a3b6e9a2b4b516b50c7277558ef84e9ceca289e"
+        ],
+        "vh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ],
+        "nh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147477858954,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T13:06:21Z"
+          },
+          {
+            "id": 147473040056,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T12:59:04Z"
+          },
+          {
+            "id": 147473020087,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T12:58:50Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2663",
+    "pr": 2663,
+    "verified_head": "6843702b8e7f793cd6d6a1c41b432a9691a4f89a",
+    "new_head": "26292422fe785e2aa55f3d2f84108f5b239c3e40",
+    "verified_base": "b39a675e24bd9bbc53292fc1e1b5f6d895dc138f",
+    "new_base": "283e0c175dbc034ab6d477f886e9ff3f44cbb634",
+    "hit_direction_c": true,
+    "reasons": [],
+    "prev_verdict": "PASS",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2663#issuecomment-7520003948",
+    "details": {
+      "pr_paths": [
+        "formal_lab/tools/smallmodel/local.json"
+      ],
+      "main_paths": [
+        ".github/scripts/s-native-delta-weights.tsv",
+        ".github/scripts/s-session-test-weights.tsv",
+        ".github/workflows/ci.yml"
+      ],
+      "ci_contract": {
+        "ok": true,
+        "reasons": []
+      },
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "bf8d1ac550ae77dfc526a02df727a3e2a571a6e94979850407fb31b6e3ec74f2",
+      "new_pr_raw_sha256": "bf8d1ac550ae77dfc526a02df727a3e2a571a6e94979850407fb31b6e3ec74f2",
+      "patch_id_old": "b4f286787143d69e5dadcf400dbe76ce02c3ede1",
+      "patch_id_new": "b4f286787143d69e5dadcf400dbe76ce02c3ede1",
+      "patch_id_recorded": "b4f286787143d69e5dadcf400dbe76ce02c3ede1",
+      "trees": {
+        "vh_lab": [
+          true,
+          "523e590e423812c7edf7945dc0f67f3df6575865"
+        ],
+        "nh_lab": [
+          true,
+          "523e590e423812c7edf7945dc0f67f3df6575865"
+        ],
+        "vh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ],
+        "nh_fm": [
+          true,
+          "866749a30f6eec07958bd5f433116d78906d304b"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147530150377,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T14:26:27Z"
+          },
+          {
+            "id": 147527625561,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T14:23:25Z"
+          },
+          {
+            "id": 147527606338,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T14:23:25Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2665",
+    "pr": 2665,
+    "verified_head": "1c3c711ff5284e4aac03405b0d32e914f3c51709",
+    "new_head": "6791ac5798a6eeb72720beafa5fb1c03445d801e",
+    "verified_base": "c5bd33b8445ed64567cadea0ccde83326f3b290a",
+    "new_base": "fab255327932ae0df0fc1a72d2d60ed19b86da2b",
+    "hit_direction_c": false,
+    "reasons": [
+      "两侧路径有交集: ['formal_lab/ledger.jsonl']",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Tower/Cases.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Tower/Evaluator.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Tower/Invariance.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLabTools/TowerEval.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ledger.jsonl",
+      "最终树 --raw -z 差分不逐字节相等",
+      "patch-id 不一致: old=3673763a8d7353a99873a292bfd654cdc59a2d34, new=4c5a8bf73c202d5f238bb37719f82dd65a752d02, recorded=3673763a8d7353a99873a292bfd654cdc59a2d34",
+      "formal_lab 树对象 ID 不一致: dd7bd11e06caac5c6de6ffa31a8b242574e0ea82 vs 452fd12acf6df7cdeef19d4c85caa07f25afd11f"
+    ],
+    "prev_verdict": "PASS",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7525357952",
+    "details": {
+      "pr_paths": [
+        "formal_lab/README.md",
+        "formal_lab/ledger.jsonl",
+        "formal_lab/tools/Audit.lean",
+        "formal_lab/tools/lab.py",
+        "formal_lab/tools/selftest/compile_time_elab_def.lean.txt",
+        "formal_lab/tools/selftest/compile_time_elab_use.lean.txt",
+        "formal_lab/tools/selftest/compile_time_h3a.lean.txt",
+        "formal_lab/tools/selftest/compile_time_h3b.lean.txt",
+        "formal_lab/tools/selftest/compile_time_macro.lean.txt",
+        "formal_lab/tools/selftest/init_attr.lean.txt",
+        "formal_lab/tools/selftest/initialize.lean.txt",
+        "formal_lab/tools/selftest/local_impure.lean.txt",
+        "formal_lab/tools/selftest/match_pure.lean.txt",
+        "formal_lab/tools/sm.py",
+        "formal_lab/tools/sm_mine.py"
+      ],
+      "main_paths": [
+        "formal_lab/ChanLab/Proved/Tower/Cases.lean",
+        "formal_lab/ChanLab/Proved/Tower/Evaluator.lean",
+        "formal_lab/ChanLab/Proved/Tower/Invariance.lean",
+        "formal_lab/ChanLabTools/TowerEval.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "ci_contract": null,
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": false,
+      "pr_raw_sha256": "248af4b49e9d4d5b7b269e95ded2ee710e8ff8dc3f3216111126b15660a3cde6",
+      "new_pr_raw_sha256": "ec405f7b56af425ca5880aa4f856a6f2e8974b5a6152f9f0c1942ecefcb7b714",
+      "patch_id_old": "3673763a8d7353a99873a292bfd654cdc59a2d34",
+      "patch_id_new": "4c5a8bf73c202d5f238bb37719f82dd65a752d02",
+      "patch_id_recorded": "3673763a8d7353a99873a292bfd654cdc59a2d34",
+      "trees": {
+        "vh_lab": [
+          true,
+          "dd7bd11e06caac5c6de6ffa31a8b242574e0ea82"
+        ],
+        "nh_lab": [
+          true,
+          "452fd12acf6df7cdeef19d4c85caa07f25afd11f"
+        ],
+        "vh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ],
+        "nh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147663138214,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:28:42Z"
+          },
+          {
+            "id": 147658967675,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:23:25Z"
+          },
+          {
+            "id": 147658945943,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:23:22Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2671",
+    "pr": 2671,
+    "verified_head": "b71e8e085ccfdcd494e049bf20254bbce400c97b",
+    "new_head": "427d01c8ba32a8fdb7a045214638fed1d11a00e8",
+    "verified_base": "c69a98bd5476a1e6ef9755700cfc9ae50572c5ca",
+    "new_base": "c5bd33b8445ed64567cadea0ccde83326f3b290a",
+    "hit_direction_c": false,
+    "reasons": [
+      "ci.yml jobs.ci-ok 定义变化 (字段: ['needs', 'steps'])"
+    ],
+    "prev_verdict": "PASS+NOTES",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2671#issuecomment-7524660463",
+    "details": {
+      "pr_paths": [
+        "formal_lab/ChanLab/Proved/Tower/Cases.lean",
+        "formal_lab/ChanLab/Proved/Tower/Evaluator.lean",
+        "formal_lab/ChanLab/Proved/Tower/Invariance.lean",
+        "formal_lab/ChanLabTools/TowerEval.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "main_paths": [
+        ".github/actions/rust-job-setup/action.yml",
+        ".github/scripts/clone-cargo-target-deps.py",
+        ".github/scripts/run-cargo-with-telemetry.sh",
+        ".github/scripts/test_clone_cargo_target_deps.py",
+        ".github/scripts/test_verify_default_lib_partition.py",
+        ".github/scripts/verify-default-lib-partition.py",
+        ".github/workflows/ci.yml",
+        "rust/Cargo.toml",
+        "rust/src/lib.rs",
+        "rust/src/theta_v0/backtest/incremental.rs",
+        "rust/src/theta_v0/backtest/mod.rs",
+        "rust/src/theta_v0/config.rs",
+        "rust/src/theta_v0/mod.rs",
+        "rust/src/theta_v0/policy_records.rs",
+        "rust/src/theta_v0/strategy/coverage/sizing.rs"
+      ],
+      "ci_contract": {
+        "ok": false,
+        "reasons": [
+          "ci.yml jobs.ci-ok 定义变化 (字段: ['needs', 'steps'])"
+        ]
+      },
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": true,
+      "pr_raw_sha256": "d349ccb7927c64f88018006c65a677203f5ca833c90e359d7d730808e5912667",
+      "new_pr_raw_sha256": "d349ccb7927c64f88018006c65a677203f5ca833c90e359d7d730808e5912667",
+      "patch_id_old": "17f20cdf57c7c9c8bd0df4881407d9153d19d378",
+      "patch_id_new": "17f20cdf57c7c9c8bd0df4881407d9153d19d378",
+      "patch_id_recorded": "17f20cdf57c7c9c8bd0df4881407d9153d19d378",
+      "trees": {
+        "vh_lab": [
+          true,
+          "6d3ce1b17a9c8f9b901a6a4add1a417a433578c9"
+        ],
+        "nh_lab": [
+          true,
+          "6d3ce1b17a9c8f9b901a6a4add1a417a433578c9"
+        ],
+        "vh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ],
+        "nh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147653851399,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:15:50Z"
+          },
+          {
+            "id": 147648110709,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:08:45Z"
+          },
+          {
+            "id": 147648076744,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T17:08:44Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "label": "#2681",
+    "pr": 2681,
+    "verified_head": "da90b7972d1fbc3afe57d3c6d83231a4bf641dc4",
+    "new_head": "fdb3cdfc7a699a10103bf3c71ea8fee320b126ca",
+    "verified_base": "452c9276cf6bd2e8c57f393d39af854d80b6da55",
+    "new_base": "931fe91b72cac43d9a13d4e26d650a731cd3fc2f",
+    "hit_direction_c": false,
+    "reasons": [
+      "两侧路径有交集: ['formal_lab/ledger.jsonl']",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Mined2634b/BreakAdjacentCenters.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Mined2634b/BreakCore.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ChanLab/Proved/Mined2634b/BreakLeavingAndContainment.lean",
+      "追平侧命中排除路径(^formal_lab(/|$)): formal_lab/ledger.jsonl",
+      "最终树 --raw -z 差分不逐字节相等",
+      "patch-id 不一致: old=cd787665963141ff72e873905e18cd5e8430961d, new=a7a7bed052dac32dcbb6fd08c18bb697b69b0276, recorded=cd787665963141ff72e873905e18cd5e8430961d",
+      "formal_lab 树对象 ID 不一致: 41f4f51e0fb26238707a34a5516dabd2ab221c47 vs b8b040cfcb460cc50807aadc6fb875b5383ee985"
+    ],
+    "prev_verdict": "PASS",
+    "prev_comment": "https://github.com/Newchanlun/NewChanlun/pull/2681#issuecomment-7529448064",
+    "details": {
+      "pr_paths": [
+        "formal_lab/ChanLab/Proved/Tower/Prefix.lean",
+        "formal_lab/ChanLab/Proved/Tower/PrefixCases.lean",
+        "formal_lab/ChanLabTools/TowerPrefix.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "main_paths": [
+        "formal_lab/ChanLab/Proved/Mined2634b/BreakAdjacentCenters.lean",
+        "formal_lab/ChanLab/Proved/Mined2634b/BreakCore.lean",
+        "formal_lab/ChanLab/Proved/Mined2634b/BreakLeavingAndContainment.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "ci_contract": null,
+      "ancestors": {
+        "vb_vh": true,
+        "vb_nb": true,
+        "nb_nh": true,
+        "vh_nh": true
+      },
+      "raw_equal": false,
+      "pr_raw_sha256": "7372b761fd26c3b379ce3a850ddba08ce4ea12972122e30dd00d90c1654ecb64",
+      "new_pr_raw_sha256": "dbe513d418d187aa70c0ef5635da224b15b1183b8eb86d743ed769be87d9bb34",
+      "patch_id_old": "cd787665963141ff72e873905e18cd5e8430961d",
+      "patch_id_new": "a7a7bed052dac32dcbb6fd08c18bb697b69b0276",
+      "patch_id_recorded": "cd787665963141ff72e873905e18cd5e8430961d",
+      "trees": {
+        "vh_lab": [
+          true,
+          "41f4f51e0fb26238707a34a5516dabd2ab221c47"
+        ],
+        "nh_lab": [
+          true,
+          "b8b040cfcb460cc50807aadc6fb875b5383ee985"
+        ],
+        "vh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ],
+        "nh_fm": [
+          true,
+          "a7c1a20dd711915efb854765a2e85b43693e20cc"
+        ]
+      },
+      "high_risk_hits": [],
+      "checks": {
+        "ci_ok_pass": true,
+        "devskim_pass": true,
+        "runs": [
+          {
+            "id": 147759733408,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T19:46:08Z"
+          },
+          {
+            "id": 147757128916,
+            "name": "DevSkim",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T19:42:59Z"
+          },
+          {
+            "id": 147757091841,
+            "name": "formal-math-pr",
+            "status": "completed",
+            "conclusion": "success",
+            "app_id": 15368,
+            "app_slug": "github-actions",
+            "completed_at": "2026-12-08T19:42:50Z"
+          }
+        ]
+      }
+    }
+  }
+]

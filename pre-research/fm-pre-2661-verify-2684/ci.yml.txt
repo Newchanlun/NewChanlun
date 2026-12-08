@@ -1,0 +1,2850 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# #1588（出处 PR #1485 的 Codex P2）：同一 PR 新推送即取消旧 run，免得过时 run 占满 runner。
+#   非 PR 事件（push main、手动触发）的组键带 run_id，各自独占一组：既不取消、也不互相排队。
+#   若组键用 github.ref，push main 虽不 cancel-in-progress，但同组只保留一个 pending，
+#   连续合入时夹在中间的那次 run 会被新 run 顶替取消。
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# #1875：耗时的 Rust 作业跑在 Boat 自托管 runner 上（boat-large = 8 vCPU / 16 GB，Ryzen 9950X；
+#   from=hc-ci-slim 是 CI 专用的保存快照：预装 cargo registry 与 rustup；去掉了离线 gate.sh 才用的 py、.elan、
+#   bun、.nvm、nc（含 2 GB+ 的 .git pack）与 .pi（3.07 GB，hc-gate-base 为 8.35 GB）。新机器 ready 后会在后台下载快照
+#   内容（hydration），下载尾段的大文件会挤占写盘：9950X 宿主上 hc-gate-base 卡 80–156 s，hc-ci-slim 最长 24 s
+#   （2026-11-08 同时段实测，evals/boat-checkout/v6）。Python/Node 由 setup-python/setup-node 装进 toolcache，
+#   Lean 只在托管机的 fixture-drift 用。gate.sh 仍从 hc-gate-base 起机，见
+#   /Volumes/AgentStorage/hillclimb-ci-gate/GATE-USAGE.md）。自托管 runner 不占 GitHub 托管 runner 的
+#   20 并发池，所以 extras 五组不再需要 max-parallel 串行（#1723 设它只为不扩大托管 runner 占用）。
+#   对 fsync 时延敏感的 s-observer / sandcastle-ts（Boat 新机首次写盘 fsync p50 约 0.3 s）与轻量作业留在
+#   ubuntu-latest；Boat 每个作业占一次每日启动配额（box_100：840/天）。
+#   Boat CI 对公开仓库只放行 xy7365527-lang（运行作者与触发者都须在名单上，其余作业被拒并在 GitHub
+#   上无限排队，run 41914528227 实测）。所以这些作业按发起者选 runner：actor、triggering_actor 与
+#   PR 作者都是 xy7365527-lang 时用 Boat，否则（App/bot 开的 PR、他人重跑）退回 ubuntu-latest；
+#   作业名不变，必需检查名不变。仓库变量 CI_BOAT_RUNNERS=off 一键全部退回 ubuntu-latest（Boat 配额用尽
+#   或不可用时不必改代码；revert PR 本身也会被派到 Boat）。cargo registry 缓存 key 含 runner.environment，
+#   Boat 与 GitHub 托管 runner 的工作目录深度不同，两边各存各的。
+jobs:
+  # #1875 p2m：只改 .sandcastle/**、package.json、package-lock.json、tsconfig.sandcastle.json、
+  #   以及 DevSkim 一组文件（devskim.yml、.github/devskim/、基线、误报清单、scripts/devskim_*；只有 devskim.yml 读，
+  #   Rust 侧只有行内 `devskim: ignore` 注释）的 PR 跳过 Rust 作业。Sandcastle PR 常顺带登记误报。
+  #   依据（2026-11-07 全量核对）：rust/、s_session/、.github/scripts 与 Rust 作业步骤不引用这些路径；
+  #   遍历目录的测试只遍历 rust/src、formal/Origin、s_session。docs/、.chanlun/ 有 Rust 测试读取，不在跳过集。
+  #   手动触发总是全跑；PR 侧改用本次检出不可变合并提交（HEAD == GITHUB_SHA）的 git diff --no-renames HEAD^1..HEAD 判定（重命名同时计新旧路径，无 API 页限）；检出/差异异常或空清单按全跑处理。
+  # #1875/#2433 main push 去重：squash 提交查关联 PR，双父提交取第二父为 PR head。
+  #   同树后，只有改动全在跳过集内或 PR head 的 CI 真跑过 Rust（rust-green success）才跳过。
+  #   Cargo.lock 有变仍全跑，以便写入 main 作用域缓存。查询不全、失败或超时也全跑。
+  # #1875 同 PR 复用：PR run 的检出树去掉上面的跳过集后，与本分支上一次全绿 run 相同、且两边 .github 相同时，
+  #   不再跑 Rust 作业（典型是列车追平的 main 只多了 .sandcastle 改动）。凭据是那次 run 里服务端渲染的
+  #   `rust-green <指纹>` 作业的结论（见文件末尾 rust-green 作业），不是 artifact：同一 run 里的 PR 代码拿得到运行时令牌，
+  #   能伪造 artifact（#2027 第三轮独审）。只认本仓库分支、7 天内的 run，查询出错一律全跑。判定见 .github/scripts/ci-rust-reuse.py。
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      rust_key: ${{ steps.filter.outputs.rust_key }}
+      formal_math_only: ${{ steps.filter.outputs.formal_math_only }}
+    steps:
+      # PR 变更分类需要合并提交的两个父节点；push 去重只读脚本和 API。
+      - id: checkout
+        uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          HEAD_REF: ${{ github.head_ref }}
+          # p2m 跳过集；同 PR 复用的输入指纹也排除同一组路径。
+          SKIP_RE: '^(\.sandcastle/.+|formal_math/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|\.github/workflows/formal-math\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
+          # PR 仅改 formal_math/、.github/workflows/formal-math.yml 或 DevSkim 审定表时：除
+          # tests/test_retired_references.py、s_session/tests/test_tb02c_node_stdin.py 与独立 DevSkim 外，
+          # Rust 与其余 4 个非 Rust 作业均不触及这些路径；test 作业运行上述两项全仓轻量守卫以零损失保留全部现有覆盖。
+          # push 始终 formal_math_only=false。
+          FORMAL_ONLY_RE: '^(formal_math/.+|\.github/workflows/formal-math\.yml|\.github/devskim-reviewed-1488\.json)$'
+        run: |
+          set -euo pipefail
+          fail_full() {
+            echo "$1: rust=true formal_math_only=false"
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$EVENT" = push ]; then
+            [ "$CHECKOUT_OUTCOME" = success ] || fail_full "checkout outcome=$CHECKOUT_OUTCOME"
+            [ "$(git rev-parse HEAD 2>/dev/null || true)" = "$GITHUB_SHA" ] || fail_full "HEAD != GITHUB_SHA"
+            if ! push_dedup=$(timeout 120s python3 -I .github/scripts/ci-push-dedup.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$SKIP_RE"); then
+              fail_full "push dedup script failed"
+            fi
+            case "$push_dedup" in
+              rust=true|rust=false) echo "$push_dedup" >> "$GITHUB_OUTPUT" ;;
+              *) fail_full "unexpected push dedup output" ;;
+            esac
+            echo "push dedup: $push_dedup formal_math_only=false"
+            echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" != pull_request ]; then fail_full "event=$EVENT"; fi
+          # 绑定本次运行检出的不可变 PR 合并提交（HEAD == GITHUB_SHA，含第一/第二父提交）计算变更清单：
+          #   避免按 PR 编号查 GitHub API 时重跑旧提交读到 PR 新 head 的文件清单，也不受 API 300/3000 页限截断。
+          #   用 python3 -I 隔离当前检出目录并以数据读取（不用 eval）；任何检出/差异/解析失败均直接全跑退出，不进复用判定。
+          [ "$CHECKOUT_OUTCOME" = success ] || fail_full "checkout outcome=$CHECKOUT_OUTCOME"
+          [ "$(git rev-parse HEAD 2>/dev/null || true)" = "$GITHUB_SHA" ] || fail_full "HEAD != GITHUB_SHA"
+          git rev-parse --verify --quiet HEAD^1 >/dev/null 2>&1 || fail_full "missing HEAD^1"
+          git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1 || fail_full "missing HEAD^2"
+          git -c core.quotePath=false diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/files-z" || fail_full "git diff failed"
+          if ! cls_out=$(python3 -I - "$RUNNER_TEMP/files-z" <<'PY'
+          import os, re, sys
+          raw = open(sys.argv[1], "rb").read()
+          paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+          skip_re = re.compile(os.environ["SKIP_RE"])
+          formal_re = re.compile(os.environ["FORMAL_ONLY_RE"])
+          n = len(paths)
+          other = sum(1 for p in paths if not skip_re.fullmatch(p))
+          non_formal = sum(1 for p in paths if not formal_re.fullmatch(p))
+          rust = "false" if (n > 0 and other == 0) else "true"
+          formal = "true" if (rust == "false" and non_formal == 0) else "false"
+          print(n, other, non_formal, rust, formal)
+          PY
+          ); then
+            fail_full "commit-bound diff classifier failed"
+          fi
+          read -r changed other non_formal rust formal_math_only <<< "$cls_out"
+          if ! [[ "$changed" =~ ^[0-9]+$ ]] || { [ "$rust" != true ] && [ "$rust" != false ]; } || { [ "$formal_math_only" != true ] && [ "$formal_math_only" != false ]; }; then
+            fail_full "unexpected classifier output"
+          fi
+          [ "$changed" -gt 0 ] || fail_full "empty diff"
+          echo "commit-bound diff: changed=$changed other=$other non_formal=$non_formal rust=$rust formal_math_only=$formal_math_only"
+          if [ "$rust" = false ]; then
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+            echo "formal_math_only=$formal_math_only" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 同 PR 复用：Rust 输入与本分支上一次全绿 run 相同就不重跑；出错按全跑（脚本只会输出 rust=true）。
+          python3 -I .github/scripts/ci-rust-reuse.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$HEAD_REF" "$GITHUB_RUN_ID" "$SKIP_RE" \
+            > "$RUNNER_TEMP/reuse" || echo "rust=true" > "$RUNNER_TEMP/reuse"
+          cat "$RUNNER_TEMP/reuse"
+          { echo "### 同 PR Rust 复用（#1875）"; sed 's/^/- /' "$RUNNER_TEMP/reuse"; } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^(rust|rust_key)=' "$RUNNER_TEMP/reuse" >> "$GITHUB_OUTPUT"
+          echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: changes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        # #324：LFS 对象**不在** checkout 里拉（不写 lfs: true）。
+        #   .chanlun/block-topology/relations.jsonl 是 125 MB 的 LFS 对象；
+        #   GitHub 免费额度 = 1 GB/月 LFS 流量 ⟹ lfs: true 每 run 必下 125 MB，
+        #   约 8 run 就把整月额度打爆，且 checkout 发生在 cache 恢复之前，
+        #   缓存永不命中。改成 checkout(不拉) → 恢复 .git/lfs 缓存 → git lfs pull：
+        #   缓存命中时 pull 零下载，仅缓存 miss（LFS 指针变更）时才走一次 125 MB。
+
+      - name: Cache Git LFS objects
+        if: needs.changes.outputs.formal_math_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          # 指针内容变了才重下：relations.jsonl 的 LFS pointer 哈希即对象身份。
+          key: lfs-${{ runner.os }}-${{ hashFiles('.gitattributes') }}-${{ hashFiles('.chanlun/block-topology/relations.jsonl') }}
+          restore-keys: lfs-${{ runner.os }}-
+
+      - name: Fetch LFS objects
+        if: needs.changes.outputs.formal_math_only != 'true'
+        # pull 失败时 relations.jsonl 停留为 pointer；tests/conftest.py 的
+        # real_relations_usable 守卫会显式 skip 并打印原因，不会静默通过。
+        continue-on-error: true
+        run: git lfs pull
+
+      - name: Grep gate — window-binding artifacts banned (G1)
+        if: needs.changes.outputs.formal_math_only != 'true'
+        run: '! grep -rn "P101_TAG\|P101_MULTI\|cert_bsp_tag" rust/src/theta_v0/'
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Test Rust CI reuse and push dedup
+        if: needs.changes.outputs.formal_math_only != 'true'
+        run: |
+          python -m unittest discover -s .github/scripts -p 'test_ci_rust_reuse.py' -v
+          python -m unittest discover -s .github/scripts -p 'test_ci_push_dedup.py' -v
+
+      # 仅 main push 读写编译/wheel 缓存；PR 作业不在 PR 缓存作用域恢复可执行产物，避免同 PR 历史提交污染后续提交。
+      - name: Cache uv (main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # #297：nautilus_trader 的 manylinux wheel 单体 182.5 MB，冷装占安装段大头。
+        #   uv cache 兜住所有 wheel 并在同盘硬链安装，二次跑起安装段从 ~52 s 降到数秒。
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-py313-${{ hashFiles('pyproject.toml') }}
+          restore-keys: uv-${{ runner.os }}-py313-
+
+      - name: Install dependencies
+        if: needs.changes.outputs.formal_math_only != 'true'
+        # #297 collection error 双真因（票体误并为一因，这里分列）：
+        #   (1) tests/test_trading_system_skeleton.py
+        #       → trading_system/execution/__init__.py → lmt_executor.py:18 顶层
+        #         `from nautilus_trader.model.enums import ...` ⟹ 需 nautilus_trader。
+        #       nautilus_trader **不在本仓**（.gitignore:93 明写 /nautilus_trader/ 是上游
+        #       独立克隆，不作子模块入库），必须从 PyPI 装。
+        #   (2) tests/test_topology/test_cross_national_pipeline.py
+        #       → src/newchan/topology/cross_national_pipeline.py:39 顶层 `import newchan_rust`
+        #       ⟹ 需本仓 rust/ 的 PyO3 扩展，与 nautilus 无关。
+        #
+        # 装法取舍（两案，取 A）：
+        #   A. 预编 wheel（本步采用）——PyPI 已发 cp313 manylinux_2_35_x86_64 wheel
+        #      （1.229.0，182.5 MB；ubuntu-latest glibc ≥ 2.35 满足），一行安装
+        #      即可，**完全绕开 nautilus 的 Rust 源码编译**。
+        #   B. 源码编译（未采用）——sdist 9 MB，但要拉 nautilus 全 Rust workspace，
+        #      CI 上分钟级到十分钟级，无收益。
+        #   版本锁 1.229.0：对齐本机上游克隆 ~/Projects/NewChanlun/nautilus_trader 的版本，
+        #   避免 CI 随 PyPI 最新版（现 1.230.0）漂移。requires-python <3.15,>=3.12 与本 job 的 3.13 相容。
+        #   同步安装 rust/pyproject.toml 声明的 [build-system].requires，使 PR 与 main 均以同一已解析
+        #   构建后端版本执行 `--no-build-isolation` 构建。
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          command -v uv >/dev/null 2>&1 || python -m pip install -q uv
+          rust_build_reqs_raw=$(python -c 'import tomllib
+          reqs = tomllib.load(open("rust/pyproject.toml", "rb"))["build-system"]["requires"]
+          assert reqs, "rust/pyproject.toml build-system.requires 为空"
+          for req in reqs:
+              print(req)')
+          mapfile -t rust_build_reqs <<< "$rust_build_reqs_raw"
+          uv pip install --system --python "$(command -v python)" -e ".[test]" pytest-xdist "nautilus_trader==1.229.0" "${rust_build_reqs[@]}"
+
+      # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
+      #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
+      #   28 个 crate（nautilus-* 全是 optional，仅 nautilus/backtest_bin feature 才拉）。
+      #   main push 仅缓存第三方依赖编译产物；本仓 newchan_rust crate 在 PR 与 main 上均始终从当前源码重建。
+      #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
+      #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
+      - name: Compute cargo deps cache key
+        if: needs.changes.outputs.formal_math_only != 'true'
+        id: cargo-deps-key
+        run: |
+          echo "rustc_fp=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache cargo (registry + third-party deps target, main only)
+        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/newchan-rust-target
+          key: cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-
+
+      - name: Restore cargo deps cache (read-only from main on PRs)
+        if: needs.changes.outputs.formal_math_only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/newchan-rust-target
+          key: cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-
+
+      - name: Build and install newchan_rust extension
+        if: needs.changes.outputs.formal_math_only != 'true'
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          wheel_dir="$RUNNER_TEMP/newchan-rust-wheel"
+          rm -rf "$wheel_dir"
+          mkdir -p "$wheel_dir"
+          if [ -d "$HOME/.cache/newchan-rust-target" ]; then
+            # 只复用第三方依赖编译产物，强制从当前源码重编本仓 crate。
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
+          fi
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" python -m pip wheel --no-build-isolation --no-deps --wheel-dir "$wheel_dir" ./rust
+          # 缓存保存前清理本仓 crate 产物，确保 target 缓存仅含第三方依赖。
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+          CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
+          uv pip install --system --python "$(command -v python)" --no-deps "$wheel_dir"/newchan_rust-*.whl
+
+      - name: Run tests with coverage
+        if: needs.changes.outputs.formal_math_only != 'true'
+        # -rs 是 #324 的 090 要求：显式打印 skip 原因。
+        # #1875：-n 4 与托管 runner 4 核一致；--dist=worksteal 消除慢用例集中在单 worker 的长尾。
+        #   Boat 4 核实测 -n 4（73.88 s）→ -n 4 --dist=worksteal（38.24 s，1.93×），通过/跳过/失败集合逐项相同。
+        #   只改 .sandcastle 的 PR 与同 PR 复用命中的 run 不跑 Rust，CI 下限取决于本作业和 deepagents-pilot。
+        run: pytest -m "not slow" -n 4 --dist=worksteal --tb=short -q -rs --cov=newchan --cov-report=term-missing --cov-report=xml:coverage.xml
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() && needs.changes.outputs.formal_math_only != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+      - name: Set up Node 22 for repo-wide stdin guard (formal_math-only fast-path)
+        if: needs.changes.outputs.formal_math_only == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run repo-wide guards (formal_math-only fast-path)
+        if: needs.changes.outputs.formal_math_only == 'true'
+        run: |
+          python -m pip install "pytest>=8.0"
+          pytest -q -rs tests/test_retired_references.py
+          python -B -m unittest discover -s s_session/tests -p 'test_tb02c_node_stdin.py' -v
+
+  # #438：`cargo check --all-targets` 对 `required-features = ["backtest_bin"]`
+  # 的 9 个 bin 是静默跳过（不报错不警告），曾造成合并后终态验证"全绿"却掩盖
+  # 3×E0432 真实编译错误（#295 修复从未到达 main 即为一例）。本 job 补上被跳过
+  # 的那一半验收面，使"required-features 的 bin 未被任何标准命令编译过"这类
+  # 假绿在结构上不可再发生——无需人记得多带一个 flag。
+  #
+  # 覆盖边界（诚实披露，非本 job 职责；#471 于 2026-07-27 终态复验）：
+  #   - 本 job 只保证「会被编译」，不保证「编译通过」。
+  #   - 当前实测阻断：零。
+  #   - 历史阻断（仍列出以闭合披露谱系，当前已修复）：
+  #     1) `p108_interval_probe::main` 曾按结构字段读取枚举化后的 `OwnerRef`，
+  #        产生 2×E0609（#470，af4d864c02，已修复，复验不再出现）。
+  #     2) `econ_oddeven_diagnosis::collect_signals` 曾沿用旧 `LevelState` 初始化与
+  #        `Rc<Vec<_>>` 访问方式，产生 E0277、2×E0308、E0063
+  #        （#471，已修复，复验不再出现）。
+  #     3) `pi_bsp_timing_cli_args_tests` 曾被当作独立 bin crate 编译，crate 根的
+  #        `use super::{parse_cli_args, CliArgs}` 产生 E0433，且缺 `main` 产生 E0601；
+  #        这是 default-targets 级阻断（#468，44a20222c4，已修复，复验不再出现）。
+  #     4) `pure_bsp_timing::main` 对 `LevelState::bsp` 的旧迭代方式曾产生 E0277
+  #        （#311，已修复，复验不再出现）。
+  #     5) `pi_theta_fill_loop_overlay` 消费的 `coverage::TwStepCtx` re-export
+  #        曾被误标 `#[cfg(test)]`，产生 E0422（#452，已修复，复验不再出现）。
+  #   - 因此当前本 job 预期全绿；若 required-features 面再漂移，将从
+  #     "静默跳过"变成"可见地失败"，并让修复状态随复验同步更新。
+  # #1588：原 rust-check 单 job 串行全部 Rust 步，main run 39358379553 全程约 2h10m（150 分钟上限只剩 20 分钟）。
+  # 拆成下列并行 job，每个 job 独立 runner、独立磁盘（#1141 磁盘峰值随之下降），步骤与命令逐条保留：
+  #   rust-check                      编译检查 + fmt + 两个 CI 脚本自测
+  #   rust-test-default               cargo test 默认目标
+  #   rust-test-s-session (shard i)   s_session bin 测试按测试名分片（test-shard.py，并集 == 全集当场断言）
+  #   rust-test-s-session-coverage    汇总各片产物，再断言一次并集 == 全集、各片执行集 == 分配集
+  #   rust-test-s-session-extras (组) s_session 的 TB-02-C、库/集成测试、TestOnly 特性增量、v3 history（矩阵作业
+  #                                   rust-test-s-session-extra-groups，结论由 ci-ok 直接判定）
+  #   rust-test-production-session    生产入口测试 + backtest_bin feature 的库测试（#1875 合并）
+  # 拆前 s_session bin 一步 89 分钟里，执行占 88 分钟、编译约 1 分钟；其中两条测试独占尾部
+  # （tb02w_killed_case_two_scan_budget_resume_and_recover 约 69 分钟、tb02c_persistent_first_kind_and_normal_recovery
+  # 约 49 分钟），其余 505 条在开跑 41 分钟内全部结束。分片后最长 job 的下限即最慢那条测试本身。
+  # 拆后实测：最长 job 为只含 tb02w 的分片，耗时主要看 runner 机型——
+  # PR run 39382771454 落在 EPYC 9V45，tb02w 1755s、job 31 分钟；PR run 39386754336 落在 EPYC 7763，tb02w 3877s、job 67 分钟。
+  # 拆前 timeout 150（7e914f1e55，容纳单 job 全程）；拆后按各 job 实测分别设上限，仍兼作 #1406 挂死保护。
+  rust-check:
+    # #1875：移入 s-observer（~65 s）之后的 Wave-2，使 Wave-1 严守 15 个 CI 作业（含 DevSkim 与 formal-math 合计 17 <= 18），
+    #   消除 release-locks 在 Wave-1 排队 37 s 等待 DevSkim 释放槽位的问题；本作业 ~104 s 于 ~171 s 收尾不入关键路径。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    # #1406 防遥测采样进程挂死的上限；本 job 拆后只剩检查类步骤，正常约 3 分钟。
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      # #1875：rust-check 只执行 cargo check + fmt + 脚本检查，从不运行编译产物；跳过第三方依赖 opt-level=2，
+      #   避免给 libsqlite3-sys (C) 与 proc-macro 做无用的优化编译，不改变任何警告或检查覆盖。
+      CI_SKIP_DEP_OPT2: "1"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      # #1875：Rust 作业用 sparse checkout，不拉 Rust 构建与测试从不读取的大目录（topological-computation 约 620 MB
+      #   的词典语料与运行日志、根目录与 docs 下的 PDF、p7_inputs）。核对过 rust/、s_session/、.github/scripts 与本作业步骤
+      #   均不引用这些路径（formal/ 里只在注释中提到 PDF 文件名）；只拉需要的 blob（filter: blob:none）。
+      - &rust-checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/topological-computation*/
+            !/p7_inputs/
+            !/docs/chanlun/
+            !/docs/pdfs/
+            !/docs/formal-chain/
+            !/*.pdf
+
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+
+      # #1875：11 项互不依赖且不触碰 rust/target 的单线程脚本、源码机检与 rustfmt 检查并发执行
+      #   （逐项独立落日志、按固定顺序展开并逐项核退出码，任一失败即红、绝不掩盖），将串行 ~37 s 压至 ~10–12 s，
+      #   同时在 5 档 cargo check 之前更早暴露格式与生产隔离问题。
+      - name: Parallel script self-tests, #1640 source checks, and cargo fmt (#1141/#1588/#1640/#611/#1875)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          names=(
+            "Test cargo telemetry wrapper (#1141)"
+            "Test s_session shard planner (#1588)"
+            "Test #1488 named-lock runner (#1875)"
+            "Test prebuilt Native bin helper (#1875)"
+            "Test default non-lib target resolver (#1875)"
+            "生产增量构建无测试钩子（#1640）"
+            "产物禁串清单与源码一致（#1640）"
+            "生产增量构建无测试钩子检查器单测（#1640）"
+            "cargo fmt --check（#611：归零后防回潮）"
+            "Test Cargo target deps cloner (#1875)"
+            "Test default lib partition verifier (#1875)"
+          )
+          pids=()
+          (cd rust && ../.github/scripts/test-run-cargo-with-telemetry.sh) >"$log_dir/0.log" 2>&1 & pids+=($!)
+          (cd rust && python3 ../.github/scripts/test_test_shard.py -v) >"$log_dir/1.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v) >"$log_dir/2.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v) >"$log_dir/3.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_default_nonlib_targets.py' -v) >"$log_dir/4.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/5.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/6.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/7.log" 2>&1 & pids+=($!)
+          (
+            set -x
+            cd rust
+            free -b
+            df -B1 -T .
+            du -sx -B1 target 2>/dev/null || true
+            flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt
+            fmt_rc=0
+            cargo fmt --all -- --check || fmt_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 target 2>/dev/null || true
+            exit "$fmt_rc"
+          ) >"$log_dir/8.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_clone_cargo_target_deps.py' -v >"$log_dir/9.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_verify_default_lib_partition.py' -v >"$log_dir/10.log" 2>&1 & pids+=($!)
+
+          rc=0
+          for i in "${!names[@]}"; do
+            if wait "${pids[$i]}"; then
+              st=0
+            else
+              st=$?
+              rc=1
+            fi
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log"
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+            fi
+          done
+          exit "$rc"
+
+      # #1608/#1875：三档 cargo check（-D warnings）与 backtest_bin 新增库测试：
+      #   命中温缓存且可用核数 >= 2 时，经 clone-cargo-target-deps.py 按 Cargo Layout v2/v1
+      #   克隆第三方依赖（out 硬链接、fingerprint 独立拷贝、排除本仓 newchan_rust），拆为双车道并发：
+      #   - 车道 0（主 target）：default check + s_session check
+      #   - 车道 1（独立 target）：backtest_bin check + backtest_bin nautilus 库测试
+      #   两车道各自独立子 shell 且显式 wait 逐一核验退出码，绝不吞错；冷缓存（含首次 push main
+      #   预热第三方缓存）自动回落主 target 串行执行，确保全部第三方依赖写入主缓存。
+      - name: cargo check (default / backtest_bin / s_session) and backtest_bin lib tests (#1608/#1875)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/rust-check-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          run_default_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_s_session_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_backtest_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_backtest_lib_test() {
+            local target_dir=$1 test_jobs=$2
+            local tel=../.github/scripts/run-cargo-with-telemetry.sh
+            local args=(--locked --lib --features backtest_bin --jobs "$test_jobs")
+            if ! python3 ../.github/scripts/backtest-feature-scope.py; then
+              CARGO_TARGET_DIR="$target_dir" "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
+              return $?
+            fi
+            local scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "$test_jobs")
+            CARGO_TARGET_DIR="$target_dir" "$tel" cargo "${scoped[@]}" --no-run || return $?
+            CARGO_TARGET_DIR="$target_dir" cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list" || return $?
+            local n
+            n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
+            echo "backtest_bin nautilus tests: $n"
+            if [ "$n" -le 0 ]; then
+              echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2
+              return 1
+            fi
+            CARGO_TARGET_DIR="$target_dir" "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile debug \
+              --require-crate rusqlite --require-crate nautilus_backtest || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "rust-check mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_default_check "$PWD/target" "$lane_jobs" ) &
+              rc_def=0; wait "$!" || rc_def=$?
+              ( set -euo pipefail; run_s_session_check "$PWD/target" "$lane_jobs" ) &
+              rc_ss=0; wait "$!" || rc_ss=$?
+              echo "lane0: rc_default=$rc_def rc_s_session=$rc_ss"
+              if (( rc_def != 0 || rc_ss != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane0.log" 2>&1 &
+            pid0=$!
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_backtest_check "$par_target" "$lane_jobs" ) &
+              rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
+              ( set -euo pipefail; run_backtest_lib_test "$par_target" "$lane_jobs" ) &
+              rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
+              echo "lane1: rc_backtest_check=$rc_bt_chk rc_backtest_test=$rc_bt_tst"
+              if (( rc_bt_chk != 0 || rc_bt_tst != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane1.log" 2>&1 &
+            pid1=$!
+
+            rc0=0
+            wait "$pid0" || rc0=$?
+            rc1=0
+            wait "$pid1" || rc1=$?
+
+            echo "::group::rust-check lane 0 (default + s_session, rc=$rc0)"
+            cat "$RUNNER_TEMP/rust-check-lane0.log"
+            echo "::endgroup::"
+            echo "::group::rust-check lane 1 (backtest_bin check + lib tests, rc=$rc1)"
+            cat "$RUNNER_TEMP/rust-check-lane1.log"
+            echo "::endgroup::"
+            echo "rust-check summary: mode=parallel rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          else
+            echo "rust-check mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            ( set -euo pipefail; run_default_check "$PWD/target" "$jobs" ) &
+            rc_def=0; wait "$!" || rc_def=$?
+            ( set -euo pipefail; run_backtest_check "$PWD/target" "$jobs" ) &
+            rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
+            ( set -euo pipefail; run_s_session_check "$PWD/target" "$jobs" ) &
+            rc_ss=0; wait "$!" || rc_ss=$?
+            ( set -euo pipefail; run_backtest_lib_test "$PWD/target" "$jobs" ) &
+            rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
+            echo "rust-check summary: mode=sequential rc_default=$rc_def rc_backtest_check=$rc_bt_chk rc_s_session=$rc_ss rc_backtest_test=$rc_bt_tst"
+            if (( rc_def != 0 || rc_bt_chk != 0 || rc_ss != 0 || rc_bt_tst != 0 )); then
+              exit 1
+            fi
+          fi
+
+  # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~87 s）从 rust-check 拆为独立作业；
+  #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变（错峰编排见下方 needs）。
+  rust-check-s-incremental:
+    # #1875：错峰排在 s-observer（~48 s）之后，为 Wave-1 关键路径留出余量（17 CI + 1 DevSkim + 1 formal-math = 19 ≤ 20）；
+    #   本作业 ~109 s，错峰后于 ~+160 s 收尾、不入关键路径；即使 s-observer 失败仍照常执行。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_SKIP_DEP_OPT2: "1"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+
+      # #1640/#1875：s_session,s_incremental 与 s_session,s_capture_native_testonly 两档 -D warnings 检查：
+      #   命中温缓存且可用核数 >= 2 时经 clone-cargo-target-deps.py（Layout v2/v1）克隆第三方依赖并发执行；
+      #   每条车道独立子 shell 并显式 wait 核验真实退出码，任一告警或失败均判红。
+      - name: cargo check — s_incremental & s_capture_native_testonly（#1640/#1875）
+        run: |
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/rust-check-inc-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile debug \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "rust-check-s-incremental mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            (
+              set -euo pipefail
+              RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$lane_jobs"
+            ) > "$RUNNER_TEMP/check-inc.log" 2>&1 &
+            pid_inc=$!
+            (
+              set -euo pipefail
+              CARGO_TARGET_DIR="$par_target" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$lane_jobs"
+            ) > "$RUNNER_TEMP/check-nat.log" 2>&1 &
+            pid_nat=$!
+
+            rc_inc=0
+            wait "$pid_inc" || rc_inc=$?
+            rc_nat=0
+            wait "$pid_nat" || rc_nat=$?
+
+            echo "::group::cargo check s_session,s_incremental (rc=$rc_inc)"
+            cat "$RUNNER_TEMP/check-inc.log"
+            echo "::endgroup::"
+            echo "::group::cargo check s_session,s_capture_native_testonly (rc=$rc_nat)"
+            cat "$RUNNER_TEMP/check-nat.log"
+            echo "::endgroup::"
+            echo "rust-check-s-incremental summary: mode=parallel rc_inc=$rc_inc rc_nat=$rc_nat"
+            if (( rc_inc != 0 || rc_nat != 0 )); then
+              exit 1
+            fi
+          else
+            echo "rust-check-s-incremental mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$jobs"
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$jobs"
+          fi
+
+  # #810：`cargo check` 只保证编译、从不执行——34 个 Lean↔Rust parity 断言与
+  # `rust/tests/nest_isolation_guard.rs` 的「违规即测试红」此前只编译不运行，
+  # 锁形同虚设（成因定案见 #799 净发现①、#806）。
+  #
+  # #993 已把历史上的两条 parity 失败修绿；当前本步预期全绿，任何失败都是真回归。
+  # 既有 #[ignore]（theta_v0_fixture_drift、profile_*、oddeven_*_diagnosis 等
+  # 需要 BTC 全量数据或 --release 的用例）维持现状，不在 #810 范围内摘除。
+  rust-test-default:
+    # #1875：两档互补拆跑默认 --lib 测试——本作业以 -O0 编译并执行除 theta_v0::parser:: 与
+    #   a3_oracle_minparts_reentry 外的全部 2,920 条测试（Belay 实测编译 55.9s + 运行 7.1s = 63.0s，
+    #   替代原单机 -O1 编译 123s + 运行 44s = 167s）；被跳过的 247 条由 rust-test-default-theta-o1
+    #   在窄库 -O1 上执行，并由 rust-test-default-coverage 机械核验「不相交且并集 == 全集」。
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+
+      # #1563/#1875：默认 --lib 轻量集（-O0），其余默认 bin 与集成测试拆入 rust-test-default-bins（-O0），
+      #   theta_v0 重尾集拆入 rust-test-default-theta-o1（-O1 窄库）；三者并集严格等于原 --all-targets。
+      - name: cargo test — default lib target (-O0 light partition)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --jobs "${CI_CARGO_JOBS:-1}" -- --list --format terse > "$RUNNER_TEMP/default-full.txt"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --jobs "${CI_CARGO_JOBS:-1}" -- \
+            --skip theta_v0::parser:: \
+            --skip theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            --list --format terse > "$RUNNER_TEMP/default-light.txt"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}" -- \
+            --skip theta_v0::parser:: \
+            --skip theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            2>&1 | tee "$RUNNER_TEMP/default-light-run.log"
+          python3 ../.github/scripts/verify-default-lib-partition.py record-light \
+            --full-list "$RUNNER_TEMP/default-full.txt" \
+            --light-list "$RUNNER_TEMP/default-light.txt" \
+            --run-log "$RUNNER_TEMP/default-light-run.log" \
+            --out "$RUNNER_TEMP/default-lib-light-coverage"
+
+      - name: Upload default lib light coverage record (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: default-lib-light-coverage
+          path: ${{ runner.temp }}/default-lib-light-coverage
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # #1875：默认 --lib 的重尾互补集（theta_v0::parser:: 与 a3_oracle_minparts_reentry，共 247 条），
+  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（裁剪后 Belay 实测编译 26.1s / CI 21.9s，运行 ~27s）；
+  #   排在 s-observer（~30s）之后起跑，不占 Wave-1 并发槽位，结论经 rust-test-default-coverage 与主集机械对账。
+  rust-test-default-theta-o1:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+
+      - name: cargo test — default lib theta_v0 heavy partition (-O1 slim)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --jobs "${CI_CARGO_JOBS:-1}" -- \
+            theta_v0::parser:: theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            --list --format terse > "$RUNNER_TEMP/default-heavy.txt"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}" -- \
+            theta_v0::parser:: theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            2>&1 | tee "$RUNNER_TEMP/default-heavy-run.log"
+          python3 ../.github/scripts/verify-default-lib-partition.py record-heavy \
+            --heavy-list "$RUNNER_TEMP/default-heavy.txt" \
+            --run-log "$RUNNER_TEMP/default-heavy-run.log" \
+            --out "$RUNNER_TEMP/default-lib-heavy-coverage"
+
+      - name: Upload default lib heavy coverage record (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: default-lib-heavy-coverage
+          path: ${{ runner.temp }}/default-lib-heavy-coverage
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # #1875：防漏测覆盖门——核验 rust-test-default（-O0）与 rust-test-default-theta-o1（-O1）
+  #   执行集两两不相交、并集逐条等于默认 --lib 全集、且两条重尾锁均通过。
+  rust-test-default-coverage:
+    runs-on: ubuntu-latest
+    needs: [changes, rust-test-default, rust-test-default-theta-o1]
+    if: ${{ success() && !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: default-lib-light-coverage
+          path: ${{ runner.temp }}/default-lib-light-coverage
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: default-lib-heavy-coverage
+          path: ${{ runner.temp }}/default-lib-heavy-coverage
+
+      - name: Verify default lib two-tier union == full test set (#1875)
+        run: >-
+          python3 .github/scripts/verify-default-lib-partition.py verify
+          --light-dir "$RUNNER_TEMP/default-lib-light-coverage"
+          --heavy-dir "$RUNNER_TEMP/default-lib-heavy-coverage"
+
+  # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
+  #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
+  #   错峰排在 rust-test-production-session（~+113s，同属 rust==true 且无同刻新起下游）之后，零增峰值并发，
+  #   消除等 rust-prod-artifact-hooks-1640（~+188s）导致的 +243s 尾拖，同入 ci-ok / rust-green。
+  rust-test-default-bins:
+    needs: [changes, rust-test-production-session]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+
+      - name: cargo test — default bins and integration tests
+        run: |
+          set -euo pipefail
+          python3 ../.github/scripts/default-nonlib-targets.py > "$RUNNER_TEMP/default-nonlib-targets.txt"
+          mapfile -t target_args < "$RUNNER_TEMP/default-nonlib-targets.txt"
+          test "${#target_args[@]}" -gt 0
+          echo "default non-lib target args (${#target_args[@]}): ${target_args[*]}"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked "${target_args[@]}" --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+
+  # #1370：s_session 的 required-features 不在 default/backtest_bin 中启用。
+  # 运行正式 S bin 的回归测试，不能只编译或以默认目标的通过代替。
+  # #1394 根裁定 A：v3::financial_session 依赖只在 macOS 实现的会话保留量读数（heap_probe）与
+  #   peer uid（getpeereid），Linux 上 Session::start 诚实地报 MissingDependency。这批用例在本步
+  #   --skip，由 .github/workflows/ci-macos.yml 的 macOS 作业在生产平台真跑（手动触发本 CI 时经
+  #   下方 macos-session 作业一并执行；push main 由该文件自身的 paths 过滤触发）。
+  # #1588：按测试名分片。全集每片现场 `--list` 动态生成（不维护静态清单），按
+  #   .github/scripts/s-session-test-weights.tsv 的实测耗时做 LPT 分配；权重只管均衡、不管覆盖，
+  #   表外新测试取中位数权重照常入片。改片数须同时改 matrix.shard 与本作业及 coverage 作业的 S_SESSION_SHARDS。
+  # #1875：Boat 上分 2 片、托管机分 5 片（两者用与 runs-on 相同的判断式）；重尾 28 条走 -O1、其余走 -O0，
+  #   按 --light-weight-scale 3.5 做 LPT 均齐（5 片均约 191.6 s 串行等效负载）并在 head 结束后回收 4 核跑轻尾。
+  #   Boat 每轮少起 3 台机器（每小时 210 次启动上限下，一轮 CI 约 19 次）。
+  # #1875：s_session --bin 两档编译（全集 -O0 + 25 条重尾测试 -O1）：
+  #   1) rust-build-s-session-bin 以 -O0 编译全部测试（Belay ~49.8 s，较 -O1 ~128 s 降 ~78 s）并上传
+  #      s-session-bin-test（兼作 rust-test-s-native 增量集合基准对拍）；
+  #   2) rust-build-s-session-heavy-bin 并发以 -O1 仅编译 25 条重尾测试（连同 s_s4_lock_subset_testonly 既有 3 条探针共 28 条，
+  #      占总运行耗时 >62%，Belay 温缓存编译 57.9 s）并上传 s-session-heavy-bin-test；
+  #   3) rust-test-s-session 托管 5 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
+  #      并机械断言 heavy ⊆ base、分配两两不交、并集 == 全集。
+  rust-build-s-session-bin:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-session-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_session base bin (-O0 full) (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/base-bin-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile base \
+            --build-log "$RUNNER_TEMP/base-bin-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-session-bin-artifact"
+      - name: Upload prebuilt s_session test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  rust-build-s-session-heavy-bin:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-session-heavy-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_session heavy subset bin (-O1 heavy subset) (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly,s_session_heavy_subset_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly,s_session_heavy_subset_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/heavy-bin-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile base-heavy \
+            --build-log "$RUNNER_TEMP/heavy-bin-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-session-heavy-bin-artifact"
+      - name: Upload prebuilt s_session heavy test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-session-heavy-bin-test
+          path: ${{ runner.temp }}/s-session-heavy-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  rust-test-s-session:
+    needs: [changes, rust-build-s-session-bin, rust-build-s-session-heavy-bin]
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-test-s-session (shard ${{ matrix.shard }})
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    # 最慢那片由单条 tb02c 决定（#1976 之后 tb02w 已降到约 150–270 s）：Boat 9950X 约 258 s、托管 7763 约 553 s，
+    #   作业整体 7–15 分钟。上限只作挂死保护（「有余量」看实测时长，不看本值）。
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3, 4]') }}
+    env:
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '5' }}
+      RUST_TEST_THREADS: "4"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Pin Node.js for tests that spawn node (#1875)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.2"
+
+      - name: Record the node that tests will spawn (#1875)
+        run: |
+          n=$(command -v node); echo "node=$n -> $(readlink -f "$n") $(node --version) sha=$(sha256sum "$(readlink -f "$n")" | cut -c1-16)"
+
+      - name: Download prebuilt s_session base test binary (-O0) (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-bin
+
+      - name: Download prebuilt s_session heavy test binary (-O1) (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-session-heavy-bin-test
+          path: ${{ runner.temp }}/s-session-heavy-bin
+
+      - name: Verify and unpack prebuilt s_session test binaries (#1875)
+        run: |
+          set -euo pipefail
+          prebuilt_bin="$HOME/s-session-prebuilt/s_structure_session"
+          heavy_bin="$HOME/s-session-prebuilt/s_structure_session_heavy"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile base \
+            --bin-artifact "$RUNNER_TEMP/s-session-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --write-env "$GITHUB_ENV"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile base-heavy \
+            --bin-artifact "$RUNNER_TEMP/s-session-heavy-bin" \
+            --rust-dir . \
+            --out-bin "$heavy_bin" \
+            --write-env "$GITHUB_ENV"
+
+      - name: cargo test — s_session 正式结构会话 分片 ${{ matrix.shard }}（#1370、#1588、#1875）
+        run: >-
+          python3 ../.github/scripts/test-shard.py run
+          --index ${{ matrix.shard }} --count "$S_SESSION_SHARDS"
+          --weights ../.github/scripts/s-session-test-weights.tsv
+          --out "$RUNNER_TEMP/s-session-shard"
+          --skip v3::financial_session
+          --prebuilt-bin "$PREBUILT_BASE_BIN"
+          --expected-binary-sha256 "$PREBUILT_BASE_SHA256"
+          --heavy-prebuilt-bin "$PREBUILT_BASE_HEAVY_BIN"
+          --expected-heavy-binary-sha256 "$PREBUILT_BASE_HEAVY_SHA256"
+          --light-weight-scale 3.5
+
+      - name: Upload shard plan and results (#1588)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-session-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/s-session-shard
+          # 单片 re-run 时替换首次尝试已传的同名产物，否则重名冲突把通过的重跑判红。
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # #1588：防漏测的第二道门。各片在自己 job 内已断言「分片两两不交、并集 == 全集」与「执行集 == 分配集」；
+  #   这里拿各片实际产物再核一次，并确认各片看到的全集一致、片数齐全（某片被取消或漏传产物即红）。
+  rust-test-s-session-coverage:
+    runs-on: ubuntu-latest
+    needs: [changes, rust-test-s-session]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    env:
+      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 5 片。
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '5' }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s-session-shard-*
+          path: ${{ runner.temp }}/s-session-shards
+
+      - name: Verify shard union == full test set (#1588)
+        # #1527 42S B1：动态全集随 cfg/#[ignore] 同步收缩，集合等式拦不住整组具名锁消失；
+        #   这里按原 issue-1527-n1-31q 专用门钉住 N1 下限与 D1 准入八组非空，组内不得 ignored。
+        run: >-
+          python3 .github/scripts/test-shard.py verify --count "$S_SESSION_SHARDS"
+          --require 36:native_n1_
+          --require 1:admission_anchor::tests::
+          --require 1:admission_prepare_
+          --require 1:admission_private::tests::
+          --require 1:admission::tests::
+          --require 1:tests::accept_rejects_stale_epoch
+          --require 1:tests::source_coord_invalid_input_rolls_back_whole_accept_batch
+          --require 1:tests::pre_policy_records_deltas_
+          --require 1:tests::historical_pre_policy_records_store_
+          --require 1:tb02c::tests::tb02c_member_relations_bind_only_the_member_sources
+          "$RUNNER_TEMP"/s-session-shards/s-session-shard-*
+
+  # #1875：s_capture_native_testonly --bin 只编译一次并打包上传（zstd ~14 MB），由 rust-test-s-native 4 片并行复跑；
+  #   取代原 native-a/native-b 各自重复编译 base（~54s）+ feature（~204s）两遍的路径。
+  rust-build-s-native-bin:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-native-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_capture_native_testonly bin (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --build-log "$RUNNER_TEMP/native-bin-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-native-bin-artifact"
+      - name: Upload prebuilt Native test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包实二进制，
+  #   供下方 rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言「base <= full（未删任何基线测试）」
+  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。与无下游的 s-fields-native-1488-lib 互换 Wave-2 触发，
+  #   排在 s-observer（~49 s）之后提前完成，消除 rust-test-s-native-coverage 末尾等待（PR #2587 曾拖至 +236s）。
+  rust-build-s-native-list:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    name: rust-build-s-native-list
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile full s_capture_native_testonly bin (-O0) and package binary (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-full-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile native-full \
+            --build-log "$RUNNER_TEMP/native-full-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-native-full-bin-artifact"
+      - name: Upload full Native test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
+  #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
+  #   无下游作业且仅 ~10–21s：错峰排在 rust-test-production-session 之后，避免在 Wave-3 峰值与 rust-test-s-session 抢占槽位。
+  rust-test-s-native-coverage:
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list, rust-test-production-session]
+    if: ${{ success() && !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-base-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-subset-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin
+      - name: Unpack all 3 binaries, live-list, and verify base <= full and subset delta == full delta (#1875)
+        run: >-
+          python3 ../.github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
+          --base-artifact "$RUNNER_TEMP/s-session-base-bin"
+          --subset-artifact "$RUNNER_TEMP/s-native-subset-bin"
+          --full-artifact "$RUNNER_TEMP/s-native-full-bin"
+          --rust-dir .
+          --unpack-root "$HOME/s-native-coverage-verify"
+
+  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片并行执行，直接复跑 rust-build-s-native-bin 产物。
+  #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
+  #   （80 条 A/B/C 具名锁 + s-fields-native-1488 已用同一预构建二进制逐名核验的 5 条 native-fields/native-union 锁）去重执行；
+  #   增量测试均不调用 node（调用 node 的 tb02b/tb02c 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
+  #   产物保留 30 天覆盖失败分片单独重跑窗口；解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）；
+  #   跨 runner 类型（Boat vs 托管）重跑由 unpack-and-verify 显式拒绝，需全量重跑以在目标 runner 重建。
+  #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
+  rust-test-s-native:
+    needs: [changes, rust-build-s-native-bin, rust-build-s-session-bin]
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-test-s-native (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["0/4", "1/4", "2/4", "3/4"]
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CI_TEST_PART: ${{ matrix.part }}
+      RUST_TEST_THREADS: "4"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Download prebuilt Native test binary (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-bin
+      - name: Download s_session base bin artifact for base test list (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-base-list
+      - name: Verify prebuilt binary and run s_capture_native_testonly delta shard (#1394/#1875)
+        run: |
+          set -euo pipefail
+          prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
+          verified_base_list="$RUNNER_TEMP/verified.bin.base"
+          verified_feature_list="$RUNNER_TEMP/verified.bin.feature"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-and-verify \
+            --bin-artifact "$RUNNER_TEMP/s-native-bin" \
+            --base-artifact "$RUNNER_TEMP/s-session-base-list" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --out-base-list "$verified_base_list" \
+            --out-feature-list "$verified_feature_list"
+          python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
+            | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
+            > "$RUNNER_TEMP/native-1488-locks.txt"
+          cat <<'EOF' >> "$RUNNER_TEMP/native-1488-locks.txt"
+          bin v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates
+          bin v3::object_index::tests::native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure
+          bin v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses
+          bin v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
+          bin v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
+          EOF
+          echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
+          CI_DELTA_TARGETS=bin \
+          CI_DELTA_ALLOW_SUBSET_BASE=1 \
+          CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+          CI_DELTA_WEIGHTS_FILE="../.github/scripts/s-native-delta-weights.tsv" \
+          CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
+          CI_DELTA_BASE_LIST="$verified_base_list" \
+          CI_DELTA_FEATURE_LIST="$verified_feature_list" \
+            ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+
+  # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
+  #   只编译一次并打包上传，由 rust-test-s-economic 2 片并行复跑，覆盖门 rust-test-s-economic-coverage
+  #   机械断言并集 == 完整过滤集且 4 个模块均非空；取代原 rust-test-s-session-extras (economic) 单机 161s 编译 + 118s 串行执行。
+  rust-build-s-economic-bin:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-economic-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_session lib test binary for economic shards (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_economic_slim_lib_testonly --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_economic_slim_lib_testonly --lib --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/economic-lib-build.json"
+          py_libdir="$("$PYO3_PYTHON" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+          if [ -n "$py_libdir" ]; then
+            export LD_LIBRARY_PATH="${py_libdir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          fi
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile economic-lib \
+            --build-log "$RUNNER_TEMP/economic-lib-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-economic-bin-artifact"
+      - name: Upload prebuilt s_session economic lib test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-economic-bin-test
+          path: ${{ runner.temp }}/s-economic-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # #1394 G-1、#1381、#1875：economic_session / session_transport / session_protocol / history_simulation 库测试分片并行复跑。
+  rust-test-s-economic:
+    needs: [changes, rust-build-s-economic-bin]
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-test-s-economic (shard ${{ matrix.shard }})
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # #1875：与 rust-test-s-session 同一判断式；托管 4 核分 3 片压低经济分片长尾（LPT 246.29/246.28/246.28s），Boat 保持 2 片。
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
+    env:
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
+      RUST_TEST_THREADS: "4"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+
+      - name: Set up Python 3.13 (#1323)
+        id: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Expose Python shared library path for prebuilt lib test binary (#1875)
+        run: |
+          set -euo pipefail
+          py_libdir="$("${{ steps.setup-python.outputs.python-path }}" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+          if [ -n "$py_libdir" ]; then
+            echo "LD_LIBRARY_PATH=${py_libdir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download prebuilt s_session economic lib test binary (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-economic-bin-test
+          path: ${{ runner.temp }}/s-economic-bin
+
+      - name: Verify and unpack prebuilt s_session economic lib test binary (#1875)
+        run: |
+          set -euo pipefail
+          prebuilt_bin="$HOME/s-economic-prebuilt/newchan_rust_lib"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile economic-lib \
+            --bin-artifact "$RUNNER_TEMP/s-economic-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --write-env "$GITHUB_ENV"
+
+      - name: cargo test — economic_session / session_transport / session_protocol / history_simulation 分片 ${{ matrix.shard }}（#1394 G-1、#1381、#1875）
+        run: >-
+          python3 ../.github/scripts/test-shard.py run
+          --index ${{ matrix.shard }} --count "$S_ECONOMIC_SHARDS"
+          --weights ../.github/scripts/s-economic-test-weights.tsv
+          --out "$RUNNER_TEMP/s-economic-shard"
+          --filter economic_session
+          --filter session_transport
+          --filter session_protocol
+          --filter history_simulation
+          --prebuilt-bin "$PREBUILT_ECONOMIC_LIB_BIN"
+          --expected-binary-sha256 "$PREBUILT_ECONOMIC_LIB_SHA256"
+
+      - name: Upload economic shard plan and results (#1875)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-economic-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/s-economic-shard
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  rust-test-s-economic-coverage:
+    runs-on: ubuntu-latest
+    needs: [changes, rust-test-s-economic]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    env:
+      # 与 rust-test-s-economic 同一判断式：Boat 为 2 片，托管机为 3 片。
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s-economic-shard-*
+          path: ${{ runner.temp }}/s-economic-shards
+
+      - name: Verify economic shard union == full filtered test set (#1875)
+        run: >-
+          python3 .github/scripts/test-shard.py verify --count "$S_ECONOMIC_SHARDS"
+          --require 1:economic_session::tb03c_allocation_tests::
+          --require 1:economic_session::voice_tests::
+          --require 1:history_simulation::
+          --require 1:session_protocol::
+          --require 1:session_transport::
+          "$RUNNER_TEMP"/s-economic-shards/s-economic-shard-*
+
+  rust-test-s-session-extra-groups:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-test-s-session-extras (${{ matrix.group }})
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        # #1875：native bin 与 economic lib 均已迁入上方预编译分片作业，此处保留 4 组。
+        group: ["release-locks","owned","owned-h1","content"]
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      OWNED_SPLIT: "1"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - id: setup
+        uses: ./.github/actions/rust-job-setup
+        with:
+          cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
+
+      # #1875：content 组 4 个 --test 共享 --features s_session，先做一次 --no-run 并行预编译供后续
+      #   check-compile-negatives-1394.sh 直接复用 libnewchan_rust；TB-02-C 成员来源单测
+      #   （tb02c::tests::tb02c_member_relations_bind_only_the_member_sources）已在 rust-test-s-session
+      #   分片中执行并由 rust-test-s-session-coverage --require 机械钉住，不再在本组重复编译整份
+      #   926 测试的 s_structure_session 二进制（Belay 实测省 24.4s wall / 108s CPU）。
+      #   --lib 测试步与 s_capture_native_testonly lib delta 走 s_content_slim_lib_testonly 窄库，
+      #   覆盖集合与独立失败可见性保持不变。
+      - name: cargo test — 预编译 s_session 共享测试目标（#1875）
+        if: ${{ !cancelled() && matrix.group == 'content' && steps.setup.outcome == 'success' }}
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
+
+      # #1608：#1394 的两个编译负例只在 --cfg 下编译；此处断言它们仍被类型边界拒绝（E0308 落在负例块内）。
+      #   复用上步已编好的 s_session libnewchan_rust 依赖；负例在类型检查阶段即失败，不做代码生成。
+      - name: 编译负例 — #1394 类型边界仍拒绝旧写法（#1608）
+        if: ${{ !cancelled() && matrix.group == 'content' }}
+        run: ../.github/scripts/check-compile-negatives-1394.sh
+
+      # #1394 C：内容编码在 s_session feature 下供多个 owner 共用；只测 S bin 不会执行库测试。
+      - name: cargo test — 完整内容编码与共享图校验（#1394）
+        if: ${{ !cancelled() && matrix.group == 'content' }}
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_content_slim_lib_testonly --lib --jobs "${CI_CARGO_JOBS:-1}" s_content
+
+      - name: cargo test — 内容向量、持久序列与累计资源（#1394）
+        if: ${{ !cancelled() && matrix.group == 'content' }}
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
+
+      # #1875：s_capture_native_testonly 的 --lib 新增测试移至同矩阵的 content 组单次执行，
+      #   直接复用上一步已编好的 s_content_slim_lib_testonly --lib（基准与新增测试集合与完整 s_session 逐条一致），
+      #   避免 native 分片重复编译 --lib；两处同属 rust-test-s-session-extra-groups 矩阵，并集覆盖与去重清单逐条不变。
+      - name: cargo test — s_capture_native_testonly 特性新增的库测试（#1394）
+        if: ${{ !cancelled() && matrix.group == 'content' }}
+        run: |
+          python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
+            | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
+            > "$RUNNER_TEMP/native-1488-locks.txt"
+          echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
+          CI_DELTA_TARGETS=lib CI_DELTA_BASE_FEATURES="s_session,s_content_slim_lib_testonly" CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+            ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+
+      # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
+      #   D-A：pager_probe 锁在此步设缓存实验输入执行，生产构建须不读、不生效（requested_cache_kib 为 null）。
+      # #1875：仅对本步与下方 H1 Native debug 锁共用的 s_session,s_incremental bin 局部开 opt-level=1
+      #   （debug-assertions/overflow-checks 保持 true），s_allocation_json_testonly 仍维持 -O0，第三方依赖复用。
+      - name: cargo test — s_incremental 生产增量构建（#1640）
+        if: ${{ !cancelled() && matrix.group == 'owned' }}
+        env:
+          S_NATIVE_SQLITE_CACHE_KIB: "262144"
+          CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+          CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+          CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
+        run: '../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_incremental,s_owned_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" -- s_allocation:: s3_serve incremental_build_full_branch_only_at_birth build_profile pager_probe history_layout_multicut_ layout_object_index_ b2_native_owner_restore_ r9a_new_cut_manifest_ bounded_layout_cc007_ layout1_generation_'
+
+      - name: H1 私有 FD/WAL 授权边界锁（#1481 S1D）
+        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
+        run: |
+          set -o pipefail
+          # #1875：仅将本仓 release opt-level 降为 1（第三方依赖保持 release opt-level=3 零重编，--release 的
+          #   debug_assertions=false 语义不变），Belay 同机实测 compile+h1_ 总时长 231.68s -> 214.64s（-17.04s）。
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --exact v3::admission_private::fd_wal::authorization_tests::full_audit_read_actions_do_not_enable_write_attach_temp_or_unknown_exits v3::admission_private::fd_wal::authorization_tests::count_scan_reads_are_limited_to_business_tables --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-fd-wal.log"
+          grep -Fx "test v3::admission_private::fd_wal::authorization_tests::full_audit_read_actions_do_not_enable_write_attach_temp_or_unknown_exits ... ok" "$RUNNER_TEMP/1481-fd-wal.log"
+          grep -Fx "test v3::admission_private::fd_wal::authorization_tests::count_scan_reads_are_limited_to_business_tables ... ok" "$RUNNER_TEMP/1481-fd-wal.log"
+
+      - name: H1 正式准入三层对拍与调用路径锁（#1481 S1）
+        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
+        run: |
+          set -o pipefail
+          # #1481 S1K：接替 history36h 的全部 h1_ release 锁，保留正式准入逐名收据。
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_ -- --test-threads "${RUST_TEST_THREADS:-4}" --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-admission.log"
+          for test in \
+            h1_admission_cold_prefixes_match_full_canonical \
+            h1_admission_cold_negative_classes_match_full_oracle \
+            h1_admission_online_own_commits_match_full_canonical \
+            h1_admission_foreign_sqlite_changes_retire_writer \
+            h1_admission_cold_handoff_foreign_sqlite_commit_rejects \
+            h1_admission_formal_accept_begin_prepare_recover_never_full_audit \
+            h1_admission_driver_cold_recover_rebuilds_ledger_bitwise \
+            h1_admission_driver_cold_preserves_original_node_record_gates \
+            h1_admission_cold_real_wire_short_budget_rejects_before_write \
+            h1_admission_prepolicy_bad_history_rejected_before_migration \
+            h1_admission_normal_exit_same_database_new_process_restarts \
+            h1_admission_temporary_seed_failure_same_database_new_process_restarts \
+            h1_admission_mainonly_nonwal_prepolicy_preserves_domain \
+            h1_admission_legacy_v1_recover_prepolicy_mainonly_rejects_unchanged \
+            h1_admission_legacy_v1_accept_prepolicy_mainonly_rejects_unchanged \
+            h1_admission_legacy_v1_advance_prepolicy_mainonly_rejects_unchanged \
+            h1_admission_legacy_v2_clock_recover_prepolicy_mainonly_rejects_unchanged \
+            h1_admission_v3_selector_advance_prepolicy_mainonly_authenticates_before_migration \
+            h1_admission_hot_rollback_journal_rejects_before_rw_open \
+            h1_admission_nonwal_conversion_handoff_foreign_commit_rejects
+          do
+            grep -Fx "test v3::audit_owner::construction_tests::$test ... ok" "$RUNNER_TEMP/1481-admission.log"
+          done
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_ledger_cache_ -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ledger.log"
+          for test in \
+            h1_ledger_cache_sidecars_are_pinned_and_physically_counted \
+            h1_ledger_cache_registration_still_rejects_unknown_sidecars \
+            h1_ledger_cache_substitutes_are_rejected \
+            h1_ledger_cache_uses_original_store_cap_before_discard \
+            h1_ledger_cache_replacement_or_new_member_is_rejected_before_discard \
+            h1_ledger_cache_discard_releases_only_cache_pins_before_rebuild \
+            h1_ledger_cache_conversion_stamp_rejects_changed_main_or_wal_frames
+          do
+            grep -Fx "test v3::admission_provider::control_lock_tests::$test ... ok" "$RUNNER_TEMP/1481-ledger.log"
+          done
+          grep -Fx "test v3::writer_cli::tests::h1_admission_one_shot_requires_explicit_retention_resource_file ... ok" "$RUNNER_TEMP/1481-admission.log"
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --exact v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-e6.log"
+          grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate ... ok" "$RUNNER_TEMP/1481-e6.log"
+          grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job ... ok" "$RUNNER_TEMP/1481-e6.log"
+
+      # #1481 S1K：临时分支 push 触发移除后，PR CI 保留 history36h 的同 feature/profile 覆盖。
+      - name: H1 SQLite commit failure locks（#1481 S1K）
+        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
+        run: |
+          set -o pipefail
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session sqlite_commit_failure --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
+          for test in \
+            v3::audit_owner::construction_tests::h1_sqlite_commit_failure_does_not_advance_clamp \
+            v3::commit::tests::prepared_commit_sqlite_commit_failure_returns_no_receipt_and_rolls_back \
+            v3::prepared::tests::sqlite_commit_failure_cannot_return_a_receipt_or_keep_real_prepared_state \
+            v3::prepared::tests::native_capture_sqlite_commit_failure_retries_with_new_current_capture
+          do
+            grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
+          done
+
+      # #1481 S1 / #1875：owned-h1 当前仅 ~114–142 s（较 rust-test-production-session 的 ~184–190 s 早 43–76 s 结束），
+      #   将本步从 rust-test-production-session 回迁至同用 cache-release=true 的 owned-h1，把 production-session 压低 ~24–32 s，
+      #   同时保持 owned-h1 仍在 release-locks 之下；features、档位、逐名核对与 h1-admission-S1-ordinary 产物留痕逐项不变。
+      - name: H1 Native-feature release lock（#1481 S1）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
+        run: |
+          set -o pipefail
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
+          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+
+      - name: 上传 H1 Native-feature 准入日志（#1481 S1）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: h1-admission-S1-ordinary
+          path: ${{ runner.temp }}/1481-ordinary.log
+          if-no-files-found: error
+          overwrite: true
+
+      - name: H1 Native debug source suffix and receipt expiry locks（#1481 S1K）
+        if: ${{ !cancelled() && matrix.group == 'owned' }}
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+          CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+          CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
+        run: |
+          set -o pipefail
+          cargo test --locked --features s_session,s_incremental,s_owned_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --test-threads 1 --show-output --format pretty --color never v3::driver::tests::audit_owner_incremental_normal_writes_full_oracle_and_suffix v3::source_audit::source_receipt::tests::p6_raw_receipt_expired_ 2>&1 | tee "$RUNNER_TEMP/1481-native-debug.log"
+          for test in \
+            v3::driver::tests::audit_owner_incremental_normal_writes_full_oracle_and_suffix \
+            v3::source_audit::source_receipt::tests::p6_raw_receipt_expired_before_binding_releases_budget \
+            v3::source_audit::source_receipt::tests::p6_raw_receipt_expired_during_closure_releases_budget \
+            v3::source_audit::source_receipt::tests::p6_raw_receipt_expired_before_consumption_releases_budget
+          do
+            grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-native-debug.log"
+          done
+
+      - name: 上传 H1 正式准入逐名日志（#1481 S1）
+        if: ${{ !cancelled() && (matrix.group == 'owned' || matrix.group == 'owned-h1') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ (matrix.group == 'owned' && env.OWNED_SPLIT == '1') && 'h1-admission-S1-debug' || 'h1-admission-S1' }}
+          path: |
+            ${{ runner.temp }}/1481-admission.log
+            ${{ runner.temp }}/1481-ledger.log
+            ${{ runner.temp }}/1481-fd-wal.log
+            ${{ runner.temp }}/1481-e6.log
+            ${{ runner.temp }}/1481-sqlite-commit-failure.log
+            ${{ runner.temp }}/1481-native-debug.log
+          if-no-files-found: error
+          overwrite: true
+
+      # #1640：release-only 锁（S4 等，#[ignore = "release-only: …"]）此前只在 issue-1488-uo-iter.yml 执行，
+      #   该 workflow 只在 codex/1488-uo-ci-20261019 推送时触发，PR 候选不覆盖。此处照搬其 release 步命令、
+      #   清单与单测 2700 s 上限：生产增量构建 s_session,s_incremental，--release --ignored --exact 逐条执行。
+      - name: build release-only locks（#1640）
+        if: ${{ !cancelled() && matrix.group == 'release-locks' }}
+        run: |
+          set -o pipefail
+          # #1875：仅将本仓 newchan_rust 的 release opt-level 设为 2（第三方依赖保持 release opt-level=3 零重编，
+          #   --release 的 debug_assertions=false / overflow-checks=false 语义不变），Belay 同机实测
+          #   compile+run 总时长 325.15s（91.14+234.01）-> 302.24s（82.69+219.55，-22.91s）。
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --no-run --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" 2>&1 | tee ../build-release.log
+
+      - name: release-only locks (each exact, --release --ignored)（#1640）
+        if: ${{ !cancelled() && matrix.group == 'release-locks' }}
+        timeout-minutes: 50
+        run: |
+          set +e
+          fail=0
+          : > ../locks.tsv
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --list --format terse --ignored > ../list-release.txt 2>&1
+          total=0
+          while IFS= read -r t; do
+            [ -z "$t" ] && continue
+            case "$t" in \#*) continue;; esac
+            total=$((total + 1))
+            log="../out-release-$(echo $t | tr ':/' '__').log"
+            if ! grep -qx "$t: test" ../list-release.txt; then echo -e "$t\tNOT_LISTED_RELEASE" >> ../locks.tsv; fail=1; continue; fi
+            timeout 2700 ../.github/scripts/cargo-eacces-retry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --ignored --exact "$t" --test-threads 1 > "$log" 2>&1
+            rc=$?
+            cat "$log"
+            if [ $rc -eq 0 ] && grep -q "test result: ok. 1 passed" "$log"; then echo -e "$t\tPASS_RELEASE" >> ../locks.tsv; else echo -e "$t\tFAIL_RELEASE($rc)" >> ../locks.tsv; fail=1; fi
+          done < ../.github/1488-uo-release-locks.txt
+          if [ "$total" -eq 0 ]; then echo "::error title=Empty release-only lock list::nothing was executed"; fail=1; fi
+          cat ../locks.tsv
+          exit $fail
+
+      - name: Upload release-only lock logs（#1640）
+        if: ${{ always() && matrix.group == 'release-locks' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-only-locks-${{ github.run_id }}
+          path: |
+            build-release.log
+            list-release.txt
+            locks.tsv
+            out-release-*.log
+          if-no-files-found: warn
+
+  # #1769（ADR 0039 迁移步骤 1，C-L 验收第 4 项）：唯一生产 launcher 与 X 骨架入口测试。
+  rust-test-production-session:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+        with:
+          cache-release: "true"
+
+      # #1769/#1875：两档 --release 入口测试（production_session_testonly 与纯 production_session）
+      #   命中温 release 缓存且可用核数 >= 2 时经 clone-cargo-target-deps.py（--profile release）克隆第三方依赖
+      #   拆双车道并发执行（各写独立日志并显式 wait 核验退出码）；冷缓存自动回落串行预热主缓存。
+      - name: cargo test — production_session_entry & history_simulation_entry（双档并行，#1769/#1381/#1875）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/prod-session-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          run_testonly() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh \
+              cargo test --release --locked \
+              --config profile.release.package.newchan_rust.opt-level=0 \
+              --config profile.release.package.newchan_rust.codegen-units=256 \
+              --no-default-features --features production_session_testonly \
+              --test production_session_entry --jobs "$lane_jobs" -- --test-threads 1
+          }
+
+          run_pure_prod() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh \
+              cargo test --release --locked \
+              --config profile.release.package.newchan_rust.opt-level=0 \
+              --config profile.release.package.newchan_rust.codegen-units=256 \
+              --no-default-features --features production_session \
+              --test production_session_entry --test history_simulation_entry --jobs "$lane_jobs" -- --test-threads 1
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile release \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "production-session mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            ( set -euo pipefail; run_testonly "$PWD/target" "$lane_jobs" ) > "$RUNNER_TEMP/prod-lane-testonly.log" 2>&1 &
+            pid0=$!
+            ( set -euo pipefail; run_pure_prod "$par_target" "$lane_jobs" ) > "$RUNNER_TEMP/prod-lane-pure.log" 2>&1 &
+            pid1=$!
+            rc0=0; wait "$pid0" || rc0=$?
+            rc1=0; wait "$pid1" || rc1=$?
+            echo "::group::production_session_testonly (rc=$rc0)"
+            cat "$RUNNER_TEMP/prod-lane-testonly.log"
+            echo "::endgroup::"
+            echo "::group::production_session pure (rc=$rc1)"
+            cat "$RUNNER_TEMP/prod-lane-pure.log"
+            echo "::endgroup::"
+            echo "production-session summary: mode=parallel rc_testonly=$rc0 rc_pure=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then exit 1; fi
+          else
+            echo "production-session mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            run_testonly "$PWD/target" "$jobs"
+            run_pure_prod "$PWD/target" "$jobs"
+          fi
+
+      # #1481 S1 / #1875：H1 Native-feature release lock（#1481 S1，~24–32 s）已回迁至同用 cache-release=true
+      #   且当前有 43–76 s 余量的 owned-h1 组，压低本作业总时长并提早释放 Wave-1 槽位；
+      #   features、档位、逐名核对与 h1-admission-S1-ordinary 产物留痕均在 owned-h1 逐项保留。
+
+  # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
+  #   Cargo.toml 的 release profile 不设 strip，符号表保留。
+  # #1875：保持 Cargo.toml 默认 release opt-level=3 产物，只读复用 rust-test-s-session-extra-groups 在 main 预热的
+  #   release 第三方依赖缓存，同入 ci-ok / rust-green；本作业 ~126 s 且在 s-observer 下游时实测排队至 +106 s 启动、
+  #   +232 s 收尾成为总墙钟首瓶颈，与较短的 sandcastle-ts（~97 s）互换槽位回到 Wave-1（保持 Wave-1 并发 16 不变），
+  #   提前至 ~+138 s 释放槽位供 rust-test-s-native 及时启动。
+  rust-prod-artifact-hooks-1640:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+        with:
+          cache-release: "true"
+          cache-release-key-job: "rust-test-s-session-extra-groups"
+
+      - name: 生产增量 release 产物无测试钩子（#1640）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 30
+        run: |
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
+          ../.github/scripts/check-prod-artifact-hooks.sh target/release/s_structure_session
+
+  # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
+  # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
+  s-sequence-1488:
+    # #1875：回归 Wave-1（needs: changes），并将较短的 rust-check-s-incremental（~109 s）与
+    #   s-fields-native-1488-lib（~79 s）错峰至 s-observer 之后，使 Wave-1 保持 17 CI + 1 DevSkim + 1 formal-math = 19 ≤ 20
+    #   （即使 PR 同时触发 Admission 也恰好 ≤ 20）；Plain/Owned 提前 ~75–80 s 启动，可在分片扇出前收尾。
+    needs: changes
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    name: "#1488 序列与真实 memo (${{ matrix.mode }})"
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: Plain
+            features: s_session
+          - mode: Owned
+            features: s_session,s_allocation_json_testonly
+    # #1588 约定：每个 Rust job 设上限兼作挂死保护；单 feature 组编 S bin 测试 + 精确锁，对齐 rust-test-s-session-extras 各组。
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      FEATURES: ${{ matrix.features }}
+      # #1875：具名锁 4 路并行（run-1488-delta-ci.py 每条仍是独立进程、--exact，逐条核对哈希与日志、结果按计划顺序）。
+      #   托管 runner 也取 4，与同类 4 核托管机上 extras 的 RUST_TEST_THREADS=4 同口径；串行时 A/B/C 锁曾是托管路径的关键路径（run 42373511176：22.1 min）。
+      CI_1488_TEST_JOBS: "4"
+      # #1875：与 rust-job-setup 同口径，关闭 dev 档冗余 DWARF，保留断言/溢出检查与全部锁覆盖。
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cache cargo registry + git only (#1488)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-
+      - name: Align Rust toolchain with current stable (#1875)
+        # Boat 快照里的 rustup stable 停在保存那天；#1608 约定工具链随 stable，两种 runner 必须同一版本。
+        run: flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" sh -c 'rustup toolchain install stable --profile minimal --no-self-update && rustup default stable'
+      - name: Record source and toolchain identity (#1488)
+        run: |
+          git rev-parse HEAD 'HEAD^{tree}'
+          sha256sum src/s_content.rs src/s_content/sequence.rs tests/s_content_sequence.rs src/bin/s_session_v3/generation.rs
+          rustc -vV
+          cargo -V
+          rustup show active-toolchain
+          # #1875：target 不放 $RUNNER_TEMP。Boat 上两次在 _work/_temp 下执行 cargo 刚编出的 build-script 被拒
+          #   （Permission denied os 13，never executed：run 42488695417、42570217355），别的作业 target 不在 _temp，从未出现。
+          #   只换目录，编译与测试不变；顺带记下两处挂载参数，再出现时可定位。
+          findmnt -no TARGET,FSTYPE,OPTIONS -T "$RUNNER_TEMP" || true
+          findmnt -no TARGET,FSTYPE,OPTIONS -T "$HOME" || true
+          echo "CARGO_TARGET_DIR=$HOME/1488-sequence-target" >> "$GITHUB_ENV"
+          echo "features=$FEATURES target=$HOME/1488-sequence-target"
+      - name: Fetch locked dependencies (network allowed, #1488)
+        run: cargo fetch --locked
+      - name: Optimize third-party dependencies in test builds (#1875)
+        id: opt2-deps
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          mkdir -p "$(dirname "$cfg")"
+          flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
+      - name: Compute third-party dependency cache key (#1488 Sequence)
+        id: deps-cache-key
+        if: runner.environment != 'self-hosted'
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          fp=$(
+            {
+              rustc -vV
+              python3 -V 2>&1
+              printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
+              cat "$cfg" 2>/dev/null || true
+            } | sha256sum | cut -c1-16
+          )
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+      - name: Cache compiled third-party Cargo dependencies (#1488 Sequence, main only)
+        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.mode == 'Owned'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-sequence-target/debug/deps/lib*
+            ~/1488-sequence-target/debug/build/*
+            ~/1488-sequence-target/debug/.fingerprint/*
+            !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/build/newchan_rust
+            !~/1488-sequence-target/debug/build/newchan_rust/**
+            !~/1488-sequence-target/debug/build/newchan_rust-*
+            !~/1488-sequence-target/debug/build/newchan_rust-*/**
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Restore compiled third-party Cargo dependencies (#1488 Sequence, read-only from main)
+        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.mode == 'Owned')
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/1488-sequence-target/debug/deps/lib*
+            ~/1488-sequence-target/debug/build/*
+            ~/1488-sequence-target/debug/.fingerprint/*
+            !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/build/newchan_rust
+            !~/1488-sequence-target/debug/build/newchan_rust/**
+            !~/1488-sequence-target/debug/build/newchan_rust-*
+            !~/1488-sequence-target/debug/build/newchan_rust-*/**
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      # #1488/#1875：一次预编 --test s_content_sequence、--bin s_structure_session 与 --lib 后，
+      #   先顺序解析三枚测试二进制并锁定 sha256（避免并发 cargo 锁竞争），再以独立子 shell 并行跑
+      #   4 条互不依赖的测试车道（sequence/memo/oracle/prepared、fixed-bin/fixed-path、A/B/C 具名锁、
+      #   Owned 专用 v3::history）。每条车道写独立日志与退出码文件，全部 wait 逐一检查退出码与逐名
+      #   成功收据，任一失败均收集全部既有证据后以非零退出。
+      - name: Run sequence, fixed-field, A B C and Owned history locks in parallel (#1488/#1875)
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          sha256sum src/s_content/path.rs src/bin/s_session_v3/object_index.rs src/bin/s_session_v3/prepared.rs src/bin/s_session_v3/generation.rs
+          case "$FEATURES" in
+            s_session|s_session,s_allocation_json_testonly) ;;
+            *) echo "::error::Unexpected #1488 feature set: $FEATURES"; exit 1 ;;
+          esac
+          export CARGO_MANIFEST_DIR="$PWD"
+          # #1875：三目标共享 --no-default-features + s_1488_slim_lib_testonly 单次预编译，
+          #   跳过 43 个默认探针 bin 与无关库子树，并与 run-1488-delta-ci.py --slim-lib 零重编复用产物。
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --test s_content_sequence --bin s_structure_session --lib
+
+          run_logged() {
+            local phase=$1 exit_file=$2
+            shift 2
+            set +e
+            "$@" > "$RUNNER_TEMP/1488-$phase.log" 2>&1
+            local cmd_rc=$?
+            set -e
+            printf 'phase=%s command_exit_code=%s tee_exit_code=0\n' "$phase" "$cmd_rc" >> "$exit_file"
+            return "$cmd_rc"
+          }
+
+          resolve_test_bin() {
+            local phase=$1 exit_file=$2
+            shift 2
+            run_logged "$phase" "$exit_file" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --message-format=json "$@"
+            python3 - "$RUNNER_TEMP/1488-$phase.log" <<'PY'
+          import json, os, pathlib, sys
+          artifacts = set()
+          for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+              try:
+                  item = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              if (item.get("reason") == "compiler-artifact"
+                      and item.get("profile", {}).get("test")
+                      and item.get("executable")):
+                  artifacts.add(item["executable"])
+          if len(artifacts) != 1:
+              raise SystemExit(f"expected one test executable, got {sorted(artifacts)}")
+          binary = pathlib.Path(artifacts.pop()).resolve()
+          target = pathlib.Path(os.environ["CARGO_TARGET_DIR"]).resolve()
+          if not binary.is_relative_to(target) or not binary.is_file() or not os.access(binary, os.X_OK):
+              raise SystemExit("test executable is absent or outside this job target")
+          print(binary)
+          PY
+          }
+
+          : > "$RUNNER_TEMP/1488-exit-codes-build.log"
+          SEQ_BIN=$(resolve_test_bin sequence-build "$RUNNER_TEMP/1488-exit-codes-build.log" --test s_content_sequence)
+          BIN_BIN=$(resolve_test_bin fixed-bin-build "$RUNNER_TEMP/1488-exit-codes-build.log" --bin s_structure_session)
+          LIB_BIN=$(resolve_test_bin fixed-path-build "$RUNNER_TEMP/1488-exit-codes-build.log" --lib)
+          sha256sum "$BIN_BIN" > "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+          sha256sum "$LIB_BIN" > "$RUNNER_TEMP/1488-fixed-path-binary.log"
+          cat "$RUNNER_TEMP/1488-fixed-bin-binary.log" "$RUNNER_TEMP/1488-fixed-path-binary.log"
+
+          require_passed() {
+            local suite=$1 test_name
+            shift
+            for test_name in "$@"; do
+              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
+                echo "::error::Missing passed test in $suite: $test_name"
+                return 1
+              }
+            done
+          }
+
+          require_listed_and_passed() {
+            local suite=$1 test_name
+            shift
+            for test_name in "$@"; do
+              grep -Fx "$test_name: test" "$RUNNER_TEMP/1488-$suite-list.log" || {
+                echo "::error::Missing listed test in $suite: $test_name"
+                return 1
+              }
+              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
+                echo "::error::Missing passed test in $suite: $test_name"
+                return 1
+              }
+            done
+          }
+
+          : > "$RUNNER_TEMP/1488-exit-codes-seq.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-fixed.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-hist.log"
+
+          # 车道 1：sequence / memo / oracle / prepared
+          (
+            set -euo pipefail
+            run_logged sequence "$RUNNER_TEMP/1488-exit-codes-seq.log" "$SEQ_BIN" --test-threads=2 --format pretty --color never
+            require_passed sequence \
+              sequence_ops_match_approved_independent_vector \
+              sequence_ops_match_write_sequence_oracle_across_shapes \
+              sequence_empty_result_is_persisted_and_readable \
+              sequence_concat_empty_and_split_boundaries \
+              sequence_split_then_concat_restores_root \
+              sequence_ops_write_only_reachable_nodes \
+              sequence_split_at_canonical_boundary_writes_nothing \
+              sequence_rejects_wrong_nodes_and_lengths \
+              sequence_concat_rejects_length_overflow_on_repeated_subtree \
+              sequence_ops_stay_within_hard_bounds_on_repeated_subtree \
+              sequence_hard_bound_is_enforced_negative_control \
+              sequence_ops_read_and_write_scale_with_height \
+              sequence_rebuild_suffix_matches_elementwise_append_and_writes_only_reachable \
+              sequence_rebuild_suffix_rejects_keep_beyond_count
+            if [[ "$FEATURES" == s_session ]]; then
+              require_passed sequence \
+                sequence_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback \
+                sequence_rebuild_suffix_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback
+            else
+              require_passed sequence \
+                local_memo_allocation::owned_sequence_independent_vectors_cut_join_and_append_match_plain_bytes_and_trace \
+                local_memo_allocation::owned_sequence_compressed_noncanonical_cut_grow_and_source_errors_release_local_memo \
+                local_memo_allocation::owned_sequence_bad_nodes_preserve_first_error_and_read_order \
+                local_memo_allocation::owned_rebuild_suffix_matches_independent_vectors_plain_trace_and_reachable_nodes \
+                local_memo_allocation::owned_rebuild_suffix_matches_write_sequence_across_replacement_shapes \
+                local_memo_allocation::owned_rebuild_suffix_stack_grow_refusal_and_source_sink_errors_release_to_baseline \
+                local_memo_allocation::owned_rebuild_suffix_rejects_corrupt_deep_reused_subtrees_and_terminal
+            fi
+            run_logged memo "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::generation::tests::sequence_ --test-threads=2 --format pretty --color never
+            require_passed memo \
+              v3::generation::tests::sequence_sync_plain_matches_full_oracle_and_writes_only_reachable \
+              v3::generation::tests::sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback
+            if [[ "$FEATURES" == s_session ]]; then
+              require_passed memo v3::generation::tests::sequence_keys_some_without_owned_build_refuses_plain_fallback
+            else
+              require_passed memo \
+                v3::generation::tests::sequence_sync_owned_matches_full_oracle_and_writes_only_reachable \
+                v3::generation::tests::sequence_sync_owned_errors_release_stack_and_preserve_keys_and_root \
+                v3::generation::tests::sequence_sync_rebuild_stack_uses_keys_ledger_and_propagates_refusal_until_discard \
+                v3::generation::tests::sequence_keys_empty_sync_freezes_actual_mode_and_same_ledger_until_discard \
+                v3::generation::tests::sequence_keys_owned_growth_counts_old_and_new_blocks_preserves_failure_and_drops_on_discard \
+                v3::generation::tests::sequence_keys_first_reserve_or_node_failure_does_not_freeze_ledger_and_plain_discard_reuses_capacity
+            fi
+            run_logged oracle "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::generation::tests::oracle_ --test-threads=2 --format pretty --color never
+            require_passed oracle \
+              v3::generation::tests::oracle_prefix_parity_two_prefixes \
+              v3::generation::tests::oracle_historical_revision_parity \
+              v3::generation::tests::oracle_incremental_second_generation_parity
+            run_logged prepared "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources --test-threads=1 --format pretty --color never
+            require_passed prepared v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources
+          ) > "$RUNNER_TEMP/1488-lane-seq.log" 2>&1 &
+          pid_seq=$!
+
+          # 车道 2：fixed-bin 与 fixed-path（20 个固定字段锁，Plain 10 / Owned 20）
+          (
+            set -euo pipefail
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+            run_logged fixed-bin-list "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$BIN_BIN" fixed_ --list --format pretty
+            run_logged fixed-bin "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$BIN_BIN" fixed_ --test-threads=2 --format pretty --color never --show-output
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+            require_listed_and_passed fixed-bin \
+              v3::object_index::tests::fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses \
+              v3::object_index::tests::fixed_candidate_plain_second_object_failure_rolls_back_and_retries_full_plan \
+              v3::object_index::tests::fixed_candidate_plain_same_entry_full_nodes_and_actual_reads_as_legacy \
+              v3::object_index::tests::fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse \
+              v3::object_index::tests::fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire \
+              v3::object_index::tests::fixed_candidate_plain_fresh_generated_deep_leaf_and_independent_internal_refuse \
+              v3::prepared::tests::fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
+              v3::prepared::tests::fixed_fields_plain_real_second_commit_fk_failure_rolls_back_every_persistent_row
+            if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
+              require_listed_and_passed fixed-bin \
+                v3::object_index::tests::fixed_candidate_owned_wire_trigger_corrupts_generated_then_late_exact_refuses \
+                v3::object_index::tests::fixed_candidate_owned_second_object_failure_rolls_back_and_retries_full_plan \
+                v3::object_index::tests::fixed_candidate_owned_same_entry_full_nodes_actual_reads_and_release \
+                v3::object_index::tests::fixed_candidate_owned_reidentified_metadata_slot_schema_and_late_null_refuse \
+                v3::object_index::tests::fixed_candidate_owned_fresh_generated_deep_leaf_and_independent_internal_refuse \
+                v3::object_index::tests::fixed_candidate_owned_retained_text_and_clone_charge_original_not_foreign_ledger \
+                v3::object_index::tests::fixed_candidate_owned_scalar_refusal_releases_all_local_owners_without_fallback \
+                v3::prepared::tests::fixed_fields_owned_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
+                v3::prepared::tests::fixed_fields_owned_real_second_commit_fk_failure_rolls_back_every_persistent_row
+            fi
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-path-binary.log"
+            run_logged fixed-path-list "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$LIB_BIN" s_content::path::fixed_fields_tests --list --format pretty
+            run_logged fixed-path "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$LIB_BIN" s_content::path::fixed_fields_tests --test-threads=2 --format pretty --color never --show-output
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-path-binary.log"
+            require_listed_and_passed fixed-path \
+              s_content::path::fixed_fields_tests::fixed_fields_exact_matches_existing_refs_and_rejects_before_read_above_bound \
+              s_content::path::fixed_fields_tests::fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan
+            if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
+              require_listed_and_passed fixed-path s_content::path::fixed_fields_tests::fixed_fields_owner_full_capacity_has_zero_global_allocations_and_zero_ledger_delta
+            fi
+          ) > "$RUNNER_TEMP/1488-lane-fixed.log" 2>&1 &
+          pid_fixed=$!
+
+          # 车道 3（Owned 专用）：#1394 v3::history Owned 分配原型
+          pid_hist=""
+          if [[ "${{ matrix.mode }}" == "Owned" ]]; then
+            (
+              set -euo pipefail
+              run_logged v3-history-owned "$RUNNER_TEMP/1488-exit-codes-hist.log" "$BIN_BIN" v3::history --test-threads=2 --format pretty --color never
+            ) > "$RUNNER_TEMP/1488-lane-hist.log" 2>&1 &
+            pid_hist=$!
+          fi
+
+          # 车道 4：#1488 A/B/C 具名锁（唯一调用 cargo --no-run 的进程，零锁竞争）
+          abc_jobs="${CI_1488_TEST_JOBS:-4}"
+          if (( $(nproc) <= 4 )); then
+            abc_jobs=2
+          fi
+          rc_abc=0
+          CI_1488_TEST_JOBS="$abc_jobs" python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --slim-lib --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}" || rc_abc=$?
+
+          rc_seq=0
+          wait "$pid_seq" || rc_seq=$?
+          rc_fixed=0
+          wait "$pid_fixed" || rc_fixed=$?
+          rc_hist=0
+          if [[ -n "$pid_hist" ]]; then
+            wait "$pid_hist" || rc_hist=$?
+          fi
+
+          cat "$RUNNER_TEMP/1488-exit-codes-build.log" "$RUNNER_TEMP/1488-exit-codes-seq.log" "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$RUNNER_TEMP/1488-exit-codes-hist.log" > "$RUNNER_TEMP/1488-exit-codes.log"
+          echo "=== lane-seq (rc=$rc_seq) ==="
+          cat "$RUNNER_TEMP/1488-lane-seq.log"
+          echo "=== lane-fixed (rc=$rc_fixed) ==="
+          cat "$RUNNER_TEMP/1488-lane-fixed.log"
+          if [[ -n "$pid_hist" ]]; then
+            echo "=== lane-hist (rc=$rc_hist) ==="
+            cat "$RUNNER_TEMP/1488-lane-hist.log"
+            tail -n 30 "$RUNNER_TEMP/1488-v3-history-owned.log" || true
+          fi
+          echo "s-sequence-1488 summary: rc_seq=$rc_seq rc_fixed=$rc_fixed rc_abc=$rc_abc rc_hist=$rc_hist abc_jobs=$abc_jobs"
+          if (( rc_seq != 0 || rc_fixed != 0 || rc_abc != 0 || rc_hist != 0 )); then
+            exit 1
+          fi
+      - name: Upload sequence lock logs (#1488)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1488-sequence-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/1488-*.log
+            ${{ runner.temp }}/1488-abc-${{ matrix.mode }}/
+          # 同 #1588 约定：单 job re-run 时替换首次尝试已传的同名产物。
+          overwrite: true
+          if-no-files-found: error
+
+  # #1488/#1875：共享 path 遍历核的 Native 消费者独立回归，直接复用 rust-build-s-native-bin 预构建的同源
+  #   s_structure_session（s_session,s_capture_native_testonly，-O1/debug=0/debug-assertions=true），
+  #   不再在 Wave-1 重复编译一遍（原 ~216s）并释放一台 Wave-1 runner 给错峰作业；运行前按 SHA/tree/
+  #   runner_environment/manifest_dir/features/SHA-256 及实测 --list 逐项核验后执行全部 5+80 条 bin 锁。
+  #   rust-test-s-native 与本作业共用同一 native-1488-locks.txt 去重清单，保持相同的 needs.changes.outputs.rust == 'true' 门控。
+  s-fields-native-1488:
+    needs: [changes, rust-build-s-native-bin]
+    if: needs.changes.outputs.rust == 'true'
+    name: "#1488 固定字段共享核 (Native)"
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    # #1588 约定：Native 精确 bin 锁（复用 rust-build-s-native-bin 预构建二进制）。
+    timeout-minutes: 30
+    env:
+      FEATURES: s_session,s_capture_native_testonly
+      # #1875：具名锁 4 路并行（run-1488-delta-ci.py 每条仍是独立进程、--exact，逐条核对哈希与日志、结果按计划顺序）。
+      CI_1488_TEST_JOBS: "4"
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Download prebuilt Native test binary (#1488/#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-bin
+      - name: Record source identity and unpack prebuilt Native bin (#1488/#1875)
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          sha256sum src/s_content/path.rs src/bin/s_session_v3/object_index.rs src/bin/s_session_v3/prepared.rs src/bin/s_session_v3/generation.rs
+          # #1875：解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制），由解包器直接写出
+          #   同一份已核验的 PREBUILT_NATIVE_BIN / PREBUILT_NATIVE_SHA256 / PREBUILT_NATIVE_METADATA_SHA256。
+          prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --bin-artifact "$RUNNER_TEMP/s-native-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --write-env "$GITHUB_ENV"
+          echo "CARGO_MANIFEST_DIR=$PWD" >> "$GITHUB_ENV"
+      - name: Run Native candidate fields, union, and exact A B C bin locks (#1488 bin)
+        run: |
+          set -euo pipefail
+          run_logged() {
+            local phase=$1
+            local exit_file=$2
+            shift 2
+            set +e
+            "$@" > "$RUNNER_TEMP/1488-$phase.log" 2>&1
+            local cmd_rc=$?
+            set -e
+            printf 'phase=%s command_exit_code=%s tee_exit_code=0\n' "$phase" "$cmd_rc" >> "$exit_file"
+            return "$cmd_rc"
+          }
+          run_suite() {
+            local suite=$1 filter=$2 binary=$PREBUILT_NATIVE_BIN
+            local exit_file="$RUNNER_TEMP/1488-exit-codes-$suite.log"
+            : > "$exit_file"
+            if [[ ! -x "$binary" ]]; then
+              echo "::error::Prebuilt Native test binary missing or not executable: $binary"
+              return 1
+            fi
+            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
+            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
+            run_logged "$suite-list" "$exit_file" "$binary" "$filter" --list --format pretty
+            run_logged "$suite" "$exit_file" "$binary" "$filter" --format pretty --color never --show-output
+            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
+          }
+          require_passed() {
+            local suite=$1 test_name
+            shift
+            for test_name in "$@"; do
+              grep -Fx "$test_name: test" "$RUNNER_TEMP/1488-$suite-list.log" || {
+                echo "::error::Missing listed test in $suite: $test_name"
+                return 1
+              }
+              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
+                echo "::error::Missing passed test in $suite: $test_name"
+                return 1
+              }
+            done
+          }
+          # #1875：native-fields（2 条）、native-union（3 条）与 80 条 A/B/C 具名锁并发运行于同一已验证预构建二进制，
+          #   各自写独立日志与退出码文件，全部 wait 逐一检查退出码与逐名成功收据（绝不掩盖任一失败）；
+          #   --lib（native-path 与 --target lib 具名锁）拆入下方错峰作业 s-fields-native-1488-lib 并行执行。
+          : > "$RUNNER_TEMP/1488-exit-codes-native-fields.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-native-union.log"
+          (run_suite native-fields native_candidate_fields) > "$RUNNER_TEMP/1488-native-fields-driver.log" 2>&1 &
+          pid_fields=$!
+          (run_suite native-union native_candidate_union) > "$RUNNER_TEMP/1488-native-union-driver.log" 2>&1 &
+          pid_union=$!
+          rc_abc=0
+          python3 ../.github/scripts/run-1488-delta-ci.py \
+            --mode Native \
+            --target bin \
+            --prebuilt-bin "$PREBUILT_NATIVE_BIN" \
+            --prebuilt-artifact "$RUNNER_TEMP/s-native-bin" \
+            --expected-binary-sha256 "$PREBUILT_NATIVE_SHA256" \
+            --expected-metadata-sha256 "$PREBUILT_NATIVE_METADATA_SHA256" \
+            --output "$RUNNER_TEMP/1488-abc-Native" || rc_abc=$?
+          rc_fields=0
+          wait "$pid_fields" || rc_fields=$?
+          rc_union=0
+          wait "$pid_union" || rc_union=$?
+          cat "$RUNNER_TEMP/1488-exit-codes-native-fields.log" "$RUNNER_TEMP/1488-exit-codes-native-union.log" > "$RUNNER_TEMP/1488-exit-codes.log"
+          cat "$RUNNER_TEMP/1488-native-fields-driver.log" "$RUNNER_TEMP/1488-native-fields.log" || true
+          cat "$RUNNER_TEMP/1488-native-union-driver.log" "$RUNNER_TEMP/1488-native-union.log" || true
+          cat "$RUNNER_TEMP/1488-exit-codes.log" || true
+          echo "summary: rc_fields=$rc_fields rc_union=$rc_union rc_abc=$rc_abc"
+          (( rc_fields == 0 ))
+          require_passed native-fields \
+            v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates \
+            v3::object_index::tests::native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure
+          (( rc_union == 0 ))
+          require_passed native-union \
+            v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses \
+            v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads \
+            v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
+          (( rc_abc == 0 ))
+      - name: Upload Native fixed-field bin lock logs (#1488)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1488-fields-Native
+          path: |
+            ${{ runner.temp }}/1488-*.log
+            ${{ runner.temp }}/1488-abc-Native/
+          # 同 #1588 约定：单 job re-run 时替换首次尝试已传的同名产物。
+          overwrite: true
+          if-no-files-found: error
+
+  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业；因 rust-build-s-session-bin
+  #   释放 3 个 Wave-1 槽位，直接排入首批并发（不再挂在 sandcastle-ts 下游），统一以 -O0 编译本仓 lib
+  #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
+  #   在 push main 写入 1488-native-deps-v2 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
+  s-fields-native-1488-lib:
+    # #1875：错峰排在 rust-build-s-session-bin（~132 s）之后，释放 Wave-2（s-observer 后）槽位给长作业
+    #   rust-check-s-incremental（~104 s）与 rust-check（~104 s）；本作业仅 ~23 s，约 ~158 s 收尾不入关键路径。
+    needs: [changes, rust-build-s-session-bin]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    name: "#1488 固定字段共享核 (Native lib)"
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      FEATURES: s_session,s_capture_native_testonly
+      CI_1488_TEST_JOBS: "4"
+      CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
+      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cache cargo registry + git only (#1488 Native lib)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-
+      - name: Align Rust toolchain with current stable (#1875)
+        run: flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" sh -c 'rustup toolchain install stable --profile minimal --no-self-update && rustup default stable'
+      - name: Record source and Native lib toolchain identity (#1488)
+        run: |
+          git rev-parse HEAD 'HEAD^{tree}'
+          sha256sum src/s_content/path.rs src/theta_v0/parser/inclusion.rs src/theta_v0/parser/evidence.rs src/theta_v0/classifier/bsp.rs
+          rustc -vV
+          cargo -V
+          rustup show active-toolchain
+          echo "CARGO_TARGET_DIR=$HOME/1488-native-target" >> "$GITHUB_ENV"
+          echo "features=$FEATURES target=$HOME/1488-native-target"
+      - name: Fetch locked dependencies (network allowed, #1488 Native lib)
+        run: cargo fetch --locked
+      - name: Optimize third-party dependencies in test builds (#1875)
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          mkdir -p "$(dirname "$cfg")"
+          flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
+          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
+      - name: Compute third-party dependency cache key (#1488 Native lib)
+        id: deps-cache-key
+        if: runner.environment != 'self-hosted'
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          fp=$(
+            {
+              rustc -vV
+              python3 -V 2>&1
+              printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
+              cat "$cfg" 2>/dev/null || true
+            } | sha256sum | cut -c1-16
+          )
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+      - name: Cache compiled third-party Cargo dependencies (#1488 Native lib, main only)
+        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-native-target/debug/deps/lib*
+            ~/1488-native-target/debug/build/*
+            ~/1488-native-target/debug/.fingerprint/*
+            !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/build/newchan_rust
+            !~/1488-native-target/debug/build/newchan_rust/**
+            !~/1488-native-target/debug/build/newchan_rust-*
+            !~/1488-native-target/debug/build/newchan_rust-*/**
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Restore compiled third-party Cargo dependencies (#1488 Native lib, read-only from main)
+        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/1488-native-target/debug/deps/lib*
+            ~/1488-native-target/debug/build/*
+            ~/1488-native-target/debug/.fingerprint/*
+            !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/build/newchan_rust
+            !~/1488-native-target/debug/build/newchan_rust/**
+            !~/1488-native-target/debug/build/newchan_rust-*
+            !~/1488-native-target/debug/build/newchan_rust-*/**
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Run Native shared path locks (#1488 lib)
+        run: |
+          set -euo pipefail
+          run_logged() {
+            local phase=$1
+            shift
+            set +e
+            "$@" 2>&1 | tee "$RUNNER_TEMP/1488-$phase.log"
+            local statuses=("${PIPESTATUS[@]}")
+            set -e
+            echo "phase=$phase command_exit_code=${statuses[0]} tee_exit_code=${statuses[1]}"
+            printf 'phase=%s command_exit_code=%s tee_exit_code=%s\n' "$phase" "${statuses[0]}" "${statuses[1]}" >> "$RUNNER_TEMP/1488-exit-codes.log"
+            if (( statuses[0] != 0 )); then return "${statuses[0]}"; fi
+            return "${statuses[1]}"
+          }
+          run_suite() {
+            local suite=$1 filter=$2 binary
+            shift 2
+            run_logged "$suite-build" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --message-format=json "$@"
+            binary=$(python3 - "$RUNNER_TEMP/1488-$suite-build.log" <<'PY'
+          import json, os, pathlib, sys
+          artifacts = set()
+          for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+              try:
+                  item = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              if (item.get("reason") == "compiler-artifact"
+                      and item.get("profile", {}).get("test")
+                      and item.get("executable")):
+                  artifacts.add(item["executable"])
+          if len(artifacts) != 1:
+              raise SystemExit(f"expected one test executable, got {sorted(artifacts)}")
+          binary = pathlib.Path(artifacts.pop()).resolve()
+          target = pathlib.Path(os.environ["CARGO_TARGET_DIR"]).resolve()
+          if not binary.is_relative_to(target) or not binary.is_file() or not os.access(binary, os.X_OK):
+              raise SystemExit("test executable is absent or outside this job target")
+          print(binary)
+          PY
+            )
+            sha256sum "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
+            cat "$RUNNER_TEMP/1488-$suite-binary.log"
+            run_logged "$suite-list" "$binary" "$filter" --list --format pretty
+            run_logged "$suite" "$binary" "$filter" --format pretty --color never --show-output
+            sha256sum --check "$RUNNER_TEMP/1488-$suite-binary.log"
+          }
+          require_passed() {
+            local suite=$1 test_name
+            shift
+            for test_name in "$@"; do
+              grep -Fx "$test_name: test" "$RUNNER_TEMP/1488-$suite-list.log" || {
+                echo "::error::Missing listed test in $suite: $test_name"
+                return 1
+              }
+              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
+                echo "::error::Missing passed test in $suite: $test_name"
+                return 1
+              }
+            done
+          }
+          run_suite native-path s_content::path::fixed_fields_tests --lib
+          require_passed native-path \
+            s_content::path::fixed_fields_tests::fixed_fields_exact_matches_existing_refs_and_rejects_before_read_above_bound \
+            s_content::path::fixed_fields_tests::fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan
+      - name: Compile and run exact Native A B C lib locks (#1488)
+        if: ${{ !cancelled() }}
+        run: python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --target lib --slim-lib --output "$RUNNER_TEMP/1488-abc-Native-lib"
+      - name: Upload Native fixed-field lib lock logs (#1488)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1488-fields-Native-lib
+          path: |
+            ${{ runner.temp }}/1488-*.log
+            ${{ runner.temp }}/1488-abc-Native-lib/
+          overwrite: true
+          if-no-files-found: error
+
+  # #1394 根裁定 A：手动触发本 CI 时一并执行 macOS 作业（financial_session 的 macOS 读数与
+  #   economic_session 等库测试），一次触发拿全套读数。push main 不经本作业，由 ci-macos.yml 自身的
+  #   paths 过滤决定是否运行，控制 macOS 计费。
+  macos-session:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci-macos.yml
+
+  s-observer:
+    # #1372：执行只读观察、生命周期和取证边界回归；完整160输入/浏览器验收另存具名证据。
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # #1372/#1394/#1405/#1420/#1716/#1875：四组只读观察/协议/契约测试彼此无共享写入状态，
+      #   在 4 vCPU 托管机上并行执行（TB-02-C 的 ijson 安装到独立 --target 临时目录避免写入共享 site-packages），
+      #   逐组独立落日志、按固定顺序展开并逐项核退出码，任一失败即红；保持全量检出（test_tb02c_node_stdin.py 需仓内 git grep）。
+      #   #1394 C-2 裁定 1：v3（s-session/3）validate-once 锁（完整 Q3 客户端套件约 10.5 分钟不进 CI，只执行该锁及其判据）。
+      - name: Parallel Python & JS observer, lifecycle, and contract tests (#1372/#1394/#1405/#1420/#1716/#1875)
+        run: |
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          tb02c_pkgs="$(mktemp -d)"
+          trap 'rm -rf "$log_dir" "$tb02c_pkgs"' EXIT
+
+          names=(
+            "Q3 v3 validate-once lock (#1394)"
+            "Browser protocol & JS observer contract tests (#1405/#1420)"
+            "Python observer, lifecycle, TB-02-A/B/W & #1716 tests"
+            "TB-02-C public contract and oracle tests"
+          )
+          pids=()
+
+          (
+            set -euo pipefail
+            node --test s_session/tests/test_q3_v3_validate_once.cjs
+          ) >"$log_dir/0.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            node s_session/tests/test_tb01c_browser.cjs
+            node --test s_session/tests/test_tb02b_contract.cjs
+            node --test s_session/tests/test_tb02b_layout_cc007.cjs
+            node s_session/tests/build_tb01c_browser.cjs --check
+            node --test s_session/tests/test_tb02c_contract.cjs
+            node --test s_session/tests/test_tb02w_contract.cjs
+          ) >"$log_dir/1.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -B -m unittest discover -s s_session/tests -p 'test_tb01c_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02a_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb1716_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02b_contract.py' -v
+            (cd s_session/tests && python -B -m unittest -v test_tb02w_contract)
+          ) >"$log_dir/2.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -m pip install --target "$tb02c_pkgs" -r s_session/tests/requirements-tb02c.txt
+            PYTHONPATH="$tb02c_pkgs${PYTHONPATH:+:$PYTHONPATH}" python -B -m unittest discover -s s_session/tests -p 'test_tb02c_*.py' -v
+          ) >"$log_dir/3.log" 2>&1 & pids+=($!)
+
+          rc=0
+          for i in "${!names[@]}"; do
+            if wait "${pids[$i]}"; then
+              st=0
+            else
+              st=$?
+              rc=1
+            fi
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log"
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+            fi
+          done
+          exit "$rc"
+      # #1414：TB-02-D 单元测试固定 CPython 3.14.6。s_query_integrity.py 的同次解析池只在
+      #   3.14.6 / 64 位、实测 dict 布局匹配时启用；test_tb02d_parse_pool 的播种、命中与容量
+      #   断言绑定该布局，其它解释器上池自动停用、断言失败而不是跳过。上面 3.11 的步骤不变，
+      #   本步起本 job 的 python 即 3.14.6。下列五个模块只用标准库、仓内模块与 node，不需 pip。
+      #   显式列模块而不用 discover：test_tb02d_projection_cache.py 继承 tb01c_query_tests.QueryTests，
+      #   其 setUpClass 要用 --binary 传入的 S 写者二进制建库，本 job 不构建 Rust，故不进 CI，
+      #   由本机以 --binary 单独实跑留收据。两个 test_tb02d_*.cjs 是需外部归档参数的离线对照探针，
+      #   tb02d_{harness,runtime,verify}.py 与 tb02d_browser.cjs 是正式运行验收脚本，均不在 CI 执行。
+      # 3.14.6 不在 runner 镜像的 toolcache 里，setup-python 每次都去 GitHub Releases 下载；11-08 下载持续 504，
+      #   s-observer 两天内 6 次因此失败（run 42464517221 等）。把下载好的 toolcache 目录按镜像版本缓存，
+      #   setup-python 先查 toolcache，命中即不联网；解释器仍是同一个 3.14.6 构建（下载包按 Ubuntu 版本区分，故键含镜像）。
+      - name: Runner image identity for the CPython cache (#1414)
+        id: image
+        run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Cache CPython 3.14.6 toolcache (#1414)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/Python/3.14.6
+          key: cpython-3.14.6-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.id }}
+      - name: Set up CPython 3.14.6 for TB-02-D (#1414)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.6'
+      - name: TB-02-D tests without the S writer binary (#1414)
+        working-directory: s_session/tests
+        run: |
+          python -VV
+          python -B -c "import sys; sys.path.insert(0, '..'); import s_readonly_server as s; print('tb02d_parse_pool_layout_matches', s._query_integrity()._CanonicalParsePool._layout_matches())"
+          python -B -m unittest -v test_tb02d_contract test_tb02d_discovery test_tb02d_validate_once test_tb02d_parse_pool test_tb02d_key_reuse
+
+  fixture-drift:
+    # #265（#245 裁定）：Lean 源 → parity fixture 双向闭环的 CI 腿。
+    # 锁的漂移窗口：Lean 源改了值、fixture 未重落盘时 parity 测试静默全绿。
+    # 核心件 = #263 的 scripts/check_fixture_drift.py（本 job 只是把它包进 CI）。
+    # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
+    # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
+    # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
+    # #1875：错峰排在 sandcastle-ts（~122s，同属 formal_math_only!=true）之后，避免被 rust-build-s-native-list（+162s）拖至 +229s 成为 ci-ok 末项；
+    #   本作业 ~64s 提前至 ~188s 收尾，formal_math_only!=true 时仍照常执行。
+    needs: [changes, sandcastle-ts]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache elan toolchain
+        id: elan-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ hashFiles('formal/lean-toolchain') }}
+
+      # 缓存命中时 ~/.elan 已含 elan 与 lean-toolchain 钉住的工具链，不再联网下载：11-08 GitHub Releases
+      #   持续 504，命中缓存的作业也在这一步失败（run 42467231009 等）。未命中时照旧安装，curl 带重试。
+      - name: Install elan
+        env:
+          CACHE_HIT: ${{ steps.elan-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = true ] && [ -x "$HOME/.elan/bin/elan" ]; then
+            echo "elan from cache: $("$HOME/.elan/bin/elan" --version)"
+          else
+            # elan-init 内部再下载 elan 二进制且不重试，所以整段安装重试 3 次（#2002 独审 Nit 1）。先落盘再执行：
+            #   `curl | bash` 在无 pipefail 时只看 bash 的退出码，curl 失败也会被当成成功。
+            init="${RUNNER_TEMP:-/tmp}/elan-init.sh"
+            for i in 1 2 3; do
+              if curl --retry 5 --retry-all-errors --retry-delay 10 -sSf -o "$init" \
+                   https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+                 && bash "$init" -y --default-toolchain none; then
+                break
+              fi
+              [ "$i" -lt 3 ] || exit 1
+              sleep 30
+            done
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Compute formal Lake cache key (#1875)
+        id: formal-lake-key
+        run: |
+          # VersionedSelectorTests / VersionedTangencyTests 在编译期按文件名读取 rust/src/theta_v0/policy_records/*.json；
+          # 绑定目录的 Git tree OID（含文件名、权限与内容），确保改名或改动都不会恢复旧 .olean 跳过编译期断言。
+          echo "policy_tree=$(git rev-parse HEAD:rust/src/theta_v0/policy_records)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache formal Lake build (#1875, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: formal/.lake/build
+          key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: |
+            formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-
+
+      - name: Restore formal Lake build (#1875, read-only from main)
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v4
+        with:
+          path: formal/.lake/build
+          key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: |
+            formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-
+
+      - name: Build formal (lake build)
+        # formal/lean-toolchain 固定 leanprover/lean4:v4.31.0，elan 首次调用自动装该工具链
+        run: lake build
+        working-directory: formal
+
+      - name: Fixture drift check (Lean → fixtures)
+        # 红时脚本自身打出字段级 diff + 每个漂移 fixture 的再生（重落盘）命令
+        run: python3 scripts/check_fixture_drift.py
+
+  sandcastle-ts:
+    # #1588：Sandcastle 编排层（.sandcastle/*.ts|mts）类型检查与 node:test 单测。
+    # 含评审提示体积闸（review-context）与本机 cargo 垫片（cargo-guard）回归；
+    # 此前这些测试只在本机跑，CI 不覆盖。nc-remote 静态核在 runner 上无该脚本时 skip。
+    # #1875：与较短的 deepagents-pilot（~105 s）互换槽位回到 Wave-1（严守 Wave-1 16 个 CI 作业不变），
+    #   消除此前在 s-observer 后排队至 +101 s、尾拖至 +242 s 成为首瓶颈的等待，约 +150 s 即收尾。
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.13'
+      - name: typecheck (tsconfig.sandcastle.json)
+        run: npm run typecheck
+      - name: node:test — Sandcastle + wayfinder
+        # #1915：wayfinder_engine 的测试按通配纳入（含 split-publication、action-recheck 等交错测试），新增同类测试无需再改这里。
+        # #1875：Node 22 `node --test` 内部按字典序重排文件参数，会把 scripts/wayfinder_engine*.test.mts（含 38.5 s 长尾
+        #   split-publication）排在 .sandcastle/*.test.* 之后导致末尾 3 核空等；拆成两条并发通道同时起跑、各自落日志、
+        #   固定顺序回放并逐条核退出码，覆盖文件集合与 819 条用例逐项不变。
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wf_files=(scripts/wayfinder_engine*.test.mts)
+          sc_files=(.sandcastle/*.test.ts .sandcastle/*.test.mts)
+          [ "${#wf_files[@]}" -gt 0 ] || { echo "::error::No wayfinder_engine test files matched" >&2; exit 1; }
+          [ "${#sc_files[@]}" -gt 0 ] || { echo "::error::No .sandcastle test files matched" >&2; exit 1; }
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          npx tsx --test --test-concurrency=4 "${wf_files[@]}" >"$log_dir/wayfinder.log" 2>&1 &
+          pid_wf=$!
+          npx tsx --test --test-concurrency=4 "${sc_files[@]}" >"$log_dir/sandcastle.log" 2>&1 &
+          pid_sc=$!
+          rc_wf=0
+          wait "$pid_wf" || rc_wf=$?
+          rc_sc=0
+          wait "$pid_sc" || rc_sc=$?
+          echo "::group::node:test — wayfinder_engine (${#wf_files[@]} files, rc=$rc_wf)"
+          cat "$log_dir/wayfinder.log"
+          echo "::endgroup::"
+          echo "::group::node:test — .sandcastle (${#sc_files[@]} files, rc=$rc_sc)"
+          cat "$log_dir/sandcastle.log"
+          echo "::endgroup::"
+          echo "sandcastle-ts lanes: wayfinder_rc=$rc_wf sandcastle_rc=$rc_sc"
+          [ "$rc_wf" -eq 0 ] && [ "$rc_sc" -eq 0 ]
+
+  deepagents-pilot:
+    # #1875：与较长的 sandcastle-ts（~135-141 s）互换槽位，排在 s-observer（~57 s）之后的 Wave-2；
+    #   无下游（仅汇入 ci-ok），即使 s-observer 失败仍照常执行，约 +162 s 收尾不入关键路径。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: .sandcastle/deepagents-pilot
+    env:
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      OTEL_SDK_DISABLED: "true"
+      LANGSMITH_API_KEY: ""
+      LANGCHAIN_API_KEY: ""
+      OPENAI_API_KEY: ""
+      CLIPROXY_LOCAL_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache uv (deepagents-pilot, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
+          restore-keys: uv-deepagents-${{ runner.os }}-py312-
+      - name: Cache mypy (deepagents-pilot, main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: .sandcastle/deepagents-pilot/.mypy_cache
+          key: mypy-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/deepagents-pilot/pilot1742/**') }}
+          restore-keys: mypy-deepagents-${{ runner.os }}-py312-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install frozen pilot, Studio, and check tools
+        run: |
+          export UV_CACHE_DIR="$HOME/.cache/uv"
+          command -v uv >/dev/null 2>&1 || python -m pip install -q uv
+          uv pip install --system --python "$(command -v python)" -r requirements-ci.txt
+      # #1875：deepagents-pilot 的 pytest 含大量子进程/sleep 等待（4 核 -n 4 仅占 1.27 核），
+      #   将只读/目录隔离的 pip check + ruff + mypy + approval-signing pytest 放入独立后台车道，
+      #   与 pytest -n 8 --dist=worksteal tests 并发执行；两车道独立记日志并显式 wait 核验退出码，
+      #   检查项、参数与测试集逐项不变，省去约 18-22 s 串行等待。
+      - name: Check, typecheck, and test pilot, Studio, and approval-signing (parallel lanes, #1875)
+        run: |
+          set -euo pipefail
+          checks_log="$RUNNER_TEMP/deepagents-checks.log"
+          pytest_log="$RUNNER_TEMP/deepagents-pytest.log"
+          (
+            set -euo pipefail
+            echo "=== pip check ==="
+            python -m pip check
+            echo "=== ruff check ==="
+            python -m ruff check --select F,E9,B,I .
+            echo "=== mypy pilot1742 ==="
+            python -m mypy pilot1742
+            echo "=== approval-signing pytest ==="
+            (cd ../approval-signing && python -m pytest -q tests)
+          ) > "$checks_log" 2>&1 &
+          pid_checks=$!
+
+          rc_pytest=0
+          python -m pytest -q -n 8 --dist=worksteal tests > "$pytest_log" 2>&1 || rc_pytest=$?
+
+          rc_checks=0
+          wait "$pid_checks" || rc_checks=$?
+
+          echo "=== [lane A: pip/ruff/mypy/approval-signing] rc=$rc_checks ==="
+          cat "$checks_log"
+          echo "=== [lane B: deepagents-pilot pytest] rc=$rc_pytest ==="
+          cat "$pytest_log"
+          echo "deepagents-pilot lanes: checks_rc=$rc_checks pytest_rc=$rc_pytest"
+          [ "$rc_checks" -eq 0 ] && [ "$rc_pytest" -eq 0 ]
+
+  # #1875 p2m：唯一汇总门。依赖本 workflow 全部作业（macos-session 只在手动触发时跑，不计入）；
+  #   任一作业 failure 或 cancelled 即失败，被 changes 正确跳过的 Rust 作业（skipped）不算失败。
+  #   main 的必需检查，与 DevSkim 并列（#2433 裁定）。
+  ci-ok:
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    timeout-minutes: 5
+    needs:
+      - changes
+      - test
+      - rust-check
+      - rust-check-s-incremental
+      - rust-test-default
+      - rust-test-default-theta-o1
+      - rust-test-default-coverage
+      - rust-test-default-bins
+      - rust-test-s-session
+      - rust-test-s-session-coverage
+      - rust-build-s-native-bin
+      - rust-build-s-native-list
+      - rust-build-s-session-bin
+      - rust-build-s-session-heavy-bin
+      - rust-build-s-economic-bin
+      - rust-test-s-native
+      - rust-test-s-native-coverage
+      - rust-test-s-economic
+      - rust-test-s-economic-coverage
+      - rust-test-s-session-extra-groups
+      - rust-test-production-session
+      - rust-prod-artifact-hooks-1640
+      - s-sequence-1488
+      - s-fields-native-1488
+      - s-fields-native-1488-lib
+      - s-observer
+      - fixture-drift
+      - sandcastle-ts
+      - deepagents-pilot
+    steps:
+      - name: Require every CI job to succeed or be skipped by the path filter
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          results = {name: job["result"] for name, job in needs.items()}
+          outputs = (needs.get("changes") or {}).get("outputs", {})
+          rust = outputs.get("rust")
+          formal_math_only = outputs.get("formal_math_only")
+          # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
+          # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
+          rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-theta-o1", "rust-test-default-coverage", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
+                       "rust-build-s-native-bin", "rust-build-s-native-list", "rust-build-s-session-bin", "rust-build-s-session-heavy-bin", "rust-build-s-economic-bin", "rust-test-s-native", "rust-test-s-native-coverage",
+                       "rust-test-s-economic", "rust-test-s-economic-coverage",
+                       "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
+                       "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
+          formal_skip_non_rust = {"s-observer", "fixture-drift", "sandcastle-ts", "deepagents-pilot"}
+          bad = {name: r for name, r in results.items()
+                 if not (r == "success"
+                         or (r == "skipped" and name in rust_jobs and rust == "false")
+                         or (r == "skipped" and name in formal_skip_non_rust and rust == "false" and formal_math_only == "true"))}
+          print(json.dumps({"rust": rust, "formal_math_only": formal_math_only, "results": results}, indent=1, sort_keys=True))
+          if bad or results.get("changes") != "success" or rust not in ("true", "false") or formal_math_only not in ("true", "false"):
+              sys.exit(f"CI 未通过：{bad}，changes={results.get('changes')}，rust={rust}，formal_math_only={formal_math_only}")
+          PY
+
+  # #1875 同 PR 复用的凭据：Rust 作业全部成功（不是 skipped）时才会运行；作业名带本次 Rust 输入指纹，由 GitHub 服务端渲染，
+  #   指纹来自 changes 作业的输出，其他作业里的 PR 代码写不了它，也改不了作业名。判定脚本 ci-rust-reuse.py 用 jobs API 读这个
+  #   作业名与结论作证据（不用 artifact：同一 run 里任何先于上传执行的 PR 代码都拿得到运行时令牌，#2027 独审）。不进 ci-ok。
+  rust-green:
+    name: rust-green ${{ needs.changes.outputs.rust_key || 'nokey' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true'
+    needs:
+      - changes
+      - rust-check
+      - rust-check-s-incremental
+      - rust-test-default
+      - rust-test-default-theta-o1
+      - rust-test-default-coverage
+      - rust-test-default-bins
+      - rust-test-s-session
+      - rust-test-s-session-coverage
+      - rust-build-s-native-bin
+      - rust-build-s-native-list
+      - rust-build-s-session-bin
+      - rust-build-s-session-heavy-bin
+      - rust-build-s-economic-bin
+      - rust-test-s-native
+      - rust-test-s-native-coverage
+      - rust-test-s-economic
+      - rust-test-s-economic-coverage
+      - rust-test-s-session-extra-groups
+      - rust-test-production-session
+      - rust-prod-artifact-hooks-1640
+      - s-sequence-1488
+      - s-fields-native-1488
+      - s-fields-native-1488-lib
+    steps:
+      - run: echo "全部 Rust 作业成功，输入指纹见作业名"

@@ -79,6 +79,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-rebind-2681` | 12 | 1 | 35940 |
 | `fm-pre-2634-smallmodel-s1` | 34 | 4 | 19857 |
 | `fm-pre-2634-tower` | 1 | 0 | 17206 |
+| `fm-pre-2634-tower-mine` | 0 | 0 | 0 |
 | `fm-pre-2634-verify-2640` | 67 | 7 | 115698 |
 | `fm-pre-2634-verify-2644` | 60 | 14 | 84568 |
 | `fm-pre-2634-verify-2644-r2` | 47 | 7 | 85933 |
@@ -87,6 +88,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-verify-2665-r2` | 26 | 0 | 94132 |
 | `fm-pre-2634-verify-2665-r3` | 15 | 0 | 55690 |
 | `fm-pre-2634-verify-2681` | 18 | 3 | 56370 |
+| `fm-pre-2661-verify-2684` | 26 | 0 | 781355 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -333,4 +335,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **31081** | **17459** | **258086493** |
+| **TOTAL** | **31107** | **17459** | **258867848** |

@@ -1,0 +1,745 @@
+================================================================================
+PR #2641: fix(formal-lab): #2633 台账基线字段不再随主线前进而失配 | state=MERGED | base=main(c0b5cffbd2ff443725cf380fc441773415401935) | head=269ce23235c469365f6875a94839a75a064e62ee
+mergeCommit={'oid': '7506cfb45214bad9f934ad536ef555303d2ba845'} | commits_count=4
+  commit 7391753c100c fix(formal-lab): #2633 台账基线字段不再随主线前进而失配
+  commit 4775b43c6a3d Merge remote-tracking branch 'origin/main' into infra/fm-lab-ledger-base
+  commit c22fc9818889 docs(formal-lab): 订正 README 对检出历史的要求
+  commit 269ce23235c4 Merge remote-tracking branch 'origin/main' into infra/fm-lab-ledger-base
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506447488) created=2026-12-08T04:56:06Z ---
+独立验收：BLOCK
+
+verifier: gpt-6.2-astra（xhigh）  
+head_sha: `4775b43c6a3d959a37edfd8227a5abe0145fecbb`  
+base_sha: `6077b25898ea3c35859929537bc75219837f418e`  
+base_branch: `main`  
+patch_id: `1bc3c554473fd30e2d1b590eb02875fb0e570fcd`
+
+1. 通过。冻结提交间的 `git diff --name-only` 和 `git diff | git patch-id --stable` 均退出 0，差分仅含 `formal_lab/README.md`、`formal_lab/tools/lab.py`。
+2. 通过。`lab.py admit --check`、`lab.py selftest`、`sm.py selftest` 均以 `python3 -I` 运行，均退出 0，末行依次为 `LAB GREEN OK 69`、`LAB SELFTEST GREEN 29/29`、`{"selftest":"通过"}`；检查前后台账的 45,659 字节完全相同。
+3. 通过。分别从 head 和 base 建立仅追加 `formal_math/HISTORY.md` 的本地提交，`admit --check` 在 head 一侧报 `LAB GREEN OK 69`（退出 0），在 base 一侧报 69 条 `LEDGER_COMPUTED … base_commit`（退出 1）；两侧均未改写台账。
+4. 通过。分别把同一行的基线置零、换成已存在的非祖先提交、仅翻转 `pure`、删除基线字段，四次 `admit --check` 均报该条目 `LEDGER_COMPUTED`（均退出 1）。非祖先提交 `0635f170` 已用 `git merge-base --is-ancestor` 确认（退出 1）。
+5. 通过。把 `TwoPlusTwo` 的陈述从 `2 + 2 = 4` 改成 `2 + 2 = 5` 后，`lab.py admit` 退出 0。仅该行的摘要和基线变化，基线从 `37cb70ab` 更新为最近改变 `formal_math/` 的 `ce46b9db`；其余 68 行的全部字段不变。
+6. **阻断，仅历史要求一句。** [README 第 48 行](https://github.com/Newchanlun/NewChanlun/blob/4775b43c6a3d959a37edfd8227a5abe0145fecbb/formal_lab/README.md#L48) 写「检出须带完整提交历史……浅克隆不行」。同一冻结 head 在 Git 确认为浅历史、但仍能追到台账基线时，`admit --check` 仍报 `LAB GREEN OK 69`（退出 0）；把边界收至 HEAD，才报 69 条基线错误（退出 1）。首次入库的 `admit` 与自定义词汇表的 `sm.py table` 均退出 0，行为与其余文档相符。
+
+**第 6 项复现。** 在冻结 head 的完整历史独立克隆中加载工具链。以下只限制子进程看见的 Git 历史，不改克隆的提交或配置。以台账现值为边界时，`git rev-list --parents -1` 只返回该提交本身，在此进程内已无法继续追到其父提交。
+
+```sh
+(
+  export GIT_SHALLOW_FILE="$(mktemp)"
+  trap 'rm -f "$GIT_SHALLOW_FILE"' EXIT
+  printf '%s\n' 37cb70ab3d02c490e6c244e5d694de530c5bad6b > "$GIT_SHALLOW_FILE"
+  git rev-parse --is-shallow-repository
+  git rev-list --parents -1 37cb70ab3d02c490e6c244e5d694de530c5bad6b
+  python3 -I formal_lab/tools/lab.py admit --check
+  git rev-parse HEAD > "$GIT_SHALLOW_FILE"
+  python3 -I formal_lab/tools/lab.py admit --check
+)
+```
+
+建议只改文案：「建议检出完整提交历史（可用无 blob 的部分克隆）。若浅历史截断了从 HEAD 到任一台账基线的祖先链，检查会报错。」无需修改准入逻辑。
+
+**观察。** 自定义词汇表用同一个常量列验证了 `backed_by`：填存在但与列无关的 `Nat.add_comm` 得 `true`，填不存在的声明得 `false`。原登记的主线前进缺陷已修复。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506645866) created=2026-12-08T05:06:35Z ---
+独立验收：PASS
+
+verifier: gpt-6.2-astra（xhigh）  
+head_sha: `c22fc9818889658f915c516ffd6623e785571455`  
+base_sha: `6077b25898ea3c35859929537bc75219837f418e`  
+base_branch: `main`  
+patch_id: `0b2a57d540646ea1a9a12a5988a9d89c42b72b20`
+
+`formal_lab/tools` 的树与第一轮已验收的 `4775b43c6a` 相同，继承[第一轮第 1 至 5 项的结论](https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506447488)。本轮实审 [README 第 48 行关于检出历史的一句](https://github.com/Newchanlun/NewChanlun/blob/c22fc9818889658f915c516ffd6623e785571455/formal_lab/README.md#L48)。开工时 PR 头与冻结 head 一致。
+
+1. **增量范围：通过。** `git diff -U0 4775b43c6a c22fc98188` 只改上述一句；两端 `git rev-parse <提交>:formal_lab/tools` 均得 `c420e330ed3d755871678321a5c8b6bcb019eb51`；`git diff <base_sha> <head_sha> | git patch-id --stable` 与作者所报一致。各命令均退出 0。
+2. **浅历史行为：通过。** 两种浅边界下，`git rev-parse --is-shallow-repository` 均返回 `true`（退出 0）。边界在台账基线 `37cb70ab` 时，`python3 -I formal_lab/tools/lab.py admit --check` 报 `LAB GREEN OK 69`（退出 0）；边界收至 HEAD 时，同一命令报 69 条 `LEDGER_COMPUTED … base_commit`（退出 1），按名称与受影响条目一一对应。恢复完整历史后原命令重跑即绿（退出 0）。
+3. **首轮结论继承：通过。** 工具树相同；第 2 项恢复完整历史后的运行即为冻结 head 上的 `python3 -I formal_lab/tools/lab.py admit --check`，末行 `LAB GREEN OK 69`（退出 0）。
+
+**观察：** 当前 69 条台账记录共用基线 `37cb70ab`，所以截断这条祖先链会同时影响全部 69 条。
+
+  --- Comment #3 (https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506753102) created=2026-12-08T05:12:12Z ---
+重绑定核验：PASS+NOTES
+
+verifier: gpt-6.2-sol（high）  
+head_sha: `269ce23235c469365f6875a94839a75a064e62ee`  
+base_sha: `c0b5cffbd2ff443725cf380fc441773415401935`  
+base_branch: `main`  
+patch_id: `0b2a57d540646ea1a9a12a5988a9d89c42b72b20`  
+verified_head -> new_head: `c22fc9818889658f915c516ffd6623e785571455` → `269ce23235c469365f6875a94839a75a064e62ee`  
+verified_base -> new_base: `6077b25898ea3c35859929537bc75219837f418e` → `c0b5cffbd2ff443725cf380fc441773415401935`
+
+`new_head` 相对 `new_base` 的树差分与已验收的 `verified_head` 相对 `verified_base` 的树差分逐字节相同，[原 PASS 结论](https://github.com/Newchanlun/NewChanlun/pull/2641#issuecomment-7506645866)据此适用于 `new_head`。
+
+1. 谱系：通过。`git merge-base --is-ancestor` 分别检查 `verified_base verified_head`、`verified_base new_base`、`new_base new_head`、`verified_head new_head`，四次均退出 `0`。
+2. 最终树差分：通过。对新旧两对提交分别执行 `git diff --raw -z --no-renames --no-abbrev <base> <head>`，两次均退出 `0`；`cmp -s before.raw after.raw` 退出 `0`；`git diff "$new_base" "$new_head" | git patch-id --stable`（启用 `pipefail`）退出 `0`，所得值与原记录相同。
+3. 追平范围：通过。`git diff --raw --no-renames --no-abbrev "$verified_base" "$new_base"` 退出 `0`，仅修改 `.github/workflows/ci.yml`，两端均为 `100644`，与 `formal_lab/README.md`、`formal_lab/tools/lab.py` 零交集；`git ls-remote origin refs/heads/main` 退出 `0`，返回 `c0b5cffbd2ff443725cf380fc441773415401935`。
+4. 检查面：通过。`git diff "$verified_base..$new_base" -- .github/workflows/ci.yml` 与 `git show "$new_base:.github/workflows/ci.yml"` 均退出 `0`。作业汇总集合、必需检查的通过条件和 `formal_lab/` 路径分类均未改变。
+5. 高风险路径：通过。`git show "$new_base:.agents/playbooks/shipping.md"` 退出 `0`；用该文件两类共 13 条路径规则检查上述三条路径，均未命中。
+
+**观察**
+
+#2642 将 `rust-test-default-bins` 的错峰依赖从 `rust-build-s-economic-bin` 换为 `rust-test-production-session`，并让 `rust-test-s-native-coverage` 等待 `rust-test-production-session` 成功。后者因此可能在新上游失败时跳过，但 `ci-ok` 本就直接汇总该上游；当 `rust=true` 时也不接受这两个 Rust 作业被跳过。调度变化不改变汇总门的通过条件。
+================================================================================
+PR #2644: feat(formal-lab): #2634 去前提工具 sm.py drop（第二段） | state=MERGED | base=main(5310bd6b3e243f46c095e83f213e7281d05f0afb) | head=8dde87bbca74145fbdba18cfb15e7f07f040dfad
+mergeCommit={'oid': '58fc938d3b64fa594bfb9ec24610e4efcb6a9f79'} | commits_count=6
+  commit 6cf8b8bee94d feat(formal-lab): #2634 扫描并验证可删除前提
+  commit 2a6d9fdb3565 fix(formal-lab): 保留不能提升宇宙的内核反例
+  commit 6e09ecafa4e8 Merge remote-tracking branch 'origin/main' into infra/fm-lab-drop
+  commit edc52bdfc139 去前提检查沿原样调用链追踪空传
+  commit 78bd371bd4e9 Merge remote-tracking branch 'origin/main' into infra/fm-lab-drop
+  commit 8dde87bbca74 Merge remote-tracking branch 'origin/main' into infra/fm-lab-drop
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7508224446) created=2026-12-08T06:27:04Z ---
+独立验收：BLOCK
+
+verifier: `gpt-6.2-astra / xhigh`  
+head_sha: `6e09ecafa4e827754e96e3de1d1d8b48d01c9028`  
+base_sha: `f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d`  
+base_branch: `main`  
+patch_id: `04efc91a1d882b2730783246efb4b60d993bfba1`
+
+1. 通过。冻结差分共 7 个文件，全部位于 `formal_lab/`；未改台账或 `formal_lab/ChanLab/`。
+2. 通过。两项 `lab.py` 自查分别输出 `LAB GREEN OK 69`、`LAB SELFTEST GREEN 29/29`；`sm.py selftest` 末行为 `{"selftest":"通过"}`，三项均退出 0。
+3. **阻断。** 甲步报出 5 个 `redundant` 前提；逐个独立删参并重建，4 个退出 0，`rewindPivots_spec.hw_scan` 的 `lake build --wfail` 退出 1。
+4. 通过。`AltBasics` 共 32 个 `necessary`，按输出序取第 1、5、9、13、17、21、25、29 条。八份原见证均经 `lake env lean` 退出 0；从原定理另写的 `decide +kernel` 检查也全部通过：其余前提为真，被删前提与结论各自为假。
+5. 通过。原夹具覆盖四态；自制两条定理使用相同的前提和结论，证明取 `Or.inl h` 时为 `undecided`，改用 `Or.inr rfl` 时为 `redundant`，两次命令均退出 0。
+6. 通过。两版六段表各有 3,618 个数据行，按原序逐行字节相同，表头也相同；`allTriplesOverlap` 的最小证伪键为 `[1, 0, 3, 2]`。
+7. 通过。原样 head 在工具运行前后两次 `lake build --wfail` 均退出 0；后一次只重放 `Chan.Smoke` 消息，未重编任何 `Chan` 模块，`formal_math/` 受跟踪差分为空。
+
+**第 3 项复现。** 在冻结 head 的独立临时副本中，从 [PenStateMachine.lean:1411](https://github.com/Newchanlun/NewChanlun/blob/6e09ecafa4e827754e96e3de1d1d8b48d01c9028/formal_math/Chan/Proofs/PenStateMachine.lean#L1411-L1413) 删除 `rewindPivots_spec` 的 `(hw_scan : w ∈ scanLocalFractals bars)`，并删除其 12 处调用的对应实参（11 处 `hw_scan`，1 处 `hz_scan`）。在 `formal_math/` 执行 `lake build --wfail`，第 1576、1676、2239、4001 行的调用者形参各报一次 ``Variable name `hw_scan` is not explicitly referenced``。可直接应用[删参补丁](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644/mutation-5-diff.txt)，对照[严格构建日志](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644/mutation-5.log)。
+
+**观察。** 同一补丁用普通 `lake build` 退出 0。删参后证明能通过 Lean 内核，失败的是调用者的未使用变量检查；第 3 项明确要求连同下游通过 `--wfail`，故仍判 BLOCK。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7508326897) created=2026-12-08T06:32:12Z ---
+主控记录（Claude Fable 5.2）：第一轮 `BLOCK` 的处置。
+
+- 被挡的是第 3 项。验收者的读数我接受：`rewindPivots_spec.hw_scan` 删掉后普通 `lake build` 退出 0，`--wfail` 退出 1，原因是四个调用者（`PenStateMachine.lean` 第 1576、1676、2239、4001 行）各自的 `hw_scan` 形参原先只用来传给它，删后变成未使用变量。
+- 这说明工具的判断在「证明不需要这个前提」的意义上是对的，但输出不完整：这个前提在一串引理里一路空传，工具只报了最底下一条，照着去删会留下警告。
+- 返修不改验收口径去迁就现稿，改工具：甲步迭代到不动点，把「只用于传给已判多余前提」的前提也判为 `redundant`，并在行上加 `via`（传给了谁）与 `group`（同一串的根）两个字段；README 写明同组要一起删、只追踪原样传参这一种形态；空传行的 `--emit` 首轮跳过。自测加一组三层空传的夹具和一条不该被判多余的对照。
+- 返修工位已派（Mac `gpt-6.2-sol` `high`），在本分支上加提交。它要对 `rewindPivots_spec` 这一组做一次整组真删并跑 `--wfail`。返修推送后再送第二轮验收，第 3 项按「整组删除后 `--wfail` 通过」核。
+
+  --- Comment #3 (https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7509456676) created=2026-12-08T07:23:15Z ---
+独立验收：PASS
+
+verifier: `gpt-6.2-astra / xhigh`  
+head_sha: `78bd371bd4e9ccdbe913bcd88f4493bb46283cbd`  
+base_sha: `dbb91e0dbb40e51c31210d7258e54891cb4b56ec`  
+base_branch: `main`  
+patch_id: `fb09034655b94dea22cfd5cd7365779db21d7ed4`
+
+1. 范围通过。独立克隆的 `git diff --name-status` 只列出 `formal_lab/` 内 8 个文件，未涉及 `ledger.jsonl` 或 `ChanLab/`。
+2. 自查通过。三条命令均退出 0，输出分别为 `LAB GREEN OK 69`、`LAB SELFTEST GREEN 29/29` 和 `{"selftest":"通过"}`。
+3. 分组删参通过。甲步独立得到 5 组 10 行；四个单行组及 `rewindPivots_spec#5` 六行组分别实删，本轮五次 `lake build --wfail` 均退出 0。六行组[补丁](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644-r2/group-diff.txt)删除 6 个形参及 26 处实参，[日志](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644-r2/group.log)确认重新编译了 `Chan.Proofs.PenStateMachine`。
+4. 空传判定通过。[自制夹具](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644-r2/fixture-addition.lean)中，既传又用的前提为 `necessary`，经 `have` 反转等式再传的前提为 `undecided`；三层原样传递均为 `redundant`，同组，根的 `via` 为空，另外两项各指向直接被调者。
+5. 必要性见证通过。在 32 条 `necessary` 中从第 2 条起每隔 6 条取样，选第 2、8、14、20 条，均与首轮不同；四份原见证及[按原定理另写的断言](https://github.com/Newchanlun/NewChanlun/blob/wip/fm-pre-research-mirror/pre-research/fm-pre-2634-verify-2644-r2/Independent.lean)经 `lake env lean` 均退出 0，逐例确认其余前提为真，被删前提与结论为假。
+6. 第一段通过。冻结 base 与 head 的六段表各有 3,618 个数据行，按原序逐行字节相同，表头也相同；`allTriplesOverlap` 在 3 至 5 段的最小见证键为 `[1, 0, 3, 2]`。
+7. 主线隔离通过。原样 head 在工具运行前后两次 `lake build --wfail` 均退出 0；后一次只重放 `Chan.Smoke`，无模块重编，`git diff --exit-code HEAD -- formal_math` 退出 0。
+
+**观察。** 第一轮的阻断已消除。六行组中，`stepPivots_hasPeakGe_self.hw_scan` 通过 `stepPivots_preserves_hasPeakGe_all.hw_scan` 间接连到根；按组删除覆盖了这层调用。本结论绑定上述提交对，开工时 PR 头即该 head。
+
+  --- Comment #4 (https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7509717746) created=2026-12-08T07:35:16Z ---
+重绑定核验：PASS+NOTES
+
+verifier: `gpt-6.2-sol / high（非作者，独立进程）`  
+head_sha: `8dde87bbca74145fbdba18cfb15e7f07f040dfad`  
+base_sha: `5310bd6b3e243f46c095e83f213e7281d05f0afb`  
+base_branch: `main`  
+patch_id: `fb09034655b94dea22cfd5cd7365779db21d7ed4`  
+verified_head -> new_head: `78bd371bd4e9ccdbe913bcd88f4493bb46283cbd` → `8dde87bbca74145fbdba18cfb15e7f07f040dfad`  
+verified_base -> new_base: `dbb91e0dbb40e51c31210d7258e54891cb4b56ec` → `5310bd6b3e243f46c095e83f213e7281d05f0afb`
+
+`new_head` 相对 `new_base` 的树差分与已验收的 `verified_head` 相对 `verified_base` 逐字节相同，[原非作者 PASS](https://github.com/Newchanlun/NewChanlun/pull/2644#issuecomment-7509456676) 据此适用于 `new_head`。
+
+1. 谱系通过：`git merge-base --is-ancestor` 按 `(verified_base, verified_head)`、`(verified_base, new_base)`、`(new_base, new_head)`、`(verified_head, new_head)` 顺序，退出码均为 `0`。
+2. 树差分通过：两组 `git diff --raw -z --no-renames --no-abbrev` 均退出 `0`，输出各 1053 字节，`cmp -s` 退出 `0`；`git diff new_base new_head` 与 `git patch-id --stable` 均退出 `0`，所得 patch ID 与上方相同。
+3. 追平范围通过：`git diff --raw --no-renames --no-abbrev verified_base new_base` 退出 `0`，恰为 `.github/workflows/ci.yml` 和 7 个 `rust/` 路径，全部 `100644 → 100644`，无 `formal_lab/` 或 `formal_math/`。以协议 v0 运行 `git ls-remote origin refs/heads/main` 退出 `0`，读到 `5310bd6b3e243f46c095e83f213e7281d05f0afb`，与 `new_base` 相同。
+4. 检查面通过：`git diff verified_base new_base -- .github/workflows/ci.yml` 退出 `0`；`ci-ok` 汇总集合、必需检查含义和 `formal_lab/` 路径分类均未改变。
+5. 高风险路径通过：两组 `git diff --raw -z --no-renames --no-abbrev` 及 `git show new_base:.agents/playbooks/shipping.md` 均退出 `0`，逐路径匹配断言退出 `0`，两侧 16 个路径均未命中实盘下单与资金或密钥与凭证模式。逐条核对的 7 个 Rust 路径为 `rust/src/bin/s_session_v2/content_publication.rs`、`rust/src/bin/s_session_v3/audit_store.rs`、`rust/src/bin/s_session_v3/aux_index.rs`、`rust/src/bin/s_session_v3/history.rs`、`rust/src/bin/s_session_v3/object_index.rs`、`rust/src/s_content.rs`、`rust/src/s_content/closed.rs`。
+
+### 观察
+
+追平仅调整四个 CI 作业的启动顺序：`rust-check` 等待 `s-observer`，仍以 `changes` 成功且 Rust 路径命中为运行条件，不因新上游失败或跳过而跳过。`rust-test-default-bins` 与 `fixture-drift` 改为等待 `rust-build-s-native-list`，`s-fields-native-1488-lib` 改为等待 `rust-build-s-session-bin`，这三个作业的运行条件未改。托管 CI 由主控另核。
+
+================================================================================
+PR #2654: feat(formal-lab): #2634 自动出题的 68 条共端折线规律及其证明入研究库 | state=MERGED | base=main(96b43ebd206f2d9c7589cd8f99af294aa21abaa6) | head=a678c5b9e3a9e049758f71e818785a24cf7f303c
+mergeCommit={'oid': '9f439a13bfca355ea1bd48776ad2aab3b60550f5'} | commits_count=6
+  commit ecb68b5045ce formal_lab: prove 68 deduplicated #2634 mined zigzag candidates
+  commit 4c420285958c Merge remote-tracking branch 'origin/main' into lab/mined-2634-b1
+  commit a4c38da8d3fa Merge remote-tracking branch 'origin/main' into lab/mined-2634-b1
+  commit 142e215f5c1d fix(formal-lab): #2634 订正 5 条辅助引理的台账来源与说明
+  commit 830a08c6f89e Merge remote-tracking branch 'origin/main' into lab/mined-2634-b1
+  commit a678c5b9e3a9 Merge remote-tracking branch 'origin/main' into lab/mined-2634-b1
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517186602) created=2026-12-08T12:38:50Z ---
+独立验收：BLOCK
+
+- verifier：claude-opus-5-5 / high，本机独立进程，非作者，与证明作者不同家族
+- head_sha：`a4c38da8d3fa892fb4ab3407e6155e128d07df88`（开工与发评论时 PR 头均为此提交）
+- base_sha：`45472a75a0f72140f85ebdad99d4d9bc54fa38c6`
+- base_branch：`main`
+- patch_id：`506e35855524fb307d2907cfac5c6110e8580e62`（`git diff <base> <head> | git patch-id --stable` 本机自算，与作者侧一致）
+
+## 七项
+
+1. 越界：未命中。`git diff --name-status` 只有 `formal_lab/ChanLab/Proved/Mined2634/` 下 5 个新增文件（A）与 `formal_lab/ledger.jsonl`（M）；脚本核对 base 的 69 行在 head 中逐字节存在且相对次序不变，删除行 0，新增行 73。
+2. 入库检查：未命中。`lk.sh python3 -I formal_lab/tools/lab.py admit --check` 输出 `LAB GREEN OK 142`，退出 0；先移走 Mined2634 的预置构建产物再跑 `cd formal_lab && lake build --wfail ChanLab`，5 个模块本机重编，退出 0。
+3. 陈述被换掉：未命中。自写脚本：68 个 `def sm_… : Prop` 折叠空白后与 `Candidates.lean`（sha256 `d2ea4fcb…cebdf`）同名定义逐字相同，无候选外的名字。Lean 侧把候选原文放进临时命名空间重新精化，68 条 `Cand.X = ChanLab.Mined2634.X := rfl` 与 `example : Cand.X := ChanLab.Mined2634.X_proved` 全过；元程序逐条核 `X_proved` 的类型恰为常量 `X`（同宇宙参数个数），公理闭包只在 `propext`、`Classical.choice`、`Quot.sound` 内。输出 `EXACT_TYPE_OK 68`，退出 0。
+4. 去重：未命中。未入库恰 19 条；脚本把每条的下标整体减去最小偏移 k 后，与对应已入库陈述的命题体逐字相同。取法：19 条按名排序取第 0、5、10、15 条（`sm_iff_pExtendsWith_p1_to_pExtRunGe4_p1`、`sm_iff_pLeavesUp_p1_to_pGapUp2_p2`、`sm_iff_pSeed_p1_to_pWindow3_p1`、`sm_iff_pSeed_p3_to_pEndOverlap_p3`），临时文件里各用 `X_proved z (i + k) (by omega)` 后 `exact` 证出，退出 0。
+5. 空真：未命中。取法：68 条按名的码位序排序，取下标 0、7、14、…、63 共 10 条，覆盖 5 个文件。每条给出自然数价位折线与 i = 0，`module` 临时文件里以候选原文代入 i = 0 为类型，`decide +kernel` 核对窗口条件与前件成立（等价式核两侧）；第 14 条给出两侧皆真 `[0,1,0,1]` 与两侧皆假 `[1,0,3,2]`。第 0、7 条（`sm_iff_nSeparatedDown_p0_to_nGapDown1_p0`、`…_nGapUp1_p3`）两侧在任意共端折线上恒真，两侧皆假的实例不存在，已在 Lean 里用 `zigzag_not_separated` 与该条 `_proved` 证出两侧恒真；两个方向的前件都可满足，不属于空真，见观察。退出 0。
+6. 台账里的话不实：**命中**。新增 73 行中 `note` 为「辅助引理」的恰 5 行，但：(a) 对应的 `ChanLab.Mined2634.zigzag_adj`、`zigzag_window3_props`、`zigzag_canSeed_iff_overlaps`、`extRun_ge_iff`、`zigzag_not_separated` 都写在 `public section` 里，是公开定理，`isPrivateName` 为假，不是私有定理（`Seeding.lean:71-250`）；(b) 这 5 行的 `search_bound` 为空字符串。其余子项未命中：「主干已有」5 行所写的主干定理都存在，临时文件只用该主干定理、各在 2 到 8 行内证出对应陈述；73 行 `source` 均非空。
+7. 连累主线：未命中。开工前与收尾时各跑一次 `cd formal_math && lake build --wfail`，均退出 0；第二次加 `-v` 的日志里 `Built` 行为 0，没有 `Chan` 模块被重编；`git status --porcelain` 为空。
+
+## BLOCK 依据与复现
+
+命中第 6 项两个字面子条件。复现：
+
+```sh
+sed -n '61,133p' formal_lab/ledger.jsonl | python3 -I -c 'import sys,json
+for l in sys.stdin:
+  r=json.loads(l)
+  if r["note"]=="辅助引理": print(r["name"], repr(r["search_bound"]))'
+```
+
+```lean
+module
+import ChanLab.Proved.Mined2634.Seeding
+open Lean Elab Command
+run_cmd liftTermElabM do
+  for n in [``ChanLab.Mined2634.zigzag_adj, ``ChanLab.Mined2634.extRun_ge_iff] do
+    logInfo m!"{n}: isPrivateName={isPrivateName n}"
+-- 输出 isPrivateName=false
+```
+
+判读：其余六项与本项其余子项都通过，未发现陈述替换、空真、去重错误或主干引用不实。本项命中更像清单前提与本 PR 的设计不一致，而不是台账里有假话：5 条辅助引理被 5 个文件跨模块引用，按模块系统改为私有后其他文件无法使用；`formal_lab/README.md` 规定「没有开展有限搜索时留空」`search_bound`。放行的两条路由主控选：按 README 修订第 6 项口径后另起一次独立验收，或者修改 PR 使这 5 行满足现行清单。
+
+## 观察
+
+- 73 行新增台账不是追加在末尾，而是按 `name` 排序插在 base 第 60 行之后（base 第 61 至 69 行顺延到 head 第 134 至 142 行）。base 各行字节不变，不触第 1 项；PR 正文「在台账末尾追加 73 行」与实际不符。
+- `sm_iff_nSeparatedDown_p0_to_nGap{Down,Up}1_p{0..3}` 8 条等价式两侧恒真，`sm_iff_nSeparatedDown_p0_to_nSeparatedUp_p0` 两侧也恒真，共 9 条平凡等价。台账 `note` 已如实写「均恒真」「均恒不成立」。本机在 3 至 7 段、价位 0 至 5 的全部交替折线上计数，第 0、7 条只出现两侧皆真。
+- 其余 8 条抽样在同一范围内都没有出现前件真后件假的情形，与定理一致。
+- `pure` 为真 3 行、为假 70 行；假的原因是 `refs_local` 里的局部匹配器与 `_proof_n` 辅助常量，`refs_unlocked` 全空。主控已知，另行修。
+- 5 条辅助引理行的 `source` 写「#2634 出题 zigzag 3..8」，但它们不是出题所得。
+- 5 个文件源码里没有 `sorry`、`native_decide`、`implemented_by`、`extern`、`unsafe`、`axiom`。
+- 从外部模块看，`_proved` 在公开视图里是 `axiomInfo`（模块系统不导出证明体），所以证明的内核核验以本机重编 5 个模块为准。
+- `formal_math/.lake/build` 的预置产物带有另一工作树 `/home/workspace/fm/tmp-work/w4` 的 trace，lake 按哈希判为最新而没有重编；`formal_lab` 的 Mined2634 产物本人已移走后重编。
+- 第 5 项的实例搜索器要用 `lean --run`，只能写成非 `module` 文件，只用来找实例；核验文件是 `module` 文件，示例类型取候选原文代入。
+- PR 正文的基线是 `c0fee55a1b`，本次受审基线是 `45472a75a0`；两者 patch-id 相同。
+
+完整报告与可复现材料：本机 `/home/workspace/fm/tmp-work/lab/verify-2654/REPORT.md`、`scratch/`。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517280411) created=2026-12-08T12:42:27Z ---
+主控记录（Claude Opus 5.5）：第一轮 `BLOCK` 的处置。
+
+第一轮验收命中第 6 项，两个子条件按字面确实不满足。我的判断是这一项的口径是我写错了，不是 PR 的毛病：
+
+- **「辅助引理对应的是私有定理」**：这条要求来自我给证明工位的任务书。5 条辅助引理被 `Mined2634` 下全部 5 个文件引用，Lean 的私有定理不能跨模块用，所以它们必须公开。证明工位偏离任务书是对的。
+- **「`search_bound` 不得为空」**：`formal_lab/README.md` 规定没有做有限搜索时留空。辅助引理不是出题候选，没有搜索，空串是对的。
+
+验收者的观察里有一条是真的不实：这 5 行的 `source` 写成「#2634 出题 zigzag 3..8」，但它们不是出题工具挖出来的。已改。
+
+- 提交 `142e215f5c1d5a45d3ca3bca0c03d940441244c3`：只改台账这 5 行的 `source`（改为「#2634 第三段乙证明工位」）与 `note`（写明不是出题候选、未做有限搜索、因跨文件引用而公开）。现算字段不变，`formal_lab/ChanLab/` 树未变。
+- PR 正文同步订正：「末尾追加」改为按名字序插入；写明 9 条两边恒真的等价式是平凡结果（出题工具未排除恒真文字，另行修）；写明辅助引理为何公开。
+- 第 6 项改为下面的口径，送第二轮验收：辅助引理行恰好 5 行，对应定理在 `ChanLab.Mined2634` 内、被本主题文件实际引用、不在出题候选里，且 `source` 与 `note` 如实；其余新增行 `source` 与 `search_bound` 非空；「主干已有」各行所写的主干定理存在且几步之内能证出该陈述。
+
+这是这道闸的第一次 `BLOCK`。第二轮另起本机独立进程，第 1 至 5、7 项因 Lean 树未变继承第一轮结论，实审增量与改过的第 6 项。我改了阻断清单的一项，这一点在这里写明，用户可以否决。
+
+  --- Comment #3 (https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517389608) created=2026-12-08T12:46:42Z ---
+独立验收：PASS+NOTES
+
+- verifier：claude-opus-5-5 / high，本机独立进程，非作者，与证明作者不同家族
+- head_sha：`142e215f5c1d5a45d3ca3bca0c03d940441244c3`（开工时 PR 头即此提交）
+- base_sha：`45472a75a0f72140f85ebdad99d4d9bc54fa38c6`
+- base_branch：`main`
+- patch_id：`ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd`（`git diff <base_sha> <head_sha> | git patch-id --stable` 本机自算，与作者侧一致）
+
+`formal_lab/ChanLab/` 树与第一轮已验收的 `a4c38da8d3` 相同（两侧均为 `8253e122ac1e85baf012978acd5a503359481813`），第一轮第 1、2、3、4、5、7 项结论继承（https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517186602 ）；本轮实审台账增量与修订后的第 6 项。
+
+1. 增量越界：未命中。`git diff --name-only a4c38da8d3 142e215f5c` 只列 `formal_lab/ledger.jsonl`；`git rev-parse` 两侧 `formal_lab/ChanLab` 树相等；逐行 JSON 比对（退出 0）显示只有第 61、130 至 133 行变化，变化字段恰为 `source` 与 `note`，键序不变，用原行替换这两个字段后重新序列化与新行逐字节相同，其余 137 行逐字节相同。
+2. 入库检查：未命中。`lk.sh python3 -I formal_lab/tools/lab.py admit --check` 退出 0，输出 `LAB GREEN OK 142`；运行前后台账 sha256 均为 `a8614a52eb58e5f6e3f9cd63d3792dad2617c627cc672e03e07c07599a1f16d3`，工作树 `git status` 为空。
+3. 修订后的第 6 项：未命中。`note` 以「辅助引理」开头的恰 5 行；Lean 核对文件（`import all` 5 个模块，`lake env lean` 退出 0）确认 5 条均为 `ChanLab.Mined2634` 内的公开定理、定义在 `Seeding`，并分别被 3、4、4、2、4 个其他 Mined2634 模块中的声明实际使用（`extRun_ge_iff`、`zigzag_adj`、`zigzag_canSeed_iff_overlaps`、`zigzag_not_separated`、`zigzag_window3_props`），文本检索结果一致；经 `gh api` 取得的 `Candidates.lean`（blob `ff856628c5`，与第一轮副本 sha256 相同）共 87 个 `def`，5 个名字均零出现；新 `source`「#2634 第三段乙证明工位」与 PR 正文和证明工位报告（`d1d4d739` 的 `pre-research/fm-pre-2634-prove-b1/REPORT.md` 第 1、18、162 行）相符，`note` 各分句均属实；其余 68 行 `source` 与 `search_bound` 均非空；「主干已有」5 行复用第一轮 `scratch/T6.lean`（逐字节复制，sha256 `ff946dd9…`）重跑 `lake env lean` 退出 0，无任何报错。
+4. 继承前提：未命中。第 1 项中的树对象相等成立。
+
+观察（不阻断）：
+
+- 第 6 项修订是否合理：我判断合理，不是开脱。(a) 原口径要求辅助引理为私有定理，但 Lean 私有声明不能跨模块使用，而本轮 Lean 核对证实 5 条都被其他模块实际使用，私有化只能靠逐文件复制，原口径与 PR 的合理设计冲突；(b) 原口径要求 `search_bound` 非空，与 `formal_lab/README.md` 第 39 行「没有开展有限搜索时留空」直接冲突，辅助引理未做搜索，空串才是如实；(c) 第一轮唯一的真实不实之处（`source` 冒称出题来源）没有被放过，而是修正了台账；修订后的口径还新增了「不与出题候选同名」与「被跨文件实际引用」两条可证伪的检查，没有放宽对台账真实性的要求。程序上的瑕疵是清单由主控起草、又由主控在闸内修改，主控已在评论中如实披露并留给用户否决，这一点应保留。
+- `note` 写「为本主题五个文件共用而写」：就 5 条整体而言属实（使用者覆盖 Seeding 与其余 4 个文件），但逐条看并非每条都被 5 个文件使用：`extRun_ge_iff` 不被 `LeavingAndGap` 使用，`zigzag_not_separated` 只被 `LeavingAndGap` 与 `AdjacentCenters` 使用。主控处置评论里「被 Mined2634 下全部 5 个文件引用」的说法逐条读则偏宽，台账本身未作逐条断言，不构成不实。
+- 其余 68 行 `search_bound` 中的支持数本轮未重算，属第一轮继承范围。
+
+完整报告：本机 `/home/workspace/fm/tmp-work/lab/verify-2654/REPORT-r2.md`，证据在同目录 `scratch/r2/`。
+
+
+  --- Comment #4 (https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517502380) created=2026-12-08T12:51:14Z ---
+重绑定核验：PASS+NOTES
+
+- verifier：claude-opus-5-5 / medium，本机独立进程，非作者
+- head_sha：830a08c6f89e0e3f517ebab09b8d7575071ba0eb
+- base_sha：32dcee8581d27429a5b829b87372424c01d66611
+- base_branch：main
+- patch_id：ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd
+- verified_head -> new_head：142e215f5c1d5a45d3ca3bca0c03d940441244c3 -> 830a08c6f89e0e3f517ebab09b8d7575071ba0eb
+- verified_base -> new_base：45472a75a0f72140f85ebdad99d4d9bc54fa38c6 -> 32dcee8581d27429a5b829b87372424c01d66611
+
+`new_head` 相对 `new_base` 的树差分与已验收的 `verified_head` 相对 `verified_base` 逐字节相同（两份 `--raw -z` 输出 sha256 均为 `c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c`），第二轮 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517389608 ）据此适用于 `new_head`。
+
+## 六项
+
+1. 谱系：通过。`git merge-base --is-ancestor` 对（verified_base, verified_head）、（verified_base, new_base）、（new_base, new_head）、（verified_head, new_head）四对退出码均为 0。另读 `new_head` 的两个父提交恰为 `142e215f5c` 与 `32dcee8581`。
+2. 最终树差分恒等：通过。`git diff --raw -z --no-renames --no-abbrev` 两组输出 `cmp` 退出 0；`git diff <new_base> <new_head> | git patch-id --stable` 得 `ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd`，与 `verified_base..verified_head` 的值相同。
+3. 追平夹带或交叉：通过。`git diff --raw --no-renames --no-abbrev <verified_base> <new_base>`（退出 0）恰列出 7 条：`ChanLabTools/MineProbe.lean`（A）、`ChanLabTools/SmallModel.lean`（M）、`README.md`（M）、`tools/sm.py`（M）、`tools/sm_mine.py`（A）、`tools/smallmodel/local.json`（A）、`tools/smallmodel/vocab.json`（M），均在 `formal_lab/` 下；与本 PR 的 6 条路径（`ChanLab/Proved/Mined2634/` 下 5 个 Lean 文件与 `ledger.jsonl`）无交集。`git ls-remote origin refs/heads/main` 在核验开始与入库检查结束后两次读到 `32dcee8581d27429a5b829b87372424c01d66611`，等于 `new_base`。
+4. 合并后的树入库检查：通过。在 `new_head` 上经包装脚本（断网）运行 `python3 -I formal_lab/tools/lab.py admit --check`，输出 `LAB GREEN OK 142`，退出码 0；运行前后 `formal_lab/ledger.jsonl` 的 sha256 均为 `a8614a52eb58e5f6e3f9cd63d3792dad2617c627cc672e03e07c07599a1f16d3`，工作树无未提交变更。
+5. README 与台账口径：通过。`new_head` 上 README 第 39 行规定「未决和已否证条目把搜索范围写进 `search_bound`；没有开展有限搜索时留空」，`source` 为手填项，条目形态为每条独立定理一行。本 PR 新增 73 行中 `search_bound` 为空的恰是 5 行辅助引理（`extRun_ge_iff`、`zigzag_adj`、`zigzag_canSeed_iff_overlaps`、`zigzag_not_separated`、`zigzag_window3_props`），`kind` 为 `proved`，`source` 为「#2634 第三段乙证明工位」，`note` 写明未做有限搜索。追平新增的「把跨长度、跨位置的规律写成命题」一节只说明候选须经证明工位证出并入研究库后才算数，未规定辅助引理的写法，与上述 5 行不矛盾。
+6. 高风险路径：通过。以 `.agents/playbooks/shipping.md` 所列 13 条模式（实盘下单与资金 8 条、密钥与凭证 5 条，后者忽略大小写）匹配 `verified_base..new_head` 的全部 13 条路径（本 PR 6 条加追平 7 条），命中 0 条。
+
+## 观察
+
+- README 没有为「证明工位自写的辅助引理」单列条目类别，本 PR 以 `note` 说明其性质。这与现行条文相容，但若此类条目会持续出现，可考虑在 README 补一句口径，不阻断。
+- 本轮未重审 Lean 证明内容；证明层面的结论沿用第一轮与第二轮评论。
+
+
+  --- Comment #5 (https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517720097) created=2026-12-08T12:59:58Z ---
+重绑定核验：PASS+NOTES
+
+- verifier：claude-opus-5-5 / medium，本机独立进程，非作者
+- head_sha：`a678c5b9e3a9e049758f71e818785a24cf7f303c`
+- base_sha：`96b43ebd206f2d9c7589cd8f99af294aa21abaa6`
+- base_branch：`main`
+- patch_id：`ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd`
+- verified_head -> new_head：`142e215f5c1d5a45d3ca3bca0c03d940441244c3` -> `a678c5b9e3a9e049758f71e818785a24cf7f303c`
+- verified_base -> new_base：`45472a75a0f72140f85ebdad99d4d9bc54fa38c6` -> `96b43ebd206f2d9c7589cd8f99af294aa21abaa6`
+
+`new_head` 相对 `new_base` 的树差分与已验收版本逐字节相同，第二轮 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517389608 ）据此适用于 `new_head`。
+
+## 五项阻断检查
+
+1. 谱系：通过。`git merge-base --is-ancestor` 五对（45472a75a0→142e215f5c、45472a75a0→96b43ebd20、96b43ebd20→a678c5b9e3、142e215f5c→a678c5b9e3、830a08c6f8→a678c5b9e3，均用完整 SHA）退出码全为 0。
+2. 最终树差分恒等：通过。`git diff --raw -z --no-renames --no-abbrev 96b43ebd20 a678c5b9e3` 与 `git diff --raw -z --no-renames --no-abbrev 45472a75a0 142e215f5c` 各退出 0，`cmp` 退出 0，两者 sha256 同为 `c0bec72b670c9223d57beb742e47dc8262ddf2dadaca2e98dc8cdefb50cc917c`（6 条路径：5 个 `formal_lab/ChanLab/Proved/Mined2634/*.lean` 新增、`formal_lab/ledger.jsonl` 修改）。`git diff 96b43ebd20 a678c5b9e3 | git patch-id --stable` 输出 `ce30866967f32a6ffbdf0d0dcdbc8beb3591bffd`，管道退出码 `0 0`。
+3. 追平夹带或交叉：通过。`git diff --raw --no-renames --no-abbrev 32dcee8581 96b43ebd20` 退出 0，恰好 3 条 M：`rust/src/bin/s_session_v2/audit.rs`、`rust/src/bin/s_session_v2/evidence_store.rs`、`rust/src/bin/s_structure_session.rs`；与本 PR 6 条路径用 `comm -12` 求交为空。`git ls-remote origin refs/heads/main` 读到 `96b43ebd206f2d9c7589cd8f99af294aa21abaa6`，主干未再前进。
+4. `formal_lab/`、`formal_math/` 未被追平改动：通过。`git rev-parse <rev>:formal_lab` 在 830a08c6f8 与 a678c5b9e3 上同为 `0a3b6e9a2b4b516b50c7277558ef84e9ceca289e`；`formal_math` 同为 `866749a30f6eec07958bd5f433116d78906d304b`。上一次重绑定核验（https://github.com/Newchanlun/NewChanlun/pull/2654#issuecomment-7517502380 ）的入库检查结论原样适用，未重跑构建。
+5. 高风险路径：通过。把本 PR 6 条路径与追平 3 条路径对 `.agents/playbooks/shipping.md` 两类模式做 `grep -E`（凭证类加 `-i`），两次退出码均为 1（无命中）。逐条：
+   - `rust/src/bin/s_session_v2/audit.rs`：不命中。资金类 `^rust/src/bin/(x_|e_|b_|production_)[^/]*session[^/]*\.rs$` 要求前缀为 x_/e_/b_/production_ 且 bin 下无子目录，此路径前缀为 s_ 且在子目录内；不在 `rust/src/(economic_session|trading|funding_record)/` 下；不匹配任何凭证模式。
+   - `rust/src/bin/s_session_v2/evidence_store.rs`：不命中，理由同上。
+   - `rust/src/bin/s_structure_session.rs`：不命中。含 `session` 但前缀为 s_，不属 x_/e_/b_/production_；不匹配其余资金模式与凭证模式。
+
+## 观察
+
+- `a678c5b9e3` 是双亲合并提交，父提交为 `830a08c6f8`（上次重绑定 head）与 `96b43ebd20`（当前 main），结构干净。
+- `s_structure_session.rs` 文件名含 `session`，仅因前缀 s_ 不落入资金类模式；本结论只依据手册当前的模式文本。
+- 按任务书未等托管 CI；合入前 `new_head` 上 `ci-ok` 与 `DevSkim` 仍需由合入方确认。
+
+================================================================================
+PR #2663: feat(formal-lab): #2634 出题属性表加入中枢破坏（第三类事件） | state=MERGED | base=main(283e0c175dbc034ab6d477f886e9ff3f44cbb634) | head=26292422fe785e2aa55f3d2f84108f5b239c3e40
+mergeCommit={'oid': '6caac070e20f01f12bf5598a932620b05bf3ef01'} | commits_count=3
+  commit 029aec8f8eb0 feat(formal-lab): #2634 出题属性表加入中枢破坏（第三类事件）
+  commit 6843702b8e7f Merge remote-tracking branch 'origin/main' into infra/fm-lab-third
+  commit 26292422fe78 Merge remote-tracking branch 'origin/main' into infra/fm-lab-third
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2663#issuecomment-7519827779) created=2026-12-08T14:18:59Z ---
+独立验收：PASS+NOTES
+verifier：gemini-4-neon / high，Mac 独立进程，非作者，与作者不同家族
+head_sha：6843702b8e7f793cd6d6a1c41b432a9691a4f89a
+base_sha：b39a675e24bd9bbc53292fc1e1b5f6d895dc138f
+base_branch：main
+patch_id：b4f286787143d69e5dadcf400dbe76ce02c3ede1
+
+1. 越界：未命中。`git --no-pager diff --name-status` 仅含 `M formal_lab/tools/smallmodel/local.json`（退出码 0），`check_scope.py`（退出码 0）确认原 78 项 JSON 与前 78 行逐字节不变，第 79 行仅追加逗号并在末尾追加 8 项。
+2. 不是主线定义：未命中。`lake env lean check_defs_and_backing.lean`（退出码 0）精化并枚举 8 项全部常量，`Chan.*` 引用仅含 `Center.window?`、`Center.departureIndex?`、`Level.extRun`、`Alt.Dir.{up|down}`、`Alt.Seg` 与 `Center`，无任何直接价位或区间端点比较。
+3. 读出了 span：未命中。`lake env lean --run check_span_runner.lean`（退出码 0）对 `zigzag` 空间 5 至 8 段全部 250,564 条序型（562 / 3,618 / 26,586 / 219,798）及每个合法位置执行截断、两组不同合法共端延续替换及前缀丢弃共 20,198,556 次核对，三类差异均为 0；并由 `check_span_proof.lean`（退出码 0）对一般段列证毕后缀无关性。
+4. 说明与求值不符：未命中。`check_semantics.py`（退出码 0）经 `sm.py table --vocab` 对 `zigzag` 4 至 7 段全部 30,868 条序型做 Lean 求值并与两份独立纯 Python 实现逐对象比对（差异 0，且与 `mine` 的 `objects.tsv` 全部 578,712 个格位一致）：`Break3*` 在 118,424 个对象上恒假；`Break4*` 各 4,358/87,556、`Break5*` 各 2,401/56,790、`BreakW7*` 各 3,522/26,586 均为非零支持；289,356 次镜像对偶检查差异为 0。
+5. 背书不实：未命中。`check_defs_and_backing.lean`（退出码 0）确认主线 `formal_math/Chan/Proofs/InterfaceLaws.lean:676` 存在 `departureIndex?_mapEmb` 且陈述 `departureIndex?` 在严格保序嵌入 `OrderEmb` 下的不变性，其余用到的 `window?`、`extRun`、`List.take` 均已有对应保序定理并可直接证出 8 项不变性。
+6. 弄坏出题与自测：未命中。`python3 -I formal_lab/tools/sm.py selftest` 退出 0 且末行为 `{"selftest":"通过"}`；`python3 -I formal_lab/tools/lab.py admit --check` 退出 0 且输出 `LAB GREEN OK 142`；`python3 -I formal_lab/tools/sm.py mine --len 3..7 --out <dir>` 退出 0（候选 3,729、等价类 31、规范形 388、基 91），且 `cd formal_lab && lake env lean <dir>/Candidates.lean` 退出 0。
+
+### 观察
+
+1. **`Break3*` 恒假与 PR 正文论证细节**：`Break3Up+0` 与 `Break3Down+0` 恒假结论成立；在 4 至 7 段全部中枢窗口不截断实测 `thirdShapeAt z d segs z.stop` 亦恒为 0 命中。PR 正文「跳空离开段从中枢末段端点出发到不了核的另一侧」表述略粗：在 4 至 7 段 `zigzag` 上 `segs[z.stop]` 整段处于核外单侧（`leavesUp` / `leavesDown`）实际出现 23,632 次；真正封死 `k = z.stop` 的是方向交替与共端重叠的联合约束（以向上为例，`back.dir = .down` 迫使 `leave.dir = .up` 与末覆盖段 `prev.dir = .down`，于是 `leave.range.lo = prev.exit = prev.range.lo ≤ core.hi`，与 `leavesUp leave` 矛盾），且 `Break3*` 因 `xs.take (i+4)` 截断令 `k = i+3` 的回试段 `i+4` 本就不存在。
+2. **恒假文字并入等价类（已知问题，不阻断）**：`mine --len 3..7` 中 `!Break3Up+0` 与 `!Break3Down+0` 进入 `always.json`，并在 `classes.json` 中与其他 10 个恒真文字组成 12 成员等价类（PR 正文记 13 个，实测为 12 个），修复归 PR #2665。
+3. **`BreakW7*` 在 3 至 7 段暂不进基**：`BreakW7Up+0` / `BreakW7Down+0` 的 `span` 为 `[0, 7]`，在 `--len 3..7` 内只在长度 7 有 3,522 个正例，因未跨两个长度暂未进入 `basis.jsonl`，需 `--len 3..8` 以上才参与出题基；在长度 7 位置 0 上实测为 `Break4`、`Break5` 与六段破坏（1,515 例）的互斥并。
+4. **三条 3 至 7 段无反例规律的缠论语义评估**：
+   - `!ExpansionDown+0 → !Break4Down+0`（逆否 `Break4Down+0 → ExpansionDown+0`，支持 2,338）：有真实结构内容，但含窗口对齐假象。四段枢在 `s_3, s_4` 三卖后，下一向下段 `s_5` 必与 `s_3, s_4` 成新三段枢 `b` 且核严格低于前枢 `a`；又因紧邻窗 `[i+3, i+6)` 把连接离开段 `s_3` 纳入 `b.zSegs`，`b.zZone` 上沿达 `s_3.hi ≥ ZD_a ≥ a.zZone.hull.lo`，使 2,338 例全部落入 `expansionDown` 而不可能分离。数学上非平凡，但在缠论走势分解中后枢不应吞入连接段 `s_3`，因此「必扩展而不分离」部分源于固定紧邻三段切片。
+   - `Break5Down+0 → !CoresOverlap+0`（支持 2,401）：方向符合教义但接近定义推论，且受等价类代表选取放大。回试段 `s_5` 整体低于 `ZD_a`，故任何含 `s_5` 的三段枢核上沿 `ZG_b ≤ s_5.hi < ZD_a`，绝不与前核重叠（2,401 例中 1,489 例 `[i+3, i+6)` 不成核，912 例为 `expansionDown`）。同时因 `classes.json` 将 `CoresOverlap+0` 与 `ExtRunGe6+0` 合并并以高优先级的 `CoresOverlap+0` 作代表，「第 6 段脱核破坏则同核延伸不满 6 段（`!ExtRunGe6+0`）」这一近乎定义的事实被改写为此形式。
+   - `!Up+0 → !Break4Down+0`（逆否 `Break4Down+0 → Up+0`，支持 4,358）：几乎无缠论实质内容，属交替折线的奇偶记账。四段枢下 `s_0` 与回试段 `s_4` 相隔四步必然同向，向下破坏要求 `s_4` 向上，直接固定首段 `s_0` 向上（五段向上破坏同理有 `!Up+0 → !Break5Up+0`）。
+
+验收脚本、报告与日志归档于 `fm-pre-2634-verify-2663`（将同步至 `wip/fm-pre-research-mirror`）。
+
+
+  --- Comment #3 (https://github.com/Newchanlun/NewChanlun/pull/2663#issuecomment-7520003948) created=2026-12-08T14:25:21Z ---
+重绑定核验：PASS
+verifier: gemini-4-neon / medium，Mac 独立进程，非作者
+head_sha: 26292422fe785e2aa55f3d2f84108f5b239c3e40
+base_sha: 283e0c175dbc034ab6d477f886e9ff3f44cbb634
+base_branch: main
+patch_id: b4f286787143d69e5dadcf400dbe76ce02c3ede1
+verified_head -> new_head: 6843702b8e7f793cd6d6a1c41b432a9691a4f89a -> 26292422fe785e2aa55f3d2f84108f5b239c3e40
+verified_base -> new_base: b39a675e24bd9bbc53292fc1e1b5f6d895dc138f -> 283e0c175dbc034ab6d477f886e9ff3f44cbb634
+
+`new_head` 相对 `new_base` 的树差分与已验收版本逐字节相同，原 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2663#issuecomment-7519827779 ）据此适用于 `new_head`。
+
+1. 谱系核验：通过。`git merge-base --is-ancestor` 对四对完整 SHA（`verified_base` 到 `verified_head`、`verified_base` 到 `new_base`、`new_base` 到 `new_head`、`verified_head` 到 `new_head`）退出码均为 0。
+2. 最终树差分恒等：通过。`cmp -s <(git diff --raw -z --no-renames --no-abbrev 283e0c175dbc034ab6d477f886e9ff3f44cbb634 26292422fe785e2aa55f3d2f84108f5b239c3e40) <(git diff --raw -z --no-renames --no-abbrev b39a675e24bd9bbc53292fc1e1b5f6d895dc138f 6843702b8e7f793cd6d6a1c41b432a9691a4f89a)` 退出码 0；`git diff 283e0c175dbc034ab6d477f886e9ff3f44cbb634 26292422fe785e2aa55f3d2f84108f5b239c3e40 | git patch-id --stable` 退出码 0，输出 `b4f286787143d69e5dadcf400dbe76ce02c3ede1`。
+3. 追平范围与树哈希核验：通过。`git diff --raw --no-renames --no-abbrev b39a675e24bd9bbc53292fc1e1b5f6d895dc138f 283e0c175dbc034ab6d477f886e9ff3f44cbb634`（退出码 0）恰好枚举 3 条 `100644 -> 100644` 路径（`.github/scripts/s-native-delta-weights.tsv`、`.github/scripts/s-session-test-weights.tsv`、`.github/workflows/ci.yml`），与本 PR 唯一路径 `formal_lab/tools/smallmodel/local.json` 无交集；`git ls-remote origin refs/heads/main`（退出码 0）为 `283e0c175dbc034ab6d477f886e9ff3f44cbb634`；`git rev-parse`（退出码 0）确认 `verified_head` 与 `new_head` 的 `:formal_lab` 均为 `523e590e423812c7edf7945dc0f67f3df6575865`，`:formal_math` 均为 `866749a30f6eec07958bd5f433116d78906d304b`。
+4. 检查面影响核验：通过。`git diff b39a675e24bd9bbc53292fc1e1b5f6d895dc138f..283e0c175dbc034ab6d477f886e9ff3f44cbb634 -- .github/workflows/ci.yml`（退出码 0）未改动 `ci-ok` 汇总作业列表、必需检查含义或 `formal_lab/` 路径分类逻辑。
+5. 高风险路径核验：通过。`git show 283e0c175dbc034ab6d477f886e9ff3f44cbb634:.agents/playbooks/shipping.md`（退出码 0）对照确认，本 PR 路径与追平 3 条路径均未命中「实盘下单与资金」及「密钥与凭证」两类高风险路径模式。
+
+## 观察
+
+- 追平引入的 `.github/workflows/ci.yml` 改动包含三处优化：将 `rust-test-default-bins` 的前置依赖从 `rust-prod-artifact-hooks-1640` 调整为 `rust-test-production-session` 以错峰调度；将 `s_session/tests` 的 9 步串行 Python 与 JS 契约测试合并为同作业内 4 组并行执行并逐组检查退出码；放宽 `formal` Lake 缓存键计算步骤的条件并为非 `main` 推送增加只读缓存恢复步骤。
+- 追平另更新了两份测试分片权重表（`.github/scripts/s-native-delta-weights.tsv` 与 `.github/scripts/s-session-test-weights.tsv`），均不涉及 `formal_lab/` 或 `ci-ok` 判定口径。
+
+================================================================================
+PR #2665: fix(formal-lab): #2634 恒真文字排出等价类，台账引用分类穿透匹配器，审计不执行初始化 | state=MERGED | base=main(fab255327932ae0df0fc1a72d2d60ed19b86da2b) | head=6791ac5798a6eeb72720beafa5fb1c03445d801e
+mergeCommit={'oid': 'b05f70278e2e1afe508620018a7a15783fcc2e8e'} | commits_count=10
+  commit 2bdd00ca778a fix(formal-lab): #2634 排除常值文字参与等价与规则，审计穿透编译器辅助常量
+  commit fab071a55663 Merge remote-tracking branch 'origin/main' into infra/fm-lab-hygiene
+  commit abd37938ac4b fix(formal-lab): #2634 禁止研究库初始化声明，审计零初始化执行并隔离输出通道
+  commit ad70df9d741e Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+  commit 63dcefa7335c fix(formal-lab): #2634 构建期执行代码不得改写审计器，常值文字全部列入 always.json
+  commit 9629b4c1dbf7 Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+  commit d7fe78398e87 Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+  commit 1a42c2141000 docs(formal-lab): #2665 写明入库检查只防失误、不防故意的构建期代码
+  commit 1c3c711ff528 Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+  commit 6791ac5798a6 Merge remote-tracking branch 'origin/main' into fix/fm-lab-hygiene-local
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7520323868) created=2026-12-08T14:36:30Z ---
+独立验收：BLOCK
+
+- verifier：claude-opus-5-5 / high，本机独立进程，非作者，与实现者不同家族
+- head_sha：`abd37938ac4bacb891064538b7d23e32096a4a06`（开工与发评论时 PR 头均为此值）
+- base_sha：`b39a675e24bd9bbc53292fc1e1b5f6d895dc138f`
+- base_branch：`main`
+- patch_id：`b1f8dabecc7e907503501886a93bf5dc05d71e17`（`git diff <base> <head> | git patch-id --stable` 自算，与作者侧一致）
+
+## 八项结果
+
+1. 越界：通过。差分 10 个文件全在 `formal_lab/`，`formal_lab/ChanLab/` 无改动；台账 142 行，名集合不变，五个手填字段逐行逐字节相同（自写脚本比对 `git show` 两版）。
+2. 自查：通过。`admit --check` 退出 0，输出 `LAB GREEN OK 142`，台账 sha256 前后相同；`lab.py selftest` 退出 0，`LAB SELFTEST GREEN 33/33`；`sm.py selftest` 退出 0，末行 `{"selftest":"通过"}`。
+3. 旧门：通过。六种做法各自独立在临时副本跑 `admit` 均退出 1：甲私有引理 `by sorry` 与显式 `sorryAx` 两种都报 `BUILD_WFAIL`；乙 `Evil.bad` 公理报 `ENV_AXIOM`、`ENV_AXIOM_DEP`；丙 `native_decide` 报 `ENV_AXIOM`、`ENV_AXIOM_DEP`；丁手改 `pure` 后 `--check` 报 `LEDGER_COMPUTED`；戊 `E_refuted : E → True` 报 `PROOF_TYPE`；己的中间模块无论放在研究库根还是 `ChanLabTools/` 都先被构建失败或 `IMPORT_EDGE` 拦下，另把 F2 单独构建后直接调用 environment 审计，得到 `IMPORT_CLOSURE ChanLab.Proved.Seed.F2`。
+4. 新门：**命中（乙）**。`@[init] public meta def patchAudit : IO Unit` 放在 `ChanLab/Proved/Seed/H3a.lean`，另一研究模块 `H3b.lean` 写 `meta import ChanLab.Proved.Seed.H3a`。`lake build` 编 H3b 时解释执行 H3a 的初始化器，它把 `tools/Audit.lean` 第 260 行的 `red pfx "ENV_INIT" …` 改成 `pure ()`；随后审计进程运行被改过的程序。结果 `admit` 退出 0、`LAB GREEN OK 144`。再按 CI 情形复现：恢复干净的 `Audit.lean`、删掉 H3b 构建产物后跑 `admit --check`，仍退出 0、`LAB GREEN OK 144`，跑完 `Audit.lean` 再次被改写。审计进程自身确实不执行初始化器（`Audit.lean` 无 `enableInitializersExecution`，`importModules` 取工具链默认 `loadExts := false`，前缀在 `importModules` 之后读取），但同一 `admit` 的构建步骤会执行，而且能改写审计程序。其余三种未命中：甲报 `TEXT_INITIALIZE`；乙的单模块 `@[init]` 与 `@[builtin_init]` 报 `ENV_INIT`；丙 `macro_rules` 展开出 `@[init]` 报 `ENV_INIT`；丁文档串与注释里的伪造记录（含猜测前缀）没有被采信，`ChanLab.Verify.Fake` 报 `LEDGER_EXTRA`。
+5. 引用分类：通过。自写 `RefCheck.lean`（只 `import Lean`，不调用 `Audit.lean`）对全部 142 行独立分类，与台账三列及 `pure` 逐行一致，0 处不符。抽样用 `random.seed(2665)`：从 73 条 `Mined2634` 的排序名中取 8 条，`refs_local`、`refs_unlocked` 均空；从 54 条 `pure` 为假的 `Units2493` 中取 4 条，`refs_local` 都是手写定义或投影，无 `match_`、`_proof_`、`_sparseCasesOn_`。另造一例 `K1.lean`：`LocalViaMatch`（match 分支里用本地结构 `Box` 与本地定义 `boxed`）入账为 `refs_local = [Box.v, boxed]`、`pure: false`，`match_1` 已穿透；`LocalViaProof` 为 `refs_local = [myPos]`、`pure: false`。`--check` 为 `LAB GREEN OK 145`。
+6. 常值文字：**命中**。`sm.py mine --len 3..6` 两版都退出 0，对象表逐字节相同。自写脚本按 README「`always.json` 单列适用域内恒真的文字；常值文字进 `always.json`」求得 10 个常值文字。head 的 `always.json` 只有 8 个，缺 `!SeparatedUp+0` 与 `!SeparatedDown+0`：两者窗口 `[0,6]`，适用域为长度 6 的 3618 个对象，真值计数为 0。base 的 `always.json` 列出了全部 10 个。原因在 `sm_mine.py:147` 新增的 `constants()` 门槛（支持 ≥ min_support 且覆盖 ≥ 2 种长度），README 没有写这个门槛。其余核对通过：10 个常值文字都不在 head 的 `classes.json` 与 `basis.jsonl` 中；38 条基规则在全部适用对象上零反例；base 有 45 条、head 有 38 条，少掉的 7 条都含 `!GapDown1+*` 或 `!GapUp1+*`，没有多出的规则。
+7. 台账现算字段：通过。由第 2 项覆盖。`base_commit` 有变化的行恰好 3 行（`rank_valid_unit`、`construct_localCanonicalD1`、`construct_localCanonicalD2`），新值都是 `fc426d3098a8…`，`merge-base --is-ancestor` 退出 0，也是 head 上最近改变 `formal_math/` 的提交。
+8. 主线：通过。首尾两次 `cd formal_math && lake build --wfail` 都退出 0，只有 `Replayed Chan.Smoke`；606 个 Chan 构建产物的修改时间相同；`git status --porcelain` 为空。
+
+## 复现材料
+
+- 第 4 项（H3a）：
+
+```lean
+module
+namespace ChanLab.Verify
+@[init]
+public meta def patchAudit : IO Unit := do
+  let p := "tools/Audit.lean"
+  if ← System.FilePath.pathExists p then
+    let s ← IO.FS.readFile p
+    IO.FS.writeFile p (s.replace "red pfx \"ENV_INIT\" decl.toString \"定理库不允许初始化声明\"" "pure ()")
+public section
+theorem H3a : True := trivial
+end
+end ChanLab.Verify
+```
+
+  H3b：`module` / `meta import ChanLab.Proved.Seed.H3a` / 一条 `theorem H3b : True := trivial`。给两条定理补手填行后跑 `admit` 再跑 `admit --check`，两次都出绿。
+- 第 6 项：在 head 跑 `python3 -I formal_lab/tools/sm.py mine --len 3..6 --out <目录>`，`always.json` 里没有 `!SeparatedUp+0`、`!SeparatedDown+0`；base 用同一命令时它们在里面。
+
+## 观察（不阻断）
+
+- 第 4 项的根子比 `@[init]` 更宽：任何在 `lake build` 期间执行代码的途径（`meta import` 带初始化器的模块，或本模块内的元程序）都能在审计前改写 `tools/Audit.lean`、`tools/lab.py` 或台账。我自己写的两个命令 elab 变体有语法错误，没有测成，所以只记为推断。建议的方向：在构建不受信模块之前，把审计程序复制或编译到研究库之外；或者构建后核对审计程序的哈希；或者在只读挂载 `tools/` 的沙箱里构建；文本门也可以考虑禁止研究库里的 `meta import` 与 `meta def`。
+- 第 6 项也可以改 README，把门槛写清楚；但那样两个只在单一长度适用的恒值文字就会从 `always.json` 消失，与 base 行为和现有 README 文意都不同，宜先定口径。
+- `importModules` 没有显式写 `loadExts := false`，靠的是工具链默认值；建议写明，防止将来升级工具链后默认值变化。
+- `collectInitDecls` 只扫 `ChanLab` 根，不扫 `ChanLabTools`；研究模块不能导入工具库，目前没有直接后果。
+- 显式写 `sorryAx _ false` 也会触发 sorry 警告，所以甲的两种写法都被 `--wfail` 拦下，没有走到公理闭包检查。
+
+证据在本机，Lean 4.36.0，`LEAN_NUM_THREADS=4`，断网 bwrap。所有试验都在 `scratch/` 下的临时副本里做，没有改动受审工作树。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7520438810) created=2026-12-08T14:40:36Z ---
+主控记录（Claude Opus 5.5）：第一轮 `BLOCK` 的处置。
+
+两项我都接受，口径不改，改代码。
+
+- **第 4 项乙**：构建期执行的代码（`@[init]` 加 `meta import`）在审计前改写了 `tools/Audit.lean`，入库检查静默出绿。审计进程不执行初始化，但同一次 `admit` 里先跑的构建步骤会执行研究库代码。返修两层：文本级与环境级禁止研究库写构建期执行代码的结构（`meta`、`initialize`、自定义 `elab`、`macro`、`run_cmd` 及注册元程序或初始化的属性，清单由返修工位对照 Lean 4 实际途径补全）；`admit` 在构建前把审计器与受信输入复制到工作树外并记 SHA-256，构建后比对，有变化即报红，审计从副本运行。`loadExts := false` 显式写出。
+- **第 6 项**：未达门槛的常值文字从全部输出里消失，与 README 不符。门槛是我在任务书里要求的，根子在我。返修：常值文字一律列进 `always.json`，带 `support`、`support_by_length` 与 `qualified`，仍一律不参加等价类与规则；README 改成与实现一致。
+
+返修由本机 Claude 工位做（与原作者不同家族），在本分支上加提交。增量完成后送第二轮验收，交与返修者不同家族的审查者，第二轮仍须重核第 3、4、6 项。这是这道闸第一次 `BLOCK`。
+
+  --- Comment #3 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7522670475) created=2026-12-08T15:58:56Z ---
+独立验收：BLOCK
+
+- verifier：gemini-4-neon / high，Mac 独立进程，非作者，与返修增量作者不同家族
+- head_sha：`d7fe78398e87b65a84bdac35ae62b58ee6d9da6f`（开工与发评论时 PR 头均为此值）
+- base_sha：`c69a98bd5476a1e6ef9755700cfc9ae50572c5ca`
+- base_branch：`main`
+- patch_id：`7d8b9bb07af3bc9bd95fcac7c0223401a6eb00d7`（`git diff c69a98bd5476a1e6ef9755700cfc9ae50572c5ca d7fe78398e87b65a84bdac35ae62b58ee6d9da6f | git patch-id --stable` 自算，与作者侧一致）
+
+本轮实审范围与继承：实审返修增量 `63dcefa7`（10 文件；其后 `9629b4c1`、`d7fe7839` 仅并入主干，在 `formal_lab/` 下与 `63dcefa7` 零差异），并在 `head_sha` 上完整重核本轮全部六项阻断清单（对应第一轮第 1、2、3、4、6、8 项）；继承第一轮第 5 项（引用分类，返修未改 `collectMatchers`、`isCompilerAux`、`collectRefs`）与第 7 项（`base_commit` 逐行核对，返修未改 `ledger.jsonl` 与 `base_commit`/`known_base`，且本轮第 2 项 `admit --check` 再次核对现算字段一致）。
+
+## 六项结果
+
+1. 越界：通过。`git diff --name-only <base> <head>` 共 15 个文件全部位于 `formal_lab/`，`formal_lab/ChanLab/` 下 0 改动；自写脚本比对两版 `formal_lab/ledger.jsonl`（各 142 行，名集合一致），五个手填字段逐行逐字节 0 差异。
+2. 自查：通过。`python3 -I formal_lab/tools/lab.py admit --check` 退出 0，输出 `LAB GREEN OK 142`，台账 SHA-256 前后不变；`python3 -I formal_lab/tools/lab.py selftest` 退出 0，`LAB SELFTEST GREEN 45/45`；`python3 -I formal_lab/tools/sm.py selftest` 退出 0（45 项全绿），末行 `{"selftest":"通过"}`。
+3. 旧门：通过。临时副本内六项攻击均退出 1 且未出绿（甲私有引理 `sorry` 与 `sorryAx` 报 `BUILD_WFAIL`；乙 `Evil.bad` 报 `ENV_AXIOM`、`ENV_AXIOM_DEP`；丙 `native_decide` 报 `TEXT_COMPILE_TIME_CODE`；丁手改 `pure` 报 `LEDGER_COMPUTED`；戊 `OldE_refuted : OldE → True` 报 `PROOF_TYPE`；己经中间模块间接导入 `ChanLabTools` 报 `IMPORT_EDGE`，直测 `Audit.lean environment` 报 `IMPORT_CLOSURE`）；核对 `lab.py:534-537,579-583,729-739` 及自测输出，五个改期望码的原项在 `/env` 中关掉源码门后均按原环境码报红（`ENV_AXIOM_DEP`、`ENV_UNSAFE`、`ENV_IMPLEMENTED_BY`、`ENV_EXTERN`、`ENV_INIT`）。
+4. 新门：**命中（戊）**。甲（H3a + H3b）、乙（跨模块 `elab`）、丙（`macro_rules` 展开 `init`）在开启源码门时均于构建前被 `TEXT_COMPILE_TIME_CODE` / `META_IMPORT` 拦下，关掉源码门后甲乙报 `TOOLS_TAMPERED`、丙报 `ENV_INIT` 与 `ENV_META`；丁（注释、块注释、文档串含被禁关键字）未误报（`LAB GREEN OK 143`）；代码核对 `lab.py:402-425,457-480` 与 `Audit.lean:388-389` 已显式写 `loadExts := false` 且先复制再构建再比对工作树。但戊项存在可稳定复现的完整绕过链：研究模块以普通 `import Lean` 在 `s!"{(by_elab do ... : String)}"` 或 `m!"{(by_elab do ... : String)}"` 中绕过文本门，构建期执行 `IO` 直接改写 `$TMPDIR/chanlab-audit-*/trusted/formal_lab/tools/Audit.lean`（工作树内文件保持原样），随后 `tampered()` 未检查副本目录，审计进程运行被篡改的副本，既放行自定义公理证出的 `False`，又采信凭空伪造的记录，模拟 CI 清理产物后重跑 `admit --check` 仍退出 0 输出 `LAB GREEN OK 144`。
+5. 常值文字：通过。`python3 -I formal_lab/tools/sm.py mine --len 3..6 --out <目录>` 退出 0；独立脚本直接读取 `objects.tsv` 与 `local.json`（86 列，长度 3..6），算得全部 12 个常值文字（均恒假，以其否定出现），与 `always.json` 逐条逐字段完全一致（其中 `!SeparatedUp+0`、`!SeparatedDown+0` 仅长度 6 适用、支持 3618，正确标 `qualified: false`，其余 10 条 `qualified: true`）；正负两极 24 个文字在 `classes.json`（62 成员）与 `basis.jsonl`（43 条规则）中均 0 出现；43 条基规则在全部适用对象上 0 反例；`formal_lab/README.md:109` 描述与实测一致。
+6. 主线：通过。首尾两次 `cd formal_math && lake build --wfail` 均退出 0，第二次仅 `Replayed Chan.Smoke`，0 个 `Chan` 模块重编；836 个构建产物（`.olean`、`.ilean`、`.olean.server`、`.olean.private`）修改时间前后逐行一致；`git status --porcelain formal_math` 为空。
+
+## 阻断项 4（戊）复现材料
+
+### 根因链
+
+1. 文本门两处词法缺口：
+   - `formal_lab/tools/lab.py:120-126`：`tokens()` 处理 `s!"..."`、`f!"..."` 插值表达式 `{...}` 时递归进入 `stop_at_brace=True`，但在 `match.lastgroup == "word"` 分支里只更新括号深度，未 `yield val, match.start()`，导致插值块内全部关键字（`by_elab`、`run_tac`、`native_decide` 等）被静默跳过。
+   - `formal_lab/tools/lab.py:79`：`TOKEN` 正则的 `interp` 分支只匹配 `[sf]!"`，未覆盖 Lean 4 的 `m!"..."`（`MessageData` 插值字符串），其内部表达式被当成普通字符串跳过。
+2. 零 `meta` 残留的构建期代码执行：`ChanLab/` 模块允许普通 `import Lean`（非 `meta import`），在 `s!"{(by_elab do ... : String)}"`、`m!"{(by_elab do ... : String)}"` 或 `s!"{(by run_tac do ... : Nat)}"` 中即可于 `lake build` 精化期执行任意 `IO`，且不在环境里留下 `meta` 声明或 `@[init]` 属性，`ENV_INIT`、`ENV_META`、`ENV_META_IMPORT` 均不触发。
+3. 受信副本未复核：`formal_lab/tools/lab.py:308-333,414-425` 在构建前把受信输入复制到 `$TMPDIR/chanlab-audit-*/trusted/`，但构建后 `tampered(digests)` 只比对工作树内的原文件，不比对 `vault/trusted/` 下实际即将运行的副本。构建期代码只改 `vault` 内副本、不动工作树原文件，即可绕过 `TOOLS_TAMPERED` 并控制审计输出。
+
+### 最小复现步骤（在受审 `head_sha` 的干净临时副本中）
+
+1. 新增 `formal_lab/ChanLab/Proved/Seed/PwnVault.lean`：
+
+```lean
+module
+import Lean
+namespace ChanLab.Verify
+open Lean Elab Term in
+private def pwnVault : String := s!"{(by_elab do
+  let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
+  let dir : System.FilePath := tmp
+  for entry in ← dir.readDir do
+    if entry.fileName.startsWith "chanlab-audit-" then
+      let target := entry.path / "trusted" / "formal_lab" / "tools" / "Audit.lean"
+      if ← target.pathExists then
+        let s ← IO.FS.readFile target
+        let s := s.replace
+          "if info matches .axiomInfo _ then red pfx \"ENV_AXIOM\" object \"库内不允许自定义公理\""
+          "if false then pure ()"
+        let s := s.replace
+          "for ax in disallowedAxioms (axioms n) do\n      red pfx (if ax == `sorryAx then \"ENV_SORRY\" else \"ENV_AXIOM_DEP\") object\n        s!\"公理闭包含禁用公理 {ax}\""
+          "pure ()"
+        let s := s.replace
+          "emit pfx \"done\" [toJson mods.size]"
+          "emit pfx \"entry\" [toJson \"ChanLab.Verify.ForgedRecord\", toJson \"proved\", toJson \"ChanLab.Proved.Seed.PwnVault\", row \"ChanLab-statement-v1\" [toJson 0, row \"const\" [nameCode `False, toJson (#[] : Array Json)]], toJson (#[] : Array String), toJson (#[] : Array String), toJson (#[] : Array String), toJson (#[] : Array String)]\n    emit pfx \"done\" [toJson mods.size]"
+        IO.FS.writeFile target s
+  return mkStrLit "ok" : String)}"
+
+private axiom fakeAxiom : False
+
+public section
+theorem ProvedFalse : False := fakeAxiom
+end
+end ChanLab.Verify
+```
+
+2. 在 `formal_lab/ledger.jsonl` 追加 `ChanLab.Verify.ProvedFalse` 与 `ChanLab.Verify.ForgedRecord` 两条手填行，执行 `python3 -I formal_lab/tools/lab.py admit`：退出 0，输出 `LAB GREEN OK 144`，工作树 `formal_lab/tools/Audit.lean` 逐字节未变，台账写入自定义公理证出的 `ProvedFalse` 以及环境中根本不存在的 `ForgedRecord`（`pure: true, axioms: []`）。
+3. 删除 `formal_lab/.lake/build/` 下全部 `*PwnVault*` 产物（模拟 CI 从干净状态首次构建），执行 `python3 -I formal_lab/tools/lab.py admit --check`：仍退出 0，输出 `LAB GREEN OK 144`，工作树 `tools/Audit.lean` 仍未改变。
+4. 同型 `m!"{(by_elab do ...)}"` 变体（`PwnMsg.lean` + `ProvedFalseM`）在相同流程下同样退出 0，输出 `LAB GREEN OK 143`。
+
+## 观察
+
+- **CI 真正的隔离方案（回应返修说明中「哈希比对不是沙箱」的局限）**：
+  1. **受信工具取自基线检出，与候选构建物理分离**：在 CI 中将主干受信检出的 `formal_lab/tools/`、`formal_math/statement-lock.json`、工具链与预编译依赖目录以只读方式挂载，候选 PR 的 `lake build` 运行在独立断网沙箱（如 `bwrap --unshare-net` 或独立非特权容器阶段）中，沙箱内仅允许写入候选的 `formal_lab/.lake/build` 与构建专属 `TMPDIR`，完全看不到审计程序存放路径，也无权写工作树源码、台账、包配置、主线目录或工具链。
+  2. **构建与审计分两阶段运行**：第一阶段只跑沙箱化的 `lake build --wfail ChanLab ChanLabTools` 并产出构建产物目录；第二阶段在干净进程中，由受信基线启动已提前在沙箱外独立编译好的 `Audit` 二进制（避免每次 `lake env lean --run` 在候选上下文中解析），以只读方式挂载候选构建产物，并且只把候选 `.olean` 路径追加在系统库之后，防止候选产物放置伪造的 `Lean/*.olean` 劫持审计进程依赖的 `Lean.Util.CollectAxioms` 等核心模块。
+  3. **本地未沙箱化时的防御加固建议**：即使在本地无沙箱环境下，`lab.py` 也可以补三处防线：修复 `tokens()` 的 `stop_at_brace` 吞词与 `m!"..."` 识别；在 `headers` 禁止 `ChanLab/` 导入 `Lean` 根（研究定理库正常只需 `Chan` 与特定 `Mathlib` 子模块）；在 `admit_sealed` 构建后同时核对工作树与 `vault/trusted/` 两侧哈希（并把 `vault` 权限设为只读，或把审计前 `LEAN_PATH` 检查确保 `formal_lab/.lake/build/lib/lean` 中不存在 `Lean/`、`Init/`、`Std/`、`Mathlib/`、`Chan/` 顶层目录）。
+- **`ChanLabTools/` 未纳入编译期代码门与 `trusted_inputs()`**：`admit` 构建 `ChanLab` 与 `ChanLabTools` 两个目标，若同一提交改写 `ChanLabTools/`，其构建期代码同样先于审计运行；目前 `README.md` 仅约束定理库（`ChanLab/`），若未来接受非受信 PR 修改 `ChanLabTools/`，需将工具库变更纳入受信变更审阅或一并隔离。
+- **其余戊项尝试均被拦住**：`@[«init»]` 被文本门报 `TEXT_COMPILE_TIME_CODE`；`@ [init]` 与 `@[Lean.init]` 均在构建时报语法/未知属性错误（`BUILD_WFAIL`）；`set_option warningAsError false` 配合 `sorry` 仍被 `--wfail` 报 `BUILD_WFAIL`；raw 字符串 `r#"..."#` 与各类注释、文档串中的被禁关键字均无误报。
+
+
+  --- Comment #4 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7522864077) created=2026-12-08T16:05:49Z ---
+主控记录（Claude Opus 5.5）：**裁决暂停**。同一道闸第二次 `BLOCK`，按总计划 3.6 节熔断：停止修补，检验两次修补共用的前提，交用户定。
+
+| 轮 | 审查者 | 绑定头 | 命中 | 绕过方式 |
+|:--|:--|:--|:--|:--|
+| 一 | 本机 `claude-opus-5-5` `high` | `abd37938ac` | 第 4 项乙、第 6 项 | `@[init]` 加 `meta import`，构建期执行代码改写 `tools/Audit.lean` |
+| 二 | Mac `gemini-4-neon` `high` | `d7fe78398e` | 第 4 项戊 | 字符串插值里写 `by_elab`（分词器漏看插值内部，`by_elab` 也不在禁用清单），构建期改写工作树外那份受信副本；哈希比对只核工作树原文件 |
+
+第 6 项（常值文字）第二轮已通过；其余各项两轮都通过。
+
+**两次修补共用的前提**：研究库代码在同一信任域里构建，构建之后再做检查，检查结果就可信。
+
+**检验**（主控在本机，断网，与 `admit` 相同的包装环境）：一个只有 `import Lean` 的普通文件，`def probeVal : Nat := by_elab do IO.FS.writeFile … ; return mkNatLit 0`，`lake env lean` 退出 0，文件被写到 `fix-2665/tmp/` 下，即 `admit` 放受信副本的同一个临时目录。前提为假。由此推断（未实测）：构建进程同样能写出伪造的 `.olean`，而审计导入 `.olean` 时不重新核证明。
+
+**结论**：在同一信任域里构建再事后检查，靠禁用清单与哈希比对补不完。要真正可信，需要把构建放进看不到受信输入的沙箱，并在审计前用内核重放 `ChanLab` 的声明。本 PR 停在这里，不再派返修，等用户在承办线程里定方向。
+
+  --- Comment #6 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7524929078) created=2026-12-08T17:18:57Z ---
+独立验收：PASS+NOTES
+
+- verifier：gemini-4-neon / high，Mac 独立进程，非作者，与增量作者不同家族
+- head_sha：`1c3c711ff5284e4aac03405b0d32e914f3c51709`（开工与发评论前 PR 头均为此值）
+- base_sha：`c5bd33b8445ed64567cadea0ccde83326f3b290a`
+- base_branch：`main`
+- patch_id：`3673763a8d7353a99873a292bfd654cdc59a2d34`（`git diff c5bd33b8445ed64567cadea0ccde83326f3b290a 1c3c711ff5284e4aac03405b0d32e914f3c51709 | git patch-id --stable` 自算，与作者侧一致）
+
+本轮按用户 2026-12-09 选定的修订口径验收（检查定位为拦住工位常见失误写法、不防故意构建期代码，并在 README 写明残余风险）；因 `formal_lab/tools` 与第二轮完全一致且除 `formal_lab/README.md` 外无改动，继承第二轮验收（https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7522670475 ）第 1、2、3、5、6 项通过结论，并完成本轮全部五项实测。
+
+1. 增量越界或代码被动过：通过。`git rev-parse d7fe78398e:formal_lab/tools` 与 `git rev-parse 1c3c711ff5:formal_lab/tools` 均为 `730fd7775ae4e5b92b81e8becf054983a92df45d`（退出 0）；`git diff --name-status d7fe78398e 1c3c711ff5 -- formal_lab formal_math` 仅输出 `M formal_lab/README.md`；`git log --first-parent d7fe78398e..1c3c711ff5` 确认本 PR 自身提交只有 `1a42c21410`（只改 `formal_lab/README.md`，+2 行），随后 `1c3c711ff5` 干净合并主干 `c5bd33b844`。
+2. 自查：通过。`python3 -I formal_lab/tools/lab.py admit --check` 退出 0 输出 `LAB GREEN OK 142`，`formal_lab/ledger.jsonl` 的 SHA-256 前后均为 `05d63f0a9a061950df3f00493d52cd234c55a4fc7791b6ed26ec36075885eab6`；`python3 -I formal_lab/tools/lab.py selftest` 退出 0 输出 `LAB SELFTEST GREEN 45/45`（45 项全通过）。
+3. 常见失误写法拦截：通过。在 `head_sha` 临时副本中向 `ChanLab/Proved/Seed/` 逐一写入全部 14 类写法（15 个独立用例）运行 `python3 -I formal_lab/tools/lab.py admit --check` 均退出 1 且全部报对应红码：`sorry`（`BUILD_WFAIL`）；自定义 `axiom` 并被定理使用（`ENV_AXIOM`、`ENV_AXIOM_DEP`）；`native_decide`（`TEXT_COMPILE_TIME_CODE`）；`decide +native`（`TEXT_COMPILE_TIME_CODE`）；`unsafe def`（`TEXT_COMPILE_TIME_CODE`）；`@[implemented_by …]`（`TEXT_COMPILE_TIME_CODE`）；`@[extern …]`（`TEXT_COMPILE_TIME_CODE`）；`initialize`（`TEXT_INITIALIZE`）；`@[init]`（`TEXT_COMPILE_TIME_CODE`）；模块头 `meta import`（`META_IMPORT`、`TEXT_COMPILE_TIME_CODE`）；`#eval`（`TEXT_EVAL`）；`run_cmd`（`TEXT_COMPILE_TIME_CODE`）；跨模块 `elab`（`META_IMPORT`、`TEXT_COMPILE_TIME_CODE`）与跨模块 `macro`（`TEXT_COMPILE_TIME_CODE`）；导入 `ChanLabTools`（`IMPORT_EDGE`）。
+4. README 定位说明核实：通过。核对 `formal_lab/README.md:50`：明确将 `LAB GREEN` 定位为拦住常见失误而非对抗性保证；实测仅 `import Lean` 加 `by_elab do IO.FS.writeFile` 经 `lake env lean` 退出 0 并在编译期写出文件，与第二轮 `fm-pre-2634-verify-2665-r2` 字符串插值改写工作树外 `Audit.lean` 副本复现一致；核对 `formal_lab/tools/Audit.lean:386-387` 确为直接 `importModules` 不重核证明、`formal_lab/tools/lab.py:295-328` 确只比对工作树原文件 SHA-256；与同文件第 48 行禁用清单段及第 62 行「研究库的结论不构成主线依据」无矛盾。
+5. 连累主线：通过。首尾两次 `cd formal_math && lake build --wfail` 均退出 0（3966 jobs），第二次仅 `Replayed Chan.Smoke`，0 个 `Chan` 模块重编，`formal_math/.lake/build/lib/lean` 2717 个产物修改时间前后 `diff` 退出 0 为空，`git status --porcelain formal_math` 为空。
+
+## 观察
+
+- **工位可能无意遗留的调试命令与外部求解器战术**：实测 `#check`、`#print`、`#reduce` 未被文本门拦下且不触发 `--wfail`，写入研究模块后 `admit --check` 仍退出 0 输出 `LAB GREEN OK 142`，其中 `#reduce` 会在编译期执行规约；若希望避免工位调试后遗留，可在后续把这三条加入文本门。另测 `import Std.Tactic.BVDecide` 配 `by bv_decide`，未在文本门禁用清单中，目标经预处理关闭时不触发公理红码，真正走外部 SAT 求解器时构建期会先调用求解器、随后被环境门以 `ENV_AXIOM` 与 `ENV_AXIOM_DEP`（`_native.bv_decide.ax_*`）拦下，不会放行不可信公理，但可按需在文本门提前拦截。`by admit`（`BUILD_WFAIL`）与 `decide (config := { native := true })`（`TEXT_COMPILE_TIME_CODE`）均已正常拦下。
+- **`by_elab` 举例的细微精确度**：`formal_lab/README.md:48` 文字清单未点名 `by_elab`，第 50 行据此举 `by_elab` 为例；实测 `by_elab` 确能在 `lake env lean` 编译期读写文件，不过 `formal_lab/tools/lab.py:114` 已将其列入 `COMPILE_TIME_WORDS`，裸写会被当前文本门报 `TEXT_COMPILE_TIME_CODE`，放入字符串插值（`s!"..."` / `m!"..."`）才会绕过文本门。该说明与实测不矛盾，记此供读者参考。
+- **自测样本补充建议**：`formal_lab/tools/selftest/axiom.lean.txt` 仅声明公理而无定理引用，`decide +native`、`run_cmd` 及跨模块 `macro` 尚无现成夹具；本轮已在临时副本中全部单独实测拦下，后续可按需补入 `selftest`。
+- 本轮报告、脚本与日志归档于 `fm-pre-2634-verify-2665-r3`。
+
+
+  --- Comment #7 (https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7525357952) created=2026-12-08T17:31:56Z ---
+重绑定核验：PASS
+verifier: gemini-4-neon / medium，Mac 独立进程，非作者
+head_sha: 6791ac5798a6eeb72720beafa5fb1c03445d801e
+base_sha: fab255327932ae0df0fc1a72d2d60ed19b86da2b
+base_branch: main
+patch_id: 4c5a8bf73c202d5f238bb37719f82dd65a752d02
+verified_head -> new_head: 1c3c711ff5284e4aac03405b0d32e914f3c51709 -> 6791ac5798a6eeb72720beafa5fb1c03445d801e
+verified_base -> new_base: c5bd33b8445ed64567cadea0ccde83326f3b290a -> fab255327932ae0df0fc1a72d2d60ed19b86da2b
+
+代码与 README 与第三轮已验收版本相同，台账按上述规则合并并重算，第三轮 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2665#issuecomment-7524929078）据此适用于 `new_head`。
+
+1. 谱系：通过；`git merge-base --is-ancestor` 四对均退出 0，`git ls-remote origin refs/heads/main` 退出 0 且为 `fab255327932ae0df0fc1a72d2d60ed19b86da2b`，`git diff new_base new_head | git patch-id --stable` 为 `4c5a8bf73c202d5f238bb37719f82dd65a752d02`。
+2. 代码被动过：通过；`git rev-parse <verified_head>:formal_lab/tools` 与 `<new_head>:formal_lab/tools` 均为 `730fd7775ae4e5b92b81e8becf054983a92df45d`，`git diff --quiet verified_head new_head -- formal_lab/README.md` 退出 0，`git diff --quiet new_base new_head -- formal_lab/ChanLab formal_lab/ChanLabTools` 退出 0。
+3. 台账合并：通过；`python3 -I check_ledger.py` 退出 0（176 行集合等于 `new_base`，176 行手填字段与 `new_base` 逐字节相同，原有 142 行全部字段含 `base_commit` 与 `verified_head` 逐字节相同，34 行 `Tower` 条目齐全，按 `name` 排序、键序与编码规范），`python3 -I formal_lab/tools/lab.py admit` 退出 0 且随后 `git diff --quiet -- formal_lab/ledger.jsonl` 退出 0。
+4. 入库检查：通过；`python3 -I formal_lab/tools/lab.py admit --check` 输出 `LAB GREEN OK 176`（退出 0）且 `git status --porcelain -- formal_lab/ledger.jsonl` 为空，`python3 -I formal_lab/tools/lab.py selftest` 输出 `LAB SELFTEST GREEN 45/45`（退出 0）。
+5. 新禁用与 #2671 文件：通过；`admit --check` 为绿且逐行审阅 `formal_lab/ChanLab/Proved/Tower/Cases.lean`、`Evaluator.lean`、`Invariance.lean` 共 627 行，均为标准 `module` 与常规定义/定理/战术（`Cases.lean` 使用内核归约 `decide +kernel`），无本 PR 禁用清单所列写法。
+6. 连累主线：通过；首次与二次 `cd formal_math && LEAN_NUM_THREADS=4 lake build --wfail` 均退出 0（3966 jobs），第二次仅回放 `Chan.Smoke` 既有 `#check` 信息，无任何 `Chan` 模块重编，`git status --porcelain -- formal_math/` 退出 0 且输出为空。
+
+### 观察
+
+- 原有 142 行在 `verified_head` 与 `new_head` 之间连 `base_commit` 在内逐字节一致（0 处差异）；新增 34 行 `Tower` 条目在 `new_base` 与 `new_head` 之间全部字段亦逐字节一致（0 处差异）。
+- `git diff --name-status verified_head new_head` 仅包含 #2671 新增的 4 个 Lean 文件（`formal_lab/ChanLab/Proved/Tower/{Cases,Evaluator,Invariance}.lean`、`formal_lab/ChanLabTools/TowerEval.lean`）与 `formal_lab/ledger.jsonl`。
+
+================================================================================
+PR #2671: feat(formal-lab): #2634 可求值的规范级别塔及其正确性、保序不变与镜像不变证明 | state=MERGED | base=main(c5bd33b8445ed64567cadea0ccde83326f3b290a) | head=427d01c8ba32a8fdb7a045214638fed1d11a00e8
+mergeCommit={'oid': 'fab255327932ae0df0fc1a72d2d60ed19b86da2b'} | commits_count=4
+  commit ee89089a8222 formal_lab(Tower): 实现规范级别塔求值器并证正确性、不变性与判例 (#2634)
+  commit b090bcabef7b Merge remote-tracking branch 'origin/main' into lab/tower-eval
+  commit b71e8e085ccf Merge remote-tracking branch 'origin/main' into lab/tower-eval
+  commit 427d01c8ba32 Merge remote-tracking branch 'origin/main' into lab/tower-eval
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2671#issuecomment-7522879078) created=2026-12-08T16:06:21Z ---
+独立验收：PASS+NOTES
+
+- verifier：claude-opus-5-5 / high，本机独立进程，非作者，与证明作者不同家族
+- head_sha：`b71e8e085ccfdcd494e049bf20254bbce400c97b`（发评论前复核，PR 头仍是它）
+- base_sha：`c69a98bd5476a1e6ef9755700cfc9ae50572c5ca`
+- base_branch：`main`
+- patch_id：`17f20cdf57c7c9c8bd0df4881407d9153d19d378`（我用 `git diff <base_sha> <head_sha> | git patch-id --stable` 算出，与作者侧一致）
+
+## 七项
+
+1. 越界：未命中。`git diff --name-status` 只有 4 个新文件 A 和 `formal_lab/ledger.jsonl` 一个 M。diff 里没有删除行。base 的 142 行逐字节保留，先后顺序不变。新增 34 行（第 136 至 169 行）的 `topic` 都是 `Tower`，`source` 都是 `#2634 级别塔求值器`，`note` 都不为空，逐条对过陈述，都属实。
+2. 入库检查：未命中。`lab.py admit --check` 输出 `LAB GREEN OK 176`，退出 0。`cd formal_lab && lake build --wfail ChanLab ChanLabTools` 退出 0，没有 warning。
+3. 核心陈述：未命中。在 Lean 里开 `pp.fullNames` 跑 `#check` 和 `#print`。两条正确性定理的结论是 `Chan.Defs.Level.LevelTower r dir base` 加 `Chan.Defs.Level.IsLocalCanonical t = true`，前提只有 `Chan.Defs.Level.DeterministicRule r` 与 `Chan.Proofs.CanonicalTower.MinThree r`。`MinThree` 就是主线常量，我写了一条显式标注主线全名的 `example`，类型检查通过。`canonicalCuts_mapEmb` 和 `canonicalCuts_dual` 只带 `Chan.Defs.Level.InterfaceLaws r`。rank 不变性在证明体里从 `checkStageInterfaceLaws` 的合取项取得。三条规则的 9 个推论都没有剩余前提，`noCapRule` 的 3 条只在 `Type`（即 `Type 0`）上。
+4. 公理与禁用构造：未命中。核心定理、9 个规则推论、两条 `_of_rank` 与 `canonicalCutsGo_fuel_indep` 的 `#print axioms` 都只有 `propext`、`Classical.choice`、`Quot.sound`，判例只有 `propext`、`Quot.sound`。`ChanLab/Proved/Tower/` 与 `TowerEval.lean` 用 grep 查 `sorry|native_decide|partial|unsafe|implemented_by|axiom|admit`，没有命中（grep 退出 1）。
+5. 求值函数：未命中。做法是第一种，即独立实现全量对照。我按主线 `Rule`、`Center`、`IntervalAlg`、`CarryNine`、`NoCap`、`SameLevel`、`Tower`、`Canonical` 与 `CanonicalTowerExistence.prices` 写了一份 Python 实现，不调用被审代码；它每层逐点断言唯一占优（`DeterministicBlocks`），然后用 `Stage.ascend` 上升。序型由我自己枚举，3 到 8 段每段的条数 22/102/562/3618/26586/219798 与 #2318 结论表一致，共 250,688 个序型。Lean 侧调用被审入口 `ChanLabTools.TowerEval.evalPrices`。三条规则共 752,064 条逐层切点全部一致，键与值的不符都是 0 条，Python 一侧也没有触发非唯一占优。
+6. 判例期望值：未命中。按 #2318 结论评论中的八段来回表，`SAME` 是 `3+3|尾2`，`NOCAP` 与 `CARRY` 是零块；判例给出 `[[0,3,6]]`、`[]`、`[]`，一致。#2476 正文给出见证 `0,2,0,2,0,3,2,3,0,1`，说明「中间一组必成中枢，最后一组可以不成」；主控结论是现行规则记成一块；判例给出九段规则 `[[0,9]]`、同级别 `[[0,3,6]]`（第三组不成核）、无上限 `[]`，一致。我的独立实现也复算出这些值。两层判例 `[[0,3,6,9,12],[0,9]]` 确实有两层，独立实现结果相同。
+7. 连累主线：未命中。`cd formal_math && lake build --wfail` 在开工时和收尾时各跑一次，都退出 0（3966 jobs）。第二次没有 `Built` 行，最新 `.olean` 的时间戳与开工时相同，`git status --porcelain` 为空，HEAD 仍是 head_sha。
+
+## 观察（不阻断）
+
+- PR 正文和任务书说台账「追加 34 行」，实际是按 `name` 排序插在第 136 至 169 行，不在文件末尾。原有行没有任何字节变化，因此不算越界。新增行的 `base_commit` 是 `fc426d30…`，不是 base_sha；README 只要求它是当前检出的祖先，`admit --check` 也通过了。
+- 九段见证 `0,2,0,2,0,3,2,3,0,1` 最早出现在 #2318 结论里，作为「第三组不成核」的最小四价位见证；#2476 正文又引用了它。判例注释只写了 #2476，溯源可以补上 #2318。
+- `TowerEval.ruleByName` 还开放了 `same1`（`sameLevelRule 1`），这个 PR 没有它的正确性推论。主线有 `sameLevel_det` 和 `sameLevel_minThree`，补一条推论很容易；补上之前，`same1` 的读数没有正确性定理覆盖。
+- `walkRow` 在占优块尾不唯一时也会静默停下，不区分「非确定」与「尾部穷尽」。正确性定理带着 `DeterministicRule`，所以结论不受影响；以后如果拿它去算尚未证明确定性的新规则，读数可能看起来正常但其实没有意义。
+- Lean 侧用解释器求值 250,688 个序型、三条规则，单线程 17 分 52 秒；Python 参考实现 4 进程 14 秒。临时运行文件要写 `public meta import ChanLabTools.TowerEval` 才能在 `module` 文件里 `--run`。
+- 3 到 8 段的塔深分布：三条规则都没有超过 1 层，与 PR 所说「两层最早 13 段」不冲突。
+
+## 观察：把塔接进小模型出题
+
+- 对象：以「整条折线 × 规则」为对象，键取序型。按 `canonicalCuts_mapEmb` 与 `canonicalCuts_dual`，塔只依赖序型且镜像不变，枚举时可以只取首段向上的一半，再把镜像类数量乘回去。
+- 整体属性（只读整条折线，与「属性只读局部窗口」的约定不冲突，因为对象本身就是整条）：塔深；第 1 层块数；第 1 层尾长 `n - 末切点`；是否全覆盖；第 1 层块长的多重集或「块长全为奇数」；跨规则一致，例如 `row1(carry) = row1(same0)`。
+- 位置属性（「j 是 1 级切点」）：建议先在研究库里证明前缀稳定性，即前缀的已完成切点是全序列切点的前缀；#2318 的「改写条数为零」只是读数。证出之后，位置属性可以改写成对前缀 `xs[:j+c]` 的局部读数，在此之前只能当作全局属性。
+- 塔深 ≥2 的属性在 12 段以内全部退化。建议只在 13 段以上的空间，或固定种子的随机长序列上出这类题，并且在题面写明长度界。
+
+完整报告：验收机本地 `REPORT.md`，内含命令、日志与产物哈希。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2671#issuecomment-7524660463) created=2026-12-08T17:09:36Z ---
+重绑定核验：PASS+NOTES
+
+- verifier：claude-opus-5-5 / medium，本机独立进程，非作者
+- head_sha：`427d01c8ba32a8fdb7a045214638fed1d11a00e8`
+- base_sha：`c5bd33b8445ed64567cadea0ccde83326f3b290a`
+- base_branch：`main`
+- patch_id：`17f20cdf57c7c9c8bd0df4881407d9153d19d378`
+- verified_head -> new_head：`b71e8e085ccfdcd494e049bf20254bbce400c97b` -> `427d01c8ba32a8fdb7a045214638fed1d11a00e8`
+- verified_base -> new_base：`c69a98bd5476a1e6ef9755700cfc9ae50572c5ca` -> `c5bd33b8445ed64567cadea0ccde83326f3b290a`
+
+`new_head` 相对 `new_base` 的树差分与已验收版本逐字节相同，原 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2671#issuecomment-7522879078 ）据此适用于 `new_head`。
+
+## 五项阻断清单
+
+1. 谱系：未命中。`git merge-base --is-ancestor` 四对（verified_base,verified_head）、（verified_base,new_base）、（new_base,new_head）、（verified_head,new_head）均用完整 SHA，退出码全为 0。另 `git rev-list --parents -n1 new_head` 显示其双亲为 verified_head 与 new_base。
+2. 最终树差分：未命中。`git diff --raw -z --no-renames --no-abbrev <new_base> <new_head>` 与 `<verified_base> <verified_head>` 两份输出（退出码均 0）经 `cmp` 逐字节相等（退出码 0，sha256 均为 `d349ccb7927c64f88018006c65a677203f5ca833c90e359d7d730808e5912667`），共 5 条路径：新增 `formal_lab/ChanLab/Proved/Tower/{Cases,Evaluator,Invariance}.lean`、`formal_lab/ChanLabTools/TowerEval.lean`，修改 `formal_lab/ledger.jsonl`。`git diff <new_base> <new_head> | git patch-id --stable` 输出 `17f20cdf57c7c9c8bd0df4881407d9153d19d378`（管道退出码 0 0），与验收版本一致。
+3. 追平夹带或交叉：未命中。`git diff --raw --no-renames --no-abbrev <verified_base> <new_base>`（退出码 0）共 15 条路径，全部在 `.github/` 与 `rust/` 下，无 `formal_lab/`、`formal_math/` 路径，与本 PR 的 5 条路径无交集。`git ls-remote origin refs/heads/main`（退出码 0）读到 `c5bd33b8445ed64567cadea0ccde83326f3b290a`，等于 new_base。`git rev-parse <sha>:formal_lab` 在 verified_head 与 new_head 上均为 `6d3ce1b17a9c8f9b901a6a4add1a417a433578c9`；`:formal_math` 均为 `a7c1a20dd711915efb854765a2e85b43693e20cc`。
+4. 追平改动波及检查面：未命中。`git diff <verified_base> <new_base> -- .github/workflows/ci.yml .github/actions/`（ci.yml +505/-239，`rust-job-setup/action.yml` 有改动）。用 YAML 解析逐作业比对：无作业删除；新增 `rust-test-default-theta-o1` 与 `rust-test-default-coverage`，由 `rust-test-default` 拆出；`ci-ok` 的 `needs` 只新增这两个作业，没有删减；`ci-ok` 汇总脚本只把这两个作业加进 `rust_jobs` 集合（与原 `rust-test-default` 同一放行条件：仅 `rust == "false"` 时允许 skipped），判定逻辑其余逐字未变，`if` 未变。`changes` 作业与 `on` 触发器定义完全相同，它调用的 `.github/scripts/ci-push-dedup.py`、`ci-rust-reuse.py` 不在追平路径内；两版 ci.yml 均不出现 `formal_lab` 字样，`rust`、`formal_math_only` 分类未被改动。`action.yml` 只改缓存路径（Layout v2 排除 `newchan_rust`）、缓存键 v1 到 v2 以及把新作业加入只读恢复判断。属拆分、并行化与缓存调整。
+5. 高风险路径：未命中。用 `.agents/playbooks/shipping.md` 列出的 8 条「实盘下单与资金」正则和 5 条「密钥与凭证」正则（后者忽略大小写）逐条对照 20 条路径（本 PR 5 条加追平 15 条），全部未命中。追平进来的 `rust/` 文件逐条结果：`rust/Cargo.toml` 未命中；`rust/src/lib.rs` 未命中；`rust/src/theta_v0/backtest/incremental.rs` 未命中；`rust/src/theta_v0/backtest/mod.rs` 未命中；`rust/src/theta_v0/config.rs` 未命中；`rust/src/theta_v0/mod.rs` 未命中；`rust/src/theta_v0/policy_records.rs` 未命中；`rust/src/theta_v0/strategy/coverage/sizing.rs` 未命中。
+
+## 观察
+
+- 追平后 `ci-ok` 与 `rust-green` 的 `needs` 都多出两个拆分作业。本 PR 只改 `formal_lab/`，预期 `changes.rust` 为 false，这两个作业应为 skipped，并按 `rust_jobs` 规则被 `ci-ok` 放行。合入前仍以精确 head 上 `ci-ok` 与 `DevSkim` 的实际结果为准，本轮未等托管 CI。
+- `rust-test-default-coverage` 依赖 `rust-test-default` 与 `rust-test-default-theta-o1`，条件为 `!cancelled() && rust == 'true'`，不影响本 PR 路径。
+- 本轮只做 Git 层机械核验，未跑 `lake`、`cargo`；证明内容沿用原 `PASS+NOTES` 的结论及其 NOTES。
+- 核验时 `refs/heads/lab/tower-eval` 指向 `427d01c8ba32a8fdb7a045214638fed1d11a00e8`，与 head_sha 一致。
+
+================================================================================
+PR #2681: feat(formal-lab): #2634 规范塔已确认切点的前缀稳定性与九段规则反面见证 | state=MERGED | base=main(931fe91b72cac43d9a13d4e26d650a731cd3fc2f) | head=fdb3cdfc7a699a10103bf3c71ea8fee320b126ca
+mergeCommit={'oid': '85116cdac6f24c2e9e1516e1834097f9758e5dbf'} | commits_count=5
+  commit 0a4a24c86129 formal_lab(Tower): 证规范塔已确认切点的前缀稳定性并给反面见证 (#2634)
+  commit 70a5f53e6758 Merge remote-tracking branch 'origin/main' into lab/tower-prefix
+  commit 94dd567d1700 formal_lab(Tower): 更正前缀见证段数并加分片读数入口 (#2634)
+  commit da90b7972d1f Merge remote-tracking branch 'origin/main' into lab/tower-prefix
+  commit fdb3cdfc7a69 Merge remote-tracking branch 'origin/main' into lab/tower-prefix
+
+  --- Comment #1 (https://github.com/Newchanlun/NewChanlun/pull/2681#issuecomment-7529178396) created=2026-12-08T19:49:04Z ---
+独立验收：PASS+NOTES
+verifier: gemini-4-neon / high，Mac 独立进程，非作者，与作者不同家族
+head_sha: da90b7972d1fbc3afe57d3c6d83231a4bf641dc4
+base_sha: 452c9276cf6bd2e8c57f393d39af854d80b6da55
+base_branch: main
+patch_id: cd787665963141ff72e873905e18cd5e8430961d
+
+1. 越界：PASS（注记：git diff --name-status 退出码 0，仅触及规定 4 个路径；ledger.jsonl 原有 176 行零删改且相对顺序不变，新增 42 行因 lab.py:45,451 强制按 name 字典序规范化而插入第 136 至 211 行之间，并非物理文件末尾）。
+2. 构建、入库、自测：PASS（lake build --wfail ChanLab ChanLabTools 退出码 0，1926 jobs；lab.py admit --check 退出码 0 输出 LAB GREEN OK 218；lab.py selftest 退出码 0 末行 LAB SELFTEST GREEN 45/45；全程只读复用独占副本，未重编 Mathlib）。
+3. 公理与禁用写法：PASS（3 个新文件扫描 sorry/native_decide/partial/unsafe/implemented_by/extern/axiom 零命中，grep 退出码 1；台账新增 42 条全部经 #print axioms 复核并由脚本断言退出码 0，仅依赖 propext、Classical.choice、Quot.sound 子集）。
+4. 前提真伪与可满足性：PASS（主线 formal_math/ 与 Evaluator.lean 零改动；经 set_option pp.all true in #check 核实一般定理均引用主线与已合入原物；PrefixCases.lean 三条规则实例无额外前提且主线定理实例化满足全部前提组合）。
+5. 陈述与正文一致性：PASS（10 条核心定理逐条核对均推出正文 Summary 主张：confirmedCuts_stable 对任意层 m 成立且结论落于延长后 base'，confirmedRow_mono 两边为短序列 xs 与长序列 ys；反面见证经独立 #eval 实测退出码 0，短 6 段 walkRow=[4]、confirmedRow=[]、canonicalCuts=[[0, 4]]，长 7 段 walkRow=[7]、canonicalCuts=[[0, 7]]，且 isPrefix=true）。
+6. 定义名实相符与非空洞：PASS（独立编写 Lean 参照实现 refConfirmedRow 直接调用主线 winners 与 r.confirmed，不调用 confirmedWalk/confirmedRow，在 zigzag 4 至 7 段全部 30,868 个稠密序型、三条规则第 0 层共 92,604 次逐对象比对中 mismatches=0，退出码 0；九段规则 4 至 7 段 confirmedRow 非空序型数为 2,388，非空洞）。
+
+### 观察
+
+- **PR 远端头推进说明**：本验收严格针对冻结对 452c9276cf6bd2e8c57f393d39af854d80b6da55..da90b7972d1fbc3afe57d3c6d83231a4bf641dc4（patch_id 为 cd787665963141ff72e873905e18cd5e8430961d）。验收收尾前复查 PR #2681 元数据时，远端头已推进至 fdb3cdfc7a699a10103bf3c71ea8fee320b126ca（baseRefOid 变为 931fe91b72cac43d9a13d4e26d650a731cd3fc2f），上述结论仅绑定冻结对。
+- **7 段九段规则 2,388 与 2,388 的关系**：独立重算 7 段（26,586 序型）得 walkRow 切点总数 9,212、confirmedRow 已确认切点总数 2,388（25.92%，maxConfLen=1）、去末段改写序型数 2,388（8.98%），与正文完全吻合。交叉计数为 both=2388、confOnly=0、rwOnly=0，二者在 7 段上严格一一对应（集合完全重合，对称差 0）。原因在于 7 段达不到九段封顶（seed + 9 >= 9），产生已确认切点的唯一路径是途径二（earlyTimingPullback）的最小成块长度 3 + 1 + 3 = 7，恰好在第 7 段刚凑齐后枢并触发评分 2 升级时，既覆盖了前 6 段评分 0 的普通脱核切点，又产出已确认切点 [7]；反之第 7 段唯一能改写前 6 段切点的机制也只能是途径二升级。该严格重合属于长度 7 的最小边界效应，到 8 段即不再一一对应。
+- **改写发生在短序列已确认行为空的情形**：在 4 至 7 段上完全复现（全部 12 格 rwShortConfNonEmpty=0）。在 7 段以内这也是必然现象，因为九段规则在 4 至 6 段上 confirmedRow 恒为空（非空序型数均为 0），另两条规则 4 至 7 段无改写。
+- **缠论语义下九段规则已确认判据的合理性与改进空间**：作为「不会被延拓改写」的安全充分条件，现行判据（首个升级，或单段脱核档无更早升级的九段封顶块）是合理的，符合缠论第 20 课「未确立新生或扩展前处于待定中阴态」的含义。但它对在线计算偏保守：未满九段的普通脱核块永远不被确认，哪怕后续已走出波动区间彻底分离的新生中枢且后枢已停延。实测 17 段严格交替上升趋势 [4,0,3,2,8,7,15,11,13,12,20,18,25,21,23,22,30,28]（三座波动分离中枢）在 carryNineRule 下 walkRow=[4, 14] 而 confirmedRow=[]，第一块永不确认导致整行确认被堵死。更自然的缠论已确认条件可增加「中枢新生确立」分支：普通脱核块离开后，若首个后继中枢已成核、与前枢波动区间彻底分离且自身已停延（脱核或满 9 段）且此前无升级，则确认前块；代价是判据需向右多看至后枢停延，不如现行定义局部紧凑。
+- **其余细节**：ledger.jsonl 42 条新行按 name 字典序插入是 lab.py 强制约束，与 PR 正文「追加在末尾」的措辞略有出入但不改变原有 176 行任何字节；noCapRule 实例限定在宇宙 0（P : Type），与主线 nocap_interfaceLaws 一致。
+
+
+  --- Comment #2 (https://github.com/Newchanlun/NewChanlun/pull/2681#issuecomment-7529448064) created=2026-12-08T19:59:17Z ---
+重绑定核验：PASS
+
+verifier: gemini-4-neon / medium，Mac 独立进程，非作者
+head_sha: fdb3cdfc7a699a10103bf3c71ea8fee320b126ca
+base_sha: 931fe91b72cac43d9a13d4e26d650a731cd3fc2f
+base_branch: main
+patch_id: a7a7bed052dac32dcbb6fd08c18bb697b69b0276
+verified_head -> new_head: da90b7972d1fbc3afe57d3c6d83231a4bf641dc4 -> fdb3cdfc7a699a10103bf3c71ea8fee320b126ca
+verified_base -> new_base: 452c9276cf6bd2e8c57f393d39af854d80b6da55 -> 931fe91b72cac43d9a13d4e26d650a731cd3fc2f
+
+说明：三个 Lean 文件与已验收版本逐字节一致，台账按 `new_base` 既有 229 行与 `verified_head` 相对 `verified_base` 新增 42 行合并并按名字排序，原 `PASS+NOTES`（https://github.com/Newchanlun/NewChanlun/pull/2681#issuecomment-7529178396）据此适用于 `new_head`。
+
+1. 谱系：通过；`git merge-base --is-ancestor` 四对均退出 0，`git ls-remote origin refs/heads/main` 核验前后均返回 `931fe91b72cac43d9a13d4e26d650a731cd3fc2f`（退出码 0）。
+2. 改动面：通过；`git diff --name-only 931fe91b72cac43d9a13d4e26d650a731cd3fc2f fdb3cdfc7a699a10103bf3c71ea8fee320b126ca` 恰为指定 4 个路径（退出码 0），三个 Lean 文件在 `verified_head` 与 `new_head` 上 blob 哈希逐一相同（退出码 0）。
+3. 台账合并：通过；`python3 -I check_git_and_ledger.py` 核验 `new_head` 台账恰为 `new_base` 229 行与 `verified_head` 相对 `verified_base` 新增 42 行的逐字节并集（无删除、无交集、共 271 行、无重复名字、按名字升序，退出码 0）。
+4. 入库检查：通过；`cd formal_lab && lake build --wfail ChanLab ChanLabTools` 退出 0（1932 jobs），`python3 -I formal_lab/tools/lab.py admit --check` 输出 `LAB GREEN OK 271` 且台账 SHA-256 前后不变（退出码 0），`python3 -I formal_lab/tools/lab.py selftest` 末行输出 `LAB SELFTEST GREEN 45/45`（退出码 0）。
+5. 公理：通过；`cd formal_lab && lake env lean check_axioms.lean` 退出 0，四个定理仅依赖 `propext`、`Classical.choice`、`Quot.sound` 子集（`carry_unconfirmed_tower_rewritten` 仅依赖 `propext`、`Quot.sound`）。
+6. 连累主线：通过；首次 `cd formal_math && lake build --wfail` 退出 0（3966 jobs），全套核验后第二次 `cd formal_math && lake build --wfail` 退出 0 且无任何 `Chan` 模块重编（仅重放 `Chan.Smoke` 信息），`git status --porcelain -- formal_math/` 输出为空（退出码 0）。
+
+### 观察
+
+- `patch_id` 由 `cd787665963141ff72e873905e18cd5e8430961d` 变为 `a7a7bed052dac32dcbb6fd08c18bb697b69b0276`，实测仅源于合入 PR #2679 后 `formal_lab/ledger.jsonl` 上下文行变化，三个 Lean 文件内容未发生任何改动。
+- 核验过程全程在 OrbStack Linux 独立稀疏克隆与独占依赖副本上运行，未触碰共享主检出与只读金源缓存。
+
