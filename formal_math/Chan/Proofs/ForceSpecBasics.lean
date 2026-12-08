@@ -18,8 +18,7 @@ open Chan.Proofs.StructImpulseBasics Chan.Proofs.InterfaceLaws
 /-- 恒等势，直接读取当前价格。 -/
 def pricePotential : CausalPotential := ⟨fun _ x => x⟩
 
-/-- 固定时刻表指定本时刻所读的段起止索引。只读取已到达的合法正历时段；
-没有该段时取零。时刻表是外部输入，不从换价后的价格重新分段。 -/
+/-- 用过去样本数查询外给时刻表。若所得 `i < j`、`j` 不晚于当前样本且两个端价均可读取，则取末价减首价再除以 `j - i`；否则取零。 -/
 def scheduledSpeedPotential (atTime : Nat → Option (Nat × Nat)) : CausalPotential :=
   ⟨fun past x =>
     match atTime past.length with
@@ -32,18 +31,18 @@ def scheduledSpeedPotential (atTime : Nat → Option (Nat × Nat)) : CausalPoten
         | _, _ => 0
       else 0⟩
 
-/-- 每段历时一格的结构速度特例；第一个原始样本之前没有段。 -/
+/-- 首个样本的势值取零；此后固定取上一样本到当前样本的一格价差。 -/
 def unitSpeedPotential : CausalPotential :=
   scheduledSpeedPotential fun t => if t = 0 then none else some (t - 1, t)
 
-/-- 裁去负价的非线性势，用来区分三种变换义务。 -/
+/-- 取当前价格与零的较大者，不读取过去样本。 -/
 def clippedPotential : CausalPotential := ⟨fun _ x => max x 0⟩
 
 /-- 窗跨度不变；有锚时把锚的价格核两端换价。 -/
 def mapWindowPrices (f : OrderEmb ℚ ℚ) (w : ForceWindow) : ForceWindow :=
   {w with anchor := w.anchor.map (fun (s, core) => (s, mapBarEmb f core))}
 
-/-- 匹配位置的速度增量同属非负支或同属非正支，允许零落在任一支。 -/
+/-- 只检查两列能配对的位置。对每一对增量，要求两者均非负或均非正；允许零，不要求两列等长。 -/
 def CommonSpeedBranch (xs ys : List ℚ) : Prop :=
   (xs.zip ys).all (fun p => decide ((0 ≤ p.1 ∧ 0 ≤ p.2) ∨ (p.1 ≤ 0 ∧ p.2 ≤ 0))) = true
 
@@ -53,7 +52,7 @@ def pricedLeg (i j : Nat) (hij : i < j) (p q : ℚ) : ImpulseLeg :=
     ⟨min_le_left .., le_max_left ..⟩ ⟨min_le_right .., le_max_right ..⟩
   ⟨s, DirectedEndpoints.fromSeg s, hij⟩
 
-/-- 正回吐量 e 给出三段，端价依次为 0、5、5 减 e、6，每段历时一格。 -/
+/-- 给定正回吐量 `e`，用手给端价依次构造三段：0 到 5，5 到 `5 - e`，再到 6。每段历时一格。 -/
 def dipWindow (e : ℚ) (he : 0 < e) : ImpulseWindow :=
   ⟨pricedLeg 0 1 (by decide) 0 5,
     [pricedLeg 1 2 (by decide) 5 (5 - e), pricedLeg 2 3 (by decide) (5 - e) 6], by
@@ -61,7 +60,7 @@ def dipWindow (e : ℚ) (he : 0 < e) : ImpulseWindow :=
       have hu : (5 : ℚ) - e ≤ 6 := by linarith
       simp [ImpulseLeg.followedBy, pricedLeg, Seg.ofBounds, hd, hu, List.isChain_cons_cons]⟩
 
-/-- 合并后只有一段，端价仍是 0 与 6，总历时仍为三格。 -/
+/-- 手给的对照窗只有一段，入口价为 0，出口价为 6，历时三格。 -/
 def mergedDipWindow : ImpulseWindow :=
   ⟨pricedLeg 0 3 (by decide) 0 6, [], List.IsChain.singleton _⟩
 
@@ -370,7 +369,7 @@ theorem scheduledSpeed_mirror (atTime : Nat → Option (Nat × Nat)) (k : Readin
         ring
       rw [h2, show -x = (-1) * x + 0 by ring, h1, neg_one_mul, orientValue_flip_neg])
 
-/-- 前后窗与力度配方不变时，严格减弱为真蕴含非严格减弱为真。 -/
+/-- 用同一力度配置、价格历史与比较方向，若严格档判为减弱，则非严格档也判为减弱。 -/
 theorem forceWeaker_strict_implies_nonStrict (spec : ForceSpec) (h : List ℚ) (side : Dir)
     (hs : forceWeaker .strict spec h side = true) :
     forceWeaker .nonStrict spec h side = true := by
@@ -460,7 +459,7 @@ theorem touches_mapEmb (f : OrderEmb ℚ ℚ) (z : Chan.Defs.Center ℚ) (x : �
   rw [centerMapEmb_core]
   exact decide_eq_decide.mpr (by simp only [mapBarEmb, f.le_iff])
 
-/-- 中枢列表逐项保序换价，仍按同一方向判断趋势外缘的严格分离。 -/
+/-- 逐项用序嵌入给中枢换价，同一方向的 `trendSide` 返回值不变。该判定要求至少有两个中枢，且每对相邻中枢的外缘沿指定方向严格分离。 -/
 theorem trendSide_mapEmb (f : OrderEmb ℚ ℚ) (side : Dir) (zs : List (Chan.Defs.Center ℚ)) :
     DivGeometry.trendSide side (zs.map (centerMapEmb f)) = DivGeometry.trendSide side zs := by
   unfold DivGeometry.trendSide
@@ -486,7 +485,7 @@ private theorem mapBarEmb_injective (f : OrderEmb ℚ ℚ) : Function.Injective 
   have hhi : f.apply a.hi = f.apply b.hi := congrArg Bar.hi h
   exact bar_ext (emb_injective f hlo) (emb_injective f hhi)
 
-/-- 两个窗的锚同时保序换价，跨度比对和可选锚匹配的结果不变。 -/
+/-- 用同一序嵌入换价两个窗的锚核后，`matchesWindow` 的结果不变。它比对前后跨度；第一个窗有锚时，还要求两个可选锚相等。 -/
 theorem matchesWindow_mapEmb (f : OrderEmb ℚ ℚ) (w v : ForceWindow) :
     DivGeometry.matchesWindow (mapWindowPrices f w) (mapWindowPrices f v) =
       DivGeometry.matchesWindow w v := by
@@ -510,7 +509,8 @@ private theorem pricedLeg_speedAlong_up (i j : Nat) (hij : i < j) (p q : ℚ) :
   rw [segSlope_eq_seg_prices]
   rfl
 
-/-- 正回吐量 e 时，三段窗的末速为 1 加 e，正变差为 6 加两倍 e；合并窗两项均为 2。 -/
+/-- 对每个正回吐量 `e`，以向上为比较方向，从静止起算，`dipWindow e he` 的末速为 `1 + e`，正变差为 `6 + 2 * e`；
+`mergedDipWindow` 的两项读数均为 2。 -/
 theorem dip_readings_all (e : ℚ) (he : 0 < e) :
     impulseFromRest .up (dipWindow e he) = ⟨1 + e, 6 + 2 * e⟩ ∧
     impulseFromRest .up mergedDipWindow = ⟨2, 2⟩ := by
@@ -540,7 +540,7 @@ theorem dip_readings_all (e : ℚ) (he : 0 < e) :
     rw [max_eq_left h1, max_eq_right h2, max_eq_left h3]
     ring
 
-/-- 任意正回吐量的三段窗都比合并窗多出超过 4 的正变差。 -/
+/-- 对每个正回吐量，以向上为比较方向，从静止起算，`dipWindow` 的正变差比 `mergedDipWindow` 大逾 4。 -/
 theorem dip_positiveVariation_gap (e : ℚ) (he : 0 < e) :
     4 < (impulseFromRest .up (dipWindow e he)).positiveVariation -
       (impulseFromRest .up mergedDipWindow).positiveVariation := by
@@ -549,7 +549,7 @@ theorem dip_positiveVariation_gap (e : ℚ) (he : 0 < e) :
   dsimp only
   linarith
 
-/-- 任意正邻域内都有正回吐量，三段窗的末速比合并窗低逾半单位，正变差高逾四单位。 -/
+/-- 对每个正半径 `δ`，存在 `0 < e < δ`。以向上为比较方向，从静止起算，此时 `dipWindow` 的末速比 `mergedDipWindow` 低逾半单位，正变差高逾四单位。 -/
 theorem dip_jump_in_every_neighborhood (δ : ℚ) (hδ : 0 < δ) :
     ∃ (e : ℚ) (he : 0 < e), e < δ ∧
       (1 / 2 : ℚ) < (impulseFromRest .up mergedDipWindow).terminalSpeed -
@@ -575,7 +575,7 @@ private theorem impulseZero_posVar_self (side : Dir) (w : ImpulseWindow) :
     impulseZero .posVar side (w.first.speedAlong side) w = impulseIn .posVar side w := by
   rw [impulseZero_posVar_eq_in_add, sub_self, max_self, zero_add]
 
-/-- 同结构窗的端价按非负权重组合，窗内对应速度增量同支时，窗内正变差也按该权重组合。 -/
+/-- 固定比较方向。若三个窗段数相同，对应段的结构方向与来源跨度相同，且组合窗的端价按非负权重组合，两输入窗的对应窗内速度增量又同支，则组合窗的窗内正变差也按同一权重组合。 -/
 theorem impulseIn_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
     (ha : 0 ≤ a) (hb : 0 ≤ b) (w w₁ w₂ : ImpulseWindow)
     (hmix : WindowPriceMix a b w w₁ w₂)
@@ -607,7 +607,9 @@ theorem impulseIn_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
   · exact Or.inl ⟨le_rfl, le_rfl⟩
   · exact commonSpeedBranch_mem hbranch t hmem
 
-/-- 窗与相邻前驱端价按非负权重组合，带前驱的对应速度增量同支时，带前驱正变差也线性组合。 -/
+/-- 固定比较方向。
+若三个窗段数相同，对应段的结构方向与来源跨度相同，三个前驱段的结构方向与来源跨度也分别相同且各自与所配窗首相邻，组合窗和组合前驱的端价均按同一组非负权重组合，并且两输入窗的对应速度增量同支，则带前驱正变差按同一组权重组合。
+同支检查包括前驱到窗首的增量。 -/
 theorem impulsePre_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
     (ha : 0 ≤ a) (hb : 0 ≤ b) (w w₁ w₂ : ImpulseWindow)
     (p p₁ p₂ : ImpulseLeg) (hp : LegPriceMix a b p p₁ p₂)

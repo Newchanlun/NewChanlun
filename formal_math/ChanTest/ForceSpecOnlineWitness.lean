@@ -21,10 +21,10 @@ theorem hinge_increasing : StrictMono hinge := fun _ _ h =>
   add_lt_add_of_lt_of_le h
     (mul_le_mul_of_nonneg_left (max_le_max (sub_le_sub_right h.le 10) le_rfl) (by linarith))
 
-/-- 判例价格列 `w13aH` 逐项经 `hinge` 换价后的价格列。 -/
+/-- 将手给的价格列 `w13aH` 逐项经 `hinge` 换价。 -/
 def warped := w13aH.map hinge
 
-/-- 换价后价格列上的手给帧，段表与原帧相同，观察证明逐项由内核核对。 -/
+/-- 换价后价格列的手给帧。使用手给规则 `witnessRule`，复用原帧的分解与时序，待定段仍从下标 4 开始。 -/
 def warpedFrame : DivFrame witnessRule 0 warped where
   stage := w13aAStage
   atRule := rfl
@@ -41,16 +41,17 @@ def warpedFrame : DivFrame witnessRule 0 warped where
     subst j
     exact ⟨by decide +kernel, Or.inl (by decide +kernel)⟩
 
-/-- 手给的力度配方：恒等势、端点差读法、只取窗内。 -/
+/-- 手给的力度配置：无锚的前后闭窗分别为 `[0,1]` 和 `[4,5]`，使用恒等势、端点差与仅窗内起算。 -/
 def spec : ForceSpec :=
   ⟨(std 0 1 4 5 (by decide +kernel) (by decide +kernel) (by decide +kernel)).window,
     pricePotential, .endpointDiff, .interiorOnly⟩
 
-/-- 把原价格列与换价后价格列各自的手给帧并成一个分析接口。 -/
+/-- 仅在深度为 0 且价格列等于 `w13aH` 或 `warped` 时，返回对应的手给帧；其他输入无帧。 -/
 def both := twoFrames w13aH warped w13aAFrame warpedFrame
 
-/-- 在这组手给的价格列、帧与配方上：`hinge` 严格单调且在 10 两侧斜率不同；换价前后盘整比较窗相同；
-前后两窗的力度读数由 10、4 变为 10、11；严格档下 `ConsolDivEntry` 与 `DivOnline` 在原价格列上为真，在换价后为假。 -/
+/-- 在手给规则、价格列、帧与力度配置上，`hinge` 严格单调，从 9 到 10 的换价增量为 1，从 10 到 11 的换价增量为 8。
+在深度与起点下标均为 0、方向向上时，换价前后盘整比较窗对的返回值相等；前后窗的力度读数由 10、4 变为 10、11；
+严格档的 `ConsolDivEntry` 与 `DivOnline` 均由真变假。 -/
 theorem observed_entry_can_flip_online :
     StrictMono hinge ∧ hinge 10 - hinge 9 = 1 ∧ hinge 11 - hinge 10 = 8 ∧
     warped = [0,10,6,9,7,18] ∧
