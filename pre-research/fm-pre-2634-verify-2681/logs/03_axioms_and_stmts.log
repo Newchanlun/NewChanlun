@@ -1,0 +1,193 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2681/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'ChanLab.Tower.ascend_chain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.ascend_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.bottom_map_raw' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.bottom_raw_prefix' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.canonicalCuts_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.canonicalCuts_head_confirmed_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.canonicalCuts_stable_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.canonicalCuts_stable_of_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.canonicalCuts_stable_same0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.carry_unconfirmed_cut_rewritten' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.carry_unconfirmed_tower_rewritten' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.coarsen_mapM_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.coarsen_of_prefix' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedCutsGo_eq_canonicalCutsGo' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedCutsGo_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedCuts_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedCuts_prefix_canonicalCuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedCuts_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedCuts_stable_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedRow_eq_walkRow_nocap' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedRow_eq_walkRow_same0' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedRow_mono' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedRow_prefix_walkRow' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedRow_stable_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedRow_stable_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedRow_stable_same0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.confirmedWalk_cases' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedWalk_eq_walkRow' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedWalk_geometry' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedWalk_prefix_walkRow' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmedWalk_stable' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.confirmed_upper_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.getElem?_of_prefix' depends on axioms: [propext]
+'ChanLab.Tower.good_bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.mapM_prefix' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.map_prefix' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.nocap_total' depends on axioms: [propext]
+'ChanLab.Tower.same0_total' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.walkRow_cons' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.walkRow_geometry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.winners_stable' depends on axioms: [propext, Quot.sound]
+'ChanLab.Tower.zip_prefix' depends on axioms: [propext, Quot.sound]
+@ChanLab.Tower.confirmedRow_prefix_walkRow.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {r : Chan.Defs.Level.BlockRule.{u_1}} (hl : Chan.Defs.Level.InterfaceLaws.{u_1} r)
+  (hd : Chan.Defs.Level.DeterministicRule.{u_1} r) (k : Nat) {xs ys : List.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst)}
+  (hpre : @List.IsPrefix.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst) xs ys),
+  @List.IsPrefix.{0} Nat (@ChanLab.Tower.confirmedRow.{u_1} P inst r k xs)
+    (@ChanLab.Tower.walkRow.{u_1} P inst r k ys (@List.nil.{0} Nat)
+      (@OfNat.ofNat.{0} Nat (nat_lit 0) (instOfNatNat (nat_lit 0))))
+@ChanLab.Tower.confirmedRow_mono.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {r : Chan.Defs.Level.BlockRule.{u_1}} (hl : Chan.Defs.Level.InterfaceLaws.{u_1} r)
+  (hd : Chan.Defs.Level.DeterministicRule.{u_1} r) (k : Nat) {xs ys : List.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst)}
+  (hpre : @List.IsPrefix.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst) xs ys),
+  @List.IsPrefix.{0} Nat (@ChanLab.Tower.confirmedRow.{u_1} P inst r k xs)
+    (@ChanLab.Tower.confirmedRow.{u_1} P inst r k ys)
+@ChanLab.Tower.confirmedCuts_stable.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {r : Chan.Defs.Level.BlockRule.{u_1}} {dir : Chan.Defs.Level.CoarseDirPolicy}
+  (hl : Chan.Defs.Level.InterfaceLaws.{u_1} r) (hd : Chan.Defs.Level.DeterministicRule.{u_1} r)
+  {base base' : @Chan.Defs.Alt.AltSeq.{u_1} P inst}
+  (hp :
+    @List.IsPrefix.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst) (@Chan.Defs.Alt.AltSeq.items.{u_1} P inst base)
+      (@Chan.Defs.Alt.AltSeq.items.{u_1} P inst base'))
+  (m : Nat) {row : List.{0} Nat}
+  (h :
+    @Eq.{1} (Option.{0} (List.{0} Nat))
+      (@GetElem?.getElem?.{0, 0, 0} (List.{0} (List.{0} Nat)) Nat (List.{0} Nat)
+        (fun (as : List.{0} (List.{0} Nat)) (i : Nat) =>
+          @LT.lt.{0} Nat instLTNat i (@List.length.{0} (List.{0} Nat) as))
+        (@List.instGetElem?NatLtLength.{0} (List.{0} Nat)) (@ChanLab.Tower.confirmedCuts.{u_1} P inst r dir base) m)
+      (@Option.some.{0} (List.{0} Nat) row)),
+  And
+    (@Exists.{1} (List.{0} Nat) fun (row' : List.{0} Nat) =>
+      And
+        (@Eq.{1} (Option.{0} (List.{0} Nat))
+          (@GetElem?.getElem?.{0, 0, 0} (List.{0} (List.{0} Nat)) Nat (List.{0} Nat)
+            (fun (as : List.{0} (List.{0} Nat)) (i : Nat) =>
+              @LT.lt.{0} Nat instLTNat i (@List.length.{0} (List.{0} Nat) as))
+            (@List.instGetElem?NatLtLength.{0} (List.{0} Nat)) (@ChanLab.Tower.canonicalCuts.{u_1} P inst r dir base')
+            m)
+          (@Option.some.{0} (List.{0} Nat) row'))
+        (@List.IsPrefix.{0} Nat row row'))
+    (@Exists.{1} (List.{0} Nat) fun (row' : List.{0} Nat) =>
+      And
+        (@Eq.{1} (Option.{0} (List.{0} Nat))
+          (@GetElem?.getElem?.{0, 0, 0} (List.{0} (List.{0} Nat)) Nat (List.{0} Nat)
+            (fun (as : List.{0} (List.{0} Nat)) (i : Nat) =>
+              @LT.lt.{0} Nat instLTNat i (@List.length.{0} (List.{0} Nat) as))
+            (@List.instGetElem?NatLtLength.{0} (List.{0} Nat)) (@ChanLab.Tower.confirmedCuts.{u_1} P inst r dir base')
+            m)
+          (@Option.some.{0} (List.{0} Nat) row'))
+        (@List.IsPrefix.{0} Nat row row'))
+@ChanLab.Tower.canonicalCuts_stable_of_total.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  {r : Chan.Defs.Level.BlockRule.{u_1}} {dir : Chan.Defs.Level.CoarseDirPolicy}
+  (hl : Chan.Defs.Level.InterfaceLaws.{u_1} r) (hd : Chan.Defs.Level.DeterministicRule.{u_1} r)
+  (hc :
+    ∀ (k : Nat) (xs : List.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst)) (past : List.{0} Nat) (i j : Nat),
+      @Eq.{1} Bool (@Option.isSome.{0} Nat (@Chan.Defs.Level.BlockRule.rank.{u_1} r P inst k xs past i j)) Bool.true →
+        @Eq.{1} Bool (@Chan.Defs.Level.BlockRule.confirmed.{u_1} r P inst k xs past i j) Bool.true)
+  {base base' : @Chan.Defs.Alt.AltSeq.{u_1} P inst}
+  (hp :
+    @List.IsPrefix.{u_1} (@Chan.Defs.Alt.Seg.{u_1} P inst) (@Chan.Defs.Alt.AltSeq.items.{u_1} P inst base)
+      (@Chan.Defs.Alt.AltSeq.items.{u_1} P inst base'))
+  (m : Nat) {row : List.{0} Nat}
+  (h :
+    @Eq.{1} (Option.{0} (List.{0} Nat))
+      (@GetElem?.getElem?.{0, 0, 0} (List.{0} (List.{0} Nat)) Nat (List.{0} Nat)
+        (fun (as : List.{0} (List.{0} Nat)) (i : Nat) =>
+          @LT.lt.{0} Nat instLTNat i (@List.length.{0} (List.{0} Nat) as))
+        (@List.instGetElem?NatLtLength.{0} (List.{0} Nat)) (@ChanLab.Tower.canonicalCuts.{u_1} P inst r dir base) m)
+      (@Option.some.{0} (List.{0} Nat) row)),
+  @Exists.{1} (List.{0} Nat) fun (row' : List.{0} Nat) =>
+    And
+      (@Eq.{1} (Option.{0} (List.{0} Nat))
+        (@GetElem?.getElem?.{0, 0, 0} (List.{0} (List.{0} Nat)) Nat (List.{0} Nat)
+          (fun (as : List.{0} (List.{0} Nat)) (i : Nat) =>
+            @LT.lt.{0} Nat instLTNat i (@List.length.{0} (List.{0} Nat) as))
+          (@List.instGetElem?NatLtLength.{0} (List.{0} Nat)) (@ChanLab.Tower.canonicalCuts.{u_1} P inst r dir base') m)
+        (@Option.some.{0} (List.{0} Nat) row'))
+      (@List.IsPrefix.{0} Nat row row')
+@ChanLab.Tower.confirmedRow_stable_carry : ∀ {P : Type u_1} [inst : LinearOrder P] (k : ℕ)
+  {xs ys : List (Chan.Defs.Alt.Seg P)},
+  xs <+: ys →
+    ChanLab.Tower.confirmedRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) k xs <+:
+        ChanLab.Tower.walkRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) k ys [] 0 ∧
+      ChanLab.Tower.confirmedRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) k xs <+:
+        ChanLab.Tower.confirmedRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) k ys
+@ChanLab.Tower.confirmedCuts_stable_carry : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base base' : Chan.Defs.Alt.AltSeq P},
+  base.items <+: base'.items →
+    ∀ (m : ℕ) {row : List ℕ},
+      (ChanLab.Tower.confirmedCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+              base)[m]? =
+          some row →
+        (∃ row',
+            (ChanLab.Tower.canonicalCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+                    base')[m]? =
+                some row' ∧
+              row <+: row') ∧
+          ∃ row',
+            (ChanLab.Tower.confirmedCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+                    base')[m]? =
+                some row' ∧
+              row <+: row'
+@ChanLab.Tower.canonicalCuts_stable_nocap : ∀ {P : Type} [inst : LinearOrder P] {dir : Chan.Defs.Level.CoarseDirPolicy}
+  {base base' : Chan.Defs.Alt.AltSeq P},
+  base.items <+: base'.items →
+    ∀ (m : ℕ) {row : List ℕ},
+      (ChanLab.Tower.canonicalCuts Chan.Defs.Level.noCapRule dir base)[m]? = some row →
+        ∃ row', (ChanLab.Tower.canonicalCuts Chan.Defs.Level.noCapRule dir base')[m]? = some row' ∧ row <+: row'
+@ChanLab.Tower.canonicalCuts_stable_same0 : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base base' : Chan.Defs.Alt.AltSeq P},
+  base.items <+: base'.items →
+    ∀ (m : ℕ) {row : List ℕ},
+      (ChanLab.Tower.canonicalCuts
+              (Chan.Defs.Level.sameLevelRule 0 (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default))
+              dir base)[m]? =
+          some row →
+        ∃ row',
+          (ChanLab.Tower.canonicalCuts
+                  (Chan.Defs.Level.sameLevelRule 0
+                    (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default))
+                  dir base')[m]? =
+              some row' ∧
+            row <+: row'
+ChanLab.Tower.carry_unconfirmed_cut_rewritten : ChanLab.Tower.rewriteShortSeq.items <+:
+    ChanLab.Tower.rewriteLongSeq.items ∧
+  ChanLab.Tower.walkRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) 0
+        ChanLab.Tower.rewriteShortSeq.items [] 0 =
+      [4] ∧
+    ChanLab.Tower.confirmedRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) 0
+          ChanLab.Tower.rewriteShortSeq.items =
+        [] ∧
+      ChanLab.Tower.walkRow (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) 0
+          ChanLab.Tower.rewriteLongSeq.items [] 0 =
+        [7]
+ChanLab.Tower.carry_unconfirmed_tower_rewritten : ChanLab.Tower.canonicalCuts
+      (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+      Chan.Defs.Level.CoarseDirPolicy.firstSegment ChanLab.Tower.rewriteShortSeq =
+    [[0, 4]] ∧
+  ChanLab.Tower.confirmedCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+        Chan.Defs.Level.CoarseDirPolicy.firstSegment ChanLab.Tower.rewriteShortSeq =
+      [] ∧
+    ChanLab.Tower.canonicalCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+        Chan.Defs.Level.CoarseDirPolicy.firstSegment ChanLab.Tower.rewriteLongSeq =
+      [[0, 7]]
+short.len=6 long.len=7 isPrefix=true
+short walkRow=[4] confirmedRow=[]
+long  walkRow=[7] confirmedRow=[7]
+short canonicalCuts=[[0, 4]] confirmedCuts=[]
+long  canonicalCuts=[[0, 7]] confirmedCuts=[[0, 7]]
