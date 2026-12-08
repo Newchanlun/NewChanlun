@@ -2194,6 +2194,27 @@ theorem sameLevel_unshifted_not_depthShiftRank (d k : Nat) (sub : BlockRule.{u})
     Nat.zero_add, hwin, hne, Bool.false_and, Bool.false_eq_true] at heq
   cases heq
 
+/-- 当 `k ≤ d` 且委托规则在所有严格低于 `d - k` 的局部深度上评分与原委托规则深度 `k + j` 一致时，
+将目标深度平移为 `d - k` 后的同级别规则满足 `DepthShiftRank`。 -/
+theorem sameLevel_shifted_depthShiftRank_of_lt
+    (d k : Nat) (hk : k ≤ d) (sub subRestart : BlockRule.{u})
+    (hsub : ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
+      (i stop : Nat), j < d - k → subRestart.rank j xs past i stop = sub.rank (k + j) xs past i stop) :
+    DepthShiftRank (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k := by
+  intro A _ j xs past i stop
+  by_cases hlt : j < d - k
+  · have hlt' : k + j < d := by omega
+    simp only [sameLevelRule, hlt, hlt', ↓reduceIte]
+    exact hsub j xs past i stop hlt
+  · have hlt' : ¬ (k + j < d) := by omega
+    have hbeq : (j == d - k) = (k + j == d) := by
+      by_cases heq : j = d - k
+      · have heq' : k + j = d := by omega
+        rw [heq', heq]; simp
+      · have heq' : k + j ≠ d := by omega
+        simp [beq_false_of_ne heq, beq_false_of_ne heq']
+    simp only [sameLevelRule, hlt, hlt', ↓reduceIte, hbeq]
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
