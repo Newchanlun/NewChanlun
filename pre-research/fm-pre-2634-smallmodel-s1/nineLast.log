@@ -1,0 +1,2 @@
+python3 -I formal_lab/tools/sm.py falsify --pred ChanLabTools.SmallModelSamples.nineLast --import ChanLabTools.SmallModelSamples --len 9..9 --out /Volumes/AgentStorage/fm/tmp/fm-2634-smallmodel-s1/nineLast.json 
+退出码=0

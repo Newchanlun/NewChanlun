@@ -1,0 +1,5 @@
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk7s1   931Gi   912Gi    19Gi    98%     12M  199M    6%   /Volumes/AgentStorage
+/dev/disk3s5   926Gi   821Gi    61Gi    94%     16M  636M    2%   /System/Volumes/Data
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   57G   58G  50% /

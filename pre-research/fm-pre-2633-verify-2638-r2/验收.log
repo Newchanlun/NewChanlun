@@ -1,0 +1,82 @@
+PR #2638 增量验收命令记录
+
+工作根目录：/Volumes/AgentStorage/fm/tmp/fm-2633-verify-2638-r2
+独立克隆：work/repo
+PR 读回：head=24406795d6721335de235a76eb2973e5b7891320，base=main。
+上一轮评论：https://github.com/Newchanlun/NewChanlun/pull/2638#issuecomment-7504652130
+本轮评论：https://github.com/Newchanlun/NewChanlun/pull/2638#issuecomment-7504865332
+
+git clone --filter=blob:none --no-checkout --single-branch --branch main https://github.com/Newchanlun/NewChanlun.git repo
+退出 0。
+git fetch --filter=blob:none --no-tags origin refs/pull/2638/head
+退出 0。
+git sparse-checkout set --no-cone '/.github/' '/scripts/' '/formal_lab/' '/formal_math/lake-manifest.json'
+退出 0。
+git checkout --detach 24406795d6721335de235a76eb2973e5b7891320
+首次网络传输退出 128，LibreSSL SSL_connect: SSL_ERROR_SYSCALL，未完成稀疏检出。
+git -c http.version=HTTP/1.1 checkout --detach 24406795d6721335de235a76eb2973e5b7891320
+退出 0。HEAD is now at 24406795。
+git rev-parse HEAD
+24406795d6721335de235a76eb2973e5b7891320
+退出 0。
+
+set -o pipefail; git -c http.version=HTTP/1.1 diff d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 24406795d6721335de235a76eb2973e5b7891320 | git patch-id --stable
+393133521e2880f7b2c092d66384af303edc4cb4 0000000000000000000000000000000000000000
+退出 0。
+
+git diff --name-status 9bbd5f71b2 24406795d6
+M	.github/devskim-reviewed-1488.json
+退出 0。
+git rev-parse 9bbd5f71b2:formal_lab 24406795d6:formal_lab 24406795d6^
+11fdf5b535faef18abfb68f83677333ed5afa434
+11fdf5b535faef18abfb68f83677333ed5afa434
+9bbd5f71b2af733c5e9c64d79ef25bf1083bb7e9
+退出 0。
+
+gh run download 47976734776 -R Newchanlun/NewChanlun -n devskim-sarif -D scan
+退出 0，得到 scan/devskim-results.sarif。
+set -o pipefail; jq -r '.files[].path | "/" + .' .github/devskim-reviewed-1488.json | git -c http.version=HTTP/1.1 sparse-checkout add --stdin
+退出 0。过滤程序需要读齐清单中所有路径，以上仅增加逐文件的稀疏检出模式。
+python3 -I scripts/devskim_reviewed_false_positives.py --sarif ../../scan/devskim-results.sarif --false-positives .github/devskim-reviewed-1488.json --source-root .
+{"keys": [], "excluded_results": 9, "remaining_results": 0}
+退出 0。
+
+python3 -I verify.py 清单
+files: 50 -> 51；移除唯一新增项后整份 JSON 语义相同，原条目顺序保留。紧凑单行，末尾一个 LF。
+退出 0。
+python3 -I verify.py 绑定
+冻结 manifest SHA-256 = e013c9f5951e00fb2177ca96e84fe3d2b0df81aaa338f0085742a3e6ffc11e54；与 sha256_bytes 逐字节相同；results 恰含 9 条 DS173237。
+退出 0。
+
+首次核对片段的诊断：按 SARIF 行列对源文件作一基切片，与实际片段不等，退出 1。九条的字符偏移均与真实匹配的文件偏移精确相等。改用行号、绝对偏移、长度及原始片段作身份核对，列号差异另列如下。
+python3 -I verify.py 片段
+列号观察：第 96 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 86 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 76 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 66 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 56 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 46 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 36 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 26 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+列号观察：第 16 行，SARIF 为 [10,52)，按一基列计数实际为 [11,53)；charOffset 与 charLength 精确。
+第 16 行：mathlib 的 rev；与 formal_math 同包一致。
+第 26 行：plausible 的 rev；与 formal_math 同包一致。
+第 36 行：LeanSearchClient 的 rev；与 formal_math 同包一致。
+第 46 行：importGraph 的 rev；与 formal_math 同包一致。
+第 56 行：proofwidgets 的 rev；与 formal_math 同包一致。
+第 66 行：aesop 的 rev；与 formal_math 同包一致。
+第 76 行：Qq 的 rev；与 formal_math 同包一致。
+第 86 行：batteries 的 rev；与 formal_math 同包一致。
+第 96 行：Cli 的 rev；与 formal_math 同包一致。
+退出 0。
+
+gh api repos/leanprover-community/mathlib4/commits/v4.36.0 --jq .sha > mathlib-tag.txt
+退出 0。
+gh api -H 'Accept: application/vnd.github.raw+json' 'repos/leanprover-community/mathlib4/contents/lake-manifest.json?ref=v4.36.0' > mathlib-upstream.json
+退出 0。
+python3 -I verify.py 上游
+mathlib 的 rev 与公开标签 v4.36.0 的提交相同；其余八个 rev 均与该标签发布的 lake-manifest.json 按包名、仓库和提交逐项相同。
+退出 0。
+
+git diff --exit-code d5c0e1aec9 24406795d6 -- .github/devskim-baseline.json .github/workflows/devskim.yml scripts/devskim_reviewed_false_positives.py scripts/devskim_sarif_gate.sh
+无输出，退出 0。

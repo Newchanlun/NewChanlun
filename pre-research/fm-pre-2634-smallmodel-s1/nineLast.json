@@ -1,0 +1,1 @@
+{"space":"zigzag","exhaustive":true,"main_commit":"6ee0c9cdf6ba31283d94883f2830aa833cde8109","evidence":"启发式","found":true,"witness":{"dir0":"up","key":[0,2,0,2,0,3,2,3,0,1],"values":[false],"length":9,"file":"/Volumes/AgentStorage/fm/tmp/fm-2634-smallmodel-s1/SMWitnessuqrw5rzt.lean"},"lengths":[{"length":9,"instances":2018686,"differences":38272,"found":true}]}
