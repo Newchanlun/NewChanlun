@@ -354,5 +354,21 @@ theorem scheduledSpeed_posAffine (atTime : Nat → Option (Nat × Nat)) (k : Rea
     (fun x => a * x + b) a (le_of_lt ha)
     (scheduledSpeedPotential_sample_affine atTime a b)
 
+/-- 对同一固定时刻表，价格反号并翻转方向后，所有起算与读法的读数不变。 -/
+theorem scheduledSpeed_mirror (atTime : Nat → Option (Nat × Nat)) (k : ReadingKind)
+    (e : EndpointConv) (w : ForceWindow) :
+    ReadingMirrorSymmetric (ForceRecipe.atWindow ⟨scheduledSpeedPotential atTime, k, e⟩ w) := by
+  intro h side leg
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  exact evalSpan_map_eq (scheduledSpeedPotential atTime) k e
+    (match leg with | .earlier => w.earlier | .later => w.later) h side side.flip Neg.neg
+    (fun past x => by
+      have h1 := scheduledSpeedPotential_sample_affine atTime (-1) 0 past x
+      have h2 : past.map Neg.neg = past.map (fun y => (-1) * y + 0) := by
+        apply List.map_congr_left
+        intro y _
+        ring
+      rw [h2, show -x = (-1) * x + 0 by ring, h1, neg_one_mul, orientValue_flip_neg])
+
 end Chan.Proofs.ForceSpecBasics
 end
