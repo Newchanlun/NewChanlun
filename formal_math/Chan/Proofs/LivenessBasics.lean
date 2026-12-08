@@ -156,4 +156,15 @@ theorem eventuallyStable_iff_exists_tail {P V : Type*} (readout : History P → 
   rw [Filter.HasBasis.eventuallyConst_iff' Filter.atTop_basis (fun _ _ => le_rfl)]
   simp
 
+/-- `Chan.Defs.Limits.EventuallyStable` 与 `Chan.Defs.Path.LimitStable` 对任意读数器与无限路径逐点等价。 -/
+theorem eventuallyStable_iff_limitStable {P V : Type*} (readout : History P → V) (x : InfPath P) :
+    EventuallyStable readout x ↔ LimitStable readout x := by
+  rw [eventuallyStable_iff_exists_tail]
+  constructor
+  · rintro ⟨n, hn⟩
+    exact ⟨readout (prefixOf x n), n, hn⟩
+  · rintro ⟨v, n, hn⟩
+    refine ⟨n, fun m hnm => ?_⟩
+    exact (hn m hnm).trans (hn n le_rfl).symm
+
 end Chan.Proofs.LivenessBasics
