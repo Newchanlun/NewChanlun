@@ -295,32 +295,53 @@ enum Candidate {
     Invalidated,
     Miss,
 }
-#[derive(Clone, PartialEq, Eq, Hash)]
-struct SemanticKey {
-    extent: u64,
-    fields: Vec<(&'static str, NodeDigest, u8, Option<u64>)>,
+fn shape_sorted() -> &'static [(&'static str, NodeDigest); 12] {
+    static SHAPE_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 12]> =
+        std::sync::OnceLock::new();
+    SHAPE_SORTED.get_or_init(|| sc::path::sorted_verified_field_keys(&SHAPE_SOURCE_FIELDS))
+}
+fn typed_sorted() -> &'static [(&'static str, NodeDigest); 7] {
+    static TYPED_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 7]> =
+        std::sync::OnceLock::new();
+    TYPED_SORTED.get_or_init(|| sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum SemanticKey {
+    Shape([NodeDigest; 12]),
+    Typed([NodeDigest; 7]),
 }
 impl SemanticKey {
-    fn from_source_fields(
-        extent: u64,
-        names: &[&'static str],
-        f: &SourceFields<'_>,
-    ) -> Option<Self> {
-        let mut out = Vec::with_capacity(names.len());
-        for &name in names {
-            let r = f.0.get(name)?;
-            if r.format() != sc::CONTENT_FORMAT {
-                return None;
+    fn from_source_fields(extent: u64, f: &SourceFields<'_>) -> Option<Self> {
+        match extent {
+            15 => {
+                let mut out = [NodeDigest::default(); 12];
+                for (slot, &(name, _)) in out.iter_mut().zip(shape_sorted().iter()) {
+                    let r = f.0.get(name)?;
+                    if r.format() != sc::CONTENT_FORMAT {
+                        return None;
+                    }
+                    *slot = r.digest().ok()?;
+                }
+                Some(Self::Shape(out))
             }
-            out.push((name, r.digest().ok()?, r.kind().tag(), r.extent()));
+            10 => {
+                let mut out = [NodeDigest::default(); 7];
+                for (slot, &(name, _)) in out.iter_mut().zip(typed_sorted().iter()) {
+                    let r = f.0.get(name)?;
+                    if r.format() != sc::CONTENT_FORMAT {
+                        return None;
+                    }
+                    *slot = r.digest().ok()?;
+                }
+                Some(Self::Typed(out))
+            }
+            _ => None,
         }
-        Some(Self {
-            extent,
-            fields: out,
-        })
     }
+    #[inline]
     fn bytes(&self) -> usize {
-        self.fields.capacity() * std::mem::size_of::<(&str, NodeDigest, u8, Option<u64>)>()
+        0
     }
 }
 type ProofKey = (u8, Key);
@@ -474,7 +495,7 @@ impl OrdinaryProofs {
         groups: &impl GroupLookup,
         shapes: &impl ShapeLookup,
     ) -> Option<Rc<Proof>> {
-        let p = self.semantic_previous.get(&(phase, sk.clone()))?;
+        let p = self.semantic_previous.get(&(phase, *sk))?;
         if p.deps.valid(raw, groups, shapes) {
             self.stats.hits += 1;
             self.publish();
@@ -573,13 +594,8 @@ impl OrdinaryProofs {
             self.object_records.insert(o.id.clone(), k.clone());
             if fast_sem {
                 let ext = record.extent().unwrap();
-                let names: &[&'static str] = if ext == 15 {
-                    &SHAPE_SOURCE_FIELDS
-                } else {
-                    &TYPED_SOURCE_FIELDS
-                };
-                if let Some(sk) = SemanticKey::from_source_fields(ext, names, &output.fields) {
-                    self.object_semantic.insert(o.id.clone(), sk.clone());
+                if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
+                    self.object_semantic.insert(o.id.clone(), sk);
                     self.semantic_current.insert((0, sk), Rc::clone(&p));
                 }
             }
@@ -595,16 +611,10 @@ impl OrdinaryProofs {
                 &TYPED_SOURCE_FIELDS
             };
             let sub_res = if s.has_verified_history_public_root() {
-                static SHAPE_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 12]> =
-                    std::sync::OnceLock::new();
-                static TYPED_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 7]> =
-                    std::sync::OnceLock::new();
                 let sorted: &[(&'static str, NodeDigest)] = if ext == 15 {
-                    SHAPE_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&SHAPE_SOURCE_FIELDS))
+                    shape_sorted()
                 } else {
-                    TYPED_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS))
+                    typed_sorted()
                 };
                 SourceFields::read_subset_verified(s, record.view(), sorted)
             } else if !self.semantic_previous.is_empty() {
@@ -614,7 +624,7 @@ impl OrdinaryProofs {
             };
             if let Ok(sub) = sub_res {
                 if !self.semantic_previous.is_empty() {
-                    if let Some(sk) = SemanticKey::from_source_fields(ext, names, &sub) {
+                    if let Some(sk) = SemanticKey::from_source_fields(ext, &sub) {
                         if let Some(p) =
                             self.semantic_candidate(0, &sk, raw, &EmptyGroups, &EmptyShapes)
                         {
@@ -639,7 +649,7 @@ impl OrdinaryProofs {
                                 sources: SourceCoords::Original(copy_coords(s, &o.sources)?),
                             };
                             self.object_records.insert(o.id.clone(), k.clone());
-                            self.object_semantic.insert(o.id.clone(), sk.clone());
+                            self.object_semantic.insert(o.id.clone(), sk);
                             self.semantic_current.insert((0, sk), Rc::clone(&p));
                             self.retain(0, k, p);
                             return Ok(output);
@@ -677,18 +687,81 @@ impl OrdinaryProofs {
         );
         if fast_sem {
             let ext = record.extent().unwrap();
-            let names: &[&'static str] = if ext == 15 {
-                &SHAPE_SOURCE_FIELDS
-            } else {
-                &TYPED_SOURCE_FIELDS
-            };
-            if let Some(sk) = SemanticKey::from_source_fields(ext, names, &output.fields) {
-                self.object_semantic
-                    .insert(output.id.as_str().into(), sk.clone());
+            if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
+                self.object_semantic.insert(output.id.as_str().into(), sk);
                 self.semantic_current.insert((0, sk), proof);
             }
         }
         Ok(output)
+    }
+    /// 无计费且已完成 Public 闭包核验的对象裸摘要快路径：不读 12/7 个值节点头部、不分配 hex 字符串；
+    /// 命中 exact 或 semantic_previous 直接恢复已核 ObjectData，未命中或异常形态返回 Ok(None) 回退原路径。
+    pub(super) fn object_hit_by_digest(
+        &mut self,
+        s: &mut (impl SourceFieldStore + ?Sized),
+        digest: NodeDigest,
+        raw: &impl RawLookup,
+        slots: &mut impl ObjectSlots,
+    ) -> Result<Option<Object>, String> {
+        if self.previous.is_empty() && self.semantic_previous.is_empty() {
+            return Ok(None);
+        }
+        let Some(sem) = sc::path::lookup_object_semantic_digests_verified(
+            s.generic_source(),
+            &digest,
+            shape_sorted(),
+            typed_sorted(),
+        )
+        .map_err(err)?
+        else {
+            return Ok(None);
+        };
+        let (ext, sk) = match sem {
+            sc::path::VerifiedObjectSemantic::Shape(d) => (15u64, SemanticKey::Shape(d)),
+            sc::path::VerifiedObjectSemantic::Typed(d) => (10u64, SemanticKey::Typed(d)),
+        };
+        let k = Key::Canonical(digest, Kind::Object.name(), Some(ext));
+        let hit = match self.previous.get(&(0, k.clone())) {
+            Some(p) if p.deps.valid(raw, &EmptyGroups, &EmptyShapes) => {
+                self.stats.hits += 1;
+                self.publish();
+                Some(Rc::clone(p))
+            }
+            Some(_) => None,
+            None if !self.semantic_previous.is_empty() => {
+                match self.semantic_previous.get(&(0, sk)) {
+                    Some(p) if p.deps.valid(raw, &EmptyGroups, &EmptyShapes) => {
+                        self.stats.hits += 1;
+                        self.publish();
+                        Some(Rc::clone(p))
+                    }
+                    _ => None,
+                }
+            }
+            None => None,
+        };
+        let Some(p) = hit else {
+            return Ok(None);
+        };
+        s.precheck_audit_gate().map_err(err)?;
+        let Output::Object(o, g) = &p.output else {
+            unreachable!()
+        };
+        if slots.insert_id(s, &o.id)? {
+            return Err(err("对象身份重复或修订不符"));
+        }
+        if let Some((i, g)) = g {
+            slots.reserve_group(s)?;
+            if slots.insert_group(s, &o.id, *i, g.restore(s)?)? {
+                return Err(err("同cut组合并序号重复"));
+            }
+        }
+        let output = o.restore(s)?;
+        self.object_records.insert(o.id.clone(), k.clone());
+        self.object_semantic.insert(o.id.clone(), sk);
+        self.semantic_current.insert((0, sk), Rc::clone(&p));
+        self.retain(0, k, p);
+        Ok(Some(output))
     }
     pub(super) fn shape(
         &mut self,
@@ -807,6 +880,39 @@ impl OrdinaryProofs {
             Output::Witness(id.as_str().into(), slot),
         );
         Ok(())
+    }
+    /// 无计费且已完成 Public 闭包核验的见证裸摘要命中路径：命中 self.previous 直接应用槽位并保留，
+    /// 省去数组枚举阶段的逐见证 reference_header 读取与 hex 编码；未命中返回 Ok(false) 回退原路径。
+    pub(super) fn witness_hit_by_digest(
+        &mut self,
+        s: &mut (impl SourceFieldStore + ?Sized),
+        digest: NodeDigest,
+        raw: &impl RawLookup,
+        groups: &impl GroupLookup,
+        shapes: &impl ShapeLookup,
+        slots: &mut impl WitnessSlots,
+    ) -> Result<bool, String> {
+        let k = Key::Canonical(digest, Kind::Object.name(), Some(9));
+        let Some(p) = self
+            .previous
+            .get(&(2, k.clone()))
+            .filter(|p| p.deps.valid(raw, groups, shapes))
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        self.stats.hits += 1;
+        self.publish();
+        s.precheck_audit_gate().map_err(err)?;
+        let Output::Witness(id, slot) = &p.output else {
+            unreachable!()
+        };
+        slots.reserve(s)?;
+        if slots.insert_slot(s, id, *slot)? {
+            return Err(err("见证槽位重复/越界"));
+        }
+        self.retain(2, k, p);
+        Ok(true)
     }
 }
 
