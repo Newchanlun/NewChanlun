@@ -13,8 +13,8 @@ open Lean Elab Command Term Meta
 private def isTimeout (message : MessageData) : Bool :=
   message.hasTag (· == `runtime.maxHeartbeats)
 
-private def attempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tacticSeq) (budget : Nat) :
-    TermElabM (Option Expr × Bool) := do
+private def attempt (lparams : List Name) (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tacticSeq)
+    (budget : Nat) : TermElabM (Option Expr × Bool) := do
   let saved ← saveState
   let log ← Core.getMessageLog
   Core.setMessageLog {}
@@ -30,7 +30,7 @@ private def attempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tacticSe
           return (none, messages.toList.any (fun msg => isTimeout msg.data))
         -- 不保留证明；只用内核验证本次分类的证明项。
         withoutModifyingEnv <| addDecl <| .thmDecl
-          { name := `_smCandidateProbe, levelParams := [`u], type := goal, value := proof }
+          { name := `_smCandidateProbe, levelParams := lparams, type := goal, value := proof }
         return (some proof, false)
     ) fun ex => do
       if ex.isInterrupt then throw ex
@@ -40,10 +40,17 @@ private def attempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tacticSe
     saved.restore true
     Core.setMessageLog log
 
+private def targetOf (name : Name) : TermElabM (List Name × Expr) := do
+  let some info := (← getEnv).find? name
+    | throwError "未找到候选陈述 {name}"
+  let lparams := info.levelParams
+  let goal ← whnf (mkConst name (lparams.map .param))
+  return (lparams, goal)
+
 /-- 对同一命题使用四个独立的精化状态，首个成功即停止。 -/
 def classify (name : Name) : CommandElabM Unit := do
   liftTermElabM do
-    let goal ← whnf (mkConst name [.param `u])
+    let (lparams, goal) ← targetOf name
     let attempts ← pure #[
       ("decide", ← `(tacticSeq| decide), 2000),
       ("simp", ← `(tacticSeq| simp), 3000),
@@ -53,7 +60,7 @@ def classify (name : Name) : CommandElabM Unit := do
     let mut theorems : Array String := #[]
     let mut timeouts : Array String := #[]
     for (label, term, budget) in attempts do
-      let (proof, timedOut) ← attempt goal term budget
+      let (proof, timedOut) ← attempt lparams goal term budget
       if timedOut then
         timeouts := timeouts.push label
       if let some p := proof then
@@ -70,8 +77,9 @@ def classify (name : Name) : CommandElabM Unit := do
       ("exact_theorems", toJson theorems), ("probe_timeouts", toJson timeouts)]).compress)
 
 
-private def timedAttempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tacticSeq)
-    (ms : Nat) : TermElabM (Option Expr × Bool × Nat) := do
+private def timedAttempt (lparams : List Name) (goal : Expr)
+    (tactic : TSyntax `Lean.Parser.Tactic.tacticSeq) (ms : Nat) :
+    TermElabM (Option Expr × Bool × Nat) := do
   let outer ← readThe Core.Context
   let token ← IO.CancelToken.new
   let timer ← Std.Internal.UV.Timer.mk ms.toUInt64 false
@@ -83,7 +91,7 @@ private def timedAttempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tac
   let answer ← try
     withTheReader Core.Context (fun ctx => { ctx with cancelTk? := some token }) <|
       withOptions (fun opts => opts.set `maxHeartbeats (0 : Nat) |>.set `synthInstance.maxHeartbeats (0 : Nat)) <|
-        attempt goal tactic 0
+        attempt lparams goal tactic 0
   catch ex =>
     let external ← outer.cancelTk?.elim (pure false) (·.isSet)
     if !ex.isInterrupt || external || !(← token.isSet) then
@@ -103,7 +111,7 @@ def warmup : CommandElabM Unit :=
 /-- 每条陈述复用同一导入环境，每次尝试独立计时、独立恢复精化状态。 -/
 def classifyTimed (name : Name) (decideMs simpMs introMs exactMs : Nat) : CommandElabM Unit := do
   liftTermElabM do
-    let goal ← whnf (mkConst name [.param `u])
+    let (lparams, goal) ← targetOf name
     let attempts ← pure #[
       ("decide", ← `(tacticSeq| decide), decideMs),
       ("simp", ← `(tacticSeq| simp), simpMs),
@@ -114,7 +122,7 @@ def classifyTimed (name : Name) (decideMs simpMs introMs exactMs : Nat) : Comman
     let mut timeouts : Array String := #[]
     let mut elapsed : Array (String × Json) := #[]
     for (label, tactic, ms) in attempts do
-      let (proof, timedOut, duration) ← timedAttempt goal tactic ms
+      let (proof, timedOut, duration) ← timedAttempt lparams goal tactic ms
       elapsed := elapsed.push (label, toJson duration)
       if timedOut then
         timeouts := timeouts.push label

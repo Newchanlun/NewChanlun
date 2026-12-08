@@ -21,6 +21,8 @@ import time
 
 LAB = Path(__file__).resolve().parents[1]
 LOCAL = LAB / "tools" / "smallmodel" / "local.json"
+TOWER = LAB / "tools" / "smallmodel" / "tower.json"
+TOWER_BACKING = "ChanLab.Proved.Tower.RowInvariance"
 VOCAB = LAB / "tools" / "smallmodel" / "vocab.json"
 ENGINE = "ChanLabTools.SmallModel"
 SAMPLES = "ChanLabTools.SmallModelSamples"
@@ -865,15 +867,85 @@ def mining_module():
     return module
 
 
+PROVED_TOWER_HEAD = re.compile(
+    r"\(ChanLab\.Tower\.(?:walkRow|confirmedRow)\s+"
+    r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
+    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
+)
+
+
+def _local_mask_source(columns, *, use_memo=False):
+    """生成对象表位图求值代码；同位置重复的塔首元经 let 共享，大长度对已证保序不变的三条规则窗口按稠密序型缓存。"""
+    hits = Counter()
+    spans = {}
+    for c in columns:
+        for m in PROVED_TOWER_HEAD.finditer(c["prop"]):
+            w = int(m.group(1))
+            if w <= 14:
+                expr = m.group(0)
+                hits[expr] += 1
+                spans[expr] = w
+    min_hits = 1 if use_memo else 2
+    shared = [(expr, f"smShared{idx}", spans[expr]) for idx, (expr, cnt) in enumerate(hits.items()) if cnt >= min_hits]
+    if not shared:
+        defs = "".join(
+            f"def localCell{i} (xs : Segs) (i : Nat) : Bool :=\n"
+            f"  letI : Decidable ({c['prop']}) := by first | infer_instance | split <;> infer_instance\n"
+            f"  decide ({c['prop']})\n\n"
+            for i, c in enumerate(columns)
+        )
+        cells = ", ".join(f"({c['span'][1]}, localCell{i})" for i, c in enumerate(columns))
+        return defs + f"def localCells : Array (Nat × (Segs → Nat → Bool)) := #[{cells}]\n", "cells"
+    if not use_memo:
+        lines = ["def localMask (n : Nat) (xs : Segs) (i : Nat) : Nat :="]
+        for expr, var, w in shared:
+            lines.append(f"  let {var} : Option Nat := if i + {w} ≤ n then {expr} else none")
+        lines.append("  let acc : Nat := 0")
+        for c in columns:
+            prop = c["prop"]
+            for expr, var, _ in shared:
+                prop = prop.replace(expr, var)
+            hi = c["span"][1]
+            lines.append(
+                f"  let acc := (acc <<< 1) ||| (if i + {hi} ≤ n then "
+                f"(letI : Decidable ({prop}) := (by first | infer_instance | split <;> infer_instance); "
+                f"if decide ({prop}) then 1 else 0) else 0)"
+            )
+        lines.append("  acc\n")
+        return "\n".join(lines), "mask"
+    lines = ["def makeLocalMaskIO : IO (Array Nat → Nat → Segs → Nat → IO Nat) := do"]
+    for _, var, _ in shared:
+        lines.append(f"  let {var}Cache ← IO.mkRef ({{}} : Std.HashMap Nat (Option Nat))")
+    lines.append("  return fun key n xs i => do")
+    for expr, var, w in shared:
+        lines.append(
+            f"    let {var} : Option Nat ← if i + {w} ≤ n then "
+            f"memoTower {var}Cache (denseSliceCode key i {w}) (fun _ => {expr}) else pure none"
+        )
+    lines.append("    let acc : Nat := 0")
+    for c in columns:
+        prop = c["prop"]
+        for expr, var, _ in shared:
+            prop = prop.replace(expr, var)
+        hi = c["span"][1]
+        lines.append(
+            f"    let acc := (acc <<< 1) ||| (if i + {hi} ≤ n then "
+            f"(letI : Decidable ({prop}) := (by first | infer_instance | split <;> infer_instance); "
+            f"if decide ({prop}) then 1 else 0) else 0)"
+        )
+    lines.append("    return acc\n")
+    return "\n".join(lines), "io"
+
+
 def object_table(lean, modules, columns, counts, path):
-    src = lean_start(modules) + "set_option linter.unusedTactic false\nset_option linter.unreachableTactic false\n" + "".join(
-        f"def localCell{i} (xs : Segs) (i : Nat) : Bool :=\n"
-        f"  letI : Decidable ({c['prop']}) := by first | infer_instance | split <;> infer_instance\n"
-        f"  decide ({c['prop']})\n\n"
-        for i, c in enumerate(columns)
+    header = (
+        lean_start(modules)
+        + "set_option linter.unusedTactic false\nset_option linter.unreachableTactic false\n"
     )
+    large = [n for n in counts if n >= 7]
+    eval_src, mode = _local_mask_source(columns, use_memo=bool(large))
     names = ", ".join(packed(c["backed_by"]) for c in columns)
-    src += f"""run_cmd
+    backing_cmd = f"""run_cmd
   let env ← getEnv
   let names : List String := [{names}]
   liftM (IO.println (toJson (names.map fun name =>
@@ -881,14 +953,66 @@ def object_table(lean, modules, columns, counts, path):
     | some (.thmInfo _) => true
     | _ => false)).compress)
 """
-    cells = ", ".join(f"({c['span'][1]}, localCell{i})" for i, c in enumerate(columns))
-    src += f"def localCells : Array (Nat × (Segs → Nat → Bool)) := #[{cells}]\n\ndef main : IO Unit := do\n"
-    src += "".join(f"  writeLocalRows {n} {count} localCells\n" for n, count in counts.items())
-    with path.open("w+b") as output:
-        lean.lean(src, execute=True, output=output)
-        output.seek(0)
-        backing = json.loads(output.readline())
-        # 表的第一行是对各属性背书的环境核对，之后才是对象。
+    if not large:
+        body = "".join(
+            (f"  writeLocalMaskRows {n} {count} localMask\n" if mode == "mask"
+             else f"  writeLocalRows {n} {count} localCells\n")
+            for n, count in counts.items()
+        )
+        src = header + eval_src + backing_cmd + f"def main : IO Unit := do\n{body}"
+        with path.open("w+b") as output:
+            lean.lean(src, execute=True, output=output)
+            output.seek(0)
+            backing = json.loads(output.readline())
+    else:
+        # 大长度按首价位分至多 4 片并行跑，按字典序拼回，与单进程逐字节相同。
+        if mode == "cells":
+            eval_src += (
+                "\ndef localMask (n : Nat) (xs : Segs) (i : Nat) : Nat :=\n"
+                "  localCells.foldl (init := (0 : Nat)) fun acc (hi, cell) =>\n"
+                "    (acc <<< 1) ||| (if i + hi ≤ n && cell xs i then 1 else 0)\n"
+            )
+        small = [(n, c) for n, c in counts.items() if n < 7]
+        init_line = "  let localMask ← makeLocalMaskIO\n" if mode == "io" else ""
+        rows_fn = "writeLocalMaskRowsIO" if mode == "io" else "writeLocalMaskRows"
+        range_fn = "writeLocalMaskRangeIO" if mode == "io" else "writeLocalMaskRange"
+        tasks = []
+        if small:
+            body = init_line + "".join(f"  {rows_fn} {n} {c} localMask\n" for n, c in small)
+            tasks.append(("small", True, body))
+        for n in large:
+            total_first = n + 1
+            workers = min(4, total_first)
+            for w in range(workers):
+                lo_a = (w * total_first) // workers
+                hi_a = ((w + 1) * total_first) // workers
+                if lo_a < hi_a:
+                    body = init_line + f"  {range_fn} {n} {lo_a} {hi_a} localMask\n"
+                    tasks.append((f"n{n}_{w}", not tasks, body))
+        with tempfile.TemporaryDirectory(prefix=".shard-", dir=path.parent) as sdir:
+            sroot = Path(sdir)
+
+            def run_shard(item):
+                tag, emit_back, body = item
+                shard_path = sroot / f"{tag}.tsv"
+                src = header + eval_src + (backing_cmd if emit_back else "") + f"def main : IO Unit := do\n{body}"
+                with shard_path.open("wb") as sink:
+                    lean.lean(src, execute=True, output=sink)
+                return shard_path, emit_back
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                parts = list(pool.map(run_shard, tasks))
+            backing = None
+            with path.open("wb") as merged:
+                for shard_path, emit_back in parts:
+                    with shard_path.open("rb") as src_f:
+                        if emit_back:
+                            first_line = src_f.readline()
+                            backing = json.loads(first_line)
+                            merged.write(first_line)
+                        shutil.copyfileobj(src_f, merged)
+        if backing is None:
+            raise ValueError("未能读取对象表背书核对行")
     for col, flag in zip(columns, backing, strict=True):
         col["backed"] = flag
 
@@ -896,14 +1020,16 @@ def object_table(lean, modules, columns, counts, path):
 DEFAULT_PROBE_MS = (20_000, 20_000, 20_000, 60_000)
 
 
-def mine(lean, span, local, max_premises, min_support, out, *, raw=False, probe_ms=DEFAULT_PROBE_MS):
+def mine(lean, span, local, max_premises, min_support, out, *, raw=False, probe_ms=DEFAULT_PROBE_MS, extra=()):
     mod = mining_module()
-    columns = mod.load_local(local)
+    locals_ = (local,) if isinstance(local, (str, Path)) else tuple(local)
+    columns = mod.load_local(locals_)
     for c in columns:
         if c["backed_by"]:
             qname(c["backed_by"])
+    extra = tuple(dict.fromkeys(map(module_name, extra)))
     base = lean.main_commit()
-    modules = lean.imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead", "ChanLabTools.MineProbe"))
+    modules = lean.imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead", "ChanLabTools.MineProbe", *extra))
     counts = {n: order_type_count(n) for n in range(span[0], span[1]+1)}
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -928,7 +1054,8 @@ def mine(lean, span, local, max_premises, min_support, out, *, raw=False, probe_
             row.update(exact_theorems=[], probe=None, probe_timeouts=[], trivial=False)
     mining_seconds = time.monotonic() - start
     put_json(always, out / "always.json")
-    candidate_program = imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead")) + (
+    cand_imports = tuple(dict.fromkeys((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead", *extra)))
+    candidate_program = imports(cand_imports) + (
         "\nopen Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Level\n"
         "set_option autoImplicit false\nuniverse u\n\n")
     statements = candidate_program + "\n\n".join(row["lean"] for row in statements_rows) + "\n"
@@ -1242,6 +1369,123 @@ def mine_selftest(lean, d):
     real_basis_lits = {lit for r in probes for lit in (*r["premises"], r["conclusion"])}
     require(bool(real_always) and not (real_class_lits & real_consts) and not (real_basis_lits & real_consts),
             "真实 3..5 挖掘的常值文字均不出现在 classes.json 与 basis.jsonl 中")
+    baseline_header = imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead")) + (
+        "\nopen Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Level\n"
+        "set_option autoImplicit false\nuniverse u\n\n")
+    require(
+        (a / "objects.tsv").read_bytes() == (b / "objects.tsv").read_bytes()
+        and (a / "always.json").read_bytes() == (b / "always.json").read_bytes()
+        and (a / "classes.json").read_bytes() == (b / "classes.json").read_bytes()
+        and (a / "Candidates.lean").read_bytes() == (b / "Candidates.lean").read_bytes()
+        and (a / "Candidates.lean").read_text(encoding="utf-8").startswith(baseline_header),
+        "不传新选项时输出逐字节一致且 Candidates.lean 保持基线文件头",
+    )
+    c_cli = d / "mine-cli-default"
+    lean.run(
+        sys.executable, "-I", str(LAB / "tools" / "sm.py"), "mine",
+        "--len", "3..5", "--out", str(c_cli),
+        "--decide-seconds", "0.1", "--simp-seconds", "0.1", "--intro-seconds", "0.1", "--exact-seconds", "0.2",
+    )
+    strip_probe = lambda p: [
+        {k: v for k, v in json.loads(line).items()
+         if k not in ("probe_ms", "probe_timeouts", "probe", "trivial", "exact_theorems")}
+        for line in p.read_text(encoding="utf-8").splitlines()
+    ]
+    require(
+        all((a / fn).read_bytes() == (c_cli / fn).read_bytes()
+            for fn in ("objects.tsv", "always.json", "classes.json", "Candidates.lean", "candidates.jsonl"))
+        and strip_probe(a / "basis.jsonl") == strip_probe(c_cli / "basis.jsonl"),
+        "命令行不传 --import 与 --local 时对象表、基与 Candidates.lean 与默认基线逐字节一致",
+    )
+    tower_selftest(lean, mod, d)
+
+
+def tower_selftest(lean, mod, d):
+    """核对 --import、重复 --local 正反例、Type 0 宇宙陈述以及塔属性与 TowerEval 对齐。"""
+    # 反例 1：重复 --local 含重名属性报错（同文件重复及跨文件重名）。
+    dup_err = ""
+    try:
+        mine(lean, (3, 4), (LOCAL, LOCAL), 2, 20, d / "mine-dup-same", probe_ms=(100, 100, 100, 200))
+    except ValueError as err:
+        dup_err = str(err)
+    dup_file = d / "dup-local.json"
+    dup_file.write_text(packed([json.loads(LOCAL.read_bytes())[0]]), encoding="utf-8")
+    dup_err2 = ""
+    try:
+        mine(lean, (3, 4), (LOCAL, dup_file), 2, 20, d / "mine-dup-cross", probe_ms=(100, 100, 100, 200))
+    except ValueError as err:
+        dup_err2 = str(err)
+    require("重复" in dup_err and "重复" in dup_err2, "重复 --local 遇重名属性报错")
+
+    # 反例 2：--import 指定缺失模块报错。
+    missing_err = ""
+    try:
+        mine(lean, (3, 4), (LOCAL,), 2, 20, d / "mine-missing-mod",
+             probe_ms=(100, 100, 100, 200), extra=("ChanLab.Proved.Tower.NoSuchModule",))
+    except ValueError as err:
+        missing_err = str(err)
+    require(bool(missing_err), "--import 指定不存在模块时报错")
+
+    # 正例 1：--import 研究库模块 + 重复 --local（local.json + tower.json）全列拼接与背书核验。
+    mt = d / "mine-tower"
+    summary = mine(lean, (3, 5), (LOCAL, TOWER), 2, 20, mt,
+                   probe_ms=(100, 100, 100, 200), extra=(TOWER_BACKING,))
+    local_cols = mod.load_local(LOCAL)
+    tower_cols = mod.load_local(TOWER)
+    cand_text = (mt / "Candidates.lean").read_text(encoding="utf-8")
+    lean.lean(cand_text)
+    require(
+        summary["attributes"] == len(local_cols) + len(tower_cols)
+        and summary["backed_attributes"] == sum(1 for c in local_cols if c["backed_by"]) + len(tower_cols)
+        and f"import {TOWER_BACKING}\n" in cand_text,
+        "--import 与重复 --local 拼接全部属性、核验研究库背书并通过 Candidates.lean 类型检查",
+    )
+
+    # 正例 2：含 Type 0（noCapRule）与 Type u 属性混合在 5..6 上生成候选，均通过类型检查与探针。
+    by_id_loc = {c["id"]: c for c in json.loads(LOCAL.read_bytes())}
+    by_id_tow = {c["id"]: c for c in json.loads(TOWER.read_bytes())}
+    u0_loc = d / "u0-loc.json"
+    u0_tow = d / "u0-tow.json"
+    u0_loc.write_text(packed([by_id_loc[k] for k in ("Seed+0", "ExtendsWith+0", "Break4Up+0", "Break4Down+0")]),
+                      encoding="utf-8")
+    u0_tow.write_text(packed([by_id_tow[k] for k in ("CarryHasW4+0", "NoCapHasW5+0", "NoCapStableW5+0")]),
+                      encoding="utf-8")
+    mu0 = d / "mine-u0"
+    mine(lean, (5, 6), (u0_loc, u0_tow), 2, 20, mu0,
+         probe_ms=(100, 100, 100, 200), extra=(TOWER_BACKING,))
+    u0_cand = (mu0 / "Candidates.lean").read_text(encoding="utf-8")
+    lean.lean(u0_cand)
+    u0_basis = [json.loads(line) for line in (mu0 / "basis.jsonl").read_text(encoding="utf-8").splitlines()]
+    require(
+        "∀ {P : Type}" in u0_cand and bool(u0_basis) and all(r["probe_ms"] for r in u0_basis),
+        "noCapRule 对应的 Type 0 候选以 P : Type 渲染并通过类型检查与探针",
+    )
+
+    # 手算折线核对：objects.tsv 中 CarryHasW4+0 在位置 0 的取值与 ChanLabTools.TowerEval 打印一致。
+    all_cols = [*local_cols, *tower_cols]
+    carry4_idx = next(i for i, c in enumerate(all_cols) if c["id"] == "CarryHasW4+0")
+    bit_pos = len(all_cols) - 1 - carry4_idx
+    found_bits = {}
+    targets = {"[0,2,1,4,3,5]", "[0,1,0,1,0,1]"}
+    with (mt / "objects.tsv").open(encoding="utf-8") as src:
+        next(src)
+        for line in src:
+            size, key, masks = line.rstrip("\n").split("\t")
+            if size == "5" and key in targets:
+                m0 = int(masks.split()[0])
+                found_bits[key] = bool(m0 & (1 << bit_pos))
+    eval_src = (
+        "import ChanLabTools.TowerEval\n"
+        "def main : IO Unit := do\n"
+        "  ChanLabTools.TowerEval.printTower \"carry\" [0, 2, 1, 4, 3]\n"
+        "  ChanLabTools.TowerEval.printTower \"carry\" [0, 1, 0, 1, 0]\n"
+    )
+    eval_out = lean.lean(eval_src, execute=True)
+    require(
+        found_bits == {"[0,2,1,4,3,5]": True, "[0,1,0,1,0,1]": False}
+        and "L1: [0, 3]" in eval_out and "（空塔，0 层）" in eval_out,
+        "手算折线上 CarryHasW4+0 的对象表取值与 ChanLabTools.TowerEval 打印一致",
+    )
 
 
 
@@ -1404,7 +1648,10 @@ def main():
     drop_parser.add_argument("--timings", type=Path, metavar="耗时文件")
     mining = cmds.add_parser("mine", help="从局部对象真值发掘 Lean 命题")
     mining.add_argument("--len", type=bounds, required=True)
-    mining.add_argument("--local", type=Path, default=LOCAL)
+    mining.add_argument("--local", action="append", type=Path, default=[],
+                        help="局部属性文件，可重复并按顺序拼接")
+    mining.add_argument("--import", action="append", default=[], dest="modules",
+                        metavar="模块", help="显式指定要导入的 Lean 模块，可重复")
     mining.add_argument("--max-premises", type=length, default=2)
     mining.add_argument("--min-support", type=length, default=20)
     mining.add_argument("--out", type=Path, required=True)
@@ -1424,9 +1671,11 @@ def main():
                           args.emit, args.timings)
             put_json(dict(out=str(args.out), counts=header["counts"]))
         elif args.cmd == "mine":
-            put_json(mine(lean, args.len, args.local, args.max_premises, args.min_support, args.out,
+            locals_ = tuple(args.local) if args.local else (LOCAL,)
+            put_json(mine(lean, args.len, locals_, args.max_premises, args.min_support, args.out,
                           raw=args.raw, probe_ms=tuple(max(1, round(seconds * 1000)) for seconds in
-                              (args.decide_seconds, args.simp_seconds, args.intro_seconds, args.exact_seconds))))
+                              (args.decide_seconds, args.simp_seconds, args.intro_seconds, args.exact_seconds)),
+                          extra=args.modules))
         elif args.cmd == "selftest":
             put_json(selftest(lean))
         else:

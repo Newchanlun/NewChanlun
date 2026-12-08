@@ -112,7 +112,37 @@ python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
 
 候选只在指定搜索范围内没有反例，还不是定理。`backed: false` 表示至少一个属性没有保序不变背书，该候选是启发式。候选交证明工位证出并入研究库后才算数。
 
-`--local <文件>` 可替换 `tools/smallmodel/local.json`。每个属性的 `lean` 项写为 `fun xs i => decide (命题)`，用同一命题求值和生成 Lean 陈述。主线自身返回 `Bool` 的定义以 `= true` 写成命题。用非负左闭右开的 `span: [lo, hi]` 声明逻辑读取范围，位置合法条件为 `i + hi ≤ xs.length`。属性的否定会自动加入。可用整数 `priority` 指定代表的优先级（越小越靠前），用 `dual` 指定同偏移的对偶文字（例如 `Up+0` 的 `!Up+0`）；省略时分别为 0 和自对偶。只使用受信的本地属性文件，`backed_by` 的定理是否与属性匹配仍须人工核对。
+`--local <文件>` 可替换 `tools/smallmodel/local.json`，也可重复传入多个文件按顺序拼接（属性重名报错）。`--import <模块全名>` 可重复传入，作用到对象表、`Candidates.lean` 文件头和探针三处，用于引入研究库的定义与背书定理。每个属性的 `lean` 项写为 `fun xs i => decide (命题)`，用同一命题求值和生成 Lean 陈述。主线自身返回 `Bool` 的定义以 `= true` 写成命题。用非负左闭右开的 `span: [lo, hi]` 声明逻辑读取范围，位置合法条件为 `i + hi ≤ xs.length`。属性的否定会自动加入。可用整数 `priority` 指定代表的优先级（越小越靠前），用 `dual` 指定同偏移的对偶文字（例如 `Up+0` 的 `!Up+0`），用 `"universe": 0` 标明只在 `Type 0` 上定义的规则（生成 `∀ {P : Type}`）；省略时分别为 0、自对偶和宇宙多态 `Type u`。只使用受信的本地属性文件，`backed_by` 的定理是否与属性匹配仍须人工核对。
+
+### 就级别出题
+
+出题工具的对象是「一条共端折线加其中一个位置 `i`」，所有属性只读 `i` 起的有界窗口（`span`）。有界窗口让候选命题可以借序型约化在有限段数内证完；整条折线的读数（如整塔深度或整条折线的一级块数）没有有界窗口，只能挖出猜想而无法自动约化证明，因此不接入出题工具。
+
+`formal_lab/tools/smallmodel/tower.json` 在窗口 `(xs.drop i).take w`（`w ≤ 8`）上按三条主线块规则（默认九段 `carryNineRule CarryNineParams.default`、无上限 `noCapRule`、0 级同级别 `sameLevelRule 0 (carryNineRule CarryNineParams.default)`）定义 24 个有界窗口塔属性，均镜像不变（`dual` 取自身），并由 `ChanLab.Proved.Tower.RowInvariance` 的无前提保序不变定理背书：
+
+- **第一块存在**（`*HasW*`）：窗口内 `walkRow … [] 0` 非空，即存在第 0 层第一块。
+- **第一块长度**（`*Len3W*`、`*Len5W*`）：第一块块长（按段数计，即 `walkRow … [] 0` 的首元）等于 3 或 5。
+- **第一块已确认**（`CarryConfW7+0`、`CarryConfW8+0`）：九段规则下 `confirmedRow` 非空，即第一块已确认。
+- **窗口加长一段不变**（`*StableW*`）：窗口 `w` 与 `w+1` 上 `walkRow … [] 0` 的首元相等（`head? = head?`，两边均无块也算相等）。
+- **跨规则一致**（`CarryEqNoCapW6+0`、`CarryEqSame0W6+0`）：两条规则在 6 段窗口上的第一块首元相等（两边均无块也算相等）。
+
+`noCapRule` 定义在 `Type 0` 上，`tower.json` 中涉及它的 8 个属性标有 `"universe": 0`，对应候选命题自动渲染为 `∀ {P : Type}`，其余保持宇宙多态 `∀ {P : Type u}`。
+
+在仓库根目录加载工具链后，主控可直接运行：
+
+```sh
+python3 -I formal_lab/tools/sm.py mine \
+  --len 3..8 \
+  --local formal_lab/tools/smallmodel/local.json \
+  --local formal_lab/tools/smallmodel/tower.json \
+  --import ChanLab.Proved.Tower.RowInvariance \
+  --out /tmp/sm-tower-mine
+(cd formal_lab && lake env lean /tmp/sm-tower-mine/Candidates.lean)
+```
+
+需要覆盖 `span = [0, 8]`（如 `CarryStableW7+0`、`CarryConfW8+0`）的两长度门槛时，把 `--len 3..8` 改为 `--len 3..9`（对象表耗时更长）。
+
+读结果时注意：每个塔属性都是把位置 `i` 当作新起点、以空历史 `past = []` 在切片 `(xs.drop i).take w` 上独立走出的第一块，等同于后缀窗口规范塔第 0 层的第一块；它不带 `i` 之前的既往切点，与整条折线规范塔在位置 `i` 处的切法不是一回事。
 
 ### 接入自己的性质或词汇
 
