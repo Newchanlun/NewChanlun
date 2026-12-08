@@ -1120,6 +1120,336 @@ private theorem sameLevel_zero_ends_nil_of_len_lt_add3 {P : Type u} [LinearOrder
     simp [hwn]
   · simp [hj]
 
+private theorem cover_mem_extendsWith {P : Type u} [LinearOrder P] (z : Center P) {s : Seg P}
+    (hs : s ∈ z.cover) : z.extendsWith s := by
+  simp only [Center.cover, List.mem_cons] at hs
+  have hord : z.core.lo ≤ z.core.hi := z.core.ordered
+  rcases hs with rfl | rfl | rfl | hm
+  · unfold Center.extendsWith overlaps
+    exact max_le (le_min hord (le_trans hord (le_trans (min_le_left _ _) (min_le_left _ _))))
+      (le_min (le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) hord) z.a.range.ordered)
+  · unfold Center.extendsWith overlaps
+    exact max_le (le_min hord (le_trans hord (le_trans (min_le_left _ _) (min_le_right _ _))))
+      (le_min (le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) hord) z.b.range.ordered)
+  · unfold Center.extendsWith overlaps
+    exact max_le (le_min hord (le_trans hord (min_le_right _ _)))
+      (le_min (le_trans (le_max_right _ _) hord) z.c.range.ordered)
+  · exact z.extension s hm
+
+private theorem not_leavesUp_of_extendsWith {P : Type u} [LinearOrder P]
+    {z : Center P} {s : Seg P} (h : z.extendsWith s) : ¬ z.leavesUp s := by
+  intro hlu
+  unfold Center.leavesUp strictAbove at hlu
+  have hle : s.range.lo ≤ z.core.hi :=
+    le_trans (le_max_right z.core.lo s.range.lo) (le_trans h (min_le_left z.core.hi s.range.hi))
+  exact not_lt.mpr hle hlu
+
+private theorem not_leavesDown_of_extendsWith {P : Type u} [LinearOrder P]
+    {z : Center P} {s : Seg P} (h : z.extendsWith s) : ¬ z.leavesDown s := by
+  intro hld
+  unfold Center.leavesDown strictBelow at hld
+  have hle : z.core.lo ≤ s.range.hi :=
+    le_trans (le_max_left z.core.lo s.range.lo) (le_trans h (min_le_right z.core.hi s.range.hi))
+  exact not_lt.mpr hle hld
+
+private theorem getElem?_mem_extract {α : Type*} {xs : List α} {i j k : Nat} {x : α}
+    (hik : i ≤ k) (hkj : k < j) (hget : xs[k]? = some x) :
+    x ∈ xs.extract i j := by
+  have hklen : k < xs.length := (List.getElem?_eq_some_iff.mp hget).1
+  have hx : xs[k]'hklen = x := (List.getElem?_eq_some_iff.mp hget).2
+  have hlt : k - i < (xs.extract i j).length := by
+    simp only [List.extract, List.length_take, List.length_drop]
+    omega
+  have hget_ex : (xs.extract i j)[k - i]'hlt = x := by
+    simp only [List.extract, List.getElem_take, List.getElem_drop]
+    have hadd : i + (k - i) = k := by omega
+    simpa [hadd] using hx
+  rw [← hget_ex]
+  exact List.getElem_mem hlt
+
+private theorem thirdAt_cutEnd_eq_stop {P : Type u} [LinearOrder P]
+    {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat} {leave : Seg P}
+    (hth : z.thirdAt d xs k = true) (hlv : xs[k]? = some leave) :
+    (if (match d with
+      | .up => decide (z.leavesUp leave)
+      | .down => decide (z.leavesDown leave)) then k else k + 1) = z.stop := by
+  unfold Center.thirdAt Center.firstShapeIndex? at hth
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hth
+  rcases hth with ⟨hk3, hfind⟩
+  have hshape : z.thirdShapeAt d xs k = true := List.find?_some hfind
+  have hkmem : k ∈ [z.stop - 1, z.stop] := List.mem_of_find?_eq_some hfind
+  have hcov_eq : xs.extract z.start z.stop = z.cover := by
+    unfold Center.thirdShapeAt at hshape
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hshape
+    exact hshape.1
+  have hstop_ge : z.start + 3 ≤ z.stop := by
+    simp only [Center.stop, Center.cover, List.length_cons]
+    omega
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hkmem
+  rcases hkmem with rfl | rfl
+  · have hmem_ex : leave ∈ xs.extract z.start z.stop :=
+      getElem?_mem_extract (by omega) (by omega) hlv
+    rw [hcov_eq] at hmem_ex
+    have hext := cover_mem_extendsWith z hmem_ex
+    have hnu := not_leavesUp_of_extendsWith hext
+    have hnd := not_leavesDown_of_extendsWith hext
+    cases d
+    · simp only [decide_eq_false hnu, Bool.false_eq_true, ↓reduceIte]; omega
+    · simp only [decide_eq_false hnd, Bool.false_eq_true, ↓reduceIte]; omega
+  · unfold Center.thirdShapeAt at hshape
+    rw [hlv] at hshape
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hshape
+    have h2 := hshape.2
+    cases hbk : xs[z.stop + 1]? with
+    | none => simp [hbk] at h2
+    | some back =>
+      rw [hbk] at h2
+      dsimp only at h2
+      have hne : (z.stop + 1 == z.stop) = false := beq_false_of_ne (by omega)
+      cases d
+      · simp only [hne, beq_self_eq_true, Bool.true_and, Bool.false_or, Bool.and_eq_true,
+          decide_eq_true_eq] at h2
+        simp only [decide_eq_true h2.1, ↓reduceIte]
+      · simp only [hne, beq_self_eq_true, Bool.true_and, Bool.false_or, Bool.and_eq_true,
+          decide_eq_true_eq] at h2
+        simp only [decide_eq_true h2.1, ↓reduceIte]
+
+private theorem window?_same_start_core_eq {P : Type u} [LinearOrder P]
+    {xs : List (Seg P)} {seed j1 j2 : Nat} {z1 z2 : Center P}
+    (h1 : Center.window? xs seed j1 = some z1)
+    (h2 : Center.window? xs seed j2 = some z2) :
+    z1.core = z2.core := by
+  have ⟨hj1, _, hstop1, hcov1⟩ := window?_info h1
+  have ⟨hj2, _, hstop2, hcov2⟩ := window?_info h2
+  have hge1 : seed + 3 ≤ j1 := by
+    have : 3 ≤ z1.cover.length := by simp [Center.cover]
+    have : z1.stop = seed + z1.cover.length := by
+      simp [Center.stop, (window?_info h1).2.1]
+    omega
+  have hge2 : seed + 3 ≤ j2 := by
+    have : 3 ≤ z2.cover.length := by simp [Center.cover]
+    have : z2.stop = seed + z2.cover.length := by
+      simp [Center.stop, (window?_info h2).2.1]
+    omega
+  have ht1 : (xs.extract seed j1).take 3 = [z1.a, z1.b, z1.c] := by
+    rw [hcov1]; simp [Center.cover]
+  have ht2 : (xs.extract seed j2).take 3 = [z2.a, z2.b, z2.c] := by
+    rw [hcov2]; simp [Center.cover]
+  have heq : (xs.extract seed j1).take 3 = (xs.extract seed j2).take 3 := by
+    simp only [List.extract, List.take_take]
+    rw [Nat.min_eq_left (by omega), Nat.min_eq_left (by omega)]
+  rw [ht1, ht2] at heq
+  simp only [List.cons.injEq, and_true] at heq
+  rcases heq with ⟨ha, hb, hc⟩
+  cases z1; cases z2
+  simp only at ha hb hc
+  subst ha; subst hb; subst hc
+  rfl
+
+private theorem len_le_six_nocap_nonempty_eq_carry {A : Type} [LinearOrder A]
+    (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 6)
+    (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+    (tN : LocalCanonicalDecomp noCapRule dir base)
+    (hne : tN.val.cuts ≠ []) :
+    tC.val.cuts = tN.val.cuts := by
+  have hN_ne : noCapRule.ends 0 base.items [] 0 ≠ [] := by
+    intro hnil
+    exact hne ((emptyTower_unique (dir := dir) hnil).choose_spec.2 tN)
+  obtain ⟨⟨j0, sc0⟩, hmem0⟩ := List.exists_mem_of_ne_nil _ hN_ne
+  have ⟨hj0_pos, hj0_le, hr0⟩ := mem_ends noCapRule 0 base.items hmem0
+  simp only [noCapRule] at hr0
+  have hcomp0 : completesUncapped base.items 0 j0 = true := by
+    by_contra hnc
+    simp [hnc] at hr0
+  unfold completesUncapped at hcomp0
+  cases hfs : firstSeedFrom base.items 0 with
+  | none => simp [hfs] at hcomp0
+  | some seed =>
+    rw [hfs] at hcomp0
+    dsimp only at hcomp0
+    cases hon : firstOnlineBreakOrExpand? base.items seed false with
+    | none => simp [hon] at hcomp0
+    | some pair =>
+      rcases pair with ⟨cutEnd, flag⟩
+      rw [hon] at hcomp0
+      simp only [Option.map_some, beq_iff_eq, Option.some.injEq] at hcomp0
+      subst hcomp0
+      have hon_orig : firstOnlineBreakOrExpand? base.items seed false = some (cutEnd, flag) := hon
+      unfold firstOnlineBreakOrExpand? at hon
+      obtain ⟨t, ht_mem, hfb⟩ := List.exists_of_findSome?_eq_some hon
+      have ht_le : t ≤ base.items.length := by
+        have := List.mem_range.mp ht_mem; omega
+      obtain ⟨z, k, hw_t, ⟨next, hnext_t, hnoext⟩, hk3, hk1_t, leave, back, hlv_t, _, hbranch⟩ :=
+        firstBreakOrExpand?_some_k_bounds hfb
+      have hlen_t : (base.items.take t).length = t := by simp [ht_le]
+      have hhasexp_false : hasExpansionAfter (base.items.take t) z k = false := by
+        unfold hasExpansionAfter
+        cases hfs2 : firstSeedFrom (base.items.take t) (k + 1) with
+        | none => rfl
+        | some n =>
+          exfalso
+          have hi2 := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs2
+          cases hwn : Center.window? (base.items.take t) n (n + 3) with
+          | none => simp [hwn] at hi2
+          | some zn =>
+            have hle_n := (window?_info hwn).1
+            have := hi2.1
+            omega
+      have hth_branch : z.thirdAt back.dir.flip (base.items.take t) k = true ∧
+          cutEnd = (if (match back.dir.flip with
+            | .up => decide (z.leavesUp leave)
+            | .down => decide (z.leavesDown leave)) then k else k + 1) := by
+        rcases hbranch with h1 | h2
+        · exact h1
+        · rw [hhasexp_false] at h2
+          exact Bool.noConfusion h2.2.2.2
+      have hcut_eq_stop : cutEnd = z.stop := by
+        rw [hth_branch.2]
+        exact thirdAt_cutEnd_eq_stop hth_branch.1 hlv_t
+      have hstop_lt_t : z.stop < t := by
+        have := (List.getElem?_eq_some_iff.mp hnext_t).1
+        omega
+      have hpre_t : base.items.take t <+: base.items := List.take_prefix t base.items
+      have hw_full : Center.window? base.items seed cutEnd = some z := by
+        have ⟨_, _, hstop_eq, _⟩ := window?_info hw_t
+        rw [hcut_eq_stop]
+        rw [← hstop_eq] at hw_t
+        have hp := Chan.Proofs.InterfaceLaws.window?_prefix hpre_t (i := seed) (j := z.stop)
+          (by rw [hlen_t]; omega)
+        rw [hp]
+        exact hw_t
+      have hnext_full : base.items[cutEnd]? = some next := by
+        rw [hcut_eq_stop]
+        have hlt : z.stop < t := hstop_lt_t
+        rw [List.getElem?_take_of_lt hlt] at hnext_t
+        exact hnext_t
+      have hcut_ge3 : 3 ≤ cutEnd := by
+        have ⟨_, hst, hsp, _⟩ := window?_info hw_full
+        have h3 : 3 ≤ z.cover.length := by simp [Center.cover]
+        have hdef : z.stop = z.start + z.cover.length := rfl
+        omega
+      have hseed_le_cut : seed ≤ cutEnd := by
+        have ⟨_, hst, hsp, _⟩ := window?_info hw_full
+        have hdef : z.stop = z.start + z.cover.length := rfl
+        omega
+      have hN_0 : noCapRule.ends 0 base.items [] 0 = [(cutEnd, 0)] := by
+        apply ends_eq_singleton_of_unique_rank hj0_pos hj0_le
+        · simp [noCapRule, completesUncapped, hfs, hon_orig]
+        · intro j' _ _ hne'
+          simp only [noCapRule, completesUncapped, hfs, hon_orig, Option.map_some] at hne'
+          by_cases hjeq : j' = cutEnd
+          · exact hjeq
+          · have hbf : (some cutEnd == some j') = false := beq_false_of_ne (by simp [Ne.symm hjeq])
+            simp [hbf] at hne'
+      have hN_j : noCapRule.ends 0 base.items [0] cutEnd = [] := by
+        apply ends_eq_nil_of_rank_none
+        intro j'
+        simp only [noCapRule]
+        suffices hc : completesUncapped base.items cutEnd j' = false by simp [hc]
+        unfold completesUncapped
+        cases hfs' : firstSeedFrom base.items cutEnd with
+        | none => rfl
+        | some seed' =>
+          have hge_s : cutEnd ≤ seed' := (Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs').1
+          dsimp only
+          suffices hon' : firstOnlineBreakOrExpand? base.items seed' false = none by simp [hon']
+          unfold firstOnlineBreakOrExpand?
+          rw [List.findSome?_eq_none_iff]
+          intro t' _
+          cases hfb' : firstBreakOrExpand? (base.items.take t') seed' false with
+          | none => rfl
+          | some pair' =>
+            exfalso
+            obtain ⟨z', k', hw', _, hk3', hk1', _⟩ := firstBreakOrExpand?_some_k_bounds hfb'
+            have hst' := (window?_info hw').2.1
+            have hlt' : (base.items.take t').length ≤ 6 := by
+              simp only [List.length_take]; omega
+            omega
+      have hN_top : ∀ s : Seg A, noCapRule.ends 1 [s] [] 0 = [] := by
+        intro s
+        exact ends_eq_nil_of_rank_none (nocap_rank_none_of_len_le_4 (by simp) 1 [] 0)
+      have hC_0 : (carryNineRule CarryNineParams.default).ends 0 base.items [] 0 = [(cutEnd, 0)] := by
+        apply ends_eq_singleton_of_unique_rank hj0_pos hj0_le
+        · rw [carryNine_default_rank_len_le_six hlen, hfs]
+          have hnotbad : (decide (cutEnd > base.items.length) || decide (cutEnd < seed + 3)) = false := by
+            have h3 : seed + 3 ≤ cutEnd := by
+              have ⟨_, hst, hsp, _⟩ := window?_info hw_full
+              have hcl : 3 ≤ z.cover.length := by simp [Center.cover]
+              have hdef : z.stop = z.start + z.cover.length := rfl
+              omega
+            simp [Nat.not_lt.mpr hj0_le, Nat.not_lt.mpr h3]
+          simp only [hnotbad, Bool.false_eq_true, ↓reduceIte, hw_full, hnext_full,
+            decide_eq_true hnoext]
+        · intro j' _ _ hne'
+          rw [carryNine_default_rank_len_le_six hlen, hfs] at hne'
+          by_cases hbad : j' > base.items.length || j' < seed + 3
+          · simp [hbad] at hne'
+          · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at hne'
+            cases hw' : Center.window? base.items seed j' with
+            | none => simp [hw'] at hne'
+            | some z' =>
+              cases hlv' : base.items[j']? with
+              | none => simp [hw', hlv'] at hne'
+              | some lv' =>
+                rw [hw', hlv'] at hne'
+                dsimp only at hne'
+                have hnoext' : ¬ z'.extendsWith lv' := by
+                  by_contra hex
+                  simp [hex] at hne'
+                have hcore_eq : z'.core = z.core := window?_same_start_core_eq hw' hw_full
+                have hge_s : seed ≤ j' := by
+                  simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hbad; omega
+                by_contra hneq
+                rcases lt_or_gt_of_ne hneq with hlt | hgt
+                · have hmem_ex : lv' ∈ base.items.extract seed cutEnd :=
+                    getElem?_mem_extract hge_s hlt hlv'
+                  rw [(window?_info hw_full).2.2.2] at hmem_ex
+                  have hext_z := cover_mem_extendsWith z hmem_ex
+                  apply hnoext'
+                  unfold Center.extendsWith
+                  rw [hcore_eq]
+                  exact hext_z
+                · have hmem_ex : next ∈ base.items.extract seed j' :=
+                    getElem?_mem_extract hseed_le_cut hgt hnext_full
+                  rw [(window?_info hw').2.2.2] at hmem_ex
+                  have hext_z' := cover_mem_extendsWith z' hmem_ex
+                  apply hnoext
+                  unfold Center.extendsWith
+                  rw [← hcore_eq]
+                  exact hext_z'
+      have hC_j : (carryNineRule CarryNineParams.default).ends 0 base.items [0] cutEnd = [] := by
+        apply ends_eq_nil_of_rank_none
+        intro j'
+        rw [carryNine_default_rank_len_le_six hlen]
+        cases hfs' : firstSeedFrom base.items cutEnd with
+        | none => rfl
+        | some seed' =>
+          have hge_s : cutEnd ≤ seed' := (Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs').1
+          by_cases hbad : j' > base.items.length || j' < seed' + 3
+          · simp only [hbad, ↓reduceIte]
+          · simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hbad
+            have hj6 : base.items.length ≤ j' := by omega
+            have hnone : base.items[j']? = none := List.getElem?_eq_none hj6
+            simp [hbad, hnone]
+      have hC_top : ∀ s : Seg A, (carryNineRule CarryNineParams.default).ends 1 [s] [] 0 = [] := by
+        intro s
+        apply ends_eq_nil_of_rank_none
+        intro j'
+        rw [carryNine_default_rank_len_le_six (by simp)]
+        cases hfs' : firstSeedFrom [s] 0 with
+        | none => rfl
+        | some seed' =>
+          have hi := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs'
+          cases hw' : Center.window? [s] seed' (seed' + 3) with
+          | none => simp [hw'] at hi
+          | some z' =>
+            have h1 := (window?_info hw').1
+            simp only [List.length_singleton] at h1
+            omega
+      have htN_eq := single_row_localCanonical_cuts hj0_pos hj0_le hN_0 hN_j hN_top tN
+      have htC_eq := single_row_localCanonical_cuts hj0_pos hj0_le hC_0 hC_j hC_top tC
+      exact htC_eq.trans htN_eq.symm
+
 public section
 
 /-! ## 二、第 1 项与第 3 项：延伸界（`CarryBoundedProp` 与 `BlockLengthBounded`） -/
@@ -1430,6 +1760,322 @@ theorem three_rules_no_separation_len_le_four {A : Type} [LinearOrder A]
         have htC : tC.val.cuts = [[0, 3]] :=
           single_row_localCanonical_cuts (by omega) hlen3 hC_0 hC_3 hC_top tC
         exact Or.inr (Or.inl (htC.trans htS.symm))
+
+/-- 在任意长度不超过 5 的共端折线 `Zigzag` 上，默认九段规则、不设上限规则与目标深度 0
+同级别规则三者的局部规范塔切点必有至少两者相等。 -/
+theorem three_rules_no_zigzag_separation_len_le_five {A : Type} [LinearOrder A]
+    (dir : CoarseDirPolicy) {z : Zigzag A} (hlen : z.val.items.length ≤ 5)
+    (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir z.val)
+    (tN : LocalCanonicalDecomp noCapRule dir z.val)
+    (tS : LocalCanonicalDecomp (sameLevelRule 0 noCapRule) dir z.val) :
+    tC.val.cuts = tN.val.cuts ∨ tC.val.cuts = tS.val.cuts ∨ tN.val.cuts = tS.val.cuts := by
+  by_cases hle4 : z.val.items.length ≤ 4
+  · exact three_rules_no_separation_len_le_four dir hle4 tC tN tS
+  · have hlen5 : z.val.items.length = 5 := by omega
+    by_cases hneN : tN.val.cuts ≠ []
+    · exact Or.inl (len_le_six_nocap_nonempty_eq_carry dir (by omega) tC tN hneN)
+    · have htN : tN.val.cuts = [] := Classical.not_not.mp hneN
+      have hN_nil : noCapRule.ends 0 z.val.items [] 0 = [] := by
+        have hcan : IsLocalCanonical tN.val = true := tN.property.2
+        unfold IsLocalCanonical at hcan
+        unfold LevelTower.stages? at hcan
+        rw [htN] at hcan
+        simp only [realize, List.zipIdx_nil, List.all_nil, List.length_nil, Stage.bottom,
+          Bool.true_and, List.isEmpty_iff] at hcan
+        exact hcan
+      cases hw0 : Center.window? z.val.items 0 3 with
+      | none =>
+        have hS_nil := sameLevel_zero_ends_nil_of_window_none noCapRule hw0 []
+        have htS : tS.val.cuts = [] := (emptyTower_unique (dir := dir) hS_nil).choose_spec.2 tS
+        exact Or.inr (Or.inr (htN.trans htS.symm))
+      | some z0 =>
+        have htS : tS.val.cuts = [[0, 3]] := by
+          apply single_row_localCanonical_cuts (by omega) (by omega)
+            (sameLevel_zero_ends_singleton_of_window_some noCapRule hw0 [])
+            (sameLevel_zero_ends_nil_of_len_lt_add3 noCapRule (by omega) [0])
+          · intro s
+            apply ends_eq_nil_of_rank_none
+            intro j
+            simp [sameLevelRule]
+        have hseed0 : firstSeedFrom z.val.items 0 = some 0 := by
+          unfold firstSeedFrom
+          rw [hlen5, Nat.sub_zero, List.range_succ_eq_map, List.map_cons, List.map_map]
+          simp [hw0]
+        have hC_top : ∀ s : Seg A, (carryNineRule CarryNineParams.default).ends 1 [s] [] 0 = [] := by
+          intro s
+          apply ends_eq_nil_of_rank_none
+          intro j
+          rw [carryNine_default_rank_len_le_six (by simp)]
+          cases hfs : firstSeedFrom [s] 0 with
+          | none => rfl
+          | some seed =>
+            have hi := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs
+            cases hw : Center.window? [s] seed (seed + 3) with
+            | none => simp [hw] at hi
+            | some zz =>
+              have h1 := (window?_info hw).1
+              simp only [List.length_singleton] at h1
+              omega
+        let s3 := z.val.items[3]'(by omega)
+        let s4 := z.val.items[4]'(by omega)
+        have hget3 : z.val.items[3]? = some s3 := List.getElem?_eq_getElem (by omega)
+        have hget4 : z.val.items[4]? = some s4 := List.getElem?_eq_getElem (by omega)
+        by_cases hext3 : z0.extendsWith s3
+        · by_cases hext4 : z0.extendsWith s4
+          · have hC_nil : (carryNineRule CarryNineParams.default).ends 0 z.val.items [] 0 = [] := by
+              apply ends_eq_nil_of_rank_none
+              intro j
+              rw [carryNine_default_rank_len_le_six (by omega), hseed0]
+              by_cases hbad : j > z.val.items.length || j < 0 + 3
+              · simp only [hbad, ↓reduceIte]
+              · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
+                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hbad
+                have hjc : j = 3 ∨ j = 4 ∨ j = 5 := by omega
+                rcases hjc with rfl | rfl | rfl
+                · simp only [hw0, hget3, decide_eq_false (not_not.mpr hext3), Bool.false_eq_true, ↓reduceIte]
+                · cases hw4 : Center.window? z.val.items 0 4 with
+                  | none => rfl
+                  | some z4 =>
+                    have hcore_eq : z4.core = z0.core := window?_same_start_core_eq hw4 hw0
+                    have he4 : z4.extendsWith s4 := by
+                      unfold Center.extendsWith; rw [hcore_eq]; exact hext4
+                    simp only [hget4, decide_eq_false (not_not.mpr he4), Bool.false_eq_true, ↓reduceIte]
+                · have hget5 : z.val.items[5]? = none := List.getElem?_eq_none (by omega)
+                  simp [hget5]
+            have htC : tC.val.cuts = [] := (emptyTower_unique (dir := dir) hC_nil).choose_spec.2 tC
+            exact Or.inl (htC.trans htN.symm)
+          · exfalso
+            have ⟨_, _, _, hcov0⟩ := window?_info hw0
+            have hmore0 : z0.more = [] := by
+              have hlen3 : (z.val.items.extract 0 3).length = 3 := by
+                simp only [List.extract, List.length_take, List.length_drop, hlen5]; omega
+              rw [hcov0] at hlen3
+              simp only [Center.cover, List.length_cons] at hlen3
+              exact List.eq_nil_of_length_eq_zero (by omega)
+            have hlist5 : z.val.items = [z0.a, z0.b, z0.c, s3, s4] := by
+              have htake3 : z.val.items.take 3 = [z0.a, z0.b, z0.c] := by
+                have hex3 : z.val.items.extract 0 3 = z.val.items.take 3 := by simp [List.extract]
+                rw [← hex3, hcov0]; simp [Center.cover, hmore0]
+              have hdrop3 : z.val.items.drop 3 = [s3, s4] := by
+                apply List.ext_getElem (by simp [hlen5])
+                intro idx h1 h2
+                have hidxc : idx = 0 ∨ idx = 1 := by simp at h2; omega
+                rcases hidxc with rfl | rfl
+                · simp [s3]
+                · simp [s4]
+              have hsp := (List.take_append_drop 3 z.val.items).symm
+              rw [htake3, hdrop3] at hsp
+              simpa using hsp
+            have hjoin34 : s3.zigEnd = s4.zigStart := by
+              have hmem : (s3, s4) ∈ z.val.items.zip z.val.items.tail := by
+                rw [hlist5]; simp
+              exact z.property (s3, s4) hmem
+            have hdir34 : s3.dir ≠ s4.dir := by
+              have hch := z.val.alternating
+              rw [hlist5] at hch
+              have h1 := (List.isChain_cons_cons.mp hch).2
+              have h2 := (List.isChain_cons_cons.mp h1).2
+              have h3 := (List.isChain_cons_cons.mp h2).2
+              exact (List.isChain_cons_cons.mp h3).1
+            have hextr4 : extRun z.val.items 0 = 4 := by
+              unfold extRun
+              rw [List.drop_zero, hlist5]
+              dsimp only
+              rw [dite_eq_left_of_eq_true (eq_true z0.seed)]
+              have he3_b : decide (overlaps ⟨(seedBounds z0.a z0.b z0.c).1,
+                  (seedBounds z0.a z0.b z0.c).2, z0.seed⟩ s3.range) = true := decide_eq_true hext3
+              have he4_b : decide (overlaps ⟨(seedBounds z0.a z0.b z0.c).1,
+                  (seedBounds z0.a z0.b z0.c).2, z0.seed⟩ s4.range) = false := decide_eq_false hext4
+              simp only [List.takeWhile_cons, he3_b, he4_b, ↓reduceIte, Bool.false_eq_true,
+                List.length_cons, List.length_nil]
+            have hw4_ex : ∃ z4 : Center A, Center.window? z.val.items 0 4 = some z4 ∧
+                z4.start = 0 ∧ z4.stop = 4 ∧ z4.core = z0.core := by
+              have hext_s3 : ∀ s ∈ [s3],
+                  overlaps ⟨(seedBounds z0.a z0.b z0.c).1, (seedBounds z0.a z0.b z0.c).2, z0.seed⟩ s.range := by
+                intro s hs; simp only [List.mem_singleton] at hs; subst hs; exact hext3
+              refine ⟨⟨0, z0.a, z0.b, z0.c, [s3], z0.seed, hext_s3⟩, ?_, rfl, rfl, rfl⟩
+              unfold Center.window?
+              have hex4 : z.val.items.extract 0 4 = [z0.a, z0.b, z0.c, s3] := by
+                rw [hlist5]; rfl
+              simp only [hlen5, show ¬ (4 > 5) by omega, ↓reduceIte, hex4,
+                dite_eq_left_of_eq_true (eq_true z0.seed), dite_eq_left_of_eq_true (eq_true hext_s3)]
+            obtain ⟨z4, hw4, hst4, hsp4, hcore4⟩ := hw4_ex
+            have hcov4 : z.val.items.extract z4.start z4.stop = z4.cover := by
+              rw [hst4, hsp4]; exact (window?_info hw4).2.2.2
+            have hcases4 : z4.leavesUp s4 ∨ z4.leavesDown s4 := by
+              have hno : ¬ overlaps z0.core s4.range := hext4
+              unfold overlaps at hno
+              have hco := z0.core.ordered
+              have hso := s4.range.ordered
+              by_cases h1 : z0.core.hi < s4.range.lo
+              · exact Or.inl (by unfold Center.leavesUp strictAbove; rw [hcore4]; exact h1)
+              · right
+                unfold Center.leavesDown strictBelow
+                rw [hcore4]
+                by_contra h2
+                exact hno (max_le (le_min hco (not_lt.mp h2)) (le_min (not_lt.mp h1) hso))
+            have hth3 : z4.thirdAt s4.dir.flip z.val.items 3 = true := by
+              rcases hcases4 with hlu | hld
+              · have hdir3 : s3.dir = .up := by
+                  cases hd3 : s3.dir with
+                  | up => rfl
+                  | down =>
+                    exfalso
+                    have hlo : z0.core.hi < s3.range.lo := by
+                      have h1 : z0.core.hi < s4.range.lo := by
+                        unfold Center.leavesUp strictAbove at hlu; rw [hcore4] at hlu; exact hlu
+                      have h2 : s4.range.lo ≤ s4.zigStart := by
+                        cases hd4' : s4.dir <;> simp [Seg.zigStart, hd4', s4.range.ordered]
+                      have h3 : s3.zigEnd = s3.range.lo := by simp [Seg.zigEnd, hd3]
+                      exact lt_of_lt_of_le h1 (le_trans h2 (hjoin34.symm.trans h3 ▸ le_rfl))
+                    exact not_leavesUp_of_extendsWith hext3 hlo
+                have hdir4 : s4.dir = .down := by
+                  cases hd4 : s4.dir with
+                  | down => rfl
+                  | up => exact absurd (hdir3.trans hd4.symm) hdir34
+                have hhi3 : z4.core.hi < s3.range.hi := by
+                  have h1 : z4.core.hi < s4.range.lo := hlu
+                  have h2 : s4.range.lo ≤ s4.range.hi := s4.range.ordered
+                  have h3 : s4.zigStart = s4.range.hi := by simp [Seg.zigStart, hdir4]
+                  have h4 : s3.zigEnd = s3.range.hi := by simp [Seg.zigEnd, hdir3]
+                  exact lt_of_lt_of_le h1 (le_trans h2 (h3.symm.trans (hjoin34.symm.trans h4) ▸ le_rfl))
+                have hbuy : z4.thirdBuyEvent s3 s4 := ⟨hhi3, hdir4, hlu⟩
+                have hsh3 : z4.thirdShapeAt .up z.val.items 3 = true := by
+                  unfold Center.thirdShapeAt
+                  rw [hcov4, hget3, hget4, hsp4]
+                  simp [hbuy]
+                unfold Center.thirdAt Center.firstShapeIndex?
+                rw [hst4, hsp4]
+                simp [hdir4, Dir.flip, hsh3]
+              · have hdir3 : s3.dir = .down := by
+                  cases hd3 : s3.dir with
+                  | down => rfl
+                  | up =>
+                    exfalso
+                    have hhi : s3.range.hi < z0.core.lo := by
+                      have h1 : s4.range.hi < z0.core.lo := by
+                        unfold Center.leavesDown strictBelow at hld; rw [hcore4] at hld; exact hld
+                      have h2 : s4.zigStart ≤ s4.range.hi := by
+                        cases hd4' : s4.dir <;> simp [Seg.zigStart, hd4', s4.range.ordered]
+                      have h3 : s3.zigEnd = s3.range.hi := by simp [Seg.zigEnd, hd3]
+                      exact lt_of_le_of_lt (h3 ▸ hjoin34 ▸ h2) h1
+                    exact not_leavesDown_of_extendsWith hext3 hhi
+                have hdir4 : s4.dir = .up := by
+                  cases hd4 : s4.dir with
+                  | up => rfl
+                  | down => exact absurd (hdir3.trans hd4.symm) hdir34
+                have hlo3 : s3.range.lo < z4.core.lo := by
+                  have h1 : s4.range.hi < z4.core.lo := hld
+                  have h2 : s4.range.lo ≤ s4.range.hi := s4.range.ordered
+                  have h3 : s4.zigStart = s4.range.lo := by simp [Seg.zigStart, hdir4]
+                  have h4 : s3.zigEnd = s3.range.lo := by simp [Seg.zigEnd, hdir3]
+                  exact lt_of_le_of_lt (le_trans (h4.symm.trans (hjoin34.trans h3) ▸ le_rfl) h2) h1
+                have hsell : z4.thirdSellEvent s3 s4 := ⟨hlo3, hdir4, hld⟩
+                have hsh3 : z4.thirdShapeAt .down z.val.items 3 = true := by
+                  unfold Center.thirdShapeAt
+                  rw [hcov4, hget3, hget4, hsp4]
+                  simp [hsell]
+                unfold Center.thirdAt Center.firstShapeIndex?
+                rw [hst4, hsp4]
+                simp [hdir4, Dir.flip, hsh3]
+            have hfb5 : ∃ b : Bool, firstBreakOrExpand? z.val.items 0 false = some (4, b) := by
+              unfold firstBreakOrExpand?
+              rw [hextr4, Nat.zero_add, hw4]
+              dsimp only [bind, Option.bind]
+              rw [hsp4, hget4]
+              dsimp only
+              have hne4 : ¬ z4.extendsWith s4 := by
+                unfold Center.extendsWith; rw [hcore4]; exact hext4
+              rw [decide_eq_false hne4]
+              simp only [Bool.false_eq_true, ↓reduceIte, hlen5]
+              have hrange2 : (List.range (5 - (4 - 1))).map ((4 - 1) + ·) = [3, 4] := by decide
+              rw [hrange2, List.findSome?_cons, hget3, hget4]
+              dsimp only [bind, Option.bind]
+              rw [hth3]
+              simp only [↓reduceIte]
+              have he3_4 : z4.extendsWith s3 := by
+                unfold Center.extendsWith; rw [hcore4]; exact hext3
+              have hnu := not_leavesUp_of_extendsWith he3_4
+              have hnd := not_leavesDown_of_extendsWith he3_4
+              cases hf : s4.dir.flip
+              · simp only [decide_eq_false hnu, Bool.false_eq_true, ↓reduceIte]
+                exact ⟨hasExpansionAfter z.val.items z4 3, rfl⟩
+              · simp only [decide_eq_false hnd, Bool.false_eq_true, ↓reduceIte]
+                exact ⟨hasExpansionAfter z.val.items z4 3, rfl⟩
+            have honline : ∃ b : Bool, firstOnlineBreakOrExpand? z.val.items 0 false = some (4, b) := by
+              unfold firstOnlineBreakOrExpand?
+              rw [hlen5, List.range_succ, List.findSome?_append, List.findSome?_singleton]
+              have hprev : (List.range 5).findSome?
+                  (fun t => firstBreakOrExpand? (z.val.items.take t) 0 false) = none := by
+                rw [List.findSome?_eq_none_iff]
+                intro t ht
+                have hlt : t ≤ 4 := by have := List.mem_range.mp ht; omega
+                cases hfb : firstBreakOrExpand? (z.val.items.take t) 0 false with
+                | none => rfl
+                | some pair =>
+                  exfalso
+                  obtain ⟨zz, kk, _, _, hk3, hk1, _⟩ := firstBreakOrExpand?_some_k_bounds hfb
+                  have hlt_t : (z.val.items.take t).length ≤ 4 := by simp only [List.length_take]; omega
+                  omega
+              rw [hprev]
+              have htake5 : z.val.items.take 5 = z.val.items := List.take_of_length_le (by omega)
+              rw [htake5]
+              obtain ⟨b, hb⟩ := hfb5
+              exact ⟨b, by simp [hb]⟩
+            have hcomp4 : completesUncapped z.val.items 0 4 = true := by
+              unfold completesUncapped
+              rw [hseed0]
+              obtain ⟨b, hb⟩ := honline
+              simp [hb]
+            have hmem4 : (4, 0) ∈ noCapRule.ends 0 z.val.items [] 0 :=
+              ranked_mem noCapRule (by omega) (by omega) (by simp [noCapRule, hcomp4])
+            rw [hN_nil] at hmem4
+            simp at hmem4
+        · have hC_0 : (carryNineRule CarryNineParams.default).ends 0 z.val.items [] 0 = [(3, 0)] := by
+            apply ends_eq_singleton_of_unique_rank (by omega) (by omega)
+            · rw [carryNine_default_rank_len_le_six (by omega), hseed0]
+              have hnotbad : (decide (3 > z.val.items.length) || decide (3 < 0 + 3)) = false := by
+                simp [hlen5]
+              simp only [hnotbad, Bool.false_eq_true, ↓reduceIte, hw0, hget3, decide_eq_true hext3]
+            · intro j' _ _ hne'
+              rw [carryNine_default_rank_len_le_six (by omega), hseed0] at hne'
+              by_cases hbad : j' > z.val.items.length || j' < 0 + 3
+              · simp [hbad] at hne'
+              · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at hne'
+                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hbad
+                by_cases hj3 : j' = 3
+                · exact hj3
+                · exfalso
+                  have hj_ge4 : 4 ≤ j' := by omega
+                  cases hw' : Center.window? z.val.items 0 j' with
+                  | none => simp [hw'] at hne'
+                  | some z' =>
+                    have hcore_eq : z'.core = z0.core := window?_same_start_core_eq hw' hw0
+                    have hmem3 : s3 ∈ z.val.items.extract 0 j' :=
+                      getElem?_mem_extract (by omega) (by omega) hget3
+                    rw [(window?_info hw').2.2.2] at hmem3
+                    have he3' := cover_mem_extendsWith z' hmem3
+                    apply hext3
+                    unfold Center.extendsWith
+                    rw [← hcore_eq]
+                    exact he3'
+          have hC_3 : (carryNineRule CarryNineParams.default).ends 0 z.val.items [0] 3 = [] := by
+            apply ends_eq_nil_of_rank_none
+            intro j'
+            rw [carryNine_default_rank_len_le_six (by omega)]
+            cases hfs : firstSeedFrom z.val.items 3 with
+            | none => rfl
+            | some seed =>
+              have hi := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs
+              cases hw : Center.window? z.val.items seed (seed + 3) with
+              | none => simp [hw] at hi
+              | some zz =>
+                have h1 := (window?_info hw).1
+                have := hi.1
+                omega
+          have htC : tC.val.cuts = [[0, 3]] :=
+            single_row_localCanonical_cuts (by omega) (by omega) hC_0 hC_3 hC_top tC
+          exact Or.inr (Or.inl (htC.trans htS.symm))
 
 end
 
