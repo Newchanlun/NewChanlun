@@ -1690,5 +1690,84 @@ class NativePrebuiltBinTest(unittest.TestCase):
         setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
         self.assertIn("rust-build-s-session-heavy-bin", setup_text)
 
+    def test_feature_delta_head_start_recovers_full_threads_and_propagates_chunk_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust = root / "rust"
+            rust.mkdir()
+            base_tests = ["b::one"]
+            light_tests = [f"n::l_{k:02d}" for k in range(15)]
+            feat_tests = base_tests + ["n::heavy_head"] + light_tests
+            base_list = root / "base.list"
+            feat_list = root / "feat.list"
+            base_list.write_text("\n".join(sorted(base_tests)) + "\n", encoding="utf-8")
+            feat_list.write_text("\n".join(sorted(feat_tests)) + "\n", encoding="utf-8")
+            weights = root / "weights.tsv"
+            weights.write_text("20.00\tn::heavy_head\n", encoding="utf-8")
+            stub = root / "delta_thr_bin"
+            stub.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                + "".join(f"  printf '{t}: test\\n'\n" for t in feat_tests)
+                + "  exit 0\n"
+                "fi\n"
+                "shift\n"
+                "if [[ \"$*\" == \"n::heavy_head\" ]]; then\n"
+                "  sleep 0.05\n"
+                "elif [[ \"${RUST_TEST_THREADS:-}\" == \"3\" ]]; then\n"
+                "  sleep 0.15\n"
+                "fi\n"
+                "printf '%s\\t%s\\n' \"${RUST_TEST_THREADS:-}\" \"$*\" >> \"$DELTA_THR_LOG\"\n"
+                "for t in \"$@\"; do\n"
+                "  if [[ \"${FAIL_TARGET:-}\" == \"$t\" ]]; then exit 101; fi\n"
+                "done\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            stub.chmod(0o755)
+
+            thr_log = root / "thr.log"
+            env = dict(
+                os.environ,
+                CI_DELTA_TARGETS="bin",
+                CI_DELTA_WEIGHTS_FILE=str(weights),
+                CI_DELTA_PREBUILT_BIN=str(stub),
+                CI_DELTA_BASE_LIST=str(base_list),
+                CI_DELTA_FEATURE_LIST=str(feat_list),
+                CI_TEST_PART="0/1",
+                RUST_TEST_THREADS="4",
+                DELTA_THR_LOG=str(thr_log),
+            )
+            proc = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            rows = [line.split("\t") for line in thr_log.read_text(encoding="utf-8").splitlines()]
+            rest_rows = [r for r in rows if r[1] != "n::heavy_head"]
+            self.assertEqual([r[0] for r in rest_rows], ["3", "4"])
+            ran_lights = [t for r in rest_rows for t in r[1].split()]
+            self.assertEqual(sorted(ran_lights), sorted(light_tests))
+
+            # Non-zero exit code from either first 3-thread chunk or merged 4-thread tail propagates
+            for fail_target in (light_tests[0], light_tests[-1]):
+                flog = root / f"fail-{fail_target.split('::')[-1]}.log"
+                pfail = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=dict(env, DELTA_THR_LOG=str(flog), FAIL_TARGET=fail_target),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(pfail.returncode, 101)
+
 if __name__ == "__main__":
     unittest.main()

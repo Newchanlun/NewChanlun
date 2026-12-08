@@ -2986,7 +2986,6 @@ mod tests {
     }
 
     /// #1405：共享内容路径在同一 parser 事实上与 v2 投影对拍，多根极值坐标仍按 raw 序位。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_tb1405_root_sets_and_equal_price_evidence() {
         let fixture: Value = serde_json::from_str(include_str!(
@@ -3181,7 +3180,6 @@ mod tests {
     }
 
     /// 多前缀普通 append：覆盖同代确认沿用、端点延伸、稀疏坐标与七个 kind 齐备。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_every_prefix_append_confirm_extension_and_sparse_coords() {
         let rows = fixture_rows();
@@ -3212,7 +3210,6 @@ mod tests {
     }
 
     /// 源修订与历史插入：修订行后到、插入行坐标更小，事实代际与依赖面都要跟着变。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_source_revision_and_historical_insertion() {
         let rows = fixture_rows();
@@ -3396,7 +3393,6 @@ mod tests {
     }
 
     /// 相同输入的暖 memo / 冷 memo 必须给出同一批根（身份只由内容决定）。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn warm_and_cold_memos_give_identical_roots() {
         let rows = fixture_rows();
@@ -3920,7 +3916,6 @@ mod tests {
 
     /// 对齐块切片与「先切 end 再切 start」的朴素路径是**同一条判据**：块必须恰好铺满区间，
     /// 两条路径必须给出同根同叶数（否则共享序列上就出现了两个切片口径）。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn slice_sequence_tiles_and_matches_the_naive_splits() {
         for count in [1u64, 2, 3, 7, 8, 16, 63, 64, 100, 1024] {
@@ -3993,7 +3988,6 @@ mod tests {
 
     /// 拒写 / 回滚后的恢复对拍：`RawCoords::sync` 半途失败不得留下半更新车道；解除拒写后
     /// 重跑同一输入必须与干净重跑逐根相同（车道级 + 构造器级两条路径）。
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn raw_coords_recover_after_refused_write_with_same_roots() {
         let rows = fixture_rows();

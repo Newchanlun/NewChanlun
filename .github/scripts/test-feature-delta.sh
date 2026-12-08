@@ -168,7 +168,7 @@ run_delta() {
       local head_test
       head_test="$(printf '%s\n' "${part[@]}" | python3 "$script_dir/test-shard.py" head --weights "$weights_file" --min-weight 10.0)"
       if [[ -n "$head_test" ]]; then
-        local rest_part=() item rest_threads pid_head pid_rest rc_head=0 rc_rest=0
+        local rest_part=() item rest_threads pid_head rc_head=0 rc_rest=0
         for item in "${part[@]}"; do
           if [[ "$item" != "$head_test" ]]; then
             rest_part+=("$item")
@@ -179,13 +179,38 @@ run_delta() {
           return 1
         fi
         rest_threads=$(( 10#$threads - 1 ))
+        local head_done_file="$work/$target.head_done"
+        rm -f "$head_done_file"
         echo "feature_delta head_start target=$target part=$i/$n head=$head_test threads=1+$rest_threads"
-        CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS=1 "$prebuilt_bin" --exact "$head_test" &
+        (
+          rc=0
+          CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS=1 "$prebuilt_bin" --exact "$head_test" || rc=$?
+          : > "$head_done_file"
+          exit "$rc"
+        ) &
         pid_head=$!
-        CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_part[@]}" &
-        pid_rest=$!
+        local rest_len=${#rest_part[@]}
+        if (( rest_len >= 12 )); then
+          local chunk=$(( rest_len / 3 ))
+          (( chunk < 4 )) && chunk=4
+          (( chunk > 24 )) && chunk=24
+          local pos=0 rc_step=0
+          while (( pos < rest_len )); do
+            if [[ -f "$head_done_file" ]]; then
+              rc_step=0
+              CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$threads" "$prebuilt_bin" --exact "${rest_part[@]:$pos}" || rc_step=$?
+              if (( rc_rest == 0 && rc_step != 0 )); then rc_rest="$rc_step"; fi
+              break
+            fi
+            rc_step=0
+            CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_part[@]:$pos:$chunk}" || rc_step=$?
+            if (( rc_rest == 0 && rc_step != 0 )); then rc_rest="$rc_step"; fi
+            pos=$(( pos + chunk ))
+          done
+        else
+          CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_part[@]}" || rc_rest=$?
+        fi
         wait "$pid_head" || rc_head=$?
-        wait "$pid_rest" || rc_rest=$?
         if (( rc_head != 0 )); then
           return "$rc_head"
         fi

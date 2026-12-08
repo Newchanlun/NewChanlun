@@ -122,8 +122,9 @@ default_theta_v0_slim_lib_testonly = []
 s_native_delta_subset_testonly = []
 s_lock_subset_testonly = []
 # CI rust-build-s-session-heavy-bin 重尾窄集开关（无依赖、生产构型不启用）：基于
-#   s_s4_lock_subset_testonly 跳过非重尾测试模块，仅保留 6 个模块中 25 条重尾测试函数（连同既有 3 条探针共 28 条）
-#   以 -O1 编译，其余全部测试由 rust-build-s-session-bin（-O0 全量）承担；test-shard.py 机械断言 heavy ⊆ full 且并集 == 全集。
+#   s_s4_lock_subset_testonly 跳过非重尾测试模块，保留既有重尾模块内 >=2.5s 测试及
+#   prepared/q_watch/q_content/q_snapshot/projection/capture/q_resources 共 108 条测试以 -O1 编译，
+#   其余全部测试由 rust-build-s-session-bin（-O0 全量）承担；test-shard.py 机械断言 heavy ⊆ full 且并集 == 全集。
 s_session_heavy_subset_testonly = ["s_s4_lock_subset_testonly"]
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]

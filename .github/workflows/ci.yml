@@ -836,14 +836,16 @@ jobs:
   # #1588：按测试名分片。全集每片现场 `--list` 动态生成（不维护静态清单），按
   #   .github/scripts/s-session-test-weights.tsv 的实测耗时做 LPT 分配；权重只管均衡、不管覆盖，
   #   表外新测试取中位数权重照常入片。改片数须同时改 matrix.shard 与本作业及 coverage 作业的 S_SESSION_SHARDS。
-  # #1875：Boat 上分 2 片、托管机分 5 片（两者用与 runs-on 相同的判断式）；重尾 28 条走 -O1、其余走 -O0，
-  #   按 --light-weight-scale 3.5 做 LPT 均齐（5 片均约 191.6 s 串行等效负载）并在 head 结束后回收 4 核跑轻尾。
+  # #1875：Boat 上分 2 片、托管机分 5 片（两者用与 runs-on 相同的判断式）；重尾 108 条走 -O1、其余 800 条走 -O0，
+  #   s-session-test-weights.tsv 已直接按真实双二进制（-O1 重尾 / -O0 轻尾）全量 908 条实测定权（--light-weight-scale 1.0），
+  #   并在 head 结束后自适应按块回收 4 核跑轻尾（按权重降序消除字母序尾部慢测长尾）。
   #   Boat 每轮少起 3 台机器（每小时 210 次启动上限下，一轮 CI 约 19 次）。
-  # #1875：s_session --bin 两档编译（全集 -O0 + 25 条重尾测试 -O1）：
+  # #1875：s_session --bin 两档编译（全集 -O0 + 108 条重尾测试 -O1）：
   #   1) rust-build-s-session-bin 以 -O0 编译全部测试（Belay ~49.8 s，较 -O1 ~128 s 降 ~78 s）并上传
   #      s-session-bin-test（兼作 rust-test-s-native 增量集合基准对拍）；
-  #   2) rust-build-s-session-heavy-bin 并发以 -O1 仅编译 25 条重尾测试（连同 s_s4_lock_subset_testonly 既有 3 条探针共 28 条，
-  #      占总运行耗时 >62%，Belay 温缓存编译 57.9 s）并上传 s-session-heavy-bin-test；
+  #   2) rust-build-s-session-heavy-bin 并发以 -O1 编译 108 条重尾测试（涵盖既有重尾模块 >=2.5s 用例与
+  #      prepared/q_watch/q_content/q_snapshot/projection/capture/q_resources，Belay debug=0 编译 59.1 s）
+  #      并上传 s-session-heavy-bin-test；
   #   3) rust-test-s-session 托管 5 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
   #      并机械断言 heavy ⊆ base、分配两两不交、并集 == 全集。
   rust-build-s-session-bin:
@@ -990,7 +992,7 @@ jobs:
           --expected-binary-sha256 "$PREBUILT_BASE_SHA256"
           --heavy-prebuilt-bin "$PREBUILT_BASE_HEAVY_BIN"
           --expected-heavy-binary-sha256 "$PREBUILT_BASE_HEAVY_SHA256"
-          --light-weight-scale 3.5
+          --light-weight-scale 1.0
 
       - name: Upload shard plan and results (#1588)
         if: ${{ !cancelled() }}

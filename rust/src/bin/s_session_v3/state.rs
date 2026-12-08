@@ -3582,6 +3582,17 @@ mod audit_capture_gate_tests {
         let (e, t) = f.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
         f.publish(&e, &t).unwrap();
         let tx = f.conn.transaction().unwrap();
+        // 预热进程级 OnceLock 静态字段键摘要缓存（传 Some(deadline) 走与下方非 metered 分支相同的
+        // 非 ordinary_materials 路径），避免本测试在干净进程首跑时将一次性初始化的 sc::frame 调用计入首轮 baseline。
+        let _ = audit_with_capture_impl(
+            &tx,
+            Some(std::time::Instant::now() + std::time::Duration::from_secs(120)),
+            None,
+            None,
+            false,
+            None,
+        )
+        .unwrap();
         for (metered, stop, expired) in [
             (true, None, false),
             (true, Some(333), false),
