@@ -1,0 +1,12 @@
+'ChanTest.SameLevelNoCapWitnesses.nocap_violates_carryBounded_9_and_10' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.osc9_nocap_empty_vs_carry_upgrade' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep5_general_altseq_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep6_zigzag_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sep7_all_nonempty_minimal' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel0_unseeded_head_legacy_vs_local' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_continuous_breakout_no_block' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_gap_breakout_no_block' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel1_carry_27_unshifted_vs_shifted' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_requires_subrule_match' depends on axioms: [propext, Quot.sound]
+'ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_past_target_truncation_counterexample' depends on axioms: [propext,
+ Quot.sound]

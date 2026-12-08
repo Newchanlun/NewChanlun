@@ -1,22 +1,12 @@
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:7:66: error: unknown namespace `Chan.Proofs.CleanSplitLaws`
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:72:4: error(lean.unknownIdentifier): Unknown identifier `sameLevelSearchLead_zero_carryBounded3`
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:75:40: error(lean.unknownIdentifier): Unknown identifier `cleanSplit_carryBounded9`
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:131:4: error: Function expected at
-  DepthShiftRank
-but this term has type
-  ?m.1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:70:13: warning: Variable name `d` is not explicitly referenced.
 
-Note: Expected a function because this term is being applied to the argument
-  noCapRule
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _d
 
-Hint: The identifier `DepthShiftRank` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:132:4: error: Function expected at
-  DepthShiftAgreement
-but this term has type
-  ?m.2
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:74:13: warning: Variable name `d` is not explicitly referenced.
 
-Note: Expected a function because this term is being applied to the argument
-  noCapRule
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _d
 
-Hint: The identifier `DepthShiftAgreement` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be a function, and a function is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.
-/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/check_premises.lean:133:77: error: Invalid `⟨...⟩` notation: The expected type of this term could not be determined
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
