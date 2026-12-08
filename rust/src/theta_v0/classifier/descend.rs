@@ -224,6 +224,7 @@ pub fn second_type_via_sublevel_type1(
         .any(|m| sub_reclassify_broke(side, m, &center_of(m)) && divergence_of(m))
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

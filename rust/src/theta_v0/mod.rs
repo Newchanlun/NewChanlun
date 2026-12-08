@@ -82,7 +82,8 @@ pub mod env_registry;
 /// `None` ⟹ 三常数未标定 fallback（**逐位现状**），`Some` ⟹ L2 标定档。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod venue_fee;
 
@@ -92,7 +93,8 @@ pub mod classifier;
 pub mod parser;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod strategy;
 #[cfg(feature = "s_economic_slim_lib_testonly")]
@@ -134,7 +136,8 @@ pub mod lineage_book;
 /// 全模块 L0/L1（结构镜像，非实盘盈利声明）。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod ledger;
 
@@ -147,7 +150,8 @@ pub mod ledger;
 /// 模块头）。把开环单帧引擎升级为闭环——闭环态每 bar 真更新喂回。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod closed_loop;
 

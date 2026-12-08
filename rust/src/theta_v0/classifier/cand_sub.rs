@@ -281,6 +281,7 @@ fn count_same_level(by_level: &BTreeMap<u32, Vec<&CandidateEvent>>) -> SameLevel
     block
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::super::types::Side;

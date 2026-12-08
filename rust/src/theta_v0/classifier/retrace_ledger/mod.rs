@@ -75,6 +75,7 @@ pub mod established;
 pub mod log;
 pub mod portal;
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests;
 
