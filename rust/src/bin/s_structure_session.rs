@@ -7466,7 +7466,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_same_input_extension_emits_all_changes() {
         let files = TestFiles::new();
@@ -7498,7 +7497,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_historical_identity_insertion_opens_new_generation_and_keeps_old_cut() {
         let files = TestFiles::new();
@@ -7562,7 +7560,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_same_generation_tail_append_keeps_first_confirmation() {
         let files = TestFiles::new();
@@ -7584,7 +7581,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_successor_extension_preserves_confirmation_and_relation() {
         let files = TestFiles::new();
@@ -7631,7 +7627,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb02b_revision_of_inserted_identity_opens_another_generation() {
         let files = TestFiles::new();
@@ -11403,7 +11398,6 @@ mod tests {
 
     /// #1394：新域漏 birth / 伪旧 member 都必须拒绝（不做降级重判）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn changes_only_audit_rejects_missing_birth_and_fake_old_member() {
         let files = TestFiles::new();
@@ -11514,7 +11508,6 @@ mod tests {
 
     /// #1394：旧 full 域（无登记表）保持旧判据——删掉冗余的未变对象 upsert 仍当损坏拒绝。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn legacy_full_domain_rejects_dropped_redundant_upsert() {
         let files = TestFiles::new();
@@ -12018,7 +12011,6 @@ mod tests {
     /// 同一条输入链分别只改「有没有私有登记表」，逐代 batch_id 与 byte_len 必须完全相同；
     /// 变化只能落在 Delta 的 upserts 上（新域少发未变对象）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_bytes_and_hash_do_not_depend_on_delta_domain() {
         let build = |legacy: bool| -> (TestFiles, Vec<(i64, String, i64)>, Vec<usize>) {
@@ -12172,7 +12164,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn issue1394_same_price_revision_preserves_exact_current_source() {
         let bars = [(0, 1), (4, 8), (5, 7), (2, 4), (6, 9)];
