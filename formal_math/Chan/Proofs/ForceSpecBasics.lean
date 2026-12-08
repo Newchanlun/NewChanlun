@@ -448,5 +448,10 @@ theorem progresses_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List �
       cases side <;>
         exact decide_eq_decide.mpr hf.lt_iff_lt
 
+/-- 固定闭跨度，严格保序换价逐项映射存在的最低和最高价，并保留无值。 -/
+theorem bounds_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List ℚ) (w : Span) :
+    DivGeometry.bounds? (h.map f) w = (DivGeometry.bounds? h w).map (fun (x, y) => (f x, f y)) :=
+  bounds?_map_strictMono f hf h w
+
 end Chan.Proofs.ForceSpecBasics
 end
