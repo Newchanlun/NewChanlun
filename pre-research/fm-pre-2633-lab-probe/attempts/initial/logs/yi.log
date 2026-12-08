@@ -1,0 +1,27 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail', 'ChanLab')
+info: chanlab: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+info: mathlib: running post-update hooks
+✔ [32/60] Built Cache.Cli:c.o (390ms)
+✔ [33/60] Built Cache.Lean:c.o (453ms)
+✔ [35/60] Built Cache.Env:c.o (79ms)
+✔ [36/60] Built Cache.Hashing:c.o (265ms)
+✔ [37/60] Built Cache.Infra:c.o (93ms)
+✔ [38/60] Built Cache.Location:c.o (135ms)
+✔ [39/60] Built Cache.Marker:c.o (69ms)
+✔ [40/60] Built Batteries.Tactic.OpenPrivate:c.o (923ms)
+✔ [41/60] Built Cache.Upload.Curl:c.o (95ms)
+✔ [42/60] Built Cache.Upload.Azure:c.o (70ms)
+✔ [44/60] Built Cache.Upload.Rclone:c.o (164ms)
+✔ [48/60] Built Cache.IO:c.o (1.2s)
+✔ [49/60] Built Cache.Query:c.o (135ms)
+✔ [54/60] Built Cache.Upload.S3:c.o (146ms)
+✔ [55/60] Built Cache.Upload.Defs:c.o (74ms)
+✔ [56/60] Built Cache.Upload:c.o (61ms)
+✔ [57/60] Built Cache.Warning:c.o (154ms)
+✔ [58/60] Built Cache.Main:c.o (509ms)
+✔ [59/60] Built Cache.Requests:c.o (1.5s)
+✔ [60/60] Built cache:exe (3.6s)
+uncaught exception: leantar not found in Lean sysroot. This toolchain may predate nightly-2026-03-09.
+error: mathlib: failed to fetch cache
+exit=1 elapsed=6.915s

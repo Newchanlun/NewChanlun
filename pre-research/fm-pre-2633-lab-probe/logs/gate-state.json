@@ -1,0 +1,4 @@
+{
+  "required_status_checks": {"checks": ["ci-ok", "DevSkim"], "contexts": ["ci-ok", "DevSkim"], "strict": true},
+  "active_rulesets_required_status_checks_or_workflows": []
+}

@@ -1,0 +1,25 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab no_cache_hook=False command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail', 'ChanLabSample')
+✖ [1727/1751] Running ChanExplore.Units2493.Interface
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Units2493/Interface.lean
+✖ [1729/1751] Running ChanExplore.Units2493.Design1
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Units2493/Design1.lean
+✖ [1733/1751] Running ChanExplore.Units2493.Design2
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Units2493/Design2.lean
+✖ [1735/1751] Running ChanExplore.Units2493.ShapeAndRelation
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Units2493/ShapeAndRelation.lean
+✖ [1737/1751] Running ChanExplore.Units2493.WitnessEval
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Units2493/WitnessEval.lean
+✔ [1739/1751] Built ChanExplore.Units2493.Interface (2.6s)
+Some required targets logged failures:
+- ChanExplore.Units2493.Interface
+- ChanExplore.Units2493.Design1
+- ChanExplore.Units2493.Design2
+- ChanExplore.Units2493.ShapeAndRelation
+- ChanExplore.Units2493.WitnessEval
+error: build failed
+exit=1 elapsed=2.984s

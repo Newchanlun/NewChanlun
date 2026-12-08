@@ -1,0 +1,12 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail', 'ChanLab')
+info: chanlab: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+info: mathlib: materializing new dependency
+info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
+info: stderr:
+fatal: unable to access 'https://github.com/leanprover-community/mathlib4.git/': Could not resolve host: github.com
+error: mathlib: failed to fetch the package revision
+  fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+from the Git repository at
+  https://github.com/leanprover-community/mathlib4.git
+exit=1 elapsed=0.085s

@@ -1,0 +1,5 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       116G   88G   29G  76% /
+filesystem=btrfs
+Filesystem      Size  Used Avail Use% Mounted on
+mac             932G  913G   20G  98% /Volumes

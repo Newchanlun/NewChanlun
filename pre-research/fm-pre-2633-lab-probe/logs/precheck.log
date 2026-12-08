@@ -1,0 +1,43 @@
+formal_lab/ChanLab.lean
+formal_lab/lakefile.toml
+formal_lab/lean-toolchain
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 lab/probe
+PRECHECK GREEN OK 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 role=-
+退出码：0
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 infra/probe
+PRECHECK GREEN OK 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 role=infra
+退出码：0
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 proof/probe
+PRECHECK GREEN OK 1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 role=proof
+退出码：0
+
+工作流快路：1c77bb8ad04bb7b0310de2440d3a4fbcc5327218
+FM_CI FAST_PATH_GREEN mode=pr head=1c77bb8ad04bb7b0310de2440d3a4fbcc5327218 fast_base=37cb70ab3d02c490e6c244e5d694de530c5bad6b base=37cb70ab3d02c490e6c244e5d694de530c5bad6b (未改动 formal_math 或受信文件)
+need_heavy=false
+fast_path=true
+退出码：0
+24	0	formal_lab/ChanLab.lean
+16	0	formal_lab/lakefile.toml
+1	0	formal_lab/lean-toolchain
+1	0	formal_math/README.md
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b c5ba91ad878ac5cda585c795138bf5ec5e88dc1d lab/probe
+PRECHECK RED BRANCH_ROLE lab/probe 分支名解析不出角色，却改了 formal_math 或受信文件
+退出码：1
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b c5ba91ad878ac5cda585c795138bf5ec5e88dc1d infra/probe
+PRECHECK GREEN OK c5ba91ad878ac5cda585c795138bf5ec5e88dc1d role=infra
+退出码：0
+
+命令：python3 -I formal_math/verification/precheck/precheck.py /var/tmp/fm-pre-2633-lab-probe/repo 37cb70ab3d02c490e6c244e5d694de530c5bad6b c5ba91ad878ac5cda585c795138bf5ec5e88dc1d proof/probe
+PRECHECK RED PATH_SCOPE formal_math/README.md proof 角色不得改此路径（M）
+退出码：1
+
+工作流快路：c5ba91ad878ac5cda585c795138bf5ec5e88dc1d
+PRECHECK RED BRANCH_ROLE lab/probe 分支名解析不出角色，却改了 formal_math 或受信文件
+FM_CI PREFLIGHT_FAILED exit=1 precheck_exit=1 mode=pr base=37cb70ab3d02c490e6c244e5d694de530c5bad6b head=c5ba91ad878ac5cda585c795138bf5ec5e88dc1d
+need_heavy=false
+退出码：1

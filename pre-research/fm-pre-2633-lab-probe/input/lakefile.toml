@@ -1,0 +1,16 @@
+name = "chanlab"
+version = "0.1.0"
+defaultTargets = ["ChanLab"]
+packagesDir = "../formal_math/.lake/packages"
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+linter.unusedVariables = true
+
+[[require]]
+name = "chan"
+path = "../formal_math"
+
+[[lean_lib]]
+name = "ChanLab"

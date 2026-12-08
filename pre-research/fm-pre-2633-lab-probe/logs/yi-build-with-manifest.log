@@ -1,0 +1,6 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab no_cache_hook=False command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail', 'ChanLab')
+ℹ [1293/1295] Replayed ChanLab
+info: ChanLab.lean:21:0: 'ChanLab.seedBounds_same' depends on axioms: [propext]
+info: ChanLab.lean:22:0: 'ChanLab.seed_three' depends on axioms: [propext]
+Build completed successfully (1295 jobs).
+exit=0 elapsed=0.412s

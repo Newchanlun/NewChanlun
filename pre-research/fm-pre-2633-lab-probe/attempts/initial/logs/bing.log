@@ -1,0 +1,7 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail', 'ChanLab')
+info: chanlab: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+info: mathlib: running post-update hooks
+uncaught exception: leantar not found in Lean sysroot. This toolchain may predate nightly-2026-03-09.
+error: mathlib: failed to fetch cache
+exit=1 elapsed=1.233s

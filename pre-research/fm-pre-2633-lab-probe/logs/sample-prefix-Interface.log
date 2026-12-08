@@ -1,0 +1,2 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab no_cache_hook=False command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'env', '/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false', '-Dlinter.unusedVariables=true', '-DwarningAsError=true', '--root=sample', '/var/tmp/fm-pre-2633-lab-probe/repo/formal_lab/sample/ChanLabSample/Units2493/Interface.lean')
+exit=0 elapsed=3.251s

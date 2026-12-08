@@ -1,0 +1,21 @@
+
+real	5m17.997s
+user	0m0.977s
+sys	0m50.960s
+7772495872	seed
+seed/batteries/docs/README.md
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Manifest.lean:46:- `4`: Adds required `packagesDir` manifest field
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Manifest.lean:200:  packagesDir? : Option FilePath := none
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Manifest.lean:215:    ("packagesDir", toJson self.packagesDir?),
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Manifest.lean:249:  let packagesDir? ← obj.get? "packagesDir"
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Manifest.lean:251:  return {name, lakeDir, packagesDir?, packages, fixedToolchain}
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Resolve.lean:274:    if let some oldRelPkgsDir := manifest.packagesDir? then
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Resolve.lean:533:    packagesDir? := ws.relPkgsDir
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Resolve.lean:593:  if !manifest.packages.isEmpty && manifest.packagesDir? != some (mkRelPathString ws.relPkgsDir) then
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Load/Resolve.lean:598:  let relPkgsDir := manifest.packagesDir?.getD ws.relPkgsDir
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/CLI/Help.lean:215:`packagesDir`. No copy is made of local dependencies.
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/DSL/Syntax.lean:114:relative path will be placed into the workspace's `packagesDir`.
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Config/WorkspaceConfig.lean:23:  packagesDir : FilePath := defaultPackagesDir
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Config/Package.lean:215:/-- The path for storing the package's remote dependencies relative to `dir` (i.e., `packagesDir`). -/
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Config/Package.lean:217:  self.config.packagesDir.normalize
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/lake/Lake/Config/Defaults.lean:22:/-- The default setting for a `WorkspaceConfig`'s `packagesDir` option. -/

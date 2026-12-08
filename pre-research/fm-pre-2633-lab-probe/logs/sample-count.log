@@ -1,0 +1,6 @@
+AuditAxioms.lean: 0 theorems (0 public, 0 private), 0 examples, bytes identical
+ChanExplore/Units2493/Design1.lean: 54 theorems (33 public, 21 private), 0 examples, bytes identical
+ChanExplore/Units2493/Design2.lean: 59 theorems (38 public, 21 private), 0 examples, bytes identical
+ChanExplore/Units2493/Interface.lean: 67 theorems (60 public, 7 private), 0 examples, bytes identical
+ChanExplore/Units2493/ShapeAndRelation.lean: 22 theorems (22 public, 0 private), 0 examples, bytes identical
+ChanExplore/Units2493/WitnessEval.lean: 10 theorems (10 public, 0 private), 0 examples, bytes identical

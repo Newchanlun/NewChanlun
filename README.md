@@ -59,7 +59,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2570-rework` | 26 | 3 | 491626 |
 | `fm-pre-2597-audit` | 34 | 5 | 256186 |
 | `fm-pre-2597-second` | 9 | 4 | 241948 |
-| `fm-pre-2633-lab-probe` | 0 | 0 | 0 |
+| `fm-pre-2633-lab-probe` | 138 | 2 | 262039 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -209,7 +209,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-l1-fm30` | 24 | 7 | 231603 |
 | `fm-pre-w4-l1-fm40a` | 7 | 2 | 61589 |
 | `fm-pre-w4-l1-fm40b` | 13 | 3 | 130917 |
-| `fm-pre-w4-l1-supp-20-40a` | 7 | 3 | 31814 |
+| `fm-pre-w4-l1-supp-20-40a` | 8 | 3 | 40346 |
 | `fm-pre-w4-shape-fm40b` | 26 | 2 | 151195 |
 | `fm-pre-w4-supp-20-40a` | 19 | 3 | 37871 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
@@ -240,4 +240,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **28803** | **17079** | **220599266** |
+| **TOTAL** | **28942** | **17081** | **220869837** |

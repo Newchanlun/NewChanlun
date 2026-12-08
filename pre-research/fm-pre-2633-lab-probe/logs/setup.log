@@ -1,0 +1,8 @@
+Cloning into 'repo'...
+HEAD is now at 37cb70ab proof(formal_math): #2596 整段走势阶段读取的 43 条定理与判例 (#2621)
+37cb70ab3d02c490e6c244e5d694de530c5bad6b
+TMPDIR=/var/tmp/fm-pre-2633-lab-probe/tmp
+.lake=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+bash: line 24: rg: command not found

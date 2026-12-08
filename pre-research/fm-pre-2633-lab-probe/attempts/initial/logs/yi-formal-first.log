@@ -1,0 +1,276 @@
+cwd=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math command=('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake', 'build', '--wfail')
+✖ [3529/3617] Building Chan.Audit.Literal.DynamicsAndAudit (32ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/DynamicsAndAudit.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/DynamicsAndAudit.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/DynamicsAndAudit.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/DynamicsAndAudit.setup.json --json
+error: Chan/Audit/Literal/DynamicsAndAudit.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3530/3617] Building Chan.Defs.Order.Bar (46ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Defs/Order/Bar.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Order/Bar.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Order/Bar.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Order/Bar.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Order/Bar.setup.json --json
+error: Chan/Defs/Order/Bar.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3531/3617] Building Chan.Audit.Literal.OrderAndCenter (30ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Audit/Literal/OrderAndCenter.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/OrderAndCenter.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/OrderAndCenter.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/OrderAndCenter.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/OrderAndCenter.setup.json --json
+error: Chan/Audit/Literal/OrderAndCenter.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3533/3854] Building Chan.Smoke (81ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Smoke.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Smoke.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Smoke.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Smoke.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Smoke.setup.json --json
+error: Chan/Smoke.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3554/3854] Building Chan.Audit.Literal.PenAndSegment (32ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Audit/Literal/PenAndSegment.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/PenAndSegment.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/PenAndSegment.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/PenAndSegment.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/PenAndSegment.setup.json --json
+error: Chan/Audit/Literal/PenAndSegment.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3556/3854] Building Chan.Audit.Literal.SignalsAndLevels (30ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Audit/Literal/SignalsAndLevels.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/SignalsAndLevels.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Literal/SignalsAndLevels.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/SignalsAndLevels.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Audit/Literal/SignalsAndLevels.setup.json --json
+error: Chan/Audit/Literal/SignalsAndLevels.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3568/3854] Building Chan.Defs.Alt.CutChain (41ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Defs/Alt/CutChain.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Alt/CutChain.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Alt/CutChain.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Alt/CutChain.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Alt/CutChain.setup.json --json
+error: Chan/Defs/Alt/CutChain.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3604/3854] Building Chan.Defs.Path.History (46ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Defs/Path/History.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Path/History.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Defs/Path/History.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Path/History.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Defs/Path/History.setup.json --json
+error: Chan/Defs/Path/History.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3658/3854] Building Chan.Proxy.Ema (53ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Proxy/Ema.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Proxy/Ema.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Proxy/Ema.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Proxy/Ema.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Proxy/Ema.setup.json --json
+error: Chan/Proxy/Ema.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3660/3854] Building Chan.Proxy.MaArea (51ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/Chan/Proxy/MaArea.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Proxy/MaArea.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/Chan/Proxy/MaArea.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Proxy/MaArea.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/Chan/Proxy/MaArea.setup.json --json
+error: Chan/Proxy/MaArea.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3815/3854] Building ChanTest.Probe (30ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanTest/Probe.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanTest/Probe.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanTest/Probe.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanTest/Probe.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanTest/Probe.setup.json --json
+error: ChanTest/Probe.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3830/3854] Building ChanDyn.Agents (51ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanDyn/Agents.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanDyn/Agents.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanDyn/Agents.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanDyn/Agents.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanDyn/Agents.setup.json --json
+error: ChanDyn/Agents.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3837/3854] Building ChanDyn.BuildAnchor (32ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanDyn/BuildAnchor.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanDyn/BuildAnchor.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanDyn/BuildAnchor.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanDyn/BuildAnchor.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanDyn/BuildAnchor.setup.json --json
+error: ChanDyn/BuildAnchor.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3840/3854] Building ChanChallenge.BuildAnchor (32ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanChallenge/BuildAnchor.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanChallenge/BuildAnchor.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanChallenge/BuildAnchor.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanChallenge/BuildAnchor.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanChallenge/BuildAnchor.setup.json --json
+error: ChanChallenge/BuildAnchor.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3843/3854] Building ChanExplore.Search (27ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/Search.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanExplore/Search.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanExplore/Search.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanExplore/Search.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanExplore/Search.setup.json --json
+error: ChanExplore/Search.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+✖ [3851/3854] Building ChanExplore.BuildAnchor (29ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/ChanExplore/BuildAnchor.lean -o /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanExplore/BuildAnchor.olean -i /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean/ChanExplore/BuildAnchor.ilean -c /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanExplore/BuildAnchor.c --setup /var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/ir/ChanExplore/BuildAnchor.setup.json --json
+error: ChanExplore/BuildAnchor.lean:1:0: unknown module prefix 'Init'
+
+No directory 'Init' or file 'Init.olean' in the search path entries:
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-2633-lab-probe/repo/formal_math/.lake/build/lib/lean
+/var/tmp/lib/lean
+Some required targets logged failures:
+- Chan.Audit.Literal.DynamicsAndAudit
+- Chan.Defs.Order.Bar
+- Chan.Audit.Literal.OrderAndCenter
+- Chan.Smoke
+- Chan.Audit.Literal.PenAndSegment
+- Chan.Audit.Literal.SignalsAndLevels
+- Chan.Defs.Alt.CutChain
+- Chan.Defs.Path.History
+- Chan.Proxy.Ema
+- Chan.Proxy.MaArea
+- ChanTest.Probe
+- ChanDyn.Agents
+- ChanDyn.BuildAnchor
+- ChanChallenge.BuildAnchor
+- ChanExplore.Search
+- ChanExplore.BuildAnchor
+error: build failed
+exit=1 elapsed=2.239s
