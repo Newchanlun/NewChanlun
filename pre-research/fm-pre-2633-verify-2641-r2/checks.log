@@ -1,0 +1,15 @@
+TMPDIR=/var/tmp/fm-pre-2633-verify-2641-r2/tmp
+.lake=/var/tmp/fm-pre-2633-verify-2641-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+37cb70ab3d02c490e6c244e5d694de530c5bad6b
+reachable: shallow=true, merge-base --is-ancestor=0
+reachable: admit --check=0
+LAB GREEN OK 69
+c22fc9818889658f915c516ffd6623e785571455
+cut: shallow=true, merge-base --is-ancestor=1
+cut: admit --check=1
+LAB RED LEDGER_COMPUTED _private.ChanLab.Proved.Units2493.Interface.0.ChanExplore.Units2493.window_start_eq 现算字段不一致：base_commit
+69 条基线均被截断，报错按条目名与台账一一对应。
+restored: shallow=false, merge-base --is-ancestor=0
+restored: admit --check=0
+LAB GREEN OK 69

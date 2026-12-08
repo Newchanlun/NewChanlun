@@ -1,0 +1,6 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   58G   58G  50% /
+独占副本： /var/tmp/fm-pre-2633-verify-2641-r2/repo/formal_math/.lake/packages
+/var/tmp/fm-pre-2633-verify-2641-r2/repo/formal_math/.lake/packages/mathlib
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   64G   51G  56% /
