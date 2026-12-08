@@ -545,4 +545,13 @@ theorem three_pow_le_add_perLayer_of_minThree_tower {P : Type u} [LinearOrder P]
   exact three_pow_le_add_perLayer_aux rule dir extractBase towerOf readStage live boundFn
     pending complete promoted hmin hlen hvalid hcomp hprom hbt hdep hpend
 
+/-- 对满足三段下界 `MinThree` 的规则上的合法塔（`ValidDecomp t = true`），若切点行数至少为 1，
+则 3 的切点行数次方不超过底层段数。 -/
+theorem three_pow_rows_le {P : Type u} [LinearOrder P]
+    {rule : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower rule dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree rule)
+    (hne : 0 < t.partition.rows.length) :
+    3 ^ t.partition.rows.length ≤ base.items.length := by
+  exact three_pow_rows_le_aux t hvalid hmin hne
+
 end Chan.Proofs.LivenessBasics
