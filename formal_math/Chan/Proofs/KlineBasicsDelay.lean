@@ -69,6 +69,41 @@ private theorem findIdx?_append_cons_of_all_false {α : Type*} {p : α → Bool}
     simp only [List.cons_append, List.findIdx?_cons, hx, Bool.false_eq_true, ↓reduceIte,
       ih hxs, Option.map_some, List.length_cons]
 
+private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := by
+  obtain ⟨x, y, hxy⟩ := exists_pair_ne P
+  rcases lt_or_gt_of_ne hxy with h | h
+  · exact ⟨x, y, h⟩
+  · exact ⟨y, x, h⟩
+
+private theorem klineNormalize_replicate_succ (policy : InitIncludePolicy) (b : Bar P) (n : Nat) :
+    ∃ m : MergedBar P, klineNormalize policy (List.replicate (n + 1) b) = [m] ∧
+      m.range = b ∧ m.source.first = 0 ∧ m.source.last = n := by
+  induction n with
+  | zero =>
+    exact ⟨MergedBar.singleton b 0, klineNormalize_singleton policy b, rfl, rfl, rfl⟩
+  | succ n ih =>
+    obtain ⟨m, hm, hrange, hfirst, hlast⟩ := ih
+    have hrep : List.replicate (n + 1 + 1) b = List.replicate (n + 1) b ++ [b] := by
+      rw [List.replicate_add]
+      rfl
+    have hinc : hasInclusion m.range b := by
+      rw [hrange]
+      exact Or.inl ⟨le_refl b.lo, le_refl b.hi⟩
+    have hlast? : (klineNormalize policy (List.replicate (n + 1) b)).getLast? = some m := by
+      simp [hm]
+    have hsnoc :=
+      klineNormalize_snoc_of_inclusion policy (List.replicate (n + 1) b) b m hlast? hinc
+    rw [hm] at hsnoc
+    refine ⟨mergePair policy.initial m (MergedBar.singleton b (n + 1)), ?_, ?_, ?_, ?_⟩
+    · rw [hrep]
+      simpa [lastDir] using hsnoc
+    · cases policy.initial <;> cases b <;>
+        simp [mergePair, MergedBar.singleton, hrange]
+    · cases policy.initial <;>
+        simp [mergePair, MergedBar.singleton, Chan.Defs.Alt.Span.join, hfirst]
+    · cases policy.initial <;>
+        simp [mergePair, MergedBar.singleton, Chan.Defs.Alt.Span.join, hlast]
+
 public section
 
 /-- 任一初始方向下，原始 K 线一到达，其所属合并项的下标即固定。 -/
@@ -141,6 +176,54 @@ theorem fm30DelayOwnerAt_causal_zero (policy : InitIncludePolicy) :
       exact findIdx?_append_cons_of_all_false L1.dropLast bs b hpref_false hpa'
     show L1.findIdx? p = (klineNormalize policy h).findIdx? p
     rw [← hxy, hfind1, hfind2]
+
+/-- 价格至少有两个不同值时，任一初始方向的输出值域都没有统一的有限确认延迟。 -/
+theorem fm30DelayRangeAt_unbounded [Nontrivial P] (policy : InitIncludePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm30DelayRangeAt (P := P) policy) k := by
+  intro hdc
+  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+  let barAB : Bar P := ⟨a, b, le_of_lt hab⟩
+  let barEnd : Bar P := match policy.initial with
+    | .up => ⟨b, b, le_refl b⟩
+    | .down => ⟨a, a, le_refl a⟩
+  let pref : History (Bar P) := List.replicate (k + 1) barAB
+  let h : History (Bar P) := pref ++ [barEnd]
+  have hlt : 0 + k < h.length := by
+    simp only [h, pref, List.length_append, List.length_replicate, List.length_singleton]
+    omega
+  have htake : h.take (0 + k + 1) = pref := by simp [h, pref]
+  have heq := hdc h 0 hlt
+  rw [htake] at heq
+  obtain ⟨m, hm, hrange, _, _⟩ := klineNormalize_replicate_succ policy barAB k
+  have hm_pref : klineNormalize policy pref = [m] := hm
+  have hinc : hasInclusion m.range barEnd := by
+    rw [hrange]
+    cases hdir : policy.initial with
+    | up =>
+      left
+      simp only [barAB, barEnd, hdir, Bar.contains]
+      exact ⟨le_of_lt hab, le_refl b⟩
+    | down =>
+      left
+      simp only [barAB, barEnd, hdir, Bar.contains]
+      exact ⟨le_refl a, le_of_lt hab⟩
+  have hlast? : (klineNormalize policy pref).getLast? = some m := by simp [hm_pref]
+  have hsnoc := klineNormalize_snoc_of_inclusion policy pref barEnd m hlast? hinc
+  rw [hm_pref] at hsnoc
+  have hnorm_h : klineNormalize policy h =
+      [mergePair policy.initial m (MergedBar.singleton barEnd (k + 1))] := by
+    simpa [h, pref, lastDir] using hsnoc
+  simp only [fm30DelayRangeAt, hm_pref, hnorm_h, List.getElem?_cons_zero, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq] at heq
+  cases hdir : policy.initial with
+  | up =>
+    simp only [hdir, barEnd, mergePair, hrange, barAB, MergedBar.singleton,
+      max_eq_right (le_of_lt hab), max_self] at heq
+    exact ne_of_lt hab heq.1
+  | down =>
+    simp only [hdir, barEnd, mergePair, hrange, barAB, MergedBar.singleton,
+      min_self, min_eq_right (le_of_lt hab)] at heq
+    exact ne_of_gt hab heq.2
 
 end
 
