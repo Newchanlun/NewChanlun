@@ -227,3 +227,45 @@ OrbStack Linux：
 3. **`Units2493` 中 3 行的 `base_commit` 更新**：`ChanExplore.Units2493.rank_valid_unit`、`construct_localCanonicalD1`、`construct_localCanonicalD2` 原先在 `refs_local` 中也混入了 `ChanExplore.Units2493.DeterministicUnits.match_1`。本次修复将其从 `refs_local` 剔除后，按 `lab.py admit` 现行规则，这 3 行的 `base_commit` 随现算字段变化更新到当前 `formal_math` 提交；三者因仍引用作者手写的局部类型与函数，`pure` 仍保持 `false`。
 4. **前一版 `always.json` 实际未漏收这 10 个恒真文字**：对比修复前后的 `--len 3..8` 产物，`always.json` 逐字节一致（均为 10 条）。此前 9 条恒真等价式入库的原因是 `Reduction.equivalences` 漏排常值文字，而非 `always.json` 遗漏。
 5. **推送路径**：OrbStack Linux 内未配置 GitHub HTTPS 凭据助手，最终通过宿主 Mac 侧对同一克隆目录执行 `git push -u origin infra/fm-lab-hygiene` 完成推送，全程未触碰共享主检出。
+
+---
+
+## 补项：初始化执行
+
+### 问题与合入更新
+
+- 已将最新 `origin/main`（`b39a675e24bd9bbc53292fc1e1b5f6d895dc138f`）并入分支 `infra/fm-lab-hygiene`。
+- 新头提交 SHA：`abd37938ac4bacb891064538b7d23e32096a4a06`
+- 相对最新 `origin/main` 的 `git patch-id --stable`：`b1f8dabecc7e907503501886a93bf5dc05d71e17`
+- 原分支为读取匹配器扩展信息启用了 `Lean.enableInitializersExecution` 与 `importModules (loadExts := true)`，会执行被导入模块的初始化代码，导致潜在的伪造标准输出或改写工作树风险。
+
+### 根治与三层加固做法
+
+1. **审计进程零初始化执行（彻底关掉 `loadExts := true`）**：
+   - 经查 Lean 4.36.0 `Lean/Environment.lean`，`importModules (loadExts := false)` 仍会经由 `setImportedEntries` 与 `setImportedIREntries` 装载每个模块的 `.olean` 与 `.ir` 持久化扩展表条目，只是不执行 `finalizePersistentExtensions` 与 `runInitAttrs`。
+   - 移除 `formal_lab/tools/Audit.lean` 中的 `Lean.enableInitializersExecution` 与 `(loadExts := true)`，改由 `collectMatchers` 直接读取 `Meta.Match.Extension.extension.getModuleEntries` 与 `Meta.matcherLikeExt.getModuleEntries` 汇总匹配器集合。被导入模块在审计进程内不再执行任何初始化代码。
+2. **双层禁止 `ChanLab/` 初始化声明**：
+   - 文本层（`formal_lab/tools/lab.py` 的 `text_issues`）：在 `lake build` 之前拦截 `initialize` 与 `builtin_initialize`，报 `TEXT_INITIALIZE`。
+   - 环境层（`formal_lab/tools/Audit.lean` 的 `collectInitDecls`）：按 Lean 环境元数据扫描全部 `ChanLab` 模块在 `regularInitAttr.ext` 与 `builtinInitAttr.ext` 下的 `.olean`（`getModuleEntries`）及 `.ir`（`getModuleIREntries`）条目（覆盖 `initialize`、`meta initialize`、`builtin_initialize`、`@[init]`、`@[init fn]`、`@[builtin_init]`、`@[builtin_init fn]` 及宏展开产物），一律报 `ENV_INIT`。
+3. **输出通道隔离**：
+   - `lab.py` 每次调用 `Audit.lean` 前用 `secrets.token_hex(16)` 生成一次性随机前缀 `LABREC:<32位hex>:`，经由子进程 `stdin` 传递（不暴露在命令行参数或环境变量中）。
+   - `Audit.lean` 在 `importModules` 完成后才从 `stdin` 读取该前缀，并为每条输出记录加上该前缀；`lab.py` 只解析带该随机前缀的行，忽略其他任意标准输出，防止任何未认证输出混入审计记录。
+
+### 新增自测
+
+在 `formal_lab/tools/lab.py` 原有 31 项后追加 2 项必红测试（总计 33 项）：
+
+- 第 32 项 `initialize`（`formal_lab/tools/selftest/initialize.lean.txt`）：含 `initialize` 块，块内向标准输出打印伪造 `entry` 记录并试图改写 `ledger.jsonl`；核对 `admit --check` 必含 `TEXT_INITIALIZE`、无伪造记录混入、台账逐字节不变。
+- 第 33 项 `init_attr`（`formal_lab/tools/selftest/init_attr.lean.txt`）：绕过 `initialize` 关键字直接写 `@[init]` 属性声明（函数体内同样打印伪造 `entry` 并试图改写 `ledger.jsonl`），经 `lake build --wfail` 编译后进入 `Audit.lean`；核对 `admit --check` 必含 `ENV_INIT`、无伪造记录混入、初始化函数未执行且台账逐字节不变。
+
+### 补项重跑自查命令与结果
+
+| 检查项 | 命令 | 退出码 | 结果摘要 |
+| :--- | :--- | ---: | :--- |
+| 审计程序类型检查 | `cd formal_lab && lake env lean -DwarningAsError=true tools/Audit.lean` | 0 | 零警告通过 |
+| 台账只读校验 | `python3 -I formal_lab/tools/lab.py admit --check` | 0 | `LAB GREEN OK 142` |
+| 研究库自测 | `python3 -I formal_lab/tools/lab.py selftest` | 0 | `LAB SELFTEST GREEN 33/33`（原有 31 项 + 新增 2 项） |
+| 小模型自测 | `python3 -I formal_lab/tools/sm.py selftest` | 0 | `{"selftest":"通过"}` |
+| 6 段真值表回归 | `python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /var/tmp/fm-pre-2634-hygiene/scratch/table6.jsonl` | 0 | `row_count: 3618`，`evidence: "有限穷举"` |
+| 预检门 | `python3 -I formal_math/verification/precheck/precheck.py "$PWD" b39a675e24bd9bbc53292fc1e1b5f6d895dc138f abd37938ac4bacb891064538b7d23e32096a4a06 infra/fm-lab-hygiene` | 0 | `PRECHECK GREEN OK abd37938ac4bacb891064538b7d23e32096a4a06 role=infra` |
+| 主线零重编检查 | `cd formal_math && lake build --wfail` | 0 | `Build completed successfully (3952 jobs).`，无模块重编 |
