@@ -415,8 +415,8 @@ theorem fm32_old_new_eq_of_raw_len_le_six (policy : InitIncludePolicy) (tie : Pe
 下恒输出空笔表。 -/
 theorem fm32_sixBar_eq_nil_of_raw_len_le_seven (policy : InitIncludePolicy) (tie : PenTiePolicy)
     (raw : List (Bar P)) (hlen : raw.length ≤ 7) :
-    parsePens sixBarPenRule (klineNormalize policy raw) tie = [] :=
-  parsePens_klineNormalize_eq_nil_of_raw_len_le policy sixBarPenRule tie raw (by simpa [sixBarPenRule] using hlen)
+    parsePens sixBarPenRule (klineNormalize policy raw) tie = [] := by
+  exact parsePens_klineNormalize_eq_nil_of_raw_len_le policy sixBarPenRule tie raw (by simpa [sixBarPenRule] using hlen)
 
 end
 
