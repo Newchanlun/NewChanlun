@@ -65,10 +65,11 @@ def sellAtRaw (t : LevelTower rule .firstSegment base) (raw : Nat) : Option Bool
   | none => none
 
 /-- B-4：同一十五段折线用同一块语言，两座塔都合法。原始切点 15 在两塔的层内
-下标各为 5、3；拆分首九段时是三卖，合并首九段时不是。两条路径不等于两座局部规范塔。 -/
+下标各为 5、3；拆分首九段时是三卖，合并首九段时不是。给定这套规则，只有合并一侧通过局部规范检查。 -/
 theorem sameRawThirdSellSeparates :
     ValidDecomp splitTower = true ∧ ValidDecomp mergedTower = true ∧
     splitTower.cuts ≠ mergedTower.cuts ∧
+    IsLocalCanonical splitTower = false ∧ IsLocalCanonical mergedTower = true ∧
     sellAtRaw splitTower 15 = some true ∧ sellAtRaw mergedTower 15 = some false := by
   decide +kernel
 

@@ -1,0 +1,23 @@
+From https://github.com/Newchanlun/NewChanlun
+ * branch              130bb38e6ed8d9d2e506a44f45c12b4ce156a8f5 -> FETCH_HEAD
+ * branch              745259cd300ec6a11c1107604278fb275f2c00fb -> FETCH_HEAD
+Switched to a new branch 'review/cex-supp'
+A	formal_math/Chan/Proofs/CenterBasics.lean
+A	formal_math/ChanTest/CenterBasicsWitnesses.lean
+Updating 37cb70ab..130bb38e
+Updating files: 100% (2/2)Updating files: 100% (2/2), done.
+Fast-forward
+ formal_math/Chan/Proofs/CenterBasics.lean       | 801 ++++++++++++++++++++++++
+ formal_math/ChanTest/CenterBasicsWitnesses.lean | 123 ++++
+ 2 files changed, 924 insertions(+)
+ create mode 100644 formal_math/Chan/Proofs/CenterBasics.lean
+ create mode 100644 formal_math/ChanTest/CenterBasicsWitnesses.lean
+A	formal_math/Chan/Proofs/ProxyKernel.lean
+A	formal_math/ChanTest/ProxyKernelWitnesses.lean
+Merge made by the 'ort' strategy.
+ formal_math/Chan/Proofs/ProxyKernel.lean       | 1100 ++++++++++++++++++++++++
+ formal_math/ChanTest/ProxyKernelWitnesses.lean |   46 +
+ 2 files changed, 1146 insertions(+)
+ create mode 100644 formal_math/Chan/Proofs/ProxyKernel.lean
+ create mode 100644 formal_math/ChanTest/ProxyKernelWitnesses.lean
+048ebd79186d65a406155d30a1f93c1c38b29b88

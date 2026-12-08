@@ -14,7 +14,7 @@ public import Chan.Audit.Literal.OrderAndCenter
 namespace Chan.Audit.Separation.SegmentRuleSeparation
 
 open Chan.Defs.Base Chan.Defs.Alt Chan.Defs.Order Chan.Audit.Literal
-open Chan.Audit.Math.SegmentBoundaryRefutation (risingChainPens)
+open Chan.Audit.Math.SegmentBoundaryRefutation (point risingChainBars risingChainPens)
 
 /-- 每行记录原笔列的首末闭下标和确认方式。 -/
 def cuts (cfg : SegRuleConfig) (ps : List (Pen Int)) (start : Nat := 0) :=
@@ -92,6 +92,46 @@ theorem locked_literal_keeps_breaking_pen :
       (literalStrokes ((rollbackPens.take 8).drop 3)) = false ∧
     segPairConfirmsDestructionBool .up (literalStrokes (rollbackPens.take 3))
       (literalStrokes (rollbackPens.drop 3)) = true := by
+  decide +kernel
+
+/-- P0-5 的无缺口端点链。第二笔为 12 时创新高，改为 8 时只等于候选顶。 -/
+def noGapRollbackPens (secondTip : Int) := risingChainPens 0 [1, 0, 2, 1, secondTip, 0]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 3000000 in
+/-- B-6、B-9、附录条目 2：在三笔分界处，主线先撤回被第二笔创新高越过的候选，
+锁定字面版仍由第三笔对首笔末价的破位确认。第二笔只到分界同价的正控，两臂均确认。
+这是无缺口的读数，不以有缺口同笔优先次序解释。 -/
+theorem plan_no_gap_third_pen_does_not_revive_mainline :
+    let crossed := noGapRollbackPens 3
+    let tied := noGapRollbackPens 2
+    crossed.map (fun p => (p.start.pivot.extreme, p.stop.pivot.extreme)) =
+      [(0, 4), (4, 0), (0, 8), (8, 4), (4, 12), (12, 0)] ∧
+    tied.map (fun p => (p.start.pivot.extreme, p.stop.pivot.extreme)) =
+      [(0, 4), (4, 0), (0, 8), (8, 4), (4, 8), (8, 0)] ∧
+    segmentBreak .main .up (crossed.take 3) (crossed.drop 3) = none ∧
+    segPairConfirmsDestructionBool .up (literalStrokes (crossed.take 3))
+      (literalStrokes (crossed.drop 3)) = true ∧
+    segmentBreak .main .up (tied.take 3) (tied.drop 3) = some .noGap ∧
+    segPairConfirmsDestructionBool .up (literalStrokes (tied.take 3))
+      (literalStrokes (tied.drop 3)) = true := by
+  decide +kernel
+
+/-- P1-1：用同一合成行情的三根向下笔作特征元素，不将该列表命名为已确认线段。 -/
+def planFeatureInput : List (FeatureElem Int) :=
+  let bars := (risingChainBars (-3) [-1, -2, 0, -1, 0]).map fun b => point (-b.lo)
+  featureSeq .up (parsePens oldPenRule (klineNormalize ⟨.down⟩ bars))
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 3000000 in
+/-- B-6、附录 P1-1：同侧列的末两个特征元素共低点，主干固定向上合并保留高点 8；
+字面顺序算法读到局部下行而保留高点 4。这里只比较包含标准化，不判段或转折。 -/
+theorem plan_p1_1_containment_direction :
+    planFeatureInput.map (fun e => (e.range.lo, e.range.hi)) = [(4, 12), (0, 8), (0, 4)] ∧
+    (stdFeatureSeq .up planFeatureInput).map (fun e => (e.range.lo, e.range.hi)) =
+      [(4, 12), (0, 8)] ∧
+    (segMergeCharElems true (planFeatureInput.map fun e => ⟨e.range.lo, e.range.hi⟩)).map
+      (fun e => (e.lo, e.hi)) = [(4, 12), (0, 4)] := by
   decide +kernel
 
 end Chan.Audit.Separation.SegmentRuleSeparation

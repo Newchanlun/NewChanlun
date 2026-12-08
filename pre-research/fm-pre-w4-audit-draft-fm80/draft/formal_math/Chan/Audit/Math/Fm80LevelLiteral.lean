@@ -17,4 +17,9 @@ theorem refuteLiteralLevelAgreement : ¬ b1_ruleAAndRuleBAgreeOnLevelLiteral := 
     b1_outcomeLevel (b1_ruleA_unboundedExtLiteral 0 covered) ≠
       b1_outcomeLevel (b1_ruleB_nineSegUpgradeLiteral 0 covered)) (h 0 covered (by decide +kernel))
 
+/-- B-1：同一折线的覆盖长度也见证现有字面三规则输出构造子两两不等。 -/
+theorem literalThreeSeparate : b1_threeLevelRulesSeparated := by
+  refine ⟨0, covered, ?_⟩
+  decide +kernel
+
 end Chan.Audit.Math.Fm80LevelLiteral

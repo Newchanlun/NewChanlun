@@ -1,0 +1,8 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Separation/Fm80UpperScan.lean
+lake env lean Chan/Audit/Separation/Fm80Base.lean
+lake env lean Chan/Audit/Math/Fm80FixedExpansion.lean
+lake env lean Chan/Audit/Math/Fm80LevelLiteral.lean
+lake env lean Chan/Audit/Separation/Fm80Decomp.lean

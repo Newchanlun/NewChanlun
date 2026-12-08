@@ -21,7 +21,7 @@ open Chan.Audit.Separation.Fm82ThirdPoints
 inductive PathCase where
   | lowerRetest | higherRetest | atBuy | equalExit
 
-def bottomPrices : List ℚ := [20, 26, 22, 28, 18, 20, 16, 19, 14]
+def bottomPrices : List ℚ := [21, 26, 22, 28, 18, 20, 16, 19, 14]
 
 def history : PathCase → List ℚ
   | .lowerRetest => bottomPrices ++ [17, 13]
@@ -97,18 +97,35 @@ def turnStage (e : PathCase) : Decomposition ℚ where
 def amplitude : ForceRecipe := ⟨⟨fun _ p => p⟩, .endpointDiff, .interiorOnly⟩
 def judge (e : PathCase) : StrengthJudge ℚ := divJudge amplitude .strict (history e)
 
-/-- 主干二买已判真之后，读取锚定一买末价、反弹末价、回试末价。 -/
-def positionPrices? (d : Decomposition ℚ) (j : StrengthJudge ℚ) (cut : Nat) :
+/-- 先独立确认一买与反弹、回试的完成段，再读取三个实际末价；不调用版本四信号。 -/
+def completedPairPrices? (d : Decomposition ℚ) (j : StrengthJudge ℚ) (cut : Nat) :
     Option (ℚ × ℚ × ℚ) := do
-  if !isSecondBuy d j cut then none else
-    let (_, low) ← d.prices? (cut - 3)
-    let (_, rebound) ← d.prices? (cut - 2)
-    let (_, retest) ← d.prices? (cut - 1)
-    some (low, rebound, retest)
+  if cut < 3 || !isFirstBuy d j (cut - 2) then none else
+    let reboundSeg ← d.steps[cut - 2]?
+    let retestSeg ← d.steps[cut - 1]?
+    if reboundSeg.dir != .up || retestSeg.dir != .down then none else
+      let (_, low) ← d.prices? (cut - 3)
+      let (_, rebound) ← d.prices? (cut - 2)
+      let (_, retest) ← d.prices? (cut - 1)
+      some (low, rebound, retest)
 
-/-- 版本一对已完成的上、下回试另设不破一买价的门；此处不读均线语境。 -/
+/-- 已完成段对上的版本四纯位置价格条件。 -/
+def positionOfPrices (low rebound retest : ℚ) : Bool :=
+  decide (low < rebound ∧ retest < rebound)
+
+/-- 已完成段对上的版本一：纯位置条件与不破一买价。 -/
 def noBreakOfPrices (low rebound retest : ℚ) : Bool :=
-  decide (low < rebound ∧ low ≤ retest ∧ retest < rebound)
+  positionOfPrices low rebound retest && decide (low ≤ retest)
+
+/-- 由同一段表给出主干比较窗，记录早、晚两段的端点差。 -/
+def turnForcePair? (e : PathCase) : Option (ℚ × ℚ) := do
+  let leave ← (steps e)[7]?
+  let w ← DivGeometry.trendWindowOfDecomp? (turnStage e)
+    (firstCenter e) (lastCenter e) leave.source
+  let spec := amplitude.atWindow w
+  let earlier ← evalForce spec (history e) .down .earlier
+  let later ← evalForce spec (history e) .down .later
+  some (earlier, later)
 
 /-- B-10 附录第 5 条：前枢后连接 28 到 18，末枢后离开 19 到 14，
 在指定端点差配方下真背驰。一买价 14，反弹至 17，回试至 13；
@@ -117,12 +134,14 @@ theorem v4WeakButV1Rejects :
     let d := turnStage .lowerRetest
     let j := judge .lowerRetest
     classifyTrend (finished .lowerRetest) = some .downtrend ∧
+    turnForcePair? .lowerRetest = some (10, 5) ∧
     j d (lastCenter .lowerRetest) 3 7 = true ∧
     isFirstBuy d j 8 = true ∧
     phaseAt d 10 = some .transition ∧
     secondStrength? d j .up 10 = some .weak ∧
-    positionPrices? d j 10 = some (14, 17, 13) ∧
-    (positionPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = false := by
+    completedPairPrices? d j 10 = some (14, 17, 13) ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => positionOfPrices a b c) = true ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = false := by
   decide +kernel
 
 /-- B-10 控制组：只将回试终价从 13 换成 15，版本四报次强，
@@ -131,8 +150,9 @@ theorem bothPassWhenLowHolds :
     let d := turnStage .higherRetest
     let j := judge .higherRetest
     secondStrength? d j .up 10 = some .intermediate ∧
-    positionPrices? d j 10 = some (14, 17, 15) ∧
-    (positionPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = true := by
+    completedPairPrices? d j 10 = some (14, 17, 15) ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => positionOfPrices a b c) = true ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = true := by
   decide +kernel
 
 end Chan.Audit.Separation.Fm82SecondBuy

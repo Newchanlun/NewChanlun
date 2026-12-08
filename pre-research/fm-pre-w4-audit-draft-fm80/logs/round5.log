@@ -1,0 +1,355 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Separation/Fm80Centers.lean
+lake env lean Chan/Audit/Separation/Fm80UpperScan.lean
+Chan/Audit/Separation/Fm80UpperScan.lean:43:5: error: Tactic `decide` failed to reduce
+  @decide (List.scanl (fun n b => n + b.length) 0 blocks ≠ []) instDecidableNot
+to `true` or `false`.
+
+After unfolding the instances `instDecidableNot` and `List.instDecidableEqNil`, reduction got stuck at
+  match List.scanl (fun n b => n + b.length) 0 blocks with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+Chan/Audit/Separation/Fm80UpperScan.lean:43:16: error: Tactic `decide` failed to reduce
+  @decide (List.IsChain (fun x1 x2 => x1 < x2) (List.scanl (fun n b => n + b.length) 0 blocks))
+    (List.scanl (fun n b => n + b.length) 0 blocks).instDecidableIsChainOfDecidableRel
+to `true` or `false`.
+
+After unfolding the instance `List.instDecidableIsChainOfDecidableRel`, reduction got stuck at
+  match List.scanl (fun n b => n + b.length) 0 blocks with
+  | [] => isTrue ⋯
+  | a :: l => List.instDecidableIsChainOfDecidableRel.go a l
+Chan/Audit/Separation/Fm80UpperScan.lean:43:27: error: Tactic `decide` failed to reduce
+  @decide (∀ i ∈ List.scanl (fun n b => n + b.length) 0 blocks, i ≤ lower.items.length)
+    (List.decidableBAll (fun i => i ≤ lower.items.length) (List.scanl (fun n b => n + b.length) 0 blocks))
+to `true` or `false`.
+
+Reduction got stuck at
+  List.decidableBAll (fun i => i ≤ lower.items.length) (List.scanl (fun n b => n + b.length) 0 blocks)
+Chan/Audit/Separation/Fm80UpperScan.lean:42:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm80UpperScan.row'
+Chan/Audit/Separation/Fm80UpperScan.lean:45:75: error: Tactic `decide` failed to reduce
+  @decide (∀ row ∈ { rows := [Fm80UpperScan.row], nested := tower._proof_1 }.rows, row.anchoredZero)
+    (List.decidableBAll CutChain.anchoredZero { rows := [row], nested := tower._proof_1 }.rows)
+to `true` or `false`.
+
+After unfolding the instances `List.decidableBAll` and `Option.instDecidableEq`, reduction got stuck at
+  match row.marks.head? with
+  | none =>
+    match some 0 with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some 0 with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqNat a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+Chan/Audit/Separation/Fm80UpperScan.lean:45:86: error: Tactic `decide` failed to reduce
+  @decide
+    ((realize CoarseDirPolicy.firstSegment (Stage.bottom lower)
+          (List.map CutChain.marks { rows := [row], nested := tower._proof_1 }.rows)).isSome =
+      true)
+    (instDecidableEqBool
+      (realize CoarseDirPolicy.firstSegment (Stage.bottom lower)
+          (List.map CutChain.marks { rows := [row], nested := tower._proof_1 }.rows)).isSome
+      true)
+to `true` or `false`.
+
+After unfolding the instances `instDecidableEqBool`, `Bool.decEq`, `Nat.decLe`, and `Nat.decLt`, reduction got stuck at
+  match
+    realize CoarseDirPolicy.firstSegment (Stage.bottom lower)
+      (List.map CutChain.marks { rows := [row], nested := tower._proof_1 }.rows) with
+  | some val => true
+  | none => false
+Chan/Audit/Separation/Fm80UpperScan.lean:45:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm80UpperScan.tower'
+Chan/Audit/Separation/Fm80UpperScan.lean:47:4: error: failed to compile definition, compiler IR check failed at `Chan.Audit.Separation.Fm80UpperScan.upper?._closed_0`. Error: unknown join point 'block_0'
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType Lean.Compiler.LCNF.ExplicitBoxing:301:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff869244d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8691ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8691ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType+0x654) [0xffff81a24818]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x98) [0xffff81a28554]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff81a2c07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffff81a3011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffff81a30950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffff81a30a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff815c7dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff815c9454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff815c9874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff86928768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff8046dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff868fc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff8046dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff815c9b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff815d2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff815d4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff815d575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff8151ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff815d87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff805a881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff805a8bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff805a948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff805abec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff805ac2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff8059ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff8059fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff805a0348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff805a0758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff805a0914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff805a0eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff805925b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff80591ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff80592ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff80592ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff8692a7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff8692a9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff805a0f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff805a13a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff8694fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff86926170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff869270cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff86919068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7c28b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7c2f700c]
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.visitLet Lean.Compiler.LCNF.ExplicitBoxing:336:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff869244d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8691ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8691ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.visitLet+0x668) [0xffff81a2664c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff81a2c07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffff81a3011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffff81a30950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffff81a30a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff815c7dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff815c9454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff815c9874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff86928768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff8046dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff868fc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff8046dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff815c9b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff815d2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff815d4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff815d575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff8151ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff815d87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff805a881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff805a8bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff805a948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff805abec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff805ac2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff8059ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff8059fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff805a0348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff805a0758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff805a0914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff805a0eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff805925b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff80591ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff80592ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff80592ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff8692a7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff8692a9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff805a0f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff805a13a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff8694fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff86926170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff869270cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff86919068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7c28b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7c2f700c]
+PANIC at Std.DTreeMap.Internal.Impl.Const.get! Std.Data.DTreeMap.Internal.Queries:227:13: Key is not present in map
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff869244d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8691ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8691ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x4ec) [0xffff81a545ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0xd8) [0xffff81a58a74]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffff81a595d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffff81a59894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffff81a58fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffff81a59a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffff81a59cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffff81639938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffff81639f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff815c7dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff815c9454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff815c9874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff86928768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff8046dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff868fc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff8046dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff815c9b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff815d2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff815d4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff815d575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff8151ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff815d87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff805a881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff805a8bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff805a948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff805abec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff805ac2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff8059ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff8059fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff805a0348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff805a0758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff805a0914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff805a0eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff805925b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff80591ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff80592ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff80592ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff8692a7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff8692a9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff805a0f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff805a13a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff8694fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff86926170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff869270cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff86919068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7c28b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7c2f700c]
+PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff869244d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8691ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8691ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x1458) [0xffff81a55518]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0xd8) [0xffff81a58a74]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffff81a595d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffff81a59894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffff81a58fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffff81a59a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffff81a59cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffff81639938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffff81639f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff815c7dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff815c9454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff815c9874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff86928768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff8046dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff868fc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff8046dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff815c9b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff815d2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff815d4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff815d575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff8151ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff815d87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff805a881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff805a8bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff805a948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff805abec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff805ac2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff8059ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff8059fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff805a0348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff805a0758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff805a0914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff805a0eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff805925b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff80591ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff80592ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff80592ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff8692a7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff8692a9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff805a0f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff805a13a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff8694fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff86926170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff869270cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff86919068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7c28b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7c2f700c]
+PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff869244d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8691ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8691ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.getJoinPointValue [arity↓]+0x54) [0xffff814db008]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerCode+0xa9c) [0xffff814e165c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl+0x280) [0xffff814e8590]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl [boxed]+0x20) [0xffff814e8d10]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.M.run [arity↓]+0xa0) [0xffff814da148]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.IR.toIR+0xc8) [0xffff814e8e80]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffff815d10e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [boxed, λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffff815d13f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff8046dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff868fc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff8046dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0xbc) [0xffff815d15b4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x464) [0xffff815d23f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff815d4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff815d575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff8151ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff815d87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff805a881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff805a8bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff805a948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff805abec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff805ac2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff8059ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff8059fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff805a0348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff805a0758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff8059fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff805a0914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff805a0eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff805925b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff80591ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff80592ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff80592ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff8692a7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff8692a9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff805a0f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff805a13a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff8694fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff86926170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff869270cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff86919068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7c28b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7c2f700c]
+Chan/Audit/Separation/Fm80UpperScan.lean:57:2: error: Tactic `decide` failed to reduce
+  @decide
+    (ValidDecomp tower = true ∧
+      (upper?.bind fun xs =>
+          Option.map (fun hit => (hit.k, hit.z.stop, hit.branch, hit.z.thirdAt hit.side xs hit.k))
+            (scanHitS0? xs 0 false)) =
+        some (6, 3, CloseBranch.viaExpand, false))
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match tower.stages? with
+  | none => false
+  | some (levels, snd) =>
+    levels.zipIdx.all fun entry =>
+      match entry.1 with
+      | (stage, cuts) =>
+        (cuts.zip cuts.tail).zipIdx.all fun p =>
+          (rule.rank entry.2 stage.items (List.take p.2 cuts).reverse p.1.1 p.1.2).isSome
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 33, in <module>
+    run(path)
+    ~~~^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 11, in run
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", *args, str(src)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', '-DautoImplicit=false', 'Chan/Audit/Separation/Fm80UpperScan.lean']' returned non-zero exit status 1.

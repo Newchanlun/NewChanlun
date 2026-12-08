@@ -1,0 +1,18 @@
+TMPDIR=/var/tmp/fm-pre-w4-delta-fm40b/tmp
+.lake=/var/tmp/fm-pre-w4-delta-fm40b/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'ChanTest.StructImpulseWitnesses.inside_cut_fails_both' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.summed_singles_separate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.incoming_separates_scopes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.fixed_rest_fails_both' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.compensated_zero_separates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.raw_unimodal_positive_peak_is_insufficient' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.common_branch_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.dip_formula_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.uniform_gap_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseBPathReadings' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseCPathReadings' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseB_original_comparators' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseC_original_comparators' depends on axioms: [propext, Classical.choice, Quot.sound]

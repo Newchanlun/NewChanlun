@@ -44,7 +44,7 @@ def gapBase : AltSeq Int :=
 
 def gapRow : CutChain gapBase.items.length := ⟨[0, 4, 8, 11], by decide, by decide, by decide⟩
 
-def gapTower : LevelTower (carryNineRule CarryNineParams.default) .firstSegment gapBase :=
+def gapTower : LevelTower (carryNineRule.{0} CarryNineParams.default) .firstSegment gapBase :=
   ⟨⟨[gapRow], by decide⟩, by decide, by decide⟩
 
 def upperGapCenter? := do
@@ -57,8 +57,8 @@ theorem directionVsParity :
     ValidDecomp gapTower = true ∧
     upperGapCenter?.map (fun z => z.cover.map Seg.dir) = some [.up, .up, .up] ∧
     upperGapCenter?.map (fun z => (
-      z.zSegs.map (fun s => s.source.lo),
-      z.cover.zipIdx.filterMap (fun (s, i) => if i % 2 == 0 then some s.source.lo else none))) =
+      z.zSegs.map (fun s => s.source.first),
+      z.cover.zipIdx.filterMap (fun (s, i) => if i % 2 == 0 then some s.source.first else none))) =
       some ([0, 4, 8], [0, 8]) := by
   decide +kernel
 

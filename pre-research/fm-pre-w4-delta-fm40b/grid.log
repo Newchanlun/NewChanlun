@@ -1,0 +1,76 @@
+函数表用窗 (Fraction(2, 1), Fraction(-2, 3)) 来速 (Fraction(-2, 3), Fraction(0, 1), Fraction(2, 1)) 函数值 (-1, 0, 1) 连续子窗 3 含来速切口 3 单零口径 10
+函数表 19683
+single_scopes_agree_on_local 合格 243
+cutAdditive_all_singles_zero 合格 1
+endpoint_trilemma 合格 10
+函数表用窗 (Fraction(-1, 2), Fraction(1, 2), Fraction(-1, 2)) 来速 (Fraction(-1, 2), Fraction(1, 2)) 函数值 (0, 1) 连续子窗 6 含来速切口 8 单零口径 9
+函数表 4096
+cutAdditive_all_singles_zero 合格 1
+endpoint_trilemma 合格 9
+single_scopes_agree_on_local 合格 512
+字段网格
+('窗段数', 1) 36
+异向净价 33564
+不共端价 42336
+加宽包络 41814
+隔一格 35640
+('窗段数', 2) 1296
+('窗段数', 3) 46656
+compensated_profile 非局部等差 6813072
+compensated_profile 单零 144
+incoming_at_first 575856
+incoming_same_value_iff 1727568
+inside 局部 1727568
+sumSingles 局部 1727568
+fixed_rest 局部 1727568
+inside_profile 单零 432
+incoming_profile 首速单零 432
+compensated_profile 可加 4510080
+incoming_profile 可加 1135296
+sumSingles_profile 可加 1135296
+违反分量 ('compensated', -1, (-9,)) 216
+违反分量 ('compensated', -1, (4,)) 216
+违反分量 ('compensated', 1, (-9,)) 216
+违反分量 ('compensated', 1, (4,)) 216
+违反分量 ('fixed_rest 不可加', '正变差', -1) 107748
+违反分量 ('fixed_rest 不可加', '正变差', 1) 107748
+违反分量 ('fixed_rest 不可加', '端点差', -1) 189216
+违反分量 ('fixed_rest 不可加', '端点差', 1) 189216
+违反分量 ('fixed_rest 非单零', '正变差', -1, -12) 12
+违反分量 ('fixed_rest 非单零', '正变差', -1, 0) 12
+违反分量 ('fixed_rest 非单零', '正变差', -1, 3) 12
+违反分量 ('fixed_rest 非单零', '正变差', -1, None) 12
+违反分量 ('fixed_rest 非单零', '正变差', 1, -12) 12
+违反分量 ('fixed_rest 非单零', '正变差', 1, 0) 12
+违反分量 ('fixed_rest 非单零', '正变差', 1, 3) 12
+违反分量 ('fixed_rest 非单零', '正变差', 1, None) 12
+违反分量 ('fixed_rest 非单零', '端点差', -1, -12) 24
+违反分量 ('fixed_rest 非单零', '端点差', -1, 0) 24
+违反分量 ('fixed_rest 非单零', '端点差', -1, 3) 24
+违反分量 ('fixed_rest 非单零', '端点差', -1, None) 24
+违反分量 ('fixed_rest 非单零', '端点差', 1, -12) 24
+违反分量 ('fixed_rest 非单零', '端点差', 1, 0) 24
+违反分量 ('fixed_rest 非单零', '端点差', 1, 3) 24
+违反分量 ('fixed_rest 非单零', '端点差', 1, None) 24
+违反分量 ('incoming 非全来速单零', '正变差', -1) 54
+违反分量 ('incoming 非全来速单零', '正变差', 1) 54
+违反分量 ('incoming 非全来速单零', '端点差', -1) 94
+违反分量 ('incoming 非全来速单零', '端点差', 1) 94
+违反分量 ('incoming 非局部', '正变差', -1) 213280
+违反分量 ('incoming 非局部', '正变差', 1) 213280
+违反分量 ('incoming 非局部', '端点差', -1) 287928
+违反分量 ('incoming 非局部', '端点差', 1) 287928
+违反分量 ('inside 不可加', '正变差', -1) 120888
+违反分量 ('inside 不可加', '正变差', 1) 120888
+违反分量 ('inside 不可加', '端点差', -1) 241776
+违反分量 ('inside 不可加', '端点差', 1) 241776
+违反分量 ('sumSingles 非单零', -1, -12) 48
+违反分量 ('sumSingles 非单零', -1, 0) 48
+违反分量 ('sumSingles 非单零', -1, 3) 48
+违反分量 ('sumSingles 非单零', -1, None) 48
+违反分量 ('sumSingles 非单零', 1, -12) 48
+违反分量 ('sumSingles 非单零', 1, 0) 48
+违反分量 ('sumSingles 非单零', 1, 3) 48
+违反分量 ('sumSingles 非单零', 1, None) 48
+补偿读数 非局部签名出现 28 组
+未发现反例

@@ -39,7 +39,11 @@ def lower : AltSeq Int :=
 
 def rule : BlockRule.{0} := carryNineRule { CarryNineParams.default with timing := .seeded }
 
-def row : CutChain lower.items.length := ⟨blocks.scanl (fun n b => n + b.length) 0,
+def cutsFrom : Nat → List Nat → List Nat
+  | n, [] => [n]
+  | n, k :: ks => n :: cutsFrom (n + k) ks
+
+def row : CutChain lower.items.length := ⟨cutsFrom 0 (blocks.map List.length),
   by decide, by decide, by decide⟩
 
 def tower : LevelTower rule .firstSegment lower := ⟨⟨[row], by decide⟩, by decide, by decide⟩
@@ -47,13 +51,14 @@ def tower : LevelTower rule .firstSegment lower := ⟨⟨[row], by decide⟩, by
 def upper? : Option (List (Seg Int)) := tower.stages?.map fun p => p.2.items
 
 /-- 附录第 3 项：在指定上层段表上，S0 用扩展分支在两个准许位置之外命中；
-主干正式第三类事件在同一位置为假。比较的 S0 是旧对照，不是现行块尾扫描器。 -/
+主干正式第三类事件在同一位置为假，现行块尾扫描也没有命中。 -/
 theorem oldScannerOutsideCandidates :
     ValidDecomp tower = true ∧
     (upper?.bind fun xs =>
       (scanHitS0? xs 0 false).map fun hit =>
         (hit.k, hit.z.stop, hit.branch, hit.z.thirdAt hit.side xs hit.k)) =
-      some (6, 3, .viaExpand, false) := by
+      some (6, 3, .viaExpand, false) ∧
+    (upper?.map fun xs => firstBreakOrExpand? xs 0 false) = some none := by
   decide +kernel
 
 end Chan.Audit.Separation.Fm80UpperScan

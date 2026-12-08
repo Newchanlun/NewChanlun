@@ -1,0 +1,405 @@
+TMPDIR=/var/tmp/fm-pre-w4-delta-fm40b/tmp
+.lake=/var/tmp/fm-pre-w4-delta-fm40b/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:27:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:30:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:33:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:37:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:41:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:44:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:47:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:51:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:55:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:59:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:62:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:65:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:70:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:74:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:77:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:81:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:84:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:90:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:94:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:97:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:101:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:104:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:107:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:115:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:119:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:122:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:126:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:130:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:135:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:138:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:142:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:146:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:149:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:153:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:156:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:161:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:164:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:169:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:175:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:204:4: error: 未关闭：endpoint_trilemma / rfl
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:212:4: error: 未关闭：endpoint_trilemma / decide
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:220:4: error: 未关闭：endpoint_trilemma / simp
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:228:4: error: 未关闭：endpoint_trilemma / omega
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:236:4: error: 未关闭：endpoint_trilemma / grind
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:244:4: error: 未关闭：endpoint_trilemma / aesop
+side : Dir
+test : Option (ImpulseLeg → ℚ)
+F : EndpointReading
+hL : WindowLocal F
+hA : CutAdditive side F
+hS : SingleZero test F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:246:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:256:4: error: 未关闭：cutAdditive_all_singles_zero / rfl
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:264:4: error: 未关闭：cutAdditive_all_singles_zero / decide
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:272:4: error: 未关闭：cutAdditive_all_singles_zero / simp
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:280:4: error: 未关闭：cutAdditive_all_singles_zero / omega
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:288:4: error: 未关闭：cutAdditive_all_singles_zero / grind
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:296:4: error: 未关闭：cutAdditive_all_singles_zero / aesop
+side : Dir
+F : EndpointReading
+hA : CutAdditive side F
+hS : SingleZero none F
+⊢ ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:299:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:308:4: error: 未关闭：single_scopes_agree_on_local / rfl
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:315:4: error: 未关闭：single_scopes_agree_on_local / decide
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:322:4: error: 未关闭：single_scopes_agree_on_local / simp
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:329:4: error: 未关闭：single_scopes_agree_on_local / omega
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:336:4: error: 未关闭：single_scopes_agree_on_local / grind
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:343:4: error: 未关闭：single_scopes_agree_on_local / aesop
+F : EndpointReading
+s : ImpulseLeg → ℚ
+hL : WindowLocal F
+⊢ SingleZero (some s) F ↔ SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:345:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:354:4: error: 未关闭：inside_profile / rfl
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:362:4: error: 未关闭：inside_profile / decide
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:370:4: error: 未关闭：inside_profile / simp
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:378:4: error: 未关闭：inside_profile / omega
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:386:4: error: 未关闭：inside_profile / grind
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:394:4: error: 未关闭：inside_profile / aesop
+k : ReadingKind
+d : Dir
+⊢ let F := fun x => impulseIn k d;
+  WindowLocal F ∧ SingleZero none F ∧ ¬CutAdditive d F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:396:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:409:4: error: 未关闭：sumSingles_profile / rfl
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:417:4: error: 未关闭：sumSingles_profile / decide
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:425:4: error: 未关闭：sumSingles_profile / simp
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:433:4: error: 未关闭：sumSingles_profile / omega
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:441:4: error: 未关闭：sumSingles_profile / grind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:449:4: error: 未关闭：sumSingles_profile / aesop
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧ ¬SingleZero test (sumSingles d)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:451:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:462:4: error: 未关闭：incoming_profile / rfl
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:471:4: error: 未关闭：incoming_profile / decide
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:480:4: error: 未关闭：incoming_profile / simp
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:489:4: error: 未关闭：incoming_profile / omega
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:498:4: error: 未关闭：incoming_profile / grind
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:507:4: error: 未关闭：incoming_profile / aesop
+k : ReadingKind
+d : Dir
+⊢ let F := impulseZero k d;
+  CutAdditive d F ∧ SingleZero (some fun l => l.speedAlong d) F ∧ ¬WindowLocal F ∧ ¬SingleZero none F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:509:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:520:4: error: 未关闭：fixed_rest_profile / rfl
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:528:4: error: 未关闭：fixed_rest_profile / decide
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:536:4: error: 未关闭：fixed_rest_profile / simp
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:544:4: error: 未关闭：fixed_rest_profile / omega
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:552:4: error: 未关闭：fixed_rest_profile / grind
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:560:4: error: 未关闭：fixed_rest_profile / aesop
+k : ReadingKind
+d : Dir
+test : Option (ImpulseLeg → ℚ)
+⊢ let F := fun x => impulseZero k d 0;
+  WindowLocal F ∧ ¬CutAdditive d F ∧ ¬SingleZero test F
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:562:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:577:4: error: 未关闭：compensated_profile / rfl
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:585:4: error: 未关闭：compensated_profile / decide
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:593:4: error: 未关闭：compensated_profile / simp
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:601:4: error: 未关闭：compensated_profile / omega
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:609:4: error: 未关闭：compensated_profile / grind
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:617:4: error: 未关闭：compensated_profile / aesop
+d : Dir
+s : ImpulseLeg → ℚ
+⊢ CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:619:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:628:4: error: 未关闭：incoming_at_first / rfl
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:635:4: error: 未关闭：incoming_at_first / decide
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:642:4: error: 未关闭：incoming_at_first / simp
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:649:4: error: 未关闭：incoming_at_first / omega
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:656:4: error: 未关闭：incoming_at_first / grind
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:663:4: error: 未关闭：incoming_at_first / aesop
+k : ReadingKind
+d : Dir
+w : ImpulseWindow
+⊢ impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:667:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:678:4: error: 未关闭：incoming_same_value_iff / rfl
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:688:4: error: 未关闭：incoming_same_value_iff / decide
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:698:4: error: 未关闭：incoming_same_value_iff / simp
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:708:4: error: 未关闭：incoming_same_value_iff / omega
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:718:4: error: 未关闭：incoming_same_value_iff / grind
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:728:4: error: 未关闭：incoming_same_value_iff / aesop
+k : ReadingKind
+d : Dir
+u v : ℚ
+w : ImpulseWindow
+⊢ impulseZero k d u w = impulseZero k d v w ↔
+    match k with
+    | ReadingKind.endpointDiff => u = v
+    | ReadingKind.posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:730:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:737:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:742:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:747:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:750:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:753:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:757:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:764:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:792:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:798:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:803:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-delta-fm40b/Probe.lean:810:8: warning: declaration uses `sorry`

@@ -49,4 +49,31 @@ theorem six_bar_carrier_difference :
     b7_lesson106PenFromBars rawLiteral ∧ (parsePens sixBarPenRule merged).length = 0 :=
   ⟨by decide, mainline_old_new_pen.2.2.2.2⟩
 
+/-- P1-2 的两条原始点价行情走同一主干消包含入口。 -/
+def planBars (xs : List Int) : List (Bar Int) :=
+  xs.map fun x => ⟨x, x, le_refl _⟩
+
+/-- B-7、附录 P1-2：六根原始点价在字面层通过整列六根检验，
+但主干六单位规则在该点价序列上没有成笔。 -/
+theorem plan_p1_2_six_raw_bars_not_six_between_extrema :
+    let bars := planBars [1, 0, 1, 0, 1, 0]
+    let main := klineNormalize ⟨.up⟩ bars
+    bars.length = 6 ∧ main.length = 6 ∧
+    b7_lesson106PenFromBars (bars.map fun b => ⟨b.lo, b.hi⟩) ∧
+    (parsePens sixBarPenRule main).length = 0 := by
+  decide +kernel
+
+/-- B-7、附录 P1-2：七根输入合并成六根；新笔和老笔在主干及字面层均分离。
+这是与六根窗口读法不同的行情及观察量。 -/
+theorem plan_p1_2_merged_six_new_not_old :
+    let bars := planBars [1, 0, 1, 1, 0, 1, 0]
+    let main := klineNormalize ⟨.up⟩ bars
+    let lit := bars.map fun b : Bar Int => (⟨b.lo, b.hi⟩ : KBar)
+    main.length = 6 ∧
+    (parsePens newPenRule main).map (fun p => (p.start.pivot.extremeAt, p.stop.pivot.extremeAt)) =
+      [(1, 5)] ∧
+    (parsePens oldPenRule main).length = 0 ∧
+    b7_newPenFromBars lit ∧ ¬ b7_oldPenFromBars lit := by
+  decide +kernel
+
 end Chan.Audit.Separation.PenRuleSeparation
