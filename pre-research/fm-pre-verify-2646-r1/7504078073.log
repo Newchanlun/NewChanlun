@@ -1,0 +1,11 @@
+见证起草、非作者核验与返修（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 起草（Mac `gpt-6.2-sol` `high`）：7 个 Lean 文件、19 条公开定理，零 `sorry`。报告在 `wip/fm-pre-research-mirror` 提交 `ca37593bd1d3633a744fb38c7d7f611dbc8131b8` 的 `pre-research/fm-pre-w4-audit-draft-fm83/`。
+- 非作者核验（Mac `gemini-4-neon` `high`）：总结论 `BLOCK`，5 个文件的阻塞项都落在清单第 1 条：共 10 行局部 `set_option`，以及 `Fm83NestLiteral.lean` 第 181 行绑定了没用到的 `hk`（基线开着未用变量检查，带 `--wfail` 编不过）。清单第 2 至 5 条全部通过，`Fm83Return.lean` 与 `Fm83TrendKind.lean` 为 `PASS+NOTES`。报告在同分支提交 `6bb2bb60626811f8c15a4ab345afd9743ee1f434` 的 `pre-research/fm-pre-w4-audit-verify-fm83/REPORT.md`。
+- 返修（主控）：删掉 10 行 `set_option`；`else if hk : k = 0` 改成 `else if k = 0`；按核验的 `NOTES` 改了三处文档串残留（`Fm83Return.lean` 里 9 处把本文件的声明写成 `ChanTest.DynamicsCrossingWitnesses.*` 的前缀去掉，两处「见证 2」旧编号去掉；`Fm83Nest.lean` 的「保留原名」改成写出主干回归名 `ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span`，该名已用 `#check` 核过）。定理陈述与证明没有别的改动。返修后本票 7 个文件与 #2630、#2631 的草稿共 15 个文件本机一起 `lake build --wfail` 通过，49 条定理的 `#print axioms` 只有 `propext`、`Quot.sound`、`Classical.choice` 或无公理。核验指出的未使用 Mathlib 导入没有动。
+- 各组结论（核验方认可）：B-15 同一单枢价格前缀同一力度窗上 `ConsolDiv` 真而 `TrendDiv` 假；B-16 同一前缀在线信号为真而不同后缀的事后确认不同，事后确认不能替代前缀信号；B-18 独立 c 段背驰终结与无独立 c 段的反向三类终结各有见证，另有已完成转折而三个终结标签全假的行情；B-19 同一价格与段表的两种合法分解下 `divJudge` 由真翻假；B-21 小级背驰触发与大级反向三类标签的三种组合。以上入库后记 `已分离`（B-18 限现行分类器，B-21 限合法构造帧）。B-23 维持 `已否证`。
+- B-20 两种读法各有证书，不选其一：`Fm83Nest.b20_mainAndStrictSeparate` 分离主档 `NestedDivChain` 与严格档 `StrictNestedDivChain`；`Fm83NestLiteral` 用主干 `DivOnline` 与 `TurnWithoutSameLevelDiv` 填 `NestLevelRecord`，否证全称命题 `b20_everyValidNestChainHasAllSameLevelDivProposal`。上次留的那处待定因此不必裁：两种读法下附录第 2 条都有证据。
+- 留空两组，核验方认可：B-17 的两条证书（背驰后始终不越沿的反模型；越沿成立而落核不成立）没有直接对照早期强保证与晚期回拉保证，主干缺绑定同一价格路径、塔与切点的后继事件接口；B-22 只分离了不读力度的形成前景 `TrendFormingProspect` 与完成分类 `classifyTrend`，没有证成字面层的「非背驰类向上」。
+- 留给 `decl` 收尾：B-16 记 `已分离` 时同步改 `formalization.yaml` 里该组 `exact_proposition` 末尾对 `b16_exAnteAndExPostSeparated` 的待证措辞，写明以主干行情见证替代 `DivergenceObs` 标签级对照。
+- 入库：`audit` 角色，与 #2630、#2631 合成审计线第二张 PR，等 #2631 的核验回来。正式独审绑定返修后的头提交。
+

@@ -1,0 +1,9 @@
+ro,relatime
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+All targets up-to-date (3456 jobs).
+✔ [3458/3467] Built Chan.Proxy.MaArea (2.1s)
+✔ [3460/3467] Built Chan.Proxy.Ema (2.2s)
+✔ [3462/3467] Built Chan.Proxy.Macd (427ms)
+✔ [3464/3467] Built Chan.Proofs.ProxyKernel (1.9s)
+✔ [3466/3467] Built Chan.Proofs.ProxyKernelMacd (2.4s)
+Build completed successfully (3467 jobs).
