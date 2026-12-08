@@ -1,0 +1,14 @@
+本轮基线至头： {'audit_status': [1, 4, 5, 7, 8, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 24, 25, 26, 28, 29, 31, 32], 'history_revision': [1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 28, 29, 31, 32, 37, 41, 43, 44, 45], 'exact_proposition': [16]}
+逐字相同 4 279 此例不替代 FM60A-026 至 FM60A-028 两种分解的原图复算。
+逐字相同 11 907 依 #2628 与 PR #2636，FM60A-026 的四段反事实构造只复现价序，形态成立而正式三卖判否；具体窗口首位不过时序门时后位不顶替，固定核模板与主干几何在同输入上分离。
+逐字相同 12 976 在这条成枢后恒为 11 的指定路径上，买入后没有任何时刻的价格严格高于买价 14；未证明全路径的 WeakSafetySpec。
+逐字相同 14 1055 依 #2628 与 PR #2636，旧视角在切点 9 报正式三卖；同一段表随后从 17 回落到 15，未破切点 8 的一买低点 14，新视角在这段结束的切点 10 报次强二买。两账均为手构且深度 1，旧账用 noCapRule、切点 [0]、起点 0，新账用 sampleRule、切点 [0,8]、起点 8。
+逐字相同 17 1201 依 #2629 与 PR #2637，已入库的部分证据：一例在手构分解、读层器和只认指定前缀的分析器下，趋势背驰后始终不越沿；另一例在手构单枢帧上追加价格 5，越沿确认成立而落核不成立。后一例所用的 witnessRule 不满足全称接口律。
+逐字相同 18 1260 独立 c 段例用 anySeededRule；无独立 c 段的反向三类例另用不满足全称接口律的 witnessRule。两例的行情、规则和前后帧都不同。三标签全假的另一例由延拓后的完成账回看定位，时点 12 的大级前缀账当时没有完成块。
+逐字相同 20 1348 主档与严格档的对照手给层 2、0 的帧，所用 rule 不满足全称接口律。全称字面反例另用 anySeededRule，手给层 2、1、0 的帧并从行情读取背驰与转折。两例都不从一座规范塔逐层提取；全称否证不排除逐层同级背驰的候选链，也没有给出其正向存在见证。
+逐字相同 41 2432 031 在把 5386.39 暂作低点的条件下固定两处低价，改变一根高价作分型探针；043 固定 6124 起点和四段框架作成核方向探针。均非历史行情。027、028 已有符号分解及对 g7 的不同作者判定，本批未重建末段内部；依赖原图端点、分钟行情或 MACD 输入的部分未作独立回放。
+历史逐组： [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 36, 37, 38, 41, 42, 43, 44, 45]
+全部状态： {None: [6, 10, 17, 22, 27, 30, 37, 39, 40, 46], '已分离': [1, 4, 5, 7, 8, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 24, 25, 26, 28, 29, 31, 32], '已否证': [2, 3, 9, 23, 36, 38, 42], '不可证伪': [33, 34, 35, 43, 45], '判例记录': [41, 44]}
+逐组逐字段课号与课行号相同，citations 数组相同。
+dbb91e0d 285b25ac ['.github/workflows/ci.yml', 'formal_lab/ChanLabTools/Drop.lean', 'formal_lab/ChanLabTools/DropSamples.lean', 'formal_lab/ChanLabTools/DropSamplesRemoved.lean', 'formal_lab/ChanLabTools/SmallModel.lean', 'formal_lab/README.md', 'formal_lab/tools/DropRun.lean', 'formal_lab/tools/lab.py', 'formal_lab/tools/sm.py', 'formal_math/Chan/Proofs/CenterBasicsDual.lean', 'formal_math/Chan/Proofs/KlineBasicsDelay.lean', 'formal_math/Chan/Proofs/KlineBasicsSettled.lean', 'formal_math/Chan/Proofs/ProxyKernelMacd.lean', 'formal_math/ChanTest/KlineBasicsDelayWitnesses.lean', 'formal_math/ChanTest/KlineBasicsSettledWitnesses.lean', 'formal_math/ChanTest/ProxyKernelMacdWitnesses.lean', 'rust/src/bin/s_session_v2/content_publication.rs', 'rust/src/bin/s_session_v3/audit_store.rs', 'rust/src/bin/s_session_v3/aux_index.rs', 'rust/src/bin/s_session_v3/history.rs', 'rust/src/bin/s_session_v3/object_index.rs', 'rust/src/s_content.rs', 'rust/src/s_content/closed.rs']
+285b25ac 396e3232 ['formal_math/HISTORY.md', 'formal_math/formalization.yaml']

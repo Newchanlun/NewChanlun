@@ -1,0 +1,53 @@
+dbb91e0dbb40e51c31210d7258e54891cb4b56ec f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d audit(formal_math): #2629 #2630 #2631 审计线 B-15 至 B-46 的分离见证、否证与判例（49 条） (#2637)
+e956ca00062f2fe2e4c91ec65f814017b205a08e 6473e2febdd2304c35e99cb74cb04427c3965c1e decl(formal_math): B-42 的 delivery_state 保持原值
+b28c21a6be44254c809305b7636d9b34c9ac15fe e956ca00062f2fe2e4c91ec65f814017b205a08e decl(formal_math): 按第一轮独审改八处 history_revision 与 HISTORY.md 的登记方式
+285b25acc9be0e057989f286ebf264c93dfa3ba5 58fc938d3b64fa594bfb9ec24610e4efcb6a9f79 proof(formal_math): #2622 #2623 #2624 W4 批 1 补充：中枢对偶律、MACD 同色柱组与二阶差分核、K 线规范化的确认延迟（15 条） (#2643)
+396e3232616b7fea5cf39b066b63e27ef42913ef b28c21a6be44254c809305b7636d9b34c9ac15fe 285b25acc9be0e057989f286ebf264c93dfa3ba5 merge: 追平 main（285b25acc9），不改本分支文件
+10cd29857b1805699638177e05324c6cf152c2e5 285b25acc9be0e057989f286ebf264c93dfa3ba5 perf(s_session): allow hardened fd_wal sessions to verify main tables via sqlite_master (#1875) (#2648)
+ancestor dbb91e0dbb40e51c31210d7258e54891cb4b56ec b28c21a6be44254c809305b7636d9b34c9ac15fe
+ancestor dbb91e0dbb40e51c31210d7258e54891cb4b56ec 285b25acc9be0e057989f286ebf264c93dfa3ba5
+ancestor 285b25acc9be0e057989f286ebf264c93dfa3ba5 396e3232616b7fea5cf39b066b63e27ef42913ef
+ancestor b28c21a6be44254c809305b7636d9b34c9ac15fe 396e3232616b7fea5cf39b066b63e27ef42913ef
+ancestor e956ca00062f2fe2e4c91ec65f814017b205a08e b28c21a6be44254c809305b7636d9b34c9ac15fe
+ancestor dbb91e0dbb40e51c31210d7258e54891cb4b56ec e956ca00062f2fe2e4c91ec65f814017b205a08e
+285b25acc9be0e057989f286ebf264c93dfa3ba5
+ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+.github/workflows/ci.yml
+formal_lab/ChanLabTools/Drop.lean
+formal_lab/ChanLabTools/DropSamples.lean
+formal_lab/ChanLabTools/DropSamplesRemoved.lean
+formal_lab/ChanLabTools/SmallModel.lean
+formal_lab/README.md
+formal_lab/tools/DropRun.lean
+formal_lab/tools/lab.py
+formal_lab/tools/sm.py
+formal_math/Chan/Proofs/CenterBasicsDual.lean
+formal_math/Chan/Proofs/KlineBasicsDelay.lean
+formal_math/Chan/Proofs/KlineBasicsSettled.lean
+formal_math/Chan/Proofs/ProxyKernelMacd.lean
+formal_math/ChanTest/KlineBasicsDelayWitnesses.lean
+formal_math/ChanTest/KlineBasicsSettledWitnesses.lean
+formal_math/ChanTest/ProxyKernelMacdWitnesses.lean
+rust/src/bin/s_session_v2/content_publication.rs
+rust/src/bin/s_session_v3/audit_store.rs
+rust/src/bin/s_session_v3/aux_index.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/bin/s_session_v3/object_index.rs
+rust/src/s_content.rs
+rust/src/s_content/closed.rs
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/admission_private/fd_wal.rs
+rust/src/bin/s_session_v3/admission_private/mod.rs
+rust/src/bin/s_session_v3/mod.rs
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+252 ../before.raw
+252 ../after.raw
+504 total
+1	0	formal_math/HISTORY.md
+55	55	formal_math/formalization.yaml
+7	1	formal_math/HISTORY.md
+8	8	formal_math/formalization.yaml
+7	0	formal_math/HISTORY.md
+55	55	formal_math/formalization.yaml
+9908935b5382a9a2ba92729b8e4c659537bcd0fa 0000000000000000000000000000000000000000
