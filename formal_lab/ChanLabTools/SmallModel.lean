@@ -1,0 +1,142 @@
+module
+
+public import Chan.Defs.Alt.Zigzag
+public import Chan.Proofs.CanonicalTowerExistence
+public import Lean.Data.Json
+
+@[expose] public section
+
+namespace ChanLabTools.SmallModel
+
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Level Lean
+
+abbrev Segs := List (Seg Nat)
+
+def zigzag? (prices : List Nat) : Option (Zigzag Nat) := do
+  let xs := Chan.Proofs.CanonicalTower.prices prices
+  if ha : xs.IsChain (fun a b => a.dir ≠ b.dir) then
+    if hz : ∀ p ∈ xs.zip xs.tail, p.1.zigEnd = p.2.zigStart then
+      return ⟨⟨xs, ha⟩, hz⟩
+    else none
+  else none
+
+/-- 按字典序生成稠密序型。若缺的排名多于剩余位置，该前缀不能补全。 -/
+def visitZigzag (n : Nat) (emit : Array Nat → Bool → IO Unit) : IO Unit := do
+  for a in [:n+1] do
+    for b in [:n+1] do
+      if a != b then
+        visit (n-1) #[a, b] b (1 <<< a ||| 1 <<< b) (max a b) 2 (b < a) (a < b)
+where
+  visit (remaining : Nat) (key : Array Nat) (prev used top seen : Nat)
+      (up dir0 : Bool) : IO Unit := do
+    if top + 1 - seen > remaining then return
+    match remaining with
+    | 0 => emit key dir0
+    | k+1 =>
+      let low := if up then prev+1 else 0
+      let high := if up then min (n+1) (seen+k+1) else prev
+      for x in [low:high] do
+        let bit := 1 <<< x
+        let fresh := used &&& bit == 0
+        if fresh || top + 1 - seen ≤ k then
+          visit k (key.push x) x (used ||| bit) (max top x)
+            (if fresh then seen+1 else seen) (!up) dir0
+
+/-- 空间接口。一般段表会有不同的键与骨架，暂不接入。 -/
+structure Space where
+  visit : Nat → (Array Nat → Bool → Segs → IO Unit) → IO Unit
+
+def zigzagSpace : Space where
+  visit n emit := visitZigzag n fun key up => do
+    let some z := zigzag? key.toList
+      | throw (IO.userError "序型无法构造为主线 Zigzag")
+    emit key up z.toAltSeq.items
+
+def dirName (up : Bool) : String := if up then "up" else "down"
+
+def withTriple (xs : Segs) (i : Nat) (f : Seg Nat → Seg Nat → Seg Nat → Bool) : Bool :=
+  match xs[i]?, xs[i+1]?, xs[i+2]? with
+  | some a, some b, some c => f a b c
+  | _, _, _ => false
+
+def tripleOverlap (xs : Segs) (i : Nat) : Bool :=
+  withTriple xs i fun a b c => decide (overlapsList a.range [b.range, c.range])
+
+def againstNext (xs : Segs) (i j : Nat) (f : Center Nat → Seg Nat → Bool) : Bool :=
+  match Center.window? xs i j, xs[j]? with
+  | some z, some s => f z s
+  | _, _ => false
+
+def atCenter (xs : Segs) (i j : Nat) (f : Center Nat → Bool) : Bool :=
+  ((Center.window? xs i j).map f).getD false
+
+/-- 编码只给主线的五种分类编号，不重新比较价位。 -/
+def relCode : RelPos → Nat
+  | .separatedUp => 0
+  | .separatedDown => 1
+  | .expansionUp => 2
+  | .expansionDown => 3
+  | .coresOverlap => 4
+
+def adjacentSeedRel (xs : Segs) (i : Nat) : Option Nat := do
+  let left ← Center.window? xs i (i+3)
+  let right ← Center.window? xs (i+3) (i+6)
+  return relCode (relPos left.zZone right.zZone)
+
+def encodeBool (b : Bool) : String := if b then "true" else "false"
+
+def encodeNat := (toString : Nat → String)
+
+def encodeOptionNat (n : Option Nat) : String := (n.map encodeNat).getD "null"
+
+/-- 每行只构段一次。逐行写出，不在内存里积累整表。 -/
+def writeRows (n expected : Nat) (values : Segs → Array String) : IO Unit := do
+  let out ← IO.getStdout
+  let count ← IO.mkRef 0
+  zigzagSpace.visit n fun key up xs => do
+    let cells := String.intercalate "," (values xs).toList
+    out.putStrLn ("{\"key\":" ++ (toJson key).compress ++ ",\"dir0\":\"" ++
+      dirName up ++ "\",\"v\":[" ++ cells ++ "]}")
+    count.modify (·+1)
+  unless (← count.get) == expected do
+    throw (IO.userError "实际表行数与独立序型计数不符")
+
+structure Hit where
+  key : Array Nat
+  dir0 : String
+  values : Array Json
+  deriving ToJson
+
+structure Scan where
+  length : Nat
+  instances : Nat := 0
+  differences : Nat := 0
+  first : Option Hit := none
+  deriving ToJson
+
+/-- 一遍扫描可同时检验多个性质，找出首个反例后仍计完这一长度。 -/
+def scan (n expected : Nat) (checks : Array (Segs → Option (Array Json))) : IO (Array Scan) := do
+  let counts ← IO.mkRef (checks.map fun _ => ({length := n} : Scan))
+  zigzagSpace.visit n fun key up xs =>
+    counts.modify fun acc => acc.mapIdx fun i s =>
+      let s := {s with instances := s.instances+1}
+      match checks[i]?.bind (· xs) with
+      | none => s
+      | some values => { s with
+          differences := s.differences + 1
+          first := s.first.orElse (fun _ => some ⟨key, dirName up, values⟩) }
+  let results ← counts.get
+  unless results.all (·.instances == expected) do
+    throw (IO.userError "实际判定次数与独立序型计数不符")
+  return results
+
+def falsifies (p : Segs → Bool) (xs : Segs) : Option (Array Json) :=
+  if p xs then none else some #[toJson false]
+
+def differs {α : Type} [DecidableEq α] [ToJson α] (a b : Segs → α)
+    (xs : Segs) : Option (Array Json) :=
+  let left := a xs
+  let right := b xs
+  if left ≠ right then some #[toJson left, toJson right] else none
+
+end ChanLabTools.SmallModel
