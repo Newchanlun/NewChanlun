@@ -22,7 +22,7 @@ def p2 : Bar (Fin 3) := ⟨2, 2, by decide⟩
 abbrev allThreeFree (a b c : Bar (Fin 3)) : Prop :=
   ¬ hasInclusion a b ∧ ¬ hasInclusion b c ∧ ¬ hasInclusion a c
 
-/-- 两两无包含的定义域中，四种返回值均可出现。 -/
+/-- 手给的四组三元组各自两两无包含，分类器分别返回上升、下降、顶和底。 -/
 theorem fm31_four_shapes_pairwise_examples :
     (allThreeFree p0 p1 p2 ∧ classifyTriple p0 p1 p2 = some .rising) ∧
     (allThreeFree p2 p1 p0 ∧ classifyTriple p2 p1 p0 = some .falling) ∧
@@ -30,7 +30,7 @@ theorem fm31_four_shapes_pairwise_examples :
     (allThreeFree p2 p0 p1 ∧ classifyTriple p2 p0 p1 = some .bottom) := by
   decide +kernel
 
-/-- 相邻两对均无包含，首尾却可互相包含，仍可分类为顶。 -/
+/-- 对手给的三根 K 线 `low`、`high`、`low`，两对相邻 K 线均无包含，首尾满足 `hasInclusion`，分类器返回顶。 -/
 theorem fm31_adjacent_not_pairwise :
     ¬ hasInclusion low high ∧ ¬ hasInclusion high low ∧ hasInclusion low low ∧
       classifyTriple low high low = some .top := by
@@ -42,7 +42,7 @@ def looseTop : LocalFractal (Fin 2) :=
 def looseBottom : LocalFractal (Fin 2) :=
   ⟨21, mhigh, ⟨low, ⟨9, 9, by decide⟩, 55, 57⟩, mhigh, .bottom, by decide⟩
 
-/-- 手填顶、底分型的极值下标可超出中心跨度；极值价格仍等于包络的对应端点。 -/
+/-- 手填的 `looseTop` 和 `looseBottom` 的极值下标字段均大于各自中心合并项的原始来源末端；顶的极值价格等于包络上端且不低于下端，底的极值价格等于包络下端且不高于上端。 -/
 theorem fm31_loose_fractal_extreme_examples :
     looseTop.middle.source.last < looseTop.extremeAt ∧
     looseTop.range.lo ≤ looseTop.extreme ∧ looseTop.extreme = looseTop.range.hi ∧
@@ -50,7 +50,9 @@ theorem fm31_loose_fractal_extreme_examples :
     looseBottom.extreme = looseBottom.range.lo ∧ looseBottom.extreme ≤ looseBottom.range.hi := by
   decide +kernel
 
-/-- 手填的合并序列截到下标 1 时没有顶分型；补上第 3 根后才有相应的三个中心读数。 -/
+/-- 对手给的合并 K 线历史 `topHistory`，以合并中心下标 `1` 比较截至该下标的前缀与全列：`fm31MergedHasCenterAt` 由 `false` 变为 `true`，
+`fm31MergedKindAt` 由 `none` 变为 `some .top`，`fm31MergedExtremeAt` 由 `none` 变为 `some 1`，
+这三项各自给出延迟 `0` 的反例。 -/
 theorem fm31_merged_center_zero_counterexample :
     1 + 0 < topHistory.length ∧
     fm31MergedHasCenterAt (topHistory.take (1 + 0 + 1)) 1 = false ∧
@@ -61,7 +63,8 @@ theorem fm31_merged_center_zero_counterexample :
     fm31MergedExtremeAt topHistory 1 = some 1 := by
   decide +kernel
 
-/-- 手填的合并序列只有在补上第 3 根后，中心 1 才能读到完整顶分型，累计数才由 0 变成 1。 -/
+/-- 对手给的合并 K 线历史 `topHistory`，以合并中心下标 `1` 比较截至该下标的前缀与全列：`fm31MergedCenterAt` 在前缀返回 `none`，
+在全列返回的对象的种类为顶；`fm31MergedCountUpTo` 对中心下标不大于 `1` 的分型计数由 `0` 变为 `1`，两项读数各自给出延迟 `0` 的反例。 -/
 theorem fm31_merged_full_count_zero_counterexample :
     1 + 0 < topHistory.length ∧
     fm31MergedCenterAt (topHistory.take (1 + 0 + 1)) 1 = none ∧
@@ -73,7 +76,11 @@ theorem fm31_merged_full_count_zero_counterexample :
 def rawTopHistory : History (Bar (Fin 2)) := [low, high, low]
 def rawFour : History (Bar (Fin 2)) := [low, high, low, high]
 
-/-- 手给三根原始 K 线，两种初始方向下，中心来源末端 1 的四个读数都要等第 3 根。 -/
+/-- 对手给的原始 K 线历史 `rawTopHistory` 和手列的向上、向下两种初始包含策略，比较截至原始下标 `1` 的前缀与全历史：对中心合并项的原始来源末端为 `1` 的分型，
+`fm31RawSettledHasCenterAtEnd` 由 `false` 变为 `true`，
+`fm31RawSettledKindAtEnd` 由 `none` 变为 `some .top`，
+`fm31RawSettledExtremeAtEnd` 由 `none` 变为 `some 1`；
+`fm31RawSettledCountUpToEnd` 对中心合并项的原始来源末端不大于 `1` 的局部分型计数由 `0` 变为 `1`，这四项各自给出延迟 `0` 的反例。 -/
 theorem fm31_raw_center_count_zero_counterexample :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       1 + 0 < rawTopHistory.length ∧
@@ -87,7 +94,8 @@ theorem fm31_raw_center_count_zero_counterexample :
       fm31RawSettledCountUpToEnd p rawTopHistory 1 = 1 := by
   decide +kernel
 
-/-- 手给四根原始 K 线；读到右根末端 2 时尚无落定对象，再读一根才得到顶分型。 -/
+/-- 对手给的原始 K 线历史 `rawFour` 和手列的向上、向下两种初始包含策略，`fm31RawSettledFractalAtRightEnd` 先归并、去掉归并末项并扫描，
+再按右根合并项的原始来源末端 `2` 读取分型；截至原始下标 `2` 的前缀返回 `none`，全历史返回的分型种类为顶，构成延迟 `0` 的反例。 -/
 theorem fm31_raw_rightEnd_zero_counterexample :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       2 + 0 < rawFour.length ∧
@@ -95,7 +103,8 @@ theorem fm31_raw_rightEnd_zero_counterexample :
       (fm31RawSettledFractalAtRightEnd p rawFour 2).map LocalFractal.kind = some .top := by
   decide +kernel
 
-/-- 对手填的合并序列，追加一根保留原先输出 0 处的顶并产生一个底，反向前缀不成立。 -/
+/-- 对手给的合并 K 线历史 `topHistory`，追加手给的 `mhigh` 后，扫描结果长度由 `1` 变为 `2`，输出下标 `0` 的读数不变，追加前的扫描结果是追加后的前缀，
+反向前缀不成立；`topHistory` 去掉末项后扫描结果为空。 -/
 theorem fm31_merged_append_prefix_example :
     (scanLocalFractals topHistory).length = 1 ∧
     (scanLocalFractals (topHistory ++ [mhigh])).length = 2 ∧
@@ -107,7 +116,10 @@ theorem fm31_merged_append_prefix_example :
 
 def rewriteFamily (k : Nat) : History (Bar (Fin 2)) := [low, high] ++ List.replicate k low
 
-/-- 手给同价右根连续出现的原始历史。延迟 0 和 1 有首次出现的反例；延迟 2 时已报出的输出 0 的右根来源末端由 2 改为 3。 -/
+/-- 对手给的原始 K 线历史族 `rewriteFamily` 和手列的向上、向下两种初始包含策略，
+`fm31RawOutputAt` 按输出序号 `0` 读取：`rewriteFamily 0` 的一根前缀与全历史均返回 `none`；
+`rewriteFamily 1` 的延迟 `0` 和 `1` 分别截到原始下标 `0` 和 `1`，均返回 `none`，全历史读出的种类为顶；
+`rewriteFamily 2` 的延迟 `2` 截到原始下标 `2`，此时与全历史读出的对象不同，右根原始来源跨度分别为 `(2, 2)` 和 `(2, 3)`。 -/
 theorem fm31_raw_output_span_rewrite_example :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       fm31RawOutputAt p ((rewriteFamily 0).take 1) 0 = none ∧
@@ -131,7 +143,8 @@ def rawBeforeDrop (p : InitIncludePolicy) (h : History (Bar (Fin 2))) :=
 def rawSettledScan (p : InitIncludePolicy) (h : History (Bar (Fin 2))) :=
   scanLocalFractals (klineNormalize p h).dropLast
 
-/-- 手给的原始历史延拓可改写未落定右根；先去末根再扫描则保序，反向在新增落定分型时失败。 -/
+/-- 对手给的原始 K 线历史和手列的向上、向下两种初始包含策略，`rewriteFamily 1` 延到 `rewriteFamily 2` 时，直接归并扫描的原结果不是新结果的前缀，
+归并去末项后再扫描则是；`rawFour` 追加 `low` 时，归并去末项后的扫描结果仅从追加前到追加后满足前缀关系。 -/
 theorem fm31_raw_settled_prefix_dropLast_example :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       ¬ (rawBeforeDrop p (rewriteFamily 1) <+: rawBeforeDrop p (rewriteFamily 2)) ∧
@@ -142,7 +155,8 @@ theorem fm31_raw_settled_prefix_dropLast_example :
 
 def settledPlacementInput : History (Bar (Fin 3)) := [p1, p2, p0, p1, p2]
 
-/-- 手给五根原始 K 线，末根所在窗口单调。去合并末根不丢分型，去分型列表末项却会丢一个。 -/
+/-- 对手给的原始 K 线历史 `settledPlacementInput` 和手列的向上、向下两种初始包含策略，归并后先去末项再扫描得到 `2` 个局部分型，
+归并后先扫描再去掉扫描结果末项则剩 `1` 个。 -/
 theorem fm31_raw_settled_dropLast_before_scan_example :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       (scanLocalFractals (klineNormalize p settledPlacementInput).dropLast).length = 2 ∧
@@ -152,7 +166,9 @@ theorem fm31_raw_settled_dropLast_before_scan_example :
 def rewriteRaw : History (Bar (Fin 3)) := [p1, p2, p1]
 def rewriteRawNext : History (Bar (Fin 3)) := rewriteRaw ++ [⟨0, 1, by decide⟩]
 
-/-- 手给的原始延拓改写末右根的低价，分型包络下端也随之改变；中心末端 1 的种类和极值不变。 -/
+/-- 对手给的原始 K 线历史 `rewriteRaw`、其延拓 `rewriteRawNext` 和手列的向上、向下两种初始包含策略，
+`fm31RawOutputAt` 在输出序号 `0` 的读数不同，右根低价和包络下端均由 `1` 变为 `0`；
+按中心合并项的原始来源末端 `1` 读取，分型种类仍为顶，极值价格仍为 `2`。 -/
 theorem fm31_raw_output_rewrites_while_projections_stay :
     ∀ p ∈ ([⟨.up⟩, ⟨.down⟩] : List InitIncludePolicy),
       fm31RawSettledKindAtEnd p rewriteRaw 1 = some .top ∧

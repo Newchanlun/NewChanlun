@@ -14,67 +14,70 @@ variable {P : Type*} [LinearOrder P]
 
 @[expose] public section
 
-/-- 四个方向形状由相邻两步的高、低端点严格升降给出，不约束首尾两根。 -/
+/-- 四种方向形状各自为两对相邻 K 线指定严格方向；每对的高、低端点沿该对指定的方向同时严格升或降，不另对首尾两根作比较。 -/
 abbrev tripleShape (a b c : Bar P) : TripleKind → Prop
   | .rising => a.strictUp b ∧ b.strictUp c
   | .falling => a.strictDown b ∧ b.strictDown c
   | .top => a.strictUp b ∧ b.strictDown c
   | .bottom => a.strictDown b ∧ b.strictUp c
 
-/-- 按合并 K 线下标找以该位置为中心的首个分型。未出现时返回无值。 -/
+/-- 扫描任意合并 K 线列表，返回中心合并下标为 `i` 的首个局部分型，无匹配则返回 `none`。 -/
 def fm31MergedCenterAt (h : History (MergedBar P)) (i : Nat) : Option (LocalFractal P) :=
   (scanLocalFractals h).find? fun f => f.center == i
 
-/-- 是否有分型以指定合并 K 线下标为中心。 -/
+/-- 对输入的合并 K 线列表，若 `fm31MergedCenterAt h i` 找到中心合并下标为 `i` 的局部分型则返回 `true`，否则返回 `false`。 -/
 def fm31MergedHasCenterAt (h : History (MergedBar P)) (i : Nat) : Bool :=
   (fm31MergedCenterAt h i).isSome
 
-/-- 指定合并中心下标处的分型种类。 -/
+/-- 返回 `fm31MergedCenterAt h i` 在合并 K 线列表的扫描结果中找到的首个匹配分型的种类，无匹配则返回 `none`。 -/
 def fm31MergedKindAt (h : History (MergedBar P)) (i : Nat) : Option FractalKind :=
   (fm31MergedCenterAt h i).map LocalFractal.kind
 
-/-- 指定合并中心下标处的极值价格，不读取极值的原始下标。 -/
+/-- 返回 `fm31MergedCenterAt h i` 在合并 K 线列表的扫描结果中找到的首个匹配分型的极值价格，不读取极值下标；无匹配则返回 `none`。 -/
 def fm31MergedExtremeAt (h : History (MergedBar P)) (i : Nat) : Option P :=
   (fm31MergedCenterAt h i).map LocalFractal.extreme
 
-/-- 统计合并中心下标不晚于 `i` 的局部分型总数。 -/
+/-- 扫描任意合并 K 线列表，统计中心合并下标不大于 `i` 的局部分型个数，无匹配则返回 `0`。 -/
 def fm31MergedCountUpTo (h : History (MergedBar P)) (i : Nat) : Nat :=
   ((scanLocalFractals h).filter fun f => decide (f.center ≤ i)).length
 
-/-- 输入是原始 K 线，归并并扫描后按中心合并项的原始来源末端 `i` 查找局部分型。 -/
+/-- 按初始包含策略 `p` 归并原始 K 线历史并扫描，不去掉归并末项；返回中心合并项的原始来源末端为 `i` 的首个局部分型，无匹配则返回 `none`。 -/
 def fm31RawSettledCenterAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
     Option (LocalFractal P) :=
   (scanLocalFractals (klineNormalize p h)).find? fun f => f.middle.source.last == i
 
-/-- 原始 K 线历史上，是否存在中心合并项恰在原始下标 `i` 结束的局部分型。 -/
+/-- 若 `fm31RawSettledCenterAtEnd p h i` 在原始 K 线历史归并后的扫描中找到中心合并项的原始来源末端为 `i` 的局部分型，则返回 `true`，
+否则返回 `false`。 -/
 def fm31RawSettledHasCenterAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) : Bool :=
   (fm31RawSettledCenterAtEnd p h i).isSome
 
-/-- 原始 K 线历史上，中心合并项恰在原始下标 `i` 结束的局部分型种类。 -/
+/-- 返回 `fm31RawSettledCenterAtEnd p h i` 在原始 K 线历史归并后的扫描中按中心合并项的原始来源末端 `i` 找到的首个匹配分型的种类，
+无匹配则返回 `none`。 -/
 def fm31RawSettledKindAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
     Option FractalKind :=
   (fm31RawSettledCenterAtEnd p h i).map LocalFractal.kind
 
-/-- 原始 K 线历史上，中心合并项恰在原始下标 `i` 结束的局部分型极值价格。 -/
+/-- 返回 `fm31RawSettledCenterAtEnd p h i` 在原始 K 线历史归并后的扫描中按中心合并项的原始来源末端 `i` 找到的首个匹配分型的极值价格，
+无匹配则返回 `none`。 -/
 def fm31RawSettledExtremeAtEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
     Option P :=
   (fm31RawSettledCenterAtEnd p h i).map LocalFractal.extreme
 
-/-- 按分型输出序号读取整个分型，未出现时返回无值。 -/
+/-- 扫描任意合并 K 线列表，按从零起算的分型输出序号 `j` 读取整个局部分型，序号越界则返回 `none`。 -/
 def fm31MergedOutputAt (h : History (MergedBar P)) (j : Nat) : Option (LocalFractal P) :=
   (scanLocalFractals h)[j]?
 
-/-- 输入是原始 K 线，归并后按分型输出序号读整个分型。 -/
+/-- 按初始包含策略 `p` 归并原始 K 线历史并扫描，不去掉归并末项；按从零起算的分型输出序号 `j` 读取整个局部分型，序号越界则返回 `none`。 -/
 def fm31RawOutputAt (p : InitIncludePolicy) (h : History (Bar P)) (j : Nat) :
     Option (LocalFractal P) :=
   fm31MergedOutputAt (klineNormalize p h) j
 
-/-- 原始 K 线历史上，统计中心合并项原始来源末端不晚于 `i` 的局部分型总数。 -/
+/-- 按初始包含策略 `p` 归并原始 K 线历史并扫描，不去掉归并末项；统计中心合并项的原始来源末端不大于 `i` 的局部分型个数，无匹配则返回 `0`。 -/
 def fm31RawSettledCountUpToEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) : Nat :=
   ((scanLocalFractals (klineNormalize p h)).filter fun f =>
     decide (f.middle.source.last ≤ i)).length
 
-/-- 去掉当前归并输出的末项再扫描，按右根合并项的原始来源末端 `i` 读取完整局部分型。 -/
+/-- 按初始包含策略 `p` 归并原始 K 线历史，去掉归并结果的末项再扫描；返回右根合并项的原始来源末端为 `i` 的首个局部分型，无匹配则返回 `none`。 -/
 def fm31RawSettledFractalAtRightEnd (p : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
     Option (LocalFractal P) :=
   (scanLocalFractals (klineNormalize p h).dropLast).find? fun f => f.right.source.last == i
@@ -587,7 +590,7 @@ theorem fm31_localFractal_extreme_eq_endpoint (f : LocalFractal P) :
       List.foldl_nil]
     rw [min_eq_left (le_of_lt hlm.1), min_eq_left (le_of_lt hmr.1)]
 
-/-- 任意合法局部分型的极值价格位于三根价格包络的闭区间内，包括扫描输出。 -/
+/-- 对任意 `LocalFractal`，其极值价格位于三根 K 线价格包络的闭区间内。 -/
 theorem fm31_localFractal_extreme_in_range (f : LocalFractal P) :
     f.range.lo ≤ f.extreme ∧ f.extreme ≤ f.range.hi := by
   rw [fm31_localFractal_extreme_eq_endpoint f]
@@ -595,13 +598,14 @@ theorem fm31_localFractal_extreme_in_range (f : LocalFractal P) :
   | top => exact ⟨f.range.ordered, le_refl _⟩
   | bottom => exact ⟨le_refl _, f.range.ordered⟩
 
-/-- 合并 K 线历史上，已有分型列表是任意延拓后分型列表的前缀。 -/
+/-- 对任意两个合并 K 线列表 `xs` 和 `ys`，`scanLocalFractals xs` 是 `scanLocalFractals (xs ++ ys)` 的前缀。 -/
 theorem fm31_merged_scan_append_prefix (xs ys : History (MergedBar P)) :
     scanLocalFractals xs <+: scanLocalFractals (xs ++ ys) := by
   obtain ⟨tail, htail_eq, _⟩ := scanLocalFractals_append_tail_ge xs ys
   exact ⟨tail, htail_eq.symm⟩
 
-/-- 合并 K 线历史上，已产出的第 `j` 个局部分型在任意延拓中保持同一输出下标与全部字段。 -/
+/-- 对任意两个合并 K 线列表 `xs` 和 `ys`，若扫描 `xs` 的输出在从零起算的下标 `j` 处为 `some f`，
+扫描 `xs ++ ys` 的输出在相同下标处仍为 `some f`。 -/
 theorem fm31_merged_output_append (xs ys : History (MergedBar P))
     (j : Nat) (f : LocalFractal P)
     (_hf : (scanLocalFractals xs)[j]? = some f) :
@@ -613,7 +617,7 @@ theorem fm31_merged_output_append (xs ys : History (MergedBar P))
     cases _hf
   rw [htail_eq, List.getElem?_append_left hj, _hf]
 
-/-- 合并历史到达位置 `i` 的后一根后，以 `i` 为中心的完整分型对象与完整历史相同。 -/
+/-- `fm31MergedCenterAt` 以合并中心下标 `i` 读取整个局部分型；对任意含有合并下标 `i + 1` 的合并 K 线列表，比较截至 `i + 1` 的前缀与全列，读数相同。 -/
 theorem fm31_merged_center_causal_one :
     DelayedCausal (fm31MergedCenterAt (P := P)) 1 := by
   intro h i hi
@@ -633,25 +637,26 @@ theorem fm31_merged_center_causal_one :
   unfold fm31MergedCenterAt
   rw [← hxy, htail_eq, List.find?_append, htail_none, Option.or_none]
 
-/-- 合并历史到达位置 i 的后一根后，截短与完整历史对中心是否存在的读数相同。 -/
+/-- `fm31MergedHasCenterAt` 以合并中心下标 `i` 读取有无分型；对任意含有合并下标 `i + 1` 的合并 K 线列表，比较截至 `i + 1` 的前缀与全列，读数相同。 -/
 theorem fm31_merged_hasCenter_causal_one :
     DelayedCausal (fm31MergedHasCenterAt (P := P)) 1 := by
   intro h i hi
   exact congrArg Option.isSome (fm31_merged_center_causal_one h i hi)
 
-/-- 合并历史到达位置 i 的后一根后，截短与完整历史对分型种类的读数相同。 -/
+/-- `fm31MergedKindAt` 以合并中心下标 `i` 读取分型种类；对任意含有合并下标 `i + 1` 的合并 K 线列表，比较截至 `i + 1` 的前缀与全列，读数相同。 -/
 theorem fm31_merged_kind_causal_one :
     DelayedCausal (fm31MergedKindAt (P := P)) 1 := by
   intro h i hi
   exact congrArg (Option.map LocalFractal.kind) (fm31_merged_center_causal_one h i hi)
 
-/-- 合并历史到达位置 i 的后一根后，截短与完整历史对极值价格的读数相同。 -/
+/-- `fm31MergedExtremeAt` 以合并中心下标 `i` 读取极值价格；对任意含有合并下标 `i + 1` 的合并 K 线列表，比较截至 `i + 1` 的前缀与全列，读数相同。 -/
 theorem fm31_merged_extreme_causal_one :
     DelayedCausal (fm31MergedExtremeAt (P := P)) 1 := by
   intro h i hi
   exact congrArg (Option.map LocalFractal.extreme) (fm31_merged_center_causal_one h i hi)
 
-/-- 合并历史到达位置 `i` 的后一根后，中心不晚于 `i` 的累计分型数与完整历史相同。 -/
+/-- `fm31MergedCountUpTo` 统计中心合并下标不大于 `i` 的局部分型；
+对任意含有合并下标 `i + 1` 的合并 K 线列表，比较截至 `i + 1` 的前缀与全列，计数相同。 -/
 theorem fm31_merged_countUpTo_causal_one :
     DelayedCausal (fm31MergedCountUpTo (P := P)) 1 := by
   intro h i hi
@@ -671,7 +676,7 @@ theorem fm31_merged_countUpTo_causal_one :
   unfold fm31MergedCountUpTo
   rw [← hxy, htail_eq, List.filter_append, htail_nil, List.append_nil]
 
-/-- 任一初始方向下，去掉未落定末项后扫描得到的已落定分型列表在任意延拓中作为前缀保持不变。 -/
+/-- 对原始 K 线历史 `xs` 及其末尾追加 `ys` 的延拓，以同一初始包含策略分别归并，各去掉末项再扫描，原历史的扫描结果是延拓后扫描结果的前缀。 -/
 theorem fm31_raw_settled_scan_append_prefix (p : InitIncludePolicy)
     (xs ys : History (Bar P)) :
     scanLocalFractals (klineNormalize p xs).dropLast <+:
@@ -680,7 +685,8 @@ theorem fm31_raw_settled_scan_append_prefix (p : InitIncludePolicy)
   rw [htail_eq]
   exact fm31_merged_scan_append_prefix (klineNormalize p xs).dropLast tail
 
-/-- 任一初始方向下，右根来源末端 `i` 后已有一根时，已落定完整分型对象与全历史相同。 -/
+/-- 固定任一初始包含策略，若原始 K 线历史含有原始下标 `i + 1`，
+`fm31RawSettledFractalAtRightEnd` 在截至该下标的前缀与全历史上读数相同：两边均先归并并去掉末项再扫描，按右根合并项的原始来源末端 `i` 读取整个局部分型。 -/
 theorem fm31_raw_settled_fractal_at_rightEnd_causal_one (p : InitIncludePolicy) :
     DelayedCausal (fm31RawSettledFractalAtRightEnd (P := P) p) 1 := by
   intro h i hi
@@ -715,7 +721,8 @@ theorem fm31_raw_settled_fractal_at_rightEnd_causal_one (p : InitIncludePolicy) 
   change (scanLocalFractals L1).find? _ = (scanLocalFractals L2).find? _
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
 
-/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型是否存在与全历史相同。 -/
+/-- 固定任一初始包含策略，若原始 K 线历史含有原始下标 `i + 1`，`fm31RawSettledHasCenterAtEnd` 在截至该下标的前缀与全历史上读数相同；
+它扫描完整归并结果，读取是否有中心合并项的原始来源末端为 `i` 的局部分型。 -/
 theorem fm31_raw_settled_hasCenter_causal_one (p : InitIncludePolicy) :
     DelayedCausal (fm31RawSettledHasCenterAtEnd (P := P) p) 1 := by
   intro h i hi
@@ -731,7 +738,8 @@ theorem fm31_raw_settled_hasCenter_causal_one (p : InitIncludePolicy) :
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_isSome hopt
 
-/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型种类与全历史相同。 -/
+/-- 固定任一初始包含策略，若原始 K 线历史含有原始下标 `i + 1`，`fm31RawSettledKindAtEnd` 在截至该下标的前缀与全历史上读数相同；
+它扫描完整归并结果，按中心合并项的原始来源末端 `i` 读取分型种类。 -/
 theorem fm31_raw_settled_kind_causal_one (p : InitIncludePolicy) :
     DelayedCausal (fm31RawSettledKindAtEnd (P := P) p) 1 := by
   intro h i hi
@@ -747,7 +755,8 @@ theorem fm31_raw_settled_kind_causal_one (p : InitIncludePolicy) :
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_map_eq hopt (fun _ _ hab => hab.2)
 
-/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型极值价格与全历史相同。 -/
+/-- 固定任一初始包含策略，若原始 K 线历史含有原始下标 `i + 1`，`fm31RawSettledExtremeAtEnd` 在截至该下标的前缀与全历史上读数相同；
+它扫描完整归并结果，按中心合并项的原始来源末端 `i` 读取分型极值价格。 -/
 theorem fm31_raw_settled_extreme_causal_one (p : InitIncludePolicy) :
     DelayedCausal (fm31RawSettledExtremeAtEnd (P := P) p) 1 := by
   intro h i hi
@@ -763,7 +772,8 @@ theorem fm31_raw_settled_extreme_causal_one (p : InitIncludePolicy) :
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_map_eq hopt (fun _ _ hab => by simp only [LocalFractal.extreme, hab.1, hab.2])
 
-/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心来源末端不晚于 `i` 的累计分型数与全历史相同。 -/
+/-- 固定任一初始包含策略，若原始 K 线历史含有原始下标 `i + 1`，`fm31RawSettledCountUpToEnd` 在截至该下标的前缀与全历史上计数相同；
+它扫描完整归并结果，统计中心合并项的原始来源末端不大于 `i` 的局部分型个数。 -/
 theorem fm31_raw_settled_countUpToEnd_causal_one (p : InitIncludePolicy) :
     DelayedCausal (fm31RawSettledCountUpToEnd (P := P) p) 1 := by
   intro h i hi
@@ -778,7 +788,9 @@ theorem fm31_raw_settled_countUpToEnd_causal_one (p : InitIncludePolicy) :
   rw [hscan, List.filter_append, hfTail_nil, List.append_nil]
   exact forall₂_filter_length_eq hrel (fun _ _ hab => by simp only [hab.1])
 
-/-- 价格至少有两个不同值时，任一初始方向下，按输出序号读整个分型不满足任何固定的原始步延迟。 -/
+/-- 若价格类型至少有两个不同值，则对每种初始包含策略和每个自然数 `k`，
+按分型输出序号 `j` 读取整个局部分型的 `fm31RawOutputAt` 不满足延迟 `k`：存在原始 K 线历史和输出序号 `j`，使原始下标 `j + k` 存在，
+但截至该原始下标的前缀与全历史在输出序号 `j` 的读数不同。 -/
 theorem fm31_raw_output_unbounded [Nontrivial P] (p : InitIncludePolicy) (k : Nat) :
     ¬ DelayedCausal (fm31RawOutputAt (P := P) p) k := by
   intro hdc
