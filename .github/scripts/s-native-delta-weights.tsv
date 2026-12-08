@@ -1,17 +1,17 @@
 # #1875 ci-time：s_capture_native_testonly --bin 增量测试的耗时权重，秒<TAB>测试名。
 # 只影响 test-feature-delta.sh 经 test-shard.py plan 的 LPT 分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay 6 vCPU，ee083f94e1 / PR #2594 后 -O1 / debug=0 全量 548 条实测；PR #2602 后 5a6ab76810 更新前 3 条 HashMap 热路径重尾）：执行项最低记 0.01 s。
-# 校准（Belay f4d265f363 / PR #2656 后 -O1 实测重校 28 条重尾用例，消除 1/4 14.06s vs 3/4 27.69s 分片偏斜，四片和均齐 101.2s）。
-24.76	v3::audit_owner::construction_tests::h1_request_closure_real_owner_multicut_reuses_resolved_roots
+# 校准（Belay 96b43ebd20 / PR #2658 后 -O1 实测重校前 10 条重尾用例，消除 PR #2658 降速后 95.48-105.61 s 偏斜，四片和均齐 102.02-102.03 s）。
 24.22	v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts
-23.08	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
-21.52	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
-19.48	v3::audit_owner::construction_tests::b2_native_owner_restore_bounded_multicut_matches_writer_and_rebuild
-18.57	v3::audit_owner::construction_tests::p6_native_source_context_preserves_real_owner_multicut_contract
-18.51	v3::audit_owner::construction_tests::b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts
-14.56	v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
-10.54	v3::driver::tests::ordinary_proof_multicut_complete_outputs_match_frozen_oracle
-8.42	v3::audit_owner::construction_tests::h1_admission_driver_cold_recover_rebuilds_ledger_bitwise
+22.32	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
+20.76	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
+19.60	v3::audit_owner::construction_tests::p6_native_source_context_preserves_real_owner_multicut_contract
+18.93	v3::audit_owner::construction_tests::h1_request_closure_real_owner_multicut_reuses_resolved_roots
+18.51	v3::audit_owner::construction_tests::b2_native_owner_restore_bounded_multicut_matches_writer_and_rebuild
+18.23	v3::audit_owner::construction_tests::b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts
+10.65	v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
+10.42	v3::driver::tests::ordinary_proof_multicut_complete_outputs_match_frozen_oracle
+6.74	v3::audit_owner::construction_tests::h1_admission_driver_cold_recover_rebuilds_ledger_bitwise
 6.02	v3::audit_owner::construction_tests::h1_admission_cold_prefixes_match_full_canonical
 5.25	v3::audit_owner::construction_tests::h1_certified_online_consumes_source_receipt_and_matches_cold
 3.45	v3::audit_owner::construction_tests::b2_native_source_global_dependencies_match_full_oracle_and_rollback
