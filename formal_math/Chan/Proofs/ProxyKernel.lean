@@ -1077,7 +1077,7 @@ theorem abs_maSignedAvgForce_le_maAvgForce (fast slow : ℕ → ℚ) (s e : ℕ)
     exact div_le_div_of_nonneg_right (by linarith) hden_nonneg
   · exact div_le_div_of_nonneg_right (by linarith) hden_nonneg
 
-/-! ## 七、细周期上调参数读不出粗周期的图 -/
+/-! ## 七、两条路径的粗收盘采样相同；当 α < 1 时，细周期 EMA 在时刻 3 不同 -/
 
 theorem fine_paths_agree_on_coarse_samples : ∀ t : ℕ, fineA (2 * t + 1) = fineB (2 * t + 1) := by
   intro t

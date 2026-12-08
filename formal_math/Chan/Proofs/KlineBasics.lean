@@ -533,7 +533,7 @@ theorem not_hasInclusion_iff_strict (a b : Bar P) :
     · have hnc := Chan.Proofs.OrderIntervals.strictUp_not_contains hd
       exact fun hc => hc.elim hnc.2.1 hnc.1
 
-/-! ## 二、无包含输入上是恒等；幂等 -/
+/-! ## 二、相邻无包含时逐根保留；取值域后再规范化，值域不变 -/
 
 /-- 单根输入 `[x]` 经 `klineNormalize policy` 规范化为 `[MergedBar.singleton x 0]`。 -/
 theorem klineNormalize_singleton (policy : InitIncludePolicy) (x : Bar P) :
@@ -684,7 +684,7 @@ theorem klineNormalize_range_within_raw_hull (policy : InitIncludePolicy) (xs : 
   exact ⟨⟨m.lowAt, blo, hlo1, hlo2, hblo1, le_of_eq hblo2⟩,
     ⟨m.highAt, bhi, hhi1, hhi2, hbhi1, le_of_eq hbhi2.symm⟩⟩
 
-/-! ## 五、追加一根：只看输出就能续算 -/
+/-! ## 五、追加一根：给定初始方向策略，可从已有输出续算 -/
 
 /-- 空列表追加单根 `b` 后规范化结果为 `[MergedBar.singleton b 0]`。 -/
 theorem klineNormalize_snoc_nil (policy : InitIncludePolicy) (b : Bar P) :

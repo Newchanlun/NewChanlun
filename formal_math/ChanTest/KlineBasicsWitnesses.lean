@@ -36,7 +36,7 @@ theorem swallowB_drops_unique_high :
       (klineNormalize ⟨.up⟩ swallowB).all (fun m => decide (m.range.hi < 12)) = true := by
   decide +kernel
 
-/-! ## 初始方向在首对包含时改变输出 -/
+/-! ## 在 firstPairIncl 的两根输入上，初始方向改变输出 -/
 
 def firstPairIncl : List (Bar Nat) := [bar 5 10 (by decide), bar 6 9 (by decide)]
 
@@ -45,7 +45,7 @@ theorem policy_matters_on_first_inclusion :
       [[[6, 10, 0, 1, 1, 0]], [[5, 9, 0, 1, 0, 1]]] := by
   decide +kernel
 
-/-! ## 追加一根会改写末项，但不动更早的项 -/
+/-! ## 在 growBase 后追加 [4,7]，只改写原末项 -/
 
 def growBase : List (Bar Nat) := [bar 1 5 (by decide), bar 3 8 (by decide)]
 
@@ -55,7 +55,7 @@ theorem append_rewrites_last_only :
       [[[1, 5, 0, 0, 0, 0], [3, 8, 1, 1, 1, 1]], [[1, 5, 0, 0, 0, 0], [4, 8, 1, 2, 2, 1]]] := by
   decide +kernel
 
-/-! ## 包含不传递：顺序合并的结果依赖次序 -/
+/-! ## 三根区间的包含关系不传递；给出按所列次序规范化的结果 -/
 
 /-- 第 0、1 根包含，第 1、2 根包含，第 0、2 根不包含。 -/
 def nonTransitive : List (Bar Nat) :=

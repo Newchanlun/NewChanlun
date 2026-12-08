@@ -68,7 +68,7 @@ theorem impulsePre_depends_on_predecessor :
 theorem fromRest_two_readings_differ :
     impulseFromRest .up wABC = ⟨2, 8⟩ ∧ impulseFromRest .up (single legA) = ⟨5, 5⟩ := by decide +kernel
 
-/-! ## 回吐趋于消失时读数不趋于并成一段后的读数 -/
+/-! ## 回吐量取 1/10 与 1/1000 时，三段窗的读数均不同于合并后的单段窗 -/
 
 /-- 回吐幅度为 `eps` 的三段窗：0 到 5，5 到 `5 - eps`，`5 - eps` 到 6，每段历时一格。 -/
 def dip (eps : ℚ) (h : 0 < eps) : ImpulseWindow :=
@@ -160,7 +160,7 @@ theorem negative_single_peak_not_equal_positive_variation :
     l.speedAlong .up = -1 ∧ impulseFromRest .up (single l) = ⟨-1, 0⟩ := by
   decide +kernel
 
-/-! ## 三难的反侧见证：所有数值均由受锁读数求得 -/
+/-! ## 端点三难的反例与补充判例，使用受锁读数、本批辅助定义及代理指标 -/
 
 open Chan.Proofs.StructImpulseBasics
 
@@ -192,7 +192,7 @@ theorem fixed_rest_fails_both :
        impulseZero k .up 0 (single legC), impulsePre k .up legB (single legC) (by decide +kernel)])
       = [[2,-1,2,3],[3,0,2,3]] := by decide +kernel
 
-/-- 零基速作单段检查点时，扣除各单段贡献的函数仍可加且会读窗外。 -/
+/-- 零基速作单段检查点时，单段 C 在来速 0、−1 下分别读 0、1；本例的切分满足 −4 = −5 + 1。一般可加性见 compensated_profile。 -/
 theorem compensated_zero_separates :
     let F := compensated .up (fun _ => 0)
     [F 0 (single legC), F (-1) (single legC), F 5 wBC, F 5 (single legB)] =

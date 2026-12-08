@@ -48,7 +48,7 @@ theorem w054_third_sell_after_gap :
 theorem w054_counterfactual_third_sell :
     (window? xs054' 0 5).map (fun z => z.thirdSellAt xs054' 4) = some true := by decide +kernel
 
-/-! ## `zSegs` 与偶数位：方向不交替时不相等 -/
+/-! ## 在 xsNonAlt 的这组三段上，zSegs 不等于覆盖列的偶数位 -/
 
 def xsNonAlt : List (Seg Nat) :=
   [sg .up 10 20 (by decide) 0, sg .up 10 18 (by decide) 1, sg .down 12 18 (by decide) 2]

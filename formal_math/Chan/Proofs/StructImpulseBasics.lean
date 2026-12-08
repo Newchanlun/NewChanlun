@@ -780,7 +780,7 @@ theorem fromRest_positiveVariation_of_unimodal (side : Dir) (w : ImpulseWindow)
   rw [impulseFromRest_positiveVariation, hsplit, readSamples_posVar_of_unimodal 0 up down hup hdown]
   ring
 
-/-- 窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。 -/
+/-- 从零基速开始，把段速度分成先非降、后非升的两段；若窗内某段达到非负最大速度，则从静止起算的正变差等于该段速度。 -/
 theorem fromRest_positiveVariation_eq_peak_of_unimodal (side : Dir) (w : ImpulseWindow)
     (up down : List ℚ) (hsplit : speeds side w = up ++ down)
     (hup : ((0 : ℚ) :: up).IsChain (· ≤ ·))
