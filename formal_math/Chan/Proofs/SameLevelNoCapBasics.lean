@@ -2130,6 +2130,14 @@ theorem sameLevel_zero_unseeded_head_with_later_seed_no_legacy {P : Type u} [Lin
       exact List.all_eq_false.mpr ⟨i, List.mem_range.mpr hi, by simp [hne]⟩
   exact no_legacy_of_local_not_legacy t hnew hnotold
 
+/-- 第 6 项后件（块级）：在任意长度不超过 4 的段列上，不设上限规则在任意层深、历史与起止下标处
+评分恒为 `none`（不闭块）。 -/
+theorem nocap_rank_none_of_len_le_four {A : Type} [LinearOrder A]
+    {xs : List (Seg A)} (hlen : xs.length ≤ 4)
+    (k : Nat) (past : List Nat) (i j : Nat) :
+    noCapRule.rank k xs past i j = none :=
+  nocap_rank_none_of_len_le_4 hlen k past i j
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
