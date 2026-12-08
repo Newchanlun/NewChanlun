@@ -1777,6 +1777,13 @@ theorem carryNine_depthShiftAgreement (p : CarryNineParams) (k : Nat) :
   intro A _ j xs past i stop
   exact ⟨rfl, rfl⟩
 
+/-- 对任意参数档 `p : CarryNineParams` 与任意层深平移量 `k`，
+`carryNineRule p` 满足 `DepthShiftRank`。 -/
+theorem carryNine_depthShiftRank (p : CarryNineParams) (k : Nat) :
+    DepthShiftRank (carryNineRule.{u} p) (carryNineRule.{u} p) k := by
+  intro A _ j xs past i stop
+  rfl
+
 end
 
 end Chan.Proofs.CarryNineBasics
