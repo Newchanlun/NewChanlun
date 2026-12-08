@@ -1,9 +1,10 @@
 # #1588/#1875 ci-time：s_structure_session bin 测试（--skip v3::financial_session）的耗时权重，秒<TAB>测试名。
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay Linux EPYC 7552，ee083f94e1 / PR #2594 后，-O1 debug=0）：全量 899 条单测实测，32 条 >=2.5s 重尾用例单线程独跑复测，执行项最低记 0.01 s。
-# 校准（Belay 96b43ebd20 / PR #2658 后 -O1 实测重校前 15 条重尾用例）：tb02c 降至 43.98 s、tb02w 降至 24.09 s，
-#   4 片和均齐 110.38 s（消除 shard 0 空闲 55.37 s vs shard 1-3 125.86-132.19 s 偏斜），2 片 Boat 保持 50/50（220.76 / 220.76 s）。
-43.98	tests::tb02c_persistent_first_kind_and_normal_recovery
+# 校准（Belay 96b43ebd20 / PR #2658 后 -O1 实测重校前 15 条重尾用例，并按 PR #2664 R1 托管实测回调 tb02c 为 95.00 s）：
+#   Belay 独跑 tb02c=43.98 s、tb02w=24.09 s；托管 4 vCPU 下 tb02c 含 node 子进程，配 66.4 s 并行测试时被拖至 67 s，
+#   回调至 95.00 s 使 shard 0 仅配 28.1 s 轻量用例（~9 s 完跑，无核争用），shard 1–3 各 123.1 s 均齐。
+95.00	tests::tb02c_persistent_first_kind_and_normal_recovery
 24.09	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 23.57	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 15.95	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
