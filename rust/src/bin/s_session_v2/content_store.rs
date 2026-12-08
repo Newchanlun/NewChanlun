@@ -1545,6 +1545,8 @@ const TX_MATERIAL_OVERHEAD: usize = 96;
 
 #[cfg(feature = "s_incremental")]
 pub(super) struct TxMaterialStore<'a, 'conn> {
+    // 声明在 tx 之前：按字段顺序先 finalize 语句再释放事务借用。
+    read_stmt: Option<OwnedReadStmt>,
     tx: &'a mut Transaction<'conn>,
     gate: WritePreservationGate,
     bypass_read_cache: bool,
@@ -1556,8 +1558,20 @@ pub(super) struct TxMaterialStore<'a, 'conn> {
 impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
     pub(super) fn new(tx: &'a mut Transaction<'conn>) -> Result<Self, CodecError> {
         ensure_format(tx)?;
-        let gate = WritePreservationGate::probe(tx);
+        let mut gate = WritePreservationGate::probe(tx);
+        let read_stmt = if gate.enabled {
+            match OwnedReadStmt::prepare(tx) {
+                Ok(stmt) => Some(stmt),
+                Err(_) => {
+                    gate.disable();
+                    None
+                }
+            }
+        } else {
+            None
+        };
         Ok(Self {
+            read_stmt,
             tx,
             gate,
             bypass_read_cache: false,
@@ -1578,7 +1592,7 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
     }
 
     fn gate_ok(&mut self) -> bool {
-        let ok = self.gate.check(self.tx, true);
+        let ok = self.gate.check_owned(self.tx, self.read_stmt.as_ref());
         if !ok && !self.frames.is_empty() {
             self.clear_cache();
         }
@@ -1660,7 +1674,19 @@ impl NodeSource for TxMaterialStore<'_, '_> {
                 return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
             }
         }
-        let res = read_checked_node_scoped(self.tx, digest, None);
+        // 在可能重编 read_stmt 之前先核门，避免 DDL/temp 遮蔽导致旧语句过期被静默重编掩盖。
+        if self.gate.enabled {
+            let _ = self.gate_ok();
+        }
+        let res = OwnedReadStmt::query_or_reprepare(
+            &mut self.read_stmt,
+            self.tx,
+            digest,
+            |tag, bytes| {
+                let frame = s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())?;
+                Ok(s_content::job::ScopedFrame::new(frame, None))
+            },
+        );
         match res {
             Ok(Some(ref scoped)) => {
                 if self.gate_ok() {
@@ -1707,23 +1733,29 @@ impl NodeSink for TxMaterialStore<'_, '_> {
                 .bytes
                 .saturating_sub(old_body.len() + TX_MATERIAL_OVERHEAD);
         }
+        // 在 TxStore 可能重编 read_stmt 之前先核门，避免 DDL/temp 遮蔽导致旧语句过期被掩盖。
+        if self.gate.enabled {
+            let _ = self.gate_ok();
+        }
         let tx = &*self.tx;
         let mut wrote_before: Option<u64> = None;
-        let result = TxStore {
+        let mut tx_store = TxStore {
             tx,
             work: None,
-            read_stmt: None,
-            use_owned_stmt: false,
+            read_stmt: self.read_stmt.take(),
+            use_owned_stmt: true,
             #[cfg(all(test, feature = "s_incremental"))]
             stage: None,
-        }
-        .put_before_write(digest, tag, body, || {
+        };
+        let result = tx_store.put_before_write(digest, tag, body, || {
             wrote_before = Some(tx.total_changes());
         });
+        self.read_stmt = tx_store.read_stmt.take();
         self.gate.note_put(self.tx, wrote_before, result.is_ok());
-        if !self.gate.enabled {
+        if !self.gate.enabled || !self.gate_ok() {
             self.clear_cache();
-        } else if result.is_ok() && wrote_before.is_some() {
+        } else if result.is_ok() {
+            // 新写行与已由 put_before_write 复核 F 且同原件的既存行均保留至事务级缓存。
             self.keep_raw(&digest, tag, body);
         }
         result
@@ -1818,6 +1850,43 @@ impl WritePreservationGate {
         self.read_stmt = 0;
     }
 
+    #[cfg(feature = "s_incremental")]
+    fn check_owned(&mut self, tx: &Transaction<'_>, stmt: Option<&OwnedReadStmt>) -> bool {
+        if !self.enabled || tx.is_autocommit() || tx.total_changes() != self.expected_changes {
+            self.read_stmt = 0;
+            return false;
+        }
+        use rusqlite::ffi;
+        let db = unsafe { tx.handle() };
+        let Some(expected_ver) = self.data_version else {
+            self.disable();
+            return false;
+        };
+        let mut ver: u32 = 0;
+        let rc = unsafe {
+            ffi::sqlite3_file_control(
+                db,
+                c"main".as_ptr(),
+                ffi::SQLITE_FCNTL_DATA_VERSION,
+                (&mut ver as *mut u32).cast(),
+            )
+        };
+        if rc != ffi::SQLITE_OK || ver != expected_ver {
+            self.disable();
+            return false;
+        }
+        let Some(stmt) = stmt else {
+            self.disable();
+            return false;
+        };
+        if stmt.is_expired() {
+            self.disable();
+            return false;
+        }
+        true
+    }
+
+    #[cfg(any(not(feature = "s_incremental"), test))]
     fn check(&mut self, tx: &Transaction<'_>, require_live_stmt: bool) -> bool {
         if !self.enabled || tx.is_autocommit() || tx.total_changes() != self.expected_changes {
             self.read_stmt = 0;
@@ -2930,7 +2999,8 @@ impl<'a> ReadStore<'a> {
     /// 四道门全部成立时给出纪元，否则 None：
     /// 1. 普通只读事务：main 为 `SQLITE_TXN_READ` 且全库不超过 READ；
     ///    刚开启且未写入的 `BEGIN IMMEDIATE`（`clean_immediate = Some(entry_changes)`）：
-    ///    main 为 `SQLITE_TXN_WRITE` 且 `total_changes == entry_changes`（已初始化的 temp 在
+    ///    main 为 `SQLITE_TXN_WRITE`、`total_changes == entry_changes` 且连接已启用
+    ///    `SQLITE_DBCONFIG_DEFENSIVE`（阻止改写 `schema_version` cookie；已初始化的 temp 在
     ///    `BEGIN IMMEDIATE` 下同为 WRITE，temp/main 任意 DML 由 `total_changes` 拦截，temp DDL
     ///    与授权器变更由门 3 拦截，同事务 main DDL 由无行 `main_schema_sentinel` 拦截）；
     /// 2. temp 里没有遮蔽不带库名 `s_content_nodes` 的同名表（首次建立纪元或纪元变化时查，
@@ -5041,6 +5111,60 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[test]
+    fn tx_material_store_keeps_existing_put_and_invalidates_on_ddl_before_reprepare() {
+        let mut conn = database("s-session/3");
+        let mut tx = conn.transaction().unwrap();
+        init_schema(&tx).unwrap();
+        let a = s_content::frame(s_content::tag::BYTES_CHUNK, b"alpha");
+        let b = s_content::frame(s_content::tag::BYTES_CHUNK, b"beta");
+        {
+            let mut seed = TxStore::new(&tx).unwrap();
+            seed.put(a, s_content::tag::BYTES_CHUNK, b"alpha").unwrap();
+            seed.put(b, s_content::tag::BYTES_CHUNK, b"beta").unwrap();
+        }
+        {
+            let mut store = TxMaterialStore::new(&mut tx).unwrap();
+            // 既存行经 put 复核 F 且同原件后保留至缓存；随后 checked_read 命中免 SQL 但仍核 F。
+            let sql0 = sql_reads_on_thread();
+            let f0 = s_content::frame_calls_on_thread();
+            store.put(b, s_content::tag::BYTES_CHUNK, b"beta").unwrap();
+            assert_eq!(sql_reads_on_thread() - sql0, 1);
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 2);
+
+            let sql1 = sql_reads_on_thread();
+            let f1 = s_content::frame_calls_on_thread();
+            assert_eq!(store.checked_read(&b).unwrap().unwrap().body(), b"beta");
+            assert_eq!(sql_reads_on_thread() - sql1, 0);
+            assert_eq!(s_content::frame_calls_on_thread() - f1, 1);
+        }
+        // 中途 DDL（同名 TEMP VIEW 遮蔽）必须令预编译 read_stmt 过期并在重编前停用缓存。
+        let mut store = TxMaterialStore::new(&mut tx).unwrap();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        let sql2 = sql_reads_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql2, 0);
+        // SAFETY：测试在同一事务内直接对底层 sqlite3 句柄执行 TEMP VIEW DDL 模拟外部 schema 变更。
+        let ddl = c"CREATE TEMP VIEW s_content_nodes AS SELECT digest, tag, body FROM main.s_content_nodes WHERE 0";
+        let rc = unsafe {
+            rusqlite::ffi::sqlite3_exec(
+                store.tx.handle(),
+                ddl.as_ptr(),
+                None,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(rc, rusqlite::ffi::SQLITE_OK);
+        let sql3 = sql_reads_on_thread();
+        assert!(
+            store.checked_read(&a).unwrap().is_none(),
+            "DDL 使旧 read_stmt 过期后不得命中旧缓存"
+        );
+        assert_eq!(sql_reads_on_thread() - sql3, 1);
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
     fn tx_material_store_clears_on_put_error_and_respects_temp_shadow() {
         let mut conn = database("s-session/3");
         let mut tx = conn.transaction().unwrap();
@@ -5382,7 +5506,8 @@ mod tests {
                 }
             }
         }
-        // 3. 复用后门控失败（statement cache 容量 0）必须立即清空 memo 并对当前根冷核。
+        // 3. 复用后门控失败（无常驻 read_stmt 时）必须立即清空 memo 并对当前根冷核；
+        //    普通情况下即使 rusqlite statement cache 容量为 0，自有 OwnedReadStmt 仍独立存活并正常工作。
         let mut conn_nc = database("s-session/3");
         conn_nc.set_prepared_statement_cache_capacity(0);
         let mut tx_nc = conn_nc.transaction().unwrap();
@@ -5399,6 +5524,8 @@ mod tests {
         };
         let mut store_nc = TxMaterialStore::new(&mut tx_nc).unwrap();
         assert!(store_nc.gate.enabled);
+        assert!(store_nc.read_stmt.is_some());
+        store_nc.read_stmt = None;
         let mut memo_nc = s_content::AuditPublicMemo::new();
         let sql0 = sql_reads_on_thread();
         PublicMemoNodeStore::verify_public_with_memo(&mut store_nc, &mut memo_nc, &root_nc)

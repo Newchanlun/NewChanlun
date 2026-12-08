@@ -45,7 +45,7 @@ python3 -I formal_lab/tools/lab.py admit --check
 
 第一条运行严格构建，检查实际 Lean 环境、模块导入、条目形态和台账，一致后写回现算字段。第二条不写台账，适合提交前和 CI。绿行是 `LAB GREEN OK <条目数>`，红行以 `LAB RED` 开头。
 
-`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录最近改变 `formal_math/` 的提交（不计 README 指针），因此单独提交研究条目不会让台账自指。
+`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录该条目首次入库、或其现算字段发生变化时，最近改变 `formal_math/` 的提交（不计 README 指针）。主线前进而条目未变时它保持原值，`admit --check` 只要求它是当前检出的祖先提交。建议检出完整提交历史（可用无 blob 的部分克隆）；浅历史若截断了从 `HEAD` 到任一台账基线的祖先链，检查会对相应条目报 `LEDGER_COMPUTED`，补全历史后重跑即可。条目是否仍能对着当前主线编过，由 `admit` 的严格构建与 `stale` 判定。
 
 ## 检查主线变化及生成任务书提示
 
@@ -64,3 +64,33 @@ python3 -I formal_lab/tools/lab.py brief
 夹具用 `python3 -I formal_lab/tools/lab.py selftest` 运行。夹具只在临时隔离的研究包中构建，生产库不纳入它们。
 
 研究库的结论不构成主线依据。升格沿用主线 `decl` 与 `proof` 角色 PR，并经非作者独立评审。
+
+## 小模型工具
+
+怀疑「共端交替就足以保证每三段都有公共交」时，先找一条能被 Lean 内核核验的反例。加载工具链并准备好上面的预编译依赖后，在仓库根目录运行：
+
+```sh
+python3 -I formal_lab/tools/sm.py falsify --pred ChanLabTools.SmallModelSamples.allTriplesOverlap --len 3..7 --out /tmp/sm-overlap.json
+```
+
+也可以先比较两个计算口径。下面查找中枢核下沿与波动区间下沿首次不同的折线：
+
+```sh
+python3 -I formal_lab/tools/sm.py separate --a ChanLabTools.SmallModelSamples.coreLow --b ChanLabTools.SmallModelSamples.hullLow --len 3..7 --out /tmp/sm-separation.json
+```
+
+想同时观察多个谓词时，生成一张真值表。首行记录空间、段数、行数、主线源码提交和词汇表摘要；后续各行按规范价位序列的字典序排列。值数组 `v` 与表头的 `columns` 严格同序。
+
+```sh
+python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /tmp/sm-table.jsonl
+```
+
+`zigzag` 只枚举首段向上或向下、相邻严格升降交替的共端折线；同一序型只取稠密排名代表。表上的规律只适用于指定长度。表头用 `backed` 标出环境中是否存在词汇表所列的保序不变定理。凡使用未背书列的读数都是启发式；工具只核对 `backed_by` 的声明名在环境里存在，自定义词汇表里该定理的陈述是否对得上这一列须人工核对；证伪和分离也不自动为调用方谓词证明保序不变性。找到的具体反例或分离见证由内核另行核验。本段不含一般段表与动力学命题。
+
+### 接入自己的性质或词汇
+
+- 在 `ChanLabTools/` 或 `ChanLab/` 暴露 Lean 定义。证伪的输入类型为 `List (Seg Nat) → Bool`；分离的两个函数须同返回类型，返回类型提供 `DecidableEq` 和 `ToJson`。可加 `--import <模块全名>` 只加载指定模块，多个模块可重复该选项。
+- 证伪和分离会跑完范围内各长度，报告实际判定数、命中数，以及先按长度、再按键字典序选出的见证。退出码 0 表示扫描跑完，不表示性质成立；不加 `--out` 时，结果是标准输出最后一行 JSON。有命中时，`witness.file` 指向与输出同目录的 Lean 文件（未指定输出时写当前目录）；在 `formal_lab/` 可用 `lake env lean <见证文件绝对路径>` 复核。
+- `falsify --emit <主题>` 将发现的反例写入已否证区，登记搜索界并运行 `lab.py admit`。入库件不能依赖工具模块；工具定义会被展开并核对与原谓词定义等价，不能无损导出的依赖会报错。独立见证文件仍可使用原谓词核验。
+- `table --vocab <文件>` 可改用自己的词汇表。每列记录 `id`、`lean`、`type`、`backed_by` 与 `note`；`lean` 是接收段表的 Lean 项，类型可为 `bool`、`nat`、`option_nat`，后者用 JSON `null` 表示无值。只用受信的本地 Lean 文件和词汇表。默认列的下标从 0 开始，覆盖至 10 段的成核位置；自定义列可读取更多位置。窗尾采用右开下标，超界列按列注释读。
+- 用 `python3 -I formal_lab/tools/sm.py selftest` 核对计数、两类搜索、见证、背书标记和确定性。
