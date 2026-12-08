@@ -420,7 +420,13 @@ fn small_field(
     strict_json(&bytes)
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 pub(crate) mod tests {
     use super::*;
     use content_manifest::SourceCommit;

@@ -1233,6 +1233,104 @@ class RunAndVerifyTests(unittest.TestCase):
             self.assertEqual([r[0] for r in flight], ["3", "4"])
             self.assertEqual(sorted(n for r in flight for n in r[1].split(",")), sorted(light_names))
 
+    def test_plan_and_head_support_heavy_list_and_light_weight_scale(self) -> None:
+        weights = self.root / "scale-weights.tsv"
+        weights.write_text(
+            "12.00\ttests::heavy_only\n"
+            "4.00\ttests::light_big\n"
+            "1.00\ttests::light_a\n"
+            "1.00\ttests::light_b\n",
+            encoding="utf-8",
+        )
+        heavy_list = self.root / "heavy.list"
+        heavy_list.write_text("tests::heavy_only\n", encoding="utf-8")
+        names = ["tests::heavy_only", "tests::light_big", "tests::light_a", "tests::light_b"]
+
+        # Without scaling, tests::heavy_only (12s) beats tests::light_big (4s)
+        h_plain = subprocess.run(
+            [sys.executable, str(SCRIPT), "head", "--weights", str(weights), "--min-weight", "10.0"],
+            input="\n".join(names) + "\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(h_plain.stdout.strip(), "tests::heavy_only")
+
+        # With light-weight-scale=4.0, tests::light_big (4*4=16s) beats tests::heavy_only (12s)
+        h_scaled = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "head",
+                "--weights",
+                str(weights),
+                "--min-weight",
+                "10.0",
+                "--heavy-list",
+                str(heavy_list),
+                "--light-weight-scale",
+                "4.0",
+            ],
+            input="\n".join(names) + "\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(h_scaled.stdout.strip(), "tests::light_big")
+
+        # plan splits tests::light_big (16s) and tests::heavy_only (12s) onto different shards
+        shards: list[list[str]] = []
+        for idx in range(2):
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "plan",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--heavy-list",
+                    str(heavy_list),
+                    "--light-weight-scale",
+                    "4.0",
+                ],
+                input="\n".join(names) + "\n",
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            shards.append([line for line in p.stdout.splitlines() if line])
+        self.assertEqual(sorted(t for s in shards for t in s), sorted(names))
+        big_shards = [i for i, s in enumerate(shards) if "tests::light_big" in s or "tests::heavy_only" in s]
+        self.assertEqual(len(set(big_shards)), 2)
+
+        # Invalid non-positive / non-finite light-weight-scale fails closed
+        for bad in ("0", "-2.5", "nan", "inf"):
+            p_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "plan",
+                    "--index",
+                    "0",
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--heavy-list",
+                    str(heavy_list),
+                    "--light-weight-scale",
+                    bad,
+                ],
+                input="\n".join(names) + "\n",
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(p_bad.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

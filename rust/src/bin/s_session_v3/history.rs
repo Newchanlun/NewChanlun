@@ -4891,7 +4891,13 @@ fn report_owned_overlay_peak((x, y): (usize, usize)) {
     });
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 pub(super) mod tests {
     use super::*;
 

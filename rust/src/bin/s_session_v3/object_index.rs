@@ -2796,7 +2796,8 @@ fn bind_shape_leaf(
         test,
         any(
             not(feature = "s_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         )
     ))]
     tests::SHAPE_LEAF_CHECKS.with(|checks| checks.set(checks.get() + 1));
@@ -4549,7 +4550,8 @@ thread_local! {
             not(feature = "s_s4_lock_subset_testonly"),
             not(feature = "s_h1_lock_subset_testonly")
         ),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 mod tests {

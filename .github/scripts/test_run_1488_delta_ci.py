@@ -47,6 +47,27 @@ class FeatureClosureTest(unittest.TestCase):
 
     def test_prebuilt_native_closure_distinguishes_slim_feature(self):
         MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True)
+        prebuilt_native_heavy = sorted(
+            PREBUILT_NATIVE
+            + [
+                "s_lock_subset_testonly",
+                "s_native_heavy_subset_testonly",
+                "s_s4_lock_subset_testonly",
+            ]
+        )
+        MODULE.check_feature_closure(
+            "Native", prebuilt_native_heavy, prebuilt_bin=True, prebuilt_profile="native-heavy"
+        )
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure(
+                "Native", PREBUILT_NATIVE, prebuilt_bin=True, prebuilt_profile="native-heavy"
+            )
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", prebuilt_native_heavy, prebuilt_bin=True)
+        with self.assertRaisesRegex(ValueError, "非法 prebuilt_profile"):
+            MODULE.check_feature_closure(
+                "Native", PREBUILT_NATIVE, prebuilt_bin=True, prebuilt_profile="bogus"
+            )
         with self.assertRaisesRegex(ValueError, "features 不符"):
             MODULE.check_feature_closure("Native", NATIVE, prebuilt_bin=True)
         with self.assertRaisesRegex(ValueError, "features 不符"):
@@ -622,6 +643,80 @@ class PrebuiltBinaryTest(unittest.TestCase):
                     MODULE.select_prebuilt_binary(
                         bin_path, artifact_dir, rust, "bin", "Native", checkout,
                         expected_binary_sha256=bin_sha, expected_metadata_sha256=restored_meta_sha,
+                    )
+
+    def test_select_prebuilt_binary_accepts_native_heavy_and_rejects_mismatches(self):
+        import json
+        import os
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust = root / "rust"
+            rust.mkdir()
+            artifact_dir = root / "artifact-heavy"
+            artifact_dir.mkdir()
+            bin_path = root / "s_structure_session_heavy"
+            bin_path.write_text("#!/bin/sh\necho 'm::lock_one: test'\n", encoding="utf-8")
+            bin_path.chmod(0o755)
+            bin_sha = MODULE.sha256(bin_path)
+            archive_path = artifact_dir / "s_structure_session_heavy.gz"
+            archive_path.write_bytes(b"fake-heavy-archive")
+            list_path = artifact_dir / "bin.heavy"
+            list_path.write_text("m::lock_one\n", encoding="utf-8")
+            heavy_features = sorted(
+                PREBUILT_NATIVE
+                + [
+                    "s_lock_subset_testonly",
+                    "s_native_heavy_subset_testonly",
+                    "s_s4_lock_subset_testonly",
+                ]
+            )
+            meta = {
+                "schema": "s-native-heavy-prebuilt-bin/1",
+                "profile": "native-heavy",
+                "github_sha": "a" * 40,
+                "git_tree": "b" * 40,
+                "runner_environment": "self-hosted",
+                "manifest_dir": str(rust.resolve()),
+                "features": heavy_features,
+                "list_file": "bin.heavy",
+                "list_sha256": MODULE.sha256(list_path),
+                "test_count": 1,
+                "archive_name": archive_path.name,
+                "archive_sha256": MODULE.sha256(archive_path),
+                "binary_sha256": bin_sha,
+            }
+            meta_path = artifact_dir / "metadata.json"
+            meta_path.write_text(json.dumps(meta), encoding="utf-8")
+            meta_sha = MODULE.sha256(meta_path)
+            checkout = {"head": "a" * 40, "tree": "b" * 40}
+
+            with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False):
+                selected = MODULE.select_prebuilt_binary(
+                    bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                    expected_binary_sha256=bin_sha, expected_metadata_sha256=meta_sha,
+                )
+                self.assertEqual(selected["sha256"], bin_sha)
+                self.assertEqual(selected["_expected_list"], ["m::lock_one"])
+
+                # Wrong schema for native-heavy rejected
+                bad_schema = dict(meta, schema="s-native-prebuilt-bin/1")
+                meta_path.write_text(json.dumps(bad_schema), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "schema/profile"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=MODULE.sha256(meta_path),
+                    )
+
+                # Wrong list_file for native-heavy rejected
+                bad_list = dict(meta, list_file="bin.feature")
+                meta_path.write_text(json.dumps(bad_list), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "list_file"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=MODULE.sha256(meta_path),
                     )
 
 

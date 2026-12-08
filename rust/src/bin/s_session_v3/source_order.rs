@@ -330,7 +330,13 @@ impl Order {
         Ok(())
     }
 }
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 mod tests {
     use super::*;
     fn check(tree: &Order, expected: &[(Handle, NodeDigest)]) {

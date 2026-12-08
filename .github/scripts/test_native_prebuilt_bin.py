@@ -1562,11 +1562,14 @@ class NativePrebuiltBinTest(unittest.TestCase):
 
         # Verify ci.yml and rust-job-setup wiring
         ci_text = (SCRIPTS_DIR.parent / "workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertIn("s_native_delta_subset_testonly", ci_text)
+        self.assertIn("s_native_heavy_subset_testonly", ci_text)
         self.assertIn("rust-build-s-native-list:", ci_text)
         self.assertIn("rust-test-s-native-coverage:", ci_text)
         self.assertIn("verify-native-delta-coverage", ci_text)
-        self.assertIn("CI_DELTA_ALLOW_SUBSET_BASE=1", ci_text)
+        self.assertIn("--subset-profile native-heavy", ci_text)
+        self.assertIn("--profile native-full", ci_text)
+        self.assertIn("CI_DELTA_HEAVY_PREBUILT_BIN=", ci_text)
+        self.assertIn('RUST_MIN_STACK: "8388608"', ci_text)
         setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
         self.assertIn("rust-build-s-native-list", setup_text)
 
@@ -1689,6 +1692,405 @@ class NativePrebuiltBinTest(unittest.TestCase):
         self.assertIn("--heavy-prebuilt-bin", ci_text)
         setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
         self.assertIn("rust-build-s-session-heavy-bin", setup_text)
+
+    def test_native_heavy_two_tier_coverage_and_dual_bin_delta_routing(self):
+        heavy_features = sorted(MODULE.FEATURE_CLOSURES["native-heavy"])
+        full_features = sorted(MODULE.FEATURE_CLOSURES["native-full"])
+        base_tests = ["b::one", "b::two"]
+        heavy_delta = ["n::lock_a", "n::heavy_x"]
+        light_delta = ["n::light_1", "n::light_2", "n::light_3"]
+        full_tests = base_tests + heavy_delta + light_delta
+        heavy_tests = ["b::one"] + heavy_delta
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, _ = _make_fake_repo(root, base_tests=base_tests, native_tests=full_tests)
+
+            def _make_recording_bin(path: pathlib.Path, tag: str, tests: list[str]) -> pathlib.Path:
+                listed = "\\n".join(f"{t}: test" for t in tests) + "\\n"
+                path.write_text(
+                    "#!/usr/bin/env bash\n"
+                    "set -euo pipefail\n"
+                    "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                    f"  printf '{listed}'\n"
+                    "  exit 0\n"
+                    "fi\n"
+                    "shift\n"
+                    "for t in \"$@\"; do\n"
+                    f"  if [[ -n \"${{RECORD_DUAL_FILE:-}}\" ]]; then printf '{tag}\\t%s\\n' \"$t\" >> \"$RECORD_DUAL_FILE\"; fi\n"
+                    "  if [[ \"${FAIL_TEST:-}\" == \"$t\" ]]; then exit 101; fi\n"
+                    "done\n"
+                    "exit 0\n",
+                    encoding="utf-8",
+                )
+                path.chmod(0o755)
+                return path
+
+            full_bin = _make_recording_bin(rust / "target/debug/deps/s_structure_session-full", "FULL", full_tests)
+            heavy_bin = _make_recording_bin(rust / "target/debug/deps/s_structure_session-heavy", "HEAVY", heavy_tests)
+
+            def _write_log(path: pathlib.Path, exe: pathlib.Path, features: list[str]) -> None:
+                path.write_text(
+                    json.dumps(
+                        {
+                            "reason": "compiler-artifact",
+                            "profile": {"test": True},
+                            "executable": str(exe),
+                            "features": features,
+                            "target": {
+                                "name": "s_structure_session",
+                                "kind": ["bin"],
+                                "src_path": str(rust / "src/bin/s_structure_session.rs"),
+                            },
+                            "manifest_path": str(rust / "Cargo.toml"),
+                        }
+                    )
+                    + "\n"
+                    + json.dumps({"reason": "build-finished", "success": True})
+                    + "\n",
+                    encoding="utf-8",
+                )
+
+            full_log = root / "full.json"
+            heavy_log = root / "heavy.json"
+            _write_log(full_log, full_bin, full_features)
+            _write_log(heavy_log, heavy_bin, heavy_features)
+
+            base_art = root / "art-base"
+            full_art = root / "art-full"
+            heavy_art = root / "art-heavy"
+            fake_git = ("a" * 40, "b" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "base", "--build-log", str(base_log), "--rust-dir", str(rust), "--out-dir", str(base_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native-full", "--build-log", str(full_log), "--rust-dir", str(rust), "--out-dir", str(full_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native-heavy", "--build-log", str(heavy_log), "--rust-dir", str(rust), "--out-dir", str(heavy_art), "--codec", "gzip"]),
+                    0,
+                )
+
+                req_ok = root / "req-ok.txt"
+                req_ok.write_text("bin n::lock_a\nlib l::ignored_lib_lock\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "verify-native-delta-coverage",
+                            "--base-artifact", str(base_art),
+                            "--subset-artifact", str(heavy_art),
+                            "--subset-profile", "native-heavy",
+                            "--require-list", str(req_ok),
+                            "--full-artifact", str(full_art),
+                            "--rust-dir", str(rust),
+                            "--unpack-root", str(root / "cov-ok"),
+                        ]
+                    ),
+                    0,
+                )
+
+                # Missing required lock must fail closed
+                req_missing = root / "req-missing.txt"
+                req_missing.write_text("bin n::lock_a\nbin n::light_1\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "verify-native-delta-coverage",
+                            "--base-artifact", str(base_art),
+                            "--subset-artifact", str(heavy_art),
+                            "--subset-profile", "native-heavy",
+                            "--require-list", str(req_missing),
+                            "--full-artifact", str(full_art),
+                            "--rust-dir", str(rust),
+                            "--unpack-root", str(root / "cov-miss"),
+                        ]
+                    ),
+                    1,
+                )
+
+                # Malformed line in require-list must fail closed
+                req_bad = root / "req-bad.txt"
+                req_bad.write_text("bogus n::lock_a\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "verify-native-delta-coverage",
+                            "--base-artifact", str(base_art),
+                            "--subset-artifact", str(heavy_art),
+                            "--subset-profile", "native-heavy",
+                            "--require-list", str(req_bad),
+                            "--full-artifact", str(full_art),
+                            "--rust-dir", str(rust),
+                            "--unpack-root", str(root / "cov-bad"),
+                        ]
+                    ),
+                    1,
+                )
+
+                # Unpack full + heavy binaries and drive test-feature-delta.sh in dual-bin mode
+                unpacked_full = root / "unpacked/full"
+                unpacked_heavy = root / "unpacked/heavy"
+                out_base = root / "verified.base"
+                out_feat = root / "verified.feature"
+                out_heavy = root / "verified.heavy"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--profile", "native-full",
+                            "--bin-artifact", str(full_art),
+                            "--base-artifact", str(base_art),
+                            "--rust-dir", str(rust),
+                            "--out-bin", str(unpacked_full),
+                            "--out-base-list", str(out_base),
+                            "--out-feature-list", str(out_feat),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile", "native-heavy",
+                            "--bin-artifact", str(heavy_art),
+                            "--rust-dir", str(rust),
+                            "--out-bin", str(unpacked_heavy),
+                            "--out-list", str(out_heavy),
+                        ]
+                    ),
+                    0,
+                )
+
+            weights = root / "weights.tsv"
+            weights.write_text(
+                "20.00\tn::heavy_x\n1.00\tn::lock_a\n1.00\tn::light_1\n1.00\tn::light_2\n1.00\tn::light_3\n",
+                encoding="utf-8",
+            )
+            skip_file = root / "skip.txt"
+            skip_file.write_text("bin n::lock_a\n", encoding="utf-8")
+
+            for threads in ("4", "1"):
+                recorded: list[tuple[str, str]] = []
+                for idx in range(2):
+                    rec_file = root / f"dual-{threads}-{idx}.tsv"
+                    env = dict(os.environ)
+                    env.update(
+                        {
+                            "CI_DELTA_TARGETS": "bin",
+                            "CI_DELTA_SKIP_FILE": str(skip_file),
+                            "CI_DELTA_WEIGHTS_FILE": str(weights),
+                            "CI_DELTA_PREBUILT_BIN": str(unpacked_full),
+                            "CI_DELTA_BASE_LIST": str(out_base),
+                            "CI_DELTA_FEATURE_LIST": str(out_feat),
+                            "CI_DELTA_HEAVY_PREBUILT_BIN": str(unpacked_heavy),
+                            "CI_DELTA_HEAVY_LIST": str(out_heavy),
+                            "CI_DELTA_LIGHT_WEIGHT_SCALE": "4.0",
+                            "CI_TEST_PART": f"{idx}/2",
+                            "RUST_TEST_THREADS": threads,
+                            "RECORD_DUAL_FILE": str(rec_file),
+                        }
+                    )
+                    proc = subprocess.run(
+                        [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                        cwd=rust,
+                        env=env,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    for line in rec_file.read_text(encoding="utf-8").splitlines():
+                        tag, name = line.split("\t", 1)
+                        recorded.append((tag, name))
+
+                names = [n for _, n in recorded]
+                self.assertEqual(sorted(names), sorted(["n::heavy_x"] + light_delta))
+                self.assertEqual(len(names), len(set(names)))
+                by_name = {n: tag for tag, n in recorded}
+                self.assertEqual(by_name["n::heavy_x"], "HEAVY")
+                for lt in light_delta:
+                    self.assertEqual(by_name[lt], "FULL")
+
+            # Failure in either heavy or light binary propagates non-zero exit code
+            for fail_target in ("n::heavy_x", "n::light_1"):
+                fail_env = dict(os.environ)
+                fail_env.update(
+                    {
+                        "CI_DELTA_TARGETS": "bin",
+                        "CI_DELTA_SKIP_FILE": str(skip_file),
+                        "CI_DELTA_WEIGHTS_FILE": str(weights),
+                        "CI_DELTA_PREBUILT_BIN": str(unpacked_full),
+                        "CI_DELTA_BASE_LIST": str(out_base),
+                        "CI_DELTA_FEATURE_LIST": str(out_feat),
+                        "CI_DELTA_HEAVY_PREBUILT_BIN": str(unpacked_heavy),
+                        "CI_DELTA_HEAVY_LIST": str(out_heavy),
+                        "CI_DELTA_LIGHT_WEIGHT_SCALE": "4.0",
+                        "CI_TEST_PART": "0/1",
+                        "RUST_TEST_THREADS": "4",
+                        "FAIL_TEST": fail_target,
+                    }
+                )
+                proc_fail = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=fail_env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc_fail.returncode, 101)
+
+            # Half-configured heavy env fails closed with exit 64
+            half_env = dict(os.environ)
+            half_env.update(
+                {
+                    "CI_DELTA_TARGETS": "bin",
+                    "CI_DELTA_PREBUILT_BIN": str(unpacked_full),
+                    "CI_DELTA_BASE_LIST": str(out_base),
+                    "CI_DELTA_FEATURE_LIST": str(out_feat),
+                    "CI_DELTA_HEAVY_PREBUILT_BIN": str(unpacked_heavy),
+                }
+            )
+            proc_half = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=half_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_half.returncode, 64)
+
+            # Heavy binary containing a test absent from feature binary must fail closed
+            rogue_heavy = _make_recording_bin(
+                root / "rogue_heavy_bin", "HEAVY", heavy_tests + ["n::rogue_not_in_full"]
+            )
+            rogue_list = root / "rogue.heavy"
+            rogue_list.write_text(
+                "\n".join(sorted(heavy_tests + ["n::rogue_not_in_full"])) + "\n",
+                encoding="utf-8",
+            )
+            rogue_env = dict(os.environ)
+            rogue_env.update(
+                {
+                    "CI_DELTA_TARGETS": "bin",
+                    "CI_DELTA_PREBUILT_BIN": str(unpacked_full),
+                    "CI_DELTA_BASE_LIST": str(out_base),
+                    "CI_DELTA_FEATURE_LIST": str(out_feat),
+                    "CI_DELTA_HEAVY_PREBUILT_BIN": str(rogue_heavy),
+                    "CI_DELTA_HEAVY_LIST": str(rogue_list),
+                }
+            )
+            proc_rogue = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=rogue_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc_rogue.returncode, 0)
+            self.assertIn("not subset of feature binary", proc_rogue.stderr)
+
+            # Heavy binary live --list mismatch against CI_DELTA_HEAVY_LIST must fail closed
+            mismatch_env = dict(rogue_env, CI_DELTA_HEAVY_LIST=str(out_heavy))
+            proc_mismatch = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=mismatch_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(proc_mismatch.returncode, 0)
+            self.assertIn("Prebuilt heavy list mismatch", proc_mismatch.stderr)
+
+            # 4-thread recovery in dual_head_start: >=4 light tests split 1/3 then 2/3, upgrading to 4 threads once head finishes
+            thr_light = [f"n::l_{k:02d}" for k in range(6)]
+            thr_full_tests = base_tests + ["n::heavy_head"] + thr_light
+            thr_heavy_tests = ["b::one", "n::heavy_head"]
+            thr_log = root / "dual-thr.log"
+            thr_full_bin = root / "thr_full_bin"
+            thr_full_bin.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                + "".join(f"  printf '{t}: test\\n'\n" for t in thr_full_tests)
+                + "  exit 0\n"
+                "fi\n"
+                "shift\n"
+                "if [[ \"${RUST_TEST_THREADS:-}\" == \"3\" ]]; then sleep 0.15; fi\n"
+                "printf 'FULL\\t%s\\t%s\\n' \"${RUST_TEST_THREADS:-}\" \"$*\" >> \"$THR_LOG\"\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            thr_full_bin.chmod(0o755)
+            thr_heavy_bin = root / "thr_heavy_bin"
+            thr_heavy_bin.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                + "".join(f"  printf '{t}: test\\n'\n" for t in thr_heavy_tests)
+                + "  exit 0\n"
+                "fi\n"
+                "shift\n"
+                "sleep 0.05\n"
+                "printf 'HEAVY\\t%s\\t%s\\n' \"${RUST_TEST_THREADS:-}\" \"$*\" >> \"$THR_LOG\"\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            thr_heavy_bin.chmod(0o755)
+            thr_feat_list = root / "thr.feat"
+            thr_feat_list.write_text("\n".join(sorted(thr_full_tests)) + "\n", encoding="utf-8")
+            thr_heavy_list = root / "thr.heavy"
+            thr_heavy_list.write_text("\n".join(sorted(thr_heavy_tests)) + "\n", encoding="utf-8")
+            thr_weights = root / "thr.weights"
+            thr_weights.write_text("20.00\tn::heavy_head\n", encoding="utf-8")
+            thr_env = dict(os.environ)
+            thr_env.update(
+                {
+                    "CI_DELTA_TARGETS": "bin",
+                    "CI_DELTA_WEIGHTS_FILE": str(thr_weights),
+                    "CI_DELTA_PREBUILT_BIN": str(thr_full_bin),
+                    "CI_DELTA_BASE_LIST": str(out_base),
+                    "CI_DELTA_FEATURE_LIST": str(thr_feat_list),
+                    "CI_DELTA_HEAVY_PREBUILT_BIN": str(thr_heavy_bin),
+                    "CI_DELTA_HEAVY_LIST": str(thr_heavy_list),
+                    "CI_DELTA_LIGHT_WEIGHT_SCALE": "4.0",
+                    "CI_TEST_PART": "0/1",
+                    "RUST_TEST_THREADS": "4",
+                    "THR_LOG": str(thr_log),
+                }
+            )
+            proc_thr = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=thr_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_thr.returncode, 0, proc_thr.stderr)
+            rows = [line.split("\t") for line in thr_log.read_text(encoding="utf-8").splitlines()]
+            full_rows = [r for r in rows if r[0] == "FULL"]
+            self.assertEqual(len(full_rows), 2)
+            self.assertEqual([r[1] for r in full_rows], ["3", "4"])
+            ran_lights = [t for r in full_rows for t in r[2].split()]
+            self.assertEqual(sorted(ran_lights), sorted(thr_light))
 
 if __name__ == "__main__":
     unittest.main()

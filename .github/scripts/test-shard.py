@@ -489,6 +489,23 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_scaled_weights(
+    weights_path: Path,
+    heavy_list_path: str | None,
+    light_weight_scale: float,
+) -> dict[str, float]:
+    if not math.isfinite(light_weight_scale) or light_weight_scale <= 0.0:
+        fail("Invalid light weight scale", f"--light-weight-scale must be finite > 0, got {light_weight_scale}")
+    weights = load_weights(weights_path)
+    if heavy_list_path is None:
+        return weights
+    heavy_set = {line for line in Path(heavy_list_path).read_text(encoding="utf-8").splitlines() if line}
+    return {
+        name: (w if name in heavy_set else w * light_weight_scale)
+        for name, w in weights.items()
+    }
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     if args.count < 1 or not 0 <= args.index < args.count:
         fail("Invalid shard index", f"index={args.index} count={args.count}")
@@ -504,7 +521,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if dups:
         fail("Duplicate test names", f"duplicates={sorted(set(dups))[:5]}")
     names = sorted(seen)
-    shards = partition(names, load_weights(Path(args.weights)), args.count)
+    weights = _load_scaled_weights(Path(args.weights), args.heavy_list, args.light_weight_scale)
+    shards = partition(names, weights, args.count)
     check_partition(names, shards)
     mine = shards[args.index]
     if mine:
@@ -524,7 +542,8 @@ def cmd_head(args: argparse.Namespace) -> int:
         seen.add(name)
     if dups:
         fail("Duplicate test names", f"duplicates={sorted(set(dups))[:5]}")
-    head = pick_head_test(sorted(seen), load_weights(Path(args.weights)), args.min_weight)
+    weights = _load_scaled_weights(Path(args.weights), args.heavy_list, args.light_weight_scale)
+    head = pick_head_test(sorted(seen), weights, args.min_weight)
     if head is not None:
         sys.stdout.write(f"{head}\n")
     return 0
@@ -550,9 +569,13 @@ def main(argv: list[str]) -> int:
     plan.add_argument("--index", type=int, required=True)
     plan.add_argument("--count", type=int, required=True)
     plan.add_argument("--weights", required=True)
+    plan.add_argument("--heavy-list", default=None)
+    plan.add_argument("--light-weight-scale", type=float, default=1.0)
     head_parser = sub.add_parser("head")
     head_parser.add_argument("--weights", required=True)
     head_parser.add_argument("--min-weight", type=float, default=HEAD_START_MIN_WEIGHT)
+    head_parser.add_argument("--heavy-list", default=None)
+    head_parser.add_argument("--light-weight-scale", type=float, default=1.0)
     verify = sub.add_parser("verify")
     verify.add_argument("--count", type=int, required=True)
     verify.add_argument("--require", action="append", default=[], metavar="MIN:FILTER")

@@ -67,7 +67,11 @@ esac
 readonly prebuilt_bin="${CI_DELTA_PREBUILT_BIN:-}"
 readonly prebuilt_base_list="${CI_DELTA_BASE_LIST:-}"
 readonly prebuilt_feature_list="${CI_DELTA_FEATURE_LIST:-}"
+readonly heavy_prebuilt_bin="${CI_DELTA_HEAVY_PREBUILT_BIN:-}"
+readonly heavy_prebuilt_list="${CI_DELTA_HEAVY_LIST:-}"
+readonly light_weight_scale="${CI_DELTA_LIGHT_WEIGHT_SCALE:-1.0}"
 prebuilt_mode=0
+dual_prebuilt_mode=0
 if [[ -n "$prebuilt_bin" || -n "$prebuilt_base_list" || -n "$prebuilt_feature_list" ]]; then
   if [[ -z "$prebuilt_bin" || -z "$prebuilt_base_list" || -z "$prebuilt_feature_list" ]]; then
     echo "::error title=Incomplete prebuilt delta configuration::CI_DELTA_PREBUILT_BIN, CI_DELTA_BASE_LIST, and CI_DELTA_FEATURE_LIST must all be set together" >&2
@@ -94,6 +98,25 @@ if [[ -n "$prebuilt_bin" || -n "$prebuilt_base_list" || -n "$prebuilt_feature_li
     exit 1
   fi
   prebuilt_mode=1
+fi
+if [[ -n "$heavy_prebuilt_bin" || -n "$heavy_prebuilt_list" ]]; then
+  if (( prebuilt_mode != 1 )); then
+    echo "::error title=Invalid dual prebuilt delta configuration::CI_DELTA_HEAVY_PREBUILT_BIN and CI_DELTA_HEAVY_LIST require prebuilt mode" >&2
+    exit 64
+  fi
+  if [[ -z "$heavy_prebuilt_bin" || -z "$heavy_prebuilt_list" ]]; then
+    echo "::error title=Incomplete dual prebuilt delta configuration::CI_DELTA_HEAVY_PREBUILT_BIN and CI_DELTA_HEAVY_LIST must both be set" >&2
+    exit 64
+  fi
+  if [[ ! -f "$heavy_prebuilt_bin" || ! -x "$heavy_prebuilt_bin" ]]; then
+    echo "::error title=Prebuilt heavy test binary missing or not executable::$heavy_prebuilt_bin" >&2
+    exit 1
+  fi
+  if [[ ! -r "$heavy_prebuilt_list" || ! -s "$heavy_prebuilt_list" ]]; then
+    echo "::error title=Prebuilt heavy test list missing or empty::$heavy_prebuilt_list" >&2
+    exit 1
+  fi
+  dual_prebuilt_mode=1
 fi
 
 readonly allow_subset_base="${CI_DELTA_ALLOW_SUBSET_BASE:-0}"
@@ -145,10 +168,14 @@ run_delta() {
   if [[ "$target" == lib ]]; then sel=(--lib); else sel=(--bin s_structure_session); fi
   i=$((10#$test_part_i))
   n=$((10#$test_part_n))
+  local shard_extra=()
+  if (( dual_prebuilt_mode == 1 )); then
+    shard_extra=(--heavy-list "$work/$target.heavy" --light-weight-scale "$light_weight_scale")
+  fi
   if [[ -n "$weights_file" && $# -gt 0 ]]; then
     local plan_out="$work/$target.part.$i.$n.txt"
     printf '%s\n' "$@" | python3 "$script_dir/test-shard.py" plan \
-      --index "$i" --count "$n" --weights "$weights_file" >"$plan_out"
+      --index "$i" --count "$n" --weights "$weights_file" "${shard_extra[@]+"${shard_extra[@]}"}" >"$plan_out"
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
       part+=("$name")
@@ -164,6 +191,83 @@ run_delta() {
   (( part_count == 0 )) && return 0
   if (( prebuilt_mode == 1 )); then
     local threads="${RUST_TEST_THREADS:-1}"
+    if (( dual_prebuilt_mode == 1 )); then
+      local head_test=""
+      if [[ -n "$weights_file" && "$part_count" -gt 1 && "$threads" =~ ^[0-9]+$ ]] && (( 10#$threads >= 2 )); then
+        head_test="$(printf '%s\n' "${part[@]}" | python3 "$script_dir/test-shard.py" head --weights "$weights_file" --min-weight 10.0 "${shard_extra[@]+"${shard_extra[@]}"}")"
+      fi
+      local rest_heavy=() rest_light=() item head_bin=""
+      for item in "${part[@]}"; do
+        if [[ -n "$head_test" && "$item" == "$head_test" ]]; then
+          if grep -Fxq -- "$item" "$work/$target.heavy"; then
+            head_bin="$heavy_prebuilt_bin"
+          else
+            head_bin="$prebuilt_bin"
+          fi
+          continue
+        fi
+        if grep -Fxq -- "$item" "$work/$target.heavy"; then
+          rest_heavy+=("$item")
+        else
+          rest_light+=("$item")
+        fi
+      done
+      local expected_rest="$part_count"
+      if [[ -n "$head_test" ]]; then
+        expected_rest=$(( part_count - 1 ))
+      fi
+      if (( ${#rest_heavy[@]} + ${#rest_light[@]} != expected_rest )) || [[ -n "$head_test" && -z "$head_bin" ]]; then
+        echo "::error title=Dual prebuilt partition mismatch::head=$head_test part_count=$part_count heavy=${#rest_heavy[@]} light=${#rest_light[@]}" >&2
+        return 1
+      fi
+      if [[ -n "$head_test" ]]; then
+        local rest_threads=$(( 10#$threads - 1 ))
+        local head_done_file="$work/$target.head_done"
+        rm -f "$head_done_file"
+        local pid_head rc_head=0 rc_rh=0 rc_rl1=0 rc_rl2=0
+        echo "feature_delta dual_head_start target=$target part=$i/$n head=$head_test head_heavy=$([[ "$head_bin" == "$heavy_prebuilt_bin" ]] && echo 1 || echo 0) rest_heavy=${#rest_heavy[@]} rest_light=${#rest_light[@]} threads=1+$rest_threads"
+        (
+          rc=0
+          CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS=1 "$head_bin" --exact "$head_test" || rc=$?
+          : > "$head_done_file"
+          exit "$rc"
+        ) &
+        pid_head=$!
+        if (( ${#rest_heavy[@]} > 0 )); then
+          local heavy_thr="$rest_threads"
+          [[ -f "$head_done_file" ]] && heavy_thr="$threads"
+          CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$heavy_thr" "$heavy_prebuilt_bin" --exact "${rest_heavy[@]}" || rc_rh=$?
+        fi
+        if (( ${#rest_light[@]} > 0 )); then
+          if [[ -f "$head_done_file" ]]; then
+            CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$threads" "$prebuilt_bin" --exact "${rest_light[@]}" || rc_rl1=$?
+          elif (( ${#rest_light[@]} >= 4 )); then
+            local split_n=$(( (${#rest_light[@]} + 2) / 3 ))
+            CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_light[@]:0:$split_n}" || rc_rl1=$?
+            local tail_thr="$rest_threads"
+            [[ -f "$head_done_file" ]] && tail_thr="$threads"
+            CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$tail_thr" "$prebuilt_bin" --exact "${rest_light[@]:$split_n}" || rc_rl2=$?
+          else
+            CARGO_MANIFEST_DIR="$PWD" RUST_TEST_THREADS="$rest_threads" "$prebuilt_bin" --exact "${rest_light[@]}" || rc_rl1=$?
+          fi
+        fi
+        wait "$pid_head" || rc_head=$?
+        if (( rc_head != 0 )); then return "$rc_head"; fi
+        if (( rc_rh != 0 )); then return "$rc_rh"; fi
+        if (( rc_rl1 != 0 )); then return "$rc_rl1"; fi
+        return "$rc_rl2"
+      fi
+      local rc_h=0 rc_l=0
+      echo "feature_delta dual_run target=$target part=$i/$n heavy=${#rest_heavy[@]} light=${#rest_light[@]}"
+      if (( ${#rest_heavy[@]} > 0 )); then
+        CARGO_MANIFEST_DIR="$PWD" "$heavy_prebuilt_bin" --exact "${rest_heavy[@]}" || rc_h=$?
+      fi
+      if (( ${#rest_light[@]} > 0 )); then
+        CARGO_MANIFEST_DIR="$PWD" "$prebuilt_bin" --exact "${rest_light[@]}" || rc_l=$?
+      fi
+      if (( rc_h != 0 )); then return "$rc_h"; fi
+      return "$rc_l"
+    fi
     if [[ -n "$weights_file" && "$part_count" -gt 1 && "$threads" =~ ^[0-9]+$ ]] && (( 10#$threads >= 2 )); then
       local head_test
       head_test="$(printf '%s\n' "${part[@]}" | python3 "$script_dir/test-shard.py" head --weights "$weights_file" --min-weight 10.0)"
@@ -222,6 +326,19 @@ for target in "${targets[@]}"; do
     if ! cmp -s "$work/$target.feature" "$prebuilt_feature_list"; then
       echo "::error title=Prebuilt feature list mismatch::live --list from $prebuilt_bin differs from $prebuilt_feature_list" >&2
       exit 1
+    fi
+    if (( dual_prebuilt_mode == 1 )); then
+      CARGO_MANIFEST_DIR="$PWD" "$heavy_prebuilt_bin" --list >"$work/$target.heavy.raw"
+      sed -n 's/: test$//p' "$work/$target.heavy.raw" | LC_ALL=C sort >"$work/$target.heavy"
+      if ! cmp -s "$work/$target.heavy" "$heavy_prebuilt_list"; then
+        echo "::error title=Prebuilt heavy list mismatch::live --list from $heavy_prebuilt_bin differs from $heavy_prebuilt_list" >&2
+        exit 1
+      fi
+      extra_heavy="$(LC_ALL=C comm -23 "$work/$target.heavy" "$work/$target.feature" | wc -l | tr -d ' ')"
+      if (( extra_heavy != 0 )); then
+        echo "::error title=Prebuilt heavy binary not subset of feature binary::extra=$extra_heavy" >&2
+        exit 1
+      fi
     fi
   else
     if [[ "$target" == lib ]]; then

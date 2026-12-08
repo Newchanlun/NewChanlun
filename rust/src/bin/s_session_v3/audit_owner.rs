@@ -5853,13 +5853,19 @@ pub(super) mod s4_audit_helpers {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
 ))]
 pub(super) mod construction_tests {
     pub(in crate::v3) use super::s4_audit_helpers::assert_complete_and_b2_counts;
     use super::*;
 
-    #[cfg(not(feature = "s_lock_subset_testonly"))]
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    ))]
     include!("audit_owner/b2_source_fault_tests.rs");
     #[cfg(all(
         unix,

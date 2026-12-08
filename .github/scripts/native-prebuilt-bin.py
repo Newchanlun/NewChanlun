@@ -34,6 +34,17 @@ FEATURE_CLOSURES = {
         "s_native_delta_subset_testonly",
         "s_bin_slim_lib_testonly",
     }),
+    "native-heavy": frozenset({
+        "default",
+        "s_session",
+        "s_incremental",
+        "s_capture_native_testonly",
+        "s_lock_subset_testonly",
+        "s_s4_lock_subset_testonly",
+        "s_native_delta_subset_testonly",
+        "s_native_heavy_subset_testonly",
+        "s_bin_slim_lib_testonly",
+    }),
     "native-full": frozenset({
         "default",
         "s_session",
@@ -50,6 +61,16 @@ PROFILE_SPECS = {
         "list_file": "bin.feature",
         "env_prefix": "PREBUILT_NATIVE",
         "archive_stem": "s_structure_session",
+        "target_name": "s_structure_session",
+        "target_src": "src/bin/s_structure_session.rs",
+        "allowed_kinds": frozenset({"bin"}),
+        "required_any_kind": frozenset({"bin"}),
+    },
+    "native-heavy": {
+        "schema": "s-native-heavy-prebuilt-bin/1",
+        "list_file": "bin.heavy",
+        "env_prefix": "PREBUILT_NATIVE",
+        "archive_stem": "s_structure_session_heavy",
         "target_name": "s_structure_session",
         "target_src": "src/bin/s_structure_session.rs",
         "allowed_kinds": frozenset({"bin"}),
@@ -440,6 +461,11 @@ def cmd_unpack_bin(args: argparse.Namespace) -> int:
             f"unpacked binary test_count mismatch: metadata={bin_meta.get('test_count')} vs actual={len(actual_names)}"
         )
 
+    if args.out_list is not None:
+        out_list = args.out_list.resolve()
+        out_list.parent.mkdir(parents=True, exist_ok=True)
+        out_list.write_text("\n".join(actual_names) + "\n", encoding="utf-8")
+
     if args.write_env is not None:
         prefix = spec["env_prefix"]
         with args.write_env.open("a", encoding="utf-8") as env_file:
@@ -528,14 +554,15 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
         base_artifact, rust_dir, head, tree, out_bin.parent
     )
 
+    profile = getattr(args, "profile", "native")
     bin_meta, actual_bin_sha, _, expected_native_names = _verify_and_unpack_bin(
-        bin_artifact, rust_dir, out_bin, head, tree, profile="native"
+        bin_artifact, rust_dir, out_bin, head, tree, profile=profile
     )
     actual_native_names = list_binary_tests(out_bin, rust_dir)
     if actual_native_names != expected_native_names:
         out_bin.unlink(missing_ok=True)
         raise ValueError(
-            f"unpacked native binary --list mismatch against bin.feature "
+            f"unpacked {profile} binary --list mismatch against {PROFILE_SPECS[profile]['list_file']} "
             f"(actual={len(actual_native_names)}, expected={len(expected_native_names)})"
         )
     if bin_meta.get("test_count") != len(actual_native_names):
@@ -598,11 +625,12 @@ def cmd_verify_native_delta_coverage(args: argparse.Namespace) -> int:
     unpack_root = args.unpack_root.resolve()
     head, tree = git_identity(repo_dir)
 
+    subset_profile = getattr(args, "subset_profile", "native")
     _, base_sha, base_names = _unpack_and_list_verified_bin(
         args.base_artifact.resolve(), "base", rust_dir, head, tree, unpack_root
     )
     _, subset_sha, subset_names = _unpack_and_list_verified_bin(
-        args.subset_artifact.resolve(), "native", rust_dir, head, tree, unpack_root
+        args.subset_artifact.resolve(), subset_profile, rust_dir, head, tree, unpack_root
     )
     _, full_sha, full_names = _unpack_and_list_verified_bin(
         args.full_artifact.resolve(), "native-full", rust_dir, head, tree, unpack_root
@@ -621,13 +649,45 @@ def cmd_verify_native_delta_coverage(args: argparse.Namespace) -> int:
     extra_in_subset = sorted(subset_set - full_set)
     if extra_in_subset:
         raise ValueError(
-            f"s_native_delta_subset_testonly introduced {len(extra_in_subset)} tests not in full build "
+            f"{subset_profile} introduced {len(extra_in_subset)} tests not in full build "
             f"(e.g. {extra_in_subset[:5]})"
         )
     full_delta = full_set - base_set
     subset_delta = subset_set - base_set
     if not full_delta:
         raise ValueError("empty s_capture_native_testonly delta in full build")
+    if subset_profile == "native-heavy":
+        if not subset_delta:
+            raise ValueError("native-heavy contains 0 delta tests")
+        require_list_path = getattr(args, "require_list", None)
+        if require_list_path is not None:
+            required: set[str] = set()
+            for raw in require_list_path.read_text(encoding="utf-8").splitlines():
+                line = raw.strip()
+                if not line:
+                    continue
+                if line.startswith("bin "):
+                    required.add(line[4:].strip())
+                elif line.startswith("lib "):
+                    continue
+                elif " " not in line:
+                    required.add(line)
+                else:
+                    raise ValueError(f"unsupported line in require-list {require_list_path}: {line!r}")
+            if not required:
+                raise ValueError(f"require-list {require_list_path} contained 0 bin tests")
+            missing_req = sorted(required - subset_set)
+            if missing_req:
+                raise ValueError(
+                    f"native-heavy missing {len(missing_req)} required tests "
+                    f"(e.g. {missing_req[:5]})"
+                )
+        print(
+            f"verified live native two-tier coverage: base={len(base_set)}({base_sha[:12]}) "
+            f"full={len(full_set)}({full_sha[:12]}) heavy={len(subset_set)}({subset_sha[:12]}) "
+            f"delta={len(full_delta)} heavy_delta={len(subset_delta)} removed=0 extra=0"
+        )
+        return 0
     missing_from_subset = sorted(full_delta - subset_delta)
     if missing_from_subset:
         raise ValueError(
@@ -654,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_bin.add_argument("--target-dir", type=Path)
     p_bin.add_argument("--out-dir", type=Path, required=True)
-    p_bin.add_argument("--profile", choices=("native", "native-full", "base", "base-heavy", "economic-lib"), default="native")
+    p_bin.add_argument("--profile", choices=("native", "native-heavy", "native-full", "base", "base-heavy", "economic-lib"), default="native")
     p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
     p_bin.set_defaults(func=cmd_package_bin)
 
@@ -669,7 +729,8 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
     p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
-    p_unpack_bin.add_argument("--profile", choices=("native", "native-full", "base", "base-heavy", "economic-lib"), default="native")
+    p_unpack_bin.add_argument("--profile", choices=("native", "native-heavy", "native-full", "base", "base-heavy", "economic-lib"), default="native")
+    p_unpack_bin.add_argument("--out-list", type=Path, default=None, help="Write verified test list to this path")
     p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_* vars to env file")
     p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 
@@ -678,17 +739,20 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack.add_argument("--base-artifact", type=Path, required=True)
     p_unpack.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack.add_argument("--out-bin", type=Path, required=True)
+    p_unpack.add_argument("--profile", choices=("native", "native-heavy", "native-full"), default="native")
     p_unpack.add_argument("--out-base-list", type=Path, default=None, help="Write verified base test list to this path")
     p_unpack.add_argument("--out-feature-list", type=Path, default=None, help="Write verified native test list to this path")
     p_unpack.set_defaults(func=cmd_unpack_and_verify)
 
     p_cov = sub.add_parser(
         "verify-native-delta-coverage",
-        help="Unpack and live-list base, native-subset, and native-full binaries and verify 3-way set equality",
+        help="Unpack and live-list base, native-subset/heavy, and native-full binaries and verify 3-way coverage",
     )
     p_cov.add_argument("--base-artifact", type=Path, required=True)
     p_cov.add_argument("--subset-artifact", type=Path, required=True)
     p_cov.add_argument("--full-artifact", type=Path, required=True)
+    p_cov.add_argument("--subset-profile", choices=("native", "native-heavy"), default="native")
+    p_cov.add_argument("--require-list", type=Path, default=None, help="Optional list of required bin tests that must exist in subset-artifact")
     p_cov.add_argument("--rust-dir", type=Path, default=Path("."))
     p_cov.add_argument("--unpack-root", type=Path, required=True)
     p_cov.set_defaults(func=cmd_verify_native_delta_coverage)

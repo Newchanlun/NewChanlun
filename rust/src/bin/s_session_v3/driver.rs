@@ -1401,6 +1401,206 @@ mod s4_shared {
         }
         s4_write_rows(&rows);
     }
+
+    #[cfg(feature = "s_incremental")]
+    #[cfg(any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    ))]
+    pub(super) fn complete_driver(f: &Fixture) -> Driver {
+        Driver::open_for_serve_with_mode(
+            &f.db,
+            &f.profile,
+            "1",
+            f.clock.clone(),
+            536_870_912,
+            s_allocation::Mode::CapturedNative,
+            crate::v3::admission_anchor::test_prepare(&f.db).into(),
+        )
+        .unwrap()
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[cfg(any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    ))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    pub(super) fn run_ordinary_proof_multicut_complete_outputs_match_frozen_oracle() {
+        let steps = vec![
+            S4Step {
+                kind: "append",
+                rows: vec![s4_bar(1, 0)],
+                revision: "1",
+            },
+            S4Step {
+                kind: "append",
+                rows: vec![s4_bar(2, 0)],
+                revision: "1",
+            },
+            S4Step {
+                kind: "append",
+                rows: vec![s4_bar(3, 0)],
+                revision: "1",
+            },
+            S4Step {
+                kind: "revision_mid",
+                rows: vec![s4_bar(2, 7)],
+                revision: "2",
+            },
+            S4Step {
+                kind: "insert_mid",
+                rows: vec![("insert".into(), 25, 40, 43, 37, 41)],
+                revision: "1",
+            },
+            S4Step {
+                kind: "append",
+                rows: vec![s4_bar(4, 0)],
+                revision: "1",
+            },
+            S4Step {
+                kind: "revision_tail",
+                rows: vec![s4_bar(4, -6)],
+                revision: "2",
+            },
+        ];
+        let plan = s4_clock(steps.len());
+        let new = Fixture::with_clock(plan.clone());
+        let old = Fixture::with_clock(plan);
+        for (index, step) in steps.iter().enumerate() {
+            let message = s4_message(index + 1, step);
+            super::super::source_audit::reset_ordinary_proof_stats();
+            let (mut expected, reply, _) =
+                super::super::history::without_ordinary_proofs_for_test(|| {
+                    s4_cold_handle(&old, &message)
+                });
+            let oracle_stats = super::super::source_audit::ordinary_proof_stats();
+            assert_eq!((oracle_stats.hits, oracle_stats.executions), (0, 0));
+            super::admission_private::s4_read_trace::enable();
+            super::super::ordinary_materials::LAST_REPORT.with(|r| r.set(None));
+            let sql_before = content_store::sql_reads_on_thread();
+            let mut actual = new.open("1").unwrap();
+            let actual_sql_reads = content_store::sql_reads_on_thread() - sql_before;
+            let material = super::super::ordinary_materials::LAST_REPORT
+                .with(|r| r.get())
+                .expect("new ordinary entry owns originals");
+            assert!(material.retained_capacity_highwater <= super::super::ordinary_materials::CAP);
+            if index > 0 {
+                assert!(material.material_hits > 0);
+            }
+            eprintln!(
+                "ORDINARY_MATERIAL_MULTICUT cut={index} sql_reads={actual_sql_reads} {material:?}"
+            );
+            assert_eq!(
+                super::super::layout::Layout::of_library(&actual.conn).unwrap(),
+                super::super::layout::Layout::Sorted
+            );
+            let coverage = super::admission_private::s4_read_trace::finish();
+            assert_eq!(coverage, [index as u64, index as u64 * 3], "{}", step.kind);
+            assert_eq!(actual.handle(message).unwrap(), reply, "{}", step.kind);
+            assert_eq!(
+                prepared::tests::runtime_root_tables(&actual.conn, false),
+                prepared::tests::runtime_root_tables(&expected.conn, false),
+                "{}",
+                step.kind
+            );
+            prepared::tests::runtime_root_compare_reachable_bytes(&actual.conn, &expected.conn);
+            let new_roots = super::super::history::tests::layout_published_arrays(&mut actual.conn);
+            let old_roots =
+                super::super::history::tests::layout_published_arrays(&mut expected.conn);
+            assert_eq!(new_roots, old_roots, "{}", step.kind);
+        }
+        super::super::source_audit::reset_ordinary_proof_stats();
+        super::admission_private::s4_read_trace::enable();
+        let _reopened = new.open("1").unwrap();
+        let coverage = super::admission_private::s4_read_trace::finish();
+        assert_eq!(coverage, [steps.len() as u64, steps.len() as u64 * 3]);
+        let stats = super::super::source_audit::ordinary_proof_stats();
+        assert!(stats.hits > 0 && stats.executions > 0);
+        eprintln!(
+            "ORDINARY_PROOF_MULTICUT cuts={} hits={} executions={} coverage={coverage:?}",
+            steps.len(),
+            stats.hits,
+            stats.executions
+        );
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[cfg(any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    ))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    pub(super) fn run_ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts() {
+        if std::env::var("S_ORDINARY_WIRE_CHILD").as_deref() != Ok("1") {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env("S_ORDINARY_WIRE_CHILD", "1")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            print!("{stdout}");
+            eprint!("{stderr}");
+            assert!(output.status.success(), "独立进程原wire锁失败");
+            assert!(stdout.contains("test result: ok. 1 passed;"));
+            return;
+        }
+        let mut steps: Vec<S4Step> = (1..=12)
+            .map(|n| S4Step {
+                kind: "append",
+                rows: vec![s4_bar(n, 0)],
+                revision: "1",
+            })
+            .collect();
+        steps.push(S4Step {
+            kind: "revision_mid",
+            rows: vec![s4_bar(8, 7)],
+            revision: "2",
+        });
+        steps.push(S4Step {
+            kind: "insert_mid",
+            rows: vec![("insert".into(), 65, 40, 43, 37, 41)],
+            revision: "1",
+        });
+        let fixture = Fixture::with_clock(s4_clock(steps.len()));
+        let mut producer = complete_driver(&fixture);
+        for (index, step) in steps.iter().enumerate() {
+            producer.handle(s4_message(index + 1, step)).unwrap();
+        }
+        drop(producer);
+        let sample = || {
+            super::super::ordinary_materials::LAST_REPORT.with(|r| r.set(None));
+            super::admission_private::s4_read_trace::enable();
+            let reads = content_store::sql_reads_on_thread();
+            let mut opened = fixture.open("1").unwrap();
+            let reads = content_store::sql_reads_on_thread() - reads;
+            let bytes = super::admission_private::s4_read_trace::measured_bytes();
+            let coverage = super::admission_private::s4_read_trace::finish();
+            let material = super::super::ordinary_materials::LAST_REPORT.with(|r| r.get());
+            let roots = super::super::history::tests::layout_published_arrays(&mut opened.conn);
+            (reads, bytes, coverage, material, roots)
+        };
+        let old = super::super::history::without_ordinary_materials_for_test(sample);
+        let new = sample();
+        assert!(old.3.is_none(), "对照只禁原件复用，保留611cc1d来源证明");
+        let material = new.3.expect("候选普通原件池");
+        assert_eq!(old.2, [14, 42]);
+        assert_eq!(new.2, old.2);
+        assert_eq!(
+            new.4, old.4,
+            "同一冻结库的持久发布输入未变；行为等价由七代独立库锁验证"
+        );
+        assert!(new.0 < old.0, "必须实际减少SQL读取");
+        assert!(new.1[2] < old.1[2], "必须实际减少同一FD VFS的audit wire");
+        assert!(material.retained_capacity_highwater <= super::super::ordinary_materials::CAP);
+        eprintln!("ORDINARY_MATERIAL_WIRE cuts=14 baseline_sql={} candidate_sql={} baseline_bytes={:?} candidate_bytes={:?} coverage={:?} {material:?}", old.0, new.0, old.1, new.1, new.2);
+    }
 }
 
 #[cfg(all(
@@ -1409,6 +1609,20 @@ mod s4_shared {
     not(feature = "s_h1_lock_subset_testonly")
 ))]
 mod tests {
+    #[cfg(all(feature = "s_incremental", feature = "s_native_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[test]
+    fn ordinary_proof_multicut_complete_outputs_match_frozen_oracle() {
+        super::s4_shared::run_ordinary_proof_multicut_complete_outputs_match_frozen_oracle();
+    }
+
+    #[cfg(all(feature = "s_incremental", feature = "s_native_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[test]
+    fn ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts() {
+        super::s4_shared::run_ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts();
+    }
+
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
     /// 与「新 Runtime + 清车道 + oracle」冷全量重算逐位相同；六阶段标记逐代齐全。
     #[cfg(feature = "s_incremental")]
@@ -3573,19 +3787,6 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
-    fn complete_driver(f: &Fixture) -> Driver {
-        Driver::open_for_serve_with_mode(
-            &f.db,
-            &f.profile,
-            "1",
-            f.clock.clone(),
-            536_870_912,
-            s_allocation::Mode::CapturedNative,
-            crate::v3::admission_anchor::test_prepare(&f.db).into(),
-        )
-        .unwrap()
-    }
-
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
@@ -8864,176 +9065,14 @@ mod tests {
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn ordinary_proof_multicut_complete_outputs_match_frozen_oracle() {
-        let steps = vec![
-            S4Step {
-                kind: "append",
-                rows: vec![s4_bar(1, 0)],
-                revision: "1",
-            },
-            S4Step {
-                kind: "append",
-                rows: vec![s4_bar(2, 0)],
-                revision: "1",
-            },
-            S4Step {
-                kind: "append",
-                rows: vec![s4_bar(3, 0)],
-                revision: "1",
-            },
-            S4Step {
-                kind: "revision_mid",
-                rows: vec![s4_bar(2, 7)],
-                revision: "2",
-            },
-            S4Step {
-                kind: "insert_mid",
-                rows: vec![("insert".into(), 25, 40, 43, 37, 41)],
-                revision: "1",
-            },
-            S4Step {
-                kind: "append",
-                rows: vec![s4_bar(4, 0)],
-                revision: "1",
-            },
-            S4Step {
-                kind: "revision_tail",
-                rows: vec![s4_bar(4, -6)],
-                revision: "2",
-            },
-        ];
-        let plan = s4_clock(steps.len());
-        let new = Fixture::with_clock(plan.clone());
-        let old = Fixture::with_clock(plan);
-        for (index, step) in steps.iter().enumerate() {
-            let message = s4_message(index + 1, step);
-            super::super::source_audit::reset_ordinary_proof_stats();
-            let (mut expected, reply, _) =
-                super::super::history::without_ordinary_proofs_for_test(|| {
-                    s4_cold_handle(&old, &message)
-                });
-            let oracle_stats = super::super::source_audit::ordinary_proof_stats();
-            assert_eq!((oracle_stats.hits, oracle_stats.executions), (0, 0));
-            super::admission_private::s4_read_trace::enable();
-            super::super::ordinary_materials::LAST_REPORT.with(|r| r.set(None));
-            let sql_before = content_store::sql_reads_on_thread();
-            let mut actual = new.open("1").unwrap();
-            let actual_sql_reads = content_store::sql_reads_on_thread() - sql_before;
-            let material = super::super::ordinary_materials::LAST_REPORT
-                .with(|r| r.get())
-                .expect("new ordinary entry owns originals");
-            assert!(material.retained_capacity_highwater <= super::super::ordinary_materials::CAP);
-            if index > 0 {
-                assert!(material.material_hits > 0);
-            }
-            eprintln!(
-                "ORDINARY_MATERIAL_MULTICUT cut={index} sql_reads={actual_sql_reads} {material:?}"
-            );
-            assert_eq!(
-                super::super::layout::Layout::of_library(&actual.conn).unwrap(),
-                super::super::layout::Layout::Sorted
-            );
-            let coverage = super::admission_private::s4_read_trace::finish();
-            assert_eq!(coverage, [index as u64, index as u64 * 3], "{}", step.kind);
-            assert_eq!(actual.handle(message).unwrap(), reply, "{}", step.kind);
-            assert_eq!(
-                prepared::tests::runtime_root_tables(&actual.conn, false),
-                prepared::tests::runtime_root_tables(&expected.conn, false),
-                "{}",
-                step.kind
-            );
-            prepared::tests::runtime_root_compare_reachable_bytes(&actual.conn, &expected.conn);
-            let new_roots = super::super::history::tests::layout_published_arrays(&mut actual.conn);
-            let old_roots =
-                super::super::history::tests::layout_published_arrays(&mut expected.conn);
-            assert_eq!(new_roots, old_roots, "{}", step.kind);
-        }
-        super::super::source_audit::reset_ordinary_proof_stats();
-        super::admission_private::s4_read_trace::enable();
-        let _reopened = new.open("1").unwrap();
-        let coverage = super::admission_private::s4_read_trace::finish();
-        assert_eq!(coverage, [steps.len() as u64, steps.len() as u64 * 3]);
-        let stats = super::super::source_audit::ordinary_proof_stats();
-        assert!(stats.hits > 0 && stats.executions > 0);
-        eprintln!(
-            "ORDINARY_PROOF_MULTICUT cuts={} hits={} executions={} coverage={coverage:?}",
-            steps.len(),
-            stats.hits,
-            stats.executions
-        );
+        run_ordinary_proof_multicut_complete_outputs_match_frozen_oracle();
     }
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts() {
-        if std::env::var("S_ORDINARY_WIRE_CHILD").as_deref() != Ok("1") {
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts",
-                    "--nocapture",
-                    "--test-threads=1",
-                ])
-                .env("S_ORDINARY_WIRE_CHILD", "1")
-                .output()
-                .unwrap();
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            print!("{stdout}");
-            eprint!("{stderr}");
-            assert!(output.status.success(), "独立进程原wire锁失败");
-            assert!(stdout.contains("test result: ok. 1 passed;"));
-            return;
-        }
-        let mut steps: Vec<S4Step> = (1..=12)
-            .map(|n| S4Step {
-                kind: "append",
-                rows: vec![s4_bar(n, 0)],
-                revision: "1",
-            })
-            .collect();
-        steps.push(S4Step {
-            kind: "revision_mid",
-            rows: vec![s4_bar(8, 7)],
-            revision: "2",
-        });
-        steps.push(S4Step {
-            kind: "insert_mid",
-            rows: vec![("insert".into(), 65, 40, 43, 37, 41)],
-            revision: "1",
-        });
-        let fixture = Fixture::with_clock(s4_clock(steps.len()));
-        let mut producer = complete_driver(&fixture);
-        for (index, step) in steps.iter().enumerate() {
-            producer.handle(s4_message(index + 1, step)).unwrap();
-        }
-        drop(producer);
-        let sample = || {
-            super::super::ordinary_materials::LAST_REPORT.with(|r| r.set(None));
-            super::admission_private::s4_read_trace::enable();
-            let reads = content_store::sql_reads_on_thread();
-            let mut opened = fixture.open("1").unwrap();
-            let reads = content_store::sql_reads_on_thread() - reads;
-            let bytes = super::admission_private::s4_read_trace::measured_bytes();
-            let coverage = super::admission_private::s4_read_trace::finish();
-            let material = super::super::ordinary_materials::LAST_REPORT.with(|r| r.get());
-            let roots = super::super::history::tests::layout_published_arrays(&mut opened.conn);
-            (reads, bytes, coverage, material, roots)
-        };
-        let old = super::super::history::without_ordinary_materials_for_test(sample);
-        let new = sample();
-        assert!(old.3.is_none(), "对照只禁原件复用，保留611cc1d来源证明");
-        let material = new.3.expect("候选普通原件池");
-        assert_eq!(old.2, [14, 42]);
-        assert_eq!(new.2, old.2);
-        assert_eq!(
-            new.4, old.4,
-            "同一冻结库的持久发布输入未变；行为等价由七代独立库锁验证"
-        );
-        assert!(new.0 < old.0, "必须实际减少SQL读取");
-        assert!(new.1[2] < old.1[2], "必须实际减少同一FD VFS的audit wire");
-        assert!(material.retained_capacity_highwater <= super::super::ordinary_materials::CAP);
-        eprintln!("ORDINARY_MATERIAL_WIRE cuts=14 baseline_sql={} candidate_sql={} baseline_bytes={:?} candidate_bytes={:?} coverage={:?} {material:?}", old.0, new.0, old.1, new.1, new.2);
+        run_ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts();
     }
 
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
