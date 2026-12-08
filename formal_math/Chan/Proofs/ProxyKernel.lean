@@ -502,6 +502,172 @@ theorem macd_signedSum_eq (p : MacdParams) (price : ℕ → ℚ) (s e : ℕ) :
       ((p.signal.val : ℚ) - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e := by
   rw [← posSum_sub_negSum, macd_posSum_eq, macd_negSum_eq, ← mul_sub, posVar_sub_negVar]
 
+/-! ## 四、匀速与匀加速路径上的定态读数 -/
+
+private theorem ofPeriod_seed (N : ℕ+) (seed : EmaSeed) :
+    (EmaParams.ofPeriod N seed).seed = seed :=
+  rfl
+
+private theorem emaSeq_ofPeriod_linear_steady (N : ℕ+) (v : ℚ) (t : ℕ) :
+    emaSeq (EmaParams.ofPeriod N (.priorState (-v - v * lag N))) (fun k : ℕ => v * (k : ℚ)) t =
+      v * (t : ℚ) - v * lag N := by
+  have hd : ((N.val : ℚ) + 1) ≠ 0 := period_add_one_ne_zero N
+  induction t with
+  | zero =>
+    simp only [emaSeq, EmaParams.init, ofPeriod_seed, ofPeriod_alpha, lag, Nat.cast_zero, mul_zero,
+      zero_sub]
+    field_simp [hd]
+    ring
+  | succ t ih =>
+    rw [emaSeq, ih, ofPeriod_alpha, lag]
+    push_cast
+    field_simp [hd]
+    ring
+
+private theorem emaSeq_ofPeriod_affine_steady (N : ℕ+) (a v : ℚ) (t : ℕ) :
+    emaSeq (EmaParams.ofPeriod N (.priorState (a - v - v * lag N)))
+        (fun k : ℕ => a + v * (k : ℚ)) t =
+      a + v * (t : ℚ) - v * lag N := by
+  have hd : ((N.val : ℚ) + 1) ≠ 0 := period_add_one_ne_zero N
+  induction t with
+  | zero =>
+    simp only [emaSeq, EmaParams.init, ofPeriod_seed, ofPeriod_alpha, lag, Nat.cast_zero, mul_zero,
+      add_zero]
+    field_simp [hd]
+    ring
+  | succ t ih =>
+    rw [emaSeq, ih, ofPeriod_alpha, lag]
+    push_cast
+    field_simp [hd]
+    ring
+
+private theorem emaSeq_ofPeriod_quadratic_steady (N : ℕ+) (c : ℚ) (t : ℕ) :
+    emaSeq (EmaParams.ofPeriod N (.priorState (c + 2 * c * lag N + c * lag N * (1 + 2 * lag N))))
+        (fun k : ℕ => c * (k : ℚ) ^ 2) t =
+      c * ((t : ℚ) ^ 2 - 2 * lag N * (t : ℚ) + lag N * (1 + 2 * lag N)) := by
+  have hd : ((N.val : ℚ) + 1) ≠ 0 := period_add_one_ne_zero N
+  induction t with
+  | zero =>
+    simp only [emaSeq, EmaParams.init, ofPeriod_seed, ofPeriod_alpha, lag, Nat.cast_zero]
+    field_simp [hd]
+    ring
+  | succ t ih =>
+    rw [emaSeq, ih, ofPeriod_alpha, lag]
+    push_cast
+    field_simp [hd]
+    ring
+
+theorem macd_dif_linear_steady (fast slow signal : ℕ+) (h : fast < slow) (sig : EmaSeed)
+    (v : ℚ) (t : ℕ) :
+    (macdSeq ⟨fast, slow, signal, h, .priorState (-v - v * lag fast),
+        .priorState (-v - v * lag slow), sig⟩ (fun k : ℕ => v * (k : ℚ)) t).dif =
+      v * (lag slow - lag fast) := by
+  rw [macdSeq_dif, emaSeq_ofPeriod_linear_steady, emaSeq_ofPeriod_linear_steady]
+  ring
+
+theorem macd_hist_quadratic_steady (fast slow signal : ℕ+) (h : fast < slow) (c : ℚ) (t : ℕ) :
+    let st : ℕ+ → ℚ := fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)
+    let g : ℚ := 2 * c * (lag slow - lag fast)
+    (macdSeq ⟨fast, slow, signal, h, .priorState (st fast), .priorState (st slow),
+        .priorState (st fast - st slow - lag signal * g)⟩ (fun k : ℕ => c * (k : ℚ) ^ 2) t).hist =
+      ((signal.val : ℚ) - 1) * ((slow.val : ℚ) - (fast.val : ℚ)) * c := by
+  dsimp only
+  set st : ℕ+ → ℚ := fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)
+  set g : ℚ := 2 * c * (lag slow - lag fast)
+  set a : ℚ := c * (lag fast * (1 + 2 * lag fast) - lag slow * (1 + 2 * lag slow))
+  set p : MacdParams := ⟨fast, slow, signal, h, .priorState (st fast), .priorState (st slow),
+    .priorState (st fast - st slow - lag signal * g)⟩
+  have hdif : ∀ k, (macdSeq p (fun m : ℕ => c * (m : ℚ) ^ 2) k).dif = a + g * (k : ℚ) := by
+    intro k
+    rw [macdSeq_dif]
+    dsimp only [p, st]
+    rw [emaSeq_ofPeriod_quadratic_steady, emaSeq_ofPeriod_quadratic_steady]
+    dsimp only [a, g]
+    ring
+  have hseed : st fast - st slow - lag signal * g = a - g - g * lag signal := by
+    dsimp only [st, a, g]
+    ring
+  have hdea : (macdSeq p (fun m : ℕ => c * (m : ℚ) ^ 2) t).dea =
+      a + g * (t : ℚ) - g * lag signal := by
+    rw [macdSeq_dea]
+    have hfun : (fun k => (macdSeq p (fun m : ℕ => c * (m : ℚ) ^ 2) k).dif) =
+        (fun k : ℕ => a + g * (k : ℚ)) := funext hdif
+    rw [hfun]
+    dsimp only [p]
+    rw [hseed]
+    exact emaSeq_ofPeriod_affine_steady signal a g t
+  rw [macdSeq_hist, hdif t, hdea]
+  dsimp only [g, lag]
+  ring
+
+theorem macd_standard_gain :
+    2 * lag 9 * (lag 26 - lag 12) = 56 ∧ lag 9 * (lag 26 - lag 12) = 28 ∧
+      lag 26 - lag 12 = 7 := by
+  norm_num [lag]
+
+/-! ## 六、均线面积 -/
+
+theorem maSignedArea_eq_signedSum (fast slow : ℕ → ℚ) (s e : ℕ) :
+    maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e := by
+  rfl
+
+theorem maPosArea_sub_maNegArea (fast slow : ℕ → ℚ) (s e : ℕ) :
+    maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e := by
+  unfold maNegArea maPosArea maSignedArea
+  rw [← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  have hneg : slow (s + i) - fast (s + i) = -(fast (s + i) - slow (s + i)) := by ring
+  rw [hneg, max_sub_max_neg]
+
+theorem maAvgForce_nonneg (fast slow : ℕ → ℚ) (s e : ℕ) (h : s ≤ e) :
+    0 ≤ maAvgForce fast slow s e h := by
+  unfold maAvgForce
+  apply div_nonneg
+  · have hp : 0 ≤ maPosArea fast slow s e := by
+      unfold maPosArea
+      exact Finset.sum_nonneg fun _ _ => le_max_right _ _
+    have hn : 0 ≤ maNegArea fast slow s e := by
+      unfold maNegArea maPosArea
+      exact Finset.sum_nonneg fun _ _ => le_max_right _ _
+    linarith
+  · exact Nat.cast_nonneg _
+
+theorem abs_maSignedAvgForce_le_maAvgForce (fast slow : ℕ → ℚ) (s e : ℕ) (h : s ≤ e) :
+    |maSignedAvgForce fast slow s e h| ≤ maAvgForce fast slow s e h := by
+  unfold maSignedAvgForce maAvgForce
+  have hden_nonneg : (0 : ℚ) ≤ ((e + 1 - s : ℕ) : ℚ) := Nat.cast_nonneg _
+  have hsub := maPosArea_sub_maNegArea fast slow s e
+  have hp : 0 ≤ maPosArea fast slow s e := by
+    unfold maPosArea
+    exact Finset.sum_nonneg fun _ _ => le_max_right _ _
+  have hn : 0 ≤ maNegArea fast slow s e := by
+    unfold maNegArea maPosArea
+    exact Finset.sum_nonneg fun _ _ => le_max_right _ _
+  rw [abs_le]
+  constructor
+  · rw [← neg_div]
+    exact div_le_div_of_nonneg_right (by linarith) hden_nonneg
+  · exact div_le_div_of_nonneg_right (by linarith) hden_nonneg
+
+/-! ## 七、细周期上调参数读不出粗周期的图 -/
+
+theorem fine_paths_agree_on_coarse_samples : ∀ t : ℕ, fineA (2 * t + 1) = fineB (2 * t + 1) := by
+  intro t
+  unfold fineA fineB
+  have hne : 2 * t + 1 ≠ 2 := by omega
+  simp [hne]
+
+theorem fine_ema_separates (p : EmaParams) (h : p.alpha < 1) :
+    emaSeq p fineA 3 ≠ emaSeq p fineB 3 := by
+  have hdiff : emaSeq p fineB 3 - emaSeq p fineA 3 = (1 - p.alpha) * p.alpha := by
+    simp only [emaSeq, fineA, fineB]
+    norm_num
+    ring
+  have hpos : 0 < (1 - p.alpha) * p.alpha := mul_pos (by linarith) p.alpha_pos
+  intro heq
+  linarith
+
 end Chan.Proofs.ProxyKernel
 
 end
