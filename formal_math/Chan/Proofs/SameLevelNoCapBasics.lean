@@ -2244,6 +2244,21 @@ theorem sameLevel_shifted_depthShiftAgreement
         simp [beq_false_of_ne heq, beq_false_of_ne heq']
     simp only [sameLevelRule, hlt, hlt', ↓reduceIte, hbeq, and_self]
 
+/-- 当移位深度恰好等于目标深度 `d` 时，平移至目标深度 0 的同级别规则对任意委托子规则均满足
+`DepthShiftAgreement (sameLevelRule d sub) (sameLevelRule 0 subRestart) d`。 -/
+theorem sameLevel_shifted_to_zero_depthShiftAgreement
+    (d : Nat) (sub subRestart : BlockRule.{u}) :
+    DepthShiftAgreement (sameLevelRule d sub) (sameLevelRule 0 subRestart) d := by
+  intro A _ j xs past i stop
+  have hlt1 : ¬ (j < 0) := Nat.not_lt_zero j
+  have hlt2 : ¬ (d + j < d) := by omega
+  have hbeq : (j == 0) = (d + j == d) := by
+    by_cases hj : j = 0
+    · rw [hj]; simp
+    · have hne : d + j ≠ d := by omega
+      simp [beq_false_of_ne hj, beq_false_of_ne hne]
+  simp only [sameLevelRule, hlt1, hlt2, ↓reduceIte, hbeq, and_self]
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
