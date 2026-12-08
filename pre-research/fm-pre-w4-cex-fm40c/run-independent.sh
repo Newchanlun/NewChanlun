@@ -8,4 +8,4 @@ source ../scripts/fm_env.sh
 export LEAN_PATH="$task:$(lake env printenv LEAN_PATH)"
 cp "$out/Independent.lean" "$task/Independent.lean"
 cd "$task"
-lean Independent.lean
+lean --run Independent.lean

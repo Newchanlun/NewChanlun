@@ -122,21 +122,23 @@ def mkCenter (p q r : Bar ℚ) (extra : Option (Bar ℚ)) : Option (Chan.Defs.Ce
   let a := seg .up p
   let b := seg .down q
   let c := seg .down r
-  if hs : (seedBounds a b c).1 ≤ (seedBounds a b c).2 then
+  if hs : (Center.seedBounds a b c).1 ≤ (Center.seedBounds a b c).2 then
     let base : Chan.Defs.Center ℚ := ⟨4,a,b,c,[],hs,by simp⟩
     match extra with
     | none => some base
     | some v =>
-      if he : overlaps base.core (seg .up v).range then
-        some {base with more := [seg .up v], extension := by
+      let e := seg .up v
+      if he : overlaps base.core e.range then
+        let ext : ∀ s ∈ [e], overlaps base.core s.range := by
           intro s h
           simp only [List.mem_singleton] at h
           subst s
-          exact he}
+          exact he
+        some ⟨4,a,b,c,[e],hs,ext⟩
       else none
   else none
 def centers : List (Chan.Defs.Center ℚ) := bars.flatMap fun p => bars.flatMap fun q => bars.flatMap fun r =>
-  [mkCenter p q r none, mkCenter p q r (some ⟨-1,3/2,by decide⟩)].filterMap id
+  [mkCenter p q r none, mkCenter p q r (some ⟨-1,3/2,by decide +kernel⟩)].filterMap id
 def shape : IO Unit := do
   let mut nb := 0
   let mut np := 0
