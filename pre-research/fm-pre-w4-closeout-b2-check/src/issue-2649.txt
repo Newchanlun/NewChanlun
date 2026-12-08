@@ -1,0 +1,78 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+立项草稿（未审，未冻结）：逐项对照主干后，新写 4 条一般陈述与 8 条见证，在主干 `10cd29857b1805699638177e05324c6cf152c2e5` 上过类型检查。
+
+- 分支 `pack/w4-stmts` 提交 `29a9825972b92cadf0e53856c40ef88e01e0a573`：`pack/w4-stmts/draft/Fm21Stmts.lean`（SHA-256 `9b2aa40707959e7b82189417a4765bb7d39379deb04134eaf12e90595f8e71bf`）、`pack/w4-stmts/draft/Fm21Witnesses.lean`（SHA-256 `a67e34b75512184104bd4cea41c1ccb10c98fb3a4c6ffe76b0986619d84e9e46`）。
+- 起草报告（逐项对照表、探针读数）：分支 `wip/fm-pre-research-mirror` 提交 `7a2ca5eed44e6b3be9a584812fb63d17e4e40208` 的 `pre-research/fm-pre-w4-draft-fm21/REPORT.md`。
+
+起草方的对照结论，都是待核的，不是已证事实：
+
+- 第 1、3、5 项与第 2 项的衔接交替、第 6 项的存在性充分条件，起草方认为主干已有同题定理（`Chan.Proofs.CanonicalTower.validDecomp_emptyTower`、`sameCuts_of_localCanonical`、`localCanonical_exists_unique`，`Chan.Proofs.CutChainBasics.nestedCuts_laminar` 等）。其中第 5 项：现式局部规范塔的切点唯一，不需要规则级唯一占优。
+- 第 6 项：票面记的负面结果（`sameLevelRule 0 noCapRule` 在 5→6→0→2→1 上没有规范塔）起草方实算为旧式规范性下成立，现式下该折线恰有一座空塔。
+- 第 7 项：两种静态读法各有反例见证；时间版与区间套版的陈述形状未定，报告写了缺什么。
+- 第 10 项：九段进位与不设上限两个规则不读层深；同级别规则保持绝对目标参数时重起与原塔不一致，目标平移后在样本上一致。
+
+下一步：非作者做反例先行与对照复核（任务书 `pack/w4-stmts/briefs/CEX-FM-21.md`，提交 `1a68a1fdd368ab36eb414405cb80ec505b223417`）。重点两件：「主干已有」的每一行是否属实；现式下的唯一性是否退化（规范塔为空而存在非空合法塔的输入占多少）。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+反例先行与主干对照复核（非作者，`gpt-6.2-astra` `xhigh`）：起草的 4 条可冻结，须改 0 条，须删 0 条，建议追加 4 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `9d2d8234ae176e61c8d47e4b4e1c7046bd396276` 的 `pre-research/fm-pre-w4-cex-fm21/REPORT.md`。
+
+主干对照：
+
+- 第 1、3、5 项与第 6 项的存在性充分条件，核验方判主干已有定理完整覆盖（第 5 项前提比票面更弱：现式局部规范塔切点唯一，不需要规则级唯一占优）。第 3 项的多级地址是带空值的地址，不同底层段可以同址。
+- 第 2 项的衔接交替有一处实质缺口：主干 `Chan.Proofs.DirectionReadersStructure.tower_seam_alternates` 要求先成功提取带账本的分解，不覆盖没有账本的已实现几何层。追加一条几何版。
+- 第 6 项：票面折线 5→6→0→2→1 在 `sameLevelRule 0 noCapRule` 下，内核算得四个起点的候选为 `[[],[(4,0)],[],[]]`；旧式规范性下没有任何规范塔，现式下恰有一座空塔。
+
+现式下空塔的读数（核验方穷举，两个域分别计数，不是行情抽样）：价格折线域 2849 条输入里，规范塔为空的有默认九段进位 2651 条、同级别 0 委托不设上限 91 条、不设上限 2673 条；这些输入里另有非空合法塔的都是 0 条。原因是结构性的：非空合法塔必须从起点 0 切出有评分的首块，而空塔规范恰好要求起点 0 无候选。非零起点有候选时可以与空塔并存，票面那条折线就是这种情形。
+
+第 7 项：按规则的确认标志读时，同一原始切点可以在上层先报真、下层后报真（核验方给了闭见证）；按「切点已出现并在全部延拓中保持」读时，低层不晚于高层，追加为陈述。区间套不必同右端，追加一条指定父块的最右后代唯一。
+
+第 10 项：不设上限规则此前没有「原后缀仍有行」的样本是样本不足，核验方给了一条 24 段共端折线的闭见证。
+
+主控裁定：采纳 4 条追加与两个闭见证。追加陈述由核验方起草，另派非作者复核并合稿后再冻结（任务书 `pack/w4-stmts/briefs/REV-FM-21.md`，提交 `8c7c62d749f7d0531ac83736216ce484bdb1c77f`；修订件在同分支 `pack/w4-stmts/draft/Fm21StmtsRevised.lean`，提交 `1482ee4262347c39cd37efac943cb1d32ffd28d7`）。以上读数与对照结论都是核验报告的内容，追加陈述是待证的目标。
+
+登记一项开放问题，不在本票裁：现式规范塔锚在起点 0，起点 0 无候选而后面有候选的输入只得到空塔。是否要一种允许跳过前导段的塔语义，属于块规则语义的另一种选择（主干 `Chan.Proofs.SameLevelSearchLead` 有相关对照），收进 W4 退出报告的开放障碍清单。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+复核与合稿（非作者，`gpt-6.2-sol` `high`）：核验方写的 4 条追加陈述可冻结 4 条，须改 0 条，须删 0 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `c69e680065c55a116f3f97ed5a60385d985c9ee8` 的 `pre-research/fm-pre-w4-rev-fm21/REPORT.md`。
+
+- `confirmed_present_cut_descends`：「确认」按「切点已出现并在全部延拓中保持」读；按规则的 `confirmed` 标志读时结论不成立，见证 `confirmed_flag_upper_before_lower`。
+- `parent_has_unique_rightmost_descendant` 给的是锁定父块之后的同右端最右链。要把信号层的区间套认作这条链，还缺所选父块与来源跨度到塔块的映射，票面第 7 项的这一半仍是未决。
+
+冻结：分支 `pack/w4-stmts` 提交 `ea20edf92a9d14edf411a027c41653b8a537ed86`，8 条陈述与 10 条见证。
+
+- `pack/w4-stmts/Fm21Frozen.lean`，SHA-256 `c8d8468cfc1a19ed108a9b16cea6686b30225a3510600ac0f39eb3abc919548a`
+- `pack/w4-stmts/Fm21Witnesses.lean`，SHA-256 `009eccdea7b00e7b8b0627f6fea61a598942c8ff74cf55c53abd952158858cb2`。相对合稿件只改了两条见证的名字（`verified` 改为 `nocap_restart_keeps_suffix_on_joined24`，`both_finite` 改为 `confirmed_flag_upper_before_lower`），主控改名后在本机重新过了类型检查。
+
+此后证不出不改陈述。证明阶梯第一级已派（任务书 `pack/w4-stmts/briefs/L1-FM-21.md`，提交 `df9e55284ff83f4390e11c8cc4a0474d9855f44f`）。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+证明阶梯第一级（`gemini-4-neon`，`thought_level: high`）：尝试 8 条，证出 8 条，都在第一轮；第二、三级尝试 0 条。分支 `proof/fm-w4-fm21` 头 `6ab9a63baeaefb14eb906e08dd6bd6d98b8c53fd`，全包 `lake build --wfail` 退出 0（工位自报）。
+
+证明后审计（主控，本机）：
+
+- 签名比对：冻结件 11 个声明（8 条定理加 3 个辅助定义）与入库文件逐条一致，入库文件没有冻结件以外的公开声明。
+- 见证文件相对冻结件：文件头改成 `module` 体例；两个被公开定理的类型引用到的辅助定义 `firstFlag`、`restartFirstEnds` 由 `private def` 改为 `@[expose] public def`，定义体未改；其余逐字相同。
+- 本机 `lake build --wfail` 两个模块通过；18 条定理的 `#print axioms` 只出现 `propext`、`Classical.choice`、`Quot.sound`；没有 `sorry`、`native_decide`、局部 `set_option`。
+
+合批分支 `proof/fm-w4-batch2`，与 #2650、#2651 一起开 PR。开 PR 前先做一轮文字预审。
+
+--

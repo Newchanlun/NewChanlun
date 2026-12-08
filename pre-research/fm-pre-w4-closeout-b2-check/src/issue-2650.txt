@@ -1,0 +1,62 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+立项草稿（未审，未冻结）：13 条一般陈述与 7 条见证，在主干 `10cd29857b1805699638177e05324c6cf152c2e5` 上过类型检查。
+
+- 分支 `pack/w4-stmts` 提交 `321449b5d75e8ef9f8ff8d3aa1b494371d6b0e8f`：`pack/w4-stmts/draft/Fm31Stmts.lean`（SHA-256 `8e018f10e550f3263ce87b7db1886ea254055c016ed07c4879d7d142ccf9fcc8`）、`pack/w4-stmts/draft/Fm31Witnesses.lean`（SHA-256 `773424703239ae01061bc4e471b24310ca01ac62f43b83b661a123a4042db730`）。
+- 起草报告（逐项对照主干、穷举结果）：分支 `wip/fm-pre-research-mirror` 提交 `eda66454eb932fe6ed9e2b5459d24a81dff2e096` 的 `pre-research/fm-pre-w4-draft-fm31/REPORT.md`。
+- 起草方的读数：合并 K 线历史上「中心是否存在、种类、极值」候选最小延迟为 1；按输出下标读的分型与分型个数、以及原始 K 线历史上的各读数为无界。这些是待核的目标，不是已证事实。
+
+下一步：非作者做反例先行（任务书 `pack/w4-stmts/briefs/CEX-FM-31.md`，提交 `7f28d1fcf85f20355d3c71fc3e14ad79777c8774`），重点核各条「无界」是否只是定义上的假象，并探「已稳定」式的读数。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+反例先行（非作者，`gemini-4-neon` `high`）：13 条里可冻结 7 条，须改 6 条，须删 0 条，建议追加 4 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `0f65d47beb24a29c94b6572ceaf0df3d89427613` 的 `pre-research/fm-pre-w4-cex-fm31/REPORT.md`。
+
+- 须改的 6 条都是「延迟无界」的否定陈述，核验方判为只靠定义上的假象成立：读数起初不存在后来才出现、计数只增不减、合并下标与原始截断步错轴。穷举里没有一例是已报出的读数被改写。
+- 核验方给的替换读数按「中心合并项的原始来源末端」定位，穷举读数为延迟 1 成立、延迟 0 不成立（原始 K 线历史上的存在性、种类、极值、累计计数）。合并 K 线历史上已产出的分型在延拓下保持不变。
+- 保留的一条无界是真实改写：原始 K 线历史上按输出下标读完整分型对象时，已报出分型的右根会被后来的包含改写。
+- 这些读数都是待证的目标，不是已证事实。
+
+主控裁定：采纳 6 条替换与 4 条追加。这 10 条由核验方起草，另派非作者复核并合稿后再冻结（任务书 `pack/w4-stmts/briefs/REV-FM-31.md`，提交 `c8898784f894d0898ed8052a979fc71fbaf81b61`；修订件与追加件在同分支 `pack/w4-stmts/draft/Fm31Stmts.revised.lean`、`Fm31Stmts.additions.lean`，提交 `785eb72b1cff52e9242d0e34bbd25a08cbbf51d1`）。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+复核与合稿（非作者，`gpt-6.2-sol` `high`）：核验方写的 10 条新陈述可冻结 10 条，须改 0 条，须删 0 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `7773535cbc5ab9a2fbb5e06e478bce390f8918b8` 的 `pre-research/fm-pre-w4-rev-fm31/REPORT.md`。
+
+- 新读数不空洞：真实归并的来源末端严格递增，按中心或右根末端查找没有重复键；延迟 1 的比较里两侧都有值的情形占一定比例（数字见报告）。
+- 合稿另加一条：顶分型的极值等于三根包络的上端，底分型的极值等于下端。这一条由合稿方起草并自行穷举，没有另过非作者核验，真伪交给证明阶梯。
+
+冻结：分支 `pack/w4-stmts` 提交 `a58123033a9aeafb3ed481e9c1a59a2a6001a5c6`，18 条陈述与 12 条见证。
+
+- `pack/w4-stmts/Fm31Frozen.lean`，SHA-256 `2c5fef88304eff4585ab9c0ad8593c3e44aa83c194024b81f6ac23b0ce04f11a`
+- `pack/w4-stmts/Fm31Witnesses.lean`，SHA-256 `9689c939f1c839036b39278b979e5240b488b7e36135eb2ac2127b00a28d2c44`
+
+此后证不出不改陈述。证明阶梯第一级已派（任务书 `pack/w4-stmts/briefs/L1-FM-31.md`，提交 `7d112bb0b4f92cac24acdee4543c3eb16bffe6fd`）。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+证明阶梯第一级（`gemini-4-neon`，`thought_level: high`）：尝试 18 条，证出 18 条，都在第一轮；第二、三级尝试 0 条。分支 `proof/fm-w4-fm31` 头 `c17f1d275d11d0b90abeb2df2aa7538770f9dfef`，全包 `lake build --wfail` 退出 0（工位自报）。
+
+证明后审计（主控，本机）：
+
+- 签名比对：冻结件 32 个声明（18 条定理加 14 个辅助定义）与入库文件逐条一致，入库文件没有冻结件以外的公开声明；见证文件相对冻结件只改了一行导入。
+- 本机 `lake build --wfail` 两个模块通过；30 条定理的 `#print axioms` 只出现 `propext`、`Classical.choice`、`Quot.sound`；没有 `sorry`、`native_decide`、局部 `set_option`。
+
+合批分支 `proof/fm-w4-batch2`，等 #2649 的证明一起开 PR。开 PR 前先做一轮文字预审。
+
+--

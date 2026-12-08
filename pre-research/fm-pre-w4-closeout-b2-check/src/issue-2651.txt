@@ -1,0 +1,50 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+立项草稿（未审，未冻结）：18 条一般陈述、35 条见证与 1 条辅助定理，在主干 `10cd29857b1805699638177e05324c6cf152c2e5` 上过类型检查。
+
+- 分支 `pack/w4-stmts` 提交 `5df598e3c815a1cc1677298fd905b97aea71053b`：`pack/w4-stmts/draft/Fm40cStmts.lean`（SHA-256 `562394736aaed07e5e3271a712fd1c0e87c6cbedbde5384c2a12a44b10a1eff2`）、`pack/w4-stmts/draft/Fm40cWitnesses.lean`（SHA-256 `f746672d9dac0e33089a86041320331ad9d0cc642a79373db8dc6eb31f612d76`）。
+- 起草报告（逐项对照主干、实算结果）：分支 `wip/fm-pre-research-mirror` 提交 `18942645bada1c297d120294480edc2b2f04853b` 的 `pre-research/fm-pre-w4-draft-fm40c/REPORT.md`。
+- 起草方报告的形状未定项：第 4 项里「换价后重新分解」的形态不变（缺分析器换价律或帧与账本的对应关系）；第 5 项里跨代理实例的比较（缺统一适配和等价口径）。
+
+下一步：非作者做反例先行（任务书 `pack/w4-stmts/briefs/CEX-FM-40c.md`，提交 `31331d2fdd337063eea8f08aa6a4df8d3dbc90a3`），重点核配方判定表是否完整如实、辅助势函数与主干现有力度实例的关系。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+反例先行（非作者，`gpt-6.2-sol` `high`）：可冻结 18 条，须改 0 条，须删 0 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `3f519020ee2733c248684114c9a848cc33a12eef` 的 `pre-research/fm-pre-w4-cex-fm40c/REPORT.md`。
+
+- 配方判定表 54 格齐全：32 格由待证陈述覆盖，22 格由内核反例覆盖，没有互相矛盾的格。时刻表势的结论以固定时刻表为前提，不外推到换价后重新分段。
+- 六条形态陈述只覆盖固定结构；换价后重新分解的形态不变仍是形状未定。
+- 核验方另写了一条闭见证：同一分析接口给出有效帧、比较窗不变时，严格保序换价使 `DivOnline` 由真变假。随第一级并入见证文件。
+
+冻结：分支 `pack/w4-stmts` 提交 `9a68d9f04d03e139ae249fa5e3e6c02ad42b098b`。
+
+- `pack/w4-stmts/Fm40cFrozen.lean`，SHA-256 `562394736aaed07e5e3271a712fd1c0e87c6cbedbde5384c2a12a44b10a1eff2`
+- `pack/w4-stmts/Fm40cWitnesses.lean`，SHA-256 `f746672d9dac0e33089a86041320331ad9d0cc642a79373db8dc6eb31f612d76`
+- `pack/w4-stmts/Fm40cOnlineWitness.lean`，SHA-256 `ab33a7013a67a64ac0f5939f5d427762c442c97e0d8ee4bf01d157ea888fcbe9`
+
+此后证不出不改陈述。证明阶梯第一级已派（任务书 `pack/w4-stmts/briefs/L1-FM-40c.md`，提交 `ba06a7e188c4fcfa3a74fdfc5297a0ba5ca05d91`）。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+证明阶梯第一级（`gemini-4-neon`，`thought_level: high`）：尝试 18 条，证出 18 条（其中 7 条第二轮才证出）；第二、三级尝试 0 条。分支 `proof/fm-w4-fm40c` 头 `22a039becba402843be6024780800b88de194b3d`，全包 `lake build --wfail` 退出 0（工位自报）。
+
+证明后审计（主控，本机）：
+
+- 签名比对：冻结件 27 个声明（18 条定理加 9 个辅助定义）与入库文件逐条一致，入库文件没有冻结件以外的公开声明；见证文件相对冻结件只改了一行导入。
+- 本机 `lake build --wfail` 三个模块通过；56 条定理的 `#print axioms` 都只有 `propext`、`Classical.choice`、`Quot.sound`；没有 `sorry`、`native_decide`、局部 `set_option`。
+- 核验方另写的在线背驰翻转见证没有并进见证文件（它自带的换价函数与见证文件里已有的同名函数公式不同），改成独立模块 `formal_math/ChanTest/ForceSpecOnlineWitness.lean`，陈述与证明体未改。
+
+合批分支 `proof/fm-w4-batch2` 提交 `3e47cd874477e7872ac1d5c2dbb5680f5384c8b3`（基线 `fc426d3098a8e43f78fe426cdc813c283bee417e`），等 #2649、#2650 的证明一起开 PR。开 PR 前先做一轮文字预审。
+
+--
