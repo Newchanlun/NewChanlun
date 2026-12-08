@@ -476,5 +476,33 @@ theorem trendSide_mapEmb (f : OrderEmb ℚ ℚ) (side : Dir) (zs : List (Chan.De
   | down =>
     exact decide_eq_decide.mpr (by simp only [gapDown, gapUp, mapBarEmb, emb_lt_iff])
 
+private theorem emb_injective (f : OrderEmb ℚ ℚ) : Function.Injective f.apply := by
+  intro a b h
+  exact le_antisymm ((f.le_iff a b).1 (le_of_eq h)) ((f.le_iff b a).1 (le_of_eq h.symm))
+
+private theorem mapBarEmb_injective (f : OrderEmb ℚ ℚ) : Function.Injective (mapBarEmb f) := by
+  intro a b h
+  have hlo : f.apply a.lo = f.apply b.lo := congrArg Bar.lo h
+  have hhi : f.apply a.hi = f.apply b.hi := congrArg Bar.hi h
+  exact bar_ext (emb_injective f hlo) (emb_injective f hhi)
+
+/-- 两个窗的锚同时保序换价，跨度比对和可选锚匹配的结果不变。 -/
+theorem matchesWindow_mapEmb (f : OrderEmb ℚ ℚ) (w v : ForceWindow) :
+    DivGeometry.matchesWindow (mapWindowPrices f w) (mapWindowPrices f v) =
+      DivGeometry.matchesWindow w v := by
+  unfold DivGeometry.matchesWindow mapWindowPrices
+  dsimp only
+  rw [Option.isNone_map]
+  congr 1
+  congr 1
+  apply decide_eq_decide.mpr
+  constructor
+  · intro h
+    cases hw : w.anchor <;> cases hv : v.anchor <;> simp [hw, hv] at h ⊢
+    rcases h with ⟨hs, hb⟩
+    exact Prod.ext hs (mapBarEmb_injective f hb)
+  · intro h
+    exact congrArg (Option.map (fun (s, core) => (s, mapBarEmb f core))) h
+
 end Chan.Proofs.ForceSpecBasics
 end
