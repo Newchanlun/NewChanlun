@@ -41,6 +41,7 @@ pub use projection::{
 /// provider 侧重落地，四类 fail-closed 码对齐账本适配器 missing/不紧邻桶——详见 `seed_mapping`）。
 pub use seed_mapping::{strict_completed_pair, unique_completed_move, StrictPairError};
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use confirm::{confirm_core_calls, reset_confirm_core_calls, trend_confirm_time};
 use confirm::{trend_confirm_state, trend_confirm_state_core};
@@ -67,12 +68,16 @@ pub use pan_provider::{
 /// `tests/<submodule>.rs`）访问的私有/跨域符号——拆分前这些符号与测试同处一个模块，
 /// 私有可见性天然覆盖后代模块；拆分后改为显式 `pub(super)` + 本处 `#[cfg(test)]` 再导入，
 /// 使 glob 链零改动（`level_view/tests/` 为 #497 已验收面，非必要不动）。
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use super::super::types::{Bar, Center, Fractal, Tick};
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use super::center::UnitRange;
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use super::recursive_tower::ElementId;
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use pan_provider::resolve_triple_anchor;
 
@@ -583,5 +588,6 @@ pub fn completed_move_starts(view: &LevelAsOfView) -> BTreeSet<usize> {
         .collect()
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests;

@@ -1617,6 +1617,7 @@ pub(crate) fn cp_event_projection(
     )
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod projection_tests {
     use super::super::super::config::MacdConfig;

@@ -13,7 +13,10 @@ pub mod oracle_probe;
 /// `merged_scan_resume` 的原始输入与四产口，绝不参与判定或回写生产状态。
 pub mod s2_mirror_capture;
 pub mod stage_profile;
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
+)))]
 #[cfg(test)]
 mod tb1585_tests;
 

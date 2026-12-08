@@ -65,6 +65,7 @@
 //!   方向；破一类极值仅作 `retrace_breaks_extreme` 重合标注（#816 B-2②，不作闸）。§10.1
 //!   「相应走势」的强 firstRetrace 留提取层（同 Lean §still-MISSING）。
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 use super::super::types::Direction; // #913：仅测试消费
 use super::super::types::{Center, Side, Tick};
@@ -270,6 +271,7 @@ pub fn second_type_imp_broken_center(
     find_second_type_structure(parent, side, center_of, divergence_of).is_some()
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

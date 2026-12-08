@@ -220,6 +220,7 @@ pub fn classify_local_shape_sliding(merged: &[Bar]) -> Vec<(usize, Cc006LocalSha
     out
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

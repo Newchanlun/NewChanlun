@@ -580,6 +580,7 @@ impl WireSnapshot {
     }
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::level_view::{
