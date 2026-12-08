@@ -3656,6 +3656,9 @@ mod tests {
         for immediate in [true, false] {
             let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             let mut rw = Connection::open(&fixture.path).unwrap();
+            assert!(rw
+                .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap());
             let tx = if immediate {
                 rw.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
                     .unwrap()
@@ -3715,6 +3718,42 @@ mod tests {
             use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
             let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             let mut rw = Connection::open(&fixture.path).unwrap();
+            // 未开启 SQLITE_DBCONFIG_DEFENSIVE 的连接必须默认拒装 clean_immediate cached_births。
+            {
+                assert!(!rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
+                    .unwrap());
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(
+                    projection.cached_births.is_none(),
+                    "未开启 DEFENSIVE 的 clean_immediate 连接不得安装 cached_births"
+                );
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+            assert!(rw
+                .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap());
             {
                 let tx = rw.transaction().unwrap();
                 let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
@@ -3950,13 +3989,17 @@ mod tests {
             }
         }
 
-        // 2c. 冷/暖 temp 下的 BEGIN IMMEDIATE 同事务 main DDL（RENAME + 同名 main VIEW、observation 替换、DROP TABLE）：
+        // 2c. 冷/暖 temp 下的 BEGIN IMMEDIATE 同事务 main DDL（RENAME + 同名 main VIEW、observation 替换、
+        //     DROP TABLE、DROP + 同名 VIEW + PRAGMA main.schema_version 写回、meta 替换、运行期关 DEFENSIVE）：
         //     必须立即令 cached_births 失效并回退实时 SQL 观察到新视图或错误。
         for warm_temp in [false, true] {
             // (a) main.s_content_objects RENAME + 同名 main VIEW 替换
             {
                 let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
                 let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
                 if warm_temp {
                     let tx = rw.transaction().unwrap();
                     let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
@@ -4041,6 +4084,9 @@ mod tests {
             {
                 let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
                 let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
                 if warm_temp {
                     let tx = rw.transaction().unwrap();
                     let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
@@ -4118,6 +4164,9 @@ mod tests {
             {
                 let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
                 let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
                 if warm_temp {
                     let tx = rw.transaction().unwrap();
                     let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
@@ -4187,6 +4236,274 @@ mod tests {
                 .expect("未缓存路径在缺表时同样报错");
                 assert_eq!(err_drop, err_expected, "warm_temp={warm_temp}");
                 assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+
+            // (d) DROP + 同名 main VIEW 替换 + 尝试 PRAGMA main.schema_version 写回原值
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let sv0: i64 = tx
+                    .query_row("PRAGMA main.schema_version", [], |r| r.get(0))
+                    .unwrap();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                tx.execute_batch(&format!(
+                    "DROP TABLE main.s_content_objects;
+                     CREATE VIEW main.s_content_objects AS
+                     SELECT 'obj3-old' AS object_id, 1 AS object_revision, 'shadowed' AS kind,
+                            NULL AS fact_key, NULL AS window_start, NULL AS window_mid, NULL AS window_end,
+                            X'' AS generated_root, X'' AS internal_root, X'' AS immutable_root, X'' AS birth_wire_root,
+                            'b' AS batch_id, 1 AS first_known_generation, 'cut-1' AS first_known_cut,
+                            1 AS published_generation, NULL AS withdrawn_generation,
+                            NULL AS withdrawal_reason, NULL AS superseded_by;
+                     PRAGMA main.schema_version = {sv0};"
+                ))
+                .unwrap();
+                let sv1: i64 = tx
+                    .query_row("PRAGMA main.schema_version", [], |r| r.get(0))
+                    .unwrap();
+                assert!(
+                    sv1 > sv0,
+                    "DEFENSIVE 下 schema_version 写回必须退化为 no-op"
+                );
+                assert_eq!(tx.total_changes(), entry);
+                let err_cookie = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .expect("DROP + VIEW + cookie 写回必须令 cached_births 失效");
+                let err_expected = resolve_indexed_templates_pending_view(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                )
+                .err()
+                .expect("未缓存路径在对象视图替换后同样报错");
+                assert_eq!(err_cookie, err_expected, "warm_temp={warm_temp}");
+                assert!(
+                    err_cookie.contains("objects 与独立索引成员数不符"),
+                    "warm_temp={warm_temp}: {err_cookie}"
+                );
+                assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+
+            // (e) main.meta DROP + 同名 VIEW 替换 + cookie 写回
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let sv0: i64 = tx
+                    .query_row("PRAGMA main.schema_version", [], |r| r.get(0))
+                    .unwrap();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                tx.execute_batch(&format!(
+                    "DROP TABLE main.meta;
+                     CREATE VIEW main.meta AS SELECT 'generation' AS key, 'bad' AS value;
+                     PRAGMA main.schema_version = {sv0};"
+                ))
+                .unwrap();
+                assert_eq!(tx.total_changes(), entry);
+                let err_meta = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .expect("main.meta DROP + VIEW + cookie 写回必须令 cached_births 失效");
+                let err_expected = resolve_indexed_templates_pending_view(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                )
+                .err()
+                .expect("未缓存路径在 meta 非法时同样报错");
+                assert_eq!(err_meta, err_expected, "warm_temp={warm_temp}");
+                assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+
+            // (f) 运行期关闭 SQLITE_DBCONFIG_DEFENSIVE：热 cached_births 立即失效清空。
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                assert!(rw
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                    .unwrap());
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                assert!(!tx
+                    .set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
+                    .unwrap());
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(
+                    projection.cached_births.is_none(),
+                    "运行期关闭 DEFENSIVE 后必须清空 cached_births"
+                );
                 drop(projection);
                 drop(reader);
                 drop(source);
@@ -5398,9 +5715,10 @@ fn births_epoch_checked(
             // 连接一旦初始化过 temp（例如前一次只读事务调用 PRAGMA temp.table_list），
             // 后续 BEGIN IMMEDIATE 会由 SQLite 自动把 main 与 temp 一并置为 SQLITE_TXN_WRITE；
             // 任意 main/temp DML 由 total_changes != entry_changes 拦截，temp DDL 与授权器变更由 sentinels.any_expired() 拦截，
-            // 同事务 main DDL 由 sentinels.main_schema_unchanged() 的 WHERE 0 OP_Transaction 核验拦截。
+            // 同事务 main DDL 由 SQLITE_DBCONFIG_DEFENSIVE（阻断 schema_version 覆写）+ sentinels.main_schema_unchanged() 拦截。
             if total_changes != entry_changes
                 || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
+                || !content_store::sqlite_defensive_enabled(db)
             {
                 return None;
             }
@@ -5591,7 +5909,9 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             self.cached_births = None;
         }
         if let Some(entry_changes) = self.clean_immediate {
-            if tx.total_changes() != entry_changes {
+            if tx.total_changes() != entry_changes
+                || !content_store::sqlite_defensive_enabled(unsafe { tx.handle() })
+            {
                 return Ok(false);
             }
         } else if unsafe {

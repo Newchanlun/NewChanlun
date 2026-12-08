@@ -129,6 +129,24 @@ pub(crate) const READ_NODE_SQL: &str = "SELECT tag, body FROM s_content_nodes WH
 const READ_NODE_SQL_C: &std::ffi::CStr = c"SELECT tag, body FROM s_content_nodes WHERE digest=?1";
 const MAIN_NODES_SCHEMA_SENTINEL_C: &std::ffi::CStr = c"SELECT 0 FROM main.s_content_nodes WHERE 0";
 
+/// O(1) 纯 FFI 查询当前连接是否启用 `SQLITE_DBCONFIG_DEFENSIVE`。
+/// 开启后 SQLite 禁止通过 `PRAGMA main.schema_version = N` 写回旧 schema cookie（写入退化为 no-op），
+/// 保证 `DROP + CREATE` 替换来源后 `OwnedMainSchemaSentinel` 必因 cookie 推进触发重编译。
+#[inline]
+pub(crate) fn sqlite_defensive_enabled(db: *mut rusqlite::ffi::sqlite3) -> bool {
+    let mut enabled: std::ffi::c_int = 0;
+    // SAFETY：op = -1 仅只读查询 SQLITE_DBCONFIG_DEFENSIVE，不修改连接配置。
+    let rc = unsafe {
+        rusqlite::ffi::sqlite3_db_config(
+            db,
+            rusqlite::ffi::SQLITE_DBCONFIG_DEFENSIVE,
+            -1 as std::ffi::c_int,
+            &mut enabled as *mut std::ffi::c_int,
+        )
+    };
+    rc == rusqlite::ffi::SQLITE_OK && enabled != 0
+}
+
 /// 私有 RAII 无行 `main` schema 见证语句，仅在 `clean_immediate = Some(_)` 时随快照缓存持有。
 /// SQLite 的 `OP_SetCookie` 仅对 `temp` 立即置位 `sqlite3_expired`，同事务 `main` DDL
 /// （如 `ALTER TABLE main.… RENAME` 后建同名视图/表，或 `DROP TABLE main.…`）只在
@@ -2220,7 +2238,9 @@ impl<'s> ReadSnapshot<'s> {
             return;
         }
         if let Some(entry_changes) = self.clean_immediate {
-            if self.tx.total_changes() != entry_changes {
+            if self.tx.total_changes() != entry_changes
+                || !sqlite_defensive_enabled(unsafe { self.tx.handle() })
+            {
                 return;
             }
         } else if unsafe {
@@ -2604,9 +2624,10 @@ fn snapshot_epoch_checked_raw(
             // 连接一旦初始化过 temp（例如前一次只读事务调用 PRAGMA temp.table_list），
             // 后续 BEGIN IMMEDIATE 会由 SQLite 自动把 main 与 temp 一并置为 SQLITE_TXN_WRITE；
             // 任意 main/temp DML 由 total_changes != entry_changes 拦截，temp DDL 与授权器变更由门 3 stmt.is_expired() 拦截，
-            // 同事务 main DDL 由 main_schema_sentinel 的 WHERE 0 OP_Transaction 核验拦截。
+            // 同事务 main DDL 由 SQLITE_DBCONFIG_DEFENSIVE（阻断 schema_version 覆写）+ main_schema_sentinel 拦截。
             if total_changes != entry_changes
                 || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
+                || !sqlite_defensive_enabled(db)
             {
                 return None;
             }
@@ -4367,9 +4388,13 @@ mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_clean_immediate_reuses_and_drops_on_all_adversarial_mutations() {
+        use rusqlite::config::DbConfig;
         use rusqlite::hooks::{AuthContext, Authorization};
         use rusqlite::TransactionBehavior;
         let (path, mut conn, digest) = snapshot_fixture();
+        assert!(conn
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap());
         let external = Connection::open(&path).unwrap();
         {
             let tx = conn
@@ -4459,8 +4484,12 @@ mod tests {
     #[test]
     fn read_snapshot_clean_immediate_reuses_after_temp_initialized_and_invalidates_on_temp_dml_ddl()
     {
+        use rusqlite::config::DbConfig;
         use rusqlite::{ffi, TransactionBehavior};
         let (path, mut conn, digest) = snapshot_fixture();
+        assert!(conn
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap());
         // 1. 先跑一次只读事务预加载，借 PRAGMA temp.table_list 初始化连接的 temp 库。
         {
             let tx = conn.transaction().unwrap();
@@ -4535,13 +4564,39 @@ mod tests {
 
     #[test]
     fn read_snapshot_clean_immediate_invalidates_on_main_ddl_rename_view_table_and_drop() {
+        use rusqlite::config::DbConfig;
         use rusqlite::{ffi, TransactionBehavior};
+        // 0. 未开启 SQLITE_DBCONFIG_DEFENSIVE 的连接必须默认拒装 clean_immediate 缓存（fail-closed）。
+        {
+            let (path, mut conn, digest) = snapshot_fixture();
+            assert!(!conn
+                .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
+                .unwrap());
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let snap = ReadSnapshot::new_clean_immediate(&tx, tx.total_changes());
+            snap.preload_unmetered_raw_nodes();
+            assert_eq!(snap.frames.borrow().raw_staging.valid_count, 0);
+            let mut reader = snap.store().unwrap();
+            let (_, sql1) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            let (_, sql2) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql1, 1);
+            assert_eq!(sql2, 1);
+            assert_eq!(snap.cached_frame_count(), 0);
+            tx.rollback().unwrap();
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
         // 同时覆盖冷 temp、暖 temp，以及预加载 staging 与冷读 frames 两种安装形态。
         for warm_temp in [false, true] {
             for use_preload in [false, true] {
                 // 1. main.s_content_nodes RENAME + 同名 main VIEW 替换：缓存必须立即作废并读到新视图（NODE_DIGEST），且不得对视图重装缓存。
                 {
                     let (path, mut conn, digest) = snapshot_fixture();
+                    assert!(conn
+                        .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                        .unwrap());
                     if warm_temp {
                         let tx = conn.transaction().unwrap();
                         let snap = ReadSnapshot::new(&tx);
@@ -4604,6 +4659,9 @@ mod tests {
                 // 2. main.s_content_nodes RENAME + 同名空真表替换：缓存必须立即作废并观测到 None。
                 {
                     let (path, mut conn, digest) = snapshot_fixture();
+                    assert!(conn
+                        .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                        .unwrap());
                     if warm_temp {
                         let tx = conn.transaction().unwrap();
                         let snap = ReadSnapshot::new(&tx);
@@ -4651,6 +4709,9 @@ mod tests {
                 // 3. DROP TABLE main.s_content_nodes：缓存必须立即作废并报 SOURCE。
                 {
                     let (path, mut conn, digest) = snapshot_fixture();
+                    assert!(conn
+                        .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                        .unwrap());
                     if warm_temp {
                         let tx = conn.transaction().unwrap();
                         let snap = ReadSnapshot::new(&tx);
@@ -4683,6 +4744,110 @@ mod tests {
                             "warm_temp={warm_temp} use_preload={use_preload}"
                         );
                         assert_eq!(sql_after, 1);
+                        tx.rollback().unwrap();
+                    }
+                    drop(conn);
+                    std::fs::remove_file(path).unwrap();
+                }
+
+                // 4. DROP + 同名 main VIEW 替换 + 尝试 PRAGMA main.schema_version 写回原值：
+                //    DEFENSIVE 阻止 cookie 写回，热缓存必失效并读到新视图（NODE_DIGEST）。
+                {
+                    let (path, mut conn, digest) = snapshot_fixture();
+                    assert!(conn
+                        .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                        .unwrap());
+                    if warm_temp {
+                        let tx = conn.transaction().unwrap();
+                        let snap = ReadSnapshot::new(&tx);
+                        snap.preload_unmetered_raw_nodes();
+                        tx.commit().unwrap();
+                    }
+                    {
+                        let tx = conn
+                            .transaction_with_behavior(TransactionBehavior::Immediate)
+                            .unwrap();
+                        let entry = tx.total_changes();
+                        let sv0: i64 = tx
+                            .query_row("PRAGMA main.schema_version", [], |r| r.get(0))
+                            .unwrap();
+                        let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                        if use_preload {
+                            snap.preload_unmetered_raw_nodes();
+                            assert_eq!(snap.frames.borrow().raw_staging.valid_count, 1);
+                        }
+                        let mut reader = snap.store().unwrap();
+                        let _ = reader.checked_read(&digest).unwrap().unwrap();
+                        let (_, sql_hit) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_hit, 0);
+
+                        let hex_digest: String =
+                            digest.iter().map(|b| format!("{b:02x}")).collect();
+                        let tag_val = i64::from(s_content::tag::BYTES_CHUNK);
+                        tx.execute_batch(&format!(
+                            "DROP TABLE main.s_content_nodes;
+                             CREATE VIEW main.s_content_nodes AS
+                               SELECT X'{hex_digest}' AS digest, {tag_val} AS tag, X'01' AS body;
+                             PRAGMA main.schema_version = {sv0};"
+                        ))
+                        .unwrap();
+                        let sv1: i64 = tx
+                            .query_row("PRAGMA main.schema_version", [], |r| r.get(0))
+                            .unwrap();
+                        assert!(
+                            sv1 > sv0,
+                            "DEFENSIVE 下 schema_version 写回必须退化为 no-op"
+                        );
+                        assert_eq!(tx.total_changes(), entry);
+                        let (err, sql_after) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap_err());
+                        assert_eq!(
+                            err.code(),
+                            code::NODE_DIGEST,
+                            "warm_temp={warm_temp} use_preload={use_preload}"
+                        );
+                        assert_eq!(sql_after, 1);
+                        assert_eq!(snap.cached_frame_count(), 0);
+                        tx.rollback().unwrap();
+                    }
+                    drop(conn);
+                    std::fs::remove_file(path).unwrap();
+                }
+
+                // 5. 运行期通过 C API 关闭 SQLITE_DBCONFIG_DEFENSIVE：热缓存立即失效回退 SQL。
+                {
+                    let (path, mut conn, digest) = snapshot_fixture();
+                    assert!(conn
+                        .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                        .unwrap());
+                    if warm_temp {
+                        let tx = conn.transaction().unwrap();
+                        let snap = ReadSnapshot::new(&tx);
+                        snap.preload_unmetered_raw_nodes();
+                        tx.commit().unwrap();
+                    }
+                    {
+                        let tx = conn
+                            .transaction_with_behavior(TransactionBehavior::Immediate)
+                            .unwrap();
+                        let entry = tx.total_changes();
+                        let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                        if use_preload {
+                            snap.preload_unmetered_raw_nodes();
+                        }
+                        let mut reader = snap.store().unwrap();
+                        let _ = reader.checked_read(&digest).unwrap().unwrap();
+                        let (_, sql_hit) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_hit, 0);
+                        assert!(!tx
+                            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, false)
+                            .unwrap());
+                        let (_, sql_after) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_after, 1);
+                        assert_eq!(snap.cached_frame_count(), 0);
                         tx.rollback().unwrap();
                     }
                     drop(conn);
