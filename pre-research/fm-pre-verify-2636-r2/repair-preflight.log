@@ -1,0 +1,2 @@
+formal-math-pr	Static preflight and non-formal_math fast-path	2026-12-08T03:36:29.8690744Z PRECHECK FAULT NOT_ANCESTOR 6ee0c9cdf6ba31283d94883f2830aa833cde8109 基线不是被审提交的祖先
+formal-math-pr	Static preflight and non-formal_math fast-path	2026-12-08T03:36:29.8841454Z FM_CI PREFLIGHT_FAILED exit=2 precheck_exit=2 mode=pr base=6ee0c9cdf6ba31283d94883f2830aa833cde8109 head=5fcbf7e0f791338c39fb43daa7b1d026b3334321
