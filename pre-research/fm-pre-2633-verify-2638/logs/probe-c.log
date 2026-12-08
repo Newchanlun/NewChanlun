@@ -1,0 +1,4 @@
+LAB RED ENV_AXIOM _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.Seed.OneEqualsZero_refuted 公理闭包含禁用公理 _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1
+LAB RED ENV_AXIOM_DEP _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 公理闭包含禁用公理 _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1
+LAB RED REFUTED_SHAPE _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 已否证区只允许陈述定义及对应的否定定理

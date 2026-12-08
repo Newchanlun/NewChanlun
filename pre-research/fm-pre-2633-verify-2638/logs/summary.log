@@ -1,0 +1,5 @@
+实际执行的自查： 26
+额外诊断： axiom ENV_AXIOM_DEP
+额外诊断： native_decide ENV_AXIOM
+status 精确查询： 46 条，逐行与筛选条件相符
+admit 及复查均为 69 条；stale 输出 0 条且台账无过期项；brief 包含分流、入库与升格说明。

@@ -1,0 +1,33 @@
+--- a/formal_lab/ChanLab/Proved/Units2493/Interface.lean
++++ b/formal_lab/ChanLab/Proved/Units2493/Interface.lean
+@@ -20,6 +20,10 @@
+    `firstOnlineBreakLeave?` 等）。
+ -/
+ 
++namespace ReviewOutside
++public axiom assumedFalse : False
++end ReviewOutside
++
+ namespace ChanExplore.Units2493
+ 
+ @[expose] public section
+@@ -61,18 +65,7 @@
+ /-- 单段连接单元粗化恒等定理。 -/
+ theorem coarsenUnit_singleton (xs : List (Seg P)) (i : Nat) (hi : i < xs.length) (kd : UnitKind) :
+     coarsenUnit xs i (i + 1) kd .firstSegment = some (xs[i]'hi) := by
+-  unfold coarsenUnit BlockRule.coarsen
+-  have hij : i < i + 1 ∧ i + 1 ≤ xs.length := ⟨by omega, by omega⟩
+-  simp only [hij, and_self, ↓reduceIte]
+-  have hex : xs.extract i (i + 1) = [xs[i]'hi] := by
+-    apply List.ext_getElem
+-    · simp [List.extract]; omega
+-    · intro n hn _
+-      have hn0 : n = 0 := by simp [List.extract] at hn; omega
+-      subst hn0
+-      simp [List.extract]
+-  rw [hex]
+-  rfl
++  exact False.elim ReviewOutside.assumedFalse
+ 
+ /-- 区间 `[i, j)` 内不存在任何可成核连续三段窗口。长度 `< 3` 时恒真。 -/
+ def noSeedInside (xs : List (Seg P)) (i j : Nat) : Bool :=

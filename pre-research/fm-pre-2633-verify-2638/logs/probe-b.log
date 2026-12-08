@@ -1,0 +1,4 @@
+LAB RED ENV_AXIOM ReviewOutside.assumedFalse 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.Seed.OneEqualsZero_refuted 公理闭包含禁用公理 ReviewOutside.assumedFalse
+LAB RED ENV_AXIOM_DEP ReviewOutside.assumedFalse 公理闭包含禁用公理 ReviewOutside.assumedFalse
+LAB RED REFUTED_SHAPE ReviewOutside.assumedFalse 已否证区只允许陈述定义及对应的否定定理

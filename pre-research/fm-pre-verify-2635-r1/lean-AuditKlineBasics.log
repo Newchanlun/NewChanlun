@@ -1,0 +1,54 @@
+AuditKlineBasics.lean:30:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:33:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:37:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:42:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:45:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:49:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:53:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:59:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:62:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:65:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:68:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:71:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:75:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:81:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:85:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:89:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:97:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:100:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:108:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:116:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:119:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:122:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:130:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:136:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:139:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:142:8: warning: declaration uses `sorry`
+AuditKlineBasics.lean:146:8: warning: declaration uses `sorry`
+'Chan.Proofs.KlineBasics.klineNormalize_inclusionFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.not_hasInclusion_iff_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_singleton' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.klineNormalize_idempotent_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_length_eq_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_length_le' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_rawCount_sum' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_source_chain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_head_source' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_getLast_source' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_lowAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_highAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_range_within_raw_hull' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_snoc_nil' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.klineNormalize_length_mono' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_append_last_source_first' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_policy_irrelevant' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.hasInclusion_mapBarEmb' depends on axioms: [propext]
+'Chan.Proofs.KlineBasics.mergePair_mapEmb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.klineNormalize_mapEmb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.isInclusionFree_mapMergedBar_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

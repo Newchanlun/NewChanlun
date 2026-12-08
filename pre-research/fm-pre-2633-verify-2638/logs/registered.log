@@ -1,0 +1,5 @@
+TMPDIR=/var/tmp/fm-2633-verify-2638/tmp
+.lake=/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+probe-b-registered 退出 1
+同名已登记定理直接引用命名空间外公理，被 ENV_AXIOM 和 ENV_AXIOM_DEP 拒收。

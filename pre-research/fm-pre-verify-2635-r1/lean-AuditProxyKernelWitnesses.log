@@ -1,0 +1,10 @@
+AuditProxyKernelWitnesses.lean:22:8: warning: declaration uses `sorry`
+AuditProxyKernelWitnesses.lean:30:8: warning: declaration uses `sorry`
+AuditProxyKernelWitnesses.lean:40:8: warning: declaration uses `sorry`
+'ChanTest.ProxyKernelWitnesses.red_sum_vs_signed_sum_opposite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.ProxyKernelWitnesses.variations_on_pathX' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.ProxyKernelWitnesses.small_macd_hist_is_scaled_dea_step' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

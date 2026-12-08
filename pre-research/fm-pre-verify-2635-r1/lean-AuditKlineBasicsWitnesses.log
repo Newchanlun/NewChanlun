@@ -1,0 +1,12 @@
+AuditKlineBasicsWitnesses.lean:26:8: warning: declaration uses `sorry`
+AuditKlineBasicsWitnesses.lean:34:8: warning: declaration uses `sorry`
+AuditKlineBasicsWitnesses.lean:43:8: warning: declaration uses `sorry`
+AuditKlineBasicsWitnesses.lean:51:8: warning: declaration uses `sorry`
+AuditKlineBasicsWitnesses.lean:63:8: warning: declaration uses `sorry`
+AuditKlineBasicsWitnesses.lean:76:8: warning: declaration uses `sorry`
+'ChanTest.KlineBasicsWitnesses.swallowA_drops_unique_high' depends on axioms: [propext]
+'ChanTest.KlineBasicsWitnesses.swallowB_drops_unique_high' depends on axioms: [propext]
+'ChanTest.KlineBasicsWitnesses.policy_matters_on_first_inclusion' depends on axioms: [propext]
+'ChanTest.KlineBasicsWitnesses.append_rewrites_last_only' depends on axioms: [propext]
+'ChanTest.KlineBasicsWitnesses.inclusion_not_transitive' depends on axioms: [propext]
+'ChanTest.KlineBasicsWitnesses.quantizer_does_not_commute' depends on axioms: [propext]

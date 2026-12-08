@@ -61,6 +61,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2597-second` | 9 | 4 | 241948 |
 | `fm-pre-2633-lab-probe` | 138 | 2 | 262039 |
 | `fm-pre-2633-lab-skeleton` | 17 | 0 | 84344 |
+| `fm-pre-2633-verify-2638` | 39 | 0 | 97850 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -157,8 +158,8 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2620-r2` | 18 | 0 | 49251 |
 | `fm-pre-verify-2621-r1` | 39 | 4 | 272466 |
 | `fm-pre-verify-2621-r2` | 11 | 0 | 45404 |
-| `fm-pre-verify-2635-r1` | 26 | 0 | 172615 |
-| `fm-pre-verify-2636-r1` | 9 | 0 | 24909 |
+| `fm-pre-verify-2635-r1` | 46 | 0 | 225503 |
+| `fm-pre-verify-2636-r1` | 21 | 0 | 56901 |
 | `fm-pre-w3-cex-fm12` | 103 | 14 | 362305 |
 | `fm-pre-w3-cex-fm13` | 24 | 6 | 242292 |
 | `fm-pre-w3-cex-fm14` | 30 | 11 | 1233215 |
@@ -209,6 +210,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-cex-fm20` | 61 | 10 | 550726 |
 | `fm-pre-w4-cex-fm30` | 48 | 15 | 226579 |
 | `fm-pre-w4-cex-fm30-delay` | 32 | 1 | 2048370 |
+| `fm-pre-w4-cex-fm30-settled` | 3 | 1 | 2344 |
 | `fm-pre-w4-cex-fm40a` | 59 | 15 | 367280 |
 | `fm-pre-w4-cex-fm40b` | 23 | 2 | 95345 |
 | `fm-pre-w4-cex-supp-20-40a` | 14 | 0 | 68294 |
@@ -217,7 +219,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-draft-fm30-settled` | 22 | 2 | 42202 |
 | `fm-pre-w4-l1-fm20` | 7 | 2 | 61664 |
 | `fm-pre-w4-l1-fm30` | 24 | 7 | 231603 |
-| `fm-pre-w4-l1-fm30-delay` | 4 | 2 | 24610 |
+| `fm-pre-w4-l1-fm30-delay` | 10 | 3 | 43147 |
 | `fm-pre-w4-l1-fm40a` | 7 | 2 | 61589 |
 | `fm-pre-w4-l1-fm40b` | 13 | 3 | 130917 |
 | `fm-pre-w4-l1-supp-20-40a` | 10 | 3 | 44515 |
@@ -251,4 +253,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **29162** | **17089** | **224032084** |
+| **TOTAL** | **29242** | **17091** | **224235695** |

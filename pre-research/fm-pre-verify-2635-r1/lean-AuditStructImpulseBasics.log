@@ -1,0 +1,172 @@
+AuditStructImpulseBasics.lean:28:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:31:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:34:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:38:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:42:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:45:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:48:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:52:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:56:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:60:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:63:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:66:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:71:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:75:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:78:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:82:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:85:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:91:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:95:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:98:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:102:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:105:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:108:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:116:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:120:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:123:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:127:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:131:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:136:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:139:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:143:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:147:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:150:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:154:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:157:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:162:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:165:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:170:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:176:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:199:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:204:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:208:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:211:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:218:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:222:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:227:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:236:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:242:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:245:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:252:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:257:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:262:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:265:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:268:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:272:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:279:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:307:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:313:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:318:8: warning: declaration uses `sorry`
+AuditStructImpulseBasics.lean:325:8: warning: declaration uses `sorry`
+'Chan.Proofs.StructImpulseBasics.readSamples_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_endpointDiff_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_cons' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_endpointDiff_cons' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_endpointDiff_le_posVar' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_snoc_endpointDiff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_snoc_posVar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_endpointDiff_linear' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_subadditive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_ge_sample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_of_monotone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_of_antitone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.readSamples_posVar_of_unimodal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.segSlope_mul_elapsed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.segSlope_pos_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.segSlope_eq_seg_prices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.speedAlong_down' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.speedAlong_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.speedAlong_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseIn_eq_readSamples' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_eq_readSamples' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulsePre_eq_impulseZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseIn_endpointDiff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulsePre_endpointDiff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_endpointDiff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_endpointDiff_eq_in_add' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_posVar_eq_in_add' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseIn_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_single_endpointDiff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseFromRest_terminalSpeed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseFromRest_positiveVariation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.isConcat_adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseIn_concat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_concat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulsePre_concat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.endpoint_trilemma' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.cutAdditive_all_singles_zero' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.single_scopes_agree_on_local' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.inside_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.sumSingles_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.incoming_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fixed_rest_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.compensated_profile' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.incoming_at_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.incoming_same_value_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.additive_determined_by_singles' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.speed_sum_additive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_nonneg' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fromRest_terminal_le_positiveVariation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fromRest_peak_le_positiveVariation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_of_unimodal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_eq_peak_of_unimodal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_endpointDiff_linear' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseIn_endpointDiff_linear' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulsePre_endpointDiff_linear' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.StructImpulseBasics.impulseZero_posVar_linear_on_common_branch' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

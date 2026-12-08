@@ -1,0 +1,31 @@
+37cb70ab3d02c490e6c244e5d694de530c5bad6b 8c2aa9ef804b29e2f3faebb4b04f3bb21a6cff8c 1f48f591f42de8588901ae0fa0f164028274d027 0000000000000000000000000000000000000000
+d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 3d41ce2a727127a7068b85c2ec1b55c929cd5c78 1f48f591f42de8588901ae0fa0f164028274d027 0000000000000000000000000000000000000000
+Fm82BottomThirdSell.lean 75 4 删选项行 0
+Fm82Lesson54.lean 50 2 删选项行 0
+SegmentStandardizationCase.lean 30 1 删选项行 2
+Fm80FixedExpansion.lean 73 2 删选项行 0
+Fm80LevelLiteral.lean 25 2 删选项行 0
+Fm82ThirdPointRefutation.lean 28 1 删选项行 0
+PrecisionRefutation.lean 72 4 删选项行 0
+SegmentBoundaryRefutation.lean 67 2 删选项行 2
+Fm80Base.lean 39 1 删选项行 0
+Fm80Centers.lean 65 2 删选项行 0
+Fm80Decomp.lean 76 1 删选项行 0
+Fm80LevelRules.lean 45 2 删选项行 0
+Fm80UpperScan.lean 64 1 删选项行 0
+Fm82Oscillation.lean 67 1 删选项行 1
+Fm82SecondBuy.lean 159 2 删选项行 0
+Fm82ThirdPoints.lean 144 6 删选项行 0
+Fm82WeakSafety.lean 77 3 删选项行 0
+PenRuleSeparation.lean 79 6 删选项行 0
+SegmentRuleSeparation.lean 125 7 删选项行 14
+合计 19 1360 50 原样 15 仅删选项 4
+基线 153 头 172 证明线 161
+证明线新增 formal_math/Chan/Proofs/CenterBasics.lean
+证明线新增 formal_math/Chan/Proofs/KlineBasics.lean
+证明线新增 formal_math/Chan/Proofs/ProxyKernel.lean
+证明线新增 formal_math/Chan/Proofs/StructImpulseBasics.lean
+证明线新增 formal_math/ChanTest/CenterBasicsWitnesses.lean
+证明线新增 formal_math/ChanTest/KlineBasicsWitnesses.lean
+证明线新增 formal_math/ChanTest/ProxyKernelWitnesses.lean
+证明线新增 formal_math/ChanTest/StructImpulseWitnesses.lean

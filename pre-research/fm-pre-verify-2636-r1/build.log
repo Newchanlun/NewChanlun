@@ -1,0 +1,64 @@
+核对外部导入
+Mathlib.Algebra.Order.Ring.Rat
+Mathlib.Data.List.Chain
+Mathlib.Data.List.Dedup
+Mathlib.Order.Filter.AtTopBot.Basic
+Mathlib.Order.Filter.EventuallyConst
+Mathlib.Order.Fin.Basic
+Mathlib.Order.Interval.Basic
+Mathlib.Order.Monotone.Basic
+Mathlib.Order.OrderDual
+本轮模块 19 定理 50
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+All targets up-to-date (1780 jobs).
+✔ [1451/1543] Built Chan.Audit.Literal.SignalsAndLevels (292ms)
+✔ [1453/1543] Built Chan.Audit.Literal.PenAndSegment (256ms)
+✔ [1455/1543] Built Chan.Defs.Order.Bar (369ms)
+✔ [1457/1543] Built Chan.Defs.Alt.CutChain (375ms)
+✔ [1459/1881] Built Chan.Defs.Order.IntervalAlg (375ms)
+✔ [1462/1881] Built Chan.Audit.Literal.OrderAndCenter (455ms)
+✔ [1464/1881] Built Chan.Defs.Path.History (384ms)
+✔ [1796/1881] Built Chan.Defs.Path.Symmetry (402ms)
+✔ [1798/1881] Built Chan.Defs.Alt.Basic (410ms)
+✔ [1800/1881] Built Chan.Defs.Alt.Zigzag (349ms)
+✔ [1802/1881] Built Chan.Defs.Base.Kline (473ms)
+✔ [1804/1881] Built Chan.Defs.Center.Center (547ms)
+✔ [1806/1881] Built Chan.Defs.Base.Fractal (450ms)
+✔ [1808/1881] Built Chan.Defs.Level.Rule (452ms)
+✔ [1810/1881] Built Chan.Audit.Separation.CenterChoice (766ms)
+✔ [1812/1881] Built Chan.Defs.Level.Tower (396ms)
+✔ [1814/1881] Built Chan.Defs.Level.CarryNine (571ms)
+✔ [1816/1881] Built Chan.Defs.Base.Pen (664ms)
+✔ [1818/1881] Built Chan.Defs.Level.SameLevel (359ms)
+✔ [1819/1881] Built Chan.Defs.Level.Canonical (376ms)
+✔ [1820/1881] Built Chan.Defs.Level.TrendType (440ms)
+✔ [1821/1881] Built Chan.Defs.Level.NoCap (416ms)
+✔ [1826/1881] Built Chan.Audit.Separation.PenRuleSeparation (398ms)
+✔ [1828/1881] Built Chan.Audit.Math.PrecisionRefutation (429ms)
+✔ [1830/1881] Built Chan.Defs.Signal.Phase (520ms)
+✔ [1832/1881] Built Chan.Defs.Base.Segment (804ms)
+✔ [1834/1881] Built Chan.Defs.Limits.Liveness (405ms)
+✔ [1836/1881] Built Chan.Defs.Dynamics.Potential (405ms)
+✔ [1837/1881] Built Chan.Defs.Signal.Points (458ms)
+✔ [1839/1881] Built Chan.Proofs.Fm10bExpandBranch (1.7s)
+✔ [1842/1881] Built Chan.Defs.Base.Instance (448ms)
+✔ [1844/1881] Built Chan.Audit.Math.SegmentBoundaryRefutation (535ms)
+✔ [1845/1881] Built Chan.Defs.Dynamics.ForceSpec (424ms)
+✔ [1846/1881] Built Chan.Audit.Separation.Fm80UpperScan (574ms)
+✔ [1847/1881] Built Chan.Audit.Separation.Fm82ThirdPoints (538ms)
+✔ [1851/1881] Built Chan.Audit.Separation.Fm80LevelRules (512ms)
+✔ [1853/1881] Built Chan.Audit.Separation.Fm80Decomp (697ms)
+✔ [1856/1881] Built Chan.Audit.Separation.Fm80Centers (456ms)
+✔ [1857/1881] Built Chan.Audit.Separation.Fm80Base (413ms)
+✔ [1858/1881] Built Chan.Audit.Cases.SegmentStandardizationCase (429ms)
+✔ [1859/1881] Built Chan.Defs.Dynamics.Divergence (690ms)
+✔ [1862/1881] Built Chan.Audit.Math.Fm80FixedExpansion (925ms)
+✔ [1864/1881] Built Chan.Audit.Math.Fm82ThirdPointRefutation (370ms)
+✔ [1868/1881] Built Chan.Audit.Separation.SegmentRuleSeparation (914ms)
+✔ [1870/1881] Built Chan.Audit.Cases.Fm82Lesson54 (385ms)
+✔ [1872/1881] Built Chan.Audit.Math.Fm80LevelLiteral (359ms)
+✔ [1874/1881] Built Chan.Audit.Separation.Fm82SecondBuy (856ms)
+✔ [1876/1881] Built Chan.Audit.Separation.Fm82WeakSafety (480ms)
+✔ [1878/1881] Built Chan.Audit.Separation.Fm82Oscillation (585ms)
+✔ [1880/1881] Built Chan.Audit.Cases.Fm82BottomThirdSell (702ms)
+Build completed successfully (1881 jobs).

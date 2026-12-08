@@ -1,0 +1,67 @@
+'Chan.Audit.Cases.Fm82BottomThirdSell.thirdSellThenNonBreakingSecondBuy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.integerProjectionExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.computedScenarioSeparates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.literalSeparationFromHistory' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82Lesson54.counterfactualFourLegSell' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Cases.Fm82Lesson54.equalBoundaryStillOscillates' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Cases.SegmentStandardizationCase.mainline_actual_joint_not_standardized_joint' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Math.Fm80FixedExpansion.fixedWindowsSeparate' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm80FixedExpansion.refuteFixedCutEquivalence' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm80LevelLiteral.refuteLiteralLevelAgreement' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm80LevelLiteral.literalThreeSeparate' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm82ThirdPointRefutation.refuteFixedPairUnderAlternating' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.PrecisionRefutation.approxEq_three_quotes' depends on axioms: [propext]
+'Chan.Audit.Math.PrecisionRefutation.refute_b8_approxEqEquivalenceTransitivityRequirement' depends on axioms: [propext]
+'Chan.Audit.Math.PrecisionRefutation.refute_b8_for_every_positive_tol' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.PrecisionRefutation.precision_changes_pen_on_synthetic_quotes' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.SegmentBoundaryRefutation.case1_boundary_results' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.SegmentBoundaryRefutation.refute_b6_case1IgnoreBoundaryBanEquivLiteral' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.Fm80Base.firstCentersFromOneFeed' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80Centers.fullHullVsZ' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80Centers.directionVsParity' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80Decomp.sameRawThirdSellSeparates' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80LevelRules.threeMainlineRules' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80LevelRules.threeLiteralReadouts' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm80UpperScan.oldScannerOutsideCandidates' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82Oscillation.oscillationWithoutAnyClass' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm82SecondBuy.v4WeakButV1Rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm82SecondBuy.bothPassWhenLowHolds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.firstShapeDoesNotFallThrough' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm82ThirdPoints.templateAndGeometry' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.fixedPairSeparates' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButEntryOutside' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButNotListed' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButOnlyPseudo' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.firstBuyAndBreakEvenByFormation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.noStrictProfitByFormation' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.noStrictProfitEvenWithoutDeadline' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.mainline_old_new_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.literal_old_new_pen' depends on axioms: [propext]
+'Chan.Audit.Separation.PenRuleSeparation.b7_oldNewPenRuleSeparated_witness' depends on axioms: [propext]
+'Chan.Audit.Separation.PenRuleSeparation.six_bar_carrier_difference' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.plan_p1_2_six_raw_bars_not_six_between_extrema' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.plan_p1_2_merged_six_new_not_old' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9_confirm_controls' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9pivot_same_confirmation_different_pivots' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9_start_changes_open_cut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.rollback_priority_on_same_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.locked_literal_keeps_breaking_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.plan_no_gap_third_pen_does_not_revive_mainline' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.plan_p1_1_containment_direction' depends on axioms: [propext, Quot.sound]

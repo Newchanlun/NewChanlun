@@ -1,0 +1,13 @@
+--- a/formal_lab/ChanLab/Refuted/Seed/OneEqualsZero.lean
++++ b/formal_lab/ChanLab/Refuted/Seed/OneEqualsZero.lean
+@@ -12,7 +12,7 @@
+ public section
+ 
+-theorem OneEqualsZero_refuted : ¬ OneEqualsZero := by
+-  unfold OneEqualsZero
+-  decide
++theorem OneEqualsZero_refuted : OneEqualsZero → True := by
++  intro _
++  trivial
+ 
+ end

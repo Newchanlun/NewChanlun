@@ -1,0 +1,8 @@
+研究库交接（formal_lab/README.md）
+* 反例：把原陈述写成 Prop 定义 X，将内核可检的否定证明 X_refuted : ¬ X 放入 ChanLab/Refuted/<主题>/。
+* 分离路径：证明两条路径不同的定理放 ChanLab/Proved/<主题>/；若是否定具名陈述，按反例入库。
+* 不可证报告标为研究项的陈述：只写 Prop 定义，放 ChanLab/Open/<主题>/；证出或否证时移动文件，原陈述逐字不动。
+* 预研 Lean 件：按已有证明、已有否定证明、仍无证明分流。每条声明只登记一行；定义与其同名后缀证明合计一行。
+* 在 ledger.jsonl 手填 name、topic、source、search_bound、note；其余字段由 admit 现算。票面留对应条目及陈述摘要。
+* 在仓库根运行 source scripts/fm_env.sh，随后 python3 -I formal_lab/tools/lab.py admit，提交前运行同一命令加 --check。
+* 研究结论如要升格，照主线 decl、proof 角色和非作者评审流程办理。

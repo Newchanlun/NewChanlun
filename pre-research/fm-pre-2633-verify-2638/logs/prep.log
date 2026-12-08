@@ -1,0 +1,12 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   58G   58G  50% /
+mac             932G  913G   19G  98% /Volumes
+已核对副本内部链接： 1
+/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake/packages
+/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake/packages/mathlib
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   79G   37G  69% /
+TMPDIR=/var/tmp/fm-2633-verify-2638/tmp
+.lake=/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)

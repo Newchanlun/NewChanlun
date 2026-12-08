@@ -1,0 +1,33 @@
+'Chan.Proofs.KlineBasics.fm30DelayOwnerAt_causal_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30DelayRangeAt_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30DelaySpanAt_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30DelayOutputCount_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_range_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_span_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_count_growth_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Delay_owner_zero_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+@fm30DelayOwnerAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option ℕ
+@fm30DelayRangeAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (P × P)
+@fm30DelaySpanAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (ℕ × ℕ)
+@fm30DelayOutputCount : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → ℕ
+@fm30DelayOwnerAt_causal_zero : ∀ {P : Type u_1} [inst : LinearOrder P] (policy : Chan.Defs.Base.InitIncludePolicy),
+  Chan.Defs.Path.DelayedCausal (fm30DelayOwnerAt policy) 0
+@fm30DelayRangeAt_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ), ¬Chan.Defs.Path.DelayedCausal (fm30DelayRangeAt policy) k
+@fm30DelaySpanAt_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nonempty P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ), ¬Chan.Defs.Path.DelayedCausal (fm30DelaySpanAt policy) k
+@fm30DelayOutputCount_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ), ¬Chan.Defs.Path.DelayedCausal (fm30DelayOutputCount policy) k

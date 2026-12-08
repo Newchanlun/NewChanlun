@@ -1,0 +1,11 @@
+TMPDIR=/var/tmp/fm-2633-verify-2638/tmp
+.lake=/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+main-first 退出 0
+lab-build 退出 0
+main-second 退出 0
+前后两个包构建成功；第二次主线构建没有换写 olean，主线跟踪文件和清单未变。
+  153 /var/tmp/fm-2633-verify-2638/main-before-lab.txt
+  153 /var/tmp/fm-2633-verify-2638/main-after-lab.txt
+  153 /var/tmp/fm-2633-verify-2638/main-after-second.txt
+  459 total

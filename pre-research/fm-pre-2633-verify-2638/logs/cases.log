@@ -1,0 +1,36 @@
+TMPDIR=/var/tmp/fm-2633-verify-2638/tmp
+.lake=/var/tmp/fm-2633-verify-2638/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Preparing worktree (detached HEAD 9bbd5f71)
+probes-baseline 退出 0
+LAB GREEN OK 69
+probe-a 退出 1
+a 退出 1
+LAB RED BUILD_WFAIL ChanLab warning: ChanLab/Refuted/Seed/OneEqualsZero.lean:14:16: declaration uses `sorry`
+
+probe-b 退出 1
+b 退出 1
+LAB RED ENV_AXIOM ReviewOutside.assumedFalse 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.Seed.OneEqualsZero_refuted 公理闭包含禁用公理 ReviewOutside.assumedFalse
+LAB RED ENV_AXIOM_DEP ReviewOutside.assumedFalse 公理闭包含禁用公理 ReviewOutside.assumedFalse
+LAB RED REFUTED_SHAPE ReviewOutside.assumedFalse 已否证区只允许陈述定义及对应的否定定理
+
+probe-c 退出 1
+c 退出 1
+LAB RED ENV_AXIOM _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanLab.Seed.OneEqualsZero_refuted 公理闭包含禁用公理 _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1
+LAB RED ENV_AXIOM_DEP _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 公理闭包含禁用公理 _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1
+LAB RED REFUTED_SHAPE _private.ChanLab.Refuted.Seed.OneEqualsZero.0.ChanLab.Seed.OneEqualsZero_refuted._native.native_decide.ax_1_1 已否证区只允许陈述定义及对应的否定定理
+
+probe-d 退出 1
+d 退出 1
+LAB RED LEDGER_COMPUTED ChanLab.Seed.OneEqualsZero 现算字段不一致：pure
+
+probe-e 退出 1
+e 退出 1
+LAB RED PROOF_TYPE ChanLab.Seed.OneEqualsZero_refuted 类型不对应陈述 ChanLab.Seed.OneEqualsZero
+
+probe-f 退出 1
+f 退出 1
+LAB RED IMPORT_CLOSURE ChanLab.Refuted.Seed.OneEqualsZero 不得传递导入 ChanLabTools.BuildAnchor
+

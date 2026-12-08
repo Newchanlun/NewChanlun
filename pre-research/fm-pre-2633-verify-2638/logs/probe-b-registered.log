@@ -1,0 +1,3 @@
+LAB RED ENV_AXIOM ReviewOutside.assumedFalse 库内不允许自定义公理
+LAB RED ENV_AXIOM_DEP ChanExplore.Units2493.coarsenUnit_singleton 公理闭包含禁用公理 ReviewOutside.assumedFalse
+LAB RED ENV_AXIOM_DEP ReviewOutside.assumedFalse 公理闭包含禁用公理 ReviewOutside.assumedFalse
