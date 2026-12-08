@@ -64,7 +64,7 @@ def leadOsc10Items : List (Seg Nat) :=
   mkWeirdSeg .up 0 1 0 1 0 1 (by decide) (by decide) (by decide) (by decide) ::
   ((List.range 9).map fun i =>
     let d : Dir := if i % 2 == 0 then .down else .up
-    mkWeirdSeg d 10 20 (i + 1) (i + 2) 10 20 (by decide) (by decide) (by decide) (by decide))
+    mkWeirdSeg d 10 20 (i + 1) (i + 2) 10 20 (by decide) (by decide) (by decide) (by omega))
 
 def leadOsc10Base : AltSeq Nat := ⟨leadOsc10Items, by decide +kernel⟩
 
@@ -115,9 +115,6 @@ def genAllAlt (len v : Nat) : List (List (Seg Nat)) :=
     let curIvs := ivs v
     rest.flatMap fun xs =>
       curIvs.map fun (lo, hi) =>
-        let h : lo ≤ hi := by
-          -- 由 ivs 构造保证 lo ≤ hi，用 max 保守构造以避证明负担
-          exact Nat.le_refl _
         xs ++ [Seg.ofBounds (if xs.length % 2 == 0 then .up else .down)
           ⟨lo, max lo hi, Nat.le_max_left lo hi⟩ ⟨xs.length + 7, xs.length + 11, by omega⟩
           (max lo hi) lo ⟨Nat.le_max_left lo hi, le_rfl⟩ ⟨le_rfl, Nat.le_max_left lo hi⟩]

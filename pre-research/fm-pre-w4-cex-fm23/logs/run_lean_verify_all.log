@@ -1,0 +1,38 @@
+TMPDIR=/var/tmp/fm-pre-w4-cex-fm23/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm23/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== 1. 运行 lean_cex_verify.lean ===
+LEAN_EXHAUST len<=4 V=0..2: total=1555, sep4_cex=0, nocap4_cex=0, cb3_cex=0
+LEAN_EXHAUST Zigzag len=5 V=0..3 (含退化段): total=707, sep_cex=0, nonEmptyCN_cex=0
+LEAN_EXHAUST Zigzag len=6 V=0..3 (含退化段): total=2037, tN_nonempty=549, fail=0
+=== 2. 复核探针工具链可用性（aesop/grind/rfl 在 nocap_depthShiftRank 上的原始输出） ===
+--- tactic: rfl ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_rfl.lean:228:2: error: Tactic `rfl` failed: The left-hand side
+  noCapRule
+is not definitionally equal to the right-hand side
+  k
+--- tactic: decide ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_decide.lean:228:2: error: Expected type must not contain free variables
+  DepthShiftRank noCapRule noCapRule k
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+--- tactic: simp ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_simp.lean:228:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_simp.lean:231:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_simp.lean:237:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_simp.lean:244:8: warning: declaration uses `sorry`
+--- tactic: omega ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_omega.lean:228:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_omega.lean:231:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_omega.lean:237:8: warning: declaration uses `sorry`
+--- tactic: grind ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_grind.lean:228:2: error: `grind` failed
+case grind
+k : ℕ
+h : ¬DepthShiftRank noCapRule noCapRule k
+--- tactic: aesop ---
+/var/tmp/fm-pre-w4-cex-fm23/work/check_probe_aesop.lean:228:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  k : ℕ
+  ⊢ DepthShiftRank noCapRule noCapRule k

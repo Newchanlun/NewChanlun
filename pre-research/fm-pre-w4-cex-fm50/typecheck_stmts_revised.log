@@ -1,0 +1,29 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm50/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:32:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:37:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:42:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:47:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:53:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:58:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:63:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:69:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:75:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:81:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:86:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:91:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:98:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:104:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:109:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:115:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:121:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:127:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:134:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:143:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:157:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:167:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:177:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:187:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:198:8: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-cex-fm50/check/Fm50Stmts_revised.lean:222:8: warning: declaration uses `sorry`

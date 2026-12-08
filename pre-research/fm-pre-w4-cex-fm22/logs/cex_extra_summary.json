@@ -1,0 +1,81 @@
+{
+  "alt_poly_4val_len0_10_all8params": {
+    "paths": 32418,
+    "cb_checks": 259344,
+    "cb_cex": 0,
+    "upg_hits": 182264,
+    "upg_nine": 156164,
+    "upg_pullback": 26100,
+    "upg_both": 0,
+    "upg_cex": 0,
+    "etp_hits": 6442,
+    "etp_cex": 0,
+    "s3_cex": 0,
+    "s4_cex": 0,
+    "s5_cex": 0,
+    "online_f_vs_t_on_zigzag_cex": 0,
+    "max_ext_per_param": {
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True)": 10,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=False)": 9,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=True)": 9,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True)": 10
+    },
+    "max_blklen_per_param": {
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=False)": 10,
+      "CarryNineParams(timing='seeded', entry='mayIncludeFirst', search_lead=True)": 10,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='seeded', entry='requireEntry', search_lead=True)": 10,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=False)": 10,
+      "CarryNineParams(timing='coreBroken', entry='mayIncludeFirst', search_lead=True)": 10,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=False)": 10,
+      "CarryNineParams(timing='coreBroken', entry='requireEntry', search_lead=True)": 10
+    }
+  },
+  "alt_nonjoined_F_vs_T_sep": {
+    "strictly_alternating": true,
+    "is_zigzag": false,
+    "offline_true": null,
+    "offline_false": [
+      4,
+      true
+    ],
+    "online_true": null,
+    "online_false": [
+      4,
+      true
+    ]
+  },
+  "static_audit": {
+    "Fm22Stmts.lean": {
+      "banned_hits": {
+        "native_decide": 0,
+        "axiom": 0,
+        "unsafe": 0,
+        "implemented_by": 0,
+        "set_option": 0,
+        "#eval": 0,
+        "extern": 0,
+        "partial": 0
+      },
+      "sorry_tokens": 12
+    },
+    "Fm22Witnesses.lean": {
+      "banned_hits": {
+        "native_decide": 0,
+        "axiom": 0,
+        "unsafe": 0,
+        "implemented_by": 0,
+        "set_option": 0,
+        "#eval": 0,
+        "extern": 0,
+        "partial": 0
+      },
+      "sorry_tokens": 0
+    }
+  },
+  "elapsed_sec": 46.38
+}

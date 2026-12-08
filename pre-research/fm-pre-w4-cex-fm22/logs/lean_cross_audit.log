@@ -1,0 +1,5 @@
+@firstBreakOrExpand? : {P : Type} → [inst : LinearOrder P] → List (Seg P) → ℕ → Bool → Option (ℕ × Bool)
+@firstOnlineBreakOrExpand? : {P : Type} → [inst : LinearOrder P] → List (Seg P) → ℕ → Bool → Option (ℕ × Bool)
+@CarryBounded : {P : Type u_1} → [inst : LinearOrder P] → BlockRule → ℕ → ℕ → List (Seg P) → List ℕ → ℕ → Bool
+CarryBoundedProp : BlockRule → ℕ → Prop
+CarryNineParams.carryBound : CarryNineParams → ℕ

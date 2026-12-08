@@ -1,0 +1,13 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm23/scripts/check_premises_indep.lean:61:9: warning: Variable name `tC` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _tC
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+'IndepPremisesCheck.prem_2_silent' depends on axioms: [propext, Quot.sound]
+'IndepPremisesCheck.prem_2_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndepPremisesCheck.prem_6_7_flare' depends on axioms: [propext, Quot.sound]
+'IndepPremisesCheck.prem_9_10_11' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndepPremisesCheck.prem_12_13_14_15' depends on axioms: [propext, Quot.sound]
+'IndepPremisesCheck.prem_19_strictly_weaker_than_20' depends on axioms: [propext, Classical.choice, Quot.sound]
+'IndepPremisesCheck.prem_20_21_25' depends on axioms: [propext, Quot.sound]
