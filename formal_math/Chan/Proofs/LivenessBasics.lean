@@ -518,4 +518,31 @@ theorem not_uniform_boundedTermination_of_minThree_tower {P : Type u} [LinearOrd
   have h2 : 3 ^ (B + 1) ≤ 3 ^ depth := Nat.pow_le_pow_right (by decide) hk
   omega
 
+/-- 定量逐层指数下界：若规则满足三段下界 `MinThree`，基底抽取段数不超过历史长度，
+合法塔族为读层器正层深的完成与升级提供对应行支撑，且按层界 `boundFn` 满足 `BoundedTerminationPerLayer`，
+则对任意起始前缀长度 `n` 与存在待决对象的正层深 `depth`，必有 `3 ^ depth ≤ n + boundFn depth`。 -/
+theorem three_pow_le_add_perLayer_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*}
+    (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+    (extractBase : History P → AltSeq P)
+    (towerOf : (h : History P) → LevelTower rule dir (extractBase h))
+    (readStage : StageReader P rule)
+    (live : InfPath P → Prop)
+    (boundFn : Nat → Nat)
+    (pending complete promoted : Id → Decomposition P → Prop)
+    (hmin : MinThree rule)
+    (hlen : ∀ h, (extractBase h).items.length ≤ h.length)
+    (hvalid : ∀ h, ValidDecomp (towerOf h) = true)
+    (hcomp : ∀ h depth id, 0 < depth →
+      complete id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hprom : ∀ h depth id, 0 < depth →
+      promoted id (readStage depth h).val →
+      ∃ row, (towerOf h).partition.rows[depth - 1]? = some row)
+    (hbt : BoundedTerminationPerLayer rule readStage live boundFn pending complete promoted)
+    {n depth : Nat} (hdep : 0 < depth)
+    (hpend : ∃ x id, live x ∧ pending id (readStage depth (prefixOf x n)).val) :
+    3 ^ depth ≤ n + boundFn depth := by
+  exact three_pow_le_add_perLayer_aux rule dir extractBase towerOf readStage live boundFn
+    pending complete promoted hmin hlen hvalid hcomp hprom hbt hdep hpend
+
 end Chan.Proofs.LivenessBasics
