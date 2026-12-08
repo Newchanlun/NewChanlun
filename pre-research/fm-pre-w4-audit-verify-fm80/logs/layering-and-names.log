@@ -1,0 +1,25 @@
+=== IMPORT & TRANSITIVE CLOSURE CHECK ===
+Chan.Audit.Math.Fm80FixedExpansion: direct=['Chan.Defs.Base.Instance', 'Chan.Defs.Level.Canonical', 'Chan.Defs.Level.CarryNine']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Math.Fm80LevelLiteral: direct=['Chan.Audit.Separation.Fm80LevelRules']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Separation.Fm80Base: direct=['Chan.Defs.Base.Instance', 'Chan.Defs.Level.CarryNine']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Separation.Fm80Centers: direct=['Chan.Defs.Base.Instance', 'Chan.Defs.Level.Canonical', 'Chan.Defs.Level.CarryNine']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Separation.Fm80Decomp: direct=['Chan.Defs.Signal.Points', 'Chan.Defs.Level.Canonical', 'Chan.Defs.Level.CarryNine', 'Chan.Defs.Base.Instance']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Separation.Fm80LevelRules: direct=['Chan.Defs.Level.NoCap', 'Chan.Defs.Level.SameLevel', 'Chan.Defs.Base.Instance', 'Chan.Audit.Literal.SignalsAndLevels']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+Chan.Audit.Separation.Fm80UpperScan: direct=['Chan.Defs.Level.Canonical', 'Chan.Proofs.Fm10bExpandBranch']
+  bad_direct=[], bad_trans=[], whole_mathlib=[]
+
+=== DECLARATION NAME COLLISION CHECK ===
+Chan/Audit/Math/Fm80FixedExpansion.lean: 13 decls
+Chan/Audit/Math/Fm80LevelLiteral.lean: 2 decls
+Chan/Audit/Separation/Fm80Base.lean: 6 decls
+Chan/Audit/Separation/Fm80Centers.lean: 10 decls
+Chan/Audit/Separation/Fm80Decomp.lean: 11 decls
+Chan/Audit/Separation/Fm80LevelRules.lean: 5 decls
+Chan/Audit/Separation/Fm80UpperScan.lean: 13 decls
+Collision check done.

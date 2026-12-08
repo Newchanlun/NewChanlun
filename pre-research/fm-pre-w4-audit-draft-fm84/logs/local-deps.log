@@ -1,0 +1,30 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译本仓依赖 Chan.Defs.Order.Bar
+编译本仓依赖 Chan.Defs.Path.Symmetry
+编译本仓依赖 Chan.Defs.Alt.Basic
+编译本仓依赖 Chan.Defs.Order.IntervalAlg
+编译本仓依赖 Chan.Defs.Center.Center
+编译本仓依赖 Chan.Defs.Alt.CutChain
+编译本仓依赖 Chan.Defs.Level.Rule
+编译本仓依赖 Chan.Defs.Level.Tower
+编译本仓依赖 Chan.Defs.Level.Canonical
+编译本仓依赖 Chan.Defs.Path.History
+编译本仓依赖 Chan.Defs.Level.TrendType
+编译本仓依赖 Chan.Defs.Signal.Phase
+编译本仓依赖 Chan.Defs.Limits.Liveness
+编译本仓依赖 Chan.Defs.Level.CarryNine
+编译本仓依赖 Chan.Defs.Level.NoCap
+编译本仓依赖 Chan.Defs.Level.SameLevel
+编译本仓依赖 Chan.Proofs.CanonicalTowerBase
+编译本仓依赖 Chan.Proofs.InterfaceLaws
+编译本仓依赖 Chan.Proofs.CanonicalTowerExistence
+编译本仓依赖 Chan.Defs.Base.Kline
+编译本仓依赖 Chan.Defs.Base.Fractal
+编译本仓依赖 Chan.Defs.Base.Pen
+编译本仓依赖 Chan.Defs.Base.Segment
+编译本仓依赖 Chan.Defs.Base.Instance
+编译本仓依赖 Chan.Defs.Dynamics.Potential
+编译本仓依赖 Chan.Defs.Dynamics.ForceSpec
+编译本仓依赖 Chan.Audit.Literal.DynamicsAndAudit

@@ -59,6 +59,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2570-rework` | 26 | 3 | 491626 |
 | `fm-pre-2597-audit` | 34 | 5 | 256186 |
 | `fm-pre-2597-second` | 9 | 4 | 241948 |
+| `fm-pre-2633-lab-probe` | 0 | 0 | 0 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -191,12 +192,13 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-audit-draft-fm80` | 40 | 7 | 172989 |
 | `fm-pre-w4-audit-draft-fm81` | 34 | 5 | 201829 |
 | `fm-pre-w4-audit-draft-fm82` | 27 | 7 | 49635 |
-| `fm-pre-w4-audit-draft-fm83` | 2 | 0 | 51981 |
+| `fm-pre-w4-audit-draft-fm83` | 31 | 7 | 468834 |
+| `fm-pre-w4-audit-draft-fm84` | 24 | 6 | 64143 |
 | `fm-pre-w4-audit-survey-a` | 15 | 0 | 258415 |
 | `fm-pre-w4-audit-survey-b` | 23 | 0 | 359849 |
-| `fm-pre-w4-audit-verify-fm80` | 14 | 0 | 57478 |
-| `fm-pre-w4-audit-verify-fm81` | 6 | 0 | 18658 |
-| `fm-pre-w4-audit-verify-fm82` | 0 | 0 | 0 |
+| `fm-pre-w4-audit-verify-fm80` | 23 | 0 | 108892 |
+| `fm-pre-w4-audit-verify-fm81` | 15 | 0 | 36710 |
+| `fm-pre-w4-audit-verify-fm82` | 11 | 0 | 15044 |
 | `fm-pre-w4-cex-fm20` | 61 | 10 | 550726 |
 | `fm-pre-w4-cex-fm30` | 48 | 15 | 226579 |
 | `fm-pre-w4-cex-fm40a` | 59 | 15 | 367280 |
@@ -206,7 +208,8 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-l1-fm20` | 7 | 2 | 61664 |
 | `fm-pre-w4-l1-fm30` | 24 | 7 | 231603 |
 | `fm-pre-w4-l1-fm40a` | 7 | 2 | 61589 |
-| `fm-pre-w4-l1-fm40b` | 5 | 2 | 87301 |
+| `fm-pre-w4-l1-fm40b` | 6 | 2 | 89696 |
+| `fm-pre-w4-l1-supp-20-40a` | 7 | 3 | 31814 |
 | `fm-pre-w4-shape-fm40b` | 26 | 2 | 151195 |
 | `fm-pre-w4-supp-20-40a` | 19 | 3 | 37871 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
@@ -237,4 +240,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **28689** | **17061** | **219587915** |
+| **TOTAL** | **28779** | **17077** | **220187630** |

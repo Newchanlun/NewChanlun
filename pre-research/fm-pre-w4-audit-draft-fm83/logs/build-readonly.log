@@ -1,0 +1,38 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+构建本包导入 Chan.Defs.Path.Symmetry
+构建本包导入 Chan.Defs.Alt.Basic
+构建本包导入 Chan.Defs.Order.IntervalAlg
+构建本包导入 Chan.Defs.Center.Center
+构建本包导入 Chan.Defs.Alt.CutChain
+构建本包导入 Chan.Defs.Level.Rule
+构建本包导入 Chan.Defs.Level.Tower
+构建本包导入 Chan.Defs.Level.TrendType
+构建本包导入 Chan.Defs.Signal.Phase
+构建本包导入 Chan.Defs.Dynamics.Potential
+构建本包导入 Chan.Defs.Dynamics.ForceSpec
+构建本包导入 Chan.Defs.Dynamics.StructImpulse
+构建本包导入 Chan.Defs.Base.Kline
+构建本包导入 Chan.Defs.Base.Fractal
+构建本包导入 Chan.Defs.Base.Pen
+构建本包导入 Chan.Defs.Base.Segment
+构建本包导入 Chan.Defs.Signal.Points
+构建本包导入 Chan.Defs.Dynamics.Divergence
+构建本包导入 Chan.Defs.Level.Canonical
+构建本包导入 Chan.Defs.Path.History
+构建本包导入 Chan.Defs.Limits.Liveness
+构建本包导入 Chan.Defs.Level.CarryNine
+构建本包导入 Chan.Defs.Level.NoCap
+构建本包导入 Chan.Defs.Level.SameLevel
+构建本包导入 Chan.Proofs.CanonicalTowerBase
+构建本包导入 Chan.Proofs.InterfaceLaws
+构建本包导入 Chan.Proofs.CanonicalTowerExistence
+构建本包导入 Chan.Proofs.RealEndpoints
+构建本包导入 Chan.Hypotheses.Dynamics
+构建本包导入 Chan.Proofs.DynamicsCrossing
+构建本包导入 Chan.Audit.Literal.DynamicsAndAudit
+构建本包导入 Chan.Audit.Literal.OrderAndCenter
+构建本包导入 Chan.Audit.Literal.PenAndSegment
+构建本包导入 Chan.Audit.Literal.SignalsAndLevels
+构建本包导入 Chan.Audit.Math.LiteralRefutations

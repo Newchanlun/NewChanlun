@@ -1,0 +1,275 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84M14.lean
+Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:30:43: error: unsolved goals
+a b : ExactRat
+ha : 0 < a.denPred + 1
+hb : 0 < b.denPred + 1
+hab : 1 ≤ (a.denPred + 1) * (b.denPred + 1)
+ha' : ↑a.denPred + 1 ≠ 0
+hb' : ↑b.denPred + 1 ≠ 0
+⊢ ↑a.num * ↑(Int.ofNat (1 + b.denPred)) + ↑a.num * ↑(Int.ofNat (1 + b.denPred)) * ↑a.denPred +
+                ↑a.num * ↑(Int.ofNat (1 + b.denPred)) * ↑a.denPred * ↑b.denPred +
+              ↑a.num * ↑(Int.ofNat (1 + b.denPred)) * ↑b.denPred -
+            ↑b.num * ↑(Int.ofNat (1 + a.denPred)) -
+          ↑b.num * ↑(Int.ofNat (1 + a.denPred)) * ↑a.denPred -
+        ↑b.num * ↑(Int.ofNat (1 + a.denPred)) * ↑a.denPred * ↑b.denPred -
+      ↑b.num * ↑(Int.ofNat (1 + a.denPred)) * ↑b.denPred =
+    ↑a.num + ↑a.num * ↑b.denPred + ↑a.num * ↑b.denPred * ↑(1 + b.denPred + b.denPred * a.denPred + a.denPred - 1) +
+              ↑a.num * ↑(1 + b.denPred + b.denPred * a.denPred + a.denPred - 1) -
+            ↑b.num -
+          ↑b.num * ↑a.denPred -
+        ↑b.num * ↑a.denPred * ↑(1 + b.denPred + b.denPred * a.denPred + a.denPred - 1) -
+      ↑b.num * ↑(1 + b.denPred + b.denPred * a.denPred + a.denPred - 1)
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:34:34: warning: This simp argument is unused:
+  ← Nat.cast_succ
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, ExactRat.sub, Nat.sub_add_cancel hab, Nat.cast_mul, Nat.cast_succ, Int.cast_sub,
+    Int.cast_mul, Int.cast_natCast]
+
+Note: Simp arguments with `←` have the additional effect of removing the other direction from the simp set, even if the simp argument itself is unused. If the hint above does not work, try replacing `←` with `-` to only get that effect and silence this warning.
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:34:51: warning: This simp argument is unused:
+  Nat.sub_add_cancel hab
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, ExactRat.sub, ← Nat.cast_succ, Nat.cast_mul, Nat.cast_succ, Int.cast_sub, Int.cast_mul,
+    Int.cast_natCast]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:35:4: warning: This simp argument is unused:
+  Nat.cast_mul
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, ExactRat.sub, ← Nat.cast_succ, Nat.sub_add_cancel hab, Nat.cast_succ, Int.cast_sub,
+    Int.cast_mul, Int.cast_natCast]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:35:18: warning: This simp argument is unused:
+  Nat.cast_succ
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, ExactRat.sub, ← Nat.cast_succ, Nat.sub_add_cancel hab, Nat.cast_mul, Int.cast_sub,
+    Int.cast_mul, Int.cast_natCast]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:35:61: warning: This simp argument is unused:
+  Int.cast_natCast
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, ExactRat.sub, ← Nat.cast_succ, Nat.sub_add_cancel hab, Nat.cast_mul, Nat.cast_succ,
+    Int.cast_sub, Int.cast_mul]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:52:39: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:45:62: error: unsolved goals
+n : ℕ
+hn : 1 ≤ n
+p x : ExactRat
+hn0 : n ≠ 0
+hn1 : 0 < n + 1
+hp : 0 < p.denPred + 1
+hx : 0 < x.denPred + 1
+hmul : 1 ≤ (n + 1) * (p.denPred + 1) * (x.denPred + 1)
+hn' : ↑n + 1 ≠ 0
+hp' : ↑p.denPred + 1 ≠ 0
+hx' : ↑x.denPred + 1 ≠ 0
+⊢ ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * 2 + ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑x.denPred * 2 +
+                                ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑x.denPred * ↑p.denPred * 2 +
+                              ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑x.denPred * ↑p.denPred * ↑n * 2 +
+                            ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑x.denPred * ↑n * 2 +
+                          ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑p.denPred * 2 +
+                        ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑p.denPred * ↑n * 2 +
+                      ↑x.num * ↑(Int.ofNat (1 + p.denPred)) * ↑n * 2 +
+                    ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) +
+                  ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑x.denPred +
+                ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑x.denPred * ↑p.denPred +
+              ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑x.denPred * ↑p.denPred * ↑n +
+            ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑x.denPred * ↑n +
+          ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑p.denPred +
+        ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑p.denPred * ↑n +
+      ↑(Int.ofNat (n - 1)) * ↑p.num * ↑(Int.ofNat (1 + x.denPred)) * ↑n =
+    ↑x.num * 2 + ↑x.num * ↑p.denPred * 2 +
+                        ↑x.num * ↑p.denPred *
+                            ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n +
+                                      x.denPred +
+                                    x.denPred * n +
+                                  n -
+                                1) *
+                          2 +
+                      ↑x.num *
+                          ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n +
+                                    x.denPred +
+                                  x.denPred * n +
+                                n -
+                              1) *
+                        2 -
+                    ↑p.num -
+                  ↑p.num * ↑x.denPred +
+                ↑p.num * ↑x.denPred * ↑n +
+              ↑p.num * ↑x.denPred * ↑n *
+                ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n + x.denPred +
+                        x.denPred * n +
+                      n -
+                    1) -
+            ↑p.num * ↑x.denPred *
+              ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n + x.denPred +
+                      x.denPred * n +
+                    n -
+                  1) +
+          ↑p.num * ↑n +
+        ↑p.num * ↑n *
+          ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n + x.denPred +
+                  x.denPred * n +
+                n -
+              1) -
+      ↑p.num *
+        ↑(1 + p.denPred + p.denPred * x.denPred + p.denPred * x.denPred * n + p.denPred * n + x.denPred +
+                x.denPred * n +
+              n -
+            1)
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:52:51: warning: This simp argument is unused:
+  ← Nat.cast_succ
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, Nat.sub_add_cancel hmul, Nat.cast_mul, Nat.cast_succ,
+    Int.cast_add, Int.cast_mul, Int.cast_natCast, Nat.cast_sub hn, Nat.cast_one]
+
+Note: Simp arguments with `←` have the additional effect of removing the other direction from the simp set, even if the simp argument itself is unused. If the hint above does not work, try replacing `←` with `-` to only get that effect and silence this warning.
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:53:4: warning: This simp argument is unused:
+  Nat.sub_add_cancel hmul
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.cast_mul, Nat.cast_succ, Int.cast_add,
+    Int.cast_mul, Int.cast_natCast, Nat.cast_sub hn, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:53:29: warning: This simp argument is unused:
+  Nat.cast_mul
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.sub_add_cancel hmul, Nat.cast_succ,
+    Int.cast_add, Int.cast_mul, Int.cast_natCast, Nat.cast_sub hn, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:53:43: warning: This simp argument is unused:
+  Nat.cast_succ
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.sub_add_cancel hmul, Nat.cast_mul,
+    Int.cast_add, Int.cast_mul, Int.cast_natCast, Nat.cast_sub hn, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:54:18: warning: This simp argument is unused:
+  Int.cast_natCast
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.sub_add_cancel hmul, Nat.cast_mul,
+    Nat.cast_succ, Int.cast_add, Int.cast_mul, Nat.cast_sub hn, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:54:36: warning: This simp argument is unused:
+  Nat.cast_sub hn
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.sub_add_cancel hmul, Nat.cast_mul,
+    Nat.cast_succ, Int.cast_add, Int.cast_mul, Int.cast_natCast, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:54:53: warning: This simp argument is unused:
+  Nat.cast_one
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [value, step, m14_emaStep, if_neg hn0, ← Nat.cast_succ, Nat.sub_add_cancel hmul, Nat.cast_mul,
+    Nat.cast_succ, Int.cast_add, Int.cast_mul, Int.cast_natCast, Nat.cast_sub hn]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:122:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:147:31: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:157:31: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+
+Hint: Replace the deprecated name:
+  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:158:4: error: Type mismatch
+  sample_pulse (m + 1) 1 0 out
+has type
+  m14_downsampleLoop (1 + (m + 1)) 1 (List.replicate (m + 1) 0 ++ [out]) = [out]
+but is expected to have type
+  List.map value (if 1 + (m + 1) = 0 then [] else m14_downsampleLoop (1 + (m + 1)) 1 (m14_macdHistSeries f g d ps)) =
+    [out]
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:147:31: warning: This simp argument is unused:
+  if_neg hz
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [m14_downsample, ps, hsum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:150:21: warning: This simp argument is unused:
+  List.map_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [ps, pulse, Function.comp_def, value_int]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:150:35: warning: This simp argument is unused:
+  Function.comp_def
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [ps, pulse, List.map_map, value_int]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:157:31: warning: This simp argument is unused:
+  if_neg hz
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [m14_downsample, sample_map, hfine, pulse, hsum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:157:42: warning: This simp argument is unused:
+  sample_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [m14_downsample, if_neg hz, hfine, pulse, hsum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:157:54: warning: This simp argument is unused:
+  hfine
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [m14_downsample, if_neg hz, sample_map, pulse, hsum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:157:61: warning: This simp argument is unused:
+  pulse
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [m14_downsample, if_neg hz, sample_map, hfine, hsum]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+退出码=1 Chan/Audit/Math/Fm84M14.lean

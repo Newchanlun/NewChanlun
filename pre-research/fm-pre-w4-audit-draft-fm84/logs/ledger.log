@@ -1,0 +1,102 @@
+- id: "B-24"
+  title: "“走势必完美”在不同课次承载多个不同层面命题，需按语义拆分命名"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-25"
+  title: "均线/MACD 辅助口径定位（含 103:32 例外恢复及 M14 非退化参数域逐点同号加强命题）"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs:
+- id: "B-26"
+  title: "级别命名宣称与图表周期无关，实盘与状态矩阵却按图周期混叫"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-27"
+  title: "五组核心术语与记号漂移（扩张/扩展、次级别、Zn、底部、线段）"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-28"
+  title: "自称“完全数量化、毫无含糊”与“中阴测不准、不能唯一划定”并存"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-29"
+  title: "一方面称分类标准与基底 a0 随意设计，一方面又断言现行设计“一定最好”"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-30"
+  title: "自称“纯公理化的类几何系统”却缺显式公理表（修正 105:436,438 对象归属）"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-31"
+  title: "背驰必转折缺乏严格证明，分列 033:26 单对离开局部论证与 M19b D0 全局加强模型"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs:
+- id: "B-32"
+  title: "唯一分解自称已被绝对证明并类比进位记数法，却缺进位规则与形式记号定义"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-33"
+  title: "第一、第二利润最大定理未规定策略空间、市场假设与证明"
+  target_modules:
+  audit_status: "不可证伪"
+  target_audit_status: "不可证伪"
+  literal_lean_defs: []
+- id: "B-34"
+  title: "其余未证的全称宣称（涵盖波浪与一切技术分析、永动赚钱机、严格一一对应等）"
+  target_modules:
+  audit_status: "不可证伪"
+  target_audit_status: "不可证伪"
+  literal_lean_defs: []
+- id: "B-35"
+  title: "无样本与无来源的概率数字宣称（50% / 90% / 95% / 98% / 接近 100%）"
+  target_modules:
+  audit_status: "不可证伪"
+  target_audit_status: "不可证伪"
+  literal_lean_defs: []
+- id: "B-36"
+  title: "分型边沿站稳确认与成笔分离（以首次破底为严格观察终点；区分项目站稳标准与 108:18 原句）"
+  target_modules:
+  audit_status: "已否证"
+  target_audit_status: "已否证"
+  literal_lean_defs:
+- id: "B-37"
+  title: "中枢震荡中点 Zn 监控窗口区分（n ≤ 9 vs n > 9 升级）与剥离升级前提后的边界模型"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs:
+- id: "B-38"
+  title: "分类不穷尽：绑定连续走势链并按 020:52 同向 Z 段计算指标下 020:58 边界审计；093:26–30 文本缺第二项"
+  target_modules:
+  audit_status: "已否证"
+  target_audit_status: "已否证"
+  literal_lean_defs:
+- id: "B-39"
+  title: "解盘陈述中绝对模态词“必然”与经验概率词“通常”“基本”“90%”并置"
+  target_modules:
+  audit_status: null
+  target_audit_status: "已分离"
+  literal_lean_defs: []
+- id: "B-40"
+  title: "权证“安全底线”依据发行人行为假设而非无套利定价界，与缠论结构无关"
+  target_modules:
+  audit_status: null
+  target_audit_status: null
+  literal_lean_defs: []

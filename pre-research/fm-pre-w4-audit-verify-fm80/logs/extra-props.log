@@ -1,0 +1,98 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fm80Centers.gapTower IsLocalCanonical: true
+Fm80UpperScan.tower IsLocalCanonical: false
+Fm80FixedExpansion.nineTower IsLocalCanonical: false
+Fm80FixedExpansion.sevenTower IsLocalCanonical: true
+Fm80FixedExpansion.nineTower cuts.length: 1
+Fm80FixedExpansion.sevenTower cuts.length: 1
+Fm80Centers.upperGapCenter? zZone vs parity hull:
+<stdin>:18:47: error: Invalid match expression: The type of pattern variable 's' contains metavariables:
+  ?m.41
+<stdin>:19:103: error(lean.invalidField): Invalid field notation: Type of
+  s
+is not known; cannot resolve field `range`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Array.range`
+  • `List.range`
+  • `MLList.range`
+  • `RandomGen.range`
+  • `Set.range`
+  • `Vector.range`
+  • `Lean.DeclarationLocation.range`
+  • `Lean.DeclarationRanges.range`
+  • `Plausible.Rand.range`
+  • `Lean.Elab.InlayHintLinkLocation.range`
+  • `Lean.Elab.InlayHintTextEdit.range`
+  • `Lean.Lsp.CallHierarchyItem.range`
+  • `Lean.Lsp.CodeActionParams.range`
+  • `Lean.Lsp.ColorInformation.range`
+  • `Lean.Lsp.DeclInfo.range`
+  • `Lean.Lsp.DiagnosticWith.range`
+  • `Lean.Lsp.DocumentHighlight.range`
+  • `Lean.Lsp.DocumentSymbolAux.range`
+  • `Lean.Lsp.InlayHintParams.range`
+  • `Lean.Lsp.LeanFileProgressProcessingInfo.range`
+  • `Lean.Lsp.Location.range`
+  • `Lean.Lsp.ParameterInformationLabel.range`
+  • `Lean.Lsp.PlainTermGoal.range`
+  • `Lean.Lsp.SemanticTokensOptions.range`
+  • `Lean.Lsp.SemanticTokensRangeParams.range`
+  • `Lean.Lsp.TextEdit.range`
+  • `Lean.Server.Reference.range`
+  • `Lean.Widget.InteractiveTermGoal.range`
+  • `Chan.Defs.Alt.Seg.range`
+  • `Chan.Defs.Base.FeatureElem.range`
+  • `Chan.Defs.Base.LocalFractal.range`
+  • `Chan.Defs.Base.MergedBar.range`
+  • `Chan.Defs.Base.Pen.range`
+  • `Lean.Lsp.RefInfo.Location.range`
+  • `Lean.Server.References.MatchedDefinition.range`
+  • `Lean.Server.References.ParentDecl.range`
+  • `Mathlib.Tactic.Translate.ArgReorder.range`
+  • `Mathlib.Tactic.Translate.Permutation.range`
+<stdin>:19:115: error(lean.invalidField): Invalid field notation: Type of
+  s
+is not known; cannot resolve field `range`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Array.range`
+  • `List.range`
+  • `MLList.range`
+  • `RandomGen.range`
+  • `Set.range`
+  • `Vector.range`
+  • `Lean.DeclarationLocation.range`
+  • `Lean.DeclarationRanges.range`
+  • `Plausible.Rand.range`
+  • `Lean.Elab.InlayHintLinkLocation.range`
+  • `Lean.Elab.InlayHintTextEdit.range`
+  • `Lean.Lsp.CallHierarchyItem.range`
+  • `Lean.Lsp.CodeActionParams.range`
+  • `Lean.Lsp.ColorInformation.range`
+  • `Lean.Lsp.DeclInfo.range`
+  • `Lean.Lsp.DiagnosticWith.range`
+  • `Lean.Lsp.DocumentHighlight.range`
+  • `Lean.Lsp.DocumentSymbolAux.range`
+  • `Lean.Lsp.InlayHintParams.range`
+  • `Lean.Lsp.LeanFileProgressProcessingInfo.range`
+  • `Lean.Lsp.Location.range`
+  • `Lean.Lsp.ParameterInformationLabel.range`
+  • `Lean.Lsp.PlainTermGoal.range`
+  • `Lean.Lsp.SemanticTokensOptions.range`
+  • `Lean.Lsp.SemanticTokensRangeParams.range`
+  • `Lean.Lsp.TextEdit.range`
+  • `Lean.Server.Reference.range`
+  • `Lean.Widget.InteractiveTermGoal.range`
+  • `Chan.Defs.Alt.Seg.range`
+  • `Chan.Defs.Base.FeatureElem.range`
+  • `Chan.Defs.Base.LocalFractal.range`
+  • `Chan.Defs.Base.MergedBar.range`
+  • `Chan.Defs.Base.Pen.range`
+  • `Lean.Lsp.RefInfo.Location.range`
+  • `Lean.Server.References.MatchedDefinition.range`
+  • `Lean.Server.References.ParentDecl.range`
+  • `Mathlib.Tactic.Translate.ArgReorder.range`
+  • `Mathlib.Tactic.Translate.Permutation.range`

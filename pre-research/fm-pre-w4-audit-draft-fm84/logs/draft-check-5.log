@@ -1,0 +1,50 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84B37.lean
+退出码=0 Chan/Audit/Math/Fm84B37.lean
+lake env lean Chan/Audit/Math/Fm84B31.lean
+退出码=0 Chan/Audit/Math/Fm84B31.lean
+lake env lean Chan/Audit/Math/Fm84M14.lean
+Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:30:43: error: unsolved goals
+a b : ExactRat
+ha : 0 < a.denPred + 1
+hb : 0 < b.denPred + 1
+hab : 1 ≤ (a.denPred + 1) * (b.denPred + 1)
+ha' : ↑a.denPred + 1 ≠ 0
+hb' : ↑b.denPred + 1 ≠ 0
+⊢ ↑a.num * ↑(1 + ↑b.denPred) - ↑b.num * ↑(1 + ↑a.denPred) = ↑a.num + ↑a.num * ↑b.denPred - ↑b.num - ↑b.num * ↑a.denPred
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:39:63: warning: This simp argument is unused:
+  Int.cast_natCast
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Int.cast_sub, Int.cast_mul, Int.ofNat_eq_natCast, Nat.cast_mul, Nat.cast_add, Nat.cast_one]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:50:62: error: unsolved goals
+n : ℕ
+hn : 1 ≤ n
+p x : ExactRat
+hn0 : n ≠ 0
+hn1 : 0 < n + 1
+hp : 0 < p.denPred + 1
+hx : 0 < x.denPred + 1
+hmul : 1 ≤ (n + 1) * (p.denPred + 1) * (x.denPred + 1)
+hn' : ↑n + 1 ≠ 0
+hp' : ↑p.denPred + 1 ≠ 0
+hx' : ↑x.denPred + 1 ≠ 0
+⊢ ↑x.num * 2 + ↑x.num * ↑p.denPred * 2 + ↑(-1 + ↑n) * ↑p.num + ↑(-1 + ↑n) * ↑p.num * ↑x.denPred =
+    ↑x.num * 2 + ↑x.num * ↑p.denPred * 2 - ↑p.num - ↑p.num * ↑x.denPred + ↑p.num * ↑x.denPred * ↑n + ↑p.num * ↑n
+退出码=1 Chan/Audit/Math/Fm84M14.lean

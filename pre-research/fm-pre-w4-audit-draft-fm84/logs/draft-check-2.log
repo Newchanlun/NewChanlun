@@ -1,0 +1,51 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84B37.lean
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:47:4: error: Type mismatch: After simplification, term
+  have this := of_decide_eq_true (id (Eq.refl true));
+  this
+ has type
+  And (b37_validSubOscillation 2 8 { lo := 2, hi := 8 }) ¬b37_midpointExitsBand 2 8 { lo := 2, hi := 8 }
+but is expected to have type
+  And
+    (b37_validSubOscillation 2 8
+      {
+        lo :=
+          (Seg.ofBounds Dir.up { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ } 2
+                8 ⋯ ⋯).range.lo,
+        hi :=
+          (Seg.ofBounds Dir.up { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ } 2
+                8 ⋯ ⋯).range.hi })
+    ¬b37_midpointExitsBand 2 8
+        {
+          lo :=
+            (Seg.ofBounds Dir.up { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ }
+                  2 8 ⋯ ⋯).range.lo,
+          hi :=
+            (Seg.ofBounds Dir.up { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ }
+                  2 8 ⋯ ⋯).range.hi }
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:51:4: error: Type mismatch: After simplification, term
+  have this := of_decide_eq_true (id (Eq.refl true));
+  this
+ has type
+  And (b37_validSubOscillation 2 8 { lo := 2, hi := 8 }) ¬b37_midpointExitsBand 2 8 { lo := 2, hi := 8 }
+but is expected to have type
+  And
+    (b37_validSubOscillation 2 8
+      {
+        lo :=
+          (Seg.ofBounds Dir.down { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ }
+                8 2 ⋯ ⋯).range.lo,
+        hi :=
+          (Seg.ofBounds Dir.down { lo := 2, hi := 8, ordered := ⋯ } { first := n + 3, last := n + 3 + 1, ordered := ⋯ }
+                8 2 ⋯ ⋯).range.hi })
+    ¬b37_midpointExitsBand 2 8
+        {
+          lo :=
+            (Seg.ofBounds Dir.down { lo := 2, hi := 8, ordered := ⋯ }
+                  { first := n + 3, last := n + 3 + 1, ordered := ⋯ } 8 2 ⋯ ⋯).range.lo,
+          hi :=
+            (Seg.ofBounds Dir.down { lo := 2, hi := 8, ordered := ⋯ }
+                  { first := n + 3, last := n + 3 + 1, ordered := ⋯ } 8 2 ⋯ ⋯).range.hi }
+退出码=1 Chan/Audit/Math/Fm84B37.lean

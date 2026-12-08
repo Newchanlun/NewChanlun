@@ -1,0 +1,4 @@
+Checking symlinks inside /var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake/packages ...
+SYMLINK: /var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake/packages/batteries/docs/README.md -> /var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake/packages/batteries/README.md
+Packages copy verified OK.
+7.3G	/var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake/packages

@@ -1,0 +1,23 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84EmptyTower.lean
+退出码=0 Chan/Audit/Math/Fm84EmptyTower.lean
+lake env lean Chan/Audit/Math/Fm84M14.lean
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84M14.lean:23:8: warning: declaration uses `sorry`
+退出码=0 Chan/Audit/Math/Fm84M14.lean
+lake env lean Chan/Audit/Math/Fm84B37.lean
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:34:19: error(lean.unknownIdentifier): Unknown identifier `seed.isSome`
+
+Note: A private declaration `seed` (from the current module) exists but would need to be public to access here.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:34:40: error(lean.unknownIdentifier): Unknown identifier `lo`
+
+Note: A private declaration `lo` (from the current module) exists but would need to be public to access here.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:34:49: error(lean.unknownIdentifier): Unknown identifier `hi`
+
+Note: A private declaration `hi` (from the current module) exists but would need to be public to access here.
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:42:85: error: unsolved goals
+n : ℕ
+h : sorry = true ∧ sorry = 2 ∧ sorry = 8
+⊢ b37_validSubOscillation lo hi (osc n) ∧ ¬b37_midpointExitsBand lo hi (osc n)
+退出码=1 Chan/Audit/Math/Fm84B37.lean

@@ -1,0 +1,4 @@
+REALPATH_OK: /tmp/fm-pre-w4-audit-verify-fm82/packages
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            13G  7.3G  5.3G  58% /tmp
+/dev/vdb1       118G  116G  1.4G  99% /

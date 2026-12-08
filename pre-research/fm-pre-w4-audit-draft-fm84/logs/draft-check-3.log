@@ -1,0 +1,109 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84B37.lean
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:26:12: error(lean.unknownIdentifier): Unknown identifier `Center.window?`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:27:17: error(lean.unknownIdentifier): Unknown identifier `seed.map`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:28:17: error(lean.unknownIdentifier): Unknown identifier `seed.map`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:34:19: error(lean.unknownIdentifier): Unknown identifier `seed.isSome`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:42:85: error: unsolved goals
+n : ℕ
+h : sorry = true ∧ lo = 2 ∧ hi = 8
+⊢ b37_validSubOscillation lo hi (osc n) ∧ ¬b37_midpointExitsBand lo hi (osc n)
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:57:19: error: Tactic `decide` failed to reduce
+  @decide (lo < hi) (lo.decLt hi)
+to `true` or `false`.
+
+After unfolding the instances `Int.decLt` and `Int.decNonneg`, reduction got stuck at
+  match hi - (lo + 1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:62:36: error: Tactic `decide` failed to reduce
+  @decide (lo < hi) (lo.decLt hi)
+to `true` or `false`.
+
+After unfolding the instances `Int.decLt` and `Int.decNonneg`, reduction got stuck at
+  match hi - (lo + 1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:72:10: error(lean.unknownIdentifier): Unknown identifier `Center.window?`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:76:56: error(lean.invalidField): Invalid field notation: Type of
+  z
+is not known; cannot resolve field `core`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Lean.Meta.SavedState.core`
+  • `Lean.TagAttribute.getDecls.core`
+  • `CoreHull.core`
+  • `Lean.Grind.CommRing.Stepwise.core`
+  • `Lean.Meta.LazyDiscrTree.Cache.core`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:76:66: error(lean.invalidField): Invalid field notation: Type of
+  z
+is not known; cannot resolve field `core`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Lean.Meta.SavedState.core`
+  • `Lean.TagAttribute.getDecls.core`
+  • `CoreHull.core`
+  • `Lean.Grind.CommRing.Stepwise.core`
+  • `Lean.Meta.LazyDiscrTree.Cache.core`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:77:54: error(lean.invalidField): Invalid field notation: Type of
+  z
+is not known; cannot resolve field `core`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Lean.Meta.SavedState.core`
+  • `Lean.TagAttribute.getDecls.core`
+  • `CoreHull.core`
+  • `Lean.Grind.CommRing.Stepwise.core`
+  • `Lean.Meta.LazyDiscrTree.Cache.core`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:77:64: error(lean.invalidField): Invalid field notation: Type of
+  z
+is not known; cannot resolve field `core`
+
+Hint: Consider replacing the field projection with a call to one of the following:
+  • `Lean.Meta.SavedState.core`
+  • `Lean.TagAttribute.getDecls.core`
+  • `CoreHull.core`
+  • `Lean.Grind.CommRing.Stepwise.core`
+  • `Lean.Meta.LazyDiscrTree.Cache.core`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:78:10: error(lean.invalidField): Invalid field notation: Type of
+  z
+is not known; cannot resolve field `thirdAt`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:84:5: error: Tactic `decide` failed to reduce
+  @decide (geometryRead [8, 2, 8, 2, 12, 10] = some (true, true, false, false, true))
+    ((geometryRead [8, 2, 8, 2, 12, 10]).instDecidableEq (some (true, true, false, false, true)))
+to `true` or `false`.
+
+Reduction got stuck at
+  match geometryRead [8, 2, 8, 2, 12, 10] with
+  | none =>
+    match some (true, true, false, false, true) with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some (true, true, false, false, true) with
+    | none => isFalse ⋯
+    | some b =>
+      match (fun a b => instDecidableEqProd a b) a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Math/Fm84B37.lean:89:5: error: Tactic `decide` failed to reduce
+  @decide (geometryRead [8, 2, 8, 2, 16, 8] = some (false, true, true, true, true))
+    ((geometryRead [8, 2, 8, 2, 16, 8]).instDecidableEq (some (false, true, true, true, true)))
+to `true` or `false`.
+
+Reduction got stuck at
+  match geometryRead [8, 2, 8, 2, 16, 8] with
+  | none =>
+    match some (false, true, true, true, true) with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some (false, true, true, true, true) with
+    | none => isFalse ⋯
+    | some b =>
+      match (fun a b => instDecidableEqProd a b) a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+退出码=1 Chan/Audit/Math/Fm84B37.lean

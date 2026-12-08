@@ -1,0 +1,36 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== PRINT AXIOMS ===
+'Chan.Audit.Math.SegmentBoundaryRefutation.case1_boundary_results' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.SegmentBoundaryRefutation.refute_b6_case1IgnoreBoundaryBanEquivLiteral' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Math.PrecisionRefutation.approxEq_three_quotes' depends on axioms: [propext]
+'Chan.Audit.Math.PrecisionRefutation.refute_b8_approxEqEquivalenceTransitivityRequirement' depends on axioms: [propext]
+'Chan.Audit.Math.PrecisionRefutation.refute_b8_for_every_positive_tol' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.PrecisionRefutation.precision_changes_pen_on_synthetic_quotes' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.mainline_old_new_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.literal_old_new_pen' depends on axioms: [propext]
+'Chan.Audit.Separation.PenRuleSeparation.b7_oldNewPenRuleSeparated_witness' depends on axioms: [propext]
+'Chan.Audit.Separation.PenRuleSeparation.six_bar_carrier_difference' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.plan_p1_2_six_raw_bars_not_six_between_extrema' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.PenRuleSeparation.plan_p1_2_merged_six_new_not_old' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9_confirm_controls' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9pivot_same_confirmation_different_pivots' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.w9_start_changes_open_cut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.rollback_priority_on_same_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.locked_literal_keeps_breaking_pen' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.plan_no_gap_third_pen_does_not_revive_mainline' depends on axioms: [propext,
+ Quot.sound]
+'Chan.Audit.Separation.SegmentRuleSeparation.plan_p1_1_containment_direction' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Cases.SegmentStandardizationCase.mainline_actual_joint_not_standardized_joint' depends on axioms: [propext,
+ Quot.sound]
+=== TEST WITHOUT LOCAL set_option (READ-ONLY PROBE) ===
+--- Probe Chan/Audit/Math/SegmentBoundaryRefutation.lean without set_option ---
+RESULT(Chan/Audit/Math/SegmentBoundaryRefutation.lean): PASS without set_option
+--- Probe Chan/Audit/Separation/SegmentRuleSeparation.lean without set_option ---
+RESULT(Chan/Audit/Separation/SegmentRuleSeparation.lean): PASS without set_option
+--- Probe Chan/Audit/Cases/SegmentStandardizationCase.lean without set_option ---
+RESULT(Chan/Audit/Cases/SegmentStandardizationCase.lean): PASS without set_option

@@ -1,0 +1,95 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm82/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== STEP 1: lake build --wfail per module ===
+--- Building Chan.Audit.Separation.Fm82ThirdPoints ---
+✔ [1282/1313] Built Chan.Defs.Order.Bar (9.3s)
+✔ [1284/1313] Built Chan.Defs.Alt.CutChain (9.3s)
+✔ [1286/1313] Built Chan.Defs.Path.Symmetry (409ms)
+✔ [1288/1313] Built Chan.Defs.Order.IntervalAlg (379ms)
+✔ [1290/1313] Built Chan.Defs.Alt.Basic (451ms)
+✔ [1292/1313] Built Chan.Defs.Alt.Zigzag (354ms)
+✔ [1294/1313] Built Chan.Defs.Center.Center (39s)
+✔ [1296/1313] Built Chan.Defs.Level.Rule (466ms)
+✔ [1298/1313] Built Chan.Audit.Separation.CenterChoice (780ms)
+✔ [1300/1313] Built Chan.Defs.Level.Tower (413ms)
+✔ [1302/1313] Built Chan.Defs.Level.CarryNine (592ms)
+✔ [1304/1313] Built Chan.Defs.Level.TrendType (447ms)
+✔ [1306/1313] Built Chan.Defs.Level.NoCap (389ms)
+✔ [1308/1313] Built Chan.Defs.Signal.Phase (501ms)
+✔ [1310/1313] Built Chan.Defs.Signal.Points (2.5s)
+✔ [1312/1313] Built Chan.Audit.Separation.Fm82ThirdPoints (513ms)
+Build completed successfully (1313 jobs).
+--- Building Chan.Audit.Math.Fm82ThirdPointRefutation ---
+✔ [1314/1315] Built Chan.Audit.Math.Fm82ThirdPointRefutation (326ms)
+Build completed successfully (1315 jobs).
+--- Building Chan.Audit.Cases.Fm82Lesson54 ---
+✔ [1314/1315] Built Chan.Audit.Cases.Fm82Lesson54 (351ms)
+Build completed successfully (1315 jobs).
+--- Building Chan.Audit.Separation.Fm82SecondBuy ---
+✔ [1484/1491] Built Chan.Defs.Dynamics.Potential (376ms)
+✔ [1486/1491] Built Chan.Defs.Dynamics.ForceSpec (407ms)
+✔ [1488/1491] Built Chan.Defs.Dynamics.Divergence (651ms)
+✔ [1490/1491] Built Chan.Audit.Separation.Fm82SecondBuy (881ms)
+Build completed successfully (1491 jobs).
+--- Building Chan.Audit.Separation.Fm82WeakSafety ---
+✔ [1822/1829] Built Chan.Defs.Level.Canonical (339ms)
+✔ [1824/1829] Built Chan.Defs.Path.History (365ms)
+✔ [1826/1829] Built Chan.Defs.Limits.Liveness (368ms)
+✔ [1828/1829] Built Chan.Audit.Separation.Fm82WeakSafety (460ms)
+Build completed successfully (1829 jobs).
+--- Building Chan.Audit.Separation.Fm82Oscillation ---
+✔ [1494/1497] Built Chan.Defs.Level.SameLevel (329ms)
+✔ [1496/1497] Built Chan.Audit.Separation.Fm82Oscillation (552ms)
+Build completed successfully (1497 jobs).
+--- Building Chan.Audit.Cases.Fm82BottomThirdSell ---
+✔ [1492/1495] Built Chan.Audit.Literal.SignalsAndLevels (270ms)
+✔ [1494/1495] Built Chan.Audit.Cases.Fm82BottomThirdSell (639ms)
+Build completed successfully (1495 jobs).
+=== STEP 2: #print axioms for every theorem ===
+'Chan.Audit.Separation.Fm82ThirdPoints.firstShapeDoesNotFallThrough' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm82ThirdPoints.templateAndGeometry' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.fixedPairSeparates' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButEntryOutside' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButNotListed' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82ThirdPoints.destroyedButOnlyPseudo' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm82ThirdPointRefutation.refuteFixedPairUnderAlternating' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82Lesson54.counterfactualFourLegSell' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Cases.Fm82Lesson54.equalBoundaryStillOscillates' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82SecondBuy.v4WeakButV1Rejects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm82SecondBuy.bothPassWhenLowHolds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.firstBuyAndBreakEvenByFormation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.noStrictProfitByFormation' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82WeakSafety.noStrictProfitEvenWithoutDeadline' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm82Oscillation.oscillationWithoutAnyClass' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.thirdSellThenNonBreakingSecondBuy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.integerProjectionExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.computedScenarioSeparates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Cases.Fm82BottomThirdSell.literalSeparationFromHistory' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+=== STEP 3: Static banned-keyword scan ===
+--- Scanning Chan/Audit/Separation/Fm82ThirdPoints.lean ---
+CLEAN
+--- Scanning Chan/Audit/Math/Fm82ThirdPointRefutation.lean ---
+CLEAN
+--- Scanning Chan/Audit/Cases/Fm82Lesson54.lean ---
+CLEAN
+--- Scanning Chan/Audit/Separation/Fm82SecondBuy.lean ---
+CLEAN
+--- Scanning Chan/Audit/Separation/Fm82WeakSafety.lean ---
+CLEAN
+--- Scanning Chan/Audit/Separation/Fm82Oscillation.lean ---
+22:set_option maxRecDepth 32768
+--- Scanning Chan/Audit/Cases/Fm82BottomThirdSell.lean ---
+CLEAN

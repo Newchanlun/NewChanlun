@@ -1,0 +1,67 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-audit-verify-fm81/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+=== FORBIDDEN TOKEN & SET_OPTION SCAN ===
+--- Chan/Audit/Math/SegmentBoundaryRefutation.lean ---
+45:set_option maxRecDepth 20000 in
+46:set_option maxHeartbeats 3000000 in
+--- Chan/Audit/Math/PrecisionRefutation.lean ---
+(clean)
+--- Chan/Audit/Separation/PenRuleSeparation.lean ---
+(clean)
+--- Chan/Audit/Separation/SegmentRuleSeparation.lean ---
+29:set_option maxRecDepth 20000 in
+30:set_option maxHeartbeats 3000000 in
+45:set_option maxRecDepth 20000 in
+46:set_option maxHeartbeats 3000000 in
+55:set_option maxRecDepth 20000 in
+56:set_option maxHeartbeats 3000000 in
+71:set_option maxRecDepth 20000 in
+72:set_option maxHeartbeats 3000000 in
+85:set_option maxRecDepth 20000 in
+86:set_option maxHeartbeats 3000000 in
+100:set_option maxRecDepth 20000 in
+101:set_option maxHeartbeats 3000000 in
+127:set_option maxRecDepth 20000 in
+128:set_option maxHeartbeats 3000000 in
+--- Chan/Audit/Cases/SegmentStandardizationCase.lean ---
+19:set_option maxRecDepth 20000 in
+20:set_option maxHeartbeats 3000000 in
+=== lake build --wfail Chan.Audit.Math.SegmentBoundaryRefutation ===
+✔ [1282/1301] Built Chan.Audit.Literal.PenAndSegment (249ms)
+✔ [1284/1301] Built Chan.Defs.Order.Bar (429ms)
+✔ [1286/1301] Built Chan.Defs.Order.IntervalAlg (351ms)
+✔ [1288/1301] Built Chan.Defs.Path.Symmetry (482ms)
+✔ [1290/1301] Built Chan.Defs.Alt.Basic (421ms)
+✔ [1292/1301] Built Chan.Defs.Base.Kline (423ms)
+✔ [1294/1301] Built Chan.Defs.Base.Fractal (408ms)
+✔ [1296/1301] Built Chan.Defs.Base.Pen (594ms)
+✔ [1298/1301] Built Chan.Defs.Base.Segment (712ms)
+✔ [1300/1301] Built Chan.Audit.Math.SegmentBoundaryRefutation (453ms)
+Build completed successfully (1301 jobs).
+=== lake build --wfail Chan.Audit.Math.PrecisionRefutation ===
+✔ [1296/1299] Built Chan.Audit.Literal.OrderAndCenter (443ms)
+✔ [1298/1299] Built Chan.Audit.Math.PrecisionRefutation (348ms)
+Build completed successfully (1299 jobs).
+=== lake build --wfail Chan.Audit.Separation.PenRuleSeparation ===
+✔ [1298/1299] Built Chan.Audit.Separation.PenRuleSeparation (341ms)
+Build completed successfully (1299 jobs).
+=== lake build --wfail Chan.Audit.Separation.SegmentRuleSeparation ===
+✔ [1304/1305] Built Chan.Audit.Separation.SegmentRuleSeparation (965ms)
+Build completed successfully (1305 jobs).
+=== lake build --wfail Chan.Audit.Cases.SegmentStandardizationCase ===
+✔ [1302/1303] Built Chan.Audit.Cases.SegmentStandardizationCase (423ms)
+Build completed successfully (1303 jobs).
+=== lake build --wfail Chan.Audit.Math.LiteralRefutations ===
+✔ [6/9] Built Chan.Audit.Literal.SignalsAndLevels (280ms)
+✔ [8/9] Built Chan.Audit.Math.LiteralRefutations (218ms)
+Build completed successfully (9 jobs).
+=== lake build --wfail Chan.Audit.Math.MainlinePenRefutations ===
+✔ [1296/1299] Built Chan.Audit.Literal.MainlinePen (322ms)
+✔ [1298/1299] Built Chan.Audit.Math.MainlinePenRefutations (5.1s)
+Build completed successfully (1299 jobs).
+ALL BUILDS SUCCEEDED.

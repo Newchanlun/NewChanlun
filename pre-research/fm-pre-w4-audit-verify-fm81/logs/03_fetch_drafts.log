@@ -1,0 +1,14 @@
+Fetched Chan/Audit/Cases/SegmentStandardizationCase.lean
+Fetched Chan/Audit/Math/PrecisionRefutation.lean
+Fetched Chan/Audit/Math/SegmentBoundaryRefutation.lean
+Fetched Chan/Audit/Separation/PenRuleSeparation.lean
+Fetched Chan/Audit/Separation/SegmentRuleSeparation.lean
+Verifying SHA-256 of fetched drafts inside OrbStack:
+fdfe2724fa2c5b445c8be3294839184403a73f642831a6b26bf1433fb2746d49  Chan/Audit/Cases/SegmentStandardizationCase.lean
+723541e4e4c2c5e787a1204305703b6a166f328c8fdefe73a2f4c01acd39a0a1  Chan/Audit/Math/PrecisionRefutation.lean
+4e8b478b98697c7738b98a852a92f83edbbc13afcd768783566478cd8db0ad52  Chan/Audit/Math/SegmentBoundaryRefutation.lean
+318d0595dc3a847e8bfb4a06b7efb2526de785a4764e2b998e10497a55ae5d7a  Chan/Audit/Separation/PenRuleSeparation.lean
+f6eec495213bf1afd1e0bbaf7e755949dd9a001161d8ec7c86ef85c101877d85  Chan/Audit/Separation/SegmentRuleSeparation.lean
+Verifying SHA-256 of w2-2296-plan-appendix.md:
+881a1cc7673c7d9462ee6eb90cf8ab38b7f5e488a439140b05f2b5bff9633292  w2-2296-plan-appendix.md
+63a1c5f4959c4158cbbd79313309f0dc2694762790ccd6094dacb732e98adff9  w2-2296-ruling-r2.md

@@ -1,0 +1,37 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+cp: cannot create directory '.lake/packages/mathlib/.git': File exists
+cp: cannot create regular file '.lake/packages/mathlib/.git-blame-ignore-revs': File exists
+cp: cannot create regular file '.lake/packages/mathlib/CODE_OF_CONDUCT.md': File exists
+cp: cannot create regular file '.lake/packages/mathlib/Wanted.lean': File exists
+cp: cannot create directory '.lake/packages/mathlib/.docker': File exists
+cp: cannot create directory '.lake/packages/mathlib/Mathlib': File exists
+cp: cannot create directory '.lake/packages/mathlib/Counterexamples': File exists
+cp: cannot create regular file '.lake/packages/mathlib/Mathlib.lean': File exists
+cp: cannot create directory '.lake/packages/mathlib/widget': File exists
+cp: cannot create directory '.lake/packages/mathlib/Cache': File exists
+cp: cannot create regular file '.lake/packages/mathlib/LICENSE': File exists
+cp: cannot create directory '.lake/packages/mathlib/Archive': File exists
+cp: cannot create directory '.lake/packages/mathlib/MathlibTest': File exists
+cp: cannot create regular file '.lake/packages/mathlib/.pre-commit-config.yaml': File exists
+cp: cannot create regular file '.lake/packages/mathlib/lean-toolchain': File exists
+cp: cannot create directory '.lake/packages/mathlib/docs': File exists
+cp: cannot create directory '.lake/packages/mathlib/.devcontainer': File exists
+cp: cannot create regular file '.lake/packages/mathlib/README.md': File exists
+cp: cannot create regular file '.lake/packages/mathlib/Archive.lean': File exists
+cp: cannot create directory '.lake/packages/mathlib/DownstreamTest': File exists
+cp: cannot create regular file '.lake/packages/mathlib/lake-manifest.json': File exists
+cp: cannot create regular file '.lake/packages/mathlib/.gitignore': File exists
+cp: cannot create regular file '.lake/packages/mathlib/docs.lean': File exists
+cp: cannot create directory '.lake/packages/mathlib/scripts': File exists
+cp: cannot create directory '.lake/packages/mathlib/.github': File exists
+cp: cannot create regular file '.lake/packages/mathlib/CITATION.md': File exists
+cp: cannot create regular file '.lake/packages/mathlib/lakefile.lean': File exists
+cp: cannot create directory '.lake/packages/mathlib/.vscode': File exists
+cp: cannot create regular file '.lake/packages/mathlib/bors.toml': File exists
+cp: cannot create directory '.lake/packages/mathlib/Wanted': File exists
+cp: cannot create regular file '.lake/packages/mathlib/SECURITY.md': File exists
+cp: cannot create regular file '.lake/packages/mathlib/Counterexamples.lean': File exists
+cp: cannot create directory '.lake/packages/plausible': File exists
+cp: cannot create directory '.lake/packages/LeanSearchClient': File exists

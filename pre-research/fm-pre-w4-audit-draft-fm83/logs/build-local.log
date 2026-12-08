@@ -1,0 +1,52 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+info: mathlib: materializing new dependency
+info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
+info: mathlib: checking out revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+info: plausible: materializing new dependency
+info: plausible: fetching revision '054b228ce0ac61d767c6e71ba73a24728f191b72' from https://github.com/leanprover-community/plausible
+info: plausible: checking out revision '054b228ce0ac61d767c6e71ba73a24728f191b72'
+info: LeanSearchClient: materializing new dependency
+info: LeanSearchClient: fetching revision '4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9' from https://github.com/leanprover-community/LeanSearchClient
+info: LeanSearchClient: checking out revision '4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9'
+构建本包导入 Chan.Defs.Order.Bar
+构建本包导入 Chan.Defs.Path.Symmetry
+Chan/Defs/Path/Symmetry.lean:1:0: error: unknown module prefix 'Plausible'
+
+No directory 'Plausible' or file 'Plausible.olean' in the search path entries:
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/build/lib/lean
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm83/scripts/build-local.py", line 36, in <module>
+    build(target)
+    ~~~~~^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm83/scripts/build-local.py", line 26, in build
+    build(dep)
+    ~~~~~^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm83/scripts/build-local.py", line 26, in build
+    build(dep)
+    ~~~~~^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm83/scripts/build-local.py", line 26, in build
+    build(dep)
+    ~~~~~^^^^^
+  [Previous line repeated 6 more times]
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm83/scripts/build-local.py", line 32, in build
+    subprocess.run(['lean', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false',
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    '-o', str(target), str(source)], check=True)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lean', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false', '-o', '.lake/build/lib/lean/Chan/Defs/Path/Symmetry.olean', 'Chan/Defs/Path/Symmetry.lean']' returned non-zero exit status 1.

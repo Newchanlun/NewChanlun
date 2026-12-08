@@ -1,0 +1,41 @@
+Chan/Audit/Separation/Fm83TrendKind.lean:19:2: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Alt.Seg.ofRange`
+Chan/Audit/Separation/Fm83TrendKind.lean:27:18: error(lean.unknownIdentifier): Unknown identifier `Center`
+
+Note: It is not possible to treat `Center` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+Chan/Audit/Separation/Fm83TrendKind.lean:27:33: error(lean.unknownIdentifier): Unknown identifier `Center.window?`
+Chan/Audit/Separation/Fm83TrendKind.lean:28:19: error(lean.unknownIdentifier): Unknown identifier `Center`
+
+Note: It is not possible to treat `Center` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+Chan/Audit/Separation/Fm83TrendKind.lean:28:34: error(lean.unknownIdentifier): Unknown identifier `Center.window?`
+Chan/Audit/Separation/Fm83TrendKind.lean:31:46: warning: declaration uses `sorry`
+Chan/Audit/Separation/Fm83TrendKind.lean:30:4: warning: declaration uses `sorry`
+Chan/Audit/Separation/Fm83TrendKind.lean:30:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm83TrendKind.earlyBlock'
+Chan/Audit/Separation/Fm83TrendKind.lean:33:4: warning: declaration uses `sorry`
+Chan/Audit/Separation/Fm83TrendKind.lean:33:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm83TrendKind.lateBlock'
+Chan/Audit/Separation/Fm83TrendKind.lean:44:2: error: Tactic `decide` failed to reduce
+  @decide
+    (TrendFormingProspect steps earlyBlock.centers Dir.up earlyBlock.stop = true ∧
+      classifyTrend earlyBlock = some TrendKind.consolidation ∧
+        classifyTrend lateBlock = some TrendKind.uptrend ∧
+          TrendFormingProspect steps lateBlock.centers Dir.up lateBlock.stop = false)
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match sorry.departureIndex? Dir.up (List.take earlyBlock.stop steps) with
+  | none => false
+  | some k =>
+    have follow := steps.extract (k + 2) earlyBlock.stop;
+    (decide (earlyBlock.stop ≤ steps.length) &&
+        follow.all fun x =>
+          match Dir.up with
+          | Dir.up => decide (sorry.leavesUp x)
+          | Dir.down => decide (sorry.leavesDown x)) &&
+      match steps[k]? with
+      | none => false
+      | some leave =>
+        follow.any fun x =>
+          decide (x.dir = Dir.up) &&
+            match Dir.up with
+            | Dir.up => decide (leave.range.hi < x.range.hi)
+            | Dir.down => decide (x.range.lo < leave.range.lo)
