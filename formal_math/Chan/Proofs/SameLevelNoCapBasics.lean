@@ -2264,6 +2264,12 @@ theorem sameLevel_shifted_nocap_depthShiftRank (d k : Nat) (hk : k ≤ d) :
     DepthShiftRank (sameLevelRule d noCapRule) (sameLevelRule (d - k) noCapRule) k :=
   sameLevel_shifted_depthShiftRank d k hk noCapRule noCapRule (nocap_depthShiftRank k)
 
+/-- 当 `k ≤ d` 时，委托任意参数九段规则的同级别规则平移目标深度为 `d - k` 后满足 `DepthShiftRank`。 -/
+theorem sameLevel_shifted_carry_depthShiftRank (d k : Nat) (hk : k ≤ d) (p : CarryNineParams) :
+    DepthShiftRank (sameLevelRule d (carryNineRule p)) (sameLevelRule (d - k) (carryNineRule p)) k :=
+  sameLevel_shifted_depthShiftRank d k hk (carryNineRule p) (carryNineRule p)
+    (fun _ _ _ _ _ => rfl)
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
