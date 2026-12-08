@@ -1,0 +1,60 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 第 1 步「逐组对照主干」的清点任务书（派 Mac，`gemini-4-neon`，`thought_level` 取 `high`）
+
+以下是任务书原文，贴在这里备查。
+
+你是缠论形式化（仓库 `Newchanlun/NewChanlun`，独立 Lean 包 `formal_math/`）审计线的清点工位。本任务只读：把审计票 #2629（FM-83）、#2630（FM-84）、#2631（FM-85） 的第 1 步「逐组对照主干」做出来，给出逐条表。不写 Lean 证明，不改仓库，不评论任何 issue 或 PR。
+
+## 对象
+
+- 票（先读票面，票面列了各组主题、封闸审计的分类、计划附录的条目）：https://github.com/Newchanlun/NewChanlun/issues/2629 、https://github.com/Newchanlun/NewChanlun/issues/2630 、https://github.com/Newchanlun/NewChanlun/issues/2631。取法：`gh issue view <号> --repo Newchanlun/NewChanlun --json body -q .body`。
+- 基线：主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`。源码取法：`gh api repos/Newchanlun/NewChanlun/tarball/37cb70ab3d02c490e6c244e5d694de530c5bad6b > src.tar.gz` 后解包，只读其中的 `formal_math/`。
+- 清单 B 各组的登记在 `formal_math/formalization.yaml`（46 条，每条有 `id`、`title`、`exact_proposition`、`disposition`、`literal_lean_defs`、`target_modules`、`audit_status`、`target_audit_status`、`history_revision`、`citations` 等字段）与 `formal_math/HISTORY.md`。这两份文件单行很长，检索时截断输出。
+- #2296 封闸审计的逐组记录：`git fetch` 不要在 Mac 主检出里做；用 `gh api "repos/Newchanlun/NewChanlun/contents/pre-research/fm-pre-2296-seal-audit/logs/46组.md?ref=c0b5fc9289ed89dd1a59c8eb5ca220a1c1f244ae" -q .content | base64 -d` 取（同目录还有 `30组状态差额.md`、`审计.md`）。它的分类是 2026-12-07 的，之后主干又进了 PR #2600、#2601、#2606、#2607、#2610、#2617、#2620、#2621，你要按现在的主干重核，不照抄。
+
+## 要做的事
+
+对票面的每一组（B-x）与「计划附录第七节列的本票条目」的每一条，在基线源码的 `formal_math/Chan/Audit/Literal`、`Chan/Audit/Math`、`Chan/Audit/Separation`、`Chan/Defs`、`Chan/Hypotheses`、`Chan/Proofs`、`ChanTest`、`ChanExplore` 里查：
+
+1. 该组的原典字面版声明（`Chan/Audit/Literal`）有哪些，给全限定名与文件行号。
+2. 对它的机检否证、分离见证或判例（`Chan/Audit/Math`、`Chan/Audit/Separation`、`ChanTest`）有哪些，给全限定名与文件行号，并用一句话写它的陈述实际说了什么（照签名写，带前提的不写成无条件）。
+3. 该见证的输入是从构造出的行情、段表经主干定义算出来的，还是直接填的自由布尔或自由数值（后者单独标出）。
+4. 严格修复版在 `Chan/Defs` 的落点（全限定名）。
+5. 结论三选一：已有（列名字）、缺（写明缺的是哪一种：字面版声明、否证、分离见证、判例记录、台账状态）、性质上不适用（写理由，例如该组只是登记或排除）。
+6. `formalization.yaml` 里该组的 `audit_status` 与 `target_audit_status` 现值。
+
+附录条目逐条单列一行，同样给：已有（全限定名与行号）或缺。判断「已有」的标准是你读过该定理的签名并确认它说的就是这一条；只是名字像的记为「疑似，未确认」。
+
+## 环境与纪律（照做）
+
+- 你在 Mac 上。Mac 主检出 `/Users/silencehan/Projects/NewChanlun` 与 `/Users/silencehan/.sandcastle-host/acceptance-2104.0P7t5f/worker-env-fix` 只读，不得修改、不得在其中 `git fetch` 或建工作树。共享依赖缓存 `/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages` 与只读金源 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0` 不得写入。严禁触碰仓库里的旧目录 `formal/`。本任务不需要编译 Lean，不要准备依赖副本。
+- 先 `df -h` 看空间。任务目录：`/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-survey-b`（只放报告、脚本、日志）；源码压缩包与解包目录放 OrbStack 原生文件系统或 macOS 根卷的临时目录，用完删除，不放外置盘。
+- 每条 shell 命令保持短、单一用途；多行脚本先写成文件再运行。后台任务没有结束之前不结束回合。
+- 不要向主控提问后等待；拿不准的地方照你的判断做，在报告的「未核实」一节写明。
+- 每做完一组就把结论追加进任务目录的 `REPORT.md`，不要攒到最后。
+- 只写逐条核实过的事实，不写总括。计数要写明是用什么检索得到的。
+- 收尾运行 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-w4-audit-survey-b"`，回报新提交的 SHA。这是唯一允许的推送。
+- 所有输出用简体中文，不用破折号，不用装饰性表情符号，不打印任何凭据。
+
+## 交付
+
+回复正文里直接给出完整的逐条表（每张票一张表，附录条目另一张表），以及「未核实」一节与镜像提交 SHA。不要只写「见报告」，主控跨机读不到 Mac 的路径。最后一行写 `RESULT: 已有 <数>，缺 <数>，不适用 <数>，镜像 <SHA>`。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+清点 B 回报（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 九组结论：已有 1（B-23，`Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral`）；缺 8（B-15 至 B-22）。缺的多数是见证已在 `ChanTest` 但没归档进 `Chan/Audit/Separation` 或 `Chan/Audit/Math`，外加台账 `audit_status` 为空；B-16 现有的 `DivergenceObs` 是自由布尔，要换成由构造行情经主干定义算出的同源见证。
+- 计划附录第七节四条：已有 2（区间套主档与严格档的分离在 `ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span`；B-23 证书）；缺 2（事后确认的循环性呈现、终结三分不穷尽的见证）。
+- 一处待主控对附录原文定：附录所说「区间套字面档」若指 `Chan.Audit.Literal.b20_everyValidNestChainHasAllSameLevelDivProposal`，第 2 条应改判缺。
+- 报告在分支 `wip/fm-pre-research-mirror` 提交 `04718c105752f5c1c4a6fab16215454d3f2d66d3` 的 `pre-research/fm-pre-w4-audit-survey-b/REPORT.md`（SHA-256 `b712a2a67d0ffff82ea31d5303a9c09fd9e0c3417df7ec5b1d93667118cf2f36`），基线主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`，静态只读核查，未跑内核重放。清点由 Mac `gemini-4-neon` 做，尚未经第二人复核，补缺前逐条复核。
+
+--

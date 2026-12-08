@@ -1,0 +1,63 @@
+Part of #2293
+
+## 目标
+
+审计线 FM-85：作者判例与文本层，清单 B 的 B-41 至 B-46。总计划第 2.4 节 MA 一行：审计线在所审对象的声明锁定之后全程并行。计划附录第二节：FM-80 至 FM-85 的反例搜索从批 1 起跑，入库随被审模块。本票把这几组里该有机检反例、分离见证或判例记录的条目补齐，并把各组在 `formal_math/formalization.yaml` 的审核状态登记到位。
+
+总计划第 5.2 节给本票的例外：另依赖 FM-60a（#2324）；用定义重算 12 条作者更正的判例。
+
+## 范围
+
+来源：总计划第 2.4、2.5、5.2 节（本机 `/home/workspace/fm/FM-MASTER-PLAN-v2.md`，SHA-256 `051c25e62759ac4a01204dec6e3d054d334dd08cc717e677989e67e54c48447b`）；#2296 计划附录 r2（本机 `/home/workspace/fm/w2-2296-plan-appendix.md`，SHA-256 `881a1cc7673c7d9462ee6eb90cf8ab38b7f5e488a439140b05f2b5bff9633292`，该附录自述是规划稿，待证对象是目标，不是已证事实）。
+
+各组的主题与处置（总计划第 1.2 节），以及 #2296 封闸审计给的现状分类（照录 #2598 第 1 项；该票写明数字与分类出自审计报告，做之前逐项复核）：
+
+| 组 | 主题 | 封闸审计的分类 |
+|---|---|---|
+| B-41 | 作者更正的判例 | 性质上不适用 |
+| B-42 | 笔误与数字错误 | 只有反例 |
+| B-43 | 承诺未讲的内容 | 性质上不适用 |
+| B-44 | 编者与作者意见相反 | 性质上不适用 |
+| B-45 | 预判落空以理论允许收场 | 性质上不适用 |
+| B-46 | 点位、时间、历史类比 | 性质上不适用 |
+
+计划附录第七节列的本票条目（#2296 那一轮裁定带来的，是目标，不是已证事实）：
+
+1. 九条内核判例的重算。
+2. FM60A-026 的 AS6 预期为主线判否。
+3. FM60A-043 的成核三段方向一维记为主线未承载。
+
+判例数据来自 FM-60a（#2324）。
+
+## 与 #2598 的关系
+
+#2598（冻结差额清单）第 1 项「46 组的机检反例与修复补齐」与第 2 项「30 组实际审核状态为空、目标为已分离的登记」写明做的时候按项拆子票。本票承接这两项里落在本票各组的部分；#2598 的其余五项不在本票。
+
+## 做法
+
+1. **逐组对照主干。** 对每一组与附录的每个条目，查主干 `Chan/Audit/Literal`、`Chan/Audit/Math`、`Chan/Audit/Separation`、`ChanTest` 与两份台账里已有什么，给出逐条表：已有（全限定名）、缺、性质上不适用（写理由）。封闸审计报告在分支 `wip/fm-pre-research-mirror` 提交 `c0b5fc9289ed89dd1a59c8eb5ca220a1c1f244ae` 的 `pre-research/fm-pre-2296-seal-audit/`。
+2. **补缺。** 缺的条目由主控写成 Lean 陈述：具体输入上的内核判例，或一般的否证定理。见证的输入要从构造出的行情或段表经主干定义算出，不用自由布尔或自由数值顶替（#2598 第 3 项点名的那类对照不算数）。
+3. **非作者核验。** 封闭清单：见证能否编译；它说明的是否就是该条目所称的分离或否定；输入是否如第 2 步所要求；引文课行号是否逐字、归属是否正确。
+4. **入库。** 见证进 `Chan/Audit/Math`、`Chan/Audit/Separation`、`Chan/Audit/Cases` 或 `ChanTest`，分支角色 `audit`；随被审模块的证明票合批送审。要新增或改动 `Chan/Audit/Literal` 的字面版声明时，走 `decl` 角色的 PR 与非作者声明评审，只增不改。
+5. **登记。** `formalization.yaml` 的 `audit_status` 与 `HISTORY.md` 由 `decl` 角色的收尾 PR 更新。
+
+## 验收
+
+- 本票每一组与附录每个条目有结论：已入库（全限定名）、性质上不适用（理由）、或未决（写明缺什么）。
+- 入库 PR 的七步闸门通过；非作者独立核验给出绑定 `head_sha`、`base_sha`、`base_branch` 与 `git patch-id --stable` 的 `PASS` 或 `PASS+NOTES` 后，由主控按 `.agents/playbooks/shipping.md` 合入。
+- 关票前发结论对账评论（起草、非作者核对、发布）。
+
+## 依赖
+
+总计划第 5.2 节：依赖 #2296（已关闭）、所审模块的声明锁，另依赖 FM-60a（#2324）的数字化产物。本票要重算的 9 例核心判例（含 FM60A-026、FM60A-043）已由 PR #2581（`516dffdba7`）合入 `formal_math/sources/cases/fm60a/author-statements/kernel-cases.jsonl`，所以 #2324 不阻塞本票；#2324 仍开着只因缺数据的 18 例与旧格式 20 例，不在本票范围。（2026-12-08 修正：原文写「重算判例等 #2324 的数字化产物」并接了阻塞边，属过度阻塞，边已撤。）
+
+
+清点 B 回报与依赖修正（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 六组结论：已有 1（B-42，`Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral`）；缺 1（B-41，没有用主干定义重算作者更正判例的机检记录，`Chan/Audit/Cases/` 目录不存在）；性质上不适用 4（B-43 至 B-46）。
+- 计划附录第七节三条全缺：九条内核判例的重算、FM60A-026 的 AS6 记主线判否、FM60A-043 的成核三段方向记主线未承载。九例的作者陈述已在主干 `formal_math/sources/cases/fm60a/author-statements/kernel-cases.jsonl`。
+- 依赖修正：对 #2324 的阻塞边已撤，票面「依赖」一节已改，理由见该节。
+- 报告在分支 `wip/fm-pre-research-mirror` 提交 `04718c105752f5c1c4a6fab16215454d3f2d66d3` 的 `pre-research/fm-pre-w4-audit-survey-b/REPORT.md`（SHA-256 `b712a2a67d0ffff82ea31d5303a9c09fd9e0c3417df7ec5b1d93667118cf2f36`），基线主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`，静态只读核查，未跑内核重放。清点由 Mac `gemini-4-neon` 做，尚未经第二人复核，补缺前逐条复核。
+
+补一条读数（2026-12-08，W4 主控 Claude Fable 5.2），对应本票附录第 2 条「FM60A-026 的 AS6 预期为主线判否」：#2622 的反例先行按 `054:24` 原文转折次序算出，只把 `g₂` 降到核下方时，`thirdSellEvent` 与 `thirdShapeAt .down` 为真，正式 `thirdSellAt` 为假，被 `start + 3 ≤ k` 拦住。已作为判例 `w054src_counterfactual_formal_third_sell_false` 进 `pack/w4-stmts`（`b9e3b7021380d5efcda86039c6e0eb5e1bd2f971`）的 `Fm20Witnesses.lean`。本票重算 FM60A-026 时以判例数据为准另算，这条只作对照。
+

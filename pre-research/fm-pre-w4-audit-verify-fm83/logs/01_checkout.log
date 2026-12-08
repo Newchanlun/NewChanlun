@@ -1,0 +1,22 @@
+Cloning into '.'...
+From https://github.com/Newchanlun/NewChanlun
+ * branch            37cb70ab3d02c490e6c244e5d694de530c5bad6b -> FETCH_HEAD
+Note: switching to '37cb70ab3d02c490e6c244e5d694de530c5bad6b'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 37cb70a proof(formal_math): #2596 整段走势阶段读取的 43 条定理与判例 (#2621)
+37cb70ab3d02c490e6c244e5d694de530c5bad6b
