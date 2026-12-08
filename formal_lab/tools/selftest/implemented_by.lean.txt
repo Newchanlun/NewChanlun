@@ -1,0 +1,12 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def replacement : Nat := 1
+@[implemented_by replacement] def BadImpl : Nat := 0
+
+end
+
+end ChanLab.Selftest

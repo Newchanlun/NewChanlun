@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+partial def BadPartial (n : Nat) : Nat := BadPartial (n + 1)
+
+end
+
+end ChanLab.Selftest
