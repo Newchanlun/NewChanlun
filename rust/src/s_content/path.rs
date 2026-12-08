@@ -2741,6 +2741,88 @@ fn object_fields_output_verified_sorted<'names>(
     Ok(result)
 }
 
+#[doc(hidden)]
+pub enum VerifiedObjectSemantic {
+    Shape([NodeDigest; 12]),
+    Typed([NodeDigest; 7]),
+}
+
+fn read_object_field_digests_sorted<const N: usize>(
+    ctx: &mut CodecContext<'_, '_>,
+    root: NodeDigest,
+    count: u64,
+    sorted_keys: &[(&str, NodeDigest); N],
+) -> Result<Option<[NodeDigest; N]>, CodecError> {
+    let meta_digests = sealed_meta_key_digests();
+    let mut out = [NodeDigest::default(); N];
+    let mut stack = [(NodeDigest::default(), 0u64); 64];
+    let mut sp = 1usize;
+    stack[0] = (root, count);
+    let mut at = 0usize;
+    while sp > 0 {
+        sp -= 1;
+        let (digest, cnt) = stack[sp];
+        match read_seq_node(ctx, &digest, cnt)? {
+            SeqNode::Empty => {}
+            SeqNode::Branch { k, left, right } => {
+                if sp + 2 > stack.len() {
+                    return Ok(None);
+                }
+                stack[sp] = (right, cnt - k);
+                stack[sp + 1] = (left, k);
+                sp += 2;
+            }
+            SeqNode::Leaf(field) => {
+                let (key, value) = read_field(ctx, &field)?;
+                if at < N && key == sorted_keys[at].1 {
+                    out[at] = value;
+                    at += 1;
+                } else if meta_digests.contains(&key) {
+                    continue;
+                } else {
+                    return Ok(None);
+                }
+            }
+        }
+    }
+    if at != N {
+        return Ok(None);
+    }
+    Ok(Some(out))
+}
+
+/// 仅用于已在同一 ReadSnapshot 中完成 Public 闭包核验且无计费/预算/期限的对象语义摘要读取。
+/// 只读对象节点与字段映射（不读 12/7 个值节点头部、不分配 hex 字符串）；任一不匹配回退原路径。
+#[doc(hidden)]
+pub fn lookup_object_semantic_digests_verified(
+    source: &mut dyn NodeSource,
+    object_digest: &NodeDigest,
+    shape_keys: &[(&str, NodeDigest); 12],
+    typed_keys: &[(&str, NodeDigest); 7],
+) -> Result<Option<VerifiedObjectSemantic>, CodecError> {
+    let mut ctx = CodecContext::Source(source);
+    if ctx.work_budget().is_some() || ctx.budget().is_some() || ctx.preserve_sequence_read_trace() {
+        return Ok(None);
+    }
+    let (node_tag, body) = ctx.read(object_digest)?;
+    if node_tag != tag::OBJECT {
+        return Ok(None);
+    }
+    let count = framed_len(&body, "对象")?;
+    let root = digest_at(&body, 8);
+    match count {
+        15 => Ok(
+            read_object_field_digests_sorted(&mut ctx, root, count, shape_keys)?
+                .map(VerifiedObjectSemantic::Shape),
+        ),
+        10 => Ok(
+            read_object_field_digests_sorted(&mut ctx, root, count, typed_keys)?
+                .map(VerifiedObjectSemantic::Typed),
+        ),
+        _ => Ok(None),
+    }
+}
+
 /// #1488 原 content_ref_ctx 共核；不经过擦除许可的旧 ContentRef 返回口。
 pub fn content_ref_of_native(
     source: &mut dyn NodeSource,
