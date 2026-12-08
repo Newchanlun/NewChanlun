@@ -225,6 +225,27 @@ theorem fm30DelayRangeAt_unbounded [Nontrivial P] (policy : InitIncludePolicy) (
       min_self, min_eq_right (le_of_lt hab)] at heq
     exact ne_of_gt hab heq.2
 
+/-- 价格类型非空时，任一初始方向的闭来源跨度都没有统一的有限确认延迟。 -/
+theorem fm30DelaySpanAt_unbounded [Nonempty P] (policy : InitIncludePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm30DelaySpanAt (P := P) policy) k := by
+  intro hdc
+  obtain ⟨a⟩ := ‹Nonempty P›
+  let barA : Bar P := ⟨a, a, le_refl a⟩
+  let h : History (Bar P) := List.replicate (k + 2) barA
+  have hlt : 0 + k < h.length := by
+    simp only [h, List.length_replicate]
+    omega
+  have htake : h.take (0 + k + 1) = List.replicate (k + 1) barA := by
+    simp [h, List.take_replicate]
+  have heq := hdc h 0 hlt
+  rw [htake] at heq
+  obtain ⟨m1, hm1, _, hfirst1, hlast1⟩ := klineNormalize_replicate_succ policy barA k
+  obtain ⟨m2, hm2, _, hfirst2, hlast2⟩ := klineNormalize_replicate_succ policy barA (k + 1)
+  have hm2_h : klineNormalize policy h = [m2] := hm2
+  simp only [fm30DelaySpanAt, hm1, hm2_h, List.getElem?_cons_zero, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq, hfirst1, hlast1, hfirst2, hlast2] at heq
+  omega
+
 end
 
 end Chan.Proofs.KlineBasics
