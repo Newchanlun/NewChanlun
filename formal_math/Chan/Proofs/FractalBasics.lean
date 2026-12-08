@@ -468,6 +468,59 @@ private theorem forall₂_filter_length_eq {α : Type*} {R : α → α → Prop}
     simp only [List.filter_cons, hq _ _ hab]
     cases q _ <;> simp [ih]
 
+private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := by
+  obtain ⟨x, y, hxy⟩ := exists_pair_ne P
+  rcases lt_or_gt_of_ne hxy with h | h
+  · exact ⟨x, y, h⟩
+  · exact ⟨y, x, h⟩
+
+private theorem klineNormalize_low_high_replicate (p : InitIncludePolicy)
+    {a b : P} (hab : a < b) (n : Nat) :
+    let low : Bar P := ⟨a, a, le_refl a⟩
+    let high : Bar P := ⟨b, b, le_refl b⟩
+    ∃ r : MergedBar P,
+      klineNormalize p ([low, high] ++ List.replicate (n + 1) low) =
+        [MergedBar.singleton low 0, MergedBar.singleton high 1, r] ∧
+      r.range = low ∧ r.source.last = n + 2 := by
+  open Chan.Proofs.KlineBasics in
+  intro low high
+  induction n with
+  | zero =>
+    have hnot1 : ¬ hasInclusion low high := by
+      rintro (⟨_, hba⟩ | ⟨hba, _⟩) <;> exact not_le_of_gt hab hba
+    have hnot2 : ¬ hasInclusion high low := by
+      rintro (⟨hba, _⟩ | ⟨_, hba⟩) <;> exact not_le_of_gt hab hba
+    have hchain : ([low, high, low] : List (Bar P)).IsChain (fun u v => ¬ hasInclusion u v) :=
+      List.isChain_cons_cons.mpr ⟨hnot1,
+        List.isChain_cons_cons.mpr ⟨hnot2, List.isChain_singleton _⟩⟩
+    have hnorm := klineNormalize_of_inclusionFree p [low, high, low] hchain
+    refine ⟨MergedBar.singleton low 2, ?_, rfl, rfl⟩
+    simpa [List.zipIdx] using hnorm
+  | succ n ih =>
+    obtain ⟨r, hr_eq, hr_range, hr_last⟩ := ih
+    set pref : History (Bar P) := [low, high] ++ List.replicate (n + 1) low
+    have hrep : [low, high] ++ List.replicate (n + 2) low = pref ++ [low] := by
+      simp only [pref, List.append_assoc]
+      congr 1
+      rw [show n + 2 = (n + 1) + 1 from rfl, List.replicate_add]
+      rfl
+    have hpref_len : pref.length = n + 3 := by
+      simp only [pref, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
+      omega
+    have hlast? : (klineNormalize p pref).getLast? = some r := by
+      rw [hr_eq]
+      rfl
+    have hinc : hasInclusion r.range low := by
+      rw [hr_range]
+      exact Or.inl ⟨le_refl a, le_refl a⟩
+    have hsnoc := klineNormalize_snoc_of_inclusion p pref low r hlast? hinc
+    set d := lastDir p (klineNormalize p pref)
+    refine ⟨mergePair d r (MergedBar.singleton low pref.length), ?_, ?_, ?_⟩
+    · rw [hrep, hsnoc, hr_eq]
+      rfl
+    · cases d <;> simp [mergePair, MergedBar.singleton, hr_range, low]
+    · cases d <;> simp [mergePair, MergedBar.singleton, Chan.Defs.Alt.Span.join, hr_last, hpref_len]
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -724,6 +777,62 @@ theorem fm31_raw_settled_countUpToEnd_causal_one (p : InitIncludePolicy) :
   unfold fm31RawSettledCountUpToEnd
   rw [hscan, List.filter_append, hfTail_nil, List.append_nil]
   exact forall₂_filter_length_eq hrel (fun _ _ hab => by simp only [hab.1])
+
+/-- 价格至少有两个不同值时，任一初始方向下，按输出序号读整个分型不满足任何固定的原始步延迟。 -/
+theorem fm31_raw_output_unbounded [Nontrivial P] (p : InitIncludePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm31RawOutputAt (P := P) p) k := by
+  intro hdc
+  set m := max k 2
+  have hm_ge : 2 ≤ m := le_max_right k 2
+  have hdc_m : DelayedCausal (fm31RawOutputAt (P := P) p) m :=
+    Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (le_max_left k 2)
+  set n := m - 2
+  have hm_eq : m = n + 2 := by omega
+  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+  let low : Bar P := ⟨a, a, le_refl a⟩
+  let high : Bar P := ⟨b, b, le_refl b⟩
+  let h : History (Bar P) := [low, high] ++ List.replicate (n + 2) low
+  have hlt : 0 + m < h.length := by
+    simp only [h, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
+    omega
+  have htake : h.take (0 + m + 1) = [low, high] ++ List.replicate (n + 1) low := by
+    have hidx : 0 + m + 1 = n + 3 := by omega
+    rw [hidx]
+    simp only [h, List.take_append, List.length_cons, List.length_nil, List.take_replicate]
+    have hmin : min (n + 3 - 2) (n + 2) = n + 1 := by omega
+    rw [hmin]
+    simp
+  have heq := hdc_m h 0 hlt
+  rw [htake] at heq
+  obtain ⟨r1, hr1_eq, hr1_range, hr1_last⟩ := klineNormalize_low_high_replicate p hab n
+  obtain ⟨r2, hr2_eq, hr2_range, hr2_last⟩ := klineNormalize_low_high_replicate p hab (n + 1)
+  have hcls1 : classifyTriple (MergedBar.singleton low 0).range
+      (MergedBar.singleton high 1).range r1.range = some .top := by
+    rw [fm31_classifyTriple_eq_some_iff_shape, hr1_range]
+    exact ⟨⟨hab, hab⟩, ⟨hab, hab⟩⟩
+  have hcls2 : classifyTriple (MergedBar.singleton low 0).range
+      (MergedBar.singleton high 1).range r2.range = some .top := by
+    rw [fm31_classifyTriple_eq_some_iff_shape, hr2_range]
+    exact ⟨⟨hab, hab⟩, ⟨hab, hab⟩⟩
+  have hs1 : scanLocalFractals [MergedBar.singleton low 0, MergedBar.singleton high 1, r1] =
+      [⟨0, MergedBar.singleton low 0, MergedBar.singleton high 1, r1, .top, hcls1⟩] := by
+    simp only [scanLocalFractals, scanFractalsFrom]
+    split
+    · rfl
+    · rename_i heq'; rw [hcls1] at heq'; cases heq'
+    · rename_i hne _; exact False.elim (hne hcls1)
+  have hs2 : scanLocalFractals [MergedBar.singleton low 0, MergedBar.singleton high 1, r2] =
+      [⟨0, MergedBar.singleton low 0, MergedBar.singleton high 1, r2, .top, hcls2⟩] := by
+    simp only [scanLocalFractals, scanFractalsFrom]
+    split
+    · rfl
+    · rename_i heq'; rw [hcls2] at heq'; cases heq'
+    · rename_i hne _; exact False.elim (hne hcls2)
+  have heq_last := congrArg (Option.map fun f => f.right.source.last) heq
+  simp only [fm31RawOutputAt, fm31MergedOutputAt, h] at heq_last
+  rw [hr1_eq, hr2_eq, hs1, hs2] at heq_last
+  simp only [List.getElem?_cons_zero, Option.map_some, Option.some.injEq, hr1_last, hr2_last] at heq_last
+  omega
 
 end
 
