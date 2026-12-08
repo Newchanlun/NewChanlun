@@ -131,6 +131,25 @@ theorem fm31_classifyTriple_adjacent_unique_shape (a b c : Bar P)
   · exact ⟨.bottom, ⟨habd, hbcu⟩, fun other ho => huniq .bottom other ⟨habd, hbcu⟩ ho⟩
   · exact ⟨.falling, ⟨habd, hbcd⟩, fun other ho => huniq .falling other ⟨habd, hbcd⟩ ho⟩
 
+/-- 顶分型的极值价格是三根价格包络的上端，底分型的极值价格是下端。 -/
+theorem fm31_localFractal_extreme_eq_endpoint (f : LocalFractal P) :
+    f.extreme = (match f.kind with | .top => f.range.hi | .bottom => f.range.lo) := by
+  cases hk : f.kind with
+  | top =>
+    have hshape := f.shape
+    rw [hk] at hshape
+    obtain ⟨hlm, hmr⟩ := (fm31_classifyTriple_eq_some_iff_shape _ _ _ .top).mp hshape
+    simp only [LocalFractal.extreme, LocalFractal.range, hullInterval, hk, List.foldl_cons,
+      List.foldl_nil]
+    rw [max_eq_left (le_of_lt hlm.2), max_eq_left (le_of_lt hmr.2)]
+  | bottom =>
+    have hshape := f.shape
+    rw [hk] at hshape
+    obtain ⟨hlm, hmr⟩ := (fm31_classifyTriple_eq_some_iff_shape _ _ _ .bottom).mp hshape
+    simp only [LocalFractal.extreme, LocalFractal.range, hullInterval, hk, List.foldl_cons,
+      List.foldl_nil]
+    rw [min_eq_left (le_of_lt hlm.1), min_eq_left (le_of_lt hmr.1)]
+
 end
 
 end Chan.Proofs.FractalBasics
