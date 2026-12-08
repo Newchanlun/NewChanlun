@@ -35,7 +35,7 @@ boundary_snapshot() {
     command_status=$?
     if (( snapshot_status == 0 )); then snapshot_status=$command_status; fi
   }
-  du -sx -B1 target || {
+  du -sx -B1 "${CARGO_TARGET_DIR:-target}" || {
     command_status=$?
     if (( snapshot_status == 0 )); then snapshot_status=$command_status; fi
   }
