@@ -33,7 +33,7 @@ open Chan.Proofs.DynamicsCrossing Chan.Proofs.RealEndpoints
 
 abbrev DivPred := Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop
 
-/-- 见证构造所用的第 0 层同级别无上限块规则。 -/
+/-- 见证使用 `sameLevelRule 0 noCapRule`。第 0 层按恰好三段成核判块，高于第 0 层不收块；作为低层参数传入的 `noCapRule` 在这里没有可达层。 -/
 abbrev baseRule : BlockRule.{0} := sameLevelRule 0 noCapRule
 
 /-- 由下标 `i` 与起止有理价 `a`、`b` 经 `Chan.Defs.Alt.Seg.ofBounds` 构造单步段。 -/
@@ -45,7 +45,7 @@ def mkEdge (i : ℕ) (a b : ℚ) : Seg ℚ :=
     ⟨min_le_left .., le_max_left ..⟩
     ⟨min_le_right .., le_max_right ..⟩
 
-/-- 从历史 `h` 的第 `i` 与 `i + 1` 项构造单步段。 -/
+/-- 按 `i` 与 `i+1` 取两个端价，各自越界时取 0，再构造单步段；`observedFrom` 只枚举有对应样本的下标。 -/
 def rawSeg (h : List ℚ) (i : ℕ) : Seg ℚ :=
   mkEdge i (h[i]?.getD 0) (h[i + 1]?.getD 0)
 

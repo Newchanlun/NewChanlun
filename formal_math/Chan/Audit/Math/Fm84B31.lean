@@ -42,7 +42,7 @@ def observations : Option (ℚ × ℚ × Bool × Bool) := do
   return (down, up, returned spec.window.earlier (spec.window.later.first + 1),
     returned spec.window.later path.length)
 
-/-- B-31：指定行情上，中枢核 [12,14]，向下出核力度 9 后回到核，向上出核力度 4，余下一笔仍在核外。 -/
+/-- B-31：指定行情上，中枢核为 [12,14]。向下离开力度为 9，后续样本回核；向上离开力度为 4，余下的价格段从 16 到 15，终点仍在核外。 -/
 theorem pairwiseFiniteSeparation :
     (center.map fun z => (z.core.lo, z.core.hi)) = some (12, 14) ∧
     (xs[4]?.map fun s => (s.priceDir?, s.exit)) = some (some .down, 5) ∧

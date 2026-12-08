@@ -22,7 +22,7 @@ def mkSeg2 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
     (hle : lo ≤ hi) (hfl : f ≤ l) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
   Seg.ofBounds d ⟨lo, hi, hle⟩ ⟨f, l, hfl⟩ en ex hen hex
 
-/-- 只要区间内存在可成核三段即返回 `some 0` 的块规则。 -/
+/-- `rank` 只在 `i+3≤j≤xs.length` 且 [i,j) 内有可成核三段时给 `some 0`，否则给 `none`；`confirmed` 恒假。 -/
 def anySeededRule : BlockRule.{0} where
   rank _ xs _ i j :=
     if i + 3 ≤ j ∧ j ≤ xs.length ∧ (List.range (j - i - 2)).any (fun n => Center.CanSeedCenter xs (i + n))
@@ -489,8 +489,7 @@ theorem wit_C3_reverseThird_not_implies_smallDiv :
 def bigSpecW1 : ForceSpec :=
   { specW1 with window := ⟨⟨3,4,by decide⟩,⟨7,12,by decide⟩,none,by decide⟩ }
 
-/-- 附录第 3 条。#2479 W1 在时点 12 已有同级上涨完成块与相邻盘整完成块，
-最后一段实价从 10 到 5 才进入后继；对此输入的三个终结标签均为假。
+/-- 附录第 3 条。前缀截至时点 12，此时大级账本还没有完成块。加入后缀后，大级账本给出相邻的上涨块和盘整块，回看交界为时点 12。上涨块末段实价由 4 到 10，盘整块首段由 10 到 5；指定输入的三个终结标签均为假。
 使用 W1 大级实际取得的比较窗与端点差配方，不外推到其它力度配方。 -/
 theorem b18_finishedTurnWithoutThreeLabels :
     classifyTrend finA_W1 = some .uptrend ∧

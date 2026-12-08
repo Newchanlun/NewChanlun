@@ -6,9 +6,9 @@ import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# FM-83 同一行情的两种合法分解
+# FM-83：B-19 的同行情分解对照与 B-18 的两个终结实例
 
-段表不变，只重述第一枢是否接纳触核的一段。两臂都经过完成块、端价和段源坐标校验。
+B-19 的两臂共用行情、段表与切点 [0,9]，只改变首枢覆盖。B-18 的独立离开例用第一臂追加 11；直接反转例另用 W16 的行情、规则和前后帧。两例不是保持同一输入的对照。
 -/
 
 @[expose] public section
