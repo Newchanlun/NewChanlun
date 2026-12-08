@@ -141,4 +141,9 @@ theorem prefixObservable_iff_exists_prefixPred {P : Type*} (Q : InfPath P → Pr
     rw [hpre]
     exact hn
 
+/-- 对任意读数器 `readout` 与目标值 `v`，性质「存在有限前缀使 `readout` 已确认且取值等于 `v`」满足 `PrefixObservable`。 -/
+theorem prefixObservable_confirmed_value {P V : Type*} (readout : History P → V) (v : V) :
+    PrefixObservable (fun x => ∃ n, Confirmed readout (prefixOf x n) ∧ readout (prefixOf x n) = v) := by
+  exact prefixObservable_exists_prefixPred (fun h => Confirmed readout h ∧ readout h = v)
+
 end Chan.Proofs.LivenessBasics
