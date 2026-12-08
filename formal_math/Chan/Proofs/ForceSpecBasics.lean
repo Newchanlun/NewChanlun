@@ -434,5 +434,19 @@ theorem makesNewExtreme_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : Li
       cases side <;>
         exact decide_eq_decide.mpr hf.lt_iff_lt
 
+/-- 固定闭跨度与方向，严格保序换价不改变端价是否沿该方向推进。 -/
+theorem progresses_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List ℚ)
+    (side : Dir) (w : Span) : DivGeometry.progresses (h.map f) w side = DivGeometry.progresses h w side := by
+  unfold DivGeometry.progresses
+  rw [List.getElem?_map, List.getElem?_map]
+  cases h[w.first]? with
+  | none => rfl
+  | some p =>
+    cases h[w.last]? with
+    | none => rfl
+    | some q =>
+      cases side <;>
+        exact decide_eq_decide.mpr hf.lt_iff_lt
+
 end Chan.Proofs.ForceSpecBasics
 end
