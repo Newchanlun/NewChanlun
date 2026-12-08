@@ -31,6 +31,19 @@ theorem dependent (_z : Zigzag P) (h : True) (_k : @Eq True h h) : True := True.
 
 theorem classBinder (_z : Zigzag P) [Subsingleton P] (_h : True) : True := True.intro
 
+set_option linter.unusedVariables false in
+theorem A (h : True) : 0 = 0 := rfl
+
+theorem B (h : True) : 0 = 0 := A h
+
+theorem C (h : True) : 0 = 0 := B h
+
+theorem D (h : True) : 0 = 0 ∧ True := ⟨A h, h⟩
+
+theorem rewritten (h : True ∧ True) : 0 = 0 := by
+  have converted := h.1
+  exact A converted
+
 end
 
 end ChanLabTools.DropSamples

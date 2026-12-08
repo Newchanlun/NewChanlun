@@ -39,6 +39,42 @@ private def printable (e : Expr) : MetaM Expr :=
 private def depends (x : Expr) (es : Array Expr) : Bool :=
   es.any (·.containsFVar x.fvarId!)
 
+private structure CallSite where
+  callee : String
+  index : Nat
+  deriving BEq, ToJson
+
+-- 缺键表示未用；空数组表示至少有一次不是原样传给常量。
+private def proofUses (proof : Expr) : Std.HashMap FVarId (Array CallSite) := Id.run do
+  let mut pending := #[proof]
+  let mut seen : ExprSet := {}
+  let mut uses : Std.HashMap FVarId (Array CallSite) := {}
+  while let some expr := pending.back? do
+    pending := pending.pop
+    let e := expr.consumeMData
+    if !e.hasFVar || seen.contains e then continue
+    seen := seen.insert e
+    match e with
+    | .fvar id => uses := uses.insert id #[]
+    | .app f a =>
+      if let .const name _ := e.getAppFn.consumeMData then
+        for (arg, index) in e.getAppArgs.zipIdx do
+          if let .fvar id := arg.consumeMData then
+            let site : CallSite := ⟨name.toString, index⟩
+            let sites := (uses[id]?).getD #[site]
+            unless sites.isEmpty || sites.contains site do
+              uses := uses.insert id (sites.push site)
+            if !uses.contains id then uses := uses.insert id #[site]
+          else
+            pending := pending.push arg
+      else
+        pending := (pending.push f).push a
+    | .lam _ d b _ | .forallE _ d b _ => pending := (pending.push d).push b
+    | .letE _ d v b _ => pending := ((pending.push d).push v).push b
+    | .proj _ _ b => pending := pending.push b
+    | _ => pure ()
+  return uses
+
 private structure Premise where
   index : Nat
   name : String
@@ -48,6 +84,7 @@ private structure Premise where
   statement : Option String := none
   statementZero : Option String := none
   proof : Option String := none
+  calls : Array CallSite := #[]
   deriving ToJson
 
 private def scanProof (ci : ConstantInfo) (renderTerms : Bool) : MetaM (Array Premise) :=
@@ -55,7 +92,7 @@ private def scanProof (ci : ConstantInfo) (renderTerms : Bool) : MetaM (Array Pr
     let env ← getEnv
     let proof := (env.checked.get.find? ci.name >>= (·.value? true)).map fun p =>
       p.betaRev xs.reverse (useZeta := true)
-    let proofVars := proof.map fun p => (collectFVars {} p).fvarSet
+    let uses := proof.map proofUses
     let types ← xs.mapM inferType
     let mut records := #[]
     for i in [:xs.size] do
@@ -70,18 +107,20 @@ private def scanProof (ci : ConstantInfo) (renderTerms : Bool) : MetaM (Array Pr
           let zero := prop.instantiateLevelParams ci.levelParams (ci.levelParams.map fun _ => .zero)
           pure (some (← shown prop), some (← shown zero))
         else pure (none, none)
+      let calls := uses.bind (·[x.fvarId!]?)
       let (status, detail, term) ← match proof with
         | none => pure ("unsupported", "proof_unavailable", none)
         | some p =>
           if dependent then pure ("pending", "dependent_premise", none)
-          else if proofVars.any (·.contains x.fvarId!) then pure ("pending", "proof_uses_premise", none)
+          else if calls.isSome then pure ("pending", "proof_uses_premise", none)
           else
             let term ← if renderTerms then
               let term ← mkLambdaFVars kept p
               some <$> shown (← printable term)
             else pure none
             pure ("redundant", "unused_in_proof_and_type", term)
-      records := records.push ⟨i, d.userName.toString, ← shown d.type false, status, detail, statement, statementZero, term⟩
+      records := records.push ⟨i, d.userName.toString, ← shown d.type false, status, detail,
+        statement, statementZero, term, if dependent then #[] else calls.getD #[]⟩
     return records
 
 -- 不启动求值进程即可排除没有所需输入的定理；精查仍以专化后的实例为准。
@@ -123,14 +162,14 @@ public def inventory (modules : Array Name) (wanted : String) (renderTerms check
     if let .axiomInfo _ := ci then
       unless ← forallTelescope ci.type fun _ result => isProp result do continue
     let user := privateToUserName n
-    unless wanted.isEmpty || n.toString == wanted || user.toString == wanted do continue
-    found := true
+    let selected := wanted.isEmpty || n.toString == wanted || user.toString == wanted
+    found := found || selected
     let proof := (env.checked.get.find? n >>= (·.value? true)).isSome
-    let shape ← if checkShape then shapeHint ci.type else pure ""
+    let shape ← if checkShape && selected then shapeHint ci.type else pure ""
     output <| obj [("shape", toJson shape), ("theorem", toJson n.toString), ("module", toJson m.toString),
       ("private", toJson (isPrivateName n)), ("proof_available", toJson proof),
       ("levels", toJson (ci.levelParams.map Name.toString)),
-      ("premises", toJson (← scanProof ci renderTerms))]
+      ("selected", toJson selected), ("premises", toJson (← scanProof ci (renderTerms && selected)))]
   unless found || wanted.isEmpty do throwError "在所选模块中找不到定理 {wanted}"
 
 private abbrev Centers := Chan.Defs.Center Nat

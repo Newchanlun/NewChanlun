@@ -466,14 +466,55 @@ def drop_modules(lean, include):
     return result
 
 
-def drop_row(theorem, premise):
+def drop_redundancy(theorems):
+    """从直接未用的绑定出发，求原样空传的不动点，再按调用边归组。"""
+    premises = {(t["theorem"], p["index"]): p for t in theorems for p in t["premises"]}
+    direct = {key for key, p in premises.items() if p["status"] == "redundant"}
+    pending = {
+        key: sorted({(c["callee"], c["index"]) for c in p["calls"]})
+        for key, p in premises.items() if p["calls"]
+    }
+    redundant = dict.fromkeys(direct, ())
+    while added := {key: calls for key, calls in pending.items()
+                    if all(c in redundant for c in calls)}:
+        redundant.update(added)
+        for key in added:
+            del pending[key]
+
+    neighbors = {key: list(calls) for key, calls in redundant.items()}
+    for caller, calls in redundant.items():
+        for callee in calls:
+            neighbors[callee].append(caller)
+    groups = {}
+    # 多个根若经同一调用者相连，必须同删；用最小的直接未用绑定命名整组。
+    for root in sorted(direct):
+        stack = [root]
+        group = f"{root[0]}#{root[1]}"
+        while stack:
+            key = stack.pop()
+            if key not in groups:
+                groups[key] = group
+                stack.extend(neighbors[key])
+    return {
+        key: dict(group=groups[key],
+                  via=[dict(callee=c, index=i, premise=premises[c, i]["name"]) for c, i in calls] or None)
+        for key, calls in redundant.items()
+    }
+
+
+def drop_row(theorem, premise, redundant):
     status, code = premise["status"], premise["detail"]
     if status == "pending":
         status = "unsupported" if code == "dependent_premise" else "undecided"
+    detail = DROP_DETAIL[code]
+    if redundant and redundant["via"]:
+        status, code = "redundant", "forwarded_to_redundant"
+        targets = "、".join(f"{c['callee'].rsplit('.', 1)[-1]} 的 {c['premise']}" for c in redundant["via"])
+        detail = f"只用于传给 {targets}，这些参数直接未用或也只作空传"
     return dict(theorem=theorem["theorem"], module=theorem["module"], private=theorem["private"],
                 premise={k: premise[k] for k in ("index", "name", "type")}, status=status,
-                detail=DROP_DETAIL[code], reason=code, witness=None, searched=None,
-                evidence=HEURISTIC if status == "undecided" else "证明项检查")
+                detail=detail, reason=code, witness=None, searched=None,
+                evidence=HEURISTIC if status == "undecided" else "证明项检查", **(redundant or {}))
 
 
 def drop_status(row, status, reason, *, detail=None, evidence=HEURISTIC):
@@ -558,7 +599,7 @@ theorem dropWitness :
 
 
 def drop_search(lean, theorem, rows, span, timeout, directory):
-    slots = [i for i, p in enumerate(theorem["premises"]) if p["detail"] == "proof_uses_premise"]
+    slots = [i for i, row in enumerate(rows) if row["reason"] == "proof_uses_premise"]
     if not slots:
         return None
     if theorem["shape"]:
@@ -676,6 +717,9 @@ def drop_emit(lean, pairs, topic, span):
     lanes = {"redundant": "Proved", "necessary": "Refuted", "undecided": "Open"}
     candidates = []
     for theorem, raw, row in pairs:
+        if row.get("via"):
+            row["emit_detail"] = "跳过空传前提：加强证明须引用同组已去掉前提的版本"
+            continue
         lane = lanes.get(row["status"])
         if not lane or not raw["statement"] or row["reason"] == "proof_uses_premise":
             continue
@@ -693,6 +737,8 @@ def drop_emit(lean, pairs, topic, span):
                 print(f"{name}：{e}", file=sys.stderr)
                 if lane == "Proved":
                     drop_status(row, "undecided", "proof_export")
+                    row.pop("via")
+                    row.pop("group")
                     lane = "Open"
                 elif lane == "Open":
                     drop_status(row, "unsupported", "statement_export")
@@ -766,10 +812,11 @@ def drop(lean, include, wanted, span, timeout, out, topic=None, timings=None, *,
     lean.build(DROP_TOOL, *modules)
     theorems, _, scan_seconds = drop_process(lean, "inventory", wanted or "", "yes" if topic else "no",
                                                 "yes" if include else "no", *modules)
-    if selection is not None:
-        theorems = [t for t in theorems if selection(t)]
-    theorems.sort(key=lambda t: t["theorem"])
-    rows = [[drop_row(t, p) for p in t["premises"]] for t in theorems]
+    redundancy = drop_redundancy(theorems)
+    theorems = sorted((t for t in theorems if t["selected"] and (selection is None or selection(t))),
+                      key=lambda t: t["theorem"])
+    rows = [[drop_row(t, p, redundancy.get((t["theorem"], p["index"]))) for p in t["premises"]]
+            for t in theorems]
     stats = []
     if include:
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -778,10 +825,12 @@ def drop(lean, include, wanted, span, timeout, out, topic=None, timings=None, *,
     pairs = [(t, p, row) for t, rs in zip(theorems, rows) for p, row in zip(t["premises"], rs)]
     emitted = drop_emit(lean, pairs, topic, span) if topic else 0
     counts = Counter(row["status"] for _, _, row in pairs)
+    forwarded = sum(bool(row.get("via")) for _, _, row in pairs)
     header = dict(main_commit=base, space="zigzag" if include else None, lengths=list(span) if include else None,
                   exhaustive=bool(include) and not any(s["timeout"] for s in stats),
                   exhaustive_scope="仅已支持的有限折线空间；见证只计至首个命中长度" if include else None,
-                  counts={s: counts[s] for s in ("redundant", "necessary", "undecided", "unsupported")},
+                  counts=dict({s: counts[s] for s in ("redundant", "necessary", "undecided", "unsupported")},
+                              redundant_direct=counts["redundant"] - forwarded, redundant_forwarded=forwarded),
                   theorems=dict(public=sum(not t["private"] for t in theorems),
                                 private=sum(t["private"] for t in theorems),
                                 proof_unavailable=sum(not t["proof_available"] for t in theorems),
@@ -885,6 +934,25 @@ def selftest(lean):
                 and any(r["reason"] == "dependent_premise" for r in rows if r["theorem"].endswith(".dependent"))
                 and sum(r["theorem"].endswith(".classBinder") for r in rows) == 1,
                 "去前提识别私有定理与未用前提，保留依赖绑定，排除类型类")
+        a, b, c, d_used = (by_short[n] for n in ("A", "B", "C", "D"))
+        require(all(r["status"] == "redundant" and r["group"] == f"{a['theorem']}#{a['premise']['index']}"
+                    for r in (a, b, c)) and a["via"] is None
+                and all(row["via"] == [dict(callee=callee["theorem"],
+                                            index=callee["premise"]["index"],
+                                            premise=callee["premise"]["name"])]
+                        and row["emit_detail"].startswith("跳过空传前提")
+                        for row, callee in ((b, a), (c, b)))
+                and d_used["status"] != "redundant"
+                and by_short["rewritten"]["status"] != "redundant"
+                and header["counts"]["redundant_forwarded"] == 2,
+                "直接未用沿两层调用传播，空传不入库，有其他用法或先改写的前提不报空传")
+        trial.build(DROP_SAMPLES + "Removed")
+        require(True, "整组删参的对照夹具通过严格构建")
+        focused = d / "drop-focused.jsonl"
+        drop(trial, (DROP_SAMPLES,), c["theorem"], (1, 3), 120, focused)
+        _, focused_row = map(json.loads, focused.read_bytes().splitlines())
+        require(focused_row["group"] == a["group"] and focused_row["via"] == c["via"],
+                "只输出 C 时仍沿所选模块的调用链判定")
         hit = by_short["essential"]["witness"]
         require(by_short["essential"]["status"] == "necessary" and hit["key"] == [0, 1]
                 and hit["args"] == [1] and (d / hit["file"]).is_file(), "必要前提的最小见证通过内核")
