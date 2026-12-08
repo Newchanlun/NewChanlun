@@ -1,0 +1,7 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-verify-2682-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'verify_gapBreak4Base_len_and_views' depends on axioms: [propext]
+'verify_gapBreak4Base_adjacent_and_nonjoined' depends on axioms: [propext]
+'verify_gapBreak4Base_seg3_seg4_clauses' depends on axioms: [propext]
+'verify_gapBreak4Base_first3_below_seg4' depends on axioms: [propext]
