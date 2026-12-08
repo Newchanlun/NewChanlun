@@ -1815,33 +1815,26 @@ struct VerifiedTxRoot {
 }
 
 /// 同事务无持久缓存读路径的瞬时已验节点表（仅由只读事务捕获显式启用，随读取器析构即释放，
-/// 不进持久保留账；超容量上限后仅停止新增，仍退回 SQLite 逐行读与核验）。
+/// 不进持久保留账；节点原行、无槽展开字节与已核根行共用单一 `cap_bytes` 上限，超限后仅停止新增，
+/// 仍退回 SQLite 逐行读与核验）。
 pub(super) struct TxNodeCache {
     nodes: NodeMap<TxNode>,
-    used_bytes: usize,
-    cap_bytes: usize,
-    /// 同事务已核无槽 `BranchSeq` 子树的展开字节（仅当整棵子树动态执行 0 次 `TAG_SLOT` 时入表）。
+    /// 同事务已核无槽 `BranchSeq` 子树的展开字节（仅当整棵子树逐帧 `has_slot == false` 时入表）。
     expanded: NodeMap<Vec<u8>>,
-    exp_used_bytes: usize,
-    exp_cap_bytes: usize,
     /// 同事务已通过 `closure_plain_uncached` 核验的根行（仅用于 `!need_digest` 避免同事务二次闭包读）。
     verified_roots: std::collections::HashMap<String, VerifiedTxRoot>,
-    root_used_bytes: usize,
-    root_cap_bytes: usize,
+    used_bytes: usize,
+    cap_bytes: usize,
 }
 
 impl TxNodeCache {
     pub(super) fn new(cap_bytes: usize) -> Self {
         Self {
             nodes: NodeMap::default(),
+            expanded: NodeMap::default(),
+            verified_roots: std::collections::HashMap::new(),
             used_bytes: 0,
             cap_bytes,
-            expanded: NodeMap::default(),
-            exp_used_bytes: 0,
-            exp_cap_bytes: cap_bytes,
-            verified_roots: std::collections::HashMap::new(),
-            root_used_bytes: 0,
-            root_cap_bytes: cap_bytes / 4,
         }
     }
 
@@ -1893,13 +1886,13 @@ impl TxNodeCache {
             return;
         }
         let cost = bytes.len().saturating_add(64);
-        let Some(next) = self.exp_used_bytes.checked_add(cost) else {
+        let Some(next) = self.used_bytes.checked_add(cost) else {
             return;
         };
-        if next > self.exp_cap_bytes {
+        if next > self.cap_bytes {
             return;
         }
-        self.exp_used_bytes = next;
+        self.used_bytes = next;
         self.expanded.insert(id, bytes.to_vec());
     }
 
@@ -1910,7 +1903,7 @@ impl TxNodeCache {
 
     #[inline]
     fn try_insert_root(&mut self, root_key: &str, row: &RootRow) {
-        if self.root_cap_bytes == 0 || self.verified_roots.contains_key(root_key) {
+        if self.cap_bytes == 0 || self.verified_roots.contains_key(root_key) {
             return;
         }
         let cost = root_key
@@ -1918,13 +1911,13 @@ impl TxNodeCache {
             .saturating_add(row.slots.len().saturating_mul(32))
             .saturating_add(row.content_sha256.len())
             .saturating_add(96);
-        let Some(next) = self.root_used_bytes.checked_add(cost) else {
+        let Some(next) = self.used_bytes.checked_add(cost) else {
             return;
         };
-        if next > self.root_cap_bytes {
+        if next > self.cap_bytes {
             return;
         }
-        self.root_used_bytes = next;
+        self.used_bytes = next;
         self.verified_roots.insert(
             root_key.to_owned(),
             VerifiedTxRoot {
@@ -3650,7 +3643,7 @@ impl<'a> Reader<'a> {
                 declared_length: u64,
                 start: usize,
                 slot_bytes_at_open: u64,
-                slot_refs_at_open: u64,
+                has_slot: bool,
                 payload_start: usize,
                 payload_end: usize,
                 pos: usize,
@@ -3662,7 +3655,7 @@ impl<'a> Reader<'a> {
             FlatSeq {
                 start: usize,
                 slot_bytes_at_open: u64,
-                slot_refs_at_open: u64,
+                has_slot: bool,
                 declared: u64,
             },
             BranchSeq {
@@ -3710,7 +3703,7 @@ impl<'a> Reader<'a> {
             param_bytes: &[Vec<u8>],
             out: &mut Vec<u8>,
             slot_bytes: &mut u64,
-            slot_refs: &mut u64,
+            has_slot: &mut bool,
             expanded_len: u64,
             root_key: &str,
         ) -> Result<(), String> {
@@ -3738,7 +3731,7 @@ impl<'a> Reader<'a> {
                         };
                         append_plain(out, bytes, expanded_len)?;
                         *slot_bytes += bytes.len() as u64;
-                        *slot_refs += 1;
+                        *has_slot = true;
                         p += 3;
                     }
                     _ => unreachable!("validated above"),
@@ -3828,9 +3821,8 @@ impl<'a> Reader<'a> {
         let mut stack: Vec<PlainFrame> = Vec::with_capacity(32);
         stack.push(PlainFrame::Open(root));
         let mut slot_bytes = 0u64;
-        let mut slot_refs = 0u64;
         let mut had_tx_miss = false;
-        let mut completed: Option<NodeMap<(usize, usize, u64, u64)>> =
+        let mut completed: Option<NodeMap<(usize, usize, u64, bool)>> =
             (!self.conn.is_autocommit()).then(NodeMap::default);
 
         while let Some(top) = stack.last_mut() {
@@ -3838,12 +3830,16 @@ impl<'a> Reader<'a> {
                 PlainFrame::Open(id_ref) => {
                     let id = *id_ref;
                     stack.pop();
-                    if let Some(&(cs, ce, slots, srefs)) =
+                    if let Some(&(cs, ce, slots, child_has_slot)) =
                         completed.as_ref().and_then(|spans| spans.get(&id))
                     {
                         append_span_plain(&mut out, cs, ce, expanded_len)?;
                         slot_bytes += slots;
-                        slot_refs += srefs;
+                        if child_has_slot {
+                            if let Some(PlainFrame::Seq { has_slot, .. }) = stack.last_mut() {
+                                *has_slot = true;
+                            }
+                        }
                         continue;
                     }
                     if let Some(cached_expanded) =
@@ -3857,7 +3853,6 @@ impl<'a> Reader<'a> {
                     }
                     let start_before = out.len();
                     let slot_before = slot_bytes;
-                    let slot_refs_before = slot_refs;
                     let step: Result<StepAction, String> = if let Some(cached) =
                         self.tx_nodes.as_ref().and_then(|c| c.get(&id))
                     {
@@ -3865,19 +3860,20 @@ impl<'a> Reader<'a> {
                             append_plain(&mut out, &cached.payload, expanded_len)
                                 .map(|()| StepAction::Leaf)
                         } else if !cached.has_ref {
+                            let mut flat_has_slot = false;
                             expand_flat_seq_plain(
                                 &cached.payload,
                                 &param_bytes,
                                 &mut out,
                                 &mut slot_bytes,
-                                &mut slot_refs,
+                                &mut flat_has_slot,
                                 expanded_len,
                                 root_key,
                             )
                             .map(|()| StepAction::FlatSeq {
                                 start: start_before,
                                 slot_bytes_at_open: slot_before,
-                                slot_refs_at_open: slot_refs_before,
+                                has_slot: flat_has_slot,
                                 declared: cached.declared,
                             })
                         } else {
@@ -3934,12 +3930,13 @@ impl<'a> Reader<'a> {
                                 }
                             }
                             if !has_ref {
+                                let mut flat_has_slot = false;
                                 if let Err(err) = expand_flat_seq_plain(
                                     payload,
                                     &param_bytes,
                                     &mut out,
                                     &mut slot_bytes,
-                                    &mut slot_refs,
+                                    &mut flat_has_slot,
                                     expanded_len,
                                     root_key,
                                 ) {
@@ -3948,7 +3945,7 @@ impl<'a> Reader<'a> {
                                 return Ok(Ok(StepAction::FlatSeq {
                                     start: start_before,
                                     slot_bytes_at_open: slot_before,
-                                    slot_refs_at_open: slot_refs_before,
+                                    has_slot: flat_has_slot,
                                     declared,
                                 }));
                             }
@@ -3972,18 +3969,19 @@ impl<'a> Reader<'a> {
                     match step? {
                         StepAction::Leaf => {
                             if let Some(spans) = completed.as_mut() {
-                                spans.entry(id).or_insert((start_before, out.len(), 0, 0));
+                                spans
+                                    .entry(id)
+                                    .or_insert((start_before, out.len(), 0, false));
                             }
                         }
                         StepAction::FlatSeq {
                             start,
                             slot_bytes_at_open,
-                            slot_refs_at_open,
+                            has_slot: flat_has_slot,
                             declared,
                         } => {
                             let actual = (out.len() - start) as u64;
                             let slots = slot_bytes - slot_bytes_at_open;
-                            let srefs = slot_refs - slot_refs_at_open;
                             let without_slots = actual - slots;
                             if without_slots != declared {
                                 return Err(format!(
@@ -3993,8 +3991,15 @@ impl<'a> Reader<'a> {
                                 )
                                 .into());
                             }
+                            if flat_has_slot {
+                                if let Some(PlainFrame::Seq { has_slot, .. }) = stack.last_mut() {
+                                    *has_slot = true;
+                                }
+                            }
                             if let Some(spans) = completed.as_mut() {
-                                spans.entry(id).or_insert((start, out.len(), slots, srefs));
+                                spans
+                                    .entry(id)
+                                    .or_insert((start, out.len(), slots, flat_has_slot));
                             }
                         }
                         StepAction::BranchSeq {
@@ -4007,7 +4012,7 @@ impl<'a> Reader<'a> {
                                 declared_length: declared,
                                 start: start_before,
                                 slot_bytes_at_open: slot_before,
-                                slot_refs_at_open: slot_refs_before,
+                                has_slot: false,
                                 payload_start,
                                 payload_end,
                                 pos: 0,
@@ -4020,7 +4025,7 @@ impl<'a> Reader<'a> {
                     declared_length,
                     start,
                     slot_bytes_at_open,
-                    slot_refs_at_open,
+                    has_slot,
                     payload_start,
                     payload_end,
                     pos,
@@ -4051,19 +4056,19 @@ impl<'a> Reader<'a> {
                                 })?;
                                 append_plain(&mut out, bytes, expanded_len)?;
                                 slot_bytes += bytes.len() as u64;
-                                slot_refs += 1;
+                                *has_slot = true;
                                 *pos += 3;
                             }
                             TAG_REF => {
                                 let mut ref_id = [0u8; 32];
                                 ref_id.copy_from_slice(&payload[*pos + 1..*pos + 33]);
                                 *pos += 33;
-                                if let Some(&(cs, ce, slots, srefs)) =
+                                if let Some(&(cs, ce, slots, child_has_slot)) =
                                     completed.as_ref().and_then(|spans| spans.get(&ref_id))
                                 {
                                     append_span_plain(&mut out, cs, ce, expanded_len)?;
                                     slot_bytes += slots;
-                                    slot_refs += srefs;
+                                    *has_slot |= child_has_slot;
                                     continue;
                                 }
                                 if let Some(cached_expanded) =
@@ -4085,13 +4090,12 @@ impl<'a> Reader<'a> {
                         let declared_length = *declared_length;
                         let start = *start;
                         let slot_bytes_at_open = *slot_bytes_at_open;
-                        let slot_refs_at_open = *slot_refs_at_open;
+                        let frame_has_slot = *has_slot;
                         let payload_start = *payload_start;
                         stack.pop();
                         payload_arena.truncate(payload_start);
                         let actual = (out.len() - start) as u64;
                         let slots = slot_bytes - slot_bytes_at_open;
-                        let srefs = slot_refs - slot_refs_at_open;
                         let without_slots = actual - slots;
                         if without_slots != declared_length {
                             return Err(format!(
@@ -4101,13 +4105,19 @@ impl<'a> Reader<'a> {
                             )
                             .into());
                         }
-                        if srefs == 0 && !had_tx_miss {
+                        if frame_has_slot {
+                            if let Some(PlainFrame::Seq { has_slot, .. }) = stack.last_mut() {
+                                *has_slot = true;
+                            }
+                        } else if !had_tx_miss {
                             if let Some(cache) = self.tx_nodes.as_mut() {
                                 cache.try_insert_expanded(id, &out[start..out.len()]);
                             }
                         }
                         if let Some(spans) = completed.as_mut() {
-                            spans.entry(id).or_insert((start, out.len(), slots, srefs));
+                            spans
+                                .entry(id)
+                                .or_insert((start, out.len(), slots, frame_has_slot));
                         }
                     }
                 }
@@ -5859,5 +5869,117 @@ mod metadata_regressions {
             crate::canonical_bytes_of_value(&v_non_empty).as_slice()
         );
         assert!(!reader.tx_nodes.as_ref().unwrap().expanded.is_empty());
+    }
+
+    #[test]
+    fn tx_node_cache_handles_66_layer_zero_byte_slot_dag_without_overflow_or_poison() {
+        cache::configure(0);
+        let conn = Connection::open_in_memory().unwrap();
+        declare_new(&conn).unwrap();
+        let slot0_bytes: Vec<u8> = Vec::new();
+        let slot0_id = node_id(KIND_LEAF, &slot0_bytes);
+        let slot1_bytes = b"SLOT1".to_vec();
+        let slot1_id = node_id(KIND_LEAF, &slot1_bytes);
+        let pad_bytes =
+            b"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_vec();
+        let pad_id = node_id(KIND_LEAF, &pad_bytes);
+        for (id, kind, payload, len) in [
+            (slot0_id, KIND_LEAF, slot0_bytes.as_slice(), 0i64),
+            (
+                slot1_id,
+                KIND_LEAF,
+                slot1_bytes.as_slice(),
+                slot1_bytes.len() as i64,
+            ),
+            (
+                pad_id,
+                KIND_LEAF,
+                pad_bytes.as_slice(),
+                pad_bytes.len() as i64,
+            ),
+        ] {
+            conn.execute(
+                "INSERT OR IGNORE INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES(?1,?2,?3,?4)",
+                params![&id[..], kind, payload, len],
+            )
+            .unwrap();
+        }
+        // 底层节点引用 0 号槽；向上翻倍 66 层（动态 2^66 次 0 字节槽引用，展开长度为 0）。
+        let mut cur_payload = vec![TAG_SLOT, 0, 0];
+        let mut cur_id = node_id(KIND_SEQ, &cur_payload);
+        conn.execute(
+            "INSERT OR IGNORE INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES(?1,?2,?3,0)",
+            params![&cur_id[..], KIND_SEQ, cur_payload.as_slice()],
+        )
+        .unwrap();
+        for _ in 0..66 {
+            cur_payload = Vec::with_capacity(66);
+            cur_payload.push(TAG_REF);
+            cur_payload.extend_from_slice(&cur_id);
+            cur_payload.push(TAG_REF);
+            cur_payload.extend_from_slice(&cur_id);
+            cur_id = node_id(KIND_SEQ, &cur_payload);
+            conn.execute(
+                "INSERT OR IGNORE INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES(?1,?2,?3,0)",
+                params![&cur_id[..], KIND_SEQ, cur_payload.as_slice()],
+            )
+            .unwrap();
+        }
+        // 外层 BranchSeq 将 64 字节固定前缀 + 66 层 0 字节槽 DAG + 1 号槽合并。
+        let mut outer_payload = Vec::with_capacity(69);
+        outer_payload.push(TAG_REF);
+        outer_payload.extend_from_slice(&pad_id);
+        outer_payload.push(TAG_REF);
+        outer_payload.extend_from_slice(&cur_id);
+        outer_payload.push(TAG_SLOT);
+        outer_payload.extend_from_slice(&1u16.to_be_bytes());
+        let outer_id = node_id(KIND_SEQ, &outer_payload);
+        conn.execute(
+            "INSERT OR IGNORE INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES(?1,?2,?3,?4)",
+            params![&outer_id[..], KIND_SEQ, outer_payload.as_slice(), pad_bytes.len() as i64],
+        )
+        .unwrap();
+        let exp_a: Vec<u8> = [pad_bytes.as_slice(), slot1_bytes.as_slice()].concat();
+        let slot1_alt = b"ALT_SLOT1".to_vec();
+        let slot1_alt_id = node_id(KIND_LEAF, &slot1_alt);
+        conn.execute(
+            "INSERT OR IGNORE INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES(?1,?2,?3,?4)",
+            params![&slot1_alt_id[..], KIND_LEAF, slot1_alt.as_slice(), slot1_alt.len() as i64],
+        )
+        .unwrap();
+        let exp_b: Vec<u8> = [pad_bytes.as_slice(), slot1_alt.as_slice()].concat();
+        let slots_a: Vec<u8> = [slot0_id.as_slice(), slot1_id.as_slice()].concat();
+        let slots_b: Vec<u8> = [slot0_id.as_slice(), slot1_alt_id.as_slice()].concat();
+        conn.execute(
+            "INSERT INTO s_evidence_roots(root_key,node_id,slot_ids,expanded_length,content_sha256) VALUES('batch/dag66-a',?1,?2,?3,?4)",
+            params![&outer_id[..], slots_a.as_slice(), exp_a.len() as i64, crate::sha256_hex(&exp_a)],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO s_evidence_roots(root_key,node_id,slot_ids,expanded_length,content_sha256) VALUES('batch/dag66-b',?1,?2,?3,?4)",
+            params![&outer_id[..], slots_b.as_slice(), exp_b.len() as i64, crate::sha256_hex(&exp_b)],
+        )
+        .unwrap();
+
+        let tx = conn.unchecked_transaction().unwrap();
+        // 不启用 TxNodeCache 的事务读也不能因 2^66 次槽引用溢出 panic。
+        let no_cache_a = Reader::new(&tx, 0)
+            .read_root_no_digest("batch/dag66-a", false)
+            .unwrap();
+        assert_eq!(no_cache_a.bytes.as_ref(), exp_a.as_slice());
+
+        // 启用 TxNodeCache 后同样无溢出，且含槽外层节点绝不误入 expanded 污染同事务后续根。
+        let mut reader = Reader::new(&tx, 0);
+        reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
+        let ra = reader.read_root_no_digest("batch/dag66-a", false).unwrap();
+        assert_eq!(ra.bytes.as_ref(), exp_a.as_slice());
+        assert!(reader
+            .tx_nodes
+            .as_ref()
+            .unwrap()
+            .get_expanded(&outer_id)
+            .is_none());
+        let rb = reader.read_root_no_digest("batch/dag66-b", false).unwrap();
+        assert_eq!(rb.bytes.as_ref(), exp_b.as_slice());
     }
 }

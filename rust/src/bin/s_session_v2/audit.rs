@@ -229,37 +229,44 @@ fn witness_matches_stored(w: &Value, stored: &Value) -> bool {
     fn map_field<'a>(m: &'a serde_json::Map<String, Value>, k: &str) -> &'a Value {
         m.get(k).unwrap_or(&Value::Null)
     }
-    if !strict_json_eq(
-        map_field(w_map, "witness_id"),
-        map_field(s_map, "witness_id"),
-    ) || !strict_json_eq(map_field(w_map, "object_id"), map_field(s_map, "object_id"))
-        || !wire_int_eq_value(map_field(w_map, "slot"), map_field(s_map, "slot"))
-        || !wire_int_eq_value(
-            map_field(w_map, "merged_source_index"),
-            map_field(s_map, "merged_source_index"),
-        )
-        || !strict_json_eq(
-            map_field(w_map, "merged_high"),
-            map_field(s_map, "merged_high"),
-        )
-        || !strict_json_eq(
-            map_field(w_map, "merged_low"),
-            map_field(s_map, "merged_low"),
-        )
-        || !strict_json_eq(
-            map_field(w_map, "merged_open"),
-            map_field(s_map, "merged_open"),
-        )
-        || !strict_json_eq(
-            map_field(w_map, "merged_close"),
-            map_field(s_map, "merged_close"),
-        )
+    let (
+        Some(s_wit_id),
+        Some(s_obj_id),
+        Some(s_slot),
+        Some(s_merged_idx),
+        Some(s_high),
+        Some(s_low),
+        Some(s_open),
+        Some(s_close),
+        Some(s_bars_val),
+    ) = (
+        s_map.get("witness_id"),
+        s_map.get("object_id"),
+        s_map.get("slot"),
+        s_map.get("merged_source_index"),
+        s_map.get("merged_high"),
+        s_map.get("merged_low"),
+        s_map.get("merged_open"),
+        s_map.get("merged_close"),
+        s_map.get("raw_bars"),
+    )
+    else {
+        return false;
+    };
+    if !strict_json_eq(map_field(w_map, "witness_id"), s_wit_id)
+        || !strict_json_eq(map_field(w_map, "object_id"), s_obj_id)
+        || !wire_int_eq_value(map_field(w_map, "slot"), s_slot)
+        || !wire_int_eq_value(map_field(w_map, "merged_source_index"), s_merged_idx)
+        || !strict_json_eq(map_field(w_map, "merged_high"), s_high)
+        || !strict_json_eq(map_field(w_map, "merged_low"), s_low)
+        || !strict_json_eq(map_field(w_map, "merged_open"), s_open)
+        || !strict_json_eq(map_field(w_map, "merged_close"), s_close)
     {
         return false;
     }
     let (Some(w_bars), Some(s_bars)) = (
         map_field(w_map, "raw_bars").as_array(),
-        map_field(s_map, "raw_bars").as_array(),
+        s_bars_val.as_array(),
     ) else {
         return false;
     };
