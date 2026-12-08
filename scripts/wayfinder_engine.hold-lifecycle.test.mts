@@ -2,13 +2,16 @@
  * #1915 N1/N2：旧票迁移与 Deep Agents 持有生命周期。真实切流模块与票级 flock 原样运行，
  * 只把执行器状态根与排空根指到临时目录；假 gh 拒绝所有未声明调用，不接触 GitHub。
  */
-import { describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { specBodyDigest, specRulingBody } from "./wayfinder_engine.mts";
+
+const LOOPBACK = "127.0.0.1"; // DevSkim: ignore DS162092 有意使用本机回环（本地服务/测试），非调试残留
 
 const repo = new URL("../", import.meta.url);
 const RUNTIME_FILES = [
@@ -22,7 +25,7 @@ function spawnAsync(cmd: string, args: string[], opts: { cwd: string; env: NodeJ
   return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "", stderr = "";
-    const timer = setTimeout(() => { child.kill("SIGKILL"); }, opts.timeout);
+    const timer = setTimeout(() => { child.kill("SIGKILL"); }, opts.timeout); // DevSkim: ignore DS172411 回调为函数字面量而非字符串
     child.stdout.on("data", d => { stdout += String(d); });
     child.stderr.on("data", d => { stderr += String(d); });
     child.once("error", err => { clearTimeout(timer); reject(err); });
@@ -33,34 +36,158 @@ type Issue = { number: number; title: string; body: string; labels: string[]; st
 type Write = { n: number; args: string; before: string[] };
 type Claim = { state: string; run_id: string; generation: number };
 
-const FAKE_GH = `#!${process.execPath}
-const fs=require('node:fs'), root=process.env.FIXTURE, p=root+'/state.json', s=JSON.parse(fs.readFileSync(p)), a=process.argv.slice(2), cmd=a.join(' ');
-const val=k=>a[a.indexOf(k)+1], save=()=>fs.writeFileSync(p,JSON.stringify(s));
-const out=x=>{save();console.log(JSON.stringify(x));};
-const spec={number:2,title:'SPEC: fixture',body:s.body,state:'OPEN',labels:[]};
-const raw=i=>({...i,id:i.number,labels:i.labels.map(name=>({name})),assignees:[],state:i.state??'OPEN',issue_dependencies_summary:{blocked_by:s.edges.filter(e=>e[0]===i.number).length},blockedBy:{nodes:s.edges.filter(e=>e[0]===i.number).map(()=>({state:'OPEN'}))}});
-if(a[0]==='issue'&&a[1]==='list'){out(cmd.includes('wayfinder:map')?[{number:1,title:'map',body:'',state:'OPEN',labels:[]}]:s.issues.filter(i=>i.labels.includes(val('--label'))&&(i.state??'OPEN')==='OPEN').map(raw));}
-else if(a[0]==='issue'&&a[1]==='view'){out(a[2]==='2'?spec:raw(s.issues.find(i=>i.number===+a[2])));}
-else if(a[0]==='issue'&&a[1]==='create'){const i={number:101+s.issues.length,title:val('--title'),body:fs.readFileSync(val('--body-file'),'utf8'),labels:[]};s.issues.push(i);save();console.log('https://github.com/fixture/repo/issues/'+i.number);}
-else if(a[0]==='issue'&&a[1]==='edit'){const i=s.issues.find(i=>i.number===+a[2]);s.writes.push({n:+a[2],args:a.slice(3).join(' '),before:[...i.labels]});if(a.includes('--body'))i.body=val('--body');for(let k=0;k<a.length;k++){if(a[k]==='--add-label') i.labels=[...new Set([...i.labels,...a[k+1].split(',')])];if(a[k]==='--remove-label')i.labels=i.labels.filter(l=>!a[k+1].split(',').includes(l));}out({});}
-else if(a[0]==='api') {
- const ep=a.find(x=>x.startsWith('repos/'));
- if(cmd.includes('--method POST')){if(ep.endsWith('/sub_issues')){const n=+a.find(x=>x.startsWith('sub_issue_id=')).split('=')[1];s.links=[...new Set([...s.links,n])];}
- else if(ep.endsWith('/dependencies/blocked_by')){const n=+ep.split('/').at(-3), d=+a.find(x=>x.startsWith('issue_id=')).split('=')[1];s.edges.push([n,d]);}else process.exit(74);out({});}
- else if(ep.endsWith('/1/sub_issues'))out([spec,...s.issues.filter(i=>s.links.includes(i.number)).map(raw)]);
- else if(ep.endsWith('/2/comments'))out([s.pass]);
- else if(ep.includes('/dependencies/blocked_by'))out([s.edges.filter(e=>e[0]===+ep.split('/').at(-3)).map(e=>({id:e[1],number:e[1],state:'OPEN'}))]);
- else if(/issues\\?/.test(ep)){
-  if(s.onScan&&!s.scanned){s.scanned=true;const t=s.issues.find(x=>x.number===101);
-   if(s.onScan==='mirror')t.labels=[...new Set([...t.labels,'deepagents'])];
-   if(s.onScan==='intent'){fs.mkdirSync(root+'/exec/claims',{recursive:true});fs.writeFileSync(root+'/exec/claims/101.json',JSON.stringify({state:'intent',run_id:'t101-1',generation:1}));}}
-  out([[],s.issues.map(raw)]);}
- else if(/issues\\/\\d+$/.test(ep)){save();console.log(+ep.split('/').pop());}
- else {console.error('unexpected '+cmd);process.exit(74);}
-} else {console.error('unexpected '+cmd);process.exit(74);}
+function handleFakeGh(root: string, a: string[]): { rc: number; stdout: string; stderr: string } {
+  const p = join(root, "state.json");
+  const s = JSON.parse(readFileSync(p, "utf8"));
+  const cmd = a.join(" ");
+  const val = (k: string) => a[a.indexOf(k) + 1];
+  const save = () => writeFileSync(p, JSON.stringify(s));
+  const out = (x: unknown) => {
+    save();
+    return { rc: 0, stdout: `${JSON.stringify(x)}\n`, stderr: "" };
+  };
+  const spec = { number: 2, title: "SPEC: fixture", body: s.body, state: "OPEN", labels: [] };
+  const raw = (i: any) => ({
+    ...i,
+    id: i.number,
+    labels: i.labels.map((name: string) => ({ name })),
+    assignees: [],
+    state: i.state ?? "OPEN",
+    issue_dependencies_summary: { blocked_by: s.edges.filter((e: number[]) => e[0] === i.number).length },
+    blockedBy: { nodes: s.edges.filter((e: number[]) => e[0] === i.number).map(() => ({ state: "OPEN" })) },
+  });
+  if (a[0] === "issue" && a[1] === "list") {
+    return out(
+      cmd.includes("wayfinder:map")
+        ? [{ number: 1, title: "map", body: "", state: "OPEN", labels: [] }]
+        : s.issues
+            .filter((i: any) => i.labels.includes(val("--label")) && (i.state ?? "OPEN") === "OPEN")
+            .map(raw),
+    );
+  }
+  if (a[0] === "issue" && a[1] === "view") {
+    return out(a[2] === "2" ? spec : raw(s.issues.find((i: any) => i.number === +a[2])));
+  }
+  if (a[0] === "issue" && a[1] === "create") {
+    const i = {
+      number: 101 + s.issues.length,
+      title: val("--title"),
+      body: readFileSync(val("--body-file"), "utf8"),
+      labels: [],
+    };
+    s.issues.push(i);
+    save();
+    return { rc: 0, stdout: `https://github.com/fixture/repo/issues/${i.number}\n`, stderr: "" };
+  }
+  if (a[0] === "issue" && a[1] === "edit") {
+    const i = s.issues.find((x: any) => x.number === +a[2]);
+    s.writes.push({ n: +a[2], args: a.slice(3).join(" "), before: [...i.labels] });
+    if (a.includes("--body")) i.body = val("--body");
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] === "--add-label") i.labels = [...new Set([...i.labels, ...a[k + 1].split(",")])];
+      if (a[k] === "--remove-label") i.labels = i.labels.filter((l: string) => !a[k + 1].split(",").includes(l));
+    }
+    return out({});
+  }
+  if (a[0] === "api") {
+    const ep = a.find((x) => x.startsWith("repos/")) ?? "";
+    if (cmd.includes("--method POST")) {
+      if (ep.endsWith("/sub_issues")) {
+        const n = +a.find((x) => x.startsWith("sub_issue_id="))!.split("=")[1];
+        s.links = [...new Set([...s.links, n])];
+      } else if (ep.endsWith("/dependencies/blocked_by")) {
+        const n = +ep.split("/").at(-3)!;
+        const d = +a.find((x) => x.startsWith("issue_id="))!.split("=")[1];
+        s.edges.push([n, d]);
+      } else {
+        return { rc: 74, stdout: "", stderr: "" };
+      }
+      return out({});
+    }
+    if (ep.endsWith("/1/sub_issues"))
+      return out([spec, ...s.issues.filter((i: any) => s.links.includes(i.number)).map(raw)]);
+    if (ep.endsWith("/2/comments")) return out([s.pass]);
+    if (ep.includes("/dependencies/blocked_by"))
+      return out([
+        s.edges
+          .filter((e: number[]) => e[0] === +ep.split("/").at(-3)!)
+          .map((e: number[]) => ({ id: e[1], number: e[1], state: "OPEN" })),
+      ]);
+    if (/issues\?/.test(ep)) {
+      if (s.onScan && !s.scanned) {
+        s.scanned = true;
+        const t = s.issues.find((x: any) => x.number === 101);
+        if (s.onScan === "mirror") t.labels = [...new Set([...t.labels, "deepagents"])];
+        if (s.onScan === "intent") {
+          mkdirSync(join(root, "exec/claims"), { recursive: true });
+          writeFileSync(
+            join(root, "exec/claims/101.json"),
+            JSON.stringify({ state: "intent", run_id: "t101-1", generation: 1 }),
+          );
+        }
+      }
+      return out([[], s.issues.map(raw)]);
+    }
+    if (/issues\/\d+$/.test(ep)) {
+      save();
+      return { rc: 0, stdout: `${+ep.split("/").pop()!}\n`, stderr: "" };
+    }
+    return { rc: 74, stdout: "", stderr: `unexpected ${cmd}\n` };
+  }
+  return { rc: 74, stdout: "", stderr: `unexpected ${cmd}\n` };
+}
+
+const ghServer = createServer((sock) => {
+  const chunks: Buffer[] = [];
+  let handled = false;
+  sock.on("data", (chunk) => {
+    if (handled) return;
+    chunks.push(chunk);
+    const buf = Buffer.concat(chunks);
+    const fields: string[] = [];
+    let start = 0;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i] === 0) {
+        fields.push(buf.subarray(start, i).toString("utf8"));
+        start = i + 1;
+      }
+    }
+    if (fields.length < 2) return;
+    const argc = Number(fields[1]);
+    if (fields.length < 2 + argc) return;
+    handled = true;
+    try {
+      const res = handleFakeGh(fields[0], fields.slice(2, 2 + argc));
+      sock.end(`${res.rc}\0${res.stdout}\0${res.stderr}\0`);
+    } catch (err) {
+      sock.end(`1\0\0${String(err)}\n\0`);
+    }
+  });
+});
+const ghPortPromise = new Promise<number>((resolve, reject) => {
+  ghServer.once("error", reject);
+  ghServer.listen(0, LOOPBACK, () => {
+    ghServer.unref();
+    resolve((ghServer.address() as AddressInfo).port);
+  });
+});
+after(() => {
+  ghServer.close();
+});
+
+const fakeGhStub = (port: number) => `#!/bin/bash
+exec 3<>"/dev/tcp/${LOOPBACK}/${port}"
+printf '%s\\0%d\\0' "$FIXTURE" "$#" >&3
+for a in "$@"; do printf '%s\\0' "$a" >&3; done
+IFS= read -r -d '' rc <&3
+IFS= read -r -d '' out <&3
+IFS= read -r -d '' err <&3
+[ -n "$out" ] && printf '%s' "$out"
+[ -n "$err" ] && printf '%s' "$err" >&2
+exit "$rc"
 `;
 
-function fixture(issues: Issue[], o: { claim?: Claim; onScan?: "mirror" | "intent"; legacyOpen?: boolean } = {}) {
+async function fixture(issues: Issue[], o: { claim?: Claim; onScan?: "mirror" | "intent"; legacyOpen?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wfe-hold-"));
   const drain = join(root, "drain"), exec = join(root, "exec");
   for (const dir of [join(root, "scripts"), join(root, ".sandcastle/deepagents-pilot/pilot1742"), drain, join(exec, "claims")]) mkdirSync(dir, { recursive: true });
@@ -84,7 +211,7 @@ function fixture(issues: Issue[], o: { claim?: Claim; onScan?: "mirror" | "inten
     body: specRulingBody({ specNumber: 2, verdict: "PASS", author: "draft", reviewer: "review", digest: specBodyDigest(body), evidence: "/fake/review" }) };
   writeFileSync(join(root, "state.json"), JSON.stringify({ body, pass, issues, links: issues.map(i => i.number),
     edges: [[102, 101]], writes: [], onScan: o.onScan ?? null }));
-  writeFileSync(join(root, "gh"), FAKE_GH, { mode: 0o755 });
+  writeFileSync(join(root, "gh"), fakeGhStub(await ghPortPromise), { mode: 0o755 });
   const run = () => spawnAsync(process.execPath, ["--experimental-strip-types", "scripts/wayfinder_engine.mts", "--live", "--once"], {
     cwd: root, timeout: 30_000,
     env: { ...process.env, PATH: `${root}:${process.env.PATH}`, FIXTURE: root, GH_REPO: "fixture/repo",
@@ -102,7 +229,7 @@ const published = (i: Issue) => /wayfinder-published:/.test(i.body);
 
 describe("hold-lifecycle", { concurrency: 6 }, () => {
 test("N1 已关旧票：持有记录与镜像都还在，迁移照常完成整份 SPEC 的发布", async () => {
-  const f = fixture(legacy(["deepagents", "deepagents:queue"], "CLOSED"), { claim: { state: "active", run_id: "t101-1", generation: 1 } });
+  const f = await fixture(legacy(["deepagents", "deepagents:queue"], "CLOSED"), { claim: { state: "active", run_id: "t101-1", generation: 1 } });
   try {
     for (let n = 0; n < 3; n++) {
       const r = await f.run();
@@ -117,7 +244,7 @@ test("N1 已关旧票：持有记录与镜像都还在，迁移照常完成整�
 });
 
 test("N1 开着的旧票：释放排空前镜像在、每轮等待且零写入；释放摘镜像后迁移完成", async () => {
-  const f = fixture(legacy(["deepagents", "deepagents:queue"]),
+  const f = await fixture(legacy(["deepagents", "deepagents:queue"]),
     { claim: { state: "released", run_id: "t101-1", generation: 1 } });
   try {
     for (let n = 0; n < 2; n++) {
@@ -136,7 +263,7 @@ test("N1 开着的旧票：释放排空前镜像在、每轮等待且零写入�
 });
 
 test("旧入口未冻结：带 sandcastle 的旧票不迁移、零写入；旧消费者照常可领，冻结切流后才迁移", async () => {
-  const f = fixture(legacy(["sandcastle"]), { legacyOpen: true });
+  const f = await fixture(legacy(["sandcastle"]), { legacyOpen: true });
   try {
     for (let n = 0; n < 2; n++) {
       const r = await f.run();
@@ -161,7 +288,7 @@ test("旧入口未冻结：带 sandcastle 的旧票不迁移、零写入；旧�
 
 for (const onScan of ["mirror", "intent"] as const) {
   test(`N2 分页后才出现的持有（${onScan === "mirror" ? "镜像标签" : "本机 intent 记录、镜像未挂"}）：锁内重读后不摘放行标签、不改正文`, async () => {
-    const f = fixture(legacy(["deepagents:queue"]), { onScan });
+    const f = await fixture(legacy(["deepagents:queue"]), { onScan });
     try {
       const r = await f.run();
       assert.equal(r.status, 0, r.stderr);
@@ -175,7 +302,7 @@ for (const onScan of ["mirror", "intent"] as const) {
 }
 
 test("N2 执行器正持票级锁（领取或释放进行中）：迁移不写，下一轮重试", async () => {
-  const f = fixture(legacy(["deepagents:queue"]));
+  const f = await fixture(legacy(["deepagents:queue"]));
   const holder = spawn("python3", ["-c", "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR|os.O_CREAT,0o600)\nfcntl.flock(fd,fcntl.LOCK_EX)\nprint('locked',flush=True)\nsys.stdin.read()",
     join(f.exec, "claims", "101.lock")], { stdio: ["pipe", "pipe", "inherit"] });
   try {

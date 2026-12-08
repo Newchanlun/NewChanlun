@@ -1,6 +1,6 @@
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -159,7 +159,23 @@ test("#2334 通用工蜂只接受白名单模型", async () => {
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
 });
 
-test("主模型覆盖后，通用工蜂仍按白名单派发", () => {
+function execNodeTransform(code: string, env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((res, rej) => {
+    const child = spawn(process.execPath, ["--no-warnings", "--experimental-transform-types", "--input-type=module", "-e", code], {
+      cwd: join(__dirname, ".."), env, stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d: string) => { stdout += d; });
+    child.stderr.on("data", (d: string) => { stderr += d; });
+    child.on("error", rej);
+    child.on("close", (status) => res({ status, stdout, stderr }));
+  });
+}
+
+test("主模型覆盖后，通用工蜂仍按白名单派发", async () => {
   const code = `
     import assert from "node:assert/strict";
     import {ALLOWED_MODELS, assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
@@ -184,32 +200,41 @@ test("主模型覆盖后，通用工蜂仍按白名单派发", () => {
     assert.throws(() => assertRoute("kimi-k3.1-pro-highspeed"), /模型只能是/);
     console.log(MODEL);
   `;
-  for (const main of [undefined, "kimi-k3.1-pro"]) {
-    const env: NodeJS.ProcessEnv = { ...process.env };
-    delete env.SANDCASTLE_MAIN_MODEL;
-    if (main) env.SANDCASTLE_MAIN_MODEL = main;
-    const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code],
-      { cwd: join(__dirname, ".."), encoding: "utf8", env });
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), main ?? "gpt-6.1-sol");
-  }
-  const rejected = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e",
-    'import "./.sandcastle/decision-claimer.mts";'], {
-    cwd: join(__dirname, ".."), encoding: "utf8",
-    env: { ...process.env, SANDCASTLE_MAIN_MODEL: "gemini-4-neon-xhigh" },
-  });
+  const [defaultRes, overrideRes, rejected] = await Promise.all([
+    ...[undefined, "kimi-k3.1-pro"].map((main) => {
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.SANDCASTLE_MAIN_MODEL;
+      if (main) env.SANDCASTLE_MAIN_MODEL = main;
+      return execNodeTransform(code, env);
+    }),
+    execNodeTransform('import "./.sandcastle/decision-claimer.mts";', { ...process.env, SANDCASTLE_MAIN_MODEL: "gemini-4-neon-xhigh" }),
+  ]);
+  assert.equal(defaultRes.status, 0, defaultRes.stderr);
+  assert.equal(defaultRes.stdout.trim(), "gpt-6.1-sol");
+  assert.equal(overrideRes.status, 0, overrideRes.stderr);
+  assert.equal(overrideRes.stdout.trim(), "kimi-k3.1-pro");
   assert.notEqual(rejected.status, 0);
   assert.match(rejected.stderr, /SANDCASTLE_MAIN_MODEL|mainModel/);
 });
 
-test("Python 队列角色模型都可通过 codex-child/boat-worker 白名单", () => {
+test("Python 队列角色模型都可通过 codex-child/boat-worker 白名单", async () => {
   const pilotDir = join(__dirname, "deepagents-pilot/pilot1742");
-  const raw = execFileSync("python3", ["-c",
-    "import importlib.util, json, pathlib, sys; "
-    + "spec = importlib.util.spec_from_file_location('domain', pathlib.Path(sys.argv[1]) / 'domain.py'); "
-    + "mod = importlib.util.module_from_spec(spec); sys.modules['domain'] = mod; spec.loader.exec_module(mod); "
-    + "print(json.dumps(sorted(mod.ROLE_MODELS)))",
-    pilotDir], { encoding: "utf8" });
+  const raw = await new Promise<string>((res, rej) => {
+    const child = spawn("python3", ["-c",
+      "import importlib.util, json, pathlib, sys; "
+      + "spec = importlib.util.spec_from_file_location('domain', pathlib.Path(sys.argv[1]) / 'domain.py'); "
+      + "mod = importlib.util.module_from_spec(spec); sys.modules['domain'] = mod; spec.loader.exec_module(mod); "
+      + "print(json.dumps(sorted(mod.ROLE_MODELS)))",
+      pilotDir], { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d: string) => { stdout += d; });
+    child.stderr.on("data", (d: string) => { stderr += d; });
+    child.on("error", rej);
+    child.on("close", (status) => status === 0 ? res(stdout) : rej(new Error(stderr || `python3 exited ${status}`)));
+  });
   const roles = JSON.parse(raw) as string[];
   assert.ok(roles.includes("gpt-6-astra") && roles.includes("gpt-6.1-sol"));
   const check = `
@@ -217,14 +242,13 @@ test("Python 队列角色模型都可通过 codex-child/boat-worker 白名单", 
     import {assertRoute} from "./.sandcastle/codex-child.ts";
     for (const m of ${JSON.stringify(roles)}) assert.doesNotThrow(() => assertRoute(m));
   `;
-  for (const main of [undefined, "kimi-k3.1-pro"]) {
+  const results = await Promise.all([undefined, "kimi-k3.1-pro"].map((main) => {
     const env: NodeJS.ProcessEnv = { ...process.env };
     delete env.SANDCASTLE_MAIN_MODEL;
     if (main) env.SANDCASTLE_MAIN_MODEL = main;
-    const proc = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", check],
-      { cwd: join(__dirname, ".."), encoding: "utf8", env });
-    assert.equal(proc.status, 0, proc.stderr);
-  }
+    return execNodeTransform(check, env);
+  }));
+  for (const proc of results) assert.equal(proc.status, 0, proc.stderr);
 });
 
 test("#1742 显式模型只接白名单：gpt-6.1-sol 进入 -m，白名单外与中转前缀在建目录前失败", async () => {
@@ -691,7 +715,7 @@ test("CLI stdout 管道关闭不会击穿监督器或遗留 detached 工蜂", as
   const f = fixture();
   try {
     f.fake("setTimeout(() => session(), 100); setInterval(() => {}, 1000);"); // DevSkim: ignore DS172411 回调为函数字面量而非字符串
-    const args = ["--import", "tsx", resolve(".sandcastle/codex-child.mts"),
+    const args = ["--no-warnings", "--experimental-transform-types", resolve(".sandcastle/codex-child.mts"),
       "--ticket", "1456", "--parent-thread-id", f.options.parentThreadId,
       "--manager-agent-id", f.options.managerAgentId, "--checkout", f.options.checkout,
       "--expected-head", f.options.expectedHead, "--prompt-file", f.options.promptFile,
@@ -720,7 +744,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     const f = fixture();
     try {
       f.fake("session(); setInterval(() => {}, 1000);");
-      const args = ["--import", "tsx", resolve(".sandcastle/codex-child.mts"),
+      const args = ["--no-warnings", "--experimental-transform-types", resolve(".sandcastle/codex-child.mts"),
         "--ticket", "1456", "--parent-thread-id", f.options.parentThreadId,
         "--manager-agent-id", f.options.managerAgentId, "--checkout", f.options.checkout,
         "--expected-head", f.options.expectedHead, "--prompt-file", f.options.promptFile,
