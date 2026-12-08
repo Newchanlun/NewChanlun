@@ -1,0 +1,16 @@
+14 /-! ## 辅助定义 -/ 
+16 /-- 窗的末段；只有一段时就是首段。 -/ def wLast (w : ImpulseWindow) : ImpulseLeg := w.rest.getLastD w.first
+19 /-- 窗内各段投到比较方向后的速度，依段序排列。 -/ def speeds (side : Dir) (w : ImpulseWindow) : List ℚ := (w.first :: w.rest).map (·.speedAlong side)
+23 /-- `w` 是 `w₁` 后面紧接 `w₂` 拼成的窗。 -/ def IsConcat (w w₁ w₂ : ImpulseWindow) : Prop := w.first = w₁.first ∧ w.rest = w₁.rest ++ w₂.first :: w₂.rest
+36 /-- none 检查所有来速；some s 只检查单段以 s 对该段给出的速度起算。 -/ def SingleZero (test : Option (ImpulseLeg → ℚ)) (F : EndpointReading) : Prop := ∀ (u : ℚ) (w : ImpulseWindow), w.rest = [] → test.elim True (fun s => u = s w.first) → F u w = 0
+41 /-- 每段的投影速度等于该单段由零起算的端点差；逐段相加。 -/ def sumSingles (d : Dir) : EndpointReading := fun _ w => (speeds d w).sum
+44 /-- 任意指定起速 s：逐段扣去该段从 s 起算的端点差。 -/ def compensated (d : Dir) (s : ImpulseLeg → ℚ) : EndpointReading := fun u w => impulseZero .endpointDiff d u w - ((w.first :: w.rest).map (fun l => l.speedAlong d - s l)).sum
+49 /-- 结构方向及时间跨度固定；只有端价参与线性组合，包络不必相同。 -/ def LegPriceMix (a b : ℚ) (l l₁ l₂ : ImpulseLeg) : Prop := l.seg.dir = l₁.seg.dir ∧ l.seg.dir = l₂.seg.dir ∧ l.seg.source = l₁.seg.source ∧ l.seg.source = l₂.seg.source ∧ l.prices.entry = a * l₁.prices.entry + b * l₂.prices.entry ∧ l.prices.exit = a * l₁.prices.exit + b * l₂.prices.exit
+56 /-- 同一段数，同位置的段分别满足 `LegPriceMix`。 -/ def WindowPriceMix (a b : ℚ) (w w₁ w₂ : ImpulseWindow) : Prop := w.rest.length = w₁.rest.length ∧ w.rest.length = w₂.rest.length ∧ ∀ t ∈ (w.first :: w.rest).zip ((w₁.first :: w₁.rest).zip (w₂.first :: w₂.rest)), LegPriceMix a b t.1 t.2.1 t.2.2
+62 /-- 从基速出发，包含基速到首样本的增量。 -/ def speedIncrements (v : ℚ) (xs : List ℚ) : List ℚ := List.zipWith (· - ·) xs (v :: xs)
+104 /-! ## 一、采样读数 `readSamples` 的代数 -/ theorem readSamples_nil (kind : ReadingKind) (first : ℚ) : readSamples kind first [] = 0
+309 /-! ## 二、段速度 -/ theorem segSlope_mul_elapsed (s : Seg ℚ) (p : DirectedEndpoints s) (h : s.source.first < s.source.last) : segSlope s p h * ((s.source.last - s.source.first : Nat) : ℚ) = p.exit - p.entry
+347 /-! ## 三、三种读数的望远镜式与相互关系 -/ theorem impulseIn_eq_readSamples (kind : ReadingKind) (side : Dir) (w : ImpulseWindow) : impulseIn kind side w = readSamples kind (w.first.speedAlong side) ((speeds side w).tail)
+531 /-- 按所有来速检查单段时，局部性是冗余前提。 -/ theorem cutAdditive_all_singles_zero (side : Dir) (F : EndpointReading) (hA : CutAdditive side F) (hS : SingleZero none F) : ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0
+558 /-- 以前驱速度求值即原 impulsePre，见 impulsePre_eq_impulseZero； 以首速求值即窗内读数。 -/ theorem incoming_at_first (k : ReadingKind) (d : Dir) (w : ImpulseWindow) : impulseZero k d (w.first.speedAlong d) w = impulseIn k d w
+783 /-- 窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。 -/ theorem fromRest_positiveVariation_eq_peak_of_unimodal (side : Dir) (w : ImpulseWindow) (up down : List ℚ) (hsplit : speeds side w = up ++ down) (hup : ((0 : ℚ) :: up).IsChain (· ≤ ·)) (hdown : (up.getLastD 0 :: down).IsChain (· ≥ ·)) (peak : ImpulseLeg) (hmem : peak ∈ w.first :: w.rest) (hmax : ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side) (hpeak : 0 ≤ peak.speedAlong side) : (impulseFromRest side w).positiveVariation = peak.speedAlong side

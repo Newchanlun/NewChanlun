@@ -1,0 +1,480 @@
+Cloning into 'repo'...
+HEAD is now at 25f7bebb merge: 追平 main（d5c0e1aec9），不改本分支文件
+### Mac 并行闸门：依赖副本放在 Orb 原生文件系统（#2579）
+
+金源缓存必须保持只读（例如 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0`）。每个任务都从金源派生自己的 `packages`；不得共享可写缓存、跨任务复用同一挂载副本，或用符号链接回指金源。
+
+#2579 的 Mac + Orb 并发实测中，经 virtiofs 共用只读金源的三路闸门全部在第 5 步报 `PACKAGES`，命中 batteries 的搜索目录快照检查。各用独占 APFS `cp -cpR` 克隆、仍经 virtiofs 挂入 Orb 时，至少两路也在第 5 步报 `PACKAGES`，这次命中 `Mathlib/Algebra/BigOperators/Fin.olean` 的文件快照检查。两份文件在故障后从 macOS 与金源做 `cmp` 都退出 0；宿主上读到相同字节，仍不足以保证跨挂载的并发快照复核通过。
+
+- **并行七步闸门**：每路在 Orb 原生文件系统（如 Btrfs 上的 `/var/tmp`）单独准备副本，把它的真实目录传给 `--packages`，并与检出、闸门工作目录分开。跨文件系统从金源用 `cp -a`；已有同一 Btrfs 上的只读种子时，可用 `cp -a --reflink=always` 各派生一份。闸门退出并保存日志后，及时清理本任务的副本。
+- **只能用宿主机挂载目录**：即使已做 APFS 独占克隆，也要串行运行 `run.py`。不要并行跑多个闸门，也不要同时用普通构建更新闸门的副本。
+- **普通构建**：让本任务的 `formal_math/.lake/packages` 解析到独占副本。`scripts/fm_env.sh` 可以把 `.lake` 链接到任务专属的外置目录；仍须核对它没有经 `packages` 或 `mathlib` 再链回共享金源。若旧路径指向共享源或缓存来路不明，换一个干净检出和独占目录。
+
+下面从 Orb 内为一次闸门准备副本。普通构建改在实际构建环境中核对入口 `"$checkout/formal_math/.lake/packages"`，并将 `packages` 设为预先分配的独占副本路径。
+
+```sh
+gold=/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0
+task_dir=$(mktemp -d /var/tmp/fm-packages.XXXXXX) || exit 1
+packages="$task_dir/packages"
+cp -a "$gold" "$packages" || exit 1
+
+# 闸门传 --packages "$packages"；普通构建从 formal_math/ 检查实际入口。
+entry="$packages"                    # 七步闸门
+# entry="$checkout/formal_math/.lake/packages"  # 普通构建，checkout 是本任务检出
+test -d "$entry/mathlib" || exit 1
+test "$(realpath "$entry")" = "$packages" || exit 1
+test "$(realpath "$entry/mathlib")" = "$packages/mathlib" || exit 1
+```
+
+在实际运行环境中执行这两条 `realpath`（用 Orb 跑闸门就在 Orb 内核对）。两处都必须落在任务自己的目录；副本内部也不得保留指回共享源的链接。若核对失败，停止并重新准备副本，不改共享源的权限或内容。
+
+普通构建若要更新依赖，而复制保留了金源的只读权限，核对通过后仅给副本的目录和普通文件恢复属主写权限：`find "$packages" \( -type d -o -type f \) -exec chmod u+w {} +`。这条命令不跟随符号链接。
+
+### 受信代码从哪个提交来
+
+- 默认取自**基线提交**：运行脚本、预检、审计程序包都要在基线的 `formal_math/verification/` 里。
+- 正在运行的 `run.py` 必须与受信提交里的 `formal_math/verification/runner/run.py` 是同一个 blob（`git hash-object --no-filters` 比对），否则退 2（`RUNNER_MISMATCH`）。输出第二行 `FM RUNNER blob=<…> from=<受信提交>:<路径>` 写明这一点。门禁只审提交：本地有未提交改动时先提交再跑。
+- **自举**：基线缺这三样时，没给 `--bootstrap-trusted-from` 一律退 2（`NO_TRUSTED_CODE`）。给了就从那个提交取受信代码，输出首行写 `FM MODE bootstrap …自举模式：受信代码取自调用方指定的提交，不保证来自主干`。**自举模式不提供「受信代码来自主干」这一保证**，结论只等于「调用方指定的那份门禁对被审提交的判定」。构建配置仍按「取料」规则选取，自举开关不改变配置选择。
+
+### 首次落地自举
+
+#2309 基线 `a5cf477e00` 已有 `Chan/Smoke.lean`，没有门禁。#2312 按顺序分片引入受信门禁和基础内容：`ChanTest/Probe.lean`、`ChanDyn/BuildAnchor.lean`、`HISTORY.md`、`formalization.yaml`、`statement-lock.json`。普通 `infra` 放行不允许这些内容变更，`--bootstrap-trusted-from` 只指定受信代码来源，也不会放宽角色规则。按 `AGENTS.md` 与 `.agents/playbooks/shipping.md`（#2433）精简 pstack 合入口径，首次跨基线分片均须经非作者独立验证（精确 head 上记录 `PASS` 或 `PASS+NOTES` 及 `git patch-id --stable`）并通过仓库必需检查（`ci-ok`、`DevSkim` 与 strict 追平）后方可合入 `main`，并在 `#2312` 记账各片合入提交 SHA，不增设额外人工审批门；`Chan/Smoke.lean` 保持基线原样。
+
+首次落地的自洽验证与普通审阅分开：在 Linux 上，把已独立确认可执行的落地提交作为基线和被审提交，用该提交的门禁、构建配置和预编译只读依赖运行：
+
+```sh
+cd "$trusted_checkout" || exit 1  # 此处是已独立确认的落地提交检出
+head=$(/usr/bin/git rev-parse HEAD)
+env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
+  /usr/bin/flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
+  python3 -I "$trusted_checkout/formal_math/verification/runner/run.py" \
+    --trusted-change-approved --bootstrap-trusted-from "$head" \
+    --repo "$PWD" --base "$head" --head "$head" --branch infra/2312-main-landing \
+    --workdir "$workdir" --packages "$packages"
+```
+
+`workdir` 须是仓库与依赖目录之外的空工作目录或未创建的路径，`packages` 指向预编译依赖。检查第 6 步构建 `Chan.Smoke`、`ChanTest.Probe`、`ChanDyn.BuildAnchor`，最终退出 0 且输出 `FM RESULT GREEN 七步全绿`。这份结果验证候选树落地后可运行；跨旧基线的放行依据仍为 `AGENTS.md` 规定的非作者独立审查与仓库必需检查及 `#2312` 记账。
+
+## 七步
+
+| 步 | 名字 | 做什么 | 判红码 | 无法判定（退 2）的码 |
+|---|---|---|---|---|
+| 1 | `precheck` | 从受信提交取出 `precheck.py` 写到 `<工作目录>/step1/`，`python3 -I` 运行，参数是解析后的基线、被审提交全名与分支名。输出逐行核对：退 0 须恰好一行绿行且提交名相符；退 1 须每行都是红行 | 第一片的全部规则码，原样转出 | `PRECHECK_EXIT`、`PRECHECK_OUTPUT`、`PRECHECK` |
+| 2 | `fetch` | 受信目录 `<工作目录>/trusted/verification/` ← 受信提交的 `formal_math/verification/` 整棵树。被审工作区 `<工作目录>/audited/` ← 被审提交的内容文件（`Chan/`、`ChanTest/`、`ChanChallenge/`、`ChanDyn/`、`ChanExplore/` 下与顶层 `Chan.lean`、`ChanExplore.lean`）+ 按「取料」选出同一提交的 `lakefile.toml`、`lake-manifest.json`、`lean-toolchain`。见下「取料」 | `CONTENT_PATH`（内容文件不合文法／模式，或源码、必需／允许的物化产物路径超限）；`CONTENT_ENCODING`（内容文件不是合法 UTF-8）；`TRUSTED_ENTRY_MISSING`（下一轮核心入口缺失或不是普通文件）、`TRUSTED_TREE_FORM`、`TRUSTED_FETCH_LIMIT`（下一轮门禁树形状或取料预算不合） | `TRUSTED_TREE`、`BASE_CONFIG`、`HEAD_CONFIG`、`NO_PACKAGE`、`NO_CONTENT`、`GIT`、`FETCH_LIMIT`、`INPUT`（直接依赖声明格式）、`PACKAGES`（依赖版本、配置或缓存无法核验） |
+| 3 | `auditor` | 已批准的 `infra` 先静态核对候选的两份工具链文件；再核对受信 `auditor/lean-toolchain` 与被审工作区的工具链文件逐字节相同；离线查找已安装的真实工具链：先查 Elan 安装目录，再按 PATH 顺序跳过所有 Elan 代理；版本探针执行前排除与仓库、依赖或工作目录重叠的安装，并核对运行库、可执行文件、头文件和源码位置（见「工具链预检」）。核对 Lean 与 Lake 的版本都匹配钉选后，在断网 bwrap 中用真实的 `lake build`，仅审计项目可写。缺少匹配的本地工具链时退 2，不启动代理或下载。输出审计二进制的路径与 sha256 | — | `TOOLCHAIN_MISMATCH`、`TOOLCHAIN`、`AUDITOR_BUILD`、`BUILD_OUTPUT_LIMIT` |
+| 4 | `headers` | 沙箱里跑 `fm_audit headers --manifest <清单>`：审计程序只解析文件头，不加载任何导入。头部白名单的发现由审计程序给出；目录方向表、传递闭包、整库导入 Mathlib 由运行脚本按审计程序给的导入列表判定 | `MODULE_FIRST`、`PRELUDE`、`IMPORT_ALL`、`META_IMPORT`、`IMPORT_PINNED`、`IMPORT_SOURCE`、`HEADER_PARSE`（审计程序）；`WHOLE_MATHLIB`、`IMPORT_EDGE`、`IMPORT_CLOSURE`（运行脚本） | `AUDITOR_OUTPUT`、`MODULE_COUNT`、`HEADER_LIMIT`、`SIGNAL` |
+| 5 | `shape` | 沙箱里先跑 `fm_audit shape-plan --manifest <清单>`（只解析文件头，按模块制的导入规则算出每个文件在真实构建里加载的库模块），按库模块集合分组，先在独立只读沙箱核验所有分组会加载的外部缓存，再每组一个沙箱进程跑 `fm_audit shape --manifest <分组清单>`：只加载这组钉选库，逐条**解析**命令、不精化，过白名单与禁用清单。派生目标类语法节点的位置写成派生证书 `<工作目录>/trusted/derived.json`，交第 7 步。见「第 5 步：源码形状门」 | `SHAPE_PARSE`、`SHAPE_COMMAND`、`SHAPE_DECL`、`SHAPE_MODIFIER`、`SHAPE_ATTRIBUTE`、`SHAPE_DERIVING`、`SHAPE_GUARD_MSGS`、`SHAPE_OPTION`、`SHAPE_OPTION_CONTROLLED`、`SHAPE_FORBIDDEN`、`SHAPE_EXPOSE`、`SHAPE_IMPORT` | `PACKAGES`（依赖缓存缺失、不可读、与工具链或 Lake 记录不符）、`AUDITOR_OUTPUT`、`MODULE_COUNT`、`AUDITOR`、`SHAPE_LIMIT`、`SIGNAL` |
+| 6 | `build` | 辅助器在同一沙箱先核对命名空间隔离、seccomp 拒绝、tmpfs 字节与 inode 硬限、进程限额和 Lean/Lake 版本，再用 `lake build --wfail` 构建默认目标；构建通过后导出 `.lake`，宿主验形，见「产物形状表」 | `BUILD_WFAIL`、`NO_ARTIFACT`、`EXTRA_ARTIFACT`、`ARTIFACT_ROOT`、`ARTIFACT_FORM` | `SANDBOX`、`BUILD`（超时）、`BUILD_OUTPUT_LIMIT`、`BUILD_DISK_LIMIT`、`BUILD_EXPORT`（导出协议不合）、`PACKAGES`（依赖快照变化）、`SIGNAL`（沙箱顶层进程被信号终止，见「沙箱布局」） |
+# 在 Bash 或 Zsh 中 source 此脚本，工具链按 formal_math 的钉选解析。
+if [ -n "${ZSH_VERSION:-}" ]; then
+  _fm_script=${(%):-%x}
+else
+  _fm_script=${BASH_SOURCE[0]}
+fi
+
+_fm_plain_path() {
+  case "$1" in *$'\n'*|*$'\r'*) return 1 ;; esac
+}
+
+_fm_real_entry() {
+  local target_path=$1 dir next hops=0 CDPATH=
+  case "$target_path" in /*) ;; *) target_path=$PWD/$target_path ;; esac
+  while [ "$hops" -lt 40 ]; do
+    _fm_plain_path "$target_path" || return 1
+    # 命令替换会裁掉结尾换行；先保留字节，再拒绝路径自身的换行。
+    if [ -n "${ZSH_VERSION:-}" ]; then
+      dir=$(builtin cd -q -P -- "${target_path%/*}/" >/dev/null && builtin pwd -P && printf '.') || return 1
+    else
+      dir=$(builtin cd -P -- "${target_path%/*}/" >/dev/null && builtin pwd -P && printf '.') || return 1
+    fi
+    dir=${dir%$'\n.'}
+    _fm_plain_path "$dir" || return 1
+    target_path=${dir%/}/${target_path##*/}
+    if [ ! -L "$target_path" ]; then
+      if [ -d "$target_path" ]; then
+        if [ -n "${ZSH_VERSION:-}" ]; then
+          (builtin cd -q -P -- "$target_path" >/dev/null && builtin pwd -P)
+        else
+          (builtin cd -P -- "$target_path" >/dev/null && builtin pwd -P)
+        fi
+      else
+        [ -e "$target_path" ] && printf '%s\n' "$target_path"
+      fi
+      return
+    fi
+    next=$(/usr/bin/readlink -n "$target_path" && printf '.') || return 1
+    next=${next%.}
+    _fm_plain_path "$next" || return 1
+    case "$next" in /*) target_path=$next ;; *) target_path=$dir/$next ;; esac
+    hops=$((hops + 1))
+  done
+  return 1
+}
+
+_fm_real_dir() {
+  local real
+  real=$(_fm_real_entry "$1" && printf '.') || return 1
+  real=${real%$'\n.'}
+  _fm_plain_path "$real" && [ -d "$real" ] && printf '%s\n' "$real"
+}
+
+_fm_real_tool() {
+  local tool_path=$1 real dir
+  real=$(_fm_real_entry "$tool_path" && printf '.') || return 1
+  real=${real%$'\n.'}
+  _fm_plain_path "$real" || return 1
+  [ -f "$real" ] && [ -x "$real" ] || return 1
+  for dir in "${tool_path%/*}" "${real%/*}"; do
+    if [ "$dir" = "$elan_bin" ] || [ -e "$dir/elan" ] || [ -L "$dir/elan" ]; then
+      return 1
+    fi
+  done
+  printf '%s\n' "$real"
+}
+
+# 比较路径及其祖先的文件身份，大小写不敏感的卷也能识别同一路径。
+_fm_contains() {
+  local ancestor=$1 entry=$2
+  while :; do
+    [ "$ancestor" -ef "$entry" ] && return 0
+    [ "$entry" = / ] && return 1
+    entry=${entry%/*}
+    entry=${entry:-/}
+  done
+}
+
+_fm_safe_paths() {
+  local entry guard
+  for entry in "$@"; do
+    for guard in "${forbidden[@]}"; do
+      if _fm_contains "$guard" "$entry" || _fm_contains "$entry" "$guard"; then
+        return 1
+      fi
+    done
+  done
+}
+
+_fm_try_toolchain() {
+  local prefix bin lean_real lake_real lean_version lake_version
+  # PATH 项可通过链接指向真实 lean；用真实目录里的成套工具。
+  if [ "$2" = search ]; then
+    bin=$(_fm_real_dir "$1" 2>/dev/null && printf '.') || return 1
+    bin=${bin%$'\n.'}
+    _fm_safe_paths "$bin" || return 1
+    lean_real=$(_fm_real_tool "$bin/lean" && printf '.') || return 1
+    lean_real=${lean_real%$'\n.'}
+    bin=${lean_real%/*}
+    prefix=$(_fm_real_dir "$bin/.." && printf '.') || return 1
+    prefix=${prefix%$'\n.'}
+  else
+    [ -n "$1" ] || return 1
+    prefix=$(_fm_real_dir "$1" 2>/dev/null && printf '.') || return 1
+    prefix=${prefix%$'\n.'}
+    bin=$(_fm_real_dir "$prefix/bin" 2>/dev/null && printf '.') || return 1
+    bin=${bin%$'\n.'}
+  fi
+  _fm_safe_paths "$prefix" || return 1
+  _fm_real_dir "$prefix/lib/lean" >/dev/null 2>&1 || return 1
+  case "$bin" in *:*|*$'\n'*|*$'\r'*) return 1 ;; esac
+  lean_real=$(_fm_real_tool "$bin/lean" && printf '.') &&
+    lake_real=$(_fm_real_tool "$bin/lake" && printf '.') || return 1
+  lean_real=${lean_real%$'\n.'} lake_real=${lake_real%$'\n.'}
+  _fm_safe_paths "$bin" "$lean_real" "$lake_real" || return 1
+  lean_version=$(unset LEAN_SYSROOT; PATH="$bin:/usr/bin:/bin" command "$lean_real" --version) &&
+    [[ "$lean_version" = "Lean (version $ver,"* ]] || return 1
+  lake_version=$(unset LEAN_SYSROOT; PATH="$bin:/usr/bin:/bin" command "$lake_real" --version) &&
+    [[ "$lake_version" = *"(Lean version $ver)"* || "$lake_version" = *"(Lean version $ver,"* ||
+       "$lake_version" = *"(Lean version $ver "* ]] || return 1
+  tc_bin=$bin
+  version=$lean_version
+}
+
+_fm_on_store() {
+  local entry=$1 physical device
+  if [ "${2:-}" = link ]; then
+    physical=$(_fm_real_entry "$entry" 2>/dev/null && printf '.') || return 1
+  else
+    physical=$(_fm_real_dir "$entry" 2>/dev/null && printf '.') || return 1
+  fi
+  physical=${physical%$'\n.'}
+  _fm_plain_path "$physical" || return 1
+  case "$physical" in "$store_real"/*) ;; *) return 1 ;; esac
+  device=$(/usr/bin/stat "$stat_flag" %d "$physical") || return 1
+  [ "$device" = "$store_dev" ]
+}
+
+_fm_check_lake_devices() {
+  # -xdev 不进入子挂载，但仍会检查挂载点本身；stat 批量读取，不跟随链接。
+  # 路径始终以独立参数传递，stat 的输出只有设备号，不会裁掉路径尾部字节。
+  /usr/bin/find "$target" -xdev -type d -exec /bin/sh -c '
+    expected=$1 flag=$2
+    shift 2
+    devices=$(/usr/bin/stat "$flag" %d "$@") || exit 1
+    for entry; do
+      IFS= read -r device || exit 1
+      if [ "$device" != "$expected" ]; then
+        printf "FM: AgentStorage 缓存目录含跨卷挂载点：%s\n" "$entry" >&2
+        exit 1
+      fi
+    done <<EOF
+$devices
+EOF
+  ' fm-stat "$store_dev" "$stat_flag" {} +
+}
+
+_fm_check_lake_links() (
+  # 不跟随 find 遇到的链接；逐个核对其物理目标，遍历失败也不放行。
+  set -o pipefail
+  local link
+  /usr/bin/find "$target" -xdev -type l -print0 |
+    while IFS= read -r -d '' link; do
+      case "$link" in
+        "$target"/[Bb][Uu][Ii][Ll][Dd]|"$target"/[Bb][Uu][Ii][Ll][Dd]/*)
+          printf 'FM: AgentStorage 构建目录不允许符号链接：%s\n' "$link" >&2
+          return 1
+          ;;
+      esac
+      if ! _fm_on_store "$link" link; then
+        printf 'FM: AgentStorage 缓存内符号链接悬空或目标不在独立卷内：%s\n' "$link" >&2
+        return 1
+      fi
+      if [ ! -f "$link" ]; then
+        printf 'FM: AgentStorage 缓存内符号链接只能指向普通文件：%s\n' "$link" >&2
+        return 1
+      fi
+    done
+)
+
+_fm_setup() {
+  local script=$1 root lake store target actual version hash pin ver elan_home elan_bin tc_bin
+  local rest part physical new_path tmp_dir private_tmp= CDPATH=
+  local volume store_real store_dev system_dev entry parent platform stat_flag
+  local -a forbidden
+  for entry in "$script" "$PWD" "${PATH:-}" "${FM_TMPDIR:-}" "${TMPDIR:-}"; do
+    if ! _fm_plain_path "$entry"; then
+      printf '%s\n' 'FM: 路径不能含换行或回车。' >&2
+      return 1
+    fi
+  done
+  case "$script" in */*) parent=${script%/*} ;; *) parent=. ;; esac
+  physical=$(_fm_real_dir "$parent" && printf '.') || return 1
+  root=$(_fm_real_dir "${physical%$'\n.'}/.." && printf '.') || return 1
+  root=${root%$'\n.'}
+  forbidden=("$root")
+  rest=${FM_FORBID_PATHS:-}:
+  while [ -n "$rest" ]; do
+    part=${rest%%:*}
+    rest=${rest#*:}
+    [ -n "$part" ] || continue
+    physical=$(_fm_real_entry "$part" 2>/dev/null && printf '.') || {
+      printf 'FM: 无法解析 FM_FORBID_PATHS 中的路径：%s\n' "$part" >&2
+      return 1
+    }
+    forbidden+=("${physical%$'\n.'}")
+  done
+  if [ ! -f "$root/formal_math/lean-toolchain" ] || [ ! -r "$root/formal_math/lean-toolchain" ]; then
+    printf '%s\n' 'FM: 无法读取 formal_math/lean-toolchain。' >&2
+    return 1
+  fi
+  # 读到 NUL 表示文件不是纯文本；读到 EOF 则保留末尾换行以检查行数。
+  pin=
+  if IFS= read -r -d '' pin < "$root/formal_math/lean-toolchain"; then pin=; fi
+  pin=${pin%$'\n'}
+  case "$pin" in
+    leanprover/lean4:v[0-9]*) ver=${pin#leanprover/lean4:v} ;;
+    *) ver= ;;
+  esac
+  case "$ver" in
+    ''|*[!0-9A-Za-z.-]*)
+      printf '%s\n' 'FM: formal_math/lean-toolchain 必须是 leanprover/lean4:v<版本>。' >&2
+      return 1
+      ;;
+  esac
+  lake=$root/formal_math/.lake
+  target=
+  platform=$(/usr/bin/uname -s) || return 1
+  case "$platform" in
+    Darwin) stat_flag=-f ;;
+    Linux) stat_flag=-c ;;
+  esac
+  case "$platform" in # 平台布局
+    Darwin)
+      volume=/Volumes/AgentStorage
+      if [ ! -d "$volume" ] || [ -L "$volume" ] ||
+         ! store_real=$(_fm_real_dir "$volume" && printf '.') ||
+         ! store_dev=$(/usr/bin/stat "$stat_flag" %d "${store_real%$'\n.'}") ||
+         ! system_dev=$(/usr/bin/stat "$stat_flag" %d /System/Volumes/Data) ||
+         [ -z "$store_dev" ] || [ -z "$system_dev" ] || [ "$store_dev" = "$system_dev" ]; then
+        printf '%s\n' 'FM: AgentStorage 未挂载在独立卷上。' >&2
+        return 1
+      fi
+      store_real=${store_real%$'\n.'}
+      store=$volume/fm
+      hash=$(printf '%s' "$root" | PATH=/usr/bin:/bin /usr/bin/shasum -a 256) || return 1
+      hash=${hash%% *}
+      hash=${hash:0:16}
+      case "$hash" in
+        [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+        *) printf '%s\n' 'FM: 计算工作树缓存哈希失败。' >&2; return 1 ;;
+      esac
+      target=$store/lake/${root##*/}-$hash
+      tmp_dir=$store/tmp
+      # 任何写入之前，逐级核对已有路径；-L 单独挡住悬空链接。
+      for entry in "$store" "$tmp_dir" "$store/lake" "$target" "$target/packages" "$target/config" \
+                   "$target/build" "$target/build/lib" "$target/build/lib/lean" "$target/build/ir" "$target/build/bin"; do
+        if [ -L "$entry" ] || { [ -e "$entry" ] && ! _fm_on_store "$entry"; }; then
+          printf 'FM: AgentStorage 写入目录必须是独立卷内的真实目录：%s\n' "$entry" >&2
+          return 1
+        fi
+      done
+      if [ -e "$target" ] && ! { _fm_check_lake_devices && _fm_check_lake_links; }; then
+        return 1
+      fi
+      if [ -L "$lake" ] || [ -e "$lake" ]; then
+        if [ ! -L "$lake" ] || ! actual=$(/usr/bin/readlink -n "$lake" && printf '.') ||
+           [ "${actual%.}" != "$target" ]; then
+          printf 'FM: %s 必须是指向 %s 的符号链接；原件未修改。\n' "$lake" "$target" >&2
+          return 1
+        fi
+        # 已有合法链接允许目标尚未创建；可解析时须在独立卷内。
+        if [ -e "$target" ] && ! _fm_on_store "$lake"; then
+          printf 'FM: 缓存路径不在 AgentStorage 独立卷内：%s\n' "$lake" >&2
+          return 1
+        fi
+      fi
+      ;;
+    Linux)
+      if [ -n "${FM_TMPDIR:-}" ]; then
+        tmp_dir=$FM_TMPDIR
+      elif [ -n "${TMPDIR:-}" ]; then
+        tmp_dir=$TMPDIR
+      elif { [ ! -e /home/workspace/fm ] && [ ! -L /home/workspace/fm ] && [ -w /home/workspace ]; } ||
+           { [ -d /home/workspace/fm ] && [ -w /home/workspace/fm ] &&
+             { { [ ! -e /home/workspace/fm/tmp ] && [ ! -L /home/workspace/fm/tmp ]; } ||
+               { [ -d /home/workspace/fm/tmp ] && [ -w /home/workspace/fm/tmp ]; }; }; }; then
+        tmp_dir=/home/workspace/fm/tmp
+      elif [ -n "${HOME:-}" ]; then
+        tmp_dir=${XDG_CACHE_HOME:-$HOME/.cache}/newchanlun-fm/tmp
+      else
+        tmp_dir=/tmp/fm-tmp-$(/usr/bin/id -u) || return 1
+        private_tmp=1
+      fi
+      ;;
+    *) printf '%s\n' 'FM: 仅支持 macOS 与 Linux。' >&2; return 1 ;;
+  esac
+  # mkdir 前就检查尚不存在的临时目录的最近现存祖先，避免经链接走到控制字符路径。
+  parent=$tmp_dir
+  while [ ! -e "$parent" ] && [ ! -L "$parent" ]; do
+    case "$parent" in */*) parent=${parent%/*}; parent=${parent:-/} ;; *) parent=. ;; esac
+  done
+  if ! _fm_plain_path "$tmp_dir" || ! _fm_real_dir "$parent" >/dev/null 2>&1; then
+    printf 'FM: 无法建立临时目录，路径不可解析或含换行或回车：%s\n' "$tmp_dir" >&2
+    return 1
+  fi
+  actual=${target:-$lake}
+  if [ -z "$target" ] && [ -d "$lake" ]; then
+    actual=$(_fm_real_dir "$lake" && printf '.') || return 1
+    actual=${actual%$'\n.'}
+  fi
+  # 已有 PATH 项若解析到控制字符路径，不能在探针或导出时把它当成另一个目录。
+  rest=${PATH:-}:
+  while [ -n "$rest" ]; do
+    part=${rest%%:*}
+    rest=${rest#*:}
+    if [ -d "${part:-.}" ] && [ -x "${part:-.}" ] && ! _fm_real_dir "${part:-.}" >/dev/null 2>&1; then
+      printf 'FM: PATH 项无法解析或指向含换行或回车的路径：%s\n' "$part" >&2
+      return 1
+    fi
+  done
+  elan_bin= tc_bin=
+  if [ "${FM_TOOLCHAIN_PREFIX+x}" ]; then
+    _fm_try_toolchain "$FM_TOOLCHAIN_PREFIX" pinned || {
+      printf 'FM: FM_TOOLCHAIN_PREFIX 未指向允许使用的钉选工具链 v%s。\n' "$ver" >&2
+      return 1
+    }
+  else
+    elan_home=${ELAN_HOME:-}
+    if [ -z "$elan_home" ] && [ -n "${HOME:-}" ]; then
+      elan_home=$HOME/.elan
+    fi
+    if [ -n "$elan_home" ]; then
+      case "$elan_home" in /*) ;; *) elan_home=$PWD/$elan_home ;; esac
+      _fm_plain_path "$elan_home" || return 1
+      if [ -d "$elan_home/bin" ]; then
+        elan_bin=$(_fm_real_dir "$elan_home/bin" && printf '.') || return 1
+        elan_bin=${elan_bin%$'\n.'}
+      else
+        elan_bin=$elan_home/bin
+      fi
+      _fm_try_toolchain "$elan_home/toolchains/leanprover--lean4---v$ver" pinned || :
+    fi
+    if [ -z "$tc_bin" ] && [ "${PATH+x}" ]; then
+      rest=$PATH:
+      while [ -n "$rest" ]; do
+        part=${rest%%:*}
+        rest=${rest#*:}
+        _fm_try_toolchain "${part:-.}" search && break
+      done
+    fi
+    if [ -z "$tc_bin" ]; then
+      printf 'FM: 本地未安装钉选工具链 v%s：Elan 安装目录和 PATH 中均未找到匹配的真实 Lean/Lake。\n' "$ver" >&2
+      return 1
+    fi
+  fi
+  if [ -n "$private_tmp" ]; then
+    # 公用 /tmp 下的固定名字只接受本用户的普通目录。
+    (umask 077; /bin/mkdir -p -- "$tmp_dir") &&
+      [ ! -L "$tmp_dir" ] && [ -d "$tmp_dir" ] && [ -O "$tmp_dir" ] &&
+      /bin/chmod 700 -- "$tmp_dir" || {
+      printf 'FM: 无法建立私有临时目录：%s\n' "$tmp_dir" >&2
+      return 1
+    }
+  elif ! /bin/mkdir -p -- "$tmp_dir"; then
+    printf 'FM: 无法建立临时目录：%s\n' "$tmp_dir" >&2
+    return 1
+  fi
+  if [ ! -d "$tmp_dir" ] || [ ! -w "$tmp_dir" ]; then
+    printf 'FM: 临时目录不可写：%s\n' "$tmp_dir" >&2
+    return 1
+  fi
+  tmp_dir=$(_fm_real_dir "$tmp_dir" && printf '.') || return 1
+  tmp_dir=${tmp_dir%$'\n.'}
+  if [ -n "$target" ]; then
+    /bin/mkdir -p -- "$target" || return 1
+    if ! _fm_on_store "$tmp_dir" || ! _fm_on_store "$target"; then
+      printf 'FM: 临时目录或缓存目标不在 AgentStorage 独立卷内。\n' >&2
+      return 1
+    fi
+    if [ ! -L "$lake" ] && [ ! -e "$lake" ]; then
+      /bin/ln -s -- "$target" "$lake" || return 1
+    fi
+    if ! _fm_on_store "$lake"; then
+      printf 'FM: 缓存路径不在 AgentStorage 独立卷内：%s\n' "$lake" >&2
+      return 1
+    fi
+  fi
+  new_path=$tc_bin
+  if [ "${PATH+x}" ]; then
+    rest=$PATH:
+    while [ -n "$rest" ]; do
+      part=${rest%%:*}
+      rest=${rest#*:}
+      physical=$(_fm_real_dir "${part:-.}" 2>/dev/null && printf '.') || physical=
+      physical=${physical%$'\n.'}
+      if [ "$physical" != "$tc_bin" ]; then new_path=$new_path:$part; fi
+    done
+  fi
+  printf 'TMPDIR=%s\n.lake=%s\n%s\n' "$tmp_dir" "$actual" "$version" || return 1
+  unset LEAN_SYSROOT
+  export TMPDIR="$tmp_dir" PATH="$new_path"
+  hash -r 2>/dev/null || true
+}
+
+if _fm_setup "$_fm_script"; then
+  unset -f _fm_setup _fm_check_lake_devices _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
+  unset _fm_script
+else
+  unset -f _fm_setup _fm_check_lake_devices _fm_check_lake_links _fm_on_store _fm_try_toolchain _fm_safe_paths _fm_contains _fm_real_tool _fm_real_dir _fm_real_entry _fm_plain_path
+  unset _fm_script
+  return 1 2>/dev/null || exit 1
+fi

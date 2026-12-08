@@ -1,0 +1,5 @@
+Cloning into 'repo'...
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.
+fatal: could not fetch f48903d33f2b5331dad6654f22afcecb919bad2a from promisor remote
+HEAD is now at 6f8fc4e4 proof(formal_math): #2623 M10 K 线包含规范化的无包含、幂等、根数守恒、等变与前缀稳定
+6f8fc4e49a3e7c6f7fbe2ec6d66be443786643f8

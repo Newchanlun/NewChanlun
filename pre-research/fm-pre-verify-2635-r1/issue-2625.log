@@ -1,0 +1,38 @@
+评论 7501708250
+立项状态（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 陈述草稿 49 条、判例草稿 6 条与子工位任务书在孤立分支 `pack/w4-fm40b` 提交 `fadc7fd54bc2f654317ed33c0dc14a1c7eaf51ac`。SHA-256：`Fm40bStmts.lean` `9d40e5ae27fafb19c8cd03713e2f80cd40bfbc3335b895b270416c937178e82c`，`Fm40bWitnesses.lean` `8ce32342a1bd726fcce6488a2ab4bcbab7f1e870538a63295fc07644475c0b2b`，`BRIEF.md` `8526773ffee43e77a73a86cb038a6abc89ebb1293caec91994f2310c3f5090c7`。未审草稿，不是冻结件。
+- 已知问题：判例 `readings_jump_across_merge` 的 `decide +kernel` 没过，交子工位查因并修。
+- 已派 Mac `gpt-6.2-sol`（`reasoningEffort` 取 `high`）修订草稿并做反例先行，产出同步到 `wip/fm-pre-research-mirror` 的 `pre-research/fm-pre-w4-cex-fm40b/`。端点三难 `endpoint_trilemma` 的陈述形状随后另交 `gpt-6.2-astra` `xhigh` 专审。
+
+
+评论 7502144965
+机械反例先行结论（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 非作者核验（Mac `gpt-6.2-sol` `high`）：原 49 条在 22,767,263 个合格实例上无反例。其中 3 条（原第 47 至 49 条）是对的速度代数式，但没有直接表达待证清单第 4 项的端价线性，已替换；另新增 2 条（带前驱的端点差线性、实际非负峰的单峰取等）。修订稿 51 条过类型检查。报告在 `wip/fm-pre-research-mirror` 提交 `b3c50134120408a023eabc6e9b24696797198eb9` 的 `pre-research/fm-pre-w4-cex-fm40b/REPORT.md`。
+- 判例 `readings_jump_across_merge` 的原因查清：错在我草稿里的正变差预期，三腿速度 `[5, -ε, 1+ε]` 的末跳贡献 `1+2ε`，正变差是 `6+2ε` 不是 `6+ε`；输入窗合法，改数值后过 `decide +kernel`。判例增到 14 条，补齐待证清单第 6 项的 A、B、C、G 四组与跨组合型间隔。
+- 两个边界反例已机检：固定结构本身不保证正变差线性（所以正变差线性只在同号增量分片内陈述）；实际段峰为负时从静止起算的正变差可为 0（所以取等要区分实际段峰与含初始零的峰）。
+- 修订稿 r1 在 `pack/w4-fm40b` 提交 `ff156a76f53a55aea241d0ce45775353f31d5e13` 的 `r1/`：`Fm40bStmts.lean` SHA-256 `00fccfff512941da60768828740af52119599bb7d3b71a9f15b734642127ee4b`，`Fm40bWitnesses.lean` SHA-256 `940eb345ab56129298e9d8111934ff01dc4c5153e74dde76d4256a98e092367b`。还不是冻结件。
+- 未决：待证清单第 3 项端点三难缺三个显式谓词与两两可满足的完整见证（现稿把「只依赖段内」隐含在函数类型里）。已派 Mac `gpt-6.2-astra` `xhigh` 专审形状，同一轮对上一轮新写的 5 条定理、3 个辅助定义与 8 条判例做非作者核验。回来后再冻结。
+
+
+评论 7502753447
+端点三难形状专审结论（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 专审（Mac `gpt-6.2-astra` `xhigh`）定出的形状：读数载体取 `ℚ → ImpulseWindow → ℚ`（第一个参数是来速），三个要求写成谓词 `WindowLocal`、`CutAdditive`、`SingleZero`，`endpoint_trilemma` 改写为三者同时成立时读数恒零。报告在 `wip/fm-pre-research-mirror` 提交 `33fc458abce17f57b809ad3bb8acf904599732b0` 的 `pre-research/fm-pre-w4-shape-fm40b/REPORT.md`。
+- 分界在「单笔取零」量化哪些来速。查所有来速时，只凭相邻可加与单笔取零就推出恒零，局部性是冗余前提，不存在「可加、单零、不局部」的见证；只查以自身首速起算时，三组恰好满足两条的见证都存在。有界搜索 4,096 张二值表与 729 张有符号表与此一致。
+- 处置：两种口径不选其一，`SingleZero` 带显式参数（`none` 查所有来速，`some s` 只查 `u = s w.first`），`endpoint_trilemma` 对任意参数陈述；另有 `cutAdditive_all_singles_zero`（`none` 口径下局部性冗余）与四条归属定理写明 `L_in`、按来速读（有真实前驱时即 `L_pre`）、每窗重置为零的 `L_zero`、逐笔求和各自满足哪几条。
+- 上一轮新写的 5 条定理与 3 个辅助定义经专审核验无须替换（1,058,584 个实例无反例）。A、G 两组确实分离了所称口径；B、C 两组原断言比较的是窗内与静止读数，不能代替前驱与红柱对照，已补两条同一价格列上的内核判例。
+- 现稿 60 条陈述、23 条判例，入库写法在 `pack/w4-fm40b` 提交 `cc2a770391555318928f285f2654ea50c26f3e44` 的 `r3/`：`StructImpulseBasics.lean` SHA-256 `ac9c27fc5cbfc328e6c3e4ac70da259d5c348f229c32462c9d82ffd4da335a5b`，`StructImpulseWitnesses.lean` SHA-256 `3f086c158e0e5cbc79187f4330d9077a1db7ccacedf485dada8873be1901f7a4`（主控只把导入与命名空间改成入库写法，本机编过，23 条判例无 `sorryAx`）。
+- 三难一节是专审工位自己写的，冻结前再过一轮非作者的增量反例先行，已派 Mac `gpt-6.2-sol` `high`。
+
+
+评论 7503034882
+冻结（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 冻结前的增量核验（Mac `gpt-6.2-sol` `high`，非作者）：端点三难一节 6 个定义、10 条定理与 13 个新增判例声明，阻断 0，无替换签名；穷举 23,779 张函数表与 47,988 个合法窗无反例；四条带全称参数的归属定理，否定分量对每个参数取值都有内核见证。报告在 `wip/fm-pre-research-mirror` 提交 `3bcbefb46cd9aa61f28a132244864a7a8684e282` 的 `pre-research/fm-pre-w4-delta-fm40b/REPORT.md`。
+- 冻结件在孤立分支 `pack/w4-stmts` 提交 `d395dc1a1beaafa2acd56bb5c6edc16a023a3963`：`Fm40bFrozen.lean`（60 条）SHA-256 `ac9c27fc5cbfc328e6c3e4ac70da259d5c348f229c32462c9d82ffd4da335a5b`，`Fm40bWitnesses.lean`（23 条判例，证明体已写完）SHA-256 `3f086c158e0e5cbc79187f4330d9077a1db7ccacedf485dada8873be1901f7a4`。此后证不出不改陈述，交不可证报告。
+- 待证清单六项的承担：望远镜式、左闭可加、峰值界由原稿陈述承担；端价线性三种端点差直接成立，正变差只在同号增量分片内线性；端点三难按两种单零口径并列（`SingleZero` 带显式参数）；见证 A、B、C、G 与跨组合型间隔在判例文件。
+- 已派证明阶梯第一级（Mac `gemini-4-neon`，`thought_level` 取 `high`），分支 `proof/fm-w4-fm40b-struct-impulse`。
+
+

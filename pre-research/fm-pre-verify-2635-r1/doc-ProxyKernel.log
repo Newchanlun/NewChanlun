@@ -1,0 +1,9 @@
+20 /-! ## 辅助定义 -/ 
+22 /-- 周期 `N` 的指数均线的滞后系数 `(N - 1) / 2`。 -/ def lag (N : ℕ+) : ℚ := ((N.val : ℚ) - 1) / 2
+25 /-- 标准 DIF 的价格核在滞后 `j` 处的系数。 -/ def difKernel (j : ℕ) : ℚ := (1 - ZeroAxisBoundData.q12) * ZeroAxisBoundData.q12 ^ j - (1 - ZeroAxisBoundData.q26) * ZeroAxisBoundData.q26 ^ j
+30 /-- 细周期上的两条价格路径：只在时刻 2 不同，奇数时刻（粗周期的收盘采样点）处处相同。 -/ def fineA : ℕ → ℚ := fun _ => 0
+33 /-- 见 `fineA`。 -/ def fineB : ℕ → ℚ := fun t => if t = 2 then 1 else 0
+70 /-! ## 一、指数均线：残差等于系数乘增量 -/ theorem ofPeriod_alpha (N : ℕ+) (seed : EmaSeed) : (EmaParams.ofPeriod N seed).alpha = 2 / ((N.val : ℚ) + 1)
+203 /-! ## 二、柱和与变差 -/ theorem posSum_nonneg (bars : ℕ → ℚ) (s e : ℕ) : 0 ≤ posSum bars s e
+1035 /-! ## 六、均线面积 -/ theorem maSignedArea_eq_signedSum (fast slow : ℕ → ℚ) (s e : ℕ) : maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e
+1080 /-! ## 七、细周期上调参数读不出粗周期的图 -/ theorem fine_paths_agree_on_coarse_samples : ∀ t : ℕ, fineA (2 * t + 1) = fineB (2 * t + 1)

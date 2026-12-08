@@ -1,0 +1,10 @@
+见证起草、非作者核验与返修（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 起草（Mac `gpt-6.2-sol` `high`）：7 个 Lean 文件、19 条定理，零 `sorry`。报告在 `wip/fm-pre-research-mirror` 提交 `f166def29868cd2c2c5ff03d04868f6b3bfb1ec8` 的 `pre-research/fm-pre-w4-audit-draft-fm82/`。起草工位说明：计划附录原件没能从票面路径读到，是按本票明列的六条对的账。
+- 非作者核验（Mac `gemini-4-neon` `high`）：总结论 `BLOCK`，唯一阻塞项是 `Fm82Oscillation.lean` 第 22 行 `set_option maxRecDepth 32768`；其余 6 个文件为 `PASS` 或 `PASS+NOTES`，清单第 2 至 5 条全部通过。报告在同分支提交 `c16c5d9a2cd661aeec3c69fe44473f65f0206f37` 的 `pre-research/fm-pre-w4-audit-verify-fm82/REPORT.md`。
+- 返修（主控，只删这一行）：返修后 19 个审计文件（含 #2626、#2627 的）本机一起 `lake build --wfail` 通过，50 条定理的 `#print axioms` 只有 `propext`、`Quot.sound`、`Classical.choice`。
+- 各组结论：B-11 四段反事实形态成立而正式判否、首个候选不过时序门时后位不顶替、固定核模板与主干几何在同输入上分离，另否证仅有方向交替前提的固定首对等价命题（入库后记 `已分离`）；B-12 主干一买价 14，成枢前曾回到 14 而成枢时只值 11，指定常值延续上任何未来时刻都没有严格价差（入库后记 `已分离`）；B-13 深度 1 规范塔同一切点在线与确认震荡买均真而一、二、三类信号及类三点均假（入库后记 `已分离`）；B-14 同一段表旧视角报正式三卖、新视角随后报次强二买，紧接一段由 17 回落到 15 未破一买低点 14（入库后记 `已分离`）。
+- 未决：B-10。结构上的版本一与版本四分离已由主干实算给出（`Fm82SecondBuy.lean`），但旧字面陈述 `Chan.Audit.Literal.b10_v1AndV4Separated` 的载体有必填的均线语境字段 `isFemaleFirstKiss`，主干没有从段表读它的接口；核验方认可不填自由布尔的处置。台账暂留空，怎么处置（改验收指针，或由 `decl` 增设无均线字段的结构载体）留给 `decl` 收尾时定。
+- 核验方的限定，已写进 PR 正文：5 个文件用的是手构的深度 1 分解（账本义务由内核检查，但不是从规范塔提取），其中两个用的是文件内的局部规则 `sampleRule`；`Fm82WeakSafety.lean` 只在具体路径的两个前缀上陈述，没有代入全路径的 `WeakSafetySpec`。
+- 入库：与 #2626、#2627 合成 PR #2636（分支 `audit/fm-w4-wave1`，头 `8c2aa9ef804b29e2f3faebb4b04f3bb21a6cff8c`）。正式的非作者独审绑定这个头提交，等托管检查跑完后派出。
+

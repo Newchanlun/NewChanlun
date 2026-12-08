@@ -1,0 +1,8 @@
+16 /-! ## 辅助定义 -/ 
+18 /-- 取第 0、2、4 等偶数位的项。 -/ def evens {α : Type _} : List α → List α | [] => [] | [a] => [a] | a :: _ :: t => a :: evens t
+137 /-! ## 一、核与两种外缘 -/ theorem zone_core (z : Center P) : z.zone.core = z.core
+244 /-! ## 二、Z 走势段 -/ theorem a_mem_zSegs (z : Center P) : z.a ∈ z.zSegs
+289 /-! ## 三、第三类事件的定位 -/ theorem thirdShapeAt_up_iff (z : Center P) (xs : List (Seg P)) (k : Nat) : z.thirdShapeAt .up xs k = true ↔ xs.extract z.start z.stop = z.cover ∧ ∃ leave back, xs[k]? = some leave ∧ xs[k+1]? = some back ∧ (k + 1 = z.stop ∨ (k = z.stop ∧ z.leavesUp leave)) ∧ z.thirdBuyEvent leave back
+507 /-! ## 四、买与卖互斥 -/ theorem leavesUp_not_leavesDown (z : Center P) (s : Seg P) : ¬ (z.leavesUp s ∧ z.leavesDown s)
+559 /-! ## 五、延伸判据与离开 -/ theorem not_extendsWith_iff (z : Center P) (s : Seg P) : ¬ z.extendsWith s ↔ z.leavesUp s ∨ z.leavesDown s
+705 /-! ## 六、换价与对偶等变（主干缺的几项） -/ theorem zone_mapEmb (f : OrderEmb P Q) (z : Center P) : (centerMapEmb f z).zone = coreHullMapEmb f z.zone

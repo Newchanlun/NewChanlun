@@ -1,0 +1,4 @@
+rm: cannot remove '/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Order/PropInstances.olean.server': Permission denied
+rm: cannot remove '/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Order/PropInstances.olean.private': Permission denied
+rm: cannot remove '/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Order/Disjoint.olean.server': Permission denied
+首次清理权限错误共 147858 行，以上为首三行。

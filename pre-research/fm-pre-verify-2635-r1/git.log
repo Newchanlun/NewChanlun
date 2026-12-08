@@ -1,0 +1,90 @@
+7dda4b75a7b977b07fc206171da1387b6182479d 0000000000000000000000000000000000000000
+7dda4b75a7b977b07fc206171da1387b6182479d 0000000000000000000000000000000000000000
+ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+f3aa40629a3db710eb5b6d8b497c2ef46995d469
+f3aa40629a3db710eb5b6d8b497c2ef46995d469
+A	formal_math/Chan/Proofs/CenterBasics.lean
+A	formal_math/Chan/Proofs/KlineBasics.lean
+A	formal_math/Chan/Proofs/ProxyKernel.lean
+A	formal_math/Chan/Proofs/StructImpulseBasics.lean
+A	formal_math/ChanTest/CenterBasicsWitnesses.lean
+A	formal_math/ChanTest/KlineBasicsWitnesses.lean
+A	formal_math/ChanTest/ProxyKernelWitnesses.lean
+A	formal_math/ChanTest/StructImpulseWitnesses.lean
+801	0	formal_math/Chan/Proofs/CenterBasics.lean
+844	0	formal_math/Chan/Proofs/KlineBasics.lean
+1100	0	formal_math/Chan/Proofs/ProxyKernel.lean
+950	0	formal_math/Chan/Proofs/StructImpulseBasics.lean
+123	0	formal_math/ChanTest/CenterBasicsWitnesses.lean
+83	0	formal_math/ChanTest/KlineBasicsWitnesses.lean
+46	0	formal_math/ChanTest/ProxyKernelWitnesses.lean
+277	0	formal_math/ChanTest/StructImpulseWitnesses.lean
+.github/prod-banned-literals.txt
+rust/src/bin/s_session_v2/content_publication.rs
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_structure_session.rs
+25f7bebb53895d491a4618eede89bb391db47676 9dcefb30090d8a74deb5080ed10b0608dbe068fe d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d merge: 追平 main（d5c0e1aec9），不改本分支文件
+9dcefb30090d8a74deb5080ed10b0608dbe068fe 585c63f29540817a72b5915f520d74f45dda8108 013da325dde307d95922650ec65ca5b0b4db043c merge: 并入 proof/fm-w4-fm40b-struct-impulse（#2625），不改文件内容
+585c63f29540817a72b5915f520d74f45dda8108 643bf0ed7804b30f9b7df94c43c5a601dc4f5948 745259cd300ec6a11c1107604278fb275f2c00fb merge: 并入 proof/fm-w4-fm40a-proxy-kernel（#2624），不改文件内容
+643bf0ed7804b30f9b7df94c43c5a601dc4f5948 c6e5e74e9fd7d28fa9df08c99f0cd85a1136755c 6f8fc4e49a3e7c6f7fbe2ec6d66be443786643f8 merge: 并入 proof/fm-w4-fm30-kline-basics（#2623），不改文件内容
+c6e5e74e9fd7d28fa9df08c99f0cd85a1136755c 37cb70ab3d02c490e6c244e5d694de530c5bad6b 130bb38e6ed8d9d2e506a44f45c12b4ce156a8f5 merge: 并入 proof/fm-w4-fm20-center-basics（#2622），不改文件内容
+2b7a742c10651504540ed9a5230c26c6c9d914a94aa5a597deeaeed0a09bc1fd  formal_math/Chan/Proxy/Ema.lean
+e4ed632a080a6b0cd51f8423a8df3c9d359c9ca692fde7ee5faeaef1f3d8e23f  formal_math/Chan/Proxy/MaArea.lean
+b60ddb55cc8137b770580a564622eb34c6c4dfc57fdd1ed8932efb914c5d10ec  formal_math/Chan/Proxy/Macd.lean
+  origin/proof/fm-w4-batch1
+  origin/proof/fm-w4-fm20-center-basics
+  origin/proof/fm-w4-fm30-kline-basics
+  origin/proof/fm-w4-fm40a-proxy-kernel
+  origin/proof/fm-w4-fm40b-struct-impulse
+  origin/proof/fm-w4-supp-20-40a
+BRIEF-DELTA.md
+BRIEF-SHAPE.md
+BRIEF.md
+Fm40bStmts.lean
+Fm40bWitnesses.lean
+PLAN-EXCERPT.md
+r1/Fm40bStmts.lean
+r1/Fm40bWitnesses.lean
+r2/Fm40bStmts.lean
+r2/Fm40bWitnesses.lean
+r3/StructImpulseBasics.lean
+r3/StructImpulseWitnesses.lean
+pack/w4-stmts/Fm20Frozen.lean
+pack/w4-stmts/Fm20Witnesses.lean
+pack/w4-stmts/Fm30Frozen.lean
+pack/w4-stmts/Fm30Witnesses.lean
+pack/w4-stmts/Fm40aFrozen.lean
+pack/w4-stmts/Fm40aWitnesses.lean
+pack/w4-stmts/Fm40bFrozen.lean
+pack/w4-stmts/Fm40bWitnesses.lean
+pack/w4-stmts/SHA256SUMS
+pack/w4-stmts/briefs/CEX-SUPP-20-40a.md
+pack/w4-stmts/briefs/L1-FM-20.md
+pack/w4-stmts/briefs/L1-FM-30.md
+pack/w4-stmts/briefs/L1-FM-40a.md
+pack/w4-stmts/briefs/SUPP-FM-20-40a.md
+pack/w4-stmts/draft/Fm20SuppStmts.lean
+pack/w4-stmts/draft/Fm40aSuppStmts.lean
+pack/w4-stmts/draft/Fm40aSuppWitnesses.lean
+pre-research/fm-pre-w4-audit-survey-a/REPORT.md
+pre-research/fm-pre-w4-audit-survey-b/REPORT.md
+pre-research/fm-pre-w4-cex-fm20/Fm20Stmts.lean
+pre-research/fm-pre-w4-cex-fm20/Fm20Witnesses.lean
+pre-research/fm-pre-w4-cex-fm20/KernelWitnesses.lean
+pre-research/fm-pre-w4-cex-fm20/REPORT.md
+pre-research/fm-pre-w4-cex-fm30/Fm30Stmts.lean
+pre-research/fm-pre-w4-cex-fm30/Fm30Witnesses.lean
+pre-research/fm-pre-w4-cex-fm30/REPORT.md
+pre-research/fm-pre-w4-cex-fm30/WitnessKernel.lean
+pre-research/fm-pre-w4-cex-fm40a/Fm40aStmts.lean
+pre-research/fm-pre-w4-cex-fm40a/Fm40aWitnesses.lean
+pre-research/fm-pre-w4-cex-fm40a/REPORT.md
+pre-research/fm-pre-w4-cex-fm40a/WitnessChecks.lean
+Fm20Frozen.lean: OK
+Fm20Witnesses.lean: OK
+Fm30Frozen.lean: OK
+Fm30Witnesses.lean: OK
+Fm40aFrozen.lean: OK
+Fm40aWitnesses.lean: OK
+Fm40bFrozen.lean: OK
+Fm40bWitnesses.lean: OK

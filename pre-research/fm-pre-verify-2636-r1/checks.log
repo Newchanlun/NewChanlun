@@ -1,0 +1,34 @@
+{"app_id":15368,"conclusion":"success","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163386581,"name":"ci-ok","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163241530,"name":"rust-test-s-session-coverage","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163241453,"name":"rust-test-s-native-coverage","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163241425,"name":"rust-green ${{ (needs.changes.outputs.rust_key || 'nokey') }}","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163240103,"name":"#1488 固定字段共享核 (Native)","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239908,"name":"fixture-drift","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239888,"name":"rust-test-s-economic-coverage","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239596,"name":"deepagents-pilot","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239595,"name":"rust-test-default-bins","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239467,"name":"rust-test-s-session (shard ${{ matrix.shard }})","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239410,"name":"rust-check-s-incremental","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239371,"name":"rust-build-s-native-bin","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239293,"name":"rust-build-s-native-list","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239168,"name":"rust-test-s-economic (shard ${{ matrix.shard }})","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163239062,"name":"rust-test-s-session-extras (${{ matrix.group }})","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238841,"name":"#1488 固定字段共享核 (Native lib)","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238712,"name":"rust-test-s-native (${{ matrix.part }})","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238705,"name":"s-observer","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238582,"name":"rust-build-s-session-bin","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238515,"name":"sandcastle-ts","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238450,"name":"rust-build-s-economic-bin","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238255,"name":"#1488 序列与真实 memo (${{ matrix.mode }})","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238203,"name":"rust-test-production-session","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238139,"name":"rust-check","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163238065,"name":"rust-test-default","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163237773,"name":"rust-prod-artifact-hooks-1640","status":"completed"}
+{"app_id":15368,"conclusion":"success","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163236153,"name":"test","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163177279,"name":"macos-session","status":"completed"}
+{"app_id":15368,"conclusion":"success","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163174706,"name":"changes","status":"completed"}
+{"app_id":15368,"conclusion":"success","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163172868,"name":"DevSkim","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163159160,"name":"formal-math-main","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163159112,"name":"formal-math-trusted-release","status":"completed"}
+{"app_id":15368,"conclusion":"skipped","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163158655,"name":"formal-math-paranoid","status":"completed"}
+{"app_id":15368,"conclusion":"success","head_sha":"3d41ce2a727127a7068b85c2ec1b55c929cd5c78","id":147163157148,"name":"formal-math-pr","status":"completed"}

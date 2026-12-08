@@ -1,0 +1,24 @@
+CenterBasics.lean 801 Counter({('', 'theorem'): 73, ('private', 'theorem'): 9, ('', 'def'): 1, ('private', 'def'): 1})
+禁项 []
+仅冻结 set() 仅提交 set()
+CenterBasicsWitnesses.lean 123 Counter({('', 'theorem'): 11, ('', 'def'): 9})
+禁项 []
+仅冻结 {'evens'} 仅提交 set()
+KlineBasics.lean 844 Counter({('private', 'theorem'): 27, ('', 'theorem'): 27, ('private', 'def'): 4, ('', 'def'): 2})
+禁项 []
+仅冻结 set() 仅提交 set()
+KlineBasicsWitnesses.lean 83 Counter({('', 'def'): 9, ('', 'theorem'): 6})
+禁项 []
+仅冻结 set() 仅提交 set()
+ProxyKernel.lean 1100 Counter({('', 'theorem'): 62, ('private', 'theorem'): 19, ('', 'def'): 4})
+禁项 []
+仅冻结 set() 仅提交 set()
+ProxyKernelWitnesses.lean 46 Counter({('', 'def'): 6, ('', 'theorem'): 3})
+禁项 []
+仅冻结 set() 仅提交 set()
+StructImpulseBasics.lean 950 Counter({('', 'theorem'): 60, ('private', 'theorem'): 13, ('', 'def'): 11, ('private', 'def'): 5, ('', 'abbrev'): 1})
+禁项 []
+仅冻结 set() 仅提交 set()
+StructImpulseWitnesses.lean 277 Counter({('', 'theorem'): 23, ('', 'def'): 14})
+禁项 []
+仅冻结 set() 仅提交 set()

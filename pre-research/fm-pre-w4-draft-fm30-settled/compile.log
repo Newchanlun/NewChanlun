@@ -1,0 +1,100 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm30-settled/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chan.Defs.Order.Bar
+编译 Chan.Defs.Path.Symmetry
+编译 Chan.Defs.Alt.Basic
+编译 Chan.Defs.Order.IntervalAlg
+编译 Chan.Defs.Base.Kline
+编译 Chan.Proofs.OrderIntervals
+编译 Chan.Defs.Center.Center
+编译 Chan.Defs.Alt.CutChain
+编译 Chan.Defs.Level.Rule
+编译 Chan.Defs.Level.Tower
+编译 Chan.Defs.Level.Canonical
+编译 Chan.Defs.Path.History
+编译 Chan.Defs.Level.TrendType
+编译 Chan.Defs.Signal.Phase
+编译 Chan.Defs.Limits.Liveness
+编译 Chan.Defs.Level.CarryNine
+编译 Chan.Defs.Level.NoCap
+编译 Chan.Defs.Level.SameLevel
+编译 Chan.Proofs.CanonicalTowerBase
+编译 Chan.Proofs.InterfaceLaws
+编译 Chan.Proofs.SymmetryBasics
+编译 Chan.Proofs.KlineBasics
+编译 Chan.Proofs.HistoryBasics
+编译 Chan.Proofs.Fm30SettledStmts
+Chan/Proofs/Fm30SettledStmts.lean:21:8: warning: declaration uses `sorry`
+Chan/Proofs/Fm30SettledStmts.lean:25:8: warning: declaration uses `sorry`
+Chan/Proofs/Fm30SettledStmts.lean:29:8: warning: declaration uses `sorry`
+Chan/Proofs/Fm30SettledStmts.lean:35:8: warning: declaration uses `sorry`
+编译 ChanTest.Fm30SettledWitnesses
+ChanTest/Fm30SettledWitnesses.lean:18:14: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:18:23: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:18:32: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:18:42: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:21:6: error(lean.unknownIdentifier): Unknown identifier `fm30Policies.map`
+
+Note: A private declaration `fm30Policies` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:30:14: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:30:23: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:30:32: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:30:42: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:31:34: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:32:4: error(lean.unknownIdentifier): Unknown identifier `fm30Policies.map`
+
+Note: A private declaration `fm30Policies` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:41:14: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:41:35: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:44:28: error(lean.unknownIdentifier): Unknown identifier `fm30Wide`
+
+Note: A private declaration `fm30Wide` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:44:67: error(lean.unknownIdentifier): Unknown identifier `fm30Wide`
+
+Note: A private declaration `fm30Wide` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:59:14: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:59:23: error(lean.unknownIdentifier): Unknown identifier `fm30Low`
+
+Note: A private declaration `fm30Low` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:59:32: error(lean.unknownIdentifier): Unknown identifier `fm30High`
+
+Note: A private declaration `fm30High` (from the current module) exists but would need to be public to access here.
+ChanTest/Fm30SettledWitnesses.lean:62:6: error(lean.unknownIdentifier): Unknown identifier `fm30Policies.map`
+
+Note: A private declaration `fm30Policies` (from the current module) exists but would need to be public to access here.
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm30-settled/compile.py", line 36, in <module>
+    compile_local("ChanTest.Fm30SettledWitnesses")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm30-settled/compile.py", line 32, in compile_local
+    subprocess.run([*lean, "-o", str(dest), str(local.relative_to(here))], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lean', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false', '-o', '/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/build/lib/lean/ChanTest/Fm30SettledWitnesses.olean', 'ChanTest/Fm30SettledWitnesses.lean']' returned non-zero exit status 1.

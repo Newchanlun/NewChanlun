@@ -1,0 +1,4 @@
+11 /-- 把有限表读成序列，表外取零。 -/ def seqOf (l : List ℚ) : ℕ → ℚ := fun t => l.getD t 0
+14 /-! ## 红柱和与带号和给出相反的强弱次序 -/ def barsA : ℕ → ℚ := seqOf [3, -5, 3]
+25 /-! ## 四种变差在一条具体路径上的读数 -/ def pathX : ℕ → ℚ := seqOf [0, 3, 1, 4, 4, 2]
+34 /-! ## 小参数 MACD：柱高等于信号周期减一乘以 DEA 的增量 -/ def smallMacd : MacdParams := MacdParams.firstValue 1 3 3 (by decide)

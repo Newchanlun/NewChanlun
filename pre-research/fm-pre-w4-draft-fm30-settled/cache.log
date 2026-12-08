@@ -1,0 +1,9 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm30-settled/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages
+/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/mathlib
+/var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/batteries/docs/README.md 指向副本内 /var/tmp/fm-pre-w4-draft-fm30-settled/repo/formal_math/.lake/packages/batteries/README.md
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   78G   38G  68% /
