@@ -172,6 +172,104 @@ fn batch_record_matches_stored_active(
     }
 }
 
+/// 零克隆核对单条 `raw_bars` 成员投影后是否与 `stored` 严格相等；任一前提不满足退回 `project_witness_wire`。
+fn raw_bar_matches_wire(bar: &Value, stored: &Value) -> bool {
+    let (Some(bar_map), Some(stored_map)) = (bar.as_object(), stored.as_object()) else {
+        return false;
+    };
+    let is_tb02a =
+        bar_map.get("schema_revision").and_then(Value::as_str) == Some(tb02a::RAW_SCHEMA);
+    if is_tb02a
+        && !["schema_revision", "open", "high", "low", "close"]
+            .iter()
+            .all(|k| bar_map.contains_key(*k))
+    {
+        return false;
+    }
+    let expected_len = bar_map.len() - usize::from(is_tb02a && bar_map.contains_key("price"));
+    if stored_map.len() != expected_len {
+        return false;
+    }
+    if !bar_map.contains_key("seq") {
+        return false;
+    }
+    for (k, v) in bar_map {
+        if is_tb02a && k == "price" {
+            continue;
+        }
+        let Some(sv) = stored_map.get(k) else {
+            return false;
+        };
+        let matched = match k.as_str() {
+            "seq" | "revision" => wire_int_eq_value(v, sv),
+            "supersedes_revision" => {
+                if v.is_null() {
+                    sv.is_null()
+                } else {
+                    v.is_i64() && wire_int_eq_value(v, sv)
+                }
+            }
+            _ => strict_json_eq(v, sv),
+        };
+        if !matched {
+            return false;
+        }
+    }
+    true
+}
+
+/// 零克隆核对封存批次原始 witness 投影后是否与独立索引 `stored` 严格相等；任一失配退回 `project_witness_wire`。
+fn witness_matches_stored(w: &Value, stored: &Value) -> bool {
+    let (Some(w_map), Some(s_map)) = (w.as_object(), stored.as_object()) else {
+        return false;
+    };
+    if s_map.len() != 9 {
+        return false;
+    }
+    fn map_field<'a>(m: &'a serde_json::Map<String, Value>, k: &str) -> &'a Value {
+        m.get(k).unwrap_or(&Value::Null)
+    }
+    if !strict_json_eq(
+        map_field(w_map, "witness_id"),
+        map_field(s_map, "witness_id"),
+    ) || !strict_json_eq(map_field(w_map, "object_id"), map_field(s_map, "object_id"))
+        || !wire_int_eq_value(map_field(w_map, "slot"), map_field(s_map, "slot"))
+        || !wire_int_eq_value(
+            map_field(w_map, "merged_source_index"),
+            map_field(s_map, "merged_source_index"),
+        )
+        || !strict_json_eq(
+            map_field(w_map, "merged_high"),
+            map_field(s_map, "merged_high"),
+        )
+        || !strict_json_eq(
+            map_field(w_map, "merged_low"),
+            map_field(s_map, "merged_low"),
+        )
+        || !strict_json_eq(
+            map_field(w_map, "merged_open"),
+            map_field(s_map, "merged_open"),
+        )
+        || !strict_json_eq(
+            map_field(w_map, "merged_close"),
+            map_field(s_map, "merged_close"),
+        )
+    {
+        return false;
+    }
+    let (Some(w_bars), Some(s_bars)) = (
+        map_field(w_map, "raw_bars").as_array(),
+        map_field(s_map, "raw_bars").as_array(),
+    ) else {
+        return false;
+    };
+    w_bars.len() == s_bars.len()
+        && w_bars
+            .iter()
+            .zip(s_bars.iter())
+            .all(|(wb, sb)| raw_bar_matches_wire(wb, sb))
+}
+
 fn project_batch_objects(
     batch_objects: &[Value],
     active: &BTreeMap<String, std::sync::Arc<Value>>,
@@ -339,13 +437,7 @@ impl Family {
     /// - 未在本审计中出现过的成员，其持久发布代必须恰为本代；
     /// - 封存批次自称的成员必须有独立索引端点（不得只凭批次自称存在）；
     /// - `changes-only` 域另核「本代 Delta 精确等于本代首次发布集」：漏 birth 与伪旧 member 都拒绝。
-    fn verify(
-        &mut self,
-        delta: &Value,
-        g: i64,
-        mode: delta_storage::Mode,
-        batch_records: &[std::sync::Arc<Value>],
-    ) -> Result<(), String> {
+    fn verify_delta_part(&mut self, delta: &Value, g: i64) -> Result<BTreeSet<String>, String> {
         let mut present = BTreeSet::new();
         for record in required_array(delta, self.name)? {
             let id = identity(record, self.name)?;
@@ -374,6 +466,48 @@ impl Family {
                 self.seen.insert(id);
             }
         }
+        Ok(present)
+    }
+    fn verify_batch_witnesses_fast(&self, batch_witnesses: &[Value], g: i64) -> bool {
+        let mut batch_ids = std::collections::HashSet::with_capacity(batch_witnesses.len());
+        for w in batch_witnesses {
+            let Some(id) = w.get("witness_id").and_then(Value::as_str) else {
+                return false;
+            };
+            if !batch_ids.insert(id) {
+                return false;
+            }
+            let Some((stored, _, born)) = self.records.get(id) else {
+                return false;
+            };
+            if *born > g || !witness_matches_stored(w, stored.as_ref()) {
+                return false;
+            }
+        }
+        self.born
+            .get(&g)
+            .is_none_or(|born_g| born_g.iter().all(|id| batch_ids.contains(id.as_str())))
+    }
+    fn verify_delta_only_changes_only(&mut self, delta: &Value, g: i64) -> Result<(), String> {
+        let present = self.verify_delta_part(delta, g)?;
+        let empty_born = BTreeSet::new();
+        let born_g = self.born.get(&g).unwrap_or(&empty_born);
+        if &present != born_g {
+            return Err(format!(
+                "StorageUnavailable：{} 本代 Delta 不等于本代首次发布集（漏 birth 或伪旧 member）",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+    fn verify<'a>(
+        &mut self,
+        delta: &Value,
+        g: i64,
+        mode: delta_storage::Mode,
+        batch_records: impl IntoIterator<Item = &'a Value>,
+    ) -> Result<(), String> {
+        let present = self.verify_delta_part(delta, g)?;
         let mut batch_ids = BTreeSet::new();
         for record in batch_records {
             let id = identity(record, self.name)?;
@@ -392,8 +526,8 @@ impl Family {
                 })?
             };
             if *born > g
-                || (!std::sync::Arc::ptr_eq(record, stored)
-                    && !strict_json_eq(stored.as_ref(), record.as_ref())
+                || (!std::ptr::eq(record, stored.as_ref())
+                    && !strict_json_eq(stored.as_ref(), record)
                     && canonical
                         .get_or_init(|| canonical_json_legacy_projected(stored))
                         .as_str()
@@ -681,224 +815,365 @@ impl AuditWalk {
         } else {
             None
         };
-        let mut batch_next: Vec<Value> = if fast_batch_ids.is_none() {
-            project_batch_objects(batch_objects, &self.active, &delta["index_frontier"])?
+        // changes_only 零克隆快路径：当全批次对象、本代生灭、Delta upserts/withdrawals/replaces
+        // 全部严格匹配且无同代出生即撤回时，免除每代 `self.active.clone()`、`delta_next` BTreeMap 重建
+        // 与 `index_born` 二次 `strict_json_eq`；任一条件不满足退回完整原慢路径，保持错误顺序与文案逐字一致。
+        enum PendingActive {
+            InPlace {
+                births: Vec<(String, std::sync::Arc<Value>)>,
+                deaths: Vec<String>,
+            },
+            Replaced(BTreeMap<String, std::sync::Arc<Value>>),
+        }
+        let fast_plan: Option<(PendingActive, Vec<Value>)> = if let Some(seen) =
+            fast_batch_ids.as_ref()
+        {
+            (|| -> Option<(PendingActive, Vec<Value>)> {
+                let delta_upserts = required_array(delta, "upserts").ok()?;
+                let delta_withdrawals = required_array(delta, "withdrawals").ok()?;
+                let mut births_out: Vec<(String, std::sync::Arc<Value>)> = Vec::new();
+                let mut born_ids: std::collections::HashSet<String> =
+                    std::collections::HashSet::new();
+                if let Some(births) = self.births.get(&g) {
+                    births_out.reserve(births.len());
+                    born_ids.reserve(births.len());
+                    for orig in births {
+                        let mut o = orig.clone();
+                        let already_active = o.as_object().is_some_and(|m| {
+                            m.get("withdrawn_generation").is_some_and(Value::is_null)
+                                && m.get("withdrawal_reason").is_some_and(Value::is_null)
+                                && m.get("superseded_by").is_some_and(Value::is_null)
+                                && m.get("lifecycle").and_then(Value::as_str) == Some("active")
+                        });
+                        if !already_active {
+                            let value = std::sync::Arc::make_mut(&mut o);
+                            for key in
+                                ["withdrawn_generation", "withdrawal_reason", "superseded_by"]
+                            {
+                                value[key] = Value::Null;
+                            }
+                            value["lifecycle"] = json!("active");
+                        }
+                        let id = identity(&o, "objects").ok()?;
+                        if self.active.contains_key(&id) || !born_ids.insert(id.clone()) {
+                            return None;
+                        }
+                        births_out.push((id, o));
+                    }
+                }
+                let mut dead_vec: Vec<String> = Vec::new();
+                let mut dead_set: std::collections::HashSet<String> =
+                    std::collections::HashSet::new();
+                let mut withdrawals = Vec::new();
+                let mut replaces = Vec::new();
+                if let Some(deaths) = self.deaths.get(&g) {
+                    dead_vec.reserve(deaths.len());
+                    dead_set.reserve(deaths.len());
+                    for o in deaths {
+                        let id = identity(o, "objects").ok()?;
+                        // 排除同代出生即撤回或不在既有活动集的撤回，统一交慢路径处理。
+                        if !self.active.contains_key(&id)
+                            || born_ids.contains(&id)
+                            || !dead_set.insert(id.clone())
+                        {
+                            return None;
+                        }
+                        if number(o, "withdrawn_generation").ok()? != g
+                            || number(o, "first_known_generation").ok()? > g
+                        {
+                            return None;
+                        }
+                        let reason = o["withdrawal_reason"].as_str()?;
+                        withdrawals.push(tb02a::withdrawal(o, reason, o["superseded_by"].clone()));
+                        if !o["superseded_by"].is_null() {
+                            replaces.push(json!({
+                                "old_object_id": o["object_id"],
+                                "new_object_id": o["superseded_by"],
+                            }));
+                        }
+                        dead_vec.push(id);
+                    }
+                }
+                let mut delta_upsert_map: std::collections::HashMap<&str, &Value> =
+                    std::collections::HashMap::with_capacity(delta_upserts.len());
+                for o in delta_upserts {
+                    let id = o.get("object_id").and_then(Value::as_str)?;
+                    if self.active.contains_key(id) || delta_upsert_map.insert(id, o).is_some() {
+                        return None;
+                    }
+                }
+                if delta_upsert_map.len() != births_out.len() {
+                    return None;
+                }
+                for (id, born) in &births_out {
+                    let du = *delta_upsert_map.get(id.as_str())?;
+                    if !strict_json_eq(du, born.as_ref()) {
+                        return None;
+                    }
+                }
+                let mut delta_wd_ids: std::collections::HashSet<&str> =
+                    std::collections::HashSet::with_capacity(delta_withdrawals.len());
+                for w in delta_withdrawals {
+                    let id = w.get("object_id").and_then(Value::as_str)?;
+                    if !self.active.contains_key(id)
+                        || delta_upsert_map.contains_key(id)
+                        || !delta_wd_ids.insert(id)
+                    {
+                        return None;
+                    }
+                }
+                if delta_wd_ids.len() != dead_set.len()
+                    || !delta_wd_ids.iter().all(|id| dead_set.contains(*id))
+                {
+                    return None;
+                }
+                let expected_active_len = self.active.len() + births_out.len() - dead_set.len();
+                if seen.len() != expected_active_len
+                    || !seen.iter().all(|id| {
+                        !dead_set.contains(*id)
+                            && (self.active.contains_key(*id) || born_ids.contains(*id))
+                    })
+                {
+                    return None;
+                }
+                if !same_unique_keyed_objects_fast(&delta["withdrawals"], &withdrawals, "object_id")
+                    || !same_unique_keyed_objects_fast(
+                        &delta["replaces"],
+                        &replaces,
+                        "old_object_id",
+                    )
+                {
+                    return None;
+                }
+                Some((
+                    PendingActive::InPlace {
+                        births: births_out,
+                        deaths: dead_vec,
+                    },
+                    replaces,
+                ))
+            })()
         } else {
-            Vec::new()
+            None
         };
 
-        // ② 新鲜独立索引的 born/death：完整 next active + 本代首次成员原记录。
-        let mut index_next = self.active.clone();
-        let mut index_born: Vec<std::sync::Arc<Value>> = Vec::new();
-        if let Some(births) = self.births.remove(&g) {
-            for mut o in births {
-                // 本代投影的**独占副本**：已在活跃初态时直接共享，避免无谓深拷贝整棵 JSON 树；
-                // 仅在后续代发生过撤回时 `make_mut` 剥离未来撤回元数据，绝不改动 objects/births 原件。
-                let already_active = o.as_object().is_some_and(|m| {
-                    m.get("withdrawn_generation").is_some_and(Value::is_null)
-                        && m.get("withdrawal_reason").is_some_and(Value::is_null)
-                        && m.get("superseded_by").is_some_and(Value::is_null)
-                        && m.get("lifecycle").and_then(Value::as_str) == Some("active")
-                });
-                if !already_active {
-                    let value = std::sync::Arc::make_mut(&mut o);
-                    for key in ["withdrawn_generation", "withdrawal_reason", "superseded_by"] {
-                        value[key] = Value::Null;
-                    }
-                    value["lifecycle"] = json!("active");
-                }
-                index_born.push(o.clone());
-                if index_next.insert(identity(&o, "objects")?, o).is_some() {
-                    return Err("StorageUnavailable：重复对象出生".into());
-                }
-            }
-        }
-        let mut withdrawals = Vec::new();
-        let mut replaces = Vec::new();
-        for o in self.deaths.remove(&g).unwrap_or_default() {
-            let id = identity(&o, "objects")?;
-            if index_next.remove(&id).is_none() {
-                return Err("StorageUnavailable：撤回对象尚未出生".into());
-            }
-            // 撤回历史的完整记录必须在独立快照索引里闭合：撤回代即本代，首次获知不晚于撤回。
-            if number(&o, "withdrawn_generation")? != g || number(&o, "first_known_generation")? > g
-            {
-                return Err("StorageUnavailable：撤回历史首次获知/撤回代不一致".into());
-            }
-            withdrawals.push(tb02a::withdrawal(
-                &o,
-                o["withdrawal_reason"]
-                    .as_str()
-                    .ok_or("StorageUnavailable：撤回原因缺失")?,
-                o["superseded_by"].clone(),
-            ));
-            if !o["superseded_by"].is_null() {
-                replaces.push(
-                    json!({"old_object_id":o["object_id"],"new_object_id":o["superseded_by"]}),
-                );
-            }
-        }
+        let (pending_active, replaces) = if let Some(plan) = fast_plan {
+            plan
+        } else {
+            let mut batch_next: Vec<Value> = if fast_batch_ids.is_none() {
+                project_batch_objects(batch_objects, &self.active, &delta["index_frontier"])?
+            } else {
+                Vec::new()
+            };
 
-        // ③ base active 应用本代 Delta：完整 next active。判据侧对「同一身份重复 upsert」与
-        //    「无活动前件的撤回」一律拒绝，即 Delta 只能应用一次；消费侧重放的同一性质由
-        //    「按身份 upsert + 撤回移动」（幂等）保证，见 base Snapshot + Delta 靶向用例。
-        let mut delta_next: BTreeMap<&str, &Value> = self
-            .active
-            .iter()
-            .map(|(k, v)| (k.as_str(), v.as_ref()))
-            .collect();
-        for o in required_array(delta, "upserts")? {
-            let id = o["object_id"]
-                .as_str()
-                .ok_or("StorageUnavailable：索引身份缺失")?;
-            match delta_next.get(id) {
-                None => {
-                    delta_next.insert(id, o);
-                }
-                Some(old) if !mode.changes_only() => {
-                    // 旧 full 域：完整活动集重发，既有身份必须逐字段一致（同 ID 异内容不得吞掉）。
-                    if !strict_json_eq(old, o)
-                        && canonical_json_legacy_projected(old)
-                            != canonical_json_legacy_projected(o)
-                    {
-                        return Err(
-                            "StorageUnavailable：Delta upsert 与既有活动身份内容不一致".into()
-                        );
+            // ② 新鲜独立索引的 born/death：完整 next active + 本代首次成员原记录。
+            let mut index_next = self.active.clone();
+            let mut index_born: Vec<std::sync::Arc<Value>> = Vec::new();
+            if let Some(births) = self.births.remove(&g) {
+                for mut o in births {
+                    // 本代投影的**独占副本**：已在活跃初态时直接共享，避免无谓深拷贝整棵 JSON 树；
+                    // 仅在后续代发生过撤回时 `make_mut` 剥离未来撤回元数据，绝不改动 objects/births 原件。
+                    let already_active = o.as_object().is_some_and(|m| {
+                        m.get("withdrawn_generation").is_some_and(Value::is_null)
+                            && m.get("withdrawal_reason").is_some_and(Value::is_null)
+                            && m.get("superseded_by").is_some_and(Value::is_null)
+                            && m.get("lifecycle").and_then(Value::as_str) == Some("active")
+                    });
+                    if !already_active {
+                        let value = std::sync::Arc::make_mut(&mut o);
+                        for key in ["withdrawn_generation", "withdrawal_reason", "superseded_by"] {
+                            value[key] = Value::Null;
+                        }
+                        value["lifecycle"] = json!("active");
+                    }
+                    index_born.push(o.clone());
+                    if index_next.insert(identity(&o, "objects")?, o).is_some() {
+                        return Err("StorageUnavailable：重复对象出生".into());
                     }
                 }
-                Some(_) => {
-                    return Err(
+            }
+            let mut withdrawals = Vec::new();
+            let mut replaces = Vec::new();
+            for o in self.deaths.remove(&g).unwrap_or_default() {
+                let id = identity(&o, "objects")?;
+                if index_next.remove(&id).is_none() {
+                    return Err("StorageUnavailable：撤回对象尚未出生".into());
+                }
+                // 撤回历史的完整记录必须在独立快照索引里闭合：撤回代即本代，首次获知不晚于撤回。
+                if number(&o, "withdrawn_generation")? != g
+                    || number(&o, "first_known_generation")? > g
+                {
+                    return Err("StorageUnavailable：撤回历史首次获知/撤回代不一致".into());
+                }
+                withdrawals.push(tb02a::withdrawal(
+                    &o,
+                    o["withdrawal_reason"]
+                        .as_str()
+                        .ok_or("StorageUnavailable：撤回原因缺失")?,
+                    o["superseded_by"].clone(),
+                ));
+                if !o["superseded_by"].is_null() {
+                    replaces.push(
+                        json!({"old_object_id":o["object_id"],"new_object_id":o["superseded_by"]}),
+                    );
+                }
+            }
+
+            // ③ base active 应用本代 Delta：完整 next active。判据侧对「同一身份重复 upsert」与
+            //    「无活动前件的撤回」一律拒绝，即 Delta 只能应用一次；消费侧重放的同一性质由
+            //    「按身份 upsert + 撤回移动」（幂等）保证，见 base Snapshot + Delta 靶向用例。
+            let mut delta_next: BTreeMap<&str, &Value> = self
+                .active
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_ref()))
+                .collect();
+            for o in required_array(delta, "upserts")? {
+                let id = o["object_id"]
+                    .as_str()
+                    .ok_or("StorageUnavailable：索引身份缺失")?;
+                match delta_next.get(id) {
+                    None => {
+                        delta_next.insert(id, o);
+                    }
+                    Some(old) if !mode.changes_only() => {
+                        // 旧 full 域：完整活动集重发，既有身份必须逐字段一致（同 ID 异内容不得吞掉）。
+                        if !strict_json_eq(old, o)
+                            && canonical_json_legacy_projected(old)
+                                != canonical_json_legacy_projected(o)
+                        {
+                            return Err(
+                                "StorageUnavailable：Delta upsert 与既有活动身份内容不一致".into(),
+                            );
+                        }
+                    }
+                    Some(_) => return Err(
                         "StorageUnavailable：Delta upsert 覆盖既有活动身份（同 ID 异内容不得吞掉）"
                             .into(),
-                    )
+                    ),
                 }
             }
-        }
-        for w in required_array(delta, "withdrawals")? {
-            let id = w["object_id"]
-                .as_str()
-                .ok_or("StorageUnavailable：Delta 撤回缺 object_id")?;
-            if delta_next.remove(id).is_none() {
-                return Err("StorageUnavailable：Delta 撤回无活动前件".into());
+            for w in required_array(delta, "withdrawals")? {
+                let id = w["object_id"]
+                    .as_str()
+                    .ok_or("StorageUnavailable：Delta 撤回缺 object_id")?;
+                if delta_next.remove(id).is_none() {
+                    return Err("StorageUnavailable：Delta 撤回无活动前件".into());
+                }
             }
-        }
 
-        // 三方逐字段相等（不能只核其中两方，也不能只核活动集大小）。
-        // 快路径：当 `batch_next` 与 `index_next` 均为对象、长度相等、`object_id` 唯一且逐条满足
-        // `strict_json_eq` 时，二者互为严格相等对象的一一映射（故两侧均无重复且规范化结果必一致）。
-        // 任一条件不成立或非 `changes_only`（需要 `normalized_batch_next` 对拍 `upserts/batch`）均走完整规范化慢路径，
-        // 保留完全相同的错误优先顺序与错误文案。
-        let delta_matches_index = delta_next.len() == index_next.len()
-            && delta_next
-                .iter()
-                .zip(index_next.iter())
-                .all(|((k1, v1), (k2, v2))| {
-                    *k1 == k2.as_str()
-                        && (std::ptr::eq(*v1, v2.as_ref()) || strict_json_eq(v1, v2.as_ref()))
-                });
-        let batch_matches_index = if let Some(seen) = fast_batch_ids.take() {
-            seen.len() == index_next.len() && seen.iter().all(|id| index_next.contains_key(*id))
-        } else {
-            batch_next.len() == index_next.len() && {
-                let mut seen_ids = std::collections::HashSet::with_capacity(batch_next.len());
-                batch_next.iter().all(|wire| {
-                    wire.is_object()
-                        && wire
-                            .get("object_id")
-                            .and_then(Value::as_str)
-                            .is_some_and(|id| {
-                                seen_ids.insert(id)
-                                    && index_next.get(id).is_some_and(|idx| {
-                                        idx.is_object() && strict_json_eq(idx.as_ref(), wire)
-                                    })
-                            })
-                })
-            }
-        };
-        let normalized_batch_next = if batch_matches_index
-            && delta_matches_index
-            && mode.changes_only()
-        {
-            drop(batch_next);
-            None
-        } else {
-            if batch_next.is_empty() && !batch_objects.is_empty() {
-                batch_next =
-                    project_batch_objects(batch_objects, &self.active, &delta["index_frontier"])?;
-            }
-            // 首次仍先完整规范化 actual，再规范化/查重 expected，保留原错误优先顺序。
-            let actual = normalize_record_iter(
-                index_next.values().map(|v| v.as_ref()),
-                "objects/独立索引活动集",
-            )?;
-            let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
-            compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
-            // 只在首次完整比较成功后复用规范字符串；不再需要这份派生 Value 集合。
-            drop(batch_next);
-            Some(expected)
-        };
-        if !delta_matches_index {
-            let actual =
-                normalize_record_iter(delta_next.values().copied(), "objects/Delta活动集")?;
-            compare_normalized_records(
-                &actual,
-                normalized_batch_next
-                    .as_deref()
-                    .expect("非快路径已完整规范化 batch_next"),
-                "objects/Delta活动集",
-            )?;
-        }
-        if !same_unique_keyed_objects_fast(&delta["withdrawals"], &withdrawals, "object_id") {
-            same_records_against_iter(&delta["withdrawals"], &withdrawals, "withdrawals")?;
-        }
-        if !same_unique_keyed_objects_fast(&delta["replaces"], &replaces, "old_object_id") {
-            same_records_against_iter(&delta["replaces"], &replaces, "replaces")?;
-        }
-        if mode.changes_only() {
-            // 本代新生/替代精确等于 Delta upserts：漏 birth 与伪旧 member 都拒绝。
-            if !same_unique_keyed_objects_fast(
-                &delta["upserts"],
-                index_born.iter().map(|v| v.as_ref()),
-                "object_id",
-            ) {
-                same_records_against_iter(
-                    &delta["upserts"],
-                    index_born.iter().map(|v| v.as_ref()),
-                    "upserts/本代首次",
+            // 三方逐字段相等（不能只核其中两方，也不能只核活动集大小）。
+            let delta_matches_index = delta_next.len() == index_next.len()
+                && delta_next
+                    .iter()
+                    .zip(index_next.iter())
+                    .all(|((k1, v1), (k2, v2))| {
+                        *k1 == k2.as_str()
+                            && (std::ptr::eq(*v1, v2.as_ref()) || strict_json_eq(v1, v2.as_ref()))
+                    });
+            let batch_matches_index = if let Some(seen) = fast_batch_ids.take() {
+                seen.len() == index_next.len() && seen.iter().all(|id| index_next.contains_key(*id))
+            } else {
+                batch_next.len() == index_next.len() && {
+                    let mut seen_ids = std::collections::HashSet::with_capacity(batch_next.len());
+                    batch_next.iter().all(|wire| {
+                        wire.is_object()
+                            && wire
+                                .get("object_id")
+                                .and_then(Value::as_str)
+                                .is_some_and(|id| {
+                                    seen_ids.insert(id)
+                                        && index_next.get(id).is_some_and(|idx| {
+                                            idx.is_object() && strict_json_eq(idx.as_ref(), wire)
+                                        })
+                                })
+                    })
+                }
+            };
+            let normalized_batch_next =
+                if batch_matches_index && delta_matches_index && mode.changes_only() {
+                    drop(batch_next);
+                    None
+                } else {
+                    if batch_next.is_empty() && !batch_objects.is_empty() {
+                        batch_next = project_batch_objects(
+                            batch_objects,
+                            &self.active,
+                            &delta["index_frontier"],
+                        )?;
+                    }
+                    let actual = normalize_record_iter(
+                        index_next.values().map(|v| v.as_ref()),
+                        "objects/独立索引活动集",
+                    )?;
+                    let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
+                    compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
+                    drop(batch_next);
+                    Some(expected)
+                };
+            if !delta_matches_index {
+                let actual =
+                    normalize_record_iter(delta_next.values().copied(), "objects/Delta活动集")?;
+                compare_normalized_records(
+                    &actual,
+                    normalized_batch_next
+                        .as_deref()
+                        .expect("非快路径已完整规范化 batch_next"),
+                    "objects/Delta活动集",
                 )?;
             }
-        } else {
-            // 旧 full 域保持旧判据：Delta upserts 仍是完整活动集。
-            let actual = normalize_record_array(&delta["upserts"], "upserts/batch")?;
-            compare_normalized_records(
-                &actual,
-                normalized_batch_next
-                    .as_deref()
-                    .expect("旧 full 域已完整规范化 batch_next"),
-                "upserts/batch",
-            )?;
-        }
-        // 此完整规范化向量仅属于本次 verify，最后一次比较后立即释放，不跨代保留。
-        drop(normalized_batch_next);
+            if !same_unique_keyed_objects_fast(&delta["withdrawals"], &withdrawals, "object_id") {
+                same_records_against_iter(&delta["withdrawals"], &withdrawals, "withdrawals")?;
+            }
+            if !same_unique_keyed_objects_fast(&delta["replaces"], &replaces, "old_object_id") {
+                same_records_against_iter(&delta["replaces"], &replaces, "replaces")?;
+            }
+            if mode.changes_only() {
+                if !same_unique_keyed_objects_fast(
+                    &delta["upserts"],
+                    index_born.iter().map(|v| v.as_ref()),
+                    "object_id",
+                ) {
+                    same_records_against_iter(
+                        &delta["upserts"],
+                        index_born.iter().map(|v| v.as_ref()),
+                        "upserts/本代首次",
+                    )?;
+                }
+            } else {
+                let actual = normalize_record_array(&delta["upserts"], "upserts/batch")?;
+                compare_normalized_records(
+                    &actual,
+                    normalized_batch_next
+                        .as_deref()
+                        .expect("旧 full 域已完整规范化 batch_next"),
+                    "upserts/batch",
+                )?;
+            }
+            drop(normalized_batch_next);
+            (PendingActive::Replaced(index_next), replaces)
+        };
 
         // 三族：封存批次成员须有独立端点；changes-only 域另核 Delta 精确等于本代首次发布集。
-        // 三族成员同样以共享不可变投影持有（一记录一份），不按视图重复深拷贝。
-        let batch_witnesses = required_array(batch, "witnesses")?
-            .iter()
-            .map(project_witness_wire)
-            .map(|r| r.map(std::sync::Arc::new))
-            .collect::<Result<Vec<_>, _>>()?;
-        let batch_relations = required_array(batch, "relations")?
-            .iter()
-            .cloned()
-            .map(std::sync::Arc::new)
-            .collect::<Vec<_>>();
-
-        // 关系总量（batch 生成的关系 + 替代边 + 源修订 supersedes）与 Delta 对拍：旧 full 域逐字相同；
-        // changes-only 域的关系增量由上面「精确等于首次发布集」独立核定。
-        let mut relations = batch_relations;
+        // changes_only 下封存批次 witnesses 优先零克隆直比独立索引，失配立即退回完整 project_witness_wire。
+        let batch_witnesses_raw = required_array(batch, "witnesses")?;
+        let batch_witnesses: Option<Vec<Value>> = if mode.changes_only()
+            && self
+                .witnesses
+                .verify_batch_witnesses_fast(batch_witnesses_raw, g)
+        {
+            None
+        } else {
+            Some(
+                batch_witnesses_raw
+                    .iter()
+                    .map(project_witness_wire)
+                    .collect::<Result<Vec<_>, _>>()?,
+            )
+        };
+        let batch_relations_raw = required_array(batch, "relations")?;
+        let mut extra_relations: Vec<Value> = Vec::with_capacity(replaces.len());
         for r in &replaces {
-            relations.push(std::sync::Arc::new(json!({"subject":r["new_object_id"],"relation_type":"replaces","object":r["old_object_id"]})));
+            extra_relations.push(json!({"subject":r["new_object_id"],"relation_type":"replaces","object":r["old_object_id"]}));
         }
         let to = number(delta, "input_frontier")?;
         let end = usize::try_from(to.checked_add(1).ok_or("StorageUnavailable：前沿溢出")?)
@@ -933,7 +1208,7 @@ impl AuditWalk {
         }
         for e in raw {
             if let Some(sup) = e["supersedes_revision"].as_str() {
-                relations.push(std::sync::Arc::new(json!({"subject":format!("{}@{}",e["identity_key"].as_str().unwrap_or(""),e["revision"].as_str().unwrap_or("")),"relation_type":"supersedes","object":format!("{}@{sup}",e["identity_key"].as_str().unwrap_or(""))})));
+                extra_relations.push(json!({"subject":format!("{}@{}",e["identity_key"].as_str().unwrap_or(""),e["revision"].as_str().unwrap_or("")),"relation_type":"supersedes","object":format!("{}@{sup}",e["identity_key"].as_str().unwrap_or(""))}));
             }
         }
         // changes-only 域的三族 Delta 由下面 Family::verify 的「精确等于本代首次发布集」独立核定，
@@ -941,12 +1216,15 @@ impl AuditWalk {
         if !mode.changes_only() {
             same_records_against_iter(
                 &delta["witnesses"],
-                batch_witnesses.iter().map(|v| v.as_ref()),
+                batch_witnesses
+                    .as_deref()
+                    .expect("非 changes_only 必已投影 batch_witnesses")
+                    .iter(),
                 "witnesses/batch",
             )?;
             same_records_against_iter(
                 &delta["relations"],
-                relations.iter().map(|v| v.as_ref()),
+                batch_relations_raw.iter().chain(extra_relations.iter()),
                 "relations/batch",
             )?;
         }
@@ -1003,10 +1281,33 @@ impl AuditWalk {
                 "observations/首版",
             )?;
         }
-        self.witnesses.verify(delta, g, mode, &batch_witnesses)?;
-        self.relations.verify(delta, g, mode, &relations)?;
-        self.observations.verify(delta, g, mode, &observations)?;
-        self.active = index_next;
+        match &batch_witnesses {
+            None => self.witnesses.verify_delta_only_changes_only(delta, g)?,
+            Some(projected) => self.witnesses.verify(delta, g, mode, projected.iter())?,
+        }
+        self.relations.verify(
+            delta,
+            g,
+            mode,
+            batch_relations_raw.iter().chain(extra_relations.iter()),
+        )?;
+        self.observations
+            .verify(delta, g, mode, observations.iter().map(|v| v.as_ref()))?;
+        match pending_active {
+            PendingActive::InPlace { births, deaths } => {
+                self.births.remove(&g);
+                self.deaths.remove(&g);
+                for id in deaths {
+                    self.active.remove(&id);
+                }
+                for (id, o) in births {
+                    self.active.insert(id, o);
+                }
+            }
+            PendingActive::Replaced(index_next) => {
+                self.active = index_next;
+            }
+        }
         Ok(())
     }
     pub(super) fn finish(&mut self) -> Result<(), String> {
@@ -1405,5 +1706,60 @@ mod resume_tests {
             [&json!(1)],
             "object_id"
         ));
+    }
+
+    #[test]
+    fn witness_matches_stored_matches_project_witness_wire_and_rejects_drift() {
+        let raw_tb02a = json!({
+            "witness_id": "wit-1",
+            "object_id": "obj-1",
+            "slot": 0,
+            "merged_source_index": 5,
+            "merged_high": "100",
+            "merged_low": "90",
+            "merged_open": "95",
+            "merged_close": "98",
+            "raw_bars": [{
+                "schema_revision": tb02a::RAW_SCHEMA,
+                "seq": 5,
+                "revision": 2,
+                "supersedes_revision": 1,
+                "price": "98",
+                "open": "95",
+                "high": "100",
+                "low": "90",
+                "close": "98",
+            }],
+        });
+        let stored_tb02a = project_witness_wire(&raw_tb02a).unwrap();
+        assert!(witness_matches_stored(&raw_tb02a, &stored_tb02a));
+
+        let mut bad_sup = raw_tb02a.clone();
+        bad_sup["raw_bars"][0]["supersedes_revision"] = json!("1");
+        assert!(!witness_matches_stored(&bad_sup, &stored_tb02a));
+
+        let mut bad_slot = raw_tb02a.clone();
+        bad_slot["slot"] = json!(1);
+        assert!(!witness_matches_stored(&bad_slot, &stored_tb02a));
+
+        let raw_legacy = json!({
+            "witness_id": "wit-2",
+            "object_id": "obj-2",
+            "slot": 2,
+            "merged_source_index": 7,
+            "merged_high": "10",
+            "merged_low": "9",
+            "merged_open": "9",
+            "merged_close": "10",
+            "raw_bars": [{
+                "seq": 7,
+                "revision": 1,
+                "supersedes_revision": null,
+                "price": "10",
+            }],
+        });
+        let stored_legacy = project_witness_wire(&raw_legacy).unwrap();
+        assert!(witness_matches_stored(&raw_legacy, &stored_legacy));
+        assert!(!witness_matches_stored(&raw_legacy, &stored_tb02a));
     }
 }
