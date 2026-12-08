@@ -1,0 +1,62 @@
+[
+  [
+    "formal_math/Chan/Proofs/RhythmTimelineBasics.lean",
+    507,
+    "reorigin?_reorigin?",
+    "若把观察起点换到 `o` 得到分解 `e`，则从 `e` 换到 `k` 与从原分解直接换到 `k` 的返回值相同。"
+  ],
+  [
+    "formal_math/Chan/Proofs/RhythmTimelineBasics.lean",
+    1098,
+    "rhythmAnchor?_policy_eq_of_noOverlap",
+    "一致域之二：到观察切点为止没有重叠的构造时，最近点策略与任意选择函数下的活动策略返回相同的可选起点，也可能都没有起点。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    24,
+    "rr",
+    "秩函数仅在起止下标为 `(0,8)` 或 `(8,19)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    80,
+    "Four.block",
+    "从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    117,
+    "W17.block",
+    "从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    124,
+    "W17.rule",
+    "秩函数仅在起止下标为 `(0,8)` 或 `(8,16)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    138,
+    "W29.block",
+    "从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    145,
+    "W29.rule",
+    "秩函数仅在起止下标为 `(0,8)`、`(8,16)` 或 `(16,24)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    155,
+    "unionChoose",
+    "观察切点越界或此前及当下没有一类点时，U、V 都返回 `none`；其余情况下，有活动构造就取所选侧最晚的活动起点，没有活动构造就取最近的一类点。"
+  ],
+  [
+    "formal_math/ChanTest/RhythmTimelineWitnesses.lean",
+    169,
+    "custom",
+    "在 `W17.path` 的非新切点 17，选择函数恒建议 8 的活动策略读底，最近活动策略读顶。"
+  ]
+]

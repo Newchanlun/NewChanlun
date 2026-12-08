@@ -1,0 +1,40 @@
+--- ../fm-pre-verify-2621-r1/body.md	2026-12-07 15:14:27
++++ 正文.md	2026-12-07 15:56:23
+@@ -2,7 +2,7 @@
+ 
+ ## 内容
+ 
+-`git diff --numstat a6d35343b5f2b951467e40bd0edb765ee8e93712 e602606c9c71f515f38a207bf1e2af0117421e03` 是两个新增文件，共 1307 行，没有删除行。不改已有文件，不改 `formal_math/Chan/Defs/`、声明锁与台账。
++`git diff --numstat a6d35343b5f2b951467e40bd0edb765ee8e93712 1bcce746b8c4c419299472561f1a925aa3f0fb88` 是两个新增文件，共 1307 行，没有删除行。不改已有文件，不改 `formal_math/Chan/Defs/`、声明锁与台账。
+ 
+ | 文件 | 行数 | 公开 `theorem` | 公开 `def` | `private theorem` | `private def` | `private abbrev` |
+ |---|---:|---:|---:|---:|---:|---:|
+@@ -23,13 +23,14 @@
+ 
+ - `Fm2596TimelineFrozen.lean`（43 条定理、4 个辅助定义）：41 条主控（Claude Fable 5.2）起草，随定义的三轮盲写逐轮改写；2 条（`rhythmAnchor?_active_fallback`、`active_representation_iff`）出自非作者独审（`gpt-6.2-astra`），主控改写了参数形式。独审对 41 条做了反例先行（27,972 个策略输入上反例数为 0），对改写后的 2 条在封闸第二轮另核，结论是 43/43 可冻结。记录：https://github.com/Newchanlun/NewChanlun/issues/2596#issuecomment-7497364732 与上表的冻结评论。
+ - `Fm2596TimelineWitnesses.lean`：出自独审。
++- 文档串勘误件：第一轮独立核验指出入库文件里十处文档串把声明说强了（见「返修记录」）。这些文档串来自冻结文件，所以把订正后的文本另存为勘误冻结件，在同一孤立分支的提交 `9a6678c0a5b06b429356e7abf44271d2fb046486`：`Fm2596TimelineFrozenR1.lean`（SHA-256 `9f3e0b448f9927c2709b7288b3656429e3029c70476472d851791e83c528e57a`，与 `Fm2596TimelineFrozen.lean` 只差两句文档串）与 `Fm2596TimelineWitnessesR1.lean`（SHA-256 `1066e7ff8c1166a3f709a7e5da853753c76824128543229203de34ccbe96a17c`，与 `Fm2596TimelineWitnesses.lean` 只差八句文档串）。原冻结件不改。
+ 
+ ## 证明的作者
+ 
+ - 证明分支的提交 `64cfbd838e656b3df01886c9613bad6c35794cb5` 由 Mac 上的证明工位写出（请求的模型是 `gemini-4-neon`，`thought_level` 取 `high`；提供方回报实际运行的是 `gemini-4-neon-high`）。
+ - 按证明工位的回报，43 条的证明都移植自独审工位（`gpt-6.2-astra`）在反例先行与封闸时写的草稿，出处是分支 `wip/fm-pre-research-mirror` 提交 `894f38f8e4068461947aa7d81d44d27a53542eb9` 的 `pre-research/fm-pre-w3-sm4-review/formal_math/` 与提交 `7a1f2a262f7cc8a5834060a235c81ed34803286a` 的 `pre-research/fm-pre-w3-sm4-seal2/formal_math/SealTwo.lean`：26 条照移植，17 条改写后移植（去掉草稿里的过渡定义、消除未使用变量告警），没有新证的。36 个 `private` 辅助声明里 25 个直接移植，11 个改写合并。
+-- `RhythmTimelineWitnesses.lean` 与冻结的判例文件逐字节相同。
+-- 主控把主干并入分支（见「追平记录」），没有改这两个文件的内容。
++- `RhythmTimelineWitnesses.lean` 在提交 `e602606c9c71f515f38a207bf1e2af0117421e03` 上与冻结的 `Fm2596TimelineWitnesses.lean` 逐字节相同；返修之后与勘误件 `Fm2596TimelineWitnessesR1.lean` 逐字节相同。
++- 主控把主干并入分支（见「追平记录」），那次没有改这两个文件的内容；此后主控有一个只改文档串的返修提交（见「返修记录」）。
+ 
+ ## 主控在 SafeCode 本机核对过的事项
+ 
+@@ -47,6 +48,11 @@
+ 
+ - `e602606c9c71f515f38a207bf1e2af0117421e03`：把主干 `a6d35343b5f2b951467e40bd0edb765ee8e93712`（PR #2620）并入，父提交依次是 `64cfbd838e656b3df01886c9613bad6c35794cb5` 与 `a6d35343b5f2b951467e40bd0edb765ee8e93712`，由 Git 自动完成，没有冲突。证明分支的提交 `64cfbd838e656b3df01886c9613bad6c35794cb5` 是在 PR #2620 合入之前、从主干 `dd7932dbf7db4ed7eda2ef49ecd91b632c0df1c7` 起的，那时定义文件还不在主干，单独检出它不能构建；并入之后才有 `formal_math/Chan/Defs/Signal/RhythmTimeline.lean`。这次追平发生在第一轮核验之前，核验直接绑定这个头，不涉及机械重绑定。
+ 
++## 返修记录
++
++- `1bcce746b8c4c419299472561f1a925aa3f0fb88`（父提交 `e602606c9c71f515f38a207bf1e2af0117421e03`）：按第一轮独立核验的结论（`BLOCK`，绑定 `e602606c9c71f515f38a207bf1e2af0117421e03`；那一轮没有发 PR 评论，报告、反例与替换清单在分支 `wip/fm-pre-research-mirror` 提交 `9f05a5ee753526a806f4c9e9bd802e8736697a03` 的 `pre-research/fm-pre-verify-2621-r1/`）给的逐句替换清单订正十处文档串，替换句照核验的原文：`RhythmTimelineBasics.lean` 两处（`reorigin?_reorigin?`、`rhythmAnchor?_policy_eq_of_noOverlap`），`RhythmTimelineWitnesses.lean` 八处（`rr`、`Four.block`、`W17.block`、`W17.rule`、`W29.block`、`W29.rule`、`unionChoose`、`custom`）。`git diff --numstat e602606c9c71f515f38a207bf1e2af0117421e03 1bcce746b8c4c419299472561f1a925aa3f0fb88` 是 `RhythmTimelineBasics.lean` 2 增 2 删、`RhythmTimelineWitnesses.lean` 8 增 8 删。只改文档串，不改签名、定义体与证明。那一轮核验对第 2、3、5、6、7 项（类型比对、公理与禁用构造、正文、差分与合并、主干同题）的结论是通过。
++- 订正之后主控在本机做的核对（在 `1bcce746b8c4c419299472561f1a925aa3f0fb88` 的工作树上）：断网、只读包缓存、`LEAN_NUM_THREADS=4` 下 `lake build --wfail Chan.Proofs.RhythmTimelineBasics ChanTest.RhythmTimelineWitnesses` 退出 0（`Build completed successfully (2025 jobs).`）；用同一个脚本把 `RhythmTimelineBasics.lean` 与勘误件 `Fm2596TimelineFrozenR1.lean` 比对，43 条公开 `theorem` 的签名与四个辅助定义的全文相同，47 个公开声明的文档串也逐条相同；`RhythmTimelineWitnesses.lean` 的 SHA-256 是 `1066e7ff8c1166a3f709a7e5da853753c76824128543229203de34ccbe96a17c`；预检输出 `PRECHECK GREEN OK 1bcce746b8c4c419299472561f1a925aa3f0fb88 role=proof`；`git diff a6d35343b5f2b951467e40bd0edb765ee8e93712 1bcce746b8c4c419299472561f1a925aa3f0fb88 | git patch-id --stable` 为 `4345f9ce33496f14c1168742976a696ede5f3b34`。返修之后没有重跑 `#print axioms`（证明体没有改动）。
++
+ ## 阶梯读数
+ 
+ 这 43 条定理与 10 条见证都是移植，不计入第一级读数。没有定理升到第二级。
