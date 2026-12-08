@@ -64,4 +64,12 @@ theorem prefixOf_isPrefix_of_le {P : Type*} (x : InfPath P) {m n : Nat} (h : m �
       congr 1
       omega
 
+/-- 若两条无限路径在较长前缀 `n` 上相等且 `m ≤ n`，则它们在较短前缀 `m` 上也相等。 -/
+theorem prefixOf_eq_of_le {P : Type*} {x y : InfPath P} {m n : Nat}
+    (hmn : m ≤ n) (h : prefixOf x n = prefixOf y n) :
+    prefixOf x m = prefixOf y m := by
+  rw [prefixOf_eq_iff] at h ⊢
+  intro i hi
+  exact h i (Nat.lt_of_lt_of_le hi hmn)
+
 end Chan.Proofs.LivenessBasics
