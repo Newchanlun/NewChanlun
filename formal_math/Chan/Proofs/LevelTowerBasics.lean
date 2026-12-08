@@ -754,7 +754,111 @@ private theorem coarsen_first_dir {xs : List (Seg P)} {l h : Nat} {s : Seg P}
     change a.dir = (xs[l]'hl).dir
     rw [← h0, hget]
 
+private theorem altSeq_dir_period (base : AltSeq P) (a d : Nat) (h : a + d < base.items.length) :
+    (base.items[a + d]'h).dir =
+      if d % 2 = 0 then (base.items[a]'(by omega)).dir
+      else (base.items[a]'(by omega)).dir.flip := by
+  induction d with
+  | zero => simp
+  | succ d ih =>
+    have hprev := ih (by omega)
+    have hch := List.isChain_iff_getElem.mp base.alternating (a + d) (by omega)
+    have hstep : (base.items[a + d]'(by omega)).dir ≠ (base.items[a + (d + 1)]'h).dir := by
+      simpa [Nat.add_assoc] using hch
+    rw [hprev] at hstep
+    by_cases heven : d % 2 = 0
+    · have hodd : (d + 1) % 2 ≠ 0 := by omega
+      simp only [heven, ↓reduceIte] at hstep
+      simp only [hodd, ↓reduceIte]
+      cases h1 : (base.items[a]'(by omega)).dir <;> cases h2 : (base.items[a + (d + 1)]'h).dir <;>
+        simp_all [Dir.flip]
+    · have hnext : (d + 1) % 2 = 0 := by omega
+      simp only [heven, ↓reduceIte] at hstep
+      simp only [hnext, ↓reduceIte]
+      cases h1 : (base.items[a]'(by omega)).dir <;> cases h2 : (base.items[a + (d + 1)]'h).dir <;>
+        simp_all [Dir.flip]
+
+private theorem mem_dropLast_zip_tail_iff {α : Type*} {l : List α} {x : α × α} :
+    x ∈ (l.zip l.tail).dropLast ↔
+      ∃ (i : Nat) (hi : i + 2 < l.length), x = (l[i]'(by omega), l[i + 1]'(by omega)) := by
+  constructor
+  · intro hx
+    obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hx
+    have hil : i + 2 < l.length := by
+      simp only [List.length_dropLast, List.length_zip, List.length_tail] at hi
+      omega
+    refine ⟨i, hil, ?_⟩
+    rw [← hget]
+    simp [List.getElem_dropLast, List.getElem_zip, List.getElem_tail]
+  · rintro ⟨i, hi, rfl⟩
+    have hid : i < (l.zip l.tail).dropLast.length := by
+      simp only [List.length_dropLast, List.length_zip, List.length_tail]
+      omega
+    have hget : (l.zip l.tail).dropLast[i]'hid = (l[i]'(by omega), l[i + 1]'(by omega)) := by
+      simp [List.getElem_dropLast, List.getElem_zip, List.getElem_tail]
+    rw [← hget]
+    exact List.getElem_mem hid
+
 public section
+
+/-- 实现出的正深度层，其相邻块起笔交替，当且仅当该层每个非末块覆盖奇数个底层段。 -/
+theorem realized_stage_alternates_iff_odd_nonlast
+    {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
+    {levels : List (Stage P × List Nat)} {top upper : Stage P}
+    {k : Nat} {row : List Nat}
+    (hreal : t.stages? = some (levels, top))
+    (hstage : (levels.map Prod.fst ++ [top])[k+1]? = some upper)
+    (hrow : t.cuts[k]? = some row) :
+    upper.items.IsChain (fun a b => a.dir ≠ b.dir) ↔
+      ∀ block ∈ (row.zip row.tail).dropLast, (block.2 - block.1) % 2 = 1 := by
+  have hcut : t.cuts[k]? = some upper.raw := realize_stage_raw_eq_cut hreal hstage
+  rw [hrow] at hcut
+  have hrow_eq : row = upper.raw := Option.some.inj hcut
+  subst hrow_eq
+  obtain ⟨hlev, htop⟩ := realize_direct_coarsen (stage_bottom_direct_coarsen base) hreal
+  have hdc : StageDirectCoarsen base upper := by
+    have hmem : upper ∈ levels.map Prod.fst ++ [top] := List.mem_of_getElem? hstage
+    simp only [List.mem_append, List.mem_map, List.mem_singleton] at hmem
+    rcases hmem with ⟨entry, hentry, rfl⟩ | rfl
+    · exact hlev entry hentry
+    · exact htop
+  obtain ⟨hlen, hpw, hbnd, hblk⟩ := hdc
+  have hpoint : ∀ (i : Nat) (hi : i + 1 < upper.items.length),
+      (upper.items[i]'(by omega)).dir ≠ (upper.items[i + 1]'hi).dir ↔
+        (upper.raw[i + 1]'(by omega) - upper.raw[i]'(by omega)) % 2 = 1 := by
+    intro i hi
+    set r0 := upper.raw[i]'(by omega)
+    set r1 := upper.raw[i + 1]'(by omega)
+    obtain ⟨hl0, hd0⟩ := coarsen_first_dir (hblk i (by omega))
+    obtain ⟨hl1, hd1⟩ := coarsen_first_dir (hblk (i + 1) hi)
+    have hlt : r0 < r1 :=
+      (List.pairwise_iff_getElem.mp hpw) i (i + 1) (by omega) (by omega) (by omega)
+    have hsum : r0 + (r1 - r0) = r1 := by omega
+    have hper := altSeq_dir_period base r0 (r1 - r0) (by omega)
+    have hper' : (base.items[r1]'hl1).dir =
+        if (r1 - r0) % 2 = 0 then (base.items[r0]'hl0).dir
+        else (base.items[r0]'hl0).dir.flip := by
+      simpa [hsum] using hper
+    rw [hd0, hd1]
+    change (base.items[r0]'hl0).dir ≠ (base.items[r1]'hl1).dir ↔ (r1 - r0) % 2 = 1
+    rw [hper']
+    by_cases hodd : (r1 - r0) % 2 = 1
+    · simp only [hodd, iff_true]
+      cases (base.items[r0]'hl0).dir <;> decide
+    · have hev : (r1 - r0) % 2 = 0 := by omega
+      simp [hev]
+  rw [List.isChain_iff_getElem]
+  constructor
+  · intro hch block hblk_mem
+    obtain ⟨i, hi_raw, rfl⟩ := mem_dropLast_zip_tail_iff.mp hblk_mem
+    have hi : i + 1 < upper.items.length := by omega
+    exact (hpoint i hi).mp (hch i hi)
+  · intro hall i hi
+    have hi_raw : i + 2 < upper.raw.length := by omega
+    have hmem : (upper.raw[i]'(by omega), upper.raw[i + 1]'(by omega)) ∈
+        (upper.raw.zip upper.raw.tail).dropLast :=
+      mem_dropLast_zip_tail_iff.mpr ⟨i, hi_raw, rfl⟩
+    exact (hpoint i hi).mpr (hall _ hmem)
 
 /-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
 theorem valid_tower_threefold_and_base_width
