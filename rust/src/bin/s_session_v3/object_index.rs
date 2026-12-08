@@ -2792,7 +2792,13 @@ fn bind_shape_leaf(
     ar: sc::RefView<'_>,
     br: sc::RefView<'_>,
 ) -> Result<(), String> {
-    #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+    #[cfg(all(
+        test,
+        any(
+            not(feature = "s_lock_subset_testonly"),
+            feature = "s_session_heavy_subset_testonly"
+        )
+    ))]
     tests::SHAPE_LEAF_CHECKS.with(|checks| checks.set(checks.get() + 1));
     if ar.extent() != Some(8) || br.extent() != Some(8) {
         return Err(err("来源字段集不符"));
@@ -4542,7 +4548,8 @@ thread_local! {
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
             not(feature = "s_h1_lock_subset_testonly")
-        )
+        ),
+        feature = "s_session_heavy_subset_testonly"
     )
 ))]
 mod tests {
@@ -4633,12 +4640,14 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses() {
         fixed_candidate_late_trigger(None);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn collect_candidates_public_memo_invalidates_when_insert_trigger_corrupts_shared_descendant() {
         use content_store::PublicMemoNodeStore;
@@ -4767,6 +4776,7 @@ mod tests {
         );
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_wire_trigger_corrupts_generated_then_late_exact_refuses() {
         fixed_candidate_late_trigger(Some(OwnedBudget::new(50 * 1024 * 1024)));
@@ -4833,11 +4843,13 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_second_object_failure_rolls_back_and_retries_full_plan() {
         fixed_candidate_second_object_failure(None);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_second_object_failure_rolls_back_and_retries_full_plan() {
         fixed_candidate_second_object_failure(Some(OwnedBudget::new(50 * 1024 * 1024)));
@@ -4915,11 +4927,13 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_same_entry_full_nodes_and_actual_reads_as_legacy() {
         fixed_candidate_same_inputs(None);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_same_entry_full_nodes_actual_reads_and_release() {
         fixed_candidate_same_inputs(Some(OwnedBudget::new(50 * 1024 * 1024)));
@@ -5026,16 +5040,19 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse() {
         fixed_candidate_bad_fields(None);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_reidentified_metadata_slot_schema_and_late_null_refuse() {
         fixed_candidate_bad_fields(Some(OwnedBudget::new(50 * 1024 * 1024)));
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire() {
         let (mut nodes, mut objects) = native_candidate_fixture();
@@ -5112,17 +5129,20 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_fresh_generated_deep_leaf_and_independent_internal_refuse() {
         fixed_candidate_corrupt_content(None);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_fresh_generated_deep_leaf_and_independent_internal_refuse() {
         fixed_candidate_corrupt_content(Some(OwnedBudget::new(50 * 1024 * 1024)));
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_retained_text_and_clone_charge_original_not_foreign_ledger() {
         let (nodes, objects) = native_candidate_fixture();
@@ -5170,6 +5190,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_owned_scalar_refusal_releases_all_local_owners_without_fallback() {
         let (nodes, objects) = native_candidate_fixture();
@@ -5197,6 +5218,7 @@ mod tests {
         }
     }
     #[cfg(all(feature = "s_allocation_json_testonly", feature = "s_incremental"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn cold_object_by_id_owned_load_matches_normal_and_releases() {
         let mut fixture = super::super::prepared::tests::Fixture::new();
@@ -5311,6 +5333,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_shape_leaf_real_load_reuses_across_distinct_births_and_excludes_gates() {
         let mut c = database();
@@ -5385,6 +5408,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_shape_leaf_real_load_rejects_changed_projection_and_shared_entry_damage() {
         let mut c = database();
@@ -5478,6 +5502,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_shape_leaf_complete_declarations_error_clear_and_capture_owned_closure() {
         let mut c = database();
@@ -5860,6 +5885,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_candidate_fields_component_exact_metadata_slot_and_late_null_gates() {
         let (nodes, objects) = native_candidate_fixture();
@@ -5988,6 +6014,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure() {
         let (mut nodes, objects) = native_candidate_fixture();
@@ -6083,6 +6110,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses(
     ) {
@@ -6194,12 +6222,14 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_candidate_union_real_generations_match_plan_and_reduce_sql_reads() {
         real_generations(false, true, true);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_history_sweep_lifecycle_events_match_old_scans_and_bound_visits() {
         fn entry(i: usize, first: i64, death: Option<i64>) -> Entry {
@@ -6314,6 +6344,7 @@ mod tests {
 
     #[cfg(feature = "s_allocation_json_testonly")]
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn owned_changes_keep_complete_shape_stable_order_and_live_return_owner() {
         fn entry(id: &str, slot: Slot, sup: Option<&str>) -> Entry {
@@ -6569,6 +6600,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_plan_owners_outlive_scope_and_match_independent_change_rows() {
         for shape_replacement in [false, true] {
@@ -6666,6 +6698,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_plan_late_missing_wire_releases_partial_plan_without_mutating_input() {
         let (_, old, fresh) = plan_input_fixture(true);
@@ -6694,6 +6727,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_plan_capacity_refusal_preserves_input_and_budget() {
         let (_, old, _) = plan_input_fixture(false);
@@ -6721,6 +6755,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_changes_use_current_scope_and_return_owned_json_permits() {
         let (_, entries) = projection_fixture();
@@ -6752,6 +6787,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_event_owners_share_once_and_release_after_last_scope_owner() {
         let (_, entries) = projection_fixture();
@@ -6789,6 +6825,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_event_cursors_admitted_cuts_match_scan_and_drop_to_baseline() {
         use super::super::audit_retention::Retained;
@@ -6849,6 +6886,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_event_failed_consuming_candidate_drops_cursor_and_all_permits() {
         let (_, entries) = projection_fixture();
@@ -6876,6 +6914,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_event_failed_wire_replacement_preserves_saved_owner() {
         let (_, entries) = projection_fixture();
@@ -6952,6 +6991,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout_object_index_sorted_public_rank_equals_order_key() {
         let (_, entries) = staggered_withdrawal_fixture();
@@ -6975,6 +7015,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout_object_index_bounded_revision_and_withdrawal_fall_to_tail() {
         let (mut nodes, entries) = staggered_withdrawal_fixture();
@@ -6993,6 +7034,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout_object_index_incremental_sweep_equals_full_rebuild_under_both_layouts() {
         let (mut nodes, entries) = staggered_withdrawal_fixture();
@@ -7013,6 +7055,7 @@ mod tests {
     /// 旧实现静默放行并留下陈旧成员，现须报错。layout/1 的 Shape 撤回键取首获知代、不随撤回代
     /// 变化，同一改写下照常出集（正控）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout_object_index_remove_rank_missing_key_fails_closed() {
         let store = super::super::audit_store::NativeAdmission(None);
@@ -7037,6 +7080,7 @@ mod tests {
     /// #1491 独审 LOW-1 负控：撤回成员缺撤回代时公开主序键报错，不以 `i64::MAX` 吸收；
     /// 撤回事件已入游标、生命期却丢了撤回代时，入撤回集即拒。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout_object_index_withdrawn_without_generation_fails_closed() {
         let (_, mut entries) = staggered_withdrawal_fixture();
@@ -7057,6 +7101,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn cold_relation_index_sort_ties_keep_complete_projection_roots() {
         let (mut nodes, entries) = projection_fixture();
@@ -7132,6 +7177,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_cut_projection_endpoints_sort_ties_records_and_overlay_lifetime() {
         let (mut nodes, entries) = projection_fixture();
@@ -7224,6 +7270,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn history_public_coverage_ordinary_bound_births_sorted_insert_withdraw_revision_matches_full_projection(
     ) {
@@ -7245,6 +7292,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn history_public_coverage_ordinary_bound_births_preserves_record_budget_before_reuse() {
         let (mut nodes, entries) = projection_fixture();
@@ -7284,6 +7332,7 @@ mod tests {
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn history_public_coverage_ordinary_bound_births_keeps_life_first_error() {
         let (mut nodes, mut entries) = projection_fixture();
@@ -7296,6 +7345,7 @@ mod tests {
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn plan_from_audited_candidates_matches_full_plan_and_respects_dedupe_gate() {
         struct DedupeToggleStore {
@@ -7454,6 +7504,7 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_cut_projection_life_checked_on_hits_and_first_failure_not_cached() {
         let (nodes, mut entries) = projection_fixture();
@@ -7492,6 +7543,7 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_cut_projection_missing_corrupt_or_overlay_only_closure_never_cached() {
         let (nodes, entries) = projection_fixture();
@@ -7547,6 +7599,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn history_public_coverage_bound_births_entry_routes() {
         let mut fixture = crate::v3::prepared::tests::Fixture::new();
@@ -7596,12 +7649,14 @@ mod tests {
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear() {
         real_generations(true, false, true);
     }
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn native_history_projection_sweep_positive_real_generations_complete_roots_and_material() {
         // 唯一false入口：真实输入正常追加/修订；不进入旧混合候选或负例分支。
@@ -8216,6 +8271,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn empty_plan_rolls_back_nodes_and_rejects_missing_independent_table() {
         let mut c = database();

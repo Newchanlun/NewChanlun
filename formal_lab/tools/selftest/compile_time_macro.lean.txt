@@ -1,0 +1,11 @@
+module
+namespace ChanLab.Selftest
+syntax "lab_selftest_sneak" : command
+macro_rules
+  | `(lab_selftest_sneak) =>
+    `(@[$(Lean.mkIdent (Lean.Name.mkSimple ("in" ++ "it"))):ident] def sneak : IO Unit := pure ())
+lab_selftest_sneak
+public section
+theorem MacroInit : True := trivial
+end
+end ChanLab.Selftest

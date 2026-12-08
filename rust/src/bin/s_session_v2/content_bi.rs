@@ -2180,10 +2180,14 @@ fn coord_array(
 
 #[cfg(all(
     test,
-    not(feature = "s_lock_subset_testonly"),
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    ),
     not(feature = "s_native_delta_subset_testonly")
 ))]
 mod tests {
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn radix_ledger_borrowed_rows_match_plain_and_views_with_closed_ranges() {
         let mut raw = BTreeMap::new();
@@ -2733,6 +2737,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn borrowed_owned_matches_normal_lifecycle_and_exact_refs() {
         use newchan_rust::s_content::capture_allocation::{audit_json::OwnedJson, OwnedBudget};
@@ -2846,6 +2851,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn borrowed_owned_rejects_bad_event_before_writes_and_keeps_latest_ties() {
         use newchan_rust::s_content::capture_allocation::{audit_json::OwnedJson, OwnedBudget};
@@ -2980,6 +2986,7 @@ mod tests {
     }
 
     /// #1405：共享内容路径在同一 parser 事实上与 v2 投影对拍，多根极值坐标仍按 raw 序位。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_tb1405_root_sets_and_equal_price_evidence() {
         let fixture: Value = serde_json::from_str(include_str!(
@@ -3019,6 +3026,7 @@ mod tests {
         assert!(saw_roots, "夹具必须实际产生多根极值端点");
     }
 
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn tb1405_member_bounds_reject_empty_or_unrepresentable_roots() {
         let (bars, _, _) = ledger(&fixture_rows());
@@ -3173,6 +3181,7 @@ mod tests {
     }
 
     /// 多前缀普通 append：覆盖同代确认沿用、端点延伸、稀疏坐标与七个 kind 齐备。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_every_prefix_append_confirm_extension_and_sparse_coords() {
         let rows = fixture_rows();
@@ -3203,6 +3212,7 @@ mod tests {
     }
 
     /// 源修订与历史插入：修订行后到、插入行坐标更小，事实代际与依赖面都要跟着变。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_source_revision_and_historical_insertion() {
         let rows = fixture_rows();
@@ -3244,6 +3254,7 @@ mod tests {
     }
 
     /// 撤回：上一代有、本代没有的实体必须产出 `withdrawn` 变更（含跨代原因轴）。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn parity_withdrawal_across_fact_generations() {
         let rows = fixture_rows();
@@ -3385,6 +3396,7 @@ mod tests {
     }
 
     /// 相同输入的暖 memo / 冷 memo 必须给出同一批根（身份只由内容决定）。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn warm_and_cold_memos_give_identical_roots() {
         let rows = fixture_rows();
@@ -3398,6 +3410,7 @@ mod tests {
     }
 
     /// 大 deps 多关系：每条关系只引用它那条 bi 的依赖根，不逐条复制。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn relations_share_their_bi_dependency_roots() {
         let rows = fixture_rows();
@@ -3446,6 +3459,7 @@ mod tests {
     }
 
     /// 区间切片必须随树高而不是元素数：全账本数组 O(1) 成帧，区间数组写次数有界且不随账本增长。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn dependency_slices_do_not_scale_with_ledger_size() {
         let mut measured: Vec<usize> = Vec::new();
@@ -3526,6 +3540,7 @@ mod tests {
 
     /// #1488 S3 锁：非 delta `RawCoords::sync` 多代续接（追加 + 中段源修订）每代新写节点
     /// 全部可从本代全账本数组闭包到达（不可达 = 0，不落逐叶作废中间根），且末代根与冷构建逐位相同。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn raw_coords_sync_writes_no_orphans_and_matches_cold() {
         let row = |index: usize, revision: i64| Row {
@@ -3607,6 +3622,7 @@ mod tests {
 
     /// 增量内容序列与共享 coords 树是**同一条判据**：同一逻辑坐标集必须给出同根
     /// （否则「同一判断两档」）。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn sequence_arrays_match_the_shared_coords_tree_roots() {
         let rows = fixture_rows();
@@ -3652,6 +3668,7 @@ mod tests {
 
     /// 上一代是信任边界：非对象记录拒绝；实体文本靠**真实语法**（`bi:` + 两段 i64）拒绝，
     /// 不靠发明的字节上限。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn prior_records_reject_non_objects_and_ungrammatical_entities() {
         let producer = Cc004Producer::new(tb02a::PROFILE, RULE_REVISION);
@@ -3711,6 +3728,7 @@ mod tests {
 
     /// 同一 `object_id` 换载荷不接受：用同一代两条真 bi 记录的部件交叉拼一条记录，
     /// 声称沿用左条 id、实际挂右条载荷 + 事实键，必须被六字段重导挡下。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn prior_identity_rejects_same_id_with_other_payload() {
         let rows = fixture_rows();
@@ -3762,6 +3780,7 @@ mod tests {
     }
 
     /// 上一代版本记录必须真是 `CC-056.version`：拿一条 `CC-010.bi` 冒充必须被 `kind` 挡下。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn prior_version_record_must_be_cc056_version() {
         let rows = fixture_rows();
@@ -3786,6 +3805,7 @@ mod tests {
 
     /// 载荷头是**指定协议语义**，重导 id 不能代替：造一条 id 自洽但 `semantic_version` 错的
     /// 记录——先证明六字段身份核验会放行（重导 id 与声明逐字相同），再证明头部核验拒绝它。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn prior_payload_header_is_required_not_implied_by_identity() {
         let mut harness = Harness::new();
@@ -3870,6 +3890,7 @@ mod tests {
 
     /// 空账本上的撤回：旧配方 `latest` 为空时是 `Value::Null`，`event_at` 必须是**精确 null**，
     /// 不能造成空字符串默认。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn withdrawal_on_empty_ledger_keeps_null_event_at() {
         let rows = fixture_rows();
@@ -3899,6 +3920,7 @@ mod tests {
 
     /// 对齐块切片与「先切 end 再切 start」的朴素路径是**同一条判据**：块必须恰好铺满区间，
     /// 两条路径必须给出同根同叶数（否则共享序列上就出现了两个切片口径）。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn slice_sequence_tiles_and_matches_the_naive_splits() {
         for count in [1u64, 2, 3, 7, 8, 16, 63, 64, 100, 1024] {
@@ -3971,6 +3993,7 @@ mod tests {
 
     /// 拒写 / 回滚后的恢复对拍：`RawCoords::sync` 半途失败不得留下半更新车道；解除拒写后
     /// 重跑同一输入必须与干净重跑逐根相同（车道级 + 构造器级两条路径）。
+    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn raw_coords_recover_after_refused_write_with_same_roots() {
         let rows = fixture_rows();

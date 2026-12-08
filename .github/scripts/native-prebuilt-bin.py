@@ -18,6 +18,14 @@ RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 
 FEATURE_CLOSURES = {
     "base": frozenset({"default", "s_session", "s_bin_slim_lib_testonly"}),
+    "base-heavy": frozenset({
+        "default",
+        "s_session",
+        "s_bin_slim_lib_testonly",
+        "s_lock_subset_testonly",
+        "s_s4_lock_subset_testonly",
+        "s_session_heavy_subset_testonly",
+    }),
     "native": frozenset({
         "default",
         "s_session",
@@ -62,6 +70,16 @@ PROFILE_SPECS = {
         "list_file": "bin.base",
         "env_prefix": "PREBUILT_BASE",
         "archive_stem": "s_structure_session",
+        "target_name": "s_structure_session",
+        "target_src": "src/bin/s_structure_session.rs",
+        "allowed_kinds": frozenset({"bin"}),
+        "required_any_kind": frozenset({"bin"}),
+    },
+    "base-heavy": {
+        "schema": "s-session-heavy-prebuilt-bin/1",
+        "list_file": "bin.heavy",
+        "env_prefix": "PREBUILT_BASE_HEAVY",
+        "archive_stem": "s_structure_session_heavy",
         "target_name": "s_structure_session",
         "target_src": "src/bin/s_structure_session.rs",
         "allowed_kinds": frozenset({"bin"}),
@@ -636,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_bin.add_argument("--target-dir", type=Path)
     p_bin.add_argument("--out-dir", type=Path, required=True)
-    p_bin.add_argument("--profile", choices=("native", "native-full", "base", "economic-lib"), default="native")
+    p_bin.add_argument("--profile", choices=("native", "native-full", "base", "base-heavy", "economic-lib"), default="native")
     p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
     p_bin.set_defaults(func=cmd_package_bin)
 
@@ -651,7 +669,7 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
     p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
-    p_unpack_bin.add_argument("--profile", choices=("native", "native-full", "base", "economic-lib"), default="native")
+    p_unpack_bin.add_argument("--profile", choices=("native", "native-full", "base", "base-heavy", "economic-lib"), default="native")
     p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_* vars to env file")
     p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 

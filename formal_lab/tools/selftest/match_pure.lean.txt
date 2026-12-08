@@ -1,0 +1,30 @@
+module
+
+public import Chan.Defs.Alt.Zigzag
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def MatchPure : Prop :=
+  ∀ (xs : List (Chan.Defs.Alt.Seg Nat)),
+    match xs[0]?, xs[1]? with
+    | some a, some b => a.range = a.range ∧ b.range = b.range
+    | _, _ => True
+
+end
+
+public section
+
+theorem MatchPure_proved : MatchPure := by
+  intro xs
+  cases xs[0]? with
+  | none => trivial
+  | some a =>
+    cases xs[1]? with
+    | none => trivial
+    | some b => exact ⟨rfl, rfl⟩
+
+end
+
+end ChanLab.Selftest
