@@ -1,0 +1,10 @@
+直接导入 Chan.Audit.Cases.SegmentStandardizationCase
+直接导入 Chan.Audit.Math.SegmentBoundaryRefutation Chan.Audit.Cases.SegmentStandardizationCase Chan.Audit.Separation.SegmentRuleSeparation
+直接导入 Chan.Audit.Separation.Fm80UpperScan
+直接导入 Chan.Audit.Separation.Fm82SecondBuy Chan.Audit.Cases.Fm82BottomThirdSell Chan.Audit.Separation.Fm82Oscillation Chan.Audit.Separation.Fm82WeakSafety
+本机七个目标的导入闭包内 Chan.Audit.Cases.Fm82BottomThirdSell True
+本机七个目标的导入闭包内 Chan.Audit.Cases.SegmentStandardizationCase True
+本机七个目标的导入闭包内 Chan.Audit.Separation.Fm82Oscillation False
+本机七个目标的导入闭包内 Chan.Audit.Separation.Fm82WeakSafety True
+本机七个目标的导入闭包内 Chan.Audit.Separation.SegmentRuleSeparation True
+编译目标 7 Chan.Audit.Cases.SegmentStandardizationCase Chan.Audit.Math.SegmentBoundaryRefutation Chan.Audit.Separation.Fm80UpperScan Chan.Audit.Separation.Fm82SecondBuy Chan.Audit.Separation.Fm82WeakSafety Chan.Audit.Cases.Fm82BottomThirdSell Chan.Audit.Separation.SegmentRuleSeparation

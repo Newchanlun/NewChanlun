@@ -1,0 +1,35 @@
+TMPDIR=/var/tmp/fm-pre-verify-2635-r2/tmp
+.lake=/var/tmp/fm-pre-verify-2635-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+靶向模块闭包 43
+Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : InitIncludePolicy) (xs : List (Bar P)) (h : List.IsChain (fun a b => ¬hasInclusion a b) xs) :
+  klineNormalize policy xs = List.map (fun p => MergedBar.singleton p.1 p.2) xs.zipIdx
+Chan.Proofs.KlineBasics.klineNormalize_idempotent_range.{u_1} {P : Type u_1} [LinearOrder P] (p q : InitIncludePolicy)
+  (xs : List (Bar P)) :
+  List.map (fun x => x.range) (klineNormalize q (List.map (fun x => x.range) (klineNormalize p xs))) =
+    List.map (fun x => x.range) (klineNormalize p xs)
+Chan.Proofs.KlineBasics.klineNormalize_rawCount_sum.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy)
+  (xs : List (Bar P)) : (List.map MergedBar.rawCount (klineNormalize policy xs)).sum = xs.length
+Chan.Proofs.KlineBasics.klineNormalize_snoc_nil.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy)
+  (b : Bar P) : klineNormalize policy ([] ++ [b]) = [MergedBar.singleton b 0]
+Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : InitIncludePolicy) (xs : List (Bar P)) (b : Bar P) (a : MergedBar P)
+  (ha : (klineNormalize policy xs).getLast? = some a) (h : hasInclusion a.range b) :
+  klineNormalize policy (xs ++ [b]) =
+    (klineNormalize policy xs).dropLast ++
+      [mergePair (Chan.Proofs.KlineBasics.lastDir policy (klineNormalize policy xs)) a
+          (MergedBar.singleton b xs.length)]
+Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : InitIncludePolicy) (xs : List (Bar P)) (b : Bar P) (a : MergedBar P)
+  (ha : (klineNormalize policy xs).getLast? = some a) (h : ¬hasInclusion a.range b) :
+  klineNormalize policy (xs ++ [b]) = klineNormalize policy xs ++ [MergedBar.singleton b xs.length]
+Chan.Proofs.ProxyKernel.fine_paths_agree_on_coarse_samples (t : ℕ) : fineA (2 * t + 1) = fineB (2 * t + 1)
+Chan.Proofs.ProxyKernel.fine_ema_separates (p : EmaParams) (h : p.alpha < 1) : emaSeq p fineA 3 ≠ emaSeq p fineB 3
+Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_eq_peak_of_unimodal (side : Dir) (w : ImpulseWindow)
+  (up down : List ℚ) (hsplit : speeds side w = up ++ down) (hup : List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up))
+  (hdown : List.IsChain (fun x1 x2 => x1 ≥ x2) (up.getLastD 0 :: down)) (peak : ImpulseLeg)
+  (hmem : peak ∈ w.first :: w.rest) (hmax : ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side)
+  (hpeak : 0 ≤ peak.speedAlong side) : (impulseFromRest side w).positiveVariation = peak.speedAlong side
+Chan.Proofs.StructImpulseBasics.compensated_profile (d : Dir) (s : ImpulseLeg → ℚ) :
+  CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧ ¬WindowLocal (compensated d s)

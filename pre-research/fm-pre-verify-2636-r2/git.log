@@ -1,0 +1,100 @@
+基线，头，稳定补丁标识 37cb70ab3d02c490e6c244e5d694de530c5bad6b 8c2aa9ef804b29e2f3faebb4b04f3bb21a6cff8c 1f48f591f42de8588901ae0fa0f164028274d027
+基线，头，稳定补丁标识 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 3d41ce2a727127a7068b85c2ec1b55c929cd5c78 1f48f591f42de8588901ae0fa0f164028274d027
+基线，头，稳定补丁标识 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 5fcbf7e0f791338c39fb43daa7b1d026b3334321 c1a62dbd8ad05348e9dd7ea086e6016152114eee
+基线，头，稳定补丁标识 6ee0c9cdf6ba31283d94883f2830aa833cde8109 dc50ea726ed52eeab5741b63b15dc9564ddc0634 c1a62dbd8ad05348e9dd7ea086e6016152114eee
+原始差分字节数、相等 2906 True
+原始差分字节数、相等 2906 True
+父提交与 formal_math 树 8c2aa9ef804b29e2f3faebb4b04f3bb21a6cff8c a1d0cfd8b4a4398d5604be39b4503b8fe93383b6 c24e4c1a9108f377f93538486a4c2c9fa8a2594a
+父提交与 formal_math 树 3d41ce2a727127a7068b85c2ec1b55c929cd5c78 8c2aa9ef804b29e2f3faebb4b04f3bb21a6cff8c d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d c24e4c1a9108f377f93538486a4c2c9fa8a2594a
+父提交与 formal_math 树 5fcbf7e0f791338c39fb43daa7b1d026b3334321 3d41ce2a727127a7068b85c2ec1b55c929cd5c78 939d5e38b83bd261bd674f48801205e9602232a3
+父提交与 formal_math 树 dc50ea726ed52eeab5741b63b15dc9564ddc0634 5fcbf7e0f791338c39fb43daa7b1d026b3334321 6ee0c9cdf6ba31283d94883f2830aa833cde8109 939d5e38b83bd261bd674f48801205e9602232a3
+共同祖先 6ee0c9cdf6ba31283d94883f2830aa833cde8109
+基线间差分 37cb70ab3d02c490e6c244e5d694de530c5bad6b d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d M	.github/prod-banned-literals.txt
+M	rust/src/bin/s_session_v2/content_publication.rs
+M	rust/src/bin/s_session_v2/content_store.rs
+M	rust/src/bin/s_structure_session.rs
+
+基线间差分 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 6ee0c9cdf6ba31283d94883f2830aa833cde8109 M	.github/devskim-reviewed-1488.json
+A	formal_lab/ChanLab/Open/Seed/TwoPlusTwo.lean
+A	formal_lab/ChanLab/Proved/Units2493/Interface.lean
+A	formal_lab/ChanLab/Refuted/Seed/OneEqualsZero.lean
+A	formal_lab/ChanLabTools/BuildAnchor.lean
+A	formal_lab/README.md
+A	formal_lab/lake-manifest.json
+A	formal_lab/lakefile.toml
+A	formal_lab/lean-toolchain
+A	formal_lab/ledger.jsonl
+A	formal_lab/tools/Audit.lean
+A	formal_lab/tools/lab.py
+A	formal_lab/tools/selftest/axiom.lean.txt
+A	formal_lab/tools/selftest/eval.lean.txt
+A	formal_lab/tools/selftest/extern.lean.txt
+A	formal_lab/tools/selftest/implemented_by.lean.txt
+A	formal_lab/tools/selftest/linter.lean.txt
+A	formal_lab/tools/selftest/main_import.lean.txt
+A	formal_lab/tools/selftest/mathlib.lean.txt
+A	formal_lab/tools/selftest/missing_refutation.lean.txt
+A	formal_lab/tools/selftest/module.lean.txt
+A	formal_lab/tools/selftest/native_decide.lean.txt
+A	formal_lab/tools/selftest/open_proved.lean.txt
+A	formal_lab/tools/selftest/partial.lean.txt
+A	formal_lab/tools/selftest/pass/ChanLab/Open/Seed/Open.lean
+A	formal_lab/tools/selftest/pass/ChanLab/Proved/Seed/Locked.lean
+A	formal_lab/tools/selftest/pass/ChanLab/Refuted/Seed/Refuted.lean
+A	formal_lab/tools/selftest/pass/ChanLabTools/BuildAnchor.lean
+A	formal_lab/tools/selftest/sorry.lean.txt
+A	formal_lab/tools/selftest/tool_import.lean.txt
+A	formal_lab/tools/selftest/unsafe.lean.txt
+A	formal_lab/tools/selftest/wrong_refutation.lean.txt
+
+返修完整差分统计
+1	1	formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+1	2	formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+1	1	formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+1	1	formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+
+本轮文件状态
+A	formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean
+A	formal_math/Chan/Audit/Cases/Fm82Lesson54.lean
+A	formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+A	formal_math/Chan/Audit/Math/Fm80FixedExpansion.lean
+A	formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean
+A	formal_math/Chan/Audit/Math/Fm82ThirdPointRefutation.lean
+A	formal_math/Chan/Audit/Math/PrecisionRefutation.lean
+A	formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+A	formal_math/Chan/Audit/Separation/Fm80Base.lean
+A	formal_math/Chan/Audit/Separation/Fm80Centers.lean
+A	formal_math/Chan/Audit/Separation/Fm80Decomp.lean
+A	formal_math/Chan/Audit/Separation/Fm80LevelRules.lean
+A	formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+A	formal_math/Chan/Audit/Separation/Fm82Oscillation.lean
+A	formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+A	formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean
+A	formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean
+A	formal_math/Chan/Audit/Separation/PenRuleSeparation.lean
+A	formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean
+Fm82BottomThirdSell.lean 旧行 75 现行 75 定理 4 删选项 0 改文档 False 草稿相同 True
+Fm82Lesson54.lean 旧行 50 现行 50 定理 2 删选项 0 改文档 False 草稿相同 True
+SegmentStandardizationCase.lean 旧行 30 现行 30 定理 1 删选项 2 改文档 True 草稿相同 False
+Fm80FixedExpansion.lean 旧行 73 现行 73 定理 2 删选项 0 改文档 False 草稿相同 True
+Fm80LevelLiteral.lean 旧行 25 现行 25 定理 2 删选项 0 改文档 False 草稿相同 True
+Fm82ThirdPointRefutation.lean 旧行 28 现行 28 定理 1 删选项 0 改文档 False 草稿相同 True
+PrecisionRefutation.lean 旧行 72 现行 72 定理 4 删选项 0 改文档 False 草稿相同 True
+SegmentBoundaryRefutation.lean 旧行 67 现行 66 定理 2 删选项 2 改文档 True 草稿相同 False
+Fm80Base.lean 旧行 39 现行 39 定理 1 删选项 0 改文档 False 草稿相同 True
+Fm80Centers.lean 旧行 65 现行 65 定理 2 删选项 0 改文档 False 草稿相同 True
+Fm80Decomp.lean 旧行 76 现行 76 定理 1 删选项 0 改文档 False 草稿相同 True
+Fm80LevelRules.lean 旧行 45 现行 45 定理 2 删选项 0 改文档 False 草稿相同 True
+Fm80UpperScan.lean 旧行 64 现行 64 定理 1 删选项 0 改文档 True 草稿相同 False
+Fm82Oscillation.lean 旧行 67 现行 67 定理 1 删选项 1 改文档 False 草稿相同 False
+Fm82SecondBuy.lean 旧行 159 现行 159 定理 2 删选项 0 改文档 True 草稿相同 False
+Fm82ThirdPoints.lean 旧行 144 现行 144 定理 6 删选项 0 改文档 False 草稿相同 True
+Fm82WeakSafety.lean 旧行 77 现行 77 定理 3 删选项 0 改文档 False 草稿相同 True
+PenRuleSeparation.lean 旧行 79 现行 79 定理 6 删选项 0 改文档 False 草稿相同 True
+SegmentRuleSeparation.lean 旧行 125 现行 125 定理 7 删选项 14 改文档 False 草稿相同 False
+首轮与本轮行数、定理数、与草稿相同文件数 1360 1359 50 13
+内容模块 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 153
+内容模块 6ee0c9cdf6ba31283d94883f2830aa833cde8109 153
+内容模块 3d41ce2a727127a7068b85c2ec1b55c929cd5c78 172
+内容模块 dc50ea726ed52eeab5741b63b15dc9564ddc0634 172
+内容模块 25f7bebb53895d491a4618eede89bb391db47676 161

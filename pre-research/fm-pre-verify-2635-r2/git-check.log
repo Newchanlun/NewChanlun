@@ -1,0 +1,79 @@
+初始 37cb70ab3d02c490e6c244e5d694de530c5bad6b 9dcefb30090d8a74deb5080ed10b0608dbe068fe 7dda4b75a7b977b07fc206171da1387b6182479d formal_math f3aa40629a3db710eb5b6d8b497c2ef46995d469
+第一轮 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 25f7bebb53895d491a4618eede89bb391db47676 7dda4b75a7b977b07fc206171da1387b6182479d formal_math f3aa40629a3db710eb5b6d8b497c2ef46995d469
+返修 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d 25cb738581a74b2e8cc7c443454f3480bb09ec59 1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11 formal_math 0674536652c6ffc9cb97cea182f6c98916781304
+第二轮 6ee0c9cdf6ba31283d94883f2830aa833cde8109 9b1e4a171d8c430438e5b320117855f481cb56a3 1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11 formal_math 0674536652c6ffc9cb97cea182f6c98916781304
+完整 raw（字节数、相同） 1156 1156 True
+完整 raw（字节数、相同） 1156 1156 True
+追平前后父提交 25f7bebb53895d491a4618eede89bb391db47676 9dcefb30090d8a74deb5080ed10b0608dbe068fe d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d
+25cb738581a74b2e8cc7c443454f3480bb09ec59 25f7bebb53895d491a4618eede89bb391db47676
+9b1e4a171d8c430438e5b320117855f481cb56a3 25cb738581a74b2e8cc7c443454f3480bb09ec59 6ee0c9cdf6ba31283d94883f2830aa833cde8109
+两次基线的路径与状态
+M	.github/prod-banned-literals.txt
+M	rust/src/bin/s_session_v2/content_publication.rs
+M	rust/src/bin/s_session_v2/content_store.rs
+M	rust/src/bin/s_structure_session.rs
+M	.github/devskim-reviewed-1488.json
+A	formal_lab/ChanLab/Open/Seed/TwoPlusTwo.lean
+A	formal_lab/ChanLab/Proved/Units2493/Interface.lean
+A	formal_lab/ChanLab/Refuted/Seed/OneEqualsZero.lean
+A	formal_lab/ChanLabTools/BuildAnchor.lean
+A	formal_lab/README.md
+A	formal_lab/lake-manifest.json
+A	formal_lab/lakefile.toml
+A	formal_lab/lean-toolchain
+A	formal_lab/ledger.jsonl
+A	formal_lab/tools/Audit.lean
+A	formal_lab/tools/lab.py
+A	formal_lab/tools/selftest/axiom.lean.txt
+A	formal_lab/tools/selftest/eval.lean.txt
+A	formal_lab/tools/selftest/extern.lean.txt
+A	formal_lab/tools/selftest/implemented_by.lean.txt
+A	formal_lab/tools/selftest/linter.lean.txt
+A	formal_lab/tools/selftest/main_import.lean.txt
+A	formal_lab/tools/selftest/mathlib.lean.txt
+A	formal_lab/tools/selftest/missing_refutation.lean.txt
+A	formal_lab/tools/selftest/module.lean.txt
+A	formal_lab/tools/selftest/native_decide.lean.txt
+A	formal_lab/tools/selftest/open_proved.lean.txt
+A	formal_lab/tools/selftest/partial.lean.txt
+A	formal_lab/tools/selftest/pass/ChanLab/Open/Seed/Open.lean
+A	formal_lab/tools/selftest/pass/ChanLab/Proved/Seed/Locked.lean
+A	formal_lab/tools/selftest/pass/ChanLab/Refuted/Seed/Refuted.lean
+A	formal_lab/tools/selftest/pass/ChanLabTools/BuildAnchor.lean
+A	formal_lab/tools/selftest/sorry.lean.txt
+A	formal_lab/tools/selftest/tool_import.lean.txt
+A	formal_lab/tools/selftest/unsafe.lean.txt
+A	formal_lab/tools/selftest/wrong_refutation.lean.txt
+本轮差分
+A	formal_math/Chan/Proofs/CenterBasics.lean
+A	formal_math/Chan/Proofs/KlineBasics.lean
+A	formal_math/Chan/Proofs/ProxyKernel.lean
+A	formal_math/Chan/Proofs/StructImpulseBasics.lean
+A	formal_math/ChanTest/CenterBasicsWitnesses.lean
+A	formal_math/ChanTest/KlineBasicsWitnesses.lean
+A	formal_math/ChanTest/ProxyKernelWitnesses.lean
+A	formal_math/ChanTest/StructImpulseWitnesses.lean
+801	0	formal_math/Chan/Proofs/CenterBasics.lean
+844	0	formal_math/Chan/Proofs/KlineBasics.lean
+1100	0	formal_math/Chan/Proofs/ProxyKernel.lean
+950	0	formal_math/Chan/Proofs/StructImpulseBasics.lean
+123	0	formal_math/ChanTest/CenterBasicsWitnesses.lean
+83	0	formal_math/ChanTest/KlineBasicsWitnesses.lean
+46	0	formal_math/ChanTest/ProxyKernelWitnesses.lean
+277	0	formal_math/ChanTest/StructImpulseWitnesses.lean
+返修差分
+2	2	formal_math/Chan/Proofs/KlineBasics.lean
+1	1	formal_math/Chan/Proofs/ProxyKernel.lean
+1	1	formal_math/Chan/Proofs/StructImpulseBasics.lean
+1	1	formal_math/ChanTest/CenterBasicsWitnesses.lean
+3	3	formal_math/ChanTest/KlineBasicsWitnesses.lean
+3	3	formal_math/ChanTest/StructImpulseWitnesses.lean
+CenterBasics [801, 73, 1, 0, 9, 1] 原工位头与现头 / 第一轮原样 True True 变动行 [] 冻结对应件 pack/w4-stmts/Fm20Frozen.lean
+KlineBasics [844, 27, 2, 0, 27, 4] 原工位头与现头 / 第一轮原样 False True 变动行 [536, 687] 冻结对应件 pack/w4-stmts/Fm30Frozen.lean
+ProxyKernel [1100, 62, 4, 0, 19, 0] 原工位头与现头 / 第一轮原样 False True 变动行 [1080] 冻结对应件 pack/w4-stmts/Fm40aFrozen.lean
+StructImpulseBasics [950, 60, 11, 1, 13, 5] 原工位头与现头 / 第一轮原样 False True 变动行 [783] 冻结对应件 pack/w4-stmts/Fm40bFrozen.lean
+CenterBasicsWitnesses [123, 11, 9, 0, 0, 0] 原工位头与现头 / 第一轮原样 False True 变动行 [51] 冻结对应件 pack/w4-stmts/Fm20Witnesses.lean
+KlineBasicsWitnesses [83, 6, 9, 0, 0, 0] 原工位头与现头 / 第一轮原样 False True 变动行 [39, 48, 58] 冻结对应件 pack/w4-stmts/Fm30Witnesses.lean
+ProxyKernelWitnesses [46, 3, 6, 0, 0, 0] 原工位头与现头 / 第一轮原样 True True 变动行 [] 冻结对应件 pack/w4-stmts/Fm40aWitnesses.lean
+StructImpulseWitnesses [277, 23, 14, 0, 0, 0] 原工位头与现头 / 第一轮原样 False True 变动行 [71, 163, 195] 冻结对应件 pack/w4-stmts/Fm40bWitnesses.lean
+冻结与第一轮 True 冻结与新头 False 同长 True 差异行 [71, 163, 195]

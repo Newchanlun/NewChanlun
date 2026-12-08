@@ -1,0 +1,34 @@
+ci-ok	completed	success	147163462025
+rust-green ${{ (needs.changes.outputs.rust_key || 'nokey') }}	completed	skipped	147163248043
+rust-test-s-economic-coverage	completed	skipped	147163247587
+rust-test-s-native-coverage	completed	skipped	147163247121
+rust-test-s-session-coverage	completed	skipped	147163246414
+#1488 固定字段共享核 (Native lib)	completed	skipped	147163246378
+rust-test-s-economic (shard ${{ matrix.shard }})	completed	skipped	147163246253
+deepagents-pilot	completed	skipped	147163245798
+rust-test-s-session (shard ${{ matrix.shard }})	completed	skipped	147163245786
+rust-test-default-bins	completed	skipped	147163245671
+rust-check-s-incremental	completed	skipped	147163245667
+#1488 固定字段共享核 (Native)	completed	skipped	147163245574
+rust-build-s-native-list	completed	skipped	147163245485
+rust-test-s-native (${{ matrix.part }})	completed	skipped	147163245458
+fixture-drift	completed	skipped	147163245384
+rust-prod-artifact-hooks-1640	completed	skipped	147163245306
+#1488 序列与真实 memo (${{ matrix.mode }})	completed	skipped	147163245276
+rust-build-s-economic-bin	completed	skipped	147163245218
+s-observer	completed	skipped	147163245164
+rust-test-production-session	completed	skipped	147163245051
+rust-test-default	completed	skipped	147163244813
+rust-build-s-native-bin	completed	skipped	147163244734
+rust-check	completed	skipped	147163244557
+rust-build-s-session-bin	completed	skipped	147163244343
+sandcastle-ts	completed	skipped	147163244335
+rust-test-s-session-extras (${{ matrix.group }})	completed	skipped	147163244248
+test	completed	success	147163242523
+macos-session	completed	skipped	147163137816
+changes	completed	success	147163135199
+DevSkim	completed	success	147163132291
+formal-math-main	completed	skipped	147163123289
+formal-math-paranoid	completed	skipped	147163122982
+formal-math-trusted-release	completed	skipped	147163122553
+formal-math-pr	completed	success	147163120977

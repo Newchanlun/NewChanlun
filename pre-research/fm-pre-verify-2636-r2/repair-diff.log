@@ -1,0 +1,53 @@
+diff --git a/formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean b/formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+index 4eeac583..41879219 100644
+--- a/formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
++++ b/formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+@@ -13,7 +13,7 @@ namespace Chan.Audit.Cases.SegmentStandardizationCase
+ open Chan.Defs.Base Chan.Defs.Alt
+ open Chan.Audit.Math.SegmentBoundaryRefutation (risingChainPens)
+ 
+-/-- 点价行情经主干老笔规则生成八笔；第六笔到达缩放价 44 时，第一段已可确认。 -/
++/-- 完整点价行情经主干老笔规则生成八笔。取已识别的前六笔时，第一段已确认；在原始行情刚到 44 的那根 K 线上，只识别出五笔，下一根到 53 后才识别出第六笔并确认第一段。 -/
+ def pens := risingChainPens 0 [15, 10, 16, 12, 14, 11, 20, 6]
+ 
+ /-- B-9：这组主线输出由一条已确认上段和一条开放下段组成。真实端价在 64 相接；
+diff --git a/formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean b/formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+index 75ebdd3d..9ed7e4c7 100644
+--- a/formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
++++ b/formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+@@ -18,8 +18,7 @@ open Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Order Chan.Audit.Literal
+ /-- 整数点价作为一根 K 线。 -/
+ def point (x : Int) : Bar Int := ⟨x, x, le_refl _⟩
+ 
+-/-- 首笔向上的测试行情：端点价放大四倍，相邻端点间插三根严格单调的点 K 线。
+-左翼高于首底，右翼在末端极值的内侧。 -/
++/-- 将端点价放大四倍，在每对端点之间插入三根点 K 线。相邻端点不等时，插值严格单调；本文件的八笔见证从底向上起笔，两翼位于相应极值的内侧。 -/
+ def risingChainBars (start : Int) (ends : List Int) : List (Bar Int) :=
+   let (rev, _, wing) := ends.foldl (fun (acc, a, _) b =>
+     (([4*b, 3*b+a, 2*b+2*a, b+3*a] : List Int) ++ acc, b,
+diff --git a/formal_math/Chan/Audit/Separation/Fm80UpperScan.lean b/formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+index 70b12e17..b369c4a1 100644
+--- a/formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
++++ b/formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+@@ -21,7 +21,7 @@ def dirOf (p : Int × Int) : Dir := if p.1 < p.2 then .up else .down
+ def evenBlock (i : Nat) (p : Int × Int) : Bool :=
+   edges[i+1]?.any (fun q => decide (dirOf p = dirOf q))
+ 
+-/-- 用底层段表复现既有反例的上层价格区间。相邻同起笔方向处取四段块，
++/-- 用底层段表复现既有反例各价格区间的十倍缩放。相邻同起笔方向处取四段块，
+ 首段和后续三段之间留缺口，使含前导段的四段块按三段成核档合法。 -/
+ def block (p : Int × Int) (even : Bool) : List (Dir × Int × Int) :=
+   let lo := 10 * min p.1 p.2
+diff --git a/formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean b/formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+index 6f1dbbbc..99565895 100644
+--- a/formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
++++ b/formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+@@ -97,7 +97,7 @@ def turnStage (e : PathCase) : Decomposition ℚ where
+ def amplitude : ForceRecipe := ⟨⟨fun _ p => p⟩, .endpointDiff, .interiorOnly⟩
+ def judge (e : PathCase) : StrengthJudge ℚ := divJudge amplitude .strict (history e)
+ 
+-/-- 先独立确认一买与反弹、回试的完成段，再读取三个实际末价；不调用版本四信号。 -/
++/-- 检查一买，从分解的已完成次级段表中取紧随其后的两段，检查方向依次为上、下，再读三个末价；不调用版本四信号。 -/
+ def completedPairPrices? (d : Decomposition ℚ) (j : StrengthJudge ℚ) (cut : Nat) :
+     Option (ℚ × ℚ × ℚ) := do
+   if cut < 3 || !isFirstBuy d j (cut - 2) then none else

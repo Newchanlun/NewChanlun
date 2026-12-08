@@ -1,0 +1,57 @@
+diff --git a/formal_math/Chan/Proofs/KlineBasics.lean b/formal_math/Chan/Proofs/KlineBasics.lean
+index 8936d68d..a6a9c584 100644
+--- a/formal_math/Chan/Proofs/KlineBasics.lean
++++ b/formal_math/Chan/Proofs/KlineBasics.lean
+@@ -536 +536 @@ theorem not_hasInclusion_iff_strict (a b : Bar P) :
+-/-! ## 二、无包含输入上是恒等；幂等 -/
++/-! ## 二、相邻无包含时逐根保留；取值域后再规范化，值域不变 -/
+@@ -687 +687 @@ theorem klineNormalize_range_within_raw_hull (policy : InitIncludePolicy) (xs :
+-/-! ## 五、追加一根：只看输出就能续算 -/
++/-! ## 五、追加一根：给定初始方向策略，可从已有输出续算 -/
+diff --git a/formal_math/Chan/Proofs/ProxyKernel.lean b/formal_math/Chan/Proofs/ProxyKernel.lean
+index 17dc0ddc..55e19fb3 100644
+--- a/formal_math/Chan/Proofs/ProxyKernel.lean
++++ b/formal_math/Chan/Proofs/ProxyKernel.lean
+@@ -1080 +1080 @@ theorem abs_maSignedAvgForce_le_maAvgForce (fast slow : ℕ → ℚ) (s e : ℕ)
+-/-! ## 七、细周期上调参数读不出粗周期的图 -/
++/-! ## 七、两条路径的粗收盘采样相同；当 α < 1 时，细周期 EMA 在时刻 3 不同 -/
+diff --git a/formal_math/Chan/Proofs/StructImpulseBasics.lean b/formal_math/Chan/Proofs/StructImpulseBasics.lean
+index fed7cd86..08015e4f 100644
+--- a/formal_math/Chan/Proofs/StructImpulseBasics.lean
++++ b/formal_math/Chan/Proofs/StructImpulseBasics.lean
+@@ -783 +783 @@ theorem fromRest_positiveVariation_of_unimodal (side : Dir) (w : ImpulseWindow)
+-/-- 窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。 -/
++/-- 从零基速开始，把段速度分成先非降、后非升的两段；若窗内某段达到非负最大速度，则从静止起算的正变差等于该段速度。 -/
+diff --git a/formal_math/ChanTest/CenterBasicsWitnesses.lean b/formal_math/ChanTest/CenterBasicsWitnesses.lean
+index 401e2a9a..dd0cab88 100644
+--- a/formal_math/ChanTest/CenterBasicsWitnesses.lean
++++ b/formal_math/ChanTest/CenterBasicsWitnesses.lean
+@@ -51 +51 @@ theorem w054_counterfactual_third_sell :
+-/-! ## `zSegs` 与偶数位：方向不交替时不相等 -/
++/-! ## 在 xsNonAlt 的这组三段上，zSegs 不等于覆盖列的偶数位 -/
+diff --git a/formal_math/ChanTest/KlineBasicsWitnesses.lean b/formal_math/ChanTest/KlineBasicsWitnesses.lean
+index 6b36ab5c..d8f06fdd 100644
+--- a/formal_math/ChanTest/KlineBasicsWitnesses.lean
++++ b/formal_math/ChanTest/KlineBasicsWitnesses.lean
+@@ -39 +39 @@ theorem swallowB_drops_unique_high :
+-/-! ## 初始方向在首对包含时改变输出 -/
++/-! ## 在 firstPairIncl 的两根输入上，初始方向改变输出 -/
+@@ -48 +48 @@ theorem policy_matters_on_first_inclusion :
+-/-! ## 追加一根会改写末项，但不动更早的项 -/
++/-! ## 在 growBase 后追加 [4,7]，只改写原末项 -/
+@@ -58 +58 @@ theorem append_rewrites_last_only :
+-/-! ## 包含不传递：顺序合并的结果依赖次序 -/
++/-! ## 三根区间的包含关系不传递；给出按所列次序规范化的结果 -/
+diff --git a/formal_math/ChanTest/StructImpulseWitnesses.lean b/formal_math/ChanTest/StructImpulseWitnesses.lean
+index 1d5a21c4..4e396d7e 100644
+--- a/formal_math/ChanTest/StructImpulseWitnesses.lean
++++ b/formal_math/ChanTest/StructImpulseWitnesses.lean
+@@ -71 +71 @@ theorem fromRest_two_readings_differ :
+-/-! ## 回吐趋于消失时读数不趋于并成一段后的读数 -/
++/-! ## 回吐量取 1/10 与 1/1000 时，三段窗的读数均不同于合并后的单段窗 -/
+@@ -163 +163 @@ theorem negative_single_peak_not_equal_positive_variation :
+-/-! ## 三难的反侧见证：所有数值均由受锁读数求得 -/
++/-! ## 端点三难的反例与补充判例，使用受锁读数、本批辅助定义及代理指标 -/
+@@ -195 +195 @@ theorem fixed_rest_fails_both :
+-/-- 零基速作单段检查点时，扣除各单段贡献的函数仍可加且会读窗外。 -/
++/-- 零基速作单段检查点时，单段 C 在来速 0、−1 下分别读 0、1；本例的切分满足 −4 = −5 + 1。一般可加性见 compensated_profile。 -/

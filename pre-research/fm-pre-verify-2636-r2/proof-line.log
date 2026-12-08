@@ -1,0 +1,2 @@
+formal-math-pr	Static preflight and non-formal_math fast-path	2026-12-08T02:42:17.5696818Z FM_CI PREFLIGHT_OK mode=pr base=d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d head=25f7bebb53895d491a4618eede89bb391db47676
+formal-math-pr	Run blocking gates (run.py + lake check + lake comparator, offline)	2026-12-08T02:55:58.6017704Z FM STEP 7 env GREEN 11.2s 161 个模块，3664 条锁行

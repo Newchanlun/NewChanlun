@@ -1,0 +1,47 @@
+TMPDIR=/var/tmp/fm-pre-verify-2635-r2/tmp
+.lake=/var/tmp/fm-pre-verify-2635-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chan.Defs.Order.Bar
+编译 Chan.Defs.Path.Symmetry
+编译 Chan.Defs.Alt.Basic
+编译 Chan.Defs.Order.IntervalAlg
+编译 Chan.Defs.Base.Kline
+编译 Chan.Proofs.OrderIntervals
+编译 Chan.Defs.Center.Center
+编译 Chan.Defs.Alt.CutChain
+编译 Chan.Defs.Level.Rule
+编译 Chan.Defs.Level.Tower
+编译 Chan.Defs.Level.Canonical
+编译 Chan.Defs.Path.History
+编译 Chan.Defs.Level.TrendType
+编译 Chan.Defs.Signal.Phase
+编译 Chan.Defs.Limits.Liveness
+编译 Chan.Defs.Level.CarryNine
+编译 Chan.Defs.Level.NoCap
+编译 Chan.Defs.Level.SameLevel
+编译 Chan.Proofs.CanonicalTowerBase
+编译 Chan.Proofs.InterfaceLaws
+编译 Chan.Proofs.SymmetryBasics
+编译 Chan.Proofs.KlineBasics
+编译 Chan.Proxy.Ema
+编译 Chan.Proxy.Macd
+编译 Chan.Proxy.MaArea
+编译 Chan.Proofs.ProxyKernel
+编译 ChanTest.KlineBasicsWitnesses
+编译 Chan.Defs.Alt.Zigzag
+编译 Chan.Defs.Base.Fractal
+编译 Chan.Defs.Base.Pen
+编译 Chan.Defs.Base.Segment
+编译 Chan.Defs.Dynamics.Potential
+编译 Chan.Defs.Dynamics.ForceSpec
+编译 Chan.Defs.Signal.Points
+编译 Chan.Defs.Dynamics.Divergence
+编译 Chan.Proofs.CanonicalTowerExistence
+编译 Chan.Proofs.RealEndpoints
+编译 Chan.Proofs.AltBasics
+编译 Chan.Proofs.CenterBasics
+编译 ChanTest.CenterBasicsWitnesses
+编译 Chan.Defs.Dynamics.StructImpulse
+编译 Chan.Proofs.StructImpulseBasics
+编译 ChanTest.StructImpulseWitnesses
+靶向模块闭包 43

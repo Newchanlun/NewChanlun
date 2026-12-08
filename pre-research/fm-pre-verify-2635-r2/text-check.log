@@ -1,0 +1,18 @@
+源码 1 Chan/Proofs/KlineBasics.lean:536 二、相邻无包含时逐根保留；取值域后再规范化，值域不变
+源码 2 Chan/Proofs/KlineBasics.lean:687 五、追加一根：给定初始方向策略，可从已有输出续算
+源码 3 ChanTest/KlineBasicsWitnesses.lean:39 在 firstPairIncl 的两根输入上，初始方向改变输出
+源码 4 ChanTest/KlineBasicsWitnesses.lean:48 在 growBase 后追加 [4,7]，只改写原末项
+源码 5 ChanTest/KlineBasicsWitnesses.lean:58 三根区间的包含关系不传递；给出按所列次序规范化的结果
+源码 6 ChanTest/CenterBasicsWitnesses.lean:51 在 xsNonAlt 的这组三段上，zSegs 不等于覆盖列的偶数位
+源码 7 Chan/Proofs/ProxyKernel.lean:1080 七、两条路径的粗收盘采样相同；当 α < 1 时，细周期 EMA 在时刻 3 不同
+源码 8 Chan/Proofs/StructImpulseBasics.lean:783 从零基速开始，把段速度分成先非降、后非升的两段；若窗内某段达到非负最大速度，则从静止起算的正变差等于该段速度。
+源码 9 ChanTest/StructImpulseWitnesses.lean:71 回吐量取 1/10 与 1/1000 时，三段窗的读数均不同于合并后的单段窗
+源码 10 ChanTest/StructImpulseWitnesses.lean:163 端点三难的反例与补充判例，使用受锁读数、本批辅助定义及代理指标
+源码 11 ChanTest/StructImpulseWitnesses.lean:195 零基速作单段检查点时，单段 C 在来速 0、−1 下分别读 0、1；本例的切分满足 −4 = −5 + 1。一般可加性见 compensated_profile。
+正文 1 24 ['下面概述四个证明文件的主要章节，每条定理的前提与结论以文件为准。']
+正文 2 27 ['相邻无包含时逐根保留，取值域后再规范化不改变值域', '给定初始方向策略，追加一根可从已有输出续算']
+正文 3 28 ['两条路径在粗收盘采样点相同，但 α < 1 的细周期 EMA 在时刻 3 将二者区分']
+正文 4 30 ['四个 ChanTest 文件共有 43 条具体输入判例。StructImpulseWitnesses.lean 的 23 条也是闭判例；接受任意正有理回吐量的是辅助定义 dip，其中用 linarith 建立合法窗。修订稿 r1 的两条带参数定理没有入库。']
+正文 5 34 ['对任意 test，endpoint_trilemma 都要求 WindowLocal F、CutAdditive side F 和 SingleZero test F 才推出恒零。取 none 时，后两项已经足够，可以去掉 WindowLocal F。']
+正文 6 84 ['CenterBasicsWitnesses.lean 第 19、94 行的节标题及第 22 行的节说明出现课行号 054:24']
+正文 7 85 ['#2622 的两条中枢对偶律和 #2624 的五条 MACD 补充陈述已在补充分支证完，不在本 PR，另行送审。']

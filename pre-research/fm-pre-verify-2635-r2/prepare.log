@@ -1,0 +1,4 @@
+TMPDIR=/var/tmp/fm-pre-verify-2635-r2/tmp
+.lake=/var/tmp/fm-pre-verify-2635-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+独占副本：/var/tmp/fm-pre-verify-2635-r2/repo/formal_math/.lake/packages/mathlib

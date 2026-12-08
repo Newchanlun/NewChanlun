@@ -1,0 +1,4 @@
+返修执行记录节选
+cd $W; ./lk.sh lake build --wfail Chan.Audit.Cases.SegmentStandardizationCase Chan.Audit.Math.SegmentBoundaryRefutation Chan.Audit.Separation.Fm80UpperScan Chan.Audit.Separation.Fm82SecondBuy Chan.Audit.Separation.Fm82WeakSafety Chan.Audit.Cases.Fm82BottomThirdSell Chan.Audit.Separation.SegmentRuleSeparation 2>&1 | tail -1; echo "rc=${PIPESTATUS[0]}"
+Build completed successfully (1855 jobs).
+rc=0
