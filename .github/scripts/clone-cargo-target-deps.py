@@ -20,9 +20,6 @@ import shutil
 import sys
 
 
-OWN_PREFIXES = ("newchan_rust", "libnewchan_rust")
-
-
 def is_own_entry(name: str) -> bool:
     return (
         name == "newchan_rust"
@@ -215,9 +212,11 @@ def main(argv: list[str] | None = None) -> int:
     dst_prof = args.dst / args.profile
     required = args.require_crate
     if not required:
+        shutil.rmtree(args.dst, ignore_errors=True)
         print("layout=none reason=no_required_crates", file=sys.stderr)
         return 2
     if not src_prof.is_dir():
+        shutil.rmtree(args.dst, ignore_errors=True)
         print("layout=none reason=missing_src_profile", file=sys.stderr)
         return 2
 
@@ -231,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     elif src_deps.is_dir() and src_fp.is_dir() and all(has_v1_crate(src_deps, c) for c in required):
         mode = "v1"
     else:
+        shutil.rmtree(args.dst, ignore_errors=True)
         print(f"layout=none reason=missing_required_crates required={','.join(required)}", file=sys.stderr)
         return 2
 

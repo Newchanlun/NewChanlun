@@ -76,6 +76,22 @@ compile_error!("s_1488_slim_lib_testonly requires feature s_session");
 #[cfg(all(not(test), feature = "backtest_nautilus_slim_lib_testonly"))]
 compile_error!("backtest_nautilus_slim_lib_testonly is only supported for --lib tests");
 
+#[cfg(all(not(test), feature = "default_theta_v0_slim_lib_testonly"))]
+compile_error!("default_theta_v0_slim_lib_testonly is only supported for --lib tests");
+
+#[cfg(all(
+    feature = "default_theta_v0_slim_lib_testonly",
+    any(
+        feature = "s_bin_slim_lib_testonly",
+        feature = "s_economic_slim_lib_testonly",
+        feature = "s_content_slim_lib_testonly",
+        feature = "backtest_nautilus_slim_lib_testonly"
+    )
+))]
+compile_error!(
+    "default_theta_v0_slim_lib_testonly is mutually exclusive with other *_slim_lib_testonly features"
+);
+
 #[cfg(all(
     feature = "backtest_nautilus_slim_lib_testonly",
     any(
@@ -101,14 +117,16 @@ compile_error!(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod bi_engine;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod bi_zhongshu_bsp;
 #[cfg(not(any(
@@ -121,7 +139,8 @@ mod buysellpoint;
     feature = "s_1488_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[cfg(test)]
 mod c_segment_verify;
@@ -129,7 +148,8 @@ mod c_segment_verify;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod diagnostic_fill;
 #[cfg(not(any(
@@ -150,7 +170,8 @@ mod fractal;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod fugue_v3;
 /// #1601：ADR 0040 资金签署记录（`Q_total`、`l_start`）的唯一读取点。
@@ -164,7 +185,8 @@ pub mod funding_record;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod level;
 #[cfg(not(any(
@@ -183,14 +205,16 @@ mod moves;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod orchestrator;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod ph;
 /// 统一递归算子 T（缠师第65课 `aₙ=f(aₙ₋₁)` 形式化）。`pub` 导出避免 dead_code 误报——
@@ -200,7 +224,8 @@ mod ph;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[cfg(not(test))]
 pub mod recursive_t;
@@ -208,14 +233,16 @@ pub mod recursive_t;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod segment;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 mod segment_layers;
 /// 螺旋引擎 v2（D∞ 群结构第一性原理）。`pub` 导出使其成为 crate 公开 API 表面，
@@ -224,7 +251,8 @@ mod segment_layers;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod spiral;
 #[cfg(not(any(
@@ -244,10 +272,14 @@ pub mod theta_v0;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod trading;
-#[cfg(feature = "backtest_nautilus_slim_lib_testonly")]
+#[cfg(any(
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
+))]
 pub mod trading {
     pub mod types;
 }
@@ -260,7 +292,10 @@ mod zhongshu;
 
 /// LAV 旁路排序器的证据封存层（S1 #1167）。默认 feature 不编译，仅 `lav_seal`
 /// feature 或 `cargo test` 下编译（保持 cdylib 零膨胀，见 Cargo.toml）。
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
+)))]
 #[cfg(any(test, feature = "lav_seal"))]
 pub mod lav_seal;
 
@@ -282,7 +317,8 @@ pub mod structure_source;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 use std::collections::HashSet;
 
@@ -290,14 +326,16 @@ use std::collections::HashSet;
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 use pyo3::prelude::*;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 use stroke::{Direction, Stroke};
 
@@ -305,7 +343,8 @@ use stroke::{Direction, Stroke};
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 use buysellpoint::{BspKind, Side};
 
@@ -317,7 +356,8 @@ use buysellpoint::{BspKind, Side};
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type SegmentTuple = (
     (
@@ -340,7 +380,8 @@ type SegmentTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_direction(s: &str) -> Direction {
     match s {
@@ -365,7 +406,8 @@ fn parse_direction(s: &str) -> Direction {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyclass(name = "BiEngine")]
 struct PyBiEngine {
@@ -376,7 +418,8 @@ struct PyBiEngine {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymethods]
 impl PyBiEngine {
@@ -458,7 +501,8 @@ impl PyBiEngine {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (strokes, min_seg_strokes = 3, extend_mode = "strict"))]
@@ -524,7 +568,8 @@ fn segments_from_strokes_v1(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type ZhongshuTuple = (
     f64,
@@ -545,7 +590,8 @@ type ZhongshuTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn zhongshu_to_tuple(z: &zhongshu::Zhongshu) -> ZhongshuTuple {
     (
@@ -571,7 +617,8 @@ fn zhongshu_to_tuple(z: &zhongshu::Zhongshu) -> ZhongshuTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn zhongshu_from_segments(
@@ -590,7 +637,8 @@ fn zhongshu_from_segments(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn zhongshu_from_strokes(strokes: Vec<(usize, usize, f64, f64, bool)>) -> Vec<ZhongshuTuple> {
@@ -605,7 +653,8 @@ fn zhongshu_from_strokes(strokes: Vec<(usize, usize, f64, f64, bool)>) -> Vec<Zh
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_break_dir(s: &str) -> zhongshu::BreakDir {
     match s {
@@ -621,7 +670,8 @@ fn parse_break_dir(s: &str) -> zhongshu::BreakDir {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type ZhongshuInput = (
     f64,
@@ -645,7 +695,8 @@ type ZhongshuInput = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type MoveTuple = (
     (
@@ -668,7 +719,8 @@ type MoveTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type MoveTupleIn = (
     (String, String, i64, i64, usize, usize, usize, bool),
@@ -680,7 +732,8 @@ type MoveTupleIn = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn move_to_tuple(m: &moves::Move) -> MoveTuple {
     (
@@ -711,7 +764,8 @@ fn move_to_tuple(m: &moves::Move) -> MoveTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn move_from_tuple(t: &MoveTupleIn) -> moves::Move {
     let (head, tail) = t;
@@ -741,7 +795,8 @@ fn move_from_tuple(t: &MoveTupleIn) -> moves::Move {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (zhongshus, num_segments = None))]
@@ -778,7 +833,8 @@ fn moves_from_zhongshus(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn zs_price_views(zhongshus: &[ZhongshuInput]) -> Vec<ph::ZsPriceView> {
     zhongshus
@@ -796,7 +852,8 @@ fn zs_price_views(zhongshus: &[ZhongshuInput]) -> Vec<ph::ZsPriceView> {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn compute_move_persistence(move_tuple: MoveTupleIn, zhongshus: Vec<ZhongshuInput>) -> f64 {
@@ -814,7 +871,8 @@ fn compute_move_persistence(move_tuple: MoveTupleIn, zhongshus: Vec<ZhongshuInpu
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn attach_persistence(moves: Vec<MoveTupleIn>, zhongshus: Vec<ZhongshuInput>) -> Vec<MoveTuple> {
@@ -833,7 +891,8 @@ fn attach_persistence(moves: Vec<MoveTupleIn>, zhongshus: Vec<ZhongshuInput>) ->
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn should_stop_recursion(curr_moves: Vec<MoveTupleIn>, prev_moves: Vec<MoveTupleIn>) -> bool {
@@ -847,7 +906,8 @@ fn should_stop_recursion(curr_moves: Vec<MoveTupleIn>, prev_moves: Vec<MoveTuple
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_move_kind(s: &str) -> moves::MoveKind {
     match s {
@@ -862,7 +922,8 @@ fn parse_move_kind(s: &str) -> moves::MoveKind {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_div_kind(s: &str) -> divergence::DivKind {
     match s {
@@ -877,7 +938,8 @@ fn parse_div_kind(s: &str) -> divergence::DivKind {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_div_dir(s: &str) -> divergence::DivDir {
     match s {
@@ -892,7 +954,8 @@ fn parse_div_dir(s: &str) -> divergence::DivDir {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type SegInput = (String, f64, f64, usize, usize);
 
@@ -900,7 +963,8 @@ type SegInput = (String, f64, f64, usize, usize);
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn to_seg_views(segments: &[SegInput]) -> Vec<divergence::SegView> {
     segments
@@ -923,7 +987,8 @@ fn to_seg_views(segments: &[SegInput]) -> Vec<divergence::SegView> {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type MoveInput = (String, String, i64, i64, usize, usize, usize, bool);
 
@@ -931,7 +996,8 @@ type MoveInput = (String, String, i64, i64, usize, usize, usize, bool);
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn to_move_views(moves: &[MoveInput]) -> Vec<divergence::MoveView> {
     moves
@@ -960,7 +1026,8 @@ fn to_move_views(moves: &[MoveInput]) -> Vec<divergence::MoveView> {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type DivergenceTuple = (
     (&'static str, &'static str, i64, i64, i64, i64, i64, usize),
@@ -971,7 +1038,8 @@ type DivergenceTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn divergence_to_tuple(d: &divergence::Divergence) -> DivergenceTuple {
     (
@@ -1012,7 +1080,8 @@ fn divergence_to_tuple(d: &divergence::Divergence) -> DivergenceTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (segments, zhongshus, moves, level_id, macd_col = None, hist_col = None, merged_to_raw = None))]
@@ -1064,7 +1133,8 @@ fn divergences_from_moves_v1(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type BspTuple = (
     (&'static str, &'static str, i64, i64, i64, bool, bool),
@@ -1079,7 +1149,8 @@ type BspTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn bsp_to_tuple(b: &buysellpoint::BuySellPoint) -> BspTuple {
     (
@@ -1110,7 +1181,8 @@ fn bsp_to_tuple(b: &buysellpoint::BuySellPoint) -> BspTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn buysellpoints_from_level(
@@ -1179,7 +1251,8 @@ fn buysellpoints_from_level(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (close, fast = 12, slow = 26, signal = 9))]
@@ -1203,7 +1276,8 @@ fn compute_macd(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn macd_area_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64) -> (f64, f64, f64, usize) {
@@ -1218,7 +1292,8 @@ fn macd_area_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64) -> (f64, f64, f
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn dif_peak_for_range(macd: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) -> f64 {
@@ -1230,7 +1305,8 @@ fn dif_peak_for_range(macd: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) -> f64
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn histogram_peak_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) -> f64 {
@@ -1245,7 +1321,8 @@ fn histogram_peak_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) 
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 fn b_segment_crosses_zero(macd: Vec<f64>, raw_i0: i64, raw_i1: i64) -> bool {
@@ -1268,7 +1345,8 @@ fn b_segment_crosses_zero(macd: Vec<f64>, raw_i0: i64, raw_i1: i64) -> bool {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyclass(name = "OnlineMacdState")]
 struct PyOnlineMacdState {
@@ -1279,7 +1357,8 @@ struct PyOnlineMacdState {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymethods]
 impl PyOnlineMacdState {
@@ -1317,7 +1396,8 @@ impl PyOnlineMacdState {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn segment_to_tuple(s: &segment::Segment) -> SegmentTuple {
     let be = s
@@ -1356,7 +1436,8 @@ fn segment_to_tuple(s: &segment::Segment) -> SegmentTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type LevelZhongshuTuple = (
     f64,
@@ -1376,7 +1457,8 @@ type LevelZhongshuTuple = (
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn level_zhongshu_to_tuple(z: &level::LevelZhongshu) -> LevelZhongshuTuple {
     (
@@ -1399,7 +1481,8 @@ fn level_zhongshu_to_tuple(z: &level::LevelZhongshu) -> LevelZhongshuTuple {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 type LevelSnapshotTuple = (i64, Vec<LevelZhongshuTuple>, Vec<MoveTuple>);
 
@@ -1424,7 +1507,8 @@ type LevelSnapshotTuple = (i64, Vec<LevelZhongshuTuple>, Vec<MoveTuple>);
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyclass(name = "RecursiveOrchestrator")]
 struct PyRecursiveOrchestrator {
@@ -1453,7 +1537,8 @@ struct PyRecursiveOrchestrator {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymethods]
 impl PyRecursiveOrchestrator {
@@ -2059,7 +2144,8 @@ impl PyRecursiveOrchestrator {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 impl PyRecursiveOrchestrator {
     /// 同步新增 confirmed 笔到增量引擎（O(Δ)）。三个增量接口共用。
@@ -2099,7 +2185,8 @@ impl PyRecursiveOrchestrator {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyclass(name = "OrganicTape")]
 struct PyOrganicTape {
@@ -2110,7 +2197,8 @@ struct PyOrganicTape {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_bsp_kind(s: &str) -> PyResult<BspKind> {
     match s {
@@ -2127,7 +2215,8 @@ fn parse_bsp_kind(s: &str) -> PyResult<BspKind> {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_side(s: &str) -> PyResult<Side> {
     match s {
@@ -2143,7 +2232,8 @@ fn parse_side(s: &str) -> PyResult<Side> {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymethods]
 impl PyOrganicTape {
@@ -2470,7 +2560,8 @@ impl PyOrganicTape {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (tape, variant, floor_ladder = 2, stop_mode = "none", diag = false, funding_profile = None))]
@@ -2646,7 +2737,8 @@ fn run_organic_rust(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (tape, floor_ladder = 2, base_frac = 0.1, weight = "exp2", sell_t1_only = false, with_fills = false, funding_profile = None))]
@@ -2725,7 +2817,8 @@ fn run_recursive_rust(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (tape, floor_ladder = 2, mode = "hold26", funding_profile = None))]
@@ -2753,7 +2846,8 @@ fn run_positional_rust(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn positional_result_to_dict<'py>(
     py: Python<'py>,
@@ -3170,7 +3264,8 @@ fn positional_result_to_dict<'py>(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyclass(name = "UnnStream")]
 struct PyUnnStream {
@@ -3183,7 +3278,8 @@ struct PyUnnStream {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymethods]
 impl PyUnnStream {
@@ -3401,7 +3497,8 @@ impl PyUnnStream {
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pyfunction]
 #[pyo3(signature = (funding_profile = None))]
@@ -3420,7 +3517,8 @@ fn read_funding_record(py: Python<'_>, funding_profile: Option<&str>) -> PyResul
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
     feature = "s_content_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[pymodule]
 fn newchan_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -710,7 +710,10 @@ pub(super) fn pi_theta_step_prebuilt(
     (next_active, p_star, decision)
 }
 
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
+)))]
 #[cfg(test)]
 #[path = "sizing_tests_1.rs"]
 mod tests_1;
