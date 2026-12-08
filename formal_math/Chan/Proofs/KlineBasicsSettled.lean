@@ -138,6 +138,18 @@ theorem fm30SettledRangeAtEnd_not_causal_zero [Nontrivial P] (policy : InitInclu
     simpa [h, h1] using hsnoc
   simp [fm30SettledRangeAtEnd, h1, h2, MergedBar.singleton] at heq
 
+/-- 已落定项在任意延拓中保持同一输出下标与全部字段。 -/
+theorem fm30Settled_getElem_append (policy : InitIncludePolicy) (xs ys : History (Bar P))
+    (j : Nat) (a : MergedBar P)
+    (ha : (klineNormalize policy xs).dropLast[j]? = some a) :
+    (klineNormalize policy (xs ++ ys)).dropLast[j]? = some a := by
+  obtain ⟨tail, htail_eq, _⟩ := dropLast_append_tail_ge policy xs ys
+  have hj : j < (klineNormalize policy xs).dropLast.length := by
+    by_contra h
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at ha
+    cases ha
+  rw [htail_eq, List.getElem?_append_left hj, ha]
+
 end
 
 end Chan.Proofs.KlineBasics
