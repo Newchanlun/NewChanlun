@@ -6376,6 +6376,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         value: &str,
     ) -> Result<NodeDigest, String> {
         if let Some(&digest) = self.batch_digests.get(value) {
+            store.precheck_audit_gate().map_err(err)?;
             return Ok(digest);
         }
         let digest = hash_view(store, VV::String(value))?;

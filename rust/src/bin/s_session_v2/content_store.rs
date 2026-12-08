@@ -5031,14 +5031,24 @@ mod tests {
     #[test]
     fn read_store_checked_read_observed_hint_reuses_snapshot_frames_and_respects_gates() {
         let mut conn = database("s-session/3");
-        let digest = {
+        let (digest, corrupt_digest) = {
             let tx = conn.transaction().unwrap();
             init_schema(&tx).unwrap();
             let mut store = TxStore::new(&tx).unwrap();
             let built = s_content::write_value(&mut store, &s_content::Value::String("obs".into()))
                 .unwrap();
+            let bad = [0xCDu8; 32];
+            tx.execute(
+                "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
+                params![
+                    bad.as_slice(),
+                    i64::from(s_content::tag::BYTES_CHUNK),
+                    b"bad".as_slice()
+                ],
+            )
+            .unwrap();
             tx.commit().unwrap();
-            built.digest
+            (built.digest, bad)
         };
         let missing = [0xABu8; 32];
 
@@ -5095,12 +5105,20 @@ mod tests {
         assert_eq!(hints, vec![false, true]);
         assert_eq!(SQL_READS.with(|c| c.get()), reads_after_cold);
 
-        // 4) 命中缓存时 prepare 失败仍立即拦截。
+        // 4) 命中缓存时 prepare 失败仍立即拦截；损坏节点 F 校验失败绝不入表。
         let hot_err = reader.checked_read_observed_hint(&digest, &mut |in_mem| {
             assert!(in_mem);
             Err(CodecError::new("verify_deadline", "hot gate rejected"))
         });
         assert_eq!(hot_err.unwrap_err().code(), "verify_deadline");
+        let mut corrupt_prep = Vec::new();
+        let bad_err = reader.checked_read_observed_hint(&corrupt_digest, &mut |in_mem| {
+            corrupt_prep.push(in_mem);
+            Ok(())
+        });
+        assert_eq!(bad_err.unwrap_err().code(), code::NODE_DIGEST);
+        assert_eq!(corrupt_prep, vec![false]);
+        assert_eq!(snap.cached_frame_count(), 1);
 
         // 5) TEMP VIEW 遮蔽后门 2/3 立即失效，回退真实 SQL 读取。
         tx.execute_batch(

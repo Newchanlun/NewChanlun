@@ -2046,6 +2046,7 @@ fn bind_originals(
         return Err(err("不可变内容根不符"));
     }
     let fast_birth_wire_ok = if ordinary_fast
+        && s.ordinary_unmetered_fast_qualified()
         && e.birth_wire.view().format() == sc::CONTENT_FORMAT
         && e.birth_wire.kind() == Kind::Object
         && e.birth_wire.extent()
@@ -2530,10 +2531,9 @@ fn load_in_store(
         #[cfg(test)]
         super::state::trace_event("object_index_wire_at", Some(e.life.first_known_generation));
         if ordinary_leaves.is_some()
-            && s.ordinary_audit_memo_qualified()
+            && s.ordinary_unmetered_fast_qualified()
             && e.life.withdrawn_generation.is_none()
         {
-            s.precheck_audit_gate().map_err(err)?;
             let life = effective_life(e, latest)?;
             object_records::validate_life_view(life, latest, e.id.as_str()).map_err(err)?;
             if let Some(cache) = preloaded_withdrawn.as_deref_mut() {

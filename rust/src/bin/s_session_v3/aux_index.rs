@@ -2543,14 +2543,20 @@ pub(super) fn load(
             std::sync::OnceLock::new();
         for (id, object_id, slot, merged_index, generated, wire, first) in raw_w {
             exact(&generated, 9)?;
-            if let Some(fields) = fast_aux
-                .then(|| {
-                    let sorted = WITNESS_GEN_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_GEN_FIELDS));
-                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
-                })
-                .flatten()
-            {
+            let fast_fields = if fast_aux {
+                let sorted = WITNESS_GEN_SORTED
+                    .get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_GEN_FIELDS));
+                match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            if let Some(fields) = fast_fields {
                 s.precheck_audit_gate().map_err(err)?;
                 let wit_id_ok = match fields.get("witness_id") {
                     Some(v) if v.kind() == Kind::String => {
@@ -2631,8 +2637,14 @@ pub(super) fn load(
             let r = if fast_aux {
                 let sorted = REL_GEN_SORTED
                     .get_or_init(|| sc::path::sorted_verified_field_keys(&REL_GEN_FIELDS));
-                let fields = s.lookup_fields_verified_ref(generated.view(), sorted);
-                let fast_match = if let Ok(fields) = fields {
+                let fields = match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                };
+                let fast_match = if let Some(fields) = fields {
                     let s_ok = fields.get("subject").is_some_and(|v| {
                         v.kind() == Kind::String
                             && v.digest().ok() == Some(aux_str_digest(&subject))
@@ -2704,14 +2716,20 @@ pub(super) fn load(
         }
         for (id, kind, window_start, batch, generated, wire, first) in raw_o {
             exact(&generated, 6)?;
-            if let Some(fields) = fast_aux
-                .then(|| {
-                    let sorted = OBS_GEN_SORTED
-                        .get_or_init(|| sc::path::sorted_verified_field_keys(&OBS_GEN_FIELDS));
-                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
-                })
-                .flatten()
-            {
+            let fast_fields = if fast_aux {
+                let sorted = OBS_GEN_SORTED
+                    .get_or_init(|| sc::path::sorted_verified_field_keys(&OBS_GEN_FIELDS));
+                match s.lookup_fields_verified_ref(generated.view(), sorted) {
+                    Ok(fields) => Some(fields),
+                    Err(_) => {
+                        s.precheck_audit_gate().map_err(err)?;
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            if let Some(fields) = fast_fields {
                 s.precheck_audit_gate().map_err(err)?;
                 let kind_ok = match fields.get("kind") {
                     Some(v) if v.kind() == Kind::String => {

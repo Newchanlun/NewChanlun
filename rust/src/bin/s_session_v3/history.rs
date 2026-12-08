@@ -4520,7 +4520,11 @@ impl CodecRead for HashReader<'_> {
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
         if HashReader::ordinary_verified_fast_qualified(self)
-            || (HashReader::ordinary_audit_memo_qualified(self) && self.audit_public_memo.is_some())
+            || (HashReader::ordinary_audit_memo_qualified(self)
+                && self
+                    .audit_public_memo
+                    .as_ref()
+                    .is_some_and(|m| !m.is_empty()))
         {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, false)
                 .map(super::audit_store::RefFields::Plain)
@@ -7121,8 +7125,15 @@ pub(super) mod tests {
             let mut job = make_job();
             let meter = super::audit_budget::AuditJob::new(&mut job);
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
-            let state =
-                super::state::audit_with_budget(&tx, Some(deadline), None, Some(&meter)).unwrap();
+            // 显式传 max_render_bytes = Some(...) 关闭全部 ordinary_audit_memo_qualified /
+            // ordinary_verified_fast_qualified 快路径与 AuditPublicMemo，构成真正未优化计费基线。
+            let state = super::state::audit_with_budget(
+                &tx,
+                Some(deadline),
+                Some(10_485_760),
+                Some(&meter),
+            )
+            .unwrap();
             let receipt = meter.finish();
             (state.cuts.len(), job.snapshot(), receipt.node_digests())
         });

@@ -1,7 +1,7 @@
 //! #1394 固定写口的实际 SQLite 效果。hook 只记录表/rowid；原件必须在锁内回读。
 //! 每次扩容先检查旧新容量共存账；预算不足撤销可选候选，不改变业务写入结果。
 use super::super::audit_retention::{sum, vec_bytes, Retained};
-use super::super::audit_store::{CodecRead, RefValue};
+use super::super::audit_store::CodecRead;
 use super::super::request_audit::{ExactRows, SqlCell};
 use super::*;
 use newchan_rust::s_content::{
@@ -2102,63 +2102,6 @@ fn reserve_consumed(j: &mut Journal, budget: &native::Budget) -> Result<(), Stri
     }
     Ok(())
 }
-fn verify_stage_roots(
-    source: &mut ActualRead<'_, '_>,
-    row: &[SqlCell],
-    columns: &[usize],
-) -> Result<(), String> {
-    // 多根行在全部根均为 32B BLOB 且根头可读时共享同次新鲜 Public 核验器；
-    // 任一列异常即回退逐列原序，保持首个报错与配额占用完全一致。
-    let mut batched: Option<([Option<RefValue>; 4], usize)> = if columns.len() > 1 {
-        let mut refs: [Option<RefValue>; 4] = [None, None, None, None];
-        let mut ok = true;
-        for (i, &column) in columns.iter().enumerate() {
-            let digest: Option<[u8; 32]> = match &row[column] {
-                SqlCell::Blob(value) => value.as_ref().try_into().ok(),
-                _ => None,
-            };
-            let Some(digest) = digest else {
-                ok = false;
-                break;
-            };
-            let root = sc::FixedRoot::new(&digest);
-            match source.content_ref_view(root.as_str()) {
-                Ok(reference) => refs[i] = Some(reference),
-                Err(_) => {
-                    ok = false;
-                    break;
-                }
-            }
-        }
-        ok.then_some((refs, columns.len()))
-    } else {
-        None
-    };
-    if let Some((refs, count)) = batched.take() {
-        source
-            .verify_many_ref_fresh(
-                refs[..count]
-                    .iter()
-                    .filter_map(|r| r.as_ref().map(RefValue::view)),
-                sc::Mode::Public,
-            )
-            .map_err(invalid)?;
-    } else {
-        for &column in columns {
-            let digest: [u8; 32] = match &row[column] {
-                SqlCell::Blob(value) => value.as_ref().try_into().map_err(invalid)?,
-                _ => return Err(construction_state::stale("stage根不是BLOB")),
-            };
-            let root = sc::FixedRoot::new(&digest);
-            let reference = source.content_ref_view(root.as_str()).map_err(invalid)?;
-            source
-                .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
-                .map_err(invalid)?;
-        }
-    }
-    Ok(())
-}
-
 impl StageGuard {
     pub(crate) fn finish(
         mut self,
@@ -2303,7 +2246,17 @@ impl StageGuard {
             verify_storage(tx, self.kind.table(), originals.row())?;
             let mut source = material.reader()?;
             // 只从保存的actual tx回读根闭包；外来memory或未来stage均无补签入口。
-            verify_stage_roots(&mut source, originals.row(), self.kind.roots())?;
+            for &column in self.kind.roots() {
+                let digest: [u8; 32] = match &originals.row()[column] {
+                    SqlCell::Blob(value) => value.as_ref().try_into().map_err(invalid)?,
+                    _ => return Err(construction_state::stale("stage根不是BLOB")),
+                };
+                let root = sc::FixedRoot::new(&digest);
+                let reference = source.content_ref_view(root.as_str()).map_err(invalid)?;
+                source
+                    .verify_many_ref_fresh([reference.view()], sc::Mode::Public)
+                    .map_err(invalid)?;
+            }
             j.peak = j
                 .peak
                 .max(if j.resources.as_ref().is_some_and(|r| r.shared_parent) {
@@ -3556,63 +3509,5 @@ mod u2_row_owned_tests {
         let other = native::Budget::new(1024 * 1024, 0).unwrap();
         assert!(require_row_owned(&other, &rows.rows[0]).is_err());
         require_row_owned(&owner, &rows.rows[0]).unwrap();
-    }
-
-    #[test]
-    fn stage_roots_multi_root_batch_matches_sequential_first_error_order() {
-        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
-        conn.execute_batch(crate::v2::SCHEMA_V2).unwrap();
-        conn.execute(
-            "INSERT INTO s_protocol_meta VALUES(1, 's-session/3', '1', 'test-clock', '{}', 1, 'accept')",
-            [],
-        )
-        .unwrap();
-        let tx = conn.transaction().unwrap();
-        crate::content_store::init_schema(&tx).unwrap();
-        let mut store = crate::content_store::TxStore::new(&tx).unwrap();
-        let good_a = sc::write_value(&mut store, &sc::Value::String("shared-a".into())).unwrap();
-        let good_b = sc::write_value(&mut store, &sc::Value::String("shared-b".into())).unwrap();
-        // 构造一个根头合法但子块损坏的数组根，用于校验双错首报顺序。
-        let child =
-            sc::write_value(&mut store, &sc::Value::String("corrupt-child".into())).unwrap();
-        let broken_parent = sc::write_value(
-            &mut store,
-            &sc::Value::Array(vec![sc::Value::String("corrupt-child".into())]),
-        )
-        .unwrap();
-        tx.execute(
-            "UPDATE s_content_nodes SET body = zeroblob(length(body)) WHERE digest = ?1",
-            [child.digest.as_slice()],
-        )
-        .unwrap();
-
-        let blob_cell = |d: &[u8]| SqlCell::Blob(sc::CodecVec::from_plain(d.to_vec()));
-        let missing_digest = [0xEEu8; 32];
-        let mut source = ActualRead {
-            inner: crate::content_store::TxStore::new(&tx).unwrap(),
-        };
-
-        // 1) 正常多根全部合法通过。
-        let ok_row = [blob_cell(&good_a.digest), blob_cell(&good_b.digest)];
-        verify_stage_roots(&mut source, &ok_row, &[0, 1]).unwrap();
-
-        // 2) 列 0 根头合法但子块损坏、列 1 非 BLOB：必须先报列 0 子块校验错误而非列 1 非 BLOB。
-        let row_corrupt_then_nonblob = [blob_cell(&broken_parent.digest), SqlCell::Null];
-        let err_nonblob =
-            verify_stage_roots(&mut source, &row_corrupt_then_nonblob, &[0, 1]).unwrap_err();
-        assert!(
-            !err_nonblob.contains("stage根不是BLOB"),
-            "列 0 闭包损坏应先于列 1 非 BLOB 报错：{err_nonblob}"
-        );
-
-        // 3) 列 0 子块损坏、列 1 缺失根：必须先报列 0 子块校验错误而非列 1 缺失根。
-        let row_corrupt_then_missing =
-            [blob_cell(&broken_parent.digest), blob_cell(&missing_digest)];
-        let err_missing =
-            verify_stage_roots(&mut source, &row_corrupt_then_missing, &[0, 1]).unwrap_err();
-        assert_eq!(
-            err_missing, err_nonblob,
-            "列 0 闭包损坏首报应与逐列顺序一致"
-        );
     }
 }
