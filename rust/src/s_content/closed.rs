@@ -654,6 +654,14 @@ impl<'read, 'capture> CodecContext<'read, 'capture> {
         }
     }
 
+    pub(super) fn check_verify_gate(&self) -> Result<(), CodecError> {
+        match self {
+            Self::Source(s) => s.check_verify_gate(),
+            Self::Store(s) => s.check_verify_gate(),
+            _ => Ok(()),
+        }
+    }
+
     pub(super) fn reserve_native(
         &self,
         bytes: usize,
