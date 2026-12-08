@@ -862,7 +862,7 @@ jobs:
   rust-test-s-native-coverage:
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list, rust-check-s-incremental]
-    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    if: ${{ success() && !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     defaults:
       run:
