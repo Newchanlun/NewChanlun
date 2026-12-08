@@ -460,5 +460,21 @@ theorem touches_mapEmb (f : OrderEmb ℚ ℚ) (z : Chan.Defs.Center ℚ) (x : �
   rw [centerMapEmb_core]
   exact decide_eq_decide.mpr (by simp only [mapBarEmb, f.le_iff])
 
+/-- 中枢列表逐项保序换价，仍按同一方向判断趋势外缘的严格分离。 -/
+theorem trendSide_mapEmb (f : OrderEmb ℚ ℚ) (side : Dir) (zs : List (Chan.Defs.Center ℚ)) :
+    DivGeometry.trendSide side (zs.map (centerMapEmb f)) = DivGeometry.trendSide side zs := by
+  unfold DivGeometry.trendSide
+  rw [List.length_map, ← List.map_tail, List.zip_map, List.all_map]
+  congr 1
+  congr 1
+  funext p
+  rcases p with ⟨a, b⟩
+  simp only [Function.comp_apply, Prod.map_apply, zZone_mapEmb, coreHullMapEmb]
+  cases side with
+  | up =>
+    exact decide_eq_decide.mpr (by simp only [gapUp, mapBarEmb, emb_lt_iff])
+  | down =>
+    exact decide_eq_decide.mpr (by simp only [gapDown, gapUp, mapBarEmb, emb_lt_iff])
+
 end Chan.Proofs.ForceSpecBasics
 end
