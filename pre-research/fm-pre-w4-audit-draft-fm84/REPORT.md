@@ -10,11 +10,11 @@
 
 | 组 | 结论与可核验证据（全限定名） | 输入、边界与台账建议 |
 |---|---|---|
-| B-24 | 起草 `Chan.Audit.Math.Fm84EmptyTower.legacyExistenceByEmptyTower`、`silentExistenceByEmptyTower`、`emptyTowerCannotSupplyFirstCut`（同命名空间），以及 `Chan.Audit.Separation.Fm84TiedCuts.existsWithoutCanonicalUnique`。基线已有 `ChanTest.Closeout2322Regressions.Ties.w20`、`ChanTest.Closeout2322Regressions.Ties.w21`。 | 旧存在式用任意底层上的主干空塔；新证书在四段价格折线上以主干规则核验合法首块及平局，再否定规范唯一规格。下游采用后补 `已分离`。 |
+| B-24 | 起草 `Chan.Audit.Math.Fm84EmptyTower.legacyExistenceByEmptyTower`、`Chan.Audit.Math.Fm84EmptyTower.silentExistenceByEmptyTower`、`Chan.Audit.Math.Fm84EmptyTower.emptyTowerCannotSupplyFirstCut`，以及 `Chan.Audit.Separation.Fm84TiedCuts.existsWithoutCanonicalUnique`。基线已有 `ChanTest.Closeout2322Regressions.Ties.w20`、`ChanTest.Closeout2322Regressions.Ties.w21`。 | 旧存在式用任意底层上的主干空塔；新证书在四段价格折线上以主干规则核验合法首块及平局，再否定规范唯一规格。下游采用后补 `已分离`。 |
 | B-25 | 起草 `Chan.Audit.Math.Fm84M14.refutePointwiseSignEquiv`、`Chan.Audit.Math.Fm84M14.twoPricesDifferentSigns`、`Chan.Audit.Math.Fm84M14.proxyOnTwoPrices`。 | 构造行情在每个合法周期倍数的首个粗周期收盘处否定逐点同号加强式；另用真实代理函数重算具体读数。组级建议 `已分离`，M14 子项明确写已否证；经验性均线交易法按计划排除，不以此否证原文的段间累加或近似观察。 |
-| B-26 | 起草 `Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentFirstLayer`。原有 `ChanTest.Fm10dBaseRegressions.baseLevel_atMost_segments` 只覆盖同标签。 | 同一串点值 K 线，线段基底无段，分型直连基底算出九段，同一默认进位规则只在后者确认首块。类型边界由 `Chan.Defs.Base.BaseLevel.atMost` 和 `Chan.Defs.Level` 表示，不能据图周期或裸深度等同。采用草案后建议 `已分离`。 |
+| B-26 | 起草 `Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentFirstLayer` 与 `Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentDepth`。原有 `ChanTest.Fm10dBaseRegressions.baseLevel_atMost_segments` 只覆盖同标签。 | 同一串点值 K 线，线段基底无段，分型直连基底算出九段，同一默认进位规则只在后者确认首块，两座合法局部规范塔的切点行数为 0 与 1。类型边界由 `Chan.Defs.Base.BaseLevel.atMost` 和 `Chan.Defs.Level` 表示，不能据图周期或裸深度等同。采用草案后建议 `已分离`。 |
 | B-27 | 对行情反例性质上不适用。术语分流已有 `Chan.Defs.Signal.constructionOutcome?`、`Chan.Defs.Signal.rhythmAt?`、`Chan.Defs.Signal.rhythmTimeline?`、`Chan.Defs.Base.LocalFractal.range`、`Chan.Defs.Base.fractalEdge`。既有例 `ChanTest.RhythmWitnesses.handBoundaries` 和 `ChanTest.RhythmTimelineWitnesses.overlap`。 | 底部、三阶段有计算回归，不证明同名词在不同文献处的归属；其余术语仍需术语表。未见 `Chan.Defs.Glossary` 文件，实际状态留 `null`；建议把数学审核目标置空，将术语治理保留在文献交付项。 |
-| B-28 | 起草 `Chan.Audit.Separation.Fm84Pending.twoExtensionReads`、`Chan.Audit.Separation.Fm84Pending.exactExtensionImage`、`Chan.Audit.Separation.Fm84Pending.completedCanonical`。 | 同一八段前缀追加 0 或 1，主干确认读数取假或真；读数只有两个可取值且都有延拓，故精确候选像可证。追加 1 的快照上主干验证切点表为局部规范。定向读一个块尾，不声称完整中阴分类或对重新解析后的任意行情稳定。采用草案后建议 `已分离`。 |
+| B-28 | 起草 `Chan.Audit.Separation.Fm84Pending.twoExtensionReads`、`Chan.Audit.Separation.Fm84Pending.exactExtensionImage`、`Chan.Audit.Separation.Fm84Pending.currentReadNotConfirmed`、`Chan.Audit.Separation.Fm84Pending.completedCanonical`。 | 同一八段前缀追加 0 或 1，主干确认读数取假或真；读数只有两个可取值且都有延拓，故精确候选像可证且前缀不满足全延拓不变性。追加 1 的快照上主干验证切点表为局部规范。定向读一个块尾，不声称完整中阴分类或对重新解析后的任意行情稳定。采用草案后建议 `已分离`。 |
 | B-29 | 起草 `Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentFirstLayer` 与 `Chan.Audit.Separation.Fm84BasesAndRules.differentRulesDifferentFirstCut`。 | 同一行情换基底会改变首块可达性，同一底层换规则会改变占优首块尾 9 或 3。意见不优劣自证；没有目标函数便无从对“一定最好”立数学靶。采用草案后建议 `已分离`。 |
 | B-30 | 对行情反例性质上不适用。区分 `Chan.Hypotheses.LivenessHyp`、`Chan.Hypotheses.DivReturnsToCenterHyp`、`Chan.Defs.Level.InterfaceLaws` 与已证实例 `Chan.Proofs.CanonicalTower.silentRule_interfaceLaws`。 | 假设、契约和定理不是同一类，行情无法补全原典对象的公理表及四态映射。未见 `Chan.Defs.Axioms` 文件；实际状态留 `null`，建议把数学审核目标置空，分类表继续归元台账。 |
 | B-31 | 起草 `Chan.Audit.Math.Fm84B31.strengthenedPullbackClosure`、`Chan.Audit.Math.Fm84B31.pairwiseFiniteSeparation`、`Chan.Audit.Math.Fm84B31.pairwiseUpperSuffixOutside`。 | 同源价格经区间基底、成核和主干力度算出：核 [12,14]，向下力度 9 且实触核，向上力度 4 且所构后续永远在上方。D0 则在三条全局假设下确可推出回拉。字面 `B31PairwiseLeaveCase` 无行情来源、共同中枢或回拉场字段，现有无约束存在式只算标签级逻辑。采用草案后建议 `已分离`。 |
@@ -76,3 +76,19 @@ B-31 无需新增锁声明即可归档当前两条逻辑路线。若后续要把
 * B-24 的六种措辞不是六条两两不等价的定理。其中走势终结和能否成枢属于活性问题；完成结构下界是另一个静态规格，不能直接用可含零枢的 `Chan.Defs.Level.Finished` 当已证；操作确定性不等于全路径弱安全，自相似也不等于任意层深和输入均有统一期限；递归分解要再区分存在与固定规则下的唯一。沿用命名规格及文本口径，不增无靶字面声明。
 * 两个路线有“合式但无用”的边界：合法空塔不就是未读到数据；接口律也允许静默合法规则。B-32 的否定不落在“所有具体规则都不会唯一”。
 * 任务副本中 `batteries/docs/README.md` 是指向同包 README 的相对链接，首次准备脚本的无链接自检因此退出；复核实际解析仍在副本后继续，未把金源设为可写。库依赖仅使用预编译件，检查脚本只为项目模块生成编译产物。
+
+## 类型检查与起草文件 SHA-256
+
+在基线稀疏检出中以 Lean 4.36.0、Mathlib v4.36.0 跑 `lake env lean`，以下每个草案均退出 0，最终版本无警告。不跑七步闸门。D2 原始见证模块与 B-36/B-38 原始否证模块也从同一基线源码编译成功。留 `sorry` 的陈述清单为空。
+
+| 文件（相对 `draft/formal_math`） | 该版本检查日志 | SHA-256 |
+|---|---|---|
+| `Chan/Audit/Math/Fm84B31.lean` | `logs/acceptance.log` 中对应条目退出 0 | `45ff87f13a8e4f6eb163fc411e3cb57c794742845350a8c4df37c7b3edf7d6a0` |
+| `Chan/Audit/Math/Fm84B37.lean` | `logs/acceptance.log` 中对应条目退出 0 | `24f24cd75b1c422356e6582bcc1f3f7619bd76f2f65b507fde97d1767661ce92` |
+| `Chan/Audit/Math/Fm84EmptyTower.lean` | `logs/archive-check.log` 中对应条目退出 0 | `48c6977f35b6fc802d5ffc6b4cd6e2d19d542ab32b3dce8a7bf920bf2df5123a` |
+| `Chan/Audit/Math/Fm84M14.lean` | `logs/acceptance.log` 中对应条目退出 0 | `38219b7a4d041cd6596edfe2303d0f3615ad9d3a75c995382070d4c53964f8a3` |
+| `Chan/Audit/Separation/Fm84BasesAndRules.lean` | `logs/depth-pending.log` 中对应条目退出 0 | `40ecc9c2cd0baac82caef045c326aa140b370aaea494672888824a1f76fe0ad4` |
+| `Chan/Audit/Separation/Fm84Pending.lean` | `logs/depth-pending.log` 中对应条目退出 0 | `db84a691bce88d5e97fc9e0357f435b03a8213c2f434c479a05a5f62089eea3a` |
+| `Chan/Audit/Separation/Fm84TiedCuts.lean` | `logs/archive-tied.log` 中对应条目退出 0 | `f4d1f974bcf15bcee7099c8495ae7f41c109e501614aae0335ea20ed86aa3b6e` |
+
+`logs/acceptance.log` 与 `logs/archive-check.log` 同时保留了已修正的早期编译错误记录，上表按文件取最终版本的退出行。检查脚本沿用冻结的构建选项、只从基线编译所需本仓依赖，外部模块若缺预编译件即停止。
