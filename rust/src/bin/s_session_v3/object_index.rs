@@ -1843,7 +1843,7 @@ fn bind_originals(
     leaf_bindings: &mut Option<ShapeLeafBindings<'_>>,
     mut ordinary_memo: Option<&mut OrdinaryBindMemo>,
 ) -> Result<(), String> {
-    let ordinary_fast = ordinary_memo.is_some() && s.ordinary_unmetered_fast_qualified();
+    let ordinary_fast = ordinary_memo.is_some() && s.ordinary_audit_memo_qualified();
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
@@ -1979,6 +1979,7 @@ fn bind_originals(
                 .is_some_and(|m| m.comparisons.contains(&k))
         });
         if cmp_cached {
+            s.precheck_audit_gate().map_err(err)?;
         } else if let Some(work) = s.codec_work() {
             struct Out {
                 bytes: sc::capture_allocation::scratch::ScratchBytes,
@@ -2045,6 +2046,7 @@ fn bind_originals(
         return Err(err("不可变内容根不符"));
     }
     let fast_birth_wire_ok = if ordinary_fast
+        && s.ordinary_unmetered_fast_qualified()
         && e.birth_wire.view().format() == sc::CONTENT_FORMAT
         && e.birth_wire.kind() == Kind::Object
         && e.birth_wire.extent()
@@ -2241,6 +2243,7 @@ fn bind_shape_refs_view(
         };
         if let (Some(k), Some(m)) = (grp_key, ordinary_memo.as_deref()) {
             if m.groups.contains(&k) {
+                s.precheck_audit_gate().map_err(err)?;
                 continue;
             }
         }
@@ -2290,6 +2293,8 @@ fn bind_shape_refs_view(
                     if !memo.leaves.contains(&key) {
                         bind_shape_leaf(s, ar.view(), br.view())?;
                         memo.leaves.insert(key);
+                    } else {
+                        s.precheck_audit_gate().map_err(err)?;
                     }
                 } else {
                     bind_shape_leaf(s, ar.view(), br.view())?;
@@ -3583,7 +3588,7 @@ fn verify_generated_members_swept_with_records_mode(
     } else {
         None
     };
-    let fast_member_scan = sweep.is_none() && s.ordinary_unmetered_fast_qualified();
+    let fast_member_scan = sweep.is_none() && s.ordinary_verified_fast_qualified();
     let verified_fast = fast_member_scan && verified_state;
     let mut by_id_digest: Option<std::collections::HashMap<NodeDigest, &Entry>> = None;
     let mut seen_digests: Option<std::collections::HashSet<NodeDigest>> = None;
@@ -3647,6 +3652,7 @@ fn verify_generated_members_swept_with_records_mode(
             None
         };
         let (id, e) = if let Some((id_digest, entry)) = fast_entry {
+            s.precheck_audit_gate().map_err(err)?;
             let set = seen_digests
                 .get_or_insert_with(|| std::collections::HashSet::with_capacity(by_id.len()));
             if !set.insert(id_digest) {
