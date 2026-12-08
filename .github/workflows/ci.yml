@@ -596,9 +596,10 @@ jobs:
 
   # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
   #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
-  #   错峰排在 rust-prod-artifact-hooks-1640（~132s，同属 rust==true）之后，消除此前等 rust-build-s-native-list（+162s）导致的 +218s 尾拖，同入 ci-ok / rust-green。
+  #   错峰排在 rust-test-production-session（~+113s，同属 rust==true 且无同刻新起下游）之后，零增峰值并发，
+  #   消除等 rust-prod-artifact-hooks-1640（~+188s）导致的 +243s 尾拖，同入 ci-ok / rust-green。
   rust-test-default-bins:
-    needs: [changes, rust-prod-artifact-hooks-1640]
+    needs: [changes, rust-test-production-session]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -2077,37 +2078,71 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Python observer and lifecycle tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb01c_*.py' -v
-      - name: TB-02-A capture deadline and cleanup tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb02a_*.py' -v
-      - name: '#1716 formal consumption driver cleanup outcome'
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb1716_*.py' -v
-      - name: Install TB-02-C trace comparison dependency
-        run: python -m pip install -r s_session/tests/requirements-tb02c.txt
-      - name: TB-02-C public contract and oracle tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb02c_*.py' -v
-      - name: Browser protocol tests
-        run: node s_session/tests/test_tb01c_browser.cjs
-      - name: TB-02-B version and root-set contracts (#1405)
+      # #1372/#1394/#1405/#1420/#1716/#1875：四组只读观察/协议/契约测试彼此无共享写入状态，
+      #   在 4 vCPU 托管机上并行执行（TB-02-C 的 ijson 安装到独立 --target 临时目录避免写入共享 site-packages），
+      #   逐组独立落日志、按固定顺序展开并逐项核退出码，任一失败即红；保持全量检出（test_tb02c_node_stdin.py 需仓内 git grep）。
+      #   #1394 C-2 裁定 1：v3（s-session/3）validate-once 锁（完整 Q3 客户端套件约 10.5 分钟不进 CI，只执行该锁及其判据）。
+      - name: Parallel Python & JS observer, lifecycle, and contract tests (#1372/#1394/#1405/#1420/#1716/#1875)
         run: |
-          python -B -m unittest discover -s s_session/tests -p 'test_tb02b_contract.py' -v
-          node --test s_session/tests/test_tb02b_contract.cjs
-          node --test s_session/tests/test_tb02b_layout_cc007.cjs
-          node s_session/tests/build_tb01c_browser.cjs --check
-      - name: TB-02-C observer contract tests
-        run: node --test s_session/tests/test_tb02c_contract.cjs
-      # #1394 C-2 裁定 1：v3（s-session/3）validate-once 锁。完整 Q3 客户端套件约 10.5 分钟不进 CI，
-      #   只把这条锁连同其判据（钩子不再验、重载命中重放计费、Reader 根变化必重验）单独成套执行。
-      - name: Q3 v3 validate-once lock (#1394)
-        run: node --test s_session/tests/test_q3_v3_validate_once.cjs
-      - name: TB-02-W terminal and cursor contract tests (#1420)
-        if: ${{ !cancelled() }}
-        working-directory: s_session/tests
-        run: python -B -m unittest -v test_tb02w_contract
-      - name: TB-02-W modular observer contract tests (#1420)
-        if: ${{ !cancelled() }}
-        run: node --test s_session/tests/test_tb02w_contract.cjs
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          tb02c_pkgs="$(mktemp -d)"
+          trap 'rm -rf "$log_dir" "$tb02c_pkgs"' EXIT
+
+          names=(
+            "Q3 v3 validate-once lock (#1394)"
+            "Browser protocol & JS observer contract tests (#1405/#1420)"
+            "Python observer, lifecycle, TB-02-A/B/W & #1716 tests"
+            "TB-02-C public contract and oracle tests"
+          )
+          pids=()
+
+          (
+            set -euo pipefail
+            node --test s_session/tests/test_q3_v3_validate_once.cjs
+          ) >"$log_dir/0.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            node s_session/tests/test_tb01c_browser.cjs
+            node --test s_session/tests/test_tb02b_contract.cjs
+            node --test s_session/tests/test_tb02b_layout_cc007.cjs
+            node s_session/tests/build_tb01c_browser.cjs --check
+            node --test s_session/tests/test_tb02c_contract.cjs
+            node --test s_session/tests/test_tb02w_contract.cjs
+          ) >"$log_dir/1.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -B -m unittest discover -s s_session/tests -p 'test_tb01c_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02a_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb1716_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02b_contract.py' -v
+            (cd s_session/tests && python -B -m unittest -v test_tb02w_contract)
+          ) >"$log_dir/2.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -m pip install --target "$tb02c_pkgs" -r s_session/tests/requirements-tb02c.txt
+            PYTHONPATH="$tb02c_pkgs${PYTHONPATH:+:$PYTHONPATH}" python -B -m unittest discover -s s_session/tests -p 'test_tb02c_*.py' -v
+          ) >"$log_dir/3.log" 2>&1 & pids+=($!)
+
+          rc=0
+          for i in "${!names[@]}"; do
+            if wait "${pids[$i]}"; then
+              st=0
+            else
+              st=$?
+              rc=1
+            fi
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log"
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+            fi
+          done
+          exit "$rc"
       # #1414：TB-02-D 单元测试固定 CPython 3.14.6。s_query_integrity.py 的同次解析池只在
       #   3.14.6 / 64 位、实测 dict 布局匹配时启用；test_tb02d_parse_pool 的播种、命中与容量
       #   断言绑定该布局，其它解释器上池自动停用、断言失败而不是跳过。上面 3.11 的步骤不变，
@@ -2187,7 +2222,6 @@ jobs:
 
       - name: Compute formal Lake cache key (#1875)
         id: formal-lake-key
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           # VersionedSelectorTests / VersionedTangencyTests 在编译期按文件名读取 rust/src/theta_v0/policy_records/*.json；
           # 绑定目录的 Git tree OID（含文件名、权限与内容），确保改名或改动都不会恢复旧 .olean 跳过编译期断言。
@@ -2196,6 +2230,15 @@ jobs:
       - name: Cache formal Lake build (#1875, main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
+        with:
+          path: formal/.lake/build
+          key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
+          restore-keys: |
+            formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-
+
+      - name: Restore formal Lake build (#1875, read-only from main)
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v4
         with:
           path: formal/.lake/build
           key: formal-lake-v3-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-${{ steps.formal-lake-key.outputs.policy_tree }}-${{ hashFiles('formal/**/*.lean') }}
