@@ -1394,34 +1394,33 @@ jobs:
         with:
           cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
 
-      # #1875：content 组 4 个 --test 共享 --features s_session，先做一次 --no-run 并行预编译供后续
-      #   check-compile-negatives-1394.sh 直接复用 libnewchan_rust；TB-02-C 成员来源单测
-      #   （tb02c::tests::tb02c_member_relations_bind_only_the_member_sources）已在 rust-test-s-session
-      #   分片中执行并由 rust-test-s-session-coverage --require 机械钉住，不再在本组重复编译整份
-      #   926 测试的 s_structure_session 二进制（Belay 实测省 24.4s wall / 108s CPU）。
-      #   --lib 测试步与 s_capture_native_testonly lib delta 走 s_content_slim_lib_testonly 窄库，
-      #   覆盖集合与独立失败可见性保持不变。
+      # #1875：content 组 4 个 --test、--lib s_content 与 check-compile-negatives-1394.sh 统一复用
+      #   s_session,s_1488_slim_lib_testonly 窄库单次预编译（Belay 同机实测总耗时 132.6s -> ~90s，降 ~42s），
+      #   避免 --test 触发整份 libnewchan_rust + e/b 二进制全量编译以及第二遍 s_content_slim_lib_testonly 重编；
+      #   TB-02-C 成员来源单测（tb02c::tests::tb02c_member_relations_bind_only_the_member_sources）已在
+      #   rust-test-s-session 分片中执行并由 rust-test-s-session-coverage --require 机械钉住；
+      #   4 个 --test、4 条编译负例、--lib s_content 与 s_capture_native_testonly lib delta 覆盖集合与独立失败可见性逐项不变。
       - name: cargo test — 预编译 s_session 共享测试目标（#1875）
         if: ${{ !cancelled() && matrix.group == 'content' && steps.setup.outcome == 'success' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session,s_1488_slim_lib_testonly --lib --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1608：#1394 的两个编译负例只在 --cfg 下编译；此处断言它们仍被类型边界拒绝（E0308 落在负例块内）。
-      #   复用上步已编好的 s_session libnewchan_rust 依赖；负例在类型检查阶段即失败，不做代码生成。
+      #   复用上步已编好的 s_session,s_1488_slim_lib_testonly libnewchan_rust 依赖；负例在类型检查阶段即失败，不做代码生成。
       - name: 编译负例 — #1394 类型边界仍拒绝旧写法（#1608）
         if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/check-compile-negatives-1394.sh
+        run: CN1394_FEATURES=s_session,s_1488_slim_lib_testonly ../.github/scripts/check-compile-negatives-1394.sh
 
       # #1394 C：内容编码在 s_session feature 下供多个 owner 共用；只测 S bin 不会执行库测试。
       - name: cargo test — 完整内容编码与共享图校验（#1394）
         if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_content_slim_lib_testonly --lib --jobs "${CI_CARGO_JOBS:-1}" s_content
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session,s_1488_slim_lib_testonly --lib --jobs "${CI_CARGO_JOBS:-1}" s_content
 
       - name: cargo test — 内容向量、持久序列与累计资源（#1394）
         if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session,s_1488_slim_lib_testonly --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1875：s_capture_native_testonly 的 --lib 新增测试移至同矩阵的 content 组单次执行，
-      #   直接复用上一步已编好的 s_content_slim_lib_testonly --lib（基准与新增测试集合与完整 s_session 逐条一致），
+      #   直接复用上一步已编好的 s_1488_slim_lib_testonly --lib（基准与新增测试集合与完整 s_session 逐条一致），
       #   避免 native 分片重复编译 --lib；两处同属 rust-test-s-session-extra-groups 矩阵，并集覆盖与去重清单逐条不变。
       - name: cargo test — s_capture_native_testonly 特性新增的库测试（#1394）
         if: ${{ !cancelled() && matrix.group == 'content' }}
@@ -1430,7 +1429,7 @@ jobs:
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
-          CI_DELTA_TARGETS=lib CI_DELTA_BASE_FEATURES="s_session,s_content_slim_lib_testonly" CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+          CI_DELTA_TARGETS=lib CI_DELTA_BASE_FEATURES="s_session,s_1488_slim_lib_testonly" CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
             ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
       # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
