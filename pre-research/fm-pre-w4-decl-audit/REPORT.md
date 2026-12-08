@@ -165,3 +165,24 @@
 * `Chan.Audit.Separation.SegmentRuleSeparation.w9_start_changes_open_cut`：`formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:53`
 * `Chan.Audit.Separation.SegmentRuleSeparation.w9pivot_same_confirmation_different_pivots`：`formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:45`
 * `ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines`：`formal_math/ChanTest/Closeout2322Witnesses.lean:511`
+
+## 交付与校验
+
+分支：`decl/fm-w4-audit-status`，头 `6473e2febdd2304c35e99cb74cb04427c3965c1e`。已推到 origin，未开 PR。主干基线包含 PR #2636 与 PR #2637 的 squash 提交。
+
+`precheck.py` 在 Orb Linux 离线执行，对候选头返回 `PRECHECK GREEN OK 6473e2febdd2304c35e99cb74cb04427c3965c1e role=decl`。候选两文件均属 decl 白名单；闸门检查路径角色、树形及受信文件漂移，不解析台账字段。`git diff --check` 成功。未编译 Lean。
+
+沿用已有 `history_revision` 记录证据位置及范围；`literal_lean_defs` 仍专指字面声明，未混入其证书。沿用 `audit_status` 和 `target_audit_status` 的实际与目标两层区分。B-42 的 `delivery_state` 用「已入库否证」准确表达现有交付，不另归为主线定义或仅台账登记。本次不重写 B-42 的 `exact_proposition` 原陈述。
+
+```text
+ formal_math/HISTORY.md         |   1 +
+ formal_math/formalization.yaml | 112 ++++++++++++++++++++---------------------
+ 2 files changed, 57 insertions(+), 56 deletions(-)
+```
+
+## 留给主控的两项裁定
+
+1. B-27、B-30、B-39 的 `target_audit_status` 在本头 YAML 第 1718、1855、2310 行。可维持「已分离」保留原规划，或改为 `null`，让不以行情见证验收的组不挂分离目标。实际状态两案都留空。
+2. B-10 可在 YAML 第 737 行改验收目标，指向现有主干结构分离见证，同时保留第 805 行的旧字面声明目录；或保留现有验收口径，在 `Chan/Audit/Literal/SignalsAndLevels.lean` 的现有载体（第 91 至 102 行）和存在命题（第 162 至 164 行）旁另设无均线字段的结构载体及声明，再登记 YAML 第 737 行和第 799 行起的相应指针。两案本次均未实施。
+
+没有拟登记的全限定名在基线中缺失。

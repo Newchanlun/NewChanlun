@@ -66,3 +66,5 @@ FM_CI GREEN mode=pr base=f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d head=9a120fdc3
 依据：相对 `Fm40aSuppFrozen.lean`，`formal_math/Chan/Proofs/ProxyKernelMacd.lean:5至10` 新增六行模块导入，不属于任何证明体；四个证明文件合计新增 36 条私有定理和 4 个私有定义。两个 K 线证明文件也重新划分了公开节。对三个判例文件单独去除文档串后，逐行差分才恰好只剩上述两行。
 PR 头与正文复读一致，正文 6538 字节，SHA-256 5ec01644fb5c80b6fa106e6b58200c45dd785eeea872049f6a73ad1fd4342e49。远端 main：dbb91e0dbb40e51c31210d7258e54891cb4b56ec。
 观察：#2637 在 Chan/Audit 下的 15 个新增路径与本轮七路径不交，不计入阻断。
+
+[本轮镜像记录](https://github.com/Newchanlun/NewChanlun/tree/8d965c60a17f0747ebbe388a54e0d95f7172d17d/pre-research/fm-pre-verify-2643-r1)
