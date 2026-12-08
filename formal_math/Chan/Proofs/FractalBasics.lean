@@ -246,6 +246,12 @@ theorem fm31_merged_kind_causal_one :
   intro h i hi
   exact congrArg (Option.map LocalFractal.kind) (fm31_merged_center_causal_one h i hi)
 
+/-- 合并历史到达位置 i 的后一根后，截短与完整历史对极值价格的读数相同。 -/
+theorem fm31_merged_extreme_causal_one :
+    DelayedCausal (fm31MergedExtremeAt (P := P)) 1 := by
+  intro h i hi
+  exact congrArg (Option.map LocalFractal.extreme) (fm31_merged_center_causal_one h i hi)
+
 end
 
 end Chan.Proofs.FractalBasics
