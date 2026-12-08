@@ -540,5 +540,14 @@ theorem dip_readings_all (e : ℚ) (he : 0 < e) :
     rw [max_eq_left h1, max_eq_right h2, max_eq_left h3]
     ring
 
+/-- 任意正回吐量的三段窗都比合并窗多出超过 4 的正变差。 -/
+theorem dip_positiveVariation_gap (e : ℚ) (he : 0 < e) :
+    4 < (impulseFromRest .up (dipWindow e he)).positiveVariation -
+      (impulseFromRest .up mergedDipWindow).positiveVariation := by
+  obtain ⟨h1, h2⟩ := dip_readings_all e he
+  rw [h1, h2]
+  dsimp only
+  linarith
+
 end Chan.Proofs.ForceSpecBasics
 end
