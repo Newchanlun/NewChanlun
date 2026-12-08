@@ -1413,44 +1413,81 @@ jobs:
         with:
           cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
 
-      # #1875：content 组 4 个 --test 共享 --features s_session，先做一次 --no-run 并行预编译供后续
-      #   check-compile-negatives-1394.sh 直接复用 libnewchan_rust；TB-02-C 成员来源单测
-      #   （tb02c::tests::tb02c_member_relations_bind_only_the_member_sources）已在 rust-test-s-session
-      #   分片中执行并由 rust-test-s-session-coverage --require 机械钉住，不再在本组重复编译整份
-      #   926 测试的 s_structure_session 二进制（Belay 实测省 24.4s wall / 108s CPU）。
-      #   --lib 测试步与 s_capture_native_testonly lib delta 走 s_content_slim_lib_testonly 窄库，
-      #   覆盖集合与独立失败可见性保持不变。
-      - name: cargo test — 预编译 s_session 共享测试目标（#1875）
+      # #1875：content 组 5 项检查按依赖图拆为双车道并发（命中温缓存且可用核数 >= 2 时经 clone-cargo-target-deps.py 克隆第三方依赖）：
+      #   - 车道 0（主 target）：--no-default-features --features s_session 预编译 4 个 --test、#1394 编译负例（复用 libnewchan_rust）与 4 个 --test 执行；
+      #   - 车道 1（独立 target）：s_content_slim_lib_testonly --lib s_content 与 s_capture_native_testonly lib delta（跳过 #1488 锁清单）。
+      #   Belay 限 4 核实测总时长由 109.6 s 降至 90.0 s（-19.6 s）；两车道显式 wait 绝不吞错，冷缓存自动回落主 target 串行执行。
+      #   TB-02-C 成员来源单测已在 rust-test-s-session 分片并由 coverage --require 钉住；全部覆盖集合与独立失败可见性逐项不变。
+      - name: cargo test — content 组内容编码、编译负例与 Native lib 增量（双车道并发，#1394/#1608/#1875）
         if: ${{ !cancelled() && matrix.group == 'content' && steps.setup.outcome == 'success' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
-
-      # #1608：#1394 的两个编译负例只在 --cfg 下编译；此处断言它们仍被类型边界拒绝（E0308 落在负例块内）。
-      #   复用上步已编好的 s_session libnewchan_rust 依赖；负例在类型检查阶段即失败，不做代码生成。
-      - name: 编译负例 — #1394 类型边界仍拒绝旧写法（#1608）
-        if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/check-compile-negatives-1394.sh
-
-      # #1394 C：内容编码在 s_session feature 下供多个 owner 共用；只测 S bin 不会执行库测试。
-      - name: cargo test — 完整内容编码与共享图校验（#1394）
-        if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_content_slim_lib_testonly --lib --jobs "${CI_CARGO_JOBS:-1}" s_content
-
-      - name: cargo test — 内容向量、持久序列与累计资源（#1394）
-        if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
-
-      # #1875：s_capture_native_testonly 的 --lib 新增测试移至同矩阵的 content 组单次执行，
-      #   直接复用上一步已编好的 s_content_slim_lib_testonly --lib（基准与新增测试集合与完整 s_session 逐条一致），
-      #   避免 native 分片重复编译 --lib；两处同属 rust-test-s-session-extra-groups 矩阵，并集覆盖与去重清单逐条不变。
-      - name: cargo test — s_capture_native_testonly 特性新增的库测试（#1394）
-        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: |
-          python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
-            | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
-            > "$RUNNER_TEMP/native-1488-locks.txt"
-          echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
-          CI_DELTA_TARGETS=lib CI_DELTA_BASE_FEATURES="s_session,s_content_slim_lib_testonly" CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
-            ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/content-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          run_content_lane0() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "$lane_jobs"
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/check-compile-negatives-1394.sh
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --no-default-features --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "$lane_jobs"
+          }
+
+          run_content_lane1() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_content_slim_lib_testonly --lib --jobs "$lane_jobs" s_content
+            python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
+              | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
+              > "$RUNNER_TEMP/native-1488-locks.txt"
+            echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
+            CARGO_TARGET_DIR="$target_dir" CI_CARGO_JOBS="$lane_jobs" CI_DELTA_TARGETS=lib CI_DELTA_BASE_FEATURES="s_session,s_content_slim_lib_testonly" CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+              ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile debug \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            if (( lane_jobs < 1 )); then lane_jobs=1; fi
+            echo "content mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            ( set -euo pipefail; run_content_lane0 "$PWD/target" "$lane_jobs" ) > "$RUNNER_TEMP/content-lane0.log" 2>&1 &
+            pid0=$!
+            ( set -euo pipefail; run_content_lane1 "$par_target" "$lane_jobs" ) > "$RUNNER_TEMP/content-lane1.log" 2>&1 &
+            pid1=$!
+
+            rc0=0
+            wait "$pid0" || rc0=$?
+            rc1=0
+            wait "$pid1" || rc1=$?
+
+            echo "::group::content lane 0 (s_content tests + #1394 compile negatives, rc=$rc0)"
+            cat "$RUNNER_TEMP/content-lane0.log"
+            echo "::endgroup::"
+            echo "::group::content lane 1 (s_content slim lib + Native lib delta, rc=$rc1)"
+            cat "$RUNNER_TEMP/content-lane1.log"
+            echo "::endgroup::"
+            echo "content summary: mode=parallel rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          else
+            echo "content mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            ( set -euo pipefail; run_content_lane0 "$PWD/target" "$jobs" ) &
+            rc0=0; wait "$!" || rc0=$?
+            ( set -euo pipefail; run_content_lane1 "$PWD/target" "$jobs" ) &
+            rc1=0; wait "$!" || rc1=$?
+            echo "content summary: mode=sequential rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          fi
 
       # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
       #   D-A：pager_probe 锁在此步设缓存实验输入执行，生产构建须不读、不生效（requested_cache_kib 为 null）。
@@ -2703,13 +2740,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.13'
-      - name: typecheck (tsconfig.sandcastle.json)
-        run: npm run typecheck
-      - name: node:test — Sandcastle + wayfinder
-        # #1915：wayfinder_engine 的测试按通配纳入（含 split-publication、action-recheck 等交错测试），新增同类测试无需再改这里。
-        # #1875：Node 22 `node --test` 内部按字典序重排文件参数，会把 scripts/wayfinder_engine*.test.mts（含 38.5 s 长尾
-        #   split-publication）排在 .sandcastle/*.test.* 之后导致末尾 3 核空等；拆成两条并发通道同时起跑、各自落日志、
-        #   固定顺序回放并逐条核退出码，覆盖文件集合与 819 条用例逐项不变。
+      - name: "typecheck & node:test — Sandcastle + wayfinder (parallel lanes, #1875)"
+        # #1915：wayfinder_engine 与 .sandcastle 测试均按通配纳入，新增同类测试无需再改这里。
+        # #1875：typecheck 与 node:test 互不写仓，并发重叠；并将 .sandcastle/*.test.* 动态划分为重尾（codex-child、
+        #   deployment-acceptance*、accepted-merge-drain、process-lock、managed-merge、boat-worker、swarm-precheck）与
+        #   其余补集双车道同起跑，避免 process-lock/managed-merge/swarm-precheck 因字典序拖尾；机械断言划分并集个数相等，
+        #   四路独立落日志、顶层固定顺序展开并逐一核退出码，覆盖文件集合与全部用例逐项不变。
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -2717,24 +2753,68 @@ jobs:
           sc_files=(.sandcastle/*.test.ts .sandcastle/*.test.mts)
           [ "${#wf_files[@]}" -gt 0 ] || { echo "::error::No wayfinder_engine test files matched" >&2; exit 1; }
           [ "${#sc_files[@]}" -gt 0 ] || { echo "::error::No .sandcastle test files matched" >&2; exit 1; }
+          sc_heavy=()
+          sc_rest=()
+          for f in "${sc_files[@]}"; do
+            case "$(basename "$f")" in
+              codex-child.test.*|accepted-merge-drain.test.*|process-lock.test.*|managed-merge.test.*|deployment-acceptance*.test.*|boat-worker.test.*|swarm-precheck.test.*)
+                sc_heavy+=("$f")
+                ;;
+              *)
+                sc_rest+=("$f")
+                ;;
+            esac
+          done
+          if (( ${#sc_heavy[@]} + ${#sc_rest[@]} != ${#sc_files[@]} )); then
+            echo "::error::.sandcastle test partition mismatch: heavy=${#sc_heavy[@]} rest=${#sc_rest[@]} total=${#sc_files[@]}" >&2
+            exit 1
+          fi
           log_dir="$(mktemp -d)"
           trap 'rm -rf "$log_dir"' EXIT
+          npm run typecheck >"$log_dir/typecheck.log" 2>&1 &
+          pid_tc=$!
           npx tsx --test --test-concurrency=4 "${wf_files[@]}" >"$log_dir/wayfinder.log" 2>&1 &
           pid_wf=$!
-          npx tsx --test --test-concurrency=4 "${sc_files[@]}" >"$log_dir/sandcastle.log" 2>&1 &
-          pid_sc=$!
+          pid_sch=""
+          if (( ${#sc_heavy[@]} > 0 )); then
+            npx tsx --test --test-concurrency=4 "${sc_heavy[@]}" >"$log_dir/sandcastle-heavy.log" 2>&1 &
+            pid_sch=$!
+          fi
+          pid_scr=""
+          if (( ${#sc_rest[@]} > 0 )); then
+            npx tsx --test --test-concurrency=4 "${sc_rest[@]}" >"$log_dir/sandcastle-rest.log" 2>&1 &
+            pid_scr=$!
+          fi
+          rc_tc=0
+          wait "$pid_tc" || rc_tc=$?
           rc_wf=0
           wait "$pid_wf" || rc_wf=$?
-          rc_sc=0
-          wait "$pid_sc" || rc_sc=$?
+          rc_sch=0
+          if [ -n "$pid_sch" ]; then
+            wait "$pid_sch" || rc_sch=$?
+          fi
+          rc_scr=0
+          if [ -n "$pid_scr" ]; then
+            wait "$pid_scr" || rc_scr=$?
+          fi
+          echo "::group::typecheck (tsconfig.sandcastle.json, rc=$rc_tc)"
+          cat "$log_dir/typecheck.log"
+          echo "::endgroup::"
           echo "::group::node:test — wayfinder_engine (${#wf_files[@]} files, rc=$rc_wf)"
           cat "$log_dir/wayfinder.log"
           echo "::endgroup::"
-          echo "::group::node:test — .sandcastle (${#sc_files[@]} files, rc=$rc_sc)"
-          cat "$log_dir/sandcastle.log"
-          echo "::endgroup::"
-          echo "sandcastle-ts lanes: wayfinder_rc=$rc_wf sandcastle_rc=$rc_sc"
-          [ "$rc_wf" -eq 0 ] && [ "$rc_sc" -eq 0 ]
+          if (( ${#sc_heavy[@]} > 0 )); then
+            echo "::group::node:test — .sandcastle heavy (${#sc_heavy[@]} files, rc=$rc_sch)"
+            cat "$log_dir/sandcastle-heavy.log"
+            echo "::endgroup::"
+          fi
+          if (( ${#sc_rest[@]} > 0 )); then
+            echo "::group::node:test — .sandcastle rest (${#sc_rest[@]} files, rc=$rc_scr)"
+            cat "$log_dir/sandcastle-rest.log"
+            echo "::endgroup::"
+          fi
+          echo "sandcastle-ts lanes: typecheck_rc=$rc_tc wayfinder_rc=$rc_wf heavy_rc=$rc_sch (${#sc_heavy[@]}) rest_rc=$rc_scr (${#sc_rest[@]})"
+          [ "$rc_tc" -eq 0 ] && [ "$rc_wf" -eq 0 ] && [ "$rc_sch" -eq 0 ] && [ "$rc_scr" -eq 0 ]
 
   deepagents-pilot:
     # #1875：与较长的 sandcastle-ts（~135-141 s）互换槽位，排在 s-observer（~57 s）之后的 Wave-2；
