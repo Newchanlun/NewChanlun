@@ -2045,9 +2045,9 @@ struct Reachable {
 
 /// 本次捕获读到的全部根与独立索引（供根审计与失败前拒绝共用）。
 /// 零缓存同事务复用的瞬时累计字节上限（不进入持久保留缓存）：超限仅放弃复用，由既有 miss 分支重读。
-const PREVERIFIED_REUSE_MAX_BYTES: usize = 16 * 1024 * 1024;
+const PREVERIFIED_REUSE_MAX_BYTES: usize = 64 * 1024 * 1024;
 /// 零缓存同事务只读捕获的瞬时已验节点表上限（不进入持久保留缓存）：随同次只读捕获结束即释放。
-const TX_NODE_CACHE_MAX_BYTES: usize = 4 * 1024 * 1024;
+const TX_NODE_CACHE_MAX_BYTES: usize = 16 * 1024 * 1024;
 
 #[inline]
 fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, bytes: T) -> Option<T> {
