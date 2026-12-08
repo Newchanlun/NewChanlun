@@ -2270,6 +2270,16 @@ theorem sameLevel_shifted_carry_depthShiftRank (d k : Nat) (hk : k ≤ d) (p : C
   sameLevel_shifted_depthShiftRank d k hk (carryNineRule p) (carryNineRule p)
     (fun _ _ _ _ _ => rfl)
 
+/-- 当移位深度严格超过目标深度（`d < k`）时，同级别规则在深度 `k + j` 处恒不出块，
+其匹配的移位重起规则为静默规则 `silentRule`。 -/
+theorem sameLevel_past_target_depthShiftAgreement (d k : Nat) (hk : d < k) (sub : BlockRule.{u}) :
+    DepthShiftAgreement (sameLevelRule d sub) (silentRule.{u}) k := by
+  intro A _ j xs past i stop
+  have hlt : ¬ (k + j < d) := by omega
+  have hne : (k + j == d) = false := beq_false_of_ne (by omega)
+  simp only [sameLevelRule, silentRule, hlt, hne, ↓reduceIte, Bool.false_and, Bool.false_eq_true,
+    and_self]
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
