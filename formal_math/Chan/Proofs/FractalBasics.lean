@@ -685,6 +685,22 @@ theorem fm31_raw_settled_kind_causal_one (p : InitIncludePolicy) :
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_map_eq hopt (fun _ _ hab => hab.2)
 
+/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型极值价格与全历史相同。 -/
+theorem fm31_raw_settled_extreme_causal_one (p : InitIncludePolicy) :
+    DelayedCausal (fm31RawSettledExtremeAtEnd (P := P) p) 1 := by
+  intro h i hi
+  obtain ⟨s2, fTail, hscan, hrel, htail_gt⟩ := raw_settled_scan_core_eq p h i hi
+  have hfTail_none : fTail.find? (fun f => f.middle.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro f hf
+    have hgt := htail_gt f hf
+    simp only [beq_iff_eq]
+    omega
+  have hopt := forall₂_find?_core_rel hrel i
+  unfold fm31RawSettledExtremeAtEnd fm31RawSettledCenterAtEnd
+  rw [hscan, List.find?_append, hfTail_none, Option.or_none]
+  exact option_rel_map_eq hopt (fun _ _ hab => by simp only [LocalFractal.extreme, hab.1, hab.2])
+
 end
 
 end Chan.Proofs.FractalBasics
