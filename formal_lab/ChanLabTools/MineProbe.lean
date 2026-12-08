@@ -1,6 +1,7 @@
 module
 
 public import Lean
+public meta import Lean.Meta.Tactic.LibrarySearch
 public meta import Std.Internal.UV.Timer
 
 public meta section
@@ -94,6 +95,11 @@ private def timedAttempt (goal : Expr) (tactic : TSyntax `Lean.Parser.Tactic.tac
   if elapsed ≥ ms then return (none, true, elapsed)
   return (answer.1, answer.2, elapsed)
 
+/-- 共享的库索引只建一次，不计入第一条命题的战术时间。 -/
+def warmup : CommandElabM Unit :=
+  liftTermElabM do
+    discard <| LibrarySearch.getStarLemmas
+
 /-- 每条陈述复用同一导入环境，每次尝试独立计时、独立恢复精化状态。 -/
 def classifyTimed (name : Name) (decideMs simpMs introMs exactMs : Nat) : CommandElabM Unit := do
   liftTermElabM do
@@ -102,7 +108,7 @@ def classifyTimed (name : Name) (decideMs simpMs introMs exactMs : Nat) : Comman
       ("decide", ← `(tacticSeq| decide), decideMs),
       ("simp", ← `(tacticSeq| simp), simpMs),
       ("intro_simp_all", ← `(tacticSeq| intro P _ z i h; simp_all), introMs),
-      ("exact?", ← `(tacticSeq| intro P _ z i h; dsimp only [Nat.add_zero]; exact?), exactMs)]
+      ("exact?", ← `(tacticSeq| intro P _ z i h; try dsimp only [Nat.add_zero]; exact?), exactMs)]
     let mut hit := ""
     let mut theorems : Array String := #[]
     let mut timeouts : Array String := #[]

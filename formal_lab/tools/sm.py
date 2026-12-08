@@ -973,6 +973,8 @@ def mine(lean, span, local, max_premises, min_support, out, *, raw=False, probe_
 def probe_candidates(lean, program, rows, probe_ms=None):
     def classify(batch):
         src = "import ChanLabTools.MineProbe\n" + program
+        if probe_ms:
+            src += "set_option maxHeartbeats 0 in\nrun_cmd ChanLabTools.MineProbe.warmup\n\n"
         src += "\n\n".join(row["lean"] for row in batch) + "\n\n"
         entry = "classifyTimed" if probe_ms else "classify"
         limits = (" " + " ".join(map(str, probe_ms))) if probe_ms else ""

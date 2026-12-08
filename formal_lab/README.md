@@ -102,7 +102,7 @@ python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
 
 按前件数升序、支持数降序、文本序逐条留下尚不能由已保留规则推出的蕴含。推理只实例化实测成立且窗口不超出待推陈述的规则；原偏移实例无法复用该推理时保留规范形，不套用超出原窗口的推导。原始全集仍在 `candidates.jsonl`，`canonical_id` 指向规范形，`derived_from` 列出前向推理所用规则。方向交替的推理 ID 见 `classes.json`。
 
-`Candidates.lean` 只为基生成可类型检查的命题定义。探针一次导入环境，依次独立尝试 `decide`、`simp`、引入变量后 `simp_all`、引入变量后 `exact?`。首个内核校验通过的战术记入 `probe`；`probe_ms` 记录每次实际经过的毫秒，`probe_timeouts` 记录超限，`exact_theorems` 记录证明项直接引用的主线证明名。可用 `--decide-seconds`、`--simp-seconds`、`--intro-seconds`、`--exact-seconds` 调整各自的墙钟预算，默认 20、20、20、60 秒。
+`Candidates.lean` 只为基生成可类型检查的命题定义。探针一次导入环境并初始化共用的定理索引，再依次独立尝试 `decide`、`simp`、引入变量后 `simp_all`、引入变量后 `exact?`。首个内核校验通过的战术记入 `probe`；`probe_ms` 记录每次实际经过的毫秒，`probe_timeouts` 记录超限，`exact_theorems` 记录证明项直接引用的主线证明名。可用 `--decide-seconds`、`--simp-seconds`、`--intro-seconds`、`--exact-seconds` 调整各自的墙钟预算，默认 20、20、20、60 秒。
 
 `--raw` 跳过约简，以原口径输出全部候选的 Lean 定义与原探针字段。建议另用一个输出目录，以免和先前的基文件混淆。`always.json` 单列适用域内恒真的文字。`objects.tsv` 首行是背书标志数组，其余每行是段数、序型键和按位置排列的真值位图；位图最高位对应词汇表第一列。`summary.json` 汇总数量与耗时。
 
