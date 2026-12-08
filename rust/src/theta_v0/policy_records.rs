@@ -30,7 +30,8 @@ use std::sync::OnceLock;
 use super::config::{LevelConfig, MacdConfig, Tangency, TowerBase};
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 use crate::trading::positional::TrendScope;
 
@@ -576,7 +577,8 @@ pub fn active_segment_construction() -> Result<SegmentConstruction, PolicyError>
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 /// 趋势作用域的 profile 键。生产模式串只选择这个键，实际值由记录给出。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -588,7 +590,8 @@ pub enum TrendScopeProfile {
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 impl TrendScopeProfile {
     fn field(self) -> &'static str {
@@ -610,7 +613,8 @@ impl TrendScopeProfile {
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 /// 一份趋势作用域记录及其当前值。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -621,7 +625,8 @@ pub struct TrendScopePolicy {
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 /// 按 profile 读取趋势作用域；值必须仍对应该预注册研究臂。
 /// 缺字段/未签/非法值或跨 profile 赋值均停止，不回退模式串旧值。
@@ -637,7 +642,8 @@ pub fn parse_trend_scope_for_profile(
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 fn parse_trend_scope_for_profile_uncached(
     profile: TrendScopeProfile,
@@ -671,7 +677,8 @@ fn parse_trend_scope_for_profile_uncached(
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 /// 当前生效记录中的趋势作用域。
 pub fn active_trend_scope_for_profile(
@@ -763,7 +770,8 @@ pub fn level_config_from(budget: TowerLevelBudget, min_parts_per_level: u32) -> 
 
 #[cfg(not(any(
     feature = "s_1488_slim_lib_testonly",
-    feature = "backtest_nautilus_slim_lib_testonly"
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 #[cfg(test)]
 mod tests {

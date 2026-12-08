@@ -411,6 +411,8 @@ jobs:
             "产物禁串清单与源码一致（#1640）"
             "生产增量构建无测试钩子检查器单测（#1640）"
             "cargo fmt --check（#611：归零后防回潮）"
+            "Test Cargo target deps cloner (#1875)"
+            "Test default lib partition verifier (#1875)"
           )
           pids=()
           (cd rust && ../.github/scripts/test-run-cargo-with-telemetry.sh) >"$log_dir/0.log" 2>&1 & pids+=($!)
@@ -435,6 +437,8 @@ jobs:
             du -sx -B1 target 2>/dev/null || true
             exit "$fmt_rc"
           ) >"$log_dir/8.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_clone_cargo_target_deps.py' -v >"$log_dir/9.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_verify_default_lib_partition.py' -v >"$log_dir/10.log" 2>&1 & pids+=($!)
 
           rc=0
           for i in "${!names[@]}"; do
@@ -673,16 +677,65 @@ jobs:
   # 既有 #[ignore]（theta_v0_fixture_drift、profile_*、oddeven_*_diagnosis 等
   # 需要 BTC 全量数据或 --release 的用例）维持现状，不在 #810 范围内摘除。
   rust-test-default:
-    # #1875：回到首批槽位（与 fixture-drift 互换），消除约 64 s 错峰延迟；首批并发（含 DevSkim 与独立 admission）仍 ≤20。
+    # #1875：两档互补拆跑默认 --lib 测试——本作业以 -O0 编译并执行除 theta_v0::parser:: 与
+    #   a3_oracle_minparts_reentry 外的全部 2,920 条测试（Belay 实测编译 55.9s + 运行 7.1s = 63.0s，
+    #   替代原单机 -O1 编译 123s + 运行 44s = 167s）；被跳过的 247 条由 rust-test-default-theta-o1
+    #   在窄库 -O1 上执行，并由 rust-test-default-coverage 机械核验「不相交且并集 == 全集」。
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
-    # 拆前本步约 8.8 分钟（run 39358379553）。
     timeout-minutes: 45
     env:
       CARGO_INCREMENTAL: "0"
-      # #1875：本作业测试执行（lib 约 8.8 min，长尾为 a3_oracle_minparts_reentry 与 inclusion completeness）远大于编译，
-      #   按 R4 的规则开本仓 crate opt-level 1（断言与溢出检查保持开启），与 s_session 分片相同。
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+
+      # #1563/#1875：默认 --lib 轻量集（-O0），其余默认 bin 与集成测试拆入 rust-test-default-bins（-O0），
+      #   theta_v0 重尾集拆入 rust-test-default-theta-o1（-O1 窄库）；三者并集严格等于原 --all-targets。
+      - name: cargo test — default lib target (-O0 light partition)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --jobs "${CI_CARGO_JOBS:-1}" -- --list --format terse > "$RUNNER_TEMP/default-full.txt"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --jobs "${CI_CARGO_JOBS:-1}" -- \
+            --skip theta_v0::parser:: \
+            --skip theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            --list --format terse > "$RUNNER_TEMP/default-light.txt"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}" -- \
+            --skip theta_v0::parser:: \
+            --skip theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            2>&1 | tee "$RUNNER_TEMP/default-light-run.log"
+          python3 ../.github/scripts/verify-default-lib-partition.py record-light \
+            --full-list "$RUNNER_TEMP/default-full.txt" \
+            --light-list "$RUNNER_TEMP/default-light.txt" \
+            --run-log "$RUNNER_TEMP/default-light-run.log" \
+            --out "$RUNNER_TEMP/default-lib-light-coverage"
+
+      - name: Upload default lib light coverage record (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: default-lib-light-coverage
+          path: ${{ runner.temp }}/default-lib-light-coverage
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # #1875：默认 --lib 的重尾互补集（theta_v0::parser:: 与 a3_oracle_minparts_reentry，共 247 条），
+  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（Belay 实测编译 60.2s + 运行 28.4s = 88.8s）；
+  #   排在 s-observer（~30s）之后起跑，不占 Wave-1 并发槽位，结论经 rust-test-default-coverage 与主集机械对账。
+  rust-test-default-theta-o1:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
       CI_OWN_OPT_LEVEL1: "1"
     defaults:
       run:
@@ -693,11 +746,57 @@ jobs:
 
       - uses: ./.github/actions/rust-job-setup
 
-      # #1563/#1875：只编译并运行 --lib（-O1），其余全部默认 bin 与集成测试拆入 rust-test-default-bins（-O0，~35s）；
-      #   两作业并集由 default-nonlib-targets.py 经 cargo metadata 机械保真等于原 --all-targets（Belay 实测 1+57=58 套件、
-      #   3189 pass 逐项一致），同时避免把 57 个耗时 <1s 的 bin/test 目标按 -O1 优化编译。
-      - name: cargo test — default lib target
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+      - name: cargo test — default lib theta_v0 heavy partition (-O1 slim)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --jobs "${CI_CARGO_JOBS:-1}" -- \
+            theta_v0::parser:: theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            --list --format terse > "$RUNNER_TEMP/default-heavy.txt"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --features default_theta_v0_slim_lib_testonly --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}" -- \
+            theta_v0::parser:: theta_v0::backtest::incremental::tests::a3_oracle_minparts_reentry \
+            2>&1 | tee "$RUNNER_TEMP/default-heavy-run.log"
+          python3 ../.github/scripts/verify-default-lib-partition.py record-heavy \
+            --heavy-list "$RUNNER_TEMP/default-heavy.txt" \
+            --run-log "$RUNNER_TEMP/default-heavy-run.log" \
+            --out "$RUNNER_TEMP/default-lib-heavy-coverage"
+
+      - name: Upload default lib heavy coverage record (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: default-lib-heavy-coverage
+          path: ${{ runner.temp }}/default-lib-heavy-coverage
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # #1875：防漏测覆盖门——核验 rust-test-default（-O0）与 rust-test-default-theta-o1（-O1）
+  #   执行集两两不相交、并集逐条等于默认 --lib 全集、且两条重尾锁均通过。
+  rust-test-default-coverage:
+    runs-on: ubuntu-latest
+    needs: [changes, rust-test-default, rust-test-default-theta-o1]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: default-lib-light-coverage
+          path: ${{ runner.temp }}/default-lib-light-coverage
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: default-lib-heavy-coverage
+          path: ${{ runner.temp }}/default-lib-heavy-coverage
+
+      - name: Verify default lib two-tier union == full test set (#1875)
+        run: >-
+          python3 .github/scripts/verify-default-lib-partition.py verify
+          --light-dir "$RUNNER_TEMP/default-lib-light-coverage"
+          --heavy-dir "$RUNNER_TEMP/default-lib-heavy-coverage"
 
   # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
   #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
@@ -2543,6 +2642,8 @@ jobs:
       - rust-check
       - rust-check-s-incremental
       - rust-test-default
+      - rust-test-default-theta-o1
+      - rust-test-default-coverage
       - rust-test-default-bins
       - rust-test-s-session
       - rust-test-s-session-coverage
@@ -2578,7 +2679,7 @@ jobs:
           formal_math_only = outputs.get("formal_math_only")
           # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
-          rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
+          rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-theta-o1", "rust-test-default-coverage", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
                        "rust-build-s-native-bin", "rust-build-s-native-list", "rust-build-s-session-bin", "rust-build-s-economic-bin", "rust-test-s-native", "rust-test-s-native-coverage",
                        "rust-test-s-economic", "rust-test-s-economic-coverage",
                        "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
@@ -2606,6 +2707,8 @@ jobs:
       - rust-check
       - rust-check-s-incremental
       - rust-test-default
+      - rust-test-default-theta-o1
+      - rust-test-default-coverage
       - rust-test-default-bins
       - rust-test-s-session
       - rust-test-s-session-coverage

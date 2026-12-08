@@ -104,7 +104,8 @@ pub mod strategy {
 /// （不随 `backtest` 门控），默认 cdylib 构建可达。seam = `push_bar(bar, p_t, nav) -> p_star`。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod stream;
 
@@ -112,6 +113,7 @@ pub mod stream;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly",
     feature = "backtest_nautilus_slim_lib_testonly"
 )))]
 pub mod ffi;
@@ -158,6 +160,7 @@ pub mod closed_loop;
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
     feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly",
     feature = "backtest_nautilus_slim_lib_testonly"
 )))]
 pub mod complete;
@@ -180,6 +183,7 @@ pub mod backtest;
 /// 真实 `use nautilus_*`，分别由 `nautilus` / `all(nautilus, backtest_bin)` feature 门控）。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
 )))]
 pub mod nautilus;

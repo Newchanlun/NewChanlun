@@ -94,7 +94,9 @@ class CloneCargoTargetDepsTest(unittest.TestCase):
             fp.write_text("fp")
             (src / "debug" / ".fingerprint" / "newchan_rust-222" / "lib-own").write_text("own")
 
-            # Missing required crate -> exit 2
+            # Pre-existing stale dst must be cleaned up on exit 2
+            dst.mkdir(parents=True)
+            (dst / "stale.tmp").write_text("stale")
             miss = self.run_cli(
                 "--src", str(src),
                 "--dst", str(dst),
