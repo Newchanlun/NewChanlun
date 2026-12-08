@@ -895,6 +895,16 @@ theorem nocap_allExtendInitialCore_ends_nil {A : Type} [LinearOrder A]
   have ⟨_, _, hr⟩ := mem_ends noCapRule k xs hmem
   simp [noCapRule, completesUncapped, hseed, hnone] at hr
 
+/-- 在任意满足 `AllExtendInitialCore base.items` 的交替段列与任意粗化方向策略下，
+不设上限规则的任意合法塔切点皆为空，且唯一局部规范塔为空塔（既无深度 0 块也无深度 1 块）。 -/
+theorem nocap_allExtendInitialCore_unique_empty_tower {A : Type} [LinearOrder A]
+    (dir : CoarseDirPolicy) {base : AltSeq A} (hcore : AllExtendInitialCore base.items) :
+    (∀ t : LevelTower noCapRule dir base, ValidDecomp t = true → t.cuts = []) ∧
+    (∃ a : LocalCanonicalDecomp noCapRule dir base,
+      a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp noCapRule dir base, b.val.cuts = []) := by
+  have hnil := nocap_allExtendInitialCore_ends_nil hcore 0 []
+  exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
