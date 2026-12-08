@@ -1,0 +1,73 @@
+/var/tmp/fm-pre-w4-cex-fm21/Probe_rfl.lean:22:2: error: Tactic `rfl` failed: The left-hand side
+  List.IsChain (fun a b => a.dir ≠ b.dir) upper.items
+is not definitionally equal to the right-hand side
+  ∀ block ∈ (row.zip row.tail).dropLast, (block.2 - block.1) % 2 = 1
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k : ℕ
+row : List ℕ
+hreal : t.stages? = some (levels, top)
+hstage : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hrow : t.cuts[k]? = some row
+⊢ List.IsChain (fun a b => a.dir ≠ b.dir) upper.items ↔
+    ∀ block ∈ (row.zip row.tail).dropLast, (block.2 - block.1) % 2 = 1
+/var/tmp/fm-pre-w4-cex-fm21/Probe_rfl.lean:30:2: error: Tactic `rfl` failed: The left-hand side
+  ThreeFold t.partition
+is not definitionally equal to the right-hand side
+  ∀ first ∈ List.take 1 t.partition.rows, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hvalid : ValidDecomp t = true
+hmin : MinThree r
+⊢ ThreeFold t.partition ∧ ∀ first ∈ List.take 1 t.partition.rows, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2
+/var/tmp/fm-pre-w4-cex-fm21/Probe_rfl.lean:42:2: error: Tactic `rfl` failed: The left-hand side
+  BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment
+is not definitionally equal to the right-hand side
+  some s
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top st : Stage P
+hreal : t.stages? = some (levels, top)
+hst : st ∈ List.map Prod.fst levels ++ [top]
+i l h : ℕ
+s : Seg P
+hseg : st.items[i]? = some s
+hleft : st.raw[i]? = some l
+hright : st.raw[i + 1]? = some h
+⊢ BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+/var/tmp/fm-pre-w4-cex-fm21/Probe_rfl.lean:65:2: error: Tactic `rfl` failed: The left-hand side
+  Run restart dir 0 st rows
+is not definitionally equal to the right-hand side
+  rows = List.drop k t.cuts
+
+P : Type u
+inst✝ : LinearOrder P
+r restart : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hc : IsLocalCanonical t = true
+k : ℕ
+lower : List (Stage P × List ℕ)
+st : Stage P
+hprefix : realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+hk : k ≤ t.cuts.length
+hshift : DepthShiftRank r restart k
+rows : List (List ℕ)
+⊢ Run restart dir 0 st rows ↔ rows = List.drop k t.cuts

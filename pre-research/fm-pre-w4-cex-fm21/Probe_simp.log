@@ -1,0 +1,27 @@
+/var/tmp/fm-pre-w4-cex-fm21/Probe_simp.lean:21:76: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k : ℕ
+row : List ℕ
+hreal : t.stages? = some (levels, top)
+hstage : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hrow : t.cuts[k]? = some row
+⊢ List.IsChain (fun a b => ¬a.dir = b.dir) upper.items ↔
+    ∀ (a b : ℕ), (a, b) ∈ (row.zip row.tail).dropLast → (b - a) % 2 = 1
+/var/tmp/fm-pre-w4-cex-fm21/Probe_simp.lean:29:80: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hvalid : ValidDecomp t = true
+hmin : MinThree r
+⊢ ThreeFold t.partition ∧ ∀ first ∈ List.take 1 t.partition.rows, ∀ (a b : ℕ), (a, b) ∈ blocksOf first → a + 3 ≤ b
+/var/tmp/fm-pre-w4-cex-fm21/Probe_simp.lean:42:2: error: `simp` made no progress
+/var/tmp/fm-pre-w4-cex-fm21/Probe_simp.lean:65:2: error: `simp` made no progress

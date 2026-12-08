@@ -1,0 +1,611 @@
+/var/tmp/fm-pre-w4-cex-fm21/Probe_grind.lean:22:2: error: `grind` failed
+case grind.1.1.1.1.1.1.1
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k : ℕ
+row : List ℕ
+hreal : t.stages? = some (levels, top)
+hstage : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hrow : t.cuts[k]? = some row
+h :
+  List.IsChain (fun a b => ¬a.dir = b.dir) upper.items =
+    ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+left : List.IsChain (fun a b => ¬a.dir = b.dir) upper.items
+fst snd : ℕ
+left_1 : (fst, snd) ∈ (row.zip row.tail).dropLast
+right_1 : ¬(snd - fst) % 2 = 1
+fst_1 snd_1 : ℕ
+left_2 : (fst_1, snd_1) ∈ (row.zip row.tail).dropLast
+right_2 : ¬(snd_1 - fst_1) % 2 = 1
+h_4 : ↑fst_1 + -1 * ↑snd_1 ≤ 0
+h_5 : ↑fst + -1 * ↑snd ≤ 0
+h_6 : k + 2 ≤ (List.map Prod.fst levels).length
+h_7 : snd - fst = snd_1 - fst_1
+h_8 : snd = snd_1
+h_9 : fst = fst_1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] t.stages? = some (levels, top)
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+    [prop] t.cuts[k]? = some row
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) upper.items =
+          ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+    [prop] t.cuts.length ≤ k → t.cuts[k]? = none
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1 → (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] ∀ (h : k + 1 ≤ t.cuts.length), t.cuts[k]? = some t.cuts[k]
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels ++ [top]).length),
+          (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? =
+          if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+          else [top][k + 1 - (List.map Prod.fst levels).length]?
+    [prop] (List.map Prod.fst levels ++ [top]).length = [top].length + (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length = levels.length
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1] =
+          if h : k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]
+          else [top][k + 1 - (List.map Prod.fst levels).length]
+    [prop] [top].length = [].length + 1
+    [prop] [].length = 0
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) upper.items
+    [prop] (fst, snd) ∈ (row.zip row.tail).dropLast
+    [prop] ¬(snd - fst) % 2 = 1
+    [prop] ↑(snd - fst) % 2 + -1 ≤ 0
+    [prop] -1 * (↑(snd - fst) % 2) ≤ 0
+    [prop] -1 * ↑(snd - fst) + 2 * (↑(snd - fst) / 2) + ↑(snd - fst) % 2 = 0
+    [prop] ↑(snd - fst) = if ↑fst + -1 * ↑snd ≤ 0 then -1 * ↑fst + ↑snd else 0
+    [prop] (fst_1, snd_1) ∈ (row.zip row.tail).dropLast
+    [prop] ¬(snd_1 - fst_1) % 2 = 1
+    [prop] ↑(snd_1 - fst_1) % 2 + -1 ≤ 0
+    [prop] -1 * (↑(snd_1 - fst_1) % 2) ≤ 0
+    [prop] -1 * ↑(snd_1 - fst_1) + 2 * (↑(snd_1 - fst_1) / 2) + ↑(snd_1 - fst_1) % 2 = 0
+    [prop] ↑(snd_1 - fst_1) = if ↑fst_1 + -1 * ↑snd_1 ≤ 0 then -1 * ↑fst_1 + ↑snd_1 else 0
+    [prop] ↑fst_1 + -1 * ↑snd_1 ≤ 0
+    [prop] ↑fst + -1 * ↑snd ≤ 0
+    [prop] k + 2 ≤ (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length ≤ k + 1 → (List.map Prod.fst levels)[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels).length),
+          (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] (List.map Prod.fst levels)[k + 1]? = Option.map Prod.fst levels[k + 1]?
+    [prop] (List.map Prod.fst levels)[k + 1] = levels[k + 1].1
+    [prop] levels.length ≤ k + 1 → levels[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ levels.length), levels[k + 1]? = some levels[k + 1]
+    [prop] Option.map Prod.fst (some levels[k + 1]) = some levels[k + 1].1
+    [prop] snd - fst = snd_1 - fst_1
+    [prop] snd = snd_1
+    [prop] fst = fst_1
+  [eqc] True propositions
+    [prop] ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) upper.items =
+          ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) upper.items
+    [prop] ↑fst + -1 * ↑snd ≤ 0
+    [prop] ↑fst_1 + -1 * ↑snd_1 ≤ 0
+    [prop] ↑(snd - fst) % 2 + -1 ≤ 0
+    [prop] ↑(snd_1 - fst_1) % 2 + -1 ≤ 0
+    [prop] -1 * (↑(snd - fst) % 2) ≤ 0
+    [prop] -1 * (↑(snd_1 - fst_1) % 2) ≤ 0
+    [prop] (fst_1, snd_1) ∈ (row.zip row.tail).dropLast
+    [prop] fst = fst_1
+    [prop] snd = snd_1
+    [prop] snd - fst = snd_1 - fst_1
+    [prop] t.cuts[k]? = some t.cuts[k]
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] k + 1 ≤ t.cuts.length
+    [prop] k + 2 ≤ (List.map Prod.fst levels).length
+    [prop] k + 2 ≤ (List.map Prod.fst levels ++ [top]).length
+    [prop] k < t.cuts.length
+    [prop] k + 1 < (List.map Prod.fst levels ++ [top]).length
+    [prop] (fst, snd) ∈ (row.zip row.tail).dropLast
+    [prop] t.cuts.length ≤ k → t.cuts[k]? = none
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1 → (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] ∀ (h : k + 1 ≤ t.cuts.length), t.cuts[k]? = some t.cuts[k]
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels ++ [top]).length),
+          (List.map Prod.fst levels ++ [top])[k + 1]? = some (List.map Prod.fst levels ++ [top])[k + 1]
+    [prop] (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] k + 1 < (List.map Prod.fst levels).length
+    [prop] (List.map Prod.fst levels).length ≤ k + 1 → (List.map Prod.fst levels)[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ (List.map Prod.fst levels).length),
+          (List.map Prod.fst levels)[k + 1]? = some (List.map Prod.fst levels)[k + 1]
+    [prop] levels[k + 1]? = some levels[k + 1]
+    [prop] k + 2 ≤ levels.length
+    [prop] k + 1 < levels.length
+    [prop] levels.length ≤ k + 1 → levels[k + 1]? = none
+    [prop] ∀ (h : k + 2 ≤ levels.length), levels[k + 1]? = some levels[k + 1]
+    [prop] [].length = 0
+  [eqc] False propositions
+    [prop] (snd_1 - fst_1) % 2 = 1
+    [prop] (snd - fst) % 2 = 1
+    [prop] t.cuts[k]? = none
+    [prop] (List.map Prod.fst levels ++ [top])[k + 1]? = none
+    [prop] t.cuts.length ≤ k
+    [prop] (List.map Prod.fst levels ++ [top]).length ≤ k + 1
+    [prop] (List.map Prod.fst levels)[k + 1]? = none
+    [prop] (List.map Prod.fst levels).length ≤ k + 1
+    [prop] levels[k + 1]? = none
+    [prop] levels.length ≤ k + 1
+  [eqc] Equivalence classes
+    [eqc] {upper, (List.map Prod.fst levels ++ [top])[k + 1], (List.map Prod.fst levels)[k + 1], levels[k + 1].1}
+      [eqc] {if h : k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]
+          else [top][k + 1 - (List.map Prod.fst levels).length],
+          (levels[k + 1].1, levels[k + 1].2).1}
+    [eqc] {row, t.cuts[k]}
+    [eqc] {fst_1, fst}
+    [eqc] {snd_1, snd}
+    [eqc] {some row, t.cuts[k]?, some t.cuts[k]}
+    [eqc] {some upper,
+        (List.map Prod.fst levels ++ [top])[k + 1]?,
+        some (List.map Prod.fst levels ++ [top])[k + 1],
+        (List.map Prod.fst levels)[k + 1]?,
+        some (List.map Prod.fst levels)[k + 1],
+        Option.map Prod.fst levels[k + 1]?,
+        some levels[k + 1].1,
+        Option.map Prod.fst (some levels[k + 1])}
+      [eqc] {if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+          else [top][k + 1 - (List.map Prod.fst levels).length]?}
+    [eqc] {some (levels, top), t.stages?}
+    [eqc] {0, [].length}
+    [eqc] {1, [top].length, [].length + 1}
+    [eqc] {(fst_1, snd_1), (fst, snd)}
+    [eqc] {(snd_1 - fst_1) % 2, (snd - fst) % 2}
+    [eqc] {snd_1 - fst_1, snd - fst}
+    [eqc] {(List.map Prod.fst levels).length, levels.length}
+    [eqc] {(List.map Prod.fst levels ++ [top]).length, [top].length + (List.map Prod.fst levels).length}
+    [eqc] {(List.map Prod.fst levels).length = 0, levels.length = 0}
+    [eqc] {levels[k + 1]?, some levels[k + 1]}
+    [eqc] {(levels[k + 1].1, levels[k + 1].2), levels[k + 1]}
+    [eqc] others
+      [eqc] {↑(snd_1 - fst_1), ↑(snd - fst)}
+      [eqc] {↑fst_1, ↑fst}
+      [eqc] {↑snd_1, ↑snd}
+      [eqc] {↑0,
+          0,
+          -1 * ↑(snd - fst) + 2 * (↑(snd - fst) / 2) + ↑(snd - fst) % 2,
+          -1 * ↑(snd_1 - fst_1) + 2 * (↑(snd_1 - fst_1) / 2) + ↑(snd_1 - fst_1) % 2,
+          ↑[].length}
+      [eqc] {↑1, ↑[top].length, ↑([].length + 1)}
+      [eqc] {↑((snd_1 - fst_1) % 2), ↑((snd - fst) % 2)}
+      [eqc] {↑(snd_1 - fst_1),
+          if ↑fst + -1 * ↑snd ≤ 0 then -1 * ↑fst + ↑snd else 0,
+          if ↑fst_1 + -1 * ↑snd_1 ≤ 0 then -1 * ↑fst_1 + ↑snd_1 else 0,
+          -1 * ↑fst + ↑snd,
+          -1 * ↑fst_1 + ↑snd_1,
+          ↑(snd - fst)}
+      [eqc] {↑fst + -1 * ↑snd, ↑fst_1 + -1 * ↑snd_1}
+      [eqc] {↑(snd - fst) % 2 + -1, ↑(snd_1 - fst_1) % 2 + -1}
+      [eqc] {-1 * ↑(snd - fst) + 2 * (↑(snd - fst) / 2), -1 * ↑(snd_1 - fst_1) + 2 * (↑(snd_1 - fst_1) / 2)}
+      [eqc] {↑(snd - fst) / 2, ↑(snd_1 - fst_1) / 2}
+      [eqc] {↑(snd_1 - fst_1) % 2, ↑(snd - fst) % 2}
+      [eqc] {-1 * ↑fst, -1 * ↑fst_1}
+      [eqc] {-1 * ↑snd, -1 * ↑snd_1}
+      [eqc] {-1 * ↑(snd - fst), -1 * ↑(snd_1 - fst_1)}
+      [eqc] {-1 * (↑(snd - fst) % 2), -1 * (↑(snd_1 - fst_1) % 2)}
+      [eqc] {2 * (↑(snd - fst) / 2), 2 * (↑(snd_1 - fst_1) / 2)}
+      [eqc] {↑(List.map Prod.fst levels).length, ↑levels.length}
+      [eqc] {↑(List.map Prod.fst levels ++ [top]).length, ↑([top].length + (List.map Prod.fst levels).length)}
+      [eqc] {(levels[k + 1].1, levels[k + 1].2).2, levels[k + 1].2}
+  [cases] Case analyses
+    [cases] [1/2]: List.IsChain (fun a b => ¬a.dir = b.dir) upper.items =
+          ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+      [cases] source: Initial goal
+    [cases] [1/1]: ∃ block ∈ (row.zip row.tail).dropLast, ¬(block.2 - block.1) % 2 = 1
+      [cases] source: Initial goal
+    [cases] [1/2]: if ↑fst_1 + -1 * ↑snd_1 ≤ 0 then -1 * ↑fst_1 + ↑snd_1 else 0
+      [cases] source: E-matching `List.eq_nil_of_length_eq_zero`
+    [cases] [1/2]: if ↑fst + -1 * ↑snd ≤ 0 then -1 * ↑fst + ↑snd else 0
+      [cases] source: E-matching `List.eq_nil_of_length_eq_zero`
+    [cases] [1/2]: if k + 2 ≤ (List.map Prod.fst levels).length then (List.map Prod.fst levels)[k + 1]?
+        else [top][k + 1 - (List.map Prod.fst levels).length]?
+      [cases] source: E-matching `List.getElem?_append`
+    [cases] [1/2]: snd - fst = snd_1 - fst_1
+      [cases] source: Model-based theory combination at argument #4 of
+            (snd_1 - fst_1) % 2
+          and
+            (snd - fst) % 2
+    [cases] [1/2]: snd = snd_1
+      [cases] source: Model-based theory combination at argument #3 of
+            (fst_1, snd_1)
+          and
+            (fst, snd)
+    [cases] [1/2]: fst = fst_1
+      [cases] source: Model-based theory combination at argument #2 of
+            (fst_1, snd_1)
+          and
+            (fst, snd)
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.getElem?_map: [@getElem? (List #3) `[ℕ] _ _ _ (@List.map #4 _ #2 #1) #0]
+    [thm] List.map_append: [@List.map #4 #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.map_nil: [@List.map #2 #1 #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] Multiset.mem_add: [@Membership.mem #3 _ _ (@HAdd.hAdd _ _ _ _ #1 #0) #2]
+    [thm] List.mem_append: [@Membership.mem #3 (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0) #2]
+    [thm] List.mem_map: [@Membership.mem #3 (List _) _ (@List.map #4 _ #1 #0) #2]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.map_dropLast: [@List.map #3 #2 #1 (@List.dropLast _ #0)]
+    [thm] List.length_dropLast: [@List.length #1 (@List.dropLast _ #0)]
+    [thm] List.getElem?_dropLast: [@getElem? (List #2) `[ℕ] _ _ _ (@List.dropLast _ #1) #0]
+    [thm] List.dropLast_concat: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 (@List.cons _ #0 (@List.nil _)))]
+    [thm] List.dropLast_append: [@List.dropLast #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.map_dropLast: [@List.dropLast #2 (@List.map #3 _ #1 #0)]
+    [thm] List.dropLast_cons_cons: [@List.dropLast #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.dropLast_singleton: [@List.dropLast #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.dropLast_nil: [@List.dropLast #0 (@List.nil _)]
+    [thm] List.length_zip: [@List.length (Prod #3 #2) (@List.zip _ _ #1 #0)]
+    [thm] List.zip_cons_cons: [@List.zip #5 #2 (@List.cons _ #4 #3) (@List.cons _ #1 #0)]
+    [thm] List.zip_nil_right: [@List.zip #2 #1 #0 (@List.nil _)]
+    [thm] List.zip_nil_left: [@List.zip #2 #1 (@List.nil _) #0]
+    [thm] List.zip_map': [@List.zip #4 #3 (@List.map #5 _ #2 #0) (@List.map _ _ #1 #0)]
+    [thm] List.zip_append: [@List.zip #6 #5 (@HAppend.hAppend (List _) (List _) (List _) _ #4 #3) (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1)]
+    [thm] List.zip_map: [@List.zip #6 #4 (@List.map #7 _ #3 #1) (@List.map #5 _ #2 #0)]
+    [thm] List.tail_dropLast: [@List.dropLast #1 (@List.tail _ #0)]
+    [thm] List.length_tail: [@List.length #1 (@List.tail _ #0)]
+    [thm] List.getElem?_tail: [@getElem? (List #2) `[ℕ] _ _ _ (@List.tail _ #1) #0]
+    [thm] List.tail_dropLast: [@List.tail #1 (@List.dropLast _ #0)]
+    [thm] List.tail_zip: [@List.tail (Prod #3 #2) (@List.zip _ _ #1 #0)]
+    [thm] List.tail_append: [@List.tail #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.tail_cons: [@List.tail #2 (@List.cons _ #1 #0)]
+    [thm] List.tail_nil: [@List.tail #0 (@List.nil _)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+    [thm] List.getElem_zip: [@getElem (List (Prod #5 #4)) `[ℕ] (Prod _ _) _ _ (@List.zip _ _ #3 #2) #1 #0]
+    [thm] List.getElem_dropLast: [@getElem (List #3) `[ℕ] _ _ _ (@List.dropLast _ #2) #1 #0]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_map: [@getElem (List #4) `[ℕ] _ _ _ (@List.map #5 _ #3 #2) #1 #0]
+    [thm] List.getElem_tail: [@getElem (List #3) `[ℕ] _ _ _ (@List.tail _ #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+    [thm] Option.map_some: [@Option.map #3 #2 #0 (@some _ #1)]
+    [thm] Option.map_none: [@Option.map #2 #1 #0 (@none _)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] fst_1 := 0
+    [assign] snd_1 := 0
+    [assign] fst := 0
+    [assign] snd := 0
+    [assign] t.cuts.length := 1
+    [assign] (List.map Prod.fst levels).length := 2
+    [assign] (List.map Prod.fst levels ++ [top]).length := 3
+    [assign] [top].length := 1
+    [assign] levels.length := 2
+    [assign] [].length := 0
+  [ring] Rings
+    [ring] Ring `Lean.Grind.Ring.OfSemiring.Q ℕ`
+      [basis] Basis
+        [_] ↑[top].length + -1 * ↑[].length + -1 = 0
+        [_] ↑[].length = 0
+        [_] ↑(snd - fst) + -1 * ↑(snd_1 - fst_1) = 0
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑(List.map Prod.fst levels).length + -1 * ↑levels.length = 0
+        [_] ↑[top].length + -1 = 0
+        [_] ↑[].length = 0
+        [_] ↑(snd - fst) % 2 + -1 * ↑(snd - fst) + 2 * (↑(snd - fst) / 2) = 0
+        [_] ↑(snd - fst) + ↑fst + -1 * ↑snd = 0
+        [_] ↑(snd - fst) / 2 + -1 * (↑(snd_1 - fst_1) / 2) = 0
+        [_] ↑fst + -1 * ↑snd + -1 * ↑fst_1 + ↑snd_1 = 0
+        [_] ↑snd + -1 * ↑snd_1 = 0
+        [_] ↑(snd_1 - fst_1) % 2 + -1 * ↑(snd_1 - fst_1) + 2 * (↑(snd_1 - fst_1) / 2) = 0
+        [_] ↑(snd_1 - fst_1) + ↑fst_1 + -1 * ↑snd_1 = 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 4
+      [thm] getElem?_pos ↦ 4
+      [thm] List.eq_nil_of_length_eq_zero ↦ 1
+      [thm] List.getElem?_append ↦ 1
+      [thm] List.getElem?_map ↦ 1
+      [thm] List.getElem_append ↦ 1
+      [thm] List.getElem_map ↦ 1
+      [thm] List.length_append ↦ 1
+      [thm] List.length_cons ↦ 1
+      [thm] List.length_map ↦ 1
+      [thm] List.length_nil ↦ 1
+      [thm] Option.map_some ↦ 1
+      [thm] List.IsChain.imp ↦ 1
+  [cases] Cases instances
+    [cases] Prod ↦ 2
+/var/tmp/fm-pre-w4-cex-fm21/Probe_grind.lean:30:2: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hvalid : ValidDecomp t = true
+hmin : MinThree r
+h_1 : ¬ThreeFold t.partition
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ValidDecomp t = true
+    [prop] MinThree r
+    [prop] ¬ThreeFold t.partition ∨ ∃ first ∈ List.take 1 t.partition.rows, ∃ b ∈ blocksOf first, b.2 ≤ b.1 + 2
+    [prop] ¬ThreeFold t.partition
+  [eqc] True propositions
+    [prop] MinThree r
+    [prop] ¬ThreeFold t.partition
+    [prop] ¬ThreeFold t.partition ∨ ∃ first ∈ List.take 1 t.partition.rows, ∃ b ∈ blocksOf first, b.2 ≤ b.1 + 2
+  [eqc] False propositions
+    [prop] ThreeFold t.partition
+  [eqc] Equivalence classes
+    [eqc] {dir, CoarseDirPolicy.firstSegment}
+    [eqc] {true, ValidDecomp t}
+  [cases] Case analyses
+    [cases] [1/2]: ¬ThreeFold t.partition ∨ ∃ first ∈ List.take 1 t.partition.rows, ∃ b ∈ blocksOf first, b.2 ≤ b.1 + 2
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.mem_of_mem_take: [@Membership.mem #4 (List _) _ (@List.take _ #3 #1) #2]
+    [thm] List.length_take: [@List.length #2 (@List.take _ #1 #0)]
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_length: [@List.take #1 (@List.length _ #0) #0]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+    [thm] Multiset.mem_add: [@Membership.mem #3 _ _ (@HAdd.hAdd _ _ _ _ #1 #0) #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] base.items.length := 1
+/var/tmp/fm-pre-w4-cex-fm21/Probe_grind.lean:42:2: error: `grind` failed
+case grind.1.1
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top st : Stage P
+hreal : t.stages? = some (levels, top)
+hst : st ∈ List.map Prod.fst levels ++ [top]
+i l h : ℕ
+s : Seg P
+hseg : st.items[i]? = some s
+hleft : st.raw[i]? = some l
+hright : st.raw[i + 1]? = some h
+h_1 : ¬BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+h_2 : st ∈ List.map Prod.fst levels
+fst : Stage P
+snd : List ℕ
+left : (fst, snd) ∈ levels
+right : fst = st
+left_1 : st ∈ [top]
+right_1 : st = top ∨ st ∈ []
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] t.stages? = some (levels, top)
+    [prop] st ∈ List.map Prod.fst levels ++ [top]
+    [prop] st.items[i]? = some s
+    [prop] st.raw[i]? = some l
+    [prop] st.raw[i + 1]? = some h
+    [prop] ¬BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+    [prop] (st ∈ List.map Prod.fst levels ++ [top]) = (st ∈ List.map Prod.fst levels ∨ st ∈ [top])
+    [prop] st.raw.length ≤ i + 1 → st.raw[i + 1]? = none
+    [prop] st.raw.length ≤ i → st.raw[i]? = none
+    [prop] st.items.length ≤ i → st.items[i]? = none
+    [prop] ∀ (h : i + 2 ≤ st.raw.length), st.raw[i + 1]? = some st.raw[i + 1]
+    [prop] ∀ (h : i + 1 ≤ st.raw.length), st.raw[i]? = some st.raw[i]
+    [prop] ∀ (h : i + 1 ≤ st.items.length), st.items[i]? = some st.items[i]
+    [prop] (st ∈ List.map Prod.fst levels) = ∃ a ∈ levels, a.1 = st
+    [prop] (st ∈ [top]) = (st = top ∨ st ∈ [])
+    [prop] st ∈ [top] → st = top ∨ st ∈ []
+    [prop] st ∉ []
+    [prop] st ∈ List.map Prod.fst levels
+    [prop] (fst, snd) ∈ levels
+    [prop] fst = st
+    [prop] st ∈ [top]
+    [prop] st = top ∨ st ∈ []
+  [eqc] True propositions
+    [prop] st ∈ List.map Prod.fst levels ++ [top]
+    [prop] st ∈ List.map Prod.fst levels ∨ st ∈ [top]
+    [prop] (st ∈ List.map Prod.fst levels ++ [top]) = (st ∈ List.map Prod.fst levels ∨ st ∈ [top])
+    [prop] st.raw[i]? = some st.raw[i]
+    [prop] st.raw[i + 1]? = some st.raw[i + 1]
+    [prop] st.items[i]? = some st.items[i]
+    [prop] i + 1 ≤ st.raw.length
+    [prop] i + 1 ≤ st.items.length
+    [prop] i + 2 ≤ st.raw.length
+    [prop] i < st.raw.length
+    [prop] i < st.items.length
+    [prop] i + 1 < st.raw.length
+    [prop] st ∈ [top]
+    [prop] st ∈ List.map Prod.fst levels
+    [prop] st.raw.length ≤ i → st.raw[i]? = none
+    [prop] st.raw.length ≤ i + 1 → st.raw[i + 1]? = none
+    [prop] st.items.length ≤ i → st.items[i]? = none
+    [prop] ∀ (h : i + 1 ≤ st.raw.length), st.raw[i]? = some st.raw[i]
+    [prop] ∀ (h : i + 1 ≤ st.items.length), st.items[i]? = some st.items[i]
+    [prop] ∀ (h : i + 2 ≤ st.raw.length), st.raw[i + 1]? = some st.raw[i + 1]
+    [prop] ∃ a ∈ levels, a.1 = st
+    [prop] st = top ∨ st ∈ []
+    [prop] (st ∈ [top]) = (st = top ∨ st ∈ [])
+    [prop] (st ∈ List.map Prod.fst levels) = ∃ a ∈ levels, a.1 = st
+    [prop] st = top
+    [prop] (fst, snd) ∈ levels
+    [prop] st ∈ [top] → st = top ∨ st ∈ []
+  [eqc] False propositions
+    [prop] BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+    [prop] st.raw[i]? = none
+    [prop] st.raw[i + 1]? = none
+    [prop] st.items[i]? = none
+    [prop] st.raw.length ≤ i
+    [prop] st.raw.length ≤ i + 1
+    [prop] st.items.length ≤ i
+    [prop] st ∈ []
+  [eqc] Equivalence classes
+    [eqc] {top, st, fst}
+    [eqc] {l, st.raw[i]}
+    [eqc] {h, st.raw[i + 1]}
+    [eqc] {s, st.items[i]}
+    [eqc] {some l, st.raw[i]?, some st.raw[i]}
+    [eqc] {some h, st.raw[i + 1]?, some st.raw[i + 1]}
+    [eqc] {some s, st.items[i]?, some st.items[i]}
+    [eqc] {some (levels, top), t.stages?}
+  [cases] Case analyses
+    [cases] [1/2]: st ∈ List.map Prod.fst levels ∨ st ∈ [top]
+      [cases] source: E-matching `List.mem_append`
+    [cases] [1/1]: ∃ a ∈ levels, a.1 = st
+      [cases] source: E-matching `List.mem_map`
+    [cases] [1/2]: (st ∈ [top]) = (st = top ∨ st ∈ [])
+      [cases] source: E-matching `List.mem_cons`
+  [ematch] E-matching patterns
+    [thm] List.mem_append: [@Membership.mem #3 (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0) #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.mem_map: [@Membership.mem #3 (List _) _ (@List.map #4 _ #1 #0) #2]
+    [thm] List.map_append: [@List.map #4 #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.map_nil: [@List.map #2 #1 #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.getElem?_map: [@getElem? (List #3) `[ℕ] _ _ _ (@List.map #4 _ #2 #1) #0]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.length_pos_of_mem: [@Membership.mem #3 (List _) _ #1 #2, @List.length _ #1]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] Multiset.mem_add: [@Membership.mem #3 _ _ (@HAdd.hAdd _ _ _ _ #1 #0) #2]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.mem_some: [@Membership.mem #2 (Option _) _ (@some _ #0) #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.not_mem_none: [@Membership.mem #1 (Option _) _ (@none _) #0]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] List.getElem_mem: [@Membership.mem #3 (List _) _ #2 (@getElem (List _) `[ℕ] _ _ _ #2 #1 #0)]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_map: [@getElem (List #4) `[ℕ] _ _ _ (@List.map #5 _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+    [assign] l := 5
+    [assign] h := 4
+    [assign] st.raw.length := 2
+    [assign] st.items.length := 1
+    [assign] st.raw[i] := 5
+    [assign] st.raw[i + 1] := 4
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 3
+      [thm] getElem?_pos ↦ 3
+      [thm] List.eq_or_mem_of_mem_cons ↦ 1
+      [thm] List.mem_append ↦ 1
+      [thm] List.mem_cons ↦ 1
+      [thm] List.mem_map ↦ 1
+      [thm] List.not_mem_nil ↦ 1
+  [cases] Cases instances
+    [cases] Prod ↦ 1
+/var/tmp/fm-pre-w4-cex-fm21/Probe_grind.lean:65:2: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+r restart : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hc : IsLocalCanonical t = true
+k : ℕ
+lower : List (Stage P × List ℕ)
+st : Stage P
+hprefix : realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+hk : k ≤ t.cuts.length
+hshift : DepthShiftRank r restart k
+rows : List (List ℕ)
+h : Run restart dir 0 st rows = ¬rows = List.drop k t.cuts
+left : Run restart dir 0 st rows
+right : ¬rows = List.drop k t.cuts
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] IsLocalCanonical t = true
+    [prop] realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+    [prop] k ≤ t.cuts.length
+    [prop] DepthShiftRank r restart k
+    [prop] Run restart dir 0 st rows = ¬rows = List.drop k t.cuts
+    [prop] Run restart dir 0 st rows
+    [prop] ¬rows = List.drop k t.cuts
+  [eqc] True propositions
+    [prop] ¬rows = List.drop k t.cuts
+    [prop] DepthShiftRank r restart k
+    [prop] Run restart dir 0 st rows = ¬rows = List.drop k t.cuts
+    [prop] k ≤ t.cuts.length
+    [prop] Run restart dir 0 st rows
+  [eqc] False propositions
+    [prop] rows = List.drop k t.cuts
+  [eqc] Equivalence classes
+    [eqc] {dir, CoarseDirPolicy.firstSegment}
+    [eqc] {true, IsLocalCanonical t}
+    [eqc] {some (lower, st), realize dir (Stage.bottom base) (List.take k t.cuts)}
+  [cases] Case analyses
+    [cases] [1/2]: Run restart dir 0 st rows = ¬rows = List.drop k t.cuts
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.take_length: [@List.take #1 (@List.length _ #0) #0]
+    [thm] List.length_take: [@List.length #2 (@List.take _ #1 #0)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.length_drop: [@List.length #2 (@List.drop _ #1 #0)]
+    [thm] List.drop_take_self: [@List.drop #1 #2 (@List.take _ #2 #0)]
+    [thm] List.drop_length: [@List.drop #1 (@List.length _ #0) #0]
+    [thm] List.drop_zero: [@List.drop #1 `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] t.cuts.length := 0

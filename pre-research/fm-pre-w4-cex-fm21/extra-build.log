@@ -1,0 +1,7 @@
+TMPDIR=/var/tmp/fm-pre-w4-cex-fm21/tmp
+.lake=/var/tmp/fm-pre-w4-cex-fm21/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [2120/2125] Built Chan.Proofs.DivergenceLimitsBoundedTerm (563ms)
+✔ [2122/2125] Built Chan.Proofs.DivergenceLimitsNestedRightEnd (664ms)
+✔ [2124/2125] Built ChanTest.Fm2556NestedAndLimitsWitnesses (1.1s)
+Build completed successfully (2125 jobs).

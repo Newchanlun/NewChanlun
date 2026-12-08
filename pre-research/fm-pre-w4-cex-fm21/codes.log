@@ -1,0 +1,8 @@
+Fm21Stmts 0
+CheckWitness 0
+Probe_rfl 1
+Probe_decide 1
+Probe_simp 1
+Probe_omega 1
+Probe_grind 1
+Probe_aesop 1

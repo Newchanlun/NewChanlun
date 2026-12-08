@@ -1,0 +1,14 @@
+/var/tmp/fm-pre-w4-cex-fm21/Probe_omega.lean:22:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_omega.lean:30:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_omega.lean:42:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_omega.lean:65:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  b ≥ 0
+  a ≥ 0
+  a - b ≥ 0
+where
+ a := ↑t.cuts.length
+ b := ↑k

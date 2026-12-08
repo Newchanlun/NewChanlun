@@ -1,0 +1,134 @@
+Chan/Defs/Alt/CutChain.lean:26   nested : ∀ p ∈ rows.zip rows.tail, ∀ j ∈ p.2.marks, j ∈ p.1.marks
+  deriving DecidableEq
+Chan/Defs/Alt/CutChain.lean:37 def MultiAddress {n : Nat} (cuts : NestedCuts n) (i : Fin n) : List (Option Nat) :=
+  cuts.rows.map fun row =>
+    (row.marks.zip row.marks.tail).findIdx? fun b => decide (b.1 ≤ i.val ∧ i.val < b.2)
+Chan/Proofs/CanonicalTowerBase.lean:555 theorem validDecomp_emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+    ValidDecomp (emptyTower r dir base) = true := by
+Chan/Proofs/CanonicalTowerBase.lean:560 theorem emptyTower_checks (h : r.ends 0 base.items [] 0 = []) :
+    ValidDecomp (emptyTower r dir base) = true ∧ IsLocalCanonical (emptyTower r dir base) = true := by
+Chan/Proofs/CanonicalTowerBase.lean:566 theorem emptyTower_unique (h : r.ends 0 base.items [] 0 = []) :
+    ∃ a : LocalCanonicalDecomp r dir base, a.val.cuts = [] ∧
+      ∀ b : LocalCanonicalDecomp r dir base, b.val.cuts = [] := by
+Chan/Proofs/CanonicalTowerBase.lean:423 theorem sameCuts_of_localCanonical (a b : LevelTower r dir base)
+    (ha : IsLocalCanonical a = true) (hb : IsLocalCanonical b = true) :
+    a.sameCuts b :=
+Chan/Proofs/CanonicalTowerBase.lean:522 theorem levelTower_eq_of_sameCuts {a b : LevelTower r dir base} (h : a.sameCuts b) : a = b := by
+Chan/Proofs/CanonicalTowerBase.lean:471 theorem localCanonical_exists_unique (hd : DeterministicRule r)
+    (hmin : ∀ (k : Nat) (xs : List (Seg P)) p i j sc, r.rank k xs p i j = some sc → i + 3 ≤ j) :
+    LocalCanonicalUnique r dir base := by
+Chan/Proofs/CanonicalTowerBase.lean:487 theorem canonicalUniqueSpec_of_det_minThree (extract : History P → AltSeq P)
+    (hd : DeterministicRule r) (hm : MinThree r) :
+    CanonicalUniqueSpec r dir extract := by
+Chan/Proofs/CanonicalTowerBase.lean:225 theorem min3_of_laws (k : Nat) (xs : List (Seg P)) (h : InterfaceLaws r) {p i j sc}
+    (hr : r.rank k xs p i j = some sc) : i + 3 ≤ j := by
+Chan/Proofs/CanonicalTowerBase.lean:163 inductive Run (dir : CoarseDirPolicy) : Nat → Stage P → List (List Nat) → Prop where
+Chan/Proofs/CanonicalTowerBase.lean:179 theorem run_unique {k : Nat} {s : Stage P} {a b}
+    (ha : Run r dir k s a) (hb : Run r dir k s b) : a = b := by
+Chan/Proofs/CutChainBasics.lean:473 theorem nested_trans {n : Nat} (cuts : NestedCuts n) {r s : Nat} {lower upper : CutChain n}
+    (hrs : r ≤ s) (hr : cuts.rows[r]? = some lower) (hs : cuts.rows[s]? = some upper) :
+    ∀ j ∈ upper.marks, j ∈ lower.marks := by
+Chan/Proofs/CutChainBasics.lean:481 theorem nestedCuts_laminar {n : Nat} (cuts : NestedCuts n) : Laminar (allBlocks cuts) := by
+Chan/Proofs/CutChainBasics.lean:502 theorem upper_block_union_of_lower {n : Nat} (cuts : NestedCuts n) {r s : Nat}
+    {lower upper : CutChain n} (hrs : r ≤ s) (hr : cuts.rows[r]? = some lower)
+    (hs : cuts.rows[s]? = some upper) :
+    ∀ c ∈ blocksOf lower, ∀ b ∈ blocksOf upper,
+      c.2 ≤ b.1 ∨ b.2 ≤ c.1 ∨ (b.1 ≤ c.1 ∧ c.2 ≤ b.2) := by
+Chan/Proofs/CutChainBasics.lean:425 theorem blocksOf_unique_cover {n : Nat} (row : CutChain n) (i : Nat) {k k' : Nat}
+    {b b' : Nat × Nat} (hk : (blocksOf row)[k]? = some b) (hk' : (blocksOf row)[k']? = some b')
+    (hb : b.1 ≤ i ∧ i < b.2) (hb' : b'.1 ≤ i ∧ i < b'.2) : k = k' := by
+Chan/Proofs/CutChainBasics.lean:512 theorem multiAddress_length {n : Nat} (cuts : NestedCuts n) (i : Fin n) :
+    (MultiAddress cuts i).length = cuts.rows.length := by
+Chan/Proofs/CutChainBasics.lean:518 theorem multiAddress_some_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r k : Nat) :
+    (MultiAddress cuts i)[r]? = some (some k) ↔
+      ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧
+        b.1 ≤ i.val ∧ i.val < b.2 := by
+Chan/Proofs/CutChainBasics.lean:552 theorem multiAddress_none_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r : Nat) :
+    (MultiAddress cuts i)[r]? = some none ↔
+      ∃ row, cuts.rows[r]? = some row ∧ ∀ b ∈ blocksOf row, ¬ (b.1 ≤ i.val ∧ i.val < b.2) := by
+Chan/Proofs/CutChainBasics.lean:602 theorem multiAddress_upper_some_imp_lower {n : Nat} (cuts : NestedCuts n) (i : Fin n)
+    {r s k : Nat} (hrs : r ≤ s) (hs : (MultiAddress cuts i)[s]? = some (some k)) :
+    ∃ k', (MultiAddress cuts i)[r]? = some (some k') := by
+Chan/Proofs/CutChainBasics.lean:645 theorem threeFold_blocks_pow_le {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row) :
+    (blocksOf row).length ≤ n / 3 ^ (r + 1) := by
+Chan/Proofs/CutChainBasics.lean:656 theorem threeFold_depth_bound {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row)
+    (hne : blocksOf row ≠ []) : 3 ^ (r + 1) ≤ n := by
+Chan/Proofs/DirectionReadersStructure.lean:1086 theorem tower_seam_alternates {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi1 : i + 1 < d.steps.length) :
+    readClose d i = (readOpen d (i + 1)).map Dir.flip := by
+Chan/Proofs/DirectionReadersStructure.lean:974 theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi : i < d.steps.length) :
+    ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
+      (hri : i < row.length) (hri1 : i + 1 < row.length)
+      (h0 : row[i]'hri < base.items.length)
+      (h1 : row[i + 1]'hri1 - 1 < base.items.length),
+      row[i]'hri < row[i + 1]'hri1 ∧
+      readOpen d i = some (base.items[row[i]'hri]'h0).dir ∧
+      readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
+      (readOpen d i = readClose d i ↔ (row[i + 1]'hri1 - row[i]'hri) % 2 = 1) := by
+Chan/Proofs/RealEndpoints.lean:407 theorem tower_allStages_base_endpoints {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hs : t.stages? = some (levels, top)) :
+    ∀ st ∈ levels.map Prod.fst ++ [top], StageEndpointsAligned base st := by
+Chan/Proofs/RealEndpoints.lean:444 theorem tower_allStages_trueJoined {r : BlockRule.{u}} {base : AltSeq P}
+    (htj : TrueJoined base.items)
+    (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hs : t.stages? = some (levels, top)) :
+    ∀ st ∈ levels.map Prod.fst ++ [top], TrueJoined st.items := by
+Chan/Proofs/CanonicalTowerExistence.lean:222 theorem localCanonical_carry_param_unique (p : CarryNineParams) :
+    LocalCanonicalUnique (carryNineRule p) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:232 theorem localCanonical_nocap_unique {A : Type} [LinearOrder A] {b : AltSeq A} :
+    LocalCanonicalUnique noCapRule dir b :=
+Chan/Proofs/CanonicalTowerExistence.lean:237 theorem localCanonical_sameLevel_unique (d : Nat) (sub : BlockRule.{u})
+    (hd : DeterministicRule sub) (hm : MinThree sub) :
+    LocalCanonicalUnique (sameLevelRule d sub) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:243 theorem localCanonical_sameLevel_zero_unique (sub : BlockRule.{u}) :
+    LocalCanonicalUnique (sameLevelRule 0 sub) dir base :=
+Chan/Proofs/CanonicalTowerHistory.lean:288 theorem legacy_missing_sameLevel0_nocap (dir : CoarseDirPolicy) :
+    ¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule 0 noCapRule) dir bS) :=
+Chan/Proofs/CanonicalTowerHistory.lean:335 theorem empty_localCanonical_sameLevel0_bS (dir : CoarseDirPolicy) (sub : BlockRule.{0}) :
+    ∃ a : LocalCanonicalDecomp (sameLevelRule 0 sub) dir bS, a.val.cuts = [] ∧
+      ∀ b : LocalCanonicalDecomp (sameLevelRule 0 sub) dir bS, b.val.cuts = [] := by
+Chan/Proofs/CanonicalTowerHistory.lean:251 theorem badTop_no_legacy {r : BlockRule.{u}} {b : AltSeq P} {i : Nat}
+    (h : BadTop r b i) (dir : CoarseDirPolicy) :
+    ¬ Nonempty (LegacyAllStartsDecomp r dir b) := by
+Chan/Audit/Separation/Fm84TiedCuts.lean:47 theorem tiedFirstCuts :
+    ValidDecomp tower = true ∧ winners tieRule 0 (extract []).items [] 0 = [3,4] :=
+Chan/Audit/Separation/Fm84TiedCuts.lean:52 theorem existsWithoutCanonicalUnique :
+    DecompExistsSpec tieRule .firstSegment extract ∧
+    ¬ CanonicalUniqueSpec tieRule .firstSegment extract := by
+ChanTest/Fm10bParity.lean:133 theorem O1 (r : CutRow xs m) (ha : Alternating xs) :
+    Alternating r.items ↔ OddNonfinal r := by
+Chan/Audit/Math/Fm84EmptyTower.lean:34 theorem emptyTowerCannotSupplyFirstCut {P : Type u} [LinearOrder P]
+    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (b : AltSeq P)
+    (hasFirst : r.ends 0 b.items [] 0 ≠ []) :
+    ¬ (r.ends 0 b.items [] 0 ≠ [] →
+      ∃ j rest, (emptyTower r dir b).cuts.head? = some (0 :: j :: rest) ∧
+        (r.rank 0 b.items [] 0 j).isSome = true) := by
+Chan/Proofs/InterfaceLaws.lean:56 def LawStable (r : BlockRule.{u}) : Prop :=
+  ∀ {A : Type u} [LinearOrder A] (k : Nat) (xs ys : List (Seg A)) (past : List Nat) (i j : Nat),
+    r.confirmed k xs past i j = true → xs <+: ys →
+      (r.rank k xs past i j).isSome = true ∧
+      r.preferred k xs past i j = true ∧
+      r.rank k ys past i j = r.rank k xs past i j ∧
+      r.preferred k ys past i j = true ∧
+      r.confirmed k ys past i j = true
+Chan/Proofs/InterfaceLaws.lean:37 def LawSeeded (r : BlockRule.{u}) : Prop :=
+  ∀ {A : Type u} [LinearOrder A] (k : Nat) (xs : List (Seg A)) (past : List Nat) (i j : Nat),
+    (r.rank k xs past i j).isSome = true →
+      i + 3 ≤ j ∧ (List.range (j - i - 2)).any (fun n => CanSeedCenter xs (i + n)) = true
+Chan/Proofs/SameLevelSearchLead.lean:612 theorem sameLevelSearchLead_zero_nonempty_iff {P : Type u} [LinearOrder P]
+    (sub : BlockRule.{u})
+    {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LocalCanonicalDecomp (sameLevelSearchLeadRule 0 sub) dir base) :
+    t.val.cuts ≠ [] ↔ (firstSeedFrom base.items 0).isSome = true := by

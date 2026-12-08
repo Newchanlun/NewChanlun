@@ -1,0 +1,132 @@
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:22:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:21:76: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k : ℕ
+row : List ℕ
+hreal : t.stages? = some (levels, top)
+hstage : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hrow : t.cuts[k]? = some row
+a : List.IsChain (fun a b => ¬a.dir = b.dir) upper.items
+a_1 b : ℕ
+a_2 : (a_1, b) ∈ (row.zip row.tail).dropLast
+⊢ (b - a_1) % 2 = 1
+
+case mpr
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top upper : Stage P
+k : ℕ
+row : List ℕ
+hreal : t.stages? = some (levels, top)
+hstage : (List.map Prod.fst levels ++ [top])[k + 1]? = some upper
+hrow : t.cuts[k]? = some row
+a : ∀ (a b : ℕ), (a, b) ∈ (row.zip row.tail).dropLast → (b - a) % 2 = 1
+⊢ List.IsChain (fun a b => ¬a.dir = b.dir) upper.items
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:30:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:29:80: error: unsolved goals
+case left
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hvalid : ValidDecomp t = true
+hmin : MinThree r
+⊢ ThreeFold t.partition
+
+case right
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hvalid : ValidDecomp t = true
+hmin : MinThree r
+first : CutChain base.items.length
+a : first ∈ List.take 1 t.partition.rows
+a_1 b : ℕ
+a_2 : (a_1, b) ∈ blocksOf first
+⊢ a_1 + 3 ≤ b
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:42:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:41:63: error: unsolved goals
+case inl
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+top st : Stage P
+hreal : t.stages? = some (levels, top)
+i l h : ℕ
+s : Seg P
+hseg : st.items[i]? = some s
+hleft : st.raw[i]? = some l
+hright : st.raw[i + 1]? = some h
+w : List ℕ
+h_1 : (st, w) ∈ levels
+⊢ BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+
+case inr
+P : Type u
+inst : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+levels : List (Stage P × List ℕ)
+st : Stage P
+i l h : ℕ
+s : Seg P
+hseg : st.items[i]? = some s
+hleft : st.raw[i]? = some l
+hright : st.raw[i + 1]? = some h
+hreal : t.stages? = some (levels, st)
+⊢ BlockRule.coarsen base.items l h CoarseDirPolicy.firstSegment = some s
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:65:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-cex-fm21/Probe_aesop.lean:64:56: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+r restart : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hc : IsLocalCanonical t = true
+k : ℕ
+lower : List (Stage P × List ℕ)
+st : Stage P
+hprefix : realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+hk : k ≤ t.cuts.length
+hshift : DepthShiftRank r restart k
+rows : List (List ℕ)
+a : Run restart dir 0 st rows
+⊢ rows = List.drop k t.cuts
+
+case mpr
+P : Type u
+inst : LinearOrder P
+r restart : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+t : LevelTower r dir base
+hc : IsLocalCanonical t = true
+k : ℕ
+lower : List (Stage P × List ℕ)
+st : Stage P
+hprefix : realize dir (Stage.bottom base) (List.take k t.cuts) = some (lower, st)
+hk : k ≤ t.cuts.length
+hshift : DepthShiftRank r restart k
+⊢ Run restart dir 0 st (List.drop k t.cuts)
