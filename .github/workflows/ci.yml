@@ -392,86 +392,93 @@ jobs:
       - uses: ./.github/actions/rust-job-setup
         id: setup
 
-      # #1875：11 项互不依赖且不触碰 rust/target 的单线程脚本、源码机检与 rustfmt 检查并发执行
-      #   （逐项独立落日志、按固定顺序展开并逐项核退出码，任一失败即红、绝不掩盖），将串行 ~37 s 压至 ~10–12 s，
-      #   同时在 5 档 cargo check 之前更早暴露格式与生产隔离问题。
-      - name: Parallel script self-tests, #1640 source checks, and cargo fmt (#1141/#1588/#1640/#611/#1875)
-        working-directory: .
-        run: |
-          set -euo pipefail
-          log_dir="$(mktemp -d)"
-          trap 'rm -rf "$log_dir"' EXIT
-          names=(
-            "Test cargo telemetry wrapper (#1141)"
-            "Test s_session shard planner (#1588)"
-            "Test #1488 named-lock runner (#1875)"
-            "Test prebuilt Native bin helper (#1875)"
-            "Test default non-lib target resolver (#1875)"
-            "生产增量构建无测试钩子（#1640）"
-            "产物禁串清单与源码一致（#1640）"
-            "生产增量构建无测试钩子检查器单测（#1640）"
-            "cargo fmt --check（#611：归零后防回潮）"
-            "Test Cargo target deps cloner (#1875)"
-            "Test default lib partition verifier (#1875)"
-          )
-          pids=()
-          (cd rust && ../.github/scripts/test-run-cargo-with-telemetry.sh) >"$log_dir/0.log" 2>&1 & pids+=($!)
-          (cd rust && python3 ../.github/scripts/test_test_shard.py -v) >"$log_dir/1.log" 2>&1 & pids+=($!)
-          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v) >"$log_dir/2.log" 2>&1 & pids+=($!)
-          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v) >"$log_dir/3.log" 2>&1 & pids+=($!)
-          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_default_nonlib_targets.py' -v) >"$log_dir/4.log" 2>&1 & pids+=($!)
-          python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/5.log" 2>&1 & pids+=($!)
-          python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/6.log" 2>&1 & pids+=($!)
-          python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/7.log" 2>&1 & pids+=($!)
-          (
-            set -x
-            cd rust
-            free -b
-            df -B1 -T .
-            du -sx -B1 target 2>/dev/null || true
-            flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt
-            fmt_rc=0
-            cargo fmt --all -- --check || fmt_rc=$?
-            free -b || true
-            df -B1 -T . || true
-            du -sx -B1 target 2>/dev/null || true
-            exit "$fmt_rc"
-          ) >"$log_dir/8.log" 2>&1 & pids+=($!)
-          python3 -m unittest discover -s .github/scripts -p 'test_clone_cargo_target_deps.py' -v >"$log_dir/9.log" 2>&1 & pids+=($!)
-          python3 -m unittest discover -s .github/scripts -p 'test_verify_default_lib_partition.py' -v >"$log_dir/10.log" 2>&1 & pids+=($!)
-
-          rc=0
-          for i in "${!names[@]}"; do
-            if wait "${pids[$i]}"; then
-              st=0
-            else
-              st=$?
-              rc=1
-            fi
-            echo "::group::${names[$i]} (rc=$st)"
-            cat "$log_dir/$i.log"
-            echo "::endgroup::"
-            if [ "$st" -ne 0 ]; then
-              echo "::error title=${names[$i]} failed::exit status $st" >&2
-            fi
-          done
-          exit "$rc"
-
-      # #1608/#1875：三档 cargo check（-D warnings）与 backtest_bin 新增库测试：
+      # #1608/#1875：11 项脚本自测/#1640 源码机检/rustfmt 与三档 cargo check（-D warnings）+ backtest_bin 新增库测试：
       #   命中温缓存且可用核数 >= 2 时，经 clone-cargo-target-deps.py 按 Cargo Layout v2/v1
       #   克隆第三方依赖（out 硬链接、fingerprint 独立拷贝、排除本仓 newchan_rust），拆为双车道并发：
-      #   - 车道 0（主 target）：default check + s_session check
-      #   - 车道 1（独立 target）：backtest_bin check + backtest_bin nautilus 库测试
+      #   - 车道 0（主 target）：default check + s_session check（~83 s）
+      #   - 车道 1（独立 target）：backtest_bin check + backtest_bin nautilus 库测试（~52 s），
+      #     紧接在车道 1 尾部空闲窗口执行 11 项互不依赖且不触碰 rust/target 的脚本/源码机检与 rustfmt（~18 s），
+      #     与车道 0 尾段完全重叠（消除原先 18 s 串行前置等待，总耗时由 ~101 s 压至 ~83 s）。
       #   两车道各自独立子 shell 且显式 wait 逐一核验退出码，绝不吞错；冷缓存（含首次 push main
-      #   预热第三方缓存）自动回落主 target 串行执行，确保全部第三方依赖写入主缓存。
-      - name: cargo check (default / backtest_bin / s_session) and backtest_bin lib tests (#1608/#1875)
+      #   预热第三方缓存）自动回落主 target 串行执行，先跑脚本与格式检查再顺序执行四项 cargo 检查，
+      #   确保全部第三方依赖写入主缓存。
+      - name: Parallel script checks, fmt, cargo check (default / backtest_bin / s_session), and backtest_bin lib tests (#1141/#1588/#1608/#1640/#611/#1875)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
           jobs="${CI_CARGO_JOBS:-1}"
           par_target="$RUNNER_TEMP/rust-check-par-target"
+          scripts_out="$RUNNER_TEMP/rust-check-scripts.log"
           cleanup() { rm -rf "$par_target"; }
           trap cleanup EXIT
+
+          run_script_self_tests_and_fmt() {
+            local out_file=$1
+            (
+              set -euo pipefail
+              cd ..
+              log_dir="$(mktemp -d)"
+              trap 'rm -rf "$log_dir"' EXIT
+              names=(
+                "Test cargo telemetry wrapper (#1141)"
+                "Test s_session shard planner (#1588)"
+                "Test #1488 named-lock runner (#1875)"
+                "Test prebuilt Native bin helper (#1875)"
+                "Test default non-lib target resolver (#1875)"
+                "生产增量构建无测试钩子（#1640）"
+                "产物禁串清单与源码一致（#1640）"
+                "生产增量构建无测试钩子检查器单测（#1640）"
+                "cargo fmt --check（#611：归零后防回潮）"
+                "Test Cargo target deps cloner (#1875)"
+                "Test default lib partition verifier (#1875)"
+              )
+              pids=()
+              (cd rust && ../.github/scripts/test-run-cargo-with-telemetry.sh) >"$log_dir/0.log" 2>&1 & pids+=($!)
+              (cd rust && python3 ../.github/scripts/test_test_shard.py -v) >"$log_dir/1.log" 2>&1 & pids+=($!)
+              (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v) >"$log_dir/2.log" 2>&1 & pids+=($!)
+              (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v) >"$log_dir/3.log" 2>&1 & pids+=($!)
+              (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_default_nonlib_targets.py' -v) >"$log_dir/4.log" 2>&1 & pids+=($!)
+              python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/5.log" 2>&1 & pids+=($!)
+              python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/6.log" 2>&1 & pids+=($!)
+              python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/7.log" 2>&1 & pids+=($!)
+              (
+                set -x
+                cd rust
+                free -b
+                df -B1 -T .
+                du -sx -B1 target 2>/dev/null || true
+                flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt
+                fmt_rc=0
+                cargo fmt --all -- --check || fmt_rc=$?
+                free -b || true
+                df -B1 -T . || true
+                du -sx -B1 target 2>/dev/null || true
+                exit "$fmt_rc"
+              ) >"$log_dir/8.log" 2>&1 & pids+=($!)
+              python3 -m unittest discover -s .github/scripts -p 'test_clone_cargo_target_deps.py' -v >"$log_dir/9.log" 2>&1 & pids+=($!)
+              python3 -m unittest discover -s .github/scripts -p 'test_verify_default_lib_partition.py' -v >"$log_dir/10.log" 2>&1 & pids+=($!)
+
+              rc=0
+              : > "$out_file"
+              for i in "${!names[@]}"; do
+                if wait "${pids[$i]}"; then
+                  st=0
+                else
+                  st=$?
+                  rc=1
+                fi
+                {
+                  echo "::group::${names[$i]} (rc=$st)"
+                  cat "$log_dir/$i.log"
+                  echo "::endgroup::"
+                  if [ "$st" -ne 0 ]; then
+                    echo "::error title=${names[$i]} failed::exit status $st"
+                  fi
+                } >> "$out_file"
+              done
+              exit "$rc"
+            )
+          }
 
           run_default_check() {
             local target_dir=$1 check_jobs=$2 check_rc=0
@@ -557,8 +564,10 @@ jobs:
               rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
               ( set -euo pipefail; run_backtest_lib_test "$par_target" "$lane_jobs" ) &
               rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
-              echo "lane1: rc_backtest_check=$rc_bt_chk rc_backtest_test=$rc_bt_tst"
-              if (( rc_bt_chk != 0 || rc_bt_tst != 0 )); then exit 1; fi
+              ( set -euo pipefail; run_script_self_tests_and_fmt "$scripts_out" ) &
+              rc_scripts=0; wait "$!" || rc_scripts=$?
+              echo "lane1: rc_backtest_check=$rc_bt_chk rc_backtest_test=$rc_bt_tst rc_scripts=$rc_scripts"
+              if (( rc_bt_chk != 0 || rc_bt_tst != 0 || rc_scripts != 0 )); then exit 1; fi
             ) > "$RUNNER_TEMP/rust-check-lane1.log" 2>&1 &
             pid1=$!
 
@@ -567,10 +576,13 @@ jobs:
             rc1=0
             wait "$pid1" || rc1=$?
 
+            if [ -f "$scripts_out" ]; then
+              cat "$scripts_out"
+            fi
             echo "::group::rust-check lane 0 (default + s_session, rc=$rc0)"
             cat "$RUNNER_TEMP/rust-check-lane0.log"
             echo "::endgroup::"
-            echo "::group::rust-check lane 1 (backtest_bin check + lib tests, rc=$rc1)"
+            echo "::group::rust-check lane 1 (backtest_bin check + lib tests + scripts/fmt, rc=$rc1)"
             cat "$RUNNER_TEMP/rust-check-lane1.log"
             echo "::endgroup::"
             echo "rust-check summary: mode=parallel rc0=$rc0 rc1=$rc1"
@@ -579,6 +591,11 @@ jobs:
             fi
           else
             echo "rust-check mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            ( set -euo pipefail; run_script_self_tests_and_fmt "$scripts_out" ) &
+            rc_scripts=0; wait "$!" || rc_scripts=$?
+            if [ -f "$scripts_out" ]; then
+              cat "$scripts_out"
+            fi
             ( set -euo pipefail; run_default_check "$PWD/target" "$jobs" ) &
             rc_def=0; wait "$!" || rc_def=$?
             ( set -euo pipefail; run_backtest_check "$PWD/target" "$jobs" ) &
@@ -587,8 +604,8 @@ jobs:
             rc_ss=0; wait "$!" || rc_ss=$?
             ( set -euo pipefail; run_backtest_lib_test "$PWD/target" "$jobs" ) &
             rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
-            echo "rust-check summary: mode=sequential rc_default=$rc_def rc_backtest_check=$rc_bt_chk rc_s_session=$rc_ss rc_backtest_test=$rc_bt_tst"
-            if (( rc_def != 0 || rc_bt_chk != 0 || rc_ss != 0 || rc_bt_tst != 0 )); then
+            echo "rust-check summary: mode=sequential rc_scripts=$rc_scripts rc_default=$rc_def rc_backtest_check=$rc_bt_chk rc_s_session=$rc_ss rc_backtest_test=$rc_bt_tst"
+            if (( rc_scripts != 0 || rc_def != 0 || rc_bt_chk != 0 || rc_ss != 0 || rc_bt_tst != 0 )); then
               exit 1
             fi
           fi
@@ -1458,77 +1475,129 @@ jobs:
           grep -Fx "test v3::admission_private::fd_wal::authorization_tests::full_audit_read_actions_do_not_enable_write_attach_temp_or_unknown_exits ... ok" "$RUNNER_TEMP/1481-fd-wal.log"
           grep -Fx "test v3::admission_private::fd_wal::authorization_tests::count_scan_reads_are_limited_to_business_tables ... ok" "$RUNNER_TEMP/1481-fd-wal.log"
 
-      - name: H1 正式准入三层对拍与调用路径锁（#1481 S1）
-        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
-        run: |
-          set -o pipefail
-          # #1481 S1K：接替 history36h 的全部 h1_ release 锁，保留正式准入逐名收据。
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_ -- --test-threads "${RUST_TEST_THREADS:-4}" --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-admission.log"
-          for test in \
-            h1_admission_cold_prefixes_match_full_canonical \
-            h1_admission_cold_negative_classes_match_full_oracle \
-            h1_admission_online_own_commits_match_full_canonical \
-            h1_admission_foreign_sqlite_changes_retire_writer \
-            h1_admission_cold_handoff_foreign_sqlite_commit_rejects \
-            h1_admission_formal_accept_begin_prepare_recover_never_full_audit \
-            h1_admission_driver_cold_recover_rebuilds_ledger_bitwise \
-            h1_admission_driver_cold_preserves_original_node_record_gates \
-            h1_admission_cold_real_wire_short_budget_rejects_before_write \
-            h1_admission_prepolicy_bad_history_rejected_before_migration \
-            h1_admission_normal_exit_same_database_new_process_restarts \
-            h1_admission_temporary_seed_failure_same_database_new_process_restarts \
-            h1_admission_mainonly_nonwal_prepolicy_preserves_domain \
-            h1_admission_legacy_v1_recover_prepolicy_mainonly_rejects_unchanged \
-            h1_admission_legacy_v1_accept_prepolicy_mainonly_rejects_unchanged \
-            h1_admission_legacy_v1_advance_prepolicy_mainonly_rejects_unchanged \
-            h1_admission_legacy_v2_clock_recover_prepolicy_mainonly_rejects_unchanged \
-            h1_admission_v3_selector_advance_prepolicy_mainonly_authenticates_before_migration \
-            h1_admission_hot_rollback_journal_rejects_before_rw_open \
-            h1_admission_nonwal_conversion_handoff_foreign_commit_rejects
-          do
-            grep -Fx "test v3::audit_owner::construction_tests::$test ... ok" "$RUNNER_TEMP/1481-admission.log"
-          done
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_ledger_cache_ -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ledger.log"
-          for test in \
-            h1_ledger_cache_sidecars_are_pinned_and_physically_counted \
-            h1_ledger_cache_registration_still_rejects_unknown_sidecars \
-            h1_ledger_cache_substitutes_are_rejected \
-            h1_ledger_cache_uses_original_store_cap_before_discard \
-            h1_ledger_cache_replacement_or_new_member_is_rejected_before_discard \
-            h1_ledger_cache_discard_releases_only_cache_pins_before_rebuild \
-            h1_ledger_cache_conversion_stamp_rejects_changed_main_or_wal_frames
-          do
-            grep -Fx "test v3::admission_provider::control_lock_tests::$test ... ok" "$RUNNER_TEMP/1481-ledger.log"
-          done
-          grep -Fx "test v3::writer_cli::tests::h1_admission_one_shot_requires_explicit_retention_resource_file ... ok" "$RUNNER_TEMP/1481-admission.log"
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --exact v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-e6.log"
-          grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate ... ok" "$RUNNER_TEMP/1481-e6.log"
-          grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job ... ok" "$RUNNER_TEMP/1481-e6.log"
-
-      # #1481 S1K：临时分支 push 触发移除后，PR CI 保留 history36h 的同 feature/profile 覆盖。
-      - name: H1 SQLite commit failure locks（#1481 S1K）
-        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
-        run: |
-          set -o pipefail
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session sqlite_commit_failure --jobs "${CI_CARGO_JOBS_RELEASE:-4}" -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
-          for test in \
-            v3::audit_owner::construction_tests::h1_sqlite_commit_failure_does_not_advance_clamp \
-            v3::commit::tests::prepared_commit_sqlite_commit_failure_returns_no_receipt_and_rolls_back \
-            v3::prepared::tests::sqlite_commit_failure_cannot_return_a_receipt_or_keep_real_prepared_state \
-            v3::prepared::tests::native_capture_sqlite_commit_failure_retries_with_new_current_capture
-          do
-            grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
-          done
-
-      # #1481 S1 / #1875：owned-h1 当前仅 ~114–142 s（较 rust-test-production-session 的 ~184–190 s 早 43–76 s 结束），
-      #   将本步从 rust-test-production-session 回迁至同用 cache-release=true 的 owned-h1，把 production-session 压低 ~24–32 s，
-      #   同时保持 owned-h1 仍在 release-locks 之下；features、档位、逐名核对与 h1-admission-S1-ordinary 产物留痕逐项不变。
-      - name: H1 Native-feature release lock（#1481 S1）
+      # #1481 S1/#1875：首步（FD/WAL 授权边界锁）已在主 target 编好 s_h1_lock_subset_testonly 与第三方 release 依赖。
+      #   随后经 clone-cargo-target-deps.py（--profile release）克隆第三方依赖，将三组复用主二进制的 H1 锁
+      #   （h1_ / h1_ledger_cache_ / native_n1 / sqlite_commit_failure，多数单线程）与 H1 Native-feature release lock
+      #   （opt-level=0 cgu=256，编译+单测独立 target）双车道并发重叠，Belay 限 4 核实测省 23.93 s（78.17s -> 54.24s）；
+      #   两车道均落原路径逐名日志（1481-admission/ledger/e6/sqlite-commit-failure/ordinary.log）且显式 wait 绝不吞错，
+      #   无法克隆时自动回落主 target 串行执行，所有 features、档位、逐名核对与产物留痕逐项不变。
+      - name: H1 正式准入、SQLite 提交失败与 Native-feature 释放锁（双车道并发，#1481 S1/#1875）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
         run: |
-          set -o pipefail
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
-          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS_RELEASE:-4}"
+          test_threads="${RUST_TEST_THREADS:-4}"
+          par_target="$RUNNER_TEMP/owned-h1-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          run_h1_main_locks() {
+            local h1_threads=$1
+            # #1481 S1K：接替 history36h 的全部 h1_ release 锁，保留正式准入逐名收据。
+            cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "$jobs" h1_ -- --test-threads "$h1_threads" --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-admission.log"
+            for test in \
+              h1_admission_cold_prefixes_match_full_canonical \
+              h1_admission_cold_negative_classes_match_full_oracle \
+              h1_admission_online_own_commits_match_full_canonical \
+              h1_admission_foreign_sqlite_changes_retire_writer \
+              h1_admission_cold_handoff_foreign_sqlite_commit_rejects \
+              h1_admission_formal_accept_begin_prepare_recover_never_full_audit \
+              h1_admission_driver_cold_recover_rebuilds_ledger_bitwise \
+              h1_admission_driver_cold_preserves_original_node_record_gates \
+              h1_admission_cold_real_wire_short_budget_rejects_before_write \
+              h1_admission_prepolicy_bad_history_rejected_before_migration \
+              h1_admission_normal_exit_same_database_new_process_restarts \
+              h1_admission_temporary_seed_failure_same_database_new_process_restarts \
+              h1_admission_mainonly_nonwal_prepolicy_preserves_domain \
+              h1_admission_legacy_v1_recover_prepolicy_mainonly_rejects_unchanged \
+              h1_admission_legacy_v1_accept_prepolicy_mainonly_rejects_unchanged \
+              h1_admission_legacy_v1_advance_prepolicy_mainonly_rejects_unchanged \
+              h1_admission_legacy_v2_clock_recover_prepolicy_mainonly_rejects_unchanged \
+              h1_admission_v3_selector_advance_prepolicy_mainonly_authenticates_before_migration \
+              h1_admission_hot_rollback_journal_rejects_before_rw_open \
+              h1_admission_nonwal_conversion_handoff_foreign_commit_rejects
+            do
+              grep -Fx "test v3::audit_owner::construction_tests::$test ... ok" "$RUNNER_TEMP/1481-admission.log"
+            done
+            cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "$jobs" h1_ledger_cache_ -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ledger.log"
+            for test in \
+              h1_ledger_cache_sidecars_are_pinned_and_physically_counted \
+              h1_ledger_cache_registration_still_rejects_unknown_sidecars \
+              h1_ledger_cache_substitutes_are_rejected \
+              h1_ledger_cache_uses_original_store_cap_before_discard \
+              h1_ledger_cache_replacement_or_new_member_is_rejected_before_discard \
+              h1_ledger_cache_discard_releases_only_cache_pins_before_rebuild \
+              h1_ledger_cache_conversion_stamp_rejects_changed_main_or_wal_frames
+            do
+              grep -Fx "test v3::admission_provider::control_lock_tests::$test ... ok" "$RUNNER_TEMP/1481-ledger.log"
+            done
+            grep -Fx "test v3::writer_cli::tests::h1_admission_one_shot_requires_explicit_retention_resource_file ... ok" "$RUNNER_TEMP/1481-admission.log"
+            cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "$jobs" -- --exact v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-e6.log"
+            grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate ... ok" "$RUNNER_TEMP/1481-e6.log"
+            grep -Fx "test v3::admission_anchor::native_n1::tests::native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job ... ok" "$RUNNER_TEMP/1481-e6.log"
+
+            # #1481 S1K：临时分支 push 触发移除后，PR CI 保留 history36h 的同 feature/profile 覆盖。
+            cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=1 --features s_session,s_incremental,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session sqlite_commit_failure --jobs "$jobs" -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
+            for test in \
+              v3::audit_owner::construction_tests::h1_sqlite_commit_failure_does_not_advance_clamp \
+              v3::commit::tests::prepared_commit_sqlite_commit_failure_returns_no_receipt_and_rolls_back \
+              v3::prepared::tests::sqlite_commit_failure_cannot_return_a_receipt_or_keep_real_prepared_state \
+              v3::prepared::tests::native_capture_sqlite_commit_failure_retries_with_new_current_capture
+            do
+              grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
+            done
+          }
+
+          run_h1_native_release_lock() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "$lane_jobs" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
+            grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile release \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane1_jobs=$(( jobs / 2 ))
+            if (( lane1_jobs < 1 )); then lane1_jobs=1; fi
+            h1_par_threads=$(( test_threads > 2 ? test_threads - 2 : 1 ))
+            echo "owned-h1 mode=parallel jobs=$jobs lane1_jobs=$lane1_jobs h1_par_threads=$h1_par_threads"
+            ( set -euo pipefail; run_h1_main_locks "$h1_par_threads" ) > "$RUNNER_TEMP/owned-h1-lane0.log" 2>&1 &
+            pid0=$!
+            ( set -euo pipefail; run_h1_native_release_lock "$par_target" "$lane1_jobs" ) > "$RUNNER_TEMP/owned-h1-lane1.log" 2>&1 &
+            pid1=$!
+
+            rc0=0
+            wait "$pid0" || rc0=$?
+            rc1=0
+            wait "$pid1" || rc1=$?
+
+            echo "::group::owned-h1 lane 0 (admission + ledger + e6 + sqlite_commit_failure, rc=$rc0)"
+            cat "$RUNNER_TEMP/owned-h1-lane0.log"
+            echo "::endgroup::"
+            echo "::group::owned-h1 lane 1 (H1 Native-feature release lock, rc=$rc1)"
+            cat "$RUNNER_TEMP/owned-h1-lane1.log"
+            echo "::endgroup::"
+            echo "owned-h1 summary: mode=parallel rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          else
+            echo "owned-h1 mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            ( set -euo pipefail; run_h1_main_locks "$test_threads" ) &
+            rc0=0; wait "$!" || rc0=$?
+            ( set -euo pipefail; run_h1_native_release_lock "$PWD/target" "$jobs" ) &
+            rc1=0; wait "$!" || rc1=$?
+            echo "owned-h1 summary: mode=sequential rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          fi
 
       - name: 上传 H1 Native-feature 准入日志（#1481 S1）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
