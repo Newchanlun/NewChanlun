@@ -252,5 +252,46 @@ theorem price_mirror (k : ReadingKind) (e : EndpointConv) (w : ForceWindow) :
     (match leg with | .earlier => w.earlier | .later => w.later) h side side.flip Neg.neg
     (fun _ x => orientValue_flip_neg side x)
 
+private theorem scheduledSpeedPotential_sample_affine (atTime : Nat → Option (Nat × Nat))
+    (a b : ℚ) (past : List ℚ) (x : ℚ) :
+    (scheduledSpeedPotential atTime).sample (past.map (fun y => a * y + b)) (a * x + b) =
+      a * (scheduledSpeedPotential atTime).sample past x := by
+  unfold scheduledSpeedPotential
+  dsimp only
+  rw [List.length_map]
+  cases atTime past.length with
+  | none => ring
+  | some ij =>
+    rcases ij with ⟨i, j⟩
+    by_cases h : i < j ∧ j ≤ past.length
+    · simp only [h, and_self, ↓reduceIte]
+      have hseen : past.map (fun y => a * y + b) ++ [a * x + b] =
+          (past ++ [x]).map (fun y => a * y + b) := by simp
+      rw [hseen, List.getElem?_map, List.getElem?_map]
+      cases (past ++ [x])[i]? with
+      | none => simp
+      | some p =>
+        cases (past ++ [x])[j]? with
+        | none => simp
+        | some q =>
+          simp only [Option.map_some]
+          ring
+    · simp [h]
+
+/-- 固定时刻表的结构速度势不受整体平移影响，三种起算和两种读法均成立。 -/
+theorem scheduledSpeed_shift (atTime : Nat → Option (Nat × Nat)) (k : ReadingKind)
+    (e : EndpointConv) : ReadingShiftInvariant ⟨scheduledSpeedPotential atTime, k, e⟩ := by
+  intro w h side leg b
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  exact evalSpan_map_eq (scheduledSpeedPotential atTime) k e
+    (match leg with | .earlier => w.earlier | .later => w.later) h side side (· + b)
+    (fun past x => by
+      have h1 := scheduledSpeedPotential_sample_affine atTime 1 b past x
+      have h2 : past.map (· + b) = past.map (fun y => 1 * y + b) := by
+        apply List.map_congr_left
+        intro y _
+        ring
+      rw [h2, show x + b = 1 * x + b by ring, h1, one_mul])
+
 end Chan.Proofs.ForceSpecBasics
 end
