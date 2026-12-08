@@ -1,0 +1,22 @@
+=== CHECK 1: ANCESTRY & ORIGIN MAIN ===
+is-ancestor (verified_base=452c9276cf, verified_head=da90b7972d): rc=0
+is-ancestor (verified_head=da90b7972d, new_head=fdb3cdfc7a): rc=0
+is-ancestor (new_base=931fe91b72, new_head=fdb3cdfc7a): rc=0
+is-ancestor (verified_base=452c9276cf, new_base=931fe91b72): rc=0
+ls-remote origin refs/heads/main: rc=0, out='931fe91b72cac43d9a13d4e26d650a731cd3fc2f\trefs/heads/main'
+patch-id (new_base..new_head): rc=0, out=a7a7bed052dac32dcbb6fd08c18bb697b69b0276 0000000000000000000000000000000000000000
+
+=== CHECK 2: CHANGED FILES & LEAN BLOBS ===
+diff --name-only rc=0, files=['formal_lab/ChanLab/Proved/Tower/Prefix.lean', 'formal_lab/ChanLab/Proved/Tower/PrefixCases.lean', 'formal_lab/ChanLabTools/TowerPrefix.lean', 'formal_lab/ledger.jsonl']
+blob formal_lab/ChanLab/Proved/Tower/Prefix.lean: verified=bf84c738fce599cbee9dbdb4e60b3db28a620682, new=bf84c738fce599cbee9dbdb4e60b3db28a620682, same=True
+blob formal_lab/ChanLab/Proved/Tower/PrefixCases.lean: verified=e932aa2464ec82817e475160cbf0f13a639a12c4, new=e932aa2464ec82817e475160cbf0f13a639a12c4, same=True
+blob formal_lab/ChanLabTools/TowerPrefix.lean: verified=713e34672d4f47d9dff1c1aed754e7b774ca1857, new=713e34672d4f47d9dff1c1aed754e7b774ca1857, same=True
+
+=== CHECK 3: LEDGER MERGE ===
+counts: verified_base=176 (uniq 176), verified_head=218 (uniq 218), new_base=229 (uniq 229), new_head=271 (uniq 271)
+verified_head vs verified_base: added=42, removed=0
+overlap between new_base and added_in_vh: 0
+new_head == new_base | added_in_vh: True
+len(nb_lines)==229: True, len(added_in_vh)==42: True, len(nh_lines)==271: True
+names count=271, duplicates=False, sorted_by_name=True
+working tree ledger matches NEW_HEAD byte-for-byte: True
