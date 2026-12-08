@@ -257,6 +257,79 @@ private theorem filter_blocks_ge_sub {n : Nat} (low : CutChain n) {u v : Nat}
   simp only [List.filter_append, List.length_append, hflt_eq, hmid_len]
   omega
 
+private theorem ends_eq_of_depthShiftRank {r restart : BlockRule.{u}} {k : Nat}
+    (hshift : DepthShiftRank r restart k) (j : Nat) (xs : List (Seg P)) (past : List Nat)
+    (i : Nat) :
+    restart.ends j xs past i = r.ends (k + j) xs past i := by
+  unfold BlockRule.ends
+  congr 1
+  funext stop
+  simp only [hshift j xs past i stop]
+
+private theorem preferred_eq_of_depthShiftRank {r restart : BlockRule.{u}} {k : Nat}
+    (hshift : DepthShiftRank r restart k) (j : Nat) (xs : List (Seg P)) (past : List Nat)
+    (i stop : Nat) :
+    restart.preferred j xs past i stop = r.preferred (k + j) xs past i stop := by
+  unfold BlockRule.preferred
+  rw [hshift j xs past i stop, ends_eq_of_depthShiftRank hshift j xs past i]
+
+private theorem deterministicBlocks_eq_of_depthShiftRank {r restart : BlockRule.{u}} {k : Nat}
+    (hshift : DepthShiftRank r restart k) (j : Nat) (xs : List (Seg P)) (marks : List Nat) :
+    DeterministicBlocks restart j xs marks = DeterministicBlocks r (k + j) xs marks := by
+  unfold DeterministicBlocks
+  congr 1
+  congr 1
+  funext p
+  simp only [ends_eq_of_depthShiftRank hshift j xs _ p.1,
+    preferred_eq_of_depthShiftRank hshift j xs _ p.1]
+
+private theorem run_drop_of_realize_take {r : BlockRule.{u}} {dir : CoarseDirPolicy}
+    {k d : Nat} {s0 st : Stage P} {cs : List (List Nat)} {lower : List (Stage P × List Nat)}
+    (hrun : Run r dir d s0 cs)
+    (hprefix : realize dir s0 (cs.take k) = some (lower, st))
+    (hk : k ≤ cs.length) :
+    Run r dir (d + k) st (cs.drop k) := by
+  induction k generalizing d s0 cs lower with
+  | zero =>
+    simp [realize] at hprefix
+    obtain ⟨_, rfl⟩ := hprefix
+    simpa using hrun
+  | succ k ih =>
+    cases cs with
+    | nil => simp at hk
+    | cons row rest =>
+      cases hrun with
+      | @next _ _ _ _ lc up hasc _ htail =>
+        simp only [List.take_succ_cons, realize, hasc, bind, Option.bind] at hprefix
+        cases hr : realize dir up (rest.take k) with
+        | none => simp [hr] at hprefix
+        | some q =>
+          obtain ⟨lower', st'⟩ := q
+          simp only [hr, Option.some.injEq, Prod.mk.injEq] at hprefix
+          obtain ⟨_, rfl⟩ := hprefix
+          have hk' : k ≤ rest.length := by simp at hk; omega
+          have hres := ih htail hr hk'
+          simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hres
+
+private theorem run_shift_of_depthShiftRank {r restart : BlockRule.{u}} {dir : CoarseDirPolicy}
+    {k : Nat} (hshift : DepthShiftRank r restart k) {j : Nat} {s : Stage P}
+    {rs : List (List Nat)} (hrun : Run r dir (k + j) s rs) :
+    Run restart dir j s rs := by
+  induction rs generalizing j s with
+  | nil =>
+    cases hrun with
+    | top he =>
+      exact .top (by rw [ends_eq_of_depthShiftRank hshift]; exact he)
+  | cons row rest ih =>
+    cases hrun with
+    | next hasc hdet htail =>
+      rename_i lc up
+      have hdet' : DeterministicBlocks restart j s.items lc = true := by
+        rw [deterministicBlocks_eq_of_depthShiftRank hshift]; exact hdet
+      have htail' : Run restart dir (j + 1) up rest :=
+        ih (by simpa [Nat.add_assoc] using htail)
+      exact .next hasc hdet' htail'
+
 public section
 
 /-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
@@ -337,6 +410,27 @@ theorem valid_tower_threefold_and_base_width
       have hb' : b ∈ (levels[0]'h0_lv).2.zip (levels[0]'h0_lv).2.tail := by
         simpa [blocksOf, hlc_r0] using hb
       exact valid_local_step3 t hvalid hmin hreal h0_lv hb'
+
+/-- 在已实现的第 k 层用匹配的规则从深度零重起，保留原始坐标，其唯一运行切点表正是原规范塔的后缀。 -/
+theorem local_canonical_restart_cuts_iff
+    {r restart : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (t : LevelTower r dir base) (hc : IsLocalCanonical t = true)
+    {k : Nat} {lower : List (Stage P × List Nat)} {st : Stage P}
+    (hprefix : realize dir (Stage.bottom base) (t.cuts.take k) = some (lower,st))
+    (hk : k ≤ t.cuts.length) (hshift : DepthShiftRank r restart k)
+    (rows : List (List Nat)) :
+    Run restart dir 0 st rows ↔ rows = t.cuts.drop k := by
+  have hrun0 : Run r dir 0 (Stage.bottom base) t.cuts := run_of_localCanonical t hc
+  have hrun_k : Run r dir k st (t.cuts.drop k) := by
+    simpa using run_drop_of_realize_take hrun0 hprefix hk
+  have hrun_restart : Run restart dir 0 st (t.cuts.drop k) :=
+    run_shift_of_depthShiftRank hshift (j := 0) (by simpa using hrun_k)
+  constructor
+  · intro hrun
+    exact run_unique restart hrun hrun_restart
+  · intro heq
+    rw [heq]
+    exact hrun_restart
 
 /-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
 theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
