@@ -1,0 +1,6 @@
+A	formal_lab/ChanLabTools/SmallModel.lean
+A	formal_lab/ChanLabTools/SmallModelSamples.lean
+M	formal_lab/README.md
+M	formal_lab/tools/lab.py
+A	formal_lab/tools/sm.py
+A	formal_lab/tools/smallmodel/vocab.json

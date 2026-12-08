@@ -1,0 +1,9 @@
+Fm20Frozen -> CenterBasics: 当前 (73, 1, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm20Witnesses -> CenterBasicsWitnesses: 当前 (11, 9, 0)；冻结独有 [('def', 'evens')]；当前独有 []；共有声明文本差异 0
+Fm30Frozen -> KlineBasics: 当前 (27, 2, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm30Witnesses -> KlineBasicsWitnesses: 当前 (6, 9, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm40aFrozen -> ProxyKernel: 当前 (62, 4, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm40aWitnesses -> ProxyKernelWitnesses: 当前 (3, 6, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm40bFrozen -> StructImpulseBasics: 当前 (60, 11, 1)；冻结独有 []；当前独有 []；共有声明文本差异 0
+Fm40bWitnesses -> StructImpulseWitnesses: 当前 (23, 14, 0)；冻结独有 []；当前独有 []；共有声明文本差异 0
+当前合计 {'def': 56, 'theorem': 265, 'abbrev': 1} ；异常 []

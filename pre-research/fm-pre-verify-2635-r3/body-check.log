@@ -1,0 +1,16 @@
+https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505009624 2026-12-08T03:40:49Z
+https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505800463 2026-12-08T04:21:32Z
+正文第 65 行，精确替换：返修前，`StructImpulseWitnesses.lean` 与冻结件逐字节相同；当前头只替换了三行注释，证明体仍与冻结件相同，不是证明工位写的。
+正文第 100 行，精确替换：八个模块构建通过，265 条公开定理在 Lean 里与冻结类型一致，公理未越出白名单，七步闸门全绿。第一轮查到四个主干私有同题，但没有查到只改名字、未直接引用主干原定理的公开定理。阻断在十一处源码说明和七处 PR 正文。
+正文第 108 行，精确替换：第一轮独审发评前，主干已前进到 `6ee0c9cdf6ba31283d94883f2830aa833cde8109`（PR #2638，新增 `formal_lab/` 并改 `.github/devskim-reviewed-1488.json`，不碰 `formal_math/`）。
+两版正文行差（从 1 起，左闭右开）：
+replace (65, 66) (65, 66)
+replace (100, 101) (100, 101)
+replace (104, 105) (104, 105)
+replace (108, 109) (108, 113)
+旧第104行： - 返修后主控在本机把八个模块带 `--wfail` 重编通过，并用签名比对脚本对改过注释的五个有冻结件的文件复核，声明零差异。
+新第104行： - 返修后主控在本机对八个模块运行 `lake build --wfail`，退出码为 0（本机的八个文件与头提交上的 blob 逐个核对相同）。签名比对脚本对八个文件与各自冻结件重跑：七个文件声明零差异；`CenterBasicsWitnesses.lean` 仍只有先前说明的 `evens` 一处差别。
+新第112行： 第二轮非作者独立核验（`gpt-6.2-astra`，窄核验）绑定头 `9b1e4a171d8c430438e5b320117855f481cb56a3`、基线 `6ee0c9cdf6ba31283d94883f2830aa833cde8109`，结论 `BLOCK`，记录在 https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505800463 。它确认第一轮要求的十一处源码与七处正文都已按要求替换，新头的七步闸门全绿（第 7 步 161 个模块、3664 条锁行）；阻断只有正文三句与实际不符，不需要改 Lean 文件：「证明的作者与阶梯读数」一节说 `StructImpulseWitnesses.lean` 与冻结件逐字节相同，那只在返修前成立；「第一轮独审与返修」一节对第一轮同题检查的转述漏了它查到的四个主干私有同题；「第二次追平」一节把主干前进的时间写成返修期间，实际早于第一轮发评。主控已照评论给的三句替换改了正文，另把本节上方「返修后主控在本机……」一句改成如实的范围（原句写的是对五个文件复核，实际改了注释的是六个文件，当时漏了 `CenterBasicsWitnesses.lean`，现已对八个文件重跑）。这次只改正文，头提交、基线与 `patch-id` 都没有变。
+第一轮同题检查： **第 7 项：未发现阻断。** 从指定的三份报告取候选，并在基线源码查找另外的同题候选。以 `#check` 核对主干全名和类型后，`Chan.Proofs.PenStateMachine.normalized_free`、`Chan.Proofs.RhythmBlindDraft.shapeOf`、`Chan.Proofs.DirectionReadersStructure.dualCenter_extendsWith`、`Chan.Proofs.SecondPointCandidatesMirror.dualCenter_extendsWith` 是私有同题。两个公开方向特例 `thirdBuyAt_dual`、`thirdSellAt_dual` 的证明已直接调用 `Chan.Proofs.InterfaceLaws.thirdAt_dual`。公开的 `Chan.Audit.Separation.CenterChoice.geom_loc` 给 `k = stop - 1 ∨ k = stop`，本批给 `k + 1 = stop ∨ k = stop`，自然数截断减法须借 `stop > 0` 换写；不是仅改名字。`Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide` 要求同侧并给等式，本批在非空窗给不等式；`maSignedArea_eq_endpointDiff` 要求 EMA、非倒窗与端点条件，本批的 `maSignedArea_eq_signedSum` 是一般面积展开。
+第二轮阻断： **结论：BLOCK。** 第二轮仅阻断第 5、6 项，共三句 PR 正文。第一轮要求的十一处源码和七处正文均已替换。新头七步闸门全绿，不需要改 Lean 文件。
+第二轮观察： **观察。** 第 104 行是主控对本机重编八个模块、脚本复核五个文件的回报。经 Git 对照，六个改注释的文件均有对应冻结件；可证实的是这六个文件的声明均未因返修改变。没有取得该次本机调用的逐文件日志，不能从六个文件都有冻结件推断脚本实际扫过六个，也不把新头托管结果充作主控的本机运行记录。

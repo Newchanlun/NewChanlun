@@ -1,0 +1,151 @@
+2bbc9afae24d17fbce41234fae58a4bacefef619 0000000000000000000000000000000000000000
+e0b11622d5113a07ed7ac698a15b4511e9d2dd8d d53a6264a9a68b1377948c7273eb66e63a2dba6a audit(formal_math): #2631 作者判例 FM60A-026、FM60A-031、FM60A-043 的局部重算
+c254192782643cdd938e23afc22132d9a442b33b e0b11622d5113a07ed7ac698a15b4511e9d2dd8d audit(formal_math): 按第一轮独审改七处文档串
+05352f98e8ecba6f5c013ce3e626a69a597daea4 c254192782643cdd938e23afc22132d9a442b33b 6ee0c9cdf6ba31283d94883f2830aa833cde8109 merge: 追平 main（6ee0c9cdf6），不改本分支文件
+6ee0c9cdf6ba31283d94883f2830aa833cde8109 d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d feat(formal-lab): #2633 独立 Lean 研究库骨架、入库检查、台账与主控入口 (#2638)
+2209 ../before.raw
+2209 ../after.raw
+4418 total
+A	formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+A	formal_math/Chan/Audit/Math/Fm83NestLiteral.lean
+A	formal_math/Chan/Audit/Math/Fm83Return.lean
+A	formal_math/Chan/Audit/Math/Fm84B31.lean
+A	formal_math/Chan/Audit/Math/Fm84B37.lean
+A	formal_math/Chan/Audit/Math/Fm84EmptyTower.lean
+A	formal_math/Chan/Audit/Math/Fm84M14.lean
+A	formal_math/Chan/Audit/Separation/Fm83Consol.lean
+A	formal_math/Chan/Audit/Separation/Fm83Nest.lean
+A	formal_math/Chan/Audit/Separation/Fm83TrendKind.lean
+A	formal_math/Chan/Audit/Separation/Fm83Turn.lean
+A	formal_math/Chan/Audit/Separation/Fm83Windows.lean
+A	formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean
+A	formal_math/Chan/Audit/Separation/Fm84Pending.lean
+A	formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean
+107	0	formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+223	0	formal_math/Chan/Audit/Math/Fm83NestLiteral.lean
+281	0	formal_math/Chan/Audit/Math/Fm83Return.lean
+64	0	formal_math/Chan/Audit/Math/Fm84B31.lean
+92	0	formal_math/Chan/Audit/Math/Fm84B37.lean
+45	0	formal_math/Chan/Audit/Math/Fm84EmptyTower.lean
+220	0	formal_math/Chan/Audit/Math/Fm84M14.lean
+175	0	formal_math/Chan/Audit/Separation/Fm83Consol.lean
+190	0	formal_math/Chan/Audit/Separation/Fm83Nest.lean
+50	0	formal_math/Chan/Audit/Separation/Fm83TrendKind.lean
+530	0	formal_math/Chan/Audit/Separation/Fm83Turn.lean
+356	0	formal_math/Chan/Audit/Separation/Fm83Windows.lean
+56	0	formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean
+61	0	formal_math/Chan/Audit/Separation/Fm84Pending.lean
+72	0	formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean
+107	0	formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+223	0	formal_math/Chan/Audit/Math/Fm83NestLiteral.lean
+281	0	formal_math/Chan/Audit/Math/Fm83Return.lean
+64	0	formal_math/Chan/Audit/Math/Fm84B31.lean
+92	0	formal_math/Chan/Audit/Math/Fm84B37.lean
+45	0	formal_math/Chan/Audit/Math/Fm84EmptyTower.lean
+220	0	formal_math/Chan/Audit/Math/Fm84M14.lean
+175	0	formal_math/Chan/Audit/Separation/Fm83Consol.lean
+190	0	formal_math/Chan/Audit/Separation/Fm83Nest.lean
+50	0	formal_math/Chan/Audit/Separation/Fm83TrendKind.lean
+529	0	formal_math/Chan/Audit/Separation/Fm83Turn.lean
+356	0	formal_math/Chan/Audit/Separation/Fm83Windows.lean
+56	0	formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean
+61	0	formal_math/Chan/Audit/Separation/Fm84Pending.lean
+72	0	formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean
+1	1	formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+2	2	formal_math/Chan/Audit/Math/Fm83Return.lean
+1	1	formal_math/Chan/Audit/Math/Fm84B31.lean
+2	3	formal_math/Chan/Audit/Separation/Fm83Turn.lean
+2	2	formal_math/Chan/Audit/Separation/Fm83Windows.lean
+ formal_lab/tools/selftest/tool_import.lean.txt     |    3 +
+ formal_lab/tools/selftest/unsafe.lean.txt          |   11 +
+ .../tools/selftest/wrong_refutation.lean.txt       |   17 +
+ 32 files changed, 3314 insertions(+), 1 deletion(-)
+     31 A	formal_lab
+      1 M	.github
+diff --git a/formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean b/formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+index 4415ae77..a0859a7a 100644
+--- a/formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
++++ b/formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+@@ -6,7 +6,7 @@ public import Chan.Defs.Base.Fractal
+ /-!
+ # FM-85：B-41 作者陈述的局部判例
+ 
+-第 54 课取陈述库给定的端点次序、触边关系与 18.5 元起点，按分构造前缀。
++第 54 课取陈述库的 18.5 元起点、触边等式和不触核关系，另选与它们相容的整数分值补全端点次序，构造局部折线。
+ 另外两例只计算作者陈述中能与主干接口对齐的输入约束，不重建历史图形。
+ -/
+ 
+diff --git a/formal_math/Chan/Audit/Math/Fm83Return.lean b/formal_math/Chan/Audit/Math/Fm83Return.lean
+index 069ce37c..152d74bc 100644
+--- a/formal_math/Chan/Audit/Math/Fm83Return.lean
++++ b/formal_math/Chan/Audit/Math/Fm83Return.lean
+@@ -33,7 +33,7 @@ open Chan.Proofs.DynamicsCrossing Chan.Proofs.RealEndpoints
+ 
+ abbrev DivPred := Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop
+ 
+-/-- 见证构造所用的第 0 层同级别无上限块规则。 -/
++/-- 见证使用 `sameLevelRule 0 noCapRule`。第 0 层按恰好三段成核判块，高于第 0 层不收块；作为低层参数传入的 `noCapRule` 在这里没有可达层。 -/
+ abbrev baseRule : BlockRule.{0} := sameLevelRule 0 noCapRule
+ 
+ /-- 由下标 `i` 与起止有理价 `a`、`b` 经 `Chan.Defs.Alt.Seg.ofBounds` 构造单步段。 -/
+@@ -45,7 +45,7 @@ def mkEdge (i : ℕ) (a b : ℚ) : Seg ℚ :=
+     ⟨min_le_left .., le_max_left ..⟩
+     ⟨min_le_right .., le_max_right ..⟩
+ 
+-/-- 从历史 `h` 的第 `i` 与 `i + 1` 项构造单步段。 -/
++/-- 按 `i` 与 `i+1` 取两个端价，各自越界时取 0，再构造单步段；`observedFrom` 只枚举有对应样本的下标。 -/
+ def rawSeg (h : List ℚ) (i : ℕ) : Seg ℚ :=
+   mkEdge i (h[i]?.getD 0) (h[i + 1]?.getD 0)
+ 
+diff --git a/formal_math/Chan/Audit/Math/Fm84B31.lean b/formal_math/Chan/Audit/Math/Fm84B31.lean
+index 5777ab50..9c8b862c 100644
+--- a/formal_math/Chan/Audit/Math/Fm84B31.lean
++++ b/formal_math/Chan/Audit/Math/Fm84B31.lean
+@@ -42,7 +42,7 @@ def observations : Option (ℚ × ℚ × Bool × Bool) := do
+   return (down, up, returned spec.window.earlier (spec.window.later.first + 1),
+     returned spec.window.later path.length)
+ 
+-/-- B-31：指定行情上，中枢核 [12,14]，向下出核力度 9 后回到核，向上出核力度 4，余下一笔仍在核外。 -/
++/-- B-31：指定行情上，中枢核为 [12,14]。向下离开力度为 9，后续样本回核；向上离开力度为 4，余下的价格段从 16 到 15，终点仍在核外。 -/
+ theorem pairwiseFiniteSeparation :
+     (center.map fun z => (z.core.lo, z.core.hi)) = some (12, 14) ∧
+     (xs[4]?.map fun s => (s.priceDir?, s.exit)) = some (some .down, 5) ∧
+diff --git a/formal_math/Chan/Audit/Separation/Fm83Turn.lean b/formal_math/Chan/Audit/Separation/Fm83Turn.lean
+index cda3e69c..7d59c713 100644
+--- a/formal_math/Chan/Audit/Separation/Fm83Turn.lean
++++ b/formal_math/Chan/Audit/Separation/Fm83Turn.lean
+@@ -22,7 +22,7 @@ def mkSeg2 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+     (hle : lo ≤ hi) (hfl : f ≤ l) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
+   Seg.ofBounds d ⟨lo, hi, hle⟩ ⟨f, l, hfl⟩ en ex hen hex
+ 
+-/-- 只要区间内存在可成核三段即返回 `some 0` 的块规则。 -/
++/-- `rank` 只在 `i+3≤j≤xs.length` 且 [i,j) 内有可成核三段时给 `some 0`，否则给 `none`；`confirmed` 恒假。 -/
+ def anySeededRule : BlockRule.{0} where
+   rank _ xs _ i j :=
+     if i + 3 ≤ j ∧ j ≤ xs.length ∧ (List.range (j - i - 2)).any (fun n => Center.CanSeedCenter xs (i + n))
+@@ -489,8 +489,7 @@ theorem wit_C3_reverseThird_not_implies_smallDiv :
+ def bigSpecW1 : ForceSpec :=
+   { specW1 with window := ⟨⟨3,4,by decide⟩,⟨7,12,by decide⟩,none,by decide⟩ }
+ 
+-/-- 附录第 3 条。#2479 W1 在时点 12 已有同级上涨完成块与相邻盘整完成块，
+-最后一段实价从 10 到 5 才进入后继；对此输入的三个终结标签均为假。
++/-- 附录第 3 条。前缀截至时点 12，此时大级账本还没有完成块。加入后缀后，大级账本给出相邻的上涨块和盘整块，回看交界为时点 12。上涨块末段实价由 4 到 10，盘整块首段由 10 到 5；指定输入的三个终结标签均为假。
+ 使用 W1 大级实际取得的比较窗与端点差配方，不外推到其它力度配方。 -/
+ theorem b18_finishedTurnWithoutThreeLabels :
+     classifyTrend finA_W1 = some .uptrend ∧
+diff --git a/formal_math/Chan/Audit/Separation/Fm83Windows.lean b/formal_math/Chan/Audit/Separation/Fm83Windows.lean
+index 3fc3893b..9fc491fc 100644
+--- a/formal_math/Chan/Audit/Separation/Fm83Windows.lean
++++ b/formal_math/Chan/Audit/Separation/Fm83Windows.lean
+@@ -6,9 +6,9 @@ import Mathlib.Tactic.FinCases
+ import Mathlib.Tactic.IntervalCases
+ 
+ /-!
+-# FM-83 同一行情的两种合法分解
++# FM-83：B-19 的同行情分解对照与 B-18 的两个终结实例
+ 
+-段表不变，只重述第一枢是否接纳触核的一段。两臂都经过完成块、端价和段源坐标校验。
++B-19 的两臂共用行情、段表与切点 [0,9]，只改变首枢覆盖。B-18 的独立离开例用第一臂追加 11；直接反转例另用 W16 的行情、规则和前后帧。两例不是保持同一输入的对照。
+ -/
+ 
+ @[expose] public section

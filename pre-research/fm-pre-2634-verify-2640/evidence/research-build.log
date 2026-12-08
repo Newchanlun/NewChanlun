@@ -1,0 +1,7 @@
+✔ [1/1096] Built ChanLab.Open.Seed.TwoPlusTwo (84ms)
+✔ [1733/1744] Built ChanLab.Refuted.Seed.OneEqualsZero (91ms)
+✔ [1735/1744] Built ChanLabTools.BuildAnchor (89ms)
+✔ [1737/1744] Built ChanLabTools.SmallModel (478ms)
+✔ [1739/1744] Built ChanLabTools.SmallModelSamples (400ms)
+✔ [1742/1744] Built ChanLab.Proved.Units2493.Interface (2.5s)
+Build completed successfully (1744 jobs).
