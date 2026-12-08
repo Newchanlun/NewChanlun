@@ -1,0 +1,4 @@
+目录： /var/tmp/fm-pre-2634-verify-2644/base 
+命令： python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /var/tmp/fm-pre-2634-verify-2644/base-table.jsonl
+{"out":"/var/tmp/fm-pre-2634-verify-2644/base-table.jsonl","row_count":3618,"evidence":"启发式"}
+退出码：0；耗时：3.6 秒

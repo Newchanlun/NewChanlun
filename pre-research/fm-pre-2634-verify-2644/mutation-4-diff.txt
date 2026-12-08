@@ -1,0 +1,102 @@
+diff --git a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+index 9354ecbb..8bc0d8f4 100644
+--- a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
++++ b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+@@ -113,7 +113,7 @@ private theorem samples_nonempty_of_lt (h : List ℚ) (w : Span) (hw : w.last <
+   have hord := w.ordered
+   omega
+ 
+-private theorem mem_samples_iff (h : List ℚ) (w : Span) (_hw : w.last < h.length) (x : ℚ) :
++private theorem mem_samples_iff (h : List ℚ) (w : Span) (x : ℚ) :
+     x ∈ samples h w ↔ ∃ k, w.first ≤ k ∧ k ≤ w.last ∧ h[k]? = some x := by
+   constructor
+   · intro hx
+@@ -299,9 +299,9 @@ theorem makesNewExtreme_mono_ref (h : List ℚ) (side : Dir) (a₁ a₂ c : Span
+   obtain ⟨ha2, hc, y, hy, hall⟩ := h2
+   have ha1 : a₁.last < h.length := lt_of_le_of_lt hsub.2 ha2
+   refine ⟨ha1, hc, y, hy, fun x hx => hall x ?_⟩
+-  rw [mem_samples_iff h a₁ ha1] at hx
++  rw [mem_samples_iff h a₁] at hx
+   obtain ⟨k, hk1, hk2, hget⟩ := hx
+-  rw [mem_samples_iff h a₂ ha2]
++  rw [mem_samples_iff h a₂]
+   exact ⟨k, le_trans hsub.1 hk1, le_trans hk2 hsub.2, hget⟩
+ 
+ /-! ### 单调蕴含链定理 -/
+@@ -423,12 +423,12 @@ theorem c2_boundary_irrelevant_of_progresses (h : List ℚ) (side : Dir) (w : Fo
+       | some pl =>
+         simp only [hf, hl] at hprog
+         have hpl_mem : pl ∈ samples h w.later :=
+-          (mem_samples_iff h w.later hcl pl).mpr ⟨w.later.last, w.later.ordered, le_refl _, hl⟩
++          (mem_samples_iff h w.later pl).mpr ⟨w.later.last, w.later.ordered, le_refl _, hl⟩
+         cases side with
+         | up =>
+           simp only [ahead, decide_eq_true_eq] at hprog hall ⊢
+           refine ⟨chi, (list_max?_props hcmax).1, fun x hx => ?_⟩
+-          rw [mem_samples_iff h _ hlf] at hx
++          rw [mem_samples_iff h _] at hx
+           obtain ⟨k, hk1, hk2, hget⟩ := hx
+           by_cases hkeq : k = w.later.first
+           · subst hkeq
+@@ -438,12 +438,12 @@ theorem c2_boundary_irrelevant_of_progresses (h : List ℚ) (side : Dir) (w : Fo
+           · have hk1' : w.earlier.first ≤ k := hk1
+             have hk2' : k ≤ w.later.first := hk2
+             have hx2 : x ∈ samples h ⟨w.earlier.first, w.later.first - 1, by omega⟩ :=
+-              (mem_samples_iff h _ h1l x).mpr ⟨k, hk1', by change k ≤ w.later.first - 1; omega, hget⟩
++              (mem_samples_iff h _ x).mpr ⟨k, hk1', by change k ≤ w.later.first - 1; omega, hget⟩
+             exact lt_of_lt_of_le (hall x hx2) ((list_max?_props hcmax).2 y hy)
+         | down =>
+           simp only [ahead, decide_eq_true_eq] at hprog hall ⊢
+           refine ⟨clo, (list_min?_props hcmin).1, fun x hx => ?_⟩
+-          rw [mem_samples_iff h _ hlf] at hx
++          rw [mem_samples_iff h _] at hx
+           obtain ⟨k, hk1, hk2, hget⟩ := hx
+           by_cases hkeq : k = w.later.first
+           · subst hkeq
+@@ -453,7 +453,7 @@ theorem c2_boundary_irrelevant_of_progresses (h : List ℚ) (side : Dir) (w : Fo
+           · have hk1' : w.earlier.first ≤ k := hk1
+             have hk2' : k ≤ w.later.first := hk2
+             have hx2 : x ∈ samples h ⟨w.earlier.first, w.later.first - 1, by omega⟩ :=
+-              (mem_samples_iff h _ h1l x).mpr ⟨k, hk1', by change k ≤ w.later.first - 1; omega, hget⟩
++              (mem_samples_iff h _ x).mpr ⟨k, hk1', by change k ≤ w.later.first - 1; omega, hget⟩
+             exact lt_of_le_of_lt ((list_min?_props hcmin).2 y hy) (hall x hx2)
+ 
+ /-- 充分一致域：当锚覆盖 `cov` 落在 `[w.earlier.first, w.later.first]` 之内，且 `w.earlier` 与 `cov`
+@@ -483,22 +483,22 @@ theorem c2_eq_c3_of_cover_fills (trendStart : Nat) (h : List ℚ) (side : Dir) (
+     | up =>
+       simp only [ahead, decide_eq_true_eq] at hall1 hall2 ⊢
+       refine ⟨chi, (list_max?_props hcmax).1, fun x hx => ?_⟩
+-      rw [mem_samples_iff h _ hlf] at hx
++      rw [mem_samples_iff h _] at hx
+       obtain ⟨k, hk1, hk2, hget⟩ := hx
+       rcases hfill k hk1 hk2 with ⟨ha1, ha2⟩ | ⟨hb1, hb2⟩
+-      · have hxe : x ∈ samples h w.earlier := (mem_samples_iff h w.earlier hel x).mpr ⟨k, ha1, ha2, hget⟩
++      · have hxe : x ∈ samples h w.earlier := (mem_samples_iff h w.earlier x).mpr ⟨k, ha1, ha2, hget⟩
+         exact lt_of_lt_of_le (hall1 x hxe) ((list_max?_props hcmax).2 y1 hy1)
+-      · have hxc : x ∈ samples h cov := (mem_samples_iff h cov hcl x).mpr ⟨k, hb1, hb2, hget⟩
++      · have hxc : x ∈ samples h cov := (mem_samples_iff h cov x).mpr ⟨k, hb1, hb2, hget⟩
+         exact lt_of_lt_of_le (hall2 x hxc) ((list_max?_props hcmax).2 y2 hy2)
+     | down =>
+       simp only [ahead, decide_eq_true_eq] at hall1 hall2 ⊢
+       refine ⟨clo, (list_min?_props hcmin).1, fun x hx => ?_⟩
+-      rw [mem_samples_iff h _ hlf] at hx
++      rw [mem_samples_iff h _] at hx
+       obtain ⟨k, hk1, hk2, hget⟩ := hx
+       rcases hfill k hk1 hk2 with ⟨ha1, ha2⟩ | ⟨hb1, hb2⟩
+-      · have hxe : x ∈ samples h w.earlier := (mem_samples_iff h w.earlier hel x).mpr ⟨k, ha1, ha2, hget⟩
++      · have hxe : x ∈ samples h w.earlier := (mem_samples_iff h w.earlier x).mpr ⟨k, ha1, ha2, hget⟩
+         exact lt_of_le_of_lt ((list_min?_props hcmin).2 y1 hy1) (hall1 x hxe)
+-      · have hxc : x ∈ samples h cov := (mem_samples_iff h cov hcl x).mpr ⟨k, hb1, hb2, hget⟩
++      · have hxc : x ∈ samples h cov := (mem_samples_iff h cov x).mpr ⟨k, hb1, hb2, hget⟩
+         exact lt_of_le_of_lt ((list_min?_props hcmin).2 y2 hy2) (hall2 x hxc)
+ 
+ /-- 四档充分一致域：当锚覆盖（若有）落在 `[min trendStart w.earlier.first, w.later.first]` 之内，
+@@ -525,7 +525,7 @@ theorem all_four_agree_of_earlier_dominates (trendStart : Nat) (h : List ℚ) (s
+       obtain ⟨hel, hll, y, hy, hall⟩ := h1
+       have hlf : w.later.first < h.length := lt_of_le_of_lt w.later.ordered hll
+       refine ⟨hlf, hll, y, hy, fun x hx => ?_⟩
+-      rw [mem_samples_iff h _ hlf] at hx
++      rw [mem_samples_iff h _] at hx
+       obtain ⟨k, hk1, hk2, hget⟩ := hx
+       obtain ⟨m, hm, hnot⟩ := hdom k hk1 hk2 x hget
+       have hym := hall m hm

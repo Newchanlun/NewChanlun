@@ -1,0 +1,12 @@
+目录： /var/tmp/fm-pre-2634-verify-2644/repo/formal_lab 
+命令： lake build --wfail ChanLab ChanLabTools
+✔ [1/980] Built ChanLab.Open.Seed.TwoPlusTwo (85ms)
+✔ [1732/1748] Built ChanLab.Refuted.Seed.OneEqualsZero (93ms)
+✔ [1734/1748] Built ChanLabTools.BuildAnchor (86ms)
+✔ [1737/1748] Built ChanLabTools.DropSamples (350ms)
+✔ [1739/1748] Built ChanLabTools.SmallModel (505ms)
+✔ [1741/1748] Built ChanLabTools.SmallModelSamples (391ms)
+✔ [1743/1748] Built ChanLabTools.Drop (931ms)
+✔ [1746/1748] Built ChanLab.Proved.Units2493.Interface (2.4s)
+Build completed successfully (1748 jobs).
+退出码：0；耗时：3.6 秒

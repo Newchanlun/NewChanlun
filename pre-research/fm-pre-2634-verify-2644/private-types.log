@@ -1,0 +1,8 @@
+目录： /var/tmp/fm-pre-2634-verify-2644/repo/formal_lab 
+命令： lake env lean /mnt/mac/private/tmp/fm-pre-2634-verify-2644/Inspect.lean
+_private.Chan.Proofs.AltBasics.0.Chan.Proofs.AltBasics.altSeq_dir_from_head._proof_1_2: ∀ {P : Type u_1}
+  [inst : LinearOrder P] (s : Chan.Defs.Alt.AltSeq P) (k : ℕ), k % 2 = 1 → ¬(k + 1) % 2 = 0 → False
+_private.Chan.Proofs.AltBasics.0.Chan.Proofs.AltBasics.zigzag_adjacent_eq._proof_1_1: ∀ {P : Type u_1}
+  [inst : LinearOrder P] (z : Chan.Defs.Alt.Zigzag P) {i : ℕ},
+  i + 1 < (↑z).items.length → ¬i < (↑z).items.length - 1 → False
+退出码：0；耗时：0.8 秒

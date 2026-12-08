@@ -66,9 +66,10 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2633-verify-2638-r2` | 6 | 0 | 16862 |
 | `fm-pre-2633-verify-2641` | 31 | 0 | 51107 |
 | `fm-pre-2633-verify-2641-r2` | 12 | 0 | 20675 |
-| `fm-pre-2634-drop-s2` | 181 | 152 | 4095387 |
+| `fm-pre-2634-drop-s2` | 181 | 152 | 4095788 |
 | `fm-pre-2634-smallmodel-s1` | 34 | 4 | 19857 |
 | `fm-pre-2634-verify-2640` | 67 | 7 | 115698 |
+| `fm-pre-2634-verify-2644` | 60 | 14 | 84568 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -175,6 +176,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2636-r3` | 12 | 0 | 97119 |
 | `fm-pre-verify-2637-r1` | 54 | 0 | 506640 |
 | `fm-pre-verify-2637-r2` | 25 | 0 | 103949 |
+| `fm-pre-verify-2637-r3` | 10 | 0 | 57720 |
 | `fm-pre-w3-cex-fm12` | 103 | 14 | 362305 |
 | `fm-pre-w3-cex-fm13` | 24 | 6 | 242292 |
 | `fm-pre-w3-cex-fm14` | 30 | 11 | 1233215 |
@@ -270,4 +272,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **29864** | **17267** | **230420916** |
+| **TOTAL** | **29934** | **17281** | **230563605** |

@@ -1,0 +1,278 @@
+[
+  {
+    "ordinal": 1,
+    "theorem": "Chan.Proofs.AltBasics.altSeq_adjacent_dir",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 6,
+      "name": "ha",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? s.items i) (Option.some a)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        0,
+        1,
+        0
+      ],
+      "args": [
+        0,
+        1,
+        1
+      ],
+      "length": 2,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_altSeq_5f_adjacent_5f_dir_p6_0_1_0_a_0_1_1.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 2,
+      "instances": 76
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 5,
+    "theorem": "Chan.Proofs.AltBasics.zigzag_adjacent_overlaps",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 6,
+      "name": "ha",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? z.val.items i) (Option.some a)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        1,
+        0,
+        3,
+        2
+      ],
+      "args": [
+        1,
+        0,
+        2
+      ],
+      "length": 3,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_overlaps_p6_1_0_3_2_a_1_0_2.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 3,
+      "instances": 868
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 9,
+    "theorem": "Chan.Proofs.AltBasics.zigzag_triple_bounds",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 7,
+      "name": "ha",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? z.val.items i) (Option.some a)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        0,
+        1,
+        0,
+        2
+      ],
+      "args": [
+        0,
+        2,
+        1,
+        2
+      ],
+      "length": 3,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_triple_5f_bounds_p7_0_1_0_2_a_0_2_1_2.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 3,
+      "instances": 2524
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 13,
+    "theorem": "Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 8,
+      "name": "hb",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? z.val.items (instHAdd.hAdd i 1)) (Option.some b)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        0,
+        1,
+        0,
+        3,
+        2
+      ],
+      "args": [
+        0,
+        0,
+        3,
+        2
+      ],
+      "length": 4,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_triple_5f_overlaps_5f_iff_p8_0_1_0_3_2_a_0_0_3_2.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 4,
+      "instances": 35164
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 17,
+    "theorem": "Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_down",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 9,
+      "name": "hc",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? z.val.items (instHAdd.hAdd i 2)) (Option.some c)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        2,
+        3,
+        0,
+        1
+      ],
+      "args": [
+        1,
+        1,
+        2,
+        0
+      ],
+      "length": 3,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_triple_5f_overlaps_5f_iff_5f_down_p9_2_3_0_1_a_1_1_2_0.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 3,
+      "instances": 2524
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 21,
+    "theorem": "Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_up",
+    "module": "Chan.Proofs.AltBasics",
+    "private": false,
+    "premise": {
+      "index": 9,
+      "name": "hc",
+      "type": "Eq (List.instGetElem?NatLtLength.getElem? z.val.items (instHAdd.hAdd i 2)) (Option.some c)"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        1,
+        0,
+        3,
+        2
+      ],
+      "args": [
+        1,
+        1,
+        2,
+        0
+      ],
+      "length": 3,
+      "file": "DropWitnesses/Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_triple_5f_overlaps_5f_iff_5f_up_p9_1_0_3_2_a_1_1_2_0.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 3,
+      "instances": 2524
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 25,
+    "theorem": "_private.Chan.Proofs.AltBasics.0.Chan.Proofs.AltBasics.altSeq_dir_from_head._proof_1_2",
+    "module": "Chan.Proofs.AltBasics",
+    "private": true,
+    "premise": {
+      "index": 4,
+      "name": "h1",
+      "type": "Eq (instHMod.hMod k 2) 1"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        0,
+        1
+      ],
+      "args": [
+        0
+      ],
+      "length": 1,
+      "file": "DropWitnesses/Drop__5f_private_2e_Chan_2e_Proofs_2e_AltBasics_2e_0_2e_Chan_2e_Proofs_2e_AltBasics_2e_altSeq_5f_dir_5f_from_5f_head_2e__5f_proof_5f_1_5f_2_p4_0_1_a_0.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 1,
+      "instances": 4
+    },
+    "evidence": "内核见证"
+  },
+  {
+    "ordinal": 29,
+    "theorem": "_private.Chan.Proofs.AltBasics.0.Chan.Proofs.AltBasics.zigzag_adjacent_eq._proof_1_1",
+    "module": "Chan.Proofs.AltBasics",
+    "private": true,
+    "premise": {
+      "index": 4,
+      "name": "hi1",
+      "type": "instLTNat.lt (instHAdd.hAdd i 1) z.val.items.length"
+    },
+    "status": "necessary",
+    "detail": "其余前提均真，此前提及结论均假",
+    "reason": "counterexample",
+    "witness": {
+      "key": [
+        0,
+        1
+      ],
+      "args": [
+        0
+      ],
+      "length": 1,
+      "file": "DropWitnesses/Drop__5f_private_2e_Chan_2e_Proofs_2e_AltBasics_2e_0_2e_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_eq_2e__5f_proof_5f_1_5f_1_p4_0_1_a_0.lean"
+    },
+    "searched": {
+      "space": "zigzag",
+      "max_len": 1,
+      "instances": 4
+    },
+    "evidence": "内核见证"
+  }
+]

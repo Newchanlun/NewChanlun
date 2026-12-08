@@ -1,0 +1,16 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   61G   54G  53% /
+6e09ecafa4e827754e96e3de1d1d8b48d01c9028
+false
+blob:none
+formal_lab
+formal_math
+scripts
+04efc91a1d882b2730783246efb4b60d993bfba1 0000000000000000000000000000000000000000
+A	formal_lab/ChanLabTools/Drop.lean
+A	formal_lab/ChanLabTools/DropSamples.lean
+M	formal_lab/ChanLabTools/SmallModel.lean
+M	formal_lab/README.md
+A	formal_lab/tools/DropRun.lean
+M	formal_lab/tools/lab.py
+M	formal_lab/tools/sm.py

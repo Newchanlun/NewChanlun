@@ -1,0 +1,4 @@
+目录： /var/tmp/fm-pre-2634-verify-2644/repo 
+命令： python3 -I formal_lab/tools/sm.py drop --out /var/tmp/fm-pre-2634-verify-2644/all.jsonl
+{"out":"/var/tmp/fm-pre-2634-verify-2644/all.jsonl","counts":{"redundant":5,"necessary":0,"undecided":7739,"unsupported":651}}
+退出码：0；耗时：7.8 秒
