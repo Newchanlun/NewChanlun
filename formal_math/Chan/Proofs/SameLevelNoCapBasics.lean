@@ -2224,6 +2224,26 @@ theorem sameLevel_shifted_depthShiftRank
   sameLevel_shifted_depthShiftRank_of_lt d k hk sub subRestart
     (fun j xs past i stop _ => hsub j xs past i stop)
 
+/-- 当 `k ≤ d` 且委托规则满足 `DepthShiftAgreement sub subRestart k` 时，
+平移目标深度后的同级别规则同时保持评分与确认标志一致。 -/
+theorem sameLevel_shifted_depthShiftAgreement
+    (d k : Nat) (hk : k ≤ d) (sub subRestart : BlockRule.{u})
+    (hsub : DepthShiftAgreement sub subRestart k) :
+    DepthShiftAgreement (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k := by
+  intro A _ j xs past i stop
+  by_cases hlt : j < d - k
+  · have hlt' : k + j < d := by omega
+    simp only [sameLevelRule, hlt, hlt', ↓reduceIte]
+    exact hsub j xs past i stop
+  · have hlt' : ¬ (k + j < d) := by omega
+    have hbeq : (j == d - k) = (k + j == d) := by
+      by_cases heq : j = d - k
+      · have heq' : k + j = d := by omega
+        rw [heq', heq]; simp
+      · have heq' : k + j ≠ d := by omega
+        simp [beq_false_of_ne heq, beq_false_of_ne heq']
+    simp only [sameLevelRule, hlt, hlt', ↓reduceIte, hbeq, and_self]
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
