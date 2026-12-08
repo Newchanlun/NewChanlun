@@ -1,0 +1,80 @@
+formal_math/Chan/Audit/Math/Fm83NestLiteral.lean 223 2 不同
+--- 
++++ 
+@@ -22,2 +21,0 @@
+-set_option maxRecDepth 10000
+-set_option maxHeartbeats 6000000
+@@ -181 +179 @@
+-  else if hk : k = 0 then analyseW1 k h
++  else if k = 0 then analyseW1 k h
+formal_math/Chan/Audit/Math/Fm83Return.lean 281 1 不同
+--- 
++++ 
+@@ -91 +91 @@
+-/-- 两中枢趋势背驰反模型在第 0 层且前缀匹配 `ChanTest.DynamicsCrossingWitnesses.obsT` 时的分解。 -/
++/-- 两中枢趋势背驰反模型在第 0 层且前缀匹配 `obsT` 时的分解。 -/
+@@ -121 +121 @@
+-/-- 为给定前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 构造的读层器。 -/
++/-- 为给定前缀 `obsT` 构造的读层器。 -/
+@@ -136 +136 @@
+-/-- 绑定 `ChanTest.DynamicsCrossingWitnesses.obsT` 的第 0 层背驰观测帧。 -/
++/-- 绑定 `obsT` 的第 0 层背驰观测帧。 -/
+@@ -146 +146 @@
+-/-- 为给定前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 构造的分析器。 -/
++/-- 为给定前缀 `obsT` 构造的分析器。 -/
+@@ -150 +150 @@
+-/-- 两中枢趋势背驰比较规格：以第 3 至 4 步为连接段 `b`、第 7 至 8 步为离开段 `c`，锚定核 `ChanTest.DynamicsCrossingWitnesses.anchorT`。 -/
++/-- 两中枢趋势背驰比较规格：以第 3 至 4 步为连接段 `b`、第 7 至 8 步为离开段 `c`，锚定核 `anchorT`。 -/
+@@ -159 +159 @@
+-/-- 两中枢趋势背驰反模型价格路径：前 9 步取 `ChanTest.DynamicsCrossingWitnesses.obsT`，此后在 `9` 与 `8` 间交替，始终高于核上沿 `7`。 -/
++/-- 两中枢趋势背驰反模型价格路径：前 9 步取 `obsT`，此后在 `9` 与 `8` 间交替，始终高于核上沿 `7`。 -/
+@@ -167 +167 @@
+-/-- 见证 2（两中枢趋势背驰反模型）所用 `Chan.Hypotheses.DynamicsInputs` 实例。 -/
++/-- 两中枢趋势背驰反模型所用 `Chan.Hypotheses.DynamicsInputs` 实例。 -/
+@@ -171,2 +171,2 @@
+-/-- 见证 2（两中枢趋势背驰反模型，无自由变量的具体模型定理）。
+-在具体输入 `ChanTest.DynamicsCrossingWitnesses.trendNoBudget` 上，
++/-- 两中枢趋势背驰反模型（无自由变量的具体模型定理）。
++在具体输入 `trendNoBudget` 上，
+@@ -174 +174 @@
+-在前缀 `ChanTest.DynamicsCrossingWitnesses.obsT` 上均求值为 `true`，
++在前缀 `obsT` 上均求值为 `true`，
+@@ -177 +177 @@
+-`ChanTest.DynamicsCrossingWitnesses.signalT` 以及最近枢配准，
++`signalT` 以及最近枢配准，
+formal_math/Chan/Audit/Separation/Fm83Consol.lean 175 5 不同
+--- 
++++ 
+@@ -22,2 +21,0 @@
+-set_option maxRecDepth 10000
+-set_option maxHeartbeats 4000000
+formal_math/Chan/Audit/Separation/Fm83Nest.lean 190 1 不同
+--- 
++++ 
+@@ -20,2 +19,0 @@
+-set_option maxRecDepth 10000
+-set_option maxHeartbeats 4000000
+@@ -180 +178 @@
+-/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。关于区间套右端点，#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词（本条上下层跨度相同，验证下层可观察性及主链与严格链的差别）。 -/
++/-- 来源票 #2322，历史见证 W17a（对撞盘点组，主干回归名 `ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span`）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。关于区间套右端点，#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词（本条上下层跨度相同，验证下层可观察性及主链与严格链的差别）。 -/
+formal_math/Chan/Audit/Separation/Fm83TrendKind.lean 50 1 相同
+formal_math/Chan/Audit/Separation/Fm83Turn.lean 530 6 不同
+--- 
++++ 
+@@ -20,2 +19,0 @@
+-set_option maxRecDepth 8000
+-set_option maxHeartbeats 3000000
+formal_math/Chan/Audit/Separation/Fm83Windows.lean 356 3 不同
+--- 
++++ 
+@@ -24,2 +23,0 @@
+-set_option maxRecDepth 10000
+-set_option maxHeartbeats 4000000
+formal_math/Chan/Audit/Math/Fm84B31.lean 64 3 相同
+formal_math/Chan/Audit/Math/Fm84B37.lean 92 6 相同
+formal_math/Chan/Audit/Math/Fm84EmptyTower.lean 45 3 相同
+formal_math/Chan/Audit/Math/Fm84M14.lean 220 3 相同
+formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean 56 3 相同
+formal_math/Chan/Audit/Separation/Fm84Pending.lean 61 3 相同
+formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean 72 3 相同
+formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean 107 6 相同

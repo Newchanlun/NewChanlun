@@ -1,0 +1,15 @@
+107	0	formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+223	0	formal_math/Chan/Audit/Math/Fm83NestLiteral.lean
+281	0	formal_math/Chan/Audit/Math/Fm83Return.lean
+64	0	formal_math/Chan/Audit/Math/Fm84B31.lean
+92	0	formal_math/Chan/Audit/Math/Fm84B37.lean
+45	0	formal_math/Chan/Audit/Math/Fm84EmptyTower.lean
+220	0	formal_math/Chan/Audit/Math/Fm84M14.lean
+175	0	formal_math/Chan/Audit/Separation/Fm83Consol.lean
+190	0	formal_math/Chan/Audit/Separation/Fm83Nest.lean
+50	0	formal_math/Chan/Audit/Separation/Fm83TrendKind.lean
+530	0	formal_math/Chan/Audit/Separation/Fm83Turn.lean
+356	0	formal_math/Chan/Audit/Separation/Fm83Windows.lean
+56	0	formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean
+61	0	formal_math/Chan/Audit/Separation/Fm84Pending.lean
+72	0	formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean

@@ -1,0 +1,2552 @@
+
+formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Center.Center
+     4	public import Chan.Defs.Base.Fractal
+     5	
+     6	/-!
+     7	# FM-85：B-41 作者陈述的局部判例
+     8	
+     9	第 54 课取陈述库给定的端点次序、触边关系与 18.5 元起点，按分构造前缀。
+    10	另外两例只计算作者陈述中能与主干接口对齐的输入约束，不重建历史图形。
+    11	-/
+    12	
+    13	@[expose] public section
+    14	
+    15	namespace Chan.Audit.Cases.Fm85AuthorCases
+    16	
+    17	open Chan.Defs Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Center Chan.Defs.Order
+    18	
+    19	def legs : Nat → List Nat → List (Seg Nat)
+    20	  | i, a :: b :: rest =>
+    21	    Seg.ofBounds (if a < b then .up else .down)
+    22	      ⟨min a b, max a b, le_trans (min_le_left _ _) (le_max_left _ _)⟩
+    23	      ⟨i, i + 1, Nat.le_succ i⟩ a b
+    24	      ⟨min_le_left _ _, le_max_left _ _⟩ ⟨min_le_right _ _, le_max_right _ _⟩
+    25	      :: legs (i + 1) (b :: rest)
+    26	  | _, _ => []
+    27	
+    28	/-- g0、d1、g1、d2、g2、d3、g3、d4、g4。单位为分；除 g0 外均为合成序值。
+    29	此处补入 d4 < d3 < d2 < g3 < d1 < g1 < g0，且按文字取 g2 = d1、g4 = d2。
+    30	这个前缀不含 g7。 -/
+    31	def turns026 : List Nat := [1850, 1848, 1849, 1846, 1848, 1844, 1847, 1843, 1846]
+    32	
+    33	def segs026 : List (Seg Nat) := legs 0 turns026
+    34	
+    35	/-- 与原例共用前三段；反事实只取到 g2，并把该点降到 d1 以下。 -/
+    36	def segs026Strict : List (Seg Nat) := legs 0 [1850, 1848, 1849, 1846, 1847]
+    37	
+    38	/-- B-41，026 AS5：两段不成核；第三段结束成核，第四段触核并可延伸。
+    39	这里取第一种窗口，不涉及末图。 -/
+    40	theorem case026_seed_and_touch :
+    41	    (Center.window? segs026 0 2).isNone = true ∧
+    42	    (Center.window? segs026 0 3).map (fun z => (z.core.lo, z.core.hi)) = some (1848, 1849) ∧
+    43	    (Center.window? segs026 0 4).map (fun z => (z.stop, z.core.lo, z.core.hi)) =
+    44	      some (4, 1848, 1849) := by
+    45	  decide +kernel
+    46	
+    47	/-- B-41，026 AS5、AS7、AS8、AS11：两种窗口延到 g2d3 后，正式三卖都定位在 g3
+    48	对应的回试。第二种窗口前三段的核为单价；这里不判整个分解是否唯一。 -/
+    49	theorem case026_two_windows_at_g3 :
+    50	    (Center.window? segs026 0 5).map (fun z =>
+    51	      (z.core.lo, z.core.hi, z.departureIndex? .down (segs026.take 6))) =
+    52	      some (1848, 1849, some 4) ∧
+    53	    (Center.window? segs026 1 5).map (fun z =>
+    54	      (z.core.lo, z.core.hi, z.departureIndex? .down (segs026.take 6))) =
+    55	      some (1848, 1848, some 4) := by
+    56	  decide +kernel
+    57	
+    58	/-- B-41，附录七第 2 条，026 AS6：把 g2 降到核下，局部事件及几何定位都成立。
+    59	离开段是下标 2，未过成核后的时序门；正式三卖为假。 -/
+    60	theorem case026_as6_geometry_yes_formal_no :
+    61	    (Center.window? segs026Strict 0 3).map (fun z =>
+    62	      ((segs026Strict[2]?).bind fun leave =>
+    63	        (segs026Strict[3]?).map fun back => decide (z.thirdSellEvent leave back),
+    64	       z.thirdShapeAt .down segs026Strict 2, z.firstShapeIndex? .down segs026Strict,
+    65	       decide (z.start + 3 ≤ 2),
+    66	       z.thirdSellAt segs026Strict 2)) =
+    67	      some (some true, true, some 2, false, false) := by
+    68	  decide +kernel
+    69	
+    70	/-- B-41，026 AS9：指定的两个窗口都成核且恰相接，没有留下连接段。
+    71	这只计算两个窗口，不判组合是不是一个合法的完成走势。 -/
+    72	theorem case026_as9_adjacent_windows :
+    73	    (Center.window? segs026 1 4).map (fun z => (z.start, z.stop)) = some (1, 4) ∧
+    74	    (Center.window? segs026 4 7).map (fun z => (z.start, z.stop)) = some (4, 7) ∧
+    75	    segs026.extract 4 4 = [] := by
+    76	  decide +kernel
+    77	
+    78	def bars031WithHigh (hi1016 : Nat) (h : 538639 ≤ hi1016) : List (Bar Nat) :=
+    79	  [⟨538630, 538645, by decide⟩, ⟨538639, hi1016, h⟩,
+    80	   ⟨538647, 538655, by decide⟩, ⟨538633, 538642, by decide⟩]
+    81	
+    82	def topRawIndices (bars : List (Bar Nat)) : List Nat :=
+    83	  ((scanLocalFractals (klineNormalize ⟨.up⟩ bars)).filter
+    84	    (fun f => decide (f.kind = .top))).map LocalFractal.extremeAt
+    85	
+    86	/-- B-41，031 AS1、AS3 的数据缺口见证。若把 5386.39 暂读为 10:16 的低点，
+    87	固定两根低点与两翼，只改 10:16 的高点，内核分别把顶归到原始下标 2 与 1。
+    88	这是合成 K 线的结果，不判原例的分钟顶、成笔或中枢。 -/
+    89	theorem case031_as1_lows_do_not_locate_top :
+    90	    topRawIndices (bars031WithHigh 538650 (by decide)) = [2] ∧
+    91	    topRawIndices (bars031WithHigh 538660 (by decide)) = [1] := by
+    92	  decide +kernel
+    93	
+    94	def segs043 : List (Seg Nat) := legs 0 [6124, 6121, 6123, 6120, 6123]
+    95	
+    96	/-- B-41，附录七第 3 条，043 AS5：同一条四段折线整体收低，先后两个三段窗口
+    97	分别以向下、向上起笔，两者都成核且核相同。这只检查主干成核，不重建当日行情。 -/
+    98	theorem case043_as5_both_orientations_seed :
+    99	    (segs043.head?.map Seg.entry, segs043.getLast?.map Seg.exit) = (some 6124, some 6123) ∧
+   100	    ((segs043.take 3).map Seg.dir, ((segs043.drop 1).take 3).map Seg.dir) =
+   101	      ([.down, .up, .down], [.up, .down, .up]) ∧
+   102	    Center.CanSeedCenter segs043 0 = true ∧ Center.CanSeedCenter segs043 1 = true ∧
+   103	    (Center.window? segs043 0 3).map (fun z => (z.core.lo, z.core.hi)) = some (6121, 6123) ∧
+   104	    (Center.window? segs043 1 4).map (fun z => (z.core.lo, z.core.hi)) = some (6121, 6123) := by
+   105	  decide +kernel
+   106	
+   107	end Chan.Audit.Cases.Fm85AuthorCases
+
+formal_math/Chan/Audit/Math/Fm83NestLiteral.lean
+     1	module
+     2	
+     3	public import Chan.Audit.Literal.DynamicsAndAudit
+     4	public import Chan.Audit.Separation.Fm83Turn
+     5	import Mathlib.Tactic.FinCases
+     6	
+     7	/-!
+     8	# FM-83 区间套全称加强式的反例
+     9	
+    10	沿 #2479 W1 的同一行情保留低层帧；中层把原来 [7,12] 的末段拆开，使 [9,12] 可独立观察；
+    11	上层对同一价列以 [8,12] 为离开窗。三层都是逐样本核对过的手构帧。
+    12	-/
+    13	
+    14	@[expose] public section
+    15	
+    16	namespace Chan.Audit.Math.Fm83NestLiteral
+    17	
+    18	open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+    19	open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+    20	open Chan.Audit.Literal Chan.Audit.Separation.Fm83Turn
+    21	
+    22	
+    23	/-- 中层 延拓段表。 -/
+    24	def middleFullSteps : List (Seg ℚ) :=
+    25	  steps1_hW1 ++
+    26	  [ mkSeg2 .up 4 9 4 7 7 9 (by decide) (by decide) (by decide) (by decide),
+    27	    mkSeg2 .up 7 10 7 10 9 12 (by decide) (by decide) (by decide) (by decide),
+    28	    mkSeg2 .down 5 10 10 5 12 13 (by decide) (by decide) (by decide) (by decide),
+    29	    mkSeg2 .up 5 6 5 6 13 14 (by decide) (by decide) (by decide) (by decide),
+    30	    mkSeg2 .down 5 6 6 5 14 15 (by decide) (by decide) (by decide) (by decide) ]
+    31	
+    32	/-- 中层 后继中枢 C。 -/
+    33	def middleAfterCenter : Center ℚ :=
+    34	  ⟨9, middleFullSteps[9]'(by decide), middleFullSteps[10]'(by decide), middleFullSteps[11]'(by decide), [],
+    35	    by decide, by intro s hs; simp at hs⟩
+    36	
+    37	/-- 中层 完成块 A。 -/
+    38	def middleTrend : Finished middleFullSteps where
+    39	  first := 0
+    40	  stop := 9
+    41	  bounded := by decide
+    42	  centers := [zA_W1, zB_W1]
+    43	  inside := by intro z hz; simp at hz; rcases hz with rfl | rfl <;> decide
+    44	  ordered := by decide
+    45	  accounted := by
+    46	    intro i hi _hge _hle _hseed
+    47	    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by simp at hi; omega
+    48	    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+    49	
+    50	/-- 中层 完成块 B。 -/
+    51	def middleConsol : Finished middleFullSteps where
+    52	  first := 9
+    53	  stop := 12
+    54	  bounded := by decide
+    55	  centers := [middleAfterCenter]
+    56	  inside := by intro z hz; simp at hz; subst hz; decide
+    57	  ordered := by decide
+    58	  accounted := by
+    59	    intro i hi _hge _hle _hseed
+    60	    have : i = 9 := by simp at hi; omega
+    61	    subst this; decide
+    62	
+    63	/-- 中层 延拓账本。 -/
+    64	def middleFullLedger : StageLedger anySeededRule 1 middleFullSteps [0, 9, 12] where
+    65	  validMarks := by decide
+    66	  price := fun i => DirectedEndpoints.fromSeg middleFullSteps[i.val]
+    67	  legal := by
+    68	    intro p hp
+    69	    simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
+    70	      List.zipIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+    71	    rcases hp with rfl | rfl <;> decide
+    72	  completed := [middleTrend, middleConsol]
+    73	  aligned := rfl
+    74	  centers := [zA_W1, zB_W1, middleAfterCenter]
+    75	  chronological := by decide
+    76	  actual := by intro z hz; simp at hz; rcases hz with rfl | rfl | rfl <;> decide
+    77	  respectsCuts := by
+    78	    intro z hz j hj
+    79	    simp at hz hj
+    80	    rcases hz with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;> decide
+    81	  accounts := by intro b hb; simp at hb; rcases hb with rfl | rfl <;> decide
+    82	  origin := 0
+    83	  originBounded := by decide
+    84	
+    85	/-- 中层 延拓合法帧。 -/
+    86	def middleFull : DivFrame anySeededRule 1 fullW1 where
+    87	  stage := ⟨1, anySeededRule, middleFullSteps, [0, 9, 12], middleFullLedger,
+    88	    fun i => middleFullSteps[i]?.map Seg.dir, fun h => by simp at h⟩
+    89	  atRule := rfl
+    90	  atDepth := rfl
+    91	  observed := fun i => by
+    92	    match i with
+    93	    | ⟨0, _⟩ => decide +revert
+    94	    | ⟨1, _⟩ => decide +revert
+    95	    | ⟨2, _⟩ => decide +revert
+    96	    | ⟨3, _⟩ => decide +revert
+    97	    | ⟨4, _⟩ => decide +revert
+    98	    | ⟨5, _⟩ => decide +revert
+    99	    | ⟨6, _⟩ => decide +revert
+   100	    | ⟨7, _⟩ => decide +revert
+   101	    | ⟨8, _⟩ => decide +revert
+   102	    | ⟨9, _⟩ => decide +revert
+   103	    | ⟨10, _⟩ => decide +revert
+   104	    | ⟨11, _⟩ => decide +revert
+   105	  chronological := by decide
+   106	  opened := none
+   107	  boundary := by intro j hj; simp at hj
+   108	
+   109	def middlePreSteps : List (Seg ℚ) := middleFullSteps.take 8
+   110	
+   111	def middlePreLedger : StageLedger anySeededRule 1 middlePreSteps [0] where
+   112	  validMarks := by decide
+   113	  price i := DirectedEndpoints.fromSeg middlePreSteps[i.val]
+   114	  legal := by decide
+   115	  completed := []
+   116	  aligned := rfl
+   117	  centers := [zA_W1,zB_W1]
+   118	  chronological := by decide
+   119	  actual := by decide +kernel
+   120	  respectsCuts := by decide +kernel
+   121	  accounts := by decide +kernel
+   122	  origin := 0
+   123	  originBounded := by decide
+   124	
+   125	def middlePre : DivFrame anySeededRule 1 hW1 where
+   126	  stage := ⟨1, anySeededRule, middlePreSteps, [0], middlePreLedger,
+   127	    fun i => middlePreSteps[i]?.map Seg.dir, fun h => by simp at h⟩
+   128	  atRule := rfl
+   129	  atDepth := rfl
+   130	  observed := by
+   131	    intro i
+   132	    change Fin 8 at i
+   133	    fin_cases i <;> decide +kernel
+   134	  chronological := by decide
+   135	  opened := some 9
+   136	  boundary := by
+   137	    intro j hj
+   138	    have he := Option.some.inj hj
+   139	    subst j
+   140	    change 9 < hW1.length ∧ (9 = 9 ∨ 9 + 1 = 9)
+   141	    decide +kernel
+   142	
+   143	def topLedger : StageLedger anySeededRule 2 steps1_hW1 [0] where
+   144	  validMarks := by decide
+   145	  price i := DirectedEndpoints.fromSeg steps1_hW1[i.val]
+   146	  legal := by decide
+   147	  completed := []
+   148	  aligned := rfl
+   149	  centers := [zA_W1,zB_W1]
+   150	  chronological := by decide
+   151	  actual := by decide +kernel
+   152	  respectsCuts := by decide +kernel
+   153	  accounts := by decide +kernel
+   154	  origin := 0
+   155	  originBounded := by decide
+   156	
+   157	def topPre : DivFrame anySeededRule 2 hW1 where
+   158	  stage := ⟨2, anySeededRule, steps1_hW1, [0], topLedger,
+   159	    fun i => steps1_hW1[i]?.map Seg.dir, fun h => by simp at h⟩
+   160	  atRule := rfl
+   161	  atDepth := rfl
+   162	  observed := by
+   163	    intro i
+   164	    change Fin 7 at i
+   165	    fin_cases i <;> decide +kernel
+   166	  chronological := by decide
+   167	  opened := some 8
+   168	  boundary := by
+   169	    intro j hj
+   170	    have he := Option.some.inj hj
+   171	    subst j
+   172	    change 8 < hW1.length ∧ (7 = 8 ∨ 7 + 1 = 8)
+   173	    decide +kernel
+   174	
+   175	def analyse : DivAnalysis anySeededRule := fun k h =>
+   176	  if hk : k = 2 ∧ h = hW1 then some (hk.1 ▸ hk.2 ▸ topPre)
+   177	  else if hk : k = 1 ∧ h = hW1 then some (hk.1 ▸ hk.2 ▸ middlePre)
+   178	  else if hk : k = 1 ∧ h = fullW1 then some (hk.1 ▸ hk.2 ▸ middleFull)
+   179	  else if k = 0 then analyseW1 k h
+   180	  else none
+   181	
+   182	def topSpan : Span := ⟨8,12,by decide⟩
+   183	def middleSpan : Span := ⟨9,12,by decide⟩
+   184	def topSpec : ForceSpec :=
+   185	  { specW1 with window := ⟨⟨3,4,by decide⟩,topSpan,none,by decide⟩ }
+   186	def middleSpec : ForceSpec :=
+   187	  { specW1 with window := ⟨⟨3,4,by decide⟩,⟨7,12,by decide⟩,none,by decide⟩ }
+   188	
+   189	def turnT : Nat := hW1.length - 1
+   190	
+   191	def record (k : Nat) (s : Span) (spec : ForceSpec) : NestLevelRecord :=
+   192	  ⟨k, s.first, s.last,
+   193	   DivOnline anySeededRule analyse k 0 hW1 .up spec .strict,
+   194	   TurnWithoutSameLevelDiv anySeededRule analyse k 0 hW1 tailW1 .up spec .strict⟩
+   195	
+   196	def chain : List NestLevelRecord :=
+   197	  [record 2 topSpan topSpec, record 1 middleSpan middleSpec,
+   198	   record 0 specW1.window.later specW1]
+   199	
+   200	/-- B-20，附录第 2 条全称加强式读法。此行情的三层跨度围绕时点 12 严格收缩，
+   201	顶、底层的跨度为主干在线背驰段；中层跨度可观察，且搜遍本级比较窗
+   202	后仍由主干认定为无本级背驰的转折。本例不要求其它候选定位链也失败。 -/
+   203	theorem b20_marketTraceChecks :
+   204	    DivSegment anySeededRule analyse 2 0 hW1 .up topSpec .strict topSpan = true ∧
+   205	    DivSegment anySeededRule analyse 0 0 hW1 .up specW1 .strict specW1.window.later = true ∧
+   206	    observedSpan middlePre middleSpan = true ∧
+   207	    SmallDivTriggersBigTurn anySeededRule analyse 0 1 0 turnT hW1 tailW1 .up specW1 .strict = true ∧
+   208	    TurnWithoutSameLevelDiv anySeededRule analyse 1 0 hW1 tailW1 .up middleSpec .strict = true ∧
+   209	    StrictNestedDivChain anySeededRule analyse 0 hW1 .up topSpec .strict
+   210	      [(2,topSpan),(1,middleSpan),(0,specW1.window.later)] = true ∧
+   211	    b20_validMultiLevelNestChain turnT chain ∧
+   212	    b20_allLevelsHaveSameLevelDiv chain = false := by
+   213	  decide +kernel
+   214	
+   215	/-- B-20。上述行情否证锁定的全称加强式，未否定另有逐层都背驰的候选链。 -/
+   216	theorem refute_b20_everyValidNestChainHasAllSameLevelDivProposal :
+   217	    ¬ b20_everyValidNestChainHasAllSameLevelDivProposal := by
+   218	  intro h
+   219	  have hm : b20_validMultiLevelNestChain turnT chain := by decide +kernel
+   220	  have hf : b20_allLevelsHaveSameLevelDiv chain = false := by decide +kernel
+   221	  exact Bool.noConfusion (hf.symm.trans (h turnT chain hm))
+   222	
+   223	end Chan.Audit.Math.Fm83NestLiteral
+
+formal_math/Chan/Audit/Math/Fm83Return.lean
+     1	module
+     2	
+     3	public import Chan.Proofs.DynamicsCrossing
+     4	public import Chan.Proofs.RealEndpoints
+     5	public import Chan.Defs.Dynamics.Divergence
+     6	public import Chan.Defs.Level.SameLevel
+     7	public import Chan.Defs.Level.NoCap
+     8	import Mathlib.Algebra.Order.Archimedean.Basic
+     9	import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+    10	import Mathlib.Algebra.Order.BigOperators.Group.Finset
+    11	import Mathlib.Tactic.FinCases
+    12	import Mathlib.Tactic.IntervalCases
+    13	import Mathlib.Tactic.Linarith
+    14	import Mathlib.Tactic.NormNum
+    15	import Mathlib.Tactic.Ring
+    16	
+    17	/-!
+    18	# FM-83 回拉经验假设的趋势反模型
+    19	
+    20	从主干测试 #2541 的趋势模型重述。局部段表和分析器根据此前缀构造，
+    21	它们不保证等于某个规范塔。保留已有测试，审计侧不导入该测试模块。
+    22	-/
+    23	
+    24	@[expose] public section
+    25	
+    26	namespace Chan.Audit.Math.Fm83Return
+    27	
+    28	open Chan.Defs Chan.Defs.Alt Chan.Defs.Limits Chan.Defs.Order Chan.Defs.Signal
+    29	open Chan.Defs.Level Chan.Defs.Dynamics Chan.Hypotheses
+    30	open Chan.Proofs.DynamicsCrossing Chan.Proofs.RealEndpoints
+    31	
+    32	/-- 背驰判据谓词缩写，与 `Chan.Hypotheses.DivReturnsToCenterHyp` 的参数类型一致。 -/
+    33	
+    34	abbrev DivPred := Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop
+    35	
+    36	/-- 见证构造所用的第 0 层同级别无上限块规则。 -/
+    37	abbrev baseRule : BlockRule.{0} := sameLevelRule 0 noCapRule
+    38	
+    39	/-- 由下标 `i` 与起止有理价 `a`、`b` 经 `Chan.Defs.Alt.Seg.ofBounds` 构造单步段。 -/
+    40	def mkEdge (i : ℕ) (a b : ℚ) : Seg ℚ :=
+    41	  Seg.ofBounds (if a ≤ b then .up else .down)
+    42	    ⟨min a b, max a b, (min_le_left ..).trans (le_max_left ..)⟩
+    43	    ⟨i, i + 1, Nat.le_succ i⟩
+    44	    a b
+    45	    ⟨min_le_left .., le_max_left ..⟩
+    46	    ⟨min_le_right .., le_max_right ..⟩
+    47	
+    48	/-- 从历史 `h` 的第 `i` 与 `i + 1` 项构造单步段。 -/
+    49	def rawSeg (h : List ℚ) (i : ℕ) : Seg ℚ :=
+    50	  mkEdge i (h[i]?.getD 0) (h[i + 1]?.getD 0)
+    51	
+    52	/-- 截取历史 `h` 从下标 `j` 起至 `h.length - 2`（不含）的相邻单步段列表。 -/
+    53	def observedFrom (h : List ℚ) (j : ℕ) : List (Seg ℚ) :=
+    54	  (List.range (h.length - 2 - j)).map (fun k => rawSeg h (j + k))
+    55	
+    56	private theorem mem_observedFrom (h : List ℚ) {j i : ℕ} (hj : j ≤ i) (ht : i + 2 < h.length) :
+    57	    rawSeg h i ∈ observedFrom h j := by
+    58	  apply List.mem_map.mpr
+    59	  exact ⟨i - j, List.mem_range.mpr (by omega), by congr 1; omega⟩
+    60	
+    61	/-- 构造无完成块、无登记中枢的占位分解，端点证书复用 `Chan.Proofs.RealEndpoints.segDirectedEndpoints`。 -/
+    62	def plainDecomp (k : ℕ) (xs : List (Seg ℚ)) : Decomposition ℚ where
+    63	  depth := k
+    64	  rule := baseRule
+    65	  steps := xs
+    66	  marks := [0]
+    67	  ledger := ⟨by simp, fun _ => segDirectedEndpoints _, by simp, [], rfl, [], by simp, by simp,
+    68	    by simp, by simp, 0, Nat.zero_le _⟩
+    69	  closingDir? := fun i => xs[i]?.map Seg.dir
+    70	  closingAtBase := fun _ _ => rfl
+    71	
+    72	/-- 两中枢趋势背驰反模型所用的 9 点前缀历史。 -/
+    73	def obsT : List ℚ := [1, 4, 2, 3, 8, 5, 7, 6, 10]
+    74	
+    75	/-- 两中枢趋势背驰反模型的固定 7 段前缀段表与后续观测段拼接。 -/
+    76	def bookT (tail : List (Seg ℚ)) : List (Seg ℚ) :=
+    77	  mkEdge 0 1 4 :: mkEdge 1 4 2 :: mkEdge 2 2 3 :: mkEdge 3 3 8 :: mkEdge 4 8 5 ::
+    78	    mkEdge 5 5 7 :: mkEdge 6 7 6 :: tail
+    79	
+    80	/-- `bookT` 中的第一中枢。 -/
+    81	def oldZT : Center ℚ :=
+    82	  ⟨0, mkEdge 0 1 4, mkEdge 1 4 2, mkEdge 2 2 3, [], by decide, by simp⟩
+    83	
+    84	/-- `bookT` 中的第二中枢，核为 `[6, 7]`，外缘严格高于第一中枢。 -/
+    85	def newZT : Center ℚ :=
+    86	  ⟨4, mkEdge 4 8 5, mkEdge 5 5 7, mkEdge 6 7 6, [], by decide, by simp⟩
+    87	
+    88	/-- 两中枢趋势背驰反模型的锚定中枢核 `[6, 7]`。 -/
+    89	def anchorT : Bar ℚ := ⟨6, 7, by decide⟩
+    90	
+    91	/-- 两中枢趋势背驰反模型在第 0 层且前缀匹配 `obsT` 时的分解。 -/
+    92	def stageT (tail : List (Seg ℚ)) : Decomposition ℚ where
+    93	  depth := 0
+    94	  rule := baseRule
+    95	  steps := bookT tail
+    96	  marks := [0]
+    97	  ledger := {
+    98	    validMarks := by simp [bookT]
+    99	    price := fun _ => segDirectedEndpoints _
+   100	    legal := by simp
+   101	    completed := []
+   102	    aligned := rfl
+   103	    centers := [oldZT, newZT]
+   104	    chronological := by decide
+   105	    actual := by
+   106	      intro z hz
+   107	      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
+   108	      rcases hz with rfl | rfl
+   109	      · exact ⟨by simp [Center.stop, Center.cover, oldZT, bookT], rfl⟩
+   110	      · exact ⟨by simp [Center.stop, Center.cover, newZT, bookT], rfl⟩
+   111	    respectsCuts := by
+   112	      intro z hz j hj
+   113	      simp only [List.mem_cons, List.not_mem_nil, or_false] at hz hj
+   114	      rcases hz with rfl | rfl <;> subst j <;> decide
+   115	    accounts := by simp
+   116	    origin := 0
+   117	    originBounded := Nat.zero_le _ }
+   118	  closingDir? := fun i => (bookT tail)[i]?.map Seg.dir
+   119	  closingAtBase := fun _ _ => rfl
+   120	
+   121	/-- 为给定前缀 `obsT` 构造的读层器。 -/
+   122	def readerT : StageReader ℚ baseRule := fun k h =>
+   123	  if hk : k = 0 ∧ h.take 9 = obsT then
+   124	    ⟨stageT (observedFrom h 7), rfl, hk.1.symm⟩
+   125	  else ⟨plainDecomp k (observedFrom h 0), rfl, rfl⟩
+   126	
+   127	private theorem mem_observedT (h : List ℚ) (i : ℕ) (hi : 7 ≤ i) (ht : i + 2 < h.length) :
+   128	    rawSeg h i ∈ (readerT 0 h).val.steps := by
+   129	  unfold readerT
+   130	  split
+   131	  · change rawSeg h i ∈ bookT (observedFrom h 7)
+   132	    simp only [bookT, List.mem_cons]
+   133	    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (mem_observedFrom h hi ht)))))))
+   134	  · exact mem_observedFrom h (Nat.zero_le _) ht
+   135	
+   136	/-- 绑定 `obsT` 的第 0 层背驰观测帧。 -/
+   137	def frameT : DivFrame baseRule 0 obsT where
+   138	  stage := stageT []
+   139	  atRule := rfl
+   140	  atDepth := rfl
+   141	  observed := by intro i; change Fin 7 at i; fin_cases i <;> decide
+   142	  chronological := by decide
+   143	  opened := some 7
+   144	  boundary := by intro j hj; obtain rfl := Option.some.inj hj; exact ⟨by decide, Or.inl rfl⟩
+   145	
+   146	/-- 为给定前缀 `obsT` 构造的分析器。 -/
+   147	def analyseT : DivAnalysis baseRule := fun k h =>
+   148	  if e : k = 0 ∧ h = obsT then some (e.1 ▸ e.2 ▸ frameT) else none
+   149	
+   150	/-- 两中枢趋势背驰比较规格：以第 3 至 4 步为连接段 `b`、第 7 至 8 步为离开段 `c`，锚定核 `anchorT`。 -/
+   151	def specT : ForceSpec :=
+   152	  ⟨⟨⟨3, 4, by decide⟩, ⟨7, 8, by decide⟩, some (⟨4, 7, by decide⟩, anchorT), by decide⟩,
+   153	   ⟨fun _ p => p⟩, .endpointDiff, .interiorOnly⟩
+   154	
+   155	/-- 读主干函数 `Chan.Defs.Dynamics.TrendDiv` 求值结果的趋势背驰判据谓词。 -/
+   156	def signalT : DivPred := fun h d side =>
+   157	  d.steps = (readerT 0 h).val.steps ∧ TrendDiv baseRule analyseT 0 0 h side specT .strict = true
+   158	
+   159	/-- 两中枢趋势背驰反模型价格路径：前 9 步取 `obsT`，此后在 `9` 与 `8` 间交替，始终高于核上沿 `7`。 -/
+   160	def priceT (t : ℕ) : ℚ :=
+   161	  if t ≤ 8 then obsT[t]?.getD 1 else if t % 2 = 0 then 9 else 8
+   162	
+   163	/-- 针对 `[6, 7]` 的强线性内向回复场，满足 `κ = 1`、`slack = 0` 的线性回复与一致正回复。 -/
+   164	def strongLinearInwardT (p : ℚ) : ℚ :=
+   165	  if p < 6 then (6 - p) + 12 else if 7 < p then -(p - 7) - 12 else 0
+   166	
+   167	/-- 两中枢趋势背驰反模型所用 `Chan.Hypotheses.DynamicsInputs` 实例。 -/
+   168	def trendNoBudget : DynamicsInputs :=
+   169	  ⟨baseRule, readerT, 0, priceT, 8, .up, anchorT, strongLinearInwardT, 18, 1, 1, 13⟩
+   170	
+   171	/-- 两中枢趋势背驰反模型（无自由变量的具体模型定理）。
+   172	在具体输入 `trendNoBudget` 上，
+   173	主干函数 `Chan.Defs.Dynamics.TrendDiv` 与 `Chan.Defs.Dynamics.DivOnline`
+   174	在前缀 `obsT` 上均求值为 `true`，
+   175	同时满足 `Chan.Hypotheses.LivenessHyp`、`Chan.Hypotheses.InertiaHyp`、
+   176	`Chan.Hypotheses.PullbackHyp`、`Chan.Hypotheses.LinearPullbackHyp`（参数 `κ = 1`、`slack = 0`）、
+   177	`signalT` 以及最近枢配准，
+   178	而 `¬ Chan.Hypotheses.DivReturnsToCenterHyp trendNoBudget signalT` 成立。
+   179	该反模型反驳的是「主干接口上的普遍蕴含」，不是行情上的失败率。 -/
+   180	theorem b17_trendNeedNotReturn :
+   181	    TrendDiv baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+   182	    DivOnline baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+   183	    LivenessHyp trendNoBudget.rule trendNoBudget.readStage trendNoBudget.depth
+   184	      trendNoBudget.livenessBound trendNoBudget.price ∧
+   185	    InertiaHyp trendNoBudget.price trendNoBudget.accelerationCap ∧
+   186	    PullbackHyp trendNoBudget.anchor trendNoBudget.restore trendNoBudget.minRestoringForce ∧
+   187	    LinearPullbackHyp trendNoBudget.anchor trendNoBudget.restore 1 0 ∧
+   188	    signalT (prefixOf trendNoBudget.price 9)
+   189	      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val .up ∧
+   190	    (∃ z, (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.recent 0
+   191	      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.steps.length = some z ∧
+   192	      z.core = trendNoBudget.anchor) ∧
+   193	    ¬ DivReturnsToCenterHyp trendNoBudget signalT := by
+   194	  have hpre : prefixOf priceT 9 = obsT := by
+   195	    simp [prefixOf, priceT, obsT]
+   196	  have hsig : signalT (prefixOf trendNoBudget.price 9)
+   197	      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val .up := by
+   198	    refine ⟨rfl, ?_⟩
+   199	    change TrendDiv baseRule analyseT 0 0 (prefixOf priceT 9) .up specT .strict = true
+   200	    rw [hpre]
+   201	    decide +kernel
+   202	  have hreg : ∃ z, (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.recent 0
+   203	      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.steps.length = some z ∧
+   204	      z.core = trendNoBudget.anchor := by
+   205	    refine ⟨newZT, ?_, rfl⟩
+   206	    change (readerT 0 (prefixOf priceT 9)).val.recent 0
+   207	      (readerT 0 (prefixOf priceT 9)).val.steps.length = some newZT
+   208	    rw [hpre]
+   209	    decide +kernel
+   210	  have hlive : LivenessHyp trendNoBudget.rule trendNoBudget.readStage trendNoBudget.depth
+   211	      trendNoBudget.livenessBound trendNoBudget.price := by
+   212	    intro since side
+   213	    let j := 2 * (since / 2) + 10
+   214	    let t := j + 3
+   215	    have hj0 : j % 2 = 0 := by dsimp [j]; omega
+   216	    have htime : t ≤ since + 13 := by dsimp [t, j]; omega
+   217	    have hj1 : (j + 1) % 2 ≠ 0 := by omega
+   218	    have hj2 : (j + 2) % 2 = 0 := by omega
+   219	    have p₀ : priceT j = 9 := by simp [priceT, show ¬ j ≤ 8 by omega, hj0]
+   220	    have p₁ : priceT (j + 1) = 8 := by simp [priceT, show ¬ j + 1 ≤ 8 by omega, hj1]
+   221	    have p₂ : priceT (j + 2) = 9 := by simp [priceT, show ¬ j + 2 ≤ 8 by omega, hj2]
+   222	    let h := prefixOf priceT (t + 1)
+   223	    have mem (i : ℕ) (h₀ : 7 ≤ i) (h₁ : i + 2 ≤ t) :
+   224	        mkEdge i (priceT i) (priceT (i + 1)) ∈ (readerT 0 h).val.steps := by
+   225	      have len : h.length = t + 1 := List.length_ofFn
+   226	      have hm := mem_observedT h i h₀ (by omega)
+   227	      have get (k : ℕ) (hk : k < t + 1) : h[k]?.getD 0 = priceT k := by
+   228	        rw [List.getElem?_eq_getElem (show k < h.length by omega), Option.getD_some]
+   229	        exact List.getElem_ofFn _
+   230	      simpa only [rawSeg, get i (by omega), get (i + 1) (by omega)] using hm
+   231	    cases side with
+   232	    | up =>
+   233	      refine ⟨t, htime, mkEdge (j + 1) (priceT (j + 1)) (priceT (j + 2)),
+   234	        mem _ (by omega) (by dsimp [t]; omega), ?_, Nat.le_of_lt (Nat.lt_succ_self _), ?_, ?_⟩
+   235	      · change since ≤ j + 1; dsimp [j]; omega
+   236	      · simp [mkEdge, Seg.ofBounds, p₁, p₂]; decide
+   237	      · change priceT (j + 1) < priceT (j + 2); rw [p₁, p₂]; decide
+   238	    | down =>
+   239	      refine ⟨t, htime, mkEdge j (priceT j) (priceT (j + 1)),
+   240	        mem _ (by omega) (by dsimp [t]; omega), ?_, ?_, ?_, ?_⟩
+   241	      · change since ≤ j; dsimp [j]; omega
+   242	      · change j + 1 ≤ j + 3; omega
+   243	      · simp [mkEdge, Seg.ofBounds, p₀, p₁]; decide
+   244	      · change priceT (j + 1) < priceT j; rw [p₀, p₁]; decide
+   245	  have hiner : InertiaHyp trendNoBudget.price trendNoBudget.accelerationCap := by
+   246	    have bounds (t : ℕ) : 1 ≤ priceT t ∧ priceT t ≤ 10 := by
+   247	      by_cases ht : t ≤ 8
+   248	      · interval_cases t <;> norm_num [priceT, obsT]
+   249	      · simp only [priceT, ite_eq_right ht]
+   250	        split <;> decide
+   251	    refine ⟨show (0 : ℚ) ≤ 18 by decide, ?_⟩
+   252	    intro t
+   253	    change |(priceT (t + 2) - priceT (t + 1)) - (priceT (t + 1) - priceT t)| ≤ 18
+   254	    rw [abs_le]
+   255	    obtain ⟨a, b⟩ := bounds t
+   256	    obtain ⟨d, e⟩ := bounds (t + 1)
+   257	    obtain ⟨f, g⟩ := bounds (t + 2)
+   258	    constructor <;> linarith
+   259	  have hpull : PullbackHyp anchorT strongLinearInwardT 1 ∧
+   260	      LinearPullbackHyp anchorT strongLinearInwardT 1 0 := by
+   261	    refine ⟨⟨by decide, ?_⟩, ⟨by decide, by decide, ?_⟩⟩
+   262	    · intro p
+   263	      unfold strongLinearInwardT anchorT
+   264	      constructor
+   265	      · intro h; simp [h]; linarith
+   266	      · intro h; simp [h, show ¬ p < 6 by linarith]; linarith
+   267	    · intro p
+   268	      unfold strongLinearInwardT anchorT
+   269	      constructor
+   270	      · intro h; simp [h]
+   271	      · intro h; simp [h, show ¬ p < 6 by linarith]
+   272	  have hstay : ¬ ∃ t, trendNoBudget.onset < t ∧ trendNoBudget.price t ≤ trendNoBudget.anchor.hi := by
+   273	    rintro ⟨t, ht, hx⟩
+   274	    change 8 < t at ht
+   275	    change priceT t ≤ 7 at hx
+   276	    simp only [priceT, ite_eq_right (show ¬ t ≤ 8 by omega)] at hx
+   277	    split at hx <;> norm_num at hx
+   278	  exact ⟨by decide +kernel, by decide +kernel, hlive, hiner, hpull.1, hpull.2,
+   279	    hsig, hreg, fun hb => hstay (hb hsig hreg)⟩
+   280	
+   281	end Chan.Audit.Math.Fm83Return
+
+formal_math/Chan/Audit/Math/Fm84B31.lean
+     1	module
+     2	
+     3	public import Chan.Audit.Literal.DynamicsAndAudit
+     4	public import Chan.Defs.Base.Instance
+     5	public import Chan.Defs.Dynamics.ForceSpec
+     6	
+     7	/-!
+     8	# #2630 B-31：一次局部力度比较与全局加强模型
+     9	-/
+    10	
+    11	@[expose] public section
+    12	
+    13	namespace Chan.Audit.Math.Fm84B31
+    14	
+    15	open Chan.Audit.Literal Chan.Defs Chan.Defs.Alt Chan.Defs.Base
+    16	open Chan.Defs.Dynamics Chan.Defs.Order Chan.Defs.Path
+    17	
+    18	/-- B-31：D0 结论依次使用同刻力度单调、同刻方向对称、跨时刻不变。 -/
+    19	theorem strengthenedPullbackClosure : m19bD0_strengthenedPullbackClosure := by
+    20	  intro m t1 t2 fb fc hb hf
+    21	  exact (m.timeInvariant t1 t2 .up fc).mp ((m.symmetric t1 fc).mpr
+    22	    (m.monotone t1 .down fb fc hf hb))
+    23	
+    24	def path : List ℚ := [14, 10, 14, 12, 14, 5, 13, 12, 16, 15]
+    25	def bars := path.map fun p => (⟨p,p,le_rfl⟩ : Bar ℚ)
+    26	def xs := ((klineOverlapBase (P := ℚ) ⟨.up⟩).build bars).seq.items
+    27	def center := Center.window? xs 0 3
+    28	def inputs : Option (ForceSpec × Bar ℚ) := do
+    29	  let z ← center
+    30	  let down ← xs[4]?
+    31	  let up ← xs[7]?
+    32	  if h : down.source.last ≤ up.source.first then
+    33	    some (⟨⟨down.source, up.source, none, h⟩, ⟨fun _ p => p⟩, .endpointDiff, .interiorOnly⟩, z.core)
+    34	  else none
+    35	
+    36	def observations : Option (ℚ × ℚ × Bool × Bool) := do
+    37	  let (spec, core) ← inputs
+    38	  let down ← evalForce spec path .down .earlier
+    39	  let up ← evalForce spec path .up .later
+    40	  let returned := fun (span : Span) (n : Nat) =>
+    41	    (path.extract (span.last + 1) n).any fun p => decide (core.lo ≤ p ∧ p ≤ core.hi)
+    42	  return (down, up, returned spec.window.earlier (spec.window.later.first + 1),
+    43	    returned spec.window.later path.length)
+    44	
+    45	/-- B-31：指定行情上，中枢核 [12,14]，向下出核力度 9 后回到核，向上出核力度 4，余下一笔仍在核外。 -/
+    46	theorem pairwiseFiniteSeparation :
+    47	    (center.map fun z => (z.core.lo, z.core.hi)) = some (12, 14) ∧
+    48	    (xs[4]?.map fun s => (s.priceDir?, s.exit)) = some (some .down, 5) ∧
+    49	    (xs[7]?.map fun s => (s.priceDir?, s.exit)) = some (some .up, 16) ∧
+    50	    observations = some (9, 4, true, false) := by decide +kernel
+    51	
+    52	def extendedPrice (t : Nat) : ℚ := path[t]?.getD 15
+    53	
+    54	/-- B-31：把有限行情的末价 15 延续下去，向上离开之后的各点始终高于核上沿。 -/
+    55	theorem pairwiseUpperSuffixOutside (t : Nat) (ht : 8 < t) :
+    56	    14 < extendedPrice t := by
+    57	  by_cases h : t = 9
+    58	  · subst t
+    59	    decide +kernel
+    60	  · have hlen : path.length ≤ t := by change 10 ≤ t; omega
+    61	    rw [extendedPrice, List.getElem?_eq_none hlen]
+    62	    decide +kernel
+    63	
+    64	end Chan.Audit.Math.Fm84B31
+
+formal_math/Chan/Audit/Math/Fm84B37.lean
+     1	module
+     2	
+     3	public import Chan.Audit.Literal.DynamicsAndAudit
+     4	public import Chan.Defs.Base.Instance
+     5	public import Chan.Defs.Center.Center
+     6	
+     7	/-!
+     8	# #2630 B-37：重复整数折线与边界模型
+     9	-/
+    10	
+    11	@[expose] public section
+    12	
+    13	namespace Chan.Audit.Math.Fm84B37
+    14	
+    15	open Chan.Audit.Literal Chan.Defs Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Order
+    16	
+    17	def price (t : Nat) : Int := if t % 2 = 0 then 2 else 8
+    18	
+    19	def leg (t : Nat) : Seg Int :=
+    20	  let a := price t
+    21	  let b := price (t+1)
+    22	  Seg.ofBounds (if a < b then .up else .down)
+    23	    ⟨min a b, max a b, (min_le_left _ _).trans (le_max_left _ _)⟩
+    24	    ⟨t, t+1, Nat.le_succ _⟩ a b
+    25	    ⟨min_le_left _ _, le_max_left _ _⟩ ⟨min_le_right _ _, le_max_right _ _⟩
+    26	
+    27	def seed := Center.window? [leg 0, leg 1, leg 2] 0 3
+    28	def lo : Int := (seed.map fun z => z.core.lo).getD 0
+    29	def hi : Int := (seed.map fun z => z.core.hi).getD 0
+    30	def osc (n : Nat) : SubOscillation :=
+    31	  let s := leg (n+3)
+    32	  ⟨s.range.lo, s.range.hi⟩
+    33	
+    34	/-- B-37：首三段确实成核；核下沿为 2，上沿为 8。 -/
+    35	theorem seedCore : seed.isSome = true ∧ lo = 2 ∧ hi = 8 := by decide +kernel
+    36	
+    37	/-- B-37：按字面的计数分类器，第 9 次仍在窗口内，第 10 次归入升级档。 -/
+    38	theorem countBoundary :
+    39	    b37_classifyOscillationCount 9 = .withinNineCount 9 ∧
+    40	    b37_classifyOscillationCount 10 = .upgradedBeyondNine 10 := by decide +kernel
+    41	
+    42	private theorem oscInside (n : Nat) :
+    43	    b37_validSubOscillation lo hi (osc n) ∧ ¬ b37_midpointExitsBand lo hi (osc n) := by
+    44	  have h := seedCore
+    45	  rw [h.2.1, h.2.2]
+    46	  by_cases hp : (n+3) % 2 = 0
+    47	  · have hq : (n+3+1) % 2 ≠ 0 := by omega
+    48	    simpa [osc, leg, price, hp, hq, Seg.ofBounds] using
+    49	      (show b37_validSubOscillation 2 8 ⟨2,8⟩ ∧
+    50	        ¬ b37_midpointExitsBand 2 8 ⟨2,8⟩ by decide)
+    51	  · have hq : (n+3+1) % 2 = 0 := by omega
+    52	    simpa [osc, leg, price, hp, hq, Seg.ofBounds] using
+    53	      (show b37_validSubOscillation 2 8 ⟨2,8⟩ ∧
+    54	        ¬ b37_midpointExitsBand 2 8 ⟨2,8⟩ by decide)
+    55	
+    56	/-- B-37：这条交替整数折线在头九段延伸中每个中点都在初始核内。 -/
+    57	theorem withinNineWindow : b37_withinNineWindowMayStayInside :=
+    58	  ⟨lo, hi, osc, by decide +kernel, fun n _ => oscInside n⟩
+    59	
+    60	/-- B-37：同一无限折线否定剥离升级与活性的边界模型；没有断言同级震荡实际终结。 -/
+    61	theorem refuteNoUpgradeBoundary : ¬ b37_noUpgradeBoundaryModelExitProposal := by
+    62	  intro h
+    63	  obtain ⟨n, hn⟩ := h lo hi osc (by decide +kernel) (fun n => (oscInside n).1)
+    64	  exact (oscInside n).2 hn
+    65	
+    66	def geometrySteps (ps : List Int) : List (Seg Int) :=
+    67	  ((klineOverlapBase (P := Int) ⟨.up⟩).build
+    68	    (ps.map fun p => ⟨p,p,le_rfl⟩)).seq.items
+    69	
+    70	def geometryRead (ps : List Int) :
+    71	    Option (Bool × Bool × Bool × Bool × Bool) := do
+    72	  let xs := geometrySteps ps
+    73	  let z ← Center.window? xs 0 5
+    74	  let leave ← xs[4]?
+    75	  let back ← xs[5]?
+    76	  let read := fun (s : Seg Int) => (⟨s.range.lo,s.range.hi⟩ : SubOscillation)
+    77	  let valid := fun s => decide (b37_validSubOscillation z.core.lo z.core.hi (read s))
+    78	  let exits := fun s => decide (b37_midpointExitsBand z.core.lo z.core.hi (read s))
+    79	  return (z.thirdAt .up xs 4, valid leave, exits leave, valid back, exits back)
+    80	
+    81	/-- B-37：核 [2,8]。离开段 [2,12] 仍相交且中点未越界；回试 [10,12] 已脱核且中点越界。
+    82	该读取验证正式第三类事件以及两个几何候选各自的性质，不指定终结的次级震荡是哪一个。 -/
+    83	theorem endingGeometryDoesNotSupplyMonitor :
+    84	    geometryRead [2,8,2,8,2,12,10] = some (true, true, false, false, true) :=
+    85	  by decide +kernel
+    86	
+    87	/-- B-37：核 [2,8]。回试 [8,16] 触核且中点越界，正式第三类事件不成立。 -/
+    88	theorem midpointExitWithoutThird :
+    89	    geometryRead [2,8,2,8,2,16,8] = some (false, true, true, true, true) :=
+    90	  by decide +kernel
+    91	
+    92	end Chan.Audit.Math.Fm84B37
+
+formal_math/Chan/Audit/Math/Fm84EmptyTower.lean
+     1	module
+     2	
+     3	public import Chan.Proofs.CanonicalTowerExistence
+     4	
+     5	/-!
+     6	# #2630 B-24 与 B-32：分解存在性与空塔
+     7	-/
+     8	
+     9	@[expose] public section
+    10	
+    11	namespace Chan.Audit.Math.Fm84EmptyTower
+    12	
+    13	open Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
+    14	open Chan.Proofs.CanonicalTower
+    15	
+    16	universe u
+    17	
+    18	/-- B-24 附录一：删去首块进展条件的存在式总可取空塔。 -/
+    19	theorem legacyExistenceByEmptyTower {P : Type u} [LinearOrder P]
+    20	    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (extract : History P → AltSeq P) :
+    21	    ∀ h, ∃ t : LevelTower r dir (extract h), ValidDecomp t = true ∧ t.cuts = [] := by
+    22	  intro h
+    23	  exact ⟨emptyTower r dir (extract h), validDecomp_emptyTower _ _ _, rfl⟩
+    24	
+    25	/-- B-24、B-32：静默规则无候选，因而现行首块进展前件不触发。 -/
+    26	theorem silentExistenceByEmptyTower {P : Type u} [LinearOrder P]
+    27	    (dir : CoarseDirPolicy) (extract : History P → AltSeq P) :
+    28	    DecompExistsSpec (silentRule.{u}) dir extract := by
+    29	  intro h
+    30	  refine ⟨emptyTower (silentRule.{u}) dir (extract h), validDecomp_emptyTower _ _ _, ?_⟩
+    31	  simp [BlockRule.ends, silentRule]
+    32	
+    33	/-- B-24：有合法首块尾的输入中，空塔虽然合法，但交不出当下已有候选所要求的首块。 -/
+    34	theorem emptyTowerCannotSupplyFirstCut {P : Type u} [LinearOrder P]
+    35	    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (b : AltSeq P)
+    36	    (hasFirst : r.ends 0 b.items [] 0 ≠ []) :
+    37	    ¬ (r.ends 0 b.items [] 0 ≠ [] →
+    38	      ∃ j rest, (emptyTower r dir b).cuts.head? = some (0 :: j :: rest) ∧
+    39	        (r.rank 0 b.items [] 0 j).isSome = true) := by
+    40	  intro progress
+    41	  obtain ⟨j, rest, h, _⟩ := progress hasFirst
+    42	  change none = some (0 :: j :: rest) at h
+    43	  contradiction
+    44	
+    45	end Chan.Audit.Math.Fm84EmptyTower
+
+formal_math/Chan/Audit/Math/Fm84M14.lean
+     1	module
+     2	
+     3	public import Chan.Audit.Literal.DynamicsAndAudit
+     4	public import Chan.Proxy.Macd
+     5	import Mathlib.Tactic.FieldSimp
+     6	import Mathlib.Tactic.Positivity
+     7	import Mathlib.Tactic.Linarith
+     8	
+     9	/-!
+    10	# #2630 B-25：细周期调参不等于粗周期下采样
+    11	-/
+    12	
+    13	@[expose] public section
+    14	
+    15	namespace Chan.Audit.Math.Fm84M14
+    16	
+    17	open Chan.Audit.Literal
+    18	
+    19	/-- B-25：两点行情 [0, 1]，周期倍数 2，细档 (3, 4, 3)，粗档 (1, 2, 2)；收盘时柱号不同。 -/
+    20	theorem twoPricesDifferentSigns :
+    21	    ¬ m14_seriesSignAgree (m14_downsample 2 (m14_macdHistSeries 3 4 3 [0, 1]))
+    22	      (m14_macdHistSeries 1 2 2 (m14_downsample 2 [0, 1])) := by decide +kernel
+    23	
+    24	/-- B-25：同一收盘取样在主干首值播种的代理实现也给出细档正柱、粗档零柱。 -/
+    25	theorem proxyOnTwoPrices :
+    26	    0 < (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 3 4 3 (by decide))
+    27	      (fun t => (([0, 1] : List ℚ)[t]?).getD 1) 1).hist ∧
+    28	    (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 1 2 2 (by decide))
+    29	      (fun t => (((m14_downsample 2 [0, 1]).map (fun (z : Int) => (z : ℚ)))[t]?).getD 1) 0).hist = 0 :=
+    30	  by decide +kernel
+    31	
+    32	private def value (a : ExactRat) : ℚ := (a.num : ℚ) / (↑(a.denPred + 1) : ℚ)
+    33	
+    34	private theorem value_int (z : Int) : value (ExactRat.ofInt z) = (z : ℚ) := by
+    35	  simp [value, ExactRat.ofInt]
+    36	
+    37	private theorem value_sub (a b : ExactRat) :
+    38	    value (a.sub b) = value a - value b := by
+    39	  have ha : 0 < a.denPred + 1 := by omega
+    40	  have hb : 0 < b.denPred + 1 := by omega
+    41	  have hab : 1 ≤ (a.denPred + 1) * (b.denPred + 1) := Nat.mul_pos ha hb
+    42	  unfold value
+    43	  change (↑(a.num * Int.ofNat (b.denPred+1) - b.num * Int.ofNat (a.denPred+1)) : ℚ) /
+    44	    ↑((a.denPred+1)*(b.denPred+1)-1+1) =
+    45	      ↑a.num / ↑(a.denPred+1) - ↑b.num / ↑(b.denPred+1)
+    46	  rw [Nat.sub_add_cancel hab]
+    47	  simp only [Int.cast_sub, Int.cast_mul, Int.ofNat_eq_natCast, Int.cast_add,
+    48	    Int.cast_one, Int.cast_natCast, Nat.cast_mul, Nat.cast_add, Nat.cast_one]
+    49	  have ha' : (↑a.denPred + 1 : ℚ) ≠ 0 := by positivity
+    50	  have hb' : (↑b.denPred + 1 : ℚ) ≠ 0 := by positivity
+    51	  field_simp
+    52	
+    53	private def step (n : Nat) (p x : ℚ) : ℚ :=
+    54	  (2 * x + ((n : ℚ) - 1) * p) / ((n : ℚ) + 1)
+    55	
+    56	private theorem value_step (n : Nat) (hn : 1 ≤ n) (p x : ExactRat) :
+    57	    value (m14_emaStep n p x) = step n (value p) (value x) := by
+    58	  have hn0 : n ≠ 0 := by omega
+    59	  have hn1 : 0 < n+1 := by omega
+    60	  have hp : 0 < p.denPred + 1 := by omega
+    61	  have hx : 0 < x.denPred + 1 := by omega
+    62	  have hmul : 1 ≤ (n+1) * (p.denPred+1) * (x.denPred+1) :=
+    63	    Nat.mul_pos (Nat.mul_pos hn1 hp) hx
+    64	  unfold m14_emaStep
+    65	  rw [ite_eq_right hn0]
+    66	  unfold value step
+    67	  change (↑((2*x.num)*Int.ofNat (p.denPred+1) +
+    68	    Int.ofNat (n-1)*p.num*Int.ofNat (x.denPred+1)) : ℚ) /
+    69	    ↑((n+1)*(p.denPred+1)*(x.denPred+1)-1+1) = _
+    70	  rw [Nat.sub_add_cancel hmul]
+    71	  simp only [Int.cast_add, Int.cast_mul, Int.cast_ofNat, Int.ofNat_eq_natCast,
+    72	    Int.cast_natCast, Int.cast_sub, Int.cast_one, Nat.cast_mul, Nat.cast_add, Nat.cast_sub hn,
+    73	    Nat.cast_one]
+    74	  have hn' : (↑n + 1 : ℚ) ≠ 0 := by positivity
+    75	  have hp' : (↑p.denPred + 1 : ℚ) ≠ 0 := by positivity
+    76	  have hx' : (↑x.denPred + 1 : ℚ) ≠ 0 := by positivity
+    77	  field_simp
+    78	
+    79	private def run (n : Nat) (p : ℚ) : List ℚ → List ℚ
+    80	  | [] => []
+    81	  | x :: xs => let q := step n p x; q :: run n q xs
+    82	
+    83	private theorem values_run (n : Nat) (hn : 1 ≤ n) (xs : List ExactRat) (p : ExactRat) :
+    84	    (m14_emaLoop n p xs).map value = run n (value p) (xs.map value) := by
+    85	  induction xs generalizing p with
+    86	  | nil => rfl
+    87	  | cons x xs ih =>
+    88	    simp only [m14_emaLoop, List.map_cons, run, ih, value_step n hn]
+    89	
+    90	private def ema (n : Nat) : List ℚ → List ℚ
+    91	  | [] => []
+    92	  | x :: xs => x :: run n x xs
+    93	
+    94	private theorem values_ema (n : Nat) (hn : 1 ≤ n) (xs : List ExactRat) :
+    95	    (m14_emaSeries n xs).map value = ema n (xs.map value) := by
+    96	  cases xs with
+    97	  | nil => rfl
+    98	  | cons x xs => simp only [m14_emaSeries, List.map_cons, ema, values_run n hn]
+    99	
+   100	private theorem values_sub (xs ys : List ExactRat) :
+   101	    (m14_zipSub xs ys).map value = List.zipWith (· - ·) (xs.map value) (ys.map value) := by
+   102	  induction xs generalizing ys with
+   103	  | nil => cases ys <;> rfl
+   104	  | cons x xs ih =>
+   105	    cases ys with
+   106	    | nil => rfl
+   107	    | cons y ys => simp only [m14_zipSub, List.map_cons, List.zipWith, ih, value_sub]
+   108	
+   109	private def pulse (n : Nat) (x : ℚ) := List.replicate n 0 ++ [x]
+   110	
+   111	private theorem run_pulse (n m : Nat) (x : ℚ) :
+   112	    run n 0 (pulse m x) = pulse m (step n 0 x) := by
+   113	  induction m with
+   114	  | zero => rfl
+   115	  | succ m ih =>
+   116	    have hzero : step n 0 0 = 0 := by simp [step]
+   117	    simpa only [pulse, List.replicate_succ, List.cons_append, run, hzero] using
+   118	      congrArg (List.cons (0 : ℚ)) ih
+   119	
+   120	private theorem ema_pulse (n m : Nat) (x : ℚ) :
+   121	    ema n (pulse (m+1) x) = pulse (m+1) (step n 0 x) := by
+   122	  simpa only [pulse, List.replicate_succ, List.cons_append, ema] using
+   123	    congrArg (List.cons (0 : ℚ)) (run_pulse n m x)
+   124	
+   125	private theorem zip_pulse (m : Nat) (a b : ℚ) :
+   126	    List.zipWith (· - ·) (pulse m a) (pulse m b) = pulse m (a-b) := by
+   127	  induction m with
+   128	  | zero => rfl
+   129	  | succ m ih =>
+   130	    simpa only [pulse, List.replicate_succ, List.cons_append, List.zipWith, sub_self] using
+   131	      congrArg (List.cons (0 : ℚ)) ih
+   132	
+   133	private theorem sample_pulse {A : Type} (m s : Nat) (a b : A) :
+   134	    m14_downsampleLoop (s+m) s (List.replicate m a ++ [b]) = [b] := by
+   135	  induction m generalizing s with
+   136	  | zero => simp [m14_downsampleLoop]
+   137	  | succ m ih =>
+   138	    rw [List.replicate_succ, List.cons_append, m14_downsampleLoop]
+   139	    have hne : s ≠ s+(m+1) := by omega
+   140	    rw [ite_eq_right hne]
+   141	    have hidx : s+(m+1) = s+1+m := by omega
+   142	    rw [hidx]
+   143	    exact ih (s+1)
+   144	
+   145	private theorem sample_map {A B : Type} (f : A → B) (k s : Nat) (xs : List A) :
+   146	    (m14_downsampleLoop k s xs).map f = m14_downsampleLoop k s (xs.map f) := by
+   147	  induction xs generalizing s with
+   148	  | nil => rfl
+   149	  | cons x xs ih =>
+   150	    simp only [m14_downsampleLoop, List.map_cons]
+   151	    split <;> simp [ih]
+   152	
+   153	private theorem impulseDisagrees (m f g d : Nat) (hf : 1 ≤ f) (hfg : f < g) (hd : 1 < d)
+   154	    (F G D : Nat) :
+   155	    let ps : List Int := List.replicate (m+1) 0 ++ [1]
+   156	    ¬ m14_seriesSignAgree
+   157	      (m14_downsample (m+2) (m14_macdHistSeries f g d ps))
+   158	      (m14_macdHistSeries F G D (m14_downsample (m+2) ps)) := by
+   159	  intro ps agree
+   160	  have hg : 1 ≤ g := by omega
+   161	  have hd1 : 1 ≤ d := by omega
+   162	  have hsum : m+2 = 1+(m+1) := by omega
+   163	  have hz : m+2 ≠ 0 := by omega
+   164	  have hsample : m14_downsample (m+2) ps = [1] := by
+   165	    rw [m14_downsample, ite_eq_right hz, hsum]
+   166	    exact sample_pulse (m+1) 1 0 1
+   167	  have hprices : (ps.map ExactRat.ofInt).map value = pulse (m+1) 1 := by
+   168	    simp [ps, pulse, value_int]
+   169	  let q := step f 0 1 - step g 0 1
+   170	  let out := q - step d 0 q
+   171	  have hfine : (m14_macdHistSeries f g d ps).map value = pulse (m+1) out := by
+   172	    simp only [m14_macdHistSeries, values_sub, values_ema f hf, values_ema g hg,
+   173	      values_ema d hd1, hprices, ema_pulse, zip_pulse, q, out]
+   174	  have hlast : (m14_downsample (m+2) (m14_macdHistSeries f g d ps)).map value = [out] := by
+   175	    rw [m14_downsample, ite_eq_right hz, sample_map, hfine, hsum]
+   176	    exact sample_pulse (m+1) 1 0 out
+   177	  have hq : 0 < q := by
+   178	    have hden : (f : ℚ) + 1 < (g : ℚ) + 1 := by exact_mod_cast Nat.add_lt_add_right hfg 1
+   179	    have hfpos : 0 < (f : ℚ) + 1 := by positivity
+   180	    simpa [q, step, sub_pos] using
+   181	      (div_lt_div_of_pos_left (show (0 : ℚ) < 2 by decide) hfpos hden)
+   182	  have hout : 0 < out := by
+   183	    have hden : (2 : ℚ) < (d : ℚ) + 1 := by exact_mod_cast Nat.succ_lt_succ hd
+   184	    have hpos : 0 < (d : ℚ) + 1 := by positivity
+   185	    have hmul : (d : ℚ) + 1 > 2 := hden
+   186	    have hnz : 0 < q * ((d : ℚ) + 1 - 2) := mul_pos hq (sub_pos.mpr hmul)
+   187	    change 0 < q - step d 0 q
+   188	    rw [step, mul_zero, add_zero, sub_pos, div_lt_iff₀ hpos]
+   189	    nlinarith only [hnz]
+   190	  rw [hsample] at agree
+   191	  change m14_seriesSignAgree _ [ExactRat.ofInt 0] at agree
+   192	  generalize he : m14_downsample (m+2) (m14_macdHistSeries f g d ps) = ys at agree hlast
+   193	  cases ys with
+   194	  | nil => simp at hlast
+   195	  | cons y ys =>
+   196	    have hval : value y = out := (List.cons.inj hlast).1
+   197	    have hy : 0 < y.num := by
+   198	      have hpos : 0 < value y := hval ▸ hout
+   199	      have hden : (0 : ℚ) < ↑y.denPred + 1 := by positivity
+   200	      rw [value, Nat.cast_add, Nat.cast_one] at hpos
+   201	      exact_mod_cast (div_pos_iff_of_pos_right hden).mp hpos
+   202	    have hlt : ExactRat.lt (ExactRat.ofInt 0) y := by
+   203	      simpa [ExactRat.lt, ExactRat.ofInt] using hy
+   204	    exact (by decide : ¬ ExactRat.lt (ExactRat.ofInt 0) (ExactRat.ofInt 0))
+   205	      (agree.1.1.mp hlt)
+   206	
+   207	/-- B-25：对所有合法粗档及细档，末点脉冲使粗档首柱为零、细档对应柱严格为正。 -/
+   208	theorem refutePointwiseSignEquiv (k fast slow sig : Nat)
+   209	    (hk : 2 ≤ k) (hf : 1 ≤ fast) (hfs : fast < slow) (hs : 1 < sig) :
+   210	    ¬ m14_pointwiseSignEquivStrengthenedProposal k fast slow sig := by
+   211	  intro h
+   212	  obtain ⟨f,g,d,hf',_,hfg,hd,_,same⟩ := h hk hf hfs hs
+   213	  let m := k-2
+   214	  have hm : k = m+2 := by omega
+   215	  have hff : 1 ≤ f := by omega
+   216	  rw [hm] at same
+   217	  exact impulseDisagrees m f g d hff hfg hd fast slow sig
+   218	    (same (List.replicate (m+1) 0 ++ [1]))
+   219	
+   220	end Chan.Audit.Math.Fm84M14
+
+formal_math/Chan/Audit/Separation/Fm83Consol.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Dynamics.Divergence
+     4	public import Chan.Proofs.RealEndpoints
+     5	public import Chan.Defs.Dynamics.StructImpulse
+     6	import Mathlib.Tactic.FinCases
+     7	
+     8	/-!
+     9	# FM-83 单枢盘背与事后确认
+    10	
+    11	测试段表沿用 #2322 W13a。该价格前缀先作在线比较，再以不同价格后缀
+    12	检验越沿与刷新极值。分析器仅给本例的已观察帧，不主张规范塔可达性。
+    13	-/
+    14	
+    15	@[expose] public section
+    16	
+    17	namespace Chan.Audit.Separation.Fm83Consol
+    18	
+    19	open Chan.Defs Chan.Proofs.RealEndpoints Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+    20	open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+    21	
+    22	
+    23	def price (xs : List ℚ) (t : Nat) := xs.getD t 0
+    24	def span (a b : Nat) (h : a ≤ b) : Span := ⟨a,b,h⟩
+    25	def leg (a b : Nat) (ab : a < b) (p q : ℚ) : ImpulseLeg :=
+    26	  let s := Seg.ofBounds (if p ≤ q then .up else .down) ⟨min p q,max p q, min_le_max⟩ (span a b ab.le) p q
+    27	    ⟨min_le_left ..,le_max_left ..⟩ ⟨min_le_right ..,le_max_right ..⟩
+    28	  ⟨s, segDirectedEndpoints s, ab⟩
+    29	def specA (a c : Span) (order : a.last ≤ c.first) (conv : EndpointConv) : ForceSpec :=
+    30	  ⟨⟨a,c,none,order⟩,⟨fun _ x => x⟩,.endpointDiff,conv⟩
+    31	def std (a b c d : Nat) (ab : a ≤ b) (cd : c ≤ d) (bc : b ≤ c) := specA (span a b ab) (span c d cd) bc .interiorOnly
+    32	def priceTable (legs : List ImpulseLeg) (i : Fin (legs.map (·.seg)).length) :
+    33	    DirectedEndpoints (legs.map (·.seg))[i.val] := by
+    34	  have hi : i.val < legs.length := by simpa only [List.length_map] using i.isLt
+    35	  rw [List.getElem_map]
+    36	  exact legs[i.val].prices
+    37	
+    38	
+    39	def witnessRule : BlockRule.{0} := ⟨fun _ _ _ _ _ => some 1, fun _ _ _ _ _ => true⟩
+    40	
+    41	
+    42	def oneFrame (h₀ : List ℚ) (f : DivFrame witnessRule 0 h₀) :
+    43	    DivAnalysis witnessRule :=
+    44	  fun k h => if hk : k = 0 then if hh : h = h₀ then some (hk.symm ▸ (hh.symm ▸ f)) else none else none
+    45	
+    46	def w13aH : List ℚ := [0,10,6,9,7,11]
+    47	
+    48	
+    49	def w13aLegs : List ImpulseLeg :=
+    50	  [leg 0 1 (by decide +kernel) (price w13aH 0) (price w13aH 1),
+    51	   leg 1 2 (by decide +kernel) (price w13aH 1) (price w13aH 2),
+    52	   leg 2 3 (by decide +kernel) (price w13aH 2) (price w13aH 3),
+    53	   leg 3 4 (by decide +kernel) (price w13aH 3) (price w13aH 4),
+    54	   leg 4 5 (by decide +kernel) (price w13aH 4) (price w13aH 5)]
+    55	
+    56	
+    57	def z13a : Center ℚ :=
+    58	  ⟨1, (w13aLegs[1]).seg, (w13aLegs[2]).seg, (w13aLegs[3]).seg, [], by decide +kernel, by
+    59	    intro s hs; simp at hs⟩
+    60	
+    61	
+    62	def w13aASteps : List (Seg ℚ) :=
+    63	  ((w13aLegs).take 4).map (·.seg)
+    64	
+    65	
+    66	def w13aAStage : Decomposition ℚ where
+    67	  depth := 0
+    68	  rule := witnessRule
+    69	  steps := w13aASteps
+    70	  closingDir? := fun i => w13aASteps[i]?.map Seg.dir
+    71	  closingAtBase := fun _ _ => rfl
+    72	  marks := [0]
+    73	  ledger := {
+    74	    validMarks := by
+    75	      refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+    76	      intro j h
+    77	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    78	      rcases h with rfl
+    79	      decide +kernel
+    80	    price := priceTable (w13aLegs.take 4)
+    81	    legal := by intro p h; simp at h
+    82	    completed := []
+    83	    aligned := rfl
+    84	    centers := [z13a]
+    85	    chronological := by decide +kernel
+    86	    actual := by
+    87	      intro z h
+    88	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    89	      rcases h with rfl
+    90	      decide +kernel
+    91	    respectsCuts := by
+    92	      intro z h j hj
+    93	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h hj
+    94	      rcases h with rfl
+    95	      (rcases hj with rfl)
+    96	      decide +kernel
+    97	    accounts := by
+    98	      intro b hb
+    99	      simp at hb
+   100	    origin := 0
+   101	    originBounded := by decide +kernel
+   102	  }
+   103	
+   104	
+   105	def w13aAFrame : DivFrame witnessRule 0 w13aH where
+   106	  stage := w13aAStage
+   107	  atRule := rfl
+   108	  atDepth := rfl
+   109	  observed := by
+   110	    intro i
+   111	    change Fin 4 at i
+   112	    fin_cases i <;> decide +kernel
+   113	  chronological := by decide +kernel
+   114	  opened := some 4
+   115	  boundary := by
+   116	    intro j h
+   117	    have eq := Option.some.inj h; subst j; exact ⟨by decide +kernel, Or.inl (by decide +kernel)⟩
+   118	
+   119	def analysis : DivAnalysis witnessRule := oneFrame w13aH w13aAFrame
+   120	
+   121	def spec : ForceSpec :=
+   122	  std 0 1 4 5 (by decide) (by decide) (by decide)
+   123	
+   124	/-- B-15，#2322 W13a 的同帧对照。在这个单枢前缀和同一个力度窗上，盘背为真、
+   125	趋势背驰为假；此例不比较入枢与再离两种盘背。 -/
+   126	theorem b15_singleCenterConsolNotTrend :
+   127	    (DivGeometry.sameScope w13aAFrame.stage 0 w13aH.length).length = 1 ∧
+   128	    ConsolDiv witnessRule analysis 0 0 w13aH .up spec .strict = true ∧
+   129	    TrendDiv witnessRule analysis 0 0 w13aH .up spec .strict = false := by
+   130	  decide +kernel
+   131	
+   132	/-- 将本例的一种后缀交给主干事后确认。 -/
+   133	def postHoc (tail : List ℚ) : Bool :=
+   134	  DivConfirmed witnessRule analysis 0 0 w13aH tail .up spec .strict
+   135	
+   136	/-- B-16。同一前缀在线为真；落回核内且未刷新高点的后缀获确认，
+   137	刷新高点后即使落回核内也不获确认，未刷新但尚未越沿也不获确认。
+   138	这三条后缀不证明后续趋势分类。 -/
+   139	theorem b16_samePrefixDifferentConfirmation :
+   140	    DivOnline witnessRule analysis 0 0 w13aH .up spec .strict = true ∧
+   141	    DivGeometry.touches z13a 8 = true ∧
+   142	    postHoc [8] = true ∧ postHoc [12, 8] = false ∧ postHoc [10] = false := by
+   143	  decide +kernel
+   144	
+   145	/-- 附录第 1 条。在同一前缀上，若把已含回返结果的事后确认当成当下信号，
+   146	前缀读数必须同时等于两个不同的确认结果。这里比较的是同一前缀上的两种后缀，不断言市场因果关系。 -/
+   147	theorem b16_postHocCannotBePrefixSignal (signal : List ℚ → Bool) :
+   148	    ¬ (signal w13aH = postHoc [8] ∧ signal w13aH = postHoc [12, 8]) := by
+   149	  have readings : postHoc [8] = true ∧ postHoc [12, 8] = false := by decide +kernel
+   150	  intro h
+   151	  exact Bool.noConfusion (readings.1.symm.trans (h.1.symm.trans (h.2.trans readings.2)))
+   152	
+   153	/-- 附录第 1 条。在 W13a 上，对任意确认后缀，事后确认的真值已经包含
+   154	沿向上离开侧返回核沿的检验。用此前件再推出同一越沿读数，只是抽取已使用的结果。 -/
+   155	theorem b16_confirmationUsesOwnReturnGuard (tail : List ℚ)
+   156	    (h : postHoc tail = true) :
+   157	    tail.any (fun p => !ahead .up p (edge .up z13a.core)) = true := by
+   158	  have hon : DivOnline witnessRule analysis 0 0 w13aH .up spec .strict = true := by
+   159	    decide +kernel
+   160	  have hframe : analysis 0 w13aH = some w13aAFrame := rfl
+   161	  have hbounds : bounds? w13aH spec.window.later = some (7,11) := by decide +kernel
+   162	  have hcenter : (sameScope w13aAFrame.stage 0 w13aH.length).getLast? = some z13a := by
+   163	    decide +kernel
+   164	  simp only [postHoc, DivConfirmed, DivCrossedCore, confirmedBy, hon, hframe, hbounds,
+   165	    hcenter, Bool.true_and, Option.any_some, Bool.and_eq_true] at h
+   166	  exact h.1
+   167	
+   168	/-- B-17。同一个单枢前缀上，追加价格 5 从核上侧跳到核下侧；
+   169	越沿确认成立，离散样本落核不成立。这两个读数不分类后继走势。 -/
+   170	theorem b17_crossingNeedNotTouch :
+   171	    postHoc [5] = true ∧
+   172	    DivTouchedCore witnessRule analysis 0 0 w13aH [5] .up spec .strict = false := by
+   173	  decide +kernel
+   174	
+   175	end Chan.Audit.Separation.Fm83Consol
+
+formal_math/Chan/Audit/Separation/Fm83Nest.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Dynamics.Divergence
+     4	public import Chan.Proofs.RealEndpoints
+     5	import Mathlib.Tactic.FinCases
+     6	
+     7	/-!
+     8	# FM-83 区间套主档与字面理想档
+     9	
+    10	重述 #2322 W17a 的具体输入，未改变两种主干判据。
+    11	-/
+    12	
+    13	@[expose] public section
+    14	
+    15	namespace Chan.Audit.Separation.Fm83Nest
+    16	
+    17	open Chan.Defs Chan.Proofs.RealEndpoints Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+    18	open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+    19	
+    20	
+    21	def rule : BlockRule.{0} :=
+    22	  ⟨fun _ _ _ _ _ => some 0, fun _ _ _ _ _ => false⟩
+    23	
+    24	structure Leg where
+    25	  source : Span
+    26	  firstPrice : ℚ
+    27	  lastPrice : ℚ
+    28	
+    29	def legSeg (l : Leg) : Seg ℚ :=
+    30	  Seg.ofBounds (if l.firstPrice ≤ l.lastPrice then .up else .down)
+    31	    ⟨min l.firstPrice l.lastPrice,max l.firstPrice l.lastPrice,min_le_max⟩ l.source l.firstPrice l.lastPrice
+    32	    ⟨min_le_left ..,le_max_left ..⟩ ⟨min_le_right ..,le_max_right ..⟩
+    33	def legPrices (l : Leg) := segDirectedEndpoints (legSeg l)
+    34	def priceTable (legs : List Leg) (i : Fin (legs.map legSeg).length) :
+    35	    DirectedEndpoints (legs.map legSeg)[i.val] := by
+    36	  have hi : i.val < legs.length := by simpa only [List.length_map] using i.isLt
+    37	  rw [List.getElem_map]
+    38	  exact legPrices legs[i.val]
+    39	
+    40	def force (a c : Span) (ordered : a.last ≤ c.first) : ForceSpec :=
+    41	  ⟨⟨a, c, none, ordered⟩, ⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+    42	
+    43	def atHistory {k h} (f : DivFrame rule k h) (j : Nat) (xs : List ℚ) :
+    44	    Option (DivFrame rule j xs) :=
+    45	  if hd : k = j then if hh : h = xs then some (hd ▸ hh ▸ f) else none else none
+    46	
+    47	def crossingH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+    48	def crossinglegs : List Leg := [
+    49	  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+    50	  ⟨⟨1, 2, by decide +kernel⟩, (2 : ℚ), (0 : ℚ)⟩,
+    51	  ⟨⟨2, 3, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩,
+    52	  ⟨⟨3, 4, by decide +kernel⟩, (2 : ℚ), (10 : ℚ)⟩,
+    53	  ⟨⟨5, 6, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩,
+    54	  ⟨⟨6, 7, by decide +kernel⟩, (10 : ℚ), (12 : ℚ)⟩,
+    55	  ⟨⟨7, 8, by decide +kernel⟩, (12 : ℚ), (10 : ℚ)⟩]
+    56	def crossingsteps := crossinglegs.map legSeg
+    57	
+    58	def crossingZ0 : Center ℚ where
+    59	  start := 0
+    60	  a := crossingsteps[0]
+    61	  b := crossingsteps[1]
+    62	  c := crossingsteps[2]
+    63	  more := crossingsteps.extract 3 3
+    64	  seed := by decide +kernel
+    65	  extension := by decide +kernel
+    66	
+    67	def crossingZ1 : Center ℚ where
+    68	  start := 4
+    69	  a := crossingsteps[4]
+    70	  b := crossingsteps[5]
+    71	  c := crossingsteps[6]
+    72	  more := crossingsteps.extract 7 7
+    73	  seed := by decide +kernel
+    74	  extension := by decide +kernel
+    75	
+    76	def crossingFrame : DivFrame rule 2 crossingH where
+    77	  stage := ⟨2, rule, crossingsteps, [0], {
+    78	    validMarks := by decide +kernel
+    79	    price := priceTable crossinglegs
+    80	    legal := by decide +kernel
+    81	    completed := []
+    82	    aligned := by decide +kernel
+    83	    centers := [crossingZ0, crossingZ1]
+    84	    chronological := by decide +kernel
+    85	    actual := by decide +kernel
+    86	    respectsCuts := by decide +kernel
+    87	    accounts := by decide +kernel
+    88	    origin := 0
+    89	    originBounded := by decide +kernel }, fun i => crossingsteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+    90	  atRule := rfl
+    91	  atDepth := rfl
+    92	  observed := by
+    93	    intro i
+    94	    change Fin 7 at i
+    95	    fin_cases i
+    96	    all_goals decide
+    97	  chronological := by decide +kernel
+    98	  opened := some 8
+    99	  boundary := by
+   100	    intro j hj
+   101	    have he := Option.some.inj hj
+   102	    subst j
+   103	    change 8 < crossingH.length ∧ (8 = 8 ∨ 8 + 1 = 8)
+   104	    decide
+   105	
+   106	def absentLowerH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+   107	def absentLowerlegs : List Leg := [
+   108	  ⟨⟨0, 1, by decide +kernel⟩, (0 : ℚ), (2 : ℚ)⟩]
+   109	def absentLowersteps := absentLowerlegs.map legSeg
+   110	
+   111	def absentLowerFrame : DivFrame rule 0 absentLowerH where
+   112	  stage := ⟨0, rule, absentLowersteps, [0], {
+   113	    validMarks := by decide +kernel
+   114	    price := priceTable absentLowerlegs
+   115	    legal := by decide +kernel
+   116	    completed := []
+   117	    aligned := by decide +kernel
+   118	    centers := []
+   119	    chronological := by decide +kernel
+   120	    actual := by decide +kernel
+   121	    respectsCuts := by decide +kernel
+   122	    accounts := by decide +kernel
+   123	    origin := 0
+   124	    originBounded := by decide +kernel }, fun i => absentLowersteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+   125	  atRule := rfl
+   126	  atDepth := rfl
+   127	  observed := by
+   128	    intro i
+   129	    change Fin 1 at i
+   130	    fin_cases i
+   131	    decide
+   132	  chronological := by decide +kernel
+   133	  opened := none
+   134	  boundary := by
+   135	    intro j hj
+   136	    simp at hj
+   137	
+   138	def actualLowerH : List ℚ := [0, 2, 0, 2, 10, 12, 10, 12, 10, 15]
+   139	def actualLowerlegs : List Leg := [
+   140	  ⟨⟨8, 9, by decide +kernel⟩, (10 : ℚ), (15 : ℚ)⟩]
+   141	def actualLowersteps := actualLowerlegs.map legSeg
+   142	
+   143	def actualLowerFrame : DivFrame rule 0 actualLowerH where
+   144	  stage := ⟨0, rule, actualLowersteps, [0], {
+   145	    validMarks := by decide +kernel
+   146	    price := priceTable actualLowerlegs
+   147	    legal := by decide +kernel
+   148	    completed := []
+   149	    aligned := by decide +kernel
+   150	    centers := []
+   151	    chronological := by decide +kernel
+   152	    actual := by decide +kernel
+   153	    respectsCuts := by decide +kernel
+   154	    accounts := by decide +kernel
+   155	    origin := 0
+   156	    originBounded := by decide +kernel }, fun i => actualLowersteps[i]?.map Seg.dir, by intro _ _; rfl⟩
+   157	  atRule := rfl
+   158	  atDepth := rfl
+   159	  observed := by
+   160	    intro i
+   161	    change Fin 1 at i
+   162	    fin_cases i
+   163	    decide
+   164	  chronological := by decide +kernel
+   165	  opened := none
+   166	  boundary := by
+   167	    intro j hj
+   168	    simp at hj
+   169	
+   170	def afterBridge := force ⟨3,4,by decide +kernel⟩ ⟨8,9,by decide +kernel⟩ (by decide +kernel)
+   171	def topSpan : Span := ⟨8,9,by decide +kernel⟩
+   172	def missingLower : DivAnalysis rule := fun k h =>
+   173	  (atHistory crossingFrame k h).orElse (fun _ => atHistory absentLowerFrame k h)
+   174	def validLower : DivAnalysis rule := fun k h =>
+   175	  (atHistory crossingFrame k h).orElse (fun _ => atHistory actualLowerFrame k h)
+   176	
+   177	-- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
+   178	/-- 来源票 #2322，历史见证 W17a（对撞盘点组，主干回归名 `ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span`）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。关于区间套右端点，#2556 已裁定：保留现行，建议另加右端点钉在当下的派生谓词（本条上下层跨度相同，验证下层可观察性及主链与严格链的差别）。 -/
+   179	theorem b20_mainAndStrictSeparate :
+   180	    DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
+   181	    observedSpan absentLowerFrame topSpan = false ∧
+   182	    NestedDivChain rule missingLower 0 crossingH .up afterBridge .strict
+   183	      [(2,topSpan), (0,topSpan)] = false ∧
+   184	    NestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+   185	      [(2,topSpan), (0,topSpan)] = true ∧
+   186	    StrictNestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+   187	      [(2,topSpan), (0,topSpan)] = false := by
+   188	  decide +kernel
+   189	
+   190	end Chan.Audit.Separation.Fm83Nest
+
+formal_math/Chan/Audit/Separation/Fm83TrendKind.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Level.TrendType
+     4	import Mathlib.Tactic.IntervalCases
+     5	
+     6	/-!
+     7	# FM-83 形成前景与完成走势类型
+     8	
+     9	#2320 W14a 的连续离开表再接两段。用主干中枢取窗、完成块与形态分类接口计算。
+    10	-/
+    11	
+    12	@[expose] public section
+    13	
+    14	namespace Chan.Audit.Separation.Fm83TrendKind
+    15	
+    16	open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+    17	
+    18	def step (d : Dir) (lo hi : Int) (i : Nat) (ordered : lo ≤ hi) : Seg Int :=
+    19	  let r : Bar Int := ⟨lo, hi, ordered⟩
+    20	  let source : Span := ⟨i,i+1,Nat.le_succ i⟩
+    21	  match d with
+    22	  | .up => Seg.ofBounds .up r source lo hi ⟨le_rfl, ordered⟩ ⟨ordered, le_rfl⟩
+    23	  | .down => Seg.ofBounds .down r source hi lo ⟨ordered, le_rfl⟩ ⟨le_rfl, ordered⟩
+    24	
+    25	def steps : List (Seg Int) :=
+    26	  [step .down 10 20 0 (by decide), step .up 10 20 1 (by decide),
+    27	   step .down 10 20 2 (by decide), step .up 10 30 3 (by decide),
+    28	   step .down 22 30 4 (by decide), step .up 22 40 5 (by decide),
+    29	   step .down 35 40 6 (by decide), step .up 35 43 7 (by decide)]
+    30	
+    31	def firstCenter : Center Int := (Center.window? steps 0 4).get (by decide)
+    32	def secondCenter : Center Int := (Center.window? steps 5 8).get (by decide)
+    33	
+    34	def earlyBlock : Finished steps :=
+    35	  ⟨0, 6, by decide, [firstCenter], by decide, by decide, by decide⟩
+    36	
+    37	def lateBlock : Finished steps :=
+    38	  ⟨0, 8, by decide, [firstCenter, secondCenter], by decide, by decide, by decide⟩
+    39	
+    40	/-- B-22。同一段表在第 6 段观察边界上，上涨形成前景为真，但此处构造的单枢完成块
+    41	分类为盘整；覆盖两枢的完成块分类为上涨，但不再满足单枢前景接口。
+    42	本例不给出由早期前景预测后继行情的保证。 -/
+    43	theorem b22_formingAndFinishedSeparate :
+    44	    TrendFormingProspect steps earlyBlock.centers .up earlyBlock.stop = true ∧
+    45	    classifyTrend earlyBlock = some .consolidation ∧
+    46	    classifyTrend lateBlock = some .uptrend ∧
+    47	    TrendFormingProspect steps lateBlock.centers .up lateBlock.stop = false := by
+    48	  decide +kernel
+    49	
+    50	end Chan.Audit.Separation.Fm83TrendKind
+
+formal_math/Chan/Audit/Separation/Fm83Turn.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Dynamics.Divergence
+     4	public import Chan.Proofs.RealEndpoints
+     5	
+     6	/-!
+     7	# FM-83 终结标签与小转大见证
+     8	
+     9	价格、合法帧与 W1、W3、W2 的历史断言来自 #2479 在 #2556 独审后的重跑。
+    10	本归档仅依赖生产接口与端价证明，不从测试层倒向导入；保留测试层原回归。
+    11	-/
+    12	
+    13	@[expose] public section
+    14	
+    15	namespace Chan.Audit.Separation.Fm83Turn
+    16	
+    17	open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+    18	open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry Chan.Proofs.RealEndpoints
+    19	
+    20	
+    21	def mkSeg2 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+    22	    (hle : lo ≤ hi) (hfl : f ≤ l) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
+    23	  Seg.ofBounds d ⟨lo, hi, hle⟩ ⟨f, l, hfl⟩ en ex hen hex
+    24	
+    25	/-- 只要区间内存在可成核三段即返回 `some 0` 的块规则。 -/
+    26	def anySeededRule : BlockRule.{0} where
+    27	  rank _ xs _ i j :=
+    28	    if i + 3 ≤ j ∧ j ≤ xs.length ∧ (List.range (j - i - 2)).any (fun n => Center.CanSeedCenter xs (i + n))
+    29	    then some 0 else none
+    30	  confirmed _ _ _ _ _ := false
+    31	
+    32	/-- 恒等因果势。 -/
+    33	def idPotential : CausalPotential := ⟨fun _ x => x⟩
+    34	
+    35	/-- W1 共享前缀价格序列。 -/
+    36	def hW1 : List ℚ := [0, 1, 0, 1, 5, 4, 5, 4, 9, 7, 9, 7, 10]
+    37	/-- W1 延拓后缀。 -/
+    38	def tailW1 : List ℚ := [5, 6, 5, 6]
+    39	/-- W1 完整价格序列。 -/
+    40	def fullW1 : List ℚ := hW1 ++ tailW1
+    41	
+    42	/-- 小级别比较窗规格（前段 `[7, 8]`，后段 `[11, 12]`）。 -/
+    43	def specW1 : ForceSpec :=
+    44	  ⟨⟨⟨7, 8, by decide⟩, ⟨11, 12, by decide⟩, none, by decide⟩,
+    45	    idPotential, .endpointDiff, .interiorOnly⟩
+    46	
+    47	/-- W1 层 0 前缀段表。 -/
+    48	def steps0_hW1 : List (Seg ℚ) :=
+    49	  [ mkSeg2 .up 4 9 4 9 7 8 (by decide) (by decide) (by decide) (by decide),
+    50	    mkSeg2 .down 7 9 9 7 8 9 (by decide) (by decide) (by decide) (by decide),
+    51	    mkSeg2 .up 7 9 7 9 9 10 (by decide) (by decide) (by decide) (by decide),
+    52	    mkSeg2 .down 7 9 9 7 10 11 (by decide) (by decide) (by decide) (by decide) ]
+    53	
+    54	/-- W1 层 0 中枢。 -/
+    55	def z0_W1 : Center ℚ :=
+    56	  ⟨1, steps0_hW1[1]'(by decide), steps0_hW1[2]'(by decide), steps0_hW1[3]'(by decide), [],
+    57	    by decide, by intro s hs; simp at hs⟩
+    58	
+    59	/-- W1 层 0 前缀账本。 -/
+    60	def ledger0_hW1 : StageLedger anySeededRule 0 steps0_hW1 [0] where
+    61	  validMarks := by decide
+    62	  price := fun i => DirectedEndpoints.fromSeg steps0_hW1[i.val]
+    63	  legal := by decide
+    64	  completed := []
+    65	  aligned := rfl
+    66	  centers := [z0_W1]
+    67	  chronological := by decide
+    68	  actual := by intro z hz; simp at hz; subst hz; decide
+    69	  respectsCuts := by intro z hz j hj; simp at hz hj; subst hz; subst hj; decide
+    70	  accounts := by intro b hb; simp at hb
+    71	  origin := 0
+    72	  originBounded := by decide
+    73	
+    74	/-- W1 层 0 前缀合法帧。 -/
+    75	def frame0_hW1 : DivFrame anySeededRule 0 hW1 where
+    76	  stage := ⟨0, anySeededRule, steps0_hW1, [0], ledger0_hW1, fun i => steps0_hW1[i]?.map Seg.dir, fun _ _ => rfl⟩
+    77	  atRule := rfl
+    78	  atDepth := rfl
+    79	  observed := fun i => by
+    80	    match i with
+    81	    | ⟨0, _⟩ => decide +revert
+    82	    | ⟨1, _⟩ => decide +revert
+    83	    | ⟨2, _⟩ => decide +revert
+    84	    | ⟨3, _⟩ => decide +revert
+    85	  chronological := by decide
+    86	  opened := some 11
+    87	  boundary := by intro j hj; simp at hj; subst hj; constructor; · decide
+    88	                 · dsimp [steps0_hW1, List.getLast?]; decide
+    89	
+    90	/-- W1 层 0 延拓段表。 -/
+    91	def steps0_fullW1 : List (Seg ℚ) :=
+    92	  steps0_hW1 ++
+    93	  [ mkSeg2 .up 7 10 7 10 11 12 (by decide) (by decide) (by decide) (by decide),
+    94	    mkSeg2 .down 5 10 10 5 12 13 (by decide) (by decide) (by decide) (by decide),
+    95	    mkSeg2 .up 5 6 5 6 13 14 (by decide) (by decide) (by decide) (by decide) ]
+    96	
+    97	/-- W1 层 0 延拓中枢。 -/
+    98	def z0_ext_W1 : Center ℚ :=
+    99	  ⟨1, steps0_fullW1[1]'(by decide), steps0_fullW1[2]'(by decide), steps0_fullW1[3]'(by decide),
+   100	    [steps0_fullW1[4]'(by decide), steps0_fullW1[5]'(by decide)],
+   101	    by decide,
+   102	    by intro s hs; simp at hs; rcases hs with rfl | rfl <;> decide⟩
+   103	
+   104	/-- W1 层 0 延拓账本。 -/
+   105	def ledger0_fullW1 : StageLedger anySeededRule 0 steps0_fullW1 [0] where
+   106	  validMarks := by decide
+   107	  price := fun i => DirectedEndpoints.fromSeg steps0_fullW1[i.val]
+   108	  legal := by decide
+   109	  completed := []
+   110	  aligned := rfl
+   111	  centers := [z0_ext_W1]
+   112	  chronological := by decide
+   113	  actual := by intro z hz; simp at hz; subst hz; decide
+   114	  respectsCuts := by intro z hz j hj; simp at hz hj; subst hz; subst hj; decide
+   115	  accounts := by intro b hb; simp at hb
+   116	  origin := 0
+   117	  originBounded := by decide
+   118	
+   119	/-- W1 层 0 延拓合法帧。 -/
+   120	def frame0_fullW1 : DivFrame anySeededRule 0 fullW1 where
+   121	  stage := ⟨0, anySeededRule, steps0_fullW1, [0], ledger0_fullW1,
+   122	    fun i => steps0_fullW1[i]?.map Seg.dir, fun _ _ => rfl⟩
+   123	  atRule := rfl
+   124	  atDepth := rfl
+   125	  observed := fun i => by
+   126	    match i with
+   127	    | ⟨0, _⟩ => decide +revert
+   128	    | ⟨1, _⟩ => decide +revert
+   129	    | ⟨2, _⟩ => decide +revert
+   130	    | ⟨3, _⟩ => decide +revert
+   131	    | ⟨4, _⟩ => decide +revert
+   132	    | ⟨5, _⟩ => decide +revert
+   133	    | ⟨6, _⟩ => decide +revert
+   134	  chronological := by decide
+   135	  opened := none
+   136	  boundary := by intro j hj; simp at hj
+   137	
+   138	/-- W1 层 1 前缀段表。 -/
+   139	def steps1_hW1 : List (Seg ℚ) :=
+   140	  [ mkSeg2 .up 0 1 0 1 0 1 (by decide) (by decide) (by decide) (by decide),
+   141	    mkSeg2 .down 0 1 1 0 1 2 (by decide) (by decide) (by decide) (by decide),
+   142	    mkSeg2 .up 0 1 0 1 2 3 (by decide) (by decide) (by decide) (by decide),
+   143	    mkSeg2 .up 1 5 1 5 3 4 (by decide) (by decide) (by decide) (by decide),
+   144	    mkSeg2 .down 4 5 5 4 4 5 (by decide) (by decide) (by decide) (by decide),
+   145	    mkSeg2 .up 4 5 4 5 5 6 (by decide) (by decide) (by decide) (by decide),
+   146	    mkSeg2 .down 4 5 5 4 6 7 (by decide) (by decide) (by decide) (by decide) ]
+   147	
+   148	/-- W1 层 1 中枢 A。 -/
+   149	def zA_W1 : Center ℚ :=
+   150	  ⟨0, steps1_hW1[0]'(by decide), steps1_hW1[1]'(by decide), steps1_hW1[2]'(by decide), [],
+   151	    by decide, by intro s hs; simp at hs⟩
+   152	
+   153	/-- W1 层 1 中枢 B。 -/
+   154	def zB_W1 : Center ℚ :=
+   155	  ⟨4, steps1_hW1[4]'(by decide), steps1_hW1[5]'(by decide), steps1_hW1[6]'(by decide), [],
+   156	    by decide, by intro s hs; simp at hs⟩
+   157	
+   158	/-- W1 层 1 前缀账本。 -/
+   159	def ledger1_hW1 : StageLedger anySeededRule 1 steps1_hW1 [0] where
+   160	  validMarks := by decide
+   161	  price := fun i => DirectedEndpoints.fromSeg steps1_hW1[i.val]
+   162	  legal := by decide
+   163	  completed := []
+   164	  aligned := rfl
+   165	  centers := [zA_W1, zB_W1]
+   166	  chronological := by decide
+   167	  actual := by intro z hz; simp at hz; rcases hz with rfl | rfl <;> decide
+   168	  respectsCuts := by intro z hz j hj; simp at hz hj; subst hj; rcases hz with rfl | rfl <;> decide
+   169	  accounts := by intro b hb; simp at hb
+   170	  origin := 0
+   171	  originBounded := by decide
+   172	
+   173	/-- W1 层 1 前缀合法帧。 -/
+   174	def frame1_hW1 : DivFrame anySeededRule 1 hW1 where
+   175	  stage := ⟨1, anySeededRule, steps1_hW1, [0], ledger1_hW1,
+   176	    fun i => steps1_hW1[i]?.map Seg.dir, fun h => by simp at h⟩
+   177	  atRule := rfl
+   178	  atDepth := rfl
+   179	  observed := fun i => by
+   180	    match i with
+   181	    | ⟨0, _⟩ => decide +revert
+   182	    | ⟨1, _⟩ => decide +revert
+   183	    | ⟨2, _⟩ => decide +revert
+   184	    | ⟨3, _⟩ => decide +revert
+   185	    | ⟨4, _⟩ => decide +revert
+   186	    | ⟨5, _⟩ => decide +revert
+   187	    | ⟨6, _⟩ => decide +revert
+   188	  chronological := by decide
+   189	  opened := some 7
+   190	  boundary := by intro j hj; simp at hj; subst hj; constructor; · decide
+   191	                 · dsimp [steps1_hW1, List.getLast?]; decide
+   192	
+   193	/-- W1 层 1 延拓段表。 -/
+   194	def steps1_fullW1 : List (Seg ℚ) :=
+   195	  steps1_hW1 ++
+   196	  [ mkSeg2 .up 4 10 4 10 7 12 (by decide) (by decide) (by decide) (by decide),
+   197	    mkSeg2 .down 5 10 10 5 12 13 (by decide) (by decide) (by decide) (by decide),
+   198	    mkSeg2 .up 5 6 5 6 13 14 (by decide) (by decide) (by decide) (by decide),
+   199	    mkSeg2 .down 5 6 6 5 14 15 (by decide) (by decide) (by decide) (by decide) ]
+   200	
+   201	/-- W1 层 1 后继中枢 C。 -/
+   202	def zC_W1 : Center ℚ :=
+   203	  ⟨8, steps1_fullW1[8]'(by decide), steps1_fullW1[9]'(by decide), steps1_fullW1[10]'(by decide), [],
+   204	    by decide, by intro s hs; simp at hs⟩
+   205	
+   206	/-- W1 层 1 完成块 A。 -/
+   207	def finA_W1 : Finished steps1_fullW1 where
+   208	  first := 0
+   209	  stop := 8
+   210	  bounded := by decide
+   211	  centers := [zA_W1, zB_W1]
+   212	  inside := by intro z hz; simp at hz; rcases hz with rfl | rfl <;> decide
+   213	  ordered := by decide
+   214	  accounted := by
+   215	    intro i hi _hge _hle _hseed
+   216	    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by simp at hi; omega
+   217	    rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+   218	
+   219	/-- W1 层 1 完成块 B。 -/
+   220	def finB_W1 : Finished steps1_fullW1 where
+   221	  first := 8
+   222	  stop := 11
+   223	  bounded := by decide
+   224	  centers := [zC_W1]
+   225	  inside := by intro z hz; simp at hz; subst hz; decide
+   226	  ordered := by decide
+   227	  accounted := by
+   228	    intro i hi _hge _hle _hseed
+   229	    have : i = 8 := by simp at hi; omega
+   230	    subst this; decide
+   231	
+   232	/-- W1 层 1 延拓账本。 -/
+   233	def ledger1_fullW1 : StageLedger anySeededRule 1 steps1_fullW1 [0, 8, 11] where
+   234	  validMarks := by decide
+   235	  price := fun i => DirectedEndpoints.fromSeg steps1_fullW1[i.val]
+   236	  legal := by
+   237	    intro p hp
+   238	    simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
+   239	      List.zipIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+   240	    rcases hp with rfl | rfl <;> decide
+   241	  completed := [finA_W1, finB_W1]
+   242	  aligned := rfl
+   243	  centers := [zA_W1, zB_W1, zC_W1]
+   244	  chronological := by decide
+   245	  actual := by intro z hz; simp at hz; rcases hz with rfl | rfl | rfl <;> decide
+   246	  respectsCuts := by
+   247	    intro z hz j hj
+   248	    simp at hz hj
+   249	    rcases hz with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;> decide
+   250	  accounts := by intro b hb; simp at hb; rcases hb with rfl | rfl <;> decide
+   251	  origin := 0
+   252	  originBounded := by decide
+   253	
+   254	/-- W1 层 1 延拓合法帧。 -/
+   255	def frame1_fullW1 : DivFrame anySeededRule 1 fullW1 where
+   256	  stage := ⟨1, anySeededRule, steps1_fullW1, [0, 8, 11], ledger1_fullW1,
+   257	    fun i => steps1_fullW1[i]?.map Seg.dir, fun h => by simp at h⟩
+   258	  atRule := rfl
+   259	  atDepth := rfl
+   260	  observed := fun i => by
+   261	    match i with
+   262	    | ⟨0, _⟩ => decide +revert
+   263	    | ⟨1, _⟩ => decide +revert
+   264	    | ⟨2, _⟩ => decide +revert
+   265	    | ⟨3, _⟩ => decide +revert
+   266	    | ⟨4, _⟩ => decide +revert
+   267	    | ⟨5, _⟩ => decide +revert
+   268	    | ⟨6, _⟩ => decide +revert
+   269	    | ⟨7, _⟩ => decide +revert
+   270	    | ⟨8, _⟩ => decide +revert
+   271	    | ⟨9, _⟩ => decide +revert
+   272	    | ⟨10, _⟩ => decide +revert
+   273	  chronological := by decide
+   274	  opened := none
+   275	  boundary := by intro j hj; simp at hj
+   276	
+   277	/-- W1 双层分析器。 -/
+   278	def analyseW1 : DivAnalysis anySeededRule := fun depth h =>
+   279	  if h0 : depth = 0 ∧ h = hW1 then some (h0.1 ▸ h0.2 ▸ frame0_hW1)
+   280	  else if h0f : depth = 0 ∧ h = fullW1 then some (h0f.1 ▸ h0f.2 ▸ frame0_fullW1)
+   281	  else if h1 : depth = 1 ∧ h = hW1 then some (h1.1 ▸ h1.2 ▸ frame1_hW1)
+   282	  else if h1f : depth = 1 ∧ h = fullW1 then some (h1f.1 ▸ h1f.2 ▸ frame1_fullW1)
+   283	  else none
+   284	
+   285	/-- #2479 W1 重跑见证：`SmallDivTriggersBigTurn` 为真而 `trendEndClassify ... .reverseThird` 为假。 -/
+   286	theorem wit_C3_smallDiv_not_implies_reverseThird :
+   287	    SmallDivTriggersBigTurn anySeededRule analyseW1 0 1 0 12 hW1 tailW1 .up specW1 .strict = true ∧
+   288	    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict .reverseThird = false ∧
+   289	    (analyseW1 1 hW1).isSome = true ∧ (analyseW1 1 fullW1).isSome = true ∧
+   290	    (analyseW1 0 hW1).isSome = true ∧ (analyseW1 0 fullW1).isSome = true := by
+   291	  decide +kernel
+   292	
+   293	/-- W3 前缀（复用 `hW1`）。 -/
+   294	def hW3 : List ℚ := hW1
+   295	/-- W3 延拓后缀。 -/
+   296	def tailW3 : List ℚ := [2, 3, 2, 3]
+   297	/-- W3 完整价格序列。 -/
+   298	def fullW3 : List ℚ := hW3 ++ tailW3
+   299	
+   300	/-- W3 层 0 延拓段表。 -/
+   301	def steps0_fullW3 : List (Seg ℚ) :=
+   302	  steps0_hW1 ++
+   303	  [ mkSeg2 .up 7 10 7 10 11 12 (by decide) (by decide) (by decide) (by decide),
+   304	    mkSeg2 .down 2 10 10 2 12 13 (by decide) (by decide) (by decide) (by decide),
+   305	    mkSeg2 .up 2 3 2 3 13 14 (by decide) (by decide) (by decide) (by decide) ]
+   306	
+   307	/-- W3 层 0 延拓中枢。 -/
+   308	def z0_ext_W3 : Center ℚ :=
+   309	  ⟨1, steps0_fullW3[1]'(by decide), steps0_fullW3[2]'(by decide), steps0_fullW3[3]'(by decide),
+   310	    [steps0_fullW3[4]'(by decide), steps0_fullW3[5]'(by decide)],
+   311	    by decide,
+   312	    by intro s hs; simp at hs; rcases hs with rfl | rfl <;> decide⟩
+   313	
+   314	/-- W3 层 0 延拓账本。 -/
+   315	def ledger0_fullW3 : StageLedger anySeededRule 0 steps0_fullW3 [0] where
+   316	  validMarks := by decide
+   317	  price := fun i => DirectedEndpoints.fromSeg steps0_fullW3[i.val]
+   318	  legal := by decide
+   319	  completed := []
+   320	  aligned := rfl
+   321	  centers := [z0_ext_W3]
+   322	  chronological := by decide
+   323	  actual := by intro z hz; simp at hz; subst hz; decide
+   324	  respectsCuts := by intro z hz j hj; simp at hz hj; subst hz; subst hj; decide
+   325	  accounts := by intro b hb; simp at hb
+   326	  origin := 0
+   327	  originBounded := by decide
+   328	
+   329	/-- W3 层 0 延拓合法帧。 -/
+   330	def frame0_fullW3 : DivFrame anySeededRule 0 fullW3 where
+   331	  stage := ⟨0, anySeededRule, steps0_fullW3, [0], ledger0_fullW3,
+   332	    fun i => steps0_fullW3[i]?.map Seg.dir, fun _ _ => rfl⟩
+   333	  atRule := rfl
+   334	  atDepth := rfl
+   335	  observed := fun i => by
+   336	    match i with
+   337	    | ⟨0, _⟩ => decide +revert
+   338	    | ⟨1, _⟩ => decide +revert
+   339	    | ⟨2, _⟩ => decide +revert
+   340	    | ⟨3, _⟩ => decide +revert
+   341	    | ⟨4, _⟩ => decide +revert
+   342	    | ⟨5, _⟩ => decide +revert
+   343	    | ⟨6, _⟩ => decide +revert
+   344	  chronological := by decide
+   345	  opened := none
+   346	  boundary := by intro j hj; simp at hj
+   347	
+   348	/-- W3 层 1 延拓段表（大级 `[7, 13]` 包络 `[2, 10]`、实际端价 `4 -> 2`）。 -/
+   349	def steps1_fullW3 : List (Seg ℚ) :=
+   350	  steps1_hW1 ++
+   351	  [ mkSeg2 .down 2 10 4 2 7 13 (by decide) (by decide) (by decide) (by decide),
+   352	    mkSeg2 .up 2 3 2 3 13 14 (by decide) (by decide) (by decide) (by decide),
+   353	    mkSeg2 .down 2 3 3 2 14 15 (by decide) (by decide) (by decide) (by decide),
+   354	    mkSeg2 .up 2 3 2 3 15 16 (by decide) (by decide) (by decide) (by decide) ]
+   355	
+   356	/-- W3 层 1 延伸末枢 B。 -/
+   357	def zB_ext_W3 : Center ℚ :=
+   358	  ⟨4, steps1_fullW3[4]'(by decide), steps1_fullW3[5]'(by decide), steps1_fullW3[6]'(by decide),
+   359	    [steps1_fullW3[7]'(by decide)],
+   360	    by decide,
+   361	    by intro s hs; simp at hs; subst hs; decide⟩
+   362	
+   363	/-- W3 层 1 后继中枢 C。 -/
+   364	def zC_W3 : Center ℚ :=
+   365	  ⟨8, steps1_fullW3[8]'(by decide), steps1_fullW3[9]'(by decide), steps1_fullW3[10]'(by decide), [],
+   366	    by decide, by intro s hs; simp at hs⟩
+   367	
+   368	/-- W3 层 1 完成块 A。 -/
+   369	def finA_W3 : Finished steps1_fullW3 where
+   370	  first := 0
+   371	  stop := 8
+   372	  bounded := by decide
+   373	  centers := [zA_W1, zB_ext_W3]
+   374	  inside := by intro z hz; simp at hz; rcases hz with rfl | rfl <;> decide
+   375	  ordered := by decide
+   376	  accounted := by
+   377	    intro i hi _hge _hle _hseed
+   378	    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by simp at hi; omega
+   379	    rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+   380	
+   381	/-- W3 层 1 完成块 B。 -/
+   382	def finB_W3 : Finished steps1_fullW3 where
+   383	  first := 8
+   384	  stop := 11
+   385	  bounded := by decide
+   386	  centers := [zC_W3]
+   387	  inside := by intro z hz; simp at hz; subst hz; decide
+   388	  ordered := by decide
+   389	  accounted := by
+   390	    intro i hi _hge _hle _hseed
+   391	    have : i = 8 := by simp at hi; omega
+   392	    subst this; decide
+   393	
+   394	/-- W3 层 1 延拓账本。 -/
+   395	def ledger1_fullW3 : StageLedger anySeededRule 1 steps1_fullW3 [0, 8, 11] where
+   396	  validMarks := by decide
+   397	  price := fun i => DirectedEndpoints.fromSeg steps1_fullW3[i.val]
+   398	  legal := by
+   399	    intro p hp
+   400	    simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
+   401	      List.zipIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+   402	    rcases hp with rfl | rfl <;> decide
+   403	  completed := [finA_W3, finB_W3]
+   404	  aligned := rfl
+   405	  centers := [zA_W1, zB_ext_W3, zC_W3]
+   406	  chronological := by decide
+   407	  actual := by intro z hz; simp at hz; rcases hz with rfl | rfl | rfl <;> decide
+   408	  respectsCuts := by
+   409	    intro z hz j hj
+   410	    simp at hz hj
+   411	    rcases hz with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;> decide
+   412	  accounts := by intro b hb; simp at hb; rcases hb with rfl | rfl <;> decide
+   413	  origin := 0
+   414	  originBounded := by decide
+   415	
+   416	/-- W3 层 1 延拓合法帧。 -/
+   417	def frame1_fullW3 : DivFrame anySeededRule 1 fullW3 where
+   418	  stage := ⟨1, anySeededRule, steps1_fullW3, [0, 8, 11], ledger1_fullW3,
+   419	    fun i => steps1_fullW3[i]?.map Seg.dir, fun h => by simp at h⟩
+   420	  atRule := rfl
+   421	  atDepth := rfl
+   422	  observed := fun i => by
+   423	    match i with
+   424	    | ⟨0, _⟩ => decide +revert
+   425	    | ⟨1, _⟩ => decide +revert
+   426	    | ⟨2, _⟩ => decide +revert
+   427	    | ⟨3, _⟩ => decide +revert
+   428	    | ⟨4, _⟩ => decide +revert
+   429	    | ⟨5, _⟩ => decide +revert
+   430	    | ⟨6, _⟩ => decide +revert
+   431	    | ⟨7, _⟩ => decide +revert
+   432	    | ⟨8, _⟩ => decide +revert
+   433	    | ⟨9, _⟩ => decide +revert
+   434	    | ⟨10, _⟩ => decide +revert
+   435	  chronological := by decide
+   436	  opened := none
+   437	  boundary := by intro j hj; simp at hj
+   438	
+   439	/-- W3 双层分析器。 -/
+   440	def analyseW3 : DivAnalysis anySeededRule := fun depth h =>
+   441	  if h0 : depth = 0 ∧ h = hW3 then some (h0.1 ▸ h0.2 ▸ frame0_hW1)
+   442	  else if h0f : depth = 0 ∧ h = fullW3 then some (h0f.1 ▸ h0f.2 ▸ frame0_fullW3)
+   443	  else if h1 : depth = 1 ∧ h = hW3 then some (h1.1 ▸ h1.2 ▸ frame1_hW1)
+   444	  else if h1f : depth = 1 ∧ h = fullW3 then some (h1f.1 ▸ h1f.2 ▸ frame1_fullW3)
+   445	  else none
+   446	
+   447	/-- #2479 W3 重跑见证：`SmallDivTriggersBigTurn` 与 `trendEndClassify ... .reverseThird` 同时为真。 -/
+   448	theorem wit_C3_smallDiv_and_reverseThird_both_true :
+   449	    SmallDivTriggersBigTurn anySeededRule analyseW3 0 1 0 13 hW3 tailW3 .up specW1 .strict = true ∧
+   450	    trendEndClassify anySeededRule analyseW3 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true := by
+   451	  decide +kernel
+   452	
+   453	/-- W2 层 0 前缀无待定段帧。 -/
+   454	def frame0_hW2_noDiv : DivFrame anySeededRule 0 hW3 where
+   455	  stage := frame0_hW1.stage
+   456	  atRule := rfl
+   457	  atDepth := rfl
+   458	  observed := frame0_hW1.observed
+   459	  chronological := frame0_hW1.chronological
+   460	  opened := none
+   461	  boundary := by intro j hj; simp at hj
+   462	
+   463	/-- W2 双层分析器。 -/
+   464	def analyseW2 : DivAnalysis anySeededRule := fun depth h =>
+   465	  if h0 : depth = 0 ∧ h = hW3 then some (h0.1 ▸ h0.2 ▸ frame0_hW2_noDiv)
+   466	  else if h0f : depth = 0 ∧ h = fullW3 then some (h0f.1 ▸ h0f.2 ▸ frame0_fullW3)
+   467	  else if h1 : depth = 1 ∧ h = hW3 then some (h1.1 ▸ h1.2 ▸ frame1_hW1)
+   468	  else if h1f : depth = 1 ∧ h = fullW3 then some (h1f.1 ▸ h1f.2 ▸ frame1_fullW3)
+   469	  else none
+   470	
+   471	/-- #2479 W2 重跑见证：`trendEndClassify ... .reverseThird` 为真，
+   472	而对任意 `small`、`turn`，`SmallDivTriggersBigTurn` 均为假。 -/
+   473	theorem wit_C3_reverseThird_not_implies_smallDiv :
+   474	    trendEndClassify anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true ∧
+   475	    (∀ small turn, SmallDivTriggersBigTurn anySeededRule analyseW2 small 1 0 turn hW3 tailW3 .up specW1 .strict = false) ∧
+   476	    (analyseW2 0 hW3).isSome = true ∧ (analyseW2 0 fullW3).isSome = true := by
+   477	  refine ⟨by decide +kernel, ?_, by decide +kernel, by decide +kernel⟩
+   478	  intro small turn
+   479	  by_cases hs : small < 1
+   480	  · have hs0 : small = 0 := by omega
+   481	    subst hs0
+   482	    unfold SmallDivTriggersBigTurn
+   483	    have hno : (List.range tailW3.length).any (fun n =>
+   484	        DivConfirmed anySeededRule analyseW2 0 0 hW3 (tailW3.take (n + 1)) .up specW1 .strict) = false := by
+   485	      decide +kernel
+   486	    simp [hno]
+   487	  · simp [SmallDivTriggersBigTurn, hs]
+   488	
+   489	def bigSpecW1 : ForceSpec :=
+   490	  { specW1 with window := ⟨⟨3,4,by decide⟩,⟨7,12,by decide⟩,none,by decide⟩ }
+   491	
+   492	/-- 附录第 3 条。#2479 W1 在时点 12 已有同级上涨完成块与相邻盘整完成块，
+   493	最后一段实价从 10 到 5 才进入后继；对此输入的三个终结标签均为假。
+   494	使用 W1 大级实际取得的比较窗与端点差配方，不外推到其它力度配方。 -/
+   495	theorem b18_finishedTurnWithoutThreeLabels :
+   496	    classifyTrend finA_W1 = some .uptrend ∧
+   497	    classifyTrend finB_W1 = some .consolidation ∧
+   498	    finA_W1.stop = finB_W1.first ∧
+   499	    (DivGeometry.oldTrend? frame1_fullW1.stage .up 12).isSome = true ∧
+   500	    (trendWindow? frame1_hW1 0 .up).any (matchesWindow bigSpecW1.window) = true ∧
+   501	    TrendDiv anySeededRule analyseW1 1 0 hW1 .up bigSpecW1 .strict = false ∧
+   502	    fullW1[12]? = some (10 : ℚ) ∧ fullW1[13]? = some (5 : ℚ) ∧
+   503	    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .divergentExit = false ∧
+   504	    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .internalReversal = false ∧
+   505	    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .reverseThird = false := by
+   506	  decide +kernel
+   507	
+   508	/-- B-21。同一个 W1 构造行情中，低层背驰触发条件和无本级背驰转折条件同时成立；
+   509	大级末枢不获反向三类终结标签，各读数的级别在陈述中给定。 -/
+   510	theorem b21_smallTriggerWithoutBigDivergence :
+   511	    SmallDivTriggersBigTurn anySeededRule analyseW1 0 1 0 12 hW1 tailW1 .up specW1 .strict = true ∧
+   512	    TurnWithoutSameLevelDiv anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict = true ∧
+   513	    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .reverseThird = false := by
+   514	  decide +kernel
+   515	
+   516	def analyseW1WithoutSmall : DivAnalysis anySeededRule := fun depth h =>
+   517	  if hh : depth = 0 ∧ h = hW1 then some (hh.1 ▸ hh.2 ▸ frame0_hW2_noDiv)
+   518	  else analyseW1 depth h
+   519	
+   520	/-- B-21。在 W1 行情和大级完成块不变的条件下，换用无开段的低层前缀帧，
+   521	低层在线背驰和小级触发均为假，大级无本级背驰转折仍为真。 -/
+   522	theorem b21_bigTurnWithoutSmallTrigger :
+   523	    DivOnline anySeededRule analyseW1WithoutSmall 0 0 hW1 .up specW1 .strict = false ∧
+   524	    SmallDivTriggersBigTurn anySeededRule analyseW1WithoutSmall 0 1 0 12 hW1 tailW1
+   525	      .up specW1 .strict = false ∧
+   526	    TurnWithoutSameLevelDiv anySeededRule analyseW1WithoutSmall 1 0 hW1 tailW1
+   527	      .up specW1 .strict = true := by
+   528	  decide +kernel
+   529	
+   530	end Chan.Audit.Separation.Fm83Turn
+
+formal_math/Chan/Audit/Separation/Fm83Windows.lean
+     1	module
+     2	
+     3	public import Chan.Audit.Separation.Fm83Consol
+     4	public import Chan.Audit.Separation.Fm83Turn
+     5	import Mathlib.Tactic.FinCases
+     6	import Mathlib.Tactic.IntervalCases
+     7	
+     8	/-!
+     9	# FM-83 同一行情的两种合法分解
+    10	
+    11	段表不变，只重述第一枢是否接纳触核的一段。两臂都经过完成块、端价和段源坐标校验。
+    12	-/
+    13	
+    14	@[expose] public section
+    15	
+    16	namespace Chan.Audit.Separation.Fm83Windows
+    17	
+    18	open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+    19	open Chan.Defs.Signal Chan.Defs.Dynamics
+    20	open Chan.Audit.Separation.Fm83Consol (leg price priceTable oneFrame witnessRule specA)
+    21	
+    22	open Chan.Audit.Separation.Fm83Turn (anySeededRule)
+    23	
+    24	
+    25	def history : List ℚ := [0,2,0,2,8,10,12,10,12,19]
+    26	
+    27	def evidenceLegs : List ImpulseLeg :=
+    28	  [leg 0 1 (by decide) (price history 0) (price history 1),
+    29	   leg 1 2 (by decide) (price history 1) (price history 2),
+    30	   leg 2 3 (by decide) (price history 2) (price history 3),
+    31	   leg 3 4 (by decide) (price history 3) (price history 4),
+    32	   leg 4 5 (by decide) (price history 4) (price history 5),
+    33	   leg 5 6 (by decide) (price history 5) (price history 6),
+    34	   leg 6 7 (by decide) (price history 6) (price history 7),
+    35	   leg 7 8 (by decide) (price history 7) (price history 8),
+    36	   leg 8 9 (by decide) (price history 8) (price history 9)]
+    37	
+    38	def steps : List (Seg ℚ) := evidenceLegs.map (·.seg)
+    39	
+    40	def firstShort : Center ℚ := (Center.window? steps 0 3).get (by decide +kernel)
+    41	def firstLong : Center ℚ := (Center.window? steps 0 4).get (by decide +kernel)
+    42	def lastCenter : Center ℚ := (Center.window? steps 5 8).get (by decide +kernel)
+    43	
+    44	def finished (extend : Bool) : Finished steps where
+    45	  first := 0
+    46	  stop := 9
+    47	  bounded := by decide
+    48	  centers := [if extend then firstLong else firstShort, lastCenter]
+    49	  inside := by
+    50	    intro z hz
+    51	    cases extend <;> simp at hz
+    52	    all_goals rcases hz with rfl | rfl
+    53	    all_goals decide +kernel
+    54	  ordered := by cases extend <;> decide +kernel
+    55	  accounted := by
+    56	    intro i _ _ hi hs
+    57	    change i + 3 ≤ 9 at hi
+    58	    have hle : i ≤ 6 := by omega
+    59	    interval_cases i <;> cases extend <;> (revert hs; decide +kernel)
+    60	
+    61	def stage (extend : Bool) : Decomposition ℚ where
+    62	  depth := 0
+    63	  rule := anySeededRule
+    64	  steps := steps
+    65	  marks := [0,9]
+    66	  closingDir? := fun j => steps[j]?.map Seg.dir
+    67	  closingAtBase := fun _ _ => rfl
+    68	  ledger := {
+    69	    validMarks := by decide +kernel
+    70	    price := priceTable evidenceLegs
+    71	    legal := by decide +kernel
+    72	    completed := [finished extend]
+    73	    aligned := rfl
+    74	    centers := (finished extend).centers
+    75	    chronological := (finished extend).ordered
+    76	    actual := fun z hz =>
+    77	      let h := (finished extend).inside z hz
+    78	      ⟨h.2.1.trans (finished extend).bounded.2, h.2.2⟩
+    79	    respectsCuts := by
+    80	      cases extend <;> decide +kernel
+    81	    accounts := by
+    82	      intro b hb
+    83	      simp only [List.mem_singleton] at hb
+    84	      subst b
+    85	      cases extend <;> decide +kernel
+    86	    origin := 0
+    87	    originBounded := by decide +kernel }
+    88	
+    89	def c : Span := ⟨8,9,by decide⟩
+    90	def recipe : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+    91	
+    92	/-- B-19。两个合法完成块都分类为上涨；第一枢的覆盖不同使前比较窗分别为
+    93	[3,5] 与 [4,5]，同一后窗 [8,9] 和同一势下，背驰判定分别为真和假。
+    94	没有从这一例推出回拉幅度。 -/
+    95	theorem b19_twoLegalDecompositions :
+    96	    classifyTrend (finished false) = some .uptrend ∧
+    97	    classifyTrend (finished true) = some .uptrend ∧
+    98	    ((DivGeometry.trendWindowOfDecomp? (stage false) firstShort lastCenter c).map
+    99	      (fun w => (w.earlier.first, w.earlier.last))) = some (3,5) ∧
+   100	    ((DivGeometry.trendWindowOfDecomp? (stage true) firstLong lastCenter c).map
+   101	      (fun w => (w.earlier.first, w.earlier.last))) = some (4,5) ∧
+   102	    divJudge recipe .strict history (stage false) lastCenter 4 8 = true ∧
+   103	    divJudge recipe .strict history (stage true) lastCenter 4 8 = false := by
+   104	  decide +kernel
+   105	
+   106	def extended : List ℚ := history ++ [11]
+   107	
+   108	def frame : DivFrame anySeededRule 0 history where
+   109	  stage := stage false
+   110	  atRule := rfl
+   111	  atDepth := rfl
+   112	  observed := by
+   113	    intro i
+   114	    change Fin 9 at i
+   115	    fin_cases i <;> decide +kernel
+   116	  chronological := by decide +kernel
+   117	  opened := some 9
+   118	  boundary := by
+   119	    intro j hj
+   120	    have he := Option.some.inj hj
+   121	    subst j
+   122	    change 9 < history.length ∧ (9 = 9 ∨ 9 + 1 = 9)
+   123	    decide +kernel
+   124	
+   125	def frameExtended : DivFrame anySeededRule 0 extended where
+   126	  stage := stage false
+   127	  atRule := rfl
+   128	  atDepth := rfl
+   129	  observed := by
+   130	    intro i
+   131	    change Fin 9 at i
+   132	    fin_cases i <;> decide +kernel
+   133	  chronological := by decide +kernel
+   134	  opened := none
+   135	  boundary := by intro j hj; cases hj
+   136	
+   137	def atFrame {k h} (f : DivFrame anySeededRule k h) (j : Nat) (xs : List ℚ) :
+   138	    Option (DivFrame anySeededRule j xs) :=
+   139	  if hd : k = j then if hh : h = xs then some (hd ▸ hh ▸ f) else none else none
+   140	
+   141	def analysis : DivAnalysis anySeededRule := fun k h =>
+   142	  (atFrame frame k h).orElse (fun _ => atFrame frameExtended k h)
+   143	
+   144	def cSpec : ForceSpec := specA ⟨3,5,by decide⟩ c (by decide) .interiorOnly
+   145	
+   146	/-- B-18。这个上涨完成块有不属于末枢覆盖的离开段；追加价格 11 后，
+   147	指定比较窗取得独立离开背驰终结标签。本例不检验离开段内部是否有次级中枢。 -/
+   148	theorem b18_independentDivergentExit :
+   149	    DivGeometry.lastRaw? lastCenter = some 8 ∧
+   150	    c.first = 8 ∧ c.last = 9 ∧
+   151	    TrendDiv anySeededRule analysis 0 0 history .up cSpec .strict = true ∧
+   152	    trendEndClassify anySeededRule analysis 0 0 history [11] .up cSpec .strict
+   153	      .divergentExit = true := by
+   154	  decide +kernel
+   155	
+   156	def w16PH : List ℚ := [0,3,0,3,12,10,12,10,20]
+   157	
+   158	
+   159	def w16PLegs : List ImpulseLeg :=
+   160	  [leg 0 1 (by decide +kernel) (price w16PH 0) (price w16PH 1),
+   161	   leg 1 2 (by decide +kernel) (price w16PH 1) (price w16PH 2),
+   162	   leg 2 3 (by decide +kernel) (price w16PH 2) (price w16PH 3),
+   163	   leg 3 4 (by decide +kernel) (price w16PH 3) (price w16PH 4),
+   164	   leg 4 5 (by decide +kernel) (price w16PH 4) (price w16PH 5),
+   165	   leg 5 6 (by decide +kernel) (price w16PH 5) (price w16PH 6),
+   166	   leg 6 7 (by decide +kernel) (price w16PH 6) (price w16PH 7),
+   167	   leg 7 8 (by decide +kernel) (price w16PH 7) (price w16PH 8)]
+   168	
+   169	
+   170	def p16 : Center ℚ :=
+   171	  ⟨0, (w16PLegs[0]).seg, (w16PLegs[1]).seg, (w16PLegs[2]).seg, [], by decide +kernel, by
+   172	    intro s hs; simp at hs⟩
+   173	
+   174	
+   175	def z16 : Center ℚ :=
+   176	  ⟨4, (w16PLegs[4]).seg, (w16PLegs[5]).seg, (w16PLegs[6]).seg, [], by decide +kernel, by
+   177	    intro s hs; simp at hs⟩
+   178	
+   179	
+   180	def w16PSteps : List (Seg ℚ) :=
+   181	  ((w16PLegs).take 7).map (·.seg)
+   182	
+   183	
+   184	def w16PStage : Decomposition ℚ where
+   185	  depth := 0
+   186	  rule := witnessRule
+   187	  steps := w16PSteps
+   188	  closingDir? := fun i => w16PSteps[i]?.map Seg.dir
+   189	  closingAtBase := fun _ _ => rfl
+   190	  marks := [0]
+   191	  ledger := {
+   192	    validMarks := by
+   193	      refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+   194	      intro j h
+   195	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+   196	      rcases h with rfl
+   197	      decide +kernel
+   198	    price := priceTable (w16PLegs.take 7)
+   199	    legal := by intro p h; simp at h
+   200	    completed := []
+   201	    aligned := rfl
+   202	    centers := [p16,z16]
+   203	    chronological := by decide +kernel
+   204	    actual := by
+   205	      intro z h
+   206	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+   207	      rcases h with rfl | rfl
+   208	      all_goals decide +kernel
+   209	    respectsCuts := by
+   210	      intro z h j hj
+   211	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h hj
+   212	      rcases h with rfl | rfl
+   213	      all_goals (rcases hj with rfl)
+   214	      all_goals decide +kernel
+   215	    accounts := by
+   216	      intro b hb
+   217	      simp at hb
+   218	    origin := 0
+   219	    originBounded := by decide +kernel
+   220	  }
+   221	
+   222	
+   223	def w16PFrame : DivFrame witnessRule 0 w16PH where
+   224	  stage := w16PStage
+   225	  atRule := rfl
+   226	  atDepth := rfl
+   227	  observed := by
+   228	    intro i
+   229	    change Fin 7 at i
+   230	    fin_cases i <;> decide +kernel
+   231	  chronological := by decide +kernel
+   232	  opened := some 7
+   233	  boundary := by
+   234	    intro j h
+   235	    have eq := Option.some.inj h; subst j; exact ⟨by decide +kernel, Or.inl (by decide +kernel)⟩
+   236	
+   237	
+   238	
+   239	def w16EH : List ℚ := [0,3,0,3,12,10,12,10,20,8,9]
+   240	
+   241	
+   242	def w16ELegs : List ImpulseLeg :=
+   243	  [leg 0 1 (by decide +kernel) (price w16EH 0) (price w16EH 1),
+   244	   leg 1 2 (by decide +kernel) (price w16EH 1) (price w16EH 2),
+   245	   leg 2 3 (by decide +kernel) (price w16EH 2) (price w16EH 3),
+   246	   leg 3 4 (by decide +kernel) (price w16EH 3) (price w16EH 4),
+   247	   leg 4 5 (by decide +kernel) (price w16EH 4) (price w16EH 5),
+   248	   leg 5 6 (by decide +kernel) (price w16EH 5) (price w16EH 6),
+   249	   leg 6 7 (by decide +kernel) (price w16EH 6) (price w16EH 7),
+   250	   leg 7 8 (by decide +kernel) (price w16EH 7) (price w16EH 8),
+   251	   leg 8 9 (by decide +kernel) (price w16EH 8) (price w16EH 9),
+   252	   leg 9 10 (by decide +kernel) (price w16EH 9) (price w16EH 10)]
+   253	
+   254	
+   255	def z16E : Center ℚ :=
+   256	  ⟨4, (w16ELegs[4]).seg, (w16ELegs[5]).seg, (w16ELegs[6]).seg, [(w16ELegs[7]).seg, (w16ELegs[8]).seg], by decide +kernel, by
+   257	    intro s hs
+   258	    simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+   259	    rcases hs with rfl | rfl <;> decide +kernel⟩
+   260	
+   261	
+   262	def w16ESteps : List (Seg ℚ) :=
+   263	  ((w16ELegs).take 10).map (·.seg)
+   264	
+   265	
+   266	def w16Finished : Finished w16ESteps where
+   267	  first := 0
+   268	  stop := 9
+   269	  bounded := by decide +kernel
+   270	  centers := [p16,z16E]
+   271	  inside := by
+   272	    intro z h
+   273	    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+   274	    rcases h with rfl | rfl
+   275	    all_goals decide +kernel
+   276	  ordered := by decide +kernel
+   277	  accounted := by
+   278	    intro i _ _ hi seed
+   279	    change i + 3 ≤ 9 at hi
+   280	    have hh : i ≤ 9 - 3 := by omega
+   281	    interval_cases i <;> revert seed <;> decide +kernel
+   282	
+   283	
+   284	
+   285	def w16EStage : Decomposition ℚ where
+   286	  depth := 0
+   287	  rule := witnessRule
+   288	  steps := w16ESteps
+   289	  closingDir? := fun i => w16ESteps[i]?.map Seg.dir
+   290	  closingAtBase := fun _ _ => rfl
+   291	  marks := [0,9]
+   292	  ledger := {
+   293	    validMarks := by
+   294	      refine ⟨by decide +kernel, by decide +kernel, ?_⟩
+   295	      intro j h
+   296	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+   297	      rcases h with rfl | rfl
+   298	      all_goals decide +kernel
+   299	    price := priceTable (w16ELegs.take 10)
+   300	    legal := by intro _ _; rfl
+   301	    completed := [w16Finished]
+   302	    aligned := rfl
+   303	    centers := [p16,z16E]
+   304	    chronological := by decide +kernel
+   305	    actual := by
+   306	      intro z h
+   307	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+   308	      rcases h with rfl | rfl
+   309	      all_goals decide +kernel
+   310	    respectsCuts := by
+   311	      intro z h j hj
+   312	      simp only [List.mem_cons, List.not_mem_nil, or_false] at h hj
+   313	      rcases h with rfl | rfl
+   314	      all_goals (rcases hj with rfl | rfl)
+   315	      all_goals decide +kernel
+   316	    accounts := by
+   317	      intro b hb
+   318	      simp only [List.mem_singleton] at hb; subst b; rfl
+   319	    origin := 0
+   320	    originBounded := by decide +kernel
+   321	  }
+   322	
+   323	
+   324	def w16EFrame : DivFrame witnessRule 0 w16EH where
+   325	  stage := w16EStage
+   326	  atRule := rfl
+   327	  atDepth := rfl
+   328	  observed := by
+   329	    intro i
+   330	    change Fin 10 at i
+   331	    fin_cases i <;> decide +kernel
+   332	  chronological := by decide +kernel
+   333	  opened := none
+   334	  boundary := by
+   335	    intro j h
+   336	    cases h
+   337	
+   338	def directAnalysis : DivAnalysis witnessRule := fun k h =>
+   339	  (oneFrame w16PH w16PFrame k h).orElse (fun _ => oneFrame w16EH w16EFrame k h)
+   340	
+   341	def directSpec : ForceSpec :=
+   342	  specA ⟨3,4,by decide⟩ ⟨7,8,by decide⟩ (by decide) .interiorOnly
+   343	
+   344	/-- B-18，#2322 W16。同一末枢在延拓中把原候选离开跨度纳入覆盖，
+   345	以末枢覆盖结束切完上涨块，块内没有另立 c；反向三类标签为真。
+   346	本例未把反向三类事件当成所有直接反转的必要条件。 -/
+   347	theorem b18_directReversalWithoutIndependentExit :
+   348	    classifyTrend w16Finished = some .uptrend ∧
+   349	    w16Finished.stop = z16E.stop ∧
+   350	    DivGeometry.lastRaw? z16E = some 9 ∧
+   351	    TrendDiv witnessRule directAnalysis 0 0 w16PH .up directSpec .strict = false ∧
+   352	    trendEndClassify witnessRule directAnalysis 0 0 w16PH [8,9] .up directSpec .strict
+   353	      .reverseThird = true := by
+   354	  decide +kernel
+   355	
+   356	end Chan.Audit.Separation.Fm83Windows
+
+formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Base.Instance
+     4	public import Chan.Defs.Level.CleanSplit
+     5	public import Chan.Proofs.CanonicalTowerHistory
+     6	
+     7	/-!
+     8	# #2630 B-26、B-29、B-32：同一输入上的基底和进位规则对照
+     9	-/
+    10	
+    11	@[expose] public section
+    12	
+    13	namespace Chan.Audit.Separation.Fm84BasesAndRules
+    14	
+    15	open Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Level Chan.Defs.Order
+    16	
+    17	def bars : List (Bar Nat) :=
+    18	  ([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1] : List Nat).map fun p => ⟨p,p,le_rfl⟩
+    19	
+    20	def segments := (segmentBase (P := Nat) ⟨.up⟩).build bars
+    21	def fractals := (fractalDirectBase (P := Nat) ⟨.up⟩).build bars
+    22	def carry := carryNineRule CarryNineParams.default
+    23	
+    24	/-- B-26、B-29：同一串十二根点值 K 线，线段基底为空，分型直连有九段；
+    25	同用默认九段规则，分型基底可从零点确认首块，线段基底没有候选。不比较跨基底的深度序。 -/
+    26	theorem differentBasesDifferentFirstLayer :
+    27	    segments.seq.items.length = 0 ∧ fractals.seq.items.length = 9 ∧
+    28	    carry.ends 0 segments.seq.items [] 0 = [] ∧
+    29	    carry.confirmed 0 fractals.seq.items [] 0 9 = true := by decide +kernel
+    30	
+    31	def segmentsTower : LevelTower carry .firstSegment segments.seq :=
+    32	  Chan.Proofs.CanonicalTower.emptyTower carry .firstSegment segments.seq
+    33	
+    34	def fractalRow : CutChain fractals.seq.items.length :=
+    35	  ⟨[0,9], by decide +kernel, by decide +kernel, by decide +kernel⟩
+    36	
+    37	def fractalTower : LevelTower carry .firstSegment fractals.seq :=
+    38	  Chan.Proofs.CanonicalTower.History.mkOneRowTower carry .firstSegment fractals.seq
+    39	    fractalRow (by decide +kernel) (by decide +kernel)
+    40	
+    41	/-- B-26：两座塔均通过合法性和局部规范性检查，线段基底深度为 0，分型直连基底深度为 1。
+    42	结论只比较这两次输出的行数，不把异类级别判成同一类型。 -/
+    43	theorem differentBasesDifferentDepth :
+    44	    ValidDecomp segmentsTower = true ∧ IsLocalCanonical segmentsTower = true ∧
+    45	    ValidDecomp fractalTower = true ∧ IsLocalCanonical fractalTower = true ∧
+    46	    segmentsTower.cuts.length = 0 ∧ fractalTower.cuts.length = 1 := by decide +kernel
+    47	
+    48	/-- B-29、B-32：在同一分型直连底层，默认九段与洁净三分的占优首块尾分别为 9 与 3。
+    49	此处只读首块，同规则内唯一性和不同规则的优劣另议。 -/
+    50	theorem differentRulesDifferentFirstCut :
+    51	    carry.preferred 0 fractals.seq.items [] 0 9 = true ∧
+    52	    carry.preferred 0 fractals.seq.items [] 0 3 = false ∧
+    53	    cleanSplitRule.preferred 0 fractals.seq.items [] 0 9 = false ∧
+    54	    cleanSplitRule.preferred 0 fractals.seq.items [] 0 3 = true := by decide +kernel
+    55	
+    56	end Chan.Audit.Separation.Fm84BasesAndRules
+
+formal_math/Chan/Audit/Separation/Fm84Pending.lean
+     1	module
+     2	
+     3	public import Chan.Defs.Base.Instance
+     4	public import Chan.Defs.Level.CleanSplit
+     5	public import Chan.Defs.Path.History
+     6	public import Chan.Proofs.CanonicalTowerHistory
+     7	
+     8	/-!
+     9	# #2630 B-28：前缀确定读数与延拓候选
+    10	-/
+    11	
+    12	@[expose] public section
+    13	
+    14	namespace Chan.Audit.Separation.Fm84Pending
+    15	
+    16	open Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Level Chan.Defs.Order Chan.Defs.Path
+    17	
+    18	def initial : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0]
+    19	def base (h : List Nat) : AltSeq Nat :=
+    20	  ((klineOverlapBase (P := Nat) ⟨.up⟩).build (h.map fun p => ⟨p,p,le_rfl⟩)).seq
+    21	def steps (h : List Nat) : List (Seg Nat) := (base h).items
+    22	def cutConfirmed (h : List Nat) : Bool := cleanSplitRule.confirmed 0 (steps h) [] 0 3
+    23	
+    24	/-- B-28：同一八段前缀在平价追加时不确认切点 3，向上追加时确认且占优；
+    25	前缀上即有确定的读数，也可在两个明确给定的延拓里重算出两种候选。 -/
+    26	theorem twoExtensionReads :
+    27	    (steps initial).length = 8 ∧
+    28	    cutConfirmed initial = false ∧
+    29	    cutConfirmed (initial ++ [0]) = false ∧
+    30	    cutConfirmed (initial ++ [1]) = true ∧
+    31	    cleanSplitRule.preferred 0 (steps (initial ++ [1])) [] 0 3 = true ∧
+    32	    sampleCandidatesOn (fun _ => true) cutConfirmed initial [[0], [1]] = [false, true] :=
+    33	  by decide +kernel
+    34	
+    35	/-- B-28：对是否确认指定块尾这一布尔读数，延拓可达的精确像就是假、真两项。 -/
+    36	abbrev exactExtensionImage : PendingCandidates cutConfirmed initial (fun _ => True) where
+    37	  values := [false, true]
+    38	  unique := by decide +kernel
+    39	  exactImage b := by
+    40	    cases b
+    41	    · exact ⟨fun _ => ⟨[0], trivial, by decide +kernel⟩, fun _ => by decide +kernel⟩
+    42	    · exact ⟨fun _ => ⟨[1], trivial, by decide +kernel⟩, fun _ => by decide +kernel⟩
+    43	
+    44	/-- B-28：同一前缀的布尔读数不满足主干全延拓不变性。 -/
+    45	theorem currentReadNotConfirmed : ¬ Confirmed cutConfirmed initial := by
+    46	  intro stable
+    47	  exact (by decide +kernel : cutConfirmed (initial ++ [1]) ≠ cutConfirmed initial) (stable [1])
+    48	
+    49	def finishedBase := base (initial ++ [1])
+    50	def finishedRow : CutChain finishedBase.items.length :=
+    51	  ⟨[0,3,6,9], by decide +kernel, by decide +kernel, by decide +kernel⟩
+    52	def finishedTower : LevelTower cleanSplitRule .firstSegment finishedBase :=
+    53	  Chan.Proofs.CanonicalTower.History.mkOneRowTower cleanSplitRule .firstSegment finishedBase
+    54	    finishedRow (by decide +kernel) (by decide +kernel)
+    55	
+    56	/-- B-28：向上延拓给出合法局部规范塔，切点 [0,3,6,9]；段表由同一价格读取器提取。 -/
+    57	theorem completedCanonical :
+    58	    ValidDecomp finishedTower = true ∧ IsLocalCanonical finishedTower = true ∧
+    59	    finishedTower.cuts = [[0,3,6,9]] := by decide +kernel
+    60	
+    61	end Chan.Audit.Separation.Fm84Pending
+
+formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean
+     1	module
+     2	
+     3	public import Chan.Proofs.CanonicalTowerHistory
+     4	public import Chan.Proofs.CleanSplitBase
+     5	
+     6	/-!
+     7	# #2630 B-24：有合法分解不等于有唯一的局部规范分解
+     8	
+     9	重述 #2322 W20/W21 的分离结构，改用四段整数价位；不依赖测试模块。
+    10	-/
+    11	
+    12	@[expose] public section
+    13	
+    14	namespace Chan.Audit.Separation.Fm84TiedCuts
+    15	
+    16	open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
+    17	open Chan.Proofs.CanonicalTower Chan.Proofs.CleanSplit
+    18	
+    19	def rankAt {P : Type} [LinearOrder P] (xs : List (Seg P)) (i j : Nat) : Option Nat :=
+    20	  if i = 0 ∧ (j = 3 ∨ j = 4) ∧ j ≤ xs.length ∧ CanSeedCenter xs 0 then some 1 else none
+    21	
+    22	def tieRule : BlockRule.{0} where
+    23	  rank := fun _ xs _ i j => rankAt xs i j
+    24	  confirmed := fun _ _ _ _ _ => false
+    25	
+    26	def extract : History Nat → AltSeq Nat := fun _ =>
+    27	  ⟨prices [0,2,0,2,0], by decide +kernel⟩
+    28	
+    29	def row : CutChain (extract []).items.length :=
+    30	  ⟨[0,3], by decide +kernel, by decide +kernel, by decide +kernel⟩
+    31	
+    32	def tower : LevelTower tieRule .firstSegment (extract []) :=
+    33	  Chan.Proofs.CanonicalTower.History.mkOneRowTower tieRule .firstSegment (extract []) row
+    34	    (by decide +kernel) (by decide +kernel)
+    35	
+    36	/-- B-24：平局规则满足接口律；规则从不报告块已确认，因此没有据此承诺前缀稳定。 -/
+    37	theorem tieRuleInterfaceLaws : InterfaceLaws tieRule := by
+    38	  intro A B _ _ k xs ys f past i j
+    39	  unfold checkStageInterfaceLaws
+    40	  simp only [tieRule, rankAt, List.length_map, canSeedCenter_mapEmb, canSeedCenter_dual]
+    41	  by_cases h : i = 0 ∧ (j = 3 ∨ j = 4) ∧ j ≤ xs.length ∧ CanSeedCenter xs 0
+    42	  · obtain ⟨rfl,hj,hb,hc⟩ := h
+    43	    rcases hj with rfl | rfl <;> simp [hb,hc,List.range_succ]
+    44	  · simp [h]
+    45	
+    46	/-- B-24：四段折线首块可在 3 合法收尾；合法首块尾 3 和 4 却并列占优。 -/
+    47	theorem tiedFirstCuts :
+    48	    ValidDecomp tower = true ∧ winners tieRule 0 (extract []).items [] 0 = [3,4] :=
+    49	  by decide +kernel
+    50	
+    51	/-- B-24：这条四段行情在平局规则下可切合法首块，但不能交出局部规范首块。 -/
+    52	theorem existsWithoutCanonicalUnique :
+    53	    DecompExistsSpec tieRule .firstSegment extract ∧
+    54	    ¬ CanonicalUniqueSpec tieRule .firstSegment extract := by
+    55	  constructor
+    56	  · intro _
+    57	    refine ⟨tower, tiedFirstCuts.1, fun _ => ⟨3, [], rfl, ?_⟩⟩
+    58	    change (tieRule.rank 0 (extract []).items [] 0 3).isSome = true
+    59	    decide +kernel
+    60	  · intro spec
+    61	    obtain ⟨a,_⟩ := spec tieRuleInterfaceLaws []
+    62	    have run := run_of_localCanonical a.val a.property.2
+    63	    generalize heq : a.val.cuts = rows at run
+    64	    cases run with
+    65	    | top h => exact (by decide +kernel : tieRule.ends 0 (extract []).items [] 0 ≠ []) h
+    66	    | next _ det _ =>
+    67	      obtain ⟨_,_,walk⟩ := blocks_walk tieRule 0 (extract []).items det
+    68	      cases walk with
+    69	      | stop h => exact (by decide +kernel : tieRule.ends 0 (extract []).items [] 0 ≠ []) h
+    70	      | step h _ => rw [tiedFirstCuts.2] at h; simp at h
+    71	
+    72	end Chan.Audit.Separation.Fm84TiedCuts

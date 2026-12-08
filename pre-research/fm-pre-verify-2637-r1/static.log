@@ -1,0 +1,17 @@
+Fm85AuthorCases.lean 107 6 0 0 禁用 [] 导入 Chan.Defs.Center.Center,Chan.Defs.Base.Fractal
+Fm83NestLiteral.lean 223 2 0 0 禁用 [] 导入 Chan.Audit.Literal.DynamicsAndAudit,Chan.Audit.Separation.Fm83Turn,Mathlib.Tactic.FinCases
+Fm83Return.lean 281 1 2 2 禁用 [] 导入 Chan.Proofs.DynamicsCrossing,Chan.Proofs.RealEndpoints,Chan.Defs.Dynamics.Divergence,Chan.Defs.Level.SameLevel,Chan.Defs.Level.NoCap,Mathlib.Algebra.Order.Archimedean.Basic,Mathlib.Algebra.BigOperators.Group.Finset.Piecewise,Mathlib.Algebra.Order.BigOperators.Group.Finset,Mathlib.Tactic.FinCases,Mathlib.Tactic.IntervalCases,Mathlib.Tactic.Linarith,Mathlib.Tactic.NormNum,Mathlib.Tactic.Ring
+Fm84B31.lean 64 3 0 0 禁用 [] 导入 Chan.Audit.Literal.DynamicsAndAudit,Chan.Defs.Base.Instance,Chan.Defs.Dynamics.ForceSpec
+Fm84B37.lean 92 6 0 1 禁用 [] 导入 Chan.Audit.Literal.DynamicsAndAudit,Chan.Defs.Base.Instance,Chan.Defs.Center.Center
+Fm84EmptyTower.lean 45 3 0 0 禁用 [] 导入 Chan.Proofs.CanonicalTowerExistence
+Fm84M14.lean 220 3 0 12 禁用 [] 导入 Chan.Audit.Literal.DynamicsAndAudit,Chan.Proxy.Macd,Mathlib.Tactic.FieldSimp,Mathlib.Tactic.Positivity,Mathlib.Tactic.Linarith
+Fm83Consol.lean 175 5 0 0 禁用 [] 导入 Chan.Defs.Dynamics.Divergence,Chan.Proofs.RealEndpoints,Chan.Defs.Dynamics.StructImpulse,Mathlib.Tactic.FinCases
+Fm83Nest.lean 190 1 0 0 禁用 [] 导入 Chan.Defs.Dynamics.Divergence,Chan.Proofs.RealEndpoints,Mathlib.Tactic.FinCases
+Fm83TrendKind.lean 50 1 0 0 禁用 [] 导入 Chan.Defs.Level.TrendType,Mathlib.Tactic.IntervalCases
+Fm83Turn.lean 530 6 0 0 禁用 [] 导入 Chan.Defs.Dynamics.Divergence,Chan.Proofs.RealEndpoints
+Fm83Windows.lean 356 3 0 0 禁用 [] 导入 Chan.Audit.Separation.Fm83Consol,Chan.Audit.Separation.Fm83Turn,Mathlib.Tactic.FinCases,Mathlib.Tactic.IntervalCases
+Fm84BasesAndRules.lean 56 3 0 0 禁用 [] 导入 Chan.Defs.Base.Instance,Chan.Defs.Level.CleanSplit,Chan.Proofs.CanonicalTowerHistory
+Fm84Pending.lean 61 3 1 0 禁用 [] 导入 Chan.Defs.Base.Instance,Chan.Defs.Level.CleanSplit,Chan.Defs.Path.History,Chan.Proofs.CanonicalTowerHistory
+Fm84TiedCuts.lean 72 3 0 0 禁用 [] 导入 Chan.Proofs.CanonicalTowerHistory,Chan.Proofs.CleanSplitBase
+基线新命名空间末名命中  公开声明 256 限定名去重 256 文档课行号 []
+公理分布 Counter({('Classical.choice', 'Quot.sound', 'propext'): 23, ('Quot.sound', 'propext'): 15, ('propext',): 9, (): 2})

@@ -1,0 +1,38 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-l1-fm30-settled/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (P × P)
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy),
+  Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd policy) 1
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy),
+  ¬Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd policy) 0
+@Chan.Proofs.KlineBasics.fm30Settled_getElem_append : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs ys : Chan.Defs.Path.History (Chan.Defs.Order.Bar P)) (j : ℕ)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).dropLast[j]? = some a →
+    (Chan.Defs.Base.klineNormalize policy (xs ++ ys)).dropLast[j]? = some a
+@Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (h : Chan.Defs.Path.History (Chan.Defs.Order.Bar P)) (j : ℕ)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy h).dropLast[j]? = some a →
+    a.source.last + 1 < List.length h ∧
+      (Chan.Defs.Base.klineNormalize policy (List.take (a.source.last + 1) h)).dropLast[j]? = none ∧
+        (Chan.Defs.Base.klineNormalize policy (List.take (a.source.last + 2) h)).dropLast[j]? = some a
+'Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30Settled_getElem_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

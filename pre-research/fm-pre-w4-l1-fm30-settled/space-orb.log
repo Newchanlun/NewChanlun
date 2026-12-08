@@ -1,0 +1,16 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       115G   64G   52G  56% /
+none            492K  4.0K  488K   1% /dev
+orbstack        7.9G  512K  7.9G   1% /opt/orbstack-guest
+tmpfs            13G     0   13G   0% /tmp
+/dev/vdb1       115G   64G   52G  56% /opt/orbstack-guest/data
+orbstack        7.9G  4.0K  7.9G   1% /opt/orbstack-guest/run
+mac             927G  873G   54G  95% /mnt/mac
+machines        7.9G  4.0K  7.9G   1% /mnt/machines
+tmpfs           7.9G     0  7.9G   0% /dev/shm
+tmpfs           3.2G  392K  3.2G   1% /run
+tmpfs           5.0M     0  5.0M   0% /run/lock
+tmpfs           1.6G  4.0K  1.6G   1% /run/user/0
+tmpfs           1.6G  4.0K  1.6G   1% /run/user/501
+/dev/vdb1       115G   64G   52G  56% /mnt/machines/docker/volumes/ce-s07-cargo-home
+tmpfs           3.0G  539M  2.5G  18% /var/tmp/verify-2600-r4-ram

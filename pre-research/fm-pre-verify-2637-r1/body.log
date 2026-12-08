@@ -1,0 +1,75 @@
+Refs #2629、#2630、#2631（map #2293 的 W4 审计线，清单 B 的 B-15 至 B-46）。三张票的见证草稿合成一张 `audit` 角色的 PR 送核验。本 PR 不关票，不改台账：`formalization.yaml` 的 `audit_status` 由之后的 `decl` 收尾 PR 更新。审计线前三票（B-1 至 B-14）在 PR #2636。
+
+## 内容
+
+`git diff --numstat d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d e0b11622d5113a07ed7ac698a15b4511e9d2dd8d` 是 15 个新增文件，共 2522 行，没有删除行。全部落在 `formal_math/Chan/Audit/Math/`、`formal_math/Chan/Audit/Separation/`、`formal_math/Chan/Audit/Cases/`。不改已有文件，不改 `Chan/Defs/`、`Chan/Hypotheses/`、`Chan/Proxy/`、`Chan/Audit/Literal/`、声明锁与台账。
+
+行首为 `theorem` 的声明共 49 条（#2629 的 7 个文件 19 条，#2630 的 7 个文件 24 条，#2631 的 1 个文件 6 条）。另有行首为 `abbrev` 的声明 3 个（`Fm83Return.lean` 2 个，`Fm84Pending.lean` 1 个）与 `private theorem` 15 条（`Fm83Return.lean` 2 条，`Fm84B37.lean` 1 条，`Fm84M14.lean` 12 条）。15 个文件里没有 `sorry`，没有 `set_option`。
+
+| 文件（`formal_math/Chan/Audit/` 下） | 行数 | `theorem` | 票与组 |
+|---|---:|---:|---|
+| `Separation/Fm83Consol.lean` | 175 | 5 | #2629，B-15、B-16、B-17 |
+| `Math/Fm83Return.lean` | 281 | 1 | #2629，B-17 |
+| `Separation/Fm83Windows.lean` | 356 | 3 | #2629，B-18、B-19 |
+| `Separation/Fm83Turn.lean` | 530 | 6 | #2629，B-18、B-21 |
+| `Separation/Fm83Nest.lean` | 190 | 1 | #2629，B-20 |
+| `Math/Fm83NestLiteral.lean` | 223 | 2 | #2629，B-20 |
+| `Separation/Fm83TrendKind.lean` | 50 | 1 | #2629，B-22 |
+| `Math/Fm84EmptyTower.lean` | 45 | 3 | #2630，B-24 |
+| `Separation/Fm84TiedCuts.lean` | 72 | 3 | #2630，B-24 |
+| `Math/Fm84M14.lean` | 220 | 3 | #2630，B-25 |
+| `Separation/Fm84BasesAndRules.lean` | 56 | 3 | #2630，B-26、B-29、B-32 |
+| `Separation/Fm84Pending.lean` | 61 | 3 | #2630，B-28 |
+| `Math/Fm84B31.lean` | 64 | 3 | #2630，B-31 |
+| `Math/Fm84B37.lean` | 92 | 6 | #2630，B-37 |
+| `Cases/Fm85AuthorCases.lean` | 107 | 6 | #2631，B-41 |
+
+各票评论里有逐组结论，这里不重述：#2629 见 https://github.com/Newchanlun/NewChanlun/issues/2629#issuecomment-7504078073 ，#2630 见 https://github.com/Newchanlun/NewChanlun/issues/2630#issuecomment-7504006801 。#2631 的评论在本 PR 开出后补。
+
+## 这些见证没有说的事
+
+下面是草稿阶段非作者核验给出的范围限定与留空项，读结论时要一并带上：
+
+- B-17 留空。`Fm83Return.lean` 归档的是趋势背驰后始终不越沿的反模型，`Fm83Consol.lean` 的 `b17_crossingNeedNotTouch` 分离的是越沿与落核；两者都没有直接对照原文早期的强保证与晚期的回拉保证。
+- B-22 留空。`Fm83TrendKind.lean` 只分离了不读力度的形成前景 `TrendFormingProspect` 与完成分类 `classifyTrend`，没有证成字面层的「非背驰类向上」。
+- B-20 两种读法各有证书，没有选定其一：`Fm83Nest.lean` 分离主档 `NestedDivChain` 与严格档 `StrictNestedDivChain`；`Fm83NestLiteral.lean` 否证全称命题 `b20_everyValidNestChainHasAllSameLevelDivProposal`，它不否定另有逐层背驰的候选链，本 PR 也没有给正向的存在见证。
+- B-18 的结论限现行分类器；B-21 的三例限合法构造帧，同源规范两层塔上没有另核。
+- `Fm84B31.lean`（B-31）：没有对台账里那条以自由布尔记录陈述的字面命题 `b31_localPairwiseArgumentUnforced` 交卷，给的是由同源行情经主干定义算出的局部几何反模型；文件里的回核谓词 `returned` 是模块内定义的，没有对接主干的 `DivCrossedCore`、`DivTouchedCore`。
+- `Fm84B37.lean`（B-37）：机检的是字面窗口与无升级边界模型。「同级震荡未升级且实际终结时次级震荡中点越界」一层没有做，主干没有同级监控对象与实际终结次级震荡的读取器。
+- `Fm84M14.lean`（B-25）：否证的是项目的逐点同号加强命题 `m14_pointwiseSignEquivStrengthenedProposal`，对全部满足其前件的参数；不涉及均线交易法的经验效果。
+- `Fm84TiedCuts.lean`：用的是忽略历史参数的常值抽取器与手构规则 `tieRule`，规则与塔的合法性在文件里证了。`Fm84Pending.lean` 的 `exactExtensionImage` 是 `abbrev`，不是定理。
+- `Fm85AuthorCases.lean`（B-41）：只重算了 `FM60A-026` 由正文可构造的局部折线，以及 `FM60A-031`、`FM60A-043` 各一处接口检查；输入是按判例库给的字面数值与相对序构造的合成序值，不是历史行情。九例里其余部分因缺分钟行情、图段表或末段内部数据没有重算。`case026_as6_geometry_yes_formal_no` 的直接对象是 `Center.thirdSellAt`，没有调用更高层的 `Signal.isThirdSell`。`case043_as5_both_orientations_seed` 是对成核接口的检查，不是历史行情重放。文件里手构的段列没有附带 `AltSeq`、`Zigzag` 合法性证明（草稿阶段核验方另行实测过它们合法）。
+- B-27、B-30、B-33、B-34、B-35、B-39、B-40、B-43 至 B-46 判为性质上不适用，本 PR 没有对应文件。
+
+## 草稿的来源与返修
+
+起草都是 Mac 上的见证起草工位（请求的模型是 `gpt-6.2-sol`，`reasoningEffort` 取 `high`），草稿在分支 `wip/fm-pre-research-mirror`：
+
+| 票 | 草稿提交与目录 | 草稿阶段的非作者核验（`gemini-4-neon`，提供方回报实际运行 `gemini-4-neon-high`） |
+|---|---|---|
+| #2629 | `ca37593bd1d3633a744fb38c7d7f611dbc8131b8`，`pre-research/fm-pre-w4-audit-draft-fm83/draft/` | `BLOCK`，报告在提交 `6bb2bb60626811f8c15a4ab345afd9743ee1f434` 的 `pre-research/fm-pre-w4-audit-verify-fm83/REPORT.md` |
+| #2630 | `c16c5d9a2cd661aeec3c69fe44473f65f0206f37`，`pre-research/fm-pre-w4-audit-draft-fm84/draft/` | `PASS+NOTES`，报告在提交 `61d1ce7b8ab9fc525f74a17bddc8de52b3219fae` 的 `pre-research/fm-pre-w4-audit-verify-fm84/REPORT.md` |
+| #2631 | `687e41e240c66c46b5c24e1af9b5a5cf4a26873c`，`pre-research/fm-pre-w4-audit-draft-fm85/draft/` | `PASS+NOTES`，报告在提交 `6ec13984ab77982801fb7c89014b05716ff4db75` 的 `pre-research/fm-pre-w4-audit-verify-fm85/REPORT.md` |
+
+#2629 的 `BLOCK` 阻塞项都在核验清单第 1 条：5 个文件共 10 行局部 `set_option`，以及 `Fm83NestLiteral.lean` 里绑定了没用到的 `hk`（带 `--wfail` 编不过）。其余四条清单通过。
+
+主控（Claude Fable 5.2）对 #2629 的返修：删掉这 10 行；把 `else if hk : k = 0` 改成 `else if k = 0`；按核验的 `NOTES` 改文档串，`Fm83Return.lean` 里 9 处把本文件的声明写成 `ChanTest.DynamicsCrossingWitnesses.*` 的前缀去掉、两处「见证 2」旧编号去掉，`Fm83Nest.lean` 的「保留原名」改成写出主干回归名。定理陈述与证明没有别的改动。`Fm83TrendKind.lean` 与 #2630、#2631 的 8 个文件同草稿逐字节相同。核验指出的未使用 Mathlib 导入（`Fm83Return.lean`、`Fm83TrendKind.lean`）没有动。草稿阶段的核验绑定的是返修前的文件，不能当作本 PR 头提交上的核验。
+
+## 已做的检查
+
+主控在本机（Lean 4.36.0，`formal_math/` 副本取自主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`；主干到 `d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d` 之间 `formal_math/` 没有变化）做的：
+
+- 15 个模块一起 `lake build --wfail`，退出 0。
+- 49 条定理逐条 `#print axioms`：47 条只出现 `propext`、`Quot.sound`、`Classical.choice`，2 条不依赖公理。
+- 15 个文件里检索不到 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`extern`、`partial`、`#eval`、`set_option`，没有整包 `import Mathlib`。
+- `Fm83Nest.lean` 文档串里新写的主干回归名 `ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span` 用 `#check` 核过存在。
+
+没做的：主控没有跑全包构建与七步闸门，也没有自己逐条核对每条定理说明的是否就是所称的分离，这一项依靠的是上表的草稿阶段核验与接下来的正式独审。闸门以托管 CI 的 `formal-math-pr` 为准。
+
+## 留给核验的事
+
+- 正式的非作者独立核验尚未做。托管 `ci-ok`、`DevSkim`、`formal-math-pr` 跑完后派出，结论须绑定 `head_sha`、`base_sha`、`base_branch` 与 `git patch-id --stable`。当前 `git diff d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d e0b11622d5113a07ed7ac698a15b4511e9d2dd8d | git patch-id --stable` 为 `9f5a8e59a80671f11395d0434eb46be3bcb40d0d`。
+- 请核对主控改过的文档串（`Fm83Return.lean`、`Fm83Nest.lean`）与对应声明是否相符，以及上面「没有说的事」里每条限定在对应文件的文档串里是否如实写着，缺的列出来。
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+

@@ -1,0 +1,9 @@
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-011', 'group': 'G05-上证5分钟盘整背驰', 'category': 'both', 'exemplar': True, 'ta
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-012', 'group': 'G05-上证5分钟盘整背驰', 'category': 'both', 'exemplar': True, 'ta
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-020', 'group': 'G09-上证1分钟530', 'category': 'both', 'exemplar': True, 'tar
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-021', 'group': 'G09-上证1分钟530', 'category': 'both', 'exemplar': True, 'tar
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-026', 'group': 'G13-第54课抽象折线', 'category': 'kernel_only', 'exemplar': Tru
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-027', 'group': 'G13-第54课抽象折线', 'category': 'kernel_only', 'exemplar': Tru
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-028', 'group': 'G13-第54课抽象折线', 'category': 'kernel_only', 'exemplar': Tru
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-031', 'group': 'G15-上证1分钟第三类卖点与0.08', 'category': 'both', 'exemplar': Tru
+{'schema_version': 'fm60a-author-statements-v1', 'case_id': 'FM60A-043', 'group': 'G20-上证2008-03', 'category': 'both', 'exemplar': True, 'ta

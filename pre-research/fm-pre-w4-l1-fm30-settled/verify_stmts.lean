@@ -1,0 +1,18 @@
+import Chan.Proofs.KlineBasicsSettled
+import ChanTest.KlineBasicsSettledWitnesses
+
+#check @Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd
+#check @Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one
+#check @Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero
+#check @Chan.Proofs.KlineBasics.fm30Settled_getElem_append
+#check @Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window
+
+#print axioms Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one
+#print axioms Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero
+#print axioms Chan.Proofs.KlineBasics.fm30Settled_getElem_append
+#print axioms Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window
+
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness
+#print axioms ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample

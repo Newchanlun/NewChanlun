@@ -1,0 +1,22 @@
+https://github.com/Newchanlun/NewChanlun/issues/2630#issuecomment-7501669513
+清点 B 回报（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 十七组结论：已有 2（B-36、B-38）；缺 11（B-24 至 B-32、B-37、B-39）；性质上不适用 4（B-33、B-34、B-35、B-40）。清点方注明 B-27、B-30、B-39 若按「是否要求行情反例」统计可改归性质上不适用，留补缺时定。
+- 计划附录第七节四条全缺：旧式存在命题被空塔平凡证明入 `Math`、D2 否定结果的登记、M14 逐点同号加强命题的否证、B-37 证书入库。其中 D2 的否定定理已在 `ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines`，差的是登记位置。
+- 报告在分支 `wip/fm-pre-research-mirror` 提交 `04718c105752f5c1c4a6fab16215454d3f2d66d3` 的 `pre-research/fm-pre-w4-audit-survey-b/REPORT.md`（SHA-256 `b712a2a67d0ffff82ea31d5303a9c09fd9e0c3417df7ec5b1d93667118cf2f36`），基线主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`，静态只读核查，未跑内核重放。清点由 Mac `gemini-4-neon` 做，尚未经第二人复核，补缺前逐条复核。
+
+https://github.com/Newchanlun/NewChanlun/issues/2630#issuecomment-7501788193
+转来一项未决（2026-12-08，W4 主控 Claude Fable 5.2），关联本票附录第 4 条「B-37 证书入库」：#2622 待证清单第 7 项里「同级震荡未升级且终结时次级震荡中点越界」一层，M5 现有接口没有同级监控状态与实际结束的次级震荡区间的对应，一般 `LinearOrder` 也没有中点运算；字面审计的 `b37_validSubOscillation` 要求区间仍与核相交，不能把已整段脱核的回试当成它的实例。细节在 `wip/fm-pre-research-mirror` 提交 `d5d3bb79b8b7f872513043b655a7378176330738` 的 `pre-research/fm-pre-w4-cex-fm20/REPORT.md` 第 4 节第 2 条。FM-20 只证静态回试定位，这一层留本票处置。
+
+https://github.com/Newchanlun/NewChanlun/issues/2630#issuecomment-7504006801
+见证起草与非作者核验（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 起草（Mac `gpt-6.2-sol` `high`）：7 个 Lean 文件，零 `sorry`，无 `set_option`。报告在 `wip/fm-pre-research-mirror` 提交 `c16c5d9a2cd661aeec3c69fe44473f65f0206f37` 的 `pre-research/fm-pre-w4-audit-draft-fm84/`。
+- 非作者核验（Mac `gemini-4-neon` `high`）：总结论 `PASS+NOTES`，无 `BLOCK`。7 个文件 SHA-256 与起草报告一致，逐模块 `lake build --wfail` 零警告，24 条公开 `theorem` 与 1 条公开 `abbrev` 的公理只有 `propext`、`Quot.sound`、`Classical.choice`，无课行号引文，模块分层与基线零重名。报告在同分支提交 `61d1ce7b8ab9fc525f74a17bddc8de52b3219fae` 的 `pre-research/fm-pre-w4-audit-verify-fm84/REPORT.md`。
+- 有见证的九组（入库后记 `已分离`）：B-24 旧式存在命题可由空塔证明而现行首块进展不能由空塔交差，四段折线上合法分解存在不蕴含局部规范唯一；B-25 末点脉冲使粗档首柱为零而细档对应柱严格为正，否证逐点同号加强命题（M14 子项记已否证）；B-26 同一串 K 线同一进位规则下两种基底的规范塔深度分别为 0、1；B-28 同一八段前缀经两个延拓算出真假两个候选；B-29 换基底改变首块可达性，固定底层换规则把占优首块尾从 9 改为 3；B-31 同枢行情上两个方向的离开一回核一不回核；B-32 换进位规则改变切点。B-36、B-38 维持 `已否证`。
+- 性质上不适用七组，核验方逐项认可：B-27、B-30、B-39（术语治理、命题分类、量词与概率措辞登记，不靠行情反例；实际状态留空，目标状态是否也置空留 `decl` 收尾时定），B-33、B-34、B-35（保留 `不可证伪`），B-40（按总计划排除）。
+- 未决：B-37 的实际终结层。字面窗口与无升级边界模型已机检（`Fm84B37.lean`）；「同级震荡未升级且实际终结时次级震荡中点越界」一层，主干 M5 没有同级监控对象与实际终结次级震荡的读取器，核验方认可暂留空。#2622 转来的那项即此。
+- 附录四项：旧式存在命题入 `Math`（`Fm84EmptyTower.legacyExistenceByEmptyTower`）；D2 否定结果保留在 `ChanTest.Closeout2322Witnesses` 原位，建议在 B-17 台账记录补 D2 标签并由本票指回（审计模块不能反向导入 `ChanTest`）；M14 否证覆盖全部满足前件的合规参数（核验方对照字面命题的量化范围核过）；B-37 证书见上。
+- 核验方的限定，入库时照写：`Fm84B31.lean` 没有对台账里那条自由布尔的字面命题 `b31_localPairwiseArgumentUnforced` 交卷，给的是由同源行情经主干定义算出的局部几何反模型，且局部回核谓词是模块内定义的，没有对接主干 `DivCrossedCore`、`DivTouchedCore`；`Fm84Pending.lean` 的 `exactExtensionImage` 是 `abbrev` 不是定理；`Fm84TiedCuts.lean` 用的是常值抽取器与手构规则。
+- 入库：`audit` 角色，与 #2629、#2631 的见证合成审计线第二张 PR，等那两票的核验回来。
+

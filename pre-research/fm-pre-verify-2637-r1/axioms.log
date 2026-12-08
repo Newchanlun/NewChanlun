@@ -1,0 +1,79 @@
+'Chan.Audit.Cases.Fm85AuthorCases.case026_seed_and_touch' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_two_windows_at_g3' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_as6_geometry_yes_formal_no' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case026_as9_adjacent_windows' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case031_as1_lows_do_not_locate_top' depends on axioms: [propext]
+'Chan.Audit.Cases.Fm85AuthorCases.case043_as5_both_orientations_seed' depends on axioms: [propext]
+'Chan.Audit.Math.Fm83NestLiteral.b20_marketTraceChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm83NestLiteral.refute_b20_everyValidNestChainHasAllSameLevelDivProposal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.Fm83Return.b17_trendNeedNotReturn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84B31.strengthenedPullbackClosure' does not depend on any axioms
+'Chan.Audit.Math.Fm84B31.pairwiseFiniteSeparation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84B31.pairwiseUpperSuffixOutside' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.seedCore' depends on axioms: [propext]
+'Chan.Audit.Math.Fm84B37.countBoundary' does not depend on any axioms
+'Chan.Audit.Math.Fm84B37.withinNineWindow' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.refuteNoUpgradeBoundary' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.endingGeometryDoesNotSupplyMonitor' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84B37.midpointExitWithoutThird' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84EmptyTower.legacyExistenceByEmptyTower' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84EmptyTower.silentExistenceByEmptyTower' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84EmptyTower.emptyTowerCannotSupplyFirstCut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Math.Fm84M14.twoPricesDifferentSigns' depends on axioms: [propext]
+'Chan.Audit.Math.Fm84M14.proxyOnTwoPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Math.Fm84M14.refutePointwiseSignEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b15_singleCenterConsolNotTrend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_samePrefixDifferentConfirmation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_postHocCannotBePrefixSignal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b16_confirmationUsesOwnReturnGuard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Consol.b17_crossingNeedNotTouch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83Nest.b20_mainAndStrictSeparate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm83TrendKind.b22_formingAndFinishedSeparate' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_not_implies_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_smallDiv_and_reverseThird_both_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.wit_C3_reverseThird_not_implies_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b18_finishedTurnWithoutThreeLabels' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_smallTriggerWithoutBigDivergence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Turn.b21_bigTurnWithoutSmallTrigger' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b19_twoLegalDecompositions' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_independentDivergentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm83Windows.b18_directReversalWithoutIndependentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentFirstLayer' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentBasesDifferentDepth' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84BasesAndRules.differentRulesDifferentFirstCut' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.twoExtensionReads' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.currentReadNotConfirmed' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84Pending.completedCanonical' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.tieRuleInterfaceLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.tiedFirstCuts' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm84TiedCuts.existsWithoutCanonicalUnique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
