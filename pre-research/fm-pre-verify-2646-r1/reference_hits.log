@@ -1,0 +1,5 @@
+formal_math/verification/ci/selftest_ci.py:340:        parsed = yaml.safe_load(wf)
+formal_math/verification/ci/selftest_ci.py:500:    write_text(os.path.join(mini, "formal_math/formalization.yaml"), "{}\n")
+formal_math/verification/precheck/precheck.py:31:        b"sources/", b"blueprint/", b"statement-lock.json", b"formalization.yaml", b"garbage-signoffs.yaml",
+formal_math/verification/precheck/precheck.py:45:                          b"lean-toolchain", b"README.md", b"HISTORY.md", b"formalization.yaml",
+formal_math/verification/precheck/selftest.py:145:    FM + "formalization.yaml": "{}\n", FM + "Chan.lean": "module\n", FM + "Chan/Defs/A.lean": "module\n",

@@ -1,0 +1,533 @@
+[1] formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:24
+theorem threeMainlineRules :
+    nineAt steps 0 = true ∧
+    noCapRule.ends 0 steps [] 0 = [(10, 0)] ∧
+    (carryNineRule CarryNineParams.default).ends 0 steps [] 0 = [(9, 2)] ∧
+    (carryNineRule CarryNineParams.default).rank 0 steps [] 0 9 = some 2 ∧
+    (sameLevelRule 0 noCapRule).ends 0 steps [] 0 = [(3, 0)] ∧
+    (sameLevelRule 0 noCapRule).rank 0 steps [0] 3 6 = some 0 ∧
+    (sameLevelRule 0 noCapRule).rank 0 steps [3, 0] 6 9 = some 0 := by
+
+[1] formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean:14
+theorem refuteLiteralLevelAgreement : ¬ b1_ruleAAndRuleBAgreeOnLevelLiteral := by
+
+[1] formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean:21
+theorem literalThreeSeparate : b1_threeLevelRulesSeparated := by
+
+[4] formal_math/Chan/Audit/Separation/Fm80Decomp.lean:69
+theorem sameRawThirdSellSeparates :
+    ValidDecomp splitTower = true ∧ ValidDecomp mergedTower = true ∧
+    splitTower.cuts ≠ mergedTower.cuts ∧
+    IsLocalCanonical splitTower = false ∧ IsLocalCanonical mergedTower = true ∧
+    sellAtRaw splitTower 15 = some true ∧ sellAtRaw mergedTower 15 = some false := by
+
+[5] formal_math/Chan/Audit/Separation/Fm80Base.lean:32
+theorem firstCentersFromOneFeed :
+    firstCore ((segmentBase (P := Int) ⟨.up⟩).build bars).seq.items = none ∧
+
+[6] formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean:46
+theorem case1_boundary_results :
+    pens.map (fun p => (p.start.pivot.extreme, p.stop.pivot.extreme)) =
+      [(0, 32), (32, 16), (16, 48), (48, 20), (20, 80), (80, 12), (12, 44), (44, 4)] ∧
+    before.map (fun b => (b.lo, b.hi)) = [(16, 32), (20, 48)] ∧
+    after.map (fun b => (b.lo, b.hi)) = [(12, 80), (4, 44)] ∧
+    b6_validCase1BoundaryBool before after = true ∧
+    b6_hasTopFractalAtRaw (b6_mergeCharSeqGlobalLiteral before after) before.length = true ∧
+    b6_hasTopFractalAtRaw (b6_mergeCharSeqSplitAtBoundary before after) before.length = false ∧
+    ((segmentTrace .main pens 0).head?.map (fun s => (s.penSpan.last, s.endedBy))) =
+      some (4, some .noGap) := by
+
+[6] formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean:59
+theorem refute_b6_case1IgnoreBoundaryBanEquivLiteral :
+    ¬ b6_case1IgnoreBoundaryBanEquivLiteral := by
+
+[6] formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:31
+theorem w9_confirm_controls :
+    segmentBreak .main .up (w9Pens.take 3) (w9Pens.drop 3) = none ∧
+    segmentBreak ⟨.anyThreePens, .eachTurningPoint⟩ .up
+      (w9Pens.take 3) (w9Pens.drop 3) = some .noGap ∧
+    segmentBreak ⟨.thirdPenBreaksFirst, .extremeVertex⟩ .up
+      (w9Pens.take 3) (w9Pens.drop 3) = none ∧
+    segmentBreak ⟨.anyThreePens, .extremeVertex⟩ .up
+      (w9Pens.take 3) (w9Pens.drop 3) = some .noGap ∧
+    cuts .main w9Pens = [(0, 4, none)] ∧
+    cuts ⟨.anyThreePens, .eachTurningPoint⟩ w9Pens = [(0, 2, some .noGap), (3, 5, none)] := by
+
+[6] formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:45
+theorem w9pivot_same_confirmation_different_pivots :
+    isExtremeVertex .up (w9PivotPens.take 5) = false ∧
+    cuts ⟨.anyThreePens, .eachTurningPoint⟩ w9PivotPens = [(0, 4, some .noGap), (5, 7, none)] ∧
+    cuts ⟨.anyThreePens, .extremeVertex⟩ w9PivotPens = [(0, 6, none)] := by
+
+[6] formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:53
+theorem w9_start_changes_open_cut :
+    cuts .main w9Pens 0 = [(0, 4, none)] ∧
+    cuts .main w9Pens 3 = [(3, 5, none)] := by
+
+[6] formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean:117
+theorem plan_p1_1_containment_direction :
+    planFeatureInput.map (fun e => (e.range.lo, e.range.hi)) = [(4, 12), (0, 8), (0, 4)] ∧
+    (stdFeatureSeq .up planFeatureInput).map (fun e => (e.range.lo, e.range.hi)) =
+      [(4, 12), (0, 8)] ∧
+    (segMergeCharElems true (planFeatureInput.map fun e => ⟨e.range.lo, e.range.hi⟩)).map
+      (fun e => (e.lo, e.hi)) = [(4, 12), (0, 4)] := by
+
+[7] formal_math/Chan/Audit/Separation/PenRuleSeparation.lean:28
+theorem mainline_old_new_pen :
+    merged.length = 6 ∧
+    (scanLocalFractals merged).map (·.extremeAt) = [1, 5] ∧
+    (parsePens newPenRule merged).map
+      (fun p => (p.start.pivot.extremeAt, p.stop.pivot.extremeAt)) = [(1, 5)] ∧
+    (parsePens oldPenRule merged).length = 0 ∧
+    (parsePens sixBarPenRule merged).length = 0 := by
+
+[7] formal_math/Chan/Audit/Separation/PenRuleSeparation.lean:43
+theorem b7_oldNewPenRuleSeparated_witness : b7_oldNewPenRuleSeparated :=
+  ⟨rawLiteral, literal_old_new_pen⟩
+
+/-- B-7：这七根原始 K 线满足字面层六根版本，但主干六单位规则不成笔。
+两个接口数的分别是整张输入与极值端点之间，故不能将它们当作同一谓词使用。 -/
+theorem six_bar_carrier_difference :
+    b7_lesson106PenFromBars rawLiteral ∧ (parsePens sixBarPenRule merged).length = 0 :=
+
+[8] formal_math/Chan/Audit/Math/PrecisionRefutation.lean:42
+theorem refute_b8_for_every_positive_tol (tol : Int) (hpos : 0 < tol) :
+    ¬ b8_approxEqEquivalenceTransitivityRequirement tol := by
+
+[8] formal_math/Chan/Audit/Math/PrecisionRefutation.lean:64
+theorem precision_changes_pen_on_synthetic_quotes :
+    (readBars exactQuote).length = 7 ∧
+    (readBars wholePoint).length = 6 ∧
+    (parsePens oldPenRule (readBars exactQuote)).map
+      (fun p => (p.start.pivot.extreme, p.stop.pivot.extreme)) = [(100, 708)] ∧
+    (parsePens oldPenRule (readBars wholePoint)).length = 0 := by
+
+[9] formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean:21
+theorem mainline_actual_joint_not_standardized_joint :
+    ((segmentTrace .main (pens.take 6) 0).head?.map (·.endedBy)) = some (some .noGap) ∧
+    ((segmentTrace .main pens 0).map (fun s => (s.firstPen, s.penSpan.last, s.endedBy))) =
+      [(0, 2, some .noGap), (3, 7, none)] ∧
+    (parseSegments .main pens 0).items.map (fun s => (s.dir, s.entry, s.exit)) =
+      [(.up, 0, 64), (.down, 64, 24)] ∧
+    (segmentTrace .main pens 0).map standardizeSegment = [(0, 64), (80, 24)] := by
+
+[10] formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean:133
+theorem v4WeakButV1Rejects :
+    let d := turnStage .lowerRetest
+    let j := judge .lowerRetest
+    classifyTrend (finished .lowerRetest) = some .downtrend ∧
+    turnForcePair? .lowerRetest = some (10, 5) ∧
+    j d (lastCenter .lowerRetest) 3 7 = true ∧
+    isFirstBuy d j 8 = true ∧
+    phaseAt d 10 = some .transition ∧
+    secondStrength? d j .up 10 = some .weak ∧
+    completedPairPrices? d j 10 = some (14, 17, 13) ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => positionOfPrices a b c) = true ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = false := by
+
+[10] formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean:149
+theorem bothPassWhenLowHolds :
+    let d := turnStage .higherRetest
+    let j := judge .higherRetest
+    secondStrength? d j .up 10 = some .intermediate ∧
+    completedPairPrices? d j 10 = some (14, 17, 15) ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => positionOfPrices a b c) = true ∧
+    (completedPairPrices? d j 10).any (fun (a, b, c) => noBreakOfPrices a b c) = true := by
+
+[11] formal_math/Chan/Audit/Cases/Fm82Lesson54.lean:30
+theorem counterfactualFourLegSell :
+    counterCenter.core.lo = 12 ∧ counterCenter.core.hi = 16 ∧
+    counterStage.prices? 3 = some (6, 10) ∧
+    counterCenter.thirdShapeAt .down counterSteps 2 = true ∧
+    counterCenter.firstShapeIndex? .down counterSteps = some 2 ∧
+    counterCenter.thirdAt .down counterSteps 2 = false ∧
+    isThirdSell counterStage 4 = false ∧
+    isPseudoThirdSell counterBase 4 = false := by
+
+[11] formal_math/Chan/Audit/Cases/Fm82Lesson54.lean:42
+theorem equalBoundaryStillOscillates :
+    touchStage.prices? 3 = some (6, 12) ∧
+    touchCenter.thirdShapeAt .down touchSteps 2 = false ∧
+    touchCenter.thirdAt .down touchSteps 2 = false ∧
+    phaseAt touchStage 4 = some .oscillation := by
+
+[11] formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean:66
+theorem firstShapeDoesNotFallThrough :
+    earlyCenter.thirdShapeAt .down earlySteps (earlyCenter.stop - 1) = true ∧
+    earlyCenter.thirdShapeAt .down earlySteps earlyCenter.stop = true ∧
+    earlyCenter.firstShapeIndex? .down earlySteps = some 2 ∧
+    earlyCenter.stop - 1 < earlyCenter.start + 3 ∧
+    earlyCenter.start + 3 ≤ earlyCenter.stop ∧
+    earlyCenter.thirdAt .down earlySteps (earlyCenter.stop - 1) = false ∧
+    earlyCenter.thirdAt .down earlySteps earlyCenter.stop = false ∧
+    earlyCenter.departureIndex? .down earlySteps = none := by
+
+[11] formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean:84
+theorem templateAndGeometry :
+    templateCenter.core.lo = 4 ∧ templateCenter.core.hi = 8 ∧
+    templateStage.prices? 4 = some (3, 10) ∧
+    thirdGeometry templateStage .up 6 = true ∧
+    ([(false, false), (false, true), (true, false), (true, true)].all fun (gap, endpoints) =>
+      !BreakoutRetest .up templateCenter.core templateStage.steps 6 templateStage.prices? gap endpoints) = true := by
+
+[11] formal_math/Chan/Audit/Math/Fm82ThirdPointRefutation.lean:16
+theorem refuteFixedPairUnderAlternating : ¬ B4Claim.{0} := by
+
+[12] formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean:42
+theorem firstBuyAndBreakEvenByFormation :
+    prefixOf exitPath 9 = history .atBuy ∧
+    prefixOf exitPath 12 = exitHistory ∧
+    isFirstBuy (turnStage .atBuy) (judge .atBuy) 8 = true ∧
+    formedStage.depth = (turnStage .atBuy).depth ∧
+    formedCenter ∈ formedStage.ledger.centers ∧
+    formedCenter.core.lo = 12 ∧ formedCenter.core.hi = 14 ∧
+    formedCenter.c.source.last = 11 ∧
+    8 < 10 ∧ 10 ≤ formedCenter.c.source.last ∧
+    exitPath 8 = 14 ∧ exitPath 10 = exitPath 8 ∧ exitPath 11 = 11 := by
+
+[12] formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean:55
+theorem noStrictProfitByFormation :
+    ¬ ∃ t ∈ [9, 10, 11], exitPath 8 < exitPath t := by
+
+[12] formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean:61
+theorem noStrictProfitEvenWithoutDeadline :
+    ¬ ∃ t : Nat, 8 < t ∧ exitPath 8 < exitPath t := by
+
+[13] formal_math/Chan/Audit/Separation/Fm82Oscillation.lean:56
+theorem oscillationWithoutAnyClass :
+    ValidDecomp tower = true ∧ IsCanonical tower = true ∧ observed.isSome = true ∧
+    phaseAt stage 4 = some .oscillation ∧
+    isOscillationBuy stage 4 = true ∧ isConfirmedOscillationBuy stage 4 = true ∧
+    isFirstBuy stage strength 4 = false ∧ isFirstSell stage strength 4 = false ∧
+    isSecondBuy stage strength 4 = false ∧ isSecondSell stage strength 4 = false ∧
+    isThirdBuy stage 4 = false ∧ isThirdSell stage 4 = false ∧
+    isPseudoThirdBuy stage 4 = false ∧ isPseudoThirdSell stage 4 = false := by
+
+[14] formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean:29
+theorem thirdSellThenNonBreakingSecondBuy :
+    oldView.steps = newView.steps ∧
+    oldCenter.core = (lastCenter .higherRetest).core ∧
+    oldCenter.core.lo = 18 ∧ oldCenter.core.hi = 19 ∧
+    isFirstBuy newView (judge .higherRetest) 8 = true ∧
+    oldCenter.thirdAt .down oldView.steps 7 = true ∧
+    thirdGeometry oldView .down 9 = true ∧
+    isThirdSell oldView 9 = true ∧
+    secondStrength? newView (judge .higherRetest) .up 10 = some .intermediate ∧
+    isSecondBuy newView (judge .higherRetest) 10 = true ∧
+    newView.prices? 7 = some (19, 14) ∧
+    newView.prices? 9 = some (17, 15) ∧
+    (newView.steps[9]?.map (fun s => s.range.lo)) = some 15 ∧
+    TrendFormingProspect oldView.steps [oldCenter] .down 10 = false := by
+
+[14] formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean:71
+theorem literalSeparationFromHistory : b14_bottomThirdSellSeparatesFromTrendBreak :=
+  ⟨computedScenario, computedScenarioSeparates⟩
+
+end Chan.Audit.Cases.Fm82BottomThirdSell
+
+
+[15] formal_math/Chan/Audit/Separation/Fm83Consol.lean:126
+theorem b15_singleCenterConsolNotTrend :
+    (DivGeometry.sameScope w13aAFrame.stage 0 w13aH.length).length = 1 ∧
+    ConsolDiv witnessRule analysis 0 0 w13aH .up spec .strict = true ∧
+    TrendDiv witnessRule analysis 0 0 w13aH .up spec .strict = false := by
+
+[16] formal_math/Chan/Audit/Separation/Fm83Consol.lean:139
+theorem b16_samePrefixDifferentConfirmation :
+    DivOnline witnessRule analysis 0 0 w13aH .up spec .strict = true ∧
+    DivGeometry.touches z13a 8 = true ∧
+    postHoc [8] = true ∧ postHoc [12, 8] = false ∧ postHoc [10] = false := by
+
+[16] formal_math/Chan/Audit/Separation/Fm83Consol.lean:147
+theorem b16_postHocCannotBePrefixSignal (signal : List ℚ → Bool) :
+    ¬ (signal w13aH = postHoc [8] ∧ signal w13aH = postHoc [12, 8]) := by
+
+[16] formal_math/Chan/Audit/Separation/Fm83Consol.lean:139
+theorem b16_samePrefixDifferentConfirmation :
+    DivOnline witnessRule analysis 0 0 w13aH .up spec .strict = true ∧
+    DivGeometry.touches z13a 8 = true ∧
+    postHoc [8] = true ∧ postHoc [12, 8] = false ∧ postHoc [10] = false := by
+
+[16] formal_math/Chan/Audit/Separation/Fm83Consol.lean:147
+theorem b16_postHocCannotBePrefixSignal (signal : List ℚ → Bool) :
+    ¬ (signal w13aH = postHoc [8] ∧ signal w13aH = postHoc [12, 8]) := by
+
+[16] formal_math/Chan/Audit/Separation/Fm83Consol.lean:155
+theorem b16_confirmationUsesOwnReturnGuard (tail : List ℚ)
+    (h : postHoc tail = true) :
+    tail.any (fun p => !ahead .up p (edge .up z13a.core)) = true := by
+
+[17] formal_math/Chan/Audit/Math/Fm83Return.lean:180
+theorem b17_trendNeedNotReturn :
+    TrendDiv baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+    DivOnline baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+    LivenessHyp trendNoBudget.rule trendNoBudget.readStage trendNoBudget.depth
+      trendNoBudget.livenessBound trendNoBudget.price ∧
+    InertiaHyp trendNoBudget.price trendNoBudget.accelerationCap ∧
+    PullbackHyp trendNoBudget.anchor trendNoBudget.restore trendNoBudget.minRestoringForce ∧
+    LinearPullbackHyp trendNoBudget.anchor trendNoBudget.restore 1 0 ∧
+    signalT (prefixOf trendNoBudget.price 9)
+      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val .up ∧
+    (∃ z, (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.recent 0
+      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.steps.length = some z ∧
+      z.core = trendNoBudget.anchor) ∧
+    ¬ DivReturnsToCenterHyp trendNoBudget signalT := by
+
+[17] formal_math/Chan/Audit/Separation/Fm83Consol.lean:170
+theorem b17_crossingNeedNotTouch :
+    postHoc [5] = true ∧
+    DivTouchedCore witnessRule analysis 0 0 w13aH [5] .up spec .strict = false := by
+
+[18] formal_math/Chan/Audit/Separation/Fm83Windows.lean:148
+theorem b18_independentDivergentExit :
+    DivGeometry.lastRaw? lastCenter = some 8 ∧
+    c.first = 8 ∧ c.last = 9 ∧
+    TrendDiv anySeededRule analysis 0 0 history .up cSpec .strict = true ∧
+    trendEndClassify anySeededRule analysis 0 0 history [11] .up cSpec .strict
+      .divergentExit = true := by
+
+[18] formal_math/Chan/Audit/Separation/Fm83Windows.lean:347
+theorem b18_directReversalWithoutIndependentExit :
+    classifyTrend w16Finished = some .uptrend ∧
+    w16Finished.stop = z16E.stop ∧
+    DivGeometry.lastRaw? z16E = some 9 ∧
+    TrendDiv witnessRule directAnalysis 0 0 w16PH .up directSpec .strict = false ∧
+    trendEndClassify witnessRule directAnalysis 0 0 w16PH [8,9] .up directSpec .strict
+      .reverseThird = true := by
+
+[18] formal_math/Chan/Audit/Separation/Fm83Turn.lean:494
+theorem b18_finishedTurnWithoutThreeLabels :
+    classifyTrend finA_W1 = some .uptrend ∧
+    classifyTrend finB_W1 = some .consolidation ∧
+    finA_W1.stop = finB_W1.first ∧
+    (DivGeometry.oldTrend? frame1_fullW1.stage .up 12).isSome = true ∧
+    (trendWindow? frame1_hW1 0 .up).any (matchesWindow bigSpecW1.window) = true ∧
+    TrendDiv anySeededRule analyseW1 1 0 hW1 .up bigSpecW1 .strict = false ∧
+    fullW1[12]? = some (10 : ℚ) ∧ fullW1[13]? = some (5 : ℚ) ∧
+    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .divergentExit = false ∧
+    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .internalReversal = false ∧
+    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .reverseThird = false := by
+
+[19] formal_math/Chan/Audit/Separation/Fm83Windows.lean:95
+theorem b19_twoLegalDecompositions :
+    classifyTrend (finished false) = some .uptrend ∧
+    classifyTrend (finished true) = some .uptrend ∧
+    ((DivGeometry.trendWindowOfDecomp? (stage false) firstShort lastCenter c).map
+      (fun w => (w.earlier.first, w.earlier.last))) = some (3,5) ∧
+    ((DivGeometry.trendWindowOfDecomp? (stage true) firstLong lastCenter c).map
+      (fun w => (w.earlier.first, w.earlier.last))) = some (4,5) ∧
+    divJudge recipe .strict history (stage false) lastCenter 4 8 = true ∧
+    divJudge recipe .strict history (stage true) lastCenter 4 8 = false := by
+
+[20] formal_math/Chan/Audit/Separation/Fm83Nest.lean:179
+theorem b20_mainAndStrictSeparate :
+    DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
+    observedSpan absentLowerFrame topSpan = false ∧
+    NestedDivChain rule missingLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = false ∧
+    NestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = true ∧
+    StrictNestedDivChain rule validLower 0 crossingH .up afterBridge .strict
+      [(2,topSpan), (0,topSpan)] = false := by
+
+[20] formal_math/Chan/Audit/Math/Fm83NestLiteral.lean:216
+theorem refute_b20_everyValidNestChainHasAllSameLevelDivProposal :
+    ¬ b20_everyValidNestChainHasAllSameLevelDivProposal := by
+
+[21] formal_math/Chan/Audit/Separation/Fm83Turn.lean:286
+theorem wit_C3_smallDiv_not_implies_reverseThird :
+    SmallDivTriggersBigTurn anySeededRule analyseW1 0 1 0 12 hW1 tailW1 .up specW1 .strict = true ∧
+    trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict .reverseThird = false ∧
+    (analyseW1 1 hW1).isSome = true ∧ (analyseW1 1 fullW1).isSome = true ∧
+    (analyseW1 0 hW1).isSome = true ∧ (analyseW1 0 fullW1).isSome = true := by
+
+[21] formal_math/Chan/Audit/Separation/Fm83Turn.lean:448
+theorem wit_C3_smallDiv_and_reverseThird_both_true :
+    SmallDivTriggersBigTurn anySeededRule analyseW3 0 1 0 13 hW3 tailW3 .up specW1 .strict = true ∧
+    trendEndClassify anySeededRule analyseW3 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true := by
+
+[21] formal_math/Chan/Audit/Separation/Fm83Turn.lean:473
+theorem wit_C3_reverseThird_not_implies_smallDiv :
+    trendEndClassify anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true ∧
+    (∀ small turn, SmallDivTriggersBigTurn anySeededRule analyseW2 small 1 0 turn hW3 tailW3 .up specW1 .strict = false) ∧
+    (analyseW2 0 hW3).isSome = true ∧ (analyseW2 0 fullW3).isSome = true := by
+
+[22] formal_math/Chan/Audit/Separation/Fm83TrendKind.lean:43
+theorem b22_formingAndFinishedSeparate :
+    TrendFormingProspect steps earlyBlock.centers .up earlyBlock.stop = true ∧
+    classifyTrend earlyBlock = some .consolidation ∧
+    classifyTrend lateBlock = some .uptrend ∧
+    TrendFormingProspect steps lateBlock.centers .up lateBlock.stop = false := by
+
+[24] formal_math/Chan/Audit/Math/Fm84EmptyTower.lean:19
+theorem legacyExistenceByEmptyTower {P : Type u} [LinearOrder P]
+    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (extract : History P → AltSeq P) :
+    ∀ h, ∃ t : LevelTower r dir (extract h), ValidDecomp t = true ∧ t.cuts = [] := by
+
+[24] formal_math/Chan/Audit/Math/Fm84EmptyTower.lean:34
+theorem emptyTowerCannotSupplyFirstCut {P : Type u} [LinearOrder P]
+    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (b : AltSeq P)
+    (hasFirst : r.ends 0 b.items [] 0 ≠ []) :
+    ¬ (r.ends 0 b.items [] 0 ≠ [] →
+      ∃ j rest, (emptyTower r dir b).cuts.head? = some (0 :: j :: rest) ∧
+        (r.rank 0 b.items [] 0 j).isSome = true) := by
+
+[24] formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:52
+theorem existsWithoutCanonicalUnique :
+    DecompExistsSpec tieRule .firstSegment extract ∧
+    ¬ CanonicalUniqueSpec tieRule .firstSegment extract := by
+
+[25] formal_math/Chan/Audit/Math/Fm84M14.lean:20
+theorem twoPricesDifferentSigns :
+    ¬ m14_seriesSignAgree (m14_downsample 2 (m14_macdHistSeries 3 4 3 [0, 1]))
+      (m14_macdHistSeries 1 2 2 (m14_downsample 2 [0, 1])) := by decide +kernel
+
+[25] formal_math/Chan/Audit/Math/Fm84M14.lean:25
+theorem proxyOnTwoPrices :
+    0 < (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 3 4 3 (by decide))
+      (fun t => (([0, 1] : List ℚ)[t]?).getD 1) 1).hist ∧
+    (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 1 2 2 (by decide))
+      (fun t => (((m14_downsample 2 [0, 1]).map (fun (z : Int) => (z : ℚ)))[t]?).getD 1) 0).hist = 0 :=
+
+[25] formal_math/Chan/Audit/Math/Fm84M14.lean:208
+theorem refutePointwiseSignEquiv (k fast slow sig : Nat)
+    (hk : 2 ≤ k) (hf : 1 ≤ fast) (hfs : fast < slow) (hs : 1 < sig) :
+    ¬ m14_pointwiseSignEquivStrengthenedProposal k fast slow sig := by
+
+[26] formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean:26
+theorem differentBasesDifferentFirstLayer :
+    segments.seq.items.length = 0 ∧ fractals.seq.items.length = 9 ∧
+    carry.ends 0 segments.seq.items [] 0 = [] ∧
+    carry.confirmed 0 fractals.seq.items [] 0 9 = true := by decide +kernel
+
+[26] formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean:43
+theorem differentBasesDifferentDepth :
+    ValidDecomp segmentsTower = true ∧ IsLocalCanonical segmentsTower = true ∧
+    ValidDecomp fractalTower = true ∧ IsLocalCanonical fractalTower = true ∧
+    segmentsTower.cuts.length = 0 ∧ fractalTower.cuts.length = 1 := by decide +kernel
+
+[28] formal_math/Chan/Audit/Separation/Fm84Pending.lean:26
+theorem twoExtensionReads :
+    (steps initial).length = 8 ∧
+    cutConfirmed initial = false ∧
+    cutConfirmed (initial ++ [0]) = false ∧
+    cutConfirmed (initial ++ [1]) = true ∧
+    cleanSplitRule.preferred 0 (steps (initial ++ [1])) [] 0 3 = true ∧
+    sampleCandidatesOn (fun _ => true) cutConfirmed initial [[0], [1]] = [false, true] :=
+
+[28] formal_math/Chan/Audit/Separation/Fm84Pending.lean:45
+theorem currentReadNotConfirmed : ¬ Confirmed cutConfirmed initial := by
+
+[28] formal_math/Chan/Audit/Separation/Fm84Pending.lean:57
+theorem completedCanonical :
+    ValidDecomp finishedTower = true ∧ IsLocalCanonical finishedTower = true ∧
+    finishedTower.cuts = [[0,3,6,9]] := by decide +kernel
+
+[29] formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean:26
+theorem differentBasesDifferentFirstLayer :
+    segments.seq.items.length = 0 ∧ fractals.seq.items.length = 9 ∧
+    carry.ends 0 segments.seq.items [] 0 = [] ∧
+    carry.confirmed 0 fractals.seq.items [] 0 9 = true := by decide +kernel
+
+[29] formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean:50
+theorem differentRulesDifferentFirstCut :
+    carry.preferred 0 fractals.seq.items [] 0 9 = true ∧
+    carry.preferred 0 fractals.seq.items [] 0 3 = false ∧
+    cleanSplitRule.preferred 0 fractals.seq.items [] 0 9 = false ∧
+    cleanSplitRule.preferred 0 fractals.seq.items [] 0 3 = true := by decide +kernel
+
+[31] formal_math/Chan/Audit/Math/Fm84B31.lean:46
+theorem pairwiseFiniteSeparation :
+    (center.map fun z => (z.core.lo, z.core.hi)) = some (12, 14) ∧
+    (xs[4]?.map fun s => (s.priceDir?, s.exit)) = some (some .down, 5) ∧
+    (xs[7]?.map fun s => (s.priceDir?, s.exit)) = some (some .up, 16) ∧
+    observations = some (9, 4, true, false) := by decide +kernel
+
+[31] formal_math/Chan/Audit/Math/Fm84B31.lean:55
+theorem pairwiseUpperSuffixOutside (t : Nat) (ht : 8 < t) :
+    14 < extendedPrice t := by
+
+[31] formal_math/Chan/Audit/Math/Fm84B31.lean:19
+theorem strengthenedPullbackClosure : m19bD0_strengthenedPullbackClosure := by
+
+[32] formal_math/Chan/Audit/Separation/Fm84BasesAndRules.lean:50
+theorem differentRulesDifferentFirstCut :
+    carry.preferred 0 fractals.seq.items [] 0 9 = true ∧
+    carry.preferred 0 fractals.seq.items [] 0 3 = false ∧
+    cleanSplitRule.preferred 0 fractals.seq.items [] 0 9 = false ∧
+    cleanSplitRule.preferred 0 fractals.seq.items [] 0 3 = true := by decide +kernel
+
+[32] formal_math/Chan/Audit/Math/Fm84EmptyTower.lean:26
+theorem silentExistenceByEmptyTower {P : Type u} [LinearOrder P]
+    (dir : CoarseDirPolicy) (extract : History P → AltSeq P) :
+    DecompExistsSpec (silentRule.{u}) dir extract := by
+
+[37] formal_math/Chan/Audit/Math/Fm84B37.lean:38
+theorem countBoundary :
+    b37_classifyOscillationCount 9 = .withinNineCount 9 ∧
+    b37_classifyOscillationCount 10 = .upgradedBeyondNine 10 := by decide +kernel
+
+[37] formal_math/Chan/Audit/Math/Fm84B37.lean:57
+theorem withinNineWindow : b37_withinNineWindowMayStayInside :=
+  ⟨lo, hi, osc, by decide +kernel, fun n _ => oscInside n⟩
+
+/-- B-37：同一无限折线否定剥离升级与活性的边界模型；没有断言同级震荡实际终结。 -/
+theorem refuteNoUpgradeBoundary : ¬ b37_noUpgradeBoundaryModelExitProposal := by
+
+[37] formal_math/Chan/Audit/Math/Fm84B37.lean:61
+theorem refuteNoUpgradeBoundary : ¬ b37_noUpgradeBoundaryModelExitProposal := by
+
+[37] formal_math/Chan/Audit/Math/Fm84B37.lean:83
+theorem endingGeometryDoesNotSupplyMonitor :
+    geometryRead [2,8,2,8,2,12,10] = some (true, true, false, false, true) :=
+
+[37] formal_math/Chan/Audit/Math/Fm84B37.lean:88
+theorem midpointExitWithoutThird :
+    geometryRead [2,8,2,8,2,16,8] = some (false, true, true, true, true) :=
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:40
+theorem case026_seed_and_touch :
+    (Center.window? segs026 0 2).isNone = true ∧
+    (Center.window? segs026 0 3).map (fun z => (z.core.lo, z.core.hi)) = some (1848, 1849) ∧
+    (Center.window? segs026 0 4).map (fun z => (z.stop, z.core.lo, z.core.hi)) =
+      some (4, 1848, 1849) := by
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:49
+theorem case026_two_windows_at_g3 :
+    (Center.window? segs026 0 5).map (fun z =>
+      (z.core.lo, z.core.hi, z.departureIndex? .down (segs026.take 6))) =
+      some (1848, 1849, some 4) ∧
+    (Center.window? segs026 1 5).map (fun z =>
+      (z.core.lo, z.core.hi, z.departureIndex? .down (segs026.take 6))) =
+      some (1848, 1848, some 4) := by
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:60
+theorem case026_as6_geometry_yes_formal_no :
+    (Center.window? segs026Strict 0 3).map (fun z =>
+      ((segs026Strict[2]?).bind fun leave =>
+        (segs026Strict[3]?).map fun back => decide (z.thirdSellEvent leave back),
+       z.thirdShapeAt .down segs026Strict 2, z.firstShapeIndex? .down segs026Strict,
+       decide (z.start + 3 ≤ 2),
+       z.thirdSellAt segs026Strict 2)) =
+      some (some true, true, some 2, false, false) := by
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:72
+theorem case026_as9_adjacent_windows :
+    (Center.window? segs026 1 4).map (fun z => (z.start, z.stop)) = some (1, 4) ∧
+    (Center.window? segs026 4 7).map (fun z => (z.start, z.stop)) = some (4, 7) ∧
+    segs026.extract 4 4 = [] := by
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:89
+theorem case031_as1_lows_do_not_locate_top :
+    topRawIndices (bars031WithHigh 538650 (by decide)) = [2] ∧
+    topRawIndices (bars031WithHigh 538660 (by decide)) = [1] := by
+
+[41] formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean:98
+theorem case043_as5_both_orientations_seed :
+    (segs043.head?.map Seg.entry, segs043.getLast?.map Seg.exit) = (some 6124, some 6123) ∧
+    ((segs043.take 3).map Seg.dir, ((segs043.drop 1).take 3).map Seg.dir) =
+      ([.down, .up, .down], [.up, .down, .up]) ∧
+    Center.CanSeedCenter segs043 0 = true ∧ Center.CanSeedCenter segs043 1 = true ∧
+    (Center.window? segs043 0 3).map (fun z => (z.core.lo, z.core.hi)) = some (6121, 6123) ∧
+    (Center.window? segs043 1 4).map (fun z => (z.core.lo, z.core.hi)) = some (6121, 6123) := by
+
