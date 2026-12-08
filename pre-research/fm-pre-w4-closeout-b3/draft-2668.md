@@ -1,0 +1,39 @@
+## 结论对账（FM-23，#2668）
+
+### 待证清单
+
+1a. **主干已有。** 同级别规则满足五项接口律：`Chan.Proofs.InterfaceLaws.sameLevel_interfaceLaws` 在委托子规则满足 `Chan.Defs.Level.InterfaceLaws`（边界、成核、序嵌入不变、镜像对偶不变、已确认前缀稳定五项）前提下，证明任意目标深度 `d` 的 `Chan.Defs.Level.sameLevelRule d sub` 满足 `InterfaceLaws`；`Chan.Proofs.InterfaceLaws.sameLevel_zero_interfaceLaws` 对目标深度 0 无条件成立；特化见 `Chan.Proofs.InterfaceLaws.sameLevel_carry_interfaceLaws` 与 `Chan.Proofs.InterfaceLaws.sameLevel_nocap_interfaceLaws`（`Type 0`）。
+
+1b. **定理。** 同级别规则的单核延伸界（主干 `InterfaceLaws` 不含延伸界）：`Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_carryBounded3` 证明目标深度 0 对任意子规则满足 `Chan.Defs.Level.CarryBoundedProp _ 3`；`Chan.Proofs.SameLevelNoCapBasics.sameLevel_carryBounded` 在 `3 ≤ bound` 且子规则满足 `CarryBoundedProp sub bound` 前提下证明任意深度 `d` 满足同一界；`Chan.Proofs.SameLevelNoCapBasics.sameLevel_succ_nocap_not_carryBounded` 证明正深度委托 `noCapRule` 对任意上界 `bound` 均不满足全局 `CarryBoundedProp`。
+
+2. **主干已有。** 同级别规则的规范塔唯一性：主干 `Chan.Proofs.CanonicalTower.sameCuts_of_localCanonical` 与 `Chan.Proofs.CanonicalTower.levelTower_eq_of_sameCuts` 对任意规则已给出 `Chan.Defs.Level.IsLocalCanonical = true` 塔的切点唯一与对象相等；主干 `Chan.Proofs.CanonicalTower.localCanonical_sameLevel_unique`（前提为子规则满足 `DeterministicRule` 与 `MinThree`）、`Chan.Proofs.CanonicalTower.localCanonical_sameLevel_zero_unique`（目标深度 0 对任意子规则无条件成立）、`Chan.Proofs.CanonicalTower.localCanonical_sameLevel_carry_param_unique`、`Chan.Proofs.CanonicalTower.localCanonical_sameLevel_carry_default_unique`、`Chan.Proofs.CanonicalTower.localCanonical_sameLevel_nocap_unique`（`Type 0`）与 `Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel` 系列定理给出 `Chan.Defs.Level.LocalCanonicalDecomp` 存在唯一。
+
+3a. **主干已有。** 不设上限规则满足五项接口律：主干 `Chan.Defs.Level.InterfaceLaws` 只含五项、不含延伸界，`Chan.Proofs.InterfaceLaws.nocap_interfaceLaws` 证明 `Chan.Defs.Level.noCapRule`（`Type 0`）满足 `InterfaceLaws`。
+
+3b. **定理。** 不设上限规则不满足延伸界与总块长界：`Chan.Proofs.SameLevelNoCapBasics.nocap_not_carryBounded` 证明对任意 `bound`，`noCapRule` 不满足全局 `CarryBoundedProp`；`Chan.Proofs.SameLevelNoCapBasics.nocap_not_blockLengthBounded` 证明对任意 `bound` 存在自然数价位段列使 `BlockLengthBounded noCapRule bound 0 xs [] 0 = false`。具体输入见证见 `ChanTest.SameLevelNoCapWitnesses.nocap_violates_carryBounded_9_and_10`（手给 12 段共端折线 `nocapBreak12Base` 上 `noCapRule` 给出 `[(11, 0)]`、`extRun` 为 11，界 9 与 10 的 `CarryBounded` 及界 10 的 `BlockLengthBounded` 均为 `false`）。
+
+4. **定理。** 永久震荡在不设上限时永不升级（以下定理均不覆盖带前导段的情形）：在 `Type 0` 线序载体与前提 `Chan.Proofs.SameLevelNoCapBasics.AllExtendInitialCore`（首三段 `[0, 3)` 成核且全列每段延伸该首核）下，`Chan.Proofs.SameLevelNoCapBasics.nocap_allExtendInitialCore_ends_nil` 证明 `noCapRule` 在任意层深与历史下自起点 0 无候选块尾，`Chan.Proofs.SameLevelNoCapBasics.nocap_allExtendInitialCore_unique_empty_tower` 证明任意 `Chan.Defs.Level.ValidDecomp = true` 塔切点为空且现式 `LocalCanonicalDecomp` 存在且切点唯一为空；在手构 `[0, 1]` 交替段列族 `Chan.Proofs.SameLevelNoCapBasics.oscAltSeq n` 上，`Chan.Proofs.SameLevelNoCapBasics.nocap_oscAltSeq_never_upgrades` 证明对任意长度 `n` 与粗化策略 `dir`，`noCapRule` 在现式 `LocalCanonicalDecomp` 与旧式 `Chan.Proofs.CanonicalTower.History.LegacyAllStartsDecomp` 下均仅有切点为空的规范塔。对照见证见 `ChanTest.SameLevelNoCapWitnesses.osc9_nocap_empty_vs_carry_upgrade`（手给 9 段共端折线 `osc9Base` 上 `noCapRule` 仅得空塔，默认九段规则给出 `[(9, 2)]` 且手给单行塔切点为 `[[0, 9]]`）。
+
+5. **定理。** 三实例分块不同的最小例（均在 `Type 0` 线序载体与默认九段、`noCapRule`、`sameLevelRule 0 noCapRule` 三实例下，按三种口径各自证出下界与分离见证）：一般交替段列 `AltSeq`（允许空塔）下界 4 见 `Chan.Proofs.SameLevelNoCapBasics.three_rules_no_separation_len_le_four`，手给 5 段非共端输入 `sep5Base` 分离切点 `[[0, 4]]`、`[]`、`[[0, 3]]` 见 `ChanTest.SameLevelNoCapWitnesses.sep5_general_altseq_minimal`；共端折线 `Zigzag`（允许空塔）下界 5 见 `Chan.Proofs.SameLevelNoCapBasics.three_rules_no_zigzag_separation_len_le_five`，手给 6 段共端折线 `sep6Base` 分离切点 `[[0, 3]]`、`[]`、`[[0, 3, 6]]` 见 `ChanTest.SameLevelNoCapWitnesses.sep6_zigzag_minimal`；三者均非空下界 6 见 `Chan.Proofs.SameLevelNoCapBasics.three_rules_no_all_nonempty_separation_len_le_six`（不设上限规则现式规范塔非空时切点等于默认九段规则），手给 7 段共端折线 `sep7Base` 分离切点 `[[0, 7]]`、`[[0, 4]]`、`[[0, 3, 6]]` 见 `ChanTest.SameLevelNoCapWitnesses.sep7_all_nonempty_minimal`。
+
+6a. **定理，附反例。** 同级别规则在首段不成核输入上的规范塔（区分现式 `IsLocalCanonical` 与旧全起点 `Chan.Proofs.CanonicalTower.History.IsLegacyAllStartsCanonical`）：在首三段不成核（`Center.window? base.items 0 3 = none`）前提下，`Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_unseeded_head_local_empty` 对任意子规则 `sub` 证明 `sameLevelRule 0 sub` 的任一 `ValidDecomp = true` 塔切点为空且现式 `LocalCanonicalDecomp` 存在且切点唯一为空；若另存在后续成核位置 `i < base.items.length` 使 `(Center.window? base.items i (i + 3)).isSome = true`，`Chan.Proofs.SameLevelNoCapBasics.sameLevel_zero_unseeded_head_with_later_seed_no_legacy` 证明不存在旧全起点规范塔 `LegacyAllStartsDecomp`。具体见证见 `ChanTest.SameLevelNoCapWitnesses.sameLevel0_unseeded_head_legacy_vs_local`（4 段输入 `Chan.Proofs.CanonicalTower.History.bS` 上空塔满足现式 `IsLocalCanonical = true`、旧式为 `false`）；主干已有 `Chan.Proofs.CanonicalTower.History.legacy_missing_sameLevel0_nocap`、`Chan.Proofs.CanonicalTower.History.legacy_missing_sameLevel0_any` 与 `Chan.Proofs.CanonicalTower.History.empty_localCanonical_sameLevel0_bS`。
+
+6b. **定理。** 不设上限规则在四段输入上不闭块：`Chan.Proofs.SameLevelNoCapBasics.nocap_rank_none_of_len_le_four` 证明长度不超过 4 的 `Type 0` 段列上 `noCapRule.rank` 恒为 `none`；`Chan.Proofs.SameLevelNoCapBasics.nocap_empty_canonical_of_len_le_four` 证明长度不超过 4 的交替段列上任一 `ValidDecomp = true` 塔切点为空，且现式 `LocalCanonicalDecomp` 与旧式 `LegacyAllStartsDecomp` 下均存在且仅有切点为空的空塔。具体见证见 `ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_continuous_breakout_no_block`（手给 4 段共端突破 `break4Base` 上无块尾且空塔在现式与旧式下均规范，追加第 5 段得 `break5Base` 后闭出 `[[0, 4]]`）与 `ChanTest.SameLevelNoCapWitnesses.nocap_four_seg_gap_breakout_no_block`（手给 4 段向上跳空非共端输入 `gapBreak4Base` 上默认九段给出 `[(3, 0)]`、`noCapRule` 无块尾且空塔在两式下均规范）。
+
+7a. **定理。** 不设上限规则的塔移位：`Chan.Proofs.SameLevelNoCapBasics.nocap_depthShiftRank` 与 `Chan.Proofs.SameLevelNoCapBasics.nocap_depthShiftAgreement` 证明对任意移位深度 `k`，`noCapRule` 自身满足 `Chan.Proofs.LevelTowerBasics.DepthShiftRank` 与 `Chan.Proofs.LevelTowerBasics.DepthShiftAgreement`。
+
+7b. **定理，附反例。** 同级别规则的塔移位：`Chan.Proofs.SameLevelNoCapBasics.sameLevel_unshifted_not_depthShiftRank` 证明保持绝对目标深度 `d` 不平移时，对任意 `0 < k` 与任意子规则均不满足 `DepthShiftRank`；在 `k ≤ d` 前提下，`Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftRank_of_lt`（局部深度 `j < d - k` 上委托规则评分与原委托规则 `k + j` 处一致）、`Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftRank`（`DepthShiftRank sub subRestart k`）、`Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_depthShiftAgreement`（`DepthShiftAgreement sub subRestart k`）、`Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_to_zero_depthShiftAgreement`（`k = d` 对任意委托子规则成立）、`Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_nocap_depthShiftRank` 与 `Chan.Proofs.SameLevelNoCapBasics.sameLevel_shifted_carry_depthShiftRank` 证明平移目标深度为 `d - k` 后满足移位一致；在 `d < k` 前提下，`Chan.Proofs.SameLevelNoCapBasics.sameLevel_past_target_depthShiftAgreement` 证明与 `Chan.Proofs.CanonicalTower.silentRule` 满足 `DepthShiftAgreement`。反例与对照见证：`ChanTest.SameLevelNoCapWitnesses.sameLevel1_carry_27_unshifted_vs_shifted`（手给 27 段交替输入 `osc27Base` 沿手给切点 `[0, 9, 18, 27]` 粗化后对比不平移与平移后的候选块尾）、`ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_requires_subrule_match`（手给 3 段段列 `osc3Items` 上见证嵌套同级别规则只平移外层不平移内层时评分不匹配）与 `ChanTest.SameLevelNoCapWitnesses.sameLevel_shift_past_target_truncation_counterexample`（`osc3Items` 上取 `d = 0`、`k = 1` 见证 `k ≤ d` 前提不可省）。
+
+### 阶梯读数
+
+第一级（`gemini-4-neon`，`thought_level: high`）：尝试 25 条，证出 25 条，都在第一轮；第二级与第三级各尝试 0 条。11 条见证文件定理随冻结件入库，不计入证明阶梯。出处：https://github.com/Newchanlun/NewChanlun/issues/2668#issuecomment-7527409710 。
+
+### 入库与核验
+
+PR #2682，squash 提交 {{SQUASH_2682}}；独审评论：{{REVIEW_2682}}。本票新增文件：`formal_math/Chan/Proofs/SameLevelNoCapBasics.lean`（25 条公开定理、5 个公开定义）与 `formal_math/ChanTest/SameLevelNoCapWitnesses.lean`（11 条公开定理）。
+
+### 留给后续
+
+- 本票待证清单 7 项均已闭合，无未决项。
+- 已登记的边界观察：第 4 项永久震荡定理的前提 `AllExtendInitialCore`（以及手构输入族 `oscAltSeq`）只覆盖首三段即成核、没有前导段的情形，带前导段的永久震荡未写成一般定理，如需覆盖另立陈述。
+- 第 6 项治理边界：是否修改同级别规则或不设上限规则的定义以改变空塔或四段不闭块行为，不在本票裁，须走声明评审。

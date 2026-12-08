@@ -269,7 +269,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-closeout-audit-check` | 1 | 0 | 34496 |
 | `fm-pre-w4-closeout-b2` | 4 | 0 | 56808 |
 | `fm-pre-w4-closeout-b2-check` | 14 | 0 | 104540 |
-| `fm-pre-w4-closeout-b3` | 0 | 0 | 0 |
+| `fm-pre-w4-closeout-b3` | 5 | 0 | 81790 |
 | `fm-pre-w4-closeout-proof` | 17 | 0 | 95454 |
 | `fm-pre-w4-closeout-proof-check` | 52 | 1 | 992843 |
 | `fm-pre-w4-decl-audit` | 3 | 0 | 55581 |
@@ -338,4 +338,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **31123** | **17460** | **259405162** |
+| **TOTAL** | **31128** | **17460** | **259486952** |
