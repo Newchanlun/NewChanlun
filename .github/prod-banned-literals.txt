@@ -57,6 +57,7 @@ Commit 取样倒退必须拒绝
 ContentRef 出现 exact 四字段之外的键 `extra`
 DB不得硬链到封存原件
 DB不得经symlink
+DDL 使旧 read_stmt 过期后不得命中旧缓存
 DEBUG_SHAPE
 DEFENSIVE 下 schema_version 写回必须退化为 no-op
 DROP + VIEW + cookie 写回必须令 cached_births 失效
@@ -733,6 +734,7 @@ writer/recover闭合后无SHM
 合法收紧额度保留完整候选；旧128倍门会提前丢弃
 合法独立新增节点
 同 OHLC 修订不能假称数值重放
+同 budget 身份的已核历史应放行已核快速路径
 同 id 换载荷必须拒绝
 同 identity 异内容不一致
 同 identity 异内容不算重复
@@ -921,6 +923,7 @@ writer/recover闭合后无SHM
 已有journal/容器占满同cap时codec不得再借另一份cap
 已有overlay继续逐次核F
 已有旧 cut 的后续代须真实保留来源池
+已核快速路径放行时过期 deadline 仍须被 precheck_audit_gate 拒绝
 已核旧capture不因另一次失败而改动
 已核根只重读真实头
 已热 cached_births 被同名 TEMP VIEW 遮蔽必须立即失效并拒绝
@@ -931,6 +934,7 @@ writer/recover闭合后无SHM
 应有沿用身份
 开启 audit_full_arrays 后必须真实命中 cached_births 路径
 开窗线程本账的Rust请求layout（按线程记账，不含并发测试线程）；含旧候选/新effects/派生状态/业务缓存实际共存，不含C malloc与allocator内部
+异 budget 身份不得复用另一 budget 的已核快速路径
 异 capture 独立重新核验
 异内容不可能得到同一根指针
 引用carrier不能作为普通JSON进入逻辑根
@@ -1075,6 +1079,7 @@ writer/recover闭合后无SHM
 无主键或带二级覆盖索引的节点表必须拒绝预加载
 无占位的旧对象可直接公开核验
 无新输入的 advance 也必须读取原 generation，而不是当前配置
+无计费历史不得向计费 cut 放行已核快速路径
 无资格caller仍完整核验
 无资源失败记录时闭包错误不降级
 旧 AsKnown 快照不得被后续追加改写

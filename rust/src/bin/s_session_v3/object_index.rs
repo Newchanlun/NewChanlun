@@ -877,6 +877,7 @@ pub(super) struct HistoryObjects<'capture> {
     entries: sc::CodecVec<Entry>,
     native: Option<NativeProjection<'capture>>,
     loaded_withdrawn_wires: Option<Vec<Option<RefValue>>>,
+    loaded_withdrawn_budget: Option<usize>,
     /// 库内 meta `rule_revision` 的布局（[`Layout::of_library`]）；投影与审计次序同源。
     layout: Layout,
 }
@@ -1007,24 +1008,26 @@ impl HistoryObjects<'_> {
         {
             return Err(err("出生根复用不属于普通只读完整索引上下文"));
         }
-        if budget.is_none() {
-            let n = self.entries.len();
-            let cache = self
-                .loaded_withdrawn_wires
-                .get_or_insert_with(|| (0..n).map(|_| None).collect());
-            at_cut_projected_bound_with_cache(
-                s,
-                self.layout,
-                &self.entries,
-                g,
-                None,
-                None,
-                true,
-                Some(cache.as_mut_slice()),
-            )
-        } else {
-            at_cut_projected_bound(s, self.layout, &self.entries, g, budget, None, true)
+        let budget_id =
+            budget.map(|b| b as *const dyn super::audit_budget::Budget as *const () as usize);
+        if self.loaded_withdrawn_budget != budget_id {
+            self.loaded_withdrawn_wires = None;
+            self.loaded_withdrawn_budget = budget_id;
         }
+        let n = self.entries.len();
+        let cache = self
+            .loaded_withdrawn_wires
+            .get_or_insert_with(|| (0..n).map(|_| None).collect());
+        at_cut_projected_bound_with_cache(
+            s,
+            self.layout,
+            &self.entries,
+            g,
+            budget,
+            None,
+            true,
+            Some(cache.as_mut_slice()),
+        )
     }
 
     pub(super) fn has_native(&self) -> bool {
@@ -1038,6 +1041,10 @@ impl HistoryObjects<'_> {
     ) -> Result<(Built, Built, Built), String> {
         if !s.ordinary_bound_births_qualified() || self.native.is_some() {
             return Err(err("出生根复用不属于普通只读完整索引上下文"));
+        }
+        if self.loaded_withdrawn_budget.is_some() {
+            self.loaded_withdrawn_wires = None;
+            self.loaded_withdrawn_budget = None;
         }
         let n = self.entries.len();
         let cache = self
@@ -1439,9 +1446,12 @@ fn at_cut_projected_bound_with_cache(
                         && matches!(e.life.view().batch, BatchView::Existing(_))
                     {
                         s.native_ref_clone(&e.birth_wire).map_err(err)?
-                    } else if life.withdrawn_generation.is_some() {
+                    } else if life.withdrawn_generation.is_some()
+                        && e.life.first_known_generation < g
+                    {
                         if let Some(cache) = withdrawn_cache.as_deref_mut() {
                             if let Some(cached) = cache.get(ordinal).and_then(Option::as_ref) {
+                                s.precheck_audit_gate().map_err(err)?;
                                 s.native_ref_clone(cached).map_err(err)?
                             } else {
                                 let w = wire_at(s, e, g)?;
@@ -2372,6 +2382,7 @@ pub(super) fn load_for_history<'capture>(
         entries,
         native,
         loaded_withdrawn_wires: preloaded_withdrawn,
+        loaded_withdrawn_budget: None,
         layout,
     })
 }
@@ -2731,6 +2742,7 @@ pub(super) fn restore_for_owner<'a>(
         entries,
         native,
         loaded_withdrawn_wires: None,
+        loaded_withdrawn_budget: None,
         layout,
     })
 }
