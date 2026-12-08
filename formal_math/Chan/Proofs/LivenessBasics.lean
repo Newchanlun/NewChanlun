@@ -348,4 +348,16 @@ theorem boundedTerminationSpec_mono_bound {P : Type u} [LinearOrder P] {Id : Typ
   obtain ⟨m, hnm, hmle, hres⟩ := h x hl n depth id hp
   exact ⟨m, hnm, Nat.le_trans hmle (Nat.add_le_add_left hle n), hres⟩
 
+/-- 若按层界函数逐层满足 `f d ≤ g d` 且 `f` 的按层有界终结成立，则 `g` 的按层有界终结也成立。 -/
+theorem boundedTerminationPerLayer_mono_bound {P : Type u} [LinearOrder P] {Id : Type*}
+    {rule : BlockRule.{u}} {readStage : StageReader P rule}
+    {live : InfPath P → Prop} {f g : Nat → Nat}
+    {pending complete promoted : Id → Decomposition P → Prop}
+    (hle : ∀ d, f d ≤ g d)
+    (h : BoundedTerminationPerLayer rule readStage live f pending complete promoted) :
+    BoundedTerminationPerLayer rule readStage live g pending complete promoted := by
+  intro x hl n depth id hp
+  obtain ⟨m, hnm, hmle, hres⟩ := h x hl n depth id hp
+  exact ⟨m, hnm, Nat.le_trans hmle (Nat.add_le_add_left (hle depth) n), hres⟩
+
 end Chan.Proofs.LivenessBasics
