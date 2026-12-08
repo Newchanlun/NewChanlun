@@ -1,0 +1,34 @@
+16: /-- 手给的换价函数：10 以下不变，10 以上斜率为 8。 -/
+17: def hinge (x : ℚ) : ℚ := x + 7 * max (x - 10) 0
+---
+19: /-- `hinge` 严格单调。 -/
+20: theorem hinge_increasing : StrictMono hinge := fun _ _ h =>
+---
+24: /-- 将手给的价格列 `w13aH` 逐项经 `hinge` 换价。 -/
+25: def warped := w13aH.map hinge
+---
+27: /-- 换价后价格列的手给帧。使用手给规则 `witnessRule`，复用原帧的分解与时序，待定段仍从下标 4 开始。 -/
+28: def warpedFrame : DivFrame witnessRule 0 warped where
+---
+44: /-- 手给的力度配置：无锚的前后闭窗分别为 `[0,1]` 和 `[4,5]`，使用恒等势、端点差与仅窗内起算。 -/
+45: def spec : ForceSpec :=
+---
+49: /-- 仅在深度为 0 且价格列等于 `w13aH` 或 `warped` 时，返回对应的手给帧；其他输入无帧。 -/
+50: def both := twoFrames w13aH warped w13aAFrame warpedFrame
+---
+52: /-- 在手给规则、价格列、帧与力度配置上，`hinge` 严格单调，从 9 到 10 的换价增量为 1，从 10 到 11 的换价增量为 8。
+53: 在深度与起点下标均为 0、方向向上时，换价前后盘整比较窗对的返回值相等；前后窗的力度读数由 10、4 变为 10、11；
+54: 严格档的 `ConsolDivEntry` 与 `DivOnline` 均由真变假。 -/
+55: theorem observed_entry_can_flip_online :
+56:     StrictMono hinge ∧ hinge 10 - hinge 9 = 1 ∧ hinge 11 - hinge 10 = 8 ∧
+57:     warped = [0,10,6,9,7,18] ∧
+58:     DivGeometry.consolWindowPair w13aAFrame 0 .up =
+59:       DivGeometry.consolWindowPair warpedFrame 0 .up ∧
+60:     [evalForce spec w13aH .up .earlier, evalForce spec w13aH .up .later,
+61:      evalForce spec warped .up .earlier, evalForce spec warped .up .later] =
+62:       [some 10,some 4,some 10,some 11] ∧
+63:     ConsolDivEntry witnessRule both 0 0 w13aH .up spec .strict = true ∧
+64:     ConsolDivEntry witnessRule both 0 0 warped .up spec .strict = false ∧
+65:     DivOnline witnessRule both 0 0 w13aH .up spec .strict = true ∧
+66:     DivOnline witnessRule both 0 0 warped .up spec .strict = false :=
+---

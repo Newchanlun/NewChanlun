@@ -1,0 +1,11 @@
+✔ [1/1035] Built ChanLab.Open.Seed.TwoPlusTwo (92ms)
+✔ [1732/1752] Built ChanLab.Refuted.Seed.OneEqualsZero (98ms)
+✔ [1734/1752] Built ChanLabTools.BuildAnchor (91ms)
+✔ [1737/1752] Built ChanLabTools.DropSamplesRemoved (92ms)
+✔ [1739/1752] Built ChanLabTools.DropSamples (363ms)
+✔ [1741/1752] Built ChanLabTools.SmallModel (527ms)
+✔ [1743/1752] Built ChanLabTools.MineProbe (516ms)
+✔ [1745/1752] Built ChanLabTools.SmallModelSamples (402ms)
+✔ [1747/1752] Built ChanLabTools.Drop (887ms)
+✔ [1750/1752] Built ChanLab.Proved.Units2493.Interface (2.5s)
+Build completed successfully (1752 jobs).

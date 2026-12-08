@@ -1,0 +1,40 @@
+frozen names=457 real names=783
+internal(aux) constants differing or missing: 9
+MISMATCH Chan.Defs.Alt.CutChain.mk.congr_simp: ['mod']
+   mod: mod=ChanTest.LevelTowerWitnesses -> mod=Chan.Proofs.LevelTowerBasics
+MISMATCH Chan.Defs.Alt.Span.mk.congr_simp: ['mod']
+   mod: mod=ChanTest.LevelTowerWitnesses -> mod=Chan.Proofs.LevelTowerBasics
+MISMATCH ChanTest.LevelTowerWitnesses.firstFlag: ['priv']
+   priv: priv=true -> priv=false
+MISMATCH ChanTest.LevelTowerWitnesses.restartFirstEnds: ['priv']
+   priv: priv=true -> priv=false
+real-only: public(non-internal)=1 private=84 internal=242
+PUBLIC_EXTRA Chan.Proofs.ForceSpecBasics.pricedLeg.congr_simp theorem mod=Chan.Proofs.ForceSpecBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Alt.Span.join.eq_1 theorem mod=Chan.Proofs.LevelTowerBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Base.LocalFractal.extreme.eq_1 theorem mod=Chan.Proofs.FractalBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Base.LocalFractal.range.eq_1 theorem mod=Chan.Proofs.FractalBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Base.scanLocalFractals.eq_1 theorem mod=Chan.Proofs.FractalBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Level.closingDirBefore?.eq_1 theorem mod=Chan.Proofs.LevelTowerBasics
+INTERNAL_PUBLIC_EXTRA Chan.Defs.Level.closingDirBefore?.eq_2 theorem mod=Chan.Proofs.LevelTowerBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.CutChainBasics.blocksOf.eq_1 theorem mod=Chan.Proofs.LevelTowerBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.ForceSpecBasics.dipWindow.eq_1 theorem mod=Chan.Proofs.ForceSpecBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.ForceSpecBasics.pricePotential.eq_1 theorem mod=Chan.Proofs.ForceSpecBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.ForceSpecBasics.scheduledSpeedPotential._sparseCasesOn_1.else_eq theorem mod=Chan.Proofs.ForceSpecBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.FractalBasics.fm31MergedOutputAt.eq_1 theorem mod=Chan.Proofs.FractalBasics
+INTERNAL_PUBLIC_EXTRA Chan.Proofs.FractalBasics.fm31RawOutputAt.eq_1 theorem mod=Chan.Proofs.FractalBasics
+INTERNAL_PUBLIC_EXTRA ChanTest.ForceSpecOnlineWitness.spec._proof_4 theorem mod=ChanTest.ForceSpecOnlineWitness
+INTERNAL_PUBLIC_EXTRA ChanTest.ForceSpecOnlineWitness.spec._proof_6 theorem mod=ChanTest.ForceSpecOnlineWitness
+COUNT ('mod=Chan.Proofs.ForceSpecBasics', 'def') 9
+COUNT ('mod=Chan.Proofs.ForceSpecBasics', 'theorem') 19
+COUNT ('mod=Chan.Proofs.FractalBasics', 'def') 14
+COUNT ('mod=Chan.Proofs.FractalBasics', 'theorem') 18
+COUNT ('mod=Chan.Proofs.LevelTowerBasics', 'def') 3
+COUNT ('mod=Chan.Proofs.LevelTowerBasics', 'theorem') 10
+COUNT ('mod=ChanTest.ForceSpecOnlineWitness', 'def') 5
+COUNT ('mod=ChanTest.ForceSpecOnlineWitness', 'theorem') 2
+COUNT ('mod=ChanTest.ForceSpecWitnesses', 'def') 15
+COUNT ('mod=ChanTest.ForceSpecWitnesses', 'theorem') 40
+COUNT ('mod=ChanTest.FractalBasicsWitnesses', 'def') 19
+COUNT ('mod=ChanTest.FractalBasicsWitnesses', 'theorem') 12
+COUNT ('mod=ChanTest.LevelTowerWitnesses', 'def') 28
+COUNT ('mod=ChanTest.LevelTowerWitnesses', 'theorem') 11

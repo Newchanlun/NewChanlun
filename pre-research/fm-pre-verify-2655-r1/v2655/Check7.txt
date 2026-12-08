@@ -1,0 +1,34 @@
+@Chan.Proofs.DirectionReadersStructure.tower_seam_alternates : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i + 1 < d.steps.length →
+        Chan.Proofs.DirectionReadersDefs.readClose d i =
+          Option.map Chan.Defs.Alt.Dir.flip (Chan.Proofs.DirectionReadersDefs.readOpen d (i + 1))
+@Chan.Proofs.CutChainBasics.threeFold_depth_bound : ∀ {n : ℕ} (cuts : Chan.Defs.Alt.NestedCuts n),
+  Chan.Proofs.CutChainBasics.ThreeFold cuts →
+    (∀ first ∈ List.take 1 cuts.rows, ∀ b ∈ Chan.Proofs.CutChainBasics.blocksOf first, b.1 + 3 ≤ b.2) →
+      ∀ {r : ℕ} {row : Chan.Defs.Alt.CutChain n},
+        cuts.rows[r]? = some row → Chan.Proofs.CutChainBasics.blocksOf row ≠ [] → 3 ^ (r + 1) ≤ n
+@Chan.Proofs.CanonicalTower.min3_of_laws : ∀ {P : Type u_1} [inst : LinearOrder P] (r : Chan.Defs.Level.BlockRule)
+  (k : ℕ) (xs : List (Chan.Defs.Alt.Seg P)),
+  Chan.Defs.Level.InterfaceLaws r → ∀ {p : List ℕ} {i j sc : ℕ}, r.rank k xs p i j = some sc → i + 3 ≤ j
+@Chan.Proofs.LevelTowerBasics.realized_stage_seam : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base)
+  {levels : List (Chan.Defs.Level.Stage P × List ℕ)} {top upper : Chan.Defs.Level.Stage P} {k i : ℕ},
+  t.stages? = some (levels, top) →
+    (List.map Prod.fst levels ++ [top])[k + 1]? = some upper →
+      i + 1 < upper.items.length → t.closingDir? (k + 1) i = Option.map (fun s => s.dir.flip) upper.items[i + 1]?
+@Chan.Proofs.LevelTowerBasics.valid_tower_threefold_and_base_width : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.ValidDecomp t = true →
+    Chan.Proofs.CanonicalTower.MinThree r →
+      Chan.Proofs.CutChainBasics.ThreeFold t.partition ∧
+        ∀ first ∈ List.take 1 t.partition.rows, ∀ b ∈ Chan.Proofs.CutChainBasics.blocksOf first, b.1 + 3 ≤ b.2
+EXIT=0
