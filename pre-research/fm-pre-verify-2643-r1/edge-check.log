@@ -1,0 +1,36 @@
+Chan.Proofs.CenterBasics.centerMapEmb_dual.{u_1, u_2} {P : Type u_1} {Q : Type u_2} [LinearOrder P] [LinearOrder Q]
+  (f : OrderEmb P Q) (z : Chan.Defs.Center P) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).dual =
+    Chan.Proofs.InterfaceLaws.centerMapEmb (Chan.Proofs.SymmetryBasics.embDual f) z.dual
+Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual.{u_1} {P : Type u_1} [LinearOrder P] (z : Chan.Defs.Center P) :
+  Chan.Proofs.InterfaceLaws.centerMapEmb Chan.Proofs.SymmetryBasics.embUndual z.dual.dual = z
+Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard (fastSeed slowSeed sigSeed : EmaSeed) :
+  HasSum
+    (fun n =>
+      ↑(macdSecondDiffKernel
+          { fast := 12, slow := 26, signal := 9, fast_lt_slow := macdSecondDiffKernel_hasSum_standard._proof_1,
+            fastSeed := fastSeed, slowSeed := slowSeed, sigSeed := sigSeed }
+          n))
+    56
+Chan.Proofs.KlineBasics.fm30DelayOwnerAt_causal_zero.{u_1} {P : Type u_1} [LinearOrder P] (policy : InitIncludePolicy) :
+  DelayedCausal (fm30DelayOwnerAt policy) 0
+Chan.Proofs.KlineBasics.fm30DelayRangeAt_unbounded.{u_1} {P : Type u_1} [LinearOrder P] [Nontrivial P]
+  (policy : InitIncludePolicy) (k : ℕ) : ¬DelayedCausal (fm30DelayRangeAt policy) k
+Chan.Proofs.KlineBasics.fm30DelaySpanAt_unbounded.{u_1} {P : Type u_1} [LinearOrder P] [Nonempty P]
+  (policy : InitIncludePolicy) (k : ℕ) : ¬DelayedCausal (fm30DelaySpanAt policy) k
+Chan.Proofs.KlineBasics.fm30DelayOutputCount_unbounded.{u_1} {P : Type u_1} [LinearOrder P] [Nontrivial P]
+  (policy : InitIncludePolicy) (k : ℕ) : ¬DelayedCausal (fm30DelayOutputCount policy) k
+Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : InitIncludePolicy) : DelayedCausal (fm30SettledRangeAtEnd policy) 1
+Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero.{u_1} {P : Type u_1} [LinearOrder P] [Nontrivial P]
+  (policy : InitIncludePolicy) : ¬DelayedCausal (fm30SettledRangeAtEnd policy) 0
+Chan.Proofs.SymmetryBasics.dualBar_dualBar.{u} {P : Type u} [LinearOrder P] (b : Bar P) :
+  mapBarEmb Chan.Proofs.SymmetryBasics.embUndual (dualBar (dualBar b)) = b
+Chan.Proofs.SymmetryBasics.mapBarEmb_dualBar.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : OrderEmb P Q) (b : Bar P) :
+  dualBar (mapBarEmb f b) = mapBarEmb (Chan.Proofs.SymmetryBasics.embDual f) (dualBar b)
+Chan.Proofs.ProxyKernel.fine_paths_agree_on_coarse_samples (t : ℕ) : fineA (2 * t + 1) = fineB (2 * t + 1)
+Chan.Proofs.ProxyKernel.macd_standard_gain :
+  2 * lag 9 * (lag 26 - lag 12) = 56 ∧ lag 9 * (lag 26 - lag 12) = 28 ∧ lag 26 - lag 12 = 7
+ChanTest.ProxyKernelWitnesses.red_sum_vs_signed_sum_opposite :
+  [posSum barsA 0 2, posSum barsB 0 2, signedSum barsA 0 2, signedSum barsB 0 2] = [6, 4, 1, 4]

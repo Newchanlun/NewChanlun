@@ -1,0 +1,73 @@
+差分 A	formal_math/Chan/Proofs/CenterBasicsDual.lean
+A	formal_math/Chan/Proofs/KlineBasicsDelay.lean
+A	formal_math/Chan/Proofs/KlineBasicsSettled.lean
+A	formal_math/Chan/Proofs/ProxyKernelMacd.lean
+A	formal_math/ChanTest/KlineBasicsDelayWitnesses.lean
+A	formal_math/ChanTest/KlineBasicsSettledWitnesses.lean
+A	formal_math/ChanTest/ProxyKernelMacdWitnesses.lean
+ 36	0	formal_math/Chan/Proofs/CenterBasicsDual.lean
+281	0	formal_math/Chan/Proofs/KlineBasicsDelay.lean
+210	0	formal_math/Chan/Proofs/KlineBasicsSettled.lean
+836	0	formal_math/Chan/Proofs/ProxyKernelMacd.lean
+64	0	formal_math/ChanTest/KlineBasicsDelayWitnesses.lean
+70	0	formal_math/ChanTest/KlineBasicsSettledWitnesses.lean
+29	0	formal_math/ChanTest/ProxyKernelMacdWitnesses.lean
+
+patch-id 3e82ce192f18508a6dc93ef64c99b1be665a21bd 0000000000000000000000000000000000000000
+
+runner ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+
+基线与父提交 9a120fdc3f69ea4256afaa41f14f261ca90f85dc 601e66980814b724da6d6d9eb075682cdff20cc6 proof(formal_math): #2623 K 线包含规范化的确认延迟八条
+601e66980814b724da6d6d9eb075682cdff20cc6 f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d proof(formal_math): #2622 #2624 中枢对偶与换价交换、MACD 同色柱组、二阶差分核与匀速暂态
+f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d 7506cfb45214bad9f934ad536ef555303d2ba845 proof(formal_math): #2622 #2623 #2624 #2625 W4 批 1：中枢、K 线包含规范化、均线与 MACD 核、结构冲量的基础定理（222 条） (#2635)
+7506cfb45214bad9f934ad536ef555303d2ba845 c0b5cffbd2ff443725cf380fc441773415401935 fix(formal-lab): #2633 台账基线字段不再随主线前进而失配 (#2641)
+c0b5cffbd2ff443725cf380fc441773415401935 6077b25898ea3c35859929537bc75219837f418e ci: stagger Wave-3 leaf jobs behind rust-check-s-incremental to clear s-session slot contention (#2642)
+
+CenterBasicsDual.lean 计数 [2, 0, 1, 0] 文档行 []
+冻结独有或入库独有的导入、节、命名空间行：
+
+KlineBasicsDelay.lean 计数 [4, 4, 4, 0] 文档行 []
+冻结独有或入库独有的导入、节、命名空间行：
++namespace Chan.Proofs.KlineBasics
++open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+-namespace Chan.Proofs.KlineBasics
+-open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
++end
++public section
++end
+KlineBasicsSettled.lean 计数 [4, 1, 4, 0] 文档行 [14, 111, 133]
+冻结独有或入库独有的导入、节、命名空间行：
++namespace Chan.Proofs.KlineBasics
++open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+-namespace Chan.Proofs.KlineBasics
+-open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
++end
++public section
++end
+ProxyKernelMacd.lean 计数 [5, 7, 27, 4] 文档行 [22, 26, 36, 46, 58, 188, 220]
+冻结独有或入库独有的导入、节、命名空间行：
++import Mathlib.Algebra.BigOperators.Ring.Finset
++import Mathlib.Analysis.SpecificLimits.Basic
++import Mathlib.Tactic.FieldSimp
++import Mathlib.Tactic.Linarith
++import Mathlib.Tactic.NormNum
++import Mathlib.Tactic.Ring
++end Chan.Proofs.ProxyKernel
++end
++public section
++namespace Chan.Proofs.ProxyKernel
++open Chan.Proxy
+KlineBasicsDelayWitnesses.lean 计数 [4, 3, 0, 0] 文档行 [12, 17]
+判例差分 --- 
++++ 
+@@ -3 +3 @@
+-public import Fm30DelayStmts
++public import Chan.Proofs.KlineBasicsDelay
+KlineBasicsSettledWitnesses.lean 计数 [4, 6, 0, 0] 文档行 [16, 28, 39]
+判例差分 --- 
++++ 
+@@ -3 +3 @@
+-public import Chan.Proofs.Fm30SettledStmts
++public import Chan.Proofs.KlineBasicsSettled
+ProxyKernelMacdWitnesses.lean 计数 [2, 0, 0, 0] 文档行 [13, 21]
+判例差分 无

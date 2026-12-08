@@ -1,0 +1,8 @@
+A	formal_lab/ChanLabTools/Drop.lean
+A	formal_lab/ChanLabTools/DropSamples.lean
+A	formal_lab/ChanLabTools/DropSamplesRemoved.lean
+M	formal_lab/ChanLabTools/SmallModel.lean
+M	formal_lab/README.md
+A	formal_lab/tools/DropRun.lean
+M	formal_lab/tools/lab.py
+M	formal_lab/tools/sm.py

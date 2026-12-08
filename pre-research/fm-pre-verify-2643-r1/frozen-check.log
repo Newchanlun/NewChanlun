@@ -1,0 +1,97 @@
+一致：Chan.Proofs.CenterBasics.centerMapEmb_dual
+'Chan.Proofs.CenterBasics.centerMapEmb_dual' depends on axioms: [propext, Quot.sound]
+一致：Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual
+'Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual' depends on axioms: [propext, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30DelayOwnerAt
+一致：Chan.Proofs.KlineBasics.fm30DelayRangeAt
+一致：Chan.Proofs.KlineBasics.fm30DelaySpanAt
+一致：Chan.Proofs.KlineBasics.fm30DelayOutputCount
+一致：Chan.Proofs.KlineBasics.fm30DelayOwnerAt_causal_zero
+'Chan.Proofs.KlineBasics.fm30DelayOwnerAt_causal_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30DelayRangeAt_unbounded
+'Chan.Proofs.KlineBasics.fm30DelayRangeAt_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30DelaySpanAt_unbounded
+'Chan.Proofs.KlineBasics.fm30DelaySpanAt_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30DelayOutputCount_unbounded
+'Chan.Proofs.KlineBasics.fm30DelayOutputCount_unbounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30DelayRewriteHistory
+一致：ChanTest.KlineBasicsWitnesses.fm30DelaySpanHistory
+一致：ChanTest.KlineBasicsWitnesses.fm30DelayGrowHistory
+一致：ChanTest.KlineBasicsWitnesses.fm30Delay_range_rewrite_witness
+'ChanTest.KlineBasicsWitnesses.fm30Delay_range_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30Delay_span_rewrite_witness
+'ChanTest.KlineBasicsWitnesses.fm30Delay_span_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30Delay_count_growth_witness
+'ChanTest.KlineBasicsWitnesses.fm30Delay_count_growth_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30Delay_owner_zero_witness
+'ChanTest.KlineBasicsWitnesses.fm30Delay_owner_zero_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd
+一致：Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one
+'Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero
+'Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero' depends on axioms: [propext, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30Settled_getElem_append
+'Chan.Proofs.KlineBasics.fm30Settled_getElem_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window
+'Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledLow
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledHigh
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledWide
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledPolicies
+一致：ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness
+'ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness
+'ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness
+'ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledByOwner
+一致：ChanTest.KlineBasicsWitnesses.fm30SettledByOutput
+一致：ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample
+'ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：Chan.Proofs.ProxyKernel.orientMacdColor
+一致：Chan.Proofs.ProxyKernel.macdColorStep
+一致：Chan.Proofs.ProxyKernel.IsMaximalMacdColorRun
+一致：Chan.Proofs.ProxyKernel.IsMaximalMacdDeaLeg
+一致：Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg
+'Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg
+'Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：Chan.Proofs.ProxyKernel.macdExpResponse
+一致：Chan.Proofs.ProxyKernel.macdSecondDiffKernel
+一致：Chan.Proofs.ProxyKernel.macdSeedBoundary
+一致：Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary
+'Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard
+'Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+一致：Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient
+'Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates
+'ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates' depends on axioms: [propext, Classical.choice, Quot.sound]
+一致：ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite
+'ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs ys : List (Chan.Defs.Order.Bar P)) :
+  (Chan.Defs.Base.klineNormalize policy xs).dropLast <+: Chan.Defs.Base.klineNormalize policy (xs ++ ys)
+Chan.Proofs.KlineBasics.klineNormalize_length_mono.{u_1} {P : Type u_1} [LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs ys : List (Chan.Defs.Order.Bar P)) :
+  (Chan.Defs.Base.klineNormalize policy xs).length ≤ (Chan.Defs.Base.klineNormalize policy (xs ++ ys)).length

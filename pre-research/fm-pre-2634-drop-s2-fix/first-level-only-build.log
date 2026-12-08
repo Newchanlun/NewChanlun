@@ -1,0 +1,24 @@
+ℹ [3530/3908] Replayed Chan.Smoke
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+⚠ [3906/3908] Building Chan.Proofs.PenStateMachine (8.8s)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/Chan/Proofs/PenStateMachine.lean -o /var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/.lake/build/lib/lean/Chan/Proofs/PenStateMachine.olean -i /var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/.lake/build/lib/lean/Chan/Proofs/PenStateMachine.ilean -c /var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/.lake/build/ir/Chan/Proofs/PenStateMachine.c --setup /var/tmp/fm-pre-2634-drop-s2-fix/trial/formal_math/.lake/build/ir/Chan/Proofs/PenStateMachine.setup.json --json
+warning: Chan/Proofs/PenStateMachine.lean:2479:26: Variable name `hw_scan` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hw_scan
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Chan.Proofs.PenStateMachine
+error: build failed
+退出码：1

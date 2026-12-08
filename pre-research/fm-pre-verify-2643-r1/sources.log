@@ -1,0 +1,8 @@
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.
+From https://github.com/Newchanlun/NewChanlun
+ * branch            f81df3387696f5150830595359090e9ca9c735c9 -> FETCH_HEAD
+ * branch            c65511dcd20a8f131a0fd85d49203961e0ad2902 -> FETCH_HEAD
+ * branch            9b1485cd636c019c196054e8e16142b9d6965c49 -> FETCH_HEAD
+ * branch            c6fd3fffc2c39f33c1ecba1bd6fa6e1d6df84c69 -> FETCH_HEAD
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.

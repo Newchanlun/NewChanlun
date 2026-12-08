@@ -1,0 +1,34 @@
+cf33652de38b846fafd698e4da008345c3d4714a pre-research/fm-pre-w4-supp-20-40a # FM-20 与 FM-40a 补充陈述
+ff64cf77b97a53c8d5b5e72a820caea863be4b15 pre-research/fm-pre-w4-cex-supp-20-40a 可冻结 7 条，须改 0 条，须删 0 条
+可冻结 7 条，须改 0 条，须删 0 条
+cc17460423be082d9fc2b5d3fe339341205ae327 pre-research/fm-pre-w4-draft-fm30-delay # FM-30 最小确认延迟：陈述草稿与内核见证
+eaef956aa20d8ae80aba2ddb742bf93362c201ce pre-research/fm-pre-w4-cex-fm30-delay # FM-30 最小确认延迟：反例先行核验
+可冻结 4 条，须改 0 条，须删 0 条。
+ef4db5e22584c96565f69f522b1c54ce3a45c988 pre-research/fm-pre-w4-draft-fm30-settled # FM-30 补充起草：按来源末端计算确认延迟
+a382efedb275ec7c57100ee4d2efd1b119b37183 pre-research/fm-pre-w4-cex-fm30-settled # FM-30（#2623）追加项「最小确认延迟」补充陈述反例先行报告
+结论摘要：可冻结 4 条，须改 0 条，须删 0 条。四条补充陈述均通过类型检查，独立有界穷举与专门边界构造零反例，平凡战术探针全部非空洞失败；四条内核见证全部通过 `decide +kernel` 且仅依赖标准公理，无 `sorryAx`。无阻断项，未修改原始草稿文件。
+211526d6145e771e0308fe2a6a89ebdddef93540 pre-research/fm-pre-w4-docprecheck-b1b # W4 Lean 文字预审
+逐句核对 7 个文件的 40 条公开文档串；这 7 个文件都没有模块文档或节标题。建议作 17 处原位替换。只审文字，不改 Lean 源文件。
+fm-pre-w4-l1-supp-20-40a
+7 条冻结陈述证出 7 条，2 条判例通过 2 条，无未证出项，无 `sorry`。全包 `lake build --wfail`（`LEAN_NUM_THREADS=4`）退出码为 0（3868 jobs 全部通过）。
+| 声明名 | 类别 | 结果 | 证明行数 | 轮次 |
+| `Chan.Proofs.CenterBasics.centerMapEmb_dual` | 冻结陈述（#2622） | 证出 | 3 | 第 1 轮 |
+| `Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual` | 冻结陈述（#2622） | 证出 | 3 | 第 1 轮 |
+| `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg` | 冻结陈述（#2624） | 证出 | 26 | 第 2 轮 |
+| `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg` | 冻结陈述（#2624） | 证出 | 40 | 第 2 轮 |
+| `Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary` | 冻结陈述（#2624） | 证出 | 100 | 第 2 轮 |
+| `Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard` | 冻结陈述（#2624） | 证出 | 35 | 第 2 轮 |
+| `Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient` | 冻结陈述（#2624） | 证出 | 35 | 第 2 轮 |
+| `ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates` | 判例（#2624） | 通过 | 原样入库 | 第 1 轮 |
+| `ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite` | 判例（#2624） | 通过 | 原样入库 | 第 1 轮 |
+fm-pre-w4-l1-fm30-delay
+4 条冻结陈述全部证出，4 条冻结见证全部通过内核检查，无 `sorry`，无禁用公理或禁用战术，无未证出项。
+| 定理名 | 结果 | 证明行数 | 轮次 |
+| `fm30DelayOwnerAt_causal_zero` | 证出 | 67 | 第 1 轮 |
+| `fm30DelayRangeAt_unbounded` | 证出 | 44 | 第 1 轮 |
+| `fm30DelaySpanAt_unbounded` | 证出 | 17 | 第 1 轮 |
+| `fm30DelayOutputCount_unbounded` | 证出 | 25 | 第 1 轮 |
+fm-pre-w4-l1-fm30-settled
+结论摘要：4 条冻结定理全部在第一轮证出，4 条内核见证全部通过，分支头全包 `lake build --wfail` 退出码为 0。
+| 定理名 | 结果 | 证明行数 | 第几轮 |
+统计：4 条冻结定理证出 4/4；4 条内核见证通过 4/4（`fm30Settled_end_delay_witness`、`fm30Settled_index_window_witness`、`fm30Settled_pending_rewrite_witness`、`fm30Settled_other_index_one_counterexample`）。无未证出项。
