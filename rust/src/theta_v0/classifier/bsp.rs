@@ -279,6 +279,7 @@ pub fn bsp_all_at(bsp: &[BspPoint], source_index: usize) -> impl Iterator<Item =
     bsp.iter().filter(move |p| p.source_index == source_index)
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

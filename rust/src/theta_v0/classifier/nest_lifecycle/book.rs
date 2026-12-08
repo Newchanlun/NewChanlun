@@ -964,6 +964,7 @@ impl NestLifecycleBook {
     }
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod i4_bridge_missing_item_tests {
     use super::super::super::center_lifecycle::{CenterEventMachine, CenterId, PointOutcome};

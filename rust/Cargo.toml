@@ -111,10 +111,10 @@ s_1488_slim_lib_testonly = ["s_bin_slim_lib_testonly"]
 backtest_nautilus_slim_lib_testonly = ["backtest_bin"]
 # CI rust-test-default-theta-o1 窄库开关（无依赖、生产构型不启用）：仅保留
 #   funding_record、trading::types 与 theta_v0::{config,policy_records,run_records,types,
-#   env_registry,venue_fee,classifier,parser,strategy,lineage_book,ledger,closed_loop,
-#   backtest::{data,incremental}}，跳过 PyO3、trading 其余实现、spiral/fugue_v3、lav_seal、
-#   theta_v0::{stream,ffi,complete,nautilus} 与 backtest 非增量模块，供 -O1 运行 theta_v0::parser::
-#   与 a3_oracle_minparts_reentry（与 -O0 的 rust-test-default 严格互补覆盖全量默认 --lib 测试）。
+#   env_registry,classifier（核心分类子集）,parser,lineage_book,backtest::{data,incremental}}，
+#   跳过 PyO3、trading 其余实现、spiral/fugue_v3、lav_seal、theta_v0::{venue_fee,strategy,stream,
+#   ffi,ledger,closed_loop,complete,nautilus}、backtest 非增量模块及无关叶级 #[cfg(test)] 模块，
+#   供 -O1 运行 theta_v0::parser:: 与 a3_oracle_minparts_reentry（与 -O0 的 rust-test-default 严格互补覆盖全量默认 --lib 测试）。
 default_theta_v0_slim_lib_testonly = []
 # CI rust-build-s-native-bin 增量测试窄集开关（无依赖、生产构型不启用）：只跳过不含任何
 #   s_capture_native_testonly/s_incremental 新增测试的纯基线测试模块，由 rust-build-s-native-list（-O0 全集）

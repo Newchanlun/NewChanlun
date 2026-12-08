@@ -1960,7 +1960,10 @@ pub fn level_cand_delta(
     events
 }
 
-#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "backtest_nautilus_slim_lib_testonly",
+    feature = "default_theta_v0_slim_lib_testonly"
+)))]
 #[cfg(test)]
 mod tests {
     use super::super::super::types::Tick;

@@ -844,7 +844,7 @@ jobs:
   #      s-session-bin-test（兼作 rust-test-s-native 增量集合基准对拍）；
   #   2) rust-build-s-session-heavy-bin 并发以 -O1 仅编译 25 条重尾测试（连同 s_s4_lock_subset_testonly 既有 3 条探针共 28 条，
   #      占总运行耗时 >62%，Belay 温缓存编译 57.9 s）并上传 s-session-heavy-bin-test；
-  #   3) rust-test-s-session 托管 6 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
+  #   3) rust-test-s-session 托管 5 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
   #      并机械断言 heavy ⊆ base、分配两两不交、并集 == 全集。
   rust-build-s-session-bin:
     needs: changes
@@ -2712,20 +2712,40 @@ jobs:
           export UV_CACHE_DIR="$HOME/.cache/uv"
           command -v uv >/dev/null 2>&1 || python -m pip install -q uv
           uv pip install --system --python "$(command -v python)" -r requirements-ci.txt
-      - name: Check dependency compatibility
-        run: python -m pip check
-      - name: Ruff
-        run: python -m ruff check --select F,E9,B,I .
-      - name: Mypy
-        run: python -m mypy pilot1742
-      # #1875：本步串行约 9.3 min，是只改 .sandcastle 的 PR 的 CI 下限。实测包含大量子进程/sleep 等待，
-      #   4 核下 -n 4 平均仅占 1.27 核（31.7% CPU）；改用 -n 8 --dist=worksteal 后 4 核 Boat 同机实测
-      #   wall 降幅 46%（1.85x），通过/失败/跳过集合逐项相同、总 CPU 耗时不变。
-      - name: Test pilot and Studio without external workers
-        run: python -m pytest -q -n 8 --dist=worksteal tests
-      - name: Test approval-signing reader
-        working-directory: .sandcastle/approval-signing
-        run: python -m pytest -q tests
+      # #1875：deepagents-pilot 的 pytest 含大量子进程/sleep 等待（4 核 -n 4 仅占 1.27 核），
+      #   将只读/目录隔离的 pip check + ruff + mypy + approval-signing pytest 放入独立后台车道，
+      #   与 pytest -n 8 --dist=worksteal tests 并发执行；两车道独立记日志并显式 wait 核验退出码，
+      #   检查项、参数与测试集逐项不变，省去约 18-22 s 串行等待。
+      - name: Check, typecheck, and test pilot, Studio, and approval-signing (parallel lanes, #1875)
+        run: |
+          set -euo pipefail
+          checks_log="$RUNNER_TEMP/deepagents-checks.log"
+          pytest_log="$RUNNER_TEMP/deepagents-pytest.log"
+          (
+            set -euo pipefail
+            echo "=== pip check ==="
+            python -m pip check
+            echo "=== ruff check ==="
+            python -m ruff check --select F,E9,B,I .
+            echo "=== mypy pilot1742 ==="
+            python -m mypy pilot1742
+            echo "=== approval-signing pytest ==="
+            (cd ../approval-signing && python -m pytest -q tests)
+          ) > "$checks_log" 2>&1 &
+          pid_checks=$!
+
+          rc_pytest=0
+          python -m pytest -q -n 8 --dist=worksteal tests > "$pytest_log" 2>&1 || rc_pytest=$?
+
+          rc_checks=0
+          wait "$pid_checks" || rc_checks=$?
+
+          echo "=== [lane A: pip/ruff/mypy/approval-signing] rc=$rc_checks ==="
+          cat "$checks_log"
+          echo "=== [lane B: deepagents-pilot pytest] rc=$rc_pytest ==="
+          cat "$pytest_log"
+          echo "deepagents-pilot lanes: checks_rc=$rc_checks pytest_rc=$rc_pytest"
+          [ "$rc_checks" -eq 0 ] && [ "$rc_pytest" -eq 0 ]
 
   # #1875 p2m：唯一汇总门。依赖本 workflow 全部作业（macos-session 只在手动触发时跑，不计入）；
   #   任一作业 failure 或 cancelled 即失败，被 changes 正确跳过的 Rust 作业（skipped）不算失败。

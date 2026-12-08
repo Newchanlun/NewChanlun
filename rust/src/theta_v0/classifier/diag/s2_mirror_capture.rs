@@ -1117,6 +1117,7 @@ pub(crate) fn record_four_rc_memo(memo: FourRcMemoCapture) {
     });
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;
