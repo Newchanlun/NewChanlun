@@ -3879,6 +3879,46 @@ mod tests {
                     projection.cached_births.is_none(),
                     "temp DML 推进 total_changes 后必须清空 cached_births"
                 );
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.commit().unwrap();
+            }
+            // 独立验证：已热 cached_births 在无任何 DML 的情况下，仅被同名 TEMP VIEW 遮蔽即可立即失效并拒绝。
+            {
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                obj_reads.store(0, std::sync::atomic::Ordering::SeqCst);
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert_eq!(obj_reads.load(std::sync::atomic::Ordering::SeqCst), 0);
                 reader.clear_overlay();
                 tx.execute_batch(
                     "CREATE TEMP VIEW s_content_objects AS
@@ -3889,6 +3929,7 @@ mod tests {
                      FROM main.s_content_objects;",
                 )
                 .unwrap();
+                assert_eq!(tx.total_changes(), entry);
                 let err_shadow = resolve_ordinary_indexed_templates_pending_view_verified(
                     &tx,
                     &mut reader,
@@ -3899,13 +3940,257 @@ mod tests {
                     &mut projection,
                 )
                 .err()
-                .expect("BEGIN IMMEDIATE 下新建 TEMP VIEW 遮蔽必须生效并拒绝");
+                .expect("已热 cached_births 被同名 TEMP VIEW 遮蔽必须立即失效并拒绝");
                 assert!(err_shadow.contains("kind 与独立记录不同"), "{err_shadow}");
                 assert!(projection.cached_births.is_none());
                 drop(projection);
                 drop(reader);
                 drop(source);
-                tx.commit().unwrap();
+                tx.rollback().unwrap();
+            }
+        }
+
+        // 2c. 冷/暖 temp 下的 BEGIN IMMEDIATE 同事务 main DDL（RENAME + 同名 main VIEW、observation 替换、DROP TABLE）：
+        //     必须立即令 cached_births 失效并回退实时 SQL 观察到新视图或错误。
+        for warm_temp in [false, true] {
+            // (a) main.s_content_objects RENAME + 同名 main VIEW 替换
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    assert!(projection.cached_births.is_some());
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(
+                    projection.cached_births.is_some(),
+                    "warm_temp={warm_temp} 须安装 cached_births"
+                );
+                reader.clear_overlay();
+                tx.execute_batch(
+                    "ALTER TABLE main.s_content_objects RENAME TO old_objects_1875;
+                     CREATE VIEW main.s_content_objects AS
+                     SELECT object_id,object_revision,'shadowed' AS kind,fact_key,window_start,window_mid,window_end,
+                            generated_root,internal_root,immutable_root,birth_wire_root,batch_id,
+                            first_known_generation,first_known_cut,published_generation,
+                            withdrawn_generation,withdrawal_reason,superseded_by
+                     FROM old_objects_1875;",
+                )
+                .unwrap();
+                assert_eq!(tx.total_changes(), entry);
+                let err_view = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .expect("main.s_content_objects RENAME + VIEW 替换必须令 cached_births 失效");
+                assert!(
+                    err_view.contains("kind 与独立记录不同"),
+                    "warm_temp={warm_temp}: {err_view}"
+                );
+                assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+
+            // (b) main.s_content_observations RENAME + 同名 main VIEW 替换
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                tx.execute_batch(
+                    "ALTER TABLE main.s_content_observations RENAME TO old_obs_1875;
+                     CREATE VIEW main.s_content_observations AS
+                     SELECT observation_id,'shadowed_obs' AS kind,window_start,batch_id,generated_root,birth_wire_root,published_generation
+                     FROM old_obs_1875;",
+                )
+                .unwrap();
+                assert_eq!(tx.total_changes(), entry);
+                let err_obs = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .expect("main.s_content_observations RENAME + VIEW 替换必须令 cached_births 失效");
+                assert!(
+                    err_obs.contains("kind 与独立记录不同"),
+                    "warm_temp={warm_temp}: {err_obs}"
+                );
+                assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
+            }
+
+            // (c) DROP TABLE main.s_content_objects
+            {
+                let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+                let mut rw = Connection::open(&fixture.path).unwrap();
+                if warm_temp {
+                    let tx = rw.transaction().unwrap();
+                    let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                    let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                    reader.enable_full_arrays_for_test();
+                    let mut projection =
+                        PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+                    resolve_ordinary_indexed_templates_pending_view_verified(
+                        &tx,
+                        &mut reader,
+                        fixture.metadata.view(),
+                        fixture.roots.view(),
+                        &fixture.manifest.batch_id,
+                        0,
+                        &mut projection,
+                    )
+                    .unwrap();
+                    drop(projection);
+                    drop(reader);
+                    drop(source);
+                    tx.commit().unwrap();
+                }
+                let tx = rw
+                    .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+                let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+                reader.enable_full_arrays_for_test();
+                let mut projection =
+                    PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry)).unwrap();
+                resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(projection.cached_births.is_some());
+                reader.clear_overlay();
+                tx.execute_batch("DROP TABLE main.s_content_objects;")
+                    .unwrap();
+                assert_eq!(tx.total_changes(), entry);
+                let err_drop = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .expect("DROP TABLE main.s_content_objects 必须令 cached_births 失效并报错");
+                let err_expected = resolve_indexed_templates_pending_view(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                )
+                .err()
+                .expect("未缓存路径在缺表时同样报错");
+                assert_eq!(err_drop, err_expected, "warm_temp={warm_temp}");
+                assert!(projection.cached_births.is_none());
+                drop(projection);
+                drop(reader);
+                drop(source);
+                tx.rollback().unwrap();
             }
         }
 
@@ -5014,9 +5299,10 @@ struct CachedObservationBirth {
 
 struct BirthsSentinels {
     stmts: [std::ptr::NonNull<rusqlite::ffi::sqlite3_stmt>; 3],
+    main_schema: Option<[content_store::OwnedMainSchemaSentinel; 3]>,
 }
 impl BirthsSentinels {
-    fn prepare(tx: &Transaction<'_>) -> Option<Self> {
+    fn prepare(tx: &Transaction<'_>, include_main_schema: bool) -> Option<Self> {
         use rusqlite::ffi;
         let sqls = [
             content_store::SnapshotQuery::OBJECT_BIRTHS.sql(),
@@ -5045,15 +5331,40 @@ impl BirthsSentinels {
             }
             prepared.push(std::ptr::NonNull::new(raw).unwrap());
         }
-        Some(Self {
+        let mut sentinel = Self {
             stmts: [prepared[0], prepared[1], prepared[2]],
-        })
+            main_schema: None,
+        };
+        if include_main_schema {
+            let objects = content_store::OwnedMainSchemaSentinel::prepare(
+                tx,
+                c"SELECT 0 FROM main.s_content_objects WHERE 0",
+            )?;
+            let observations = content_store::OwnedMainSchemaSentinel::prepare(
+                tx,
+                c"SELECT 0 FROM main.s_content_observations WHERE 0",
+            )?;
+            let meta = content_store::OwnedMainSchemaSentinel::prepare(
+                tx,
+                c"SELECT 0 FROM main.meta WHERE 0",
+            )?;
+            sentinel.main_schema = Some([objects, observations, meta]);
+        }
+        Some(sentinel)
     }
 
     fn any_expired(&self) -> bool {
         self.stmts
             .iter()
             .any(|s| unsafe { rusqlite::ffi::sqlite3_expired(s.as_ptr()) != 0 })
+    }
+
+    fn main_schema_unchanged(&self) -> bool {
+        self.main_schema.as_ref().is_some_and(|stmts| {
+            stmts
+                .iter()
+                .all(content_store::OwnedMainSchemaSentinel::is_unchanged)
+        })
     }
 }
 impl Drop for BirthsSentinels {
@@ -5086,7 +5397,8 @@ fn births_epoch_checked(
         Some(entry_changes) => {
             // 连接一旦初始化过 temp（例如前一次只读事务调用 PRAGMA temp.table_list），
             // 后续 BEGIN IMMEDIATE 会由 SQLite 自动把 main 与 temp 一并置为 SQLITE_TXN_WRITE；
-            // 任意 main/temp DML 由 total_changes != entry_changes 拦截，任意 DDL 由 sentinels.any_expired() 拦截。
+            // 任意 main/temp DML 由 total_changes != entry_changes 拦截，temp DDL 与授权器变更由 sentinels.any_expired() 拦截，
+            // 同事务 main DDL 由 sentinels.main_schema_unchanged() 的 WHERE 0 OP_Transaction 核验拦截。
             if total_changes != entry_changes
                 || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
             {
@@ -5095,6 +5407,9 @@ fn births_epoch_checked(
         }
     }
     if sentinels.any_expired() {
+        return None;
+    }
+    if clean_immediate.is_some() && !sentinels.main_schema_unchanged() {
         return None;
     }
     let mut version: u32 = 0;
@@ -5293,7 +5608,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         ) {
             return Ok(false);
         }
-        let Some(sentinels) = BirthsSentinels::prepare(tx) else {
+        let Some(sentinels) = BirthsSentinels::prepare(tx, self.clean_immediate.is_some()) else {
             return Ok(false);
         };
         let db_generation = generation_admitted(tx, store)?;

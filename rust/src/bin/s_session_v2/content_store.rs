@@ -127,6 +127,69 @@ fn read_material(
 /// 无 scope 节点读的缓存语句文本；#1890 只读快照的第 4 道门按它找同文语句。
 pub(crate) const READ_NODE_SQL: &str = "SELECT tag, body FROM s_content_nodes WHERE digest=?1";
 const READ_NODE_SQL_C: &std::ffi::CStr = c"SELECT tag, body FROM s_content_nodes WHERE digest=?1";
+const MAIN_NODES_SCHEMA_SENTINEL_C: &std::ffi::CStr = c"SELECT 0 FROM main.s_content_nodes WHERE 0";
+
+/// 私有 RAII 无行 `main` schema 见证语句，仅在 `clean_immediate = Some(_)` 时随快照缓存持有。
+/// SQLite 的 `OP_SetCookie` 仅对 `temp` 立即置位 `sqlite3_expired`，同事务 `main` DDL
+/// （如 `ALTER TABLE main.… RENAME` 后建同名视图/表，或 `DROP TABLE main.…`）只在
+/// `sqlite3_step` 执行 `OP_Transaction` 核对 `main` schema cookie 与 `iGeneration` 时触发重编译。
+/// `WHERE 0` 仅走 `Init -> Transaction -> Goto -> Halt`，不扫表、不产行、稳态不调用授权器。
+pub(crate) struct OwnedMainSchemaSentinel {
+    raw: std::ptr::NonNull<rusqlite::ffi::sqlite3_stmt>,
+}
+
+impl OwnedMainSchemaSentinel {
+    pub(crate) fn prepare(conn: &Connection, sql: &std::ffi::CStr) -> Option<Self> {
+        use rusqlite::ffi;
+        let db = unsafe { conn.handle() };
+        let mut raw: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
+        let rc = unsafe {
+            ffi::sqlite3_prepare_v2(
+                db,
+                sql.as_ptr(),
+                sql.to_bytes_with_nul().len() as std::ffi::c_int,
+                &mut raw,
+                std::ptr::null_mut(),
+            )
+        };
+        if rc != ffi::SQLITE_OK {
+            if !raw.is_null() {
+                unsafe {
+                    ffi::sqlite3_finalize(raw);
+                }
+            }
+            return None;
+        }
+        std::ptr::NonNull::new(raw).map(|raw| Self { raw })
+    }
+
+    #[inline]
+    pub(crate) fn is_unchanged(&self) -> bool {
+        use rusqlite::ffi;
+        let raw = self.raw.as_ptr();
+        // SAFETY：语句由 self 持有，尚未 finalize；先查 sqlite3_expired 避免在已过期或更换授权器后触发重编译。
+        if unsafe { ffi::sqlite3_expired(raw) } != 0 {
+            return false;
+        }
+        let step_rc = unsafe { ffi::sqlite3_step(raw) };
+        let reprepares =
+            unsafe { ffi::sqlite3_stmt_status(raw, ffi::SQLITE_STMTSTATUS_REPREPARE, 0) };
+        let reset_rc = unsafe { ffi::sqlite3_reset(raw) };
+        step_rc == ffi::SQLITE_DONE
+            && reset_rc == ffi::SQLITE_OK
+            && reprepares == 0
+            && unsafe { ffi::sqlite3_expired(raw) } == 0
+    }
+}
+
+impl Drop for OwnedMainSchemaSentinel {
+    fn drop(&mut self) {
+        // SAFETY：OwnedMainSchemaSentinel 仅存于借用 Transaction 的结构体中，析构必先于连接关闭。
+        unsafe {
+            rusqlite::ffi::sqlite3_finalize(self.raw.as_ptr());
+        }
+    }
+}
 
 /// 私有 RAII 预编译 `READ_NODE_SQL` 语句，仅存于借用 `&Transaction` 的
 /// `SnapshotFrames` 与 `TxStore` 内，确保析构必先于连接关闭。
@@ -2141,6 +2204,16 @@ impl<'s> ReadSnapshot<'s> {
         let Ok(read_stmt) = OwnedReadStmt::prepare(self.tx) else {
             return;
         };
+        let main_schema_sentinel = if self.clean_immediate.is_some() {
+            let Some(sentinel) =
+                OwnedMainSchemaSentinel::prepare(self.tx, MAIN_NODES_SCHEMA_SENTINEL_C)
+            else {
+                return;
+            };
+            Some(sentinel)
+        } else {
+            None
+        };
         // 严格确认 main.s_content_nodes 为唯一主键 WITHOUT ROWID 真表、无任何二级/覆盖索引且无 temp 表/视图遮蔽，
         // 避免无主键坏库或覆盖索引改变扫描与点查的首行顺序。
         if !native_insert_can_preserve(self.tx).unwrap_or(false) {
@@ -2250,11 +2323,15 @@ impl<'s> ReadSnapshot<'s> {
         if staging.allocated_bytes() > MAX_RAW_BYTES {
             return;
         }
-        if let Some(epoch) =
-            snapshot_epoch_checked_raw(self.tx, self.clean_immediate, None, &read_stmt)
-        {
+        if let Some(epoch) = snapshot_epoch_checked_raw(
+            self.tx,
+            self.clean_immediate,
+            None,
+            &read_stmt,
+            main_schema_sentinel.as_ref(),
+        ) {
             let mut frames = self.frames.borrow_mut();
-            frames.install_cold(epoch, read_stmt);
+            frames.install_cold(epoch, read_stmt, main_schema_sentinel);
             frames.raw_staging = staging;
         }
     }
@@ -2499,6 +2576,7 @@ impl RawNodeStaging {
 struct SnapshotFrames {
     epoch: Option<SnapshotEpoch>,
     read_stmt: Option<OwnedReadStmt>,
+    main_schema_sentinel: Option<OwnedMainSchemaSentinel>,
     frames: hashbrown::HashMap<NodeDigest, s_content::job::SharedCheckedFrame, DigestBuildHasher>,
     raw_staging: RawNodeStaging,
     frames_payload_bytes: usize,
@@ -2509,6 +2587,7 @@ fn snapshot_epoch_checked_raw(
     clean_immediate: Option<u64>,
     prev_epoch: Option<SnapshotEpoch>,
     stmt: &OwnedReadStmt,
+    main_schema_sentinel: Option<&OwnedMainSchemaSentinel>,
 ) -> Option<SnapshotEpoch> {
     use rusqlite::ffi;
     let db = unsafe { conn.handle() };
@@ -2524,7 +2603,8 @@ fn snapshot_epoch_checked_raw(
         Some(entry_changes) => {
             // 连接一旦初始化过 temp（例如前一次只读事务调用 PRAGMA temp.table_list），
             // 后续 BEGIN IMMEDIATE 会由 SQLite 自动把 main 与 temp 一并置为 SQLITE_TXN_WRITE；
-            // 任意 main/temp DML 由 total_changes != entry_changes 拦截，任意 DDL 由门 3 stmt.is_expired() 拦截。
+            // 任意 main/temp DML 由 total_changes != entry_changes 拦截，temp DDL 与授权器变更由门 3 stmt.is_expired() 拦截，
+            // 同事务 main DDL 由 main_schema_sentinel 的 WHERE 0 OP_Transaction 核验拦截。
             if total_changes != entry_changes
                 || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
             {
@@ -2533,6 +2613,11 @@ fn snapshot_epoch_checked_raw(
         }
     }
     if stmt.is_expired() {
+        return None;
+    }
+    if clean_immediate.is_some()
+        && !main_schema_sentinel.is_some_and(OwnedMainSchemaSentinel::is_unchanged)
+    {
         return None;
     }
     let mut version: u32 = 0;
@@ -2564,6 +2649,24 @@ fn snapshot_epoch_checked_raw(
         } == ffi::SQLITE_OK;
         if shadowed {
             return None;
+        }
+        if clean_immediate.is_some() {
+            let main_is_table = unsafe {
+                ffi::sqlite3_table_column_metadata(
+                    db,
+                    c"main".as_ptr(),
+                    c"s_content_nodes".as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            } == ffi::SQLITE_OK;
+            if !main_is_table {
+                return None;
+            }
         }
     }
     Some(epoch)
@@ -2663,6 +2766,7 @@ impl SnapshotFrames {
     fn invalidate(&mut self) {
         if self.epoch.is_some()
             || self.read_stmt.is_some()
+            || self.main_schema_sentinel.is_some()
             || !self.frames.is_empty()
             || !self.raw_staging.index.is_empty()
         {
@@ -2670,11 +2774,17 @@ impl SnapshotFrames {
         }
     }
 
-    fn install_cold(&mut self, epoch: SnapshotEpoch, stmt: OwnedReadStmt) {
+    fn install_cold(
+        &mut self,
+        epoch: SnapshotEpoch,
+        stmt: OwnedReadStmt,
+        main_schema_sentinel: Option<OwnedMainSchemaSentinel>,
+    ) {
         // 冷态安装必须整表复位，杜绝任何旧帧或旧字节账挂接到新纪元。
         *self = Self {
             epoch: Some(epoch),
             read_stmt: Some(stmt),
+            main_schema_sentinel,
             ..Self::default()
         };
     }
@@ -2770,7 +2880,8 @@ impl<'a> ReadStore<'a> {
             frames.invalidate();
             return None;
         };
-        let checked = self.snapshot_epoch_checked(frames.epoch, stmt);
+        let checked =
+            self.snapshot_epoch_checked(frames.epoch, stmt, frames.main_schema_sentinel.as_ref());
         match checked {
             Some(epoch) => {
                 if frames.epoch != Some(epoch) {
@@ -2792,26 +2903,36 @@ impl<'a> ReadStore<'a> {
     fn snapshot_epoch(&self) -> Option<SnapshotEpoch> {
         let frames = self.frames?.borrow();
         let stmt = frames.read_stmt.as_ref()?;
-        self.snapshot_epoch_checked(None, stmt)
+        self.snapshot_epoch_checked(None, stmt, frames.main_schema_sentinel.as_ref())
     }
 
     /// 四道门全部成立时给出纪元，否则 None：
     /// 1. 普通只读事务：main 为 `SQLITE_TXN_READ` 且全库不超过 READ；
     ///    刚开启且未写入的 `BEGIN IMMEDIATE`（`clean_immediate = Some(entry_changes)`）：
     ///    main 为 `SQLITE_TXN_WRITE` 且 `total_changes == entry_changes`（已初始化的 temp 在
-    ///    `BEGIN IMMEDIATE` 下同为 WRITE，temp/main 任意 DML 与 DDL 分别由 `total_changes` 与门 3 拦截）；
+    ///    `BEGIN IMMEDIATE` 下同为 WRITE，temp/main 任意 DML 由 `total_changes` 拦截，temp DDL
+    ///    与授权器变更由门 3 拦截，同事务 main DDL 由无行 `main_schema_sentinel` 拦截）；
     /// 2. temp 里没有遮蔽不带库名 `s_content_nodes` 的同名表（首次建立纪元或纪元变化时查，
-    ///    后续任何 temp schema 变更都会令本连接全部语句过期并由门 3 立即挡住）；
+    ///    `clean_immediate` 同时要求 `main.s_content_nodes` 为真表而非视图；后续任何 temp schema
+    ///    变更都会令本连接全部语句过期并由门 3 立即挡住）；
     /// 3. 本快照私有的预编译 `READ_NODE_SQL` 语句未过期（O(1) `sqlite3_expired`）；
     /// 4. `SQLITE_FCNTL_DATA_VERSION` + `total_changes` 组成纪元防 ABA。
     ///
-    /// 全部走 FFI，不执行 SQL，不调用授权器。
+    /// 普通只读路径全部走 FFI，不执行 SQL，不调用授权器；`clean_immediate` 仅多一步无行
+    /// `WHERE 0` 见证（稳态不扫表、不调用授权器）。
     fn snapshot_epoch_checked(
         &self,
         prev_epoch: Option<SnapshotEpoch>,
         stmt: &OwnedReadStmt,
+        main_schema_sentinel: Option<&OwnedMainSchemaSentinel>,
     ) -> Option<SnapshotEpoch> {
-        snapshot_epoch_checked_raw(self.conn, self.clean_immediate, prev_epoch, stmt)
+        snapshot_epoch_checked_raw(
+            self.conn,
+            self.clean_immediate,
+            prev_epoch,
+            stmt,
+            main_schema_sentinel,
+        )
     }
 
     fn checked_read_sql(
@@ -2911,11 +3032,14 @@ impl NodeSource for ReadStore<'_> {
                         }
                     };
                     if let Some(ref f) = frame {
-                        if frames
-                            .read_stmt
-                            .as_ref()
-                            .is_some_and(|s| self.snapshot_epoch_checked(frames.epoch, s).is_some())
-                        {
+                        if frames.read_stmt.as_ref().is_some_and(|s| {
+                            self.snapshot_epoch_checked(
+                                frames.epoch,
+                                s,
+                                frames.main_schema_sentinel.as_ref(),
+                            )
+                            .is_some()
+                        }) {
                             frames.keep(digest, f);
                         }
                     }
@@ -2932,6 +3056,9 @@ impl NodeSource for ReadStore<'_> {
             #[cfg(test)]
             SQL_READS.with(|calls| calls.set(calls.get() + 1));
             let mut stmt = OwnedReadStmt::prepare(self.conn)?;
+            let main_schema_sentinel = self.clean_immediate.and_then(|_| {
+                OwnedMainSchemaSentinel::prepare(self.conn, MAIN_NODES_SCHEMA_SENTINEL_C)
+            });
             let frame = if let Some(material) = self.same_material.as_mut() {
                 match stmt.query_row_uncounted(self.conn, digest, |tag, bytes| {
                     Ok((tag, bytes.to_vec()))
@@ -2944,9 +3071,11 @@ impl NodeSource for ReadStore<'_> {
                     s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())
                 })?
             };
-            if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+            if let Some(epoch) =
+                self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+            {
                 let mut frames = cell.borrow_mut();
-                frames.install_cold(epoch, stmt);
+                frames.install_cold(epoch, stmt, main_schema_sentinel);
                 if let Some(ref f) = frame {
                     frames.keep(digest, f);
                 }
@@ -3019,7 +3148,12 @@ impl NodeSource for ReadStore<'_> {
                     return match read {
                         Ok(shared) => {
                             if frames.read_stmt.as_ref().is_some_and(|s| {
-                                self.snapshot_epoch_checked(frames.epoch, s).is_some()
+                                self.snapshot_epoch_checked(
+                                    frames.epoch,
+                                    s,
+                                    frames.main_schema_sentinel.as_ref(),
+                                )
+                                .is_some()
                             }) {
                                 frames.keep_shared(digest, &shared);
                             }
@@ -3038,6 +3172,9 @@ impl NodeSource for ReadStore<'_> {
             #[cfg(test)]
             SQL_READS.with(|calls| calls.set(calls.get() + 1));
             let mut stmt = OwnedReadStmt::prepare(self.conn)?;
+            let main_schema_sentinel = self.clean_immediate.and_then(|_| {
+                OwnedMainSchemaSentinel::prepare(self.conn, MAIN_NODES_SCHEMA_SENTINEL_C)
+            });
             if self.same_material.is_some() {
                 let material = self.same_material.as_mut().unwrap();
                 let Some((tag, body)) =
@@ -3045,15 +3182,20 @@ impl NodeSource for ReadStore<'_> {
                         Ok((tag, bytes.to_vec()))
                     })?
                 else {
-                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
-                        cell.borrow_mut().install_cold(epoch, stmt);
+                    if let Some(epoch) =
+                        self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+                    {
+                        cell.borrow_mut()
+                            .install_cold(epoch, stmt, main_schema_sentinel);
                     }
                     return Ok(None);
                 };
                 let frame = material.check(digest, tag, body)?;
-                if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                if let Some(epoch) =
+                    self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+                {
                     let mut frames = cell.borrow_mut();
-                    frames.install_cold(epoch, stmt);
+                    frames.install_cold(epoch, stmt, main_schema_sentinel);
                     frames.keep(digest, &frame);
                 }
                 return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
@@ -3062,23 +3204,31 @@ impl NodeSource for ReadStore<'_> {
                 s_content::job::SharedCheckedFrame::try_checked_or_owned(digest, tag, bytes)
             })?
             else {
-                if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
-                    cell.borrow_mut().install_cold(epoch, stmt);
+                if let Some(epoch) =
+                    self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+                {
+                    cell.borrow_mut()
+                        .install_cold(epoch, stmt, main_schema_sentinel);
                 }
                 return Ok(None);
             };
             return match read {
                 Ok(shared) => {
-                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                    if let Some(epoch) =
+                        self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+                    {
                         let mut frames = cell.borrow_mut();
-                        frames.install_cold(epoch, stmt);
+                        frames.install_cold(epoch, stmt, main_schema_sentinel);
                         frames.keep_shared(digest, &shared);
                     }
                     Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
                 }
                 Err(frame) => {
-                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
-                        cell.borrow_mut().install_cold(epoch, stmt);
+                    if let Some(epoch) =
+                        self.snapshot_epoch_checked(None, &stmt, main_schema_sentinel.as_ref())
+                    {
+                        cell.borrow_mut()
+                            .install_cold(epoch, stmt, main_schema_sentinel);
                     }
                     Ok(Some(s_content::job::ScopedFrame::new(frame, None)))
                 }
@@ -4381,6 +4531,165 @@ mod tests {
         }
         drop(conn);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn read_snapshot_clean_immediate_invalidates_on_main_ddl_rename_view_table_and_drop() {
+        use rusqlite::{ffi, TransactionBehavior};
+        // 同时覆盖冷 temp、暖 temp，以及预加载 staging 与冷读 frames 两种安装形态。
+        for warm_temp in [false, true] {
+            for use_preload in [false, true] {
+                // 1. main.s_content_nodes RENAME + 同名 main VIEW 替换：缓存必须立即作废并读到新视图（NODE_DIGEST），且不得对视图重装缓存。
+                {
+                    let (path, mut conn, digest) = snapshot_fixture();
+                    if warm_temp {
+                        let tx = conn.transaction().unwrap();
+                        let snap = ReadSnapshot::new(&tx);
+                        snap.preload_unmetered_raw_nodes();
+                        assert_eq!(snap.frames.borrow().raw_staging.valid_count, 1);
+                        tx.commit().unwrap();
+                    }
+                    {
+                        let tx = conn
+                            .transaction_with_behavior(TransactionBehavior::Immediate)
+                            .unwrap();
+                        let entry = tx.total_changes();
+                        assert_eq!(
+                            unsafe { ffi::sqlite3_txn_state(tx.handle(), c"temp".as_ptr()) },
+                            if warm_temp {
+                                ffi::SQLITE_TXN_WRITE
+                            } else {
+                                ffi::SQLITE_TXN_NONE
+                            }
+                        );
+                        let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                        if use_preload {
+                            snap.preload_unmetered_raw_nodes();
+                            assert_eq!(snap.frames.borrow().raw_staging.valid_count, 1);
+                        }
+                        let mut reader = snap.store().unwrap();
+                        if !use_preload {
+                            let (_, sql_cold) =
+                                sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                            assert_eq!(sql_cold, 1);
+                            assert_eq!(snap.cached_frame_count(), 1);
+                        }
+                        let (_, sql_hit) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_hit, 0);
+
+                        tx.execute_batch(
+                            "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_1875;
+                             CREATE VIEW main.s_content_nodes AS
+                               SELECT digest, tag, x'01' AS body FROM old_nodes_1875;",
+                        )
+                        .unwrap();
+                        assert_eq!(tx.total_changes(), entry);
+                        let (err, sql_after) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap_err());
+                        assert_eq!(
+                            err.code(),
+                            code::NODE_DIGEST,
+                            "warm_temp={warm_temp} use_preload={use_preload}"
+                        );
+                        assert_eq!(sql_after, 1);
+                        assert_eq!(snap.cached_frame_count(), 0);
+                        assert_eq!(snap.frames.borrow().raw_staging.valid_count, 0);
+                        tx.rollback().unwrap();
+                    }
+                    drop(conn);
+                    std::fs::remove_file(path).unwrap();
+                }
+
+                // 2. main.s_content_nodes RENAME + 同名空真表替换：缓存必须立即作废并观测到 None。
+                {
+                    let (path, mut conn, digest) = snapshot_fixture();
+                    if warm_temp {
+                        let tx = conn.transaction().unwrap();
+                        let snap = ReadSnapshot::new(&tx);
+                        snap.preload_unmetered_raw_nodes();
+                        tx.commit().unwrap();
+                    }
+                    {
+                        let tx = conn
+                            .transaction_with_behavior(TransactionBehavior::Immediate)
+                            .unwrap();
+                        let entry = tx.total_changes();
+                        let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                        if use_preload {
+                            snap.preload_unmetered_raw_nodes();
+                        }
+                        let mut reader = snap.store().unwrap();
+                        let _ = reader.checked_read(&digest).unwrap().unwrap();
+                        let (_, sql_hit) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_hit, 0);
+
+                        tx.execute_batch(
+                            "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_tbl;
+                             CREATE TABLE main.s_content_nodes(
+                               digest BLOB PRIMARY KEY,
+                               tag INTEGER NOT NULL,
+                               body BLOB NOT NULL
+                             ) WITHOUT ROWID;",
+                        )
+                        .unwrap();
+                        assert_eq!(tx.total_changes(), entry);
+                        let (found, sql_after) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap());
+                        assert!(
+                            found.is_none(),
+                            "warm_temp={warm_temp} use_preload={use_preload}"
+                        );
+                        assert_eq!(sql_after, 1);
+                        tx.rollback().unwrap();
+                    }
+                    drop(conn);
+                    std::fs::remove_file(path).unwrap();
+                }
+
+                // 3. DROP TABLE main.s_content_nodes：缓存必须立即作废并报 SOURCE。
+                {
+                    let (path, mut conn, digest) = snapshot_fixture();
+                    if warm_temp {
+                        let tx = conn.transaction().unwrap();
+                        let snap = ReadSnapshot::new(&tx);
+                        snap.preload_unmetered_raw_nodes();
+                        tx.commit().unwrap();
+                    }
+                    {
+                        let tx = conn
+                            .transaction_with_behavior(TransactionBehavior::Immediate)
+                            .unwrap();
+                        let entry = tx.total_changes();
+                        let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                        if use_preload {
+                            snap.preload_unmetered_raw_nodes();
+                        }
+                        let mut reader = snap.store().unwrap();
+                        let _ = reader.checked_read(&digest).unwrap().unwrap();
+                        let (_, sql_hit) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+                        assert_eq!(sql_hit, 0);
+
+                        tx.execute_batch("DROP TABLE main.s_content_nodes;")
+                            .unwrap();
+                        assert_eq!(tx.total_changes(), entry);
+                        let (err, sql_after) =
+                            sql_reads_during(|| reader.checked_read(&digest).unwrap_err());
+                        assert_eq!(
+                            err.code(),
+                            code::SOURCE,
+                            "warm_temp={warm_temp} use_preload={use_preload}"
+                        );
+                        assert_eq!(sql_after, 1);
+                        tx.rollback().unwrap();
+                    }
+                    drop(conn);
+                    std::fs::remove_file(path).unwrap();
+                }
+            }
+        }
     }
 
     // 使用 S 的实际协议元数据表形状；本夹具只证明节点存储，不证明完整 clock/session 初始化。

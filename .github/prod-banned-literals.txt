@@ -30,7 +30,6 @@ B/B+1 接纳全部剩余节点，含 LF 与逗号
 B11 恒等式：封存后live = 残余M + 封存池逐张许可之和
 B11：同父峰须在夹具帽内
 B11：审计前父账残余只有根控制块M
-BEGIN IMMEDIATE 下新建 TEMP VIEW 遮蔽必须生效并拒绝
 Begin 倒退必须拒绝
 Begin不能使A2或S漏过本次raw变化
 C4 池析构期间签发新许可
@@ -59,6 +58,7 @@ ContentRef 出现 exact 四字段之外的键 `extra`
 DB不得硬链到封存原件
 DB不得经symlink
 DEBUG_SHAPE
+DROP TABLE main.s_content_objects 必须令 cached_births 失效并报错
 Driver open失败
 F 后不得多加计账前期限门
 F1 变体：过桥后被吞的资源失败不能为无关错误背书
@@ -368,6 +368,8 @@ keeper池按所在父账单列一组
 layout/1 分型载荷含后续发展
 layout/1 请求保持原线序
 legacy已超过S7
+main.s_content_objects RENAME + VIEW 替换必须令 cached_births 失效
+main.s_content_observations RENAME + VIEW 替换必须令 cached_births 失效
 memo 命中不应写节点
 memo 命中不应读节点
 memo 和正文随这次编码释放
@@ -917,6 +919,7 @@ writer/recover闭合后无SHM
 已有旧 cut 的后续代须真实保留来源池
 已核旧capture不因另一次失败而改动
 已核根只重读真实头
+已热 cached_births 被同名 TEMP VIEW 遮蔽必须立即失效并拒绝
 已见根也必须重新核对 extent
 已见根也必须重新核对 kind
 干净整账本依赖面
@@ -1182,6 +1185,7 @@ writer/recover闭合后无SHM
 未知tag，拒绝flush
 未知版本不得创建库
 未签 synthetic profile 不得打开 Driver
+未缓存路径在缺表时同样报错
 未被引用的历史身份不得读不可变内容
 未解析的批次占位不渲染
 未进账的追认许可必须使恒等式失败
