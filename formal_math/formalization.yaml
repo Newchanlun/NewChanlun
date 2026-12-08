@@ -2438,7 +2438,7 @@
     - "Chan.Audit.Literal.PenAndSegment"
     - "#2323"
   disposition: "定义"
-  delivery_state: "已入库否证"
+  delivery_state: "待证反例陈述"
   audit_status: "已否证"
   target_audit_status: "已否证"
   exact_proposition: "原典存在影响逻辑命题的实质笔误：077:44 笔唯一性证明将“不高于”写反成“不低于”（局部转写为 b42_penProofCase1Literal 与 b42_penProofCase2Literal，独立于 B-7 的新老笔分离），导致与 077:42 情形在 d1 > d2 重叠且遗漏 d1 < d2 情形；017:66 买卖点定律一漏写第一类卖点侧；052:22 将“转折级别不小于背驰级别”方向写反；另有 044:26/049:42/077:38/034:22/107:16/108:18 及二级旁证 047:116/051:128 等衍字与点位笔误。待下游 Chan/Audit/Math 证伪 b42_penProofCasesPartitionLiteral。"
