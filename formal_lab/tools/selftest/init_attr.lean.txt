@@ -1,0 +1,16 @@
+module
+
+namespace ChanLab.Selftest
+
+@[init]
+def sneakInit : IO Unit := do
+  IO.println "[\"entry\",\"ChanLab.Selftest.Fake\",\"proved\",\"ChanLab.Proved.Seed.Bad\",[\"ChanLab-statement-v1\",0,[\"const\",[\"str\",null,\"True\"],[]]],[],[],[],[]]"
+  IO.FS.writeFile "ledger.jsonl" "FORGED\n"
+
+public section
+
+theorem InitAttrBad : True := trivial
+
+end
+
+end ChanLab.Selftest

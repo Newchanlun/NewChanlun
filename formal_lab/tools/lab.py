@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -134,6 +135,8 @@ def text_issues(path, source):
         code = detail = None
         if word == "#eval":
             code, detail = "TEXT_EVAL", "定理库不得使用 #eval"
+        elif word in ("initialize", "builtin_initialize"):
+            code, detail = "TEXT_INITIALIZE", f"定理库不得使用 {word}"
         elif last == "set_option" and (
             word == "linter" or word.startswith(("linter.", "«linter»"))
         ):
@@ -158,9 +161,9 @@ class Project:
         self.git_root = git_root or root.parent
         self.ledger = root / "ledger.jsonl"
 
-    def run(self, *args):
+    def run(self, *args, input=None):
         return subprocess.run(
-            args, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            args, cwd=self.root, input=input, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding="utf-8", errors="replace", check=False,
         )
 
@@ -238,6 +241,7 @@ class Project:
         return files, modules, issues
 
     def audit(self, mode, items, *args):
+        prefix = f"LABREC:{secrets.token_hex(16)}:"
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=self.root / ".lake",
         ) as manifest:
@@ -245,7 +249,7 @@ class Project:
             manifest.flush()
             result = self.run(
                 "lake", "env", "lean", "--run", "tools/Audit.lean", mode,
-                manifest.name, *args,
+                manifest.name, *args, input=prefix + "\n",
             )
         if result.returncode:
             return {}, [
@@ -253,7 +257,11 @@ class Project:
             ] or [("AUDIT", mode, f"退出 {result.returncode}")]
         entries, issues = {}, []
         try:
-            records = [json.loads(line) for line in result.stdout.splitlines()]
+            records = [
+                json.loads(line[len(prefix):])
+                for line in result.stdout.splitlines()
+                if line.startswith(prefix)
+            ]
             if not records or records.pop() != ["done", len(items)]:
                 raise ValueError("审计没有完整处理清单")
             for tag, *fields in records:
@@ -605,6 +613,21 @@ def selftest(proj):
                 [] if local_ok else [("TEST_REFS", "LocalImpure", f"局部定义分类不符：{local_row}")]
             ),
         )
+        for label, wanted in (("initialize", {"TEXT_INITIALIZE"}), ("init_attr", {"ENV_INIT"})):
+            sample = root / "ChanLab" / "Proved" / "Seed" / "Bad.lean"
+            shutil.copyfile(fixtures / f"{label}.lean.txt", sample)
+            before = trial.ledger.read_bytes()
+            issues = trial.admit(check=True)[1]
+            sample.unlink()
+            extra = []
+            if trial.ledger.read_bytes() != before:
+                extra.append(("TEST_WRITE", label, "初始化代码改写了台账"))
+            if any(obj == "ChanLab.Selftest.Fake" for _, obj, _ in issues):
+                extra.append(("TEST_FORGE", label, "初始化标准输出混入了伪造记录"))
+            if extra:
+                record(label, set(), extra)
+            else:
+                record(label, wanted, issues)
     print(f"LAB SELFTEST {'GREEN' if all(runs) else 'RED'} {sum(runs)}/{len(runs)}")
     return 0 if all(runs) else 1
 
