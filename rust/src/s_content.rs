@@ -5724,11 +5724,25 @@ enum FieldStep {
     Combine { digest: NodeDigest, n: u64 },
 }
 
+#[derive(Default)]
+struct TemplatePrior {
+    seen: hashbrown::HashSet<NodeDigest, WorkBuildHasher>,
+    elem_memo: hashbrown::HashMap<NodeDigest, u64, WorkBuildHasher>,
+    field_memo: hashbrown::HashMap<NodeDigest, FieldAgg, WorkBuildHasher>,
+}
+
+impl TemplatePrior {
+    fn is_empty(&self) -> bool {
+        self.seen.is_empty() && self.elem_memo.is_empty() && self.field_memo.is_empty()
+    }
+}
+
 struct Verifier<'a, 'capture> {
     source: CodecContext<'a, 'capture>,
     #[cfg(feature = "s_incremental")]
     owner_codec: Option<&'a NativeOwnerCodecMemo>,
     public_prior: Option<&'a AuditMemo>,
+    template_prior: Option<&'a TemplatePrior>,
     template_taint: Option<TemplateTaint>,
     #[cfg(feature = "s_incremental")]
     closure_frontier: Option<&'a dyn closure_delta::Frontier>,
@@ -5786,6 +5800,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             #[cfg(feature = "s_incremental")]
             owner_codec: None,
             public_prior: None,
+            template_prior: None,
             template_taint: None,
             #[cfg(feature = "s_incremental")]
             closure_frontier: None,
@@ -5885,6 +5900,17 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         if self.public_prior.is_some_and(
             |prior| matches!(&prior.seen, WorkSet::Plain(set) if set.contains(&(digest, flavor))),
         ) {
+            self.check_verify_gate()?;
+            return Ok(());
+        }
+        if flavor == Flavor::Value
+            && self
+                .template_prior
+                .is_some_and(|prior| prior.seen.contains(&digest))
+        {
+            if let Some(taint) = self.template_taint.as_mut() {
+                taint.seeds.push(digest);
+            }
             self.check_verify_gate()?;
             return Ok(());
         }
@@ -6125,6 +6151,15 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 self.check_verify_gate()?;
                 return Ok(*count);
             }
+            if flavor == Flavor::Value {
+                if let Some(count) = self.template_prior.and_then(|p| p.elem_memo.get(root)) {
+                    if let Some(taint) = self.template_taint.as_mut() {
+                        taint.seeds.push(*root);
+                    }
+                    self.check_verify_gate()?;
+                    return Ok(*count);
+                }
+            }
             if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
                 self.check_verify_gate()?;
                 return Ok(*count);
@@ -6163,6 +6198,18 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         counts.push(*count)?;
                         continue;
                     }
+                    if flavor == Flavor::Value {
+                        if let Some(count) =
+                            self.template_prior.and_then(|p| p.elem_memo.get(&digest))
+                        {
+                            if let Some(taint) = self.template_taint.as_mut() {
+                                taint.seeds.push(digest);
+                            }
+                            self.check_verify_gate()?;
+                            counts.push(*count)?;
+                            continue;
+                        }
+                    }
                     if let Some(count) = self.elem_memo.get(&(digest, flavor)) {
                         self.check_verify_gate()?;
                         counts.push(*count)?;
@@ -6188,9 +6235,17 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             let in_prior = self.public_prior.is_some_and(|p| {
                                 matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)))
                             });
+                            let in_tprior = flavor == Flavor::Value
+                                && self.template_prior.is_some_and(|p| p.seen.contains(&leaf));
                             let in_self = can_skip_leaf
                                 && matches!(&self.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)));
-                            if !(can_skip_leaf && (in_prior || in_self)) {
+                            if can_skip_leaf && in_tprior {
+                                if let Some(taint) = self.template_taint.as_mut() {
+                                    taint.seeds.push(leaf);
+                                }
+                                self.check_verify_gate()?;
+                            }
+                            if !(can_skip_leaf && (in_prior || in_tprior || in_self)) {
                                 let (lt, _lbody) = self.read_node(&leaf)?;
                                 if is_sequence_tag(lt) {
                                     return Err(sequence_shape_error(format!(
@@ -6295,6 +6350,15 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 self.check_verify_gate()?;
                 return Ok(*agg);
             }
+            if flavor == Flavor::Value {
+                if let Some(agg) = self.template_prior.and_then(|p| p.field_memo.get(root)) {
+                    if let Some(taint) = self.template_taint.as_mut() {
+                        taint.seeds.push(*root);
+                    }
+                    self.check_verify_gate()?;
+                    return Ok(*agg);
+                }
+            }
             if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
                 self.check_verify_gate()?;
                 return Ok(*agg);
@@ -6332,6 +6396,18 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         self.check_verify_gate()?;
                         aggs.push(*agg)?;
                         continue;
+                    }
+                    if flavor == Flavor::Value {
+                        if let Some(agg) =
+                            self.template_prior.and_then(|p| p.field_memo.get(&digest))
+                        {
+                            if let Some(taint) = self.template_taint.as_mut() {
+                                taint.seeds.push(digest);
+                            }
+                            self.check_verify_gate()?;
+                            aggs.push(*agg)?;
+                            continue;
+                        }
                     }
                     if let Some(agg) = self.field_memo.get(&(digest, flavor)) {
                         self.check_verify_gate()?;
@@ -8918,11 +8994,15 @@ pub fn audit_verify_many_refview<'a>(
     Ok(())
 }
 
-/// 单次不可变普通读集内共享的 Public 核验记忆（仅用于无预算/无期限普通审计与单事务生成核验）：
-/// 复用已证 Public 闭包与模式无关折叠；Template 成功后仅提升叶值/JsonText/JsonInner 等绝不含 0x08 的节点。
+/// 单次不可变普通读集内共享的 Public/Template 核验记忆（仅用于无预算/无期限普通审计与单事务生成核验）：
+/// Public 集合仅保存绝不含 0x08 的已证节点；含占位符的已证 Template 节点隔离保存在 `template`，
+/// 供后续 Template 核验复用且在命中时传播污点，绝不向 `verify_public_refs` 暴露。
 #[doc(hidden)]
 #[derive(Default)]
-pub struct AuditPublicMemo(AuditMemo);
+pub struct AuditPublicMemo {
+    public: AuditMemo,
+    template: TemplatePrior,
+}
 
 impl AuditPublicMemo {
     pub fn new() -> Self {
@@ -8934,29 +9014,30 @@ impl AuditPublicMemo {
             WorkSet::Plain(m) => m.is_empty(),
             _ => false,
         };
-        let bytes_empty = match &self.0.bytes_memo {
+        let bytes_empty = match &self.public.bytes_memo {
             WorkMap::Plain(m) => m.is_empty(),
             _ => false,
         };
-        let elem_empty = match &self.0.elem_memo {
+        let elem_empty = match &self.public.elem_memo {
             WorkMap::Plain(m) => m.is_empty(),
             _ => false,
         };
-        let field_empty = match &self.0.field_memo {
+        let field_empty = match &self.public.field_memo {
             WorkMap::Plain(m) => m.is_empty(),
             _ => false,
         };
-        let key_empty = match &self.0.key_cmp {
+        let key_empty = match &self.public.key_cmp {
             WorkMap::Plain(m) => m.is_empty(),
             _ => false,
         };
-        set_empty(&self.0.seen)
-            && set_empty(&self.0.pushed)
+        set_empty(&self.public.seen)
+            && set_empty(&self.public.pushed)
             && bytes_empty
             && elem_empty
             && field_empty
             && key_empty
-            && self.0.verified_strings.is_empty()
+            && self.public.verified_strings.is_empty()
+            && self.template.is_empty()
     }
 
     pub fn clear(&mut self) {
@@ -8968,14 +9049,14 @@ impl AuditPublicMemo {
         source: &mut dyn NodeSource,
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
-        let memo = std::mem::take(&mut self.0);
+        let memo = std::mem::take(&mut self.public);
         let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
         verifier.track_read_digests = verifier.work.is_some();
         verifier.gate_on_memo_hit = true;
         for reference in refs {
             verifier.verify_refview(reference)?;
         }
-        self.0 = verifier.into_memo();
+        self.public = verifier.into_memo();
         Ok(())
     }
 
@@ -8987,7 +9068,8 @@ impl AuditPublicMemo {
         let mut verifier = Verifier::new(source, Mode::Template);
         verifier.track_read_digests = verifier.work.is_some();
         verifier.gate_on_memo_hit = true;
-        verifier.public_prior = Some(&self.0);
+        verifier.public_prior = Some(&self.public);
+        verifier.template_prior = Some(&self.template);
         verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
             verifier.verify_refview(reference)?;
@@ -8999,43 +9081,51 @@ impl AuditPublicMemo {
             .compute_tainted();
         let template_memo = verifier.into_memo();
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
-            (&mut self.0.bytes_memo, template_memo.bytes_memo)
+            (&mut self.public.bytes_memo, template_memo.bytes_memo)
         {
             dst.extend(src);
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
-            (&mut self.0.key_cmp, template_memo.key_cmp)
+            (&mut self.public.key_cmp, template_memo.key_cmp)
         {
             dst.extend(src);
         }
-        self.0
+        self.public
             .verified_strings
             .extend(template_memo.verified_strings);
-        if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed), WorkSet::Plain(src_seen)) =
-            (&mut self.0.seen, &mut self.0.pushed, template_memo.seen)
-        {
+        if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed), WorkSet::Plain(src_seen)) = (
+            &mut self.public.seen,
+            &mut self.public.pushed,
+            template_memo.seen,
+        ) {
             for (digest, flavor) in src_seen {
                 if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
                     dst_seen.insert((digest, flavor));
                     dst_pushed.insert((digest, flavor));
+                } else {
+                    self.template.seen.insert(digest);
                 }
             }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
-            (&mut self.0.elem_memo, template_memo.elem_memo)
+            (&mut self.public.elem_memo, template_memo.elem_memo)
         {
             for ((digest, flavor), count) in src {
                 if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
                     dst.insert((digest, flavor), count);
+                } else {
+                    self.template.elem_memo.insert(digest, count);
                 }
             }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
-            (&mut self.0.field_memo, template_memo.field_memo)
+            (&mut self.public.field_memo, template_memo.field_memo)
         {
             for ((digest, flavor), agg) in src {
                 if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
                     dst.insert((digest, flavor), agg);
+                } else {
+                    self.template.field_memo.insert(digest, agg);
                 }
             }
         }
@@ -11092,5 +11182,113 @@ mod verified_public_subroots_tests {
         src.fail_gate = true;
         audit_verify(&mut src, &dup_ref, Mode::Public).unwrap();
         assert_eq!(src.gate_checks.get(), 0);
+    }
+
+    #[test]
+    fn audit_public_memo_template_prior_reuses_tainted_nodes_without_leaking_to_public() {
+        struct TrackedNodes {
+            nodes: MemoryNodes,
+            reads: std::cell::Cell<usize>,
+            gate_checks: std::cell::Cell<usize>,
+            fail_gate: bool,
+            allow_dedupe: bool,
+        }
+        impl NodeSource for TrackedNodes {
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
+            }
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.reads.set(self.reads.get() + 1);
+                self.nodes.read(digest)
+            }
+            fn check_verify_gate(&self) -> Result<(), CodecError> {
+                self.gate_checks.set(self.gate_checks.get() + 1);
+                if self.fail_gate {
+                    Err(CodecError::new("verify_deadline", "template prior gate"))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+        let mut src = TrackedNodes {
+            nodes: MemoryNodes::new(),
+            reads: std::cell::Cell::new(0),
+            gate_checks: std::cell::Cell::new(0),
+            fail_gate: false,
+            allow_dedupe: true,
+        };
+        let child_tmpl = write_template(
+            &mut src.nodes,
+            &Value::Object(vec![
+                ("a".into(), Value::String("alpha".into())),
+                ("p".into(), Value::BatchSelf),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let wrapper_obj = write_template(
+            &mut src.nodes,
+            &Value::Object(vec![
+                ("child".into(), Value::edge_of_ref(&child_tmpl).unwrap()),
+                ("tag".into(), Value::String("ok".into())),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let wrapper_arr = write_template(
+            &mut src.nodes,
+            &Value::Array(vec![
+                Value::edge_of_ref(&child_tmpl).unwrap(),
+                Value::String("tail".into()),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+
+        let mut memo = AuditPublicMemo::new();
+        assert!(memo.is_empty());
+
+        // 1) 首次核验 child_tmpl 后，二次核验命中 template_prior：仅读根头（1 次 read）且触发 gate。
+        memo.verify_template_refs(&mut src, [(&child_tmpl).into()])
+            .unwrap();
+        let first_reads = src.reads.get();
+        assert!(first_reads > 1);
+        assert!(!memo.is_empty());
+
+        src.reads.set(0);
+        src.gate_checks.set(0);
+        memo.verify_template_refs(&mut src, [(&child_tmpl).into()])
+            .unwrap();
+        assert_eq!(src.reads.get(), 1);
+        assert!(src.gate_checks.get() >= 1);
+
+        // 2) template_prior 命中必须服从 check_verify_gate。
+        src.fail_gate = true;
+        src.gate_checks.set(0);
+        assert_eq!(
+            memo.verify_template_refs(&mut src, [(&child_tmpl).into()])
+                .unwrap_err()
+                .code(),
+            "verify_deadline"
+        );
+        assert!(src.gate_checks.get() >= 1);
+        src.fail_gate = false;
+
+        // 3) 污点经 template_prior 向上传播：包含 child_tmpl 的新对象/新数组均不得进入 public，
+        //    对 child_tmpl、wrapper_obj、wrapper_arr 走 verify_public_refs 必须全部以 PLACEHOLDER 拒绝。
+        memo.verify_template_refs(&mut src, [(&wrapper_obj).into(), (&wrapper_arr).into()])
+            .unwrap();
+        for tainted_ref in [&child_tmpl, &wrapper_obj, &wrapper_arr] {
+            assert_eq!(
+                memo.verify_public_refs(&mut src, [tainted_ref.into()])
+                    .unwrap_err()
+                    .code(),
+                code::TEMPLATE_PLACEHOLDER
+            );
+        }
+
+        // 4) clear() 必须同时清空 template_prior。
+        memo.clear();
+        assert!(memo.is_empty());
     }
 }
