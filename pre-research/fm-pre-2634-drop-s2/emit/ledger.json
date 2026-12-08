@@ -1,0 +1,138 @@
+[
+  {
+    "name": "ChanLab.Open.DropOpen2634.Drop_Chan_2e_Proofs_2e_CleanSplit_2e_earlyTimingPullback_5f_false_5f_of_5f_window9_p6",
+    "topic": "DropOpen2634",
+    "source": "#2634 去前提",
+    "search_bound": "zigzag 至 7 段无反例",
+    "note": "删除 Chan.Proofs.CleanSplit.earlyTimingPullback_false_of_window9 的第 6 号绑定（从 0 开始）。指定 zigzag 搜索界内无反例。",
+    "kind": "open",
+    "module": "ChanLab.Open.DropOpen2634.Drop_Chan_2e_Proofs_2e_CleanSplit_2e_earlyTimingPullback_5f_false_5f_of_5f_window9_p6",
+    "statement_hash": "2941926099a75b5b3125065f279a87cba1321ce0b0b692d40c1e472343d8f6d5",
+    "refs_locked": [
+      "Chan.Defs.Alt.Seg",
+      "Chan.Defs.Center",
+      "Chan.Defs.Center.window?",
+      "Chan.Defs.Level.earlyTimingPullback"
+    ],
+    "refs_unlocked": [],
+    "refs_local": [],
+    "pure": true,
+    "axioms": [
+      "propext"
+    ],
+    "base_commit": "ce46b9dbd552095e368e2dd0253bb966b048b5d2",
+    "stale": false
+  },
+  {
+    "name": "ChanLab.Proved.DropProved2634.Drop_Chan_2e_Proofs_2e_PenInvariantsUniqueness_2e_item5_5f_tu12_5f_unique_5f_decomp_p4",
+    "topic": "DropProved2634",
+    "source": "#2634 去前提",
+    "search_bound": "",
+    "note": "删除 Chan.Proofs.PenInvariantsUniqueness.item5_tu12_unique_decomp 的第 4 号绑定（从 0 开始）。证明项、后续绑定类型和结论均不依赖此前提。",
+    "kind": "proved",
+    "module": "ChanLab.Proved.DropProved2634.Drop_Chan_2e_Proofs_2e_PenInvariantsUniqueness_2e_item5_5f_tu12_5f_unique_5f_decomp_p4",
+    "statement_hash": "0bd3bad93c7ae605d739db0e6456b2ab8fcfdf4e1d5939411f005022a970e2e9",
+    "refs_locked": [
+      "Chan.Defs.Base.IsInclusionFree",
+      "Chan.Defs.Base.LocalFractal",
+      "Chan.Defs.Base.MergedBar",
+      "Chan.Defs.Base.PenRule",
+      "Chan.Defs.Base.ValidPenDecomp",
+      "Chan.Defs.Base.ValidPenPair",
+      "Chan.Defs.Base.scanLocalFractals"
+    ],
+    "refs_unlocked": [
+      "Chan.Proofs.PenInvariantsOldDecomp.ValidPenDecompOld"
+    ],
+    "refs_local": [],
+    "pure": false,
+    "axioms": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "base_commit": "ce46b9dbd552095e368e2dd0253bb966b048b5d2",
+    "stale": false
+  },
+  {
+    "name": "ChanLab.Refuted.DropOpen2634.Drop_Chan_2e_Proofs_2e_CleanSplit_2e_earlyTimingPullback_5f_false_5f_of_5f_window9_p5_u0",
+    "topic": "DropOpen2634",
+    "source": "#2634 去前提",
+    "search_bound": "zigzag 见证在 7 段",
+    "note": "删除 Chan.Proofs.CleanSplit.earlyTimingPullback_false_of_window9 的第 5 号绑定（从 0 开始）。其余前提均真，此前提及结论均假。入库陈述取宇宙 0，此实例否证原命题族。",
+    "kind": "refuted",
+    "module": "ChanLab.Refuted.DropOpen2634.Drop_Chan_2e_Proofs_2e_CleanSplit_2e_earlyTimingPullback_5f_false_5f_of_5f_window9_p5_u0",
+    "statement_hash": "5a74587fc9c5bae1ae286bd257ea2e267b71504dcec2482058a54ada10eb557d",
+    "refs_locked": [
+      "Chan.Defs.Alt.Seg",
+      "Chan.Defs.Level.earlyTimingPullback"
+    ],
+    "refs_unlocked": [],
+    "refs_local": [],
+    "pure": true,
+    "axioms": [
+      "Quot.sound",
+      "propext"
+    ],
+    "base_commit": "ce46b9dbd552095e368e2dd0253bb966b048b5d2",
+    "stale": false
+  },
+  {
+    "name": "ChanLab.Refuted.DropRefuted2634.Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_overlaps_p6",
+    "topic": "DropRefuted2634",
+    "source": "#2634 去前提",
+    "search_bound": "zigzag 见证在 3 段",
+    "note": "删除 Chan.Proofs.AltBasics.zigzag_adjacent_overlaps 的第 6 号绑定（从 0 开始）。其余前提均真，此前提及结论均假。",
+    "kind": "refuted",
+    "module": "ChanLab.Refuted.DropRefuted2634.Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_overlaps_p6",
+    "statement_hash": "5029fb4e6199c4c8fc48e2a9ace4fe38a41071779a755b14b86ac376b64cdced",
+    "refs_locked": [
+      "Chan.Defs.Alt.AltSeq",
+      "Chan.Defs.Alt.AltSeq.items",
+      "Chan.Defs.Alt.Seg",
+      "Chan.Defs.Alt.Seg.range",
+      "Chan.Defs.Alt.Seg.zigEnd",
+      "Chan.Defs.Alt.Seg.zigStart",
+      "Chan.Defs.Alt.Zigzag",
+      "Chan.Defs.Order.overlaps"
+    ],
+    "refs_unlocked": [],
+    "refs_local": [],
+    "pure": true,
+    "axioms": [
+      "Quot.sound",
+      "propext"
+    ],
+    "base_commit": "ce46b9dbd552095e368e2dd0253bb966b048b5d2",
+    "stale": false
+  },
+  {
+    "name": "ChanLab.Refuted.DropRefuted2634.Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_overlaps_p7",
+    "topic": "DropRefuted2634",
+    "source": "#2634 去前提",
+    "search_bound": "zigzag 见证在 3 段",
+    "note": "删除 Chan.Proofs.AltBasics.zigzag_adjacent_overlaps 的第 7 号绑定（从 0 开始）。其余前提均真，此前提及结论均假。",
+    "kind": "refuted",
+    "module": "ChanLab.Refuted.DropRefuted2634.Drop_Chan_2e_Proofs_2e_AltBasics_2e_zigzag_5f_adjacent_5f_overlaps_p7",
+    "statement_hash": "f712bd7393f702e0cb94b42cb19e962e2cda6eb51ada80ea6ccb6cfad7a85694",
+    "refs_locked": [
+      "Chan.Defs.Alt.AltSeq",
+      "Chan.Defs.Alt.AltSeq.items",
+      "Chan.Defs.Alt.Seg",
+      "Chan.Defs.Alt.Seg.range",
+      "Chan.Defs.Alt.Seg.zigEnd",
+      "Chan.Defs.Alt.Seg.zigStart",
+      "Chan.Defs.Alt.Zigzag",
+      "Chan.Defs.Order.overlaps"
+    ],
+    "refs_unlocked": [],
+    "refs_local": [],
+    "pure": true,
+    "axioms": [
+      "Quot.sound",
+      "propext"
+    ],
+    "base_commit": "ce46b9dbd552095e368e2dd0253bb966b048b5d2",
+    "stale": false
+  }
+]

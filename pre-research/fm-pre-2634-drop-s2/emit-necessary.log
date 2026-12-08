@@ -1,0 +1,8 @@
+LAB GREEN OK 72
+{'main_commit': '7506cfb45214bad9f934ad536ef555303d2ba845', 'space': 'zigzag', 'lengths': [1, 7], 'exhaustive': True, 'exhaustive_scope': '仅已支持的有限折线空间；见证只计至首个命中长度', 'counts': {'redundant': 0, 'necessary': 2, 'undecided': 0, 'unsupported': 0}, 'theorems': {'public': 1, 'private': 0, 'proof_unavailable': 0, 'without_premises': 0}, 'search': {'attempted_theorems': 1, 'attempted_premises': 2, 'supported_theorems': 1, 'supported_premises': 2}, 'emitted': 2}
+LAB GREEN OK 72
+
+real	0m16.743s
+user	0m13.345s
+sys	0m4.620s
+必要前提隔离包入库退出 0

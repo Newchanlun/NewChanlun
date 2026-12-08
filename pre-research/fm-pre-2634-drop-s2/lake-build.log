@@ -1,0 +1,18 @@
+ℹ [3530/3892] Replayed Chan.Smoke
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+Build completed successfully (3892 jobs).
+
+real	0m0.653s
+user	0m0.436s
+sys	0m0.228s
+lake build --wfail 退出 0

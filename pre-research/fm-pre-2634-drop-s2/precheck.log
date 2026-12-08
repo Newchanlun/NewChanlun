@@ -1,0 +1,6 @@
+PRECHECK GREEN OK 2a6d9fdb356567b7161385564765be159e77c08f role=infra
+
+real	0m0.409s
+user	0m0.086s
+sys	0m0.092s
+precheck 退出 0

@@ -1,0 +1,6 @@
+{"main_commit":"7506cfb45214bad9f934ad536ef555303d2ba845","space":"zigzag","lengths":[1,7],"exhaustive":false,"exhaustive_scope":"仅已支持的有限折线空间；见证只计至首个命中长度","counts":{"redundant":0,"necessary":54,"undecided":2,"unsupported":36},"theorems":{"public":77,"private":15,"proof_unavailable":0,"without_premises":41},"search":{"attempted_theorems":50,"attempted_premises":90,"supported_theorems":33,"supported_premises":56},"emitted":0}
+
+real	2m19.978s
+user	2m25.027s
+sys	0m56.270s
+乙步退出 0

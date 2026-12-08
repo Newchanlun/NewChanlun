@@ -1,0 +1,7 @@
+LAB GREEN OK 70
+{'main_commit': '7506cfb45214bad9f934ad536ef555303d2ba845', 'space': None, 'lengths': None, 'exhaustive': False, 'exhaustive_scope': None, 'counts': {'redundant': 1, 'necessary': 0, 'undecided': 2, 'unsupported': 0}, 'theorems': {'public': 1, 'private': 0, 'proof_unavailable': 0, 'without_premises': 0}, 'search': {'attempted_theorems': 0, 'attempted_premises': 0, 'supported_theorems': 0, 'supported_premises': 0}, 'emitted': 1}
+LAB GREEN OK 70
+
+real	0m15.898s
+user	0m13.366s
+sys	0m3.587s
