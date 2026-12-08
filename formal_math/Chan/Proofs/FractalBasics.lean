@@ -452,6 +452,13 @@ private theorem option_rel_isSome {α : Type*} {R : α → α → Prop} {o1 o2 :
     (h : Option.Rel R o1 o2) : o1.isSome = o2.isSome := by
   cases h <;> rfl
 
+private theorem option_rel_map_eq {α β : Type*} {R : α → α → Prop} {g : α → β}
+    {o1 o2 : Option α} (h : Option.Rel R o1 o2) (hg : ∀ a b, R a b → g a = g b) :
+    o1.map g = o2.map g := by
+  cases h with
+  | none => rfl
+  | some hab => exact congrArg some (hg _ _ hab)
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -661,6 +668,22 @@ theorem fm31_raw_settled_hasCenter_causal_one (p : InitIncludePolicy) :
   unfold fm31RawSettledHasCenterAtEnd fm31RawSettledCenterAtEnd
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_isSome hopt
+
+/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心恰在 `i` 结束的分型种类与全历史相同。 -/
+theorem fm31_raw_settled_kind_causal_one (p : InitIncludePolicy) :
+    DelayedCausal (fm31RawSettledKindAtEnd (P := P) p) 1 := by
+  intro h i hi
+  obtain ⟨s2, fTail, hscan, hrel, htail_gt⟩ := raw_settled_scan_core_eq p h i hi
+  have hfTail_none : fTail.find? (fun f => f.middle.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro f hf
+    have hgt := htail_gt f hf
+    simp only [beq_iff_eq]
+    omega
+  have hopt := forall₂_find?_core_rel hrel i
+  unfold fm31RawSettledKindAtEnd fm31RawSettledCenterAtEnd
+  rw [hscan, List.find?_append, hfTail_none, Option.or_none]
+  exact option_rel_map_eq hopt (fun _ _ hab => hab.2)
 
 end
 
