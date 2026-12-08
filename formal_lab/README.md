@@ -87,6 +87,23 @@ python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /tmp/sm-tab
 
 `zigzag` 只枚举首段向上或向下、相邻严格升降交替的共端折线；同一序型只取稠密排名代表。表上的规律只适用于指定长度。表头用 `backed` 标出环境中是否存在词汇表所列的保序不变定理。凡使用未背书列的读数都是启发式；工具只核对 `backed_by` 的声明名在环境里存在，自定义词汇表里该定理的陈述是否对得上这一列须人工核对；证伪和分离也不自动为调用方谓词证明保序不变性。找到的具体反例或分离见证由内核另行核验。本段不含一般段表与动力学命题。
 
+### 把跨长度、跨位置的规律写成命题
+
+要找「位置 i 不成核时，下一位置会怎样」这类规律，运行：
+
+```sh
+python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
+(cd formal_lab && lake env lean /tmp/sm-mine/Candidates.lean)
+```
+
+每个对象是一条折线和其中一个位置。只有前件、后件的窗口都在折线内才计数；越界既不算真也不算假。默认前件至多两个文字，支持至少 20 个对象且覆盖两个长度。可用 `--max-premises`、`--min-support` 调整。候选按支持数降序、再按前件和后件文本排序；同一析取式的逆否写法优先保留全正前件，同档取字典序最小。互推的两个文字输出一条等价式。
+
+`candidates.jsonl` 保存候选及逐长度支持。`always.json` 单列在适用域恒真的文字。`Candidates.lean` 只定义命题，价格类型是任意宇宙的线性序。`trivial` 是限额内的平凡探针结果，`probe_timeouts` 标出超时步骤。`objects.tsv` 首行是背书标志数组，其余每行是段数、序型键和按位置排列的真值位图；位图最高位对应词汇表第一列，窗口越界列不参与比较。`summary.json` 汇总数量与耗时。
+
+候选只在指定搜索范围内没有反例，还不是定理。`backed: false` 表示至少一个属性没有保序不变背书，该候选是启发式。候选交证明工位证出并入研究库后才算数。
+
+`--local <文件>` 可替换 `tools/smallmodel/local.json`。每个属性的 `lean` 项写为 `fun xs i => decide (命题)`，用同一命题求值和生成 Lean 陈述。主线自身返回 `Bool` 的定义以 `= true` 写成命题。用非负左闭右开的 `span: [lo, hi]` 声明逻辑读取范围，位置合法条件为 `i + hi ≤ xs.length`。属性的否定会自动加入；只使用受信的本地属性文件，`backed_by` 的定理是否与属性匹配仍须人工核对。
+
 ### 接入自己的性质或词汇
 
 - 在 `ChanLabTools/` 或 `ChanLab/` 暴露 Lean 定义。证伪的输入类型为 `List (Seg Nat) → Bool`；分离的两个函数须同返回类型，返回类型提供 `DecidableEq` 和 `ToJson`。可加 `--import <模块全名>` 只加载指定模块，多个模块可重复该选项。

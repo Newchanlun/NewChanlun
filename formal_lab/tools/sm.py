@@ -20,13 +20,15 @@ import time
 
 
 LAB = Path(__file__).resolve().parents[1]
+LOCAL = LAB / "tools" / "smallmodel" / "local.json"
 VOCAB = LAB / "tools" / "smallmodel" / "vocab.json"
 ENGINE = "ChanLabTools.SmallModel"
 SAMPLES = "ChanLabTools.SmallModelSamples"
 BUILD_INPUT = "Chan.Proofs.CanonicalTowerExistence"
 BASE_IMPORTS = ("Chan.Defs.Alt.Zigzag", BUILD_INPUT)
 BACKING_IMPORTS = (
-    "Chan.Proofs.CleanSplitBase", "Chan.Proofs.InterfaceLaws", "Chan.Proofs.SymmetryBasics",
+    "Chan.Proofs.CleanSplitBase", "Chan.Proofs.CenterBasics",
+    "Chan.Proofs.InterfaceLaws", "Chan.Proofs.SymmetryBasics",
 )
 IDENT = r"[^\W\d][\w'!?]*"
 QNAME = re.compile(rf"{IDENT}(?:\.{IDENT})+", re.UNICODE)
@@ -854,10 +856,172 @@ def drop(lean, include, wanted, span, timeout, out, topic=None, timings=None, *,
         put_json(dict(inventory_seconds=round(scan_seconds, 3), searches=stats), timings)
     return header
 
+def mining_module():
+    # -I 不把脚本目录放进 sys.path；只从随工具分发的源码加载。
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sm_mine", LAB / "tools" / "sm_mine.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def object_table(lean, modules, columns, counts, path):
+    src = lean_start(modules) + "set_option linter.unusedTactic false\nset_option linter.unreachableTactic false\n" + "".join(
+        f"def localCell{i} (xs : Segs) (i : Nat) : Bool :=\n"
+        f"  letI : Decidable ({c['prop']}) := by first | infer_instance | split <;> infer_instance\n"
+        f"  decide ({c['prop']})\n\n"
+        for i, c in enumerate(columns)
+    )
+    names = ", ".join(packed(c["backed_by"]) for c in columns)
+    src += f"""run_cmd
+  let env ← getEnv
+  let names : List String := [{names}]
+  liftM (IO.println (toJson (names.map fun name =>
+    match env.find? name.toName with
+    | some (.thmInfo _) => true
+    | _ => false)).compress)
+"""
+    cells = ", ".join(f"({c['span'][1]}, localCell{i})" for i, c in enumerate(columns))
+    src += f"def localCells : Array (Nat × (Segs → Nat → Bool)) := #[{cells}]\n\ndef main : IO Unit := do\n"
+    src += "".join(f"  writeLocalRows {n} {count} localCells\n" for n, count in counts.items())
+    with path.open("w+b") as output:
+        lean.lean(src, execute=True, output=output)
+        output.seek(0)
+        backing = json.loads(output.readline())
+        # 表的第一行是对各属性背书的环境核对，之后才是对象。
+    for col, flag in zip(columns, backing, strict=True):
+        col["backed"] = flag
+
+
+def mine(lean, span, local, max_premises, min_support, out):
+    mod = mining_module()
+    columns = mod.load_local(local)
+    for c in columns:
+        if c["backed_by"]:
+            qname(c["backed_by"])
+    base = lean.main_commit()
+    modules = lean.imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead", "ChanLabTools.MineProbe"))
+    counts = {n: order_type_count(n) for n in range(span[0], span[1]+1)}
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    table = out / "objects.tsv"
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix=".mine-", dir=out) as scratch:
+        tmp = Path(scratch) / table.name
+        object_table(lean, modules, columns, counts, tmp)
+        patterns = mod.read_objects(tmp, counts, len(columns))
+        tmp.replace(table)
+    build_seconds = time.monotonic() - start
+    start = time.monotonic()
+    rows, always = mod.Mining(columns, patterns).find(max_premises, min_support)
+    mining_seconds = time.monotonic() - start
+    put_json(always, out / "always.json")
+    candidate_program = imports((*BACKING_IMPORTS, "Chan.Proofs.SameLevelSearchLead")) + (
+        "\nopen Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Level\n"
+        "set_option autoImplicit false\nuniverse u\n\n")
+    statements = candidate_program + "\n\n".join(row["lean"] for row in rows) + "\n"
+    lean.lean(statements)
+    (out / "Candidates.lean").write_text(statements, encoding="utf-8")
+    start = time.monotonic()
+    probe_candidates(lean, candidate_program, rows)
+    proof_seconds = time.monotonic() - start
+    with (out / "candidates.jsonl").open("w", encoding="utf-8") as sink:
+        for row in rows:
+            sink.write(packed(row) + "\n")
+    summary = dict(main_commit=base, objects_by_length={n: n*c for n, c in counts.items()},
+                   shapes_by_length=counts, attributes=len(columns), literals=2*len(columns),
+                   backed_attributes=sum(c["backed"] for c in columns),
+                   candidate_counts=dict(Counter(r["type"] for r in rows)), candidates=len(rows),
+                   trivial=sum(r["trivial"] for r in rows),
+                   exact_mainline=sum(bool(r["exact_theorems"]) for r in rows),
+                   backed=sum(r["backed"] for r in rows), always=len(always),
+                   table_bytes=table.stat().st_size, object_seconds=round(build_seconds, 3),
+                   mining_seconds=round(mining_seconds, 3), probe_seconds=round(proof_seconds, 3))
+    put_json(summary, out / "summary.json")
+    return summary
+
+
+def probe_candidates(lean, program, rows):
+    def classify(batch):
+        src = "import ChanLabTools.MineProbe\n" + program
+        src += "\n\n".join(row["lean"] for row in batch) + "\n\n"
+        src += "".join(f"run_cmd ChanLabTools.MineProbe.classify `{row['id']}\n" for row in batch)
+        data = [json.loads(line) for line in lean.lean(src).splitlines()]
+        for row, hit in zip(batch, data, strict=True):
+            if row["id"] != hit.pop("id"):
+                raise ValueError("探针结果与候选名称不符")
+            hit["probe"] = hit["probe"] or None
+            hit["trivial"] = hit["probe"] is not None
+            row.update(hit)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(classify, (rows[i:i+64] for i in range(0, len(rows), 64))))
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(f"自测失败：{message}")
     print(f"小模型自测通过：{message}")
+
+
+def mine_selftest(lean, d):
+    mod = mining_module()
+    names = ("A", "B", "C", "E", "F", "G", "R", "U")
+    columns = [dict(id=name, prop="True", backed=True, span=[0, 4 if name == "G" else 1]) for name in names]
+
+    def bits(letters):
+        return sum(1 << (len(names)-1-k) for k, name in enumerate(names) if name in letters)
+
+    # A ⊆ B ⊆ C，E 和 F 同真值；U 恒真。G 只在 4 段适用。
+    rows = ((4, "ABCUG"), (4, "BCUEF"), (4, "CU"), (4, "U"), (1, "RUCEFG"))
+    patterns = {n: Counter({(n, bits(letters)): w for w, letters in rows}) for n in (3, 4)}
+    mining = mod.Mining(columns, patterns)
+    found, always = mining.find(2, 4)
+    relations = {(tuple(r["premises"]), r["conclusion"], r["type"]) for r in found}
+    check = lambda p, y: mining.evaluate(tuple(mining.index[x] for x in p), mining.index[y])
+    require(sum(check(("A", "!B"), "U").values()) == 0
+            and not any(p in (("!B", "A"), ("!A", "A")) for p, _, _ in relations),
+            "挖掘排除空真前件和矛盾前件")
+    require(check(("R",), "C") == {3: 1, 4: 1}
+            and not any(p == ("R",) and y == "C" for p, y, _ in relations)
+            and check(("G",), "C") == {3: 0, 4: 5}
+            and not any(p == ("G",) for p, _, _ in relations),
+            "挖掘排除支持不足或只支持一个长度，不把越界记为否定")
+    require(check(("A", "B"), "C") == {3: 4, 4: 4}
+            and (("A", "B"), "C", "implication") not in relations
+            and not any(y == "U" for _, y, _ in relations) and any(r["literal"] == "U" for r in always),
+            "挖掘排除非极小前件，恒真后件独列")
+    require((("B",), "C", "implication") in relations
+            and (("!C",), "!B", "implication") not in relations
+            and (("E",), "F", "equivalence") in relations
+            and not any(p in (("!E",), ("!F",)) and y in ("!E", "!F") for p, y, _ in relations),
+            "挖掘保留非平凡蕴含、逆否去重、等价合并")
+
+    # 核对长度 3..5 的实际候选，等价可以任一方向呈现。
+    def normalized(r):
+        p, y, kind = tuple(r["premises"]), r["conclusion"], r["type"]
+        return (tuple(sorted((*p, y))) if kind == "equivalence"
+                else tuple(sorted((*p, y[1:] if y.startswith("!") else "!" + y))))
+    a, b = d / "mine-a", d / "mine-b"
+    mine(lean, (3, 5), LOCAL, 2, 20, a)
+    mine(lean, (3, 5), LOCAL, 2, 20, b)
+    left, right = (path.joinpath("candidates.jsonl").read_bytes().splitlines(keepends=True) for path in (a, b))
+    comparable = set()
+    for one, two in zip(left, right, strict=True):
+        x, y = json.loads(one), json.loads(two)
+        if x["probe_timeouts"] or y["probe_timeouts"]:
+            for key in ("probe", "probe_timeouts", "trivial", "exact_theorems"):
+                x.pop(key)
+                y.pop(key)
+            if x != y:
+                raise ValueError("自测失败：探针超时行的候选内容不一致")
+        elif one != two:
+            raise ValueError("自测失败：未超时的候选行未能逐字节复现")
+        comparable.add(normalized(x))
+    require({("EndOverlap+0", "Triple+0"), ("Seed+0", "Window3+0"),
+             ("!Seed+0", "!Seed+1")} <= comparable, "真实出题找回三条校准规律")
+    require(True, "真实候选声明经 Lean 类型检查，未超时的候选行逐字节一致")
+
 
 
 def selftest(lean):
@@ -912,6 +1076,9 @@ def selftest(lean):
         require([row["key"] for row in rows] == keys
                 and all(row["dir0"] == ("up" if key[0] < key[1] else "down")
                         for row, key in zip(rows, keys)), "三段整表的序型、顺序、首段方向逐行对照")
+        full = write_table(lean, 3, VOCAB, d / "default-vocab.jsonl")
+        require(all(c["backed"] for c in full["columns"]), "默认词汇表全部有主线定理背书")
+        mine_selftest(lean, d)
         isolated = d / "formal_lab"
         isolated.mkdir()
         for filename in ("lakefile.toml", "lake-manifest.json", "lean-toolchain", "ledger.jsonl"):
@@ -986,7 +1153,7 @@ def positive_seconds(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="共端折线序型真值表、证伪、分离与去前提")
+    parser = argparse.ArgumentParser(description="共端折线序型真值表、证伪、分离、去前提与出题")
     cmds = parser.add_subparsers(dest="cmd", required=True)
     table = cmds.add_parser("table", help="输出真值表（JSON Lines）")
     table.add_argument("--space", choices=("zigzag",), required=True)
@@ -1014,7 +1181,13 @@ def main():
     drop_parser.add_argument("--out", type=Path, required=True)
     drop_parser.add_argument("--emit", metavar="主题")
     drop_parser.add_argument("--timings", type=Path, metavar="耗时文件")
-    cmds.add_parser("selftest", help="运行序型、谓词、见证、去前提与入库夹具")
+    mining = cmds.add_parser("mine", help="从局部对象真值发掘 Lean 命题")
+    mining.add_argument("--len", type=bounds, required=True)
+    mining.add_argument("--local", type=Path, default=LOCAL)
+    mining.add_argument("--max-premises", type=length, default=2)
+    mining.add_argument("--min-support", type=length, default=20)
+    mining.add_argument("--out", type=Path, required=True)
+    cmds.add_parser("selftest", help="运行序型、谓词、见证、去前提、出题与入库夹具")
     args = parser.parse_args()
 
     try:
@@ -1026,6 +1199,8 @@ def main():
             header = drop(lean, args.modules, args.theorem, args.len, args.timeout, args.out,
                           args.emit, args.timings)
             put_json(dict(out=str(args.out), counts=header["counts"]))
+        elif args.cmd == "mine":
+            put_json(mine(lean, args.len, args.local, args.max_premises, args.min_support, args.out))
         elif args.cmd == "selftest":
             put_json(selftest(lean))
         else:
