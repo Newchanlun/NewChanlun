@@ -1303,4 +1303,1156 @@ theorem fm32_no_single_merged_bar_pen_endpoint_decider (h4 : fm32HasFourOrdered 
 
 end
 
+/-! ## 私有辅助引理：全相邻成笔子类（第 2 项正向与第 7 项第二组） -/
+
+private theorem scanFractalsFrom_append_tail_ge (i : Nat) (xs ys : List (MergedBar P)) :
+    ∃ tail, scanFractalsFrom i (xs ++ ys) = scanFractalsFrom i xs ++ tail ∧
+      ∀ f ∈ tail, i + xs.length ≤ f.first + 2 := by
+  induction xs generalizing i with
+  | nil =>
+    refine ⟨scanFractalsFrom i ys, by simp [scanFractalsFrom], ?_⟩
+    intro f hf
+    have hge := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i ys).2 f hf
+    simp only [List.length_nil]
+    omega
+  | cons a rest ih =>
+    cases rest with
+    | nil =>
+      refine ⟨scanFractalsFrom i (a :: ys), by simp [scanFractalsFrom], ?_⟩
+      intro f hf
+      have hge := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i (a :: ys)).2 f hf
+      simp only [List.length_singleton]
+      omega
+    | cons b rest' =>
+      cases rest' with
+      | nil =>
+        refine ⟨scanFractalsFrom i (a :: b :: ys), by simp [scanFractalsFrom], ?_⟩
+        intro f hf
+        have hge := (Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec i (a :: b :: ys)).2 f hf
+        simp only [List.length_cons, List.length_nil]
+        omega
+      | cons c rest'' =>
+        obtain ⟨tail, htail_eq, htail_ge⟩ := ih (i + 1)
+        refine ⟨tail, ?_, ?_⟩
+        · simp only [List.cons_append, scanFractalsFrom]
+          split
+          · exact congrArg (_ :: ·) htail_eq
+          · exact congrArg (_ :: ·) htail_eq
+          · exact htail_eq
+        · intro f hf
+          have h := htail_ge f hf
+          simp only [List.length_cons] at h ⊢
+          omega
+
+private theorem scanLocalFractals_append_tail_ge (xs ys : List (MergedBar P)) :
+    ∃ tail, scanLocalFractals (xs ++ ys) = scanLocalFractals xs ++ tail ∧
+      ∀ f ∈ tail, xs.length ≤ f.first + 2 := by
+  simpa [scanLocalFractals] using scanFractalsFrom_append_tail_ge 0 xs ys
+
+private theorem validPenPair_append_iff (r : PenRule) (xs ys : List (MergedBar P))
+    {a b : LocalFractal P} (ha : a ∈ scanLocalFractals xs) (hb : b ∈ scanLocalFractals xs) :
+    ValidPenPair r (xs ++ ys) a b ↔ ValidPenPair r xs a b := by
+  have hb_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? xs hb).2.2
+  have ha_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? xs ha).2.2
+  have hb_lt : b.first + 2 < xs.length := by
+    by_contra h
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at hb_get
+    cases hb_get
+  have ha_lt : a.first + 2 < xs.length := by
+    by_contra h
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at ha_get
+    cases ha_get
+  have hslice : ((xs ++ ys).drop a.center).take (b.center - a.center + 1) =
+      (xs.drop a.center).take (b.center - a.center + 1) := by
+    have hle : a.center + (b.center - a.center + 1) ≤ xs.length := by
+      simp only [LocalFractal.center]; omega
+    rw [List.drop_append_of_le_length (by simp only [LocalFractal.center]; omega),
+      List.take_append_of_le_length (by simp only [List.length_drop]; omega)]
+  simp only [ValidPenPair, hslice]
+
+private theorem isChain_append_left {α : Type*} {R : α → α → Prop} {u v : List α}
+    (h : (u ++ v).IsChain R) : u.IsChain R := by
+  rw [List.isChain_iff_getElem] at h ⊢
+  intro i hi
+  have h' := h i (by simp; omega)
+  simpa [List.getElem_append_left (by omega : i < u.length),
+    List.getElem_append_left hi] using h'
+
+private theorem fm32AllAdjValid_prefix (r : PenRule) (xs ys : History (MergedBar P))
+    (hvalid : fm32AllAdjValid r (xs ++ ys)) :
+    fm32AllAdjValid r xs := by
+  refine ⟨isChain_append_left hvalid.1, ?_⟩
+  obtain ⟨tail, htail_eq, _⟩ := scanLocalFractals_append_tail_ge xs ys
+  have hch_all := hvalid.2
+  rw [htail_eq] at hch_all
+  have hch_xs := isChain_append_left hch_all
+  rw [List.isChain_iff_getElem] at hch_xs ⊢
+  intro i hi
+  have ha_mem : (scanLocalFractals xs)[i]'(by omega) ∈ scanLocalFractals xs := List.getElem_mem _
+  have hb_mem : (scanLocalFractals xs)[i + 1]'hi ∈ scanLocalFractals xs := List.getElem_mem _
+  exact (validPenPair_append_iff r xs ys ha_mem hb_mem).mp (hch_xs i hi)
+
+private theorem connectPivots_append_of_isChain (r : PenRule) (bars : List (MergedBar P))
+    (a : RetainedFractal P) (u v : List (LocalFractal P))
+    (hch : (a.pivot :: (u ++ v)).IsChain (ValidPenPair r bars)) :
+    ∃ pTail, connectPivots a (u ++ v) = connectPivots a u ++ pTail ∧
+      (∀ q ∈ pTail, q.stop.pivot ∈ v) ∧
+      (connectPivots a u).length = u.length := by
+  induction u generalizing a with
+  | nil =>
+    refine ⟨connectPivots a v, by simp [connectPivots], ?_, by simp [connectPivots]⟩
+    intro q hq
+    have hgen : ∀ (x : RetainedFractal P) (fs : List (LocalFractal P)) (p : Pen P),
+        p ∈ connectPivots x fs → p.stop.pivot ∈ fs := by
+      intro x fs
+      induction fs generalizing x with
+      | nil => simp [connectPivots]
+      | cons f rest ih' =>
+        intro p hp
+        simp only [connectPivots] at hp
+        split_ifs at hp with hsep
+        · rcases List.mem_cons.mp hp with rfl | hp'
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (ih' _ _ hp')
+        · simp at hp
+    exact hgen a v q hq
+  | cons b u' ih =>
+    simp only [List.cons_append] at hch ⊢
+    obtain ⟨hab, hrest⟩ := List.isChain_cons_cons.mp hch
+    have hsep : a.pivot.kind ≠ b.kind ∧ a.pivot.first + 3 ≤ b.first := ⟨hab.1, hab.2.1⟩
+    let next : RetainedFractal P := ⟨b, some a.pivot, by simpa using hsep⟩
+    obtain ⟨pTail, hteq, htmem, htlen⟩ := ih next hrest
+    refine ⟨pTail, ?_, htmem, ?_⟩
+    · rw [connectPivots, dite_eq_left hsep, connectPivots, dite_eq_left hsep]
+      dsimp only
+      exact congrArg (_ :: ·) hteq
+    · rw [connectPivots, dite_eq_left hsep]
+      dsimp only
+      simp only [List.length_cons]
+      exact congrArg (· + 1) htlen
+
+private theorem connectPivots_map_stop (r : PenRule) (bars : List (MergedBar P))
+    (a : RetainedFractal P) (fs : List (LocalFractal P))
+    (hch : (a.pivot :: fs).IsChain (ValidPenPair r bars)) :
+    (connectPivots a fs).map (fun q => q.stop.pivot) = fs := by
+  induction fs generalizing a with
+  | nil => simp [connectPivots]
+  | cons b rest ih =>
+    obtain ⟨hab, hrest⟩ := List.isChain_cons_cons.mp hch
+    have hsep : a.pivot.kind ≠ b.kind ∧ a.pivot.first + 3 ≤ b.first := ⟨hab.1, hab.2.1⟩
+    rw [connectPivots, dite_eq_left hsep, List.map_cons]
+    exact congrArg (b :: ·) (ih ⟨b, some a.pivot, by simpa using hsep⟩ hrest)
+
+private theorem parsePens_map_stop (r : PenRule) (bars : List (MergedBar P)) (tie : PenTiePolicy) :
+    (parsePens r bars tie).map (fun q => q.stop.pivot) = (penPivots r bars tie).tail := by
+  unfold parsePens
+  have hch := Chan.Proofs.PenBridge.penPivots_isChain_validPenPair r bars tie
+  cases hp : penPivots r bars tie with
+  | nil => simp
+  | cons f fs =>
+    rw [hp] at hch
+    exact connectPivots_map_stop r bars ⟨f, none, by simp⟩ fs hch
+
+private theorem connectPivots_dropLast_of_isChain (r : PenRule) (bars : List (MergedBar P))
+    (a : RetainedFractal P) (fs : List (LocalFractal P))
+    (hch : (a.pivot :: fs).IsChain (ValidPenPair r bars)) :
+    (connectPivots a fs).dropLast = connectPivots a fs.dropLast := by
+  induction fs generalizing a with
+  | nil => simp [connectPivots]
+  | cons b rest ih =>
+    obtain ⟨hab, hrest⟩ := List.isChain_cons_cons.mp hch
+    have hsep : a.pivot.kind ≠ b.kind ∧ a.pivot.first + 3 ≤ b.first := ⟨hab.1, hab.2.1⟩
+    cases rest with
+    | nil =>
+      rw [connectPivots, dite_eq_left hsep]
+      dsimp only
+      simp [connectPivots]
+    | cons c rest' =>
+      obtain ⟨hbc, hrest'⟩ := List.isChain_cons_cons.mp hrest
+      have hsep2 : b.kind ≠ c.kind ∧ b.first + 3 ≤ c.first := ⟨hbc.1, hbc.2.1⟩
+      have hne : connectPivots ⟨b, some a.pivot, by simpa using hsep⟩ (c :: rest') ≠ [] := by
+        rw [connectPivots, dite_eq_left hsep2]
+        exact List.cons_ne_nil _ _
+      rw [connectPivots, dite_eq_left hsep, List.dropLast_cons_of_ne_nil (List.cons_ne_nil c rest'),
+        connectPivots, dite_eq_left hsep]
+      dsimp only
+      rw [List.dropLast_cons_of_ne_nil hne]
+      exact congrArg (_ :: ·) (ih ⟨b, some a.pivot, by simpa using hsep⟩ hrest)
+
+private theorem merged_allAdj_parsePens_decomp (r : PenRule) (tie : PenTiePolicy)
+    (xs ys : History (MergedBar P)) (hvalid : fm32AllAdjValid r (xs ++ ys)) :
+    ∃ pTail, parsePens r (xs ++ ys) tie = parsePens r xs tie ++ pTail ∧
+      ∀ q ∈ pTail, xs.length ≤ q.stop.pivot.first + 2 := by
+  have hvalid_xs := fm32AllAdjValid_prefix r xs ys hvalid
+  have hp_all : penPivots r (xs ++ ys) tie = scanLocalFractals (xs ++ ys) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r (xs ++ ys)
+      hvalid.1 hvalid.2).2.2.2 tie
+  have hp_xs : penPivots r xs tie = scanLocalFractals xs :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r xs
+      hvalid_xs.1 hvalid_xs.2).2.2.2 tie
+  obtain ⟨fTail, hfTail_eq, hfTail_ge⟩ := scanLocalFractals_append_tail_ge xs ys
+  have hch_all := hvalid.2
+  rw [hfTail_eq] at hch_all
+  unfold parsePens
+  rw [hp_all, hp_xs, hfTail_eq]
+  generalize scanLocalFractals xs = sxs at hch_all ⊢
+  cases sxs with
+  | nil =>
+    rw [List.nil_append] at hch_all ⊢
+    refine ⟨match fTail with | [] => [] | f :: fs => connectPivots ⟨f, none, by simp⟩ fs,
+      by cases fTail <;> rfl, ?_⟩
+    intro q hq
+    cases fTail with
+    | nil => simp at hq
+    | cons f fs =>
+      have hmap := connectPivots_map_stop r (xs ++ ys) ⟨f, none, by simp⟩ fs hch_all
+      have hmem_fs : q.stop.pivot ∈ fs := by
+        rw [← hmap]
+        exact List.mem_map_of_mem hq
+      exact hfTail_ge q.stop.pivot (List.mem_cons_of_mem _ hmem_fs)
+  | cons f fs =>
+    rw [List.cons_append] at hch_all
+    obtain ⟨pTail, hpeq, hpmem, _⟩ := connectPivots_append_of_isChain r (xs ++ ys)
+      ⟨f, none, by simp⟩ fs fTail hch_all
+    exact ⟨pTail, by simpa using hpeq, fun q hq => hfTail_ge q.stop.pivot (hpmem q hq)⟩
+
+private theorem klineNormalize_dropLast_prefix_dropLast (policy : InitIncludePolicy)
+    (xs ys : List (Bar P)) :
+    (klineNormalize policy xs).dropLast <+: (klineNormalize policy (xs ++ ys)).dropLast := by
+  cases xs with
+  | nil => simp [klineNormalize]
+  | cons x rest =>
+    obtain ⟨tail, htail⟩ := Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix policy (x :: rest) ys
+    have hlen_mono := Chan.Proofs.KlineBasics.klineNormalize_length_mono policy (x :: rest) ys
+    have hne : klineNormalize policy (x :: rest) ≠ [] := by
+      intro hnil
+      exact List.cons_ne_nil x rest ((Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff policy _).mp hnil)
+    have htail_ne : tail ≠ [] := by
+      intro htnil
+      rw [htnil, List.append_nil] at htail
+      have hlen_eq := congrArg List.length htail
+      simp only [List.length_dropLast] at hlen_eq
+      have hpos : 0 < (klineNormalize policy (x :: rest)).length := List.length_pos_iff.mpr hne
+      omega
+    refine ⟨tail.dropLast, ?_⟩
+    rw [← htail, List.dropLast_append_of_ne_nil htail_ne]
+
+private theorem mergePair_preserves_dir_and_mono (d : Dir) (prev a b : MergedBar P)
+    (halign : match d with
+      | .up => prev.range.strictUp a.range
+      | .down => prev.range.strictDown a.range) :
+    (match d with
+      | .up => prev.range.strictUp (mergePair d a b).range ∧
+          a.range.lo ≤ (mergePair d a b).range.lo ∧ a.range.hi ≤ (mergePair d a b).range.hi
+      | .down => prev.range.strictDown (mergePair d a b).range ∧
+          (mergePair d a b).range.lo ≤ a.range.lo ∧ (mergePair d a b).range.hi ≤ a.range.hi) := by
+  cases d with
+  | up =>
+    simp only [mergePair, Bar.strictUp] at halign ⊢
+    refine ⟨⟨lt_of_lt_of_le halign.1 (le_max_left _ _), lt_of_lt_of_le halign.2 (le_max_left _ _)⟩,
+      le_max_left _ _, le_max_left _ _⟩
+  | down =>
+    simp only [mergePair, Bar.strictDown, Bar.strictUp] at halign ⊢
+    refine ⟨⟨lt_of_le_of_lt (min_le_left _ _) halign.1, lt_of_le_of_lt (min_le_left _ _) halign.2⟩,
+      min_le_left _ _, min_le_left _ _⟩
+
+private theorem klineNormalize_snoc_inclusion_rel (policy : InitIncludePolicy)
+    (xs : List (Bar P)) (b : Bar P) (a : MergedBar P)
+    (ha : (klineNormalize policy xs).getLast? = some a) :
+    let d := Chan.Proofs.KlineBasics.lastDir policy (klineNormalize policy xs)
+    let a' := mergePair d a (MergedBar.singleton b xs.length)
+    ∀ prev, (klineNormalize policy xs).dropLast.getLast? = some prev →
+      (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+      (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range) ∧
+      (prev.range.strictUp a.range → a.range.lo ≤ a'.range.lo ∧ a.range.hi ≤ a'.range.hi) ∧
+      (prev.range.strictDown a.range → a'.range.lo ≤ a.range.lo ∧ a'.range.hi ≤ a.range.hi) := by
+  intro d a' prev hprev
+  set L := klineNormalize policy xs
+  have hL_ne : L ≠ [] := by
+    intro hnil; rw [hnil] at ha; simp at ha
+  have hL_eq : L = L.dropLast ++ [a] := by
+    have hlast : L.getLast hL_ne = a := by
+      rw [List.getLast?_eq_some_getLast hL_ne] at ha; exact Option.some.inj ha
+    rw [← hlast]; exact (List.dropLast_append_getLast hL_ne).symm
+  have hLd_ne : L.dropLast ≠ [] := by
+    intro hnil; rw [hnil] at hprev; simp at hprev
+  have hLd_eq : L.dropLast = L.dropLast.dropLast ++ [prev] := by
+    have hlast : L.dropLast.getLast hLd_ne = prev := by
+      rw [List.getLast?_eq_some_getLast hLd_ne] at hprev; exact Option.some.inj hprev
+    rw [← hlast]; exact (List.dropLast_append_getLast hLd_ne).symm
+  have hL2 : L = L.dropLast.dropLast ++ [prev, a] := by
+    calc L = L.dropLast ++ [a] := hL_eq
+      _ = (L.dropLast.dropLast ++ [prev]) ++ [a] := congrArg (· ++ [a]) hLd_eq
+      _ = L.dropLast.dropLast ++ [prev, a] := by simp [List.append_assoc]
+  have hL_rev : L.reverse = a :: prev :: L.dropLast.dropLast.reverse := by
+    conv => lhs; rw [hL2]
+    simp [List.reverse_append]
+  have hadj : prev.range.strictUp a.range ∨ prev.range.strictDown a.range := by
+    have hch : L.IsChain (fun u v => u.range.strictUp v.range ∨ u.range.strictDown v.range) :=
+      Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict policy xs
+    rw [hL2] at hch
+    have hch2 := List.isChain_iff_getElem.mp hch L.dropLast.dropLast.length (by simp)
+    simpa [List.getElem_append_right (le_refl _)] using hch2
+  rcases hadj with hup | hdn
+  · have hd : d = .up := by
+      change Chan.Proofs.KlineBasics.lastDir policy L = .up
+      rw [Chan.Proofs.KlineBasics.lastDir, hL_rev]
+      simp [hup.2]
+    have ha'_eq : a' = mergePair .up a (MergedBar.singleton b xs.length) := by simp [a', hd]
+    have hm := mergePair_preserves_dir_and_mono .up prev a (MergedBar.singleton b xs.length) hup
+    rw [← ha'_eq] at hm
+    have hnd_a : ¬ prev.range.strictDown a.range := fun h => lt_asymm hup.1 h.1
+    have hnd_a' : ¬ prev.range.strictDown a'.range := fun h => lt_asymm hm.1.1 h.1
+    exact ⟨⟨fun _ => hm.1, fun _ => hup⟩, ⟨fun h => absurd h hnd_a, fun h => absurd h hnd_a'⟩,
+      fun _ => ⟨hm.2.1, hm.2.2⟩, fun h => absurd h hnd_a⟩
+  · have hd : d = .down := by
+      have hnh : ¬ prev.range.hi < a.range.hi := not_lt.mpr (le_of_lt hdn.2)
+      change Chan.Proofs.KlineBasics.lastDir policy L = .down
+      rw [Chan.Proofs.KlineBasics.lastDir, hL_rev]
+      simp [hnh]
+    have ha'_eq : a' = mergePair .down a (MergedBar.singleton b xs.length) := by simp [a', hd]
+    have hm := mergePair_preserves_dir_and_mono .down prev a (MergedBar.singleton b xs.length) hdn
+    rw [← ha'_eq] at hm
+    have hnu_a : ¬ prev.range.strictUp a.range := fun h => lt_asymm hdn.1 h.1
+    have hnu_a' : ¬ prev.range.strictUp a'.range := fun h => lt_asymm hm.1.1 h.1
+    exact ⟨⟨fun h => absurd h hnu_a, fun h => absurd h hnu_a'⟩, ⟨fun _ => hm.1, fun _ => hdn⟩,
+      fun h => absurd h hnu_a, fun _ => ⟨hm.2.1, hm.2.2⟩⟩
+
+private theorem klineNormalize_append_last_decomp (policy : InitIncludePolicy)
+    (xs ys : List (Bar P)) (hxs : xs ≠ []) :
+    ∃ (a a' : MergedBar P) (rest : List (MergedBar P)),
+      klineNormalize policy xs = (klineNormalize policy xs).dropLast ++ [a] ∧
+      klineNormalize policy (xs ++ ys) = (klineNormalize policy xs).dropLast ++ (a' :: rest) ∧
+      xs.length - 1 ≤ a'.source.last ∧
+      (∀ m ∈ rest, xs.length ≤ m.source.last) ∧
+      (∀ prev, (klineNormalize policy xs).dropLast.getLast? = some prev →
+        (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+        (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range) ∧
+        (prev.range.strictUp a.range → a.range.lo ≤ a'.range.lo ∧ a.range.hi ≤ a'.range.hi) ∧
+        (prev.range.strictDown a.range → a'.range.lo ≤ a.range.lo ∧ a'.range.hi ≤ a.range.hi)) := by
+  induction ys generalizing xs with
+  | nil =>
+    set L := klineNormalize policy xs
+    have hL_ne : L ≠ [] := fun hnil => hxs ((Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff policy xs).mp hnil)
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha; exact Option.some.inj ha
+      rw [← hlast]; exact (List.dropLast_append_getLast hL_ne).symm
+    have hsrc := Chan.Proofs.KlineBasics.klineNormalize_getLast_source policy xs a ha
+    refine ⟨a, a, [], hL_eq, by simpa using hL_eq, by omega, (fun _ hm => nomatch hm),
+      fun _ _ => ⟨Iff.rfl, Iff.rfl, fun _ => ⟨le_rfl, le_rfl⟩, fun _ => ⟨le_rfl, le_rfl⟩⟩⟩
+  | cons b bs ih =>
+    set L := klineNormalize policy xs
+    have hL_ne : L ≠ [] := fun hnil => hxs ((Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff policy xs).mp hnil)
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha; exact Option.some.inj ha
+      rw [← hlast]; exact (List.dropLast_append_getLast hL_ne).symm
+    have hsrc := Chan.Proofs.KlineBasics.klineNormalize_getLast_source policy xs a ha
+    have happ : xs ++ b :: bs = (xs ++ [b]) ++ bs := by simp [List.append_assoc]
+    have hxsb_ne : xs ++ [b] ≠ [] := by simp
+    obtain ⟨a1, a', rest', hL1_eq, hL2_eq, ha'_ge, hrest'_ge, hdir'⟩ := ih (xs ++ [b]) hxsb_ne
+    by_cases hinc : hasInclusion a.range b
+    · have hsnoc := Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion policy xs b a ha hinc
+      have hd_eq : (klineNormalize policy (xs ++ [b])).dropLast = L.dropLast := by
+        rw [hsnoc]; simp [L]
+      have ha1_eq : a1 = mergePair (Chan.Proofs.KlineBasics.lastDir policy L) a (MergedBar.singleton b xs.length) := by
+        have hboth : L.dropLast ++ [a1] = L.dropLast ++
+            [mergePair (Chan.Proofs.KlineBasics.lastDir policy L) a (MergedBar.singleton b xs.length)] := by
+          calc L.dropLast ++ [a1]
+              = (klineNormalize policy (xs ++ [b])).dropLast ++ [a1] := by rw [hd_eq]
+            _ = klineNormalize policy (xs ++ [b]) := hL1_eq.symm
+            _ = L.dropLast ++ [mergePair (Chan.Proofs.KlineBasics.lastDir policy L) a (MergedBar.singleton b xs.length)] := hsnoc
+        exact List.singleton_inj.mp (List.append_cancel_left hboth)
+      have hrel1 := klineNormalize_snoc_inclusion_rel policy xs b a ha
+      refine ⟨a, a', rest', hL_eq, by rw [happ, hL2_eq, hd_eq], ?_, ?_, ?_⟩
+      · simp only [List.length_append, List.length_singleton] at ha'_ge; omega
+      · intro m hm; have := hrest'_ge m hm; simp only [List.length_append, List.length_singleton] at this; omega
+      · intro prev hprev
+        have h1 := hrel1 prev hprev
+        have h2 := hdir' prev (by rw [hd_eq]; exact hprev)
+        rw [ha1_eq] at h2
+        refine ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, ?_, ?_⟩
+        · intro hup
+          have m1 := h1.2.2.1 hup
+          have m2 := h2.2.2.1 (h1.1.mp hup)
+          exact ⟨le_trans m1.1 m2.1, le_trans m1.2 m2.2⟩
+        · intro hdn
+          have m1 := h1.2.2.2 hdn
+          have m2 := h2.2.2.2 (h1.2.1.mp hdn)
+          exact ⟨le_trans m2.1 m1.1, le_trans m2.2 m1.2⟩
+    · have hsnoc := Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion policy xs b a ha hinc
+      have hd_eq : (klineNormalize policy (xs ++ [b])).dropLast = L.dropLast ++ [a] := by
+        rw [hsnoc, List.dropLast_concat]; exact hL_eq
+      refine ⟨a, a, a' :: rest', hL_eq, by rw [happ, hL2_eq, hd_eq, List.append_assoc]; rfl,
+        by omega, ?_,
+        fun _ _ => ⟨Iff.rfl, Iff.rfl, fun _ => ⟨le_rfl, le_rfl⟩, fun _ => ⟨le_rfl, le_rfl⟩⟩⟩
+      intro m hm
+      rcases List.mem_cons.mp hm with rfl | hm'
+      · simp only [List.length_append, List.length_singleton] at ha'_ge; omega
+      · have := hrest'_ge m hm'; simp only [List.length_append, List.length_singleton] at this; omega
+
+private theorem scanFractalsFrom_append_last_rel (i : Nat) (pref : List (MergedBar P))
+    (a a' : MergedBar P)
+    (hrel : ∀ prev, pref.getLast? = some prev →
+      (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+      (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range) ∧
+      (prev.range.strictUp a.range → a.range.lo ≤ a'.range.lo ∧ a.range.hi ≤ a'.range.hi) ∧
+      (prev.range.strictDown a.range → a'.range.lo ≤ a.range.lo ∧ a'.range.hi ≤ a.range.hi)) :
+    List.Forall₂ (fun f₁ f₂ =>
+      f₁.first = f₂.first ∧ f₁.left = f₂.left ∧ f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind ∧
+      (f₁.first + 2 < i + pref.length → f₁ = f₂) ∧
+      (f₁.kind = .top → f₂.range.lo ≤ f₁.range.lo ∧ f₁.range.hi = f₂.range.hi) ∧
+      (f₁.kind = .bottom → f₁.range.lo = f₂.range.lo ∧ f₁.range.hi ≤ f₂.range.hi))
+      (scanFractalsFrom i (pref ++ [a])) (scanFractalsFrom i (pref ++ [a'])) := by
+  induction pref generalizing i with
+  | nil => simp [scanFractalsFrom]
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp [scanFractalsFrom]
+    | cons y rest =>
+      cases rest with
+      | nil =>
+        have hprev : ([x, y] : List (MergedBar P)).getLast? = some y := rfl
+        obtain ⟨hup, hdn, hmup, hmdn⟩ := hrel y hprev
+        have hcl : classifyTriple x.range y.range a.range = classifyTriple x.range y.range a'.range := by
+          unfold classifyTriple
+          simp only [hup, hdn]
+        simp only [List.cons_append, List.nil_append, scanFractalsFrom]
+        split
+        · rename_i h1
+          have h2 : classifyTriple x.range y.range a'.range = some .top := hcl.symm.trans h1
+          split
+          · refine List.Forall₂.cons ?_ List.Forall₂.nil
+            have hy_dn : y.range.strictDown a.range :=
+              ((Chan.Proofs.FractalBasics.fm31_classifyTriple_eq_some_iff_shape _ _ _ .top).mp h1).2
+            have hmono := hmdn hy_dn
+            refine ⟨rfl, rfl, rfl, rfl, fun hlt => by simp at hlt, ?_, (fun h => nomatch h)⟩
+            intro _
+            have he1 := Chan.Proofs.FractalBasics.fm31_localFractal_extreme_eq_endpoint
+              (⟨i, x, y, a, .top, h1⟩ : LocalFractal P)
+            have he2 := Chan.Proofs.FractalBasics.fm31_localFractal_extreme_eq_endpoint
+              (⟨i, x, y, a', .top, h2⟩ : LocalFractal P)
+            simp only [LocalFractal.extreme] at he1 he2
+            refine ⟨?_, he1.symm.trans he2⟩
+            simp only [LocalFractal.range, hullInterval, List.foldl_cons, List.foldl_nil]
+            exact le_min (min_le_left _ _) (le_trans (min_le_right _ _) hmono.1)
+          · rename_i heq; rw [h2] at heq; cases heq
+          · rename_i hne1 _; exact absurd h2 hne1
+        · rename_i h1
+          have h2 : classifyTriple x.range y.range a'.range = some .bottom := hcl.symm.trans h1
+          split
+          · rename_i heq; rw [h2] at heq; cases heq
+          · refine List.Forall₂.cons ?_ List.Forall₂.nil
+            have hy_up : y.range.strictUp a.range :=
+              ((Chan.Proofs.FractalBasics.fm31_classifyTriple_eq_some_iff_shape _ _ _ .bottom).mp h1).2
+            have hmono := hmup hy_up
+            refine ⟨rfl, rfl, rfl, rfl, fun hlt => by simp at hlt, (fun h => nomatch h), ?_⟩
+            intro _
+            have he1 := Chan.Proofs.FractalBasics.fm31_localFractal_extreme_eq_endpoint
+              (⟨i, x, y, a, .bottom, h1⟩ : LocalFractal P)
+            have he2 := Chan.Proofs.FractalBasics.fm31_localFractal_extreme_eq_endpoint
+              (⟨i, x, y, a', .bottom, h2⟩ : LocalFractal P)
+            simp only [LocalFractal.extreme] at he1 he2
+            refine ⟨he1.symm.trans he2, ?_⟩
+            simp only [LocalFractal.range, hullInterval, List.foldl_cons, List.foldl_nil]
+            exact max_le (le_max_left _ _) (le_trans hmono.2 (le_max_right _ _))
+          · rename_i _ hne2; exact absurd h2 hne2
+        · rename_i hne1 hne2
+          have hne1' : classifyTriple x.range y.range a'.range ≠ some .top := by rw [← hcl]; exact hne1
+          have hne2' : classifyTriple x.range y.range a'.range ≠ some .bottom := by rw [← hcl]; exact hne2
+          split
+          · rename_i heq; exact absurd heq hne1'
+          · rename_i heq; exact absurd heq hne2'
+          · exact List.Forall₂.nil
+      | cons z rest' =>
+        have hrel' : ∀ prev, (y :: z :: rest').getLast? = some prev →
+            (prev.range.strictUp a.range ↔ prev.range.strictUp a'.range) ∧
+            (prev.range.strictDown a.range ↔ prev.range.strictDown a'.range) ∧
+            (prev.range.strictUp a.range → a.range.lo ≤ a'.range.lo ∧ a.range.hi ≤ a'.range.hi) ∧
+            (prev.range.strictDown a.range → a'.range.lo ≤ a.range.lo ∧ a'.range.hi ≤ a.range.hi) := by
+          intro prev hprev
+          exact hrel prev (by simpa using hprev)
+        have hrec := ih (i + 1) hrel'
+        have hrec' : List.Forall₂ (fun f₁ f₂ =>
+            f₁.first = f₂.first ∧ f₁.left = f₂.left ∧ f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind ∧
+            (f₁.first + 2 < i + (x :: y :: z :: rest').length → f₁ = f₂) ∧
+            (f₁.kind = .top → f₂.range.lo ≤ f₁.range.lo ∧ f₁.range.hi = f₂.range.hi) ∧
+            (f₁.kind = .bottom → f₁.range.lo = f₂.range.lo ∧ f₁.range.hi ≤ f₂.range.hi))
+            (scanFractalsFrom (i + 1) ((y :: z :: rest') ++ [a]))
+            (scanFractalsFrom (i + 1) ((y :: z :: rest') ++ [a'])) :=
+          hrec.imp fun f₁ f₂ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+            fun hlt => h.2.2.2.2.1 (by simp only [List.length_cons] at hlt ⊢; omega),
+            h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+        simp only [List.cons_append, scanFractalsFrom]
+        split
+        · exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => ⟨le_rfl, rfl⟩,
+            fun _ => ⟨rfl, le_rfl⟩⟩ hrec'
+        · exact List.Forall₂.cons ⟨rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => ⟨le_rfl, rfl⟩,
+            fun _ => ⟨rfl, le_rfl⟩⟩ hrec'
+        · exact hrec'
+
+private theorem fm32RawAllAdjValid_prefix (policy : InitIncludePolicy) (r : PenRule)
+    (xs ys : History (Bar P)) (hvalid : fm32RawAllAdjValid policy r (xs ++ ys)) :
+    fm32RawAllAdjValid policy r xs := by
+  by_cases hxs : xs = []
+  · subst hxs; simp [fm32RawAllAdjValid, klineNormalize, scanLocalFractals, scanFractalsFrom]
+  obtain ⟨a, a', rest, hL1_eq, hL2_eq, _, _, hrel⟩ :=
+    klineNormalize_append_last_decomp policy xs ys hxs
+  set pref := (klineNormalize policy xs).dropLast
+  set L1 := klineNormalize policy xs
+  set L2 := klineNormalize policy (xs ++ ys)
+  have hL2_split : L2 = (pref ++ [a']) ++ rest := by
+    rw [hL2_eq, List.append_assoc]; rfl
+  obtain ⟨fTail, hfTail_eq, _⟩ := scanLocalFractals_append_tail_ge (pref ++ [a']) rest
+  have hch_all : (scanLocalFractals L2).IsChain (ValidPenPair r L2) := hvalid
+  rw [hL2_split, hfTail_eq] at hch_all
+  have hch_s2' := isChain_append_left hch_all
+  have hch_s2 : (scanLocalFractals (pref ++ [a'])).IsChain (ValidPenPair r (pref ++ [a'])) := by
+    rw [List.isChain_iff_getElem] at hch_s2' ⊢
+    intro i hi
+    have h1 := hch_s2' i hi
+    have hm1 : (scanLocalFractals (pref ++ [a']))[i]'(by omega) ∈ scanLocalFractals (pref ++ [a']) :=
+      List.getElem_mem _
+    have hm2 : (scanLocalFractals (pref ++ [a']))[i + 1]'hi ∈ scanLocalFractals (pref ++ [a']) :=
+      List.getElem_mem _
+    exact (validPenPair_append_iff r (pref ++ [a']) rest hm1 hm2).mp h1
+  have hfa : List.Forall₂ (fun f₁ f₂ =>
+      f₁.first = f₂.first ∧ f₁.left = f₂.left ∧ f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind ∧
+      (f₁.first + 2 < 0 + pref.length → f₁ = f₂) ∧
+      (f₁.kind = .top → f₂.range.lo ≤ f₁.range.lo ∧ f₁.range.hi = f₂.range.hi) ∧
+      (f₁.kind = .bottom → f₁.range.lo = f₂.range.lo ∧ f₁.range.hi ≤ f₂.range.hi))
+      (scanLocalFractals (pref ++ [a])) (scanLocalFractals (pref ++ [a'])) :=
+    scanFractalsFrom_append_last_rel 0 pref a a' hrel
+  have hlen_eq : (scanLocalFractals (pref ++ [a])).length = (scanLocalFractals (pref ++ [a'])).length :=
+    hfa.length_eq
+  change (scanLocalFractals L1).IsChain (ValidPenPair r L1)
+  rw [hL1_eq, List.isChain_iff_getElem]
+  intro i hi
+  have hi2 : i + 1 < (scanLocalFractals (pref ++ [a'])).length := by omega
+  have hvp2 := List.isChain_iff_getElem.mp hch_s2 i hi2
+  set u₁ := (scanLocalFractals (pref ++ [a]))[i]'(by omega)
+  set v₁ := (scanLocalFractals (pref ++ [a]))[i + 1]'hi
+  set u₂ := (scanLocalFractals (pref ++ [a']))[i]'(by omega)
+  set v₂ := (scanLocalFractals (pref ++ [a']))[i + 1]'hi2
+  have hget_forall₂ : ∀ {R : LocalFractal P → LocalFractal P → Prop} {l1 l2 : List (LocalFractal P)},
+      List.Forall₂ R l1 l2 → ∀ k (hk1 : k < l1.length) (hk2 : k < l2.length), R l1[k] l2[k] := by
+    intro R l1 l2 h
+    induction h with
+    | nil => intro k hk1; simp at hk1
+    | cons hab _ ih =>
+      intro k hk1 hk2
+      cases k with
+      | zero => exact hab
+      | succ k' => exact ih k' (by simpa using hk1) (by simpa using hk2)
+  have hu_rel :
+      u₁.first = u₂.first ∧ u₁.left = u₂.left ∧ u₁.middle = u₂.middle ∧ u₁.kind = u₂.kind ∧
+      (u₁.first + 2 < 0 + pref.length → u₁ = u₂) ∧
+      (u₁.kind = .top → u₂.range.lo ≤ u₁.range.lo ∧ u₁.range.hi = u₂.range.hi) ∧
+      (u₁.kind = .bottom → u₁.range.lo = u₂.range.lo ∧ u₁.range.hi ≤ u₂.range.hi) :=
+    hget_forall₂ hfa i (by omega) (by omega)
+  have hv_rel :
+      v₁.first = v₂.first ∧ v₁.left = v₂.left ∧ v₁.middle = v₂.middle ∧ v₁.kind = v₂.kind ∧
+      (v₁.first + 2 < 0 + pref.length → v₁ = v₂) ∧
+      (v₁.kind = .top → v₂.range.lo ≤ v₁.range.lo ∧ v₁.range.hi = v₂.range.hi) ∧
+      (v₁.kind = .bottom → v₁.range.lo = v₂.range.lo ∧ v₁.range.hi ≤ v₂.range.hi) :=
+    hget_forall₂ hfa (i + 1) hi hi2
+  -- u₁ is strictly before v₁, so u₁.first + 2 < pref.length, hence u₁ = u₂!
+  have hv1_mem : v₁ ∈ scanLocalFractals (pref ++ [a]) := List.getElem_mem _
+  have hv1_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hv1_mem).2.2
+  have hv1_lt : v₁.first + 2 < pref.length + 1 := by
+    by_contra h
+    have hnone := List.getElem?_eq_none (l := pref ++ [a]) (i := v₁.first + 2) (by simp; omega)
+    rw [hnone] at hv1_get; cases hv1_get
+  have hu_eq : u₁ = u₂ := by
+    apply hu_rel.2.2.2.2.1
+    have hlt := hvp2.2.1
+    have h1 := hu_rel.1
+    have h2 := hv_rel.1
+    omega
+  -- v₁ and v₂ share first, left, middle, kind (hence center, extreme, extremeAt)
+  have hv_center : v₁.center = v₂.center := by simp [LocalFractal.center, hv_rel.1]
+  have hv_ext : v₁.extreme = v₂.extreme := by simp [LocalFractal.extreme, hv_rel.2.2.1, hv_rel.2.2.2.1]
+  have hv_extAt : v₁.extremeAt = v₂.extremeAt := by simp [LocalFractal.extremeAt, hv_rel.2.2.1, hv_rel.2.2.2.1]
+  -- slice [u₁.center .. v₁.center] lies inside pref (since v₁.center = v₁.first + 1 < pref.length)
+  have hslice_eq : ((pref ++ [a]).drop u₁.center).take (v₁.center - u₁.center + 1) =
+      ((pref ++ [a']).drop u₂.center).take (v₂.center - u₂.center + 1) := by
+    have hle : u₁.center + (v₁.center - u₁.center + 1) ≤ pref.length := by
+      simp only [LocalFractal.center]; have := hvp2.2.1; have := hu_rel.1; have := hv_rel.1; omega
+    rw [hu_eq, hv_center,
+      List.drop_append_of_le_length (by simp only [LocalFractal.center] at hle ⊢; omega),
+      List.take_append_of_le_length (by simp only [List.length_drop]; omega),
+      List.drop_append_of_le_length (by simp only [LocalFractal.center] at hle ⊢; omega),
+      List.take_append_of_le_length (by simp only [List.length_drop]; omega)]
+  refine ⟨by rw [hu_eq, hv_rel.2.2.2.1]; exact hvp2.1,
+    by rw [hu_eq, hv_rel.1]; exact hvp2.2.1,
+    by rw [hu_eq, hv_center]; exact hvp2.2.2.1,
+    by rw [hu_eq, hv_extAt]; exact hvp2.2.2.2.1,
+    by rw [hu_eq, hv_rel.2.2.1]; exact hvp2.2.2.2.2.1,
+    ?_,
+    by rw [hslice_eq, hu_eq, hv_ext]; exact hvp2.2.2.2.2.2.2⟩
+  intro hdisj
+  have hfr2 := hvp2.2.2.2.2.2.1 hdisj
+  rw [hu_eq]
+  cases huk : u₂.kind with
+  | bottom =>
+    have hvk2 : v₂.kind = .top := by
+      cases h : v₂.kind
+      · rfl
+      · exact absurd (huk.trans h.symm) hvp2.1
+    have hvk1 : v₁.kind = .top := hv_rel.2.2.2.1.trans hvk2
+    simp only [huk, ↓reduceIte, Bar.strictUp] at hfr2 ⊢
+    have hmono := hv_rel.2.2.2.2.2.1 hvk1
+    exact ⟨lt_of_lt_of_le hfr2.1 hmono.1, by rw [hmono.2]; exact hfr2.2⟩
+  | top =>
+    have hvk2 : v₂.kind = .bottom := by
+      cases h : v₂.kind
+      · exact absurd (huk.trans h.symm) hvp2.1
+      · rfl
+    have hvk1 : v₁.kind = .bottom := hv_rel.2.2.2.1.trans hvk2
+    simp only [huk, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hfr2 ⊢
+    have hmono := hv_rel.2.2.2.2.2.2 hvk1
+    exact ⟨by rw [hmono.1]; exact hfr2.1, lt_of_le_of_lt hmono.2 hfr2.2⟩
+
+private theorem scanLocalFractals_dropLast_prefix_of_snoc (pref : List (MergedBar P))
+    (a : MergedBar P) :
+    (scanLocalFractals (pref ++ [a])).dropLast <+: scanLocalFractals pref := by
+  obtain ⟨tail, htail_eq, htail_ge⟩ := scanLocalFractals_append_tail_ge pref [a]
+  have htail_len : tail.length ≤ 1 := by
+    by_contra hgt
+    have hpw := Chan.Proofs.PenInvariantsBase.scanLocalFractals_pairwise_first (pref ++ [a])
+    rw [htail_eq] at hpw
+    have hpw_t : tail.Pairwise (fun x y => x.first < y.first) :=
+      (List.pairwise_append.mp hpw).2.1
+    rcases ht : tail with _ | ⟨x, _ | ⟨y, rest⟩⟩
+    · simp [ht] at hgt
+    · simp [ht] at hgt
+    · rw [ht] at hpw_t
+      have hxy : x.first < y.first := (List.pairwise_cons.mp hpw_t).1 y (by simp)
+      have hx_ge : pref.length ≤ x.first + 2 := htail_ge x (by simp [ht])
+      have hy_mem : y ∈ scanLocalFractals (pref ++ [a]) := by rw [htail_eq, ht]; simp
+      have hy_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hy_mem).2.2
+      have hy_lt : y.first + 2 < pref.length + 1 := by
+        by_contra h
+        rw [List.getElem?_eq_none (by simp; omega)] at hy_get
+        cases hy_get
+      omega
+  rw [htail_eq]
+  cases ht : tail with
+  | nil =>
+    simp only [List.append_nil]
+    exact List.dropLast_prefix _
+  | cons x rest =>
+    have hrest : rest = [] := by
+      rw [ht] at htail_len
+      cases rest with
+      | nil => rfl
+      | cons _ _ => simp at htail_len
+    subst hrest
+    simp only [List.dropLast_concat]
+    exact List.prefix_refl _
+
+private theorem raw_settled_parsePens_decomp_at (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    ∃ pTail,
+      parsePens r (klineNormalize policy h).dropLast tie =
+        parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie ++ pTail ∧
+      ∀ q ∈ pTail, i < q.stop.pivot.right.source.last := by
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by simp [xs]; omega
+  have hxs_ne : xs ≠ [] := by intro hnil; rw [hnil] at hxs_len; simp at hxs_len
+  obtain ⟨a, a', rest, hL1_eq, hL2_eq, ha'_ge, hrest_ge, _⟩ :=
+    klineNormalize_append_last_decomp policy xs ys hxs_ne
+  set L1 := (klineNormalize policy xs).dropLast
+  set L2 := (klineNormalize policy h).dropLast
+  obtain ⟨mTail, hmTail_eq⟩ := klineNormalize_dropLast_prefix_dropLast policy xs ys
+  rw [hxy] at hmTail_eq
+  have hmTail_gt : ∀ m ∈ mTail, i < m.source.last := by
+    intro m hm
+    have hL2_full : klineNormalize policy h = L1 ++ (a' :: rest) := by rw [← hxy, hL2_eq]
+    have hm_in_drop : m ∈ (L1 ++ mTail).drop L1.length := by
+      rw [List.drop_left]; exact hm
+    have hpref_full : L2 <+: klineNormalize policy h := List.dropLast_prefix (klineNormalize policy h)
+    obtain ⟨t, ht⟩ := hpref_full
+    have hle : L1.length ≤ L2.length := by
+      have : L1.length + mTail.length = L2.length := by
+        have := congrArg List.length hmTail_eq
+        simpa [L1, L2] using this
+      omega
+    have hsub : L2.drop L1.length <+: (klineNormalize policy h).drop L1.length := by
+      refine ⟨t, ?_⟩
+      rw [← ht, List.drop_append_of_le_length hle]
+    have hm_in_L2 : m ∈ L2.drop L1.length := by
+      change L1 ++ mTail = L2 at hmTail_eq
+      rw [← hmTail_eq]; exact hm_in_drop
+    have hm_in_full : m ∈ (klineNormalize policy h).drop L1.length := hsub.subset hm_in_L2
+    rw [hL2_full, List.drop_left] at hm_in_full
+    rcases List.mem_cons.mp hm_in_full with rfl | hm'
+    · omega
+    · have := hrest_ge m hm'; omega
+  have hmTail_eq' : L1 ++ mTail = L2 := hmTail_eq
+  have hvalid2 : fm32AllAdjValid r (L1 ++ mTail) := by
+    rw [hmTail_eq']
+    refine ⟨?_, hvalid⟩
+    obtain ⟨t, ht⟩ := List.dropLast_prefix (klineNormalize policy h)
+    have hinc : IsInclusionFree (L2 ++ t) := by
+      change IsInclusionFree ((klineNormalize policy h).dropLast ++ t)
+      rw [ht]
+      exact Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy h
+    exact isChain_append_left hinc
+  obtain ⟨pTail, hpeq, hpge⟩ := merged_allAdj_parsePens_decomp r tie L1 mTail hvalid2
+  refine ⟨pTail, by rw [hmTail_eq'] at hpeq; exact hpeq, ?_⟩
+  intro q hq
+  have hq_ge := hpge q hq
+  have hq_stop_mem : q.stop.pivot ∈ scanLocalFractals L2 := by
+    have hq_in : q ∈ parsePens r L2 tie := by
+      rw [← hmTail_eq', hpeq]; exact List.mem_append_right _ hq
+    have hmap := parsePens_map_stop r L2 tie
+    have hstop_in : q.stop.pivot ∈ (penPivots r L2 tie).tail := by
+      rw [← hmap]; exact List.mem_map_of_mem hq_in
+    have hsub := (Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp r L2 tie).1
+    exact hsub.subset (List.mem_of_mem_tail hstop_in)
+  have hr_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? L2 hq_stop_mem).2.2
+  rw [← hmTail_eq', List.getElem?_append_right hq_ge] at hr_get
+  exact hmTail_gt q.stop.pivot.right (List.mem_of_getElem? hr_get)
+
+public section
+
+/-! ## 第 2 项（正向）：全相邻成笔子类上的前缀稳定性 -/
+
+/-- 若合并 K 线延拓整列满足 `fm32AllAdjValid r (xs ++ ys)`，则原历史的保留端点列与笔表
+分别是延拓后保留端点列与笔表的前缀。 -/
+theorem fm32_merged_allAdj_append_prefix (r : PenRule) (tie : PenTiePolicy)
+    (xs ys : History (MergedBar P))
+    (hvalid : fm32AllAdjValid r (xs ++ ys)) :
+    penPivots r xs tie <+: penPivots r (xs ++ ys) tie ∧
+    parsePens r xs tie <+: parsePens r (xs ++ ys) tie := by
+  have hvalid_xs := fm32AllAdjValid_prefix r xs ys hvalid
+  have hp_all : penPivots r (xs ++ ys) tie = scanLocalFractals (xs ++ ys) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r (xs ++ ys)
+      hvalid.1 hvalid.2).2.2.2 tie
+  have hp_xs : penPivots r xs tie = scanLocalFractals xs :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r xs
+      hvalid_xs.1 hvalid_xs.2).2.2.2 tie
+  constructor
+  · rw [hp_xs, hp_all]
+    exact Chan.Proofs.FractalBasics.fm31_merged_scan_append_prefix xs ys
+  · obtain ⟨pTail, hpeq, _⟩ := merged_allAdj_parsePens_decomp r tie xs ys hvalid
+    exact ⟨pTail, hpeq.symm⟩
+
+/-- 若原始 K 线延拓整列归并后满足 `fm32RawAllAdjValid policy r (xs ++ ys)`，
+则原历史归并解析后去掉末一笔所得的笔表是延拓后笔表的前缀。 -/
+theorem fm32_raw_allAdj_dropLast_append_prefix (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P))
+    (hvalid : fm32RawAllAdjValid policy r (xs ++ ys)) :
+    (parsePens r (klineNormalize policy xs) tie).dropLast <+:
+      parsePens r (klineNormalize policy (xs ++ ys)) tie := by
+  by_cases hxs : xs = []
+  · subst hxs
+    have hnil : parsePens r (klineNormalize policy ([] : List (Bar P))) tie = [] :=
+      fm32_parsePens_eq_nil_of_merged_len_le_five r tie _ (by simp [klineNormalize])
+    rw [hnil]
+    exact List.nil_prefix
+  have hvalid_xs := fm32RawAllAdjValid_prefix policy r xs ys hvalid
+  set L1 := klineNormalize policy xs
+  set L2 := klineNormalize policy (xs ++ ys)
+  have hfree1 := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy xs
+  have hfree2 := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy (xs ++ ys)
+  have hp1 : penPivots r L1 tie = scanLocalFractals L1 :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r L1 hfree1 hvalid_xs).2.2.2 tie
+  have hp2 : penPivots r L2 tie = scanLocalFractals L2 :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r L2 hfree2 hvalid).2.2.2 tie
+  obtain ⟨a, a', rest, hL1_eq, hL2_eq, _, _, _⟩ :=
+    klineNormalize_append_last_decomp policy xs ys hxs
+  have hL1_eq' : L1 = L1.dropLast ++ [a] := hL1_eq
+  have hL2_eq' : L2 = L1.dropLast ++ (a' :: rest) := hL2_eq
+  have hs_pref1 : (scanLocalFractals L1).dropLast <+: scanLocalFractals L1.dropLast := by
+    conv => lhs; rw [hL1_eq']
+    exact scanLocalFractals_dropLast_prefix_of_snoc L1.dropLast a
+  have hs_pref2 : scanLocalFractals L1.dropLast <+: scanLocalFractals L2 := by
+    rw [hL2_eq']; exact Chan.Proofs.FractalBasics.fm31_merged_scan_append_prefix L1.dropLast (a' :: rest)
+  obtain ⟨sTail, hsTail_eq⟩ := hs_pref1.trans hs_pref2
+  change (parsePens r L1 tie).dropLast <+: parsePens r L2 tie
+  unfold parsePens
+  rw [hp1, hp2]
+  cases hs1 : scanLocalFractals L1 with
+  | nil => simp
+  | cons f fs =>
+    cases fs with
+    | nil => simp [connectPivots]
+    | cons g gs =>
+      have hch1 : (scanLocalFractals L1).IsChain (ValidPenPair r L1) := hvalid_xs
+      rw [hs1] at hch1
+      have hdl_eq := connectPivots_dropLast_of_isChain r L1 ⟨f, none, by simp⟩ (g :: gs) hch1
+      rw [hdl_eq]
+      have hdl_cons : (f :: g :: gs).dropLast = f :: (g :: gs).dropLast := rfl
+      rw [hs1, hdl_cons, List.cons_append] at hsTail_eq
+      rw [← hsTail_eq]
+      have hch2 : (scanLocalFractals L2).IsChain (ValidPenPair r L2) := hvalid
+      rw [← hsTail_eq] at hch2
+      obtain ⟨pTail, hpeq, _, _⟩ := connectPivots_append_of_isChain r L2
+        ⟨f, none, by simp⟩ (g :: gs).dropLast sTail hch2
+      exact ⟨pTail, hpeq.symm⟩
+
+/-- 若原始 K 线延拓整列归并并去掉末项后满足 `fm32RawSettledAllAdjValid policy r (xs ++ ys)`，
+则原历史归并去末项后解析出的笔表是延拓后对应笔表的前缀。 -/
+theorem fm32_raw_settled_allAdj_append_prefix (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P))
+    (hvalid : fm32RawSettledAllAdjValid policy r (xs ++ ys)) :
+    parsePens r (klineNormalize policy xs).dropLast tie <+:
+      parsePens r (klineNormalize policy (xs ++ ys)).dropLast tie := by
+  obtain ⟨mTail, hmTail_eq⟩ := klineNormalize_dropLast_prefix_dropLast policy xs ys
+  have hfree2 : IsInclusionFree (klineNormalize policy (xs ++ ys)).dropLast := by
+    have hfull := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy (xs ++ ys)
+    obtain ⟨t, ht⟩ := List.dropLast_prefix (klineNormalize policy (xs ++ ys))
+    rw [← ht] at hfull
+    exact isChain_append_left hfull
+  have hvalid' : fm32AllAdjValid r ((klineNormalize policy xs).dropLast ++ mTail) := by
+    rw [hmTail_eq]; exact ⟨hfree2, hvalid⟩
+  have hres := (fm32_merged_allAdj_append_prefix r tie (klineNormalize policy xs).dropLast mTail hvalid').2
+  rwa [hmTail_eq] at hres
+
+/-! ## 第 7 项（第二组）：全相邻成笔子类上的有限确认延迟（延迟 1） -/
+
+/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
+按终点中心下标 `i` 读取完整 `Pen` 的 `fm32MergedPenEndingAt` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+theorem fm32_merged_allAdj_penEndingAt_causal_one (r : PenRule) (tie : PenTiePolicy)
+    (h : History (MergedBar P)) (i : Nat)
+    (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
+    fm32MergedPenEndingAt r tie (h.take (i + 1 + 1)) i = fm32MergedPenEndingAt r tie h i := by
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by simp [xs]; omega
+  obtain ⟨pTail, hpeq, hpge⟩ := merged_allAdj_parsePens_decomp r tie xs ys (by rwa [hxy])
+  have htail_none : pTail.find? (fun q => q.stop.pivot.center == i) = none := by
+    rw [List.find?_eq_none]
+    intro q hq
+    have hge := hpge q hq
+    simp only [LocalFractal.center, beq_iff_eq]
+    omega
+  unfold fm32MergedPenEndingAt
+  rw [← hxy, hpeq, List.find?_append, htail_none, Option.or_none]
+
+/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
+终点中心不大于 `i` 的笔数 `fm32MergedPenCountUpTo` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+theorem fm32_merged_allAdj_penCountUpTo_causal_one (r : PenRule) (tie : PenTiePolicy)
+    (h : History (MergedBar P)) (i : Nat)
+    (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
+    fm32MergedPenCountUpTo r tie (h.take (i + 1 + 1)) i = fm32MergedPenCountUpTo r tie h i := by
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by simp [xs]; omega
+  obtain ⟨pTail, hpeq, hpge⟩ := merged_allAdj_parsePens_decomp r tie xs ys (by rwa [hxy])
+  have htail_nil : pTail.filter (fun q => decide (q.stop.pivot.center ≤ i)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro q hq hle
+    have hge := hpge q hq
+    have hle' : q.stop.pivot.center ≤ i := of_decide_eq_true hle
+    simp only [LocalFractal.center] at hle'
+    omega
+  unfold fm32MergedPenCountUpTo
+  rw [← hxy, hpeq, List.filter_append, htail_nil, List.append_nil]
+
+/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，只要存在下标 `i + 1`，
+下标 `i` 是否为笔端点的 `fm32MergedHasPivotAt` 在截到 `i + 1` 的前缀与全列上读数相同。 -/
+theorem fm32_merged_allAdj_hasPivotAt_causal_one (r : PenRule) (tie : PenTiePolicy)
+    (h : History (MergedBar P)) (i : Nat)
+    (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
+    fm32MergedHasPivotAt r tie (h.take (i + 1 + 1)) i = fm32MergedHasPivotAt r tie h i := by
+  have hvalid_pre : fm32AllAdjValid r (h.take (i + 1 + 1)) := by
+    apply fm32AllAdjValid_prefix r (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+    rwa [List.take_append_drop]
+  have hp_all : penPivots r h tie = scanLocalFractals h :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r h
+      hvalid.1 hvalid.2).2.2.2 tie
+  have hp_pre : penPivots r (h.take (i + 1 + 1)) tie = scanLocalFractals (h.take (i + 1 + 1)) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r (h.take (i + 1 + 1))
+      hvalid_pre.1 hvalid_pre.2).2.2.2 tie
+  have hc := Chan.Proofs.FractalBasics.fm31_merged_hasCenter_causal_one (P := P) h i hi
+  unfold fm32MergedHasPivotAt
+  rw [hp_pre, hp_all]
+  simpa [Chan.Proofs.FractalBasics.fm31MergedHasCenterAt,
+    Chan.Proofs.FractalBasics.fm31MergedCenterAt, List.isSome_find?] using hc
+
+/-- 在满足 `fm32RawSettledAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
+先归并去末项再解析并按终点右翼原始末端 `i` 读取完整 `Pen` 的 `fm32RawSettledPenAtRightEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+theorem fm32_raw_allAdj_settledPenAtRightEnd_causal_one (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    fm32RawSettledPenAtRightEnd policy r tie (h.take (i + 1 + 1)) i =
+      fm32RawSettledPenAtRightEnd policy r tie h i := by
+  obtain ⟨pTail, hpeq, hpgt⟩ := raw_settled_parsePens_decomp_at policy r tie h i hvalid hi
+  have htail_none : pTail.find? (fun q => q.stop.pivot.right.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro q hq
+    have hgt := hpgt q hq
+    simp only [beq_iff_eq]
+    omega
+  unfold fm32RawSettledPenAtRightEnd
+  rw [hpeq, List.find?_append, htail_none, Option.or_none]
+
+/-- 在满足 `fm32RawAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
+完整归并后统计终点中心原始末端不大于 `i` 的笔数 `fm32RawPenCountUpToEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+theorem fm32_raw_allAdj_penCountUpToEnd_causal_one (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    fm32RawPenCountUpToEnd policy r tie (h.take (i + 1 + 1)) i =
+      fm32RawPenCountUpToEnd policy r tie h i := by
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by simp [xs]; omega
+  have hxs_ne : xs ≠ [] := by intro hnil; rw [hnil] at hxs_len; simp at hxs_len
+  have hvalid_xs : fm32RawAllAdjValid policy r xs :=
+    fm32RawAllAdjValid_prefix policy r xs ys (by rwa [hxy])
+  have hfree_xs := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy xs
+  have hfree_h := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy h
+  have hp_xs : penPivots r (klineNormalize policy xs) tie = scanLocalFractals (klineNormalize policy xs) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _ hfree_xs hvalid_xs).2.2.2 tie
+  have hp_h : penPivots r (klineNormalize policy h) tie = scanLocalFractals (klineNormalize policy h) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _ hfree_h hvalid).2.2.2 tie
+  obtain ⟨a, a', rest, hL1_eq, hL2_eq, ha'_ge, hrest_ge, hrel⟩ :=
+    klineNormalize_append_last_decomp policy xs ys hxs_ne
+  set pref := (klineNormalize policy xs).dropLast
+  have hL2_h : klineNormalize policy h = (pref ++ [a']) ++ rest := by
+    rw [← hxy, hL2_eq, List.append_assoc]; rfl
+  obtain ⟨fTail, hfTail_eq, hfTail_ge⟩ := scanLocalFractals_append_tail_ge (pref ++ [a']) rest
+  have hfa : List.Forall₂ (fun f₁ f₂ =>
+      f₁.first = f₂.first ∧ f₁.left = f₂.left ∧ f₁.middle = f₂.middle ∧ f₁.kind = f₂.kind ∧
+      (f₁.first + 2 < 0 + pref.length → f₁ = f₂) ∧
+      (f₁.kind = .top → f₂.range.lo ≤ f₁.range.lo ∧ f₁.range.hi = f₂.range.hi) ∧
+      (f₁.kind = .bottom → f₁.range.lo = f₂.range.lo ∧ f₁.range.hi ≤ f₂.range.hi))
+      (scanLocalFractals (pref ++ [a])) (scanLocalFractals (pref ++ [a'])) :=
+    scanFractalsFrom_append_last_rel 0 pref a a' hrel
+  have hfTail_gt : ∀ f ∈ fTail, i < f.middle.source.last := by
+    intro f hf
+    have hf_mem : f ∈ scanLocalFractals (klineNormalize policy h) := by
+      rw [hL2_h, hfTail_eq]; exact List.mem_append_right _ hf
+    have hmid_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hf_mem).2.1
+    have hge_idx : (pref ++ [a']).length ≤ f.first + 2 := hfTail_ge f hf
+    have hcenter_ge : pref.length ≤ f.center := by
+      simp only [List.length_append, List.length_singleton, LocalFractal.center] at hge_idx ⊢; omega
+    have hL2_h' : klineNormalize policy h = pref ++ (a' :: rest) := by rw [← hxy, hL2_eq]
+    rw [hL2_h', List.getElem?_append_right hcenter_ge] at hmid_get
+    rcases List.mem_cons.mp (List.mem_of_getElem? hmid_get) with rfl | hmrest
+    · omega
+    · have := hrest_ge f.middle hmrest; omega
+  have hlen_filter_eq : ∀ (s1 s2 : List (LocalFractal P)),
+      List.Forall₂ (fun f₁ f₂ => f₁.middle = f₂.middle) s1 s2 →
+      (s1.filter fun f => decide (f.middle.source.last ≤ i)).length =
+      (s2.filter fun f => decide (f.middle.source.last ≤ i)).length := by
+    intro s1 s2 h
+    induction h with
+    | nil => rfl
+    | cons heq _ ih =>
+      simp only [List.filter_cons, heq]
+      cases decide (_ ≤ i) <;> simp [ih]
+  have hmap_xs : ((parsePens r (klineNormalize policy xs) tie).filter
+      fun q => decide (q.stop.pivot.middle.source.last ≤ i)).length =
+      ((scanLocalFractals (klineNormalize policy xs)).tail.filter
+        fun f => decide (f.middle.source.last ≤ i)).length := by
+    rw [← hp_xs, ← parsePens_map_stop r (klineNormalize policy xs) tie, List.filter_map,
+      List.length_map]
+    rfl
+  have hmap_h : ((parsePens r (klineNormalize policy h) tie).filter
+      fun q => decide (q.stop.pivot.middle.source.last ≤ i)).length =
+      ((scanLocalFractals (klineNormalize policy h)).tail.filter
+        fun f => decide (f.middle.source.last ≤ i)).length := by
+    rw [← hp_h, ← parsePens_map_stop r (klineNormalize policy h) tie, List.filter_map,
+      List.length_map]
+    rfl
+  unfold fm32RawPenCountUpToEnd
+  rw [hmap_xs, hmap_h, hL1_eq, hL2_h, hfTail_eq]
+  have hfa_mid : List.Forall₂ (fun f₁ f₂ => f₁.middle = f₂.middle)
+      (scanLocalFractals (pref ++ [a])) (scanLocalFractals (pref ++ [a'])) :=
+    hfa.imp fun _ _ h => h.2.2.1
+  have hfTail_nil : (fTail.filter fun f => decide (f.middle.source.last ≤ i)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro f hf hle
+    have hgt := hfTail_gt f hf
+    have hle' := of_decide_eq_true hle
+    omega
+  generalize scanLocalFractals (pref ++ [a]) = s1 at hfa_mid ⊢
+  generalize scanLocalFractals (pref ++ [a']) = s2 at hfa_mid ⊢
+  cases hfa_mid with
+  | nil =>
+    simp only [List.tail_nil, List.nil_append, List.filter_nil, List.length_nil]
+    have hft_tail_nil : (fTail.tail.filter fun f => decide (f.middle.source.last ≤ i)) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro f hf hle
+      have hgt := hfTail_gt f (List.mem_of_mem_tail hf)
+      have hle' := of_decide_eq_true hle
+      omega
+    simp [hft_tail_nil]
+  | cons _ htail_rel =>
+    simp only [List.cons_append, List.tail_cons, List.filter_append, hfTail_nil, List.append_nil]
+    exact hlen_filter_eq _ _ htail_rel
+
+/-- 在满足 `fm32RawAllAdjValid policy r h` 的原始 K 线历史上，只要存在原始下标 `i + 1`，
+完整归并后按中心原始末端 `i` 读取是否为笔端点的 `fm32RawHasPivotAtEnd` 在截到 `i + 1` 的前缀与全历史上相同。 -/
+theorem fm32_raw_allAdj_hasPivotAtEnd_causal_one (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    fm32RawHasPivotAtEnd policy r tie (h.take (i + 1 + 1)) i =
+      fm32RawHasPivotAtEnd policy r tie h i := by
+  have hvalid_pre : fm32RawAllAdjValid policy r (h.take (i + 1 + 1)) := by
+    apply fm32RawAllAdjValid_prefix policy r (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+    rwa [List.take_append_drop]
+  have hfree_pre := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy (h.take (i + 1 + 1))
+  have hfree_h := Chan.Proofs.KlineBasics.klineNormalize_inclusionFree policy h
+  have hp_pre : penPivots r (klineNormalize policy (h.take (i + 1 + 1))) tie =
+      scanLocalFractals (klineNormalize policy (h.take (i + 1 + 1))) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _ hfree_pre hvalid_pre).2.2.2 tie
+  have hp_h : penPivots r (klineNormalize policy h) tie = scanLocalFractals (klineNormalize policy h) :=
+    (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _ hfree_h hvalid).2.2.2 tie
+  have hc := Chan.Proofs.FractalBasics.fm31_raw_settled_hasCenter_causal_one (P := P) policy h i hi
+  unfold fm32RawHasPivotAtEnd
+  rw [hp_pre, hp_h]
+  simpa [Chan.Proofs.FractalBasics.fm31RawSettledHasCenterAtEnd,
+    Chan.Proofs.FractalBasics.fm31RawSettledCenterAtEnd, List.isSome_find?] using hc
+
+/-- 在满足 `fm32AllAdjValid r h` 的合并 K 线历史上，若第 `j` 笔为 `some q`，
+则终点中心后一根在历史内，截到终点中心时尚未产出第 `j` 笔，再多一根后即固定为 `some q`。 -/
+theorem fm32_merged_allAdj_penAt_end_window (r : PenRule) (tie : PenTiePolicy)
+    (h : History (MergedBar P)) (j : Nat) (q : Pen P)
+    (hvalid : fm32AllAdjValid r h)
+    (hq : fm32MergedPenAt r tie h j = some q) :
+    q.stop.pivot.center + 1 < h.length ∧
+      fm32MergedPenAt r tie (h.take (q.stop.pivot.center + 1)) j = none ∧
+      fm32MergedPenAt r tie (h.take (q.stop.pivot.center + 2)) j = some q := by
+  have hq_mem : q ∈ parsePens r h tie := List.mem_of_getElem? hq
+  have hstop_mem : q.stop.pivot ∈ scanLocalFractals h := by
+    have hmap := parsePens_map_stop r h tie
+    have hst : q.stop.pivot ∈ (penPivots r h tie).tail := by
+      rw [← hmap]; exact List.mem_map_of_mem hq_mem
+    have hsub := (Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp r h tie).1
+    exact hsub.subset (List.mem_of_mem_tail hst)
+  have hr_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? h hstop_mem).2.2
+  have hlt : q.stop.pivot.center + 1 < h.length := by
+    by_contra hge
+    have hnone := List.getElem?_eq_none (l := h) (i := q.stop.pivot.first + 2)
+      (by simp only [LocalFractal.center] at hge; omega)
+    rw [hnone] at hr_get; cases hr_get
+  refine ⟨hlt, ?_, ?_⟩
+  · set h1 := h.take (q.stop.pivot.center + 1)
+    have hpref := (fm32_merged_allAdj_append_prefix r tie h1 (h.drop (q.stop.pivot.center + 1))
+      (by rwa [List.take_append_drop])).2
+    rw [List.take_append_drop] at hpref
+    obtain ⟨t, ht⟩ := hpref
+    by_cases hj : j < (parsePens r h1 tie).length
+    · exfalso
+      have hget1 : (parsePens r h1 tie)[j]? = some q := by
+        have hq' : (parsePens r h tie)[j]? = some q := hq
+        rw [← ht, List.getElem?_append_left hj] at hq'
+        exact hq'
+      have hq1_mem : q ∈ parsePens r h1 tie := List.mem_of_getElem? hget1
+      have hstop1 : q.stop.pivot ∈ scanLocalFractals h1 := by
+        have hmap := parsePens_map_stop r h1 tie
+        have hst : q.stop.pivot ∈ (penPivots r h1 tie).tail := by
+          rw [← hmap]; exact List.mem_map_of_mem hq1_mem
+        exact (Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp r h1 tie).1.subset (List.mem_of_mem_tail hst)
+      have hr1 := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? h1 hstop1).2.2
+      have h1_len : h1.length ≤ q.stop.pivot.center + 1 := List.length_take_le _ _
+      have hnone := List.getElem?_eq_none (l := h1) (i := q.stop.pivot.first + 2)
+        (by simp only [LocalFractal.center] at h1_len; omega)
+      rw [hnone] at hr1; cases hr1
+    · exact List.getElem?_eq_none (Nat.le_of_not_lt hj)
+  · set h2 := h.take (q.stop.pivot.center + 2)
+    have h2_len : h2.length = q.stop.pivot.center + 2 := by simp [h2]; omega
+    obtain ⟨pTail, hpeq, hpge⟩ := merged_allAdj_parsePens_decomp r tie h2
+      (h.drop (q.stop.pivot.center + 2)) (by rwa [List.take_append_drop])
+    rw [List.take_append_drop] at hpeq
+    have hj : j < (parsePens r h2 tie).length := by
+      by_contra hge
+      have hle := Nat.le_of_not_lt hge
+      have hq' : (parsePens r h tie)[j]? = some q := hq
+      rw [hpeq, List.getElem?_append_right hle] at hq'
+      have hq_tail : q ∈ pTail := List.mem_of_getElem? hq'
+      have hbound := hpge q hq_tail
+      simp only [LocalFractal.center] at h2_len
+      omega
+    have hq' : (parsePens r h tie)[j]? = some q := hq
+    rw [hpeq, List.getElem?_append_left hj] at hq'
+    exact hq'
+
+/-- 在满足 `fm32RawSettledAllAdjValid policy r h` 的原始 K 线历史上，若先归并去末项再解析的第 `j` 笔为 `some q`，
+记终点右翼的原始来源末端为 `e`，则 `e + 1 < h.length`，截到 `e` 时第 `j` 笔为 `none`，截到 `e + 1` 时已固定为 `some q`。 -/
+theorem fm32_raw_settled_allAdj_penAt_end_window (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (j : Nat) (q : Pen P)
+    (hvalid : fm32RawSettledAllAdjValid policy r h)
+    (hq : (parsePens r (klineNormalize policy h).dropLast tie)[j]? = some q) :
+    q.stop.pivot.right.source.last + 1 < h.length ∧
+      (parsePens r (klineNormalize policy (h.take (q.stop.pivot.right.source.last + 1))).dropLast tie)[j]? = none ∧
+      (parsePens r (klineNormalize policy (h.take (q.stop.pivot.right.source.last + 2))).dropLast tie)[j]? = some q := by
+  set e := q.stop.pivot.right.source.last
+  have hlt_of_in_dropLast : ∀ (h' : History (Bar P)) (p : Pen P),
+      p ∈ parsePens r (klineNormalize policy h').dropLast tie →
+      p.stop.pivot.right.source.last + 1 < h'.length := by
+    intro h' p hp
+    have hstop : p.stop.pivot ∈ scanLocalFractals (klineNormalize policy h').dropLast := by
+      have hmap := parsePens_map_stop r (klineNormalize policy h').dropLast tie
+      have hst : p.stop.pivot ∈ (penPivots r (klineNormalize policy h').dropLast tie).tail := by
+        rw [← hmap]; exact List.mem_map_of_mem hp
+      exact (Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp r _ tie).1.subset (List.mem_of_mem_tail hst)
+    have hr_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hstop).2.2
+    set ms := klineNormalize policy h'
+    have hidx_lt : p.stop.pivot.first + 2 < ms.dropLast.length := by
+      by_contra hge
+      rw [List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hr_get; cases hr_get
+    have hms_len : p.stop.pivot.first + 2 + 1 < ms.length := by
+      simp only [List.length_dropLast] at hidx_lt; omega
+    have hlast_idx : ms.length - 1 < ms.length := by omega
+    have hgap := source_chain_gap ms (Chan.Proofs.KlineBasics.klineNormalize_source_chain policy h')
+      (by omega : p.stop.pivot.first + 2 < ms.length) hlast_idx (by omega)
+    have hr_eq : ms[p.stop.pivot.first + 2]'(by omega) = p.stop.pivot.right := by
+      rw [List.getElem?_eq_getElem hidx_lt] at hr_get
+      have hdl := Option.some.inj hr_get
+      have hget_dl : ms.dropLast[p.stop.pivot.first + 2]'hidx_lt = ms[p.stop.pivot.first + 2]'(by omega) :=
+        List.getElem_dropLast hidx_lt
+      exact hget_dl.symm.trans hdl
+    have hlast_lt := klineNormalize_source_last_lt policy h' hlast_idx
+    have hord := ms[ms.length - 1].source.ordered
+    rw [hr_eq] at hgap
+    change ms[ms.length - 1].source.last < h'.length at hlast_lt
+    omega
+  have hlt : e + 1 < h.length := hlt_of_in_dropLast h q (List.mem_of_getElem? hq)
+  refine ⟨hlt, ?_, ?_⟩
+  · set h1 := h.take (e + 1)
+    have hpref := fm32_raw_settled_allAdj_append_prefix policy r tie h1 (h.drop (e + 1))
+      (by rwa [List.take_append_drop])
+    rw [List.take_append_drop] at hpref
+    obtain ⟨t, ht⟩ := hpref
+    by_cases hj : j < (parsePens r (klineNormalize policy h1).dropLast tie).length
+    · exfalso
+      have hq1 : (parsePens r (klineNormalize policy h1).dropLast tie)[j]? = some q := by
+        have hq' := hq
+        rw [← ht, List.getElem?_append_left hj] at hq'
+        exact hq'
+      have hlt1 := hlt_of_in_dropLast h1 q (List.mem_of_getElem? hq1)
+      have h1_len : h1.length ≤ e + 1 := List.length_take_le _ _
+      omega
+    · exact List.getElem?_eq_none (Nat.le_of_not_lt hj)
+  · obtain ⟨pTail, hpeq, hpgt⟩ := raw_settled_parsePens_decomp_at policy r tie h e hvalid hlt
+    have hj : j < (parsePens r (klineNormalize policy (h.take (e + 1 + 1))).dropLast tie).length := by
+      by_contra hge
+      have hle := Nat.le_of_not_lt hge
+      have hq' := hq
+      rw [hpeq, List.getElem?_append_right hle] at hq'
+      have hgt := hpgt q (List.mem_of_getElem? hq')
+      omega
+    have hq' := hq
+    rw [hpeq, List.getElem?_append_left hj] at hq'
+    simpa [e] using hq'
+
+end
+
 end Chan.Proofs.PenBasics
