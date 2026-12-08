@@ -10,12 +10,10 @@ import Chan.Proofs.InterfaceLaws
 import Chan.Proofs.OrderIntervals
 import Chan.Proofs.ScanLoopTight
 
-/-!
-# 默认九段进位规则基础性质
+/-! # 九段进位规则基础性质
 
-本模块收关于默认九段进位规则的块内连续延伸界、扫描器与离开下标一致、途径二第三类事件与外缘扩展、标准上涨折线与塔的移位的若干定理。
-各条的前提与结论见各自的陈述。
--/
+本模块收九段进位规则族 `carryNineRule p`（含默认参数档 `CarryNineParams.default`）的辅助构造与若干定理，涉及以下主题：块内单核连续延伸界、离线与在线扫描器及 `departureIndex?` 对照、途径二 `earlyTimingPullback` 与升级块分流、首段向下的七段 `StandardUpPrices` 上涨折线、以及规则层深移位与局部规范塔重起。
+各条的前提与结论见各自的陈述。 -/
 
 namespace Chan.Proofs.CarryNineBasics
 
@@ -26,7 +24,8 @@ universe u
 
 @[expose] public section
 
-/-- 由相邻价位端点对构造单步段，方向按两端严格大小判定，值域与起止价均取该两端。 -/
+/-- 由价位 `a`、`b` 与下标 `i` 构造单个 `Seg P`：`a < b` 时方向取 `.up`，否则（含 `a = b`）取 `.down`，
+值域区间取 `[min a b, max a b]`，来源跨度取 `[i, i + 1]`，入口价取 `a`，出口价取 `b`。 -/
 def segFromPair {P : Type u} [LinearOrder P] (a b : P) (i : Nat) : Seg P :=
   Seg.ofBounds (if a < b then .up else .down)
     ⟨min a b, max a b, le_trans (min_le_left a b) (le_max_left a b)⟩
@@ -34,12 +33,15 @@ def segFromPair {P : Type u} [LinearOrder P] (a b : P) (i : Nat) : Seg P :=
     ⟨min_le_left a b, le_max_left a b⟩
     ⟨min_le_right a b, le_max_right a b⟩
 
-/-- 由有限价位表生成相邻端点相接的段列。 -/
+/-- 对价位表 `ps` 的相邻价位对 `(a, b)` 及 0 起下标 `i` 依次调用 `segFromPair a b i` 生成段列（表长不足 2 时返回空列），
+相邻两段的前段出口价等于后段入口价。 -/
 def polySegs {P : Type u} [LinearOrder P] (ps : List P) : List (Seg P) :=
   (ps.zip ps.tail).zipIdx.map fun ((a, b), i) => segFromPair a b i
 
-/-- 七段标准两枢上涨折线的价位序条件：七段方向严格交替为下、上、下、上、下、上、下，
-前后三段各自成核，且前枢教义外缘上沿严格低于后枢教义外缘下沿。 -/
+/-- 8 个价位 `p0` 至 `p7` 的序条件，用于经 `polySegs` 构造首段向下的七段折线：相邻 7 步严格交替为下、上、下、上、下、上、
+下（`p1 < p0 ∧ p1 < p2 ∧ p3 < p2 ∧ p3 < p4 ∧ p5 < p4 ∧ p5 < p6 ∧ p7 < p6`），
+满足 `p3 ≤ p0` 与 `p7 ≤ p4`（使前 3 段 `[0, 3)` 与后 3 段 `[4, 7)` 各自成核），
+且 `max p0 p2 < min p5 p7`（使对应前枢 `[0, 4)` 的 `zZone` 上沿严格低于后枢 `[4, 7)` 的 `zZone` 下沿）。 -/
 def StandardUpPrices {P : Type u} [LinearOrder P]
     (p0 p1 p2 p3 p4 p5 p6 p7 : P) : Prop :=
   p1 < p0 ∧ p1 < p2 ∧ p3 < p2 ∧ p3 < p4 ∧ p5 < p4 ∧ p5 < p6 ∧ p7 < p6 ∧
@@ -256,10 +258,11 @@ private theorem blockExtWithin_of_le_seed_add_nine {P : Type u} [LinearOrder P]
 
 public section
 
-/-! ## 第 2 项：块内连续延伸界 -/
+/-! ## 块内单核连续延伸界 -/
 
-/-- 对任意参数档 `p : CarryNineParams`，`carryNineRule p` 满足主干进位有界律
-`CarryBoundedProp (carryNineRule p) p.carryBound`（可含首段档界为 9，独立进入段档界为 10）。 -/
+/-- 对任意参数档 `p : CarryNineParams`（覆盖全部 8 组参数组合），
+`carryNineRule p` 满足进位有界律 `CarryBoundedProp (carryNineRule p) p.carryBound`（`p.entry = .mayIncludeFirst` 时界为 9，
+`p.entry = .requireEntry` 时界为 10）。 -/
 theorem carryNine_carryBounded (p : CarryNineParams) :
     CarryBoundedProp (carryNineRule.{u} p) p.carryBound := by
   intro A _ k xs past i
@@ -496,11 +499,11 @@ private theorem thirdAt_exists_segs {P : Type u} [LinearOrder P]
 
 public section
 
-/-! ## 第 3 项：扫描器与 `departureIndex?` 一致 -/
+/-! ## 扫描器 `requireThird = true` 档与 `departureIndex?` 对照及折线上的档位一致 -/
 
-/-- 对任意 `Type 0` 线性序价格载体、任意段列与任意起点 `seed`，离线扫描器 `firstBreakOrExpand?`
-的 `requireThird = true` 档与从 `seed` 起最大延伸枢的 `departureIndex?`（上侧或下侧）同输入同输出，
-且命中时的块尾切点恒等于最大延伸枢的 `stop`。 -/
+/-- 对任意 `Type 0` 线性序价格载体、任意段列 `xs` 与任意起点 `seed`，
+离线扫描器 `firstBreakOrExpand? xs seed true`（`requireThird = true` 档，
+要求正式第三类事件）等于从 `seed` 起最大延伸枢 `Center.window? xs seed (seed + extRun xs seed)` 经 `z.departureIndex? .up xs <|> z.departureIndex? .down xs` 映射为 `(z.stop, hasExpansionAfter xs z k)` 的结果。 -/
 theorem firstBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder P]
     (xs : List (Seg P)) (seed : Nat) :
     firstBreakOrExpand? xs seed true =
@@ -938,9 +941,9 @@ private theorem findSome?_range_first {α : Type _} (n t0 : Nat) (f : Nat → Op
 
 public section
 
-/-- 对任意 `Type 0` 线性序价格载体、任意段列与任意起点 `seed`，在线扫描器 `firstOnlineBreakOrExpand?`
-的 `requireThird = true` 档命中当且仅当最大延伸枢存在 `departureIndex?`，
-命中切点恒等于该枢的 `stop`，且第二分量扩展标志恒为 `false`。 -/
+/-- 对任意 `Type 0` 线性序价格载体、任意段列 `xs` 与任意起点 `seed`，
+在线扫描器 `firstOnlineBreakOrExpand? xs seed true`（`requireThird = true` 档，
+要求正式第三类事件）等于从 `seed` 起最大延伸枢 `Center.window? xs seed (seed + extRun xs seed)` 经 `z.departureIndex? .up xs <|> z.departureIndex? .down xs` 映射为 `(z.stop, false)` 的结果。 -/
 theorem firstOnlineBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder P]
     (xs : List (Seg P)) (seed : Nat) :
     firstOnlineBreakOrExpand? xs seed true =
@@ -1120,7 +1123,7 @@ theorem firstOnlineBreakOrExpand_true_eq_departureIndex {P : Type} [LinearOrder 
 
 end
 
-/-! ## 私有辅助引理：折线与 F/T 档一致 -/
+/-! ## 私有辅助引理：`Zigzag` 折线与离线扫描器 `false`、`true` 档一致 -/
 
 private theorem zigzag_alternating {P : Type u} [LinearOrder P] (z : Zigzag P) :
     Chan.Proofs.Fm10bExpandBranch.Alternating z.val.items := by
@@ -1232,8 +1235,8 @@ private theorem findSome?_scanStep_false_eq_true_of_some {P : Type u} [LinearOrd
 
 public section
 
-/-- 对任意 `Type 0` 线性序价格载体上严格交替且相邻端点相接的折线 `z : Zigzag P`，
-离线扫描器 `firstBreakOrExpand?` 的 `requireThird = false` 档与 `requireThird = true` 档逐输入相等。 -/
+/-- 对任意 `Type 0` 线性序价格载体上的共端交替折线 `z : Zigzag P` 与任意起点 `seed`，
+离线扫描器 `firstBreakOrExpand? z.val.items seed false`（允许不经正式第三类事件而由越核扩展闭合）与 `firstBreakOrExpand? z.val.items seed true`（要求正式第三类事件）相等。 -/
 theorem firstBreakOrExpand_false_eq_true_of_zigzag {P : Type} [LinearOrder P]
     (z : Zigzag P) (seed : Nat) :
     firstBreakOrExpand? z.val.items seed false =
@@ -1277,12 +1280,12 @@ theorem firstBreakOrExpand_false_eq_true_of_zigzag {P : Type} [LinearOrder P]
         · simp only [hext, Bool.false_eq_true, ↓reduceIte] at hf ⊢
           exact findSome?_scanStep_false_eq_true_of_some _ hf hbr
 
-/-! ## 第 4 项：途径二蕴含正式第三类事件且两枢按 `zZone` 扩展 -/
+/-! ## 途径二 `earlyTimingPullback` 与升级块分流 -/
 
-/-- 当 `earlyTimingPullback xs seed j = true` 时，必有 `j ≤ xs.length`，
-且存在不超过九段的前枢 `z`、在原段列 `xs` 上成立的正式第三类事件 `z.thirdAt d xs k = true`、
-离开后首个成核点 `firstSeedFrom xs (k + 1) = some n` 以及不超过九段的后枢 `next`，
-且两枢按教义外缘 `zZone` 构成向上或向下扩展关系。 -/
+/-- 当途径二判定 `earlyTimingPullback xs seed j = true` 时，必有 `j ≤ xs.length`，且存在方向 `d`、下标 `k` 与 `n`、
+原段列 `xs` 上窗口 `[seed, z.stop)` 内覆盖段数不超过 9 的前枢 `z`（`Center.window? xs seed z.stop = some z`）与窗口 `[n, j)` 内覆盖段数不超过 9 的后枢 `next`（`Center.window? xs n j = some next`），
+满足正式第三类事件 `z.thirdAt d xs k = true`、离开后首个成核点 `firstSeedFrom xs (k + 1) = some n`，
+以及按 `zZone` 的扩展关系 `relPos z.zZone next.zZone = .expansionUp ∨ relPos z.zZone next.zZone = .expansionDown`。 -/
 theorem earlyTimingPullback_implies_third_and_zZone_expansion {P : Type u} [LinearOrder P]
     {xs : List (Seg P)} {seed j : Nat}
     (h : earlyTimingPullback xs seed j = true) :
@@ -1358,8 +1361,10 @@ theorem earlyTimingPullback_implies_third_and_zZone_expansion {P : Type u} [Line
           · exact Or.inr rfl
         exact ⟨hj_le_xs, z, next, d, k, n, hwz_xs, hz_le9, htd_xs, hfs_xs, hwn_xs, hnext_le9, hrel⟩
 
-/-- 任一参数档九段规则判为升级块（`carryClass p xs past i j = some 1`）时，
-必由途径一九段进位或途径二波动回拉之一触发。 -/
+/-- 对任意参数档 `p : CarryNineParams`（覆盖全部 8 组参数组合），若 `carryClass p xs past i j = some 1`，
+则存在 `seed` 使 `carrySeed? p xs (carryStart p i) = some seed`，且至少满足以下两支之一：途径一九段进位（`j = seed + 9`、
+`(Center.window? xs seed (seed + 9)).isSome = true` 且 `nineAt xs seed = true`），
+或途径二回拉（`earlyTimingPullback xs seed j = true` 且块内延伸界 `blockExtWithin p.carryBound (xs.extract i j) = true`）。 -/
 theorem carryNine_upgrade_cases {P : Type u} [LinearOrder P]
     (p : CarryNineParams) {xs : List (Seg P)} {past : List Nat} {i j : Nat}
     (h : carryClass p xs past i j = some 1) :
@@ -1411,7 +1416,7 @@ theorem carryNine_upgrade_cases {P : Type u} [LinearOrder P]
 
 end
 
-/-! ## 私有辅助引理：标准上涨折线 -/
+/-! ## 私有辅助引理：`StandardUpPrices` 首段向下七段上涨折线 -/
 
 private theorem segFromPair_up {P : Type u} [LinearOrder P] {a b : P} (h : a < b) (i : Nat) :
     (segFromPair a b i).dir = .up ∧
@@ -1628,10 +1633,11 @@ private theorem standardUp_geometry {P : Type u} [LinearOrder P]
 
 public section
 
-/-! ## 第 5 项：标准上涨折线不判升级 -/
+/-! ## `StandardUpPrices` 首段向下七段上涨折线的不升级与普通块性质 -/
 
-/-- 对任意线性序价格载体上满足 `StandardUpPrices` 的七段标准两枢上涨折线，
-对全部 `j` 均有途径二为假，且全部参数档的九段规则在起点 0 均不判为升级块（`carryClass ≠ some 1`）。 -/
+/-- 对任意线性序价格载体上满足 `StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7` 的首段向下七段折线 `xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7]`，
+对任意参数档 `p : CarryNineParams`（全部 8 组）、任意历史 `past` 与任意 `j`，
+起点 0 的途径二判定 `earlyTimingPullback xs 0 j = false`，且 `carryClass p xs past 0 j ≠ some 1`。 -/
 theorem standardUp_not_upgrade {P : Type u} [LinearOrder P]
     {p0 p1 p2 p3 p4 p5 p6 p7 : P}
     (h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7)
@@ -1709,9 +1715,12 @@ theorem standardUp_not_upgrade {P : Type u} [LinearOrder P]
       have hk_ge := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le htd
       omega
 
-/-- 对满足 `StandardUpPrices` 的七段标准两枢上涨折线，前枢 `[0, 4)` 与后枢 `[4, 7)` 存在，
-全包络 `zone` 判为向上扩展而教义外缘 `zZone` 判为向上分离（`expandsWith = false`），
-且默认九段规则在起点 0 仅于 `j = 4` 给出普通块 `some 0`。 -/
+/-- 对任意线性序价格载体上满足 `StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7` 的首段向下七段折线 `xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7]` 与任意历史 `past`，
+存在前枢 `z1`（`Center.window? xs 0 4 = some z1`）与后枢 `z2`（`Center.window? xs 4 7 = some z2`），
+满足 `relPos z1.zone z2.zone = .expansionUp`、
+`relPos z1.zZone z2.zZone = .separatedUp` 与 `expandsWith z1 z2 = false`；
+且在默认参数档 `CarryNineParams.default` 下，对任意 `j`，
+`carryClass CarryNineParams.default xs past 0 j` 于 `j = 4` 返回 `some 0`，其余 `j` 返回 `none`。 -/
 theorem standardUp_zZone_separated_and_default_ordinary {P : Type u} [LinearOrder P]
     {p0 p1 p2 p3 p4 p5 p6 p7 : P}
     (h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7) (past : List Nat) :
@@ -1768,24 +1777,26 @@ theorem standardUp_zZone_separated_and_default_ordinary {P : Type u} [LinearOrde
     · rw [hno_ge5 6 (by omega)]; rfl
     · rw [hno_ge5 7 (by omega)]; rfl
 
-/-! ## 第 8 项：塔的移位（层深一致与重起） -/
+/-! ## 塔的移位（层深一致与重起） -/
 
-/-- 对任意参数档 `p : CarryNineParams` 与任意层深平移量 `k`，
-`carryNineRule p` 的评分与确认标志均不依赖层深，满足 `DepthShiftAgreement`。 -/
+/-- 对任意参数档 `p : CarryNineParams`（覆盖全部 8 组参数组合）与任意层深平移量 `k`，
+`carryNineRule p` 满足 `DepthShiftAgreement (carryNineRule p) (carryNineRule p) k`（`rank` 与 `confirmed` 在层深 `j` 与 `k + j` 处逐点相等）。 -/
 theorem carryNine_depthShiftAgreement (p : CarryNineParams) (k : Nat) :
     DepthShiftAgreement (carryNineRule.{u} p) (carryNineRule.{u} p) k := by
   intro A _ j xs past i stop
   exact ⟨rfl, rfl⟩
 
-/-- 对任意参数档 `p : CarryNineParams` 与任意层深平移量 `k`，
-`carryNineRule p` 满足 `DepthShiftRank`。 -/
+/-- 对任意参数档 `p : CarryNineParams`（覆盖全部 8 组参数组合）与任意层深平移量 `k`，
+`carryNineRule p` 满足 `DepthShiftRank (carryNineRule p) (carryNineRule p) k`。 -/
 theorem carryNine_depthShiftRank (p : CarryNineParams) (k : Nat) :
     DepthShiftRank (carryNineRule.{u} p) (carryNineRule.{u} p) k := by
   intro A _ j xs past i stop
   rfl
 
-/-- 对任意参数档 `p : CarryNineParams` 与满足 `IsLocalCanonical t = true` 的塔 `t`，
-从前 `k` 行切点实现出的阶段 `st` 按深度 0 重起运行 `carryNineRule p` 恰好对应剩余切点行 `t.cuts.drop k`。 -/
+/-- 对任意参数档 `p : CarryNineParams`（覆盖全部 8 组参数组合）、任意粗化方向策略 `dir`、
+基底 `base : AltSeq P` 与满足 `IsLocalCanonical t = true` 的塔 `t : LevelTower (carryNineRule p) dir base`，
+若 `k ≤ t.cuts.length` 且 `realize dir (Stage.bottom base) (t.cuts.take k) = some (lower, st)`，
+则对任意 `rows`，`Run (carryNineRule p) dir 0 st rows` 当且仅当 `rows = t.cuts.drop k`。 -/
 theorem carryNine_local_canonical_restart_cuts_iff {P : Type u} [LinearOrder P]
     (p : CarryNineParams) {dir : CoarseDirPolicy} {base : AltSeq P}
     (t : LevelTower (carryNineRule.{u} p) dir base) (hc : IsLocalCanonical t = true)

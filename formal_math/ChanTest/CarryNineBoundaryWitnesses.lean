@@ -9,7 +9,8 @@ namespace ChanTest.CarryNineBoundaryWitnesses
 
 open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
 
-/-- 手给的单段：方向 `d`，区间 `[lo, hi]`，来源跨度 `[i, i + 1]`。 -/
+/-- 构造单个 `Seg Nat`：方向取 `d`，值域区间取 `[lo, hi]`（须 `h : lo ≤ hi`），来源跨度取 `[i, i + 1]`，入口价固定取 `lo`，
+出口价固定取 `hi`。 -/
 def mkS (d : Dir) (lo hi : Nat) (i : Nat) (h : lo ≤ hi := by decide) : Seg Nat :=
   Seg.ofBounds d ⟨lo, hi, h⟩ ⟨i, i + 1, Nat.le_succ i⟩ lo hi
     ⟨le_rfl, h⟩ ⟨h, le_rfl⟩
@@ -29,7 +30,9 @@ def altNonJoinedList : List (Seg Nat) :=
 
 def altNonJoined : AltSeq Nat := ⟨altNonJoinedList, by decide⟩
 
-/-- 在这条手给的段列上，离线与在线扫描的 `true` 档都返回 `none`，`false` 档都返回 `some (4, true)`。 -/
+/-- 在手给严格交替但不共端的段列 `altNonJoined.items` 与起点 0 上，
+离线扫描器 `firstBreakOrExpand?` 与在线扫描器 `firstOnlineBreakOrExpand?` 的 `requireThird = true` 档（要求正式第三类事件）均返回 `none`，
+`requireThird = false` 档（允许越核扩展闭合）均返回 `some (4, true)`。 -/
 theorem altNonJoined_separates_false_vs_true :
     firstBreakOrExpand? altNonJoined.items 0 true = none ∧
     firstBreakOrExpand? altNonJoined.items 0 false = some (4, true) ∧
@@ -40,8 +43,13 @@ theorem altNonJoined_separates_false_vs_true :
 /-- 手给的 8 段折线，价位 `[0, 10, 6, 9, 7, 20, 16, 19, 17]`，首段向上。 -/
 def standardUpWithUpEntry8 : List (Seg Nat) := polyN [0, 10, 6, 9, 7, 20, 16, 19, 17]
 
-/-- 在这条手给折线上，默认参数档的 `earlyTimingPullback` 在起点 0、终点 8 为真，`carryClass` 返回 `some 1`，
-起点 0 的尾为 `(5, 0)` 与 `(8, 2)`；起点 1 的 `earlyTimingPullback` 为假；`requireEntry` 档在起点 0 只有尾 `(5, 0)`。 -/
+/-- 在手给 8 段折线 `standardUpWithUpEntry8` 上，
+途径二判定 `earlyTimingPullback standardUpWithUpEntry8 0 8 = true` 且 `earlyTimingPullback standardUpWithUpEntry8 1 8 = false`；
+在默认参数档 `CarryNineParams.default`、空历史 `[]` 下，
+`carryClass CarryNineParams.default standardUpWithUpEntry8 [] 0 8 = some 1`，层深 0、
+起点 0 的块尾列表为 `[(5, 0), (8, 2)]`；
+而手给参数档 `{ CarryNineParams.default with entry := .requireEntry }` 在层深 0、空历史 `[]`、
+起点 0 的块尾列表为 `[(5, 0)]`。 -/
 theorem standardUp8_with_up_entry_upgrades_under_default :
     earlyTimingPullback standardUpWithUpEntry8 0 8 = true ∧
     carryClass CarryNineParams.default standardUpWithUpEntry8 [] 0 8 = some 1 ∧
@@ -51,7 +59,7 @@ theorem standardUp8_with_up_entry_upgrades_under_default :
       standardUpWithUpEntry8 [] 0 = [(5, 0)] := by
   decide +kernel
 
-/-- 手给的 9 段与 10 段平摆折线，以及八组参数档。 -/
+/-- 手给构造的 9 段平摆严格交替折线（价位 `[0, 1, 0, 1, 0, 1, 0, 1, 0, 1]`）。 -/
 def flat9 : List (Seg Nat) := polyN [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
 def flat10 : List (Seg Nat) := polyN [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
 
@@ -65,7 +73,10 @@ def all8Params : List CarryNineParams :=
     ⟨.coreBroken, .afterNine, .requireEntry, false⟩,
     ⟨.coreBroken, .afterNine, .requireEntry, true⟩ ]
 
-/-- 对列出的八组参数档，在对应的手给平摆折线上，`CarryBounded` 取各档的 `carryBound` 为真、取它减一为假。 -/
+/-- 对 `all8Params` 列出的全部 8 组 `CarryNineParams` 参数档，
+在对应手给平摆折线（`p.entry = .mayIncludeFirst` 取 9 段 `flat9`，`p.entry = .requireEntry` 取 10 段 `flat10`）、
+层深 0、空历史 `[]`、起点 0 上，`CarryBounded (carryNineRule p)` 取界 `p.carryBound` 为 `true`、
+取界 `p.carryBound - 1` 为 `false`。 -/
 theorem all8Params_carryBound_tight :
     all8Params.all (fun p =>
       let xs := if p.entry == .mayIncludeFirst then flat9 else flat10
