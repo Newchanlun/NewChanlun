@@ -1709,6 +1709,65 @@ theorem standardUp_not_upgrade {P : Type u} [LinearOrder P]
       have hk_ge := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le htd
       omega
 
+/-- 对满足 `StandardUpPrices` 的七段标准两枢上涨折线，前枢 `[0, 4)` 与后枢 `[4, 7)` 存在，
+全包络 `zone` 判为向上扩展而教义外缘 `zZone` 判为向上分离（`expandsWith = false`），
+且默认九段规则在起点 0 仅于 `j = 4` 给出普通块 `some 0`。 -/
+theorem standardUp_zZone_separated_and_default_ordinary {P : Type u} [LinearOrder P]
+    {p0 p1 p2 p3 p4 p5 p6 p7 : P}
+    (h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7) (past : List Nat) :
+    let xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7]
+    (∃ z1 z2 : Center P,
+      Center.window? xs 0 4 = some z1 ∧
+      Center.window? xs 4 7 = some z2 ∧
+      relPos z1.zone z2.zone = .expansionUp ∧
+      relPos z1.zZone z2.zZone = .separatedUp ∧
+      expandsWith z1 z2 = false) ∧
+    (∀ j, carryClass CarryNineParams.default xs past 0 j = if j == 4 then some 0 else none) := by
+  intro xs
+  obtain ⟨⟨z0, hw0, hz0_ext⟩, ⟨z1, z2, hw1, hw2, hz1_noext, hrel_zone, hrel_zZone, hexp_false⟩, hno_ge5⟩ :=
+    standardUp_geometry h
+  change Center.window? xs 0 3 = some z0 at hw0
+  change Center.window? xs 0 4 = some z1 at hw1
+  change ∀ j, 5 ≤ j → Center.window? xs 0 j = none at hno_ge5
+  refine ⟨⟨z1, z2, hw1, hw2, hrel_zone, hrel_zZone, hexp_false⟩, ?_⟩
+  intro j
+  have hxs_len : xs.length = 7 := rfl
+  have hseed : carrySeed? CarryNineParams.default xs (carryStart CarryNineParams.default 0) = some 0 := by
+    change firstSeedFrom xs 0 = some 0
+    unfold firstSeedFrom
+    rw [hxs_len]
+    change ([0, 1, 2, 3, 4, 5, 6].find? fun n => (Center.window? xs n (n + 3)).isSome) = some 0
+    simp [hw0]
+  have hpb0 : earlyTimingPullback xs 0 j = false :=
+    (standardUp_not_upgrade h CarryNineParams.default past j).1
+  unfold carryClass
+  simp only [hseed, Option.bind_eq_bind, Option.bind_some, hxs_len]
+  by_cases hrange : j > 7 ∨ j < 3
+  · have hor : (decide (j > 7) || decide (j < 0 + 3)) = true := by
+      rcases hrange with h1 | h2
+      · simp [h1]
+      · simp [h2]
+    have hne4 : (j == 4) = false := by
+      apply beq_false_of_ne; omega
+    simp [hor, hne4]
+  · have hcases : j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 := by omega
+    have hor : (decide (j > 7) || decide (j < 0 + 3)) = false := by
+      simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
+      omega
+    have hcap_lt : ¬ (0 + 9 ≤ j) := by omega
+    simp only [hor, Bool.false_eq_true, ↓reduceIte, hcap_lt, decide_false, Bool.false_and,
+      hpb0, CarryNineParams.default]
+    rcases hcases with rfl | rfl | rfl | rfl | rfl
+    · have hxs3 : xs[3]? = some (segFromPair p3 p4 3) := rfl
+      rw [hw0, hxs3]
+      simp [hz0_ext]
+    · have hxs4 : xs[4]? = some (segFromPair p4 p5 4) := rfl
+      rw [hw1, hxs4]
+      simp [hz1_noext]
+    · rw [hno_ge5 5 (by omega)]; rfl
+    · rw [hno_ge5 6 (by omega)]; rfl
+    · rw [hno_ge5 7 (by omega)]; rfl
+
 end
 
 end Chan.Proofs.CarryNineBasics
