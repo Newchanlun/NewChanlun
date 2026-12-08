@@ -85,3 +85,25 @@ for h in ((0,2,4,Q(11,2)),(0,2,4,6)):
     r = ("price","endpointDiff","interiorOnly")
     print("换价", h, hu, "比较",
           [(calc(r,x,1,(0,1)),calc(r,x,1,(2,3))) for x in (h,hu)])
+def hinge(x):
+    return x + max(x-3,0)
+
+bins = ((0,2),(4,6))
+def touch(x, interval):
+    return interval[0] <= x <= interval[1]
+def gap(xs):
+    return xs[0][1] < xs[1][0]
+as_mapped = tuple(tuple(map(hinge, z)) for z in bins)
+print("触核和趋势方向", bins, as_mapped,
+      [touch(2,bins[0]),touch(3,bins[0]),gap(bins)],
+      [touch(hinge(2),as_mapped[0]),touch(hinge(3),as_mapped[0]),gap(as_mapped)])
+print("锚定匹配", bins[0] == bins[1], as_mapped[0] == as_mapped[1])
+hs = (0,2,4,3,6,9)
+for name, h in (("原价",hs),("平移",shift(hs,1)),("正仿射",aff(hs,2,1)),("镜像",mirror(hs))):
+    xs = [Q(h[j]-h[i],j-i) for (i,j) in ((0,2),(2,3),(3,5))]
+    if name == "镜像":
+        xs = [-v for v in xs]
+    p, x, y = xs
+    print("非单位历时结构", name, xs, (y-x,y-p,y,pos((x,y)),pos((p,x,y)),pos((0,x,y))))
+for v in ((1,2,1),(1,1,3),(2,3,4),(2,1,3),(0,2,5),(2,3,8)):
+    print("删去同号条件", v, "增量", (v[1]-v[0],v[2]-v[1]), "带前驱", pos(v), "窗内", pos(v[1:]))

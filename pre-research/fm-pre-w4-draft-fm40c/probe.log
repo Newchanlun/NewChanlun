@@ -39,3 +39,15 @@
 同号分片 (-3, 5) 前驱 6 窗内增量 8 带前驱增量 (-9, 8) 正变差 8 8
 换价 (0, 2, 4, Fraction(11, 2)) (0, 2, 5, Fraction(8, 1)) 比较 [(2, Fraction(3, 2)), (2, Fraction(3, 1))]
 换价 (0, 2, 4, 6) (0, 2, 5, 9) 比较 [(2, 2), (2, 4)]
+触核和趋势方向 ((0, 2), (4, 6)) ((0, 2), (5, 9)) [True, False, True] [True, False, True]
+锚定匹配 False False
+非单位历时结构 原价 [Fraction(2, 1), Fraction(-1, 1), Fraction(3, 1)] (Fraction(4, 1), Fraction(1, 1), Fraction(3, 1), Fraction(4, 1), Fraction(4, 1), Fraction(4, 1))
+非单位历时结构 平移 [Fraction(2, 1), Fraction(-1, 1), Fraction(3, 1)] (Fraction(4, 1), Fraction(1, 1), Fraction(3, 1), Fraction(4, 1), Fraction(4, 1), Fraction(4, 1))
+非单位历时结构 正仿射 [Fraction(4, 1), Fraction(-2, 1), Fraction(6, 1)] (Fraction(8, 1), Fraction(2, 1), Fraction(6, 1), Fraction(8, 1), Fraction(8, 1), Fraction(8, 1))
+非单位历时结构 镜像 [Fraction(2, 1), Fraction(-1, 1), Fraction(3, 1)] (Fraction(4, 1), Fraction(1, 1), Fraction(3, 1), Fraction(4, 1), Fraction(4, 1), Fraction(4, 1))
+删去同号条件 (1, 2, 1) 增量 (1, -1) 带前驱 1 窗内 0
+删去同号条件 (1, 1, 3) 增量 (0, 2) 带前驱 2 窗内 2
+删去同号条件 (2, 3, 4) 增量 (1, 1) 带前驱 2 窗内 1
+删去同号条件 (2, 1, 3) 增量 (-1, 2) 带前驱 2 窗内 2
+删去同号条件 (0, 2, 5) 增量 (2, 3) 带前驱 5 窗内 3
+删去同号条件 (2, 3, 8) 增量 (1, 5) 带前驱 6 窗内 5

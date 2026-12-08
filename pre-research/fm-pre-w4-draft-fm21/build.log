@@ -1,11 +1,27 @@
 Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
-info: mathlib: materializing new dependency
-info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
-info: mathlib: checking out revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
-info: plausible: materializing new dependency
-info: plausible: fetching revision '054b228ce0ac61d767c6e71ba73a24728f191b72' from https://github.com/leanprover-community/plausible
-info: plausible: checking out revision '054b228ce0ac61d767c6e71ba73a24728f191b72'
-info: stderr:
-fatal: unable to access 'https://github.com/leanprover-community/plausible/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.
-fatal: could not fetch 250ba768999cdeb75e2e531c155b59e047918054 from promisor remote
-error: external command 'git' exited with code 128
+✔ [1690/1739] Built Chan.Defs.Order.Bar (1.1s)
+✔ [1692/1739] Built Chan.Defs.Alt.CutChain (1.1s)
+✔ [1694/1739] Built Chan.Defs.Path.History (1.2s)
+✔ [1696/1739] Built Chan.Defs.Path.Symmetry (410ms)
+✔ [1698/1739] Built Chan.Defs.Order.IntervalAlg (379ms)
+✔ [1700/1739] Built Chan.Proofs.CutChainBasics (508ms)
+✔ [1702/1739] Built Chan.Defs.Alt.Basic (421ms)
+✔ [1704/1739] Built Chan.Defs.Alt.Zigzag (331ms)
+✔ [1706/1739] Built Chan.Defs.Center.Center (475ms)
+✔ [1708/1739] Built Chan.Defs.Level.Rule (408ms)
+✔ [1710/1739] Built Chan.Defs.Level.Tower (386ms)
+✔ [1712/1739] Built Chan.Defs.Level.SameLevel (348ms)
+✔ [1714/1739] Built Chan.Defs.Level.CarryNine (556ms)
+✔ [1716/1739] Built Chan.Defs.Level.Canonical (370ms)
+✔ [1718/1739] Built Chan.Defs.Level.TrendType (420ms)
+✔ [1720/1739] Built Chan.Defs.Level.NoCap (390ms)
+✔ [1722/1739] Built Chan.Defs.Level.CleanSplit (477ms)
+✔ [1724/1739] Built Chan.Defs.Signal.Phase (498ms)
+✔ [1726/1739] Built Chan.Defs.Limits.Liveness (393ms)
+✔ [1728/1739] Built Chan.Proofs.CanonicalTowerBase (1.3s)
+✔ [1730/1739] Built Chan.Proofs.InterfaceLaws (1.9s)
+✔ [1732/1739] Built Chan.Proofs.CanonicalTowerExistence (1.2s)
+✔ [1734/1739] Built Chan.Proofs.CleanSplitBase (1.5s)
+✔ [1736/1739] Built Chan.Proofs.CanonicalTowerHistory (3.2s)
+✔ [1738/1739] Built Chan.Audit.Separation.Fm84TiedCuts (428ms)
+Build completed successfully (1739 jobs).

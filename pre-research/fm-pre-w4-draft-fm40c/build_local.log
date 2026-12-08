@@ -1,0 +1,23 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm40c/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm40c/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+构建 Chan.Defs.Order.Bar
+构建 Chan.Defs.Path.Symmetry
+构建 Chan.Defs.Alt.Basic
+构建 Chan.Defs.Order.IntervalAlg
+构建 Chan.Defs.Center.Center
+构建 Chan.Defs.Alt.CutChain
+构建 Chan.Defs.Level.Rule
+构建 Chan.Defs.Level.Tower
+构建 Chan.Defs.Level.TrendType
+构建 Chan.Defs.Signal.Phase
+构建 Chan.Defs.Dynamics.Potential
+构建 Chan.Defs.Dynamics.ForceSpec
+构建 Chan.Defs.Signal.Points
+构建 Chan.Defs.Dynamics.Divergence
+构建 Chan.Defs.Dynamics.StructImpulse
+构建 Chan.Proofs.StructImpulseBasics
+构建 Chan.Proxy.Ema
+构建 Chan.Proxy.Macd
+构建 ChanTest.StructImpulseWitnesses
+项目模块闭包 19

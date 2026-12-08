@@ -1,0 +1,23 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm40c/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm40c/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fm40cStmts.lean:68:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:72:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:76:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:80:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:84:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:88:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:93:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:98:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:102:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:106:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:110:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:114:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:118:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:123:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:128:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:133:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:141:8: warning: declaration uses `sorry`
+Fm40cStmts.lean:149:8: warning: declaration uses `sorry`
+陈述类型检查退出 0
+见证类型检查退出 0

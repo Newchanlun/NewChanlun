@@ -1,0 +1,12 @@
+TMPDIR=/var/tmp/fm-pre-w4-draft-fm40c/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm40c/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+构建 Chan.Defs.Level.Canonical
+构建 Chan.Defs.Path.History
+构建 Chan.Defs.Limits.Liveness
+构建 Chan.Defs.Level.CarryNine
+构建 Chan.Defs.Level.NoCap
+构建 Chan.Defs.Level.SameLevel
+构建 Chan.Proofs.CanonicalTowerBase
+构建 Chan.Proofs.InterfaceLaws
+项目模块闭包 27

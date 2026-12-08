@@ -1,0 +1,78 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm21/Fm21Witnesses.lean:60:4: error: Type mismatch: After simplification, term
+  ⟨⟨h.left.left.left, h.left.left.right.left⟩, h.left.right.left⟩
+ has type
+  (((exactTriples.rank 0 xs past i j = none ∨ i < j ∧ j ≤ xs.length) ∧
+        (exactTriples.rank 0 xs past i j = none ∨ i + 3 ≤ j ∧ ∃ x < j - i - 2, CanSeedCenter xs (i + x) = true)) ∧
+      exactTriples.rank 0 (List.map (Seg.mapEmb f) xs) past i j = exactTriples.rank 0 xs past i j) ∧
+    exactTriples.rank 0 (List.map dualSeg xs) past i j = exactTriples.rank 0 xs past i j
+but is expected to have type
+  (((exactTriples.rank 0 xs past i j = none ∨ i < j ∧ j ≤ xs.length) ∧
+        (exactTriples.rank 0 xs past i j = none ∨ i + 3 ≤ j ∧ ∃ x < j - i - 2, CanSeedCenter xs (i + x) = true)) ∧
+      decide (exactTriples.rank 0 (List.map (Seg.mapEmb f) xs) past i j = exactTriples.rank 0 xs past i j) = true) ∧
+    decide (exactTriples.rank 0 (List.map dualSeg xs) past i j = exactTriples.rank 0 xs past i j) = true
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm21/Fm21Witnesses.lean:63:4: error: Type mismatch: After simplification, term
+  h
+ has type
+  ((((exactTriples.rank k xs past i j = none ∨ i < j ∧ j ≤ xs.length) ∧
+          (exactTriples.rank k xs past i j = none ∨ i + 3 ≤ j ∧ ∃ x < j - i - 2, CanSeedCenter xs (i + x) = true)) ∧
+        exactTriples.rank k (List.map (Seg.mapEmb f) xs) past i j = exactTriples.rank k xs past i j ∧
+          exactTriples.confirmed k (List.map (Seg.mapEmb f) xs) past i j = exactTriples.confirmed k xs past i j) ∧
+      exactTriples.rank k (List.map dualSeg xs) past i j = exactTriples.rank k xs past i j ∧
+        exactTriples.confirmed k (List.map dualSeg xs) past i j = exactTriples.confirmed k xs past i j) ∧
+    ((exactTriples.confirmed k xs past i j = false ∨ xs.isPrefixOf ys = false) ∨
+      ((((exactTriples.rank k xs past i j).isSome = true ∧
+              (match exactTriples.rank k xs past i j with
+                | none => false
+                | some score =>
+                  decide (i < j) && decide (j ≤ xs.length) &&
+                    (List.range (xs.length + 1)).all fun a =>
+                      match
+                        if i < a then Option.map (fun score => (a, score)) (exactTriples.rank k xs past i a)
+                        else none with
+                      | some p => decide (p.2 ≤ score)
+                      | none => true) =
+                true) ∧
+            exactTriples.rank k ys past i j = exactTriples.rank k xs past i j) ∧
+          (match exactTriples.rank k ys past i j with
+            | none => false
+            | some score =>
+              decide (i < j) && decide (j ≤ ys.length) &&
+                (List.range (ys.length + 1)).all fun a =>
+                  match
+                    if i < a then Option.map (fun score => (a, score)) (exactTriples.rank k ys past i a) else none with
+                  | some p => decide (p.2 ≤ score)
+                  | none => true) =
+            true) ∧
+        exactTriples.confirmed k ys past i j = true)
+but is expected to have type
+  ((((exactTriples.rank k xs past i j = none ∨ i < j ∧ j ≤ xs.length) ∧
+          (exactTriples.rank k xs past i j = none ∨ i + 3 ≤ j ∧ ∃ x < j - i - 2, CanSeedCenter xs (i + x) = true)) ∧
+        decide (exactTriples.rank k (List.map (Seg.mapEmb f) xs) past i j = exactTriples.rank k xs past i j) = true ∧
+          exactTriples.confirmed k (List.map (Seg.mapEmb f) xs) past i j = exactTriples.confirmed k xs past i j) ∧
+      decide (exactTriples.rank k (List.map dualSeg xs) past i j = exactTriples.rank k xs past i j) = true ∧
+        exactTriples.confirmed k (List.map dualSeg xs) past i j = exactTriples.confirmed k xs past i j) ∧
+    ((exactTriples.confirmed k xs past i j = false ∨ xs.isPrefixOf ys = false) ∨
+      ((((exactTriples.rank k xs past i j).isSome = true ∧
+              (match exactTriples.rank k xs past i j with
+                | none => false
+                | some score =>
+                  decide (i < j) && decide (j ≤ xs.length) &&
+                    (List.range (xs.length + 1)).all fun a =>
+                      match
+                        if i < a then Option.map (fun score => (a, score)) (exactTriples.rank k xs past i a)
+                        else none with
+                      | some p => decide (p.2 ≤ score)
+                      | none => true) =
+                true) ∧
+            decide (exactTriples.rank k ys past i j = exactTriples.rank k xs past i j) = true) ∧
+          (match exactTriples.rank k ys past i j with
+            | none => false
+            | some score =>
+              decide (i < j) && decide (j ≤ ys.length) &&
+                (List.range (ys.length + 1)).all fun a =>
+                  match
+                    if i < a then Option.map (fun score => (a, score)) (exactTriples.rank k ys past i a) else none with
+                  | some p => decide (p.2 ≤ score)
+                  | none => true) =
+            true) ∧
+        exactTriples.confirmed k ys past i j = true)
