@@ -1,1 +1,6 @@
-Chan/Audit/Math/Fm83NestLiteral.lean:1:0: error: object file '/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake/build/lib/lean/Chan/Audit/Separation/Fm83Turn.olean' of module Chan.Audit.Separation.Fm83Turn does not exist
+Chan/Audit/Math/Fm83NestLiteral.lean:181:10: warning: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`

@@ -1,6 +1,7 @@
 module
 
 public import Chan.Audit.Separation.Fm83Consol
+public import Chan.Audit.Separation.Fm83Turn
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
@@ -14,9 +15,11 @@ import Mathlib.Tactic.IntervalCases
 
 namespace Chan.Audit.Separation.Fm83Windows
 
-open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
 open Chan.Defs.Signal Chan.Defs.Dynamics
 open Chan.Audit.Separation.Fm83Consol (leg price priceTable oneFrame witnessRule specA)
+
+open Chan.Audit.Separation.Fm83Turn (anySeededRule)
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 4000000
@@ -47,10 +50,9 @@ def finished (extend : Bool) : Finished steps where
   centers := [if extend then firstLong else firstShort, lastCenter]
   inside := by
     intro z hz
-    cases extend <;>
-      simp only [Bool.false_eq_true, Bool.true_eq_true, ↓reduceIte, List.mem_cons,
-        List.mem_singleton] at hz <;>
-      (rcases hz with rfl | rfl) <;> decide +kernel
+    cases extend <;> simp at hz
+    all_goals rcases hz with rfl | rfl
+    all_goals decide +kernel
   ordered := by cases extend <;> decide +kernel
   accounted := by
     intro i _ _ hi hs
@@ -60,7 +62,7 @@ def finished (extend : Bool) : Finished steps where
 
 def stage (extend : Bool) : Decomposition ℚ where
   depth := 0
-  rule := witnessRule
+  rule := anySeededRule
   steps := steps
   marks := [0,9]
   closingDir? := fun j => steps[j]?.map Seg.dir
@@ -68,15 +70,21 @@ def stage (extend : Bool) : Decomposition ℚ where
   ledger := {
     validMarks := by decide +kernel
     price := priceTable evidenceLegs
-    legal := by intro _ _; rfl
+    legal := by decide +kernel
     completed := [finished extend]
     aligned := rfl
     centers := (finished extend).centers
     chronological := (finished extend).ordered
-    actual := fun z hz => ((finished extend).inside z hz).2.2
+    actual := fun z hz =>
+      let h := (finished extend).inside z hz
+      ⟨h.2.1.trans (finished extend).bounded.2, h.2.2⟩
     respectsCuts := by
       cases extend <;> decide +kernel
-    accounts := by intro b hb; simpa only [List.mem_singleton] at hb; subst b; rfl
+    accounts := by
+      intro b hb
+      simp only [List.mem_singleton] at hb
+      subst b
+      cases extend <;> decide +kernel
     origin := 0
     originBounded := by decide +kernel }
 
@@ -99,7 +107,7 @@ theorem b19_twoLegalDecompositions :
 
 def extended : List ℚ := history ++ [11]
 
-def frame : DivFrame witnessRule 0 history where
+def frame : DivFrame anySeededRule 0 history where
   stage := stage false
   atRule := rfl
   atDepth := rfl
@@ -111,10 +119,12 @@ def frame : DivFrame witnessRule 0 history where
   opened := some 9
   boundary := by
     intro j hj
-    cases hj
+    have he := Option.some.inj hj
+    subst j
+    change 9 < history.length ∧ (9 = 9 ∨ 9 + 1 = 9)
     decide +kernel
 
-def frameExtended : DivFrame witnessRule 0 extended where
+def frameExtended : DivFrame anySeededRule 0 extended where
   stage := stage false
   atRule := rfl
   atDepth := rfl
@@ -126,8 +136,12 @@ def frameExtended : DivFrame witnessRule 0 extended where
   opened := none
   boundary := by intro j hj; cases hj
 
-def analysis : DivAnalysis witnessRule := fun k h =>
-  (oneFrame history frame k h).orElse (fun _ => oneFrame extended frameExtended k h)
+def atFrame {k h} (f : DivFrame anySeededRule k h) (j : Nat) (xs : List ℚ) :
+    Option (DivFrame anySeededRule j xs) :=
+  if hd : k = j then if hh : h = xs then some (hd ▸ hh ▸ f) else none else none
+
+def analysis : DivAnalysis anySeededRule := fun k h =>
+  (atFrame frame k h).orElse (fun _ => atFrame frameExtended k h)
 
 def cSpec : ForceSpec := specA ⟨3,5,by decide⟩ c (by decide) .interiorOnly
 
@@ -136,8 +150,8 @@ def cSpec : ForceSpec := specA ⟨3,5,by decide⟩ c (by decide) .interiorOnly
 theorem b18_independentDivergentExit :
     DivGeometry.lastRaw? lastCenter = some 8 ∧
     c.first = 8 ∧ c.last = 9 ∧
-    TrendDiv witnessRule analysis 0 0 history .up cSpec .strict = true ∧
-    trendEndClassify witnessRule analysis 0 0 history [11] .up cSpec .strict
+    TrendDiv anySeededRule analysis 0 0 history .up cSpec .strict = true ∧
+    trendEndClassify anySeededRule analysis 0 0 history [11] .up cSpec .strict
       .divergentExit = true := by
   decide +kernel
 

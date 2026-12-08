@@ -1,6 +1,7 @@
 module
 
 public import Chan.Defs.Dynamics.Divergence
+public import Chan.Proofs.RealEndpoints
 public import Chan.Defs.Dynamics.StructImpulse
 import Mathlib.Tactic.FinCases
 
@@ -15,8 +16,8 @@ import Mathlib.Tactic.FinCases
 
 namespace Chan.Audit.Separation.Fm83Consol
 
-open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
-open Chan.Defs.Signal Chan.Defs.Dynamics
+open Chan.Defs Chan.Proofs.RealEndpoints Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
 
 set_option maxRecDepth 10000
 set_option maxHeartbeats 4000000
@@ -150,5 +151,27 @@ theorem b16_postHocCannotBePrefixSignal (signal : List ℚ → Bool) :
   have readings : postHoc [8] = true ∧ postHoc [12, 8] = false := by decide +kernel
   intro h
   exact Bool.noConfusion (readings.1.symm.trans (h.1.symm.trans (h.2.trans readings.2)))
+
+/-- 附录第 1 条。在 W13a 上，对任意确认后缀，事后确认的真值已经包含
+沿向上离开侧返回核沿的检验。用此前件再推出同一越沿读数，只是抽取已使用的结果。 -/
+theorem b16_confirmationUsesOwnReturnGuard (tail : List ℚ)
+    (h : postHoc tail = true) :
+    tail.any (fun p => !ahead .up p (edge .up z13a.core)) = true := by
+  have hon : DivOnline witnessRule analysis 0 0 w13aH .up spec .strict = true := by
+    decide +kernel
+  have hframe : analysis 0 w13aH = some w13aAFrame := rfl
+  have hbounds : bounds? w13aH spec.window.later = some (7,11) := by decide +kernel
+  have hcenter : (sameScope w13aAFrame.stage 0 w13aH.length).getLast? = some z13a := by
+    decide +kernel
+  simp only [postHoc, DivConfirmed, DivCrossedCore, confirmedBy, hon, hframe, hbounds,
+    hcenter, Bool.true_and, Option.any_some, Bool.and_eq_true] at h
+  exact h.1
+
+/-- B-17。同一个单枢前缀上，追加价格 5 从核上侧跳到核下侧；
+越沿确认成立，离散样本落核不成立。这两个读数不分类后继走势。 -/
+theorem b17_crossingNeedNotTouch :
+    postHoc [5] = true ∧
+    DivTouchedCore witnessRule analysis 0 0 w13aH [5] .up spec .strict = false := by
+  decide +kernel
 
 end Chan.Audit.Separation.Fm83Consol

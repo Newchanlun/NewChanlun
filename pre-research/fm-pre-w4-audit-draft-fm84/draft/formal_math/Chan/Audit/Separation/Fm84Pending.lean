@@ -33,7 +33,7 @@ theorem twoExtensionReads :
   by decide +kernel
 
 /-- B-28：对是否确认指定块尾这一布尔读数，延拓可达的精确像就是假、真两项。 -/
-def exactExtensionImage : PendingCandidates cutConfirmed initial (fun _ => True) where
+abbrev exactExtensionImage : PendingCandidates cutConfirmed initial (fun _ => True) where
   values := [false, true]
   unique := by decide +kernel
   exactImage b := by

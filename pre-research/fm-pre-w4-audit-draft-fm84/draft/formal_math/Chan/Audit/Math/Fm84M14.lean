@@ -1,9 +1,9 @@
 module
 
 public import Chan.Audit.Literal.DynamicsAndAudit
+public import Chan.Proxy.Macd
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -20,6 +20,14 @@ open Chan.Audit.Literal
 theorem twoPricesDifferentSigns :
     ¬ m14_seriesSignAgree (m14_downsample 2 (m14_macdHistSeries 3 4 3 [0, 1]))
       (m14_macdHistSeries 1 2 2 (m14_downsample 2 [0, 1])) := by decide +kernel
+
+/-- B-25：同一收盘取样在主干首值播种的代理实现也给出细档正柱、粗档零柱。 -/
+theorem proxyOnTwoPrices :
+    0 < (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 3 4 3 (by decide))
+      (fun t => (([0, 1] : List ℚ)[t]?).getD 1) 1).hist ∧
+    (Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue 1 2 2 (by decide))
+      (fun t => (((m14_downsample 2 [0, 1]).map (fun (z : Int) => (z : ℚ)))[t]?).getD 1) 0).hist = 0 :=
+  by decide +kernel
 
 private def value (a : ExactRat) : ℚ := (a.num : ℚ) / (↑(a.denPred + 1) : ℚ)
 
@@ -41,7 +49,6 @@ private theorem value_sub (a b : ExactRat) :
   have ha' : (↑a.denPred + 1 : ℚ) ≠ 0 := by positivity
   have hb' : (↑b.denPred + 1 : ℚ) ≠ 0 := by positivity
   field_simp
-  <;> ring
 
 private def step (n : Nat) (p x : ℚ) : ℚ :=
   (2 * x + ((n : ℚ) - 1) * p) / ((n : ℚ) + 1)
@@ -68,7 +75,6 @@ private theorem value_step (n : Nat) (hn : 1 ≤ n) (p x : ExactRat) :
   have hp' : (↑p.denPred + 1 : ℚ) ≠ 0 := by positivity
   have hx' : (↑x.denPred + 1 : ℚ) ≠ 0 := by positivity
   field_simp
-  <;> ring
 
 private def run (n : Nat) (p : ℚ) : List ℚ → List ℚ
   | [] => []

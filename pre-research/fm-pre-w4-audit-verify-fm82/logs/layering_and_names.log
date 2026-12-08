@@ -1,0 +1,43 @@
+=== CHECK 5: Module headers, namespaces, imports, collisions ===
+FILE: Chan/Audit/Separation/Fm82ThirdPoints.lean
+  module=Chan.Audit.Separation.Fm82ThirdPoints, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Separation.Fm82ThirdPoints'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.CenterChoice', 'Chan.Defs.Level.NoCap', 'Chan.Defs.Signal.Points']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Math/Fm82ThirdPointRefutation.lean
+  module=Chan.Audit.Math.Fm82ThirdPointRefutation, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Math.Fm82ThirdPointRefutation'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82ThirdPoints']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Cases/Fm82Lesson54.lean
+  module=Chan.Audit.Cases.Fm82Lesson54, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Cases.Fm82Lesson54'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82ThirdPoints']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Separation/Fm82SecondBuy.lean
+  module=Chan.Audit.Separation.Fm82SecondBuy, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Separation.Fm82SecondBuy'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82ThirdPoints', 'Chan.Defs.Dynamics.Divergence']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Separation/Fm82WeakSafety.lean
+  module=Chan.Audit.Separation.Fm82WeakSafety, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Separation.Fm82WeakSafety'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82SecondBuy', 'Chan.Defs.Limits.Liveness']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Separation/Fm82Oscillation.lean
+  module=Chan.Audit.Separation.Fm82Oscillation, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Separation.Fm82Oscillation'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82SecondBuy', 'Chan.Defs.Level.SameLevel', 'Chan.Defs.Level.Canonical']
+  bad_imports=[]
+  fqn_collisions=[]
+FILE: Chan/Audit/Cases/Fm82BottomThirdSell.lean
+  module=Chan.Audit.Cases.Fm82BottomThirdSell, lane=Chan.Audit, first_line='module', expose=True
+  namespace=['Chan.Audit.Cases.Fm82BottomThirdSell'] (matches_mod=True)
+  imports=['Chan.Audit.Separation.Fm82SecondBuy', 'Chan.Audit.Literal.SignalsAndLevels']
+  bad_imports=[]
+  fqn_collisions=[]

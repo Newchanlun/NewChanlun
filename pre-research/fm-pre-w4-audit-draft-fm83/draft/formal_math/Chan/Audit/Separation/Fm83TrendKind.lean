@@ -13,10 +13,14 @@ import Mathlib.Tactic.IntervalCases
 
 namespace Chan.Audit.Separation.Fm83TrendKind
 
-open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
 
 def step (d : Dir) (lo hi : Int) (i : Nat) (ordered : lo ≤ hi) : Seg Int :=
-  Seg.ofRange d ⟨lo, hi, ordered⟩ ⟨i, i+1, Nat.le_succ i⟩
+  let r : Bar Int := ⟨lo, hi, ordered⟩
+  let source : Span := ⟨i,i+1,Nat.le_succ i⟩
+  match d with
+  | .up => Seg.ofBounds .up r source lo hi ⟨le_rfl, ordered⟩ ⟨ordered, le_rfl⟩
+  | .down => Seg.ofBounds .down r source hi lo ⟨ordered, le_rfl⟩ ⟨le_rfl, ordered⟩
 
 def steps : List (Seg Int) :=
   [step .down 10 20 0 (by decide), step .up 10 20 1 (by decide),

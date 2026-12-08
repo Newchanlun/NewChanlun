@@ -15,7 +15,7 @@ import Mathlib.Tactic.FinCases
 
 namespace Chan.Audit.Math.Fm83NestLiteral
 
-open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
 open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
 open Chan.Audit.Literal Chan.Audit.Separation.Fm83Turn
 
@@ -137,7 +137,9 @@ def middlePre : DivFrame anySeededRule 1 hW1 where
   opened := some 9
   boundary := by
     intro j hj
-    cases hj
+    have he := Option.some.inj hj
+    subst j
+    change 9 < hW1.length ∧ (9 = 9 ∨ 9 + 1 = 9)
     decide +kernel
 
 def topLedger : StageLedger anySeededRule 2 steps1_hW1 [0] where
@@ -167,7 +169,9 @@ def topPre : DivFrame anySeededRule 2 hW1 where
   opened := some 8
   boundary := by
     intro j hj
-    cases hj
+    have he := Option.some.inj hj
+    subst j
+    change 8 < hW1.length ∧ (7 = 8 ∨ 7 + 1 = 8)
     decide +kernel
 
 def analyse : DivAnalysis anySeededRule := fun k h =>

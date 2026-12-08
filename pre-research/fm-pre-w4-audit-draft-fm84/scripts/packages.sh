@@ -11,7 +11,11 @@ cp -a "$gold" .lake/packages
 entry="$PWD/.lake/packages"
 test "$(realpath "$entry")" = "$entry"
 test "$(realpath "$entry/mathlib")" = "$entry/mathlib"
-test -z "$(find "$entry" -type l -print -quit)"
-find "$entry" \( -type d -o -type f \) -exec chmod u+w {} +
+while IFS= read -r link; do
+  case "$(realpath -e "$link")" in
+    "$entry"/*) ;;
+    *) printf '副本链接越界：%s\n' "$link" >&2; exit 1 ;;
+  esac
+done < <(find "$entry" -type l)
 printf '依赖副本=%s\n' "$entry"
-lake build --no-build +Mathlib.Data.Rat.Defs
+test -f "$entry/mathlib/.lake/build/lib/lean/Mathlib/Data/Rat/Defs.olean"

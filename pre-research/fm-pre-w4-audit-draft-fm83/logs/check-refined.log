@@ -1,0 +1,6 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan/Audit/Separation/Fm83Consol.lean：退出 0
+Chan/Audit/Separation/Fm83Windows.lean：退出 0
+Chan/Audit/Math/Fm83NestLiteral.lean：退出 0

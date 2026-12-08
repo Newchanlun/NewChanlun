@@ -1,6 +1,7 @@
 module
 
 public import Chan.Defs.Dynamics.Divergence
+public import Chan.Proofs.RealEndpoints
 import Mathlib.Tactic.FinCases
 
 /-!
@@ -13,7 +14,7 @@ import Mathlib.Tactic.FinCases
 
 namespace Chan.Audit.Separation.Fm83Nest
 
-open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+open Chan.Defs Chan.Proofs.RealEndpoints Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
 open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
 
 set_option maxRecDepth 10000

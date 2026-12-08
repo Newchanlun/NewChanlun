@@ -1,0 +1,2221 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm83/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm83/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan/Audit/Separation/Fm83Consol.lean：退出 0
+Chan/Audit/Separation/Fm83Nest.lean：退出 0
+Chan/Audit/Separation/Fm83TrendKind.lean：退出 0
+Chan/Audit/Separation/Fm83Turn.lean：退出 0
+Chan/Audit/Separation/Fm83Windows.lean：失败
+Chan/Audit/Separation/Fm83Windows.lean:51:37: error(lean.unknownIdentifier): Unknown constant `Bool.true_eq_true`
+Chan/Audit/Separation/Fm83Windows.lean:51:37: error(lean.unknownIdentifier): Unknown constant `Bool.true_eq_true`
+Chan/Audit/Separation/Fm83Windows.lean:53:28: error: Tactic `subst` failed: invalid equality proof, it is not of the form (x = t) or (t = x)
+  z = lastCenter ∨ z ∈ []
+
+case false.inr
+z : Center ℚ
+h✝ : z = lastCenter ∨ z ∈ []
+⊢ 0 ≤ z.start ∧ z.stop ≤ 9 ∧ steps.extract z.start z.stop = z.cover
+Chan/Audit/Separation/Fm83Windows.lean:53:28: error: Tactic `subst` failed: invalid equality proof, it is not of the form (x = t) or (t = x)
+  z = lastCenter ∨ z ∈ []
+
+case true.inr
+z : Center ℚ
+h✝ : z = lastCenter ∨ z ∈ []
+⊢ 0 ≤ z.start ∧ z.stop ≤ 9 ∧ steps.extract z.start z.stop = z.cover
+Chan/Audit/Separation/Fm83Windows.lean:52:8: warning: This simp argument is unused:
+  List.mem_singleton
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Bool.false_eq_true, Bool.true_eq_true, ↓reduceIte, List.mem_cons] at hz
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Chan/Audit/Separation/Fm83Windows.lean:79:62: error: unexpected token 'at'; expected '}'
+Chan/Audit/Separation/Fm83Windows.lean:98:2: error: Tactic `decide` failed to reduce
+  @decide
+    (classifyTrend (finished false) = some TrendKind.uptrend ∧
+      classifyTrend (finished true) = some TrendKind.uptrend ∧
+        Option.map (fun w => (w.earlier.first, w.earlier.last))
+              (DivGeometry.trendWindowOfDecomp? (stage false) firstShort lastCenter c) =
+            some (3, 5) ∧
+          Option.map (fun w => (w.earlier.first, w.earlier.last))
+                (DivGeometry.trendWindowOfDecomp? (stage true) firstLong lastCenter c) =
+              some (4, 5) ∧
+            divJudge recipe ForceCompareMode.strict history (stage false) lastCenter 4 8 = true ∧
+              divJudge recipe ForceCompareMode.strict history (stage true) lastCenter 4 8 = false)
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    0 -
+      ((readSamples
+            (recipe.atWindow
+                {
+                  earlier :=
+                    {
+                      first :=
+                        ((fun x => x.seg)
+                              (leg 3 4 evidenceLegs._proof_4 (price history 3) (price history 4))).source.first,
+                      last :=
+                        ((fun x => x.seg)
+                              (leg 4 5 evidenceLegs._proof_5 (price history 4) (price history 5))).source.last,
+                      ordered := ⋯ },
+                  later :=
+                    {
+                      first :=
+                        (fun x => x.source.first)
+                          ((fun x => x.seg) (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                      last :=
+                        ((fun x => x.seg)
+                              (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).source.last,
+                      ordered := ⋯ },
+                  anchor :=
+                    some
+                      (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                          (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                        lastCenter.core),
+                  ordered := ⋯ }).reading
+            ((fun i x =>
+                (fun t x =>
+                    orientValue
+                      ((fun x => x.seg) (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).dir
+                      ((recipe.atWindow
+                              {
+                                earlier :=
+                                  {
+                                    first :=
+                                      ((fun x => x.seg)
+                                            (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                              (price history 4))).source.first,
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                              (price history 5))).source.last,
+                                    ordered := ⋯ },
+                                later :=
+                                  {
+                                    first :=
+                                      (fun x => x.source.first)
+                                        ((fun x => x.seg)
+                                          (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                              (price history 9))).source.last,
+                                    ordered := ⋯ },
+                                anchor :=
+                                  some
+                                    (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                        (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                      lastCenter.core),
+                                ordered := ⋯ }).potential.sample
+                        (List.take t
+                          (List.take
+                            (((fun x => x.seg)
+                                    (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).source.last +
+                              1)
+                            history))
+                        x))
+                  ((match ForceLeg.later with
+                      | ForceLeg.earlier =>
+                        (recipe.atWindow
+                              {
+                                earlier :=
+                                  {
+                                    first :=
+                                      ((fun x => x.seg)
+                                            (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                              (price history 4))).source.first,
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                              (price history 5))).source.last,
+                                    ordered := ⋯ },
+                                later :=
+                                  {
+                                    first :=
+                                      (fun x => x.source.first)
+                                        ((fun x => x.seg)
+                                          (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                              (price history 9))).source.last,
+                                    ordered := ⋯ },
+                                anchor :=
+                                  some
+                                    (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                        (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                      lastCenter.core),
+                                ordered := ⋯ }).window.earlier
+                      | ForceLeg.later =>
+                        (recipe.atWindow
+                              {
+                                earlier :=
+                                  {
+                                    first :=
+                                      ((fun x => x.seg)
+                                            (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                              (price history 4))).source.first,
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                              (price history 5))).source.last,
+                                    ordered := ⋯ },
+                                later :=
+                                  {
+                                    first :=
+                                      (fun x => x.source.first)
+                                        ((fun x => x.seg)
+                                          (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                    last :=
+                                      ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                              (price history 9))).source.last,
+                                    ordered := ⋯ },
+                                anchor :=
+                                  some
+                                    (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                        (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                      lastCenter.core),
+                                ordered := ⋯ }).window.later).first +
+                    i)
+                  x)
+              #[].size 12)
+            ([].concat
+              ((fun i x =>
+                  (fun t x =>
+                      orientValue
+                        ((fun x => x.seg) (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).dir
+                        ((recipe.atWindow
+                                {
+                                  earlier :=
+                                    {
+                                      first :=
+                                        ((fun x => x.seg)
+                                              (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                (price history 4))).source.first,
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                (price history 5))).source.last,
+                                      ordered := ⋯ },
+                                  later :=
+                                    {
+                                      first :=
+                                        (fun x => x.source.first)
+                                          ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                (price history 9))).source.last,
+                                      ordered := ⋯ },
+                                  anchor :=
+                                    some
+                                      (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                          (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                        lastCenter.core),
+                                  ordered := ⋯ }).potential.sample
+                          (List.take t
+                            (List.take
+                              (((fun x => x.seg)
+                                      (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).source.last +
+                                1)
+                              history))
+                          x))
+                    ((match ForceLeg.later with
+                        | ForceLeg.earlier =>
+                          (recipe.atWindow
+                                {
+                                  earlier :=
+                                    {
+                                      first :=
+                                        ((fun x => x.seg)
+                                              (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                (price history 4))).source.first,
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                (price history 5))).source.last,
+                                      ordered := ⋯ },
+                                  later :=
+                                    {
+                                      first :=
+                                        (fun x => x.source.first)
+                                          ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                (price history 9))).source.last,
+                                      ordered := ⋯ },
+                                  anchor :=
+                                    some
+                                      (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                          (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                        lastCenter.core),
+                                  ordered := ⋯ }).window.earlier
+                        | ForceLeg.later =>
+                          (recipe.atWindow
+                                {
+                                  earlier :=
+                                    {
+                                      first :=
+                                        ((fun x => x.seg)
+                                              (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                (price history 4))).source.first,
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                (price history 5))).source.last,
+                                      ordered := ⋯ },
+                                  later :=
+                                    {
+                                      first :=
+                                        (fun x => x.source.first)
+                                          ((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                      last :=
+                                        ((fun x => x.seg)
+                                              (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                (price history 9))).source.last,
+                                      ordered := ⋯ },
+                                  anchor :=
+                                    some
+                                      (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                          (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                        lastCenter.core),
+                                  ordered := ⋯ }).window.later).first +
+                      i)
+                    x)
+                (#[].push
+                    ((fun i x =>
+                        (fun t x =>
+                            orientValue
+                              ((fun x => x.seg) (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))).dir
+                              ((recipe.atWindow
+                                      {
+                                        earlier :=
+                                          {
+                                            first :=
+                                              ((fun x => x.seg)
+                                                    (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                      (price history 4))).source.first,
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                      (price history 5))).source.last,
+                                            ordered := ⋯ },
+                                        later :=
+                                          {
+                                            first :=
+                                              (fun x => x.source.first)
+                                                ((fun x => x.seg)
+                                                  (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                      (price history 9))).source.last,
+                                            ordered := ⋯ },
+                                        anchor :=
+                                          some
+                                            (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                                (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                              lastCenter.core),
+                                        ordered := ⋯ }).potential.sample
+                                (List.take t
+                                  (List.take
+                                    (((fun x => x.seg)
+                                            (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                              (price history 9))).source.last +
+                                      1)
+                                    history))
+                                x))
+                          ((match ForceLeg.later with
+                              | ForceLeg.earlier =>
+                                (recipe.atWindow
+                                      {
+                                        earlier :=
+                                          {
+                                            first :=
+                                              ((fun x => x.seg)
+                                                    (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                      (price history 4))).source.first,
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                      (price history 5))).source.last,
+                                            ordered := ⋯ },
+                                        later :=
+                                          {
+                                            first :=
+                                              (fun x => x.source.first)
+                                                ((fun x => x.seg)
+                                                  (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                      (price history 9))).source.last,
+                                            ordered := ⋯ },
+                                        anchor :=
+                                          some
+                                            (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                                (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                              lastCenter.core),
+                                        ordered := ⋯ }).window.earlier
+                              | ForceLeg.later =>
+                                (recipe.atWindow
+                                      {
+                                        earlier :=
+                                          {
+                                            first :=
+                                              ((fun x => x.seg)
+                                                    (leg 3 4 evidenceLegs._proof_4 (price history 3)
+                                                      (price history 4))).source.first,
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 4 5 evidenceLegs._proof_5 (price history 4)
+                                                      (price history 5))).source.last,
+                                            ordered := ⋯ },
+                                        later :=
+                                          {
+                                            first :=
+                                              (fun x => x.source.first)
+                                                ((fun x => x.seg)
+                                                  (leg 8 9 evidenceLegs._proof_9 (price history 8) (price history 9))),
+                                            last :=
+                                              ((fun x => x.seg)
+                                                    (leg 8 9 evidenceLegs._proof_9 (price history 8)
+                                                      (price history 9))).source.last,
+                                            ordered := ⋯ },
+                                        anchor :=
+                                          some
+                                            (List.foldl (fun raw seg => raw.join seg.source) lastCenter.a.source
+                                                (lastCenter.b :: lastCenter.c :: lastCenter.more),
+                                              lastCenter.core),
+                                        ordered := ⋯ }).window.later).first +
+                            i)
+                          x)
+                      #[].size 12)).size
+                19))).num +
+        1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨0, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨1, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨2, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨3, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨4, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨5, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨6, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨7, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:109:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨8, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:110:22: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    id (Eq.refl true)
+  argument has type
+    true = true
+  but function has type
+    decide (List.Pairwise (fun a b => a.source.last ≤ b.source.first) (stage false).steps) = true →
+      decide (List.Pairwise (fun a b => a.source.last ≤ b.source.first) (stage false).steps) = true
+Chan/Audit/Separation/Fm83Windows.lean:115:4: error: failed to synthesize
+  Decidable
+    (9 < history.length ∧
+      match (stage false).steps.getLast? with
+      | none => 9 = 0
+      | some s => s.source.last = 9 ∨ s.source.last + 1 = 9)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+Chan/Audit/Separation/Fm83Windows.lean:106:14: error: (kernel) application type mismatch
+  ↑i
+argument has type
+  Fin 9
+but function has type
+  Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:102:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm83Windows.frame'
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨0, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨1, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨2, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨3, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨4, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨5, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨6, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨7, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:124:20: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    ↑((fun i => i) ⟨8, ⋯⟩)
+  argument has type
+    Fin 9
+  but function has type
+    Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:125:22: error: Tactic `decide` failed. The elaborator is able to reduce the `Decidable` instance, but the kernel fails with:
+
+  (kernel) application type mismatch
+    id (Eq.refl true)
+  argument has type
+    true = true
+  but function has type
+    decide (List.Pairwise (fun a b => a.source.last ≤ b.source.first) (stage false).steps) = true →
+      decide (List.Pairwise (fun a b => a.source.last ≤ b.source.first) (stage false).steps) = true
+Chan/Audit/Separation/Fm83Windows.lean:121:14: error: (kernel) application type mismatch
+  ↑i
+argument has type
+  Fin 9
+but function has type
+  Fin (stage false).steps.length → ℕ
+Chan/Audit/Separation/Fm83Windows.lean:117:4: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm83Windows.frameExtended'
+Chan/Audit/Separation/Fm83Windows.lean:129:4: error: failed to compile definition, compiler IR check failed at `analysis`. Error: unknown join point 'block_0'
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType Lean.Compiler.LCNF.ExplicitBoxing:301:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType+0x654) [0xffffb30f4818]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x98) [0xffffb30f8554]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffffb310011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffffb3100950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffffb3100a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType Lean.Compiler.LCNF.ExplicitBoxing:301:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType+0x654) [0xffffb30f4818]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x98) [0xffffb30f8554]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [boxed, private]+0x34) [0xffffb30ff8d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Alt.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Code.explicitBoxing+0x100) [0xffffb30f7598]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(mapMonoMImp.go [private] spec at Lean.Compiler.LCNF.Code.explicitBoxing+0xc8) [0xffffb30ff534]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x3f8) [0xffffb30fbfd4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffffb310011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffffb3100950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffffb3100a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.visitLet Lean.Compiler.LCNF.ExplicitBoxing:336:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.visitLet+0x668) [0xffffb30f664c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [boxed, private]+0x34) [0xffffb30ff8d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Alt.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Code.explicitBoxing+0x100) [0xffffb30f7598]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(mapMonoMImp.go [private] spec at Lean.Compiler.LCNF.Code.explicitBoxing+0xc8) [0xffffb30ff534]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x3f8) [0xffffb30fbfd4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffffb310011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffffb3100950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffffb3100a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.visitLet Lean.Compiler.LCNF.ExplicitBoxing:336:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.visitLet+0x668) [0xffffb30f664c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffffb30f876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffffb30fc07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffffb310011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffffb3100950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffffb3100a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at Std.DTreeMap.Internal.Impl.Const.get! Std.Data.DTreeMap.Internal.Queries:227:13: Key is not present in map
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x4ec) [0xffffb31245ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0x94) [0xffffb3128a30]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffffb31295d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffffb3129894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffffb3128fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffffb3129a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffffb3129cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffffb2d09938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffffb2d09f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x1458) [0xffffb3125518]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0x94) [0xffffb3128a30]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffffb31295d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffffb3129894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffffb3128fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffffb3129a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffffb3129cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffffb2d09938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffffb2d09f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffffb2c97dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffffb2c99454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffffb2c99874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffffb7ff8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffffb2c99b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffffb2ca2134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffffb7ff44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffffb7fead34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffffb7feae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.getJoinPointValue [arity↓]+0x54) [0xffffb2bab008]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerCode+0xa9c) [0xffffb2bb165c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerCode+0x1860) [0xffffb2bb2420]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl+0x280) [0xffffb2bb8590]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl [boxed]+0x20) [0xffffb2bb8d10]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.M.run [arity↓]+0xa0) [0xffffb2baa148]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.IR.toIR+0xc8) [0xffffb2bb8e80]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffffb2ca10e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [boxed, λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffffb2ca13f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffffb1b3dadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffffb7fcc998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffffb1b3dcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0xbc) [0xffffb2ca15b4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x464) [0xffffb2ca23f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffffb2ca4cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffffb2ca575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffffb2beddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffffb2ca87ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffffb1c7881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffffb1c78bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffffb1c7948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffffb1c7bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffffb1c7c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffffb1c6ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c6fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c70348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffffb1c70758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffffb1c6fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffffb1c70914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffffb1c70eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffffb1c625b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffffb1c61ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffffb1c62ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffffb1c62ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffffb7ffa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffffb7ffa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffffb1c70f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffffb1c713a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffffb801fcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffffb7ff6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffffb7ff70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffffb7fe9068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffffad95b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffffad9c700c]
+Chan/Audit/Separation/Fm83Windows.lean:142:2: error: Tactic `decide` failed to reduce
+  @decide
+    (DivGeometry.lastRaw? lastCenter = some 8 ∧
+      c.first = 8 ∧
+        c.last = 9 ∧
+          TrendDiv witnessRule analysis 0 0 history Dir.up cSpec ForceCompareMode.strict = true ∧
+            trendEndClassify witnessRule analysis 0 0 history [11] Dir.up cSpec ForceCompareMode.strict
+                TrendEndCase.divergentExit =
+              true)
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    0 -
+      ((readSamples cSpec.reading
+            ((fun i x =>
+                (fun t x => orientValue Dir.up (cSpec.potential.sample (List.take t history) x))
+                  ((match ForceLeg.later with
+                      | ForceLeg.earlier => cSpec.window.earlier
+                      | ForceLeg.later => cSpec.window.later).first +
+                    i)
+                  x)
+              #[].size 12)
+            ([].concat
+              ((fun i x =>
+                  (fun t x => orientValue Dir.up (cSpec.potential.sample (List.take t history) x))
+                    ((match ForceLeg.later with
+                        | ForceLeg.earlier => cSpec.window.earlier
+                        | ForceLeg.later => cSpec.window.later).first +
+                      i)
+                    x)
+                (#[].push
+                    ((fun i x =>
+                        (fun t x => orientValue Dir.up (cSpec.potential.sample (List.take t history) x))
+                          ((match ForceLeg.later with
+                              | ForceLeg.earlier => cSpec.window.earlier
+                              | ForceLeg.later => cSpec.window.later).first +
+                            i)
+                          x)
+                      #[].size 12)).size
+                19))).num +
+        1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+Chan/Audit/Math/Fm83NestLiteral.lean：失败
+Chan/Audit/Math/Fm83NestLiteral.lean:35:24: error(lean.unknownIdentifier): Unknown identifier `Center`
+
+Note: It is not possible to treat `Center` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+Chan/Audit/Math/Fm83NestLiteral.lean:59:13: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:53:4: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:53:4: error: (kernel) declaration has metavariables 'Chan.Audit.Math.Fm83NestLiteral.middleConsol'
+Chan/Audit/Math/Fm83NestLiteral.lean:78:12: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:79:18: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:83:14: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:66:4: warning: declaration uses `sorry`
+Chan/Audit/Math/Fm83NestLiteral.lean:66:4: error: (kernel) declaration has metavariables 'Chan.Audit.Math.Fm83NestLiteral.middleFullLedger'
+Chan/Audit/Math/Fm83NestLiteral.lean:93:23: error: (kernel) application type mismatch
+  id (Eq.refl true)
+argument has type
+  true = true
+but function has type
+  decide
+        (∀
+          (isLt :
+            0 <
+              { depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                    ledger := middleFullLedger, closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                    closingAtBase := ⋯ }.steps.length),
+          let s :=
+            { depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                  ledger := middleFullLedger, closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                  closingAtBase := ⋯ }.steps[↑⟨0, isLt⟩];
+          s.source.last < fullW1.length ∧
+            bounds? fullW1 s.source = some (s.range.lo, s.range.hi) ∧
+              fullW1[s.source.first]? =
+                  some
+                    ({ depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                              ledger := middleFullLedger,
+                              closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                              closingAtBase := ⋯ }.ledger.price
+                        ⟨0, isLt⟩).entry ∧
+                fullW1[s.source.last]? =
+                  some
+                    ({ depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                              ledger := middleFullLedger,
+                              closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                              closingAtBase := ⋯ }.ledger.price
+                        ⟨0, isLt⟩).exit) =
+      true →
+    decide
+        (∀
+          (isLt :
+            0 <
+              { depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                    ledger := middleFullLedger, closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                    closingAtBase := ⋯ }.steps.length),
+          let s :=
+            { depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                  ledger := middleFullLedger, closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                  closingAtBase := ⋯ }.steps[↑⟨0, isLt⟩];
+          s.source.last < fullW1.length ∧
+            bounds? fullW1 s.source = some (s.range.lo, s.range.hi) ∧
+              fullW1[s.source.first]? =
+                  some
+                    ({ depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                              ledger := middleFullLedger,
+                              closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                              closingAtBase := ⋯ }.ledger.price
+                        ⟨0, isLt⟩).entry ∧
+                fullW1[s.source.last]? =
+                  some
+                    ({ depth := 1, rule := anySeededRule, steps := middleFullSteps, marks := [0, 9, 12],
+                              ledger := middleFullLedger,
+                              closingDir? := fun i => Option.map Seg.dir middleFullSteps[i]?,
+                              closingAtBase := ⋯ }.ledger.price
+                        ⟨0, isLt⟩).exit) =
+      true
+Chan/Audit/Math/Fm83NestLiteral.lean:88:4: error: failed to compile definition, compiler IR check failed at `Chan.Audit.Math.Fm83NestLiteral.middleFull._closed_4`. Error: unknown join point 'block_0'
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType Lean.Compiler.LCNF.ExplicitBoxing:301:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff880a44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8809ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8809ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType+0x654) [0xffff831a4818]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x98) [0xffff831a8554]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff831ac07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffff831a876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff831ac07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffff831b011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffff831b0950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffff831b0a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff82d47dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff82d49454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff82d49874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff880a8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff81bedadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff8807c998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff81bedcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff82d49b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff82d52134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff82d54cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff82d5575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff82c9ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff82d587ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff81d2881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff81d28bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff81d2948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff81d2bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff81d2c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff81d1ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d1fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d20348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d20758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff81d20914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff81d20eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff81d125b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff81d11ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff81d12ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff81d12ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff880aa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff880aa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff81d20f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff81d213a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff880cfcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff880a6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff880a70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff88099068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7da0b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7da7700c]
+PANIC at _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.visitLet Lean.Compiler.LCNF.ExplicitBoxing:336:45: unreachable code has been reached
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff880a44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8809ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8809ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(panic spec at Lean.Compiler.LCNF.Code.explicitBoxing.visitLet+0x668) [0xffff831a664c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff831ac07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing.visitLet [private]+0x2b0) [0xffff831a876c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitBoxing [private]+0x4a0) [0xffff831ac07c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.foldlMUnsafe.fold [private] spec at Lean.Compiler.LCNF.run+0x270) [0xffff831b011c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [private]+0x50) [0xffff831b0950]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.run [boxed, private]+0x2c) [0xffff831b0a8c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff82d47dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff82d49454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff82d49874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff880a8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff81bedadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff8807c998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff81bedcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff82d49b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff82d52134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff82d54cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff82d5575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff82c9ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff82d587ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff81d2881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff81d28bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff81d2948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff81d2bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff81d2c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff81d1ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d1fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d20348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d20758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff81d20914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff81d20eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff81d125b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff81d11ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff81d12ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff81d12ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff880aa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff880aa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff81d20f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff81d213a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff880cfcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff880a6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff880a70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff88099068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7da0b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7da7700c]
+PANIC at Std.DTreeMap.Internal.Impl.Const.get! Std.Data.DTreeMap.Internal.Queries:227:13: Key is not present in map
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff880a44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8809ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8809ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x4ec) [0xffff831d45ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0xd8) [0xffff831d8a74]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffff831d95d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffff831d9894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffff831d8fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffff831d9a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffff831d9cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffff82db9938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffff82db9f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff82d47dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff82d49454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff82d49874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff880a8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff81bedadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff8807c998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff81bedcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff82d49b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff82d52134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff82d54cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff82d5575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff82c9ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff82d587ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff81d2881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff81d28bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff81d2948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff81d2bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff81d2c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff81d1ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d1fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d20348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d20758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff81d20914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff81d20eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff81d125b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff81d11ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff81d12ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff81d12ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff880aa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff880aa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff81d20f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff81d213a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff880cfcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff880a6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff880a70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff88099068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7da0b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7da7700c]
+PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff880a44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8809ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8809ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Code.explicitRc [private]+0x1458) [0xffff831d5518]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc.go [private]+0xd8) [0xffff831d8a74]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [λ, private]+0xd0) [0xffff831d95d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, λ, private]+0x2c) [0xffff831d9894]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.DeclValue.mapCodeM [arity↓] spec at Lean.Compiler.LCNF.Decl.explicitRc+0x124) [0xffff831d8fa8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [private]+0xcc) [0xffff831d9a68]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Decl.explicitRc [boxed, private]+0x28) [0xffff831d9cbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.mapMUnsafe.map [private] spec at Lean.Compiler.LCNF.Pass.mkPerDeclaration+0x1b8) [0xffff82db9938]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.Pass.mkPerDeclaration [boxed, λ]+0x44) [0xffff82db9f34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run.runPassManagerPart+0x42c) [0xffff82d47dfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [λ, private]+0x34) [0xffff82d49454]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [boxed, λ, private]+0x84) [0xffff82d49874]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/1>+0x1068) [0xffff880a8768]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff81bedadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff8807c998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff81bedcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run.runPassManagerPart [private]+0x168) [0xffff82d49b48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x1a8) [0xffff82d52134]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff82d54cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff82d5575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff82c9ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff82d587ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff81d2881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff81d28bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff81d2948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff81d2bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff81d2c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff81d1ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d1fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d20348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d20758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff81d20914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff81d20eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff81d125b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff81d11ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff81d12ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff81d12ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff880aa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff880aa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff81d20f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff81d213a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff880cfcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff880a6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff880a70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff88099068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7da0b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7da7700c]
+PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table
+backtrace:
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5244d0) [0xffff880a44d0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa51ad34) [0xffff8809ad34]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_panic_fn_borrowed+0x40) [0xffff8809ae48]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.getJoinPointValue [arity↓]+0x54) [0xffff82c5b008]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerCode+0xa9c) [0xffff82c6165c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl+0x280) [0xffff82c68590]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.lowerDecl [boxed]+0x20) [0xffff82c68d10]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.IR.ToIR.M.run [arity↓]+0xa0) [0xffff82c5a148]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.IR.toIR+0xc8) [0xffff82c68e80]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffff82d510e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [boxed, λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0x2c) [0xffff82d513f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [λ, arity↓]+0x14) [0xffff81bedadc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(lean_profileit+0x7c) [0xffff8807c998]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.profileitIOUnsafe [arity↓]+0x9c) [0xffff81bedcec]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [λ, private] spec at Lean.Compiler.LCNF.PassManager.run+0xbc) [0xffff82d515b4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Array.forIn'Unsafe.loop [private] spec at Lean.Compiler.LCNF.PassManager.run+0x464) [0xffff82d523f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run+0x1e20) [0xffff82d54cc4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.PassManager.run [boxed]+0x2c) [0xffff82d5575c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.CompilerM.run [arity↓]+0xe0) [0xffff82c9ddfc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Compiler.LCNF.main [boxed]+0x1c) [0xffff82d587ac]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [λ, private]+0xe4) [0xffff81d2881c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls.doCompile [boxed, λ, private]+0x20) [0xffff81d28bbc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.withExporting [arity↓] spec at Lean.withoutExporting spec at Lean.compileDecls.doCompile+0x3fc) [0xffff81d2948c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [λ]+0x5c) [0xffff81d2bec4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.compileDecls [boxed, λ]+0x2c) [0xffff81d2c2f0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x438) [0xffff81d1ea0c]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1f850]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStderr [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d1fc60]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d20348]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdout [boxed] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x2c) [0xffff81d20758]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.withStdin [arity↓] spec at IO.FS.withIsolatedStreams spec at Lean.Core.wrapAsyncAsSnapshot+0x64) [0xffff81d1fe28]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(IO.FS.withIsolatedStreams [arity↓] spec at Lean.Core.wrapAsyncAsSnapshot+0x134) [0xffff81d20914]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x1c) [0xffff81d20eb4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x44) [0xffff81d125b8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.withCurrHeartbeats [arity↓] spec at Lean.Core.wrapAsync+0x10) [0xffff81d11ee0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [λ, arity↓]+0x4d4) [0xffff81d12ae0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsync [boxed, λ, arity↓]+0x60) [0xffff81d12ea4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa52a7f8) [0xffff880aa7f8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(<apply/2>+0x190) [0xffff880aa9e4]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [λ, arity↓]+0x28) [0xffff81d20f54]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(Lean.Core.wrapAsyncAsSnapshot [boxed, λ, arity↓]+0x14) [0xffff81d213a8]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa54fcf0) [0xffff880cfcf0]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa526170) [0xffff880a6170]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa5270cc) [0xffff880a70cc]
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean/libleanshared.so(+0xa519068) [0xffff88099068]
+/lib/aarch64-linux-gnu/libc.so.6(+0x8b9f4) [0xffff7da0b9f4]
+/lib/aarch64-linux-gnu/libc.so.6(+0xf700c) [0xffff7da7700c]
+Chan/Audit/Math/Fm83NestLiteral.lean:141:4: error: failed to synthesize
+  Decidable
+    (9 < hW1.length ∧
+      match
+        { depth := 1, rule := anySeededRule, steps := middlePreSteps, marks := [0], ledger := middlePreLedger,
+              closingDir? := fun i => Option.map Seg.dir middlePreSteps[i]?, closingAtBase := ⋯ }.steps.getLast? with
+      | none => 9 = 0
+      | some s => s.source.last = 9 ∨ s.source.last + 1 = 9)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+Chan/Audit/Math/Fm83NestLiteral.lean:127:4: error: (kernel) declaration has metavariables 'Chan.Audit.Math.Fm83NestLiteral.middlePre'
+Chan/Audit/Math/Fm83NestLiteral.lean:171:4: error: failed to synthesize
+  Decidable
+    (8 < hW1.length ∧
+      match
+        { depth := 2, rule := anySeededRule, steps := steps1_hW1, marks := [0], ledger := topLedger,
+              closingDir? := fun i => Option.map Seg.dir steps1_hW1[i]?, closingAtBase := ⋯ }.steps.getLast? with
+      | none => 8 = 0
+      | some s => s.source.last = 8 ∨ s.source.last + 1 = 8)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+Chan/Audit/Math/Fm83NestLiteral.lean:157:4: error: (kernel) declaration has metavariables 'Chan.Audit.Math.Fm83NestLiteral.topPre'
+Chan/Audit/Math/Fm83NestLiteral.lean:173:4: error(lean.dependsOnNoncomputable): failed to compile definition, consider marking it as 'noncomputable' because it depends on 'middleFull', which is 'noncomputable'
+Chan/Audit/Math/Fm83NestLiteral.lean:189:4: error(lean.dependsOnNoncomputable): failed to compile definition, consider marking it as 'noncomputable' because it depends on 'analyse', which is 'noncomputable'
+Chan/Audit/Math/Fm83NestLiteral.lean:194:4: error(lean.dependsOnNoncomputable): failed to compile definition, consider marking it as 'noncomputable' because it depends on 'record', which is 'noncomputable'
+Chan/Audit/Math/Fm83NestLiteral.lean:211:2: error: Tactic `decide` failed to reduce
+  @decide
+    (DivSegment anySeededRule analyse 2 0 hW1 Dir.up topSpec ForceCompareMode.strict topSpan = true ∧
+      DivSegment anySeededRule analyse 0 0 hW1 Dir.up specW1 ForceCompareMode.strict specW1.window.later = true ∧
+        observedSpan middlePre middleSpan = true ∧
+          SmallDivTriggersBigTurn anySeededRule analyse 0 1 0 turnT hW1 tailW1 Dir.up specW1 ForceCompareMode.strict =
+              true ∧
+            TurnWithoutSameLevelDiv anySeededRule analyse 1 0 hW1 tailW1 Dir.up middleSpec ForceCompareMode.strict =
+                true ∧
+              StrictNestedDivChain anySeededRule analyse 0 hW1 Dir.up topSpec ForceCompareMode.strict
+                    [(2, topSpan), (1, middleSpan), (0, specW1.window.later)] =
+                  true ∧
+                b20_validMultiLevelNestChain turnT chain ∧ b20_allLevelsHaveSameLevelDiv chain = false)
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    0 -
+      ((readSamples topSpec.reading
+            ((fun i x =>
+                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                  ((match ForceLeg.later with
+                      | ForceLeg.earlier => topSpec.window.earlier
+                      | ForceLeg.later => topSpec.window.later).first +
+                    i)
+                  x)
+              #[].size 9)
+            (((([].concat
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            (#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).size
+                            7)).concat
+                      ((fun i x =>
+                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                            ((match ForceLeg.later with
+                                | ForceLeg.earlier => topSpec.window.earlier
+                                | ForceLeg.later => topSpec.window.later).first +
+                              i)
+                            x)
+                        ((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).size
+                        9)).concat
+                  ((fun i x =>
+                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                        ((match ForceLeg.later with
+                            | ForceLeg.earlier => topSpec.window.earlier
+                            | ForceLeg.later => topSpec.window.later).first +
+                          i)
+                        x)
+                    (((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).size
+                    7)).concat
+              ((fun i x =>
+                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                    ((match ForceLeg.later with
+                        | ForceLeg.earlier => topSpec.window.earlier
+                        | ForceLeg.later => topSpec.window.later).first +
+                      i)
+                    x)
+                ((((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).push
+                    ((fun i x =>
+                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                          ((match ForceLeg.later with
+                              | ForceLeg.earlier => topSpec.window.earlier
+                              | ForceLeg.later => topSpec.window.later).first +
+                            i)
+                          x)
+                      (((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).push
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            ((#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  (#[].push
+                                      ((fun i x =>
+                                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                            ((match ForceLeg.later with
+                                                | ForceLeg.earlier => topSpec.window.earlier
+                                                | ForceLeg.later => topSpec.window.later).first +
+                                              i)
+                                            x)
+                                        #[].size 9)).size
+                                  7)).size
+                            9)).size
+                      7)).size
+                10))).num +
+        1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+Chan/Audit/Math/Fm83NestLiteral.lean:217:59: error: Tactic `decide` failed to reduce
+  @decide (b20_validMultiLevelNestChain turnT chain) (instDecidableB20ValidMultiLevelNestChain turnT chain)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    0 -
+      ((readSamples topSpec.reading
+            ((fun i x =>
+                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                  ((match ForceLeg.later with
+                      | ForceLeg.earlier => topSpec.window.earlier
+                      | ForceLeg.later => topSpec.window.later).first +
+                    i)
+                  x)
+              #[].size 9)
+            (((([].concat
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            (#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).size
+                            7)).concat
+                      ((fun i x =>
+                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                            ((match ForceLeg.later with
+                                | ForceLeg.earlier => topSpec.window.earlier
+                                | ForceLeg.later => topSpec.window.later).first +
+                              i)
+                            x)
+                        ((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).size
+                        9)).concat
+                  ((fun i x =>
+                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                        ((match ForceLeg.later with
+                            | ForceLeg.earlier => topSpec.window.earlier
+                            | ForceLeg.later => topSpec.window.later).first +
+                          i)
+                        x)
+                    (((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).size
+                    7)).concat
+              ((fun i x =>
+                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                    ((match ForceLeg.later with
+                        | ForceLeg.earlier => topSpec.window.earlier
+                        | ForceLeg.later => topSpec.window.later).first +
+                      i)
+                    x)
+                ((((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).push
+                    ((fun i x =>
+                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                          ((match ForceLeg.later with
+                              | ForceLeg.earlier => topSpec.window.earlier
+                              | ForceLeg.later => topSpec.window.later).first +
+                            i)
+                          x)
+                      (((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).push
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            ((#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  (#[].push
+                                      ((fun i x =>
+                                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                            ((match ForceLeg.later with
+                                                | ForceLeg.earlier => topSpec.window.earlier
+                                                | ForceLeg.later => topSpec.window.later).first +
+                                              i)
+                                            x)
+                                        #[].size 9)).size
+                                  7)).size
+                            9)).size
+                      7)).size
+                10))).num +
+        1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯
+Chan/Audit/Math/Fm83NestLiteral.lean:218:62: error: Tactic `decide` failed to reduce
+  @decide (b20_allLevelsHaveSameLevelDiv chain = false)
+    (instDecidableEqBool (b20_allLevelsHaveSameLevelDiv chain) false)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    0 -
+      ((readSamples topSpec.reading
+            ((fun i x =>
+                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                  ((match ForceLeg.later with
+                      | ForceLeg.earlier => topSpec.window.earlier
+                      | ForceLeg.later => topSpec.window.later).first +
+                    i)
+                  x)
+              #[].size 9)
+            (((([].concat
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            (#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).size
+                            7)).concat
+                      ((fun i x =>
+                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                            ((match ForceLeg.later with
+                                | ForceLeg.earlier => topSpec.window.earlier
+                                | ForceLeg.later => topSpec.window.later).first +
+                              i)
+                            x)
+                        ((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).size
+                        9)).concat
+                  ((fun i x =>
+                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                        ((match ForceLeg.later with
+                            | ForceLeg.earlier => topSpec.window.earlier
+                            | ForceLeg.later => topSpec.window.later).first +
+                          i)
+                        x)
+                    (((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).size
+                    7)).concat
+              ((fun i x =>
+                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                    ((match ForceLeg.later with
+                        | ForceLeg.earlier => topSpec.window.earlier
+                        | ForceLeg.later => topSpec.window.later).first +
+                      i)
+                    x)
+                ((((#[].push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  #[].size 9)).push
+                            ((fun i x =>
+                                (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                  ((match ForceLeg.later with
+                                      | ForceLeg.earlier => topSpec.window.earlier
+                                      | ForceLeg.later => topSpec.window.later).first +
+                                    i)
+                                  x)
+                              (#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).size
+                              7)).push
+                        ((fun i x =>
+                            (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                              ((match ForceLeg.later with
+                                  | ForceLeg.earlier => topSpec.window.earlier
+                                  | ForceLeg.later => topSpec.window.later).first +
+                                i)
+                              x)
+                          ((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).size
+                          9)).push
+                    ((fun i x =>
+                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                          ((match ForceLeg.later with
+                              | ForceLeg.earlier => topSpec.window.earlier
+                              | ForceLeg.later => topSpec.window.later).first +
+                            i)
+                          x)
+                      (((#[].push
+                                  ((fun i x =>
+                                      (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                        ((match ForceLeg.later with
+                                            | ForceLeg.earlier => topSpec.window.earlier
+                                            | ForceLeg.later => topSpec.window.later).first +
+                                          i)
+                                        x)
+                                    #[].size 9)).push
+                              ((fun i x =>
+                                  (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                    ((match ForceLeg.later with
+                                        | ForceLeg.earlier => topSpec.window.earlier
+                                        | ForceLeg.later => topSpec.window.later).first +
+                                      i)
+                                    x)
+                                (#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).size
+                                7)).push
+                          ((fun i x =>
+                              (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                ((match ForceLeg.later with
+                                    | ForceLeg.earlier => topSpec.window.earlier
+                                    | ForceLeg.later => topSpec.window.later).first +
+                                  i)
+                                x)
+                            ((#[].push
+                                    ((fun i x =>
+                                        (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                          ((match ForceLeg.later with
+                                              | ForceLeg.earlier => topSpec.window.earlier
+                                              | ForceLeg.later => topSpec.window.later).first +
+                                            i)
+                                          x)
+                                      #[].size 9)).push
+                                ((fun i x =>
+                                    (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                      ((match ForceLeg.later with
+                                          | ForceLeg.earlier => topSpec.window.earlier
+                                          | ForceLeg.later => topSpec.window.later).first +
+                                        i)
+                                      x)
+                                  (#[].push
+                                      ((fun i x =>
+                                          (fun t x => orientValue Dir.up (topSpec.potential.sample (List.take t hW1) x))
+                                            ((match ForceLeg.later with
+                                                | ForceLeg.earlier => topSpec.window.earlier
+                                                | ForceLeg.later => topSpec.window.later).first +
+                                              i)
+                                            x)
+                                        #[].size 9)).size
+                                  7)).size
+                            9)).size
+                      7)).size
+                10))).num +
+        1) with
+  | Int.ofNat m => isTrue ⋯
+  | Int.negSucc i => isFalse ⋯

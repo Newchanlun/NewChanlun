@@ -1,0 +1,124 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm84/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Math/Fm84EmptyTower.lean
+退出码=0 Chan/Audit/Math/Fm84EmptyTower.lean
+lake env lean Chan/Audit/Separation/Fm84TiedCuts.lean
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:20:47: error(lean.unknownIdentifier): Unknown identifier `CanSeedCenter`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:41:57: error(lean.unknownIdentifier): Unknown identifier `CanSeedCenter`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:42:2: error: unsolved goals
+case pos.inl
+A B : Type
+inst✝¹ : LinearOrder A
+inst✝ : LinearOrder B
+k : ℕ
+xs ys : List (Seg A)
+f : OrderEmb A B
+past : List ℕ
+hc : sorry
+hb : 3 ≤ xs.length
+⊢ sorry () = none ∨ Center.CanSeedCenter xs 0 = true
+
+case pos.inr
+A B : Type
+inst✝¹ : LinearOrder A
+inst✝ : LinearOrder B
+k : ℕ
+xs ys : List (Seg A)
+f : OrderEmb A B
+past : List ℕ
+hc : sorry
+hb : 4 ≤ xs.length
+⊢ sorry () = none ∨ Center.CanSeedCenter xs 0 = true ∨ Center.CanSeedCenter xs 1 = true
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:44:2: error: unsolved goals
+case neg
+A B : Type
+inst✝¹ : LinearOrder A
+inst✝ : LinearOrder B
+k : ℕ
+xs ys : List (Seg A)
+f : OrderEmb A B
+past : List ℕ
+i j : ℕ
+h : ¬(i = 0 ∧ (j = 3 ∨ j = 4) ∧ j ≤ xs.length ∧ sorry)
+⊢ (sorry () = none ∨ i < j ∧ j ≤ xs.length) ∧
+    (sorry () = none ∨ i + 3 ≤ j ∧ ∃ x < j - i - 2, Center.CanSeedCenter xs (i + x) = true)
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:40:22: warning: declaration uses `sorry`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:40:30: warning: This simp argument is unused:
+  List.length_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [tieRule, rankAt, canSeedCenter_mapEmb, canSeedCenter_dual]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:40:47: warning: This simp argument is unused:
+  canSeedCenter_mapEmb
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [tieRule, rankAt, List.length_map, canSeedCenter_dual]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:40:69: warning: This simp argument is unused:
+  canSeedCenter_dual
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [tieRule, rankAt, List.length_map, canSeedCenter_mapEmb]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:43:42: warning: This simp argument is unused:
+  hc
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hb, List.range_succ]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:44:10: warning: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:49:5: error: Tactic `decide` failed to reduce
+  @decide (ValidDecomp tower = true ∧ winners tieRule 0 (extract []).items [] 0 = [3, 4]) instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    tieRule.rank
+      ((Stage.bottom (extract []), List.map (fun j => List.idxOf j (Stage.bottom (extract [])).raw) row.marks), 0).2
+      (Stage.bottom (extract [])).items
+      (List.take
+          (((fun j => List.idxOf j (Stage.bottom (extract [])).raw) 0,
+                (fun j => List.idxOf j (Stage.bottom (extract [])).raw) 3),
+              0).2
+          (List.map (fun j => List.idxOf j (Stage.bottom (extract [])).raw) row.marks)).reverse
+      (((fun j => List.idxOf j (Stage.bottom (extract [])).raw) 0,
+              (fun j => List.idxOf j (Stage.bottom (extract [])).raw) 3),
+            0).1.1
+      (((fun j => List.idxOf j (Stage.bottom (extract [])).raw) 0,
+              (fun j => List.idxOf j (Stage.bottom (extract [])).raw) 3),
+            0).1.2 with
+  | some val => true
+  | none => false
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:57:60: error: Expected type must not contain free variables
+  (tieRule.rank 0 (extract h✝).items [] 0 3).isSome = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:63:25: error: Tactic `decide` failed to reduce
+  @decide (tieRule.ends 0 (extract []).items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match tieRule.ends 0 (extract []).items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+/var/tmp/fm-pre-w4-audit-draft-fm84/repo/formal_math/Chan/Audit/Separation/Fm84TiedCuts.lean:67:28: error: Tactic `decide` failed to reduce
+  @decide (tieRule.ends 0 (extract []).items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match tieRule.ends 0 (extract []).items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+退出码=1 Chan/Audit/Separation/Fm84TiedCuts.lean

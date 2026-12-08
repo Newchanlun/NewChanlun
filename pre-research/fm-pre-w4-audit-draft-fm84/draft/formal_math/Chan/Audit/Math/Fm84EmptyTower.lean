@@ -1,7 +1,6 @@
 module
 
 public import Chan.Proofs.CanonicalTowerExistence
-public import Chan.Defs.Base.Instance
 
 /-!
 # #2630 B-24 与 B-32：分解存在性与空塔
@@ -11,7 +10,7 @@ public import Chan.Defs.Base.Instance
 
 namespace Chan.Audit.Math.Fm84EmptyTower
 
-open Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
+open Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Path
 open Chan.Proofs.CanonicalTower
 
 universe u
@@ -30,5 +29,17 @@ theorem silentExistenceByEmptyTower {P : Type u} [LinearOrder P]
   intro h
   refine ⟨emptyTower (silentRule.{u}) dir (extract h), validDecomp_emptyTower _ _ _, ?_⟩
   simp [BlockRule.ends, silentRule]
+
+/-- B-24：有合法首块尾的输入中，空塔虽然合法，但交不出当下已有候选所要求的首块。 -/
+theorem emptyTowerCannotSupplyFirstCut {P : Type u} [LinearOrder P]
+    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (b : AltSeq P)
+    (hasFirst : r.ends 0 b.items [] 0 ≠ []) :
+    ¬ (r.ends 0 b.items [] 0 ≠ [] →
+      ∃ j rest, (emptyTower r dir b).cuts.head? = some (0 :: j :: rest) ∧
+        (r.rank 0 b.items [] 0 j).isSome = true) := by
+  intro progress
+  obtain ⟨j, rest, h, _⟩ := progress hasFirst
+  change none = some (0 :: j :: rest) at h
+  contradiction
 
 end Chan.Audit.Math.Fm84EmptyTower

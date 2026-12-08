@@ -1,0 +1,65 @@
+Frozen decls: 72 (theorems: 60, defs/abbrevs: 12)
+Impl lines: 950, Witness lines: 277
+AUDIT PASSED: 100% EXACT MATCH ON ALL 72 DECLS, DEF BODIES, WITNESSES, AND IRON RULES
+
+--- PROOF LINE TABLE (frozen order) ---
+ 1. readSamples_nil: 1
+ 2. readSamples_endpointDiff_eq: 1
+ 3. readSamples_posVar_cons: 2
+ 4. readSamples_endpointDiff_cons: 2
+ 5. readSamples_posVar_nonneg: 7
+ 6. readSamples_endpointDiff_le_posVar: 7
+ 7. readSamples_split: 12
+ 8. readSamples_snoc_endpointDiff: 2
+ 9. readSamples_snoc_posVar: 8
+10. readSamples_shift: 11
+11. readSamples_scale: 18
+12. readSamples_endpointDiff_linear: 13
+13. readSamples_posVar_subadditive: 21
+14. readSamples_posVar_ge_sample: 15
+15. readSamples_posVar_of_monotone: 7
+16. readSamples_posVar_of_antitone: 7
+17. readSamples_posVar_of_unimodal: 11
+18. segSlope_mul_elapsed: 4
+19. segSlope_pos_iff: 4
+20. segSlope_eq_seg_prices: 2
+21. speedAlong_down: 1
+22. speedAlong_flip: 1
+23. speedAlong_linear: 3
+24. impulseIn_eq_readSamples: 1
+25. impulseZero_eq_readSamples: 1
+26. impulsePre_eq_impulseZero: 1
+27. impulseIn_endpointDiff: 3
+28. impulsePre_endpointDiff: 3
+29. impulseZero_endpointDiff: 3
+30. impulseZero_endpointDiff_eq_in_add: 2
+31. impulseZero_posVar_eq_in_add: 3
+32. impulseIn_single: 1
+33. impulseZero_single_endpointDiff: 1
+34. impulseFromRest_terminalSpeed: 1
+35. impulseFromRest_positiveVariation: 1
+36. isConcat_adjacent: 3
+37. impulseIn_concat: 4
+38. impulseZero_concat: 7
+39. impulsePre_concat: 2
+40. endpoint_trilemma: 5
+41. cutAdditive_all_singles_zero: 4
+42. single_scopes_agree_on_local: 6
+43. inside_profile: 19
+44. sumSingles_profile: 13
+45. incoming_profile: 30
+46. fixed_rest_profile: 28
+47. compensated_profile: 18
+48. incoming_at_first: 7
+49. incoming_same_value_iff: 7
+50. additive_determined_by_singles: 4
+51. speed_sum_additive: 4
+52. fromRest_positiveVariation_nonneg: 2
+53. fromRest_terminal_le_positiveVariation: 4
+54. fromRest_peak_le_positiveVariation: 5
+55. fromRest_positiveVariation_of_unimodal: 2
+56. fromRest_positiveVariation_eq_peak_of_unimodal: 17
+57. impulseZero_endpointDiff_linear: 4
+58. impulseIn_endpointDiff_linear: 16
+59. impulsePre_endpointDiff_linear: 6
+60. impulseZero_posVar_linear_on_common_branch: 6

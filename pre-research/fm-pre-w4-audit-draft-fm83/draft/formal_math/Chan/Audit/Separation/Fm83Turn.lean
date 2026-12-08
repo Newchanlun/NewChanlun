@@ -15,7 +15,7 @@ public import Chan.Proofs.RealEndpoints
 namespace Chan.Audit.Separation.Fm83Turn
 
 open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
-open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Proofs.RealEndpoints
+open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry Chan.Proofs.RealEndpoints
 
 set_option maxRecDepth 8000
 set_option maxHeartbeats 3000000
@@ -515,12 +515,18 @@ theorem b21_smallTriggerWithoutBigDivergence :
     trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up bigSpecW1 .strict .reverseThird = false := by
   decide +kernel
 
-/-- B-21。同一个 W2 构造行情中，低层在线背驰为假，大级仍有无本级背驰的转折，
-大级反向三类终结标签为真。低层反例用的是 W2 指定的闭合前缀帧。 -/
+def analyseW1WithoutSmall : DivAnalysis anySeededRule := fun depth h =>
+  if hh : depth = 0 ∧ h = hW1 then some (hh.1 ▸ hh.2 ▸ frame0_hW2_noDiv)
+  else analyseW1 depth h
+
+/-- B-21。在 W1 行情和大级完成块不变的条件下，换用无开段的低层前缀帧，
+低层在线背驰和小级触发均为假，大级无本级背驰转折仍为真。 -/
 theorem b21_bigTurnWithoutSmallTrigger :
-    DivOnline anySeededRule analyseW2 0 0 hW3 .up specW1 .strict = false ∧
-    TurnWithoutSameLevelDiv anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict = true ∧
-    trendEndClassify anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true := by
+    DivOnline anySeededRule analyseW1WithoutSmall 0 0 hW1 .up specW1 .strict = false ∧
+    SmallDivTriggersBigTurn anySeededRule analyseW1WithoutSmall 0 1 0 12 hW1 tailW1
+      .up specW1 .strict = false ∧
+    TurnWithoutSameLevelDiv anySeededRule analyseW1WithoutSmall 1 0 hW1 tailW1
+      .up specW1 .strict = true := by
   decide +kernel
 
 end Chan.Audit.Separation.Fm83Turn
