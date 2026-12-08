@@ -526,6 +526,242 @@ private theorem carryBounded_nocap_gapBreakSeq_false (bound : Nat) :
   rw [extRun_replicate_unit m hm] at h0
   omega
 
+private theorem window?_info {P : Type u} [LinearOrder P] {xs : List (Seg P)} {i j : Nat} {z : Center P}
+    (h : Center.window? xs i j = some z) :
+    j ≤ xs.length ∧ z.start = i ∧ z.stop = j ∧ xs.extract i j = z.cover := by
+  unfold Center.window? at h
+  split at h
+  · simp at h
+  · rename_i hnotgt
+    have hjle : j ≤ xs.length := by omega
+    cases hex : xs.extract i j with
+    | nil => simp [hex] at h
+    | cons a r1 =>
+      cases r1 with
+      | nil => simp [hex] at h
+      | cons b r2 =>
+        cases r2 with
+        | nil => simp [hex] at h
+        | cons c tail =>
+          simp only [hex] at h
+          split at h
+          · split at h
+            · simp only [Option.some.injEq] at h
+              subst h
+              have hlen_ex : (xs.extract i j).length = j - i := by
+                simp only [List.extract, List.length_take, List.length_drop]
+                omega
+              have hcov_len : (a :: b :: c :: tail).length = j - i := by
+                rw [← hex, hlen_ex]
+              have hij : i + 3 ≤ j := by
+                simp only [List.length_cons] at hcov_len
+                omega
+              refine ⟨hjle, rfl, ?_, rfl⟩
+              simp only [Center.stop, Center.cover]
+              rw [hcov_len]
+              omega
+            · simp at h
+          · simp at h
+
+private theorem takeWhile_eq_self_of_all {α : Type*} (p : α → Bool) :
+    ∀ l : List α, (∀ x ∈ l, p x = true) → l.takeWhile p = l
+  | [], _ => rfl
+  | x :: xs, hall => by
+    have hx : p x = true := hall x List.mem_cons_self
+    simp only [List.takeWhile_cons, hx, ↓reduceIte]
+    rw [takeWhile_eq_self_of_all p xs (fun y hy => hall y (List.mem_cons_of_mem x hy))]
+
+private theorem firstOnlineBreakOrExpand?_none_of_all_extend {P : Type} [LinearOrder P]
+    {xs : List (Seg P)} {seed : Nat} {z : Center P}
+    (hz : Center.window? xs seed (seed + 3) = some z)
+    (hext : ∀ s ∈ xs.drop seed, z.extendsWith s) (req : Bool) :
+    firstOnlineBreakOrExpand? xs seed req = none := by
+  unfold firstOnlineBreakOrExpand?
+  rw [List.findSome?_eq_none_iff]
+  intro t ht
+  have ht_le : t ≤ xs.length := by
+    have := List.mem_range.mp ht
+    omega
+  let ys := xs.take t
+  have hys_len : ys.length = t := by simp [ys, ht_le]
+  by_cases hlt : t < seed + 3
+  · unfold firstBreakOrExpand?
+    have hwn : Center.window? ys seed (seed + extRun ys seed) = none := by
+      cases hw : Center.window? ys seed (seed + extRun ys seed) with
+      | none => rfl
+      | some z' =>
+        have ⟨_, _, _, hcov⟩ := window?_info hw
+        have hlen_cov : (ys.extract seed (seed + extRun ys seed)).length ≥ 3 := by
+          rw [hcov]; simp [Center.cover]
+        have hlen_ex : (ys.extract seed (seed + extRun ys seed)).length ≤ ys.length - seed := by
+          simp only [List.extract, List.length_take, List.length_drop, Nat.min_le_right]
+        omega
+    rw [hwn]
+    rfl
+  · have hge : seed + 3 ≤ t := by omega
+    have hpre : ys <+: xs := List.take_prefix t xs
+    have hwin3 : Center.window? ys seed (seed + 3) = some z := by
+      have h := Chan.Proofs.InterfaceLaws.window?_prefix hpre (i := seed) (j := seed + 3)
+        (by rw [hys_len]; exact hge)
+      rw [h] at hz
+      exact hz
+    have ⟨_, _, _, hcov3⟩ := window?_info hwin3
+    have hdrop_eq : ys.drop seed = z.a :: z.b :: z.c :: (ys.drop (seed + 3)) := by
+      have htake3 : (ys.drop seed).take 3 = ys.extract seed (seed + 3) := by
+        simp [List.extract]
+      have hmore : z.more = [] := by
+        have hlen3 : (ys.extract seed (seed + 3)).length = 3 := by
+          simp only [List.extract, List.length_take, List.length_drop, hys_len]; omega
+        rw [hcov3] at hlen3
+        simp only [Center.cover, List.length_cons] at hlen3
+        exact List.eq_nil_of_length_eq_zero (by omega)
+      have hcov3' : ys.extract seed (seed + 3) = [z.a, z.b, z.c] := by
+        rw [hcov3]; simp [Center.cover, hmore]
+      have hsplit := (List.take_append_drop 3 (ys.drop seed)).symm
+      rw [htake3, hcov3', List.drop_drop] at hsplit
+      simpa using hsplit
+    have hext_ys : ∀ s ∈ ys.drop (seed + 3), z.extendsWith s := by
+      intro s hs
+      have hs1 : s ∈ ys.drop seed := by
+        rw [hdrop_eq]
+        exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hs))
+      have hsub : ys.drop seed <+: xs.drop seed := by
+        obtain ⟨rest, hrest⟩ := hpre
+        rw [← hrest]
+        by_cases hsle : seed ≤ ys.length
+        · rw [List.drop_append_of_le_length hsle]
+          exact List.prefix_append _ _
+        · omega
+      exact hext s (List.IsPrefix.subset hsub hs1)
+    have hextr : extRun ys seed = ys.length - seed := by
+      unfold extRun
+      rw [hdrop_eq]
+      dsimp only
+      rw [dite_eq_left_of_eq_true (eq_true z.seed)]
+      have htw : (ys.drop (seed + 3)).takeWhile
+          (fun s => decide (overlaps ⟨(seedBounds z.a z.b z.c).1, (seedBounds z.a z.b z.c).2, z.seed⟩ s.range)) =
+          ys.drop (seed + 3) := by
+        apply takeWhile_eq_self_of_all
+        intro s hs
+        exact decide_eq_true (hext_ys s hs)
+      rw [htw, List.length_drop]
+      omega
+    unfold firstBreakOrExpand?
+    rw [hextr]
+    have hsum : seed + (ys.length - seed) = ys.length := by omega
+    rw [hsum]
+    cases hw : Center.window? ys seed ys.length with
+    | none => rfl
+    | some z' =>
+      have ⟨_, _, hstop, _⟩ := window?_info hw
+      dsimp only [bind, Option.bind]
+      rw [hstop, List.getElem?_eq_none (Nat.le_refl _)]
+
+private theorem idxOf_range_eq (n : Nat) : ∀ x : Nat, x < n → (List.range n).idxOf x = x := by
+  induction n with
+  | zero => intro x hx; omega
+  | succ k ih =>
+    intro x hx
+    rw [List.range_succ, List.idxOf_append]
+    by_cases hxk : x < k
+    · have hmem : x ∈ List.range k := List.mem_range.mpr hxk
+      simp [hmem, ih x hxk]
+    · have hxeq : x = k := by omega
+      subst hxeq
+      have hnmem : x ∉ List.range x := by simp
+      simp [hnmem]
+
+private theorem validDecomp_cuts_nil_of_ends_nil {P : Type u} [LinearOrder P]
+    {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (h : r.ends 0 base.items [] 0 = [])
+    (t : LevelTower r dir base) (hv : ValidDecomp t = true) :
+    t.cuts = [] := by
+  unfold LevelTower.cuts
+  cases hrows : t.partition.rows with
+  | nil => rfl
+  | cons row rs =>
+    exfalso
+    have hreal := t.realized
+    rw [hrows] at hreal
+    simp only [List.map_cons, realize] at hreal
+    cases hasc : (Stage.bottom base).ascend dir row.marks with
+    | none => simp [hasc] at hreal
+    | some pair =>
+      rcases pair with ⟨cuts0, upper⟩
+      rw [hasc] at hreal
+      dsimp only [bind, Option.bind] at hreal
+      cases hrem : realize dir upper (rs.map CutChain.marks) with
+      | none => simp [hrem] at hreal
+      | some rem =>
+        rcases rem with ⟨levels, top⟩
+        have hstages : t.stages? = some (((Stage.bottom base, cuts0) :: levels), top) := by
+          unfold LevelTower.stages? LevelTower.cuts
+          rw [hrows]
+          simp [realize, hasc, hrem]
+        unfold ValidDecomp at hv
+        rw [hstages] at hv
+        simp only [List.zipIdx_cons, Nat.zero_add, List.all_cons, Bool.and_eq_true] at hv
+        have hv0 := hv.1
+        unfold Stage.ascend at hasc
+        split at hasc
+        · simp at hasc
+        · rename_i hcond
+          simp only [Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hcond
+          have hlen2 : 2 ≤ row.marks.length := by omega
+          have hcuts0 : cuts0 = row.marks.map (fun j => (Stage.bottom base).raw.idxOf j) := by
+            dsimp only [bind, Option.bind] at hasc
+            cases hmap : ((row.marks.map (fun j => (Stage.bottom base).raw.idxOf j)).zip
+                ((row.marks.map (fun j => (Stage.bottom base).raw.idxOf j)).tail)).mapM
+                (fun p => BlockRule.coarsen (Stage.bottom base).items p.1 p.2 dir) with
+            | none => simp [hmap] at hasc
+            | some blocks =>
+              rw [hmap] at hasc
+              simp only [Option.some.injEq, Prod.mk.injEq] at hasc
+              exact hasc.1.symm
+          cases hm : row.marks with
+          | nil => simp [hm] at hlen2
+          | cons a rest1 =>
+            cases rest1 with
+            | nil => simp [hm] at hlen2
+            | cons b rest2 =>
+              have hanch : row.anchoredZero := t.anchored row (by rw [hrows]; exact List.mem_cons_self)
+              unfold CutChain.anchoredZero at hanch
+              rw [hm] at hanch
+              simp only [List.head?_cons, Option.some.injEq] at hanch
+              subst hanch
+              have hinc := row.increasing
+              rw [hm] at hinc
+              have h0ltb : 0 < b := (List.isChain_cons_cons.mp hinc).1
+              have hb_le : b ≤ base.items.length :=
+                row.bounded b (by rw [hm]; exact List.mem_cons_of_mem 0 List.mem_cons_self)
+              have hidx0 : (Stage.bottom base).raw.idxOf 0 = 0 :=
+                idxOf_range_eq (base.items.length + 1) 0 (by omega)
+              have hidxb : (Stage.bottom base).raw.idxOf b = b :=
+                idxOf_range_eq (base.items.length + 1) b (by omega)
+              rw [hcuts0, hm, List.map_cons, List.map_cons, hidx0, hidxb] at hv0
+              simp only [List.tail_cons, List.zip_cons_cons, List.zipIdx_cons, List.all_cons,
+                List.take_zero, List.reverse_nil, Bool.and_eq_true, Stage.bottom] at hv0
+              have hrank_some := hv0.1
+              cases hr : r.rank 0 base.items [] 0 b with
+              | none => simp [hr] at hrank_some
+              | some sc =>
+                have hmem := ranked_mem r h0ltb hb_le hr
+                rw [h] at hmem
+                simp at hmem
+
+private theorem emptyTower_legacy_unique {P : Type u} [LinearOrder P]
+    {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+    (h : ∀ i, r.ends 0 base.items [] i = []) :
+    ∃ a : LegacyAllStartsDecomp r dir base,
+      a.val.cuts = [] ∧ ∀ b : LegacyAllStartsDecomp r dir base, b.val.cuts = [] := by
+  let a := emptyTower r dir base
+  have hv : ValidDecomp a = true := validDecomp_emptyTower r dir base
+  have hl : IsLegacyAllStartsCanonical a = true := by
+    simp [a, emptyTower, IsLegacyAllStartsCanonical, LevelTower.stages?, LevelTower.cuts,
+      realize, Stage.bottom, h]
+  refine ⟨⟨a, hv, hl⟩, rfl, fun b => ?_⟩
+  exact legacy_sameCuts_of_local b ⟨a, hv, hl⟩
+
 public section
 
 /-! ## 二、第 1 项与第 3 项：延伸界（`CarryBoundedProp` 与 `BlockLengthBounded`） -/
@@ -635,6 +871,29 @@ theorem nocap_not_blockLengthBounded (bound : Nat) :
   have h0 := List.all_eq_true.mp htrue (bound + 3, 0) hmem
   simp only [decide_eq_true_eq] at h0
   omega
+
+/-! ## 三、第 4 项：永久震荡在不设上限时永不升级 -/
+
+/-- 在任意满足同核持续延伸条件 `AllExtendInitialCore xs` 的段列上，
+不设上限规则在任意层深与历史下自起点 0 均无合法块尾。 -/
+theorem nocap_allExtendInitialCore_ends_nil {A : Type} [LinearOrder A]
+    {xs : List (Seg A)} (hcore : AllExtendInitialCore xs) (k : Nat) (past : List Nat) :
+    noCapRule.ends k xs past 0 = [] := by
+  obtain ⟨z, hz, hext⟩ := hcore
+  have hlen3 : 3 ≤ xs.length := (window?_info hz).1
+  have hseed : firstSeedFrom xs 0 = some 0 := by
+    unfold firstSeedFrom
+    rw [Nat.sub_zero]
+    have hpos : 0 < xs.length := by omega
+    obtain ⟨m, hm⟩ : ∃ m, xs.length = m + 1 := ⟨xs.length - 1, by omega⟩
+    rw [hm, List.range_succ_eq_map, List.map_cons, List.map_map]
+    simp [hz]
+  have hnone := firstOnlineBreakOrExpand?_none_of_all_extend hz
+    (by simpa [List.drop_zero] using hext) false
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  intro ⟨j, sc⟩ hmem
+  have ⟨_, _, hr⟩ := mem_ends noCapRule k xs hmem
+  simp [noCapRule, completesUncapped, hseed, hnone] at hr
 
 end
 
