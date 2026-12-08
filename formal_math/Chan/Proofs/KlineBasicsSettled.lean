@@ -87,6 +87,25 @@ private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := b
   · exact ⟨x, y, h⟩
   · exact ⟨y, x, h⟩
 
+private theorem dropLast_mem_source_last_lt (policy : InitIncludePolicy) (xs : History (Bar P)) :
+    ∀ m ∈ (klineNormalize policy xs).dropLast, m.source.last + 1 < xs.length := by
+  refine List.reverseRecOn xs ?_ ?_
+  · intro m hm
+    simp [klineNormalize] at hm
+  · intro init b ih m hm
+    rcases dropLast_snoc_cases policy init b with hsame | ⟨a, _, ha_last, hpush⟩
+    · rw [hsame] at hm
+      have hlt := ih m hm
+      simp only [List.length_append, List.length_singleton]
+      omega
+    · rw [hpush] at hm
+      simp only [List.mem_append, List.mem_singleton] at hm
+      simp only [List.length_append, List.length_singleton]
+      rcases hm with hm' | rfl
+      · have hlt := ih m hm'
+        omega
+      · omega
+
 public section
 
 /-- 读过来源末端后的第一根，就固定该下标的落定值域读数。 -/
@@ -149,6 +168,42 @@ theorem fm30Settled_getElem_append (policy : InitIncludePolicy) (xs ys : History
     rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at ha
     cases ha
   rw [htail_eq, List.getElem?_append_left hj, ha]
+
+/-- 已落定项在读到来源末端时尚未落定，下一根到来时在同一输出下标落定。 -/
+theorem fm30Settled_getElem_end_window (policy : InitIncludePolicy) (h : History (Bar P))
+    (j : Nat) (a : MergedBar P)
+    (ha : (klineNormalize policy h).dropLast[j]? = some a) :
+    a.source.last + 1 < h.length ∧
+      (klineNormalize policy (h.take (a.source.last + 1))).dropLast[j]? = none ∧
+      (klineNormalize policy (h.take (a.source.last + 2))).dropLast[j]? = some a := by
+  have ha_mem : a ∈ (klineNormalize policy h).dropLast := List.mem_of_getElem? ha
+  have hlt : a.source.last + 1 < h.length := dropLast_mem_source_last_lt policy h a ha_mem
+  refine ⟨hlt, ?_, ?_⟩
+  · cases hprev : (klineNormalize policy (h.take (a.source.last + 1))).dropLast[j]? with
+    | none => rfl
+    | some b =>
+      have happ := fm30Settled_getElem_append policy (h.take (a.source.last + 1))
+        (h.drop (a.source.last + 1)) j b hprev
+      rw [List.take_append_drop, ha] at happ
+      cases happ
+      have hb_lt := dropLast_mem_source_last_lt policy (h.take (a.source.last + 1)) a
+        (List.mem_of_getElem? hprev)
+      have hlen : (h.take (a.source.last + 1)).length ≤ a.source.last + 1 := List.length_take_le _ _
+      omega
+  · set xs := h.take (a.source.last + 2)
+    set ys := h.drop (a.source.last + 2)
+    have hxy : xs ++ ys = h := List.take_append_drop (a.source.last + 2) h
+    have hxs_len : xs.length = a.source.last + 2 := by
+      simp only [xs, List.length_take]
+      omega
+    obtain ⟨tail, htail_eq, htail_ge⟩ := dropLast_append_tail_ge policy xs ys
+    rw [← hxy, htail_eq] at ha
+    by_cases hj : j < (klineNormalize policy xs).dropLast.length
+    · rwa [List.getElem?_append_left hj] at ha
+    · rw [List.getElem?_append_right (Nat.le_of_not_lt hj)] at ha
+      have ha_tail : a ∈ tail := List.mem_of_getElem? ha
+      have hge := htail_ge a ha_tail
+      omega
 
 end
 
