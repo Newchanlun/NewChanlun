@@ -1,0 +1,53 @@
+{
+  "main_commit": "285b25acc9be0e057989f286ebf264c93dfa3ba5",
+  "objects_by_length": {
+    "3": 66,
+    "4": 408,
+    "5": 2810,
+    "6": 21708,
+    "7": 186102,
+    "8": 1758384
+  },
+  "shapes_by_length": {
+    "3": 22,
+    "4": 102,
+    "5": 562,
+    "6": 3618,
+    "7": 26586,
+    "8": 219798
+  },
+  "attributes": 78,
+  "literals": 156,
+  "backed_attributes": 50,
+  "candidate_counts": {
+    "implication": 3507,
+    "equivalence": 57
+  },
+  "candidates": 3564,
+  "trivial": 4,
+  "exact_mainline": 4,
+  "backed": 1566,
+  "always": 10,
+  "table_bytes": 49478043,
+  "object_seconds": 0.574,
+  "mining_seconds": 1.518,
+  "probe_seconds": 50.019,
+  "equivalence_classes": 33,
+  "canonical_implications": 277,
+  "canonical_rules": 313,
+  "basis": 87,
+  "basis_counts": {
+    "equivalence": 36,
+    "implication_1": 24,
+    "implication_2": 27
+  },
+  "probe_counts": {
+    "exact?": 4
+  },
+  "probe_budgets_ms": {
+    "decide": 20000,
+    "simp": 20000,
+    "intro_simp_all": 20000,
+    "exact?": 60000
+  }
+}

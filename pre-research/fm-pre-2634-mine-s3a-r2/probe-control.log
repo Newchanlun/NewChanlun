@@ -1,0 +1,2 @@
+{"exact_theorems":[],"id":"sm_iff_pSeed_p0_to_pWindow3_p0","probe":"","probe_ms":{"decide":5,"exact?":34,"intro_simp_all":5,"simp":27},"probe_timeouts":["simp","exact?"]}
+{"exact_theorems":["Chan.Proofs.CenterBasics.canSeedCenter_iff_window3"],"id":"sm_iff_pSeed_p0_to_pWindow3_p0","probe":"exact?","probe_ms":{"decide":5,"exact?":56,"intro_simp_all":5,"simp":131},"probe_timeouts":[]}
