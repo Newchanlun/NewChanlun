@@ -1043,9 +1043,9 @@ theorem realized_stage_seam
   cases ha : (base.items[m]'hm_lt).dir <;> cases hb : (base.items[q]'hq_lt).dir <;>
     simp_all [Dir.flip]
 
-/-- 对任意塔快照函数 snap、历史 h、原始切点 j 与层号 lo ≤ hi，
+/-- 对任意塔快照函数 snap、历史 h、原始切点 j 与切点行下标 lo ≤ hi（第 k 个切点行是 (snap h).cuts[k]?，按本模块口径对应层号 k + 1），
 若 cutPresent snap hi j h = true 且满足 Chan.Defs.Path.Confirmed (cutPresent snap hi j) h（在全部有限延拓中保持为 true），
-则第 lo 层同样满足 cutPresent snap lo j h = true 且 Chan.Defs.Path.Confirmed (cutPresent snap lo j) h。
+则第 lo 个切点行同样满足 cutPresent snap lo j h = true 且 Chan.Defs.Path.Confirmed (cutPresent snap lo j) h。
 这里的确认指 Path.Confirmed 下的切点存在稳定性，不是规则接口的 BlockRule.confirmed 标志。 -/
 theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
     {baseOf : List P → AltSeq P} (snap : (h : List P) → LevelTower r dir (baseOf h))
