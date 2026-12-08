@@ -621,6 +621,11 @@ pub trait NodeSource {
     fn max_render_bytes(&self) -> Option<u64> {
         None
     }
+
+    /// 已核缓存命中时的轻量前置门（如期限/取消/预算前检）；默认无操作。
+    fn check_verify_gate(&self) -> Result<(), CodecError> {
+        Ok(())
+    }
 }
 
 /// 内存节点表：缓冲/测试用。写入面按摘要校验，损坏节点用 `insert_unchecked` 注入。
@@ -5751,6 +5756,7 @@ struct Verifier<'a, 'capture> {
     field_steps: WorkVec<FieldStep>,
     field_aggs: WorkVec<FieldAgg>,
     track_read_digests: bool,
+    gate_on_memo_hit: bool,
 }
 
 impl<'a, 'capture> Verifier<'a, 'capture> {
@@ -5802,6 +5808,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             elem_counts: WorkVec::default(),
             field_steps: WorkVec::default(),
             field_aggs: WorkVec::default(),
+            gate_on_memo_hit: false,
         }
     }
     fn into_memo(self) -> AuditMemo {
@@ -5828,6 +5835,14 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         self.work.is_none()
             && matches!(&self.source, CodecContext::Source(src) if src.allow_verified_read_dedupe())
             && !self.source.preserve_sequence_read_trace()
+    }
+
+    #[inline]
+    fn check_verify_gate(&self) -> Result<(), CodecError> {
+        if self.gate_on_memo_hit {
+            self.source.check_verify_gate()?;
+        }
+        Ok(())
     }
 
     /// 读节点 + 核摘要 + 记唯一节点。
@@ -5870,10 +5885,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         if self.public_prior.is_some_and(
             |prior| matches!(&prior.seen, WorkSet::Plain(set) if set.contains(&(digest, flavor))),
         ) {
+            self.check_verify_gate()?;
             return Ok(());
         }
         if self.pushed.insert((digest, flavor))? {
             self.todo.push((digest, flavor))?;
+        } else {
+            self.check_verify_gate()?;
         }
         Ok(())
     }
@@ -5894,12 +5912,14 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 p.bytes_memo
                     .get(&(*root, Utf8State::Empty, NumState::Start))
             }) {
+                self.check_verify_gate()?;
                 return Ok(*agg);
             }
             if let Some(agg) = self
                 .bytes_memo
                 .get(&(*root, Utf8State::Empty, NumState::Start))
             {
+                self.check_verify_gate()?;
                 return Ok(*agg);
             }
         }
@@ -5936,10 +5956,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         .public_prior
                         .and_then(|p| p.bytes_memo.get(&(digest, utf8, num)))
                     {
+                        self.check_verify_gate()?;
                         aggs.push(*agg)?;
                         continue;
                     }
                     if let Some(agg) = self.bytes_memo.get(&(digest, utf8, num)) {
+                        self.check_verify_gate()?;
                         aggs.push(*agg)?;
                         continue;
                     }
@@ -6100,9 +6122,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 .public_prior
                 .and_then(|p| p.elem_memo.get(&(*root, flavor)))
             {
+                self.check_verify_gate()?;
                 return Ok(*count);
             }
             if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
+                self.check_verify_gate()?;
                 return Ok(*count);
             }
         }
@@ -6135,10 +6159,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         .public_prior
                         .and_then(|p| p.elem_memo.get(&(digest, flavor)))
                     {
+                        self.check_verify_gate()?;
                         counts.push(*count)?;
                         continue;
                     }
                     if let Some(count) = self.elem_memo.get(&(digest, flavor)) {
+                        self.check_verify_gate()?;
                         counts.push(*count)?;
                         continue;
                     }
@@ -6266,9 +6292,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 .public_prior
                 .and_then(|p| p.field_memo.get(&(*root, flavor)))
             {
+                self.check_verify_gate()?;
                 return Ok(*agg);
             }
             if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
+                self.check_verify_gate()?;
                 return Ok(*agg);
             }
         }
@@ -6301,10 +6329,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         .public_prior
                         .and_then(|p| p.field_memo.get(&(digest, flavor)))
                     {
+                        self.check_verify_gate()?;
                         aggs.push(*agg)?;
                         continue;
                     }
                     if let Some(agg) = self.field_memo.get(&(digest, flavor)) {
+                        self.check_verify_gate()?;
                         aggs.push(*agg)?;
                         continue;
                     }
@@ -6525,9 +6555,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             return Ok(*ord);
         }
         if let Some(ord) = self.public_prior.and_then(|p| p.key_cmp.get(&(*a, *b))) {
+            self.check_verify_gate()?;
             return Ok(*ord);
         }
         if let Some(ord) = self.key_cmp.get(&(*a, *b)) {
+            self.check_verify_gate()?;
             return Ok(*ord);
         }
         let ord = self.compare_key_streams(a, b)?;
@@ -8939,6 +8971,7 @@ impl AuditPublicMemo {
         let memo = std::mem::take(&mut self.0);
         let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
         verifier.track_read_digests = verifier.work.is_some();
+        verifier.gate_on_memo_hit = true;
         for reference in refs {
             verifier.verify_refview(reference)?;
         }
@@ -8953,6 +8986,7 @@ impl AuditPublicMemo {
     ) -> Result<(), CodecError> {
         let mut verifier = Verifier::new(source, Mode::Template);
         verifier.track_read_digests = verifier.work.is_some();
+        verifier.gate_on_memo_hit = true;
         verifier.public_prior = Some(&self.0);
         verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
@@ -10973,5 +11007,90 @@ mod verified_public_subroots_tests {
             fast_reads < trace_reads,
             "fast={fast_reads} trace={trace_reads}"
         );
+    }
+
+    #[test]
+    fn audit_public_memo_enforces_check_verify_gate_on_memo_hits() {
+        struct GatedNodes {
+            nodes: MemoryNodes,
+            fail_gate: bool,
+            gate_checks: std::cell::Cell<usize>,
+        }
+        impl NodeSource for GatedNodes {
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.nodes.read(digest)
+            }
+            fn check_verify_gate(&self) -> Result<(), CodecError> {
+                self.gate_checks.set(self.gate_checks.get() + 1);
+                if self.fail_gate {
+                    Err(CodecError::new("verify_deadline", "memo gate rejected"))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+        let mut src = GatedNodes {
+            nodes: MemoryNodes::new(),
+            fail_gate: false,
+            gate_checks: std::cell::Cell::new(0),
+        };
+        let leaf_obj = Value::Object(vec![
+            ("a".into(), Value::String("alpha".into())),
+            ("b".into(), Value::Array(vec![Value::String("beta".into())])),
+        ]);
+        let pub_ref = write_value(&mut src.nodes, &leaf_obj)
+            .unwrap()
+            .content_ref();
+        let tmpl_obj = Value::Object(vec![
+            ("a".into(), Value::String("alpha".into())),
+            ("b".into(), Value::Array(vec![Value::String("beta".into())])),
+            ("p".into(), Value::BatchSelf),
+        ]);
+        let tmpl_ref = write_template(&mut src.nodes, &tmpl_obj)
+            .unwrap()
+            .content_ref();
+
+        let mut memo = AuditPublicMemo::new();
+        memo.verify_public_refs(&mut src, [(&pub_ref).into()])
+            .unwrap();
+
+        // 1) Public 二次命中 memo.pushed 时必须触发 check_verify_gate。
+        src.gate_checks.set(0);
+        src.fail_gate = true;
+        assert_eq!(
+            memo.verify_public_refs(&mut src, [(&pub_ref).into()])
+                .unwrap_err()
+                .code(),
+            "verify_deadline"
+        );
+        assert!(src.gate_checks.get() >= 1);
+
+        // 2) Template 命中 public_prior 时也必须触发 check_verify_gate。
+        src.fail_gate = false;
+        let mut memo2 = AuditPublicMemo::new();
+        memo2
+            .verify_public_refs(&mut src, [(&pub_ref).into()])
+            .unwrap();
+        src.gate_checks.set(0);
+        src.fail_gate = true;
+        assert_eq!(
+            memo2
+                .verify_template_refs(&mut src, [(&tmpl_ref).into()])
+                .unwrap_err()
+                .code(),
+            "verify_deadline"
+        );
+        assert!(src.gate_checks.get() >= 1);
+
+        // 3) 普通单次 audit_verify 不触发 memo 命中门（保持既有计费 precheck 轨迹不变）。
+        let dup_arr = Value::Array(vec![
+            Value::String("alpha".into()),
+            Value::String("alpha".into()),
+        ]);
+        let dup_ref = write_value(&mut src.nodes, &dup_arr).unwrap().content_ref();
+        src.gate_checks.set(0);
+        src.fail_gate = true;
+        audit_verify(&mut src, &dup_ref, Mode::Public).unwrap();
+        assert_eq!(src.gate_checks.get(), 0);
     }
 }

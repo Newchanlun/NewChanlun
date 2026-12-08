@@ -1842,7 +1842,7 @@ fn observation_births_from_stmt(
             continue;
         }
         let digest = match projection.as_deref_mut() {
-            Some(p) if store.ordinary_unmetered_fast_qualified() => p.string_digest(store, &id)?,
+            Some(p) if store.ordinary_verified_fast_qualified() => p.string_digest(store, &id)?,
             _ => hash_view(store, VV::String(&id))?,
         };
         out.insert_admitted(digest, b, store).map_err(err)?;
@@ -6376,6 +6376,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         value: &str,
     ) -> Result<NodeDigest, String> {
         if let Some(&digest) = self.batch_digests.get(value) {
+            store.precheck_audit_gate().map_err(err)?;
             return Ok(digest);
         }
         let digest = hash_view(store, VV::String(value))?;
