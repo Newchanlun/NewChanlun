@@ -7184,6 +7184,26 @@ pub(super) mod tests {
             !unmetered_to_metered,
             "无计费历史不得向计费 cut 放行已核快速路径"
         );
+
+        // 3) 即使已核快速路径放行，过期 deadline 仍必须在 precheck_audit_gate 拦下。
+        let past_deadline = std::time::Instant::now()
+            .checked_sub(std::time::Duration::from_secs(1))
+            .unwrap_or_else(std::time::Instant::now);
+        let expired_gate = verified.audit_cut(
+            &snap,
+            cut,
+            Some(past_deadline),
+            None,
+            Some(&meter1),
+            |reader| {
+                assert!(reader.ordinary_verified_fast_qualified());
+                reader.precheck_audit_gate().map_err(|e| e.to_string())
+            },
+        );
+        assert!(
+            expired_gate.is_err(),
+            "已核快速路径放行时过期 deadline 仍须被 precheck_audit_gate 拒绝"
+        );
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]

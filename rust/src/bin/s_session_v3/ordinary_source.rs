@@ -380,6 +380,7 @@ impl OrdinaryProofs {
             self.rule = rule.into();
             self.budget_id = budget_id;
         } else if self.budget_id != budget_id {
+            self.previous.clear();
             self.semantic_previous.clear();
             self.budget_id = budget_id;
         }
@@ -549,8 +550,8 @@ impl OrdinaryProofs {
         budget: Option<&dyn super::super::audit_budget::Budget>,
     ) -> Result<Object, String> {
         let k = key(record.view());
-        let fast_sem = s.ordinary_verified_fast_qualified()
-            && s.has_verified_history_public_root()
+        let fast_sem = (s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root()))
             && record.view().format() == sc::CONTENT_FORMAT
             && record.kind() == Kind::Object
             && matches!(record.extent(), Some(10) | Some(15));
@@ -707,7 +708,9 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let sk = (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root())
+        let allow_sem = s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root());
+        let sk = allow_sem
             .then(|| self.object_semantic.get(object.id.as_str()).cloned())
             .flatten();
         let exact_candidate = self.candidate(1, &k, raw, groups, &EmptyShapes);
@@ -966,7 +969,9 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let sk = (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root())
+        let allow_sem = s.ordinary_unmetered_fast_qualified()
+            || (s.ordinary_verified_fast_qualified() && s.has_verified_history_public_root());
+        let sk = allow_sem
             .then(|| self.object_semantic.get(object.id.as_str()).cloned())
             .flatten();
         let exact_candidate = self.candidate(3, &k, raw, &EmptyGroups, &EmptyShapes);
