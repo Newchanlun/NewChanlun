@@ -40,8 +40,7 @@
   function cmp(a, b) {
     wellFormed(a); wellFormed(b); if (a === b) return 0; let ai = 0, bi = 0; const al = a.length, bl = b.length;
     while (ai < al && bi < bl) {
-      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi);
-      if (ca < 0xd800 && cb < 0xd800) { if (ca !== cb) return ca < cb ? -1 : 1; ai++; bi++; continue; }
+      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi); if (ca < 0xd800 && cb < 0xd800) { if (ca !== cb) return ca < cb ? -1 : 1; ai++; bi++; continue; }
       if (ca >= 0xd800 && ca <= 0xdbff) { ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000; ai += 2; } else ai++;
       if (cb >= 0xd800 && cb <= 0xdbff) { cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000; bi += 2; } else bi++;
       if (ca !== cb) return ca < cb ? -1 : 1;
@@ -67,32 +66,26 @@
       if (this.reader) return this.ref.kind;
       const p = this.plain, t = typeof p;
       if (t === "string") return "string";
-      if (t === "object")
-        return p === null ? "null" : p[NUMBER] ? "number" : Array.isArray(p) ? "array" : "object";
+      if (t === "object") {
+        if (p === null) return "null";
+        if (p[NUMBER]) return "number";
+        return Array.isArray(p) ? "array" : "object";
+      }
       if (t === "boolean") return "bool";
       return "invalid";
     }
     async length() {
-      if (!this.reader) {
-        need(["array", "object"].includes(this.kind), "要求完整容器");
-        return BigInt(
-          Array.isArray(this.plain)
-            ? this.plain.length
-            : Object.keys(this.plain).length,
-        );
-      }
       await this.check();
       need(["array", "object"].includes(this.kind), "要求完整容器");
-      return BigInt(this.ref.extent);
+      return this.reader
+        ? BigInt(this.ref.extent)
+        : BigInt(
+            Array.isArray(this.plain)
+              ? this.plain.length
+              : Object.keys(this.plain).length,
+          );
     }
     async scalar() {
-      if (!this.reader) {
-        need(
-          ["string", "number", "bool", "null"].includes(this.kind),
-          "要求标量",
-        );
-        return this.plain;
-      }
       await this.check();
       if (this.kind === "json_text") {
         let result = "";
@@ -104,6 +97,7 @@
         ["string", "number", "bool", "null"].includes(this.kind),
         "要求标量",
       );
+      if (!this.reader) return this.plain;
       return this.reader.scalar(this);
     }
     async *entries() {
@@ -136,9 +130,13 @@
     async field(key) {
       wellFormed(key);
       if (!this.reader) {
+        // #1394 整合（根裁定 A）：普通值按自有属性直接取字段。旧路径每取一个字段都经 entries() 把全部键
+        // 按 UTF-8 重排、每次比较都编码（剖析：TextEncoder.encode 53%、cmp 12%）。JS 对象键不会重复，
+        // entries() 的顺序断言对普通值恒真；其余检查与先后次序不变：参数键 → 对象类型 → 全部键的孤立
+        // 代理项 → 缺字段。图值路径不变。
+        await this.check();
         need(this.kind === "object", "要求对象");
-        const ks = Object.keys(this.plain);
-        for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
+        const ks = Object.keys(this.plain); for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
         if (Object.hasOwn(this.plain, key)) return Value.of(this.plain[key]);
         throw new Error("缺完整字段：" + key);
       }
@@ -146,34 +144,11 @@
       throw new Error("缺完整字段：" + key);
     }
     async has(key) {
-      if (!this.reader) {
-        need(this.kind === "object", "要求对象");
-        const ks = Object.keys(this.plain);
-        for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
-        return (
-          typeof key === "string" &&
-          Object.prototype.propertyIsEnumerable.call(this.plain, key)
-        );
-      }
       for await (const e of this.entries()) if (e.key === key) return true;
       return false;
     }
     async at(index) {
       index = BigInt(index);
-      if (!this.reader) {
-        need(["array", "object"].includes(this.kind), "要求完整容器");
-        const len = BigInt(
-          Array.isArray(this.plain)
-            ? this.plain.length
-            : Object.keys(this.plain).length,
-        );
-        need(index >= 0n && index < len, "数组索引越界");
-        need(this.kind === "array", "要求数组");
-        const idx = Number(index);
-        for (let i = 0; i <= idx; i++)
-          need(Object.hasOwn(this.plain, i), "稀疏数组");
-        return Value.of(this.plain[idx]);
-      }
       need(index >= 0n && index < (await this.length()), "数组索引越界");
       let i = 0n;
       for await (const v of this.items()) {
@@ -189,19 +164,14 @@
     need(v.kind === "object", name + " 完整对象不符");
     if (!v.reader) {
       await v.check();
-      const plain = v.plain,
-        actual = Object.keys(plain);
+      const plain = v.plain, actual = Object.keys(plain);
       if (actual.length > 1) actual.sort(cmp);
       else if (actual.length === 1) wellFormed(actual[0]);
       for (let i = 0; i < actual.length; i++) {
         plain[actual[i]];
         await undefined;
       }
-      need(
-        actual.length === expected.length &&
-          expected.every((k) => actual.includes(k)),
-        name + " 完整字段不符",
-      );
+      need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");
       return v;
     }
     const actual = [];
@@ -214,53 +184,35 @@
     return v;
   }
   function plainScalar(v) {
-    const p = v instanceof Value ? v.plain : v,
-      t = typeof p;
-    if (t === "string" || t === "boolean" || p === null || (t === "object" && p[NUMBER]))
-      return p;
+    const p = v instanceof Value ? v.plain : v, t = typeof p;
+    if (t === "string" || t === "boolean" || p === null || (t === "object" && p[NUMBER])) return p;
     need(false, "要求标量");
   }
   async function S(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
     return s;
   }
   async function T(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
     need(s.length > 0, "身份文本为空");
     return s;
   }
   async function I(v, positive = false, frontier = false) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
-    need(
-      s.length <= 19 && /^(?:0|[1-9][0-9]*|-1)$/.test(s),
-      "精确整数必须是规范文本",
-    );
+    need(s.length <= 19 && /^(?:0|[1-9][0-9]*|-1)$/.test(s), "精确整数必须是规范文本");
     const n = BigInt(s);
-    need(
-      n >= (frontier ? -1n : positive ? 1n : 0n) && n <= 9223372036854775807n,
-      "精确整数超出 i64 域",
-    );
+    need(n >= (frontier ? -1n : positive ? 1n : 0n) && n <= 9223372036854775807n, "精确整数超出 i64 域");
     return n;
   }
   async function N(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
-    need(
-      s.length <= 20 && /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(s),
-      "价格须为规范整数文本",
-    );
+    need(s.length <= 20 && /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(s), "价格须为规范整数文本");
     const n = BigInt(s);
-    need(
-      n >= -9223372036854775808n && n <= 9223372036854775807n,
-      "价格超出 i64",
-    );
+    need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64");
     return n;
   }
   async function list(v) {
@@ -282,17 +234,8 @@
       for (let i = 0; i < ap.length; i++) { need(Object.hasOwn(ap, i) && Object.hasOwn(bp, i), "稀疏数组"); const r = equalPlain(ap[i], bp[i]); if (r === null) return null; if (!r) return false; } return true;
     }
     const akeys = Object.keys(ap), bkeys = Object.keys(bp); if (akeys.length !== bkeys.length) return false;
-    let aSorted = true, bSorted = true;
-    for (let i = 0; i < akeys.length; i++) {
-      wellFormed(akeys[i]);
-      if (i > 0 && aSorted && cmp(akeys[i - 1], akeys[i]) >= 0) aSorted = false;
-    }
-    for (let i = 0; i < bkeys.length; i++) {
-      wellFormed(bkeys[i]);
-      if (i > 0 && bSorted && cmp(bkeys[i - 1], bkeys[i]) >= 0) bSorted = false;
-    }
-    if (!aSorted) akeys.sort(cmp);
-    if (!bSorted) bkeys.sort(cmp);
+    let aS = true, bS = true; for (let i = 0; i < akeys.length; i++) { wellFormed(akeys[i]); if (i > 0 && aS && cmp(akeys[i - 1], akeys[i]) >= 0) aS = false; } if (!aS) akeys.sort(cmp);
+    for (let i = 0; i < bkeys.length; i++) { wellFormed(bkeys[i]); if (i > 0 && bS && cmp(bkeys[i - 1], bkeys[i]) >= 0) bS = false; } if (!bS) bkeys.sort(cmp);
     for (let i = 0; i < akeys.length; i++) { if (akeys[i] !== bkeys[i]) return false; const r = equalPlain(ap[akeys[i]], bp[bkeys[i]]); if (r === null) return null; if (!r) return false; } return true;
   }
   async function equal(a, b) {

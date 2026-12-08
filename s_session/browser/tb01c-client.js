@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 48db6118ce15ee2f362213f9cc9066a4dc731812db359d0d9c579f9367abb1c8 */
+/* exact source q3-values.js SHA256 7389ed7dcd17f89e6a934cd96c903dc02dfc770b8f5738f65a00bc6287a696ad */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -1940,8 +1940,7 @@ if (typeof module !== 'object' || !module.exports) {
   function cmp(a, b) {
     wellFormed(a); wellFormed(b); if (a === b) return 0; let ai = 0, bi = 0; const al = a.length, bl = b.length;
     while (ai < al && bi < bl) {
-      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi);
-      if (ca < 0xd800 && cb < 0xd800) { if (ca !== cb) return ca < cb ? -1 : 1; ai++; bi++; continue; }
+      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi); if (ca < 0xd800 && cb < 0xd800) { if (ca !== cb) return ca < cb ? -1 : 1; ai++; bi++; continue; }
       if (ca >= 0xd800 && ca <= 0xdbff) { ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000; ai += 2; } else ai++;
       if (cb >= 0xd800 && cb <= 0xdbff) { cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000; bi += 2; } else bi++;
       if (ca !== cb) return ca < cb ? -1 : 1;
@@ -1967,32 +1966,26 @@ if (typeof module !== 'object' || !module.exports) {
       if (this.reader) return this.ref.kind;
       const p = this.plain, t = typeof p;
       if (t === "string") return "string";
-      if (t === "object")
-        return p === null ? "null" : p[NUMBER] ? "number" : Array.isArray(p) ? "array" : "object";
+      if (t === "object") {
+        if (p === null) return "null";
+        if (p[NUMBER]) return "number";
+        return Array.isArray(p) ? "array" : "object";
+      }
       if (t === "boolean") return "bool";
       return "invalid";
     }
     async length() {
-      if (!this.reader) {
-        need(["array", "object"].includes(this.kind), "要求完整容器");
-        return BigInt(
-          Array.isArray(this.plain)
-            ? this.plain.length
-            : Object.keys(this.plain).length,
-        );
-      }
       await this.check();
       need(["array", "object"].includes(this.kind), "要求完整容器");
-      return BigInt(this.ref.extent);
+      return this.reader
+        ? BigInt(this.ref.extent)
+        : BigInt(
+            Array.isArray(this.plain)
+              ? this.plain.length
+              : Object.keys(this.plain).length,
+          );
     }
     async scalar() {
-      if (!this.reader) {
-        need(
-          ["string", "number", "bool", "null"].includes(this.kind),
-          "要求标量",
-        );
-        return this.plain;
-      }
       await this.check();
       if (this.kind === "json_text") {
         let result = "";
@@ -2004,6 +1997,7 @@ if (typeof module !== 'object' || !module.exports) {
         ["string", "number", "bool", "null"].includes(this.kind),
         "要求标量",
       );
+      if (!this.reader) return this.plain;
       return this.reader.scalar(this);
     }
     async *entries() {
@@ -2036,9 +2030,13 @@ if (typeof module !== 'object' || !module.exports) {
     async field(key) {
       wellFormed(key);
       if (!this.reader) {
+        // #1394 整合（根裁定 A）：普通值按自有属性直接取字段。旧路径每取一个字段都经 entries() 把全部键
+        // 按 UTF-8 重排、每次比较都编码（剖析：TextEncoder.encode 53%、cmp 12%）。JS 对象键不会重复，
+        // entries() 的顺序断言对普通值恒真；其余检查与先后次序不变：参数键 → 对象类型 → 全部键的孤立
+        // 代理项 → 缺字段。图值路径不变。
+        await this.check();
         need(this.kind === "object", "要求对象");
-        const ks = Object.keys(this.plain);
-        for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
+        const ks = Object.keys(this.plain); for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
         if (Object.hasOwn(this.plain, key)) return Value.of(this.plain[key]);
         throw new Error("缺完整字段：" + key);
       }
@@ -2046,34 +2044,11 @@ if (typeof module !== 'object' || !module.exports) {
       throw new Error("缺完整字段：" + key);
     }
     async has(key) {
-      if (!this.reader) {
-        need(this.kind === "object", "要求对象");
-        const ks = Object.keys(this.plain);
-        for (let i = 0; i < ks.length; i++) wellFormed(ks[i]);
-        return (
-          typeof key === "string" &&
-          Object.prototype.propertyIsEnumerable.call(this.plain, key)
-        );
-      }
       for await (const e of this.entries()) if (e.key === key) return true;
       return false;
     }
     async at(index) {
       index = BigInt(index);
-      if (!this.reader) {
-        need(["array", "object"].includes(this.kind), "要求完整容器");
-        const len = BigInt(
-          Array.isArray(this.plain)
-            ? this.plain.length
-            : Object.keys(this.plain).length,
-        );
-        need(index >= 0n && index < len, "数组索引越界");
-        need(this.kind === "array", "要求数组");
-        const idx = Number(index);
-        for (let i = 0; i <= idx; i++)
-          need(Object.hasOwn(this.plain, i), "稀疏数组");
-        return Value.of(this.plain[idx]);
-      }
       need(index >= 0n && index < (await this.length()), "数组索引越界");
       let i = 0n;
       for await (const v of this.items()) {
@@ -2089,19 +2064,14 @@ if (typeof module !== 'object' || !module.exports) {
     need(v.kind === "object", name + " 完整对象不符");
     if (!v.reader) {
       await v.check();
-      const plain = v.plain,
-        actual = Object.keys(plain);
+      const plain = v.plain, actual = Object.keys(plain);
       if (actual.length > 1) actual.sort(cmp);
       else if (actual.length === 1) wellFormed(actual[0]);
       for (let i = 0; i < actual.length; i++) {
         plain[actual[i]];
         await undefined;
       }
-      need(
-        actual.length === expected.length &&
-          expected.every((k) => actual.includes(k)),
-        name + " 完整字段不符",
-      );
+      need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");
       return v;
     }
     const actual = [];
@@ -2114,53 +2084,35 @@ if (typeof module !== 'object' || !module.exports) {
     return v;
   }
   function plainScalar(v) {
-    const p = v instanceof Value ? v.plain : v,
-      t = typeof p;
-    if (t === "string" || t === "boolean" || p === null || (t === "object" && p[NUMBER]))
-      return p;
+    const p = v instanceof Value ? v.plain : v, t = typeof p;
+    if (t === "string" || t === "boolean" || p === null || (t === "object" && p[NUMBER])) return p;
     need(false, "要求标量");
   }
   async function S(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
     return s;
   }
   async function T(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
     need(s.length > 0, "身份文本为空");
     return s;
   }
   async function I(v, positive = false, frontier = false) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
-    need(
-      s.length <= 19 && /^(?:0|[1-9][0-9]*|-1)$/.test(s),
-      "精确整数必须是规范文本",
-    );
+    need(s.length <= 19 && /^(?:0|[1-9][0-9]*|-1)$/.test(s), "精确整数必须是规范文本");
     const n = BigInt(s);
-    need(
-      n >= (frontier ? -1n : positive ? 1n : 0n) && n <= 9223372036854775807n,
-      "精确整数超出 i64 域",
-    );
+    need(n >= (frontier ? -1n : positive ? 1n : 0n) && n <= 9223372036854775807n, "精确整数超出 i64 域");
     return n;
   }
   async function N(v) {
-    const s =
-      v instanceof Value && v.reader ? await v.scalar() : plainScalar(v);
+    const s = v instanceof Value && v.reader ? await v.scalar() : (await undefined, plainScalar(v));
     wellFormed(s);
-    need(
-      s.length <= 20 && /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(s),
-      "价格须为规范整数文本",
-    );
+    need(s.length <= 20 && /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(s), "价格须为规范整数文本");
     const n = BigInt(s);
-    need(
-      n >= -9223372036854775808n && n <= 9223372036854775807n,
-      "价格超出 i64",
-    );
+    need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64");
     return n;
   }
   async function list(v) {
@@ -2182,17 +2134,8 @@ if (typeof module !== 'object' || !module.exports) {
       for (let i = 0; i < ap.length; i++) { need(Object.hasOwn(ap, i) && Object.hasOwn(bp, i), "稀疏数组"); const r = equalPlain(ap[i], bp[i]); if (r === null) return null; if (!r) return false; } return true;
     }
     const akeys = Object.keys(ap), bkeys = Object.keys(bp); if (akeys.length !== bkeys.length) return false;
-    let aSorted = true, bSorted = true;
-    for (let i = 0; i < akeys.length; i++) {
-      wellFormed(akeys[i]);
-      if (i > 0 && aSorted && cmp(akeys[i - 1], akeys[i]) >= 0) aSorted = false;
-    }
-    for (let i = 0; i < bkeys.length; i++) {
-      wellFormed(bkeys[i]);
-      if (i > 0 && bSorted && cmp(bkeys[i - 1], bkeys[i]) >= 0) bSorted = false;
-    }
-    if (!aSorted) akeys.sort(cmp);
-    if (!bSorted) bkeys.sort(cmp);
+    let aS = true, bS = true; for (let i = 0; i < akeys.length; i++) { wellFormed(akeys[i]); if (i > 0 && aS && cmp(akeys[i - 1], akeys[i]) >= 0) aS = false; } if (!aS) akeys.sort(cmp);
+    for (let i = 0; i < bkeys.length; i++) { wellFormed(bkeys[i]); if (i > 0 && bS && cmp(bkeys[i - 1], bkeys[i]) >= 0) bS = false; } if (!bS) bkeys.sort(cmp);
     for (let i = 0; i < akeys.length; i++) { if (akeys[i] !== bkeys[i]) return false; const r = equalPlain(ap[akeys[i]], bp[bkeys[i]]); if (r === null) return null; if (!r) return false; } return true;
   }
   async function equal(a, b) {
@@ -2657,7 +2600,7 @@ if (typeof module !== 'object' || !module.exports) {
   });
 });
 
-/* exact source q3-typed.js SHA256 a05217eee6a62ec35dfc57924b8672c8a9faeaf390a22fcc763e6ea5acb5408d */
+/* exact source q3-typed.js SHA256 84321fe2a737308884ae7d410d626dbfe136f0c7fc57a533fa8d7cb45cf8aad1 */
 /* #1394：typed 与形态来源的同一判据；只把访问迁为完整异步 Value 遍历。 */
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./q3-values.js") : root.Q3Values);
@@ -2741,21 +2684,8 @@ if (typeof module !== 'object' || !module.exports) {
     await coordinates(await field(v, "source_coords"));
     need(await equal(await field(v, "established_at"), await field(incoming, "source_coord")), "方向建立坐标与原 incoming 不同");
   }
-  const REF_KEYS_SORTED = Object.freeze([...REF_KEYS].sort());
   async function reference(v, name, revisionMessage) {
-    v = await keys(v, REF_KEYS, name);
-    if (!v.reader) {
-      const p = v.plain;
-      for (let i = 0; i < REF_KEYS_SORTED.length; i++) await T(p[REF_KEYS_SORTED[i]]);
-      await digest(await field(v, "payload_hash"));
-      await I(await field(v, "input_revision"), true);
-      await I(await field(v, "revision"), true);
-      await I(await field(v, "seq"));
-      await I(await field(v, "source_coord"));
-      need(await equal(await field(v, "input_revision"), await field(v, "revision")), revisionMessage);
-      return;
-    }
-    for await (const entry of v.entries()) await T(entry.value);
+    await keys(v, REF_KEYS, name); for await (const entry of V.of(v).entries()) await T(entry.value);
     await digest(await field(v, "payload_hash")); await I(await field(v, "input_revision"), true); await I(await field(v, "revision"), true);
     await I(await field(v, "seq")); await I(await field(v, "source_coord"));
     need(await equal(await field(v, "input_revision"), await field(v, "revision")), revisionMessage);
@@ -2902,8 +2832,7 @@ if (typeof module !== 'object' || !module.exports) {
       need(object(value) && Object.keys(value).length === expected.length && expected.every(k => Object.hasOwn(value, k)), name + " 完整字段不符");
     }
     function scalar(value) {
-      need(typeof value === "string", "要求 UTF-8 文本");
-      if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
+      need(typeof value === "string", "要求 UTF-8 文本"); if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
       for (let i = 0; i < value.length; i++) {
         const code = value.charCodeAt(i);
         if (code >= 0xd800 && code <= 0xdbff) {
@@ -6478,9 +6407,7 @@ if (typeof module !== 'object' || !module.exports) {
     );
   }
   function scalar(value) {
-    need(typeof value === "string", "要求 UTF-8 文本");
-    if (typeof value.isWellFormed === "function" && value.isWellFormed())
-      return value;
+    need(typeof value === "string", "要求 UTF-8 文本"); if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
     for (let i = 0; i < value.length; i++) {
       const code = value.charCodeAt(i);
       if (code >= 0xd800 && code <= 0xdbff) {
@@ -6517,56 +6444,32 @@ if (typeof module !== 'object' || !module.exports) {
   }
   function utf8Compare(a, b) {
     // UTF-8字典序与合法Unicode标量序相同；先完整验证两参数，保留首错顺序。
-    scalar(a);
-    scalar(b);
+    scalar(a); scalar(b);
     if (a === b) return 0;
-    let ai = 0,
-      bi = 0;
-    const al = a.length,
-      bl = b.length;
+    let ai = 0, bi = 0;
+    const al = a.length, bl = b.length;
     while (ai < al && bi < bl) {
-      let ca = a.charCodeAt(ai),
-        cb = b.charCodeAt(bi);
-      if (ca < 0xd800 && cb < 0xd800) {
-        if (ca !== cb) return ca < cb ? -1 : 1;
-        ai++;
-        bi++;
-        continue;
-      }
-      if (ca >= 0xd800 && ca <= 0xdbff) {
-        ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000;
-        ai += 2;
-      } else ai++;
-      if (cb >= 0xd800 && cb <= 0xdbff) {
-        cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000;
-        bi += 2;
-      } else bi++;
+      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi);
+      if (ca < 0xd800 && cb < 0xd800) { if (ca !== cb) return ca < cb ? -1 : 1; ai++; bi++; continue; }
+      if (ca >= 0xd800 && ca <= 0xdbff) { ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000; ai += 2; } else ai++;
+      if (cb >= 0xd800 && cb <= 0xdbff) { cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000; bi += 2; } else bi++;
       if (ca !== cb) return ca < cb ? -1 : 1;
     }
     return ai < al ? 1 : bi < bl ? -1 : 0;
   }
   function canonical(value) {
-    if (value === null) return "null";
-    if (typeof value === "boolean") return value ? "true" : "false";
+    if (value === null) return "null"; if (typeof value === "boolean") return value ? "true" : "false";
     if (typeof value === "string") return JSON.stringify(scalar(value));
     if (Array.isArray(value)) {
       let out = "[";
-      for (let i = 0; i < value.length; i++) {
-        if (i > 0) out += ",";
-        if (i in value) out += canonical(value[i]);
-      }
+      for (let i = 0; i < value.length; i++) { if (i > 0) out += ","; if (i in value) out += canonical(value[i]); }
       return out + "]";
     }
     need(object(value), "v2 JSON 数值必须在源头投影为精确文本");
     const ks = Object.keys(value);
     if (ks.length > 1) ks.sort(utf8Compare);
-    else if (ks.length === 1) scalar(ks[0]);
     let out = "{";
-    for (let i = 0; i < ks.length; i++) {
-      if (i > 0) out += ",";
-      const k = ks[i];
-      out += JSON.stringify(k) + ":" + canonical(value[k]);
-    }
+    for (let i = 0; i < ks.length; i++) { if (i > 0) out += ","; out += JSON.stringify(scalar(ks[i])) + ":" + canonical(value[ks[i]]); }
     return out + "}";
   }
   const equal = (a, b) => canonical(a) === canonical(b);

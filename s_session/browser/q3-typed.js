@@ -81,21 +81,8 @@
     await coordinates(await field(v, "source_coords"));
     need(await equal(await field(v, "established_at"), await field(incoming, "source_coord")), "方向建立坐标与原 incoming 不同");
   }
-  const REF_KEYS_SORTED = Object.freeze([...REF_KEYS].sort());
   async function reference(v, name, revisionMessage) {
-    v = await keys(v, REF_KEYS, name);
-    if (!v.reader) {
-      const p = v.plain;
-      for (let i = 0; i < REF_KEYS_SORTED.length; i++) await T(p[REF_KEYS_SORTED[i]]);
-      await digest(await field(v, "payload_hash"));
-      await I(await field(v, "input_revision"), true);
-      await I(await field(v, "revision"), true);
-      await I(await field(v, "seq"));
-      await I(await field(v, "source_coord"));
-      need(await equal(await field(v, "input_revision"), await field(v, "revision")), revisionMessage);
-      return;
-    }
-    for await (const entry of v.entries()) await T(entry.value);
+    await keys(v, REF_KEYS, name); for await (const entry of V.of(v).entries()) await T(entry.value);
     await digest(await field(v, "payload_hash")); await I(await field(v, "input_revision"), true); await I(await field(v, "revision"), true);
     await I(await field(v, "seq")); await I(await field(v, "source_coord"));
     need(await equal(await field(v, "input_revision"), await field(v, "revision")), revisionMessage);
@@ -242,8 +229,7 @@
       need(object(value) && Object.keys(value).length === expected.length && expected.every(k => Object.hasOwn(value, k)), name + " 完整字段不符");
     }
     function scalar(value) {
-      need(typeof value === "string", "要求 UTF-8 文本");
-      if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
+      need(typeof value === "string", "要求 UTF-8 文本"); if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
       for (let i = 0; i < value.length; i++) {
         const code = value.charCodeAt(i);
         if (code >= 0xd800 && code <= 0xdbff) {
