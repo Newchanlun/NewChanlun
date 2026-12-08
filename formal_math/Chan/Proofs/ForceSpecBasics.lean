@@ -293,5 +293,66 @@ theorem scheduledSpeed_shift (atTime : Nat → Option (Nat × Nat)) (k : Reading
         ring
       rw [h2, show x + b = 1 * x + b by ring, h1, one_mul])
 
+private theorem evalSpan_map_scale (pot : CausalPotential) (k : ReadingKind) (e : EndpointConv)
+    (s : Span) (h : List ℚ) (side : Dir) (g : ℚ → ℚ) (a : ℚ) (ha : 0 ≤ a)
+    (hpot : ∀ past x, pot.sample (past.map g) (g x) = a * pot.sample past x) :
+    evalSpan pot k e s (h.map g) side = (evalSpan pot k e s h side).map (a * ·) := by
+  unfold evalSpan
+  rw [List.length_map]
+  by_cases hlen : s.last ≥ h.length
+  · simp [hlen]
+  · simp only [hlen, ↓reduceIte, extract_map]
+    have hval : ∀ t x,
+        orientValue side (pot.sample ((h.map g).take t) (g x)) =
+          a * orientValue side (pot.sample (h.take t) x) := by
+      intro t x
+      rw [take_map, hpot (h.take t) x, orientValue_mul]
+    have hpts :
+        ((h.extract s.first (s.last + 1)).map g).mapIdx
+            (fun i x => orientValue side (pot.sample ((h.map g).take (s.first + i)) x)) =
+          ((h.extract s.first (s.last + 1)).mapIdx
+            (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))).map (a * ·) :=
+      mapIdx_map_eq _ g _ _ (a * ·) (fun i x => hval (s.first + i) x)
+    rw [hpts]
+    generalize
+      ((h.extract s.first (s.last + 1)).mapIdx
+        (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))) = pts
+    cases pts with
+    | nil => rfl
+    | cons first rest =>
+      cases e with
+      | interiorOnly =>
+        simp only [List.map_cons, Option.map_some]
+        exact congrArg some (readSamples_scale k first a rest ha)
+      | fromRest =>
+        simp only [List.map_cons, Option.map_some]
+        have h0 : (0 : ℚ) = a * 0 := by ring
+        conv_lhs => rw [h0]
+        exact congrArg some (by
+          simpa [List.map_cons] using readSamples_scale k 0 a (first :: rest) ha)
+      | withPredecessor =>
+        simp only [List.map_cons]
+        by_cases hf0 : s.first = 0
+        · simp [hf0]
+        · simp only [hf0, ↓reduceIte, List.getElem?_map]
+          cases h[s.first - 1]? with
+          | none => rfl
+          | some x =>
+            simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+            rw [hval (s.first - 1) x]
+            exact congrArg some (by
+              simpa [List.map_cons] using readSamples_scale k
+                (orientValue side (pot.sample (h.take (s.first - 1)) x)) a (first :: rest) ha)
+
+/-- 对同一固定时刻表，正仿射换价只缩放读数并保留无值，三种起算和两种读法均成立。 -/
+theorem scheduledSpeed_posAffine (atTime : Nat → Option (Nat × Nat)) (k : ReadingKind)
+    (e : EndpointConv) : PositiveAffineEquiv ⟨scheduledSpeedPotential atTime, k, e⟩ := by
+  intro w a b ha h side leg
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  exact evalSpan_map_scale (scheduledSpeedPotential atTime) k e
+    (match leg with | .earlier => w.earlier | .later => w.later) h side
+    (fun x => a * x + b) a (le_of_lt ha)
+    (scheduledSpeedPotential_sample_affine atTime a b)
+
 end Chan.Proofs.ForceSpecBasics
 end
