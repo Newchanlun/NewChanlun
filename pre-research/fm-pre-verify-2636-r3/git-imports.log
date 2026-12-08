@@ -1,0 +1,150 @@
+head/base/merge-base dc50ea726ed52eeab5741b63b15dc9564ddc0634 6ee0c9cdf6ba31283d94883f2830aa833cde8109 6ee0c9cdf6ba31283d94883f2830aa833cde8109
+git diff | git patch-id --stable c1a62dbd8ad05348e9dd7ea086e6016152114eee 0000000000000000000000000000000000000000
+草稿 fm80 d9fc2f635cec070c26258716b18c7093a7df091f pre-research/fm-pre-w4-audit-draft-fm80/draft/ 7
+相同 formal_math/Chan/Audit/Math/Fm80FixedExpansion.lean
+相同 formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean
+相同 formal_math/Chan/Audit/Separation/Fm80Base.lean
+相同 formal_math/Chan/Audit/Separation/Fm80Centers.lean
+相同 formal_math/Chan/Audit/Separation/Fm80Decomp.lean
+相同 formal_math/Chan/Audit/Separation/Fm80LevelRules.lean
+不同 formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -24 +24 @@
+-/-- 用底层段表复现既有反例的上层价格区间。相邻同起笔方向处取四段块，
++/-- 用底层段表复现既有反例各价格区间的十倍缩放。相邻同起笔方向处取四段块，
+草稿 fm81 779ee5c3261570cc1d1286224e1334973bbbb214 pre-research/fm-pre-w4-audit-draft-fm81/draft/ 5
+不同 formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -16 +16 @@
+-/-- 点价行情经主干老笔规则生成八笔；第六笔到达缩放价 44 时，第一段已可确认。 -/
++/-- 完整点价行情经主干老笔规则生成八笔。取已识别的前六笔时，第一段已确认；在原始行情刚到 44 的那根 K 线上，只识别出五笔，下一根到 53 后才识别出第六笔并确认第一段。 -/
+@@ -19,2 +18,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+相同 formal_math/Chan/Audit/Math/PrecisionRefutation.lean
+不同 formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -21,2 +21 @@
+-/-- 首笔向上的测试行情：端点价放大四倍，相邻端点间插三根严格单调的点 K 线。
+-左翼高于首底，右翼在末端极值的内侧。 -/
++/-- 将端点价放大四倍，在每对端点之间插入三根点 K 线。相邻端点不等时，插值严格单调；本文件的八笔见证从底向上起笔，两翼位于相应极值的内侧。 -/
+@@ -45,2 +43,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+相同 formal_math/Chan/Audit/Separation/PenRuleSeparation.lean
+不同 formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -29,2 +28,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -45,2 +42,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -55,2 +50,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -71,2 +64,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -85,2 +76,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -100,2 +89,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+@@ -127,2 +114,0 @@
+-set_option maxRecDepth 20000 in
+-set_option maxHeartbeats 3000000 in
+草稿 fm82 f166def29868cd2c2c5ff03d04868f6b3bfb1ec8 pre-research/fm-pre-w4-audit-draft-fm82/draft/ 7
+相同 formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean
+相同 formal_math/Chan/Audit/Cases/Fm82Lesson54.lean
+相同 formal_math/Chan/Audit/Math/Fm82ThirdPointRefutation.lean
+不同 formal_math/Chan/Audit/Separation/Fm82Oscillation.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -22 +21,0 @@
+-set_option maxRecDepth 32768
+不同 formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+--- 草稿
++++ dc50ea726ed52eeab5741b63b15dc9564ddc0634
+@@ -100 +100 @@
+-/-- 先独立确认一买与反弹、回试的完成段，再读取三个实际末价；不调用版本四信号。 -/
++/-- 检查一买，从分解的已完成次级段表中取紧随其后的两段，检查方向依次为上、下，再读三个末价；不调用版本四信号。 -/
+相同 formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean
+相同 formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean
+逐文件计数 19 相同 13 {'fm80': 6, 'fm81': 2, 'fm82': 5} 不同 6
+构建对象 formal_math 5fcbf7e0f791338c39fb43daa7b1d026b3334321 939d5e38b83bd261bd674f48801205e9602232a3
+当前对象 formal_math dc50ea726ed52eeab5741b63b15dc9564ddc0634 939d5e38b83bd261bd674f48801205e9602232a3
+返修执行记录节选
+cd $W; ./lk.sh lake build --wfail Chan.Audit.Cases.SegmentStandardizationCase Chan.Audit.Math.SegmentBoundaryRefutation Chan.Audit.Separation.Fm80UpperScan Chan.Audit.Separation.Fm82SecondBuy Chan.Audit.Separation.Fm82WeakSafety Chan.Audit.Cases.Fm82BottomThirdSell Chan.Audit.Separation.SegmentRuleSeparation 2>&1 | tail -1; echo "rc=${PIPESTATUS[0]}"
+Build completed successfully (1855 jobs).
+rc=0
+七个本机目标
+Chan.Audit.Cases.SegmentStandardizationCase
+Chan.Audit.Math.SegmentBoundaryRefutation
+Chan.Audit.Separation.Fm80UpperScan
+Chan.Audit.Separation.Fm82SecondBuy
+Chan.Audit.Separation.Fm82WeakSafety
+Chan.Audit.Cases.Fm82BottomThirdSell
+Chan.Audit.Separation.SegmentRuleSeparation
+Oscillation 的直接导入
+Chan.Audit.Separation.Fm82SecondBuy
+Chan.Defs.Level.SameLevel
+Chan.Defs.Level.Canonical
+三个目标的直接导入 Chan.Audit.Separation.Fm82WeakSafety ['Chan.Audit.Separation.Fm82SecondBuy', 'Chan.Defs.Limits.Liveness']
+三个目标的直接导入 Chan.Audit.Cases.Fm82BottomThirdSell ['Chan.Audit.Separation.Fm82SecondBuy', 'Chan.Audit.Literal.SignalsAndLevels']
+三个目标的直接导入 Chan.Audit.Separation.SegmentRuleSeparation ['Chan.Audit.Math.SegmentBoundaryRefutation', 'Chan.Audit.Literal.OrderAndCenter']
+七目标的仓内闭包（含目标）
+37
+Chan.Audit.Cases.Fm82BottomThirdSell
+Chan.Audit.Cases.SegmentStandardizationCase
+Chan.Audit.Literal.OrderAndCenter
+Chan.Audit.Literal.PenAndSegment
+Chan.Audit.Literal.SignalsAndLevels
+Chan.Audit.Math.SegmentBoundaryRefutation
+Chan.Audit.Separation.CenterChoice
+Chan.Audit.Separation.Fm80UpperScan
+Chan.Audit.Separation.Fm82SecondBuy
+Chan.Audit.Separation.Fm82ThirdPoints
+Chan.Audit.Separation.Fm82WeakSafety
+Chan.Audit.Separation.SegmentRuleSeparation
+Chan.Defs.Alt.Basic
+Chan.Defs.Alt.CutChain
+Chan.Defs.Alt.Zigzag
+Chan.Defs.Base.Fractal
+Chan.Defs.Base.Kline
+Chan.Defs.Base.Pen
+Chan.Defs.Base.Segment
+Chan.Defs.Center.Center
+Chan.Defs.Dynamics.Divergence
+Chan.Defs.Dynamics.ForceSpec
+Chan.Defs.Dynamics.Potential
+Chan.Defs.Level.Canonical
+Chan.Defs.Level.CarryNine
+Chan.Defs.Level.NoCap
+Chan.Defs.Level.Rule
+Chan.Defs.Level.Tower
+Chan.Defs.Level.TrendType
+Chan.Defs.Limits.Liveness
+Chan.Defs.Order.Bar
+Chan.Defs.Order.IntervalAlg
+Chan.Defs.Path.History
+Chan.Defs.Path.Symmetry
+Chan.Defs.Signal.Phase
+Chan.Defs.Signal.Points
+Chan.Proofs.Fm10bExpandBranch
+外部依赖入口
+Mathlib.Algebra.Order.Ring.Rat
+Mathlib.Data.List.Chain
+Mathlib.Data.List.Dedup
+Mathlib.Order.Filter.AtTopBot.Basic
+Mathlib.Order.Filter.EventuallyConst
+Mathlib.Order.Fin.Basic
+Mathlib.Order.Interval.Basic
+Mathlib.Order.Monotone.Basic
+Mathlib.Order.OrderDual
+Fm82Oscillation 位于目标 / 仓内闭包 False False

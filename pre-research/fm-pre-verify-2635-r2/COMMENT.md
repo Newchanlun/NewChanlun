@@ -93,3 +93,5 @@ FM_CI GREEN mode=pr base=6ee0c9cdf6ba31283d94883f2830aa833cde8109 head=9b1e4a171
 **继承范围。** [第一轮评论 7505009624](https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505009624) 绑定头 `25f7bebb53895d491a4618eede89bb391db47676`、基线 `d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d`。继承未改动声明和证明的冻结类型、定义与公理核验，陈述与证明的来源核验，第 54 课引文与见证次序，以及公开同陈述的判据结果。本轮没有重做 265 次公理审计，闸门证据取自新头。
 
 **观察。** 第 104 行是主控对本机重编八个模块、脚本复核五个文件的回报。经 Git 对照，六个改注释的文件均有对应冻结件；可证实的是这六个文件的声明均未因返修改变。没有取得该次本机调用的逐文件日志，不能从六个文件都有冻结件推断脚本实际扫过六个，也不把新头托管结果充作主控的本机运行记录。
+
+发评前（2026-12-08T04:21:23Z）远端 main 为 `6ee0c9cdf6ba31283d94883f2830aa833cde8109`，PR 头与正文均未变。[本轮独立核验镜像 a8fd8972b659501c9b7931dfdc566afe6bca0a27](https://github.com/Newchanlun/NewChanlun/tree/a8fd8972b659501c9b7931dfdc566afe6bca0a27/pre-research/fm-pre-verify-2635-r2)。

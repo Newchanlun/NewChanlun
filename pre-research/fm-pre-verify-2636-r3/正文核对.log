@@ -1,0 +1,25 @@
+首轮评论 https://github.com/Newchanlun/NewChanlun/pull/2636#issuecomment-7504863176
+第二轮评论 https://github.com/Newchanlun/NewChanlun/pull/2636#issuecomment-7505753755
+第 1 处现句，原样匹配，正文第 95 行 与三份草稿相比，`SegmentStandardizationCase.lean` 和 `SegmentBoundaryRefutation.lean` 各删了 2 行 `set_option`，并各改一处文档串；`Fm80UpperScan.lean` 和 `Fm82SecondBuy.lean` 只改了文档串；`SegmentRuleSeparation.lean` 和 `Fm82Oscillation.lean` 分别只删了 14 行和 1 行 `set_option`。其余 13 个文件与草稿逐字节相同。
+第 2 处现句，原样匹配，正文第 96 行 正文：「这些见证没有说的事」一节按第一轮评论第 5、7、8 条各替换一处，按第 6、9 条各补写一处。
+第 3 处现句，原样匹配，正文第 98 行 主控在本机对改过的四个模块及三个导入方 `Fm82WeakSafety`、`Fm82BottomThirdSell`、`SegmentRuleSeparation` 运行 `lake build --wfail`，退出码为 0。另一个直接导入方 `Fm82Oscillation` 不在这次本机构建的目标或导入闭包内；本轮托管闸门已覆盖该模块。
+从第二轮正文依序应用三处逐字替换、插入末节后，除此之外字节未变。
+第一轮五处所在段的逐行差分：
+--- 
++++ 
+@@ -4 +4 @@
+-- `Fm80Decomp.lean`（B-4）：两座塔用的是三段成核对照档（`timing := .seeded`），不是默认档。构造例不顶替票面附录第 5 项「第 54 课同图双分解复算」，那一项仍未决（判例库里 `FM60A-026` 至 `FM60A-028` 依赖图片，仓内没有可复算的数据）。
++- `Fm80Decomp.lean`（B-4）：两座塔用的是三段成核对照档（`timing := .seeded`），不是默认档。构造例不顶替第 54 课同图双分解复算。判例库已有 026 至 028 的作者陈述、符号等式、两种分解及其对 g7 的不同判断；缺的是独立按原图重算的完整端点和末段内部走势，故这项仍未决。
+@@ -7,0 +8 @@
++- B-4 两座塔的切点由手工给定，塔顶账通过 `certifyTop` 认证；拆分塔合法但非局部规范，合并塔局部规范。附录 2 用含跳空的手构交替段表及给定切点建塔。附录 3 用构造的底层块和切点，塔合法但非局部规范；附录 4 的九段三分塔与七段整块塔也按给定切点建成，前者非局部规范，后者局部规范。
+@@ -11 +12,3 @@
+-- #2628 的 5 个文件（`Fm82ThirdPoints.lean`、`Fm82Lesson54.lean`、`Fm82SecondBuy.lean`、`Fm82WeakSafety.lean`、`Fm82BottomThirdSell.lean`）用的分解是手构的深度 1 分解，账本义务由内核检查，但不是从规范塔提取的；其中 `Fm82SecondBuy.lean` 与 `Fm82WeakSafety.lean` 用的是文件内的局部规则 `sampleRule`，不是现役主干规则。`Fm82WeakSafety.lean` 只在具体路径的两个前缀上陈述，没有代入全路径的 `WeakSafetySpec`。
++- #2628 的 5 个文件（`Fm82ThirdPoints.lean`、`Fm82Lesson54.lean`、`Fm82SecondBuy.lean`、`Fm82WeakSafety.lean`、`Fm82BottomThirdSell.lean`）：这五个文件使用手构分解，账本义务由内核检查。ThirdPoints 和 Lesson54 同时用深度 1 的正式信号账、深度 0 的类三点账；SecondBuy 和 WeakSafety 使用 SecondBuy 定义的局部规则 sampleRule。BottomThirdSell 的两账同段表、同为深度 1，但旧视角用 noCapRule、切点 [0]、起点 0，新视角用 sampleRule、切点 [0,8]、起点 8。
++- `Fm82WeakSafety.lean`：一买与成枢在同一路径的长度 9、12 两个前缀上核对；在指定的恒价 11 延续上，另证所有未来时刻都不严格获利。没有构造对任意路径取分解的 StageReader，也没有证明 WeakSafetySpec。
++- B-11 的首选不顶替例用了末两段同向的段表；固定首对反例方向交替但不共端；第 54 课例只复现价序。B-12 的买点前后连续两段向下。B-13 则是手选切点并证为规范的塔：深度 1 分解由塔提取，登记哪个枢由手构账本给出并校验，不是由规范性唯一决定。
+
+5. 第 37 行，替换第二句。
+6. 第 37 至 40 行，保留各句后补明手构部分。
+7. 第 44 行，替换第一句。
+8. 第 44 行，替换第二句。
+9. 第 44 行之后补一段，说明不能把指定段表读作规范塔可达、也不能把手填账本读作自动发现。
