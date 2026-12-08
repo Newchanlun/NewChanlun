@@ -2138,6 +2138,21 @@ theorem nocap_rank_none_of_len_le_four {A : Type} [LinearOrder A]
     noCapRule.rank k xs past i j = none :=
   nocap_rank_none_of_len_le_4 hlen k past i j
 
+/-- 第 6 项后件（塔级）：在任意长度不超过 4 的交替段列与任意方向策略下，不设上限规则的任意合法塔
+切点为空，且在现行局部规范性与旧全起点规范性下均恰有一座空规范塔。 -/
+theorem nocap_empty_canonical_of_len_le_four {A : Type} [LinearOrder A]
+    (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 4) :
+    (∀ t : LevelTower noCapRule dir base, ValidDecomp t = true → t.cuts = []) ∧
+    (∃ a : LocalCanonicalDecomp noCapRule dir base,
+      a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp noCapRule dir base, b.val.cuts = []) ∧
+    (∃ a : LegacyAllStartsDecomp noCapRule dir base,
+      a.val.cuts = [] ∧ ∀ b : LegacyAllStartsDecomp noCapRule dir base, b.val.cuts = []) := by
+  have hall : ∀ i : Nat, noCapRule.ends 0 base.items [] i = [] :=
+    fun i => ends_eq_nil_of_rank_none (nocap_rank_none_of_len_le_four hlen 0 [] i)
+  exact ⟨validDecomp_cuts_nil_of_ends_nil (hall 0),
+    emptyTower_unique (hall 0),
+    emptyTower_legacy_unique hall⟩
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
