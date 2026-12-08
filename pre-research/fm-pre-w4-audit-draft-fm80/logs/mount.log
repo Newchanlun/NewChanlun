@@ -1,1 +1,1 @@
-mv: cannot move '.lake/packages' to '/var/tmp/fm-pre-w4-audit-draft-fm80/copy-interrupted': Permission denied
+/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake/packages mac[/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0] virtiofs ro,relatime

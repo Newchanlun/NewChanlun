@@ -1,0 +1,30 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Order/Bar.olean Chan/Defs/Order/Bar.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Path/Symmetry.olean Chan/Defs/Path/Symmetry.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Alt/Basic.olean Chan/Defs/Alt/Basic.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Order/IntervalAlg.olean Chan/Defs/Order/IntervalAlg.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Center/Center.olean Chan/Defs/Center/Center.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Alt/CutChain.olean Chan/Defs/Alt/CutChain.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/Rule.olean Chan/Defs/Level/Rule.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/Tower.olean Chan/Defs/Level/Tower.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/TrendType.olean Chan/Defs/Level/TrendType.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Signal/Phase.olean Chan/Defs/Signal/Phase.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Signal/Points.olean Chan/Defs/Signal/Points.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/Canonical.olean Chan/Defs/Level/Canonical.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/CarryNine.olean Chan/Defs/Level/CarryNine.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/NoCap.olean Chan/Defs/Level/NoCap.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Level/SameLevel.olean Chan/Defs/Level/SameLevel.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Alt/Zigzag.olean Chan/Defs/Alt/Zigzag.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Base/Kline.olean Chan/Defs/Base/Kline.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Base/Fractal.olean Chan/Defs/Base/Fractal.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Base/Pen.olean Chan/Defs/Base/Pen.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Base/Segment.olean Chan/Defs/Base/Segment.lean
+lake env lean -o .lake/build/lib/lean/Chan/Defs/Base/Instance.olean Chan/Defs/Base/Instance.lean
+lake env lean -o .lake/build/lib/lean/Chan/Proofs/Fm10bExpandBranch.olean Chan/Proofs/Fm10bExpandBranch.lean
+lake env lean -o .lake/build/lib/lean/Chan/Audit/Literal/SignalsAndLevels.olean Chan/Audit/Literal/SignalsAndLevels.lean
+lake env lean -o .lake/build/lib/lean/Chan/Audit/Literal/OrderAndCenter.olean Chan/Audit/Literal/OrderAndCenter.lean
+lake env lean -o .lake/build/lib/lean/Chan/Audit/Literal/PenAndSegment.olean Chan/Audit/Literal/PenAndSegment.lean
+lake env lean -o .lake/build/lib/lean/Chan/Audit/Math/LiteralRefutations.olean Chan/Audit/Math/LiteralRefutations.lean
+lake env lean /var/tmp/fm-pre-w4-audit-draft-fm80/Warm.lean

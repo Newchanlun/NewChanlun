@@ -1,0 +1,29 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Separation/Fm80Decomp.lean
+lake env lean Chan/Audit/Separation/Fm80Centers.lean
+Chan/Audit/Separation/Fm80Centers.lean:50:0: error: declaration `Chan.Audit.Separation.Fm80Centers.upperGapCenter?` contains universe level metavariables at the expression
+  LevelTower.stages?.{0, ?u.5} gapTower.{?u.5}
+in the declaration body
+  do
+    let __x ← LevelTower.stages?.{0, ?u.5} gapTower.{?u.5}
+    match __x with
+      | (fst, upper) => window? upper.items 0 3
+Chan/Audit/Separation/Fm80Centers.lean:60:37: error(lean.invalidField): Invalid field `lo`: The environment does not contain `Chan.Defs.Alt.Span.lo`, so it is not possible to project the field `lo` from an expression
+  s.source
+of type `Span`
+Chan/Audit/Separation/Fm80Centers.lean:61:79: error(lean.invalidField): Invalid field `lo`: The environment does not contain `Chan.Defs.Alt.Span.lo`, so it is not possible to project the field `lo` from an expression
+  s.source
+of type `Span`
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 33, in <module>
+    run(path)
+    ~~~^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 11, in run
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", *args, str(src)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', '-DautoImplicit=false', 'Chan/Audit/Separation/Fm80Centers.lean']' returned non-zero exit status 1.

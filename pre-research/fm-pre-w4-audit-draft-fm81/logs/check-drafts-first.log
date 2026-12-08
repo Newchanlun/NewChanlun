@@ -1,0 +1,75 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm81/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm81/src/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查：Chan/Defs/Order/Bar.lean
+检查：Chan/Defs/Path/Symmetry.lean
+检查：Chan/Defs/Alt/Basic.lean
+检查：Chan/Defs/Order/IntervalAlg.lean
+检查：Chan/Defs/Base/Kline.lean
+检查：Chan/Defs/Base/Fractal.lean
+检查：Chan/Defs/Base/Pen.lean
+检查：Chan/Defs/Base/Segment.lean
+检查：Chan/Audit/Literal/PenAndSegment.lean
+检查：Chan/Audit/Math/SegmentBoundaryRefutation.lean
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:19:40: error: Function expected at
+  le_rfl
+but this term has type
+  ?m.6 ≤ ?m.6
+
+Note: Expected a function because this term is being applied to the argument
+  _
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:47:4: error(lean.unknownIdentifier): Unknown identifier `pens.map`
+
+Note: A private declaration `pens` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:49:4: error(lean.unknownIdentifier): Unknown identifier `before.map`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:50:4: error(lean.unknownIdentifier): Unknown identifier `after.map`
+
+Note: A private declaration `after` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:51:30: error(lean.unknownIdentifier): Unknown identifier `before`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:51:37: error(lean.unknownIdentifier): Unknown identifier `after`
+
+Note: A private declaration `after` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:52:56: error(lean.unknownIdentifier): Unknown identifier `before`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:52:63: error(lean.unknownIdentifier): Unknown identifier `after`
+
+Note: A private declaration `after` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:52:70: error(lean.unknownIdentifier): Unknown identifier `before.length`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:53:58: error(lean.unknownIdentifier): Unknown identifier `before`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:53:65: error(lean.unknownIdentifier): Unknown identifier `after`
+
+Note: A private declaration `after` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:53:72: error(lean.unknownIdentifier): Unknown identifier `before.length`
+
+Note: A private declaration `before` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:54:25: error(lean.unknownIdentifier): Unknown identifier `pens`
+
+Note: A private declaration `pens` (from the current module) exists but would need to be public to access here.
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:62:29: error(lean.unknownIdentifier): Unknown identifier `case1_boundary_results`
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:63:6: error(lean.unknownIdentifier): Unknown identifier `case1_boundary_results`
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:60:47: error: unsolved goals
+h : b6_case1IgnoreBoundaryBanEquivLiteral
+hEq :
+  b6_hasTopFractalAtRaw (b6_mergeCharSeqGlobalLiteral before after) before.length =
+    b6_hasTopFractalAtRaw (b6_mergeCharSeqSplitAtBoundary before after) before.length
+⊢ False
+Traceback (most recent call last):
+  File "/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm81/scripts/check-local.py", line 49, in <module>
+    run(source)
+    ~~~^^^^^^^^
+  File "/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm81/scripts/check-local.py", line 20, in run
+    subprocess.run(cmd + [str(source)], env=env, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', 'Chan/Audit/Math/SegmentBoundaryRefutation.lean']' returned non-zero exit status 1.

@@ -1,0 +1,66 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean /Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:25:11: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:26:21: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:26:35: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (ℕ × ℕ) 10
+numerals are polymorphic in Lean, but the numeral `10` cannot be used in a context where the expected type is
+  ℕ × ℕ
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:27:51: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:27:65: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (ℕ × ℕ) 9
+numerals are polymorphic in Lean, but the numeral `9` cannot be used in a context where the expected type is
+  ℕ × ℕ
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:28:51: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:29:39: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:29:53: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  OfNat (ℕ × ℕ) 3
+numerals are polymorphic in Lean, but the numeral `3` cannot be used in a context where the expected type is
+  ℕ × ℕ
+due to the absence of the instance above
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:30:39: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:31:39: error(lean.unknownIdentifier): Unknown identifier `steps`
+
+Note: A private declaration `steps` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:40:41: error(lean.unknownIdentifier): Unknown identifier `covered`
+
+Note: A private declaration `covered` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:41:43: error(lean.unknownIdentifier): Unknown identifier `covered`
+
+Note: A private declaration `covered` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean:42:44: error(lean.unknownIdentifier): Unknown identifier `covered`
+
+Note: A private declaration `covered` (from the current module) exists but would need to be public to access here.
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 33, in <module>
+    run(path)
+    ~~~^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 11, in run
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", *args, str(src)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', '-DautoImplicit=false', '/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/draft/formal_math/Chan/Audit/Separation/Fm80LevelRules.lean']' returned non-zero exit status 1.

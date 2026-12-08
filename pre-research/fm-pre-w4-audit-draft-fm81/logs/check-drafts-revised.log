@@ -1,0 +1,25 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm81/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm81/src/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查：Chan/Audit/Math/SegmentBoundaryRefutation.lean
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm81/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm81/src/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查：Chan/Audit/Math/PrecisionRefutation.lean
+Chan/Audit/Math/PrecisionRefutation.lean:48:69: error: unsolved goals
+tol : ℤ
+hpos : 0 < tol
+h : b8_approxEqEquivalenceTransitivityRequirement tol
+h01 : b8_approxEqLiteral tol (price 0) (price tol)
+⊢ 2 * tol - tol ≤ tol
+Traceback (most recent call last):
+  File "/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm81/scripts/check-local.py", line 49, in <module>
+    run(source)
+    ~~~^^^^^^^^
+  File "/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm81/scripts/check-local.py", line 20, in run
+    subprocess.run(cmd + [str(source)], env=env, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', 'Chan/Audit/Math/PrecisionRefutation.lean']' returned non-zero exit status 1.

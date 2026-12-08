@@ -1,0 +1,13 @@
+TMPDIR=/var/tmp/fm-pre-w4-supp-20-40a/tmp
+.lake=/var/tmp/fm-pre-w4-supp-20-40a/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查 Fm20SuppStmts.lean
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm20SuppStmts.lean:15:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm20SuppStmts.lean:21:8: warning: declaration uses `sorry`
+检查 Fm40aSuppStmts.lean
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm40aSuppStmts.lean:41:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm40aSuppStmts.lean:48:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm40aSuppStmts.lean:83:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm40aSuppStmts.lean:92:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-supp-20-40a/Fm40aSuppStmts.lean:99:8: warning: declaration uses `sorry`
+检查 Fm40aSuppWitnesses.lean

@@ -1,0 +1,21 @@
+中枢换价与对偶，完整字段：(4, [(False, Fraction(16, 3), Fraction(1, 1), (8, 9), Fraction(1, 1), Fraction(16, 3)), (True, Fraction(13, 3), Fraction(4, 3), (10, 11), Fraction(13, 3), Fraction(4, 3)), (False, Fraction(10, 3), Fraction(-5, 3), (12, 13), Fraction(-5, 3), Fraction(10, 3)), (True, Fraction(19, 3), Fraction(7, 3), (14, 15), Fraction(19, 3), Fraction(7, 3))])
+换价后反序的核：(Fraction(10, 3), Fraction(4, 3))
+二次对偶，完整字段：(4, [(True, Fraction(1, 3), Fraction(5, 2), (8, 9), Fraction(1, 3), Fraction(5, 2)), (False, Fraction(1, 2), Fraction(2, 1), (10, 11), Fraction(2, 1), Fraction(1, 2)), (True, Fraction(-1, 1), Fraction(3, 2), (12, 13), Fraction(-1, 1), Fraction(3, 2)), (False, Fraction(1, 1), Fraction(3, 1), (14, 15), Fraction(3, 1), Fraction(1, 1))])
+小周期核滞后零至三：[Fraction(1, 2), Fraction(1, 2), Fraction(3, 8), Fraction(1, 4)]
+标准核零阶系数：224/1755
+标准核的几何级数总质量：56
+标准核前 120 项距 56 小于 1/50，且低于 56
+混合播种 t=3：边界、卷积、倍柱：(Fraction(974, 2025), Fraction(-2, 5), Fraction(164, 2025))
+匀速首值播种 (1,3,3)，a=3/2，v=−2/3，t=3：(Fraction(-7, 12), Fraction(-11, 24), Fraction(-1, 4))
+一般核 810 个逐时刻对拍，匀速暂态 135 个逐时刻对拍
+柱组价格：[Fraction(0, 1), Fraction(2, 1), Fraction(2, 1), Fraction(9, 2), Fraction(3, 1), Fraction(4, 1), Fraction(5, 2), Fraction(5, 1)]
+柱组倍柱：[Fraction(1, 1), Fraction(0, 1), Fraction(1, 1), Fraction(-1, 1), Fraction(0, 1), Fraction(-1, 1), Fraction(1, 1)]
+柱组与 DEA 点窗，接平柱=False，红=True：[(0, 1), (2, 3)]
+柱组与 DEA 点窗，接平柱=False，红=False：[(3, 4), (5, 6)]
+柱组与 DEA 点窗，接平柱=True，红=True：[(0, 3)]
+柱组与 DEA 点窗，接平柱=True，红=False：[(3, 6)]
+红绿之间的平柱见证：[Fraction(1, 1), Fraction(0, 1), Fraction(-1, 1), Fraction(1, 1)]
+红腿 [0,2] 与绿腿 [1,3] 共用时刻二的平柱
+信号周期一，DEA 上升而后继倍柱为零：(Fraction(1, 1), Fraction(1, 1), Fraction(0, 1))
+跨周期细路径时刻三的倍柱：(Fraction(0, 1), Fraction(-1, 2))
+红柱和及带号和次序：((Fraction(1, 1), Fraction(-5, 4)), (Fraction(1, 2), Fraction(1, 2)))

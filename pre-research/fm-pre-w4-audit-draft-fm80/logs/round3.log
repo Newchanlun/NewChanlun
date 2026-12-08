@@ -1,0 +1,60 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm80/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm80/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+lake env lean Chan/Audit/Separation/Fm80LevelRules.lean
+lake env lean -o .lake/build/lib/lean/Chan/Audit/Separation/Fm80LevelRules.olean Chan/Audit/Separation/Fm80LevelRules.lean
+lake env lean Chan/Audit/Math/Fm80LevelLiteral.lean
+lake env lean Chan/Audit/Separation/Fm80Decomp.lean
+Chan/Audit/Separation/Fm80Decomp.lean:44:10: error: Fields missing: `origin`, `originBounded`
+
+Hint: Add missing fields:
+  
+  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲o̲r̲i̲g̲i̲n̲ ̲:̲=̲ ̲_̲
+  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲o̲r̲i̲g̲i̲n̲B̲o̲u̲n̲d̲e̲d̲ ̲:̲=̲ ̲_̲
+Chan/Audit/Separation/Fm80Decomp.lean:61:10: error: Type mismatch
+  Decomposition ?m.35
+has type
+  Type (?u.26 + 1)
+of sort `Type (?u.26 + 2)` but is expected to have type
+  Type
+of sort `Type 1`
+Chan/Audit/Separation/Fm80Decomp.lean:61:10: error: Type mismatch
+  Decomposition.ofTowerStage? t 1 certifyTop
+has type
+  Option.{1} (Decomposition ℤ)
+of sort `Type 1` but is expected to have type
+  Option.{0} (Decomposition ?m.35)
+of sort `Type`
+Chan/Audit/Separation/Fm80Decomp.lean:70:2: error: Tactic `decide` failed to reduce
+  @decide
+    (ValidDecomp splitTower = true ∧
+      ValidDecomp mergedTower = true ∧
+        splitTower.cuts ≠ mergedTower.cuts ∧
+          sellAtRaw splitTower 15 = some true ∧ sellAtRaw mergedTower 15 = some false)
+    instDecidableAnd
+to `true` or `false`.
+
+Reduction got stuck at
+  match sellAtRaw splitTower 15 with
+  | none =>
+    match some true with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some true with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqBool a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 33, in <module>
+    run(path)
+    ~~~^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w4-audit-draft-fm80/scripts/check.py", line 11, in run
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", *args, str(src)], check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['lake', 'env', 'lean', '-DautoImplicit=false', 'Chan/Audit/Separation/Fm80Decomp.lean']' returned non-zero exit status 1.
