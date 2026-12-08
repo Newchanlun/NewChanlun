@@ -153,4 +153,18 @@ def differs {α : Type} [DecidableEq α] [ToJson α] (a b : Segs → α)
   let right := b xs
   if left ≠ right then some #[toJson left, toJson right] else none
 
+/-- 一行保存一个序型的各位置位图，位置按 0 至 n-1 排列。
+越界列不求值；读表端根据每列的窗口恢复「不适用」。 -/
+def writeLocalRows (n expected : Nat) (cells : Array (Nat × (Segs → Nat → Bool))) : IO Unit := do
+  let out ← IO.getStdout
+  let count ← IO.mkRef 0
+  zigzagSpace.visit n fun key _ xs => do
+    let values := (List.range n).map fun i =>
+      toString (cells.foldl (init := (0 : Nat)) fun acc (hi, cell) =>
+        (acc <<< 1) ||| (if i + hi ≤ n && cell xs i then 1 else 0))
+    out.putStrLn (toString n ++ "\t" ++ (toJson key).compress ++ "\t" ++ String.intercalate " " values)
+    count.modify (·+1)
+  unless (← count.get) == expected do
+    throw (IO.userError "实际对象表的序型数与独立计数不符")
+
 end ChanLabTools.SmallModel
