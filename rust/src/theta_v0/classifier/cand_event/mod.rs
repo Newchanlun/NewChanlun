@@ -27,6 +27,7 @@ mod delta;
 mod key;
 mod observe;
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod fixtures;
 

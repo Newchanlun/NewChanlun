@@ -292,6 +292,7 @@ pub fn center_block_kind(n_centers: usize, blocks: &[MoveBlock]) -> Vec<Option<M
     kinds
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

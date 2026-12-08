@@ -727,7 +727,7 @@ jobs:
           retention-days: 14
 
   # #1875：默认 --lib 的重尾互补集（theta_v0::parser:: 与 a3_oracle_minparts_reentry，共 247 条），
-  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（Belay 实测编译 60.2s + 运行 28.4s = 88.8s）；
+  #   经 default_theta_v0_slim_lib_testonly 窄库以 -O1 编译并执行（裁剪后 Belay 实测编译 26.1s / CI 21.9s，运行 ~27s）；
   #   排在 s-observer（~30s）之后起跑，不占 Wave-1 并发槽位，结论经 rust-test-default-coverage 与主集机械对账。
   rust-test-default-theta-o1:
     needs: [changes, s-observer]
@@ -836,15 +836,15 @@ jobs:
   # #1588：按测试名分片。全集每片现场 `--list` 动态生成（不维护静态清单），按
   #   .github/scripts/s-session-test-weights.tsv 的实测耗时做 LPT 分配；权重只管均衡、不管覆盖，
   #   表外新测试取中位数权重照常入片。改片数须同时改 matrix.shard 与本作业及 coverage 作业的 S_SESSION_SHARDS。
-  # #1875：Boat 上分 2 片、托管机分 6 片（两者用与 runs-on 相同的判断式）；重尾 28 条走 -O1、其余走 -O0，
-  #   按 --light-weight-scale 3.5 做 LPT 均齐（6 片均约 160.7 s 串行等效负载）。Boat 每轮因此少起 4 台机器
-  #   （每小时 210 次启动上限下，一轮 CI 约 19 次）。
+  # #1875：Boat 上分 2 片、托管机分 5 片（两者用与 runs-on 相同的判断式）；重尾 28 条走 -O1、其余走 -O0，
+  #   按 --light-weight-scale 3.5 做 LPT 均齐（5 片均约 191.6 s 串行等效负载）并在 head 结束后回收 4 核跑轻尾。
+  #   Boat 每轮少起 3 台机器（每小时 210 次启动上限下，一轮 CI 约 19 次）。
   # #1875：s_session --bin 两档编译（全集 -O0 + 25 条重尾测试 -O1）：
   #   1) rust-build-s-session-bin 以 -O0 编译全部测试（Belay ~49.8 s，较 -O1 ~128 s 降 ~78 s）并上传
   #      s-session-bin-test（兼作 rust-test-s-native 增量集合基准对拍）；
   #   2) rust-build-s-session-heavy-bin 并发以 -O1 仅编译 25 条重尾测试（连同 s_s4_lock_subset_testonly 既有 3 条探针共 28 条，
   #      占总运行耗时 >62%，Belay 温缓存编译 57.9 s）并上传 s-session-heavy-bin-test；
-  #   3) rust-test-s-session 托管 6 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
+  #   3) rust-test-s-session 托管 5 片 / Boat 2 片同时校验两份二进制，按「重尾走 -O1、轻尾走 -O0」动态路由执行，
   #      并机械断言 heavy ⊆ base、分配两两不交、并集 == 全集。
   rust-build-s-session-bin:
     needs: changes
@@ -924,9 +924,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3, 4, 5]') }}
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3, 4]') }}
     env:
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '6' }}
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '5' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1011,8 +1011,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 6 片。
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '6' }}
+      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 5 片。
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '5' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -1638,24 +1638,68 @@ jobs:
         with:
           cache-release: "true"
 
-      # production_session_testonly：入口测试显式走 S 的 TestOnly 诊断 theta 臂（P0 未签期间正式配置必拒，
-      #   由 unsigned_p0_refuses_s_serve_* 两条测试锁住）；生产构建不含该臂，遇开关即拒绝启动。
-      - name: cargo test — production_session_entry
+      # #1769/#1875：两档 --release 入口测试（production_session_testonly 与纯 production_session）
+      #   命中温 release 缓存且可用核数 >= 2 时经 clone-cargo-target-deps.py（--profile release）克隆第三方依赖
+      #   拆双车道并发执行（各写独立日志并显式 wait 核验退出码）；冷缓存自动回落串行预热主缓存。
+      - name: cargo test — production_session_entry & history_simulation_entry（双档并行，#1769/#1381/#1875）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        # 保持 --release（debug_assertions=false 生产语义不变），仅将本仓降为 opt-level=0 + cgu=256，
-        # 第三方依赖沿用 release opt-level=3 预热缓存（零重编）；--no-default-features 跳过 43 个无关默认探针 bin。
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --no-default-features --features production_session_testonly --test production_session_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
+        run: |
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/prod-session-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
 
-      # 纯生产构建（只开 production_session，#1769 返修 M-3/M-4）：编译生产 launcher、X 骨架与 S bin 的生产 cfg
-      #   （含 S_PASS 不转交 TestOnly 开关的分支），并真实执行拒绝类子集：P0 未签拒启两条、生产 S 遇
-      #   S_THETA_DIAGNOSTIC_TESTONLY=1 即拒启、生产 launcher 不转交该开关。需 S 开门的测试在此构建由 cfg 排除。
-      #   #1381：history_simulation_entry 用 python3 受控 E/S authority 驱动真实 x_execution_session 进程
-      #   （入口、重启、S 唯一授权、epoch2 拒绝、首次初始化原子），文件 cfg 为 production_session，同在纯生产构建执行。
-      - name: cargo test — production_session_entry / history_simulation_entry（纯生产构建）
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        # 同第 1 步：保持 --release 生产语义与第三方 release 依赖复用，跳过本仓 LLVM -O3 优化与 43 个无关默认探针 bin；
-        # #1640 真实生产二进制 nm 检查已拆至独立并行作业 rust-prod-artifact-hooks-1640，仍保持默认 release opt-level=3。
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --no-default-features --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
+          run_testonly() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh \
+              cargo test --release --locked \
+              --config profile.release.package.newchan_rust.opt-level=0 \
+              --config profile.release.package.newchan_rust.codegen-units=256 \
+              --no-default-features --features production_session_testonly \
+              --test production_session_entry --jobs "$lane_jobs" -- --test-threads 1
+          }
+
+          run_pure_prod() {
+            local target_dir=$1 lane_jobs=$2
+            CARGO_TARGET_DIR="$target_dir" ../.github/scripts/run-cargo-with-telemetry.sh \
+              cargo test --release --locked \
+              --config profile.release.package.newchan_rust.opt-level=0 \
+              --config profile.release.package.newchan_rust.codegen-units=256 \
+              --no-default-features --features production_session \
+              --test production_session_entry --test history_simulation_entry --jobs "$lane_jobs" -- --test-threads 1
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile release \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "production-session mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            ( set -euo pipefail; run_testonly "$PWD/target" "$lane_jobs" ) > "$RUNNER_TEMP/prod-lane-testonly.log" 2>&1 &
+            pid0=$!
+            ( set -euo pipefail; run_pure_prod "$par_target" "$lane_jobs" ) > "$RUNNER_TEMP/prod-lane-pure.log" 2>&1 &
+            pid1=$!
+            rc0=0; wait "$pid0" || rc0=$?
+            rc1=0; wait "$pid1" || rc1=$?
+            echo "::group::production_session_testonly (rc=$rc0)"
+            cat "$RUNNER_TEMP/prod-lane-testonly.log"
+            echo "::endgroup::"
+            echo "::group::production_session pure (rc=$rc1)"
+            cat "$RUNNER_TEMP/prod-lane-pure.log"
+            echo "::endgroup::"
+            echo "production-session summary: mode=parallel rc_testonly=$rc0 rc_pure=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then exit 1; fi
+          else
+            echo "production-session mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            run_testonly "$PWD/target" "$jobs"
+            run_pure_prod "$PWD/target" "$jobs"
+          fi
 
       # #1481 S1 / #1875：H1 Native-feature release lock（#1481 S1，~24–32 s）已回迁至同用 cache-release=true
       #   且当前有 43–76 s 余量的 owned-h1 组，压低本作业总时长并提早释放 Wave-1 槽位；
@@ -1827,7 +1871,9 @@ jobs:
             *) echo "::error::Unexpected #1488 feature set: $FEATURES"; exit 1 ;;
           esac
           export CARGO_MANIFEST_DIR="$PWD"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --test s_content_sequence --bin s_structure_session --lib
+          # #1875：三目标共享 --no-default-features + s_1488_slim_lib_testonly 单次预编译，
+          #   跳过 43 个默认探针 bin 与无关库子树，并与 run-1488-delta-ci.py --slim-lib 零重编复用产物。
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --test s_content_sequence --bin s_structure_session --lib
 
           run_logged() {
             local phase=$1 exit_file=$2
@@ -1843,7 +1889,7 @@ jobs:
           resolve_test_bin() {
             local phase=$1 exit_file=$2
             shift 2
-            run_logged "$phase" "$exit_file" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --message-format=json "$@"
+            run_logged "$phase" "$exit_file" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --message-format=json "$@"
             python3 - "$RUNNER_TEMP/1488-$phase.log" <<'PY'
           import json, os, pathlib, sys
           artifacts = set()
@@ -2019,7 +2065,7 @@ jobs:
             abc_jobs=2
           fi
           rc_abc=0
-          CI_1488_TEST_JOBS="$abc_jobs" python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}" || rc_abc=$?
+          CI_1488_TEST_JOBS="$abc_jobs" python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --slim-lib --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}" || rc_abc=$?
 
           rc_seq=0
           wait "$pid_seq" || rc_seq=$?
@@ -2312,7 +2358,7 @@ jobs:
           run_suite() {
             local suite=$1 filter=$2 binary
             shift 2
-            run_logged "$suite-build" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --message-format=json "$@"
+            run_logged "$suite-build" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --no-default-features --features "$FEATURES,s_1488_slim_lib_testonly" --no-run --message-format=json "$@"
             binary=$(python3 - "$RUNNER_TEMP/1488-$suite-build.log" <<'PY'
           import json, os, pathlib, sys
           artifacts = set()
@@ -2666,20 +2712,40 @@ jobs:
           export UV_CACHE_DIR="$HOME/.cache/uv"
           command -v uv >/dev/null 2>&1 || python -m pip install -q uv
           uv pip install --system --python "$(command -v python)" -r requirements-ci.txt
-      - name: Check dependency compatibility
-        run: python -m pip check
-      - name: Ruff
-        run: python -m ruff check --select F,E9,B,I .
-      - name: Mypy
-        run: python -m mypy pilot1742
-      # #1875：本步串行约 9.3 min，是只改 .sandcastle 的 PR 的 CI 下限。实测包含大量子进程/sleep 等待，
-      #   4 核下 -n 4 平均仅占 1.27 核（31.7% CPU）；改用 -n 8 --dist=worksteal 后 4 核 Boat 同机实测
-      #   wall 降幅 46%（1.85x），通过/失败/跳过集合逐项相同、总 CPU 耗时不变。
-      - name: Test pilot and Studio without external workers
-        run: python -m pytest -q -n 8 --dist=worksteal tests
-      - name: Test approval-signing reader
-        working-directory: .sandcastle/approval-signing
-        run: python -m pytest -q tests
+      # #1875：deepagents-pilot 的 pytest 含大量子进程/sleep 等待（4 核 -n 4 仅占 1.27 核），
+      #   将只读/目录隔离的 pip check + ruff + mypy + approval-signing pytest 放入独立后台车道，
+      #   与 pytest -n 8 --dist=worksteal tests 并发执行；两车道独立记日志并显式 wait 核验退出码，
+      #   检查项、参数与测试集逐项不变，省去约 18-22 s 串行等待。
+      - name: Check, typecheck, and test pilot, Studio, and approval-signing (parallel lanes, #1875)
+        run: |
+          set -euo pipefail
+          checks_log="$RUNNER_TEMP/deepagents-checks.log"
+          pytest_log="$RUNNER_TEMP/deepagents-pytest.log"
+          (
+            set -euo pipefail
+            echo "=== pip check ==="
+            python -m pip check
+            echo "=== ruff check ==="
+            python -m ruff check --select F,E9,B,I .
+            echo "=== mypy pilot1742 ==="
+            python -m mypy pilot1742
+            echo "=== approval-signing pytest ==="
+            (cd ../approval-signing && python -m pytest -q tests)
+          ) > "$checks_log" 2>&1 &
+          pid_checks=$!
+
+          rc_pytest=0
+          python -m pytest -q -n 8 --dist=worksteal tests > "$pytest_log" 2>&1 || rc_pytest=$?
+
+          rc_checks=0
+          wait "$pid_checks" || rc_checks=$?
+
+          echo "=== [lane A: pip/ruff/mypy/approval-signing] rc=$rc_checks ==="
+          cat "$checks_log"
+          echo "=== [lane B: deepagents-pilot pytest] rc=$rc_pytest ==="
+          cat "$pytest_log"
+          echo "deepagents-pilot lanes: checks_rc=$rc_checks pytest_rc=$rc_pytest"
+          [ "$rc_checks" -eq 0 ] && [ "$rc_pytest" -eq 0 ]
 
   # #1875 p2m：唯一汇总门。依赖本 workflow 全部作业（macos-session 只在手动触发时跑，不计入）；
   #   任一作业 failure 或 cancelled 即失败，被 changes 正确跳过的 Rust 作业（skipped）不算失败。

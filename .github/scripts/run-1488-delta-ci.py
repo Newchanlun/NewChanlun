@@ -41,7 +41,7 @@ def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False, sl
     if prebuilt_bin and mode == "Native":
         expected = PREBUILT_NATIVE_FEATURE_CLOSURE
     elif slim_lib:
-        expected = FEATURE_CLOSURES[mode] | SLIM_LIB_EXTRA_FEATURES
+        expected = (FEATURE_CLOSURES[mode] - {"default"}) | SLIM_LIB_EXTRA_FEATURES
     else:
         expected = FEATURE_CLOSURES[mode]
     if set(features) != expected:
@@ -1520,8 +1520,9 @@ def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, m
             build_log = output / f"{target}-build.log"
             # #1875：经 cargo-eacces-retry.sh 执行，Boat 上 build-script EACCES / rlib rename EXDEV 偶发时只重试一次（其余失败原样返回）。
             build_features = f"{FEATURES[mode]},s_1488_slim_lib_testonly" if slim_lib else FEATURES[mode]
-            command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6", "--features",
-                       build_features, "--no-run", "--message-format=json", *args]
+            feat_flags = ["--no-default-features", "--features", build_features] if slim_lib else ["--features", build_features]
+            command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6",
+                       *feat_flags, "--no-run", "--message-format=json", *args]
             if run_logged(command, rust, build_log, result["commands"]) != 0:
                 raise ValueError("cargo编译失败；不得寻找或执行旧二进制")
             binary = (

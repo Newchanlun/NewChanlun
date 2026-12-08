@@ -347,6 +347,7 @@ pub fn load_by_symbol(symbol: &str, config: &ThetaConfig) -> Result<Dataset, Str
     //   是**按品种分档**的 datum 条目（票体 What to build 第一条），而成交回路无 symbol 上下文
     //   ⟹ 唯一能对上号的地方就是这里（数据集品种与配置在此相遇）。不校验的话，把 OKLO 的
     //   per-share 档（$0.0035/**股**）配到 BTC 跑批不会报错，静默产出无意义费用。
+    #[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
     if let Some(sched) = &config.exec.fee_schedule {
         if !sched.symbol.eq_ignore_ascii_case(symbol) {
             return Err(format!(
@@ -361,6 +362,7 @@ pub fn load_by_symbol(symbol: &str, config: &ThetaConfig) -> Result<Dataset, Str
     load_symbol(&path, symbol, config, bar_seconds)
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

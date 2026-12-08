@@ -417,6 +417,7 @@ fn stable_ids(key: &CandidateKey) -> (u64, u64) {
     (h1, h2)
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::fixtures::{

@@ -371,6 +371,7 @@ fn matches_observation_projection(
         && event.state == CandidateState::from(observation.state)
 }
 
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::super::signal;
