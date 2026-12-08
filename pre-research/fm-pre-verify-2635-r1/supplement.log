@@ -1,0 +1,12 @@
+c470c9d83a96932b4e20c5af7c347166f72caf48 2026-12-07T18:38:01-08:00 mirror(pre-research): fm-pre-w4-l1-supp-20-40a
+1:# FM-20（#2622）与 FM-40a（#2624）补充陈述证明阶梯第一级报告
+5:7 条冻结陈述证出 7 条，2 条判例通过 2 条，无未证出项，无 `sorry`。全包 `lake build --wfail`（`LEAN_NUM_THREADS=4`）退出码为 0（3868 jobs 全部通过）。
+11:| `Chan.Proofs.CenterBasics.centerMapEmb_dual` | 冻结陈述（#2622） | 证出 | 3 | 第 1 轮 |
+12:| `Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual` | 冻结陈述（#2622） | 证出 | 3 | 第 1 轮 |
+13:| `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg` | 冻结陈述（#2624） | 证出 | 26 | 第 2 轮 |
+14:| `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg` | 冻结陈述（#2624） | 证出 | 40 | 第 2 轮 |
+15:| `Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary` | 冻结陈述（#2624） | 证出 | 100 | 第 2 轮 |
+16:| `Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard` | 冻结陈述（#2624） | 证出 | 35 | 第 2 轮 |
+17:| `Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient` | 冻结陈述（#2624） | 证出 | 35 | 第 2 轮 |
+30:  * `c65511dcd20a8f131a0fd85d49203961e0ad2902`：`proof(formal_math): #2624 证明 MACD 同色柱组、二阶差分核、标准核和与匀速暂态`
+31:* 头提交：`c65511dcd20a8f131a0fd85d49203961e0ad2902`

@@ -3,7 +3,7 @@
 25 /-- 上、下、上三段：0 到 5，5 到 4，4 到 6，每段历时一格。速度依次是 5、-1、2。 -/ def legA : ImpulseLeg := leg 0 1 (by decide) 0 5
 28 /-- 见 `legA`。 -/ def legB : ImpulseLeg := leg 1 2 (by decide) 5 4
 31 /-- 见 `legA`。 -/ def legC : ImpulseLeg := leg 2 3 (by decide) 4 6
-38 /-- 另一条可作 `wBC` 前驱的段：从 0 到 9，历时一格，速度 9。 -/ def legA : ImpulseLeg := leg 0 1 (by decide) 0 5
+38 /-- 另一条可作 `wBC` 前驱的段：从 0 到 9，历时一格，速度 9。 -/ def legA' : ImpulseLeg := leg 0 1 (by decide) 0 9
 41 /-! ## 六种读数在同一个窗上的取值 -/ theorem six_readings_on_wBC : [impulseIn .endpointDiff .up wBC, impulseIn .posVar .up wBC, impulsePre .endpointDiff .up legA wBC (by decide +kernel), impulsePre .posVar .up legA wBC (by decide +kernel), impulseZero .endpointDiff .up 0 wBC, impulseZero .posVar .up 0 wBC] = [3, 3, -3, 3, 2, 3]
 50 /-! ## 只读窗内的读数不可加；从静止起算的读数不可加 -/ theorem impulseIn_not_additive : [impulseIn .endpointDiff .up wABC, impulseIn .endpointDiff .up (single legA), impulseIn .endpointDiff .up wBC] = [-3, 0, 3]
 60 /-! ## 带前驱的读数随前驱而变 -/ theorem impulsePre_depends_on_predecessor : [impulsePre .endpointDiff .up legA wBC (by decide +kernel), impulsePre .endpointDiff .up legA' wBC (by decide +kernel)] = [-3, -7]

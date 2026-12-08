@@ -6,7 +6,7 @@ d=Path(__file__).parent
 pack=root/'pack/pack/w4-stmts'
 pairs=[('20','CenterBasics','CenterBasicsWitnesses'),('30','KlineBasics','KlineBasicsWitnesses'),('40a','ProxyKernel','ProxyKernelWitnesses'),('40b','StructImpulseBasics','StructImpulseWitnesses')]
 def decls(s):
-    starts=list(re.finditer(r'(?m)^(?:(private) )?(?:noncomputable )?(theorem|abbrev|def) (\w+)',s))
+    starts=list(re.finditer(r'(?m)^(?:(private) )?(?:noncomputable )?(theorem|abbrev|def) ([\w?!\x27]+)',s))
     for m in starts:
         k,name=m[2],m[3]
         start=m.start()
@@ -34,7 +34,7 @@ if __name__=='__main__':
         out=[]
         for c in re.finditer(r'(?ms)^/-(?:!|\*|/)?(.*?)-/',s):
             line=s.count('\n',0,c.start())+1
-            stmt=re.match(r'\s*((?:private |noncomputable )*(?:theorem|def|abbrev)\s+(\w+))',s[c.end():])
+            stmt=re.match(r'\s*((?:private |noncomputable )*(?:theorem|def|abbrev)\s+([\w?!\x27]+))',s[c.end():])
             if stmt and stmt[1].startswith('private'):continue
             sig=next((z[3] for z in items if stmt and z[2]==stmt[2]),'')
             out.append(str(line)+' '+clean(c[0])+' '+(stmt[1]+' '+clean(sig) if stmt else ''))

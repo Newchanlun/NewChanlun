@@ -9,7 +9,7 @@
 5. `ChanTest/KlineBasicsWitnesses.lean:58`：「包含不传递：顺序合并的结果依赖次序」改为「三根区间的包含关系不传递；给出按所列次序规范化的结果」。第 64 至 68 行只算一个排列，没有比较两个次序的输出。
 6. `ChanTest/CenterBasicsWitnesses.lean:51`：「`zSegs` 与偶数位：方向不交替时不相等」改为「在 xsNonAlt 的这组三段上，zSegs 不等于覆盖列的偶数位」。第 56 至 58 行只断言 `window? xsNonAlt 0 3` 的结果。
 7. `Chan/Proofs/ProxyKernel.lean:1080`：「细周期上调参数读不出粗周期的图」改为「两条路径的粗收盘采样相同；当 α < 1 时，细周期 EMA 在时刻 3 不同」。第 1082、1088 行固定两条价格路径、奇数采样点和 EMA；没有对任意指标、任意调参或整张粗周期图陈述定理。
-8. `Chan/Proofs/StructImpulseBasics.lean:783`：「窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。」改为「从零基速开始，把段速度分成先非降、后非升的两段；若窗内某段达到非负最大速度，则从静止起算的正变差等于该段速度。」第 787 行要求把 0 接在上升段之前。裸序列 `[-1,2]` 虽非降且峰为 2，从零起算的正变差却是 3。
+8. `Chan/Proofs/StructImpulseBasics.lean:783`：「窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。」改为「从零基速开始，把段速度分成先非降、后非升的两段；若窗内某段达到非负最大速度，则从静止起算的正变差等于该段速度。」第 786 行要求把 0 接在上升段之前。裸序列 `[-1,2]` 虽非降且峰为 2，从零起算的正变差却是 3。
 9. `ChanTest/StructImpulseWitnesses.lean:71`：「回吐趋于消失时读数不趋于并成一段后的读数」改为「回吐量取 1/10 与 1/1000 时，三段窗的读数均不同于合并后的单段窗」。第 89 至 92 行验证两个点与单段对照，没有极限量词。
 10. `ChanTest/StructImpulseWitnesses.lean:163`：「三难的反侧见证：所有数值均由受锁读数求得」改为「端点三难的反例与补充判例，使用受锁读数、本批辅助定义及代理指标」。第 175、197、217 行分别用到 `sumSingles`、`compensated`、`speedIncrements`，第 245、249 行还调用 `macdSeq`、`posSum`；这些名字都不在基线声明锁里。
 11. `ChanTest/StructImpulseWitnesses.lean:195`：「零基速作单段检查点时，扣除各单段贡献的函数仍可加且会读窗外。」改为「零基速作单段检查点时，单段 C 在来速 0、−1 下分别读 0、1；本例的切分满足 −4 = −5 + 1。一般可加性见 compensated_profile。」第 196 至 199 行只给四个数，一般命题在证明文件第 690 至 692 行。
@@ -22,3 +22,4 @@
 4. 第 30 行：「四个 `ChanTest` 文件是具体输入上的判例，用 `decide` 或 `decide +kernel` 证出；`StructImpulseWitnesses.lean` 里另有两条对任意正有理回吐量陈述的判例，证明用到 `linarith` 一类战术。」改为「四个 ChanTest 文件共有 43 条具体输入判例。StructImpulseWitnesses.lean 的 23 条也是闭判例；接受任意正有理回吐量的是辅助定义 dip，其中用 linarith 建立合法窗。修订稿 r1 的两条带参数定理没有入库。」`r1` 的 `readings_dip_formula`、`readings_uniform_gap_across_merge` 在 `r2` 被移出；入库第 225、229 行是 `dip_formula_closed`、`uniform_gap_closed`，都没有参数。
 5. 第 34 行中的「`endpoint_trilemma` 对任意参数陈述；`cutAdditive_all_singles_zero` 说 `none` 口径下不用 `WindowLocal` 就推出恒零。」改为「对任意 test，endpoint_trilemma 都要求 WindowLocal F、CutAdditive side F 和 SingleZero test F 才推出恒零。取 none 时，后两项已经足够，可以去掉 WindowLocal F。」原句没交代仍须可加。Lean 反例：忽略来速，在单段上读 0、在多段上读 1，满足局部性和 `SingleZero none`，但在 `wBC` 上读 1。
 6. 第 84 行中的「`CenterBasicsWitnesses.lean` 的节标题与文档串里出现课行号 `054:24`」改为「CenterBasicsWitnesses.lean 第 19、94 行的节标题及第 22 行的节说明出现课行号 054:24」。三次都在 `/-!` 节文档中，公开声明的 `/--` 文档串没有这一字样。
+7. 第 85 行：「两票另有已冻结、尚在证明的补充陈述（#2622 两条中枢对偶律，#2624 五条 MACD 陈述），不在本 PR，另开一张。」改为「#2622 的两条中枢对偶律和 #2624 的五条 MACD 补充陈述已在补充分支证完，不在本 PR，另行送审。」补充分支头 `c65511dcd20a8f131a0fd85d49203961e0ad2902` 已含七个证明；镜像 `c470c9d83a96932b4e20c5af7c347166f72caf48` 于 02:38:01 UTC 记录 7/7，早于本轮正文所载的新头闸门终绿 03:12:21 UTC。

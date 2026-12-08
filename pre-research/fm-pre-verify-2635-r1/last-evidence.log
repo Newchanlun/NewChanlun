@@ -1,0 +1,17 @@
+formal_math/Chan/Proofs/CenterBasics.lean dfe201b570d478d9409d50e0649c8b170f815fd5
+formal_math/ChanTest/CenterBasicsWitnesses.lean 401e2a9ad68d6f5b483a8122b1486b54da9c39f6
+formal_math/Chan/Proofs/KlineBasics.lean 8936d68dcf69d375556ce49441069a25e9201dbf
+formal_math/ChanTest/KlineBasicsWitnesses.lean 6b36ab5cca990b7d32ba186080be321a915b66a2
+formal_math/Chan/Proofs/ProxyKernel.lean 17dc0ddc78c8190fa4b911df015051b2c847adc0
+formal_math/ChanTest/ProxyKernelWitnesses.lean c5ac1c404823ea29948bf78c0d07b025db46e720
+formal_math/Chan/Proofs/StructImpulseBasics.lean fed7cd860a6b178122b4087a6fa192f9ec9651e0
+formal_math/ChanTest/StructImpulseWitnesses.lean 1d5a21c49a5bdeeff7c7561bdd5e486cd73e9950
+25f7bebb53895d491a4618eede89bb391db47676
+d5c0e1aec9dd494275b31ba9b4aa5de026a10c9d
+Fm30Stmts.lean 与 Fm30Frozen.lean 相同
+Fm30Witnesses.lean 与 Fm30Witnesses.lean 相同
+Fm40aStmts.lean 与 Fm40aFrozen.lean 相同
+    12	作者：缠中说禅(2007-05-24 01:37:31)
+    20	这图有个条件，就是d1=g2，d2=g4。其实这条件有还是没有，并不影响分析，但有这些条件，就会增加分析的难度。这里，就从18.5元（设为g0）开始分析。
+    24	我们就从g0开始，当下地进入图形中。显然，当下走到g1时，由于只有两段，所以不形成任何中枢，当然，如果你是一个分笔操作者，那么g1就构成一个第二类卖点了。当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三类卖点。当然，如果前面d1>g2，那g2就是第三类卖点了。
+    76	---------↑正文---------
