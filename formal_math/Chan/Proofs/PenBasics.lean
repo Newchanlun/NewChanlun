@@ -3732,6 +3732,290 @@ theorem fm32_raw_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P)
       exact ⟨f, hf_mem, hci⟩
     exact Bool.false_ne_true (hhas0.symm.trans htrue_m)
 
+/-! ## 第 2 项（否定方向）：去掉末一笔不具前缀稳定性 -/
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则与破平策略，存在无包含合并 K 线历史及其无包含延拓，
+使原历史去掉末一笔后非空，而延拓后的整列笔表为空，从而去掉末一笔不是延拓后笔表的前缀。 -/
+theorem fm32_merged_dropLast_not_prefix_stable (h6 : fm32HasSixOrdered P)
+    (r : PenRule) (tie : PenTiePolicy) :
+    ∃ h tail : History (MergedBar P),
+      IsInclusionFree (h ++ tail) ∧
+      (parsePens r h tie).dropLast ≠ [] ∧
+      parsePens r (h ++ tail) tie = [] ∧
+      ¬ ((parsePens r h tie).dropLast <+: parsePens r (h ++ tail) tie) := by
+  obtain ⟨full, i, d, hfree, _, _, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie 0
+  refine ⟨full.take (i + d + 1), full.drop (i + d + 1), ?_, ?_, ?_, ?_⟩
+  · rw [List.take_append_drop]; exact hfree
+  · obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+    exact List.ne_nil_of_mem (List.mem_of_find?_eq_some hq)
+  · rw [List.take_append_drop]; exact hnil
+  · rw [List.take_append_drop, hnil, List.prefix_nil]
+    obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+    exact List.ne_nil_of_mem (List.mem_of_find?_eq_some hq)
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则与破平策略，存在原始 K 线历史与延拓，
+使原历史归并解析后去掉末一笔非空，而延拓后归并解析的笔表为空，从而去掉末一笔不具前缀稳定性。 -/
+theorem fm32_raw_dropLast_not_prefix_stable (h6 : fm32HasSixOrdered P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :
+    ∃ h tail : History (Bar P),
+      (parsePens r (klineNormalize policy h) tie).dropLast ≠ [] ∧
+      parsePens r (klineNormalize policy (h ++ tail)) tie = [] ∧
+      ¬ ((parsePens r (klineNormalize policy h) tie).dropLast <+:
+          parsePens r (klineNormalize policy (h ++ tail)) tie) := by
+  obtain ⟨full, i, d, _, _, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie 0
+  refine ⟨full.take (i + d + 1), full.drop (i + d + 1), ?_, ?_, ?_⟩
+  · obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+    exact List.ne_nil_of_mem (List.mem_of_find?_eq_some hq)
+  · rw [List.take_append_drop]; exact hnil
+  · rw [List.take_append_drop, hnil, List.prefix_nil]
+    obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+    exact List.ne_nil_of_mem (List.mem_of_find?_eq_some hq)
+
+/-! ## 第 7 项（第一组）：无条件确认延迟无界（三类读数乘合并与原始两类历史） -/
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上按序号读第 `j` 笔的 `fm32MergedPenAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_merged_penAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedPenAt (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hq_mem : q ∈ parsePens r (h.take (i + d + 1)) tie :=
+    (List.dropLast_prefix _).subset (List.mem_of_find?_eq_some hq)
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (show k ≤ i + d by omega)
+    h 0 (by omega)
+  simp only [Nat.zero_add, fm32MergedPenAt, hnil, List.getElem?_nil] at heq
+  cases hp : parsePens r (h.take (i + d + 1)) tie with
+  | nil => rw [hp] at hq_mem; cases hq_mem
+  | cons x _ => rw [hp] at heq; simp at heq
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上去掉末一笔后按序号读第 `j` 笔的 `fm32MergedSettledPenAt` 仍不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_merged_settledPenAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedSettledPenAt (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hq_mem : q ∈ (parsePens r (h.take (i + d + 1)) tie).dropLast :=
+    List.mem_of_find?_eq_some hq
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (show k ≤ i + d by omega)
+    h 0 (by omega)
+  simp only [Nat.zero_add, fm32MergedSettledPenAt, hnil, List.dropLast_nil,
+    List.getElem?_nil] at heq
+  cases hp : (parsePens r (h.take (i + d + 1)) tie).dropLast with
+  | nil => rw [hp] at hq_mem; cases hq_mem
+  | cons x _ => rw [hp] at heq; simp at heq
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上按序号读第 `j` 笔的 `fm32RawPenAt` 不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_raw_penAt_unbounded (h6 : fm32HasSixOrdered P) (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawPenAt (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hq_mem : q ∈ parsePens r (klineNormalize policy (h.take (i + d + 1))) tie :=
+    (List.dropLast_prefix _).subset (List.mem_of_find?_eq_some hq)
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (show k ≤ i + d by omega)
+    h 0 (by omega)
+  simp only [Nat.zero_add, fm32RawPenAt, fm32MergedPenAt, hnil, List.getElem?_nil] at heq
+  cases hp : parsePens r (klineNormalize policy (h.take (i + d + 1))) tie with
+  | nil => rw [hp] at hq_mem; cases hq_mem
+  | cons x _ => rw [hp] at heq; simp at heq
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上去掉末一笔后按序号读第 `j` 笔的 `fm32RawSettledPenAt` 仍不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_raw_settledPenAt_unbounded (h6 : fm32HasSixOrdered P) (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawSettledPenAt (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hq_mem : q ∈ (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).dropLast :=
+    List.mem_of_find?_eq_some hq
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (show k ≤ i + d by omega)
+    h 0 (by omega)
+  simp only [Nat.zero_add, fm32RawSettledPenAt, fm32MergedSettledPenAt, hnil,
+    List.dropLast_nil, List.getElem?_nil] at heq
+  cases hp : (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).dropLast with
+  | nil => rw [hp] at hq_mem; cases hq_mem
+  | cons x _ => rw [hp] at heq; simp at heq
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上读总笔数的 `fm32MergedPenCount` 不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_merged_penCount_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedPenCount (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hpos : 0 < (parsePens r (h.take (i + d + 1)) tie).length :=
+    List.length_pos_of_mem ((List.dropLast_prefix _).subset (List.mem_of_find?_eq_some hq))
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  simp only [fm32MergedPenCount, hnil, List.length_nil] at heq
+  omega
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上去掉末一笔后统计终点中心不大于 `i` 的笔数 `fm32MergedSettledPenCountUpTo` 仍不满足延迟 `k`。 -/
+theorem fm32_merged_settledPenCountUpTo_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedSettledPenCountUpTo (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  unfold fm32MergedSettledPenEndingAt at hq
+  have hq_mem : q ∈ (parsePens r (h.take (i + d + 1)) tie).dropLast :=
+    List.mem_of_find?_eq_some hq
+  have hq_ci : q.stop.pivot.center = i :=
+    beq_iff_eq.mp (List.find?_some (l := (parsePens r (h.take (i + d + 1)) tie).dropLast)
+      (p := fun q => q.stop.pivot.center == i) hq)
+  have hq_filt : q ∈ (parsePens r (h.take (i + d + 1)) tie).dropLast.filter
+      (fun q => decide (q.stop.pivot.center ≤ i)) :=
+    List.mem_filter.mpr ⟨hq_mem, by simp [hq_ci]⟩
+  have hpos := List.length_pos_of_mem hq_filt
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  simp only [fm32MergedSettledPenCountUpTo, hnil, List.dropLast_nil, List.filter_nil,
+    List.length_nil] at heq
+  omega
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上读总笔数的 `fm32RawPenCount` 不满足延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm32_raw_penCount_unbounded (h6 : fm32HasSixOrdered P) (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawPenCount (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  have hpos : 0 < (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).length :=
+    List.length_pos_of_mem ((List.dropLast_prefix _).subset (List.mem_of_find?_eq_some hq))
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  simp only [fm32RawPenCount, hnil, List.length_nil] at heq
+  omega
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上去掉末一笔后统计终点原始末端不大于 `i` 的笔数 `fm32RawSettledPenCountUpToEnd` 仍不满足延迟 `k`。 -/
+theorem fm32_raw_settledPenCountUpToEnd_unbounded (h6 : fm32HasSixOrdered P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawSettledPenCountUpToEnd (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  unfold fm32RawSettledPenEndingAtEnd at hq
+  have hq_mem : q ∈ (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).dropLast :=
+    List.mem_of_find?_eq_some hq
+  have hq_ci : q.stop.pivot.middle.source.last = i :=
+    beq_iff_eq.mp (List.find?_some
+      (l := (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).dropLast)
+      (p := fun q => q.stop.pivot.middle.source.last == i) hq)
+  have hq_filt : q ∈ (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie).dropLast.filter
+      (fun q => decide (q.stop.pivot.middle.source.last ≤ i)) :=
+    List.mem_filter.mpr ⟨hq_mem, by simp [hq_ci]⟩
+  have hpos := List.length_pos_of_mem hq_filt
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  simp only [fm32RawSettledPenCountUpToEnd, hnil, List.dropLast_nil, List.filter_nil,
+    List.length_nil] at heq
+  omega
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上去掉末一笔后按终点合并下标 `i` 读取笔的 `fm32MergedSettledPenEndingAt` 不满足延迟 `k`。 -/
+theorem fm32_merged_settledPenEndingAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedSettledPenEndingAt (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  have hnone : fm32MergedSettledPenEndingAt r tie h i = none := by
+    simp [fm32MergedSettledPenEndingAt, hnil]
+  rw [heq, hnone] at hset
+  simp at hset
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上去掉末一笔后按起点合并下标 `i` 读取笔的 `fm32MergedSettledPenStartingAt` 不满足延迟 `k`。 -/
+theorem fm32_merged_settledPenStartingAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedSettledPenStartingAt (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hset
+  unfold fm32MergedSettledPenEndingAt at hq
+  have hq_mem : q ∈ (parsePens r (h.take (i + d + 1)) tie).dropLast :=
+    List.mem_of_find?_eq_some hq
+  have hq_ci : q.stop.pivot.center = i :=
+    beq_iff_eq.mp (List.find?_some (l := (parsePens r (h.take (i + d + 1)) tie).dropLast)
+      (p := fun q => q.stop.pivot.center == i) hq)
+  have hsep : q.start.pivot.first + 3 ≤ q.stop.pivot.first :=
+    (q.stop.separated q.start.pivot (by rw [q.linked]; rfl)).2
+  have hlt : q.start.pivot.center < i := by
+    change q.start.pivot.first + 1 < i
+    have hstop : q.stop.pivot.first + 1 = i := hq_ci
+    omega
+  set i0 := q.start.pivot.center
+  set d0 := i + d - i0
+  have hid : i0 + d0 = i + d := by omega
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc (show k ≤ d0 by omega)
+    h i0 (by omega)
+  rw [hid] at heq
+  have hsome : (fm32MergedSettledPenStartingAt r tie (h.take (i + d + 1)) i0).isSome = true := by
+    unfold fm32MergedSettledPenStartingAt
+    rw [List.isSome_find?, List.any_eq_true]
+    exact ⟨q, hq_mem, by simp [i0]⟩
+  have hnone : fm32MergedSettledPenStartingAt r tie h i0 = none := by
+    simp [fm32MergedSettledPenStartingAt, hnil]
+  rw [heq, hnone] at hsome
+  simp at hsome
+
+/-- 若价格类型存在六个严格递增的值，则对任意笔规则、破平策略与自然数 `k`，
+合并列上按合并下标 `i` 读取是否为笔端点的 `fm32MergedHasPivotAt` 不满足延迟 `k`。 -/
+theorem fm32_merged_hasPivotAt_unbounded (h6 : fm32HasSixOrdered P) (r : PenRule)
+    (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32MergedHasPivotAt (P := P) r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hilt, _, hhas1, hhas0, _⟩ :=
+    fm32_merged_settled_pen_erased_after_delay h6 r tie k
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  rw [hhas1, hhas0] at heq
+  cases heq
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上去掉末一笔后按终点中心原始来源末端 `i` 读取笔的 `fm32RawSettledPenEndingAtEnd` 不满足延迟 `k`。 -/
+theorem fm32_raw_settledPenEndingAtEnd_unbounded (h6 : fm32HasSixOrdered P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawSettledPenEndingAtEnd (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, hset, _, _, hnil⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  have hnone : fm32RawSettledPenEndingAtEnd policy r tie h i = none := by
+    simp [fm32RawSettledPenEndingAtEnd, hnil]
+  rw [heq, hnone] at hset
+  simp at hset
+
+/-- 若价格类型存在六个严格递增的值，则对任意初始包含策略、笔规则、破平策略与自然数 `k`，
+原始列上按中心原始来源末端 `i` 读取是否为笔端点的 `fm32RawHasPivotAtEnd` 不满足延迟 `k`。 -/
+theorem fm32_raw_hasPivotAtEnd_unbounded (h6 : fm32HasSixOrdered P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm32RawHasPivotAtEnd (P := P) policy r tie) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hilt, _, hhas1, hhas0, _⟩ :=
+    fm32_raw_settled_pen_erased_after_delay h6 policy r tie k
+  have heq := Chan.Proofs.HistoryBasics.delayedCausal_of_le hdc hkd h i hilt
+  rw [hhas1, hhas0] at heq
+  cases heq
+
 end
 
 end Chan.Proofs.PenBasics
