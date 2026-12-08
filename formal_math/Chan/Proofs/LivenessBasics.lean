@@ -33,4 +33,18 @@ theorem prefixOf_length {P : Type*} (x : InfPath P) (n : Nat) :
     (prefixOf x n).length = n := by
   simp [prefixOf]
 
+/-- 两条无限路径的前 `n` 项前缀相等，当且仅当它们在所有小于 `n` 的下标处取值相同。 -/
+theorem prefixOf_eq_iff {P : Type*} (x y : InfPath P) (n : Nat) :
+    prefixOf x n = prefixOf y n ↔ ∀ i, i < n → x i = y i := by
+  constructor
+  · intro h i hi
+    have hget := congrArg (fun l : List P => l[i]?) h
+    simpa [prefixOf, hi] using hget
+  · intro h
+    apply List.ext_getElem
+    · simp [prefixOf]
+    · intro i hi _
+      have hin : i < n := by simpa [prefixOf] using hi
+      simpa [prefixOf] using h i hin
+
 end Chan.Proofs.LivenessBasics
