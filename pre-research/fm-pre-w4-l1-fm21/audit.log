@@ -1,0 +1,25 @@
+Public decls in LevelTowerBasics.lean: [(24, 'def', 'DepthShiftRank'), (29, 'def', 'DepthShiftAgreement'), (36, 'def', 'cutPresent'), (805, 'theorem', 'realized_stage_alternates_iff_odd_nonlast'), (864, 'theorem', 'valid_tower_threefold_and_base_width'), (943, 'theorem', 'stage_segment_eq_direct_coarsen'), (972, 'theorem', 'local_canonical_restart_cuts_iff'), (993, 'theorem', 'realized_stage_seam'), (1038, 'theorem', 'confirmed_present_cut_descends'), (1052, 'theorem', 'parent_has_unique_rightmost_descendant'), (1082, 'theorem', 'empty_canonical_iff_all_valid_empty')]
+Frozen blocks found: 11
+  theorem realized_stage_alternates_iff_odd_nonlast: exact_match=True
+  theorem valid_tower_threefold_and_base_width: exact_match=True
+  theorem stage_segment_eq_direct_coarsen: exact_match=True
+  def DepthShiftRank: exact_match=True
+  def DepthShiftAgreement: exact_match=True
+  theorem local_canonical_restart_cuts_iff: exact_match=True
+  theorem realized_stage_seam: exact_match=True
+  def cutPresent: exact_match=True
+  theorem confirmed_present_cut_descends: exact_match=True
+  theorem parent_has_unique_rightmost_descendant: exact_match=True
+  theorem empty_canonical_iff_all_valid_empty: exact_match=True
+
+Theorem line ranges and proof body line counts:
+  realized_stage_alternates_iff_odd_nonlast: start=805, body_start=814, proof_lines=48
+  valid_tower_threefold_and_base_width: start=864, body_start=869, proof_lines=72
+  stage_segment_eq_direct_coarsen: start=943, body_start=952, proof_lines=18
+  local_canonical_restart_cuts_iff: start=972, body_start=980, proof_lines=11
+  realized_stage_seam: start=993, body_start=1000, proof_lines=36
+  confirmed_present_cut_descends: start=1038, body_start=1044, proof_lines=6
+  parent_has_unique_rightmost_descendant: start=1052, body_start=1057, proof_lines=23
+  empty_canonical_iff_all_valid_empty: start=1082, body_start=1086, proof_lines=88
+
+Line counts: LevelTowerBasics.lean=1177, LevelTowerWitnesses.lean=339

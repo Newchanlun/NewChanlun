@@ -827,25 +827,26 @@ theorem realized_stage_alternates_iff_odd_nonlast
       (upper.items[i]'(by omega)).dir ≠ (upper.items[i + 1]'hi).dir ↔
         (upper.raw[i + 1]'(by omega) - upper.raw[i]'(by omega)) % 2 = 1 := by
     intro i hi
-    obtain ⟨hl0, hd0⟩ := coarsen_first_dir (hblk i (by omega))
-    obtain ⟨hl1, hd1⟩ := coarsen_first_dir (hblk (i + 1) hi)
-    have hlt : upper.raw[i]'(by omega) < upper.raw[i + 1]'(by omega) :=
-      (List.pairwise_iff_getElem.mp hpw) i (i + 1) (by omega) (by omega) (by omega)
     set r0 := upper.raw[i]'(by omega)
     set r1 := upper.raw[i + 1]'(by omega)
+    obtain ⟨hl0, hd0⟩ := coarsen_first_dir (hblk i (by omega))
+    obtain ⟨hl1, hd1⟩ := coarsen_first_dir (hblk (i + 1) hi)
+    have hlt : r0 < r1 :=
+      (List.pairwise_iff_getElem.mp hpw) i (i + 1) (by omega) (by omega) (by omega)
     have hsum : r0 + (r1 - r0) = r1 := by omega
     have hper := altSeq_dir_period base r0 (r1 - r0) (by omega)
     have hper' : (base.items[r1]'hl1).dir =
         if (r1 - r0) % 2 = 0 then (base.items[r0]'hl0).dir
         else (base.items[r0]'hl0).dir.flip := by
       simpa [hsum] using hper
-    rw [hd0, hd1, hper']
+    rw [hd0, hd1]
+    change (base.items[r0]'hl0).dir ≠ (base.items[r1]'hl1).dir ↔ (r1 - r0) % 2 = 1
+    rw [hper']
     by_cases hodd : (r1 - r0) % 2 = 1
-    · have hne : (r1 - r0) % 2 ≠ 0 := by omega
-      simp only [hne, ↓reduceIte, hodd, iff_true]
+    · simp only [hodd, iff_true]
       cases (base.items[r0]'hl0).dir <;> decide
     · have hev : (r1 - r0) % 2 = 0 := by omega
-      simp [hev, hodd]
+      simp [hev]
   rw [List.isChain_iff_getElem]
   constructor
   · intro hch block hblk_mem

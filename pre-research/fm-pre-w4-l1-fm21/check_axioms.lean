@@ -1,0 +1,22 @@
+import Chan.Proofs.LevelTowerBasics
+import ChanTest.LevelTowerWitnesses
+
+#print axioms Chan.Proofs.LevelTowerBasics.realized_stage_alternates_iff_odd_nonlast
+#print axioms Chan.Proofs.LevelTowerBasics.valid_tower_threefold_and_base_width
+#print axioms Chan.Proofs.LevelTowerBasics.stage_segment_eq_direct_coarsen
+#print axioms Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff
+#print axioms Chan.Proofs.LevelTowerBasics.realized_stage_seam
+#print axioms Chan.Proofs.LevelTowerBasics.confirmed_present_cut_descends
+#print axioms Chan.Proofs.LevelTowerBasics.parent_has_unique_rightmost_descendant
+#print axioms Chan.Proofs.LevelTowerBasics.empty_canonical_iff_all_valid_empty
+
+#print axioms ChanTest.LevelTowerWitnesses.reported_prices_top_checks
+#print axioms ChanTest.LevelTowerWitnesses.confirmation_flag_not_inherited
+#print axioms ChanTest.LevelTowerWitnesses.rightmost_completed_blocks_disjoint
+#print axioms ChanTest.LevelTowerWitnesses.distinct_full_legal_trees
+#print axioms ChanTest.LevelTowerWitnesses.free_extension_no_uniform_bound
+#print axioms ChanTest.LevelTowerWitnesses.fixed_singleton_unbounded
+#print axioms ChanTest.LevelTowerWitnesses.deterministic_without_local_existence
+#print axioms ChanTest.LevelTowerWitnesses.samelevel_unshifted_restart_changes_cuts
+#print axioms ChanTest.LevelTowerWitnesses.nocap_restart_keeps_suffix_on_joined24
+#print axioms ChanTest.LevelTowerWitnesses.confirmed_flag_upper_before_lower

@@ -1,0 +1,36 @@
+'Chan.Proofs.LevelTowerBasics.realized_stage_alternates_iff_odd_nonlast' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LevelTowerBasics.valid_tower_threefold_and_base_width' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LevelTowerBasics.stage_segment_eq_direct_coarsen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LevelTowerBasics.realized_stage_seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.LevelTowerBasics.confirmed_present_cut_descends' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.LevelTowerBasics.parent_has_unique_rightmost_descendant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.LevelTowerBasics.empty_canonical_iff_all_valid_empty' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.reported_prices_top_checks' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.confirmation_flag_not_inherited' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.rightmost_completed_blocks_disjoint' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.distinct_full_legal_trees' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.free_extension_no_uniform_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.fixed_singleton_unbounded' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.deterministic_without_local_existence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.LevelTowerWitnesses.samelevel_unshifted_restart_changes_cuts' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.nocap_restart_keeps_suffix_on_joined24' depends on axioms: [propext, Quot.sound]
+'ChanTest.LevelTowerWitnesses.confirmed_flag_upper_before_lower' depends on axioms: [propext, Quot.sound]
