@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+public section
+
+theorem BadSorry : False := by sorry
+
+end
+
+end ChanLab.Selftest

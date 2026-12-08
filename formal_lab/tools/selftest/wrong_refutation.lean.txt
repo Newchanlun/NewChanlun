@@ -1,0 +1,17 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def BadWrong : Prop := False
+
+end
+
+public section
+
+theorem BadWrong_refuted : True := trivial
+
+end
+
+end ChanLab.Selftest

@@ -1,0 +1,13 @@
+module
+
+import Lean
+
+namespace ChanLab.Selftest
+
+public section
+
+theorem BadNative : (1 : Nat) ≠ 0 := by native_decide
+
+end
+
+end ChanLab.Selftest
