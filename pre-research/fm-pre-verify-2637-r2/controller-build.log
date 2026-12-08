@@ -1,0 +1,8 @@
+主控返修执行记录，绑定 05352f98e8ecba6f5c013ce3e626a69a597daea4。以下仅节录本 PR 的构建，其他 PR 的输出不在本节。
+$ set -e; cd /home/workspace/.t3/worktrees/NewChanlun/t3-fm-w4-coordinator-de5420e83a790cd7; W=/home/workspace/fm/tmp-work/w4; S=$W/src/formal_math; R=Newchanlun/NewChanlun; H=05352f98e8ecba6f5c013ce3e626a69a597daea4
+mods=""; bad=0; for f in $(git diff --name-only 6ee0c9cdf6ba31283d94883f2830aa833cde8109 $H); do rel=${f#formal_math/}; [ "$(git rev-parse $H:$f)" = "$(git hash-object $S/$rel)" ] || { echo "DIFF $rel"; bad=1; }; mods="$mods $(echo ${rel%.lean} | tr / .)"; done; echo "bad=$bad n=$(echo $mods | wc -w)"
+(cd $W && ./lk.sh lake build --wfail $mods 2>&1 | tail -1; echo "rc=${PIPESTATUS[0]}")
+bad=0 n=15
+Build completed successfully (2243 jobs).
+rc=0
+

@@ -1,0 +1,18 @@
+Fm85AuthorCases 107 107 True False
+Fm83NestLiteral 223 223 False False
+Fm83Return 281 281 False False
+Fm84B31 64 64 True False
+Fm84B37 92 92 True True
+Fm84EmptyTower 45 45 True True
+Fm84M14 220 220 True True
+Fm83Consol 175 175 False False
+Fm83Nest 190 190 False False
+Fm83TrendKind 50 50 True True
+Fm83Turn 530 529 False False
+Fm83Windows 356 356 False False
+Fm84BasesAndRules 56 56 True True
+Fm84Pending 61 61 True True
+Fm84TiedCuts 72 72 True True
+行数 2522 2521 公开 theorem 49 49
+e0b11622d5113a07ed7ac698a15b4511e9d2dd8d 9 Fm85AuthorCases、Fm84B31、Fm84B37、Fm84EmptyTower、Fm84M14、Fm83TrendKind、Fm84BasesAndRules、Fm84Pending、Fm84TiedCuts
+05352f98e8ecba6f5c013ce3e626a69a597daea4 7 Fm84B37、Fm84EmptyTower、Fm84M14、Fm83TrendKind、Fm84BasesAndRules、Fm84Pending、Fm84TiedCuts
