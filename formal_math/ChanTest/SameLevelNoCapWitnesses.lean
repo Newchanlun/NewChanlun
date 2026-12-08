@@ -2,11 +2,10 @@ module
 
 public import Chan.Proofs.LevelTowerBasics
 
-/-!
-# FM-23（#2668）M8 同级别与不设上限对照实例：具体见证与反例
+/-! # 同级别与不设上限规则具体见证与反例
 
-本文件包含票 #2668 对应的具体见证与反例，全部以内核可核验方式证完，不含 `sorry`。
--/
+本文件收不设上限规则违反延伸界与块长界、震荡输入对照、三实例分块分离、空塔与无旧塔负面结果及同级别规则深度移位的手给输入具体见证与反例。
+各条的输入与结论见各自的陈述。 -/
 
 @[expose] public section
 
@@ -19,25 +18,27 @@ open Chan.Proofs.CanonicalTower Chan.Proofs.CanonicalTower.History Chan.Proofs.L
 abbrev rC : BlockRule.{0} := carryNineRule CarryNineParams.default
 /-- 不设上限规则缩写。 -/
 abbrev rN : BlockRule.{0} := noCapRule
-/-- 目标深度 0 同级别规则缩写。 -/
+/-- 目标深度 0、委托 `noCapRule` 的同级别规则缩写（`sameLevelRule 0 noCapRule`）。 -/
 abbrev rS0 : BlockRule.{0} := sameLevelRule 0 noCapRule
 /-- 首段方向策略缩写。 -/
 abbrev pol : CoarseDirPolicy := .firstSegment
 
-/-- 构造区间 `[lo, hi]`、索引 `[idx, idx + 1]` 的自然数价位段，用于非共端跳空见证。 -/
+/-- 构造方向为 `d`、价位区间为 `[lo, hi]`、来源跨度为 `[idx, idx + 1]` 的自然数价位段（向上时入口 `lo`、出口 `hi`，向下时入口 `hi`、
+出口 `lo`）。 -/
 def mkSegNat (d : Dir) (lo hi idx : Nat) (h : lo ≤ hi) : Seg Nat :=
   Seg.ofBounds d ⟨lo, hi, h⟩ ⟨idx, idx + 1, Nat.le_succ idx⟩
     (if d == .up then lo else hi) (if d == .up then hi else lo)
     (by by_cases hd : (d == .up) = true <;> simp [hd, h])
     (by by_cases hd : (d == .up) = true <;> simp [hd, h])
 
-/-- 构造长度为 `n` 的 `[0, 1]` 交替价位表（`n + 1` 个端点）。 -/
+/-- 构造含 `n + 1` 个端点的 `0`/`1` 交替自然数价位表（偶数下标为 0、奇数下标为 1，经 `prices` 转为 `n` 段）。 -/
 def oscPts (n : Nat) : List Nat :=
   (List.range (n + 1)).map fun i => if i % 2 == 0 then 0 else 1
 
-/-! ## 一、第 3 项：不设上限规则违反延伸界（界 9 与界 10） -/
+/-! ## 一、不设上限规则违反延伸界（界 9 与界 10）与块长界（界 10）的手给见证 -/
 
-/-- 12 段严格共端交替折线：前 10 段在 `[10, 20]` 交替震荡，第 11 段向上突破至 30，第 12 段回试至 25。 -/
+/-- 手给 12 段自然数价位交替段列（由 `prices [10, 20, 10, 20, 10, 20, 10, 20, 10, 20, 10, 30, 25]` 构造的 `AltSeq Nat`：前 10 段在 `[10, 20]` 交替，
+第 11 段由 10 升至 30，第 12 段由 30 回落至 25；共端证明见 `nocapBreak12Zig`）。 -/
 def nocapBreak12Base : AltSeq Nat :=
   ⟨prices [10, 20, 10, 20, 10, 20, 10, 20, 10, 20, 10, 30, 25], by decide +kernel⟩
 
@@ -45,8 +46,9 @@ def nocapBreak12Base : AltSeq Nat :=
 def nocapBreak12Zig : Zigzag Nat :=
   ⟨nocapBreak12Base, by decide +kernel⟩
 
-/-- 在 12 段共端交替输入 `nocapBreak12Base` 上，`noCapRule` 自起点 0 闭合 11 段块 `[(11, 0)]`，
-该块内单核延伸长度达到 11，从而同时违反 `CarryBounded`（界 9 与界 10）及 `BlockLengthBounded`（界 10）。 -/
+/-- 在手给 12 段交替输入 `nocapBreak12Base` 上，`noCapRule` 于深度 0、空历史、起点 0 给出候选块尾 `[(11, 0)]`，
+截出子段 `0` 至 `11` 的 `extRun` 为 11，
+且 `CarryBounded`（界 9 与界 10）与 `BlockLengthBounded`（界 10）均返回 `false`。 -/
 theorem nocap_violates_carryBounded_9_and_10 :
     nocapBreak12Base.items.length = 12 ∧
     noCapRule.ends 0 nocapBreak12Base.items [] 0 = [(11, 0)] ∧
@@ -56,9 +58,9 @@ theorem nocap_violates_carryBounded_9_and_10 :
     BlockLengthBounded noCapRule 10 0 nocapBreak12Base.items [] 0 = false := by
   decide +kernel
 
-/-! ## 二、第 4 项：永久震荡在不设上限与九段进位规则下的对照 -/
+/-! ## 二、手给 9 段震荡输入在不设上限与默认九段规则下的对照 -/
 
-/-- 9 段 `[0, 1]` 严格共端震荡输入。 -/
+/-- 手给 9 段 `0`/`1` 交替段列（由 `prices (oscPts 9)` 构造的 `AltSeq Nat`；共端证明见 `osc9Zig`）。 -/
 def osc9Base : AltSeq Nat :=
   ⟨prices (oscPts 9), by decide +kernel⟩
 
@@ -66,14 +68,16 @@ def osc9Base : AltSeq Nat :=
 def osc9Zig : Zigzag Nat :=
   ⟨osc9Base, by decide +kernel⟩
 
-/-- 默认九段规则在 `osc9Base` 上的单行塔 `[[0, 9]]`。 -/
+/-- 手给单行塔（切点 `[[0, 9]]`），用于默认九段规则 `rC`、首段方向策略 `pol` 与手给输入 `osc9Base`。 -/
 def osc9CarryTower : LevelTower rC pol osc9Base :=
   mkOneRowTower rC pol osc9Base
     ⟨[0, 9], by decide, by decide, by decide +kernel⟩ (by decide) (by decide +kernel)
 
-/-- 在 9 段震荡输入 `osc9Base` 上，`noCapRule` 自起点 0 无合法块尾，其空塔同时满足现行 `IsLocalCanonical`
-与旧全起点 `IsLegacyAllStartsCanonical`；同一输入上默认九段规则已触达九段进位界（`ends = [(9, 2)]`、
-`atCarryCap = true`）且切出局部规范塔 `[[0, 9]]`。 -/
+/-- 在手给 9 段交替输入 `osc9Base` 与首段方向策略 `pol` 下，`noCapRule` 于深度 0、空历史、起点 0 的候选块尾为 `[]`，
+其空塔同时满足现行 `IsLocalCanonical = true` 与旧全起点 `IsLegacyAllStartsCanonical = true`；
+同一输入上默认九段规则 `rC` 于深度 0、空历史、
+起点 0 给出 `[(9, 2)]` 且 `atCarryCap CarryNineParams.default osc9Base.items 0 9 = true`，
+手给单行塔 `osc9CarryTower` 满足 `ValidDecomp = true`、现行 `IsLocalCanonical = true` 且切点为 `[[0, 9]]`。 -/
 theorem osc9_nocap_empty_vs_carry_upgrade :
     osc9Base.items.length = 9 ∧
     noCapRule.ends 0 osc9Base.items [] 0 = [] ∧
@@ -86,9 +90,10 @@ theorem osc9_nocap_empty_vs_carry_upgrade :
     osc9CarryTower.cuts = [[0, 9]] := by
   decide +kernel
 
-/-! ## 三、第 5 项：三实例在同一输入上分块不同的最小例（三种口径） -/
+/-! ## 三、三实例在同一手给输入上分块分离的见证（一般交替段列 5 段、共端折线 6 段、三者均非空 7 段） -/
 
-/-- 口径一（一般 `AltSeq` 允许空塔）：5 段非共端严格非退化交替输入。 -/
+/-- 手给 5 段非共端交替 `List (Seg Nat)`（用于一般 `AltSeq` 允许空塔口径）：前 4 段依次在 `[10, 20]` 上下交替，
+第 5 段向上跳空至 `[25, 30]`。 -/
 def sep5Items : List (Seg Nat) :=
   [mkSegNat .up 10 20 0 (by decide),
    mkSegNat .down 10 20 1 (by decide),
@@ -96,22 +101,24 @@ def sep5Items : List (Seg Nat) :=
    mkSegNat .down 10 20 3 (by decide),
    mkSegNat .up 25 30 4 (by decide)]
 
-/-- 5 段一般交替段列 `sep5Base`。 -/
+/-- 由手给 5 段列表 `sep5Items` 包装成的 `AltSeq Nat`。 -/
 def sep5Base : AltSeq Nat := ⟨sep5Items, by decide⟩
 
-/-- 默认九段规则在 `sep5Base` 上的单行塔 `[[0, 4]]`。 -/
+/-- 手给单行塔（切点 `[[0, 4]]`），用于默认九段规则 `rC`、首段方向策略 `pol` 与手给输入 `sep5Base`。 -/
 def sep5CarryTower : LevelTower rC pol sep5Base :=
   mkOneRowTower rC pol sep5Base
     ⟨[0, 4], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 目标深度 0 同级别规则在 `sep5Base` 上的单行塔 `[[0, 3]]`。 -/
+/-- 手给单行塔（切点 `[[0, 3]]`），用于目标深度 0 同级别规则 `rS0`、首段方向策略 `pol` 与手给输入 `sep5Base`。 -/
 def sep5SameTower : LevelTower rS0 pol sep5Base :=
   mkOneRowTower rS0 pol sep5Base
     ⟨[0, 3], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 5 段一般 `AltSeq` 最小分离见证（配下界 `three_rules_no_separation_len_le_four`）：
-在 `sep5Base` 上，默认九段、不设上限、目标深度 0 同级别三者的局部规范塔切点分别为
-`[[0, 4]]`、`[]`、`[[0, 3]]`，两两不同。 -/
+/-- 一般交替段列（`AltSeq`、允许空塔）口径的 5 段分离见证（本条只证 5 段可分离，
+长度不超过 4 不分离的最小性由 `SameLevelNoCapBasics.three_rules_no_separation_len_le_four` 给出）：在手给 5 段交替输入 `sep5Base` 与首段方向策略 `pol` 下，
+默认九段规则 `rC` 的手给塔 `sep5CarryTower`、
+不设上限规则 `rN` 的空塔与目标深度 0 同级别规则 `rS0` 的手给塔 `sep5SameTower` 均满足 `ValidDecomp = true` 与现行 `IsLocalCanonical = true`，
+切点依次为 `[[0, 4]]`、`[]`、`[[0, 3]]`。 -/
 theorem sep5_general_altseq_minimal :
     sep5Base.items.length = 5 ∧
     ValidDecomp sep5CarryTower = true ∧ IsLocalCanonical sep5CarryTower = true ∧
@@ -123,7 +130,7 @@ theorem sep5_general_altseq_minimal :
     sep5SameTower.cuts = [[0, 3]] := by
   decide +kernel
 
-/-- 口径二（严格共端 `Zigzag` 允许空塔）：6 段共端交替折线 `[0, 1, 0, 3, 2, 3, 0]`。 -/
+/-- 手给 6 段自然数价位交替段列（由 `prices [0, 1, 0, 3, 2, 3, 0]` 构造的 `AltSeq Nat`，用于共端折线允许空塔口径；共端证明见 `sep6Zig`）。 -/
 def sep6Base : AltSeq Nat :=
   ⟨prices [0, 1, 0, 3, 2, 3, 0], by decide +kernel⟩
 
@@ -131,19 +138,21 @@ def sep6Base : AltSeq Nat :=
 def sep6Zig : Zigzag Nat :=
   ⟨sep6Base, by decide +kernel⟩
 
-/-- 默认九段规则在 `sep6Base` 上的单行塔 `[[0, 3]]`。 -/
+/-- 手给单行塔（切点 `[[0, 3]]`），用于默认九段规则 `rC`、首段方向策略 `pol` 与手给输入 `sep6Base`。 -/
 def sep6CarryTower : LevelTower rC pol sep6Base :=
   mkOneRowTower rC pol sep6Base
     ⟨[0, 3], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 目标深度 0 同级别规则在 `sep6Base` 上的单行塔 `[[0, 3, 6]]`。 -/
+/-- 手给单行塔（切点 `[[0, 3, 6]]`），用于目标深度 0 同级别规则 `rS0`、首段方向策略 `pol` 与手给输入 `sep6Base`。 -/
 def sep6SameTower : LevelTower rS0 pol sep6Base :=
   mkOneRowTower rS0 pol sep6Base
     ⟨[0, 3, 6], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 6 段共端 `Zigzag` 最小分离见证（配下界 `three_rules_no_zigzag_separation_len_le_five`）：
-在 `sep6Base` 上，默认九段、不设上限、目标深度 0 同级别三者的局部规范塔切点分别为
-`[[0, 3]]`、`[]`、`[[0, 3, 6]]`，两两不同。 -/
+/-- 共端折线（`Zigzag`、允许空塔）口径的 6 段分离见证（本条只证在 `sep6Base` 上 6 段可分离，共端性见 `sep6Zig`，
+长度不超过 5 不分离的最小性由 `SameLevelNoCapBasics.three_rules_no_zigzag_separation_len_le_five` 给出）：在手给 6 段交替输入 `sep6Base` 与首段方向策略 `pol` 下，
+默认九段规则 `rC` 的手给塔 `sep6CarryTower`、
+不设上限规则 `rN` 的空塔与目标深度 0 同级别规则 `rS0` 的手给塔 `sep6SameTower` 均满足 `ValidDecomp = true` 与现行 `IsLocalCanonical = true`，
+切点依次为 `[[0, 3]]`、`[]`、`[[0, 3, 6]]`。 -/
 theorem sep6_zigzag_minimal :
     sep6Base.items.length = 6 ∧
     ValidDecomp sep6CarryTower = true ∧ IsLocalCanonical sep6CarryTower = true ∧
@@ -155,7 +164,8 @@ theorem sep6_zigzag_minimal :
     sep6SameTower.cuts = [[0, 3, 6]] := by
   decide +kernel
 
-/-- 口径三（三者全部非空分块，全口径绝对最小）：7 段严格共端交替折线 `[0, 3, 2, 3, 0, 1, 0, 1]`。 -/
+/-- 手给 7 段自然数价位交替段列（由 `prices [0, 3, 2, 3, 0, 1, 0, 1]` 构造的 `AltSeq Nat`，用于三者均非空分离口径；
+共端证明见 `sep7Zig`）。 -/
 def sep7Base : AltSeq Nat :=
   ⟨prices [0, 3, 2, 3, 0, 1, 0, 1], by decide +kernel⟩
 
@@ -163,24 +173,27 @@ def sep7Base : AltSeq Nat :=
 def sep7Zig : Zigzag Nat :=
   ⟨sep7Base, by decide +kernel⟩
 
-/-- 默认九段规则在 `sep7Base` 上的单行塔 `[[0, 7]]`（途径二扩展升级占优）。 -/
+/-- 手给单行塔（切点 `[[0, 7]]`），用于默认九段规则 `rC`、首段方向策略 `pol` 与手给输入 `sep7Base`。 -/
 def sep7CarryTower : LevelTower rC pol sep7Base :=
   mkOneRowTower rC pol sep7Base
     ⟨[0, 7], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 不设上限规则在 `sep7Base` 上的单行塔 `[[0, 4]]`。 -/
+/-- 手给单行塔（切点 `[[0, 4]]`），用于不设上限规则 `rN`、首段方向策略 `pol` 与手给输入 `sep7Base`。 -/
 def sep7NoCapTower : LevelTower rN pol sep7Base :=
   mkOneRowTower rN pol sep7Base
     ⟨[0, 4], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 目标深度 0 同级别规则在 `sep7Base` 上的单行塔 `[[0, 3, 6]]`。 -/
+/-- 手给单行塔（切点 `[[0, 3, 6]]`），用于目标深度 0 同级别规则 `rS0`、首段方向策略 `pol` 与手给输入 `sep7Base`。 -/
 def sep7SameTower : LevelTower rS0 pol sep7Base :=
   mkOneRowTower rS0 pol sep7Base
     ⟨[0, 3, 6], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 7 段全非空最小分离见证（配下界 `three_rules_no_all_nonempty_separation_len_le_six`）：
-在 `sep7Base` 上，三者均在起点 0 闭合非空首块且占优首块尾两两不同（依次为 `7`、`4`、`3`），
-对应的局部规范塔均非空且切点依次为 `[[0, 7]]`、`[[0, 4]]`、`[[0, 3, 6]]`。 -/
+/-- 三者均非空口径的 7 段分离见证（本条只证在 `sep7Base` 上 7 段可三者均非空分离，共端性见 `sep7Zig`，
+长度不超过 6 不分离的最小性由 `SameLevelNoCapBasics.three_rules_no_all_nonempty_separation_len_le_six` 给出）：在手给 7 段交替输入 `sep7Base` 与首段方向策略 `pol` 下，
+深度 0、空历史、起点 0 处 `rC` 的候选块尾为 `[(4, 0), (7, 2)]` 且 `7` 占优、`rN` 为 `[(4, 0)]`、`rS0` 为 `[(3, 0)]`，
+手给单行塔 `sep7CarryTower`、`sep7NoCapTower`、
+`sep7SameTower` 均满足 `ValidDecomp = true` 与现行 `IsLocalCanonical = true`，切点依次为 `[[0, 7]]`、
+`[[0, 4]]`、`[[0, 3, 6]]`。 -/
 theorem sep7_all_nonempty_minimal :
     sep7Base.items.length = 7 ∧
     rC.ends 0 sep7Base.items [] 0 = [(4, 0), (7, 2)] ∧
@@ -195,11 +208,12 @@ theorem sep7_all_nonempty_minimal :
     sep7SameTower.cuts = [[0, 3, 6]] := by
   decide +kernel
 
-/-! ## 四、第 6 项：两条已知负面结果的现式与旧式对照见证 -/
+/-! ## 四、空塔与无旧塔负面结果的现行与旧全起点规范性对照见证 -/
 
-/-- 第 6 项前件对照见证（使用主干 4 段共端折线 `bS = [1, 0, 3, 2, 3]`）：
-首三段不成核而第 1 至 3 段成核；目标深度 0 同级别规则在此输入上，现行 `IsLocalCanonical`
-接受空塔（故恰有唯一空塔），旧全起点 `IsLegacyAllStartsCanonical` 拒绝空塔（对应主干无旧塔定理）。 -/
+/-- 在 4 段交替输入 `CanonicalTower.History.bS`、
+目标深度 0 同级别规则 `rS0` 与首段方向策略 `pol` 下：窗口 `[0, 3)` 不成核（`Center.window? bS.items 0 3 = none`），
+窗口 `[1, 4)` 成核（`(Center.window? bS.items 1 4).isSome = true`），深度 0、空历史处自起点 0 的候选块尾为 `[]`、
+自起点 1 为 `[(4, 0)]`；空塔满足现行 `IsLocalCanonical = true`，而旧全起点 `IsLegacyAllStartsCanonical = false`。 -/
 theorem sameLevel0_unseeded_head_legacy_vs_local :
     bS.items.length = 4 ∧
     Center.window? bS.items 0 3 = none ∧
@@ -210,7 +224,8 @@ theorem sameLevel0_unseeded_head_legacy_vs_local :
     IsLegacyAllStartsCanonical (emptyTower rS0 pol bS) = false := by
   decide +kernel
 
-/-- 第 6 项后件（连续突破）：4 段严格共端突破折线 `[20, 10, 20, 10, 35]`（前 3 段成核 `[10, 20]`，第 4 段突破至 35）。 -/
+/-- 手给 4 段自然数价位交替段列（由 `prices [20, 10, 20, 10, 35]` 构造的 `AltSeq Nat`：前 3 段在 `[10, 20]` 交替，
+第 4 段由 10 升至 35；共端证明见 `break4Zig`）。 -/
 def break4Base : AltSeq Nat :=
   ⟨prices [20, 10, 20, 10, 35], by decide +kernel⟩
 
@@ -218,7 +233,8 @@ def break4Base : AltSeq Nat :=
 def break4Zig : Zigzag Nat :=
   ⟨break4Base, by decide +kernel⟩
 
-/-- 在 `break4Base` 后追加第 5 段回试（35 回落至 25，严格高于核上沿 20）。 -/
+/-- 手给 5 段自然数价位交替段列（由 `prices [20, 10, 20, 10, 35, 25]` 构造的 `AltSeq Nat`，
+在 `break4Base` 后追加由 35 回落至 25 的第 5 段；共端证明见 `break5Zig`）。 -/
 def break5Base : AltSeq Nat :=
   ⟨prices [20, 10, 20, 10, 35, 25], by decide +kernel⟩
 
@@ -226,15 +242,16 @@ def break5Base : AltSeq Nat :=
 def break5Zig : Zigzag Nat :=
   ⟨break5Base, by decide +kernel⟩
 
-/-- 不设上限规则在 `break5Base` 上的单行塔 `[[0, 4]]`。 -/
+/-- 手给单行塔（切点 `[[0, 4]]`），用于不设上限规则 `rN`、首段方向策略 `pol` 与手给输入 `break5Base`。 -/
 def break5NoCapTower : LevelTower rN pol break5Base :=
   mkOneRowTower rN pol break5Base
     ⟨[0, 4], by decide, by decide, by decide⟩ (by decide) (by decide)
 
-/-- 第 6 项后件连续突破见证：在 4 段共端突破输入 `break4Base` 上，`noCapRule` 自起点 0 不闭块，
-空塔在现行 `IsLocalCanonical` 与旧全起点 `IsLegacyAllStartsCanonical` 下均为真（同输入上
-`sameLevelRule 0 noCapRule` 切出 `[(3, 0)]`）；追加第 5 段回试至 `break5Base` 后，
-`noCapRule` 立即在 4 处闭块并得到规范塔 `[[0, 4]]`。 -/
+/-- 在手给 4 段交替输入 `break4Base` 与首段方向策略 `pol` 下，窗口 `[0, 3)` 成核，深度 0、空历史、
+起点 0 处不设上限规则 `rN` 的候选块尾为 `[]`（同输入上目标深度 0 同级别规则 `rS0` 给出 `[(3, 0)]`），
+`rN` 的空塔同时满足现行 `IsLocalCanonical = true` 与旧全起点 `IsLegacyAllStartsCanonical = true`；
+在手给 5 段交替输入 `break5Base` 上，`rN` 于深度 0、空历史、起点 0 给出 `[(4, 0)]`，
+且手给单行塔 `break5NoCapTower` 满足 `ValidDecomp = true`、现行 `IsLocalCanonical = true` 且切点为 `[[0, 4]]`。 -/
 theorem nocap_four_seg_continuous_breakout_no_block :
     break4Base.items.length = 4 ∧
     (Center.window? break4Base.items 0 3).isSome = true ∧
@@ -249,15 +266,16 @@ theorem nocap_four_seg_continuous_breakout_no_block :
     break5NoCapTower.cuts = [[0, 4]] := by
   decide +kernel
 
-/-- 第 6 项后件（跳空突破）：4 段非共端跳空突破输入（前 3 段成核 `[10, 20]`，第 4 段跳空至 `[25, 35]`）。 -/
+/-- 手给 4 段非共端交替段列（`AltSeq Nat`）：前 3 段在 `[10, 20]` 交替（向上、向下、向上），第 4 段向下跳空至 `[25, 35]`。 -/
 def gapBreak4Base : AltSeq Nat :=
   ⟨[mkSegNat .up 10 20 0 (by decide),
     mkSegNat .down 10 20 1 (by decide),
     mkSegNat .up 10 20 2 (by decide),
     mkSegNat .down 25 35 3 (by decide)], by decide⟩
 
-/-- 第 6 项后件跳空突破见证：在 4 段跳空突破输入 `gapBreak4Base` 上，默认九段规则因第 4 段脱核
-立即闭合 `[(3, 0)]`，而不设上限规则仍不闭块（`ends = []`），空塔在现行与旧式规范性下均为真。 -/
+/-- 在手给 4 段非共端交替输入 `gapBreak4Base` 与首段方向策略 `pol` 下，窗口 `[0, 3)` 成核，深度 0、空历史、
+起点 0 处默认九段规则 `rC` 的候选块尾为 `[(3, 0)]`，不设上限规则 `rN` 为 `[]`，
+且 `rN` 的空塔同时满足现行 `IsLocalCanonical = true` 与旧全起点 `IsLegacyAllStartsCanonical = true`。 -/
 theorem nocap_four_seg_gap_breakout_no_block :
     gapBreak4Base.items.length = 4 ∧
     (Center.window? gapBreak4Base.items 0 3).isSome = true ∧
@@ -267,9 +285,9 @@ theorem nocap_four_seg_gap_breakout_no_block :
     IsLegacyAllStartsCanonical (emptyTower rN pol gapBreak4Base) = true := by
   decide +kernel
 
-/-! ## 五、第 7 项：塔的移位对照见证（27 段移位、委托不匹配与越界截断反例） -/
+/-! ## 五、塔的移位手给对照见证（27 段移位、委托不匹配与越界截断反例） -/
 
-/-- 27 段 `[0, 1]` 严格共端交替震荡输入。 -/
+/-- 手给 27 段 `0`/`1` 交替段列（由 `prices (oscPts 27)` 构造的 `AltSeq Nat`）。 -/
 def osc27Base : AltSeq Nat :=
   ⟨prices (oscPts 27), by decide +kernel⟩
 
@@ -279,10 +297,10 @@ def rSL1Carry : BlockRule.{0} := sameLevelRule 1 rC
 /-- 将 `rSL1Carry` 的目标深度平移 1 后所得的目标深度 0 实例。 -/
 def rSL0Carry : BlockRule.{0} := sameLevelRule 0 rC
 
-/-- 在 27 段交替输入 `osc27Base` 上，先沿 `[0, 9, 18, 27]` 粗化至第 1 层阶段（3 个粗化段）：
-`rSL1Carry` 在深度 1 给出唯一占优块尾 `[(3, 0)]`；若重起时保持绝对目标深度 1 不平移，
-在深度 0 走九段规则返回 `[]`（丢失顶层块 `[0, 27]`）；若将目标深度平移为 0（`rSL0Carry`），
-在深度 0 返回 `[(3, 0)]` 与原规则深度 1 完全一致。 -/
+/-- 在手给 27 段交替输入 `osc27Base` 与首段方向策略 `pol` 下，
+沿手给切点 `[0, 9, 18, 27]` 粗化成功得到 3 段阶段 `st1`（本条不另证 `[0, 9, 18, 27]` 为第 0 层规范切点，
+只核 `st1` 上的 `ends` 分歧）：空历史、起点 0 处，`rSL1Carry` 在深度 1 给出候选块尾 `[(3, 0)]`，不平移而在深度 0 给出 `[]`，
+目标深度平移为 0 的 `rSL0Carry` 在深度 0 给出 `[(3, 0)]`。 -/
 theorem sameLevel1_carry_27_unshifted_vs_shifted :
     osc27Base.items.length = 27 ∧
     (((Stage.bottom osc27Base).ascend pol [0, 9, 18, 27]).any fun (_, st1) =>
@@ -292,21 +310,23 @@ theorem sameLevel1_carry_27_unshifted_vs_shifted :
       rSL0Carry.ends 0 st1.items [] 0 == [(3, 0)]) = true := by
   decide +kernel
 
-/-- 3 段 `[0, 1]` 严格共端成核输入，用于移位规则的轻量级分歧见证。 -/
+/-- 手给 3 段自然数价位段列（由 `prices [0, 1, 0, 1]` 构造的 `List (Seg Nat)`）。 -/
 def osc3Items : List (Seg Nat) := prices [0, 1, 0, 1]
 
-/-- 委托规则匹配前提不可省见证（`d = 2, k = 1`）：原规则为 `sameLevelRule 2 (sameLevelRule 1 rC)`；
-若仅把外层目标深度从 2 平移为 1 而不平移内层委托规则，深度 0 评分返回 `none`，与原规则深度 1 的
-`some 0` 不相等；同时把内层委托规则平移为 `sameLevelRule 0 rC` 后，深度 0 与原规则深度 1 均为 `some 0`。 -/
+/-- 在手给段列 `osc3Items`、空历史、
+起止下标 `0` 与 `3` 处验证嵌套同级别规则平移需要委托规则匹配：原规则 `sameLevelRule 2 (sameLevelRule 1 rC)` 在深度 1 评分为 `some 0`；
+仅将外层目标深度由 2 平移为 1 而保留内层 `sameLevelRule 1 rC` 时，深度 0 评分为 `none`；
+同时将内层平移为 `sameLevelRule 0 rC` 后，深度 0 评分同为 `some 0`。 -/
 theorem sameLevel_shift_requires_subrule_match :
     (sameLevelRule 2 (sameLevelRule 1 rC)).rank 1 osc3Items [] 0 3 = some 0 ∧
     (sameLevelRule 1 (sameLevelRule 1 rC)).rank 0 osc3Items [] 0 3 = none ∧
     (sameLevelRule 1 (sameLevelRule 0 rC)).rank 0 osc3Items [] 0 3 = some 0 := by
   decide
 
-/-- `k ≤ d` 前提不可省见证（`d = 0, k = 1`）：自然数截断减法使 `sameLevelRule (0 - 1) noCapRule`
-退化为 `sameLevelRule 0 noCapRule`，在深度 0 给 `some 0`，而原规则在深度 `1 + 0 = 1` 给 `none`；
-超过目标深度时与之匹配的规则是 `silentRule`（恒返回 `none`）。 -/
+/-- 在手给段列 `osc3Items`、空历史、起止下标 `0` 与 `3` 处验证 `k ≤ d` 前提不可省（取 `d = 0`、
+`k = 1`）：`sameLevelRule 0 noCapRule` 在深度 `1 + 0` 评分为 `none`，
+而经自然数截断减法所得的 `sameLevelRule (0 - 1) noCapRule` 在深度 0 评分为 `some 0`；
+同一点上 `silentRule` 在深度 0 评分为 `none`（一般移位一致定理见 `SameLevelNoCapBasics.sameLevel_past_target_depthShiftAgreement`）。 -/
 theorem sameLevel_shift_past_target_truncation_counterexample :
     (sameLevelRule 0 noCapRule).rank (1 + 0) osc3Items [] 0 3 = none ∧
     (sameLevelRule (0 - 1) noCapRule).rank 0 osc3Items [] 0 3 = some 0 ∧

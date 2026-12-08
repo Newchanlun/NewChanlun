@@ -2,12 +2,10 @@ module
 
 public import Chan.Proofs.LevelTowerBasics
 
-/-!
-# FM-23（#2668）M8 同级别与不设上限对照实例：基础性质
+/-! # 同级别与不设上限规则基础性质
 
-本模块收同级别规则与不设上限规则的延伸界、永久震荡、三实例分块下界、负面结果与塔的移位相关定理。
-各条的前提与结论见各自的陈述。
--/
+本模块收同级别规则与不设上限规则的辅助定义、延伸界与块长界、同核持续延伸与震荡输入、三实例分块长度下界、空塔与无旧塔负面结果及规则深度移位相关定理。
+各条的前提与结论见各自的陈述。 -/
 
 namespace Chan.Proofs.SameLevelNoCapBasics
 
@@ -18,25 +16,26 @@ universe u
 
 @[expose] public section
 
-/-! ## 一、辅助定义（永久震荡条件与输入族） -/
+/-! ## 一、辅助定义（同核持续延伸谓词 `AllExtendInitialCore` 与 `[0, 1]` 震荡输入族） -/
 
-/-- 同核持续延伸条件：有限段列首三段成核，且序列中每一段均与该首核重叠。 -/
+/-- 同核持续延伸条件（仅覆盖首三段即成核、无前导段的情形）：存在中枢 `z` 满足 `Center.window? xs 0 3 = some z`，
+且有限段列 `xs` 中每一段均满足 `z.extendsWith s`（与该首核区间重叠）。 -/
 def AllExtendInitialCore {P : Type u} [LinearOrder P] (xs : List (Seg P)) : Prop :=
   ∃ z : Center P, Center.window? xs 0 3 = some z ∧ ∀ s ∈ xs, z.extendsWith s
 
-/-- 第 `i` 段固定区间 `[0, 1]` 的交替段：偶数下标向上、奇数下标向下。 -/
+/-- 手构自然数价位单段：价位区间固定为 `[0, 1]`、来源跨度为 `[i, i + 1]`；`i` 为偶数时方向向上且入口 0、出口 1，`i` 为奇数时方向向下且入口 1、出口 0。 -/
 def oscSeg (i : Nat) : Seg Nat :=
   let d : Dir := if i % 2 == 0 then .up else .down
   Seg.ofBounds d ⟨0, 1, by decide⟩ ⟨i, i + 1, Nat.le_succ i⟩
     (if i % 2 == 0 then 0 else 1) (if i % 2 == 0 then 1 else 0)
     (by split <;> decide) (by split <;> decide)
 
-/-- 从索引 `start` 起连续生成 `n` 段 `[0, 1]` 交替段列。 -/
+/-- 从下标 `start` 起依次取 `n` 个 `oscSeg` 构成的手构 `[0, 1]` 方向交替 `List (Seg Nat)`（`n = 0` 时为空表）。 -/
 def oscSegsFrom : Nat → Nat → List (Seg Nat)
   | _, 0 => []
   | start, n + 1 => oscSeg start :: oscSegsFrom (start + 1) n
 
-/-- 长度为 `n` 的 `[0, 1]` 严格共端永久震荡交替段列。 -/
+/-- 由 `oscSegsFrom 0 n` 包装成的手构长度 `n` 自然数价位交替段列（`AltSeq Nat`），各段价位区间均为 `[0, 1]` 且方向交替。 -/
 def oscAltSeq (n : Nat) : AltSeq Nat :=
   ⟨oscSegsFrom 0 n, by
     have hdir : ∀ i : Nat, (oscSeg i).dir ≠ (oscSeg (i + 1)).dir := by
@@ -59,7 +58,7 @@ def oscAltSeq (n : Nat) : AltSeq Nat :=
         | succ r => exact List.isChain_cons_cons.mpr ⟨hdir start, ih (start + 1)⟩
     exact hchain 0 n⟩
 
-/-- 长度为 `n` 的 `[0, 1]` 严格共端永久震荡折线（`Zigzag Nat`）。 -/
+/-- 为手构交替段列 `oscAltSeq n` 附带相邻共端证明所得的长度 `n` 共端折线（`Zigzag Nat`）。 -/
 def oscZigzag (n : Nat) : Zigzag Nat :=
   ⟨oscAltSeq n, by
     have hjoin : ∀ i : Nat, (oscSeg i).zigEnd = (oscSeg (i + 1)).zigStart := by
@@ -90,7 +89,7 @@ def oscZigzag (n : Nat) : Zigzag Nat :=
 
 end
 
-/-! ## 私有辅助引理 -/
+/-! ## 私有辅助定义与引理 -/
 
 private theorem length_takeWhile_le {α : Type*} (p : α → Bool) :
     ∀ l : List α, (l.takeWhile p).length ≤ l.length
@@ -1452,7 +1451,7 @@ private theorem len_le_six_nocap_nonempty_eq_carry {A : Type} [LinearOrder A]
 
 public section
 
-/-! ## 二、第 1 项与第 3 项：延伸界（`CarryBoundedProp` 与 `BlockLengthBounded`） -/
+/-! ## 二、延伸界与块长界（`CarryBoundedProp` 与 `BlockLengthBounded`） -/
 
 /-- 目标深度 0 的同级别规则对任意委托子规则满足单核延伸界 3。 -/
 theorem sameLevel_zero_carryBounded3 (sub : BlockRule.{u}) :
@@ -1560,7 +1559,7 @@ theorem nocap_not_blockLengthBounded (bound : Nat) :
   simp only [decide_eq_true_eq] at h0
   omega
 
-/-! ## 三、第 4 项：永久震荡在不设上限时永不升级 -/
+/-! ## 三、同核持续延伸输入（`AllExtendInitialCore`）与 `oscAltSeq` 在不设上限规则下不闭块 -/
 
 /-- 在任意满足同核持续延伸条件 `AllExtendInitialCore xs` 的段列上，
 不设上限规则在任意层深与历史下自起点 0 均无合法块尾。 -/
@@ -1583,8 +1582,9 @@ theorem nocap_allExtendInitialCore_ends_nil {A : Type} [LinearOrder A]
   have ⟨_, _, hr⟩ := mem_ends noCapRule k xs hmem
   simp [noCapRule, completesUncapped, hseed, hnone] at hr
 
-/-- 在任意满足 `AllExtendInitialCore base.items` 的交替段列与任意粗化方向策略下，
-不设上限规则的任意合法塔切点皆为空，且唯一局部规范塔为空塔（既无深度 0 块也无深度 1 块）。 -/
+/-- 在任意满足 `AllExtendInitialCore base.items` 的交替段列 `base` 与任意粗化方向策略 `dir` 下，
+不设上限规则的任意合法塔（`ValidDecomp t = true`）切点均为 `[]`，且存在切点为 `[]` 的现行局部规范塔（`LocalCanonicalDecomp`），
+并且任一现行局部规范塔切点均为 `[]`（不涉及旧全起点规范塔）。 -/
 theorem nocap_allExtendInitialCore_unique_empty_tower {A : Type} [LinearOrder A]
     (dir : CoarseDirPolicy) {base : AltSeq A} (hcore : AllExtendInitialCore base.items) :
     (∀ t : LevelTower noCapRule dir base, ValidDecomp t = true → t.cuts = []) ∧
@@ -1593,8 +1593,9 @@ theorem nocap_allExtendInitialCore_unique_empty_tower {A : Type} [LinearOrder A]
   have hnil := nocap_allExtendInitialCore_ends_nil hcore 0 []
   exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
 
-/-- 在任意长度 `n` 的 `[0, 1]` 严格共端永久震荡输入 `oscAltSeq n` 与任意粗化方向策略下，
-不设上限规则的局部规范塔与旧全起点规范塔均唯一存在且切点为空表 `[]`（永不升级）。 -/
+/-- 在任意长度 `n` 的手构交替段列 `oscAltSeq n` 与任意粗化方向策略 `dir` 下，
+不设上限规则在现行局部规范性（`LocalCanonicalDecomp`）与旧全起点规范性（`LegacyAllStartsDecomp`）下均存在切点为空表 `[]` 的塔，
+且各自任一规范塔的切点均为 `[]`（在此输入族上对任意 `n` 均不产生任何层块）。 -/
 theorem nocap_oscAltSeq_never_upgrades (n : Nat) (dir : CoarseDirPolicy) :
     (∃ a : LocalCanonicalDecomp noCapRule dir (oscAltSeq n),
       a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp noCapRule dir (oscAltSeq n), b.val.cuts = []) ∧
@@ -1644,10 +1645,11 @@ theorem nocap_oscAltSeq_never_upgrades (n : Nat) (dir : CoarseDirPolicy) :
         simp [hfs, hnone] at hr
   exact ⟨emptyTower_unique (hall_ends 0), emptyTower_legacy_unique hall_ends⟩
 
-/-! ## 四、第 5 项：三实例分块分离的最小长度下界 -/
+/-! ## 四、三实例分块分离的长度下界（一般交替段列、共端折线、三者均非空） -/
 
-/-- 在任意长度不超过 4 的交替段列上，默认九段规则、不设上限规则与目标深度 0 同级别规则
-三者的局部规范塔切点必有至少两者相等。 -/
+/-- 一般交替段列（`AltSeq`）口径下界：在任意长度不超过 4 的交替段列与任意粗化方向策略 `dir` 下，
+默认九段规则 `carryNineRule CarryNineParams.default`、
+不设上限规则 `noCapRule` 与目标深度 0 同级别规则 `sameLevelRule 0 noCapRule` 三者的现行局部规范塔（`LocalCanonicalDecomp`）切点必有至少两者相等。 -/
 theorem three_rules_no_separation_len_le_four {A : Type} [LinearOrder A]
     (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 4)
     (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
@@ -1761,8 +1763,9 @@ theorem three_rules_no_separation_len_le_four {A : Type} [LinearOrder A]
           single_row_localCanonical_cuts (by omega) hlen3 hC_0 hC_3 hC_top tC
         exact Or.inr (Or.inl (htC.trans htS.symm))
 
-/-- 在任意长度不超过 5 的共端折线 `Zigzag` 上，默认九段规则、不设上限规则与目标深度 0
-同级别规则三者的局部规范塔切点必有至少两者相等。 -/
+/-- 共端折线（`Zigzag`）口径下界：在任意长度不超过 5 的共端折线与任意粗化方向策略 `dir` 下，
+默认九段规则 `carryNineRule CarryNineParams.default`、
+不设上限规则 `noCapRule` 与目标深度 0 同级别规则 `sameLevelRule 0 noCapRule` 三者的现行局部规范塔（`LocalCanonicalDecomp`）切点必有至少两者相等。 -/
 theorem three_rules_no_zigzag_separation_len_le_five {A : Type} [LinearOrder A]
     (dir : CoarseDirPolicy) {z : Zigzag A} (hlen : z.val.items.length ≤ 5)
     (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir z.val)
@@ -2077,8 +2080,10 @@ theorem three_rules_no_zigzag_separation_len_le_five {A : Type} [LinearOrder A]
             single_row_localCanonical_cuts (by omega) (by omega) hC_0 hC_3 hC_top tC
           exact Or.inr (Or.inl (htC.trans htS.symm))
 
-/-- 在任意长度不超过 6 的交替段列上，只要不设上限规则的局部规范塔切点非空，
-该切点表必与默认九段规则的局部规范塔切点表相等，从而三者不可能全部非空且两两不同。 -/
+/-- 三者均非空口径下界：在任意长度不超过 6 的交替段列与任意粗化方向策略 `dir` 下，
+若不设上限规则的现行局部规范塔（`LocalCanonicalDecomp`）切点非空（`tN.val.cuts ≠ []`），
+则其切点必与默认九段规则 `carryNineRule CarryNineParams.default` 的现行局部规范塔切点相等（`tC.val.cuts = tN.val.cuts`；
+本陈述直接给此等式，由此排除三者均非空且两两不同）。 -/
 theorem three_rules_no_all_nonempty_separation_len_le_six {A : Type} [LinearOrder A]
     (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 6)
     (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
@@ -2087,10 +2092,11 @@ theorem three_rules_no_all_nonempty_separation_len_le_six {A : Type} [LinearOrde
     tC.val.cuts = tN.val.cuts :=
   len_le_six_nocap_nonempty_eq_carry dir hlen tC tN hne
 
-/-! ## 五、第 6 项：两条负面结果的一般结构陈述 -/
+/-! ## 五、空塔与无旧塔负面结果的一般结构陈述 -/
 
-/-- 第 6 项前件（现行局部规范性）：对任意首三段不成核的交替段列与任意委托子规则，
-目标深度 0 同级别规则的任意合法塔切点均为空，且存在唯一的现行局部规范塔并为空塔。 -/
+/-- 对任意首三段不成核（`Center.window? base.items 0 3 = none`）的交替段列、任意委托子规则 `sub` 与任意粗化方向策略 `dir`，
+目标深度 0 同级别规则 `sameLevelRule 0 sub` 的任意合法塔（`ValidDecomp t = true`）切点均为 `[]`，
+且存在切点为 `[]` 的现行局部规范塔（`LocalCanonicalDecomp`），并且任一现行局部规范塔切点均为 `[]`。 -/
 theorem sameLevel_zero_unseeded_head_local_empty {P : Type u} [LinearOrder P]
     (sub : BlockRule.{u}) (dir : CoarseDirPolicy) {base : AltSeq P}
     (hno : Center.window? base.items 0 3 = none) :
@@ -2100,8 +2106,11 @@ theorem sameLevel_zero_unseeded_head_local_empty {P : Type u} [LinearOrder P]
   have hnil := sameLevel_zero_ends_nil_of_window_none sub hno []
   exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
 
-/-- 第 6 项前件（旧全起点规范性）：若交替段列首三段不成核，且存在某有效位置 `i` 可三段成核，
-则对任意委托子规则与方向策略，目标深度 0 同级别规则不存在旧全起点规范塔。 -/
+/-- 若交替段列首三段不成核（`Center.window? base.items 0 3 = none`），
+且存在位置 `i < base.items.length` 使 `(Center.window? base.items i (i + 3)).isSome = true`，
+则对任意委托子规则 `sub` 与任意粗化方向策略 `dir`，
+目标深度 0 同级别规则 `sameLevelRule 0 sub` 不存在旧全起点规范塔（`¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule 0 sub) dir base)`，
+即无塔而非空塔）。 -/
 theorem sameLevel_zero_unseeded_head_with_later_seed_no_legacy {P : Type u} [LinearOrder P]
     (sub : BlockRule.{u}) (dir : CoarseDirPolicy) {base : AltSeq P}
     (hno : Center.window? base.items 0 3 = none)
@@ -2130,16 +2139,18 @@ theorem sameLevel_zero_unseeded_head_with_later_seed_no_legacy {P : Type u} [Lin
       exact List.all_eq_false.mpr ⟨i, List.mem_range.mpr hi, by simp [hne]⟩
   exact no_legacy_of_local_not_legacy t hnew hnotold
 
-/-- 第 6 项后件（块级）：在任意长度不超过 4 的段列上，不设上限规则在任意层深、历史与起止下标处
-评分恒为 `none`（不闭块）。 -/
+/-- 在任意长度不超过 4 的段列 `xs` 上，不设上限规则 `noCapRule` 在任意层深 `k`、历史 `past` 与起止下标 `i`、
+`j` 处的评分 `noCapRule.rank k xs past i j` 恒为 `none`。 -/
 theorem nocap_rank_none_of_len_le_four {A : Type} [LinearOrder A]
     {xs : List (Seg A)} (hlen : xs.length ≤ 4)
     (k : Nat) (past : List Nat) (i j : Nat) :
     noCapRule.rank k xs past i j = none :=
   nocap_rank_none_of_len_le_4 hlen k past i j
 
-/-- 第 6 项后件（塔级）：在任意长度不超过 4 的交替段列与任意方向策略下，不设上限规则的任意合法塔
-切点为空，且在现行局部规范性与旧全起点规范性下均恰有一座空规范塔。 -/
+/-- 在任意长度不超过 4 的交替段列 `base` 与任意粗化方向策略 `dir` 下，
+不设上限规则 `noCapRule` 的任意合法塔（`ValidDecomp t = true`）切点均为 `[]`，
+且在现行局部规范性（`LocalCanonicalDecomp`）与旧全起点规范性（`LegacyAllStartsDecomp`）下均存在切点为 `[]` 的空塔，
+并且各自任一规范塔的切点均为 `[]`。 -/
 theorem nocap_empty_canonical_of_len_le_four {A : Type} [LinearOrder A]
     (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 4) :
     (∀ t : LevelTower noCapRule dir base, ValidDecomp t = true → t.cuts = []) ∧
@@ -2153,7 +2164,7 @@ theorem nocap_empty_canonical_of_len_le_four {A : Type} [LinearOrder A]
     emptyTower_unique (hall 0),
     emptyTower_legacy_unique hall⟩
 
-/-! ## 六、第 7 项：塔的移位（`DepthShiftRank` 与 `DepthShiftAgreement`） -/
+/-! ## 六、塔的移位（`DepthShiftRank` 与 `DepthShiftAgreement`） -/
 
 /-- 不设上限规则对任意移位深度 `k` 自身满足 `DepthShiftRank noCapRule noCapRule k`。 -/
 theorem nocap_depthShiftRank (k : Nat) :
@@ -2194,8 +2205,9 @@ theorem sameLevel_unshifted_not_depthShiftRank (d k : Nat) (sub : BlockRule.{u})
     Nat.zero_add, hwin, hne, Bool.false_and, Bool.false_eq_true] at heq
   cases heq
 
-/-- 当 `k ≤ d` 且委托规则在所有严格低于 `d - k` 的局部深度上评分与原委托规则深度 `k + j` 一致时，
-将目标深度平移为 `d - k` 后的同级别规则满足 `DepthShiftRank`。 -/
+/-- 当 `k ≤ d` 且重起委托子规则 `subRestart` 对任意严格低于 `d - k` 的局部深度 `j`（以及任意线序载体、段列、
+历史与起止下标）满足 `subRestart.rank j xs past i stop = sub.rank (k + j) xs past i stop` 时，
+平移目标深度后的同级别规则满足 `DepthShiftRank (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k`。 -/
 theorem sameLevel_shifted_depthShiftRank_of_lt
     (d k : Nat) (hk : k ≤ d) (sub subRestart : BlockRule.{u})
     (hsub : ∀ {A : Type u} [LinearOrder A] (j : Nat) (xs : List (Seg A)) (past : List Nat)
@@ -2224,8 +2236,8 @@ theorem sameLevel_shifted_depthShiftRank
   sameLevel_shifted_depthShiftRank_of_lt d k hk sub subRestart
     (fun j xs past i stop _ => hsub j xs past i stop)
 
-/-- 当 `k ≤ d` 且委托规则满足 `DepthShiftAgreement sub subRestart k` 时，
-平移目标深度后的同级别规则同时保持评分与确认标志一致。 -/
+/-- 当 `k ≤ d` 且委托子规则满足 `DepthShiftAgreement sub subRestart k` 时，
+平移目标深度后的同级别规则满足 `DepthShiftAgreement (sameLevelRule d sub) (sameLevelRule (d - k) subRestart) k`。 -/
 theorem sameLevel_shifted_depthShiftAgreement
     (d k : Nat) (hk : k ≤ d) (sub subRestart : BlockRule.{u})
     (hsub : DepthShiftAgreement sub subRestart k) :
@@ -2270,8 +2282,9 @@ theorem sameLevel_shifted_carry_depthShiftRank (d k : Nat) (hk : k ≤ d) (p : C
   sameLevel_shifted_depthShiftRank d k hk (carryNineRule p) (carryNineRule p)
     (fun _ _ _ _ _ => rfl)
 
-/-- 当移位深度严格超过目标深度（`d < k`）时，同级别规则在深度 `k + j` 处恒不出块，
-其匹配的移位重起规则为静默规则 `silentRule`。 -/
+/-- 当移位深度严格超过目标深度（`d < k`）时，对任意委托子规则 `sub`，
+同级别规则 `sameLevelRule d sub` 与静默规则 `silentRule` 满足 `DepthShiftAgreement (sameLevelRule d sub) silentRule k`（即对任意局部深度 `j`，
+在深度 `k + j` 处评分恒为 `none`、确认标志恒为 `false`）。 -/
 theorem sameLevel_past_target_depthShiftAgreement (d k : Nat) (hk : d < k) (sub : BlockRule.{u}) :
     DepthShiftAgreement (sameLevelRule d sub) (silentRule.{u}) k := by
   intro A _ j xs past i stop
