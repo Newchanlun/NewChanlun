@@ -453,78 +453,141 @@ jobs:
           done
           exit "$rc"
 
-      # #1608：告警清零后防回潮——三档 cargo check 以 -D warnings 运行，任何新告警即红。
-      #   依赖由 cargo 以 --cap-lints 处理，不受影响。工具链未钉死：stable 新增 lint 也会在此暴露，
-      #   届时按真信号修，不得回退为整体 allow。
-      - name: cargo check — default targets（required-features 未启用的 bin 不在内）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      - name: cargo check — backtest_bin feature（#438：闭合 required-features 盲区）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      - name: cargo check — s_session feature（#1608：S 会话面告警此前只在 test 步骤编译、不设门）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      # #1875：原 rust-test-production-session 的 backtest_bin 库测试（窄通道走 Opt0 dev 依赖，~44s）
-      #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖缓存），
-      #   将 production-session（~318s）压至全 --release 作业（~274s），不增机、不改覆盖集合；
-      #   setup 位于全部检查与脚本自测之前，本步带 !cancelled() && steps.setup.outcome == 'success' 保持故障隔离。
-      - name: cargo test — backtest_bin feature 新增的库测试
+      # #1608/#1875：三档 cargo check（-D warnings）与 backtest_bin 新增库测试：
+      #   命中温缓存且可用核数 >= 2 时，经 clone-cargo-target-deps.py 按 Cargo Layout v2/v1
+      #   克隆第三方依赖（out 硬链接、fingerprint 独立拷贝、排除本仓 newchan_rust），拆为双车道并发：
+      #   - 车道 0（主 target）：default check + s_session check
+      #   - 车道 1（独立 target）：backtest_bin check + backtest_bin nautilus 库测试
+      #   两车道各自独立子 shell 且显式 wait 逐一核验退出码，绝不吞错；冷缓存（含首次 push main
+      #   预热第三方缓存）自动回落主 target 串行执行，确保全部第三方依赖写入主缓存。
+      - name: cargo check (default / backtest_bin / s_session) and backtest_bin lib tests (#1608/#1875)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        # 2026-08-16 磁盘实撞（#993 收口轮）：三轮 runner 爆盘（No space left on device）——
-        # --all-targets 在 feature 下额外编 56 个探针 bin 的 test 目标（各链 nautilus 套件，
-        # 本地实测 debug 全 target 55G ⟹ 14G 盘必爆）。改 --lib；tests/ 与 bins 由 default 步覆盖。
-        # #1875：不带特性的 3151 条库测试 rust-test-default 已跑过；开 backtest_bin 后新增的 11 条全在
-        #   theta_v0::nautilus 下（Belay 两份 --list 对比，0 条消失）。backtest-feature-scope.py 核对
-        #   nautilus/ 之外的特性门控只有不改变测试构建的两种写法时，只跑 theta_v0::nautilus；否则全跑。
-        #   只跑的那条路径上，过滤后为 0 条即失败。
         run: |
           set -euo pipefail
-          tel=../.github/scripts/run-cargo-with-telemetry.sh
-          args=(--locked --lib --features backtest_bin --jobs "${CI_CARGO_JOBS:-1}")
-          if ! python3 ../.github/scripts/backtest-feature-scope.py; then
-            "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
-            exit 0
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/rust-check-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
+
+          run_default_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_s_session_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_backtest_check() {
+            local target_dir=$1 check_jobs=$2 check_rc=0
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin --jobs "$check_jobs" || check_rc=$?
+            free -b || true
+            df -B1 -T . || true
+            du -sx -B1 "$target_dir" 2>/dev/null || true
+            return "$check_rc"
+          }
+
+          run_backtest_lib_test() {
+            local target_dir=$1 test_jobs=$2
+            local tel=../.github/scripts/run-cargo-with-telemetry.sh
+            local args=(--locked --lib --features backtest_bin --jobs "$test_jobs")
+            if ! python3 ../.github/scripts/backtest-feature-scope.py; then
+              CARGO_TARGET_DIR="$target_dir" "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
+              return $?
+            fi
+            local scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "$test_jobs")
+            CARGO_TARGET_DIR="$target_dir" "$tel" cargo "${scoped[@]}" --no-run || return $?
+            CARGO_TARGET_DIR="$target_dir" cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list" || return $?
+            local n
+            n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
+            echo "backtest_bin nautilus tests: $n"
+            if [ "$n" -le 0 ]; then
+              echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2
+              return 1
+            fi
+            CARGO_TARGET_DIR="$target_dir" "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
+          }
+
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile debug \
+              --require-crate rusqlite --require-crate nautilus_backtest || clone_rc=$?
           fi
-          # #1875：窄通道只执行 nautilus 具名锁（依赖编译用 Opt0 + backtest_nautilus_slim_lib_testonly 窄库跳过无关模块与测试）；
-          #   完整回退显式保留第三方依赖 Opt2 与全量库测试。
-          scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "${CI_CARGO_JOBS:-1}")
-          "$tel" cargo "${scoped[@]}" --no-run
-          cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
-          n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
-          echo "backtest_bin nautilus tests: $n"
-          [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
-          "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "rust-check mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_default_check "$PWD/target" "$lane_jobs" ) &
+              rc_def=0; wait "$!" || rc_def=$?
+              ( set -euo pipefail; run_s_session_check "$PWD/target" "$lane_jobs" ) &
+              rc_ss=0; wait "$!" || rc_ss=$?
+              echo "lane0: rc_default=$rc_def rc_s_session=$rc_ss"
+              if (( rc_def != 0 || rc_ss != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane0.log" 2>&1 &
+            pid0=$!
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_backtest_check "$par_target" "$lane_jobs" ) &
+              rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
+              ( set -euo pipefail; run_backtest_lib_test "$par_target" "$lane_jobs" ) &
+              rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
+              echo "lane1: rc_backtest_check=$rc_bt_chk rc_backtest_test=$rc_bt_tst"
+              if (( rc_bt_chk != 0 || rc_bt_tst != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane1.log" 2>&1 &
+            pid1=$!
+
+            rc0=0
+            wait "$pid0" || rc0=$?
+            rc1=0
+            wait "$pid1" || rc1=$?
+
+            echo "::group::rust-check lane 0 (default + s_session, rc=$rc0)"
+            cat "$RUNNER_TEMP/rust-check-lane0.log"
+            echo "::endgroup::"
+            echo "::group::rust-check lane 1 (backtest_bin check + lib tests, rc=$rc1)"
+            cat "$RUNNER_TEMP/rust-check-lane1.log"
+            echo "::endgroup::"
+            echo "rust-check summary: mode=parallel rc0=$rc0 rc1=$rc1"
+            if (( rc0 != 0 || rc1 != 0 )); then
+              exit 1
+            fi
+          else
+            echo "rust-check mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            ( set -euo pipefail; run_default_check "$PWD/target" "$jobs" ) &
+            rc_def=0; wait "$!" || rc_def=$?
+            ( set -euo pipefail; run_backtest_check "$PWD/target" "$jobs" ) &
+            rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
+            ( set -euo pipefail; run_s_session_check "$PWD/target" "$jobs" ) &
+            rc_ss=0; wait "$!" || rc_ss=$?
+            ( set -euo pipefail; run_backtest_lib_test "$PWD/target" "$jobs" ) &
+            rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
+            echo "rust-check summary: mode=sequential rc_default=$rc_def rc_backtest_check=$rc_bt_chk rc_s_session=$rc_ss rc_backtest_test=$rc_bt_tst"
+            if (( rc_def != 0 || rc_bt_chk != 0 || rc_ss != 0 || rc_bt_tst != 0 )); then
+              exit 1
+            fi
+          fi
 
   # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~87 s）从 rust-check 拆为独立作业；
   #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变（错峰编排见下方 needs）。
@@ -548,17 +611,59 @@ jobs:
       - uses: ./.github/actions/rust-job-setup
         id: setup
 
-      # #1640（ADR 0042 D1）：S 写者增量生产构建；testonly = 增量 + 测试钩子，此步只验生产形态。
-      - name: cargo check — s_session,s_incremental 生产增量构建（#1640）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental
+      # #1640/#1875：s_session,s_incremental 与 s_session,s_capture_native_testonly 两档 -D warnings 检查：
+      #   命中温缓存且可用核数 >= 2 时经 clone-cargo-target-deps.py（Layout v2/v1）克隆第三方依赖并发执行；
+      #   每条车道独立子 shell 并显式 wait 核验真实退出码，任一告警或失败均判红。
+      - name: cargo check — s_incremental & s_capture_native_testonly（#1640/#1875）
+        run: |
+          set -euo pipefail
+          jobs="${CI_CARGO_JOBS:-1}"
+          par_target="$RUNNER_TEMP/rust-check-inc-par-target"
+          cleanup() { rm -rf "$par_target"; }
+          trap cleanup EXIT
 
-      # #1640：testonly 对照臂（增量 + 测试钩子）同样以 -D warnings 设门；Native 作业只编译测试、不设告警门。
-      - name: cargo check — s_session,s_capture_native_testonly 对照臂（#1640）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly
+          clone_rc=2
+          if [ "$jobs" -ge 2 ]; then
+            clone_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target" --profile debug \
+              --require-crate rusqlite || clone_rc=$?
+          fi
+
+          if [ "$clone_rc" -eq 0 ]; then
+            lane_jobs=$(( jobs / 2 ))
+            echo "rust-check-s-incremental mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            (
+              set -euo pipefail
+              RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$lane_jobs"
+            ) > "$RUNNER_TEMP/check-inc.log" 2>&1 &
+            pid_inc=$!
+            (
+              set -euo pipefail
+              CARGO_TARGET_DIR="$par_target" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$lane_jobs"
+            ) > "$RUNNER_TEMP/check-nat.log" 2>&1 &
+            pid_nat=$!
+
+            rc_inc=0
+            wait "$pid_inc" || rc_inc=$?
+            rc_nat=0
+            wait "$pid_nat" || rc_nat=$?
+
+            echo "::group::cargo check s_session,s_incremental (rc=$rc_inc)"
+            cat "$RUNNER_TEMP/check-inc.log"
+            echo "::endgroup::"
+            echo "::group::cargo check s_session,s_capture_native_testonly (rc=$rc_nat)"
+            cat "$RUNNER_TEMP/check-nat.log"
+            echo "::endgroup::"
+            echo "rust-check-s-incremental summary: mode=parallel rc_inc=$rc_inc rc_nat=$rc_nat"
+            if (( rc_inc != 0 || rc_nat != 0 )); then
+              exit 1
+            fi
+          else
+            echo "rust-check-s-incremental mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$jobs"
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$jobs"
+          fi
 
   # #810：`cargo check` 只保证编译、从不执行——34 个 Lean↔Rust parity 断言与
   # `rust/tests/nest_isolation_guard.rs` 的「违规即测试红」此前只编译不运行，
