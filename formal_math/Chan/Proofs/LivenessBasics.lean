@@ -177,4 +177,22 @@ theorem eventuallyStable_of_confirmed_prefix {P V : Type*} {readout : History P 
   rw [← htail]
   exact hc tail
 
+private theorem prefixOf_take {P : Type*} (x : InfPath P) {m n : Nat} (h : m ≤ n) :
+    (prefixOf x n).take m = prefixOf x m := by
+  rcases prefixOf_isPrefix_of_le x h with ⟨tail, htail⟩
+  rw [← htail, List.take_left' (prefixOf_length x m)]
+
+/-- 若按位置读数器 `f` 满足延迟 `k` 的延迟因果性 `DelayedCausal f k`，则对任意路径 `x` 与位置 `i`，读数 `fun h => f h i` 沿 `x` 最终稳定。 -/
+theorem eventuallyStable_of_delayedCausal {P V : Type*} {f : History P → Nat → V} {k : Nat}
+    (hd : DelayedCausal f k) (x : InfPath P) (i : Nat) :
+    EventuallyStable (fun h => f h i) x := by
+  rw [eventuallyStable_iff_exists_tail]
+  refine ⟨i + k + 1, fun m hm => ?_⟩
+  have hlt : i + k < (prefixOf x m).length := by
+    rw [prefixOf_length]
+    omega
+  have h1 := hd (prefixOf x m) i hlt
+  rw [prefixOf_take x hm] at h1
+  exact h1.symm
+
 end Chan.Proofs.LivenessBasics
