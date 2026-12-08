@@ -1411,4 +1411,304 @@ theorem carryNine_upgrade_cases {P : Type u} [LinearOrder P]
 
 end
 
+/-! ## 私有辅助引理：标准上涨折线 -/
+
+private theorem segFromPair_up {P : Type u} [LinearOrder P] {a b : P} (h : a < b) (i : Nat) :
+    (segFromPair a b i).dir = .up ∧
+    (segFromPair a b i).range.lo = a ∧
+    (segFromPair a b i).range.hi = b := by
+  simp [segFromPair, Seg.ofBounds, h, min_eq_left (le_of_lt h), max_eq_right (le_of_lt h)]
+
+private theorem segFromPair_down {P : Type u} [LinearOrder P] {a b : P} (h : b < a) (i : Nat) :
+    (segFromPair a b i).dir = .down ∧
+    (segFromPair a b i).range.lo = b ∧
+    (segFromPair a b i).range.hi = a := by
+  have hnot : ¬ a < b := not_lt_of_gt h
+  simp [segFromPair, Seg.ofBounds, hnot, min_eq_right (le_of_lt h), max_eq_left (le_of_lt h)]
+
+private theorem standardUp_geometry {P : Type u} [LinearOrder P]
+    {p0 p1 p2 p3 p4 p5 p6 p7 : P}
+    (h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7) :
+    let xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7]
+    (∃ z0 : Center P, Center.window? xs 0 3 = some z0 ∧ z0.extendsWith (segFromPair p3 p4 3)) ∧
+    (∃ z1 z2 : Center P,
+      Center.window? xs 0 4 = some z1 ∧
+      Center.window? xs 4 7 = some z2 ∧
+      ¬ z1.extendsWith (segFromPair p4 p5 4) ∧
+      relPos z1.zone z2.zone = .expansionUp ∧
+      relPos z1.zZone z2.zZone = .separatedUp ∧
+      expandsWith z1 z2 = false) ∧
+    (∀ j, 5 ≤ j → Center.window? xs 0 j = none) := by
+  obtain ⟨h10, h12, h32, h34, h54, h56, h76, h30, h74, hsep⟩ := h
+  have hp0_lt_p5 : p0 < p5 :=
+    lt_of_le_of_lt (le_max_left p0 p2) (lt_of_lt_of_le hsep (min_le_left p5 p7))
+  have hp2_lt_p5 : p2 < p5 :=
+    lt_of_le_of_lt (le_max_right p0 p2) (lt_of_lt_of_le hsep (min_le_left p5 p7))
+  have hp0_lt_p4 : p0 < p4 := lt_trans hp0_lt_p5 h54
+  have hp2_lt_p4 : p2 < p4 := lt_trans hp2_lt_p5 h54
+  set s0 := segFromPair p0 p1 0
+  set s1 := segFromPair p1 p2 1
+  set s2 := segFromPair p2 p3 2
+  set s3 := segFromPair p3 p4 3
+  set s4 := segFromPair p4 p5 4
+  set s5 := segFromPair p5 p6 5
+  set s6 := segFromPair p6 p7 6
+  have hxs : polySegs [p0, p1, p2, p3, p4, p5, p6, p7] = [s0, s1, s2, s3, s4, s5, s6] := rfl
+  have hs0 : s0.dir = .down ∧ s0.range.lo = p1 ∧ s0.range.hi = p0 := segFromPair_down h10 0
+  have hs1 : s1.dir = .up ∧ s1.range.lo = p1 ∧ s1.range.hi = p2 := segFromPair_up h12 1
+  have hs2 : s2.dir = .down ∧ s2.range.lo = p3 ∧ s2.range.hi = p2 := segFromPair_down h32 2
+  have hs3 : s3.dir = .up ∧ s3.range.lo = p3 ∧ s3.range.hi = p4 := segFromPair_up h34 3
+  have hs4 : s4.dir = .down ∧ s4.range.lo = p5 ∧ s4.range.hi = p4 := segFromPair_down h54 4
+  have hs5 : s5.dir = .up ∧ s5.range.lo = p5 ∧ s5.range.hi = p6 := segFromPair_up h56 5
+  have hs6 : s6.dir = .down ∧ s6.range.lo = p7 ∧ s6.range.hi = p6 := segFromPair_down h76 6
+  have hsb1_lo : (seedBounds s0 s1 s2).1 = max p1 p3 := by
+    simp only [seedBounds, hs0.2.1, hs1.2.1, hs2.2.1, max_self]
+  have hsb1_hi : (seedBounds s0 s1 s2).2 = min p0 p2 := by
+    simp only [seedBounds, hs0.2.2, hs1.2.2, hs2.2.2]
+    exact min_eq_left (min_le_right p0 p2)
+  have hseed1 : (seedBounds s0 s1 s2).1 ≤ (seedBounds s0 s1 s2).2 := by
+    rw [hsb1_lo, hsb1_hi]
+    exact max_le (le_min (le_of_lt h10) (le_of_lt h12)) (le_min h30 (le_of_lt h32))
+  have hs3_ov : overlaps ⟨(seedBounds s0 s1 s2).1, (seedBounds s0 s1 s2).2, hseed1⟩ s3.range := by
+    change max (seedBounds s0 s1 s2).1 s3.range.lo ≤ min (seedBounds s0 s1 s2).2 s3.range.hi
+    rw [hsb1_lo, hsb1_hi, hs3.2.1, hs3.2.2]
+    have hlo : max (max p1 p3) p3 = max p1 p3 := max_eq_left (le_max_right p1 p3)
+    have hhi : min (min p0 p2) p4 = min p0 p2 :=
+      min_eq_left (le_trans (min_le_left p0 p2) (le_of_lt hp0_lt_p4))
+    rw [hlo, hhi]
+    exact max_le (le_min (le_of_lt h10) (le_of_lt h12)) (le_min h30 (le_of_lt h32))
+  have hs4_not_ov : ¬ overlaps ⟨(seedBounds s0 s1 s2).1, (seedBounds s0 s1 s2).2, hseed1⟩ s4.range := by
+    intro hov
+    have hle : s4.range.lo ≤ (seedBounds s0 s1 s2).2 :=
+      le_trans (le_max_right _ _) (le_trans hov (min_le_left _ _))
+    rw [hs4.2.1, hsb1_hi] at hle
+    exact not_lt_of_ge (le_trans hle (min_le_left p0 p2)) hp0_lt_p5
+  have hsb2_lo : (seedBounds s4 s5 s6).1 = max p5 p7 := by
+    simp only [seedBounds, hs4.2.1, hs5.2.1, hs6.2.1, max_self]
+  have hsb2_hi : (seedBounds s4 s5 s6).2 = min p4 p6 := by
+    simp only [seedBounds, hs4.2.2, hs5.2.2, hs6.2.2]
+    exact min_eq_left (min_le_right p4 p6)
+  have hseed2 : (seedBounds s4 s5 s6).1 ≤ (seedBounds s4 s5 s6).2 := by
+    rw [hsb2_lo, hsb2_hi]
+    exact max_le (le_min (le_of_lt h54) (le_of_lt h56)) (le_min h74 (le_of_lt h76))
+  let z0 : Center P := ⟨0, s0, s1, s2, [], hseed1, by simp⟩
+  let z1 : Center P := ⟨0, s0, s1, s2, [s3], hseed1, by simpa using hs3_ov⟩
+  let z2 : Center P := ⟨4, s4, s5, s6, [], hseed2, by simp⟩
+  have hw0 : Center.window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 3 = some z0 := by
+    rw [hxs]
+    unfold Center.window?
+    simp only [List.length_cons, List.length_nil, show ¬ (3 > 7) by omega, ↓reduceIte]
+    have hex : ([s0, s1, s2, s3, s4, s5, s6] : List (Seg P)).extract 0 3 = [s0, s1, s2] := rfl
+    rw [hex]; dsimp only
+    rw [dite_eq_left hseed1]
+    have he : ∀ s ∈ ([] : List (Seg P)), overlaps ⟨_, _, hseed1⟩ s.range := by simp
+    rw [dite_eq_left he]
+  have hw1 : Center.window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 4 = some z1 := by
+    rw [hxs]
+    unfold Center.window?
+    simp only [List.length_cons, List.length_nil, show ¬ (4 > 7) by omega, ↓reduceIte]
+    have hex : ([s0, s1, s2, s3, s4, s5, s6] : List (Seg P)).extract 0 4 = [s0, s1, s2, s3] := rfl
+    rw [hex]; dsimp only
+    rw [dite_eq_left hseed1]
+    have he : ∀ s ∈ ([s3] : List (Seg P)), overlaps ⟨_, _, hseed1⟩ s.range := by simpa using hs3_ov
+    rw [dite_eq_left he]
+  have hw2 : Center.window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 4 7 = some z2 := by
+    rw [hxs]
+    unfold Center.window?
+    simp only [List.length_cons, List.length_nil, show ¬ (7 > 7) by omega, ↓reduceIte]
+    have hex : ([s0, s1, s2, s3, s4, s5, s6] : List (Seg P)).extract 4 7 = [s4, s5, s6] := rfl
+    rw [hex]; dsimp only
+    rw [dite_eq_left hseed2]
+    have he : ∀ s ∈ ([] : List (Seg P)), overlaps ⟨_, _, hseed2⟩ s.range := by simp
+    rw [dite_eq_left he]
+  have hz1_zSegs : z1.zSegs = [s0, s2] := by
+    simp [Center.zSegs, Center.cover, z1, hs0.1, hs1.1, hs2.1, hs3.1]
+  have hz2_zSegs : z2.zSegs = [s4, s6] := by
+    simp [Center.zSegs, Center.cover, z2, hs4.1, hs5.1, hs6.1]
+  have hz1_core_hi : z1.core.hi = min p0 p2 := hsb1_hi
+  have hz2_core_lo : z2.core.lo = max p5 p7 := hsb2_lo
+  have hcore_gap : gapUp z1.core z2.core := by
+    change z1.core.hi < z2.core.lo
+    rw [hz1_core_hi, hz2_core_lo]
+    exact lt_of_le_of_lt (le_trans (min_le_left p0 p2) (le_max_left p0 p2))
+      (lt_of_lt_of_le hsep (le_trans (min_le_left p5 p7) (le_max_left p5 p7)))
+  have hz1_zZone_hi_le : z1.zZone.hull.hi ≤ max p0 p2 := by
+    have hle : (⟨min p1 p3, max p0 p2,
+        le_trans (min_le_left p1 p3) (le_trans (le_of_lt h10) (le_max_left p0 p2))⟩ : Bar P).contains
+        z1.zZone.hull := by
+      apply Chan.Proofs.CenterBasics.zZone_hull_minimal z1
+      intro s hs
+      rw [hz1_zSegs] at hs
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl
+      · exact ⟨by rw [hs0.2.1]; exact min_le_left p1 p3, by rw [hs0.2.2]; exact le_max_left p0 p2⟩
+      · exact ⟨by rw [hs2.2.1]; exact min_le_right p1 p3, by rw [hs2.2.2]; exact le_max_right p0 p2⟩
+    exact hle.2
+  have hz2_zZone_lo_ge : min p5 p7 ≤ z2.zZone.hull.lo := by
+    have hle : (⟨min p5 p7, max p4 p6,
+        le_trans (min_le_left p5 p7) (le_trans (le_of_lt h54) (le_max_left p4 p6))⟩ : Bar P).contains
+        z2.zZone.hull := by
+      apply Chan.Proofs.CenterBasics.zZone_hull_minimal z2
+      intro s hs
+      rw [hz2_zSegs] at hs
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+      rcases hs with rfl | rfl
+      · exact ⟨by rw [hs4.2.1]; exact min_le_left p5 p7, by rw [hs4.2.2]; exact le_max_left p4 p6⟩
+      · exact ⟨by rw [hs6.2.1]; exact min_le_right p5 p7, by rw [hs6.2.2]; exact le_max_right p4 p6⟩
+    exact hle.1
+  have hzZone_gap : gapUp z1.zZone.hull z2.zZone.hull :=
+    lt_of_le_of_lt hz1_zZone_hi_le (lt_of_lt_of_le hsep hz2_zZone_lo_ge)
+  have hrel_zZone : relPos z1.zZone z2.zZone = .separatedUp := by
+    unfold relPos
+    simp [hzZone_gap]
+  have hexp_false : expandsWith z1 z2 = false := by
+    simp [expandsWith, hrel_zZone]
+  have hz1_zone_hi_ge : p4 ≤ z1.zone.hull.hi := by
+    have hmem : s3 ∈ z1.cover := by simp [Center.cover, z1]
+    have hc := (Chan.Proofs.CenterBasics.zone_hull_contains_cover z1 s3 hmem).2
+    rw [hs3.2.2] at hc
+    exact hc
+  have hz2_zone_lo_le : z2.zone.hull.lo ≤ p5 := by
+    have hmem : s4 ∈ z2.cover := by simp [Center.cover, z2]
+    have hc := (Chan.Proofs.CenterBasics.zone_hull_contains_cover z2 s4 hmem).1
+    rw [hs4.2.1] at hc
+    exact hc
+  have hzone_not_gapUp : ¬ gapUp z1.zone.hull z2.zone.hull := by
+    intro hg
+    exact not_lt_of_ge (le_trans hz2_zone_lo_le (le_trans (le_of_lt h54) hz1_zone_hi_ge)) hg
+  have hzone_not_gapDown : ¬ gapDown z1.zone.hull z2.zone.hull := by
+    intro hg
+    have hc1 := (Chan.Proofs.CenterBasics.zone_hull_contains_cover z1 s0 (by simp [Center.cover, z1])).1
+    have hc2 := (Chan.Proofs.CenterBasics.zone_hull_contains_cover z2 s4 (by simp [Center.cover, z2])).2
+    have h1 : z1.zone.hull.lo ≤ p1 := by rw [hs0.2.1] at hc1; exact hc1
+    have h2 : p4 ≤ z2.zone.hull.hi := by rw [hs4.2.2] at hc2; exact hc2
+    have hlt : p1 < p4 := lt_trans h10 hp0_lt_p4
+    exact not_lt_of_ge (le_trans h1 (le_trans (le_of_lt hlt) h2)) hg
+  have hrel_zone : relPos z1.zone z2.zone = .expansionUp := by
+    unfold relPos
+    simp only [hzone_not_gapUp, hzone_not_gapDown, ↓reduceIte,
+      Chan.Proofs.CenterBasics.zone_core z1, Chan.Proofs.CenterBasics.zone_core z2, hcore_gap]
+  have hno_ge5 : ∀ j, 5 ≤ j → Center.window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 j = none := by
+    intro j hj
+    cases hwj : Center.window? (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]) 0 j with
+    | none => rfl
+    | some z =>
+      exfalso
+      have hlen := Chan.Proofs.InterfaceLaws.window?_le_len hwj
+      have hcov := Chan.Proofs.CenterBasics.window?_cover hwj
+      have hxs_len : (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]).length = 7 := by rw [hxs]; rfl
+      have hcases : j = 5 ∨ j = 6 ∨ j = 7 := by omega
+      have hex_eq : z.a = s0 ∧ z.b = s1 ∧ z.c = s2 ∧ s4 ∈ z.more := by
+        rcases hcases with rfl | rfl | rfl
+        · have he : (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]).extract 0 5 = [s0, s1, s2, s3, s4] := by
+            rw [hxs]; rfl
+          rw [he] at hcov
+          simp only [Center.cover, List.cons.injEq] at hcov
+          obtain ⟨ha, hb, hc, hm⟩ := hcov.2
+          exact ⟨ha, hb, hc, by rw [hm]; simp⟩
+        · have he : (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]).extract 0 6 = [s0, s1, s2, s3, s4, s5] := by
+            rw [hxs]; rfl
+          rw [he] at hcov
+          simp only [Center.cover, List.cons.injEq] at hcov
+          obtain ⟨ha, hb, hc, hm⟩ := hcov.2
+          exact ⟨ha, hb, hc, by rw [hm]; simp⟩
+        · have he : (polySegs [p0, p1, p2, p3, p4, p5, p6, p7]).extract 0 7 = [s0, s1, s2, s3, s4, s5, s6] := by
+            rw [hxs]; rfl
+          rw [he] at hcov
+          simp only [Center.cover, List.cons.injEq] at hcov
+          obtain ⟨ha, hb, hc, hm⟩ := hcov.2
+          exact ⟨ha, hb, hc, by rw [hm]; simp⟩
+      obtain ⟨ha, hb, hc, hs4m⟩ := hex_eq
+      have hov := z.extension s4 hs4m
+      cases z
+      simp only at ha hb hc hov
+      subst ha hb hc
+      exact hs4_not_ov hov
+  exact ⟨⟨z0, hw0, hs3_ov⟩, ⟨z1, z2, hw1, hw2, hs4_not_ov, hrel_zone, hrel_zZone, hexp_false⟩, hno_ge5⟩
+
+public section
+
+/-! ## 第 5 项：标准上涨折线不判升级 -/
+
+/-- 对任意线性序价格载体上满足 `StandardUpPrices` 的七段标准两枢上涨折线，
+对全部 `j` 均有途径二为假，且全部参数档的九段规则在起点 0 均不判为升级块（`carryClass ≠ some 1`）。 -/
+theorem standardUp_not_upgrade {P : Type u} [LinearOrder P]
+    {p0 p1 p2 p3 p4 p5 p6 p7 : P}
+    (h : StandardUpPrices p0 p1 p2 p3 p4 p5 p6 p7)
+    (p : CarryNineParams) (past : List Nat) (j : Nat) :
+    let xs := polySegs [p0, p1, p2, p3, p4, p5, p6, p7]
+    earlyTimingPullback xs 0 j = false ∧
+    carryClass p xs past 0 j ≠ some 1 := by
+  intro xs
+  obtain ⟨⟨z0, hw0, hz0_ext⟩, ⟨z1, z2, hw1, hw2, _, _, hrel_zZone, _⟩, hno_ge5⟩ :=
+    standardUp_geometry h
+  have hxs_len : xs.length = 7 := rfl
+  have hpb0 : earlyTimingPullback xs 0 j = false := by
+    cases hpb : earlyTimingPullback xs 0 j with
+    | false => rfl
+    | true =>
+      exfalso
+      obtain ⟨hj_le, z, next, d, k, n, hwz, _, htd, hfs, hwn, _, hrel⟩ :=
+        earlyTimingPullback_implies_third_and_zZone_expansion hpb
+      have hwz_cov := Chan.Proofs.CenterBasics.window?_cover hwz
+      have hwz_len := Chan.Proofs.InterfaceLaws.window?_le_len hwz
+      have hwn_len := Chan.Proofs.InterfaceLaws.window?_le_len hwn
+      have hfs_info := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs
+      have hk_ge : 3 ≤ k := by
+        have := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le htd
+        omega
+      have hkn : k = 3 ∧ n = 4 ∧ j = 7 := by omega
+      obtain ⟨rfl, rfl, rfl⟩ := hkn
+      have hnext_eq : next = z2 := Option.some.inj (hwn.symm.trans hw2)
+      subst hnext_eq
+      have hz_stop_le4 : z.stop ≤ 4 := by
+        by_contra hgt
+        have hnone := hno_ge5 z.stop (by omega)
+        rw [hnone] at hwz; cases hwz
+      have hz_stop_cases : z.stop = 3 ∨ z.stop = 4 := by omega
+      rcases hz_stop_cases with h3 | h4
+      · rw [h3] at hwz
+        have hz_eq : z = z0 := Option.some.inj (hwz.symm.trans hw0)
+        subst hz_eq
+        have hxs3 : xs[3]? = some (segFromPair p3 p4 3) := rfl
+        cases d with
+        | up =>
+          have hdep := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .up xs 3).mpr htd
+          obtain ⟨s, hs, hlu⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_up_at_stop hdep
+          rw [h3] at hs
+          rw [hxs3] at hs; cases hs
+          exact (Chan.Proofs.CenterBasics.not_extendsWith_iff z _).mpr (Or.inl hlu) hz0_ext
+        | down =>
+          have hdep := (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z .down xs 3).mpr htd
+          obtain ⟨s, hs, hld⟩ := Chan.Proofs.InterfaceLaws.departureIndex?_down_at_stop hdep
+          rw [h3] at hs
+          rw [hxs3] at hs; cases hs
+          exact (Chan.Proofs.CenterBasics.not_extendsWith_iff z _).mpr (Or.inr hld) hz0_ext
+      · rw [h4] at hwz
+        have hz_eq : z = z1 := Option.some.inj (hwz.symm.trans hw1)
+        subst hz_eq
+        rw [hrel_zZone] at hrel
+        rcases hrel with h1 | h2
+        · cases h1
+        · cases h2
+  refine ⟨hpb0, ?_⟩
+  intro hcls1
+  obtain ⟨seed, _, hcases⟩ := carryNine_upgrade_cases p hcls1
+  rcases hcases with ⟨_, hwin9, _⟩ | ⟨hpb_seed, _⟩
+  · obtain ⟨w, hw9⟩ := Option.isSome_iff_exists.mp hwin9
+    have hlen9 := Chan.Proofs.InterfaceLaws.window?_le_len hw9
+    omega
+  · cases seed with
+    | zero => rw [hpb0] at hpb_seed; cases hpb_seed
+    | succ s =>
+      obtain ⟨hj_le, z, next, d, k, n, hwz, _, htd, hfs, hwn, _, _⟩ :=
+        earlyTimingPullback_implies_third_and_zZone_expansion hpb_seed
+      have hwz_cov := Chan.Proofs.CenterBasics.window?_cover hwz
+      have hwn_len := Chan.Proofs.InterfaceLaws.window?_le_len hwn
+      have hfs_info := Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs
+      have hk_ge := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le htd
+      omega
+
+end
+
 end Chan.Proofs.CarryNineBasics
