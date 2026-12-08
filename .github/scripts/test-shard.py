@@ -326,6 +326,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         head_env = dict(prebuilt_env, RUST_TEST_THREADS="1")
         rest_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads - 1))
+        full_env = dict(prebuilt_env, RUST_TEST_THREADS=str(threads))
+        head_weight = eff_weights.get(head, 0.0)
+        head_done = threading.Event()
         rc_head = [0]
         rc_rest = [0]
         thread_errors: list[BaseException] = []
@@ -336,6 +339,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
                     thread_errors.append(exc)
+            finally:
+                head_done.set()
 
         def _run_rest() -> None:
             try:
@@ -345,7 +350,17 @@ def cmd_run(args: argparse.Namespace) -> int:
                     assert heavy_prebuilt_bin is not None
                     rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, rest_heavy, rest_env)
                 if rest_light:
-                    rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, rest_env)
+                    if head_done.is_set():
+                        # head 已先结束，回收全部核心运行轻尾批次避免空核。
+                        rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, full_env)
+                    elif len(rest_light) >= 12 and head_weight < 40.0:
+                        split = len(rest_light) // 3
+                        rc_l1 = _run_prebuilt_batch(prebuilt_bin, rest_light[:split], rest_env)
+                        tail_env = full_env if head_done.is_set() else rest_env
+                        rc_l2 = _run_prebuilt_batch(prebuilt_bin, rest_light[split:], tail_env)
+                        rc_l = rc_l1 if rc_l1 != 0 else rc_l2
+                    else:
+                        rc_l = _run_prebuilt_batch(prebuilt_bin, rest_light, rest_env)
                 rc_rest[0] = rc_h if rc_h != 0 else rc_l
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
