@@ -330,6 +330,354 @@ private theorem run_shift_of_depthShiftRank {r restart : BlockRule.{u}} {dir : C
         ih (by simpa [Nat.add_assoc] using htail)
       exact .next hasc hdet' htail'
 
+private theorem bar_ext {a b : Chan.Defs.Order.Bar P}
+    (hlo : a.lo = b.lo) (hhi : a.hi = b.hi) : a = b := by
+  cases a; cases b; simp_all
+
+private theorem seg_ext {a b : Seg P}
+    (hd : a.dir = b.dir) (hr : a.range = b.range) (hs : a.source = b.source)
+    (hen : a.entry = b.entry) (hex : a.exit = b.exit) : a = b := by
+  cases a; cases b; simp_all
+
+private def barJoin (x b : Chan.Defs.Order.Bar P) : Chan.Defs.Order.Bar P :=
+  ⟨min x.lo b.lo, max x.hi b.hi,
+    le_trans (min_le_left _ _) (le_trans x.ordered (le_max_left _ _))⟩
+
+private theorem barJoin_assoc (a b c : Chan.Defs.Order.Bar P) :
+    barJoin (barJoin a b) c = barJoin a (barJoin b c) := by
+  apply bar_ext <;> simp [barJoin, min_assoc, max_assoc]
+
+private theorem foldl_barJoin_assoc (bs : List (Chan.Defs.Order.Bar P))
+    (x y : Chan.Defs.Order.Bar P) :
+    bs.foldl barJoin (barJoin x y) = barJoin x (bs.foldl barJoin y) := by
+  induction bs generalizing y with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [List.foldl_cons, barJoin_assoc]
+    exact ih (barJoin y b)
+
+private theorem hullInterval_append (a : Chan.Defs.Order.Bar P)
+    (bs : List (Chan.Defs.Order.Bar P)) (c : Chan.Defs.Order.Bar P)
+    (ds : List (Chan.Defs.Order.Bar P)) :
+    Chan.Defs.Order.hullInterval a (bs ++ c :: ds) =
+      barJoin (Chan.Defs.Order.hullInterval a bs) (Chan.Defs.Order.hullInterval c ds) := by
+  change (bs ++ c :: ds).foldl barJoin a = barJoin (bs.foldl barJoin a) (ds.foldl barJoin c)
+  rw [List.foldl_append, List.foldl_cons]
+  exact foldl_barJoin_assoc ds (bs.foldl barJoin a) c
+
+private theorem spanJoin_assoc (a b c : Span) :
+    (a.join b).join c = a.join (b.join c) := by
+  cases a; cases b; cases c
+  simp [Span.join, Nat.min_assoc, Nat.max_assoc]
+
+private theorem foldl_spanJoin_assoc (ys : List (Seg P)) (x y : Span) :
+    ys.foldl (fun sp s => sp.join s.source) (x.join y) =
+      x.join (ys.foldl (fun sp s => sp.join s.source) y) := by
+  induction ys generalizing y with
+  | nil => rfl
+  | cons s ys ih =>
+    simp only [List.foldl_cons, spanJoin_assoc]
+    exact ih (y.join s.source)
+
+private theorem foldl_spanJoin_append (a : Span) (bs : List (Seg P))
+    (c : Seg P) (ds : List (Seg P)) :
+    (bs ++ c :: ds).foldl (fun sp s => sp.join s.source) a =
+      (bs.foldl (fun sp s => sp.join s.source) a).join
+        (ds.foldl (fun sp s => sp.join s.source) c.source) := by
+  rw [List.foldl_append, List.foldl_cons]
+  exact foldl_spanJoin_assoc ds (bs.foldl (fun sp s => sp.join s.source) a) c.source
+
+private def coarsenNonempty (a : Seg P) (tail : List (Seg P)) : Seg P :=
+  ⟨CoarseDirPolicy.firstSegment.dirOf a,
+    Chan.Defs.Order.hullInterval a.range (tail.map Seg.range),
+    tail.foldl (fun source s => source.join s.source) a.source,
+    a.entry, ((a :: tail).getLast (List.cons_ne_nil a tail)).exit,
+    (coarsen_ends_inside a tail).1, (coarsen_ends_inside a tail).2⟩
+
+private theorem coarsen_eq_coarsenNonempty {xs : List (Seg P)} {i j : Nat}
+    {a : Seg P} {tail : List (Seg P)}
+    (hij : i < j) (hj : j ≤ xs.length) (hex : xs.extract i j = a :: tail) :
+    BlockRule.coarsen xs i j .firstSegment = some (coarsenNonempty a tail) := by
+  unfold BlockRule.coarsen
+  simp only [hij, hj, and_self, ↓reduceIte, hex]
+  rfl
+
+private theorem coarsenNonempty_merge (a : Seg P) (bs : List (Seg P))
+    (c : Seg P) (ds : List (Seg P)) :
+    coarsenNonempty (coarsenNonempty a bs) [coarsenNonempty c ds] =
+      coarsenNonempty a (bs ++ c :: ds) := by
+  apply seg_ext
+  · rfl
+  · simp only [coarsenNonempty, List.map_cons, List.map_nil, List.map_append]
+    exact (hullInterval_append a.range (bs.map Seg.range) c.range (ds.map Seg.range)).symm
+  · simp only [coarsenNonempty, List.foldl_cons, List.foldl_nil]
+    exact (foldl_spanJoin_append a.source bs c ds).symm
+  · rfl
+  · simp only [coarsenNonempty, List.getLast_cons_cons, List.getLast_singleton]
+    have hne : c :: ds ≠ [] := List.cons_ne_nil c ds
+    have hlast : (a :: (bs ++ c :: ds)).getLast (List.cons_ne_nil _ _) =
+        (c :: ds).getLast hne := by
+      have hcons : a :: (bs ++ c :: ds) = (a :: bs) ++ (c :: ds) := rfl
+      rw [List.getLast_congr (List.cons_ne_nil _ _) (by simp) hcons]
+      exact List.getLast_append_of_ne_nil _ hne
+    rw [hlast]
+
+private theorem extract_singleton_eq {α : Type*} (xs : List α) {k : Nat} (hk : k < xs.length) :
+    xs.extract k (k + 1) = [xs[k]'hk] := by
+  simp only [List.extract, Nat.add_sub_cancel_left]
+  cases hdrop : xs.drop k with
+  | nil =>
+    have hlen : (xs.drop k).length = 0 := by rw [hdrop]; rfl
+    simp only [List.length_drop] at hlen
+    omega
+  | cons a t =>
+    simp only [List.take_succ_cons, List.take_zero]
+    have h0 : (xs.drop k)[0]'(by rw [hdrop]; simp) = a := by simp [hdrop]
+    simp only [List.getElem_drop, Nat.add_zero] at h0
+    rw [h0]
+
+private theorem extract_append_extract {α : Type*} (xs : List α) {a b c : Nat}
+    (hab : a ≤ b) (hbc : b ≤ c) :
+    xs.extract a b ++ xs.extract b c = xs.extract a c := by
+  simp only [List.extract]
+  have hsum : (b - a) + (c - b) = c - a := by omega
+  rw [← hsum, List.take_add, List.drop_drop]
+  have hadd : a + (b - a) = b := by omega
+  rw [hadd]
+
+private theorem coarsen_singleton {xs : List (Seg P)} {k : Nat} (hk : k < xs.length) :
+    BlockRule.coarsen xs k (k + 1) .firstSegment = some (xs[k]'hk) := by
+  rw [coarsen_eq_coarsenNonempty (by omega) (by omega) (extract_singleton_eq xs hk)]
+  rfl
+
+private theorem coarsen_concat {xs : List (Seg P)} {a b c : Nat} {s1 s2 : Seg P}
+    (hab : a < b) (hbc : b < c) (hc : c ≤ xs.length)
+    (h1 : BlockRule.coarsen xs a b .firstSegment = some s1)
+    (h2 : BlockRule.coarsen xs b c .firstSegment = some s2) :
+    BlockRule.coarsen xs a c .firstSegment = some (coarsenNonempty s1 [s2]) := by
+  cases hex1 : xs.extract a b with
+  | nil =>
+    unfold BlockRule.coarsen at h1
+    simp [hab, (by omega : b ≤ xs.length), hex1] at h1
+  | cons u us =>
+    cases hex2 : xs.extract b c with
+    | nil =>
+      unfold BlockRule.coarsen at h2
+      simp [hbc, hc, hex2] at h2
+    | cons v vs =>
+      have hs1 : s1 = coarsenNonempty u us := by
+        have h1' := coarsen_eq_coarsenNonempty hab (by omega) hex1
+        rw [h1] at h1'
+        exact Option.some.inj h1'
+      have hs2 : s2 = coarsenNonempty v vs := by
+        have h2' := coarsen_eq_coarsenNonempty hbc hc hex2
+        rw [h2] at h2'
+        exact Option.some.inj h2'
+      have hex12 : xs.extract a c = u :: (us ++ v :: vs) := by
+        rw [← extract_append_extract xs (Nat.le_of_lt hab) (Nat.le_of_lt hbc), hex1, hex2]
+        rfl
+      rw [coarsen_eq_coarsenNonempty (Nat.lt_trans hab hbc) hc hex12, hs1, hs2,
+        coarsenNonempty_merge]
+
+private def StageDirectCoarsen (base : AltSeq P) (st : Stage P) : Prop :=
+  ∃ hlen : st.raw.length = st.items.length + 1,
+    st.raw.Pairwise (· < ·) ∧
+    (∀ r ∈ st.raw, r ≤ base.items.length) ∧
+    ∀ (k : Nat) (hk : k < st.items.length),
+      BlockRule.coarsen base.items (st.raw[k]'(by omega)) (st.raw[k + 1]'(by omega)) .firstSegment =
+        some (st.items[k]'hk)
+
+private theorem stage_direct_coarsen_range {base : AltSeq P} {st : Stage P}
+    (hdc : StageDirectCoarsen base st) {p q : Nat} (hpq : p < q) (hq : q ≤ st.items.length) :
+    BlockRule.coarsen st.items p q .firstSegment =
+      BlockRule.coarsen base.items
+        (st.raw[p]'(by obtain ⟨hlen, _⟩ := hdc; omega))
+        (st.raw[q]'(by obtain ⟨hlen, _⟩ := hdc; omega)) .firstSegment := by
+  obtain ⟨hlen, hpw, hbnd, hblk⟩ := hdc
+  obtain ⟨m, rfl⟩ : ∃ m, q = p + 1 + m := ⟨q - p - 1, by omega⟩
+  induction m with
+  | zero =>
+    have hp_lt : p < st.items.length := by omega
+    simpa [Nat.add_zero] using (coarsen_singleton hp_lt).trans (hblk p hp_lt).symm
+  | succ m ih =>
+    have hmid_lt : p + 1 + m < st.items.length := by omega
+    have hleft_ex := coarsen_exists (xs := st.items) (dir := .firstSegment)
+      (by omega : p < p + 1 + m) (by omega)
+    obtain ⟨u1, hu1⟩ := hleft_ex
+    have hu1_base : BlockRule.coarsen base.items (st.raw[p]'(by omega))
+        (st.raw[p + 1 + m]'(by omega)) .firstSegment = some u1 :=
+      (ih (by omega) (by omega)).symm.trans hu1
+    have hu2_st : BlockRule.coarsen st.items (p + 1 + m) (p + 1 + m + 1) .firstSegment =
+        some (st.items[p + 1 + m]'hmid_lt) :=
+      coarsen_singleton hmid_lt
+    have hu2_base : BlockRule.coarsen base.items (st.raw[p + 1 + m]'(by omega))
+        (st.raw[p + 1 + m + 1]'(by omega)) .firstSegment =
+        some (st.items[p + 1 + m]'hmid_lt) :=
+      hblk (p + 1 + m) hmid_lt
+    have hst_cat := coarsen_concat (by omega : p < p + 1 + m)
+      (by omega : p + 1 + m < p + 1 + (m + 1)) hq hu1 hu2_st
+    have hr_lt1 : st.raw[p]'(by omega) < st.raw[p + 1 + m]'(by omega) :=
+      (List.pairwise_iff_getElem.mp hpw) p (p + 1 + m) (by omega) (by omega) (by omega)
+    have hr_lt2 : st.raw[p + 1 + m]'(by omega) < st.raw[p + 1 + (m + 1)]'(by omega) :=
+      (List.pairwise_iff_getElem.mp hpw) (p + 1 + m) (p + 1 + (m + 1))
+        (by omega) (by omega) (by omega)
+    have hr_le : st.raw[p + 1 + (m + 1)]'(by omega) ≤ base.items.length :=
+      hbnd _ (List.getElem_mem (by omega))
+    have hbase_cat := coarsen_concat hr_lt1 hr_lt2 hr_le hu1_base hu2_base
+    exact hst_cat.trans hbase_cat.symm
+
+private theorem mapM_coarsen_spec {xs ys : List (Seg P)} {pairs : List (Nat × Nat)}
+    (hm : pairs.mapM (fun p => BlockRule.coarsen xs p.1 p.2 .firstSegment) = some ys) :
+    ∃ hlen : ys.length = pairs.length,
+      ∀ (k : Nat) (hk : k < pairs.length),
+        BlockRule.coarsen xs (pairs[k]'hk).1 (pairs[k]'hk).2 .firstSegment =
+          some (ys[k]'(by omega)) := by
+  induction pairs generalizing ys with
+  | nil =>
+    simp at hm
+    subst ys
+    exact ⟨rfl, fun k hk => by simp at hk⟩
+  | cons p ps ih =>
+    simp only [List.mapM_cons, bind, Option.bind] at hm
+    cases hc : BlockRule.coarsen xs p.1 p.2 .firstSegment with
+    | none => simp [hc] at hm
+    | some u =>
+      rw [hc] at hm
+      cases hrest : ps.mapM (fun q => BlockRule.coarsen xs q.1 q.2 .firstSegment) with
+      | none => simp [hrest] at hm
+      | some us =>
+        rw [hrest] at hm
+        simp only [pure, Option.some.injEq] at hm
+        subst ys
+        obtain ⟨hlen, hget⟩ := ih hrest
+        refine ⟨by simp [hlen], ?_⟩
+        intro k hk
+        cases k with
+        | zero => exact hc
+        | succ k' => exact hget k' (by simp at hk; omega)
+
+private theorem coarsen_bounds {xs : List (Seg P)} {i j : Nat} {s : Seg P}
+    (hc : BlockRule.coarsen xs i j .firstSegment = some s) :
+    i < j ∧ j ≤ xs.length := by
+  unfold BlockRule.coarsen at hc
+  split at hc
+  · assumption
+  · contradiction
+
+private theorem stage_bottom_direct_coarsen (base : AltSeq P) :
+    StageDirectCoarsen base (Stage.bottom base) := by
+  refine ⟨by simp [Stage.bottom], by simp [Stage.bottom, List.pairwise_lt_range],
+    fun r hr => by simp [Stage.bottom] at hr; omega, ?_⟩
+  intro k hk
+  simp only [Stage.bottom, List.getElem_range]
+  exact coarsen_singleton hk
+
+private theorem stage_ascend_direct_coarsen {base : AltSeq P} {st up : Stage P}
+    {marks lc : List Nat}
+    (hdc : StageDirectCoarsen base st)
+    (hasc : st.ascend .firstSegment marks = some (lc, up)) :
+    StageDirectCoarsen base up := by
+  have ⟨hst_len, hst_pw, hst_bnd, _⟩ := hdc
+  unfold Stage.ascend at hasc
+  split at hasc
+  · contradiction
+  · rename_i hgood
+    simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, not_lt,
+      Bool.not_eq_false] at hgood
+    have hsub : ∀ m ∈ marks, m ∈ st.raw := fun m hm => by
+      simpa using List.all_eq_true.mp hgood.2 m hm
+    simp only [bind, Option.bind] at hasc
+    set localCuts := marks.map (fun j => st.raw.idxOf j)
+    cases hm : (localCuts.zip localCuts.tail).mapM
+        (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+    | none => simp [hm] at hasc
+    | some ys =>
+      rw [hm] at hasc
+      simp only [Option.some.injEq, Prod.mk.injEq] at hasc
+      obtain ⟨_, hup⟩ := hasc
+      subst up
+      obtain ⟨hylen, hyget⟩ := mapM_coarsen_spec hm
+      have hlc_len : localCuts.length = marks.length := List.length_map _
+      have hpair_len : (localCuts.zip localCuts.tail).length = marks.length - 1 := by
+        simp [List.length_zip, List.length_tail, hlc_len]
+      have hmarks_len : marks.length = ys.length + 1 := by omega
+      have hlc_chain : localCuts.IsChain (· < ·) := by
+        rw [List.isChain_iff_getElem]
+        intro k hk
+        have hkp : k < (localCuts.zip localCuts.tail).length := by omega
+        have hck := hyget k hkp
+        have hpair_k : (localCuts.zip localCuts.tail)[k]'hkp =
+            (localCuts[k]'(by omega), localCuts[k + 1]'hk) := by
+          simp [List.getElem_zip, List.getElem_tail]
+        rw [hpair_k] at hck
+        exact (coarsen_bounds hck).1
+      have hlc_pw : localCuts.Pairwise (· < ·) := List.isChain_iff_pairwise.mp hlc_chain
+      have hmarks_pw : marks.Pairwise (· < ·) := by
+        rw [List.pairwise_iff_getElem]
+        intro a b ha hb hab
+        have hidx_lt : st.raw.idxOf (marks[a]'ha) < st.raw.idxOf (marks[b]'hb) := by
+          have h := (List.pairwise_iff_getElem.mp hlc_pw) a b (by omega) (by omega) hab
+          simpa [localCuts] using h
+        have ha_raw : st.raw[st.raw.idxOf (marks[a]'ha)]'(List.idxOf_lt_length_of_mem
+            (hsub _ (List.getElem_mem ha))) = marks[a]'ha :=
+          List.getElem_idxOf _
+        have hb_raw : st.raw[st.raw.idxOf (marks[b]'hb)]'(List.idxOf_lt_length_of_mem
+            (hsub _ (List.getElem_mem hb))) = marks[b]'hb :=
+          List.getElem_idxOf _
+        rw [← ha_raw, ← hb_raw]
+        exact (List.pairwise_iff_getElem.mp hst_pw) _ _ _ _ hidx_lt
+      refine ⟨hmarks_len, hmarks_pw, fun r hr => hst_bnd r (hsub r hr), ?_⟩
+      intro k hk
+      change k < ys.length at hk
+      have hkp : k < (localCuts.zip localCuts.tail).length := by omega
+      have hck := hyget k hkp
+      have hpair_k : (localCuts.zip localCuts.tail)[k]'hkp =
+          (localCuts[k]'(by omega), localCuts[k + 1]'(by omega)) := by
+        simp [List.getElem_zip, List.getElem_tail]
+      rw [hpair_k] at hck
+      obtain ⟨hplt, hple⟩ := coarsen_bounds hck
+      have hrange := stage_direct_coarsen_range hdc hplt hple
+      have hraw_k : st.raw[localCuts[k]'(by omega)]'(by omega) = marks[k]'(by omega) := by
+        simp only [localCuts, List.getElem_map]
+        exact List.getElem_idxOf _
+      have hraw_k1 : st.raw[localCuts[k + 1]'(by omega)]'(by omega) = marks[k + 1]'(by omega) := by
+        simp only [localCuts, List.getElem_map]
+        exact List.getElem_idxOf _
+      rw [hraw_k, hraw_k1] at hrange
+      exact hrange.symm.trans hck
+
+private theorem realize_direct_coarsen {base : AltSeq P} {st top : Stage P}
+    {cuts : List (List Nat)} {levels : List (Stage P × List Nat)}
+    (hdc : StageDirectCoarsen base st)
+    (hreal : realize .firstSegment st cuts = some (levels, top)) :
+    (∀ entry ∈ levels, StageDirectCoarsen base entry.1) ∧ StageDirectCoarsen base top := by
+  induction cuts generalizing st levels with
+  | nil =>
+    simp [realize] at hreal
+    obtain ⟨rfl, rfl⟩ := hreal
+    exact ⟨by simp, hdc⟩
+  | cons row rows ih =>
+    simp only [realize, bind, Option.bind] at hreal
+    cases hasc : st.ascend .firstSegment row with
+    | none => simp [hasc] at hreal
+    | some p =>
+      obtain ⟨lc, up⟩ := p
+      simp only [hasc] at hreal
+      cases hrest : realize .firstSegment up rows with
+      | none => simp [hrest] at hreal
+      | some q =>
+        obtain ⟨more, last⟩ := q
+        simp only [hrest, Option.some.injEq, Prod.mk.injEq] at hreal
+        obtain ⟨rfl, rfl⟩ := hreal
+        have hup := stage_ascend_direct_coarsen hdc hasc
+        obtain ⟨hmore, htop⟩ := ih hup hrest
+        refine ⟨?_, htop⟩
+        intro entry hmem
+        simp only [List.mem_cons] at hmem
+        rcases hmem with rfl | hm
+        · exact hdc
+        · exact hmore entry hm
+
 public section
 
 /-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
@@ -410,6 +758,35 @@ theorem valid_tower_threefold_and_base_width
       have hb' : b ∈ (levels[0]'h0_lv).2.zip (levels[0]'h0_lv).2.tail := by
         simpa [blocksOf, hlc_r0] using hb
       exact valid_local_step3 t hvalid hmin hreal h0_lv hb'
+
+/-- 对任意已实现层的块，在原始坐标中直接粗化其底层切片，得到与逐层粗化完全相同的段。 -/
+theorem stage_segment_eq_direct_coarsen
+    {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
+    {levels : List (Stage P × List Nat)} {top st : Stage P}
+    (hreal : t.stages? = some (levels, top))
+    (hst : st ∈ levels.map Prod.fst ++ [top])
+    {i l h : Nat} {s : Seg P}
+    (hseg : st.items[i]? = some s) (hleft : st.raw[i]? = some l)
+    (hright : st.raw[i+1]? = some h) :
+    BlockRule.coarsen base.items l h .firstSegment = some s := by
+  obtain ⟨hlev, htop⟩ := realize_direct_coarsen (stage_bottom_direct_coarsen base) hreal
+  have hdc : StageDirectCoarsen base st := by
+    simp only [List.mem_append, List.mem_map, List.mem_singleton] at hst
+    rcases hst with ⟨entry, hentry, rfl⟩ | rfl
+    · exact hlev entry hentry
+    · exact htop
+  obtain ⟨hlen, _, _, hblk⟩ := hdc
+  obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hseg
+  have hl_eq : st.raw[i]'(by omega) = l := by
+    have h1 := List.getElem?_eq_getElem (by omega : i < st.raw.length)
+    rw [hleft] at h1
+    exact Option.some.inj h1.symm
+  have hr_eq : st.raw[i + 1]'(by omega) = h := by
+    have h2 := List.getElem?_eq_getElem (by omega : i + 1 < st.raw.length)
+    rw [hright] at h2
+    exact Option.some.inj h2.symm
+  rw [← hl_eq, ← hr_eq, ← hget]
+  exact hblk i hi
 
 /-- 在已实现的第 k 层用匹配的规则从深度零重起，保留原始坐标，其唯一运行切点表正是原规范塔的后缀。 -/
 theorem local_canonical_restart_cuts_iff
