@@ -22,6 +22,8 @@ LANES = {k.title() for k in KINDS}
 REFS = ("refs_locked", "refs_unlocked", "refs_local")
 
 BRIEF = """研究库交接（formal_lab/README.md）
+* 反例先行：调用 python3 -I formal_lab/tools/sm.py falsify --pred <常量全名> --len <a>..<b>。
+* 对撞找分离路径：调用 python3 -I formal_lab/tools/sm.py separate --a <常量全名> --b <常量全名> --len <a>..<b>。
 * 反例：把原陈述写成 Prop 定义 X，将内核可检的否定证明 X_refuted : ¬ X 放入 ChanLab/Refuted/<主题>/。
 * 分离路径：证明两条路径不同的定理放 ChanLab/Proved/<主题>/；若是否定具名陈述，按反例入库。
 * 不可证报告标为研究项的陈述：只写 Prop 定义，放 ChanLab/Open/<主题>/；证出或否证时移动文件，原陈述逐字不动。
@@ -279,7 +281,7 @@ class Project:
         # 只钉源包的提交，不把研究库自身或主包 README 指针纳入版本。
         result = self.run(
             "git", "-C", str(self.git_root), "log", "-1", "--format=%H", "HEAD",
-            "--", "formal_math", ":(exclude)formal_math/README.md",
+            "--", ":(top)formal_math", ":(top,exclude)formal_math/README.md",
         )
         commit = result.stdout.strip()
         if result.returncode or not re.fullmatch(r"[0-9a-f]{40}", commit):
