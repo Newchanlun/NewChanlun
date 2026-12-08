@@ -46,6 +46,7 @@ private structure Premise where
   status : String
   detail : String
   statement : Option String := none
+  statementZero : Option String := none
   proof : Option String := none
   deriving ToJson
 
@@ -64,8 +65,11 @@ private def scanProof (ci : ConstantInfo) (renderTerms : Bool) : MetaM (Array Pr
       let later := types[i+1:].toArray.push result
       let dependent := depends x later
       let kept := xs.extract 0 i ++ xs.extract (i+1) xs.size
-      let statement ← if renderTerms && !dependent then some <$> (shown (← printable (← mkForallFVars kept result)))
-        else pure none
+      let (statement, statementZero) ← if renderTerms && !dependent then do
+          let prop ← printable (← mkForallFVars kept result)
+          let zero := prop.instantiateLevelParams ci.levelParams (ci.levelParams.map fun _ => .zero)
+          pure (some (← shown prop), some (← shown zero))
+        else pure (none, none)
       let (status, detail, term) ← match proof with
         | none => pure ("unsupported", "proof_unavailable", none)
         | some p =>
@@ -77,7 +81,7 @@ private def scanProof (ci : ConstantInfo) (renderTerms : Bool) : MetaM (Array Pr
               some <$> shown (← printable term)
             else pure none
             pure ("redundant", "unused_in_proof_and_type", term)
-      records := records.push ⟨i, d.userName.toString, ← shown d.type false, status, detail, statement, term⟩
+      records := records.push ⟨i, d.userName.toString, ← shown d.type false, status, detail, statement, statementZero, term⟩
     return records
 
 -- 不启动求值进程即可排除没有所需输入的定理；精查仍以专化后的实例为准。

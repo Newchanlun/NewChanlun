@@ -621,12 +621,15 @@ def drop_search(lean, theorem, rows, span, timeout, directory):
                 supported=model is not None)
 
 
-def drop_module_source(theorem, row, raw, topic, lane):
-    name = drop_entry_stem(row)
+def drop_module_source(theorem, row, raw, topic, lane, *, level_zero=False):
+    name = drop_entry_stem(row) + ("_u0" if level_zero else "")
+    levels = [] if level_zero else theorem["levels"]
+    statement = raw["statementZero"] if level_zero else raw["statement"]
+    level_note = " 宇宙取 0；该实例已足以否证原命题族。" if level_zero else ""
     ns = f"ChanLab.{lane}.{topic}"
-    universes = "universe " + " ".join(theorem["levels"]) if theorem["levels"] else ""
+    universes = "universe " + " ".join(levels) if levels else ""
     dependencies = drop_imports(theorem)
-    if lane == "Refuted" and theorem["levels"]:
+    if lane == "Refuted" and levels:
         dependencies += ("Mathlib.Order.Lattice",)
     program = "module\n\n" + imports(dependencies, public=True) + f"""
 namespace {ns}
@@ -635,9 +638,9 @@ namespace {ns}
 
 @[expose] public section
 
-/-- 加强 {theorem['theorem']}：删去第 {raw['index']} 号绑定 `{raw['name']}`（从 0 开始）。 -/
+/-- 加强 {theorem['theorem']}：删去第 {raw['index']} 号绑定 `{raw['name']}`（从 0 开始）。{level_note} -/
 def {name} : Prop :=
-  {raw['statement']}
+  {statement}
 
 end
 """
@@ -647,8 +650,8 @@ end
             program += f"theorem {name}_proved : {name} :=\n  {raw['proof']}\n"
         else:
             model, hit = row["_model"], row["witness"]
-            level = theorem["levels"][0] if theorem["levels"] else None
-            if len(theorem["levels"]) > 1:
+            level = levels[0] if levels else None
+            if len(levels) > 1:
                 raise ValueError(f"反例入库暂不支持多个宇宙参数：{theorem['theorem']}")
             target = f"{name}.{{{level}}}" if level else name
             lets, data = drop_concrete(model, hit["key"], hit["args"], level)
@@ -659,7 +662,7 @@ end
             args = " ".join(f"({by_index[i]})" for i in sorted(by_index))
             program += (f"theorem {name}_refuted : ¬ {target} := by\n  intro greater\n  {lets}\n"
                         f"  have impossible := @greater {args}\n"
-                        "  exact (of_decide_eq_false (by decide +kernel)) impossible\n")
+                        "  exact (by decide +kernel : ¬ _) impossible\n")
         program += "\nend\n"
     return program + f"\nend {ns}\n", f"{ns}.{name}"
 
@@ -676,12 +679,17 @@ def drop_emit(lean, pairs, topic, span):
         lane = lanes.get(row["status"])
         if not lane or not raw["statement"] or row["reason"] == "proof_uses_premise":
             continue
+        level_zero = lane == "Refuted" and len(theorem["levels"]) > 1
         while True:
-            program, name = drop_module_source(theorem, row, raw, topic, lane)
+            program, name = drop_module_source(theorem, row, raw, topic, lane, level_zero=level_zero)
             try:
                 lean.lean(program)
                 break
             except ValueError as e:
+                if lane == "Refuted" and not level_zero and theorem["levels"]:
+                    # 任意宇宙的 ULift 实例可能不能归约；原陈述在宇宙 0 已有内核见证。
+                    level_zero = True
+                    continue
                 print(f"{name}：{e}", file=sys.stderr)
                 if lane == "Proved":
                     drop_status(row, "undecided", "proof_export")
@@ -690,10 +698,13 @@ def drop_emit(lean, pairs, topic, span):
                     drop_status(row, "unsupported", "statement_export")
                     break
                 else:
-                    raise ValueError(f"已验证的反例未能生成加强陈述的否定证明：{name}") from e
-        if row["status"] == "unsupported":
+                    row["emit_detail"] = "独立见证有效，但无法重精化加强陈述的否定证明"
+                    break
+        if row["status"] == "unsupported" or "emit_detail" in row:
             continue
-        path = lean.root / "ChanLab" / lane / topic / (drop_entry_stem(row) + ".lean")
+        if level_zero:
+            row["emit_universe"] = 0
+        path = lean.root / "ChanLab" / lane / topic / (name.rsplit(".", 1)[-1] + ".lean")
         span_text = ""
         if row["status"] == "necessary":
             span_text = f"zigzag 见证在 {row['witness']['length']} 段"
@@ -706,8 +717,9 @@ def drop_emit(lean, pairs, topic, span):
                              else f"zigzag {span[0]}..{n} 段无反例")
         if row["reason"] == "timeout":
             span_text += "；搜索超时"
+        scope = "入库陈述取宇宙 0，此实例否证原命题族。" if level_zero else ""
         entry = dict(name=name, topic=topic, source="#2634 去前提", search_bound=span_text,
-                     note=f"删除 {theorem['theorem']} 的第 {raw['index']} 号绑定（从 0 开始）。{row['detail']}。")
+                     note=f"删除 {theorem['theorem']} 的第 {raw['index']} 号绑定（从 0 开始）。{row['detail']}。{scope}")
         candidates.append((path, program, entry))
     if not candidates:
         return 0
