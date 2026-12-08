@@ -1530,131 +1530,65 @@ jobs:
         with:
           path: |
             ~/1488-sequence-target/debug/deps/lib*
-            ~/1488-sequence-target/debug/build
+            ~/1488-sequence-target/debug/build/*
             ~/1488-sequence-target/debug/.fingerprint/*
             !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/build/newchan_rust
+            !~/1488-sequence-target/debug/build/newchan_rust/**
+            !~/1488-sequence-target/debug/build/newchan_rust-*
+            !~/1488-sequence-target/debug/build/newchan_rust-*/**
             !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
             !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Restore compiled third-party Cargo dependencies (#1488 Sequence, read-only from main)
         if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.mode == 'Owned')
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/1488-sequence-target/debug/deps/lib*
-            ~/1488-sequence-target/debug/build
+            ~/1488-sequence-target/debug/build/*
             ~/1488-sequence-target/debug/.fingerprint/*
             !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/build/newchan_rust
+            !~/1488-sequence-target/debug/build/newchan_rust/**
+            !~/1488-sequence-target/debug/build/newchan_rust-*
+            !~/1488-sequence-target/debug/build/newchan_rust-*/**
             !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
             !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
-      - name: Run sequence API, real memo, oracle and nonempty source locks (#1488)
-        run: |
-          set -euo pipefail
-          # #1875：并行预编 --test s_content_sequence、--bin s_structure_session 与 --lib，避免三目标串行编译。
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --test s_content_sequence --bin s_structure_session --lib
-          run_suite() {
-            local suite=$1
-            shift
-            set +e
-            ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" "$@" -- --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1488-$suite.log"
-            local statuses=("${PIPESTATUS[@]}")
-            set -e
-            echo "suite=$suite cargo_exit_code=${statuses[0]} tee_exit_code=${statuses[1]}"
-            if (( statuses[0] != 0 )); then return "${statuses[0]}"; fi
-            return "${statuses[1]}"
-          }
-          require_passed() {
-            local suite=$1 test_name
-            shift
-            for test_name in "$@"; do
-              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
-                echo "::error::Missing passed test in $suite: $test_name"
-                return 1
-              }
-            done
-          }
-          run_suite sequence --test s_content_sequence
-          require_passed sequence \
-            sequence_ops_match_approved_independent_vector \
-            sequence_ops_match_write_sequence_oracle_across_shapes \
-            sequence_empty_result_is_persisted_and_readable \
-            sequence_concat_empty_and_split_boundaries \
-            sequence_split_then_concat_restores_root \
-            sequence_ops_write_only_reachable_nodes \
-            sequence_split_at_canonical_boundary_writes_nothing \
-            sequence_rejects_wrong_nodes_and_lengths \
-            sequence_concat_rejects_length_overflow_on_repeated_subtree \
-            sequence_ops_stay_within_hard_bounds_on_repeated_subtree \
-            sequence_hard_bound_is_enforced_negative_control \
-            sequence_ops_read_and_write_scale_with_height \
-            sequence_rebuild_suffix_matches_elementwise_append_and_writes_only_reachable \
-            sequence_rebuild_suffix_rejects_keep_beyond_count
-          if [[ "$FEATURES" == s_session ]]; then
-            require_passed sequence \
-              sequence_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback \
-              sequence_rebuild_suffix_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback
-          else
-            require_passed sequence \
-              local_memo_allocation::owned_sequence_independent_vectors_cut_join_and_append_match_plain_bytes_and_trace \
-              local_memo_allocation::owned_sequence_compressed_noncanonical_cut_grow_and_source_errors_release_local_memo \
-              local_memo_allocation::owned_sequence_bad_nodes_preserve_first_error_and_read_order \
-              local_memo_allocation::owned_rebuild_suffix_matches_independent_vectors_plain_trace_and_reachable_nodes \
-              local_memo_allocation::owned_rebuild_suffix_matches_write_sequence_across_replacement_shapes \
-              local_memo_allocation::owned_rebuild_suffix_stack_grow_refusal_and_source_sink_errors_release_to_baseline \
-              local_memo_allocation::owned_rebuild_suffix_rejects_corrupt_deep_reused_subtrees_and_terminal
-          fi
-          run_suite memo --bin s_structure_session v3::generation::tests::sequence_
-          require_passed memo \
-            v3::generation::tests::sequence_sync_plain_matches_full_oracle_and_writes_only_reachable \
-            v3::generation::tests::sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback
-          if [[ "$FEATURES" == s_session ]]; then
-            require_passed memo v3::generation::tests::sequence_keys_some_without_owned_build_refuses_plain_fallback
-          else
-            require_passed memo \
-              v3::generation::tests::sequence_sync_owned_matches_full_oracle_and_writes_only_reachable \
-              v3::generation::tests::sequence_sync_owned_errors_release_stack_and_preserve_keys_and_root \
-              v3::generation::tests::sequence_sync_rebuild_stack_uses_keys_ledger_and_propagates_refusal_until_discard \
-              v3::generation::tests::sequence_keys_empty_sync_freezes_actual_mode_and_same_ledger_until_discard \
-              v3::generation::tests::sequence_keys_owned_growth_counts_old_and_new_blocks_preserves_failure_and_drops_on_discard \
-              v3::generation::tests::sequence_keys_first_reserve_or_node_failure_does_not_freeze_ledger_and_plain_discard_reuses_capacity
-          fi
-          run_suite oracle --bin s_structure_session v3::generation::tests::oracle_
-          require_passed oracle \
-            v3::generation::tests::oracle_prefix_parity_two_prefixes \
-            v3::generation::tests::oracle_historical_revision_parity \
-            v3::generation::tests::oracle_incremental_second_generation_parity
-          run_suite prepared --bin s_structure_session v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources
-          require_passed prepared v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources
-      # #1488：固定 metadata 字段增量的 20 个新锁；Plain 适用 10 个，Owned 必须全部具名执行。
-      # 与既有序列步骤独立，即使旧锁失败仍收本片证据；任何一步失败仍保留 job 红态。
-      - name: Run fixed candidate, commit rollback and shared path locks (#1488)
-        if: ${{ !cancelled() }}
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      # #1488/#1875：一次预编 --test s_content_sequence、--bin s_structure_session 与 --lib 后，
+      #   先顺序解析三枚测试二进制并锁定 sha256（避免并发 cargo 锁竞争），再以独立子 shell 并行跑
+      #   4 条互不依赖的测试车道（sequence/memo/oracle/prepared、fixed-bin/fixed-path、A/B/C 具名锁、
+      #   Owned 专用 v3::history）。每条车道写独立日志与退出码文件，全部 wait 逐一检查退出码与逐名
+      #   成功收据，任一失败均收集全部既有证据后以非零退出。
+      - name: Run sequence, fixed-field, A B C and Owned history locks in parallel (#1488/#1875)
         run: |
           set -euo pipefail
           git rev-parse HEAD 'HEAD^{tree}'
           sha256sum src/s_content/path.rs src/bin/s_session_v3/object_index.rs src/bin/s_session_v3/prepared.rs src/bin/s_session_v3/generation.rs
           case "$FEATURES" in
             s_session|s_session,s_allocation_json_testonly) ;;
-            *) echo "::error::Unexpected fixed-field feature set: $FEATURES"; exit 1 ;;
+            *) echo "::error::Unexpected #1488 feature set: $FEATURES"; exit 1 ;;
           esac
+          export CARGO_MANIFEST_DIR="$PWD"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --test s_content_sequence --bin s_structure_session --lib
+
           run_logged() {
-            local phase=$1
-            shift
-            set +e
-            "$@" 2>&1 | tee "$RUNNER_TEMP/1488-$phase.log"
-            local statuses=("${PIPESTATUS[@]}")
-            set -e
-            echo "phase=$phase command_exit_code=${statuses[0]} tee_exit_code=${statuses[1]}"
-            printf 'phase=%s command_exit_code=%s tee_exit_code=%s\n' "$phase" "${statuses[0]}" "${statuses[1]}" >> "$RUNNER_TEMP/1488-exit-codes.log"
-            if (( statuses[0] != 0 )); then return "${statuses[0]}"; fi
-            return "${statuses[1]}"
-          }
-          run_suite() {
-            local suite=$1 filter=$2 binary
+            local phase=$1 exit_file=$2
             shift 2
-            run_logged "$suite-build" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --message-format=json "$@"
-            binary=$(python3 - "$RUNNER_TEMP/1488-$suite-build.log" <<'PY'
+            set +e
+            "$@" > "$RUNNER_TEMP/1488-$phase.log" 2>&1
+            local cmd_rc=$?
+            set -e
+            printf 'phase=%s command_exit_code=%s tee_exit_code=0\n' "$phase" "$cmd_rc" >> "$exit_file"
+            return "$cmd_rc"
+          }
+
+          resolve_test_bin() {
+            local phase=$1 exit_file=$2
+            shift 2
+            run_logged "$phase" "$exit_file" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --message-format=json "$@"
+            python3 - "$RUNNER_TEMP/1488-$phase.log" <<'PY'
           import json, os, pathlib, sys
           artifacts = set()
           for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
@@ -1674,14 +1608,28 @@ jobs:
               raise SystemExit("test executable is absent or outside this job target")
           print(binary)
           PY
-            )
-            sha256sum "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
-            cat "$RUNNER_TEMP/1488-$suite-binary.log"
-            run_logged "$suite-list" "$binary" "$filter" --list --format pretty
-            run_logged "$suite" "$binary" "$filter" --format pretty --color never --show-output
-            sha256sum --check "$RUNNER_TEMP/1488-$suite-binary.log"
           }
+
+          : > "$RUNNER_TEMP/1488-exit-codes-build.log"
+          SEQ_BIN=$(resolve_test_bin sequence-build "$RUNNER_TEMP/1488-exit-codes-build.log" --test s_content_sequence)
+          BIN_BIN=$(resolve_test_bin fixed-bin-build "$RUNNER_TEMP/1488-exit-codes-build.log" --bin s_structure_session)
+          LIB_BIN=$(resolve_test_bin fixed-path-build "$RUNNER_TEMP/1488-exit-codes-build.log" --lib)
+          sha256sum "$BIN_BIN" > "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+          sha256sum "$LIB_BIN" > "$RUNNER_TEMP/1488-fixed-path-binary.log"
+          cat "$RUNNER_TEMP/1488-fixed-bin-binary.log" "$RUNNER_TEMP/1488-fixed-path-binary.log"
+
           require_passed() {
+            local suite=$1 test_name
+            shift
+            for test_name in "$@"; do
+              grep -Fx "test $test_name ... ok" "$RUNNER_TEMP/1488-$suite.log" || {
+                echo "::error::Missing passed test in $suite: $test_name"
+                return 1
+              }
+            done
+          }
+
+          require_listed_and_passed() {
             local suite=$1 test_name
             shift
             for test_name in "$@"; do
@@ -1695,49 +1643,151 @@ jobs:
               }
             done
           }
-          run_suite fixed-bin fixed_ --bin s_structure_session
-          require_passed fixed-bin \
-            v3::object_index::tests::fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses \
-            v3::object_index::tests::fixed_candidate_plain_second_object_failure_rolls_back_and_retries_full_plan \
-            v3::object_index::tests::fixed_candidate_plain_same_entry_full_nodes_and_actual_reads_as_legacy \
-            v3::object_index::tests::fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse \
-            v3::object_index::tests::fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire \
-            v3::object_index::tests::fixed_candidate_plain_fresh_generated_deep_leaf_and_independent_internal_refuse \
-            v3::prepared::tests::fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
-            v3::prepared::tests::fixed_fields_plain_real_second_commit_fk_failure_rolls_back_every_persistent_row
-          if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
-            require_passed fixed-bin \
-              v3::object_index::tests::fixed_candidate_owned_wire_trigger_corrupts_generated_then_late_exact_refuses \
-              v3::object_index::tests::fixed_candidate_owned_second_object_failure_rolls_back_and_retries_full_plan \
-              v3::object_index::tests::fixed_candidate_owned_same_entry_full_nodes_actual_reads_and_release \
-              v3::object_index::tests::fixed_candidate_owned_reidentified_metadata_slot_schema_and_late_null_refuse \
-              v3::object_index::tests::fixed_candidate_owned_fresh_generated_deep_leaf_and_independent_internal_refuse \
-              v3::object_index::tests::fixed_candidate_owned_retained_text_and_clone_charge_original_not_foreign_ledger \
-              v3::object_index::tests::fixed_candidate_owned_scalar_refusal_releases_all_local_owners_without_fallback \
-              v3::prepared::tests::fixed_fields_owned_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
-              v3::prepared::tests::fixed_fields_owned_real_second_commit_fk_failure_rolls_back_every_persistent_row
+
+          : > "$RUNNER_TEMP/1488-exit-codes-seq.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-fixed.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-hist.log"
+
+          # 车道 1：sequence / memo / oracle / prepared
+          (
+            set -euo pipefail
+            run_logged sequence "$RUNNER_TEMP/1488-exit-codes-seq.log" "$SEQ_BIN" --test-threads=2 --format pretty --color never
+            require_passed sequence \
+              sequence_ops_match_approved_independent_vector \
+              sequence_ops_match_write_sequence_oracle_across_shapes \
+              sequence_empty_result_is_persisted_and_readable \
+              sequence_concat_empty_and_split_boundaries \
+              sequence_split_then_concat_restores_root \
+              sequence_ops_write_only_reachable_nodes \
+              sequence_split_at_canonical_boundary_writes_nothing \
+              sequence_rejects_wrong_nodes_and_lengths \
+              sequence_concat_rejects_length_overflow_on_repeated_subtree \
+              sequence_ops_stay_within_hard_bounds_on_repeated_subtree \
+              sequence_hard_bound_is_enforced_negative_control \
+              sequence_ops_read_and_write_scale_with_height \
+              sequence_rebuild_suffix_matches_elementwise_append_and_writes_only_reachable \
+              sequence_rebuild_suffix_rejects_keep_beyond_count
+            if [[ "$FEATURES" == s_session ]]; then
+              require_passed sequence \
+                sequence_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback \
+                sequence_rebuild_suffix_allocation_entry_refuses_unsupported_owned_build_without_plain_fallback
+            else
+              require_passed sequence \
+                local_memo_allocation::owned_sequence_independent_vectors_cut_join_and_append_match_plain_bytes_and_trace \
+                local_memo_allocation::owned_sequence_compressed_noncanonical_cut_grow_and_source_errors_release_local_memo \
+                local_memo_allocation::owned_sequence_bad_nodes_preserve_first_error_and_read_order \
+                local_memo_allocation::owned_rebuild_suffix_matches_independent_vectors_plain_trace_and_reachable_nodes \
+                local_memo_allocation::owned_rebuild_suffix_matches_write_sequence_across_replacement_shapes \
+                local_memo_allocation::owned_rebuild_suffix_stack_grow_refusal_and_source_sink_errors_release_to_baseline \
+                local_memo_allocation::owned_rebuild_suffix_rejects_corrupt_deep_reused_subtrees_and_terminal
+            fi
+            run_logged memo "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::generation::tests::sequence_ --test-threads=2 --format pretty --color never
+            require_passed memo \
+              v3::generation::tests::sequence_sync_plain_matches_full_oracle_and_writes_only_reachable \
+              v3::generation::tests::sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback
+            if [[ "$FEATURES" == s_session ]]; then
+              require_passed memo v3::generation::tests::sequence_keys_some_without_owned_build_refuses_plain_fallback
+            else
+              require_passed memo \
+                v3::generation::tests::sequence_sync_owned_matches_full_oracle_and_writes_only_reachable \
+                v3::generation::tests::sequence_sync_owned_errors_release_stack_and_preserve_keys_and_root \
+                v3::generation::tests::sequence_sync_rebuild_stack_uses_keys_ledger_and_propagates_refusal_until_discard \
+                v3::generation::tests::sequence_keys_empty_sync_freezes_actual_mode_and_same_ledger_until_discard \
+                v3::generation::tests::sequence_keys_owned_growth_counts_old_and_new_blocks_preserves_failure_and_drops_on_discard \
+                v3::generation::tests::sequence_keys_first_reserve_or_node_failure_does_not_freeze_ledger_and_plain_discard_reuses_capacity
+            fi
+            run_logged oracle "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::generation::tests::oracle_ --test-threads=2 --format pretty --color never
+            require_passed oracle \
+              v3::generation::tests::oracle_prefix_parity_two_prefixes \
+              v3::generation::tests::oracle_historical_revision_parity \
+              v3::generation::tests::oracle_incremental_second_generation_parity
+            run_logged prepared "$RUNNER_TEMP/1488-exit-codes-seq.log" "$BIN_BIN" v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources --test-threads=1 --format pretty --color never
+            require_passed prepared v3::prepared::tests::real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources
+          ) > "$RUNNER_TEMP/1488-lane-seq.log" 2>&1 &
+          pid_seq=$!
+
+          # 车道 2：fixed-bin 与 fixed-path（20 个固定字段锁，Plain 10 / Owned 20）
+          (
+            set -euo pipefail
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+            run_logged fixed-bin-list "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$BIN_BIN" fixed_ --list --format pretty
+            run_logged fixed-bin "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$BIN_BIN" fixed_ --test-threads=2 --format pretty --color never --show-output
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-bin-binary.log"
+            require_listed_and_passed fixed-bin \
+              v3::object_index::tests::fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses \
+              v3::object_index::tests::fixed_candidate_plain_second_object_failure_rolls_back_and_retries_full_plan \
+              v3::object_index::tests::fixed_candidate_plain_same_entry_full_nodes_and_actual_reads_as_legacy \
+              v3::object_index::tests::fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse \
+              v3::object_index::tests::fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire \
+              v3::object_index::tests::fixed_candidate_plain_fresh_generated_deep_leaf_and_independent_internal_refuse \
+              v3::prepared::tests::fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
+              v3::prepared::tests::fixed_fields_plain_real_second_commit_fk_failure_rolls_back_every_persistent_row
+            if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
+              require_listed_and_passed fixed-bin \
+                v3::object_index::tests::fixed_candidate_owned_wire_trigger_corrupts_generated_then_late_exact_refuses \
+                v3::object_index::tests::fixed_candidate_owned_second_object_failure_rolls_back_and_retries_full_plan \
+                v3::object_index::tests::fixed_candidate_owned_same_entry_full_nodes_actual_reads_and_release \
+                v3::object_index::tests::fixed_candidate_owned_reidentified_metadata_slot_schema_and_late_null_refuse \
+                v3::object_index::tests::fixed_candidate_owned_fresh_generated_deep_leaf_and_independent_internal_refuse \
+                v3::object_index::tests::fixed_candidate_owned_retained_text_and_clone_charge_original_not_foreign_ledger \
+                v3::object_index::tests::fixed_candidate_owned_scalar_refusal_releases_all_local_owners_without_fallback \
+                v3::prepared::tests::fixed_fields_owned_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots \
+                v3::prepared::tests::fixed_fields_owned_real_second_commit_fk_failure_rolls_back_every_persistent_row
+            fi
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-path-binary.log"
+            run_logged fixed-path-list "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$LIB_BIN" s_content::path::fixed_fields_tests --list --format pretty
+            run_logged fixed-path "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$LIB_BIN" s_content::path::fixed_fields_tests --test-threads=2 --format pretty --color never --show-output
+            sha256sum --check "$RUNNER_TEMP/1488-fixed-path-binary.log"
+            require_listed_and_passed fixed-path \
+              s_content::path::fixed_fields_tests::fixed_fields_exact_matches_existing_refs_and_rejects_before_read_above_bound \
+              s_content::path::fixed_fields_tests::fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan
+            if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
+              require_listed_and_passed fixed-path s_content::path::fixed_fields_tests::fixed_fields_owner_full_capacity_has_zero_global_allocations_and_zero_ledger_delta
+            fi
+          ) > "$RUNNER_TEMP/1488-lane-fixed.log" 2>&1 &
+          pid_fixed=$!
+
+          # 车道 3（Owned 专用）：#1394 v3::history Owned 分配原型
+          pid_hist=""
+          if [[ "${{ matrix.mode }}" == "Owned" ]]; then
+            (
+              set -euo pipefail
+              run_logged v3-history-owned "$RUNNER_TEMP/1488-exit-codes-hist.log" "$BIN_BIN" v3::history --test-threads=2 --format pretty --color never
+            ) > "$RUNNER_TEMP/1488-lane-hist.log" 2>&1 &
+            pid_hist=$!
           fi
-          run_suite fixed-path s_content::path::fixed_fields_tests --lib
-          require_passed fixed-path \
-            s_content::path::fixed_fields_tests::fixed_fields_exact_matches_existing_refs_and_rejects_before_read_above_bound \
-            s_content::path::fixed_fields_tests::fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan
-          if [[ "$FEATURES" == s_session,s_allocation_json_testonly ]]; then
-            require_passed fixed-path s_content::path::fixed_fields_tests::fixed_fields_owner_full_capacity_has_zero_global_allocations_and_zero_ledger_delta
+
+          # 车道 4：#1488 A/B/C 具名锁（唯一调用 cargo --no-run 的进程，零锁竞争）
+          abc_jobs="${CI_1488_TEST_JOBS:-4}"
+          if (( $(nproc) <= 4 )); then
+            abc_jobs=2
           fi
-      # #1488 A/B/C：独立冻结包只组合验证，不注册生产 Runtime 增量入口。
-      - name: Compile and run exact A B C locks (#1488)
-        if: ${{ !cancelled() }}
-        run: python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}"
-      # #1394 整合（根裁定 A）：v3 history 的 Owned 文本/分配原型用例只在 s_allocation_json_testonly
-      #   构建编译；只编译不执行的锁按无锁计（#799），故单列一步执行。
-      # #1875：由 content 组迁至同特征 s-sequence-1488 (Owned) 作业，直接复用已编好的
-      #   s_session,s_allocation_json_testonly --bin s_structure_session（免 51s 冷编，content 缩短 ~76s）；
-      #   同属 ci-ok / rust-green 必检且在 opt2-deps 成功后不受前置测试失败跳过。
-      - name: cargo test — v3 history Owned 分配原型（s_allocation_json_testonly，#1394）
-        if: ${{ !cancelled() && matrix.mode == 'Owned' && steps.opt2-deps.outcome == 'success' }}
-        env:
-          RUST_TEST_THREADS: "4"
-        run: ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --bin s_structure_session v3::history
+          rc_abc=0
+          CI_1488_TEST_JOBS="$abc_jobs" python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}" || rc_abc=$?
+
+          rc_seq=0
+          wait "$pid_seq" || rc_seq=$?
+          rc_fixed=0
+          wait "$pid_fixed" || rc_fixed=$?
+          rc_hist=0
+          if [[ -n "$pid_hist" ]]; then
+            wait "$pid_hist" || rc_hist=$?
+          fi
+
+          cat "$RUNNER_TEMP/1488-exit-codes-build.log" "$RUNNER_TEMP/1488-exit-codes-seq.log" "$RUNNER_TEMP/1488-exit-codes-fixed.log" "$RUNNER_TEMP/1488-exit-codes-hist.log" > "$RUNNER_TEMP/1488-exit-codes.log"
+          echo "=== lane-seq (rc=$rc_seq) ==="
+          cat "$RUNNER_TEMP/1488-lane-seq.log"
+          echo "=== lane-fixed (rc=$rc_fixed) ==="
+          cat "$RUNNER_TEMP/1488-lane-fixed.log"
+          if [[ -n "$pid_hist" ]]; then
+            echo "=== lane-hist (rc=$rc_hist) ==="
+            cat "$RUNNER_TEMP/1488-lane-hist.log"
+            tail -n 30 "$RUNNER_TEMP/1488-v3-history-owned.log" || true
+          fi
+          echo "s-sequence-1488 summary: rc_seq=$rc_seq rc_fixed=$rc_fixed rc_abc=$rc_abc rc_hist=$rc_hist abc_jobs=$abc_jobs"
+          if (( rc_seq != 0 || rc_fixed != 0 || rc_abc != 0 || rc_hist != 0 )); then
+            exit 1
+          fi
       - name: Upload sequence lock logs (#1488)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -1888,7 +1938,7 @@ jobs:
   # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业；因 rust-build-s-session-bin
   #   释放 3 个 Wave-1 槽位，直接排入首批并发（不再挂在 sandcastle-ts 下游），统一以 -O0 编译本仓 lib
   #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
-  #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
+  #   在 push main 写入 1488-native-deps-v2 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
     # #1875：错峰排在 rust-build-s-session-bin（~132 s）之后，释放 Wave-2（s-observer 后）槽位给长作业
     #   rust-check-s-incremental（~104 s）与 rust-check（~104 s）；本作业仅 ~23 s，约 ~158 s 收尾不入关键路径。
@@ -1962,24 +2012,32 @@ jobs:
         with:
           path: |
             ~/1488-native-target/debug/deps/lib*
-            ~/1488-native-target/debug/build
+            ~/1488-native-target/debug/build/*
             ~/1488-native-target/debug/.fingerprint/*
             !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/build/newchan_rust
+            !~/1488-native-target/debug/build/newchan_rust/**
+            !~/1488-native-target/debug/build/newchan_rust-*
+            !~/1488-native-target/debug/build/newchan_rust-*/**
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Restore compiled third-party Cargo dependencies (#1488 Native lib, read-only from main)
         if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/1488-native-target/debug/deps/lib*
-            ~/1488-native-target/debug/build
+            ~/1488-native-target/debug/build/*
             ~/1488-native-target/debug/.fingerprint/*
             !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/build/newchan_rust
+            !~/1488-native-target/debug/build/newchan_rust/**
+            !~/1488-native-target/debug/build/newchan_rust-*
+            !~/1488-native-target/debug/build/newchan_rust-*/**
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Run Native shared path locks (#1488 lib)
         run: |
           set -euo pipefail
