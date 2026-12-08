@@ -1,0 +1,358 @@
+{
+  "5": {
+    "main_commit": "58fc938d3b64fa594bfb9ec24610e4efcb6a9f79",
+    "objects_by_length": {
+      "3": 66,
+      "4": 408,
+      "5": 2810
+    },
+    "shapes_by_length": {
+      "3": 22,
+      "4": 102,
+      "5": 562
+    },
+    "attributes": 78,
+    "literals": 156,
+    "backed_attributes": 50,
+    "candidate_counts": {
+      "implication": 481,
+      "equivalence": 29
+    },
+    "candidates": 510,
+    "trivial": 0,
+    "exact_mainline": 0,
+    "backed": 146,
+    "always": 8,
+    "table_bytes": 79507,
+    "object_seconds": 1.748,
+    "mining_seconds": 0.412,
+    "probe_seconds": 62.619,
+    "calibration": [
+      {
+        "id": "sm_iff_pEndOverlap_p0_to_pTriple_p0",
+        "support": 1788,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_iff_pSeed_p0_to_pWindow3_p0",
+        "support": 1788,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_implies_nSeed_p0_to_pSeed_p1",
+        "support": 70,
+        "support_by_length": {
+          "3": 0,
+          "4": 6,
+          "5": 64
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      }
+    ],
+    "timeouts_by_step": {
+      "decide": 0,
+      "simp": 510,
+      "intro_simp_all": 282,
+      "exact?": 95
+    },
+    "probe_timeouts": 510
+  },
+  "6": {
+    "main_commit": "58fc938d3b64fa594bfb9ec24610e4efcb6a9f79",
+    "objects_by_length": {
+      "3": 66,
+      "4": 408,
+      "5": 2810,
+      "6": 21708
+    },
+    "shapes_by_length": {
+      "3": 22,
+      "4": 102,
+      "5": 562,
+      "6": 3618
+    },
+    "attributes": 78,
+    "literals": 156,
+    "backed_attributes": 50,
+    "candidate_counts": {
+      "implication": 1325,
+      "equivalence": 42
+    },
+    "candidates": 1367,
+    "trivial": 0,
+    "exact_mainline": 0,
+    "backed": 483,
+    "always": 10,
+    "table_bytes": 613890,
+    "object_seconds": 2.874,
+    "mining_seconds": 0.562,
+    "probe_seconds": 171.562,
+    "calibration": [
+      {
+        "id": "sm_iff_pEndOverlap_p0_to_pTriple_p0",
+        "support": 15332,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_iff_pSeed_p0_to_pWindow3_p0",
+        "support": 15332,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_implies_nSeed_p0_to_pSeed_p1",
+        "support": 696,
+        "support_by_length": {
+          "3": 0,
+          "4": 6,
+          "5": 64,
+          "6": 626
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      }
+    ],
+    "timeouts_by_step": {
+      "decide": 0,
+      "simp": 1367,
+      "intro_simp_all": 848,
+      "exact?": 283
+    },
+    "probe_timeouts": 1367
+  },
+  "7": {
+    "main_commit": "58fc938d3b64fa594bfb9ec24610e4efcb6a9f79",
+    "objects_by_length": {
+      "3": 66,
+      "4": 408,
+      "5": 2810,
+      "6": 21708,
+      "7": 186102
+    },
+    "shapes_by_length": {
+      "3": 22,
+      "4": 102,
+      "5": 562,
+      "6": 3618,
+      "7": 26586
+    },
+    "attributes": 78,
+    "literals": 156,
+    "backed_attributes": 50,
+    "candidate_counts": {
+      "implication": 3083,
+      "equivalence": 56
+    },
+    "candidates": 3139,
+    "trivial": 0,
+    "exact_mainline": 0,
+    "backed": 1271,
+    "always": 10,
+    "table_bytes": 5251938,
+    "object_seconds": 14.158,
+    "mining_seconds": 0.576,
+    "probe_seconds": 372.08,
+    "calibration": [
+      {
+        "id": "sm_iff_pEndOverlap_p0_to_pTriple_p0",
+        "support": 139448,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544,
+          "7": 124116
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_iff_pSeed_p0_to_pWindow3_p0",
+        "support": 139448,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544,
+          "7": 124116
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_implies_nSeed_p0_to_pSeed_p1",
+        "support": 7084,
+        "support_by_length": {
+          "3": 0,
+          "4": 6,
+          "5": 64,
+          "6": 626,
+          "7": 6388
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      }
+    ],
+    "timeouts_by_step": {
+      "decide": 0,
+      "simp": 3139,
+      "intro_simp_all": 2111,
+      "exact?": 619
+    },
+    "probe_timeouts": 3139,
+    "stability": {
+      "new_below_threshold": 1902,
+      "retained": 1237,
+      "appeared": 1902,
+      "removed": 130,
+      "falsified": 0,
+      "removed_without_counterexample": 130,
+      "falsified_ids": []
+    }
+  },
+  "8": {
+    "main_commit": "58fc938d3b64fa594bfb9ec24610e4efcb6a9f79",
+    "objects_by_length": {
+      "3": 66,
+      "4": 408,
+      "5": 2810,
+      "6": 21708,
+      "7": 186102,
+      "8": 1758384
+    },
+    "shapes_by_length": {
+      "3": 22,
+      "4": 102,
+      "5": 562,
+      "6": 3618,
+      "7": 26586,
+      "8": 219798
+    },
+    "attributes": 78,
+    "literals": 156,
+    "backed_attributes": 50,
+    "candidate_counts": {
+      "implication": 3507,
+      "equivalence": 57
+    },
+    "candidates": 3564,
+    "trivial": 0,
+    "exact_mainline": 0,
+    "backed": 1566,
+    "always": 10,
+    "table_bytes": 49478043,
+    "object_seconds": 128.468,
+    "mining_seconds": 0.642,
+    "probe_seconds": 415.63,
+    "calibration": [
+      {
+        "id": "sm_iff_pEndOverlap_p0_to_pTriple_p0",
+        "support": 1369160,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544,
+          "7": 124116,
+          "8": 1229712
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_iff_pSeed_p0_to_pWindow3_p0",
+        "support": 1369160,
+        "support_by_length": {
+          "3": 20,
+          "4": 192,
+          "5": 1576,
+          "6": 13544,
+          "7": 124116,
+          "8": 1229712
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      },
+      {
+        "id": "sm_implies_nSeed_p0_to_pSeed_p1",
+        "support": 75190,
+        "support_by_length": {
+          "3": 0,
+          "4": 6,
+          "5": 64,
+          "6": 626,
+          "7": 6388,
+          "8": 68106
+        },
+        "probe": null,
+        "probe_timeouts": [
+          "simp"
+        ]
+      }
+    ],
+    "timeouts_by_step": {
+      "decide": 0,
+      "simp": 3564,
+      "intro_simp_all": 2458,
+      "exact?": 714
+    },
+    "probe_timeouts": 3564,
+    "stability": {
+      "new_below_threshold": 425,
+      "retained": 3139,
+      "appeared": 425,
+      "removed": 0,
+      "falsified": 0,
+      "removed_without_counterexample": 0,
+      "falsified_ids": []
+    }
+  }
+}

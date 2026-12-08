@@ -1,0 +1,7 @@
+precheck	0
+admit	0
+lab-selftest	0
+sm-selftest	0
+table	0
+final-build	0
+candidate-check	0

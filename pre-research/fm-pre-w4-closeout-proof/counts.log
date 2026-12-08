@@ -1,0 +1,16 @@
+285b25acc9be0e057989f286ebf264c93dfa3ba5
+2622 formal_math/Chan/Proofs/CenterBasics.lean 73
+2622 formal_math/ChanTest/CenterBasicsWitnesses.lean 11
+2622 formal_math/Chan/Proofs/CenterBasicsDual.lean 2
+2623 formal_math/Chan/Proofs/KlineBasics.lean 27
+2623 formal_math/ChanTest/KlineBasicsWitnesses.lean 6
+2623 formal_math/Chan/Proofs/KlineBasicsDelay.lean 4
+2623 formal_math/ChanTest/KlineBasicsDelayWitnesses.lean 4
+2623 formal_math/Chan/Proofs/KlineBasicsSettled.lean 4
+2623 formal_math/ChanTest/KlineBasicsSettledWitnesses.lean 4
+2624 formal_math/Chan/Proofs/ProxyKernel.lean 62
+2624 formal_math/ChanTest/ProxyKernelWitnesses.lean 3
+2624 formal_math/Chan/Proofs/ProxyKernelMacd.lean 5
+2624 formal_math/ChanTest/ProxyKernelMacdWitnesses.lean 2
+2625 formal_math/Chan/Proofs/StructImpulseBasics.lean 60
+2625 formal_math/ChanTest/StructImpulseWitnesses.lean 23

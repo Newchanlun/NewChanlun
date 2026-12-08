@@ -1,0 +1,14 @@
+ProxyKernelMacdWitnesses price sums [Fraction(1, 1), Fraction(1, 2), Fraction(-5, 4), Fraction(1, 2)]
+ProxyKernelMacdWitnesses fine/coarse [Fraction(0, 1), Fraction(-1, 2), Fraction(0, 1), Fraction(0, 1)]
+ProxyKernelWitnesses bar sums [6, 4, 1, 4]
+ProxyKernelWitnesses path variation [6, 4, 10, 2]
+ProxyKernelWitnesses histogram/DEA [Fraction(2, 1), Fraction(-1, 1), Fraction(5, 2)]
+ProxyKernelMacd standard kernel: three geometric sums times prefactor 56
+StructImpulseWitnesses dip windows [(Fraction(11, 10), Fraction(31, 5)), (Fraction(1001, 1000), Fraction(3001, 500)), (2, 2), (Fraction(101, 100), Fraction(301, 50)), (3, 10)]
+StructImpulseWitnesses dip/merged gap [Fraction(9, 10), True]
+StructImpulseWitnesses six readings [3, 3, -3, 3, 2, 3]
+StructImpulseWitnesses changed predecessor -7
+StructImpulseWitnesses negative/raw peak [(-1, 0), (2, 3)]
+StructImpulseWitnesses cross-branch [0, 1, 0]
+StructImpulseWitnesses common branch [2, 3, 5]
+StructImpulseWitnesses G [Fraction(0, 1), Fraction(-27, 10), True, True, True]

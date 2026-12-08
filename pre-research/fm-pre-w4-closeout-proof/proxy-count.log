@@ -1,0 +1,4 @@
+Chan/Proxy/Ema.lean 17 行首显式声明，其中 17 不在声明锁
+Chan/Proxy/MaArea.lean 6 行首显式声明，其中 6 不在声明锁
+Chan/Proxy/Macd.lean 12 行首显式声明，其中 12 不在声明锁
+合计 35 ；声明锁 Chan.Proxy. 前缀键数 0
