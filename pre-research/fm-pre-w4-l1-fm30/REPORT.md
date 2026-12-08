@@ -8,6 +8,7 @@
 - 头提交：`6f8fc4e49a3e7c6f7fbe2ec6d66be443786643f8`
 - 编译环境：OrbStack Linux aarch64，Lean 4.36.0（提交 `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`），Lake 5.0.0
 - 依赖方式：Orb 原生 Btrfs 文件系统上的独占副本 `/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages`（只读权限，未挂载或软链回只读金源，未触发任何 Mathlib 编译）
+- 全包构建：`LEAN_NUM_THREADS=4 lake build --wfail` 退出码 `0`（3858 个作业全部通过，用时 1 分 34 秒）
 - 开工前 `df -h`：
   - macOS `/`：926 GiB，可用 36 GiB（31%）
   - macOS `/Volumes/AgentStorage`：931 GiB，可用 20 GiB（98%）
