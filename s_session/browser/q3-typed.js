@@ -229,7 +229,7 @@
       need(object(value) && Object.keys(value).length === expected.length && expected.every(k => Object.hasOwn(value, k)), name + " 完整字段不符");
     }
     function scalar(value) {
-      need(typeof value === "string", "要求 UTF-8 文本");
+      need(typeof value === "string", "要求 UTF-8 文本"); if (typeof value.isWellFormed === "function" && value.isWellFormed()) return value;
       for (let i = 0; i < value.length; i++) {
         const code = value.charCodeAt(i);
         if (code >= 0xd800 && code <= 0xdbff) {
