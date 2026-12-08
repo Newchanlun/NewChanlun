@@ -1,0 +1,15 @@
+module
+
+public import ChanLab.Open.Seed.Open
+
+namespace ChanLab.Selftest
+
+public section
+
+theorem EquivalentOpen : ∀ n : Nat, n + 0 = n := by
+  intro n
+  rfl
+
+end
+
+end ChanLab.Selftest

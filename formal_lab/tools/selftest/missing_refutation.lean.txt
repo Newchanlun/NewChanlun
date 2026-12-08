@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def BadMissing : Prop := False
+
+end
+
+end ChanLab.Selftest

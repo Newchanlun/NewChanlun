@@ -31,3 +31,4 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - `ChanTest/` 是随全包构建的见证与反例库。小判例用 `decide`，不借助原生执行证明。研究库、陈述镜像和可运行小模型分别预留给 `ChanDyn/`、`ChanChallenge/` 和 `ChanExplore/`。
 - `formalization.yaml` 登记原文断言与 Lean 声明，`HISTORY.md` 记录修订和理由，`statement-lock.json` 预留给声明锁门禁。
 - [verification/](verification/README.md) 存放门禁与自测夹具。红夹具故意含禁用构造，不编入任何 Lean 库。
+- [formal_lab/](../formal_lab/README.md) 是独立研究库，存放待升格的证明、反例与未决陈述。
