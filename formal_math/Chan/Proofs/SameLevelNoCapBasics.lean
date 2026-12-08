@@ -2077,6 +2077,16 @@ theorem three_rules_no_zigzag_separation_len_le_five {A : Type} [LinearOrder A]
             single_row_localCanonical_cuts (by omega) (by omega) hC_0 hC_3 hC_top tC
           exact Or.inr (Or.inl (htC.trans htS.symm))
 
+/-- 在任意长度不超过 6 的交替段列上，只要不设上限规则的局部规范塔切点非空，
+该切点表必与默认九段规则的局部规范塔切点表相等，从而三者不可能全部非空且两两不同。 -/
+theorem three_rules_no_all_nonempty_separation_len_le_six {A : Type} [LinearOrder A]
+    (dir : CoarseDirPolicy) {base : AltSeq A} (hlen : base.items.length ≤ 6)
+    (tC : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+    (tN : LocalCanonicalDecomp noCapRule dir base)
+    (hne : tN.val.cuts ≠ []) :
+    tC.val.cuts = tN.val.cuts :=
+  len_le_six_nocap_nonempty_eq_carry dir hlen tC tN hne
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
