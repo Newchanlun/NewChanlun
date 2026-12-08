@@ -1,0 +1,110 @@
+module
+
+public import Chan.Proofs.KlineBasics
+public import Chan.Proofs.HistoryBasics
+
+namespace Chan.Proofs.KlineBasics
+
+open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+
+variable {P : Type*} [LinearOrder P]
+
+@[expose] public section
+
+/-- 按原始下标读取恰在该处结束的已落定合并项的低、高价，没有则返回无值。 -/
+def fm30SettledRangeAtEnd (policy : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    Option (P × P) :=
+  (((klineNormalize policy h).dropLast).find? fun a => a.source.last == i).map
+    fun a => (a.range.lo, a.range.hi)
+
+end
+
+private theorem dropLast_snoc_cases (policy : InitIncludePolicy) (xs : History (Bar P)) (b : Bar P) :
+    (klineNormalize policy (xs ++ [b])).dropLast = (klineNormalize policy xs).dropLast ∨
+      ∃ a, (klineNormalize policy xs).getLast? = some a ∧
+        a.source.last + 1 = xs.length ∧
+        (klineNormalize policy (xs ++ [b])).dropLast = (klineNormalize policy xs).dropLast ++ [a] := by
+  cases xs with
+  | nil =>
+    left
+    rfl
+  | cons x rest =>
+    set L := klineNormalize policy (x :: rest)
+    have hL_ne : L ≠ [] := fun hnil => by
+      have := (klineNormalize_eq_nil_iff policy (x :: rest)).mp hnil
+      cases this
+    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    have hL_eq : L = L.dropLast ++ [a] := by
+      have hlast : L.getLast hL_ne = a := by
+        rw [List.getLast?_eq_some_getLast hL_ne] at ha
+        exact Option.some.inj ha
+      rw [← hlast]
+      exact (List.dropLast_append_getLast hL_ne).symm
+    by_cases hinc : hasInclusion a.range b
+    · left
+      have hsnoc := klineNormalize_snoc_of_inclusion policy (x :: rest) b a ha hinc
+      rw [hsnoc]
+      simp [L]
+    · right
+      have hsnoc := klineNormalize_snoc_of_not_inclusion policy (x :: rest) b a ha hinc
+      have hsrc := klineNormalize_getLast_source policy (x :: rest) a ha
+      refine ⟨a, ha, hsrc, ?_⟩
+      rw [hsnoc, List.dropLast_concat]
+      exact hL_eq
+
+private theorem dropLast_append_tail_ge (policy : InitIncludePolicy) (xs ys : History (Bar P)) :
+    ∃ tail : List (MergedBar P),
+      (klineNormalize policy (xs ++ ys)).dropLast = (klineNormalize policy xs).dropLast ++ tail ∧
+      ∀ m ∈ tail, xs.length ≤ m.source.last + 1 := by
+  induction ys generalizing xs with
+  | nil =>
+    exact ⟨[], by simp, fun m hm => by cases hm⟩
+  | cons b bs ih =>
+    have happ : xs ++ b :: bs = (xs ++ [b]) ++ bs := by simp [List.append_assoc]
+    rw [happ]
+    obtain ⟨tail, htail_eq, htail_ge⟩ := ih (xs ++ [b])
+    rcases dropLast_snoc_cases policy xs b with hsame | ⟨a, _, ha_last, hpush⟩
+    · refine ⟨tail, ?_, ?_⟩
+      · rw [htail_eq, hsame]
+      · intro m hm
+        have hge := htail_ge m hm
+        simp only [List.length_append, List.length_singleton] at hge
+        omega
+    · refine ⟨a :: tail, ?_, ?_⟩
+      · rw [htail_eq, hpush, List.append_assoc]
+        rfl
+      · intro m hm
+        rcases List.mem_cons.mp hm with rfl | hm'
+        · omega
+        · have hge := htail_ge m hm'
+          simp only [List.length_append, List.length_singleton] at hge
+          omega
+
+public section
+
+/-- 读过来源末端后的第一根，就固定该下标的落定值域读数。 -/
+theorem fm30SettledRangeAtEnd_causal_one (policy : InitIncludePolicy) :
+    DelayedCausal (fm30SettledRangeAtEnd (P := P) policy) 1 := by
+  intro h i hi
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by
+    simp only [xs, List.length_take]
+    omega
+  obtain ⟨tail, htail_eq, htail_ge⟩ := dropLast_append_tail_ge policy xs ys
+  have htail_none : tail.find? (fun a => a.source.last == i) = none := by
+    rw [List.find?_eq_none]
+    intro m hm
+    have hge := htail_ge m hm
+    simp only [beq_iff_eq]
+    omega
+  have hfind : ((klineNormalize policy h).dropLast).find? (fun a => a.source.last == i) =
+      ((klineNormalize policy xs).dropLast).find? (fun a => a.source.last == i) := by
+    rw [← hxy, htail_eq, List.find?_append, htail_none, Option.or_none]
+  simp only [fm30SettledRangeAtEnd, hfind]
+
+end
+
+end Chan.Proofs.KlineBasics
