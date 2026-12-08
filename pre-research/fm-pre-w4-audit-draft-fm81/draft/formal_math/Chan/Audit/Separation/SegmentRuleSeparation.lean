@@ -94,7 +94,7 @@ theorem locked_literal_keeps_breaking_pen :
       (literalStrokes (rollbackPens.drop 3)) = true := by
   decide +kernel
 
-/-- P0-5 的无缺口端点链。第二笔为 12 时创新高，改为 8 时只等于候选顶。 -/
+/-- P0-5 的无缺口端点链。分界后第二笔到 12 时创新高，到 8 时只等于候选顶。 -/
 def noGapRollbackPens (secondTip : Int) := risingChainPens 0 [1, 0, 2, 1, secondTip, 0]
 
 set_option maxRecDepth 20000 in
@@ -114,7 +114,9 @@ theorem plan_no_gap_third_pen_does_not_revive_mainline :
       (literalStrokes (crossed.drop 3)) = true ∧
     segmentBreak .main .up (tied.take 3) (tied.drop 3) = some .noGap ∧
     segPairConfirmsDestructionBool .up (literalStrokes (tied.take 3))
-      (literalStrokes (tied.drop 3)) = true := by
+      (literalStrokes (tied.drop 3)) = true ∧
+    cuts .main crossed = [(0, 4, none)] ∧
+    cuts .main tied = [(0, 2, some .noGap), (3, 5, none)] := by
   decide +kernel
 
 /-- P1-1：用同一合成行情的三根向下笔作特征元素，不将该列表命名为已确认线段。 -/

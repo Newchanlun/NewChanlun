@@ -1,0 +1,5 @@
+TMPDIR=/var/tmp/fm-pre-w4-audit-draft-fm81/tmp
+.lake=/var/tmp/fm-pre-w4-audit-draft-fm81/src/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+检查：Chan/Audit/Math/SegmentBoundaryRefutation.lean
+检查：Chan/Audit/Separation/SegmentRuleSeparation.lean
