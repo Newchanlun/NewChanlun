@@ -1,0 +1,39 @@
+=== Item 1: Lineage ===
+is-ancestor verified_base->verified_head: rc=0
+is-ancestor verified_head->new_head: rc=0
+is-ancestor new_base->new_head: rc=0
+is-ancestor verified_base->new_base: rc=0
+--- ls-remote origin refs/heads/main ---
+ls-remote rc=0 output=fab255327932ae0df0fc1a72d2d60ed19b86da2b	refs/heads/main
+--- ls-remote origin refs/pull/2665/head ---
+ls-remote pr=6791ac5798a6eeb72720beafa5fb1c03445d801e	refs/pull/2665/head
+--- patch-id (new_base..new_head) ---
+patch_id=4c5a8bf73c202d5f238bb37719f82dd65a752d02 0000000000000000000000000000000000000000
+=== Item 2: Code Diff ===
+verified_head:formal_lab/tools = 730fd7775ae4e5b92b81e8becf054983a92df45d
+new_head:formal_lab/tools      = 730fd7775ae4e5b92b81e8becf054983a92df45d
+tools_tree_equal=YES
+readme_diff_rc=0
+chanlab_and_tools_diff_vs_new_base_rc=0
+--- full name-status new_base..new_head ---
+M	formal_lab/README.md
+M	formal_lab/ledger.jsonl
+M	formal_lab/tools/Audit.lean
+M	formal_lab/tools/lab.py
+A	formal_lab/tools/selftest/compile_time_elab_def.lean.txt
+A	formal_lab/tools/selftest/compile_time_elab_use.lean.txt
+A	formal_lab/tools/selftest/compile_time_h3a.lean.txt
+A	formal_lab/tools/selftest/compile_time_h3b.lean.txt
+A	formal_lab/tools/selftest/compile_time_macro.lean.txt
+A	formal_lab/tools/selftest/init_attr.lean.txt
+A	formal_lab/tools/selftest/initialize.lean.txt
+A	formal_lab/tools/selftest/local_impure.lean.txt
+A	formal_lab/tools/selftest/match_pure.lean.txt
+M	formal_lab/tools/sm.py
+M	formal_lab/tools/sm_mine.py
+--- full name-status verified_head..new_head ---
+A	formal_lab/ChanLab/Proved/Tower/Cases.lean
+A	formal_lab/ChanLab/Proved/Tower/Evaluator.lean
+A	formal_lab/ChanLab/Proved/Tower/Invariance.lean
+A	formal_lab/ChanLabTools/TowerEval.lean
+M	formal_lab/ledger.jsonl
