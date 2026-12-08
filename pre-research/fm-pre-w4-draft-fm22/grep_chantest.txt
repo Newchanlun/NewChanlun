@@ -1,0 +1,10 @@
+ChanTest/Closeout2322Regressions.lean:1847:/-- 来源票 #2322，历史见证 W18b（对撞盘点组，独审原名 `w18b`）。层 1/0 实造帧上大层无反向三卖、次级 `departureIndex? = some 8`，主干 `TurnWithoutSameLevelDiv` 为真。#2556 已裁定：小转大不接入 `firstPoint`，维持现行。 -/
+ChanTest/Closeout2322Regressions.lean:1850:               bigBZ1.departureIndex? .down bigBsteps = none ∧
+ChanTest/Closeout2322Regressions.lean:1851:               subBZ1.departureIndex? .down subBsteps = some 8 ∧
+ChanTest/Fm2556InternalBranchWitnesses.lean:520:  let i ← z'.departureIndex? opposite g.stage.steps
+ChanTest/Fm2556NestedAndLimitsWitnesses.lean:32:3. `wit_gap_ladder_never_seeds` 仅证任意有限跳空阶梯的每个位置不能成核（`CanSeedCenter = false`），
+ChanTest/Fm2556NestedAndLimitsWitnesses.lean:472:theorem wit_gap_ladder_never_seeds (N i : Nat) :
+ChanTest/LevelTowerWitnesses.lean:144:且 CarryBounded freeExtension 10 0 alternating12.items [] 0 = false。 -/
+ChanTest/LevelTowerWitnesses.lean:150:    CarryBounded freeExtension 10 0 alternating12.items [] 0 = false :=
+ChanTest/LevelTowerWitnesses.lean:156:/-- 对任意自然数上界 bound，手构规则 freeExtension 均不满足全局进位有界律 CarryBoundedProp freeExtension bound。 -/
+ChanTest/LevelTowerWitnesses.lean:157:theorem free_extension_no_uniform_bound (bound : Nat) : ¬ CarryBoundedProp freeExtension bound := by

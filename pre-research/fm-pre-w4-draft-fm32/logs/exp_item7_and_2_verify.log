@@ -1,0 +1,14 @@
+=== Stress-testing conditional prefix stability & k=1 delay on all-adjacent-valid subclass ===
+ALL PASSED! checked_merged=868, checked_raw=868, checked_raw_dl=2466
+
+=== Adversarial check: raw k=1 with requireDisjointFractal=True + inclusion on f.right ===
+  Mathematical check: ValidPenPair on h ALWAYS implies ValidPenPair on h.take(i+2) for all r (even requireDisjointFractal=True)!
+
+=== Stress-testing fractalEdge necessity when requireDisjointFractal=True vs False ===
+  requireDisjointFractal=True checked=1839 (0 violations!); requireDisjointFractal=False violations=439
+
+=== Adversarial check: loose MergedBar fields (arbitrary lowAt/highAt/source) ===
+  Loose MergedBar all-adjacent-valid checked=42, ALL PASSED!
+
+=== Stress-testing ValidPenPair oldPenRule -> newPenRule on klineNormalize ===
+  ValidPenPair old -> new on klineNormalize checked=5508, ALL PASSED!

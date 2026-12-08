@@ -1,0 +1,79 @@
+=== [Item 3] noCapRule CarryBounded tests ===
+bound=0, m=4, len=6, ends0=[(5, 0)], ext0=5, CarryBounded=false, BlockLenBounded=false
+bound=1, m=6, len=8, ends0=[(7, 0)], ext0=7, CarryBounded=false, BlockLenBounded=false
+bound=2, m=8, len=10, ends0=[(9, 0)], ext0=9, CarryBounded=false, BlockLenBounded=false
+bound=3, m=10, len=12, ends0=[(11, 0)], ext0=11, CarryBounded=false, BlockLenBounded=false
+bound=5, m=14, len=16, ends0=[(15, 0)], ext0=15, CarryBounded=false, BlockLenBounded=false
+bound=9, m=22, len=24, ends0=[(23, 0)], ext0=23, CarryBounded=false, BlockLenBounded=false
+bound=10, m=24, len=26, ends0=[(25, 0)], ext0=25, CarryBounded=false, BlockLenBounded=false
+=== [Item 4] Permanent oscillation oscPts n ===
+n=0: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[]
+n=1: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[]
+n=2: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[]
+n=3: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[[0, 3]]
+n=4: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[[0, 3]]
+n=8: noCap=[] (ends=[]) | carry=[] (ends=[]) | same0=[[0, 3, 6]]
+n=9: noCap=[] (ends=[]) | carry=[[0, 9]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9]]
+n=10: noCap=[] (ends=[]) | carry=[[0, 9]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9]]
+n=18: noCap=[] (ends=[]) | carry=[[0, 9, 18]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9, 12, 15, 18]]
+n=27: noCap=[] (ends=[]) | carry=[[0, 9, 18, 27]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9, 12, 15, 18, 21, 24, 27]]
+n=28: noCap=[] (ends=[]) | carry=[[0, 9, 18, 27]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9, 12, 15, 18, 21, 24, 27]]
+n=30: noCap=[] (ends=[]) | carry=[[0, 9, 18, 27]] (ends=[(9, 2)]) | same0=[[0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30]]
+n=27 carry cuts=[[0, 9, 18, 27]]
+n=36 carry cuts=[[0, 9, 18, 27, 36]]
+=== [Check bPos] ===
+bPos len=6: carry ends=[(5, 0)] cuts=[[0, 5]]
+bPos len=6: nocap ends=[(5, 0)] cuts=[[0, 5]]
+bPos len=6: same0 ends=[(3, 0)] cuts=[[0, 3]]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/explore_fm23.lean:90:10: error: fail to show termination for
+  ExploreFm23.genAltPaths.go
+with errors
+failed to infer structural recursion:
+Not considering parameter maxVal of ExploreFm23.genAltPaths.go:
+  it is unchanged in the recursive calls
+Cannot use parameter rem:
+  failed to eliminate recursive application
+    genAltPaths.go maxVal (rem + 1) needUp [v]
+Cannot use parameter needUp:
+  the type Bool does not have a `.brecOn` recursor
+Cannot use parameter acc:
+  failed to eliminate recursive application
+    genAltPaths.go maxVal (rem + 1) needUp [v]
+
+
+Could not find a decreasing measure.
+The basic measures relate at each recursive call as follows:
+(<, ≤, =: relation proved, ? all proofs failed, _: no proof attempted)
+            rem #1 acc
+1) 95:57-80   =  =   ?
+2) 99:31-58   <  _   _
+
+#1: needUp
+
+Please use `termination_by` to specify a decreasing measure.
+=== [Item 5] Exhaustive search for 3-instance separation ===
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/explore_fm23.lean:131:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/explore_fm23.lean:132:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/explore_fm23.lean:133:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/explore_fm23.lean:134:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+=== [Item 5] Manual candidates for all-nonempty firstEnd separation ===
+bPos (len=6): eC=(some 5) eN=(some 5) eS=(some 3) | cC=[[0, 5]] cN=[[0, 5]] cS=[[0, 3]]
+cand6a (len=6): eC=(some 5) eN=(some 5) eS=(some 3) | cC=[[0, 5]] cN=[[0, 5]] cS=[[0, 3]]
+cand6b (len=6): eC=(some 5) eN=(some 5) eS=(some 3) | cC=[[0, 5]] cN=[[0, 5]] cS=[[0, 3]]
+cand7_pullback (len=7): eC=(some 7) eN=(some 4) eS=(some 3) | cC=[[0, 7]] cN=[[0, 4]] cS=[[0, 3, 6]]
+=== [Item 6B] Four-segment breakout inputs ===
+break4_cont (len=4): eC=none eN=none eS=(some 3) | cC=[] cN=[] cS=[[0, 3]]
+break4_cont_plus5 (len=5): eC=(some 4) eN=(some 4) eS=(some 3) | cC=[[0, 4]] cN=[[0, 4]] cS=[[0, 3]]
+gap4: rC ends=[(3, 0)], rN ends=[], rS ends=[(3, 0)]
+gap5: rC ends=[(3, 0)], rN ends=[(3, 0)], rS ends=[(3, 0)]
+=== [Item 7] Tower shift on sameLevelRule ===
+osc9 under sameLevelRule 1 (sameLevelRule 0 noCapRule): cuts=[[0, 3, 6, 9], [0, 9]]
+osc27 under sameLevelRule 1 carryNine: cuts=[[0, 9, 18, 27], [0, 27]]

@@ -1,0 +1,161 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## W2 声明期四包（`#2320` 至 `#2323`）全部通过独立非作者终审并推送
+
+截至目前，W2 全部四个声明与审计包已完成盲写、第三方独立语义对撞、融合与内核分离定理合成，并全部通过全新独立非作者终审（`VERDICT: PASS`）推送至 `origin`。只读 Mathlib 缓存全程零修改零重编。
+
+### 一、W2 已通过终审并推送分支总表
+
+| 票号 | 范围 | 融合 / 声明分支与提交 | 审计 / 对撞分支与提交 | 终审轮次与结果 | `needs-fable` 状态 |
+|---|---|---|---|---|---|
+| `#2320` | FM-10c（M0 至 M9 + M15） | `origin/decl/fm10c-core` @ `8c5ad6a215` | `origin/audit/fm10c-collision` @ `c045918f95`（30 条定理） / `origin/evidence/2320-fm10c-collision` @ `8f07a67b93` | R5 / R3 `VERDICT: PASS` | 已挂 `needs-fable`（`U-1` 至 `U-4` -> `evidence/2320-fable-rulings`） |
+| `#2321` | FM-10d（M10 至 M14） | `origin/decl/fm10d-base` @ `261e5fa0bc` | `origin/audit/fm10d-collision` @ `2a71ca89bf`（15 条定理） / `origin/evidence/2321-fm10d-collision` @ `696659bd92` | R3 / R1 `VERDICT: PASS` | 已挂 `needs-fable`（`U-1` 含 `O-1`、`U-2`、`U-3` -> `evidence/2321-fable-rulings`） |
+| `#2322` | FM-10e（M16a 至 M19b `ChanDyn`） | `origin/decl/fm10e-dyn` @ `5b20966444` | `origin/audit/fm10e-collision` @ `02d6a4de7d`（18 条定理） / `origin/evidence/2322-fm10e-collision` @ `669f65cdb3` | R1 / R1 `VERDICT: PASS` | 已挂 `needs-fable`（`U-1` 至 `U-8` -> `evidence/2322-fable-rulings`） |
+| `#2323` | FM-10f（46 组账本 + `Audit/Literal`） | `origin/decl/fm10f-audit-literal` @ `af2362c01e` | 4 份字面审计文件 + `formalization.yaml`（46 组）+ `HISTORY.md` | R8 `VERDICT: PASS`（零阻断零建议） | 无需裁定，就绪等待 `#2296` 冻结 |
+
+另全部 3 份零泄漏盲写引文包已归档推送：`origin/pack/fm10c` @ `951a22fb28`、`origin/pack/fm10d` @ `0bde991c17`、`origin/pack/fm10e` @ `3c1fd5e022`。
+
+### 二、`#2296` 冻结前两项阻塞前置
+
+1. **轨道 1（W1 基础设施落地 `main`）**：`PR #2314`（`#2309` FM-02）待宿主机 `blackhole-cliproxy`（`127.0.0.1:8318`）恢复 Codex / GPT-6.2 上游路由后执行 `attempt 4` 外审合入，随后按序抽干净 PR 合入 `#2312`、`#2317`、`#2319` 与 `#2315`。其中 `#2312` 落地前须同步登记 `decl/fm10e-dyn` 暴露的两项冻结前置（受信基线 `precheck.py` 放行 `ChanDyn/` 路径角色，以及 `formal_math/lakefile.toml` 为 `ChanDyn` 配置默认构建目标）。
+2. **`needs-fable` 数学裁定队列**：`#2320`（4 轴）、`#2321`（3 轴）与 `#2322`（8 轴）已全部挂标就绪，待值班 `claude-fable-5-2` 依次回传 `evidence/{2320,2321,2322}-fable-rulings` 后统一落入 `#2296` 声明冻结与 `statement-lock.json` 生成。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补充更新：`#2320` 的 `needs-fable` 定时调度波次已执行完毕并清除标签，裁定正本已归档推送至 `origin/evidence/2320-fable-rulings` @ `a7d769b328f57665d87c38ca66f4930b87511f2a`（474 行 `RULINGS.md`，44/44 逐字节引文核验通过），面向 `#2296` 的 6 项签名对齐建议已入库待冻结前统一落实。当前 `needs-fable` 队列剩余 2 票：`#2321`（3 轴）与 `#2322`（8 轴）。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+### W1 基础设施 9/9 PR 全部落地 `main`，W2 围栏解除
+
+W1 全部 9 张基础设施 PR 已按 `.agents/playbooks/shipping.md`（`#2433` 现行合入合同：非作者独立验证 + `ci-ok` + `DevSkim` App `15368` + `--squash --match-head-commit` + 祖先核验）顺序合入 `main`：
+
+| 顺序 | 分片 | PR | Squash SHA（`main`） | 关联票状态 |
+|---:|---|---|---|---|
+| 1 | `#2312` 分片 1a（骨架与 `precheck/`） | #2347 | `37343d90f6069ba9960af29ce87f8b6c9184de74` | — |
+| 2 | `#2312` 分片 1b（`auditor/`） | #2430 | `94ab1a62e4fa7b314adba325789f9835468ae28a` | — |
+| 3 | `#2312` 分片 2（`fixtures/` 与 DevSkim 条目） | #2431 | `633cacfe97ef6b3d2ba2545047d6489123bae9ee` | — |
+| 4 | `#2317` 分片 1/2（FM-09b 49 个准入材料与 DevSkim 条目） | #2443 | `734e446a7ba6ea820eef1177e3debd4c2f075452` | — |
+| 5 | `#2317` 分片 2/2（Gate 11 身份检查） | #2444 | `1730696228d428fb6157c1d80e29cbd54e8c3cc7` | `#2317` 已关 |
+| 6 | `#2319`（`ChanExplore` 小模型穷举器与反例） | #2446 | `6a3633fe59e9d4c0cd81dd4e289071a141f99205` | `#2319` 已关 |
+| 7 | `#2312` 分片 3（`scripts/fm_env.sh`） | #2432 | `5153093da9c66318f4c5401af3aa094d2f745931` | — |
+| 8 | `#2312` 分片 4（七步 `runner/` 与自测） | #2449 | `71bee790fd0bf6b90ea5f6dd3538b7838e252605` | `#2312` 已关 |
+| 9 | `#2315`（`.github/workflows/formal-math.yml` 与 `verification/ci/`） | #2450 | `31a5ce89f267cce58bc917ef864649ef500a9c1b` | `#2315` 待托管红绿验收 |
+
+- **最终 W1 `main` 基线 SHA**：`31a5ce89f267cce58bc917ef864649ef500a9c1b`
+- **关键独立验证修复（已一并落地）**：Slice 4 修复 `run.py:2466` `shape-plan` 合法 `plan` 行误判；Slice 6 修复 `check_admit_identity.py:81` 语料文件名 `\n`/`\r`/`\\` 边界；Slice 8 修复 `materialize.py` 门 5 配置校验未拒收挑战取料范围内 `solution_module` 的隔离缺口。
+- **W2 接棒围栏正式解除**：已同步更新 `/Volumes/AgentStorage/fm/tmp/fable52-w2-handoff.md` 并通知 W2 主控基于 `31a5ce89f267cce58bc917ef864649ef500a9c1b` 开工。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	true
+status:	none
+--
+## 生产侧发现登记（只登记，不修，备查）
+
+用户 2026-12-06 在主控线程的指示：生产引擎在没有形式化之前不可信，可能推倒重来，所以这类小修改暂时不做，记下来即可。以下是 `formal_math` 这一轮研究里顺带看到的生产引擎与旧教义正本的出入。全部来自把条文或生产代码移植成 Lean 之后的求值，加独审按条文的手工推演；**没有跑过真实的 Rust 代码**，所以每条都只算「有理由怀疑」，不算已确认的缺陷。不开票、不改生产代码、不改 `.chanlun/definitions/`。
+
+1. **线段，缺口被后来的元素回补时改判成第一种情况。** 生产实现的 `closed_by_c`（`rust/src/theta_v0/parser/feature_seq.rs`，第三个特征元素回触第一元素即把有缺口的分型降格为第一种情况）在第 81 课图二上得三段；原文 `081:20`、`081:24`（判读出自网友，作者赞同）是一段且属第二种情况；`xianduan.md` §7.1 第 4 条的字面是在 a、b 之间判缺口、有缺口走第二种，按它手推也是一段。出处：#2474 第一步及其独审（`pre-research/fm33-pre-2474-table/`、`fm33-pre-2474-audit/` 的 R5）。
+2. **线段，被新段首笔包住的笔不合并。** `xianduan.md` §7.1 第 3、4 条（窗成员不做包含合并；第三笔严格越过原始首笔终点为唯一判据）在第 79 课五组输入上不在顶点 3 切段，与 `079:60`「可以合并为36……两者都至少有两个线段」不合，与 `071:32` 按原始首笔的字面读法相容。`xianduan.md` 全文没有引用第 79 课。出处：同上，及 #2474 第三步的调和定理（`pre-research/fm33-pre-2474-step3/`、`fm33-pre-2474-audit3/` 的 R7）。
+3. **九段升级重切，子窗不复验。** 生产实现（`rust/src/theta_v0/classifier/recursive_tower.rs`）升级时三组子窗全部继承母核，不逐组重算；`zhongshu.md` §4.7 的条文是各自按自身三段重算、算不出核的不产出。同一个末组不成核的九段见证上，条文产 1 个子枢，生产实现产 3 个。教义文件自己已把这一处登记为待改（其 §9 的 R7、R22，#1429、#1296）。出处：#2476 第一步的独审（`pre-research/fm-pre-2476-audit/` 的 R3）。
+4. **线段的延拓稳定没有核过。** `formal_math` 主干现行的线段定义在随机长链上会改写已确认的段（最短见证 12 笔，#2474 第五步）。生产实现有没有同类问题没有查；旧教义 §7.1 第 8 条的「未决时封住」是针对这件事的，移植版在枚举里没有见到改写，但没有一般定理。
+
+5. **教义文件里的代码行号指针已漂移。** `.chanlun/definitions/fenjie.md:41` 所记 `recursive_tower.rs` 的扫描行号与主干 `76b852ba9d` 上的文件不符；该提交上扫描函数入口在 `rust/src/theta_v0/classifier/recursive_tower.rs:517`，循环在 `:536` 至 `:607`。只是指针过期，不涉及行为。出处：#2487 的独审与核对（`pre-research/fm-pre-2487-audit/` 的 R12、`fm-pre-2487-check/`）。
+6. **中枢成核，闭区间与严格不等。** 旧线两种中枢构造（`rust/src/theta_v0/classifier/center.rs:241-252` 的 `center_from_segments` 与 `:283-290` 的 `center_from_window`）都以 `zd >= zg` 拒绝，要求严格 `zd < zg`；`formal_math` 主干的成核接受单点公共交。同一输入可以判得不同：`1,0,2,1` 的三段公共交是 `[1,1]`，主干成核，旧线不成核。这是口径差别，不是哪一边的缺陷；与旧教义 `zhongshu.md` §1.3、§4.7 的严格不等口径是同一件事，#2476 的结论里已登记过它对九段升级块的影响。出处：#2487 的独审与核对（同上，这一条是读代码得出的）。
+
+镜像分支：`wip/fm-pre-research-mirror`。若将来重建生产引擎，以上各条连同 #2474、#2476、#2487 的结论是现成的输入。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+基础设施收尾与 `--paranoid` 选址回传（截至 `main` `55337a31d0`）：
+- `#2545`（PR #2547 12 GiB 内存上限与去 `ready_for_review`、PR #2548 非交集追平机械重绑定规则）与 `#2315`（FM-06 托管 CI）均已完成实证并关闭。
+- 按 `#2315` 评论 `7160842055` 约定，首次在 16 GiB 托管 `ubuntu-24.04` 实跑 `lake check --paranoid`（[run 47718311666](https://github.com/Newchanlun/NewChanlun/actions/runs/47718311666)，job `146299746009`）在 18 分 47 秒后突发中止（`The operation was canceled.`，且跳过 `if: always()` 上传步骤，符合 16 GiB VM 资源耗尽/runner 进程被杀特征）。结论：**标准 16 GiB 托管 runner 不适合跑全量 `--paranoid`**，该项选址（及 `run_lake_check.sh` 改为 `tee` 实时流式输出以便记录各内核分项读数）交回本图统筹。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 登记：Mac 共享 Lake 依赖缓存可被写穿，并行跑七步闸门时偶发复核失败（2026-12-07）
+
+记录人：#2293 主控（Claude Fable 5.2）。只登记现象与只读调查的结论，没有改动缓存、权限或验证器。是否开票修复待票主决定。
+
+**现象。** 2026-12-07 多条任务线在 Mac 上并行跑 `formal_math/verification/runner/run.py`。PR #2571 第二轮与 PR #2573 第二轮的核验各有一次首跑在第六步报「依赖缓存文件在审阅期间发生变化」，退出码 2；改用同一缓存的独占写时复制副本后从第一步重跑，七步全绿。
+
+**只读调查的结论**（`gpt-6.2-astra`，分支 `wip/fm-pre-research-mirror` 提交 `61a221f16167728779ede90e692bd03f64ed70a1` 的 `pre-research/fm-pre-cache-fin-probe/调查.md`）：
+
+- 已证实：
+  - 触发的文件是 mathlib 的 `Mathlib/Algebra/BigOperators/Fin.olean`。闸门在第五步 `verify_shape_cache` 首次记录文件指纹，第六步 `check_package_snapshot` 复读比较；比的是同一轮前后两次采样，不是与清单比。指纹含解析路径、设备号、inode、大小、纳秒 mtime 与内容摘要。
+  - 这条检查只会拒绝运行，不会把失败改判为通过。两次隔离重跑各自从第一步跑到第七步并退出 0，可以采信。
+  - 共享缓存 `/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages` 对当前用户实际可写；有 109 个路径名经符号链接解析到这同一个根。七步执行器自己的构建沙箱对依赖是只读挂载，但在这些路径下直接跑普通的 `lake build` 可能写穿到共享缓存。
+  - 近 24 小时内缓存树里有修改迹象的只有九个包的 `.git/index`，时间都在两次首跑之前，没有 `Fin.*` 产物。`Fin.olean` 现在的内容摘要与另一轮稍后的记录一致。
+- 推测：两次失败更像暂态的文件身份或文件系统视图差异（Orb 经 virtiofs 访问），不是宿主上持续的内容改写。现场三次抽查 inode 没有复现跳变。
+- 未能查明：两次失败时究竟是哪个指纹字段变了（失败日志没有留首次指纹）；根因是 virtiofs 还是某个并行任务。
+
+**现在的做法（主控已采用，不改任何现有设施）。** 之后派往 Mac 的任务，凡要跑七步闸门或 `lake build` 的，一律从一开始就用独占的 `packages` 副本，普通构建不回指共享源。只把第六步串行化不够，因为指纹在第五步就已固定。
+
+**需要票主决定的事。** 共享缓存按铁律任何任务都不得写入，但它现在靠的是约定而不是权限。建议开一张基础设施票：把共享缓存改成实际只读发布（或让各任务默认拿私有克隆），并让闸门在指纹不一致时把首次与复读的指纹都打进日志，下次能定位是哪个字段变了。若日后确认依赖产物被写穿，应由缓存维护者在维护窗口从受信来源重建、核验后再发布，不由执行任务的代理动手。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## W3 承接记录（2026-12-07）
+
+记录人：W3 主控（Claude Fable 5.2，SafeCode VPS，线程 `t3-thread://v2/73699e82-066c-45c9-b9c4-d1d3e7c1c269/mcp:launch:3f1f061586ae5be3b35bcaa7214e62203a5f16c6f46076c33950ba802f1bb2e4`，分支 `t3/fm-w3-foundation`）。本线程承接总计划第 5.1 节的 W3（公共底座与流程校准，FM-12 至 FM-15）；#2296 的收尾仍在 FM-10b 主控线程。
+
+**开工时的基线**
+
+- `origin/main` 为 `e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4`，`18d3ea5f1e`（PR #2584，#2579 对 `formal_math/verification/runner/run.py` 的改动）是它的祖先。
+- `formal_math/statement-lock.json` 有 3564 个条目；`formal_math/lean-toolchain` 为 `leanprover/lean4:v4.36.0`。
+- 总计划有两份副本。本机 `/home/workspace/fm/FM-MASTER-PLAN-v2.md`（107755 字节，SHA-256 `051c25e62759ac4a01204dec6e3d054d334dd08cc717e677989e67e54c48447b`）与提交 `4b75e60e9e` 里的 `fm09-register/FM-MASTER-PLAN-v2.md`（106439 字节，SHA-256 `19f5cf2ff2683e92fe243718b72dc0fb303e351fc755aaf7a7fb471f1201f67f`）。`diff` 的差异落在第 3.6 节：本机那份改了「档位」一条，新增「送审前写三行」「简报不用开放指标」「获准继续时前提检验照做」三条，四处都标着 2026-12-02。本线程引用本机那份。
+
+**新开的子票**
+
+- #2590 FM-12（M0 与 M1）
+- #2591 FM-13（M2）
+- #2592 FM-14（M3，含小模型定理）
+- #2593 FM-15（M4），已接阻塞边：被 #2590 阻塞
+
+四张票的类型是 `wayfinder:task`，已挂为本图子票。开票前两路搜重（`gh issue list --search` 按票名与关键词，`rg -n "FM-1[2-5]\b" analysis/ docs/ .chanlun/`）没有命中同一工作。
+
+**与计划成文时的出入**
+
+M0 至 M4 的声明已在主干并入锁，四张票做的是八步里的证明与证明后审计。W3 退出条件里的「首批状态机定理」（总计划第 1.1 节：笔的四种状态 `091:30`、三阶段节奏 `108:36`、底部的定义 `108:14`）中，主干 `Chan/` 下的 Lean 源文件引用了 `091:30`（`Chan/Defs/Base/Pen.lean`），没有引用 `108:36` 与 `108:14`。这一批的范围与证明阶梯各级的执行者待用户确认，确认后补记在本图。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## W3 补记：用户对两件事的选择（2026-12-07）
+
+记录人：W3 主控（Claude Fable 5.2）。承接上一条承接记录（https://github.com/Newchanlun/NewChanlun/issues/2293#issuecomment-7481376591 ）末段留的两件事，用户在 W3 主控线程里作了选择：
+
+1. **证明阶梯**：选「现行做法三级」。第一级 Mac 上的 `gemini-4-neon`（`thought_level` 取 `high`）把一张票的冻结陈述跑一遍；第二级 Mac 上的 `gpt-6.2-astra`（`reasoningEffort` 取 `xhigh`）只重跑失败的；第三级主控在 SafeCode 本机串行重跑仍失败的；仍证不出的交不可证报告。总计划第 3.8 节原文是五级（L0 至 L4），W3 的通过率按这三级记。
+2. **首批状态机定理**：选「三组现在都走完」。新开 #2596（已挂为本图子票）承接笔的四种状态、三阶段节奏、底部的定义三组，并汇总 W3 各票的阶梯读数。后两组要新增受锁声明，只增不改；开 `decl` PR 之前在 #2296 留评论。
+
+**当前进度**
+
+- #2590 至 #2593 的陈述草稿已贴在各票评论里（51、27、29、18 条 `theorem`，在主干 `e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4` 上过了类型检查，未冻结）。
+- 四个反例先行任务已派 Mac（`gpt-6.2-astra`，`xhigh`），其中 #2592 的任务含小模型定理的陈述设计评审。任务目录是 `/Volumes/AgentStorage/fm/tmp/` 下的 `fm-pre-w3-cex-fm12`、`fm-pre-w3-cex-fm13`、`fm-pre-w3-cex-fm14`、`fm-pre-w3-cex-fm15a`，收尾时同步到 `wip/fm-pre-research-mirror`。
+
+--

@@ -1,0 +1,11 @@
+=== Item 1: PrefixObservable & EventuallyStable ===
+Item 1 checks passed: closure, complement failure, EventuallyStable != Confirmed, EventuallyStable not PrefixObservable.
+=== Item 2: DecompExistsSpec across all rules (including law-violating rules) ===
+Item 2 checks passed: 530 rule-input pairs (232 empty-tower, 298 1-row [0,j] tower), 0 failures.
+=== Item 3: WeakSafetySpec vs UnboundedWeakSafetySpec ===
+Item 3 checks passed: UnboundedWeakSafetySpec holds on all 3^5=243 length-5 paths; WeakSafetySpec has 108 counterexample triples, e.g. ((1, 0, 1, 0, 0), 0, 2).
+=== Item 4: BoundedTerminationSpec (uniform) vs BoundedTerminationPerLayer ===
+Item 4 checks passed: T2 holds with 3^k, T1 fails for all B, bound=0 impossible.
+=== Item 5: B-37 geometry verification ===
+Item 5 checks passed: on [2,8,2,8,2,12,10], leave=(2, 12) (valid=True, exit=False), back=(10, 12) (valid=False, exit=True), hull=(2, 12) (valid=True, exit=False).
+ALL SMALL MODEL CHECKS PASSED.

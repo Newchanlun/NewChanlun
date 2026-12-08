@@ -1,0 +1,6 @@
+len(raw)= 20 len(ms)= 20 free= True
+fractals: [('bottom', 1, 0), ('top', 5, 10), ('bottom', 9, 5), ('top', 10, 12), ('bottom', 14, 6), ('top', 18, 20)]
+  oldPenRule  : adj_valid=[True, True, False, True, True], decomps=[[1, 5, 9, 18], [1, 10, 14, 18]], penPivots(E)=[1, 10, 14, 18], penPivots(L)=[1, 10, 14, 18]
+  newPenRule  : adj_valid=[True, True, False, True, True], decomps=[[1, 5, 9, 18], [1, 10, 14, 18]], penPivots(E)=[1, 10, 14, 18], penPivots(L)=[1, 10, 14, 18]
+  disj-old    : adj_valid=[True, False, False, False, True], decomps=[[1, 18]], penPivots(E)=[1, 18], penPivots(L)=[1, 18]
+  disj-new    : adj_valid=[True, False, False, False, True], decomps=[[1, 18]], penPivots(E)=[1, 18], penPivots(L)=[1, 18]

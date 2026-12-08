@@ -1,0 +1,779 @@
+Chan/Proofs/CanonicalTowerBase.lean:4:public import Chan.Defs.Level.CarryNine
+Chan/Proofs/CanonicalTowerBase.lean:712:    (h : firstBreakOrExpand? xs seed requireThird = some (j, tag)) :
+Chan/Proofs/CanonicalTowerBase.lean:714:  unfold firstBreakOrExpand? at h
+Chan/Proofs/CanonicalTowerBase.lean:753:      unfold firstOnlineBreakOrExpand? at ev
+Chan/Proofs/CanonicalTowerExistence.lean:11:1. 对任意九段参数的 `carryNineRule`、位于 `Type 0` 的 `noCapRule`、以及以二者为委托的任意目标深度
+Chan/Proofs/CanonicalTowerExistence.lean:31:section CarryNineAllParams
+Chan/Proofs/CanonicalTowerExistence.lean:36:theorem carry_minThree_param (p : CarryNineParams) : MinThree (carryNineRule p) := by
+Chan/Proofs/CanonicalTowerExistence.lean:38:  exact (carryNine_seeded p k xs past i j (by simp [h])).1
+Chan/Proofs/CanonicalTowerExistence.lean:41:theorem carry_minThree : MinThree (carryNineRule CarryNineParams.default) :=
+Chan/Proofs/CanonicalTowerExistence.lean:42:  carry_minThree_param CarryNineParams.default
+Chan/Proofs/CanonicalTowerExistence.lean:44:private theorem class_zero_param {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/CanonicalTowerExistence.lean:46:    (h : carryClass p xs past i j = some 0) :
+Chan/Proofs/CanonicalTowerExistence.lean:53:  unfold carryClass at h
+Chan/Proofs/CanonicalTowerExistence.lean:105:private theorem zero_unique_param {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/CanonicalTowerExistence.lean:107:    (a : carryClass p xs past i j = some 0) (b : carryClass p xs past i l = some 0) : j = l := by
+Chan/Proofs/CanonicalTowerExistence.lean:130:private theorem score_info_param {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/CanonicalTowerExistence.lean:132:    (h : carryScore p xs past i j = some sc) :
+Chan/Proofs/CanonicalTowerExistence.lean:133:    (carryClass p xs past i j = some 0 ∧ sc = 0) ∨
+Chan/Proofs/CanonicalTowerExistence.lean:134:    (carryClass p xs past i j = some 1 ∧
+Chan/Proofs/CanonicalTowerExistence.lean:135:      (sc = 1 ∨ (sc = 2 ∧ ∀ t < j, carryClass p xs past i t ≠ some 1))) := by
+Chan/Proofs/CanonicalTowerExistence.lean:136:  unfold carryScore at h
+Chan/Proofs/CanonicalTowerExistence.lean:137:  cases hc : carryClass p xs past i j with
+Chan/Proofs/CanonicalTowerExistence.lean:156:private theorem upgraded_score_param {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/CanonicalTowerExistence.lean:158:    (h : carryClass p xs past i j = some 1) :
+Chan/Proofs/CanonicalTowerExistence.lean:159:    ∃ t, t ≤ j ∧ carryClass p xs past i t = some 1 ∧ carryScore p xs past i t = some 2 := by
+Chan/Proofs/CanonicalTowerExistence.lean:161:  let S := fun t => carryClass p xs past i t = some 1
+Chan/Proofs/CanonicalTowerExistence.lean:164:  have ht : carryClass p xs past i t = some 1 := Nat.find_spec ex
+Chan/Proofs/CanonicalTowerExistence.lean:167:  simp only [carryScore, ht]
+Chan/Proofs/CanonicalTowerExistence.lean:168:  have fail : ((List.range t).any fun l => carryClass p xs past i l == some 1) = false := by
+Chan/Proofs/CanonicalTowerExistence.lean:174:theorem carry_det_param (p : CarryNineParams) : DeterministicRule (carryNineRule p) := by
+Chan/Proofs/CanonicalTowerExistence.lean:180:  have mj := ranked_mem (carryNineRule p) ij bj ha
+Chan/Proofs/CanonicalTowerExistence.lean:181:  have ml := ranked_mem (carryNineRule p) il bl hb
+Chan/Proofs/CanonicalTowerExistence.lean:184:  change carryScore p xs past i j = some a at ha
+Chan/Proofs/CanonicalTowerExistence.lean:185:  change carryScore p xs past i l = some a at hb
+Chan/Proofs/CanonicalTowerExistence.lean:194:        have ⟨it, bt⟩ := carryNine_contracts p k xs past i t (by simp [carryNineRule, st])
+Chan/Proofs/CanonicalTowerExistence.lean:195:        have h2 : (t, 2) ∈ (carryNineRule p).ends k xs past i :=
+Chan/Proofs/CanonicalTowerExistence.lean:196:          ranked_mem (carryNineRule p) it bt st
+Chan/Proofs/CanonicalTowerExistence.lean:206:theorem carry_det : DeterministicRule (carryNineRule CarryNineParams.default) :=
+Chan/Proofs/CanonicalTowerExistence.lean:207:  carry_det_param CarryNineParams.default
+Chan/Proofs/CanonicalTowerExistence.lean:209:end CarryNineAllParams
+Chan/Proofs/CanonicalTowerExistence.lean:222:theorem localCanonical_carry_param_unique (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:223:    LocalCanonicalUnique (carryNineRule p) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:228:    LocalCanonicalUnique (carryNineRule CarryNineParams.default) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:229:  localCanonical_carry_param_unique CarryNineParams.default
+Chan/Proofs/CanonicalTowerExistence.lean:248:theorem localCanonical_sameLevel_carry_param_unique (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:249:    LocalCanonicalUnique (sameLevelRule d (carryNineRule p)) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:250:  localCanonical_sameLevel_unique d (carryNineRule p) (carry_det_param p) (carry_minThree_param p)
+Chan/Proofs/CanonicalTowerExistence.lean:254:    LocalCanonicalUnique (sameLevelRule d (carryNineRule CarryNineParams.default)) dir base :=
+Chan/Proofs/CanonicalTowerExistence.lean:255:  localCanonical_sameLevel_carry_param_unique d CarryNineParams.default
+Chan/Proofs/CanonicalTowerExistence.lean:263:theorem localCanonical_carry_param_eq (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:264:    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir base,
+Chan/Proofs/CanonicalTowerExistence.lean:265:      ∀ b : LocalCanonicalDecomp (carryNineRule p) dir base, a = b :=
+Chan/Proofs/CanonicalTowerExistence.lean:281:theorem localCanonical_sameLevel_carry_param_eq (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:282:    ∃ a : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir base,
+Chan/Proofs/CanonicalTowerExistence.lean:283:      ∀ b : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir base, a = b :=
+Chan/Proofs/CanonicalTowerExistence.lean:293:theorem canonicalUniqueSpec_carry_param (p : CarryNineParams) (extract : History P → AltSeq P) :
+Chan/Proofs/CanonicalTowerExistence.lean:294:    CanonicalUniqueSpec (carryNineRule p) dir extract :=
+Chan/Proofs/CanonicalTowerExistence.lean:299:    CanonicalUniqueSpec (carryNineRule CarryNineParams.default) dir extract :=
+Chan/Proofs/CanonicalTowerExistence.lean:300:  canonicalUniqueSpec_carry_param CarryNineParams.default extract
+Chan/Proofs/CanonicalTowerExistence.lean:320:theorem canonicalUniqueSpec_sameLevel_carry_param (d : Nat) (p : CarryNineParams)
+Chan/Proofs/CanonicalTowerExistence.lean:322:    CanonicalUniqueSpec (sameLevelRule d (carryNineRule p)) dir extract :=
+Chan/Proofs/CanonicalTowerExistence.lean:323:  canonicalUniqueSpec_sameLevel extract d (carryNineRule p) (carry_det_param p) (carry_minThree_param p)
+Chan/Proofs/CanonicalTowerExistence.lean:327:    CanonicalUniqueSpec (sameLevelRule d (carryNineRule CarryNineParams.default)) dir extract :=
+Chan/Proofs/CanonicalTowerExistence.lean:328:  canonicalUniqueSpec_sameLevel_carry_param d CarryNineParams.default extract
+Chan/Proofs/CanonicalTowerExistence.lean:346:theorem closed_unique_carry (p : CarryNineParams) (extract : History P → AltSeq P)
+Chan/Proofs/CanonicalTowerExistence.lean:348:    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir (extract h),
+Chan/Proofs/CanonicalTowerExistence.lean:349:      ∀ b : LocalCanonicalDecomp (carryNineRule p) dir (extract h), a = b :=
+Chan/Proofs/CanonicalTowerExistence.lean:350:  closed_unique_from_spec (canonicalUniqueSpec_carry_param p extract) (carryNine_interfaceLaws p) h
+Chan/Proofs/CanonicalTowerExistence.lean:360:theorem closed_unique_sameLevel_carry (d : Nat) (p : CarryNineParams)
+Chan/Proofs/CanonicalTowerExistence.lean:362:    ∃ a : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir (extract h),
+Chan/Proofs/CanonicalTowerExistence.lean:363:      ∀ b : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir (extract h), a = b :=
+Chan/Proofs/CanonicalTowerExistence.lean:564:    (carryNineRule CarryNineParams.default).ends 0 bPos.items [] 0 ≠ [] := by
+Chan/Proofs/CanonicalTowerExistence.lean:644:      positiveCandidate (carryNineRule ⟨t, .afterNine, e, s⟩) 0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+Chan/Proofs/CanonicalTowerExistence.lean:646:      positiveCandidate (carryNineRule ⟨t, .afterNine, e, s⟩) 0 bNonPref.items 8) = true := by
+Chan/Proofs/CanonicalTowerHistory.lean:268:abbrev defaultCarryRule : BlockRule.{u} := carryNineRule CarryNineParams.default
+Chan/Proofs/CanonicalTowerHistory.lean:384:      (carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, false⟩) dir bS) :=
+Chan/Proofs/CanonicalTowerHistory.lean:392:      (carryNineRule ⟨.coreBroken, .afterNine, .mayIncludeFirst, false⟩) dir bC) :=
+Chan/Proofs/CanonicalTowerHistory.lean:400:      (carryNineRule ⟨.coreBroken, .afterNine, .requireEntry, lead⟩) dir shiftedC) :=
+Chan/Proofs/CanonicalTowerHistory.lean:408:      (carryNineRule ⟨.seeded, .afterNine, .requireEntry, false⟩) dir shiftedS) :=
+Chan/Proofs/CanonicalTowerHistory.lean:412:`carryNineRule p` 满足全起点顶层封闭性，在任意线序价格载体与有限交替段列上均存在切点唯一的旧全起点规范塔。 -/
+Chan/Proofs/CanonicalTowerHistory.lean:414:    {dir : CoarseDirPolicy} {base : AltSeq P} (p : CarryNineParams)
+Chan/Proofs/CanonicalTowerHistory.lean:416:    ∃ a : LegacyAllStartsDecomp (carryNineRule p) dir base,
+Chan/Proofs/CanonicalTowerHistory.lean:417:      ∀ b : LegacyAllStartsDecomp (carryNineRule p) dir base, a.val.sameCuts b.val := by
+Chan/Proofs/CanonicalTowerHistory.lean:418:  refine legacy_exists_unique (carryNineRule p) dir (carry_det_param p) ?_ (carry_minThree_param p (A := P))
+Chan/Proofs/CanonicalTowerHistory.lean:430:      have hcls_some : (carryClass p xs [] 0 (seed + 3)).isSome = true := by
+Chan/Proofs/CanonicalTowerHistory.lean:431:        unfold carryClass
+Chan/Proofs/CanonicalTowerHistory.lean:441:      have hsc_some : ∃ sc, carryScore p xs [] 0 (seed + 3) = some sc := by
+Chan/Proofs/CanonicalTowerHistory.lean:442:        unfold carryScore
+Chan/Proofs/CanonicalTowerHistory.lean:445:          unfold carryClass at hcls
+Chan/Proofs/CanonicalTowerHistory.lean:458:      have hmem : (seed + 3, sc) ∈ (carryNineRule p).ends k xs [] 0 :=
+Chan/Proofs/CanonicalTowerHistory.lean:459:        ranked_mem (carryNineRule p) (by omega) hle hsc
+Chan/Proofs/CanonicalTowerHistory.lean:479:  have hr := (mem_ends (carryNineRule p) k xs hm).2.2
+Chan/Proofs/CanonicalTowerHistory.lean:480:  change carryScore p xs [] i j = some sc at hr
+Chan/Proofs/CanonicalTowerHistory.lean:481:  simp [carryScore, carryClass, carrySeed?, hlead, hno_seedi] at hr
+Chan/Proofs/CanonicalTowerHistory.lean:485:theorem legacy_carry_universal_iff (p : CarryNineParams) (dir : CoarseDirPolicy) :
+Chan/Proofs/CanonicalTowerHistory.lean:486:    (∀ b : AltSeq Nat, Nonempty (LegacyAllStartsDecomp (carryNineRule p) dir b)) ↔
+Chan/Proofs/CleanSplitBase.lean:46:/-- `cleanNineAt xs seed = true` 蕴含 `nineAt xs seed = true`。 -/
+Chan/Proofs/CleanSplitBase.lean:47:theorem cleanNineAt_imp_nineAt {xs : List (Seg P)} {seed : Nat}
+Chan/Proofs/CleanSplitBase.lean:48:    (h : cleanNineAt xs seed = true) : nineAt xs seed = true := by
+Chan/Proofs/CleanSplitBase.lean:56:  have hna := cleanNineAt_imp_nineAt h
+Chan/Proofs/CleanSplitBase.lean:57:  unfold nineAt at hna
+Chan/Proofs/CleanSplitBase.lean:75:  rw [nineAt_prefix h hb,
+Chan/Proofs/CleanSplitBase.lean:180:  rw [nineAt_mapEmb, canSeedCenter_mapEmb, canSeedCenter_mapEmb, canSeedCenter_mapEmb]
+Chan/Proofs/CleanSplitBase.lean:203:  rw [nineAt_dual, canSeedCenter_dual, canSeedCenter_dual, canSeedCenter_dual]
+Chan/Proofs/CleanSplitBase.lean:557:        simp only [cleanNineAt_mapEmb, window?_mapEmb, Option.isSome_map, nineAt_mapEmb,
+Chan/Proofs/CleanSplitBase.lean:558:          earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+Chan/Proofs/CleanSplitBase.lean:619:        simp only [cleanNineAt_dual, window?_dual, Option.isSome_map, nineAt_dual,
+Chan/Proofs/CleanSplitBase.lean:620:          earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+Chan/Proofs/CleanSplitLaws.lean:31:/-- 当 `xs` 在 `seed` 处无九段同核窗口且 `earlyTimingPullback xs seed j = true` 时，
+Chan/Proofs/CleanSplitLaws.lean:33:theorem window9_none_of_earlyTimingPullback {xs ys : List (Seg P)} (hpre : xs <+: ys)
+Chan/Proofs/CleanSplitLaws.lean:36:    (hpb : earlyTimingPullback xs seed j = true) :
+Chan/Proofs/CleanSplitLaws.lean:41:  unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitLaws.lean:162:              simp only [bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, nineAt_prefix hpre h9le]
+Chan/Proofs/CleanSplitLaws.lean:165:              earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/CleanSplitLaws.lean:166:            by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+Chan/Proofs/CleanSplitLaws.lean:196:          earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/CleanSplitLaws.lean:197:        by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+Chan/Proofs/CleanSplitLaws.lean:223:      atCarryCap CarryNineParams.default xs i j &&
+Chan/Proofs/CleanSplitLaws.lean:344:          have hpb : earlyTimingPullback xs seed j = true := by
+Chan/Proofs/CleanSplitLaws.lean:369:          exact window9_none_of_earlyTimingPullback hpre hw9x hpb
+Chan/Proofs/CleanSplitLaws.lean:444:          nineAt_prefix hpre h9le]
+Chan/Proofs/CleanSplitLaws.lean:453:        cases nineAt xs seed <;> simp
+Chan/Proofs/CleanSplitLaws.lean:460:            atCarryCap CarryNineParams.default ys i (seed + 9) &&
+Chan/Proofs/CleanSplitLaws.lean:464:        simp [hsty, atCarryCap, carrySeed?, carryStart, CarryNineParams.default, hsy, hwin9y, hno_y]
+Chan/Proofs/CleanSplitLaws.lean:553:/-- 单核延伸有界律：`cleanSplitRule` 满足 `Chan.Defs.Level.CarryBoundedProp cleanSplitRule 9`，
+Chan/Proofs/CleanSplitLaws.lean:555:theorem cleanSplit_carryBounded9 : CarryBoundedProp cleanSplitRule.{u} 9 := by
+Chan/Proofs/CleanSplitLaws.lean:557:  unfold CarryBounded
+Chan/Proofs/CleanSplitLaws.lean:610:      unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:624:      unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:686:            unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:700:              unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:714:                unfold blockExtWithin
+Chan/Proofs/CleanSplitRelations.lean:9:`Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default`，
+Chan/Proofs/CleanSplitRelations.lean:172:`carryNineRule CarryNineParams.default` 给出相同的 `rank` 与 `confirmed`。
+Chan/Proofs/CleanSplitRelations.lean:178:    cleanSplitRule.rank k xs past i j = (carryNineRule CarryNineParams.default).rank k xs past i j ∧
+Chan/Proofs/CleanSplitRelations.lean:179:    cleanSplitRule.confirmed k xs past i j = (carryNineRule CarryNineParams.default).confirmed k xs past i j := by
+Chan/Proofs/CleanSplitRelations.lean:180:  have hcls_all : ∀ t, cleanSplitClass xs past i t = carryClass CarryNineParams.default xs past i t := by
+Chan/Proofs/CleanSplitRelations.lean:184:    unfold cleanSplitClass carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd?
+Chan/Proofs/CleanSplitRelations.lean:211:              cases nineAt xs seed <;> simp
+Chan/Proofs/CleanSplitRelations.lean:216:  have hscore_all : ∀ t, cleanSplitScore xs past i t = carryScore CarryNineParams.default xs past i t := by
+Chan/Proofs/CleanSplitRelations.lean:218:    unfold cleanSplitScore carryScore
+Chan/Proofs/CleanSplitRelations.lean:303:/-- 若 `seed` 处存在九段同核窗口，则在严格早于 `seed + 9` 的位置 `t` 上 `earlyTimingPullback` 为 `false`。 -/
+Chan/Proofs/CleanSplitRelations.lean:304:theorem earlyTimingPullback_false_of_window9 {xs : List (Seg P)} {seed t : Nat}
+Chan/Proofs/CleanSplitRelations.lean:307:    earlyTimingPullback xs seed t = false := by
+Chan/Proofs/CleanSplitRelations.lean:311:  unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitRelations.lean:364:theorem carryNine_unique_winner_of_window9 (k : Nat) (xs : List (Seg P)) (past : List Nat)
+Chan/Proofs/CleanSplitRelations.lean:368:    winners (carryNineRule CarryNineParams.default) k xs past i = [seed + 9] := by
+Chan/Proofs/CleanSplitRelations.lean:373:      (carryNineRule CarryNineParams.default).rank k xs past i j = none := by
+Chan/Proofs/CleanSplitRelations.lean:375:    change carryScore CarryNineParams.default xs past i j = none
+Chan/Proofs/CleanSplitRelations.lean:376:    have hcls : carryClass CarryNineParams.default xs past i j = none := by
+Chan/Proofs/CleanSplitRelations.lean:379:      unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd?
+Chan/Proofs/CleanSplitRelations.lean:390:            ↓reduceIte, earlyTimingPullback_false_of_window9 hw9 hlt9]
+Chan/Proofs/CleanSplitRelations.lean:399:    simp [carryScore, hcls]
+Chan/Proofs/CleanSplitRelations.lean:400:  have h9some : ((carryNineRule CarryNineParams.default).rank k xs past i (seed + 9)).isSome = true := by
+Chan/Proofs/CleanSplitRelations.lean:401:    change (carryScore CarryNineParams.default xs past i (seed + 9)).isSome = true
+Chan/Proofs/CleanSplitRelations.lean:402:    have hcls9 : carryClass CarryNineParams.default xs past i (seed + 9) =
+Chan/Proofs/CleanSplitRelations.lean:403:        if nineAt xs seed then some 1 else some 0 := by
+Chan/Proofs/CleanSplitRelations.lean:406:      unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd?
+Chan/Proofs/CleanSplitRelations.lean:410:      cases nineAt xs seed <;> simp
+Chan/Proofs/CleanSplitRelations.lean:411:    unfold carryScore
+Chan/Proofs/CleanSplitRelations.lean:413:    cases nineAt xs seed <;> simp
+Chan/Proofs/CleanSplitRelations.lean:415:  have hmem : (seed + 9, sc) ∈ (carryNineRule CarryNineParams.default).ends k xs past i :=
+Chan/Proofs/CleanSplitRelations.lean:417:  have hne : (carryNineRule CarryNineParams.default).ends k xs past i ≠ [] :=
+Chan/Proofs/CleanSplitRelations.lean:419:  have hlen1 : (winners (carryNineRule CarryNineParams.default) k xs past i).length = 1 := by
+Chan/Proofs/CleanSplitRelations.lean:475:    (hr : (carryNineRule CarryNineParams.default).rank 0 xs past i j = some sc) :
+Chan/Proofs/CleanSplitRelations.lean:477:  change carryScore CarryNineParams.default xs past i j = some sc at hr
+Chan/Proofs/CleanSplitRelations.lean:478:  have hcls : ∃ cls, carryClass CarryNineParams.default xs past i j = some cls := by
+Chan/Proofs/CleanSplitRelations.lean:479:    unfold carryScore at hr
+Chan/Proofs/CleanSplitRelations.lean:480:    cases hc : carryClass CarryNineParams.default xs past i j with
+Chan/Proofs/CleanSplitRelations.lean:486:  unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd? at hcls
+Chan/Proofs/CleanSplitRelations.lean:494:      unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitRelations.lean:592:      Walk (carryNineRule CarryNineParams.default) k xs pCarry i tailCarry →
+Chan/Proofs/CleanSplitRelations.lean:606:        have hwin := carryNine_unique_winner_of_window9 k xs pCarry hs hw9
+Chan/Proofs/CleanSplitRelations.lean:609:      (r2 := carryNineRule CarryNineParams.default) (k := k) (xs := xs) (p1 := pClean) (p2 := pCarry)
+Chan/Proofs/CleanSplitRelations.lean:624:        have hwin_eq := carryNine_unique_winner_of_window9 k xs pCarry hs hw9
+Chan/Proofs/CleanSplitRelations.lean:684:        (r2 := carryNineRule CarryNineParams.default) (k := k) (xs := xs) (p1 := pClean) (p2 := pCarry)
+Chan/Proofs/CleanSplitRelations.lean:690:        change carryScore CarryNineParams.default xs pCarry i j = some sc at hrank
+Chan/Proofs/CleanSplitRelations.lean:691:        unfold carryScore at hrank
+Chan/Proofs/CleanSplitRelations.lean:692:        cases hc : carryClass CarryNineParams.default xs pCarry i j with
+Chan/Proofs/CleanSplitRelations.lean:695:          unfold carryClass carrySeed? carryStart CarryNineParams.default at hc
+Chan/Proofs/CleanSplitRelations.lean:709:          have hwin9 := carryNine_unique_winner_of_window9 k xs pCarry hs hw9
+Chan/Proofs/CleanSplitRelations.lean:714:          have hr0 : (carryNineRule CarryNineParams.default).rank 0 xs pCarry i j = some sc := hrank
+Chan/Proofs/CleanSplitRelations.lean:729:      Walk (carryNineRule CarryNineParams.default) k xs p i tail →
+Chan/Proofs/CleanSplitRelations.lean:758:            have hwin9 := carryNine_unique_winner_of_window9 k xs p hs hw9
+Chan/Proofs/CleanSplitRelations.lean:770:    (hCarry : DeterministicBlocks (carryNineRule CarryNineParams.default) k xs lcCarry = true)
+Chan/Proofs/CleanSplitRelations.lean:826:    (rCarry : Run (carryNineRule CarryNineParams.default) dir 0 (Stage.bottom base) rowsCarry)
+Chan/Proofs/CleanSplitRelations.lean:848:          have hwin := carryNine_unique_winner_of_window9 0 base.items [] hs hw9
+Chan/Proofs/CleanSplitRelations.lean:851:        (r2 := carryNineRule CarryNineParams.default) (k := 0) (xs := base.items) (p1 := []) (p2 := [])
+Chan/Proofs/CleanSplitRelations.lean:860:      have hne : (carryNineRule CarryNineParams.default).ends 0 base.items [] 0 ≠ [] :=
+Chan/Proofs/CleanSplitRelations.lean:861:        initial_nonempty (carryNineRule CarryNineParams.default) 0 hascCarry hdetCarry
+Chan/Proofs/CleanSplitRelations.lean:877:          (r2 := carryNineRule CarryNineParams.default) (k := 0) (xs := base.items) (p1 := []) (p2 := [])
+Chan/Proofs/CleanSplitRelations.lean:892:    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+Chan/Proofs/CleanSplitRelations.lean:902:      Walk (carryNineRule CarryNineParams.default) k xs p i tail →
+Chan/Proofs/CleanSplitRelations.lean:922:          have hwin9 := carryNine_unique_winner_of_window9 k xs p hs hw9
+Chan/Proofs/CleanSplitRelations.lean:964:    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+Chan/Proofs/CleanSplitRelations.lean:975:      Run (carryNineRule CarryNineParams.default) dir k s rowsCarry →
+Chan/Proofs/CleanSplitRelations.lean:999:              have hwin := carryNine_unique_winner_of_window9 k s.items [] hs hw9
+Chan/Proofs/CleanSplitRelations.lean:1002:            (r2 := carryNineRule CarryNineParams.default) (k := k) (xs := s.items) (p1 := []) (p2 := [])
+Chan/Proofs/CleanSplitRelations.lean:1017:          have hne := initial_nonempty (carryNineRule CarryNineParams.default) k hascCarry hdetCarry
+Chan/Proofs/CleanSplitRelations.lean:1033:              (r2 := carryNineRule CarryNineParams.default) (k := k) (xs := s.items) (p1 := []) (p2 := [])
+Chan/Proofs/CleanSplitRelations.lean:1077:    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+Chan/Proofs/CleanSplitRelations.lean:1095:    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+Chan/Proofs/CleanSplitRelations.lean:1103:      Run (carryNineRule CarryNineParams.default) dir k s rows →
+Chan/Proofs/CleanSplitUpper.lean:11:`Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default`，
+Chan/Proofs/CleanSplitUpper.lean:17:2. 底层 `Chan.Defs.Alt.Zigzag` 自动性定理：`Chan.Proofs.CleanSplit.zigzag_window9_imp_nineAt` 与
+Chan/Proofs/CleanSplitUpper.lean:156:  have hna := cleanNineAt_imp_nineAt hclean
+Chan/Proofs/CleanSplitUpper.lean:157:  unfold nineAt at hna
+Chan/Proofs/CleanSplitUpper.lean:295:只要从 `s` 起的九段同核窗口成立，主干 `Chan.Defs.Level.nineAt z.val.items s` 即自动为 `true`。
+Chan/Proofs/CleanSplitUpper.lean:297:theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
+Chan/Proofs/CleanSplitUpper.lean:299:    nineAt z.val.items s = true := by
+Chan/Proofs/CleanSplitUpper.lean:353:  unfold nineAt
+Chan/Proofs/CleanSplitUpper.lean:443:private theorem earlyTimingPullback_false_of_le3 (xs : List (Seg P)) (i : Nat) :
+Chan/Proofs/CleanSplitUpper.lean:444:    earlyTimingPullback xs i (i + 3) = false := by
+Chan/Proofs/CleanSplitUpper.lean:446:  unfold earlyTimingPullback at hpb; dsimp only at hpb
+Chan/Proofs/CleanSplitUpper.lean:470:private theorem carryNine_no_len3_at_end {xs : List (Seg P)} {past : List Nat} {i sc : Nat}
+Chan/Proofs/CleanSplitUpper.lean:472:    (carryNineRule CarryNineParams.default).rank 0 xs past i (i + 3) ≠ some sc := by
+Chan/Proofs/CleanSplitUpper.lean:474:  change carryScore CarryNineParams.default xs past i (i + 3) = some sc at hr
+Chan/Proofs/CleanSplitUpper.lean:475:  unfold carryScore at hr
+Chan/Proofs/CleanSplitUpper.lean:476:  cases hc : carryClass CarryNineParams.default xs past i (i + 3) with
+Chan/Proofs/CleanSplitUpper.lean:481:    unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd? at hc
+Chan/Proofs/CleanSplitUpper.lean:494:        show ¬ (i + 9 ≤ i + 3) by omega, Bool.false_and, earlyTimingPullback_false_of_le3 xs i,
+Chan/Proofs/CleanSplitUpper.lean:498:private theorem carryNine_no_l1_of_len_le_3 (xs : List (Seg P)) (hlen : xs.length ≤ 3) :
+Chan/Proofs/CleanSplitUpper.lean:499:    (carryNineRule CarryNineParams.default).ends 1 xs [] 0 = [] := by
+Chan/Proofs/CleanSplitUpper.lean:506:  have hrank0 : (carryNineRule CarryNineParams.default).rank 0 xs [] 0 3 = some e.2 := by
+Chan/Proofs/CleanSplitUpper.lean:508:  exact carryNine_no_len3_at_end (i := 0) (by omega) hrank0
+Chan/Proofs/CleanSplitUpper.lean:522:    (r2 := carryNineRule CarryNineParams.default) (k := 1) (xs := xs) (p1 := []) (p2 := []) (i := 0)
+Chan/Proofs/CleanSplitUpper.lean:525:  exact carryNine_no_l1_of_len_le_3 xs hlen
+Chan/Proofs/CleanSplitUpper.lean:561:  change carryScore CarryNineParams.default xs [] 0 e.1 = some e.2 at hrc
+Chan/Proofs/CleanSplitUpper.lean:562:  unfold carryScore at hrc
+Chan/Proofs/CleanSplitUpper.lean:563:  cases hc : carryClass CarryNineParams.default xs [] 0 e.1 with
+Chan/Proofs/CleanSplitUpper.lean:568:    unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd? at hc
+Chan/Proofs/CleanSplitUpper.lean:570:    have hnopb : earlyTimingPullback xs 0 e.1 = false := by
+Chan/Proofs/CleanSplitUpper.lean:572:      unfold earlyTimingPullback at hpb; dsimp only at hpb
+Chan/Proofs/CleanSplitUpper.lean:625:    (rc : Run (carryNineRule CarryNineParams.default) dir 0 (Stage.bottom z.val) rows) :
+Chan/Proofs/CleanSplitUpper.lean:656:      · exact hne1 (carryNine_no_l1_of_len_le_3 up0.items hle3)
+Chan/Proofs/CleanSplitUpper.lean:678:        exact carryNine_no_len3_at_end (i := 9) (by omega) (mem_ends _ 0 z.val.items hm4).2.2
+Chan/Proofs/CleanSplitUpper.lean:760:            exact carryNine_no_len3_at_end (i := 9) (by omega) hrc
+Chan/Proofs/CleanSplitUpper.lean:840:          change carryScore CarryNineParams.default z.val.items [] 0 3 = some sc1 at hrc1
+Chan/Proofs/CleanSplitUpper.lean:841:          unfold carryScore at hrc1
+Chan/Proofs/CleanSplitUpper.lean:842:          cases hc1 : carryClass CarryNineParams.default z.val.items [] 0 3 with
+Chan/Proofs/CleanSplitUpper.lean:847:            unfold carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd? at hc1
+Chan/Proofs/CleanSplitUpper.lean:860:                  ↓reduceIte, earlyTimingPullback_false_of_le3 z.val.items 0,
+Chan/Proofs/CleanSplitUpper.lean:988:    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir z.val)
+Chan/Proofs/DirectionReadersReachability.lean:421:private theorem firstBreakOrExpand?_stop_le {xs : List (Seg P)} {seed stop : Nat} {reqThird flag : Bool}
+Chan/Proofs/DirectionReadersReachability.lean:422:    (h : firstBreakOrExpand? xs seed reqThird = some (stop, flag)) :
+Chan/Proofs/DirectionReadersReachability.lean:426:  unfold firstBreakOrExpand? at h
+Chan/Proofs/DirectionReadersReachability.lean:588:    cases hon : firstOnlineBreakOrExpand? d.steps seed false with
+Chan/Proofs/DirectionReadersReachability.lean:592:      unfold firstOnlineBreakOrExpand? at hon
+Chan/Proofs/DirectionReadersReachability.lean:594:      have hft' : firstBreakOrExpand? (d.steps.take t) seed false = some (b.stop, res.2) := by
+Chan/Proofs/DirectionReadersReachability.lean:600:      obtain ⟨z0, hz0, hstople⟩ := firstBreakOrExpand?_stop_le hft'
+Chan/Proofs/DivergenceLimitsBoundedTerm.lean:5:public import Chan.Defs.Level.CarryNine
+Chan/Proofs/DivergenceLimitsBoundedTerm.lean:41:   「段数足够就产生同一对象的完成或升级」放进了假设，不能算从 `Chan.Defs.Level.carryNineRule` 证出。
+Chan/Proofs/DivergenceLimitsBoundedTerm.lean:274:`Chan.Defs.Level.carryNineRule` 证出；主干现行 `Chan.Defs.Limits.BoundedTerminationSpec`
+Chan/Proofs/Fm10bExpandBranch.lean:4:public import Chan.Defs.Level.CarryNine
+Chan/Proofs/Fm10bExpandBranch.lean:11:`k ≤ z.stop` 与 `z.start + 3 ≤ k`。`firstBreakOrExpandB_eq_scanHitB` 将生产定义
+Chan/Proofs/Fm10bExpandBranch.lean:12:`Chan.Defs.Level.firstBreakOrExpand?` 与结构化扫描结果的切点、扩展标志相连。
+Chan/Proofs/Fm10bExpandBranch.lean:17:`Chan.Defs.Level.firstOnlineBreakOrExpand?`。
+Chan/Proofs/Fm10bExpandBranch.lean:31:def firstBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:45:      if third then some (cutEnd, hasExpansionAfter xs z k)
+Chan/Proofs/Fm10bExpandBranch.lean:46:      else if !requireThird && crosses && hasExpansionAfter xs z k then
+Chan/Proofs/Fm10bExpandBranch.lean:51:def firstBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:65:      if third then some (cutEnd, hasExpansionAfter xs z k)
+Chan/Proofs/Fm10bExpandBranch.lean:66:      else if !requireThird && decide (k ≤ z.stop) && crosses && hasExpansionAfter xs z k then
+Chan/Proofs/Fm10bExpandBranch.lean:71:def firstOnlineBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:74:    firstBreakOrExpandS0? (xs.take t) seed requireThird
+Chan/Proofs/Fm10bExpandBranch.lean:77:def firstOnlineBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:80:    firstBreakOrExpandA? (xs.take t) seed requireThird
+Chan/Proofs/Fm10bExpandBranch.lean:108:  if third then some ⟨z, k, side, cutEnd, hasExpansionAfter xs z k, .viaThird⟩
+Chan/Proofs/Fm10bExpandBranch.lean:109:  else if !requireThird && gate z k && crosses && hasExpansionAfter xs z k then
+Chan/Proofs/Fm10bExpandBranch.lean:190:`hit.z.departureIndex? .up xs <|> hit.z.departureIndex? .down xs`（与 `earlyTimingPullback` 所用表达式一致）。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:316:/-- 桥接定理（方案甲对照）：`firstBreakOrExpandA?` 与 `scanHitA?` 投影 `(h.cutEnd, h.hasExp)` 逐输入相等。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:317:theorem firstBreakOrExpandA_eq_scanHitA (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/Fm10bExpandBranch.lean:318:    firstBreakOrExpandA? xs seed req = (scanHitA? xs seed req).map (fun h => (h.cutEnd, h.hasExp)) := by
+Chan/Proofs/Fm10bExpandBranch.lean:319:  unfold firstBreakOrExpandA? scanHitA? scanHitWith?
+Chan/Proofs/Fm10bExpandBranch.lean:347:/-- 桥接定理（生产乙方案）：生产定义 `Chan.Defs.Level.firstBreakOrExpand?` 与
+Chan/Proofs/Fm10bExpandBranch.lean:349:theorem firstBreakOrExpandB_eq_scanHitB (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/Fm10bExpandBranch.lean:350:    firstBreakOrExpand? xs seed req = (scanHitB? xs seed req).map (fun h => (h.cutEnd, h.hasExp)) := by
+Chan/Proofs/Fm10bExpandBranch.lean:351:  unfold firstBreakOrExpand? scanHitB? scanHitWith?
+Chan/Proofs/Fm10bExpandBranch.lean:438:      hasExpansionAfter xs z k = true := by
+Chan/Proofs/Fm10bExpandBranch.lean:574:/-- T 档不受扩展门控影响（方案甲对照）：`requireThird = true` 时 `firstBreakOrExpandA?` 与无门控对照 `firstBreakOrExpandS0?` 相等。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:576:    firstBreakOrExpandA? xs seed true = firstBreakOrExpandS0? xs seed true := by
+Chan/Proofs/Fm10bExpandBranch.lean:577:  unfold firstBreakOrExpandA? firstBreakOrExpandS0?
+Chan/Proofs/Fm10bExpandBranch.lean:591:/-- T 档不受扩展门控影响（生产乙方案）：`requireThird = true` 时生产定义 `Chan.Defs.Level.firstBreakOrExpand?`
+Chan/Proofs/Fm10bExpandBranch.lean:592:与无门控对照 `firstBreakOrExpandS0?` 相等。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:594:    firstBreakOrExpand? xs seed true = firstBreakOrExpandS0? xs seed true := by
+Chan/Proofs/Fm10bExpandBranch.lean:595:  unfold firstBreakOrExpand? firstBreakOrExpandS0?
+Chan/Proofs/Fm10bExpandBranch.lean:609:/-- 在线 T 档不受扩展门控影响（方案甲对照）：`requireThird = true` 时 `firstOnlineBreakOrExpandA?`
+Chan/Proofs/Fm10bExpandBranch.lean:610:与无门控在线对照 `firstOnlineBreakOrExpandS0?` 相等。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:612:    firstOnlineBreakOrExpandA? xs seed true = firstOnlineBreakOrExpandS0? xs seed true := by
+Chan/Proofs/Fm10bExpandBranch.lean:613:  unfold firstOnlineBreakOrExpandA? firstOnlineBreakOrExpandS0?
+Chan/Proofs/Fm10bExpandBranch.lean:617:`Chan.Defs.Level.firstOnlineBreakOrExpand?` 与无门控在线对照 `firstOnlineBreakOrExpandS0?` 相等。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:619:    firstOnlineBreakOrExpand? xs seed true = firstOnlineBreakOrExpandS0? xs seed true := by
+Chan/Proofs/Fm10bExpandBranch.lean:620:  unfold firstOnlineBreakOrExpand? firstOnlineBreakOrExpandS0?
+Chan/Proofs/Fm10bExpandBranch.lean:834:/-- 命题 4（无门控对照 S0）：追加尾段不改变 `firstOnlineBreakOrExpandS0?` 已返回的命中结果。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:835:theorem prop4_S0 : Prop4_OnlineMonotone firstOnlineBreakOrExpandS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:837:  exact online_monotone_gen (fun ys => firstBreakOrExpandS0? ys seed req) xs tail res h
+Chan/Proofs/Fm10bExpandBranch.lean:839:/-- 命题 4（方案甲对照）：追加尾段不改变 `firstOnlineBreakOrExpandA?` 已返回的命中结果。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:840:theorem prop4_A : Prop4_OnlineMonotone firstOnlineBreakOrExpandA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:842:  exact online_monotone_gen (fun ys => firstBreakOrExpandA? ys seed req) xs tail res h
+Chan/Proofs/Fm10bExpandBranch.lean:844:/-- 命题 4（生产乙方案）：追加尾段不改变 `Chan.Defs.Level.firstOnlineBreakOrExpand?` 已返回的命中结果。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:845:theorem prop4_B : Prop4_OnlineMonotone firstOnlineBreakOrExpand? := by
+Chan/Proofs/Fm10bExpandBranch.lean:847:  exact online_monotone_gen (fun ys => firstBreakOrExpand? ys seed req) xs tail res h
+Chan/Proofs/Fm10bExpandBranch.lean:964:/-- 命题 5（方案甲对照）：`firstBreakOrExpandA?` 在 `requireThird = true` 命中时，
+Chan/Proofs/Fm10bExpandBranch.lean:966:theorem prop5_A : Prop5_TwoTierOrder firstBreakOrExpandA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:969:  rw [firstBreakOrExpandA_eq_scanHitA] at h ⊢
+Chan/Proofs/Fm10bExpandBranch.lean:977:/-- 命题 5（生产乙方案）：生产定义 `Chan.Defs.Level.firstBreakOrExpand?` 在 `requireThird = true` 命中时，
+Chan/Proofs/Fm10bExpandBranch.lean:979:theorem prop5_B : Prop5_TwoTierOrder firstBreakOrExpand? := by
+Chan/Proofs/Fm10bExpandBranch.lean:982:  rw [firstBreakOrExpandB_eq_scanHitB] at h ⊢
+Chan/Proofs/FractalBasics.lean:19:  | .rising => a.strictUp b ∧ b.strictUp c
+Chan/Proofs/FractalBasics.lean:540:    | rising =>
+Chan/Proofs/FractalBasics.lean:569:  · exact ⟨.rising, ⟨habu, hbcu⟩, fun other ho => huniq .rising other ⟨habu, hbcu⟩ ho⟩
+Chan/Proofs/InterfaceLaws.lean:11:（任意参数的 `carryNineRule`、位于 `Type 0` 的 `noCapRule`、任意目标深度的 `sameLevelRule`）
+Chan/Proofs/InterfaceLaws.lean:172:theorem carrySeed?_info {p : CarryNineParams} {xs : List (Seg P)} {start seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:256:theorem carrySeed?_prefix {p : CarryNineParams} {xs ys : List (Seg P)} (h : xs <+: ys)
+Chan/Proofs/InterfaceLaws.lean:284:theorem nineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:285:    (hb : seed + 9 ≤ xs.length) : nineAt ys seed = nineAt xs seed := by
+Chan/Proofs/InterfaceLaws.lean:286:  unfold nineAt
+Chan/Proofs/InterfaceLaws.lean:293:theorem earlyTimingPullback_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed j : Nat}
+Chan/Proofs/InterfaceLaws.lean:294:    (hj : j ≤ xs.length) : earlyTimingPullback ys seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:295:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:517:theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:518:    blockExtWithin bound (xs.map (Seg.mapEmb f)) = blockExtWithin bound xs := by
+Chan/Proofs/InterfaceLaws.lean:519:  unfold blockExtWithin
+Chan/Proofs/InterfaceLaws.lean:555:theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
+Chan/Proofs/InterfaceLaws.lean:556:    nineAt (xs.map (Seg.mapEmb f)) i = nineAt xs i := by
+Chan/Proofs/InterfaceLaws.lean:557:  unfold nineAt
+Chan/Proofs/InterfaceLaws.lean:616:theorem expandsWith_mapEmb (z1 z2 : Center A) :
+Chan/Proofs/InterfaceLaws.lean:617:    expandsWith (centerMapEmb f z1) (centerMapEmb f z2) = expandsWith z1 z2 := by
+Chan/Proofs/InterfaceLaws.lean:618:  unfold expandsWith
+Chan/Proofs/InterfaceLaws.lean:621:theorem hasExpansionAfter_mapEmb (xs : List (Seg A)) (z : Center A) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:622:    hasExpansionAfter (xs.map (Seg.mapEmb f)) (centerMapEmb f z) k =
+Chan/Proofs/InterfaceLaws.lean:623:      hasExpansionAfter xs z k := by
+Chan/Proofs/InterfaceLaws.lean:624:  unfold hasExpansionAfter
+Chan/Proofs/InterfaceLaws.lean:633:    | some next => simp [expandsWith_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:683:theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:684:    firstBreakOrExpand? (xs.map (Seg.mapEmb f)) seed req = firstBreakOrExpand? xs seed req := by
+Chan/Proofs/InterfaceLaws.lean:685:  unfold firstBreakOrExpand?
+Chan/Proofs/InterfaceLaws.lean:710:              hasExpansionAfter_mapEmb, centerMapEmb_start]
+Chan/Proofs/InterfaceLaws.lean:715:theorem firstOnlineBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:716:    firstOnlineBreakOrExpand? (xs.map (Seg.mapEmb f)) seed req =
+Chan/Proofs/InterfaceLaws.lean:717:      firstOnlineBreakOrExpand? xs seed req := by
+Chan/Proofs/InterfaceLaws.lean:718:  unfold firstOnlineBreakOrExpand?
+Chan/Proofs/InterfaceLaws.lean:721:  rw [take_map, firstBreakOrExpand?_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:723:theorem earlyTimingPullback_mapEmb (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:724:    earlyTimingPullback (xs.map (Seg.mapEmb f)) seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:725:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:743:          expandsWith_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:745:theorem carrySeed?_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:750:theorem nineEnd?_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (seed : Nat) :
+Chan/Proofs/InterfaceLaws.lean:751:    nineEnd? p (xs.map (Seg.mapEmb f)) seed = nineEnd? p xs seed := by
+Chan/Proofs/InterfaceLaws.lean:752:  unfold nineEnd?
+Chan/Proofs/InterfaceLaws.lean:753:  rw [nineAt_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:755:theorem carryClass_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:756:    carryClass p (xs.map (Seg.mapEmb f)) past i j = carryClass p xs past i j := by
+Chan/Proofs/InterfaceLaws.lean:757:  unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:762:    simp only [Option.bind_some, window?_mapEmb, Option.isSome_map, nineEnd?_mapEmb,
+Chan/Proofs/InterfaceLaws.lean:763:      earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:788:theorem atCarryCap_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:793:theorem carryScore_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:794:    carryScore p (xs.map (Seg.mapEmb f)) past i j = carryScore p xs past i j := by
+Chan/Proofs/InterfaceLaws.lean:795:  unfold carryScore
+Chan/Proofs/InterfaceLaws.lean:796:  simp only [carryClass_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:801:  simp only [firstSeedFrom_mapEmb, firstOnlineBreakOrExpand?_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:980:theorem blockExtWithin_dual (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:981:    blockExtWithin bound (xs.map dualSeg) = blockExtWithin bound xs := by
+Chan/Proofs/InterfaceLaws.lean:982:  unfold blockExtWithin
+Chan/Proofs/InterfaceLaws.lean:1018:theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1019:    nineAt (xs.map dualSeg) i = nineAt xs i := by
+Chan/Proofs/InterfaceLaws.lean:1020:  unfold nineAt
+Chan/Proofs/InterfaceLaws.lean:1077:theorem expandsWith_dual (z1 z2 : Center A) :
+Chan/Proofs/InterfaceLaws.lean:1078:    expandsWith z1.dual z2.dual = expandsWith z1 z2 := by
+Chan/Proofs/InterfaceLaws.lean:1079:  unfold expandsWith relPos
+Chan/Proofs/InterfaceLaws.lean:1100:theorem hasExpansionAfter_dual (xs : List (Seg A)) (z : Center A) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1101:    hasExpansionAfter (xs.map dualSeg) z.dual k = hasExpansionAfter xs z k := by
+Chan/Proofs/InterfaceLaws.lean:1102:  unfold hasExpansionAfter
+Chan/Proofs/InterfaceLaws.lean:1111:    | some next => simp [expandsWith_dual]
+Chan/Proofs/InterfaceLaws.lean:1224:theorem firstBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:1225:    firstBreakOrExpand? (xs.map dualSeg) seed req = firstBreakOrExpand? xs seed req := by
+Chan/Proofs/InterfaceLaws.lean:1226:  unfold firstBreakOrExpand?
+Chan/Proofs/InterfaceLaws.lean:1251:              hasExpansionAfter_dual, dual_start]
+Chan/Proofs/InterfaceLaws.lean:1256:theorem firstOnlineBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:1257:    firstOnlineBreakOrExpand? (xs.map dualSeg) seed req =
+Chan/Proofs/InterfaceLaws.lean:1258:      firstOnlineBreakOrExpand? xs seed req := by
+Chan/Proofs/InterfaceLaws.lean:1259:  unfold firstOnlineBreakOrExpand?
+Chan/Proofs/InterfaceLaws.lean:1262:  rw [take_map, firstBreakOrExpand?_dual]
+Chan/Proofs/InterfaceLaws.lean:1264:theorem earlyTimingPullback_dual (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1265:    earlyTimingPullback (xs.map dualSeg) seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:1266:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:1285:          expandsWith_dual]
+Chan/Proofs/InterfaceLaws.lean:1287:theorem carrySeed?_dual (p : CarryNineParams) (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1292:theorem nineEnd?_dual (p : CarryNineParams) (xs : List (Seg A)) (seed : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1293:    nineEnd? p (xs.map dualSeg) seed = nineEnd? p xs seed := by
+Chan/Proofs/InterfaceLaws.lean:1294:  unfold nineEnd?
+Chan/Proofs/InterfaceLaws.lean:1295:  rw [nineAt_dual]
+Chan/Proofs/InterfaceLaws.lean:1297:theorem carryClass_dual (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1298:    carryClass p (xs.map dualSeg) past i j = carryClass p xs past i j := by
+Chan/Proofs/InterfaceLaws.lean:1299:  unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:1304:    simp only [Option.bind_some, window?_dual, Option.isSome_map, nineEnd?_dual,
+Chan/Proofs/InterfaceLaws.lean:1305:      earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+Chan/Proofs/InterfaceLaws.lean:1330:theorem atCarryCap_dual (p : CarryNineParams) (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1335:theorem carryScore_dual (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1336:    carryScore p (xs.map dualSeg) past i j = carryScore p xs past i j := by
+Chan/Proofs/InterfaceLaws.lean:1337:  unfold carryScore
+Chan/Proofs/InterfaceLaws.lean:1338:  simp only [carryClass_dual]
+Chan/Proofs/InterfaceLaws.lean:1343:  simp only [firstSeedFrom_dual, firstOnlineBreakOrExpand?_dual]
+Chan/Proofs/InterfaceLaws.lean:1349:section CarryNineLaws
+Chan/Proofs/InterfaceLaws.lean:1352:theorem carryNine_contracts (p : CarryNineParams) : LawContracts (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1355:  change carryScore p xs past i j = some sc at hsc
+Chan/Proofs/InterfaceLaws.lean:1356:  unfold carryScore at hsc
+Chan/Proofs/InterfaceLaws.lean:1357:  cases hc : carryClass p xs past i j with
+Chan/Proofs/InterfaceLaws.lean:1360:    unfold carryClass at hc
+Chan/Proofs/InterfaceLaws.lean:1375:theorem carryNine_seeded (p : CarryNineParams) : LawSeeded (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1378:  change carryScore p xs past i j = some sc at hsc
+Chan/Proofs/InterfaceLaws.lean:1379:  unfold carryScore at hsc
+Chan/Proofs/InterfaceLaws.lean:1380:  cases hc : carryClass p xs past i j with
+Chan/Proofs/InterfaceLaws.lean:1383:    unfold carryClass at hc
+Chan/Proofs/InterfaceLaws.lean:1402:theorem carryNine_orderInvariant (p : CarryNineParams) : LawOrderInvariant (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1404:  simp [carryNineRule, carryScore_mapEmb, atCarryCap_mapEmb, carryClass_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:1407:theorem carryNine_mirrorInvariant (p : CarryNineParams) : LawMirrorInvariant (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1409:  simp [carryNineRule, carryScore_dual, atCarryCap_dual, carryClass_dual]
+Chan/Proofs/InterfaceLaws.lean:1411:theorem carryScore_le_two {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/InterfaceLaws.lean:1413:    (h : carryScore p xs past i j = some sc) : sc ≤ 2 := by
+Chan/Proofs/InterfaceLaws.lean:1414:  unfold carryScore at h
+Chan/Proofs/InterfaceLaws.lean:1415:  cases hc : carryClass p xs past i j with
+Chan/Proofs/InterfaceLaws.lean:1427:theorem carryClass_eq_one_prefix {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/InterfaceLaws.lean:1430:    carryClass p ys past i t = some 1 ↔ carryClass p xs past i t = some 1 := by
+Chan/Proofs/InterfaceLaws.lean:1433:  unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:1449:          unfold nineEnd?
+Chan/Proofs/InterfaceLaws.lean:1450:          rw [nineAt_prefix hpre hcap_le]
+Chan/Proofs/InterfaceLaws.lean:1455:        rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/InterfaceLaws.lean:1457:      rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/InterfaceLaws.lean:1458:      by_cases he : (earlyTimingPullback xs seed t && blockExtWithin p.carryBound (xs.extract i t)) = true
+Chan/Proofs/InterfaceLaws.lean:1481:theorem carryNine_stable (p : CarryNineParams) : LawStable (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1483:  change (carryScore p xs past i j == some 2 ||
+Chan/Proofs/InterfaceLaws.lean:1485:      !(List.range j).any (fun t => carryClass p xs past i t == some 1))) = true at hcf
+Chan/Proofs/InterfaceLaws.lean:1488:  · -- 情形 1：carryScore = some 2
+Chan/Proofs/InterfaceLaws.lean:1489:    have hs2 : carryScore p xs past i j = some 2 := beq_iff_eq.mp h2
+Chan/Proofs/InterfaceLaws.lean:1490:    have hbounds := carryNine_contracts p k xs past i j (by simp [carryNineRule, hs2])
+Chan/Proofs/InterfaceLaws.lean:1491:    have hc1 : carryClass p xs past i j = some 1 ∧
+Chan/Proofs/InterfaceLaws.lean:1492:        ∀ t < j, carryClass p xs past i t ≠ some 1 := by
+Chan/Proofs/InterfaceLaws.lean:1493:      unfold carryScore at hs2
+Chan/Proofs/InterfaceLaws.lean:1494:      cases hc : carryClass p xs past i j with
+Chan/Proofs/InterfaceLaws.lean:1510:      unfold carryClass at hc1
+Chan/Proofs/InterfaceLaws.lean:1515:    have hcy1 : carryClass p ys past i j = some 1 :=
+Chan/Proofs/InterfaceLaws.lean:1516:      (carryClass_eq_one_prefix hpre hseed hbounds.2).2 hc1.1
+Chan/Proofs/InterfaceLaws.lean:1517:    have hcy_no : ((List.range j).any (fun t => carryClass p ys past i t == some 1)) = false := by
+Chan/Proofs/InterfaceLaws.lean:1522:      have hct' := (carryClass_eq_one_prefix hpre hseed (by omega)).1 (beq_iff_eq.mp hct)
+Chan/Proofs/InterfaceLaws.lean:1524:    have hsy2 : carryScore p ys past i j = some 2 := by
+Chan/Proofs/InterfaceLaws.lean:1525:      simp [carryScore, hcy1, hcy_no]
+Chan/Proofs/InterfaceLaws.lean:1526:    have hpref_x : (carryNineRule p).preferred k xs past i j = true := by
+Chan/Proofs/InterfaceLaws.lean:1528:      simp only [carryNineRule, hs2, hbounds.1, hbounds.2, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1531:      obtain ⟨_, _, hr⟩ := mem_ends (carryNineRule p) k xs he
+Chan/Proofs/InterfaceLaws.lean:1532:      exact decide_eq_true (carryScore_le_two hr)
+Chan/Proofs/InterfaceLaws.lean:1533:    have hpref_y : (carryNineRule p).preferred k ys past i j = true := by
+Chan/Proofs/InterfaceLaws.lean:1535:      simp only [carryNineRule, hsy2, hbounds.1, show j ≤ ys.length by omega, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1538:      obtain ⟨_, _, hr⟩ := mem_ends (carryNineRule p) k ys he
+Chan/Proofs/InterfaceLaws.lean:1539:      exact decide_eq_true (carryScore_le_two hr)
+Chan/Proofs/InterfaceLaws.lean:1540:    refine ⟨by simp [carryNineRule, hs2], hpref_x, ?_, hpref_y, ?_⟩
+Chan/Proofs/InterfaceLaws.lean:1541:    · change carryScore p ys past i j = carryScore p xs past i j
+Chan/Proofs/InterfaceLaws.lean:1543:    · change (carryScore p ys past i j == some 2 || _) = true
+Chan/Proofs/InterfaceLaws.lean:1562:      have hno_y : ((List.range (seed + 9)).any (fun t => carryClass p ys past i t == some 1)) = false := by
+Chan/Proofs/InterfaceLaws.lean:1567:        have hct' := (carryClass_eq_one_prefix hpre hseed (by omega)).1 (beq_iff_eq.mp hct)
+Chan/Proofs/InterfaceLaws.lean:1568:        have htrue : ((List.range (seed + 9)).any (fun t => carryClass p xs past i t == some 1)) = true :=
+Chan/Proofs/InterfaceLaws.lean:1572:      have hcls_eq : carryClass p ys past i (seed + 9) = carryClass p xs past i (seed + 9) := by
+Chan/Proofs/InterfaceLaws.lean:1573:        unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:1581:        unfold nineEnd?
+Chan/Proofs/InterfaceLaws.lean:1582:        rw [nineAt_prefix hpre h9le]
+Chan/Proofs/InterfaceLaws.lean:1583:      have hcls_some : carryClass p xs past i (seed + 9) = some 1 ∨
+Chan/Proofs/InterfaceLaws.lean:1584:          carryClass p xs past i (seed + 9) = some 0 := by
+Chan/Proofs/InterfaceLaws.lean:1585:        unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:1594:      have hscore_eq : carryScore p ys past i (seed + 9) = carryScore p xs past i (seed + 9) := by
+Chan/Proofs/InterfaceLaws.lean:1595:        unfold carryScore
+Chan/Proofs/InterfaceLaws.lean:1600:          ∀ m, seed + 9 < m → carryClass p zs past i m = none := by
+Chan/Proofs/InterfaceLaws.lean:1602:        unfold carryClass
+Chan/Proofs/InterfaceLaws.lean:1607:      have hcf_y : (carryNineRule p).confirmed k ys past i (seed + 9) = true := by
+Chan/Proofs/InterfaceLaws.lean:1608:        change (carryScore p ys past i (seed + 9) == some 2 ||
+Chan/Proofs/InterfaceLaws.lean:1610:            !(List.range (seed + 9)).any (fun t => carryClass p ys past i t == some 1))) = true
+Chan/Proofs/InterfaceLaws.lean:1615:      · have hsx2 : carryScore p xs past i (seed + 9) = some 2 := by simp [carryScore, h1, hno]
+Chan/Proofs/InterfaceLaws.lean:1616:        have hsy2 : carryScore p ys past i (seed + 9) = some 2 := hscore_eq.trans hsx2
+Chan/Proofs/InterfaceLaws.lean:1617:        have hpx : (carryNineRule p).preferred k xs past i (seed + 9) = true := by
+Chan/Proofs/InterfaceLaws.lean:1619:          simp only [carryNineRule, hsx2, show i < seed + 9 by omega, h9le, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1621:          exact decide_eq_true (carryScore_le_two (mem_ends _ k xs he).2.2)
+Chan/Proofs/InterfaceLaws.lean:1622:        have hpy : (carryNineRule p).preferred k ys past i (seed + 9) = true := by
+Chan/Proofs/InterfaceLaws.lean:1624:          simp only [carryNineRule, hsy2, show i < seed + 9 by omega, show seed + 9 ≤ ys.length by omega, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1626:          exact decide_eq_true (carryScore_le_two (mem_ends _ k ys he).2.2)
+Chan/Proofs/InterfaceLaws.lean:1627:        exact ⟨by simp [carryNineRule, hsx2], hpx, hscore_eq, hpy, hcf_y⟩
+Chan/Proofs/InterfaceLaws.lean:1628:      · have hsx0 : carryScore p xs past i (seed + 9) = some 0 := by simp [carryScore, h0]
+Chan/Proofs/InterfaceLaws.lean:1629:        have hsy0 : carryScore p ys past i (seed + 9) = some 0 := hscore_eq.trans hsx0
+Chan/Proofs/InterfaceLaws.lean:1633:            carryClass p zs past i (seed + 9) = some 0 →
+Chan/Proofs/InterfaceLaws.lean:1634:            ((List.range (seed + 9)).any (fun t => carryClass p zs past i t == some 1)) = false →
+Chan/Proofs/InterfaceLaws.lean:1635:            ∀ m sc, carryScore p zs past i m = some sc → sc ≤ 0 := by
+Chan/Proofs/InterfaceLaws.lean:1637:          unfold carryScore at hsc
+Chan/Proofs/InterfaceLaws.lean:1638:          cases hcm : carryClass p zs past i m with
+Chan/Proofs/InterfaceLaws.lean:1648:                · have htr : ((List.range (seed + 9)).any (fun t => carryClass p zs past i t == some 1)) = true :=
+Chan/Proofs/InterfaceLaws.lean:1654:        have hpx : (carryNineRule p).preferred k xs past i (seed + 9) = true := by
+Chan/Proofs/InterfaceLaws.lean:1656:          simp only [carryNineRule, hsx0, show i < seed + 9 by omega, h9le, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1659:        have hpy : (carryNineRule p).preferred k ys past i (seed + 9) = true := by
+Chan/Proofs/InterfaceLaws.lean:1661:          simp only [carryNineRule, hsy0, show i < seed + 9 by omega, show seed + 9 ≤ ys.length by omega, and_self, decide_true, Bool.true_and]
+Chan/Proofs/InterfaceLaws.lean:1664:        exact ⟨by simp [carryNineRule, hsx0], hpx, hscore_eq, hpy, hcf_y⟩
+Chan/Proofs/InterfaceLaws.lean:1667:theorem carryNine_interfaceLaws (p : CarryNineParams) : InterfaceLaws (carryNineRule p) :=
+Chan/Proofs/InterfaceLaws.lean:1669:    (carryNine_contracts p)
+Chan/Proofs/InterfaceLaws.lean:1670:    (carryNine_seeded p)
+Chan/Proofs/InterfaceLaws.lean:1671:    (carryNine_orderInvariant p)
+Chan/Proofs/InterfaceLaws.lean:1672:    (carryNine_mirrorInvariant p)
+Chan/Proofs/InterfaceLaws.lean:1673:    (carryNine_stable p)
+Chan/Proofs/InterfaceLaws.lean:1676:theorem carryNine_default_interfaceLaws :
+Chan/Proofs/InterfaceLaws.lean:1677:    InterfaceLaws (carryNineRule CarryNineParams.default) :=
+Chan/Proofs/InterfaceLaws.lean:1678:  carryNine_interfaceLaws CarryNineParams.default
+Chan/Proofs/InterfaceLaws.lean:1680:end CarryNineLaws
+Chan/Proofs/InterfaceLaws.lean:1688:    (h : firstBreakOrExpand? xs seed req = some (j, tag)) :
+Chan/Proofs/InterfaceLaws.lean:1690:  unfold firstBreakOrExpand? at h
+Chan/Proofs/InterfaceLaws.lean:1776:theorem firstOnlineBreakOrExpand?_prefix {A : Type} [LinearOrder A]
+Chan/Proofs/InterfaceLaws.lean:1778:    (hv : firstOnlineBreakOrExpand? xs seed req = some v) :
+Chan/Proofs/InterfaceLaws.lean:1779:    firstOnlineBreakOrExpand? ys seed req = some v := by
+Chan/Proofs/InterfaceLaws.lean:1780:  unfold firstOnlineBreakOrExpand? at hv ⊢
+Chan/Proofs/InterfaceLaws.lean:1794:  have heq : (List.range (xs.length + 1)).findSome? (fun t => firstBreakOrExpand? (ys.take t) seed req) =
+Chan/Proofs/InterfaceLaws.lean:1795:      (List.range (xs.length + 1)).findSome? (fun t => firstBreakOrExpand? (xs.take t) seed req) := by
+Chan/Proofs/InterfaceLaws.lean:1822:      simp only [firstOnlineBreakOrExpand?_prefix hpre hv, Option.map_some, hvf, beq_self_eq_true]
+Chan/Proofs/InterfaceLaws.lean:2023:theorem sameLevel_carry_interfaceLaws (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/InterfaceLaws.lean:2024:    InterfaceLaws (sameLevelRule d (carryNineRule p)) :=
+Chan/Proofs/InterfaceLaws.lean:2025:  sameLevel_interfaceLaws d (carryNineRule p) (carryNine_interfaceLaws p)
+Chan/Proofs/PenInvariantsDual.lean:34:  | .rising => .falling
+Chan/Proofs/PenInvariantsDual.lean:35:  | .falling => .rising
+Chan/Proofs/RealEndpoints.lean:30:   规则层面，`carryNineRule`（任意参数）与 `noCapRule`（`Type 0`）满足 `DirRangeRule`，
+Chan/Proofs/RealEndpoints.lean:1332:private theorem blockExtWithin_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (b : Nat) :
+Chan/Proofs/RealEndpoints.lean:1333:    blockExtWithin b xs = blockExtWithin b ys := by
+Chan/Proofs/RealEndpoints.lean:1334:  unfold blockExtWithin
+Chan/Proofs/RealEndpoints.lean:1365:private theorem nineAt_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i : Nat) :
+Chan/Proofs/RealEndpoints.lean:1366:    nineAt xs i = nineAt ys i := by
+Chan/Proofs/RealEndpoints.lean:1367:  unfold nineAt
+Chan/Proofs/RealEndpoints.lean:1394:private theorem expandsWith_eq_of_sameCenterDR {z1 z2 w1 w2 : Center P}
+Chan/Proofs/RealEndpoints.lean:1396:    expandsWith z1 w1 = expandsWith z2 w2 := by
+Chan/Proofs/RealEndpoints.lean:1397:  unfold expandsWith
+Chan/Proofs/RealEndpoints.lean:1400:private theorem hasExpansionAfter_eq_of_sameCenterDR {xs ys : List (Seg P)} {z1 z2 : Center P}
+Chan/Proofs/RealEndpoints.lean:1402:    hasExpansionAfter xs z1 k = hasExpansionAfter ys z2 k := by
+Chan/Proofs/RealEndpoints.lean:1403:  unfold hasExpansionAfter
+Chan/Proofs/RealEndpoints.lean:1419:      simp [expandsWith_eq_of_sameCenterDR hz hsdr]
+Chan/Proofs/RealEndpoints.lean:1421:private theorem earlyTimingPullback_eq_of_sameDirRange {xs ys : List (Seg P)}
+Chan/Proofs/RealEndpoints.lean:1423:    earlyTimingPullback xs seed j = earlyTimingPullback ys seed j := by
+Chan/Proofs/RealEndpoints.lean:1424:  unfold earlyTimingPullback
+Chan/Proofs/RealEndpoints.lean:1460:          simp [hclen, expandsWith_eq_of_sameCenterDR hz hnxt]
+Chan/Proofs/RealEndpoints.lean:1462:private theorem firstBreakOrExpand?_eq_of_sameDirRange {A : Type} [LinearOrder A]
+Chan/Proofs/RealEndpoints.lean:1464:    firstBreakOrExpand? xs seed reqThird = firstBreakOrExpand? ys seed reqThird := by
+Chan/Proofs/RealEndpoints.lean:1465:  unfold firstBreakOrExpand?
+Chan/Proofs/RealEndpoints.lean:1492:            if third then some (cutEnd, hasExpansionAfter xs z1 k)
+Chan/Proofs/RealEndpoints.lean:1494:                crosses && hasExpansionAfter xs z1 k then
+Chan/Proofs/RealEndpoints.lean:1508:            if third then some (cutEnd, hasExpansionAfter ys z2 k)
+Chan/Proofs/RealEndpoints.lean:1510:                crosses && hasExpansionAfter ys z2 k then
+Chan/Proofs/RealEndpoints.lean:1531:          if third then some (cutEnd, hasExpansionAfter xs z1 k)
+Chan/Proofs/RealEndpoints.lean:1533:              crosses && hasExpansionAfter xs z1 k then
+Chan/Proofs/RealEndpoints.lean:1542:          if third then some (cutEnd, hasExpansionAfter ys z2 k)
+Chan/Proofs/RealEndpoints.lean:1544:              crosses && hasExpansionAfter ys z2 k then
+Chan/Proofs/RealEndpoints.lean:1556:          if third then some (cutEnd, hasExpansionAfter xs z1 k)
+Chan/Proofs/RealEndpoints.lean:1558:              crosses && hasExpansionAfter xs z1 k then
+Chan/Proofs/RealEndpoints.lean:1567:          if third then some (cutEnd, hasExpansionAfter ys z2 k)
+Chan/Proofs/RealEndpoints.lean:1569:              crosses && hasExpansionAfter ys z2 k then
+Chan/Proofs/RealEndpoints.lean:1576:      have hexp := hasExpansionAfter_eq_of_sameCenterDR h hz k
+Chan/Proofs/RealEndpoints.lean:1588:theorem carryNineRule_dirRangeRule (p : CarryNineParams) : DirRangeRule (carryNineRule.{u} p) := by
+Chan/Proofs/RealEndpoints.lean:1595:  have hcls : ∀ t, carryClass p xs past i t = carryClass p ys past i t := by
+Chan/Proofs/RealEndpoints.lean:1597:    unfold carryClass
+Chan/Proofs/RealEndpoints.lean:1610:          · have hnine : nineEnd? p xs s = nineEnd? p ys s := by
+Chan/Proofs/RealEndpoints.lean:1611:              unfold nineEnd?
+Chan/Proofs/RealEndpoints.lean:1612:              rw [nineAt_eq_of_sameDirRange h s]
+Chan/Proofs/RealEndpoints.lean:1614:        · rw [earlyTimingPullback_eq_of_sameDirRange h s t,
+Chan/Proofs/RealEndpoints.lean:1615:              blockExtWithin_eq_of_sameDirRange (sameDirRange_extract h i t) p.carryBound]
+Chan/Proofs/RealEndpoints.lean:1640:  have hscore : carryScore p xs past i j = carryScore p ys past i j := by
+Chan/Proofs/RealEndpoints.lean:1641:    unfold carryScore
+Chan/Proofs/RealEndpoints.lean:1650:  simp only [carryNineRule, hscore, hcap, hcls]
+Chan/Proofs/RealEndpoints.lean:1662:      unfold firstOnlineBreakOrExpand?
+Chan/Proofs/RealEndpoints.lean:1664:      have hfn : (fun t => firstBreakOrExpand? (xs.take t) s false) =
+Chan/Proofs/RealEndpoints.lean:1665:          (fun t => firstBreakOrExpand? (ys.take t) s false) := by
+Chan/Proofs/RealEndpoints.lean:1667:        exact firstBreakOrExpand?_eq_of_sameDirRange (sameDirRange_take h t) s false
+Chan/Proofs/SameLevelSearchLead.lean:18:   `Chan.Defs.Level.CarryBoundedProp`（界为 `3`）；
+Chan/Proofs/SameLevelSearchLead.lean:458:/-- 目标深度 `0` 下满足单核延伸界 `Chan.Defs.Level.CarryBoundedProp (sameLevelSearchLeadRule 0 sub) 3`：
+Chan/Proofs/SameLevelSearchLead.lean:462:    CarryBoundedProp (sameLevelSearchLeadRule 0 sub) 3 := by
+Chan/Proofs/SameLevelSearchLead.lean:464:  unfold CarryBounded
+Chan/Proofs/SameLevelSearchLead.lean:481:        unfold blockExtWithin
+Chan/Proofs/ScanLoopTight.lean:3:public import Chan.Defs.Level.CarryNine
+Chan/Proofs/ScanLoopTight.lean:11:本模块承接 `#2480`（`proof` 角色）。主干 `Chan.Defs.Level.firstBreakOrExpand?`、
+Chan/Proofs/ScanLoopTight.lean:12:`Chan.Defs.Level.firstOnlineBreakOrExpand?`、`Chan.Defs.Level.completesUncapped`、
+Chan/Proofs/ScanLoopTight.lean:19:2. 生产扫描器与结构化扫描器的全域等价：`firstBreakOrExpandTight?_eq_firstBreakOrExpand?`、
+Chan/Proofs/ScanLoopTight.lean:20:   `firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?`、
+Chan/Proofs/ScanLoopTight.lean:21:   `firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?`（在收紧循环下省去扩展分支
+Chan/Proofs/ScanLoopTight.lean:94:/-- 对照定义（离线扫描器收紧版）：与主干 `Chan.Defs.Level.firstBreakOrExpand?` 相比，可执行代码只把外层候选位置改为 `[z.stop - 1, z.stop]`；不替代主干定义。 -/
+Chan/Proofs/ScanLoopTight.lean:95:def firstBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:108:      if third then some (cutEnd, hasExpansionAfter xs z k)
+Chan/Proofs/ScanLoopTight.lean:110:          crosses && hasExpansionAfter xs z k then
+Chan/Proofs/ScanLoopTight.lean:114:/-- 对照定义（在线扫描器收紧版）：逐前缀调用 `firstBreakOrExpandTight?`，其余与主干
+Chan/Proofs/ScanLoopTight.lean:115:`Chan.Defs.Level.firstOnlineBreakOrExpand?` 逐字相同；不替代主干定义。 -/
+Chan/Proofs/ScanLoopTight.lean:116:def firstOnlineBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:119:    firstBreakOrExpandTight? (xs.take t) seed requireThird
+Chan/Proofs/ScanLoopTight.lean:123:def firstBreakOrExpandTightNoUpper? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:136:      if third then some (cutEnd, hasExpansionAfter xs z k)
+Chan/Proofs/ScanLoopTight.lean:138:          crosses && hasExpansionAfter xs z k then
+Chan/Proofs/ScanLoopTight.lean:146:  | some seed => (firstOnlineBreakOrExpandTight? xs seed false).map Prod.fst == some j
+Chan/Proofs/ScanLoopTight.lean:332:/-- 桥接定理：离线收紧版 `firstBreakOrExpandTight?` 与 `scanHitBTight?` 投影
+Chan/Proofs/ScanLoopTight.lean:334:theorem firstBreakOrExpandTight?_eq_scanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:335:    firstBreakOrExpandTight? xs seed req =
+Chan/Proofs/ScanLoopTight.lean:337:  unfold firstBreakOrExpandTight? scanHitBTight? scanHitWithTight?
+Chan/Proofs/ScanLoopTight.lean:365:/-- 离线扫描器全域等价定理：对照收紧版 `firstBreakOrExpandTight?` 与未改动的主干
+Chan/Proofs/ScanLoopTight.lean:366:`Chan.Defs.Level.firstBreakOrExpand?` 在全部输入上逐点相等。 -/
+Chan/Proofs/ScanLoopTight.lean:367:theorem firstBreakOrExpandTight?_eq_firstBreakOrExpand? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:368:    firstBreakOrExpandTight? xs seed req = firstBreakOrExpand? xs seed req := by
+Chan/Proofs/ScanLoopTight.lean:369:  rw [firstBreakOrExpandTight?_eq_scanHitBTight?, scanHitBTight?_eq_scanHitB?,
+Chan/Proofs/ScanLoopTight.lean:370:    ← firstBreakOrExpandB_eq_scanHitB]
+Chan/Proofs/ScanLoopTight.lean:372:/-- 在线扫描器全域等价定理：对照收紧版 `firstOnlineBreakOrExpandTight?` 与未改动的主干
+Chan/Proofs/ScanLoopTight.lean:373:`Chan.Defs.Level.firstOnlineBreakOrExpand?` 在全部输入上逐点相等。 -/
+Chan/Proofs/ScanLoopTight.lean:374:theorem firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?
+Chan/Proofs/ScanLoopTight.lean:376:    firstOnlineBreakOrExpandTight? xs seed req = firstOnlineBreakOrExpand? xs seed req := by
+Chan/Proofs/ScanLoopTight.lean:377:  unfold firstOnlineBreakOrExpandTight? firstOnlineBreakOrExpand?
+Chan/Proofs/ScanLoopTight.lean:380:  exact firstBreakOrExpandTight?_eq_firstBreakOrExpand? (xs.take t) seed req
+Chan/Proofs/ScanLoopTight.lean:382:/-- 桥接定理（在线主干）：主干 `firstOnlineBreakOrExpand?` 与 `onlineScanHitB?` 投影逐点相等。 -/
+Chan/Proofs/ScanLoopTight.lean:383:theorem firstOnlineBreakOrExpand?_eq_onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:384:    firstOnlineBreakOrExpand? xs seed req =
+Chan/Proofs/ScanLoopTight.lean:386:  unfold firstOnlineBreakOrExpand? onlineScanHitB? onlineScanHitWith?
+Chan/Proofs/ScanLoopTight.lean:390:  exact firstBreakOrExpandB_eq_scanHitB (xs.take t) seed req
+Chan/Proofs/ScanLoopTight.lean:392:/-- 桥接定理（在线收紧版）：对照收紧版 `firstOnlineBreakOrExpandTight?` 与
+Chan/Proofs/ScanLoopTight.lean:394:theorem firstOnlineBreakOrExpandTight?_eq_onlineScanHitBTight?
+Chan/Proofs/ScanLoopTight.lean:396:    firstOnlineBreakOrExpandTight? xs seed req =
+Chan/Proofs/ScanLoopTight.lean:398:  rw [firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?,
+Chan/Proofs/ScanLoopTight.lean:399:    firstOnlineBreakOrExpand?_eq_onlineScanHitB?, onlineScanHitBTight?_eq_onlineScanHitB?]
+Chan/Proofs/ScanLoopTight.lean:402:`decide (k ≤ z.stop)` 仍与主干 `firstBreakOrExpand?` 全域逐点相等。 -/
+Chan/Proofs/ScanLoopTight.lean:403:theorem firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?
+Chan/Proofs/ScanLoopTight.lean:405:    firstBreakOrExpandTightNoUpper? xs seed req = firstBreakOrExpand? xs seed req := by
+Chan/Proofs/ScanLoopTight.lean:406:  rw [← firstBreakOrExpandTight?_eq_firstBreakOrExpand?]
+Chan/Proofs/ScanLoopTight.lean:407:  unfold firstBreakOrExpandTightNoUpper? firstBreakOrExpandTight?
+Chan/Proofs/ScanLoopTight.lean:465:    rw [firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?]
+Chan/Proofs/SecondPointCandidatesRules.lean:329:private theorem firstBreakOrExpand?_stop_le_aux {P : Type} [LinearOrder P]
+Chan/Proofs/SecondPointCandidatesRules.lean:331:    (h : firstBreakOrExpand? xs seed reqThird = some (stop, flag)) :
+Chan/Proofs/SecondPointCandidatesRules.lean:335:  unfold firstBreakOrExpand? at h
+Chan/Proofs/SecondPointCandidatesRules.lean:448:    cases hon : firstOnlineBreakOrExpand? d.steps seed false with
+Chan/Proofs/SecondPointCandidatesRules.lean:452:      unfold firstOnlineBreakOrExpand? at hon
+Chan/Proofs/SecondPointCandidatesRules.lean:454:      have hft' : firstBreakOrExpand? (d.steps.take t) seed false = some (b.stop, res.2) := by
+Chan/Proofs/SecondPointCandidatesRules.lean:460:      obtain ⟨z0, hz0, hstople⟩ := firstBreakOrExpand?_stop_le_aux hft'
+Chan/Proofs/TowerCloseout.lean:3:public import Chan.Defs.Level.CarryNine
+Chan/Proofs/TowerCloseout.lean:14:2. `carryNine_ordinary_unconfirmed`：`Chan.Defs.Level.carryNineRule` 对普通成块（`rank = some 0`）
+Chan/Proofs/TowerCloseout.lean:16:3. `carryNine_beforeCap_unconfirmed`：在 `rank = some 0` 且命中首核 `seed` 的前提下，任意早于
+Chan/Proofs/TowerCloseout.lean:50:若 `(carryNineRule p).rank k xs past i j = some 0` 且 `atCarryCap p xs i j = false`，
+Chan/Proofs/TowerCloseout.lean:51:则 `(carryNineRule p).confirmed k xs past i j = false`。 -/
+Chan/Proofs/TowerCloseout.lean:52:theorem carryNine_ordinary_unconfirmed {P : Type u} [LinearOrder P]
+Chan/Proofs/TowerCloseout.lean:53:    {p : CarryNineParams} {xs : List (Seg P)} {past : List Nat} {k i j : Nat}
+Chan/Proofs/TowerCloseout.lean:54:    (hr : (carryNineRule p).rank k xs past i j = some 0)
+Chan/Proofs/TowerCloseout.lean:56:    (carryNineRule p).confirmed k xs past i j = false := by
+Chan/Proofs/TowerCloseout.lean:57:  change carryScore p xs past i j = some 0 at hr
+Chan/Proofs/TowerCloseout.lean:58:  simp [carryNineRule, hr, hc]
+Chan/Proofs/TowerCloseout.lean:62:若 `(carryNineRule p).rank k xs past i j = some 0`、`carrySeed? p xs (carryStart p i) = some seed` 且 `j < seed + 9`，
+Chan/Proofs/TowerCloseout.lean:63:则 `(carryNineRule p).confirmed k xs past i j = false`。
+Chan/Proofs/TowerCloseout.lean:65:theorem carryNine_beforeCap_unconfirmed {P : Type u} [LinearOrder P]
+Chan/Proofs/TowerCloseout.lean:66:    {p : CarryNineParams} {xs : List (Seg P)} {past : List Nat} {k i j seed : Nat}
+Chan/Proofs/TowerCloseout.lean:67:    (hr : (carryNineRule p).rank k xs past i j = some 0)
+Chan/Proofs/TowerCloseout.lean:70:    (carryNineRule p).confirmed k xs past i j = false := by
+Chan/Proofs/TowerCloseout.lean:71:  apply carryNine_ordinary_unconfirmed hr
+Chan/Audit/Cases/SegmentStandardizationCase.lean:14:open Chan.Audit.Math.SegmentBoundaryRefutation (risingChainPens)
+Chan/Audit/Cases/SegmentStandardizationCase.lean:17:def pens := risingChainPens 0 [15, 10, 16, 12, 14, 11, 20, 6]
+Chan/Audit/Math/Fm80FixedExpansion.lean:5:public import Chan.Defs.Level.CarryNine
+Chan/Audit/Math/Fm80FixedExpansion.lean:30:            (Center.window? ys j r).any (expandsWith z)
+Chan/Audit/Math/Fm80FixedExpansion.lean:44:def seeded : BlockRule.{0} := carryNineRule { CarryNineParams.default with timing := .seeded }
+Chan/Audit/Math/Fm80FixedExpansion.lean:45:def ordinary : BlockRule.{0} := carryNineRule CarryNineParams.default
+Chan/Audit/Math/Fm80FixedExpansion.lean:61:    earlyTimingPullback sevenFeed.items 0 7 = true ∧
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:22:def risingChainBars (start : Int) (ends : List Int) : List (Bar Int) :=
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:29:def risingChainPens (start : Int) (ends : List Int) : List (Pen Int) :=
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:30:  parsePens oldPenRule (klineNormalize ⟨.up⟩ (risingChainBars start ends))
+Chan/Audit/Math/SegmentBoundaryRefutation.lean:33:def pens := risingChainPens 0 [8, 4, 12, 5, 20, 3, 11, 1]
+Chan/Audit/Separation/Fm80Base.lean:4:public import Chan.Defs.Level.CarryNine
+Chan/Audit/Separation/Fm80Centers.lean:5:public import Chan.Defs.Level.CarryNine
+Chan/Audit/Separation/Fm80Centers.lean:47:def gapTower : LevelTower (carryNineRule.{0} CarryNineParams.default) .firstSegment gapBase :=
+Chan/Audit/Separation/Fm80Decomp.lean:5:public import Chan.Defs.Level.CarryNine
+Chan/Audit/Separation/Fm80Decomp.lean:21:def rule : BlockRule.{0} := carryNineRule { CarryNineParams.default with timing := .seeded }
+Chan/Audit/Separation/Fm80LevelRules.lean:25:    nineAt steps 0 = true ∧
+Chan/Audit/Separation/Fm80LevelRules.lean:27:    (carryNineRule CarryNineParams.default).ends 0 steps [] 0 = [(9, 2)] ∧
+Chan/Audit/Separation/Fm80LevelRules.lean:28:    (carryNineRule CarryNineParams.default).rank 0 steps [] 0 9 = some 2 ∧
+Chan/Audit/Separation/Fm80UpperScan.lean:40:def rule : BlockRule.{0} := carryNineRule { CarryNineParams.default with timing := .seeded }
+Chan/Audit/Separation/Fm80UpperScan.lean:61:    (upper?.map fun xs => firstBreakOrExpand? xs 0 false) = some none := by
+Chan/Audit/Separation/Fm84BasesAndRules.lean:22:def carry := carryNineRule CarryNineParams.default
+Chan/Audit/Separation/SegmentRuleSeparation.lean:17:open Chan.Audit.Math.SegmentBoundaryRefutation (point risingChainBars risingChainPens)
+Chan/Audit/Separation/SegmentRuleSeparation.lean:24:def w9Pens := risingChainPens 0 [10, 5, 20, 10, 18, 12]
+Chan/Audit/Separation/SegmentRuleSeparation.lean:27:def w9PivotPens := risingChainPens 0 [30, 4, 16, 1, 20, 6, 15, 5]
+Chan/Audit/Separation/SegmentRuleSeparation.lean:59:def rollbackPens := risingChainPens 0 [10, 5, 30, 20, 27, 15, 24, 17, 32]
+Chan/Audit/Separation/SegmentRuleSeparation.lean:88:def noGapRollbackPens (secondTip : Int) := risingChainPens 0 [1, 0, 2, 1, secondTip, 0]
+Chan/Audit/Separation/SegmentRuleSeparation.lean:112:  let bars := (risingChainBars (-3) [-1, -2, 0, -1, 0]).map fun b => point (-b.lo)
+ChanTest/CleanSplitWitnesses.lean:9:`Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default` 上核验六组具体见证：
+ChanTest/CleanSplitWitnesses.lean:20:4. `ChanTest.CleanSplitWitnesses.witness_upper_window9_not_nineAt`：9 段非共端一般段列上九段同核
+ChanTest/CleanSplitWitnesses.lean:21:   且三组各自成核但三凸包不交（`nineAt = false`、`cleanNineAt = false`）的反例，说明
+ChanTest/CleanSplitWitnesses.lean:22:   `Chan.Proofs.CleanSplit.zigzag_window9_imp_nineAt` 依赖共端前提，不推广至非共端上层；
+ChanTest/CleanSplitWitnesses.lean:167:    (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL0Diff9.val,
+ChanTest/CleanSplitWitnesses.lean:169:    (∀ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL0Diff9.val,
+ChanTest/CleanSplitWitnesses.lean:175:  have hCarry := exists_and_unique_cuts_of_witness (carryNineRule CarryNineParams.default)
+ChanTest/CleanSplitWitnesses.lean:201:    (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL1Diff13.val,
+ChanTest/CleanSplitWitnesses.lean:203:    (∀ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL1Diff13.val,
+ChanTest/CleanSplitWitnesses.lean:209:  have hCarry := exists_and_unique_cuts_of_witness (carryNineRule CarryNineParams.default)
+ChanTest/CleanSplitWitnesses.lean:231:/-- 末组不成核的 9 段见证：在 `wNonCleanLastFail9` 上 `nineAt` 与前两组 `CanSeedCenter` 均为 `true`，
+ChanTest/CleanSplitWitnesses.lean:236:    nineAt wNonCleanLastFail9.val.items 0 = true ∧
+ChanTest/CleanSplitWitnesses.lean:241:    (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wNonCleanLastFail9.val,
+ChanTest/CleanSplitWitnesses.lean:243:    (∀ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wNonCleanLastFail9.val,
+ChanTest/CleanSplitWitnesses.lean:249:  have hCarry := exists_and_unique_cuts_of_witness (carryNineRule CarryNineParams.default)
+ChanTest/CleanSplitWitnesses.lean:270:但三组凸包无公共交（`nineAt = false`、`cleanNineAt = false`）；取 `k = 1`、`past = []`，`cleanSplitRule` 在 `(0, 9)` 处
+ChanTest/CleanSplitWitnesses.lean:273:本见证说明 `Chan.Proofs.CleanSplit.zigzag_window9_imp_nineAt` 依赖 `Zigzag` 共端前提，
+ChanTest/CleanSplitWitnesses.lean:275:theorem witness_upper_window9_not_nineAt :
+ChanTest/CleanSplitWitnesses.lean:281:    nineAt wUpperWindow9NotNineAt 0 = false ∧
+ChanTest/CleanSplitWitnesses.lean:285:    DeterministicBlocks (carryNineRule CarryNineParams.default) 1 wUpperWindow9NotNineAt [0, 9] = true ∧
+ChanTest/CleanSplitWitnesses.lean:287:    (∀ lc, DeterministicBlocks (carryNineRule CarryNineParams.default) 1 wUpperWindow9NotNineAt lc = true →
+ChanTest/CleanSplitWitnesses.lean:291:  have hDetCarry : DeterministicBlocks (carryNineRule CarryNineParams.default) 1 wUpperWindow9NotNineAt [0, 9] = true := rfl
+ChanTest/CleanSplitWitnesses.lean:322:    (carryNineRule CarryNineParams.default).rank 0 wInterfaceGate7 [0] 3 6 = some 0 :=
+ChanTest/CleanSplitWitnesses.lean:339:    (carryNineRule CarryNineParams.default).confirmed 0 yNonClean [0] 0 9 = true ∧
+ChanTest/CleanSplitWitnesses.lean:343:    (carryNineRule CarryNineParams.default).rank 0 yClean9 [0] 3 6 = none :=
+ChanTest/Closeout2320Regressions.lean:4:public import Chan.Defs.Level.CarryNine
+ChanTest/Closeout2320Regressions.lean:41:/-- `CarryNineParams.default` 缩写。 -/
+ChanTest/Closeout2320Regressions.lean:42:def defaultParams : CarryNineParams := CarryNineParams.default
+ChanTest/Closeout2320Regressions.lean:45:def seededRule : BlockRule.{0} := carryNineRule { defaultParams with timing := .seeded }
+ChanTest/Closeout2320Regressions.lean:48:def carryRule : BlockRule.{0} := carryNineRule defaultParams
+ChanTest/Closeout2320Regressions.lean:203:块内单核延伸不超过 9（`blockExtWithin 9 = true`），而块总长不超过 9 为假（`BlockLengthBounded = false`）。 -/
+ChanTest/Closeout2320Regressions.lean:205:    (carryNineRule { defaultParams with entry := .requireEntry }).rank 0 w9cSteps [] 0 10 = some 2 ∧
+ChanTest/Closeout2320Regressions.lean:206:    blockExtWithin 9 w9cSteps = true ∧
+ChanTest/Closeout2320Regressions.lean:207:    BlockLengthBounded (carryNineRule { defaultParams with entry := .requireEntry }) 9 0 w9cSteps [] 0 = false := by
+ChanTest/Closeout2320Regressions.lean:243:在 `w11aSteps` 上 `nineAt = false`（三凸包无公共交，不构成升级），默认档 `carryRule` 仍以 `some 0` 封顶且 `confirmed = true`。 -/
+ChanTest/Closeout2320Regressions.lean:245:    nineAt w11aSteps 0 = false ∧
+ChanTest/Closeout2320Witnesses.lean:19:   在 86 段共端交替折线与 `carryNineRule { default with timing := .seeded, entry := .requireEntry }` 的规范塔上，
+ChanTest/Closeout2320Witnesses.lean:131:  carryNineRule { CarryNineParams.default with timing := .seeded, entry := .requireEntry }
+ChanTest/Fm10dBaseRegressions.lean:72:/-- 来源票 #2321（历史原件 Fm10dRegression.lean 第 51 行，见证 W2 对偶）。核验严格上升三根返回 some .rising，其序对偶返回 some .falling。 -/
+ChanTest/Fm10dBaseRegressions.lean:73:theorem w2_classifyTriple_rising_falling_dual : classifyTriple (bar 0 2) (bar 1 3) (bar 2 4) = some .rising ∧
+ChanTest/Fm2500RealEndpoints.lean:48:abbrev rC9 : BlockRule.{0} := carryNineRule CarryNineParams.default
+ChanTest/Fm2555BridgeFramesWitnesses.lean:4:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555CasesWitnesses.lean:4:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555CasesWitnesses.lean:27:   基于 28 段构造输入 `path033_d1` 与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
+ChanTest/Fm2555CasesWitnesses.lean:44:def ruleSL0Cases : BlockRule.{0} := sameLevelRule 0 (carryNineRule CarryNineParams.default)
+ChanTest/Fm2555CasesWitnesses.lean:154:def ruleCNDefCases : BlockRule.{0} := carryNineRule CarryNineParams.default
+ChanTest/Fm2555CouplingWitnesses.lean:3:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555CouplingWitnesses.lean:244:def rCN_Q : BlockRule.{0} := carryNineRule CarryNineParams.default
+ChanTest/Fm2555JoinedFrameWitnesses.lean:4:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555JoinedFrameWitnesses.lean:14:在 `carryNineRule` 第 7 组（`seeded`、`mayIncludeFirst`、`searchLead = true`）与第 8 组
+ChanTest/Fm2555OscReachabilityWitnesses.lean:5:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555OscReachabilityWitnesses.lean:30:4. `ChanTest.Fm2555OscReachabilityWitnesses.carryNine_all8_and_cleanSplit_osc_reachable`：
+ChanTest/Fm2555OscReachabilityWitnesses.lean:31:   `carryNineRule` 全部八组参数与 `cleanSplitRule` 的逐组规范塔深度 1 分解见证（第 1 至 7 组及
+ChanTest/Fm2555OscReachabilityWitnesses.lean:34:   `sameLevelSearchLeadRule 1` 取具体子规则 `carryNineRule CarryNineParams.default` 的 11 段规范塔见证，
+ChanTest/Fm2555OscReachabilityWitnesses.lean:97:/-! ### 3. `carryNineRule` 八组参数、`cleanSplitRule` 与 `sameLevelSearchLeadRule 0` -/
+ChanTest/Fm2555OscReachabilityWitnesses.lean:104:def rCN_cb_may_t : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .mayIncludeFirst, true⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:105:def rCN_cb_may_f : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .mayIncludeFirst, false⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:121:def rCN_cb_req_t : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .requireEntry, true⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:122:def rCN_cb_req_f : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .requireEntry, false⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:123:def rCN_sd_req_t : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .requireEntry, true⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:124:def rCN_sd_req_f : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .requireEntry, false⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:145:def rCN_sd_may_t : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, true⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:156:def rCN_sd_may_f : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, false⟩
+ChanTest/Fm2555OscReachabilityWitnesses.lean:176:/-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_all8_and_cleanSplit_osc_reachable`）。
+ChanTest/Fm2555OscReachabilityWitnesses.lean:177:`carryNineRule` 全部八组参数与 `cleanSplitRule` 在规范塔的深度 1 分解上的震荡买卖点翻转见证。 -/
+ChanTest/Fm2555OscReachabilityWitnesses.lean:178:theorem carryNine_all8_and_cleanSplit_osc_reachable :
+ChanTest/Fm2555OscReachabilityWitnesses.lean:217:基于 11 段折线 `baseCB` 构造的 `sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default)` 塔上，
+ChanTest/Fm2555StructureWitnesses.lean:4:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555StructureWitnesses.lean:37:   - `ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open`：默认 `carryNineRule`
+ChanTest/Fm2555StructureWitnesses.lean:423:def ruleCNDef0 : BlockRule.{0} := carryNineRule CarryNineParams.default
+ChanTest/Fm2555StructureWitnesses.lean:429:在默认 `carryNineRule` 与构造输入（端价 `20, 25, 10, 14, 11, 18, 16`、切点行 `[0, 5]`）构成的塔上，
+ChanTest/Fm2555StructureWitnesses.lean:438:  carryNineRule { CarryNineParams.default with timing := .seeded, entry := .requireEntry }
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:3:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:13:`cleanSplitRule` 与 `carryNineRule` 全部八组参数在规范塔的深度 1 分解上的一类买卖点连接段读法翻转见证：
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:15:1. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs`：
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:19:2. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs`：
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:20:   41 段共端折线规范塔，覆盖 `carryNineRule` 第 3 至 6 组（`requireEntry` 四组），
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:25:   37 段一般交替基底规范塔（含退化与跳空，不作连续行情），覆盖 `carryNineRule` 第 7、8 组，
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:30:   79 段非退化共端折线规范塔，覆盖 `carryNineRule` 第 7、8 组（不宣称最短；
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:47:/-! ### 1. 33 段规范塔：`carryNineRule` 第 1、2 组与 `cleanSplitRule` -/
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:131:/-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_default_and_cleanSplit_firstPoint_33segs`）。
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:132:33 段共端折线规范塔，在 `carryNineRule` 第 1、2 组与 `cleanSplitRule` 上以恒真力度判定于 `cut = 9` 买侧翻转连接段读法；
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:134:theorem carryNine_default_and_cleanSplit_firstPoint_33segs :
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:153:/-! ### 2. 41 段规范塔：`carryNineRule` 四组 `requireEntry` 参数 -/
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:241:/-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_requireEntry_all4_firstPoint_41segs`）。
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:242:41 段共端折线规范塔，在 `carryNineRule` 四组 `requireEntry` 参数上以恒真力度判定于 `cut = 10` 买侧翻转连接段读法。 -/
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:243:theorem carryNine_requireEntry_all4_firstPoint_41segs :
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:262:/-! ### 3. 37 段一般交替基底规范塔：`carryNineRule` 第 7、8 组与 C8 和 C9 分离（来源独审 `Seeded.lean`） -/
+ChanTest/Fm2555TrendReachabilityWitnesses.lean:316:/-! ### 4. 79 段非退化共端折线规范塔：`carryNineRule` 第 7、8 组（来源独审 `Joined.lean`） -/
+ChanTest/Fm2556NestedAndLimitsWitnesses.lean:6:public import Chan.Defs.Level.CarryNine
+ChanTest/Fm2597CasesAndReachWitnesses.lean:377:（`marks = [0]`、无完成块）上，对列表中的四条具体规则（前三者子规则取默认参数的 `carryNineRule`，
+ChanTest/Fm2597CasesAndReachWitnesses.lean:382:      [sameLevelRule 0 (carryNineRule CarryNineParams.default),
+ChanTest/Fm2597CasesAndReachWitnesses.lean:383:       sameLevelSearchLeadRule 0 (carryNineRule CarryNineParams.default),
+ChanTest/Fm2597CasesAndReachWitnesses.lean:384:       sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default),
+ChanTest/FractalBasicsWitnesses.lean:27:    (allThreeFree p0 p1 p2 ∧ classifyTriple p0 p1 p2 = some .rising) ∧
+ChanTest/LevelTowerWitnesses.lean:144:且 CarryBounded freeExtension 10 0 alternating12.items [] 0 = false。 -/
+ChanTest/LevelTowerWitnesses.lean:150:    CarryBounded freeExtension 10 0 alternating12.items [] 0 = false :=
+ChanTest/LevelTowerWitnesses.lean:156:/-- 对任意自然数上界 bound，手构规则 freeExtension 均不满足全局进位有界律 CarryBoundedProp freeExtension bound。 -/
+ChanTest/LevelTowerWitnesses.lean:157:theorem free_extension_no_uniform_bound (bound : Nat) : ¬ CarryBoundedProp freeExtension bound := by

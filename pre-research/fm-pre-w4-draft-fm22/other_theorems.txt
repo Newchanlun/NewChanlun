@@ -1,0 +1,123 @@
+Chan/Proofs/CleanSplitBase.lean:37:theorem canSeedCenter_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {k : Nat}
+Chan/Proofs/CleanSplitBase.lean:47:theorem cleanNineAt_imp_nineAt {xs : List (Seg P)} {seed : Nat}
+Chan/Proofs/CleanSplitBase.lean:54:theorem cleanNineAt_imp_window9 {xs : List (Seg P)} {seed : Nat}
+Chan/Proofs/CleanSplitBase.lean:61:theorem cleanNineAt_imp_seeds {xs : List (Seg P)} {seed : Nat}
+Chan/Proofs/CleanSplitBase.lean:71:theorem cleanNineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
+Chan/Proofs/CleanSplitBase.lean:87:theorem extRun_prefix_of_lt {xs ys : List (Seg P)} (h : xs <+: ys) {s : Nat}
+Chan/Proofs/CleanSplitBase.lean:125:theorem window?_eq_some_of_extRun {xs : List (Seg P)} {s j : Nat} {z : Center P}
+Chan/Proofs/CleanSplitBase.lean:160:theorem canSeedCenter_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CleanSplitBase.lean:177:theorem cleanNineAt_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/CleanSplitBase.lean:183:theorem canSeedCenter_dual (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CleanSplitBase.lean:200:theorem cleanNineAt_dual (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/CleanSplitBase.lean:213:def CleanSplitState.Valid (xs : List (Seg P)) (i : Nat) : CleanSplitState → Prop
+Chan/Proofs/CleanSplitBase.lean:223:theorem stepCleanSplitState_valid (xs : List (Seg P)) {st : CleanSplitState} {cur next : Nat}
+Chan/Proofs/CleanSplitBase.lean:266:theorem walkCleanSplitState_valid (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitBase.lean:278:theorem evalCleanSplitState_valid (xs : List (Seg P)) (past : List Nat) (i : Nat) :
+Chan/Proofs/CleanSplitBase.lean:287:theorem walkCleanSplitState_snoc (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitBase.lean:298:theorem evalCleanSplitState_cons (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/CleanSplitBase.lean:306:theorem stepCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys)
+Chan/Proofs/CleanSplitBase.lean:359:theorem walkCleanSplitState_invalid (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitBase.lean:371:theorem walkCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys) :
+Chan/Proofs/CleanSplitBase.lean:387:theorem evalCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys)
+Chan/Proofs/CleanSplitBase.lean:394:theorem stepCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:403:theorem walkCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitBase.lean:413:theorem evalCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:419:theorem stepCleanSplitState_dual (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:428:theorem walkCleanSplitState_dual (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitBase.lean:438:theorem evalCleanSplitState_dual (xs : List (Seg P)) (past : List Nat) (i : Nat) :
+Chan/Proofs/CleanSplitBase.lean:449:theorem cleanSplitScore_le_two {xs : List (Seg P)} {past : List Nat} {i j sc : Nat}
+Chan/Proofs/CleanSplitBase.lean:465:theorem cleanSplit_contracts : LawContracts cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitBase.lean:481:theorem cleanSplit_seeded : LawSeeded cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitBase.lean:536:theorem cleanSplit_minThree : MinThree cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitBase.lean:541:theorem cleanSplitClass_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:584:theorem cleanSplitScore_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:591:theorem cleanSplitConfirmed_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+Chan/Proofs/CleanSplitBase.lean:599:theorem cleanSplit_orderInvariant : LawOrderInvariant cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitBase.lean:604:theorem cleanSplitClass_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/CleanSplitBase.lean:646:theorem cleanSplitScore_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/CleanSplitBase.lean:652:theorem cleanSplitConfirmed_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/CleanSplitBase.lean:659:theorem cleanSplit_mirrorInvariant : LawMirrorInvariant cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitBase.lean:746:theorem cleanSplit_score_info {xs : List (Seg P)} {past : List Nat} {i j sc : Nat}
+Chan/Proofs/CleanSplitBase.lean:788:theorem cleanSplit_det : DeterministicRule cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitLaws.lean:33:theorem window9_none_of_earlyTimingPullback {xs ys : List (Seg P)} (hpre : xs <+: ys)
+Chan/Proofs/CleanSplitLaws.lean:219:theorem cleanSplit_stable : LawStable cleanSplitRule.{u} := by
+Chan/Proofs/CleanSplitLaws.lean:519:theorem cleanSplit_interfaceLaws : InterfaceLaws cleanSplitRule.{u} :=
+Chan/Proofs/CleanSplitLaws.lean:535:theorem cleanSplit_localCanonical_unique (dir : CoarseDirPolicy) (base : AltSeq P) :
+Chan/Proofs/CleanSplitLaws.lean:541:theorem cleanSplit_localCanonical_exists_eq (dir : CoarseDirPolicy) (base : AltSeq P) :
+Chan/Proofs/CleanSplitLaws.lean:548:theorem cleanSplit_canonicalUniqueSpec (dir : CoarseDirPolicy)
+Chan/Proofs/CleanSplitLaws.lean:555:theorem cleanSplit_carryBounded9 : CarryBoundedProp cleanSplitRule.{u} 9 := by
+Chan/Proofs/CleanSplitRelations.lean:41:def expandCleanNineSplits (xs : List (Seg P)) : List Nat → List Nat
+Chan/Proofs/CleanSplitRelations.lean:57:def collapseCleanNineSplits (xs : List (Seg P)) : List Nat → List Nat
+Chan/Proofs/CleanSplitRelations.lean:77:def NoCleanNineStage (xs : List (Seg P)) : Prop :=
+Chan/Proofs/CleanSplitRelations.lean:89:theorem cleanSplit_online_timing_cleanNine (k : Nat) (xs : List (Seg P)) (past : List Nat)
+Chan/Proofs/CleanSplitRelations.lean:174:theorem cleanSplit_eq_carry_of_not_cleanNine (k : Nat) (xs : List (Seg P)) (past : List Nat)
+Chan/Proofs/CleanSplitRelations.lean:239:theorem winners_eq_of_rank_eq {r1 r2 : BlockRule.{u}} {k : Nat} {xs : List (Seg P)}
+Chan/Proofs/CleanSplitRelations.lean:257:theorem window?_extRun_isSome {xs : List (Seg P)} {seed j : Nat} {z : Center P}
+Chan/Proofs/CleanSplitRelations.lean:304:theorem earlyTimingPullback_false_of_window9 {xs : List (Seg P)} {seed t : Nat}
+Chan/Proofs/CleanSplitRelations.lean:364:theorem carryNine_unique_winner_of_window9 (k : Nat) (xs : List (Seg P)) (past : List Nat)
+Chan/Proofs/CleanSplitRelations.lean:431:theorem winners_singleton_of_unique_rank {r : BlockRule.{u}} {k : Nat} {xs : List (Seg P)}
+Chan/Proofs/CleanSplitRelations.lean:472:theorem extRun_lt_len_of_carry_rank {xs : List (Seg P)} {past : List Nat} {i j seed sc : Nat}
+Chan/Proofs/CleanSplitRelations.lean:589:theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitRelations.lean:727:theorem collapse_expand_of_carry_walk (k : Nat) (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitRelations.lean:769:theorem cleanSplit_stage_expand_collapse (k : Nat) (xs : List (Seg P)) {lcCarry lcClean : List Nat}
+Chan/Proofs/CleanSplitRelations.lean:891:theorem cleanSplit_l0_collapse_carry (dir : CoarseDirPolicy) (base : AltSeq P)
+Chan/Proofs/CleanSplitRelations.lean:963:theorem cleanSplit_eq_carry_tower_iff (dir : CoarseDirPolicy) (base : AltSeq P)
+Chan/Proofs/CleanSplitRelations.lean:1076:theorem cleanSplit_eq_carry_tower_of_noCleanNine (dir : CoarseDirPolicy) (base : AltSeq P)
+Chan/Proofs/CleanSplitRelations.lean:1092:theorem cleanSplit_eq_carry_of_len_le_8
+Chan/Proofs/CleanSplitRelations.lean:1157:theorem expandCleanNineSplits_even_block_count_eq (xs : List (Seg P)) :
+Chan/Proofs/CleanSplitUpper.lean:148:theorem cleanNine_coarsen_upper_seeds (xs : List (Seg P)) {i s : Nat} (his : i ≤ s)
+Chan/Proofs/CleanSplitUpper.lean:188:theorem cleanNine_ascend_upper_seeds (st : Stage P) (dir : CoarseDirPolicy)
+Chan/Proofs/CleanSplitUpper.lean:297:theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
+Chan/Proofs/CleanSplitUpper.lean:361:theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
+Chan/Proofs/CleanSplitUpper.lean:986:theorem zigzag_len_le_12_no_l1_cuts (z : Zigzag P) (hlen : z.val.items.length ≤ 12)
+Chan/Proofs/CanonicalTowerBase.lean:35:def winners (p : List Nat) (i : Nat) : List Nat :=
+Chan/Proofs/CanonicalTowerBase.lean:44:theorem walk_unique {p i a b} (ha : Walk r k xs p i a) (hb : Walk r k xs p i b) : a = b := by
+Chan/Proofs/CanonicalTowerBase.lean:60:theorem blocks_walk_aux (pre : List Nat) (i : Nat) (tail : List Nat)
+Chan/Proofs/CanonicalTowerBase.lean:77:theorem blocks_walk {marks} (h : DeterministicBlocks r k xs marks = true) :
+Chan/Proofs/CanonicalTowerBase.lean:89:theorem unique_local_row {a b} (ha : DeterministicBlocks r k xs a = true)
+Chan/Proofs/CanonicalTowerBase.lean:96:theorem mem_ends {p i j sc} (h : (j, sc) ∈ r.ends k xs p i) :
+Chan/Proofs/CanonicalTowerBase.lean:108:theorem winner_mem {p i j} (h : winners r k xs p i = [j]) :
+Chan/Proofs/CanonicalTowerBase.lean:116:theorem walk_exists (hd : DeterministicRule r) (p : List Nat) (i : Nat) :
+Chan/Proofs/CanonicalTowerBase.lean:135:theorem ascend_info (s : Stage P) (row lc : List Nat) (up : Stage P)
+Chan/Proofs/CanonicalTowerBase.lean:169:theorem initial_nonempty (k : Nat) {s : Stage P} {row lc up}
+Chan/Proofs/CanonicalTowerBase.lean:179:theorem run_unique {k : Nat} {s : Stage P} {a b}
+Chan/Proofs/CanonicalTowerBase.lean:200:def blockTest (k : Nat) (xs : List (Seg P)) (marks : List Nat) (p : Nat × Nat) : Bool :=
+Chan/Proofs/CanonicalTowerBase.lean:207:theorem walk_checks (k : Nat) (xs : List (Seg P)) (pre : List Nat) {i tail}
+Chan/Proofs/CanonicalTowerBase.lean:220:theorem blocks_of_walk (k : Nat) (xs : List (Seg P)) {tail} (w : Walk r k xs [] 0 tail) :
+Chan/Proofs/CanonicalTowerBase.lean:225:theorem min3_of_laws (k : Nat) (xs : List (Seg P)) (h : InterfaceLaws r) {p i j sc}
+Chan/Proofs/CanonicalTowerBase.lean:234:theorem walk_size (k : Nat) (xs : List (Seg P)) {p i tail} (w : Walk r k xs p i tail)
+Chan/Proofs/CanonicalTowerBase.lean:248:theorem coarsen_exists (xs : List (Seg P)) (dir : CoarseDirPolicy) {i j : Nat}
+Chan/Proofs/CanonicalTowerBase.lean:263:theorem walk_geometry (k : Nat) (xs : List (Seg P)) (dir : CoarseDirPolicy) {p i tail}
+Chan/Proofs/CanonicalTowerBase.lean:278:theorem rank_valid (k : Nat) (xs : List (Seg P)) {cuts : List Nat}
+Chan/Proofs/CanonicalTowerBase.lean:303:theorem lift_row (k : Nat) (dir : CoarseDirPolicy) {s : Stage P} {n : Nat} (g : Good n s) {j js}
+Chan/Proofs/CanonicalTowerBase.lean:352:theorem Fit.anch {n} {raw} {rows : List (CutChain n)} (f : Fit raw rows) :
+Chan/Proofs/CanonicalTowerBase.lean:359:theorem Fit.nest {n} {raw} {rows : List (CutChain n)} (f : Fit raw rows) :
+Chan/Proofs/CanonicalTowerBase.lean:371:abbrev okR (e : (Stage P × List Nat) × Nat) : Bool :=
+Chan/Proofs/CanonicalTowerBase.lean:375:abbrev okV (e : (Stage P × List Nat) × Nat) : Bool :=
+Chan/Proofs/CanonicalTowerBase.lean:412:theorem run_of_localCanonical (t : LevelTower r dir base) (hc : IsLocalCanonical t = true) :
+Chan/Proofs/CanonicalTowerBase.lean:423:theorem sameCuts_of_localCanonical (a b : LevelTower r dir base)
+Chan/Proofs/CanonicalTowerBase.lean:429:theorem sameCuts_of_localCanonicalDecomp (a b : LocalCanonicalDecomp r dir base) :
+Chan/Proofs/CanonicalTowerBase.lean:434:def MinThree (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/CanonicalTowerBase.lean:466:abbrev LocalCanonicalUnique (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) : Prop :=
+Chan/Proofs/CanonicalTowerBase.lean:471:theorem localCanonical_exists_unique (hd : DeterministicRule r)
+Chan/Proofs/CanonicalTowerBase.lean:487:theorem canonicalUniqueSpec_of_det_minThree (extract : History P → AltSeq P)
+Chan/Proofs/CanonicalTowerBase.lean:500:theorem cutChain_eq_of_marks {n : Nat} {a b : CutChain n} (h : a.marks = b.marks) : a = b := by
+Chan/Proofs/CanonicalTowerBase.lean:504:theorem nestedCuts_eq_of_map_marks {n : Nat} {a b : NestedCuts n}
+Chan/Proofs/CanonicalTowerBase.lean:522:theorem levelTower_eq_of_sameCuts {a b : LevelTower r dir base} (h : a.sameCuts b) : a = b := by
+Chan/Proofs/CanonicalTowerBase.lean:529:theorem localCanonicalDecomp_eq_of_sameCuts {a b : LocalCanonicalDecomp r dir base}
+Chan/Proofs/CanonicalTowerBase.lean:534:theorem validDecomp_of_localCanonical (t : LevelTower r dir base) (h : IsLocalCanonical t = true) :
+Chan/Proofs/CanonicalTowerBase.lean:550:def emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+Chan/Proofs/CanonicalTowerBase.lean:555:theorem validDecomp_emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+Chan/Proofs/CanonicalTowerBase.lean:560:theorem emptyTower_checks (h : r.ends 0 base.items [] 0 = []) :
+Chan/Proofs/CanonicalTowerBase.lean:566:theorem emptyTower_unique (h : r.ends 0 base.items [] 0 = []) :
+Chan/Proofs/CanonicalTowerBase.lean:580:theorem ranked_mem (r : BlockRule.{u}) {k p i j sc} {xs : List (Seg P)} (a : i < j)
+Chan/Proofs/CanonicalTowerBase.lean:586:theorem det_at (r : BlockRule.{u}) (k : Nat) (xs : List (Seg P)) (p : List Nat) (i : Nat)
+Chan/Proofs/CanonicalTowerBase.lean:629:theorem pref_info (r : BlockRule.{u}) {k xs p i j} (h : r.preferred (P := P) k xs p i j = true) :
+Chan/Proofs/CanonicalTowerBase.lean:640:theorem win_fields {xs : List (Seg P)} {s j} {z : Center P} (h : Center.window? xs s j = some z) :
+Chan/Proofs/CanonicalTowerBase.lean:659:theorem before_longer {xs : List (Seg P)} {s j l} {a b : Center P} {v}
+Chan/Proofs/CanonicalTowerBase.lean:681:theorem nocap_det : DeterministicRule noCapRule := by
+Chan/Proofs/CanonicalTowerBase.lean:741:theorem nocap_minThree : MinThree noCapRule := by
+Chan/Proofs/CanonicalTowerBase.lean:759:theorem sameLevel_det (d : Nat) (sub : BlockRule.{u}) (hs : DeterministicRule sub) :
+Chan/Proofs/CanonicalTowerBase.lean:773:theorem sameLevel_minThree (d : Nat) (sub : BlockRule.{u}) (hs : MinThree sub) :
+Chan/Proofs/CanonicalTowerBase.lean:782:theorem sameLevel_zero_det (sub : BlockRule.{u}) :
+Chan/Proofs/CanonicalTowerBase.lean:794:theorem sameLevel_zero_minThree (sub : BlockRule.{u}) :

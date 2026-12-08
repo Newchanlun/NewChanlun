@@ -1,0 +1,174 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm50/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:58:20: warning: This simp argument is unused:
+  hin
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [prefixOf]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:66:20: warning: This simp argument is unused:
+  hin
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [prefixOf]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:71:6: error(lean.unknownIdentifier): Unknown constant `List.getLastD_eq_getLast?_getD`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:69:50: error: unsolved goals
+x : InfPath Bool
+k : ℕ
+⊢ List.getLastD (prefixOf x (k + 1)) false = x k
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:134:34: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:135:34: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:339:4: error: `simp` made no progress
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:369:98: error: unsolved goals
+hweak : WeakSafetySpec carryDefault delayedWsReader wsBuyNow
+hbuy : wsBuyNow ↑(delayedWsReader 0 (prefixOf delayedExitPath 1))
+hpre5 : prefixOf delayedExitPath 5 = [10, 6, 8, 5, 10]
+⊢ wsCenter ∈
+    (↑(match [10, 6, 8, 5, 10][0]?, [10][0]? with
+          | some a, some b =>
+            if a ≤ b then
+              ⟨{ depth := 0, rule := carryDefault, steps := wsSteps, marks := [0],
+                  ledger :=
+                    { validMarks := stepsNoCenterDecomp._proof_2,
+                      price := fun i => DirectedEndpoints.fromSeg wsSteps[↑i], legal := ⋯, completed := [],
+                      aligned := stepsNoCenterDecomp._proof_8, centers := [wsCenter],
+                      chronological := formedWsDecomp._proof_1, actual := formedWsDecomp._proof_3,
+                      respectsCuts := formedWsDecomp._proof_5, accounts := formedWsDecomp._proof_6, origin := 0,
+                      originBounded := stepsNoCenterDecomp._proof_9 },
+                  closingDir? := fun i => Option.map Seg.dir wsSteps[i]?, closingAtBase := ⋯ },
+                ⋯⟩
+            else stepsNoCenterDecomp 0
+          | x, x_1 => stepsNoCenterDecomp 0)).ledger.centers
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:333:48: warning: This simp argument is unused:
+  stepsNoCenterDecomp
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [formedWsDecomp, wsSteps] at hbuy
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:408:4: error: unsolved goals
+case pos
+hnoBot : ∀ (p : ℤ), ∃ q, q < p
+x : InfPath ℤ
+depth t : ℕ
+z : Center ℤ
+hz :
+  z ∈
+    (↑(if List.length (prefixOf x (t + 1)) = 1 then
+            ⟨{ depth := depth, rule := carryDefault, steps := [], marks := [0],
+                ledger :=
+                  { validMarks := emptyCarryDecomp._proof_1, price := fun i => i.elim0, legal := ⋯, completed := [],
+                    aligned := emptyCarryDecomp._proof_8, centers := [], chronological := emptyCarryDecomp._proof_3,
+                    actual := emptyCarryDecomp._proof_4, respectsCuts := emptyCarryDecomp._proof_5,
+                    accounts := emptyCarryDecomp._proof_6, origin := 0, originBounded := emptyCarryDecomp._proof_9 },
+                closingDir? := fun x => none, closingAtBase := ⋯ },
+              ⋯⟩
+          else
+            match (prefixOf x (t + 1))[0]?, (prefixOf x (t + 1))[3]? with
+            | some a, some b => if a ≤ b then formedWsDecomp depth else stepsNoCenterDecomp depth
+            | x, x_1 => stepsNoCenterDecomp depth)).ledger.centers
+h1 : List.length (prefixOf x (t + 1)) = 1
+⊢ z = wsCenter ∧ 3 ≤ t ∧ x 0 ≤ x 3
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:409:6: error: `simp` made no progress
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:438:93: error: unsolved goals
+hnoBot : ∀ (p : ℤ), ∃ q, q < p
+hmem_iff :
+  ∀ (x : InfPath ℤ) (depth t : ℕ),
+    ∀ z ∈ (↑(immediateWsReader depth (prefixOf x (t + 1)))).ledger.centers, z = wsCenter ∧ 3 ≤ t ∧ x 0 ≤ x 3
+x : InfPath ℤ
+depth t : ℕ
+hz : wsCenter ∈ (↑(immediateWsReader depth (prefixOf x (t + 1)))).ledger.centers
+a✝ : wsCenter.c.source.last ≤ t
+left✝ : 3 ≤ t
+hle : x 0 ≤ x 3
+hne1 : List.length (prefixOf x 4) ≠ 1
+h0 : (prefixOf x 4)[0]? = some (x 0)
+h3 : (prefixOf x 4)[3]? = some (x 3)
+⊢ wsCenter ∈
+    (↑(match (prefixOf x 4)[0]?, (prefixOf x 4)[3]? with
+          | some a, some b =>
+            if a ≤ b then
+              ⟨{ depth := depth, rule := carryDefault, steps := wsSteps, marks := [0],
+                  ledger :=
+                    { validMarks := stepsNoCenterDecomp._proof_2,
+                      price := fun i => DirectedEndpoints.fromSeg wsSteps[↑i], legal := ⋯, completed := [],
+                      aligned := stepsNoCenterDecomp._proof_8, centers := [wsCenter],
+                      chronological := formedWsDecomp._proof_1, actual := formedWsDecomp._proof_3,
+                      respectsCuts := formedWsDecomp._proof_5, accounts := formedWsDecomp._proof_6, origin := 0,
+                      originBounded := stepsNoCenterDecomp._proof_9 },
+                  closingDir? := fun i => Option.map Seg.dir wsSteps[i]?, closingAtBase := ⋯ },
+                ⋯⟩
+            else stepsNoCenterDecomp depth
+          | x, x_1 => stepsNoCenterDecomp depth)).ledger.centers
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:446:16: warning: This simp argument is unused:
+  h0
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hne1, h3, hle, formedWsDecomp]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:446:20: warning: This simp argument is unused:
+  h3
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hne1, h0, hle, formedWsDecomp]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:446:24: warning: This simp argument is unused:
+  hle
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hne1, h0, h3, formedWsDecomp]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:457:48: warning: This simp argument is unused:
+  stepsNoCenterDecomp
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [formedWsDecomp, wsSteps] at hbuy
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:633:46: error: Tactic `decide` proved that the proposition
+  bPos.items.length = 5
+is false
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:646:6: error: Type mismatch
+  hbPosValid
+has type
+  ValidDecomp bPosCarryTower = true
+but is expected to have type
+  ValidDecomp (id (⋯.mpr bPosCarryTower)) = true
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:647:6: error: Type mismatch
+  validDecomp_emptyTower carryDefault CoarseDirPolicy.firstSegment emptyNatAlt
+has type
+  ValidDecomp (emptyTower carryDefault CoarseDirPolicy.firstSegment emptyNatAlt) = true
+but is expected to have type
+  ValidDecomp (id (⋯.mpr (emptyTower carryDefault CoarseDirPolicy.firstSegment emptyNatAlt))) = true
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:653:14: error: Application type mismatch: The argument
+  bPosCarryRow
+has type
+  CutChain bPos.items.length
+but is expected to have type
+  CutChain (extractBPosOrEmpty h).items.length
+in the application
+  Exists.intro bPosCarryRow
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Witnesses.lean:651:4: error: unsolved goals
+case refine_3.isTrue
+hbPosLen : bPos.items.length = 5
+hbPosValid : ValidDecomp bPosCarryTower = true
+hbPosBlocks : blocksOf bPosCarryRow ≠ []
+h : History ℕ
+id✝ : Unit
+h5 : 5 ≤ List.length h
+a✝ : 0 < 1
+hcomp : (↑(bPosNatDecomp 1)).steps ≠ []
+⊢ (id
+            (cast ⋯
+              { partition := { rows := [bPosCarryRow], nested := bPosCarryTower._proof_2 },
+                anchored := bPosCarryTower._proof_4, realized := bPosCarryTower._proof_6 })).partition.rows[0]? =
+    some (sorry ())

@@ -1,0 +1,52 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 非作者独立验收记录（按 `.agents/playbooks/shipping.md`）
+
+**VERDICT: PASS**
+
+| 项 | 值 |
+|---|---|
+| 验收人 | `gpt-6.2-astra`（OpenAI GPT 家族），Codex 独立进程、独立工作树；不是任何一轮的作者 |
+| `head_sha` | `829cddf86a75fd919aae7a60e12c9dea275f5261` |
+| `base_sha` | `8c4a89464eb3770a11d429e50717f0c9ff4c2b1b` |
+| `base_branch` | `main` |
+| `git patch-id --stable` | `3ba86307a17163d05e5e79169df8fbfadcb170c5` |
+| 验收完成时刻 | `2026-12-05 07:06:37 UTC` |
+
+作者：内容提交为 `gemini-4-neon`（Antigravity）；文档串修订、合并主干与门禁为 `gpt-6.2-sol`（Codex）；最后一次文档串改正与合并主干为主控 `claude-fable-5-2`。验收人不是其中任何一个执行者。
+
+### 结论所依据的检查
+
+在当前头上实做（第二轮报告，绑定同一四元组）：
+
+- 四元组重算一致；相对上一轮验收的头只多一个合并提交（合入 `8c4a89464e`）与一个返修提交；合并没有夹带改动。
+- 相对上一轮验收的头，证明文件只有第 50 行一处不同：把旧文件该行替换为指定文档串即可逐字节重建当前文件。`formal_math/Chan/Defs/` 子树在旧头、基线、合并提交与当前头上完全相同。
+- 整张 PR 恰为一个新增文件 `formal_math/Chan/Proofs/Fm10bExpandBranch.lean`，落在 `ROLES[b"proof"]` 内，未碰受信文件。
+- 七步门禁从独立受信基线在 OrbStack Ubuntu 实跑，七步全绿，退出码 0；内容模块 55 个；3,424 条语句锁相对基线新增、删除、变更均为 0；`pytest -q tests/test_retired_references.py` 为 7 passed；该文件本地 DevSkim 零发现。
+- 特设检查 3：六个点名声明都在 `Chan.Proofs.Fm10bExpandBranch` 下；桥接定理 `firstBreakOrExpandB_eq_scanHitB` 的类型左端是 `Chan.Defs.Level.firstBreakOrExpand?`；`prop5_B` 依赖 `[propext, Classical.choice, Quot.sound]`，其余五条依赖 `[propext, Quot.sound]`。全部 54 条定理（公开 36、私有 18）逐条查过，超出标准三项的公理为 0。
+- `firstBreakOrExpandA?` 的文档串对照定义体逐句核对一致。
+- 线上 PR 描述与定稿文件逐字节相同，54 条定理的名称、可见性与说明逐条对应，通读无不实之处。
+
+凭内容相同承继自第一轮（绑定 `1454ad5e5d`，基线 `bac50eab6b`）：
+
+- 来源 `2296-expand-branch-proof/ExpandBranchProof.lean` 的 90 条声明与入库的 88 条逐条对照：只删去计划点名的 `firstBreakOrExpand_eq_scanHit` 与 `prop5_S0`；没有前提加强、结论减弱或含义改变；五个反例的输入与反证均保留。
+- 生产绑定：桥接定理与 `prop5_B` 直接使用生产离线扫描器，`prop4_B` 直接使用生产在线扫描器，另三条点名定理陈述于保留命中标签的 `scanHitB?` 并经桥接相连。每条主要定理都有前提成立且结论非平凡的具体输入；`expandB_unreachable_on_zigzag` 的不可达只指扩展分支，撤掉交替或共端任一前提都有实际的扩展命中；五组反例均击中所称命题。
+- 不越界：文件没有对计划第六节第 7、9 两项未裁事项下裁定，也没有抵触五项语义裁定。
+- 形式要求：以 `module` 开头，只导入三个 `Chan.Defs.*` 模块，禁用构造为 0，反例用普通 `decide`。
+
+### 历轮结论
+
+| 轮 | 绑定的头 | 结论 | 阻断项 |
+|---|---|---|---|
+| 一（开 PR 之前的内容验收） | `1454ad5e5d` | BLOCK | 一条文档串把「只有两个下标可能命中」写成「只在两个下标判定」；PR 描述草稿数处文字不准 |
+| 二 | `829cddf86a` | PASS | 无 |
+
+验收报告存 Mac `/Volumes/AgentStorage/fm/tmp/`：`2296-pr3-verify/VERIFY.md`（sha256 `206f9f2b…fadf`）、`2296-pr3-verify-r2/VERIFY.md`（`eb48e223…d1e5`）。
+
+说明：GitHub 托管环境上 `formal-math` 工作流的 PR 门目前是启动失败（见 `#2315`），所以 Linux 七步实跑以上述 OrbStack Ubuntu 的独立运行为准。
+
+合入条件：本结论绑定的头不变，且该头上 `ci-ok` 与 `DevSkim` 均成功。记录人：主控 `claude-fable-5-2`。
+--

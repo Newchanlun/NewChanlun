@@ -1,0 +1,116 @@
+=== Zigzag Exhaustive Search ===
+[Zigzag] len=3 (maxVal=5, paths=190):
+  anySep         = none
+  allNonemptyCut = none
+  allNonemptyEnd = none
+[Zigzag] len=4 (maxVal=5, paths=671):
+  anySep         = none
+  allNonemptyCut = none
+  allNonemptyEnd = none
+[Zigzag] len=5 (maxVal=4, paths=707):
+  anySep         = none
+  allNonemptyCut = none
+  allNonemptyEnd = none
+[Zigzag] len=6 (maxVal=4, paths=2037):
+  anySep         = (some ([0, 1, 0, 3, 2, 3, 0], ([[0, 3]], ([], [[0, 3, 6]]))))
+  allNonemptyCut = none
+  allNonemptyEnd = none
+[Zigzag] len=7 (maxVal=4, paths=5864):
+  anySep         = (some ([0, 1, 0, 3, 2, 3, 0, 2], ([[0, 3]], ([], [[0, 3, 6]]))))
+  allNonemptyCut = (some ([0, 3, 2, 3, 0, 1, 0, 1], ([[0, 7]], ([[0, 4]], [[0, 3, 6]]))))
+  allNonemptyEnd = (some ([0, 3, 2, 3, 0, 1, 0, 1], ((some 7), ((some 4), (some 3)))))
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:103:5: error: unsolved goals
+case isTrue
+d : Dir
+lo hi idx : ℕ
+a : ℕ := min lo hi
+b : ℕ := max lo hi
+h✝ : (d == Dir.up) = true
+⊢ a ≤ b
+
+case isFalse
+d : Dir
+lo hi idx : ℕ
+a : ℕ := min lo hi
+b : ℕ := max lo hi
+h✝ : ¬(d == Dir.up) = true
+⊢ a ≤ b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:103:38: error: unsolved goals
+case isTrue
+d : Dir
+lo hi idx : ℕ
+a : ℕ := min lo hi
+b : ℕ := max lo hi
+h✝ : (d == Dir.up) = true
+⊢ a ≤ b
+
+case isFalse
+d : Dir
+lo hi idx : ℕ
+a : ℕ := min lo hi
+b : ℕ := max lo hi
+h✝ : ¬(d == Dir.up) = true
+⊢ a ≤ b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:103:24: warning: This simp argument is unused:
+  min_le_max
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:103:57: warning: This simp argument is unused:
+  min_le_max
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:123:8: error: Variable `anySep` cannot be mutated. Only variables declared using `let mut` can be mutated.
+      If you did not intend to mutate but define `anySep`, consider using `let anySep` instead
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:126:8: error: Variable `allNonemptyCuts` cannot be mutated. Only variables declared using `let mut` can be mutated.
+      If you did not intend to mutate but define `allNonemptyCuts`, consider using `let allNonemptyCuts` instead
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:132:10: error: Variable `allNonemptyEnds` cannot be mutated. Only variables declared using `let mut` can be mutated.
+      If you did not intend to mutate but define `allNonemptyEnds`, consider using `let allNonemptyEnds` instead
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:115:10: error: fail to show termination for
+  SearchMinSep.searchGapLen.dfs
+with errors
+failed to infer structural recursion:
+Not considering parameter len of SearchMinSep.searchGapLen.dfs:
+  it is unchanged in the recursive calls
+Not considering parameter bars of SearchMinSep.searchGapLen.dfs:
+  it is unchanged in the recursive calls
+Not considering parameter anySep of SearchMinSep.searchGapLen.dfs:
+  it is unchanged in the recursive calls
+Not considering parameter allNonemptyEnds of SearchMinSep.searchGapLen.dfs:
+  it is unchanged in the recursive calls
+Not considering parameter allNonemptyCuts of SearchMinSep.searchGapLen.dfs:
+  it is unchanged in the recursive calls
+Cannot use parameter idx:
+  failed to eliminate recursive application
+    searchGapLen.dfs len bars anySep allNonemptyEnds allNonemptyCuts (idx + 1) ((a, b) :: acc)
+      (mkSegPair d a b idx :: xsAcc)
+Cannot use parameter acc:
+  failed to eliminate recursive application
+    searchGapLen.dfs len bars anySep allNonemptyEnds allNonemptyCuts (idx + 1) ((a, b) :: acc)
+      (mkSegPair d a b idx :: xsAcc)
+Cannot use parameter xsAcc:
+  failed to eliminate recursive application
+    searchGapLen.dfs len bars anySep allNonemptyEnds allNonemptyCuts (idx + 1) ((a, b) :: acc)
+      (mkSegPair d a b idx :: xsAcc)
+
+
+Could not find a decreasing measure.
+The basic measures relate at each recursive call as follows:
+(<, ≤, =: relation proved, ? all proofs failed, _: no proof attempted)
+            idx acc xsAcc
+1) 137:8-68   ?   ?     ?
+Please use `termination_by` to specify a decreasing measure.
+=== General AltSeq Exhaustive Search (len=4, 5) ===
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:145:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm23/search_min_sep.lean:146:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
+
+To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+osc81 noCap cuts = []
+osc81 carry cuts = [[0, 9, 18, 27, 36, 45, 54, 63, 72, 81], [0, 81]]

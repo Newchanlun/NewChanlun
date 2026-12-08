@@ -1,0 +1,34 @@
+=== 实验 A：第 2 项 块内连续延伸界 (CarryBounded) ===
+  抽检样本数: 15000 (8组参数共 120000 次)
+  违例数: {Params(timing='seeded', entry='mayIncludeFirst', searchLead=False): 0, Params(timing='seeded', entry='mayIncludeFirst', searchLead=True): 0, Params(timing='seeded', entry='requireEntry', searchLead=False): 0, Params(timing='seeded', entry='requireEntry', searchLead=True): 0, Params(timing='coreBroken', entry='mayIncludeFirst', searchLead=False): 0, Params(timing='coreBroken', entry='mayIncludeFirst', searchLead=True): 0, Params(timing='coreBroken', entry='requireEntry', searchLead=False): 0, Params(timing='coreBroken', entry='requireEntry', searchLead=True): 0}
+  默认档观测最大块长 (j - i): 14
+  默认档 flat9 ends(0): [(9, 2)], blockExtWithin(9)=True, blockExtWithin(8)=False
+  requireEntry档 flat10 ends(0): [(10, 2)], blockExtWithin(10)=True, blockExtWithin(9)=False
+
+=== 实验 B1：第 3 项 109,225 条端点相接路径全量对拍 ===
+  总路径数: 109225 (预期 109225)
+  T档与departureIndex?逐分量失配: 0, 命中数: 20140
+  在线T档切点与离线T档切点失配: 0
+  在线T档完整二元组与离线T档失配 (hasExp分离): 4970, 首例: ([0, 1, 0, 1, 3, 2, 0, 2], (4, True), (4, False))
+  严格交替共端路径数: 17963, F档命中: 2030, F档与T档失配: 0
+  非交替共端路径 F档与T档失配: 3072, 首例: ([0, 1, 0, 2, 3, 0, 2, 3], None, (3, True))
+
+=== 实验 B2：第 3 项 一般非交替非共端段列随机对拍 (50,000条) ===
+  一般段列 50,000 次: T档失配=0, 命中=1574
+  一般段列 在线T档切点与离线T档切点失配=0, 在线T档hasExp为真=0
+
+=== 实验 C：第 4 项 途径二 earlyTimingPullback 性质检验 ===
+  50,000 次抽检: 途径二命中=195, j>len违例=0, 完整xs三类事件违例=0, 完整xs firstSeedFrom违例=0
+
+=== 实验 D：第 5 项 标准上涨折线不判升级 ===
+  标准例 10->6->9->7->20->16->19->17:
+    z1=(7, 9), z1.zone=((7, 9), (6, 20)), z1.zZone=((7, 9), (6, 10))
+    z2=(17, 19), z2.zone=((17, 19), (16, 20)), z2.zZone=((17, 19), (16, 20))
+    relPos(zone)=expansionUp, relPos(zZone)=separatedUp, expandsWith=False
+    earlyTimingPullback(0,7)=False
+    default carry_ends(0)=[(4, 0)]
+  C1 全量穷举 (价位0..7): 总数=1890, pb_true=0, cls1_true=0, ends!=[(4,0)]=0, dep!=3=0
+
+=== 实验 E：第 7 项 规则级确定性与多候选 score=1/2 见证 ===
+  20,000x8 次确定性抽检并列违例: 0
+  默认档同时存在 score=2 与 score=1 候选见证: ([Seg(dir='up', lo=0, hi=1, entry=0, exit=1), Seg(dir='down', lo=0, hi=1, entry=1, exit=0), Seg(dir='up', lo=0, hi=2, entry=2, exit=0), Seg(dir='down', lo=0, hi=1, entry=0, exit=1), Seg(dir='down', lo=0, hi=2, entry=0, exit=2), Seg(dir='up', lo=1, hi=3, entry=1, exit=3), Seg(dir='down', lo=1, hi=2, entry=1, exit=2), Seg(dir='down', lo=3, hi=4, entry=3, exit=4), Seg(dir='up', lo=3, hi=3, entry=3, exit=3), Seg(dir='down', lo=0, hi=4, entry=4, exit=0), Seg(dir='down', lo=0, hi=4, entry=0, exit=4), Seg(dir='down', lo=1, hi=3, entry=3, exit=1), Seg(dir='up', lo=1, hi=3, entry=3, exit=1), Seg(dir='up', lo=3, hi=4, entry=3, exit=4)], [(7, 0), (10, 2), (11, 1), (12, 1), (13, 1), (14, 1)])

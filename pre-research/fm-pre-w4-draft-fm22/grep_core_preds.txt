@@ -1,0 +1,143 @@
+Chan/Proofs/CenterBasics.lean:466:theorem departureIndex?_eq_some_iff (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:467:    z.departureIndex? d xs = some k ↔ z.thirdAt d xs k = true := by
+Chan/Proofs/CenterBasics.lean:469:  unfold Center.departureIndex?
+Chan/Proofs/CenterBasics.lean:487:    z.thirdBuyAt xs k = true ↔ z.departureIndex? .up xs = some k :=
+Chan/Proofs/CenterBasics.lean:488:  (departureIndex?_eq_some_iff z .up xs k).symm
+Chan/Proofs/CenterBasics.lean:491:    z.thirdSellAt xs k = true ↔ z.departureIndex? .down xs = some k :=
+Chan/Proofs/CenterBasics.lean:492:  (departureIndex?_eq_some_iff z .down xs k).symm
+Chan/Proofs/CenterBasics.lean:497:  simp only [Bool.or_eq_true, Option.isSome_iff_exists, departureIndex?_eq_some_iff]
+Chan/Proofs/CenterBasics.lean:540:  obtain ⟨s1, hs1, h1⟩ := departureIndex?_up_at_stop ((departureIndex?_eq_some_iff z .up xs k).mpr hu)
+Chan/Proofs/CenterBasics.lean:541:  obtain ⟨s2, hs2, h2⟩ := departureIndex?_down_at_stop ((departureIndex?_eq_some_iff z .down xs k').mpr hd)
+Chan/Proofs/CenterBasics.lean:550:theorem departureIndex?_up_down_exclusive (z : Center P) (xs : List (Seg P)) :
+Chan/Proofs/CenterBasics.lean:551:    ¬ ((z.departureIndex? .up xs).isSome = true ∧ (z.departureIndex? .down xs).isSome = true) := by
+Chan/Proofs/CenterBasics.lean:556:    ⟨(departureIndex?_eq_some_iff z .up xs k).mp hk,
+Chan/Proofs/CenterBasics.lean:557:     (departureIndex?_eq_some_iff z .down xs k').mp hk'⟩
+Chan/Proofs/CenterBasics.lean:754:  rw [departureIndex?_mapEmb, departureIndex?_mapEmb]
+Chan/Proofs/CenterBasics.lean:796:  rw [departureIndex?_dual, departureIndex?_dual]
+Chan/Proofs/CleanSplitBase.lean:558:          earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+Chan/Proofs/CleanSplitBase.lean:620:          earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+Chan/Proofs/CleanSplitLaws.lean:31:/-- 当 `xs` 在 `seed` 处无九段同核窗口且 `earlyTimingPullback xs seed j = true` 时，
+Chan/Proofs/CleanSplitLaws.lean:33:theorem window9_none_of_earlyTimingPullback {xs ys : List (Seg P)} (hpre : xs <+: ys)
+Chan/Proofs/CleanSplitLaws.lean:36:    (hpb : earlyTimingPullback xs seed j = true) :
+Chan/Proofs/CleanSplitLaws.lean:41:  unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitLaws.lean:64:    have hdep_some : (z.departureIndex? .up (xs.take j) <|> z.departureIndex? .down (xs.take j)).isSome = true := by
+Chan/Proofs/CleanSplitLaws.lean:65:      cases hd : (z.departureIndex? .up (xs.take j) <|> z.departureIndex? .down (xs.take j)) with
+Chan/Proofs/CleanSplitLaws.lean:69:      cases hu : z.departureIndex? .up (xs.take j) with
+Chan/Proofs/CleanSplitLaws.lean:71:        obtain ⟨s, hs, hgt⟩ := departureIndex?_up_at_stop hu
+Chan/Proofs/CleanSplitLaws.lean:76:        cases hd : z.departureIndex? .down (xs.take j) with
+Chan/Proofs/CleanSplitLaws.lean:79:          obtain ⟨s, hs, hlt⟩ := departureIndex?_down_at_stop hd
+Chan/Proofs/CleanSplitLaws.lean:165:              earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/CleanSplitLaws.lean:166:            by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+Chan/Proofs/CleanSplitLaws.lean:196:          earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/CleanSplitLaws.lean:197:        by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+Chan/Proofs/CleanSplitLaws.lean:344:          have hpb : earlyTimingPullback xs seed j = true := by
+Chan/Proofs/CleanSplitLaws.lean:369:          exact window9_none_of_earlyTimingPullback hpre hw9x hpb
+Chan/Proofs/CleanSplitLaws.lean:553:/-- 单核延伸有界律：`cleanSplitRule` 满足 `Chan.Defs.Level.CarryBoundedProp cleanSplitRule 9`，
+Chan/Proofs/CleanSplitLaws.lean:555:theorem cleanSplit_carryBounded9 : CarryBoundedProp cleanSplitRule.{u} 9 := by
+Chan/Proofs/CleanSplitLaws.lean:557:  unfold CarryBounded
+Chan/Proofs/CleanSplitLaws.lean:610:      unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:624:      unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:686:            unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:700:              unfold blockExtWithin
+Chan/Proofs/CleanSplitLaws.lean:714:                unfold blockExtWithin
+Chan/Proofs/CleanSplitRelations.lean:303:/-- 若 `seed` 处存在九段同核窗口，则在严格早于 `seed + 9` 的位置 `t` 上 `earlyTimingPullback` 为 `false`。 -/
+Chan/Proofs/CleanSplitRelations.lean:304:theorem earlyTimingPullback_false_of_window9 {xs : List (Seg P)} {seed t : Nat}
+Chan/Proofs/CleanSplitRelations.lean:307:    earlyTimingPullback xs seed t = false := by
+Chan/Proofs/CleanSplitRelations.lean:311:  unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitRelations.lean:333:      cases hu : z.departureIndex? .up (xs.take t) with
+Chan/Proofs/CleanSplitRelations.lean:335:        obtain ⟨s, hs, hgt⟩ := departureIndex?_up_at_stop hu
+Chan/Proofs/CleanSplitRelations.lean:340:        cases hd : z.departureIndex? .down (xs.take t) with
+Chan/Proofs/CleanSplitRelations.lean:343:          obtain ⟨s, hs, hlt'⟩ := departureIndex?_down_at_stop hd
+Chan/Proofs/CleanSplitRelations.lean:390:            ↓reduceIte, earlyTimingPullback_false_of_window9 hw9 hlt9]
+Chan/Proofs/CleanSplitRelations.lean:494:      unfold earlyTimingPullback at hpb
+Chan/Proofs/CleanSplitRelations.lean:516:          cases hu : z.departureIndex? .up (xs.take j) with
+Chan/Proofs/CleanSplitRelations.lean:518:            obtain ⟨s, hs', hgt⟩ := departureIndex?_up_at_stop hu
+Chan/Proofs/CleanSplitRelations.lean:523:            cases hd : z.departureIndex? .down (xs.take j) with
+Chan/Proofs/CleanSplitRelations.lean:526:              obtain ⟨s, hs', hlt'⟩ := departureIndex?_down_at_stop hd
+Chan/Proofs/CleanSplitUpper.lean:443:private theorem earlyTimingPullback_false_of_le3 (xs : List (Seg P)) (i : Nat) :
+Chan/Proofs/CleanSplitUpper.lean:444:    earlyTimingPullback xs i (i + 3) = false := by
+Chan/Proofs/CleanSplitUpper.lean:446:  unfold earlyTimingPullback at hpb; dsimp only at hpb
+Chan/Proofs/CleanSplitUpper.lean:457:    cases hu : z.departureIndex? .up (xs.take (i + 3)) with
+Chan/Proofs/CleanSplitUpper.lean:459:      obtain ⟨_, hget, _⟩ := departureIndex?_up_at_stop hu
+Chan/Proofs/CleanSplitUpper.lean:463:      cases hd : z.departureIndex? .down (xs.take (i + 3)) with
+Chan/Proofs/CleanSplitUpper.lean:466:        obtain ⟨_, hget, _⟩ := departureIndex?_down_at_stop hd
+Chan/Proofs/CleanSplitUpper.lean:494:        show ¬ (i + 9 ≤ i + 3) by omega, Bool.false_and, earlyTimingPullback_false_of_le3 xs i,
+Chan/Proofs/CleanSplitUpper.lean:570:    have hnopb : earlyTimingPullback xs 0 e.1 = false := by
+Chan/Proofs/CleanSplitUpper.lean:572:      unfold earlyTimingPullback at hpb; dsimp only at hpb
+Chan/Proofs/CleanSplitUpper.lean:582:        have hbad_dep : ∀ (d : Dir) (k : Nat), z.departureIndex? d (xs.take e.1) = some k →
+Chan/Proofs/CleanSplitUpper.lean:592:        cases hdep : (z.departureIndex? .up (xs.take e.1) <|> z.departureIndex? .down (xs.take e.1)) with
+Chan/Proofs/CleanSplitUpper.lean:599:            cases hu : z.departureIndex? .up (xs.take e.1) with
+Chan/Proofs/CleanSplitUpper.lean:604:              have hd : z.departureIndex? .down (xs.take e.1) = some k := by
+Chan/Proofs/CleanSplitUpper.lean:860:                  ↓reduceIte, earlyTimingPullback_false_of_le3 z.val.items 0,
+Chan/Proofs/DivergenceLimitsInternalBranch.lean:98:  let i ← z'.departureIndex? opposite g.stage.steps
+Chan/Proofs/DivergenceLimitsInternalBranch.lean:294:  let i ← z'.departureIndex? opposite g.stage.steps
+Chan/Proofs/DivergenceLimitsInternalBranch.lean:324:          cases hi : z'.departureIndex? side.flip g.stage.steps with
+Chan/Proofs/Fm10bExpandBranch.lean:190:`hit.z.departureIndex? .up xs <|> hit.z.departureIndex? .down xs`（与 `earlyTimingPullback` 所用表达式一致）。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:194:    (hit.z.departureIndex? .up xs <|> hit.z.departureIndex? .down xs) = some hit.k
+Chan/Proofs/Fm10bExpandBranch.lean:196:/-- 命题 3（交替且端点相接折线限定）：在 `Alternating xs` 且 `Joined xs` 下要求与 `departureIndex?` 同锚。 -/
+Chan/Proofs/Fm10bExpandBranch.lean:201:    (hit.z.departureIndex? .up xs <|> hit.z.departureIndex? .down xs) = some hit.k
+Chan/Proofs/Fm10bExpandBranch.lean:1139:  have hdep : (hit.z.departureIndex? .up ceV39 <|> hit.z.departureIndex? .down ceV39) = none := by decide
+Chan/Proofs/Fm10bExpandBranch.lean:1153:  have hdep : (hit.z.departureIndex? .up ceV39 <|> hit.z.departureIndex? .down ceV39) = none := by decide
+Chan/Proofs/Fm10bExpandBranch.lean:1167:  have hdep : (hit.z.departureIndex? .up ceAll_P3P7 <|> hit.z.departureIndex? .down ceAll_P3P7) = none := by decide
+Chan/Proofs/InterfaceLaws.lean:293:theorem earlyTimingPullback_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed j : Nat}
+Chan/Proofs/InterfaceLaws.lean:294:    (hj : j ≤ xs.length) : earlyTimingPullback ys seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:295:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:517:theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:518:    blockExtWithin bound (xs.map (Seg.mapEmb f)) = blockExtWithin bound xs := by
+Chan/Proofs/InterfaceLaws.lean:519:  unfold blockExtWithin
+Chan/Proofs/InterfaceLaws.lean:676:theorem departureIndex?_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:677:    (centerMapEmb f z).departureIndex? d (xs.map (Seg.mapEmb f)) = z.departureIndex? d xs := by
+Chan/Proofs/InterfaceLaws.lean:678:  unfold Center.departureIndex?
+Chan/Proofs/InterfaceLaws.lean:723:theorem earlyTimingPullback_mapEmb (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:724:    earlyTimingPullback (xs.map (Seg.mapEmb f)) seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:725:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:733:    simp only [Option.map_some, departureIndex?_mapEmb, firstSeedFrom_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:734:    cases (z.departureIndex? .up (xs.take j) <|> z.departureIndex? .down (xs.take j)).bind
+Chan/Proofs/InterfaceLaws.lean:763:      earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+Chan/Proofs/InterfaceLaws.lean:980:theorem blockExtWithin_dual (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:981:    blockExtWithin bound (xs.map dualSeg) = blockExtWithin bound xs := by
+Chan/Proofs/InterfaceLaws.lean:982:  unfold blockExtWithin
+Chan/Proofs/InterfaceLaws.lean:1155:theorem departureIndex?_dual (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:1156:    z.dual.departureIndex? d (xs.map dualSeg) = z.departureIndex? d.flip xs := by
+Chan/Proofs/InterfaceLaws.lean:1157:  unfold Center.departureIndex?
+Chan/Proofs/InterfaceLaws.lean:1162:theorem departureIndex?_up_at_stop {z : Center A} {xs : List (Seg A)} {k : Nat}
+Chan/Proofs/InterfaceLaws.lean:1163:    (h : z.departureIndex? .up xs = some k) :
+Chan/Proofs/InterfaceLaws.lean:1184:theorem departureIndex?_down_at_stop {z : Center A} {xs : List (Seg A)} {k : Nat}
+Chan/Proofs/InterfaceLaws.lean:1185:    (h : z.departureIndex? .down xs = some k) :
+Chan/Proofs/InterfaceLaws.lean:1206:theorem departureIndex?_orElse_comm (z : Center A) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:1207:    (z.departureIndex? .down xs <|> z.departureIndex? .up xs) =
+Chan/Proofs/InterfaceLaws.lean:1208:      (z.departureIndex? .up xs <|> z.departureIndex? .down xs) := by
+Chan/Proofs/InterfaceLaws.lean:1209:  cases hu : z.departureIndex? .up xs with
+Chan/Proofs/InterfaceLaws.lean:1211:    cases hd : z.departureIndex? .down xs <;> rfl
+Chan/Proofs/InterfaceLaws.lean:1213:    cases hd : z.departureIndex? .down xs with
+Chan/Proofs/InterfaceLaws.lean:1217:      obtain ⟨s1, hs1, h1⟩ := departureIndex?_up_at_stop hu
+Chan/Proofs/InterfaceLaws.lean:1218:      obtain ⟨s2, hs2, h2⟩ := departureIndex?_down_at_stop hd
+Chan/Proofs/InterfaceLaws.lean:1264:theorem earlyTimingPullback_dual (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1265:    earlyTimingPullback (xs.map dualSeg) seed j = earlyTimingPullback xs seed j := by
+Chan/Proofs/InterfaceLaws.lean:1266:  unfold earlyTimingPullback
+Chan/Proofs/InterfaceLaws.lean:1274:    simp only [Option.map_some, departureIndex?_dual, Dir.flip, firstSeedFrom_dual]
+Chan/Proofs/InterfaceLaws.lean:1275:    rw [departureIndex?_orElse_comm]
+Chan/Proofs/InterfaceLaws.lean:1276:    cases (z.departureIndex? .up (xs.take j) <|> z.departureIndex? .down (xs.take j)).bind
+Chan/Proofs/InterfaceLaws.lean:1305:      earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+Chan/Proofs/InterfaceLaws.lean:1455:        rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/InterfaceLaws.lean:1457:      rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+Chan/Proofs/InterfaceLaws.lean:1458:      by_cases he : (earlyTimingPullback xs seed t && blockExtWithin p.carryBound (xs.extract i t)) = true
+Chan/Proofs/RealEndpoints.lean:1313:private theorem departureIndex?_eq_of_sameCenterDR {xs ys : List (Seg P)} {z1 z2 : Center P}
+Chan/Proofs/RealEndpoints.lean:1318:    z1.departureIndex? d xs = z2.departureIndex? d ys := by
+Chan/Proofs/RealEndpoints.lean:1320:  unfold Center.departureIndex?
+Chan/Proofs/RealEndpoints.lean:1332:private theorem blockExtWithin_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (b : Nat) :
+Chan/Proofs/RealEndpoints.lean:1333:    blockExtWithin b xs = blockExtWithin b ys := by
+Chan/Proofs/RealEndpoints.lean:1334:  unfold blockExtWithin
+Chan/Proofs/RealEndpoints.lean:1421:private theorem earlyTimingPullback_eq_of_sameDirRange {xs ys : List (Seg P)}
+Chan/Proofs/RealEndpoints.lean:1423:    earlyTimingPullback xs seed j = earlyTimingPullback ys seed j := by
+Chan/Proofs/RealEndpoints.lean:1424:  unfold earlyTimingPullback
+Chan/Proofs/RealEndpoints.lean:1439:    have hdu := departureIndex?_eq_of_sameCenterDR ht hz ha1 ha2 .up
+Chan/Proofs/RealEndpoints.lean:1440:    have hdd := departureIndex?_eq_of_sameCenterDR ht hz ha1 ha2 .down
+Chan/Proofs/RealEndpoints.lean:1443:    cases (z2.departureIndex? .up (ys.take j) <|> z2.departureIndex? .down (ys.take j)) with
+Chan/Proofs/RealEndpoints.lean:1614:        · rw [earlyTimingPullback_eq_of_sameDirRange h s t,
+Chan/Proofs/RealEndpoints.lean:1615:              blockExtWithin_eq_of_sameDirRange (sameDirRange_extract h i t) p.carryBound]
+Chan/Proofs/SameLevelSearchLead.lean:18:   `Chan.Defs.Level.CarryBoundedProp`（界为 `3`）；
+Chan/Proofs/SameLevelSearchLead.lean:458:/-- 目标深度 `0` 下满足单核延伸界 `Chan.Defs.Level.CarryBoundedProp (sameLevelSearchLeadRule 0 sub) 3`：
+Chan/Proofs/SameLevelSearchLead.lean:462:    CarryBoundedProp (sameLevelSearchLeadRule 0 sub) 3 := by
+Chan/Proofs/SameLevelSearchLead.lean:464:  unfold CarryBounded
+Chan/Proofs/SameLevelSearchLead.lean:481:        unfold blockExtWithin

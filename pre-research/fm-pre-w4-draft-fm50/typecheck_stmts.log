@@ -1,0 +1,28 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm50/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:29:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:34:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:39:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:44:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:50:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:55:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:60:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:66:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:72:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:78:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:83:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:88:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:95:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:101:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:106:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:112:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:118:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:124:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:131:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:140:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:155:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:165:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:175:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:185:8: warning: declaration uses `sorry`
+/mnt/mac/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm50/Fm50Stmts.lean:194:8: warning: declaration uses `sorry`

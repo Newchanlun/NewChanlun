@@ -1,0 +1,8 @@
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=4, minRawSpan=0, requireDisjointFractal=False)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=3, minRawSpan=3, requireDisjointFractal=False)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=3, minRawSpan=4, requireDisjointFractal=False)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=4, minRawSpan=0, requireDisjointFractal=True)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=3, minRawSpan=3, requireDisjointFractal=True)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=3, minRawSpan=4, requireDisjointFractal=True)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=8, minRawSpan=9, requireDisjointFractal=True)!
+ALL k, tie, dir PASSED for r=PenRule(minMergedSpan=0, minRawSpan=0, requireDisjointFractal=True)!

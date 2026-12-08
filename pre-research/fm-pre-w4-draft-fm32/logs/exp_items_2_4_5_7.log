@@ -1,0 +1,58 @@
+=== ITEM 2 & 7: Arbitrary-depth pen erasure with 4 prices {0,1,2,3} ===
+4-price old  earlier: len(m_pref)=20 pens_pref=3 first_pen_end=6 -> pens_full=0 pivots_full=[21]
+4-price old  later  : len(m_pref)=20 pens_pref=3 first_pen_end=8 -> pens_full=0 pivots_full=[21]
+4-price new  earlier: len(m_pref)=20 pens_pref=3 first_pen_end=6 -> pens_full=0 pivots_full=[21]
+4-price new  later  : len(m_pref)=20 pens_pref=3 first_pen_end=8 -> pens_full=0 pivots_full=[21]
+4-price six  earlier: len(m_pref)=20 pens_pref=3 first_pen_end=6 -> pens_full=0 pivots_full=[21]
+4-price six  later  : len(m_pref)=20 pens_pref=3 first_pen_end=8 -> pens_full=0 pivots_full=[21]
+
+--- 6-price construction for ALL rules (including requireDisjointFractal=True) ---
+6-price old      earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price old      later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price new      earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price new      later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price six      earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price six      later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-old earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-old later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-new earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-new later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-six earlier: pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+6-price disj-six later  : pens_pref=2 (dropLast=1) -> pens_full=0 pivots_full=[26]
+
+=== Checking Fin 2 and Fin 3 for prefix erasure / unbounded delay ===
+Fin2 old  earlier: total_rewrites=0, sample=[]
+Fin2 old  later  : total_rewrites=10, sample=[(10, [(1, 6)], [(3, 8)]), (12, [(3, 8)], [(5, 10)]), (13, [(5, 10)], [(1, 6), (6, 11)])]
+Fin2 new  earlier: total_rewrites=0, sample=[]
+Fin2 new  later  : total_rewrites=10, sample=[(10, [(1, 6)], [(3, 8)]), (12, [(3, 8)], [(5, 10)]), (13, [(5, 10)], [(1, 6), (6, 11)])]
+Fin2 six  earlier: total_rewrites=0, sample=[]
+Fin2 six  later  : total_rewrites=10, sample=[(10, [(1, 6)], [(3, 8)]), (12, [(3, 8)], [(5, 10)]), (13, [(5, 10)], [(1, 6), (6, 11)])]
+
+--- Testing Fin 3 (prices {0,1,2}) ---
+Fin3 old  earlier: pen0_rewrite=True, dropLast_rewrite=False
+Fin3 old  later  : pen0_rewrite=True, dropLast_rewrite=True
+   sample dropLast rewrite: [(2, 6), (6, 10)] -> [(3, 7), (7, 11)]
+Fin3 new  earlier: pen0_rewrite=True, dropLast_rewrite=False
+Fin3 new  later  : pen0_rewrite=True, dropLast_rewrite=True
+   sample dropLast rewrite: [(1, 4), (4, 7)] -> [(3, 6), (6, 9)]
+
+=== ITEM 4: fractalEdge necessity and insufficiency ===
+vals= [10, 0, 2, 3, 4, 5, 4] fractals= [('bottom', 1, 0, 10), ('top', 5, 5, 4)]
+  old     : valid_pen_pair=True, pens=1, edge(a)=10, extreme(b)=5
+  new     : valid_pen_pair=True, pens=1, edge(a)=10, extreme(b)=5
+  six     : valid_pen_pair=False, pens=0, edge(a)=10, extreme(b)=5
+  disj-old: valid_pen_pair=False, pens=0, edge(a)=10, extreme(b)=5
+  disj-new: valid_pen_pair=False, pens=0, edge(a)=10, extreme(b)=5
+vals6= [10, 0, 2, 3, 4, 5, 6, 5] sixBar valid= True edge(a)= 10 extreme(b)= 6
+  stand-above-then-break old     : pens=0
+  stand-above-then-break new     : pens=0
+  stand-above-then-break six     : pens=0
+  stand-above-then-break disj-new: pens=0
+
+=== ITEM 5: Pairwise separation of oldPenRule, newPenRule, sixBarPenRule & minimal old vs new ===
+Checking if raw length 6 can separate old vs new on klineNormalize...
+  raw7_new1_old0_six0   : raw=7 merged=6 centers=[1, 4] extAt=[1, 5] -> old=0, new=1, six=0
+  raw7_old1_new1_six0   : raw=7 merged=7 centers=[1, 5] extAt=[1, 5] -> old=1, new=1, six=0
+  raw8_six1_new1_old0   : raw=8 merged=6 centers=[1, 4] extAt=[1, 6] -> old=0, new=1, six=1
+  Random search (5000 raw): old_pens > new_pens found? True
+    len(ms)=15, old=2, new=1

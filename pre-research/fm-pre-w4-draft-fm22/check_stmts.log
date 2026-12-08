@@ -1,0 +1,15 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm22/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:47:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:52:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:61:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:72:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:82:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:94:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:110:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:122:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:134:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:151:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:157:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm22/Fm22Stmts.lean:163:8: warning: declaration uses `sorry`

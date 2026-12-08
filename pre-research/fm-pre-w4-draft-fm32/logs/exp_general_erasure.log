@@ -1,0 +1,8 @@
+OK r=PenRule(minMergedSpan=4, minRawSpan=0, requireDisjointFractal=False): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=3, minRawSpan=3, requireDisjointFractal=False): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=3, minRawSpan=4, requireDisjointFractal=False): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=4, minRawSpan=0, requireDisjointFractal=True): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=3, minRawSpan=3, requireDisjointFractal=True): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=3, minRawSpan=4, requireDisjointFractal=True): m=11 len(pref)=67 earlier_p0_end=10 later_p0_end=10 -> full_pens=0
+OK r=PenRule(minMergedSpan=10, minRawSpan=12, requireDisjointFractal=True): m=16 len(pref)=97 earlier_p0_end=16 later_p0_end=16 -> full_pens=0
+OK r=PenRule(minMergedSpan=0, minRawSpan=0, requireDisjointFractal=True): m=11 len(pref)=67 earlier_p0_end=4 later_p0_end=4 -> full_pens=0

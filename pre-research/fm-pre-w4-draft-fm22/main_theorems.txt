@@ -1,0 +1,397 @@
+Chan/Proofs/InterfaceLaws.lean:32:def LawContracts (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/InterfaceLaws.lean:37:def LawSeeded (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/InterfaceLaws.lean:43:def LawOrderInvariant (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/InterfaceLaws.lean:50:def LawMirrorInvariant (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/InterfaceLaws.lean:56:def LawStable (r : BlockRule.{u}) : Prop :=
+Chan/Proofs/InterfaceLaws.lean:66:theorem interfaceLaws_of_clauses {r : BlockRule.{u}}
+Chan/Proofs/InterfaceLaws.lean:102:theorem bar_ext {a b : Bar P} (hlo : a.lo = b.lo) (hhi : a.hi = b.hi) : a = b := by
+Chan/Proofs/InterfaceLaws.lean:105:theorem coreHull_ext {a b : CoreHull P} (hc : a.core = b.core) (hh : a.hull = b.hull) : a = b := by
+Chan/Proofs/InterfaceLaws.lean:108:theorem findSome?_congr {α β : Type _} (l : List α) (f g : α → Option β)
+Chan/Proofs/InterfaceLaws.lean:119:theorem canSeedCenter_of_window3 {xs : List (Seg P)} {i : Nat}
+Chan/Proofs/InterfaceLaws.lean:143:theorem firstSeedFrom_info {xs : List (Seg P)} {start seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:172:theorem carrySeed?_info {p : CarryNineParams} {xs : List (Seg P)} {start seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:185:theorem extract_prefix {α : Type _} {xs ys : List α} (h : xs <+: ys) {i j : Nat}
+Chan/Proofs/InterfaceLaws.lean:194:theorem take_prefix {α : Type _} {xs ys : List α} (h : xs <+: ys) {t : Nat}
+Chan/Proofs/InterfaceLaws.lean:199:theorem window?_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {i j : Nat}
+Chan/Proofs/InterfaceLaws.lean:207:theorem window?_le_len {xs : List (Seg P)} {i j : Nat} {z : Center P}
+Chan/Proofs/InterfaceLaws.lean:212:theorem range_add_split (i a b : Nat) (hab : a ≤ b) :
+Chan/Proofs/InterfaceLaws.lean:226:theorem firstSeedFrom_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {i seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:256:theorem carrySeed?_prefix {p : CarryNineParams} {xs ys : List (Seg P)} (h : xs <+: ys)
+Chan/Proofs/InterfaceLaws.lean:275:theorem coarsen_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {i j : Nat}
+Chan/Proofs/InterfaceLaws.lean:284:theorem nineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
+Chan/Proofs/InterfaceLaws.lean:293:theorem earlyTimingPullback_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed j : Nat}
+Chan/Proofs/InterfaceLaws.lean:307:theorem emb_lt_iff (a b : A) : f.apply a < f.apply b ↔ a < b := by
+Chan/Proofs/InterfaceLaws.lean:310:theorem emb_max (a b : A) : f.apply (max a b) = max (f.apply a) (f.apply b) := by
+Chan/Proofs/InterfaceLaws.lean:315:theorem emb_min (a b : A) : f.apply (min a b) = min (f.apply a) (f.apply b) := by
+Chan/Proofs/InterfaceLaws.lean:320:theorem mapBarEmb_overlaps (a b : Bar A) :
+Chan/Proofs/InterfaceLaws.lean:324:theorem mapBarEmb_hullInterval (a : Bar A) (bs : List (Bar A)) :
+Chan/Proofs/InterfaceLaws.lean:340:theorem mapBarEmb_overlapsList (a : Bar A) (bs : List (Bar A)) :
+Chan/Proofs/InterfaceLaws.lean:358:theorem mapSeg_seedBounds (a b c : Seg A) :
+Chan/Proofs/InterfaceLaws.lean:363:def centerMapEmb (z : Center A) : Center B where
+Chan/Proofs/InterfaceLaws.lean:384:theorem centerMapEmb_start (z : Center A) : (centerMapEmb f z).start = z.start := rfl
+Chan/Proofs/InterfaceLaws.lean:386:theorem centerMapEmb_core (z : Center A) :
+Chan/Proofs/InterfaceLaws.lean:391:theorem centerMapEmb_cover (z : Center A) :
+Chan/Proofs/InterfaceLaws.lean:394:theorem centerMapEmb_stop (z : Center A) :
+Chan/Proofs/InterfaceLaws.lean:399:theorem drop_map {α β : Type _} (g : α → β) (xs : List α) (n : Nat) :
+Chan/Proofs/InterfaceLaws.lean:402:theorem take_map {α β : Type _} (g : α → β) (xs : List α) (n : Nat) :
+Chan/Proofs/InterfaceLaws.lean:405:theorem extract_map {α β : Type _} (g : α → β) (xs : List α) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:409:theorem window?_mapEmb (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:466:theorem extRun_mapEmb (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:517:theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:522:theorem firstSeedFrom_mapEmb (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:527:theorem coarsen_mapEmb (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
+Chan/Proofs/InterfaceLaws.lean:555:theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
+Chan/Proofs/InterfaceLaws.lean:567:theorem zSegs_mapEmb (z : Center A) :
+Chan/Proofs/InterfaceLaws.lean:573:def coreHullMapEmb (h : CoreHull A) : CoreHull B :=
+Chan/Proofs/InterfaceLaws.lean:577:theorem zZone_mapEmb (z : Center A) :
+Chan/Proofs/InterfaceLaws.lean:610:theorem relPos_mapEmb (z1 z2 : Center A) :
+Chan/Proofs/InterfaceLaws.lean:616:theorem expandsWith_mapEmb (z1 z2 : Center A) :
+Chan/Proofs/InterfaceLaws.lean:621:theorem hasExpansionAfter_mapEmb (xs : List (Seg A)) (z : Center A) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:635:theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
+Chan/Proofs/InterfaceLaws.lean:644:theorem thirdShapeAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:664:theorem firstShapeIndex?_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:671:theorem thirdAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:676:theorem departureIndex?_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:683:theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:715:theorem firstOnlineBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:723:theorem earlyTimingPullback_mapEmb (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:745:theorem carrySeed?_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:750:theorem nineEnd?_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (seed : Nat) :
+Chan/Proofs/InterfaceLaws.lean:755:theorem carryClass_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:788:theorem atCarryCap_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:793:theorem carryScore_mapEmb (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:798:theorem completesUncapped_mapEmb (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:811:theorem dualBar_overlaps (a b : Bar A) :
+Chan/Proofs/InterfaceLaws.lean:815:theorem dual_min_eq (a b : A) :
+Chan/Proofs/InterfaceLaws.lean:819:theorem dual_max_eq (a b : A) :
+Chan/Proofs/InterfaceLaws.lean:823:theorem dualBar_hullInterval (a : Bar A) (bs : List (Bar A)) :
+Chan/Proofs/InterfaceLaws.lean:839:theorem dualBar_overlapsList (a : Bar A) (bs : List (Bar A)) :
+Chan/Proofs/InterfaceLaws.lean:857:theorem dualSeg_seedBounds (a b c : Seg A) :
+Chan/Proofs/InterfaceLaws.lean:862:theorem dual_start (z : Center A) : z.dual.start = z.start := rfl
+Chan/Proofs/InterfaceLaws.lean:864:theorem dual_core (z : Center A) : z.dual.core = dualBar z.core :=
+Chan/Proofs/InterfaceLaws.lean:868:theorem dual_cover (z : Center A) : z.dual.cover = z.cover.map dualSeg := rfl
+Chan/Proofs/InterfaceLaws.lean:870:theorem dual_stop (z : Center A) : z.dual.stop = z.stop := by
+Chan/Proofs/InterfaceLaws.lean:874:theorem window?_dual (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:929:theorem extRun_dual (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:980:theorem blockExtWithin_dual (bound : Nat) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:985:theorem firstSeedFrom_dual (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:990:theorem coarsen_dual (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
+Chan/Proofs/InterfaceLaws.lean:1018:theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1027:theorem dir_flip_inj (a b : Dir) : a.flip = b.flip ↔ a = b := by
+Chan/Proofs/InterfaceLaws.lean:1030:theorem zSegs_dual (z : Center A) : z.dual.zSegs = z.zSegs.map dualSeg := by
+Chan/Proofs/InterfaceLaws.lean:1041:def dualCoreHull (h : CoreHull A) : CoreHull (OrderDual A) :=
+Chan/Proofs/InterfaceLaws.lean:1045:theorem zZone_dual (z : Center A) : z.dual.zZone = dualCoreHull z.zZone := by
+Chan/Proofs/InterfaceLaws.lean:1077:theorem expandsWith_dual (z1 z2 : Center A) :
+Chan/Proofs/InterfaceLaws.lean:1100:theorem hasExpansionAfter_dual (xs : List (Seg A)) (z : Center A) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1113:theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
+Chan/Proofs/InterfaceLaws.lean:1123:theorem thirdShapeAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1143:theorem firstShapeIndex?_dual (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:1150:theorem thirdAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1155:theorem departureIndex?_dual (z : Center A) (d : Dir) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:1162:theorem departureIndex?_up_at_stop {z : Center A} {xs : List (Seg A)} {k : Nat}
+Chan/Proofs/InterfaceLaws.lean:1184:theorem departureIndex?_down_at_stop {z : Center A} {xs : List (Seg A)} {k : Nat}
+Chan/Proofs/InterfaceLaws.lean:1206:theorem departureIndex?_orElse_comm (z : Center A) (xs : List (Seg A)) :
+Chan/Proofs/InterfaceLaws.lean:1224:theorem firstBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:1256:theorem firstOnlineBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+Chan/Proofs/InterfaceLaws.lean:1264:theorem earlyTimingPullback_dual (xs : List (Seg A)) (seed j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1287:theorem carrySeed?_dual (p : CarryNineParams) (xs : List (Seg A)) (start : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1292:theorem nineEnd?_dual (p : CarryNineParams) (xs : List (Seg A)) (seed : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1297:theorem carryClass_dual (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1330:theorem atCarryCap_dual (p : CarryNineParams) (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1335:theorem carryScore_dual (p : CarryNineParams) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1340:theorem completesUncapped_dual (xs : List (Seg A)) (i j : Nat) :
+Chan/Proofs/InterfaceLaws.lean:1352:theorem carryNine_contracts (p : CarryNineParams) : LawContracts (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1375:theorem carryNine_seeded (p : CarryNineParams) : LawSeeded (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1402:theorem carryNine_orderInvariant (p : CarryNineParams) : LawOrderInvariant (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1407:theorem carryNine_mirrorInvariant (p : CarryNineParams) : LawMirrorInvariant (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1411:theorem carryScore_le_two {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/InterfaceLaws.lean:1427:theorem carryClass_eq_one_prefix {A : Type u} [LinearOrder A] {p : CarryNineParams}
+Chan/Proofs/InterfaceLaws.lean:1481:theorem carryNine_stable (p : CarryNineParams) : LawStable (carryNineRule p) := by
+Chan/Proofs/InterfaceLaws.lean:1667:theorem carryNine_interfaceLaws (p : CarryNineParams) : InterfaceLaws (carryNineRule p) :=
+Chan/Proofs/InterfaceLaws.lean:1676:theorem carryNine_default_interfaceLaws :
+Chan/Proofs/InterfaceLaws.lean:1724:theorem nocap_contracts : LawContracts noCapRule := by
+Chan/Proofs/InterfaceLaws.lean:1744:theorem nocap_seeded : LawSeeded noCapRule := by
+Chan/Proofs/InterfaceLaws.lean:1767:theorem nocap_orderInvariant : LawOrderInvariant noCapRule := by
+Chan/Proofs/InterfaceLaws.lean:1772:theorem nocap_mirrorInvariant : LawMirrorInvariant noCapRule := by
+Chan/Proofs/InterfaceLaws.lean:1776:theorem firstOnlineBreakOrExpand?_prefix {A : Type} [LinearOrder A]
+Chan/Proofs/InterfaceLaws.lean:1803:theorem nocap_score_zero {A : Type} [LinearOrder A] {k : Nat} {xs : List (Seg A)}
+Chan/Proofs/InterfaceLaws.lean:1809:theorem nocap_stable : LawStable noCapRule := by
+Chan/Proofs/InterfaceLaws.lean:1842:theorem nocap_interfaceLaws : InterfaceLaws noCapRule :=
+Chan/Proofs/InterfaceLaws.lean:1857:theorem sameLevel_contracts (d : Nat) (sub : BlockRule.{u}) (hsub : LawContracts sub) :
+Chan/Proofs/InterfaceLaws.lean:1873:theorem sameLevel_seeded (d : Nat) (sub : BlockRule.{u}) (hsub : LawSeeded sub) :
+Chan/Proofs/InterfaceLaws.lean:1891:theorem sameLevel_orderInvariant (d : Nat) (sub : BlockRule.{u}) (hsub : LawOrderInvariant sub) :
+Chan/Proofs/InterfaceLaws.lean:1899:theorem sameLevel_mirrorInvariant (d : Nat) (sub : BlockRule.{u}) (hsub : LawMirrorInvariant sub) :
+Chan/Proofs/InterfaceLaws.lean:1925:theorem sameLevel_stable (d : Nat) (sub : BlockRule.{u}) (hsub : LawStable sub) :
+Chan/Proofs/InterfaceLaws.lean:2006:theorem sameLevel_interfaceLaws (d : Nat) (sub : BlockRule.{u}) (hsub : InterfaceLaws sub) :
+Chan/Proofs/InterfaceLaws.lean:2017:theorem sameLevel_zero_interfaceLaws (sub : BlockRule.{u}) :
+Chan/Proofs/InterfaceLaws.lean:2023:theorem sameLevel_carry_interfaceLaws (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/InterfaceLaws.lean:2028:theorem sameLevel_nocap_interfaceLaws (d : Nat) :
+Chan/Proofs/CanonicalTowerExistence.lean:36:theorem carry_minThree_param (p : CarryNineParams) : MinThree (carryNineRule p) := by
+Chan/Proofs/CanonicalTowerExistence.lean:41:theorem carry_minThree : MinThree (carryNineRule CarryNineParams.default) :=
+Chan/Proofs/CanonicalTowerExistence.lean:174:theorem carry_det_param (p : CarryNineParams) : DeterministicRule (carryNineRule p) := by
+Chan/Proofs/CanonicalTowerExistence.lean:206:theorem carry_det : DeterministicRule (carryNineRule CarryNineParams.default) :=
+Chan/Proofs/CanonicalTowerExistence.lean:216:theorem localCanonical_exists_eq_of_unique (h : LocalCanonicalUnique r dir base) :
+Chan/Proofs/CanonicalTowerExistence.lean:222:theorem localCanonical_carry_param_unique (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:227:theorem localCanonical_carry_default_unique :
+Chan/Proofs/CanonicalTowerExistence.lean:232:theorem localCanonical_nocap_unique {A : Type} [LinearOrder A] {b : AltSeq A} :
+Chan/Proofs/CanonicalTowerExistence.lean:237:theorem localCanonical_sameLevel_unique (d : Nat) (sub : BlockRule.{u})
+Chan/Proofs/CanonicalTowerExistence.lean:243:theorem localCanonical_sameLevel_zero_unique (sub : BlockRule.{u}) :
+Chan/Proofs/CanonicalTowerExistence.lean:248:theorem localCanonical_sameLevel_carry_param_unique (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:253:theorem localCanonical_sameLevel_carry_default_unique (d : Nat) :
+Chan/Proofs/CanonicalTowerExistence.lean:258:theorem localCanonical_sameLevel_nocap_unique {A : Type} [LinearOrder A] {b : AltSeq A} (d : Nat) :
+Chan/Proofs/CanonicalTowerExistence.lean:263:theorem localCanonical_carry_param_eq (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:269:theorem localCanonical_nocap_eq {A : Type} [LinearOrder A] {b : AltSeq A} :
+Chan/Proofs/CanonicalTowerExistence.lean:275:theorem localCanonical_sameLevel_zero_eq (sub : BlockRule.{u}) :
+Chan/Proofs/CanonicalTowerExistence.lean:281:theorem localCanonical_sameLevel_carry_param_eq (d : Nat) (p : CarryNineParams) :
+Chan/Proofs/CanonicalTowerExistence.lean:287:theorem localCanonical_sameLevel_nocap_eq {A : Type} [LinearOrder A] {b : AltSeq A} (d : Nat) :
+Chan/Proofs/CanonicalTowerExistence.lean:293:theorem canonicalUniqueSpec_carry_param (p : CarryNineParams) (extract : History P → AltSeq P) :
+Chan/Proofs/CanonicalTowerExistence.lean:298:theorem canonicalUniqueSpec_carry_default (extract : History P → AltSeq P) :
+Chan/Proofs/CanonicalTowerExistence.lean:303:theorem canonicalUniqueSpec_nocap {A : Type} [LinearOrder A] (extract : History A → AltSeq A) :
+Chan/Proofs/CanonicalTowerExistence.lean:308:theorem canonicalUniqueSpec_sameLevel (extract : History P → AltSeq P) (d : Nat)
+Chan/Proofs/CanonicalTowerExistence.lean:314:theorem canonicalUniqueSpec_sameLevel_zero (extract : History P → AltSeq P)
+Chan/Proofs/CanonicalTowerExistence.lean:320:theorem canonicalUniqueSpec_sameLevel_carry_param (d : Nat) (p : CarryNineParams)
+Chan/Proofs/CanonicalTowerExistence.lean:326:theorem canonicalUniqueSpec_sameLevel_carry_default (extract : History P → AltSeq P) (d : Nat) :
+Chan/Proofs/CanonicalTowerExistence.lean:331:theorem canonicalUniqueSpec_sameLevel_nocap {A : Type} [LinearOrder A]
+Chan/Proofs/CanonicalTowerExistence.lean:338:theorem closed_unique_from_spec {rule : BlockRule.{u}} {extract : History P → AltSeq P}
+Chan/Proofs/CanonicalTowerExistence.lean:346:theorem closed_unique_carry (p : CarryNineParams) (extract : History P → AltSeq P)
+Chan/Proofs/CanonicalTowerExistence.lean:353:theorem closed_unique_nocap {A : Type} [LinearOrder A]
+Chan/Proofs/CanonicalTowerExistence.lean:360:theorem closed_unique_sameLevel_carry (d : Nat) (p : CarryNineParams)
+Chan/Proofs/CanonicalTowerExistence.lean:368:theorem closed_unique_sameLevel_nocap {A : Type} [LinearOrder A]
+Chan/Proofs/CanonicalTowerExistence.lean:376:theorem closed_unique_sameLevel_zero (sub : BlockRule.{u}) (extract : History P → AltSeq P)
+Chan/Proofs/CanonicalTowerExistence.lean:390:def TopZeroExhaust (t : LevelTower r dir base) : Prop :=
+Chan/Proofs/CanonicalTowerExistence.lean:396:def LayerExhaustive (t : LevelTower r dir base) : Prop :=
+Chan/Proofs/CanonicalTowerExistence.lean:407:theorem last_ends_empty_of_deterministicBlocks {k : Nat} {xs : List (Seg P)} {marks : List Nat}
+Chan/Proofs/CanonicalTowerExistence.lean:431:theorem layerExhaustive_of_localCanonical (t : LevelTower r dir base)
+Chan/Proofs/CanonicalTowerExistence.lean:447:theorem topZeroExhaust_of_layerExhaustive (t : LevelTower r dir base)
+Chan/Proofs/CanonicalTowerExistence.lean:458:theorem topZeroExhaust_of_localCanonical (t : LevelTower r dir base)
+Chan/Proofs/CanonicalTowerExistence.lean:464:theorem localCanonical_unique_nonempty_of_ends {rule : BlockRule.{u}} {dir : CoarseDirPolicy}
+Chan/Proofs/CanonicalTowerExistence.lean:482:def emptyBase : AltSeq Nat := ⟨[], by simp⟩
+Chan/Proofs/CanonicalTowerExistence.lean:485:def extractEmpty : History Nat → AltSeq Nat := fun _ => emptyBase
+Chan/Proofs/CanonicalTowerExistence.lean:488:theorem emptyCuts_iff_localCanonical_on_emptyBase (r : BlockRule.{0}) (dir : CoarseDirPolicy)
+Chan/Proofs/CanonicalTowerExistence.lean:542:def prices (ps : List Nat) : List (Seg Nat) :=
+Chan/Proofs/CanonicalTowerExistence.lean:549:def bPos : AltSeq Nat := ⟨prices [0, 2, 0, 1, 0, 3, 2], by decide +kernel⟩
+Chan/Proofs/CanonicalTowerExistence.lean:552:abbrev extractPos : History Nat → AltSeq Nat := fun _ => bPos
+Chan/Proofs/CanonicalTowerExistence.lean:555:def b6 : AltSeq Nat := ⟨prices [0, 2, 0, 2, 0, 2, 0], by decide +kernel⟩
+Chan/Proofs/CanonicalTowerExistence.lean:558:def bNonPref : AltSeq Nat := ⟨prices [0, 4, 2, 5, 3, 6, 5, 7, 5], by decide +kernel⟩
+Chan/Proofs/CanonicalTowerExistence.lean:563:theorem bPos_ends_nonempty_carry :
+Chan/Proofs/CanonicalTowerExistence.lean:570:theorem bPos_ends_nonempty_nocap :
+Chan/Proofs/CanonicalTowerExistence.lean:575:theorem bPos_ends_nonempty_sameLevel0 (sub : BlockRule.{0}) :
+Chan/Proofs/CanonicalTowerExistence.lean:584:def badNoLawsRule : BlockRule.{0} where
+Chan/Proofs/CanonicalTowerExistence.lean:589:theorem badNoLawsRule_not_interfaceLaws : ¬ InterfaceLaws badNoLawsRule := by
+Chan/Proofs/CanonicalTowerExistence.lean:599:theorem canonicalUniqueSpec_vacuous_on_badRule (dir : CoarseDirPolicy)
+Chan/Proofs/CanonicalTowerExistence.lean:605:def silentRule : BlockRule.{u} where
+Chan/Proofs/CanonicalTowerExistence.lean:610:theorem silentRule_interfaceLaws : InterfaceLaws (silentRule.{u}) := by
+Chan/Proofs/CanonicalTowerExistence.lean:616:theorem silentRule_unique_empty_tower {A : Type u} [LinearOrder A]
+Chan/Proofs/CanonicalTowerExistence.lean:628:theorem silentRule_canonicalUniqueSpec {A : Type u} [LinearOrder A]
+Chan/Proofs/CanonicalTowerExistence.lean:636:def positiveCandidate (r : BlockRule.{0}) (k : Nat) (xs : List (Seg Nat)) (j : Nat) : Bool :=
+Chan/Proofs/CanonicalTowerExistence.lean:642:theorem carry_live (t : TimingPolicy) (e : EntryPolicy) (s : Bool) :
+Chan/Proofs/CanonicalTowerExistence.lean:652:theorem nocap_live : positiveCandidate noCapRule 0 bPos.items 5 = true := by
+Chan/Proofs/CanonicalTowerExistence.lean:656:theorem same_target_live (d : Nat) (sub : BlockRule.{0}) :
+Chan/Proofs/TowerCloseout.lean:34:theorem ofTowerStage_closingDir_eq {P : Type u} [LinearOrder P]
+Chan/Proofs/TowerCloseout.lean:52:theorem carryNine_ordinary_unconfirmed {P : Type u} [LinearOrder P]
+Chan/Proofs/TowerCloseout.lean:65:theorem carryNine_beforeCap_unconfirmed {P : Type u} [LinearOrder P]
+Chan/Proofs/Fm10bExpandBranch.lean:31:def firstBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:51:def firstBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:71:def firstOnlineBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:77:def firstOnlineBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:98:def scanStep (gate : Center P → Nat → Bool) (xs : List (Seg P)) (z : Center P)
+Chan/Proofs/Fm10bExpandBranch.lean:114:def scanHitWith? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/Fm10bExpandBranch.lean:123:def gateS0 (_ : Center P) (_ : Nat) : Bool := true
+Chan/Proofs/Fm10bExpandBranch.lean:126:def gateA (z : Center P) (k : Nat) : Bool := decide (k ≤ z.stop)
+Chan/Proofs/Fm10bExpandBranch.lean:129:def gateB (z : Center P) (k : Nat) : Bool := decide (k ≤ z.stop) && decide (z.start + 3 ≤ k)
+Chan/Proofs/Fm10bExpandBranch.lean:132:def scanHitS0? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateS0 xs seed req
+Chan/Proofs/Fm10bExpandBranch.lean:135:def scanHitA? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateA xs seed req
+Chan/Proofs/Fm10bExpandBranch.lean:138:def scanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateB xs seed req
+Chan/Proofs/Fm10bExpandBranch.lean:141:def Alternating (xs : List (Seg P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:145:def Joined (xs : List (Seg P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:149:def sameSideExpands (side : Dir) (z next : Center P) : Bool :=
+Chan/Proofs/Fm10bExpandBranch.lean:156:def hasSameSideExpansionAfter (xs : List (Seg P)) (z : Center P) (side : Dir) (k : Nat) : Bool :=
+Chan/Proofs/Fm10bExpandBranch.lean:165:def Prop1_ConsecutiveCenters (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:174:def Prop1b_NoMidStrictlyAfterStop (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:183:def Prop2_FirstDeparture (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:191:def Prop3_SameAnchor (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:197:def Prop3_SameAnchor_Zigzag (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:204:def Prop4_OnlineMonotone (online : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (Nat × Bool)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:209:def Prop5_TwoTierOrder (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (Nat × Bool)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:215:def Prop6_FiveSegBound (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:223:def Prop7_SameSideExpansion (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+Chan/Proofs/Fm10bExpandBranch.lean:317:theorem firstBreakOrExpandA_eq_scanHitA (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/Fm10bExpandBranch.lean:349:theorem firstBreakOrExpandB_eq_scanHitB (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/Fm10bExpandBranch.lean:575:theorem T_tier_unchanged_A (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/Fm10bExpandBranch.lean:593:theorem T_tier_unchanged_B (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/Fm10bExpandBranch.lean:611:theorem T_tier_online_unchanged_A (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/Fm10bExpandBranch.lean:618:theorem T_tier_online_unchanged_B (xs : List (Seg P)) (seed : Nat) :
+Chan/Proofs/Fm10bExpandBranch.lean:624:theorem prop1b_A : Prop1b_NoMidStrictlyAfterStop scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:632:theorem prop1b_B : Prop1b_NoMidStrictlyAfterStop scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:640:theorem prop2_A : Prop2_FirstDeparture scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:648:theorem prop2_B : Prop2_FirstDeparture scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:656:theorem prop6_B : Prop6_FiveSegBound scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:664:theorem expandB_unreachable_on_zigzag {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+Chan/Proofs/Fm10bExpandBranch.lean:788:theorem prop3_zigzag_B : Prop3_SameAnchor_Zigzag scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:793:theorem prop1_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+Chan/Proofs/Fm10bExpandBranch.lean:801:theorem prop7_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+Chan/Proofs/Fm10bExpandBranch.lean:835:theorem prop4_S0 : Prop4_OnlineMonotone firstOnlineBreakOrExpandS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:840:theorem prop4_A : Prop4_OnlineMonotone firstOnlineBreakOrExpandA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:845:theorem prop4_B : Prop4_OnlineMonotone firstOnlineBreakOrExpand? := by
+Chan/Proofs/Fm10bExpandBranch.lean:966:theorem prop5_A : Prop5_TwoTierOrder firstBreakOrExpandA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:979:theorem prop5_B : Prop5_TwoTierOrder firstBreakOrExpand? := by
+Chan/Proofs/Fm10bExpandBranch.lean:995:def mkSegI (d : Dir) (lo hi : Int) (i : Nat) : Seg Int :=
+Chan/Proofs/Fm10bExpandBranch.lean:1002:def polyI (ps : List Int) : List (Seg Int) :=
+Chan/Proofs/Fm10bExpandBranch.lean:1007:def ceS0_P1P2 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 0, 1, 3, 2, 3, 2]
+Chan/Proofs/Fm10bExpandBranch.lean:1010:def ceAB_P1_joined : List (Seg Int) := polyI [0, 6, 0, 1, 3, 4, 1, 5, 6, 7, 6]
+Chan/Proofs/Fm10bExpandBranch.lean:1013:def ceAB_P1_alt : List (Seg Int) :=
+Chan/Proofs/Fm10bExpandBranch.lean:1019:def ceV39 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 3, 0, 3, 2]
+Chan/Proofs/Fm10bExpandBranch.lean:1022:def ceAll_P3P7 : List (Seg Int) := polyI [2, 3, 2, 4, 1, 0, 3, 1]
+Chan/Proofs/Fm10bExpandBranch.lean:1035:theorem not_prop1_S0 : ¬ Prop1_ConsecutiveCenters scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1042:theorem not_prop1b_S0 : ¬ Prop1b_NoMidStrictlyAfterStop scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1049:theorem not_prop2_S0 : ¬ Prop2_FirstDeparture scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1056:theorem not_prop1_A : ¬ Prop1_ConsecutiveCenters scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1069:theorem not_prop1_B : ¬ Prop1_ConsecutiveCenters scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1121:theorem not_prop1_B_on_alt :
+Chan/Proofs/Fm10bExpandBranch.lean:1134:theorem not_prop3_zigzag_S0 : ¬ Prop3_SameAnchor_Zigzag scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1144:theorem not_prop3_S0 : ¬ Prop3_SameAnchor scanHitS0? :=
+Chan/Proofs/Fm10bExpandBranch.lean:1148:theorem not_prop3_zigzag_A : ¬ Prop3_SameAnchor_Zigzag scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1158:theorem not_prop3_A : ¬ Prop3_SameAnchor scanHitA? :=
+Chan/Proofs/Fm10bExpandBranch.lean:1162:theorem not_prop3_B : ¬ Prop3_SameAnchor scanHitB? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1172:theorem not_prop6_S0 : ¬ Prop6_FiveSegBound scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1182:theorem not_prop6_A : ¬ Prop6_FiveSegBound scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1192:theorem not_prop7_S0 : ¬ Prop7_SameSideExpansion scanHitS0? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1202:theorem not_prop7_A : ¬ Prop7_SameSideExpansion scanHitA? := by
+Chan/Proofs/Fm10bExpandBranch.lean:1212:theorem not_prop7_B : ¬ Prop7_SameSideExpansion scanHitB? := by
+Chan/Proofs/ScanLoopTight.lean:49:def scanHitWithTight? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:57:def scanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+Chan/Proofs/ScanLoopTight.lean:61:def scanHitATight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+Chan/Proofs/ScanLoopTight.lean:65:def scanHitS0Tight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+Chan/Proofs/ScanLoopTight.lean:69:def onlineScanHitWith? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:75:def onlineScanHitWithTight? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:81:def onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+Chan/Proofs/ScanLoopTight.lean:85:def onlineScanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+Chan/Proofs/ScanLoopTight.lean:95:def firstBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:116:def firstOnlineBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:123:def firstBreakOrExpandTightNoUpper? (xs : List (Seg P)) (seed : Nat)
+Chan/Proofs/ScanLoopTight.lean:143:def completesUncappedTight (xs : List (Seg P)) (i j : Nat) : Bool :=
+Chan/Proofs/ScanLoopTight.lean:150:def noCapRuleTight : BlockRule where
+Chan/Proofs/ScanLoopTight.lean:275:theorem scanHitWith?_tight_eq (gate : Center P → Nat → Bool)
+Chan/Proofs/ScanLoopTight.lean:309:theorem scanHitBTight?_eq_scanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:314:theorem onlineScanHitBTight?_eq_onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:322:theorem scanHitATight?_eq_scanHitA? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:334:theorem firstBreakOrExpandTight?_eq_scanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:367:theorem firstBreakOrExpandTight?_eq_firstBreakOrExpand? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:374:theorem firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?
+Chan/Proofs/ScanLoopTight.lean:383:theorem firstOnlineBreakOrExpand?_eq_onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+Chan/Proofs/ScanLoopTight.lean:394:theorem firstOnlineBreakOrExpandTight?_eq_onlineScanHitBTight?
+Chan/Proofs/ScanLoopTight.lean:403:theorem firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?
+Chan/Proofs/ScanLoopTight.lean:435:theorem scanHitS0_tight_ne :
+Chan/Proofs/ScanLoopTight.lean:458:theorem completesUncappedTight_eq (xs : List (Seg P)) (i j : Nat) :
+Chan/Proofs/ScanLoopTight.lean:468:theorem noCapRuleTight_rank_eq (d : Nat) (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/ScanLoopTight.lean:475:theorem noCapRuleTight_confirmed_eq (d : Nat) (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+Chan/Proofs/ScanLoopTight.lean:480:theorem noCapRuleTight_eq_noCapRule : noCapRuleTight = noCapRule := by
+Chan/Proofs/ScanLoopTight.lean:489:theorem sameLevelRule_noCapRuleTight_eq (d : Nat) :
+Chan/Proofs/CenterBasics.lean:19:def evens {α : Type _} : List α → List α
+Chan/Proofs/CenterBasics.lean:139:theorem zone_core (z : Center P) : z.zone.core = z.core :=
+Chan/Proofs/CenterBasics.lean:142:theorem zZone_core (z : Center P) : z.zZone.core = z.core :=
+Chan/Proofs/CenterBasics.lean:145:theorem seed_contains_core (z : Center P) :
+Chan/Proofs/CenterBasics.lean:155:theorem cover_overlaps_core (z : Center P) : ∀ s ∈ z.cover, overlaps z.core s.range := by
+Chan/Proofs/CenterBasics.lean:168:theorem zone_hull_eq (z : Center P) :
+Chan/Proofs/CenterBasics.lean:172:theorem zZone_hull_eq (z : Center P) :
+Chan/Proofs/CenterBasics.lean:176:theorem zone_hull_eq_cover_hull (z : Center P) :
+Chan/Proofs/CenterBasics.lean:198:theorem zone_hull_contains_cover (z : Center P) :
+Chan/Proofs/CenterBasics.lean:205:theorem zZone_hull_contains_zSegs (z : Center P) :
+Chan/Proofs/CenterBasics.lean:212:theorem zZone_hull_contains_core (z : Center P) : z.zZone.hull.contains z.core := by
+Chan/Proofs/CenterBasics.lean:216:theorem zone_hull_contains_zZone_hull (z : Center P) : z.zone.hull.contains z.zZone.hull := by
+Chan/Proofs/CenterBasics.lean:225:theorem zone_hull_minimal (z : Center P) (b : Bar P) (h : ∀ s ∈ z.cover, b.contains s.range) :
+Chan/Proofs/CenterBasics.lean:234:theorem zZone_hull_minimal (z : Center P) (b : Bar P)
+Chan/Proofs/CenterBasics.lean:246:theorem a_mem_zSegs (z : Center P) : z.a ∈ z.zSegs := by
+Chan/Proofs/CenterBasics.lean:249:theorem zSegs_sublist (z : Center P) : z.zSegs.Sublist z.cover :=
+Chan/Proofs/CenterBasics.lean:252:theorem mem_zSegs_iff (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:256:theorem zSegs_eq_evens_of_alternating (z : Center P)
+Chan/Proofs/CenterBasics.lean:263:theorem window?_cover {xs : List (Seg P)} {i j : Nat} {z : Center P}
+Chan/Proofs/CenterBasics.lean:279:theorem window?_cover_alternating (s : AltSeq P) {i j : Nat} {z : Center P}
+Chan/Proofs/CenterBasics.lean:285:theorem window?_zSegs_eq_evens (s : AltSeq P) {i j : Nat} {z : Center P}
+Chan/Proofs/CenterBasics.lean:291:theorem thirdShapeAt_up_iff (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:305:theorem thirdShapeAt_down_iff (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:319:theorem thirdShapeAt_position {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat}
+Chan/Proofs/CenterBasics.lean:333:theorem thirdAt_imp_thirdShapeAt {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat}
+Chan/Proofs/CenterBasics.lean:339:theorem thirdAt_imp_start_add_three_le {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat}
+Chan/Proofs/CenterBasics.lean:345:theorem thirdAt_imp_first {z : Center P} {d : Dir} {xs : List (Seg P)} {k : Nat}
+Chan/Proofs/CenterBasics.lean:363:theorem thirdAt_unique {z : Center P} {d : Dir} {xs : List (Seg P)} {k k' : Nat}
+Chan/Proofs/CenterBasics.lean:370:theorem thirdAt_iff (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:391:theorem thirdShapeAt_unique_of_alternating (s : AltSeq P) {z : Center P} {d : Dir} {k k' : Nat}
+Chan/Proofs/CenterBasics.lean:427:theorem thirdAt_iff_of_alternating (s : AltSeq P) (z : Center P) (d : Dir) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:445:theorem thirdAt_last_cover_imp_more_ne_nil {z : Center P} {d : Dir} {xs : List (Seg P)}
+Chan/Proofs/CenterBasics.lean:452:theorem thirdAt_stop_of_shape_of_more_nil {z : Center P} {d : Dir} {xs : List (Seg P)}
+Chan/Proofs/CenterBasics.lean:466:theorem departureIndex?_eq_some_iff (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:486:theorem thirdBuyAt_iff_departure (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:490:theorem thirdSellAt_iff_departure (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:494:theorem destroyed_iff (z : Center P) (xs : List (Seg P)) :
+Chan/Proofs/CenterBasics.lean:509:theorem leavesUp_not_leavesDown (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:514:theorem thirdBuyEvent_not_thirdSellEvent (z : Center P) (leave back : Seg P) :
+Chan/Proofs/CenterBasics.lean:520:theorem thirdBuyEvent_thirdSellEvent_back_disjoint (z : Center P) (l₁ l₂ back : Seg P) :
+Chan/Proofs/CenterBasics.lean:526:theorem thirdShapeAt_up_down_exclusive (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:537:theorem thirdAt_up_down_exclusive (z : Center P) (xs : List (Seg P)) (k k' : Nat) :
+Chan/Proofs/CenterBasics.lean:546:theorem thirdBuyAt_thirdSellAt_exclusive (z : Center P) (xs : List (Seg P)) (k k' : Nat) :
+Chan/Proofs/CenterBasics.lean:550:theorem departureIndex?_up_down_exclusive (z : Center P) (xs : List (Seg P)) :
+Chan/Proofs/CenterBasics.lean:561:theorem not_extendsWith_iff (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:567:theorem extends_leaves_trichotomy (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:579:theorem extendsWith_of_touch_lo (z : Center P) (s : Seg P) (h : s.range.hi = z.core.lo) :
+Chan/Proofs/CenterBasics.lean:584:theorem extendsWith_of_touch_hi (z : Center P) (s : Seg P) (h : s.range.lo = z.core.hi) :
+Chan/Proofs/CenterBasics.lean:588:theorem thirdBuyEvent_back_not_extendsWith {z : Center P} {leave back : Seg P}
+Chan/Proofs/CenterBasics.lean:592:theorem thirdSellEvent_back_not_extendsWith {z : Center P} {leave back : Seg P}
+Chan/Proofs/CenterBasics.lean:596:theorem not_thirdSellEvent_of_touch (z : Center P) (leave back : Seg P)
+Chan/Proofs/CenterBasics.lean:600:theorem not_thirdBuyEvent_of_touch (z : Center P) (leave back : Seg P)
+Chan/Proofs/CenterBasics.lean:604:theorem window?_succ_isSome_iff {xs : List (Seg P)} {i j : Nat} {z : Center P} {s : Seg P}
+Chan/Proofs/CenterBasics.lean:634:theorem window?_succ_core {xs : List (Seg P)} {i j : Nat} {z z' : Center P}
+Chan/Proofs/CenterBasics.lean:647:theorem window?_succ_cover {xs : List (Seg P)} {i j : Nat} {z z' : Center P} {s : Seg P}
+Chan/Proofs/CenterBasics.lean:654:theorem window?_stops_iff_leaves {xs : List (Seg P)} {i j : Nat} {z : Center P} {s : Seg P}
+Chan/Proofs/CenterBasics.lean:660:theorem destroyed_imp_back_leaves {z : Center P} {xs : List (Seg P)} (h : z.destroyed xs = true) :
+Chan/Proofs/CenterBasics.lean:679:theorem canSeedCenter_iff_window3 (xs : List (Seg P)) (i : Nat) :
+Chan/Proofs/CenterBasics.lean:707:theorem zone_mapEmb (f : OrderEmb P Q) (z : Center P) :
+Chan/Proofs/CenterBasics.lean:717:theorem zone_dual (z : Center P) : z.dual.zone = dualCoreHull z.zone := by
+Chan/Proofs/CenterBasics.lean:726:theorem extendsWith_mapEmb (f : OrderEmb P Q) (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:731:theorem leavesUp_mapEmb (f : OrderEmb P Q) (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:735:theorem leavesDown_mapEmb (f : OrderEmb P Q) (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:739:theorem thirdBuyEvent_mapEmb (f : OrderEmb P Q) (z : Center P) (leave back : Seg P) :
+Chan/Proofs/CenterBasics.lean:745:theorem thirdSellEvent_mapEmb (f : OrderEmb P Q) (z : Center P) (leave back : Seg P) :
+Chan/Proofs/CenterBasics.lean:751:theorem destroyed_mapEmb (f : OrderEmb P Q) (z : Center P) (xs : List (Seg P)) :
+Chan/Proofs/CenterBasics.lean:756:theorem extendsWith_dual (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:761:theorem leavesUp_dual (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:766:theorem leavesDown_dual (z : Center P) (s : Seg P) :
+Chan/Proofs/CenterBasics.lean:771:theorem thirdBuyEvent_dual (z : Center P) (leave back : Seg P) :
+Chan/Proofs/CenterBasics.lean:778:theorem thirdSellEvent_dual (z : Center P) (leave back : Seg P) :
+Chan/Proofs/CenterBasics.lean:785:theorem thirdBuyAt_dual (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:789:theorem thirdSellAt_dual (z : Center P) (xs : List (Seg P)) (k : Nat) :
+Chan/Proofs/CenterBasics.lean:793:theorem destroyed_dual (z : Center P) (xs : List (Seg P)) :
+Chan/Proofs/LevelTowerBasics.lean:25:def DepthShiftRank (r restart : BlockRule.{u}) (k : Nat) : Prop :=
+Chan/Proofs/LevelTowerBasics.lean:31:def DepthShiftAgreement (r restart : BlockRule.{u}) (k : Nat) : Prop :=
+Chan/Proofs/LevelTowerBasics.lean:38:def cutPresent {r : BlockRule.{u}} {dir : CoarseDirPolicy}
+Chan/Proofs/LevelTowerBasics.lean:808:theorem realized_stage_alternates_iff_odd_nonlast
+Chan/Proofs/LevelTowerBasics.lean:868:theorem valid_tower_threefold_and_base_width
+Chan/Proofs/LevelTowerBasics.lean:949:theorem stage_segment_eq_direct_coarsen
+Chan/Proofs/LevelTowerBasics.lean:980:theorem local_canonical_restart_cuts_iff
+Chan/Proofs/LevelTowerBasics.lean:1002:theorem realized_stage_seam
+Chan/Proofs/LevelTowerBasics.lean:1050:theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
+Chan/Proofs/LevelTowerBasics.lean:1066:theorem parent_has_unique_rightmost_descendant {n : Nat} (part : NestedCuts n)
+Chan/Proofs/LevelTowerBasics.lean:1098:theorem empty_canonical_iff_all_valid_empty
+Chan/Audit/Separation/Fm80UpperScan.lean:15:def outerPrices : List Int := [0, 1, 0, 3, 2, 0, 1, 3, 2, 3, 2]
+Chan/Audit/Separation/Fm80UpperScan.lean:17:def edges : List (Int × Int) := outerPrices.zip outerPrices.tail
+Chan/Audit/Separation/Fm80UpperScan.lean:19:def dirOf (p : Int × Int) : Dir := if p.1 < p.2 then .up else .down
+Chan/Audit/Separation/Fm80UpperScan.lean:21:def evenBlock (i : Nat) (p : Int × Int) : Bool :=
+Chan/Audit/Separation/Fm80UpperScan.lean:26:def block (p : Int × Int) (even : Bool) : List (Dir × Int × Int) :=
+Chan/Audit/Separation/Fm80UpperScan.lean:35:def blocks := edges.zipIdx.map fun (p, i) => block p (evenBlock i p)
+Chan/Audit/Separation/Fm80UpperScan.lean:37:def lower : AltSeq Int :=
+Chan/Audit/Separation/Fm80UpperScan.lean:40:def rule : BlockRule.{0} := carryNineRule { CarryNineParams.default with timing := .seeded }
+Chan/Audit/Separation/Fm80UpperScan.lean:42:def cutsFrom : Nat → List Nat → List Nat
+Chan/Audit/Separation/Fm80UpperScan.lean:46:def row : CutChain lower.items.length := ⟨cutsFrom 0 (blocks.map List.length),
+Chan/Audit/Separation/Fm80UpperScan.lean:49:def tower : LevelTower rule .firstSegment lower := ⟨⟨[row], by decide⟩, by decide, by decide⟩
+Chan/Audit/Separation/Fm80UpperScan.lean:51:def upper? : Option (List (Seg Int)) := tower.stages?.map fun p => p.2.items
+Chan/Audit/Separation/Fm80UpperScan.lean:55:theorem oldScannerOutsideCandidates :
+Chan/Audit/Separation/Fm80Centers.lean:15:def base (ps : List Int) : AltSeq Int :=
+Chan/Audit/Separation/Fm80Centers.lean:18:def zones := (base [0, 10, 2, 8, -10, -6, -8, -6]).items
+Chan/Audit/Separation/Fm80Centers.lean:20:def zonePair? := do
+Chan/Audit/Separation/Fm80Centers.lean:27:theorem fullHullVsZ :
+Chan/Audit/Separation/Fm80Centers.lean:33:def gapSeg (d : Dir) (lo hi : Int) (i : Nat) (h : lo ≤ hi := by decide) : Seg Int :=
+Chan/Audit/Separation/Fm80Centers.lean:39:def gapBase : AltSeq Int :=
+Chan/Audit/Separation/Fm80Centers.lean:45:def gapRow : CutChain gapBase.items.length := ⟨[0, 4, 8, 11], by decide, by decide, by decide⟩
+Chan/Audit/Separation/Fm80Centers.lean:47:def gapTower : LevelTower (carryNineRule.{0} CarryNineParams.default) .firstSegment gapBase :=
+Chan/Audit/Separation/Fm80Centers.lean:50:def upperGapCenter? := do
+Chan/Audit/Separation/Fm80Centers.lean:56:theorem directionVsParity :

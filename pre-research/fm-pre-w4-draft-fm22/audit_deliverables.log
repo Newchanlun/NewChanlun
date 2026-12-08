@@ -1,0 +1,14 @@
+=== Fm22Stmts.lean ===
+  SHA-256: e4bd960c50a37c774b2a58c53f17d6b97398edf95117ca96cd0bc83e7f524394
+  theorems (12): ['carryNine_carryBounded', 'carryNine_default_carryBounded', 'firstBreakOrExpand_true_eq_departureIndex', 'firstOnlineBreakOrExpand_true_eq_departureIndex', 'firstBreakOrExpand_false_eq_true_of_zigzag', 'earlyTimingPullback_implies_third_and_zZone_expansion', 'carryNine_upgrade_cases', 'standardUp_not_upgrade', 'standardUp_zZone_separated_and_default_ordinary', 'carryNine_depthShiftAgreement', 'carryNine_depthShiftRank', 'carryNine_local_canonical_restart_cuts_iff']
+  defs (3): ['segFromPair', 'polySegs', 'StandardUpPrices']
+  sorry count: 12
+  full-name clashes with baseline: []
+  short-name overlaps with baseline (different namespace): []
+=== Fm22Witnesses.lean ===
+  SHA-256: 092caeb91f69ffcfeab6effcab121ef537a3cb560c0b56ce9604c0595935f63e
+  theorems (8): ['default_carryBound_tight_at_9', 'requireEntry_carryBound_tight_at_10', 'default_blockLength_exceeds_9_with_lead', 'scanner_online_vs_offline_hasExp_sep', 'scanner_nonAlt_false_vs_true_sep', 'pullback_witness_third_and_zZone', 'standardUp_example_not_upgrade_and_uptrend', 'default_multiple_upgrades_ranked_uniquely']
+  defs (9): ['polyNat', 'reqEntryParams', 'flat9Segs', 'flat10Segs', 'leadPlusNineSegs', 'pullback7Segs', 'nonAlt7Segs', 'standardUp7Segs', 'multiUpgrade8Segs']
+  sorry count: 0
+  full-name clashes with baseline: []
+  short-name overlaps with baseline (different namespace): []

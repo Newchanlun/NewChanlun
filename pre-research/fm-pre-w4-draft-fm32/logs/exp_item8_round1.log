@@ -1,0 +1,29 @@
+=== ITEM 8 ROUND 1: Testing conditional declarative uniqueness candidates ===
+  U1a_notie_sameHead: COUNTEREXAMPLE (new) len=17 c1=[2, 8, 11] c2=[2, 12]
+     fractals=[('t', 2, 20), ('b', 5, 8), ('t', 6, 12), ('b', 8, 2), ('t', 9, 16), ('b', 10, 10), ('t', 11, 19), ('b', 12, 1)]
+     bars=[(5, 5), (13, 13), (20, 20), (13, 13), (11, 11), (8, 8), (12, 12), (9, 9), (2, 2), (16, 16), (10, 10), (19, 19), (1, 1), (2, 2), (7, 7), (13, 13), (17, 17)]
+  U1b_notie_sameHeadLast: NO COUNTEREXAMPLE in 15000 trials
+  U1c_notie_sameHeadKind: COUNTEREXAMPLE (old) len=14 c1=[6] c2=[8, 12]
+     fractals=[('b', 2, 15), ('t', 3, 21), ('b', 6, 0), ('t', 7, 22), ('b', 8, 2), ('t', 10, 12), ('b', 11, 3), ('t', 12, 17)]
+     bars=[(18, 21), (17, 20), (15, 18), (18, 21), (14, 17), (7, 10), (0, 3), (19, 22), (2, 5), (3, 6), (9, 12), (3, 6), (14, 17), (0, 3)]
+  U1d_adjSpansOk: COUNTEREXAMPLE (disj-old) len=13 c1=[1, 6] c2=[11]
+     fractals=[('t', 1, 20), ('b', 6, 1), ('t', 11, 23)]
+     bars=[(10, 13), (17, 20), (8, 11), (5, 8), (4, 7), (2, 5), (1, 4), (5, 8), (9, 12), (10, 13), (13, 16), (20, 23), (1, 4)]
+  U1e_notie_adjSpansOk: COUNTEREXAMPLE (disj-old) len=13 c1=[1, 6] c2=[11]
+     fractals=[('t', 1, 20), ('b', 6, 1), ('t', 11, 23)]
+     bars=[(10, 13), (17, 20), (8, 11), (5, 8), (4, 7), (2, 5), (1, 4), (5, 8), (9, 12), (10, 13), (13, 16), (20, 23), (1, 4)]
+
+=== ITEM 8 ROUND 1b: Targeted search on adjSpansOk (span >= 4 between every adjacent fractal) ===
+  Targeted U1d (adjSpansOk) counterexample: False
+  Targeted U1e (notie + adjSpansOk) counterexample: False
+
+=== ITEM 5 EXTRA: six > new? minimal old vs new ===
+  six > new found? True
+    six>new raw len: 21 merged: 11 six/new: 2 1
+  best old > new found? True
+    old>new raw len: 17 merged: 12 old/new: 2 1
+    raw: [(1, 1), (5, 5), (0, 4), (3, 4), (2, 5), (0, 2), (1, 3), (0, 3), (1, 2), (3, 4), (3, 5), (4, 4), (3, 4), (1, 2), (3, 3), (1, 2), (2, 4)]
+
+=== ITEM 2: Testing conditional prefix stability ===
+  Rewrite dropLast even when tail stays within [min, max] of pref (preferEarlier): True
+    ([4, 2, 0, 4, 2, 4, 0, 4, 3, 4, 4, 2, 1, 4, 5, 0, 4, 2], 14, [(2, 7), (7, 11)], [(2, 13)])

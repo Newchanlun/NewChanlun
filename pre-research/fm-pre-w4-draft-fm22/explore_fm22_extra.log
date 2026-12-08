@@ -1,0 +1,17 @@
+=== 1. 标准上涨折线 C1 在全部 8 组参数与 zone/zZone 下的检验 ===
+  C1 总数=1890, zone!=expansionUp=0, zZone!=separatedUp=0
+  default carryClass != (if j=4 then 0 else none): 0
+  各参数 carryClass=1 计数: {Params(timing='seeded', entry='mayIncludeFirst', searchLead=False): 0, Params(timing='seeded', entry='mayIncludeFirst', searchLead=True): 0, Params(timing='seeded', entry='requireEntry', searchLead=False): 0, Params(timing='seeded', entry='requireEntry', searchLead=True): 0, Params(timing='coreBroken', entry='mayIncludeFirst', searchLead=False): 0, Params(timing='coreBroken', entry='mayIncludeFirst', searchLead=True): 0, Params(timing='coreBroken', entry='requireEntry', searchLead=False): 0, Params(timing='coreBroken', entry='requireEntry', searchLead=True): 0}
+
+=== 2. 在线 T 档完整公式检验 (30,000 条随机一般段列) ===
+  在线 T 档 30,000 次: 失配=0, 命中=943
+
+=== 3. 默认规则 carryClass=some 1 二分检验 (30,000 次) ===
+  命中=1738, 途径一=572, 途径二=1166, 重叠=0, 违例=0
+
+=== 4. 寻找精简见证 ===
+  途径二最简 7 段严格交替折线: (0, 3, 2, 3, 0, 1, 0, 1)
+    carry_ends=[(4, 0), (7, 2)], z1=((2, 3), (0, 3)), z2=((0, 1), (0, 1))
+  在线 vs 离线 T 档 hasExp 分离最简严格交替折线: ((0, 3, 2, 3, 0, 1, 0, 1), (4, True), (4, False))
+  前导+九段总块长10例: len=10, alt=True, ends=[(10, 2)], blockExtWithin(9)=True
+  默认档多升级候选 (score=2 与 score=1 共存) 严格交替折线: ([4, 5, 3, 4, 1, 3, 2, 3, 0], [(4, 0), (7, 2), (8, 1)])
