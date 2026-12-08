@@ -1,0 +1,152 @@
+=== B-24: “走势必完美”在不同课次承载多个不同层面命题，需按语义拆分命名 ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Limits.Liveness', 'Chan.Hypotheses.Dynamics', 'Chan.Defs.Level.Canonical', 'Chan.Defs.Level.Tower']
+literal_lean_defs: []
+exact_proposition: 原典在多处用同一术语“走势必完美”指代不同层面的陈述：活性陈述（017:22 任何走势终要完成、031:420 中枢一定形成）、已完成走势结构下界（022:686 须含三段以上次级别走势类型，且其下一句已明确说明这与“至少包含一个该级别的中枢”等价，故不冒称六种两两互不等价）、操作确定性修辞（069:26/069:28）、尺度自相似性（081:44）及递归唯一分解（101:52）。主线废除多义统称，按不同语义层面分别归口到已定义的 Lean 规格、原典依据与项目规则。
+history_revision: 主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（LivenessHyp 是 Hypotheses 层的命名假设，另三项是 Defs 层的规格定义；CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。依 #2565（#2556 结论第四处）与 #2557（PR #2563），登记有界终结三种规格并列、(c) 类见证（#2322 L4）与活性封顶命题状态：（1）Chan.Defs.Limits.BoundedTerminationSpec 的界量的是同一价格路径新增的底层样本数，跨层常数界 T1（主干现行，相等见 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main）、按层给界 T2（Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer）与指定层陈述 T3（Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth）三种规格原文未定、并列登记（不写淘汰），主干现行定义不改；三者关系已证（Chan.Proofs.DivergenceLimitsBoundedTerm.t1_implies_t2、Chan.Proofs.DivergenceLimitsBoundedTerm.t2_iff_forall_t3、Chan.Proofs.DivergenceLimitsBoundedTerm.t1_iff_forall_t3_const、Chan.Proofs.DivergenceLimitsBoundedTerm.t1_t2_t3_equiv_on_single_depth、Chan.Proofs.DivergenceLimitsBoundedTerm.t2_implies_t1_of_bounded_depth），且两方向读数器并存：#2322 L4 的 (c) 类见证 ChanTest.Closeout2322Regressions.Paper.per_layer 与 ChanTest.Closeout2322Regressions.Paper.no_uniform（按层线性界 k + 1 成立而任意常数界 T1 不成立）以及几何按层界见证 ChanTest.Fm2556NestedAndLimitsWitnesses.wit_geometric_t2_true_t1_false 表明有的读数器不满足统一时限，反之 ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform 表明无界活跃层深亦可满足统一界为 1 的 T1；（2）关于「指定层有界活性加九段升级封顶推出有界终结」，原命题未证（单层 Chan.Hypotheses.LivenessHyp 对应 T3 而不能单独推出 T2，见证见 ChanTest.Fm2556NestedAndLimitsWitnesses.wit_single_layer_liveness_t3_true_t2_false），已证的是补了两个桥接前提的版本（段表随前缀成员保留 Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone 与段数足够即产生同一对象完成或升级的 Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge，后者已将关键一步放进假设，见 Chan.Proofs.DivergenceLimitsBoundedTerm.t3_of_liveness_and_cap_bridge、Chan.Proofs.DivergenceLimitsBoundedTerm.t2_of_all_layer_liveness_and_cap_bridge）；冻结时在 Chan/Defs 中是仅保留 T1 并由 pending 限定层深还是同步暴露 T2、T3，留给 #2296 冻结时定。
+
+=== B-25: 均线/MACD 辅助口径定位（含 103:32 例外恢复及 M14 非退化参数域逐点同号加强命题） ===
+disposition: 审计
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Audit.Literal.DynamicsAndAudit', '#2323']
+literal_lean_defs: ['Chan.Audit.Literal.ExactRat', 'Chan.Audit.Literal.ExactRat.valEq', 'Chan.Audit.Literal.m14_emaSeries', 'Chan.Audit.Literal.m14_macdHistSeries', 'Chan.Audit.Literal.m14_downsample', 'Chan.Audit.Literal.m14_pointwiseSignEquivStrengthenedProposal']
+exact_proposition: 作者在 072:26（及二级旁证 052:458/031:368）称早期均线系统与本理论无关，但后续 106:18/106:22 及解盘仍作经验辅助并依已有走势拟合均线参数；103:22 的 MACD 零轴防狼术属面向初学者的傻瓜化回避纪律，同课已准入正文 103:32 明确给出“技术高点，完全可以在背驰的情况下介入”的操作例外，故不与第一类买点构成直接逻辑冲突。关于 M14：063:24 与 050:18 讨论的是先选定比较段后的 MACD 累加与近似观察效果，并未宣称逐点柱号恒等；m14_pointwiseSignEquivStrengthenedProposal 显式标为项目审计提出的加强检验命题（在严格非退化参数域 k ≥ 2、1 ≤ fast < slow、sig > 1 且 sig' > 1 下，排除 EMA_1(DIF)=DIF 致柱恒为零的退化情形），仅用于界定严格代数意义下细周期调大参数与大周期下采样的分离界限，不冒称用它否证原句本身。
+history_revision: None
+
+=== B-26: 级别命名宣称与图表周期无关，实盘与状态矩阵却按图周期混叫 ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Level', '#2323']
+literal_lean_defs: []
+exact_proposition: 084:60/102:28（及二级旁证 060:174）强调级别本质与时间周期图无关且名字可任意取，但 100:24 将 6124 下跌称为 30 分钟下跌、二级旁证 102:346 又称之为“连一个1分钟的中枢都没形成，注意，这是60分钟图上的1分钟中枢”，108:20 按图周期定义“分型意义上的日线级别底部”，091:46 状态矩阵亦按固定时间周期排列；跨基底既无换算定理，也须把分型意义级别与走势类型级别异名分立。
+history_revision: 主线级别统一表示为二元组 (基底, 递归深度)，禁止跨基底直接等同，并将按图周期定义的“分型意义级别”与走势类型级别异名分立。
+
+=== B-27: 五组核心术语与记号漂移（扩张/扩展、次级别、Zn、底部、线段） ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Glossary', 'Chan.Defs.Signal.Rhythm', 'Chan.Defs.Signal.RhythmTimeline', '#2323']
+literal_lean_defs: []
+exact_proposition: 原典中“扩张/扩展”（单中枢 vs 两中枢结合）、“次级别”（最低级以下统称线段 vs 须具上下上结构）、“Zn”（Z 走势段 / 震荡中轴 / 周线标号）、“底部”（走势类型版 108:14 vs 分型版 108:18）与“线段”（第 62 课起由笔构成 vs 053:18 泛指任何被视作无内部结构的次级别走势）均存在一词多义漂移。
+history_revision: 主线建立一词一义术语表，对“扩展/扩张”、“次级别”、“Zn”（Z 走势段 / 震荡中轴 / 周线记号）、“底部”（走势类型版 / 分型版）与“线段”全部消歧并改名隔离。依 #2596，“底部”的走势类型版（108:14）落为 Chan.Defs.Signal.ConstructionOutcome、Chan.Defs.Signal.constructionOutcome? 与 Chan.Defs.Signal.inConstruction，三阶段（108:36）落为 Chan.Defs.Signal.Rhythm 与 Chan.Defs.Signal.rhythmAt?；两个枚举分别列出构造结局和走势阶段，三个函数只读取以分解的观察起点为第一类买卖点的那一次构造。整段走势上的阶段读取落为 Chan.Defs.Signal.RhythmPolicy、Chan.Defs.Signal.RhythmPolicy.latestActive、Chan.Defs.Signal.Decomposition.reorigin?、Chan.Defs.Signal.firstPointAt、Chan.Defs.Signal.rhythmAnchor? 与 Chan.Defs.Signal.rhythmTimeline?：沿切点把观察起点换到某个第一类买卖点上再读 Chan.Defs.Signal.rhythmAt?；不止一个第一类买卖点与观察切点有关时由哪一个决定阶段，原文未定，由显式的策略参数给出（最近点策略，或带调用方传入选择函数的活动策略）。分型版（108:18）的区间与边沿在 Chan.Defs.Base.LocalFractal.range 与 Chan.Defs.Base.fractalEdge。
+
+=== B-28: 自称“完全数量化、毫无含糊”与“中阴测不准、不能唯一划定”并存 ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Decomposition', '#2323']
+literal_lean_defs: []
+exact_proposition: 102:44 宣称理论完全数量化、精确化、不存在任何含糊之处；两周前 099:16 与 099:20 却承认世界是测不准的，中阴阶段无法断定当下走势属于哪一级别。必须把“精确性”按已完成结构与未完成中阴状态分开界定。
+history_revision: 将理论“精确性”口径严格限定于三处：已完成结构的规范分解、买卖点的点位判据、未完成走势的有限候选完全分类。
+
+=== B-29: 一方面称分类标准与基底 a0 随意设计，一方面又断言现行设计“一定最好” ===
+disposition: 参数
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Base', '#2323']
+literal_lean_defs: []
+exact_proposition: 105:18 与 101:58 声称分解标准与基底 a0 可以随意设计、不影响唯一分解定理；而 101:60 紧接断言现行分型设计“一定是所有可能设计中最好的”，但全库未给出任何优化目标函数与最优性证明。
+history_revision: 将基底构造器与规范分解规则作为可替换参数纳入架构，剔除缺乏目标函数的“现行设计唯一最好”断言。
+
+=== B-30: 自称“纯公理化的类几何系统”却缺显式公理表（修正 105:436,438 对象归属） ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Axioms', '#2323']
+literal_lean_defs: []
+exact_proposition: 作者在正文 030:32（及二级旁证 105:622）宣称理论是完全的数学公理化 / 纯公理化类几何系统，072:36 又指出“理论和理论的证明那是两回事情”，但全库未列出显式公理清单。注：二级旁证 105:436 与 105:438 原文讨论的是历史循环与六道轮回的类比性“数学化证明”及历史公理化思路，并非作者承认股票理论只有类比证明，此处仅作作者本人关于公理化系纯数学证明前提的方法论旁证（大意，原句见 105:438「没有数学公理化，哪里会有什么纯数学的证明？」），不混同对象归属。
+history_revision: 补齐显式公理清单（活性公理、基底公理、进位公理、动力学假设），并将每条原典断言归类标注为“定义 / 可证 / 公理 / 不可证”（注 105:436,438 原文论历史循环与六道轮回类比，仅作公理化方法论旁证）。
+
+=== B-31: 背驰必转折缺乏严格证明，分列 033:26 单对离开局部论证与 M19b D0 全局加强模型 ===
+disposition: 审计
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Divergence', 'Chan.Audit.Literal.DynamicsAndAudit', '#2323']
+literal_lean_defs: ['Chan.Audit.Literal.LeaveDir', 'Chan.Audit.Literal.B31PairwiseLeaveCase', 'Chan.Audit.Literal.b31_localPairwiseArgumentUnforced', 'Chan.Audit.Literal.M19bD0StrengthenedPullbackModel', 'Chan.Audit.Literal.m19bD0_strengthenedPullbackClosure']
+exact_proposition: 原典在一级正文 072:34/104:28 与二级旁证 029:328/028:488/046:84/064:393 多次宣称背驰可严格证明却未给出形式证明；033:26 针对同一中枢一对离开 (b, c) 的局部说理使用严格“比……弱”（fc < fb），并未直接假设覆盖任意时刻与力度的全局单调、对称与时间平移不变。本条将二者严格分列，均不登记为作者字面同义反复：（1）原典局部论证在无额外动力学公设约束的模型中存在赋值使后段未被拉回（b31_localPairwiseArgumentUnforced，明确标为无约束模型的逻辑可能性见证，非实盘实证样本）；（2）项目审计为剖析充分公设而抽取的 M19b D0 全局加强模型（M19bD0StrengthenedPullbackModel）在装入三条未证公设且采用严格不等 fc < fb 后形成形式封闭（m19bD0_strengthenedPullbackClosure）。待下游 Chan/Audit/Math 分别验证。
+history_revision: 撤除“背驰必转折存在原典严格证明”的假定，区分 033:26 单对离开局部论证（及其无约束模型逻辑可能性见证）与 M19b D0 全局加强公设，将力度抽为接口、背驰回拉结论显式归入动力学公理或经验待检验命题。
+
+=== B-32: 唯一分解自称已被绝对证明并类比进位记数法，却缺进位规则与形式记号定义 ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Level.Canonical', 'Chan.Defs.Level.Rule', 'Chan.Defs.Level.Tower', 'Chan.Defs.Level.CarryNine', 'Chan.Defs.Level.SameLevel', 'Chan.Defs.Limits.Liveness']
+literal_lean_defs: []
+exact_proposition: 084:30/101:56/102:20/102:38 宣称已用 100% 理论推导绝对证明类似自然数进位记数法的唯一分解 a1A1+a5A5+a30A30；但进位记数法唯一性依赖明确的进位界限（原典在 B-1 不同规则前提下输出不同），且记号 a1A1+a5A5+a30A30 本身未定义。
+history_revision: 在显式确立进位规则参数后，主线将“类记数法唯一分解”写为多级别（连接段，中枢）嵌套树 LevelTower 的规格定义而非由进位界直接推出的已证定理：Chan.Defs.Limits.DecompExistsSpec 仅刻画存在合法分解及零点可成块时的实质首块进展；Chan.Defs.Level.IsLocalCanonical 经 Chan.Defs.Level.BlockRule.ends 与 Chan.Defs.Level.BlockRule.preferred 检验非顶层的唯一占优块尾与从末切点起的尾部穷尽，塔顶条款已按 #2475 结论（落地在 #2486）改为只查起点 0 不再成块（IsCanonical 与 LocalCanonicalDecomp 含义随之放宽而其语句锁条目不变）；Chan.Defs.Limits.CanonicalUniqueSpec 已去掉规范谓词自由参数 canonical（原四参写法可被切点恒为空的平凡谓词在任意规则、方向策略与抽取器下不依赖接口律满足），改为固定对 LocalCanonicalDecomp 陈述存在与切点唯一，但仍带 InterfaceLaws 前件（规则不满足接口律时命题空真），只规定局部规范塔的存在与切点唯一、不规定塔非空，也不能单独用来验收规则质量（IsGlobalCanonical、IsGlobalCanonicalBy 与通用 CanonicalDecomp 仍保留以承载别的选择器），进位界不替代规范存在性与唯一性的证明。按 #2296 语义裁定第 3 项，在线确认仅由 BlockRule.confirmed 给出，与离线全局偏好 GlobalPref（IsGlobalCanonical）严格分离，099:26 仅进 GlobalPref 且不修订已确认切点。项（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁）经 FM-规范塔存在性（#2475）结论，落地在 #2486：旧条款下无上限规则、同级别规则与九段规则八组参数中的六组（含默认档）有无塔反例；新条款下三条现行规则（任意九段参数、无上限规则、以九段或无上限为委托的任意目标深度同级别规则）在任意有限交替段列上存在唯一规范塔（不要求共端；无上限规则及其委托限 Type 0；同级别规则对一般子规则的提升须子规则满足确定性与三段下界；旧条款有塔时两者同切点）；新塔可以是空塔，规则侧前导段读法已由 #2487 结论（现行不切与并入首块并列，见 B-1）；上述规范塔存在唯一、五项接口律及旧条款对照的证明已由 #2486 的第二张 PR（#2490）移入 Chan/Proofs/。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书且 BlockRule.coarsen 上载块首段入口价与块末段出口价；IsLocalCanonical、LocalCanonicalDecomp、BlockRule.ends、BlockRule.preferred 及三条现行规则的切块定义均未改动，其中 ends 与 preferred 读取传入规则的 rank，局部规范性随规则而定；具体规则何时只取决于段的方向与值域，见 B-9；背驰帧 DivFrame 与局部规范分解保持分离，构出帧不保证使用该层的规范切点或完成块账本（详见 B-15）。对满足 DirRangeRule 的规则与方向策略 firstSegment，在两份起笔方向与值域逐位相同的基底上：切点相同时有效性与局部规范性相同（tower_valid_canonical_eq_of_sameDirRange），已存在的两份局部规范分解切点相同（localCanonical_cuts_eq_of_sameDirRange）；carryNineRule（任意参数）与 noCapRule（Type 0）满足 DirRangeRule，sameLevelRule 在目标深度为 0 或子规则满足 DirRangeRule 时满足（充分条件）；这些证明已由 #2521 移入 Chan/Proofs/RealEndpoints.lean。依 #2476 与 #2515，规范塔的规格以块规则 BlockRule 为参数；Chan/Defs/Level/CleanSplit.lean 新增并列规则实例 cleanSplitRule，不替换现行规则且不改既有声明；该实例的下列结论已由 #2529 移入 Chan/Proofs/CleanSplitBase.lean、CleanSplitLaws.lean、CleanSplitRelations.lean、CleanSplitUpper.lean（命名空间 Chan.Proofs.CleanSplit），见证在 ChanTest/CleanSplitWitnesses.lean：规则级确定性 cleanSplit_det、合法块至少三段 cleanSplit_minThree、五项接口律合取 cleanSplit_interfaceLaws；对任意方向策略与任意有限交替段列，局部规范塔存在且切点唯一（cleanSplit_localCanonical_unique，允许空塔），对任意方向策略与历史抽取器满足 Chan.Defs.Limits.CanonicalUniqueSpec（cleanSplit_canonicalUniqueSpec）；在同一底层与同一方向策略上与现行默认档相比，两座规范塔的第 0 层切点行互为展开与合回的像（cleanSplit_l0_collapse_carry），整塔切点表相等当且仅当现行塔每个已完成层访问的块首都不触发三分（cleanSplit_eq_carry_tower_iff），底层交替段列长度不超过 8 时整塔切点表相等（cleanSplit_eq_carry_of_len_le_8）；若某层 Stage.ascend 成功，其返回的局部切点行在连续四项处依次取 i、s + 3、s + 6、s + 9（i ≤ s），且该层段列上 cleanNineAt 在 s 成立，则升层所得的上一层段列在这四项的首项下标处成核（cleanNine_ascend_upper_seeds），成核不等于上一层已经结块；未移入主干的研究定理（含对照规则 regroupRule、dropRule 的相关定理与对拍）出处仍是 #2476 的研究与独审。
+
+=== B-33: 第一、第二利润最大定理未规定策略空间、市场假设与证明 ===
+disposition: 审计
+audit_status: 不可证伪
+target_audit_status: 不可证伪
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 049:58 与 049:72 给出第一、第二利润最大定理，049:74 仅口头解释利润率口径而未指定可比策略集合、交易成本与市场动力学假设，亦无证明，无法作为形式化定理成立。
+history_revision: None
+
+=== B-34: 其余未证的全称宣称（涵盖波浪与一切技术分析、永动赚钱机、严格一一对应等） ===
+disposition: 审计
+audit_status: 不可证伪
+target_audit_status: 不可证伪
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 原典包含多处未给出对象定义与证明的全称宣称：严格推出波浪理论与一切形态理论（062:34/072:66/084:16/101:64）、唯一保持结合律与分解变换不变的理论（070:18）、自相似结构穷尽一切正确道路（081:58）、自动赚钱永动机器（091:48）、市场机会与理论输出严格一一对应（094:58）及二级旁证不同软件不影响大级别（068:100）；其中仅“保持结合律的分解唯一性”与 081:62 作者自列的开放问题可抽取为研究课题。
+history_revision: None
+
+=== B-35: 无样本与无来源的概率数字宣称（50% / 90% / 95% / 98% / 接近 100%） ===
+disposition: 审计
+audit_status: 不可证伪
+target_audit_status: 不可证伪
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 原典在一级正文 016:48/090:14 及二级旁证 029:328/064:393/105:522/106:112/106:184/108:192 给出大量未说明样本空间、统计口径与显著性的概率断言，不能作为形式化公理或定理依据，仅归待实证回归的经验陈述。
+history_revision: None
+
+=== B-36: 分型边沿站稳确认与成笔分离（以首次破底为严格观察终点；区分项目站稳标准与 108:18 原句） ===
+disposition: 定义
+audit_status: 已否证
+target_audit_status: 已否证
+target_modules: ['Chan.Defs.Pen', 'Chan.Audit.Literal.PenAndSegment', '#2323']
+literal_lean_defs: ['Chan.Audit.Literal.b36_bottomFractalUpperEdge', 'Chan.Audit.Literal.b36_takeThroughFirstBreak', 'Chan.Audit.Literal.b36_allHoldAtOrAboveEdge', 'Chan.Audit.Literal.b36_closedPostStandFailureTrace', 'Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral']
+exact_proposition: 080:30 在“离开就是唯一的选择”之后紧接明列顶分型后两种选择（大意为 1、形成笔；2、不形成笔），并未承诺此后不创新高，故不建价格上界反驳（仅记 080:28 为顶点与顶分型的必要条件）。对 108:18“有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情”（及二级旁证 104:282），原文未定义“有效站住”；Lean 侧明确区分项目选定的因果站稳确认标准（b36_allHoldAtOrAboveEdge + b36_hasBarStandingAboveEdge）与 108:18 原句，并通过 b36_takeThroughFirstBreak 将首次跌破 k2.lo 严格锁定为观察终点再做包含合并与不共用顶分型检查，既杜绝截短上涨前缀的假反例，又保证破底之后追加的任何 K 线绝不改变结论；同时主线亦不把“站稳上边沿”错写为老笔成笔的必要条件。待下游 Chan/Audit/Math 证伪 b36_standAboveEdgeEnsuresPenBeforeFailureLiteral。
+history_revision: 主线将 080:28“所有的顶点都必然是顶分型”仅作顶点与顶分型的必要条件（080:30 后句亦明列形成笔与不形成笔），并将 108:18 的分型边沿站稳确认、行情演化至首次破底闭合与成笔确认彻底分立——既不把站稳上边沿当作老笔/新笔的充分条件，也不错写为老笔成笔的必要条件。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal 已由 PR #2561 入库：只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件；补充见证 b36_longWitness_no_top_fractal 在三根确认 K 线与截断后余七根的情形下仍无顶分型，说明否定结论不依赖确认后立刻破底、余下根数不足三根的情形。
+
+=== B-37: 中枢震荡中点 Zn 监控窗口区分（n ≤ 9 vs n > 9 升级）与剥离升级前提后的边界模型 ===
+disposition: 定义
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Defs.Axioms', 'Chan.Audit.Literal.DynamicsAndAudit', '#2323']
+literal_lean_defs: ['Chan.Audit.Literal.SubOscillation', 'Chan.Audit.Literal.b37_validSubOscillation', 'Chan.Audit.Literal.b37_midpointExitsBand', 'Chan.Audit.Literal.B37MonitorPhase', 'Chan.Audit.Literal.b37_classifyOscillationCount', 'Chan.Audit.Literal.b37_withinNineWindowMayStayInside', 'Chan.Audit.Literal.b37_noUpgradeBoundaryModelExitProposal']
+exact_proposition: 092:18 将 Zn 定义为实际次级震荡区间中点，092:22 明确限定同级监控窗口不超过 9 个数据（n ≤ 9 属同级窗口，超过 9 次 n > 9 则次级别升级切换，记为 B37MonitorPhase / b37_classifyOscillationCount），092:24 则断言 Zn 最终必越出 [A, B]。在基于实际次级震荡区间 SubOscillation 的模型下，严格区分两项结论：（1）在 092:22 的同级 9 次窗口内，全部 9 次中点 Zn 可始终不越界直到触发升级（b37_withinNineWindowMayStayInside）；（2）删去 092:22 超过 9 次升级规则与活性公理后的无限等震荡流（b37_noUpgradeBoundaryModelExitProposal）明确标为项目剥离升级前提后的边界模型，用于刻画活性与升级规则的必要作用，不冒称直接否证保留升级规则的 092:24 原句。待下游 Chan/Audit/Math 分别验证。
+history_revision: 在 092:18,22,24 同级监控窗口内显式区分满 9 次（n ≤ 9）与超过 9 次升级切换（n > 9），主线将 Zn 必越出中枢区间改写为条件命题（若同级震荡未升级且终结则必越界），并显式声明剥离升级规则后的无限震荡仅属边界模型。
+
+=== B-38: 分类不穷尽：绑定连续走势链并按 020:52 同向 Z 段计算指标下 020:58 边界审计；093:26–30 文本缺第二项 ===
+disposition: 定义
+audit_status: 已否证
+target_audit_status: 已否证
+target_modules: ['Chan.Defs.Center.Center', 'Chan.Defs.Order.IntervalAlg', 'Chan.Defs.Level.CarryNine', 'Chan.Defs.Level.TrendType', 'Chan.Defs.Dynamics.Divergence', 'Chan.Audit.Literal.OrderAndCenter']
+literal_lean_defs: ['Chan.Audit.Literal.CenterMetrics', 'Chan.Audit.Literal.b38_zSegsDD', 'Chan.Audit.Literal.b38_zSegsGG', 'Chan.Audit.Literal.b38_threeSegsZD', 'Chan.Audit.Literal.b38_threeSegsZG', 'Chan.Audit.Literal.B38SequentialCentersTrace', 'Chan.Audit.Literal.b38_hasNoTripleOverlapBool', 'Chan.Audit.Literal.b38_validLiteralDestructionChain', 'Chan.Audit.Literal.b38_validStrictDestructionChain', 'Chan.Audit.Literal.b38_validSameLevelDecompChain', 'Chan.Audit.Literal.b38_centerRelDownLiteral', 'Chan.Audit.Literal.b38_centerRelUpLiteral', 'Chan.Audit.Literal.b38_centerRelHigherLiteral', 'Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral', 'Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral', 'Chan.Audit.Literal.b38_centerTheorem2ExhaustiveStrictGaplessBoundary']
+exact_proposition: 020:58 走势中枢中心定理二对前后同级别的两个中枢仅列举后 GG < 前 DD、后 DD > 前 GG 以及两核心严格分离但外缘重叠三项。Lean 侧将 B38SequentialCentersTrace 绑定到同一条完整连续交替首尾衔接的走势链（彻底杜绝价格瞬移；且仅在六段直连 bridgeSegs = [] 共享转折端点时允许 c1.endT ≤ c2.startT，非空 bridgeSegs 一律严格要求 c1.endT < c2.startT 以杜绝连接段零时间），保留 020:52 仅遍历同向 Z 走势段 (s1, s3) 计算外缘 DD/GG（绝不混入中间反向段极值而翻转分类），同时按 020:48 令核心 [ZD, ZG] 精确等于三段公共交（b38_threeSegsZD/b38_threeSegsZG，杜绝核心包含中间段从未到过的价格），并区分三条边界：（1）同课 020:58 + 020:60 字面含等号破坏连续链（b38_validLiteralDestructionChain），回试端点恰落于 ZG/ZD 时新中枢核心与前中枢单点相触，使三分支全不覆盖（b38_centerTheorem2ExhaustiveLiteral）；（2）038:26 同级别分解相邻链（b38_validSameLevelDecompChain），允许六段直连 bridgeSegs = [] 并经 b38_hasNoTripleOverlapBool 禁止跳过中间完整中枢，盘整+盘整允许核心真重叠，三分支亦不覆盖（b38_centerTheorem2ExhaustiveSameLevelDecompLiteral）；（3）054:24 严格不触核破坏且无缺口无倒灌连续链（b38_validStrictDestructionChain），三分支穷尽成立，单列为 b38_centerTheorem2ExhaustiveStrictGaplessBoundary 以标定 020:58 隐含边界条件。另独立登记 093:26 正文写“有两种可能的情形，一、……”后直接跳至 093:30“三、……”，文本确缺第二项。待下游 Chan/Audit/Math 分别验证。
+history_revision: 绑定同一条连续走势链并按 020:52 同向 Z 走势段算教义外缘 DD/GG、按 020:48 三段公共交算核心 [ZD, ZG]，显式区分 020:60 字面破坏、038:26 同级别分解（含六段直连且禁跳枢）与 054:24 严格无缺口破坏边界，改用区间全序完备枚举核心重叠、外缘重叠与完全分离全部情形，并独立补记 093:26 正文缺失的第二类情形。在主线 Chan/Defs/Center/Center.lean 中，Chan.Defs.Center.zSegs 筛选与成核首段同向的覆盖段，Chan.Defs.Center.zZone 计算核与 Z 段凸包作为教义外缘，Chan.Defs.Center.zone 保留为全覆盖凸包供几何查询（并更正旧裁定 a7d769b328 对全覆盖凸包用途的界定）；前后两枢相对位置的教义分类统一读取 Center.zZone，覆盖 Chan.Defs.Level.expandsWith、Chan.Defs.Level.classifyTrend 与 Chan.Defs.Dynamics.DivGeometry.trendSide 三处生产入口。#2296 冻结时未裁事项登记（下列两项均已结项，项（8）已由 #2481 改入文档串）：（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（8）[020:58] 引文已从 Center.zone 的文档串归位到 Center.zZone 的文档串（#2481，decl）。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书并派生 Seg.priceDir?，但 Seg.dir 仍保持首段起笔方向不变；Chan.Defs.Center.zSegs 仍按起笔方向 s.dir = z.a.dir 筛选覆盖段，Chan.Defs.Center.zZone 定义不改，没有新定教义外缘。依 #2558，两条字面命题的否定定理 Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral、Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral 与补充见证定理 Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch 已由 PR #2561 入库：两条否定分别对应含等号字面破坏连续链与允许盘整衔接的同级别分解连续链，严格无缺口破坏的正向边界命题 b38_centerTheorem2ExhaustiveStrictGaplessBoundary 不在否定之列；补充见证 b38_sameLevelDistinct_no_branch 给出两枢指标不同、桥非空且三分支均不成立的同级分解反例。
+
+=== B-39: 解盘陈述中绝对模态词“必然”与经验概率词“通常”“基本”“90%”并置 ===
+disposition: 审计
+audit_status: None
+target_audit_status: 已分离
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 二级旁证 102:428（“按通常的情况下……是必然的事情”）与 108:192（“基本就是必然的，至少90%多以上的把握”）对同一事件并置绝对模态词“必然”与经验概率词；另 104:306（“站不住，就必然再次探底，而且破底的机会极大”）中“必然”修饰“再次探底”、“机会极大”修饰其后的“破底”，分属两个连续事件而不构成同一事件模态冲突。台账登记时须逐句拆分条件结构部分与经验概率部分。
+history_revision: None
+
+=== B-40: 权证“安全底线”依据发行人行为假设而非无套利定价界，与缠论结构无关 ===
+disposition: 排除
+audit_status: None
+target_audit_status: None
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 006:22 与二级旁证 006:42 声称认购与认沽行权价差价构成认购权证“最安全的底线”与“几乎绝对安全的标准”，依赖发行人不会让认沽兑现的行为假设，既非无套利数学界，亦与缠论走势结构体系无关，直接排除。
+history_revision: None

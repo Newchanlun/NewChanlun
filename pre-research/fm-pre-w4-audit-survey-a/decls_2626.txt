@@ -1,0 +1,462 @@
+=== Chan/Defs/Center/Center.lean ===
+  L15: def Center.seedBounds (a b c : Seg P) : P × P :=
+  L20: def Center.CanSeedCenter (xs : List (Seg P)) (i : Nat) : Bool :=
+  L29: structure Center (P : Type _) [LinearOrder P] where
+  L48: def core (z : Center P) : Bar P := ⟨_, _, z.seed⟩
+  L52: def cover (z : Center P) := z.a :: z.b :: z.c :: z.more
+  L56: def stop (z : Center P) := z.start + z.cover.length
+  L59: def zone (z : Center P) : CoreHull P :=
+  L67: def zSegs (z : Center P) : List (Seg P) :=
+  L72: def zZone (z : Center P) : CoreHull P :=
+  L82: def window? (xs : List (Seg P)) (i j : Nat) : Option (Center P) := do
+  L95: abbrev extendsWith (z : Center P) (s : Seg P) := overlaps z.core s.range
+  L99: abbrev leavesUp (z : Center P) (s : Seg P) := strictAbove s.range z.core.hi
+  L103: abbrev leavesDown (z : Center P) (s : Seg P) := strictBelow s.range z.core.lo
+  L111: abbrev thirdBuyEvent (z : Center P) (leave back : Seg P) : Prop :=
+  L118: abbrev thirdSellEvent (z : Center P) (leave back : Seg P) : Prop :=
+  L122: def thirdShapeAt (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) : Bool :=
+  L134: def firstShapeIndex? (z : Center P) (d : Dir) (xs : List (Seg P)) : Option Nat :=
+  L138: def thirdAt (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) : Bool :=
+  L146: def thirdBuyAt (z : Center P) (xs : List (Seg P)) (k : Nat) : Bool := z.thirdAt .up xs k
+  L152: def thirdSellAt (z : Center P) (xs : List (Seg P)) (k : Nat) : Bool := z.thirdAt .down xs k
+  L155: def departureIndex? (z : Center P) (d : Dir) (xs : List (Seg P)) : Option Nat :=
+  L163: def destroyed (z : Center P) (xs : List (Seg P)) : Bool :=
+  L167: def dual (z : Center P) : Center (OrderDual P) := by
+=== Chan/Proofs/Fm10bExpandBranch.lean ===
+  L31: def firstBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+  L51: def firstBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+  L71: def firstOnlineBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
+  L77: def firstOnlineBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
+  L83: inductive CloseBranch where
+  L88: structure ScanHit (P : Type _) [LinearOrder P] where
+  L98: def scanStep (gate : Center P → Nat → Bool) (xs : List (Seg P)) (z : Center P)
+  L114: def scanHitWith? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+  L123: def gateS0 (_ : Center P) (_ : Nat) : Bool := true
+  L126: def gateA (z : Center P) (k : Nat) : Bool := decide (k ≤ z.stop)
+  L129: def gateB (z : Center P) (k : Nat) : Bool := decide (k ≤ z.stop) && decide (z.start + 3 ≤ k)
+  L132: def scanHitS0? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateS0 xs seed req
+  L135: def scanHitA? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateA xs seed req
+  L138: def scanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) := scanHitWith? gateB xs seed req
+  L141: def Alternating (xs : List (Seg P)) : Prop :=
+  L145: def Joined (xs : List (Seg P)) : Prop :=
+  L149: def sameSideExpands (side : Dir) (z next : Center P) : Bool :=
+  L156: def hasSameSideExpansionAfter (xs : List (Seg P)) (z : Center P) (side : Dir) (k : Nat) : Bool :=
+  L165: def Prop1_ConsecutiveCenters (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L174: def Prop1b_NoMidStrictlyAfterStop (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L183: def Prop2_FirstDeparture (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L191: def Prop3_SameAnchor (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L197: def Prop3_SameAnchor_Zigzag (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L204: def Prop4_OnlineMonotone (online : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (Nat × Bool)) : Prop :=
+  L209: def Prop5_TwoTierOrder (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (Nat × Bool)) : Prop :=
+  L215: def Prop6_FiveSegBound (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L223: def Prop7_SameSideExpansion (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
+  L317: theorem firstBreakOrExpandA_eq_scanHitA (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L349: theorem firstBreakOrExpandB_eq_scanHitB (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L575: theorem T_tier_unchanged_A (xs : List (Seg P)) (seed : Nat) :
+  L593: theorem T_tier_unchanged_B (xs : List (Seg P)) (seed : Nat) :
+  L611: theorem T_tier_online_unchanged_A (xs : List (Seg P)) (seed : Nat) :
+  L618: theorem T_tier_online_unchanged_B (xs : List (Seg P)) (seed : Nat) :
+  L624: theorem prop1b_A : Prop1b_NoMidStrictlyAfterStop scanHitA? := by
+  L632: theorem prop1b_B : Prop1b_NoMidStrictlyAfterStop scanHitB? := by
+  L640: theorem prop2_A : Prop2_FirstDeparture scanHitA? := by
+  L648: theorem prop2_B : Prop2_FirstDeparture scanHitB? := by
+  L656: theorem prop6_B : Prop6_FiveSegBound scanHitB? := by
+  L664: theorem expandB_unreachable_on_zigzag {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+  L788: theorem prop3_zigzag_B : Prop3_SameAnchor_Zigzag scanHitB? := by
+  L793: theorem prop1_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+  L801: theorem prop7_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+  L835: theorem prop4_S0 : Prop4_OnlineMonotone firstOnlineBreakOrExpandS0? := by
+  L840: theorem prop4_A : Prop4_OnlineMonotone firstOnlineBreakOrExpandA? := by
+  L845: theorem prop4_B : Prop4_OnlineMonotone firstOnlineBreakOrExpand? := by
+  L966: theorem prop5_A : Prop5_TwoTierOrder firstBreakOrExpandA? := by
+  L979: theorem prop5_B : Prop5_TwoTierOrder firstBreakOrExpand? := by
+  L995: def mkSegI (d : Dir) (lo hi : Int) (i : Nat) : Seg Int :=
+  L1002: def polyI (ps : List Int) : List (Seg Int) :=
+  L1007: def ceS0_P1P2 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 0, 1, 3, 2, 3, 2]
+  L1010: def ceAB_P1_joined : List (Seg Int) := polyI [0, 6, 0, 1, 3, 4, 1, 5, 6, 7, 6]
+  L1013: def ceAB_P1_alt : List (Seg Int) :=
+  L1019: def ceV39 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 3, 0, 3, 2]
+  L1022: def ceAll_P3P7 : List (Seg Int) := polyI [2, 3, 2, 4, 1, 0, 3, 1]
+  L1035: theorem not_prop1_S0 : ¬ Prop1_ConsecutiveCenters scanHitS0? := by
+  L1042: theorem not_prop1b_S0 : ¬ Prop1b_NoMidStrictlyAfterStop scanHitS0? := by
+  L1049: theorem not_prop2_S0 : ¬ Prop2_FirstDeparture scanHitS0? := by
+  L1056: theorem not_prop1_A : ¬ Prop1_ConsecutiveCenters scanHitA? := by
+  L1069: theorem not_prop1_B : ¬ Prop1_ConsecutiveCenters scanHitB? := by
+  L1121: theorem not_prop1_B_on_alt :
+  L1134: theorem not_prop3_zigzag_S0 : ¬ Prop3_SameAnchor_Zigzag scanHitS0? := by
+  L1144: theorem not_prop3_S0 : ¬ Prop3_SameAnchor scanHitS0? :=
+  L1148: theorem not_prop3_zigzag_A : ¬ Prop3_SameAnchor_Zigzag scanHitA? := by
+  L1158: theorem not_prop3_A : ¬ Prop3_SameAnchor scanHitA? :=
+  L1162: theorem not_prop3_B : ¬ Prop3_SameAnchor scanHitB? := by
+  L1172: theorem not_prop6_S0 : ¬ Prop6_FiveSegBound scanHitS0? := by
+  L1182: theorem not_prop6_A : ¬ Prop6_FiveSegBound scanHitA? := by
+  L1192: theorem not_prop7_S0 : ¬ Prop7_SameSideExpansion scanHitS0? := by
+  L1202: theorem not_prop7_A : ¬ Prop7_SameSideExpansion scanHitA? := by
+  L1212: theorem not_prop7_B : ¬ Prop7_SameSideExpansion scanHitB? := by
+=== Chan/Proofs/ScanLoopTight.lean ===
+  L49: def scanHitWithTight? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+  L57: def scanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+  L61: def scanHitATight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+  L65: def scanHitS0Tight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+  L69: def onlineScanHitWith? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+  L75: def onlineScanHitWithTight? (gate : Center P → Nat → Bool) (xs : List (Seg P)) (seed : Nat)
+  L81: def onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+  L85: def onlineScanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) : Option (ScanHit P) :=
+  L95: def firstBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+  L116: def firstOnlineBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
+  L123: def firstBreakOrExpandTightNoUpper? (xs : List (Seg P)) (seed : Nat)
+  L143: def completesUncappedTight (xs : List (Seg P)) (i j : Nat) : Bool :=
+  L150: def noCapRuleTight : BlockRule where
+  L275: theorem scanHitWith?_tight_eq (gate : Center P → Nat → Bool)
+  L309: theorem scanHitBTight?_eq_scanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L314: theorem onlineScanHitBTight?_eq_onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L322: theorem scanHitATight?_eq_scanHitA? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L334: theorem firstBreakOrExpandTight?_eq_scanHitBTight? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L367: theorem firstBreakOrExpandTight?_eq_firstBreakOrExpand? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L374: theorem firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand?
+  L383: theorem firstOnlineBreakOrExpand?_eq_onlineScanHitB? (xs : List (Seg P)) (seed : Nat) (req : Bool) :
+  L394: theorem firstOnlineBreakOrExpandTight?_eq_onlineScanHitBTight?
+  L403: theorem firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?
+  L435: theorem scanHitS0_tight_ne :
+  L458: theorem completesUncappedTight_eq (xs : List (Seg P)) (i j : Nat) :
+  L468: theorem noCapRuleTight_rank_eq (d : Nat) (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+  L475: theorem noCapRuleTight_confirmed_eq (d : Nat) (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+  L480: theorem noCapRuleTight_eq_noCapRule : noCapRuleTight = noCapRule := by
+  L489: theorem sameLevelRule_noCapRuleTight_eq (d : Nat) :
+=== ChanTest/Closeout2320Regressions.lean ===
+  L32: def mkSeg (d : Dir) (lo hi : Int) (i : Nat) (h : lo ≤ hi := by decide) : Seg Int :=
+  L39: def emptySeq : AltSeq Int := ⟨[], by decide⟩
+  L42: def defaultParams : CarryNineParams := CarryNineParams.default
+  L45: def seededRule : BlockRule.{0} := carryNineRule { defaultParams with timing := .seeded }
+  L48: def carryRule : BlockRule.{0} := carryNineRule defaultParams
+  L51: def sameRule0 : BlockRule.{0} := sameLevelRule 0 noCapRule
+  L54: def permitStop (stop : Nat) : BlockRule.{0} where
+  L59: def segDirAt (xs : List (Seg Int)) (i : Nat) : Option Dir := xs[i]?.map Seg.dir
+  L62: def alwaysTrueJudge : StrengthJudge Int := fun _ _ _ _ => true
+  L64: def zigPair : List (Seg Int) := [mkSeg .up 0 10 0, mkSeg .down 2 8 1]
+  L65: def zigSingle : List (Seg Int) := [mkSeg .up 0 10 0]
+  L66: def w8aSteps : List (Seg Int) :=
+  L68: def w8bSteps : List (Seg Int) :=
+  L70: def w9bNine : List (Seg Int) :=
+  L73: def w9cSteps : List (Seg Int) :=
+  L76: def w9dSteps : List (Seg Int) :=
+  L78: def w10aSteps : List (Seg Int) :=
+  L81: def w11aSteps : List (Seg Int) :=
+  L84: def w11bSteps : List (Seg Int) :=
+  L87: def w11cSteps : List (Seg Int) :=
+  L89: def w11dSteps : List (Seg Int) :=
+  L92: def w17bSingle : List (Seg Int) :=
+  L94: def w17bPrior : List (Seg Int) :=
+  L98: def w19aSteps : List (Seg Int) :=
+  L100: def w19bSteps : List (Seg Int) :=
+  L102: def w20aSteps : List (Seg Int) :=
+  L104: def w17aSteps : List (Seg Int) :=
+  L107: def w17sellSteps : List (Seg Int) :=
+  L110: def w18Steps : List (Seg Int) :=
+  L113: def q029 : List (Seg Int) :=
+  L116: def q040 : List (Seg Int) :=
+  L119: def q129 : List (Seg Int) :=
+  L122: def q140 : List (Seg Int) :=
+  L125: def phaseSeq : List (Seg Int) :=
+  L128: def sellTouch : List (Seg Int) :=
+  L130: def bounceSteps : List (Seg Int) := w20aSteps ++ [mkSeg .up 8 18 5]
+  L131: def gapBounceSteps : List (Seg Int) := w20aSteps ++ [mkSeg .up 9 18 5]
+  L133: def readAt (h : List Nat) (i : Nat) : Option Nat :=
+  L139: theorem w1_revision_count :
+  L145: theorem w4_empty_direction : (dualAltSeq emptySeq).items = [] := by
+  L150: theorem w4_empty_unique (x : AltSeq Int) (h : x.items = []) : x = emptySeq := by
+  L157: theorem w5a_non_extremal_joint :
+  L162: def singleZig : Zigzag Int := ⟨⟨zigSingle, by decide⟩, by decide⟩
+  L166: theorem w5b_unique_lift (z : Zigzag Int) (h : z.toAltSeq = singleZig.toAltSeq) : z = singleZig := by
+  L173: theorem w7_empty_and_reversed_blocks : ¬ Laminar [(3, 3)] ∧ ¬ Laminar [(1, 4), (3, 2)] := by
+  L179: theorem w8a_continuous_buy :
+  L187: theorem w8b_continuous_sell :
+  L195: theorem w9b_seeded_prefix_stability :
+  L204: theorem w9c_extension_count_not_block_length :
+  L212: theorem w9d_deterministic_blocks : DeterministicBlocks sameRule0 0 w9dSteps [0] = true := by
+  L217: theorem w9d_tail_nonmonotonic :
+  L223: def w10aBottom : Stage Int := Stage.bottom (⟨w10aSteps, by decide⟩ : AltSeq Int)
+  L228: theorem w10a_even_block_before_another :
+  L234: theorem w10b_legal_nonpreferred_seed_split :
+  L244: theorem w11a_nine_with_disjoint_hulls :
+  L252: theorem w11b_non_seed_lead :
+  L258: theorem w11c_core_break_without_retest : carryRule.rank 0 w11cSteps [] 0 3 = some 0 := by
+  L263: theorem w11d_gap_pullback_upgrades : carryRule.rank 0 w11dSteps [] 0 7 = some 2 := by
+  L268: theorem w14a_continuous_leave :
+  L275: theorem w14b_gap_leave_requires_progress :
+  L280: def w17aDz0 : Center Int := (Center.window? w17aSteps 0 3).get (by decide)
+  L281: def w17aDz4 : Center Int := (Center.window? w17aSteps 4 7).get (by decide)
+  L282: def w17aDF : Finished w17aSteps := ⟨0, 8, by decide, [w17aDz0, w17aDz4], by decide, by decide, by decide⟩
+  L283: def w17aDL : StageLedger (permitStop 8) 1 w17aSteps [0, 8] where
+  L296: def w17aDecomp : Decomposition Int :=
+  L301: theorem w17a_core_vs_hull_buy :
+  L306: def w17sellDz0 : Center Int := (Center.window? w17sellSteps 0 3).get (by decide)
+  L307: def w17sellDz4 : Center Int := (Center.window? w17sellSteps 4 7).get (by decide)
+  L308: def w17sellDF : Finished w17sellSteps :=
+  L310: def w17sellDL : StageLedger (permitStop 8) 1 w17sellSteps [0, 8] where
+  L323: def w17sellDecomp : Decomposition Int :=
+  L328: theorem w17a_core_vs_hull_sell :
+  L333: def w18Dz0 : Center Int := (Center.window? w18Steps 0 3).get (by decide)
+  L334: def w18Dz4 : Center Int := (Center.window? w18Steps 4 7).get (by decide)
+  L335: def w18DF : Finished w18Steps := ⟨0, 8, by decide, [w18Dz0, w18Dz4], by decide, by decide, by decide⟩
+  L336: def w18DL : StageLedger (permitStop 8) 1 w18Steps [0, 8] where
+  L349: def w18Decomp : Decomposition Int :=
+  L355: theorem w18_touch_zg_is_not_merged :
+  L361: def singz0 : Center Int := (Center.window? w17bSingle 0 3).get (by decide)
+  L362: def singF : Finished w17bSingle := ⟨0, 4, by decide, [singz0], by decide, by decide, by decide⟩
+  L363: def singL : StageLedger (permitStop 4) 1 w17bSingle [0, 4] where
+  L376: def singDecomp : Decomposition Int :=
+  L381: theorem w17b_fabricated_prev_and_underflow :
+  L385: def priorDz1 : Center Int := (Center.window? w17bPrior 1 4).get (by decide)
+  L386: def priorDz5 : Center Int := (Center.window? w17bPrior 5 8).get (by decide)
+  L387: def priorDF : Finished w17bPrior :=
+  L389: def priorDL : StageLedger (permitStop 9) 1 w17bPrior [0, 9] where
+  L402: def priorDecomp : Decomposition Int :=
+  L408: theorem w17b_prior_before_first_center :
+  L413: def w19a0z0 : Center Int := (Center.window? w19aSteps 0 3).get (by decide)
+  L414: def w19a0L : StageLedger (permitStop 0) 0 w19aSteps [0] where
+  L427: def w19a0 : Decomposition Int :=
+  L430: def w19a1z0 : Center Int := (Center.window? w19aSteps 0 3).get (by decide)
+  L431: def w19a1L : StageLedger (permitStop 0) 1 w19aSteps [0] where
+  L444: def w19a1 : Decomposition Int :=
+  L450: theorem w19a_third_segment_is_leave_current :
+  L456: def w19b0z0 : Center Int := (Center.window? w19bSteps 0 3).get (by decide)
+  L457: def w19b0L : StageLedger (permitStop 0) 0 w19bSteps [0] where
+  L470: def w19b0 : Decomposition Int :=
+  L473: def w19b1z0 : Center Int := (Center.window? w19bSteps 0 3).get (by decide)
+  L474: def w19b1L : StageLedger (permitStop 0) 1 w19bSteps [0] where
+  L487: def w19b1 : Decomposition Int :=
+  L493: theorem w19b_third_segment_leaves_up_current :
+  L499: def w19c3z0 : Center Int := (Center.window? w8aSteps 0 3).get (by decide)
+  L500: def w19c3L : StageLedger (permitStop 0) 0 w8aSteps [0] where
+  L513: def w19c3 : Decomposition Int :=
+  L516: def w19c4z0 : Center Int := (Center.window? w8aSteps 0 4).get (by decide)
+  L517: def w19c4L : StageLedger (permitStop 0) 0 w8aSteps [0] where
+  L530: def w19c4 : Decomposition Int :=
+  L536: theorem w19c_depth_zero_routes_to_pseudo :
+  L543: def touchz1 : Center Int := (Center.window? w20aSteps 1 5).get (by decide)
+  L544: def touchL : StageLedger (permitStop 0) 0 w20aSteps [0] where
+  L557: def touchDecomp : Decomposition Int :=
+  L560: def reversalz1 : Center Int := (Center.window? bounceSteps 1 5).get (by decide)
+  L561: def reversalL : StageLedger (permitStop 0) 0 bounceSteps [0] where
+  L574: def reversalDecomp : Decomposition Int :=
+  L577: def gapRevz1 : Center Int := (Center.window? gapBounceSteps 1 5).get (by decide)
+  L578: def gapRevL : StageLedger (permitStop 0) 0 gapBounceSteps [0] where
+  L591: def gapRevDecomp : Decomposition Int :=
+  L594: def touchSellz1 : Center Int := (Center.window? sellTouch 1 5).get (by decide)
+  L595: def touchSellL : StageLedger (permitStop 0) 0 sellTouch [0] where
+  L608: def touchSellDecomp : Decomposition Int :=
+  L614: theorem w20a_oscillation_waits_for_reversal :
+  L622: theorem w20b_gap_reversal_confirmed :
+  L628: theorem w20c_sell_touch_unconfirmed :
+  L635: theorem w2_sample_candidates :
+  L643: theorem w2_exact_image_contains_two
+  L650: theorem w3_small_model_compress :
+  L655: def w6Row : CutChain 6 := ⟨[2, 5], by decide, by decide, by decide⟩
+  L656: def w6Nested : NestedCuts 6 := ⟨[w6Row, w6Row], by decide⟩
+  L660: theorem w6_non_zero_anchored_nested : ¬ w6Row.anchoredZero ∧ w6Nested.rows.length = 2 := by
+  L665: theorem w6_cutchain_nonempty (c : CutChain 6) : c.marks ≠ [] := c.nonempty
+  L669: theorem w9a_coarsen_out_of_bounds :
+  L673: def w12Upper : List (Seg Int) :=
+  L680: theorem w12_same_level_depth_dispatch :
+  L688: theorem w13_nocap_continuous_vs_unretested :
+  L692: def phaseDz1 : Center Int := (Center.window? phaseSeq 1 4).get (by decide)
+  L693: def phaseDz4 : Center Int := (Center.window? phaseSeq 4 7).get (by decide)
+  L694: def phaseDL : StageLedger (permitStop 0) 0 phaseSeq [0] where
+  L707: def phaseDecomp : Decomposition Int :=
+  L712: theorem w15_phase_at_boundaries :
+  L718: def refZone : Bar Int := ⟨10, 20, by decide⟩
+  L720: def breakoutTest (gap actual : Bool) (xs : List (Seg Int)) (p : Int × Int) : Bool :=
+  L723: def twoGapSteps : List (Seg Int) := [mkSeg .up 22 30 0, mkSeg .down 25 30 1]
+  L724: def wickSeg : Seg Int := ⟨.up, ⟨15, 30, by decide⟩, ⟨0, 0, le_rfl⟩, 15, 18, by decide, by decide⟩
+  L725: def twoWickSteps : List (Seg Int) := [wickSeg, mkSeg .down 25 30 1]
+  L730: theorem w16_breakout_retest_switches :
+  L736: def reversedEndSeg : Seg Int := ⟨.up, ⟨0, 10, by decide⟩, ⟨0, 0, le_rfl⟩, 9, 1, by decide, by decide⟩
+  L737: def reversedSingleZig : Zigzag Int := ⟨⟨[reversedEndSeg], by decide⟩, by decide⟩
+  L742: theorem w5b_opus_two_lifts_reverse_contrast : reversedSingleZig.toAltSeq ≠ singleZig.toAltSeq := by
+  L748: theorem w8_seed_only_not_destroyed :
+  L755: theorem w10a_nocap_rule_ranks :
+=== ChanTest/Closeout2320Witnesses.lean ===
+  L37: def mkStepSeg (i : Nat) (a b : Int) : Seg Int :=
+  L47: def oscPath : List Int := [10, 20, 10, 20, 10, 20, 10, 12, 5, 8, 4]
+  L49: def oscBase : AltSeq Int :=
+  L52: def oscZig : Zigzag Int := ⟨oscBase, by decide⟩
+  L54: def oscRule : BlockRule.{0} := sameLevelSearchLeadRule 0 noCapRule
+  L56: def oscRow : CutChain oscBase.items.length := ⟨[0, 3, 6, 10], by decide, by decide, by decide⟩
+  L58: def oscTower : LevelTower oscRule .firstSegment oscBase :=
+  L63: theorem oscillationTower_canonical_valid :
+  L67: def oscXs : List (Seg Int) := ((oscTower.stages?).get (by decide)).2.items
+  L69: def oscCenter : Center Int := (Center.window? oscXs 0 3).get (by decide)
+  L71: def oscLedger : StageLedger oscRule 1 oscXs [0] where
+  L85: def oscCert (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger oscRule 1 ys ms) :=
+  L88: def oscExtracted : Option (Decomposition Int) := Decomposition.ofTowerStage? oscTower 1 oscCert
+  L90: def oscDecomp : Decomposition Int := oscExtracted.get (by decide)
+  L93: def oscillationWithDir (read : Nat → Option Dir) (d : Decomposition Int) (side : Dir) (cut : Nat) : Bool :=
+  L104: theorem oscillationBuy_flip_reachable :
+  L119: def trendPath : List Int :=
+  L125: def trendBase : AltSeq Int :=
+  L128: def trendZig : Zigzag Int := ⟨trendBase, by decide⟩
+  L130: def trendRule : BlockRule.{0} :=
+  L133: def trendRow0 : CutChain trendBase.items.length :=
+  L136: def trendRow1 : CutChain trendBase.items.length :=
+  L139: def trendTower : LevelTower trendRule .firstSegment trendBase :=
+  L142: def trendXs : List (Seg Int) :=
+  L145: def trendCenterA : Center Int := (Center.window? trendXs 0 3).get (by decide)
+  L146: def trendCenterB : Center Int := (Center.window? trendXs 4 9).get (by decide)
+  L148: def trendFinished : Finished trendXs :=
+  L151: def trendLedger : StageLedger trendRule 1 trendXs [0, 11] where
+  L165: def trendCert (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger trendRule 1 ys ms) :=
+  L168: def trendExtracted : Option (Decomposition Int) := Decomposition.ofTowerStage? trendTower 1 trendCert
+  L170: def trendDecomp : Decomposition Int := trendExtracted.get (by decide)
+  L173: def firstPointWithConnectorDir (read : Nat → Option Dir) (d : Decomposition Int)
+  L190: theorem trendTower_canonical_valid :
+  L199: theorem trendFirstBuy_flip_reachable :
+=== ChanTest/CleanSplitWitnesses.lean ===
+  L42: def segsOfSpecs (specs : List (Bool × Nat × Nat)) : List (Seg Nat) :=
+  L52: def mkZigzag (ps : List Nat)
+  L61: def mkTowerOfCuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+  L107: def mkLocalCanonicalOfCuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+  L121: theorem mkLocalCanonicalOfCuts_cuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+  L128: theorem exists_and_unique_cuts_of_witness (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+  L151: def wShortestL0Diff9Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+  L154: def wShortestL0Diff9 : Zigzag Nat := mkZigzag wShortestL0Diff9Prices rfl rfl
+  L162: theorem witness_shortest_l0_diff9 :
+  L188: def wShortestL1Diff13Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 5, 4, 5, 2, 3]
+  L191: def wShortestL1Diff13 : Zigzag Nat := mkZigzag wShortestL1Diff13Prices rfl rfl
+  L199: theorem witness_shortest_l1_diff13 :
+  L226: def wNonCleanLastFail9Prices : List Nat := [0, 2, 0, 2, 0, 3, 2, 3, 0, 1]
+  L229: def wNonCleanLastFail9 : Zigzag Nat := mkZigzag wNonCleanLastFail9Prices rfl rfl
+  L234: theorem witness_nonclean_last_fail9 :
+  L262: def wUpperWindow9NotNineAt : List (Seg Nat) :=
+  L275: theorem witness_upper_window9_not_nineAt :
+  L305: def wInterfaceGate7 : List (Seg Nat) :=
+  L316: theorem witness_interface_gate7 :
+  L333: theorem witness_interface_nonfresh :
+  L353: def wOverNine12Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+  L356: def wOverNine15Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+  L359: def wOverNine18Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+  L362: def wOverNine12 : Zigzag Nat := mkZigzag wOverNine12Prices rfl rfl
+  L365: def wOverNine15 : Zigzag Nat := mkZigzag wOverNine15Prices rfl rfl
+  L368: def wOverNine18 : Zigzag Nat := mkZigzag wOverNine18Prices rfl rfl
+  L374: theorem witness_over_nine_restart :
+=== ChanTest/SameLevelSearchLeadWitnesses.lean ===
+  L40: def wLead4 : Zigzag Nat :=
+  L47: theorem witness_lead4_divergence :
+  L76: def wEmptyNoSeed3 : Zigzag Nat :=
+  L82: theorem witness_empty_no_seed3 :
+  L103: def wNonempty6 : Zigzag Nat :=
+  L109: theorem witness_nonempty_two_blocks6 :
+  L146: def wAltGap5 : AltSeq Nat :=
+  L150: def wMonoJoined4 : List (Seg Nat) :=
+  L157: theorem witness_zigzag_premise_counterexamples :
+  L192: def wBreakAlt7 : Zigzag Nat :=
+  L199: theorem witness_odd_lead_nonfinal_upper_same_dir7 :
+=== ChanTest/Fm2555CasesWitnesses.lean ===
+  L44: def ruleSL0Cases : BlockRule.{0} := sameLevelRule 0 (carryNineRule CarryNineParams.default)
+  L48: def path054_d0 : List Int := [185, 160, 170, 150, 160, 140, 155]
+  L49: def base054_d0 : AltSeq Int := ⟨segsOfPathInt path054_d0, by decide⟩
+  L50: def zig054_d0 : Zigzag Int := ⟨base054_d0, by decide⟩
+  L52: def z054_d0 : Center Int := (Center.window? base054_d0.items 1 4).get (by decide)
+  L54: def led054_d0 : StageLedger ruleSL0Cases 0 base054_d0.items [0] where
+  L68: def decomp054_d0 : Decomposition Int :=
+  L76: theorem case054_d0_all_agree :
+  L91: def path054_d1 : List Int := [150, 165, 155, 170, 145, 160, 140, 162, 148, 165, 145, 155, 148]
+  L92: def base054_d1 : AltSeq Int := ⟨segsOfPathInt path054_d1, by decide⟩
+  L93: def zig054_d1 : Zigzag Int := ⟨base054_d1, by decide⟩
+  L94: def row054_d1 : CutChain base054_d1.items.length := ⟨[0, 3, 6, 9, 12], by decide, by decide, by decide⟩
+  L95: def tower054_d1 : LevelTower ruleSL0Cases .firstSegment base054_d1 := ⟨⟨[row054_d1], by decide⟩, by decide, by decide⟩
+  L97: def xs054_d1 := ((tower054_d1.stages?).get (by decide)).2.items
+  L98: def z054_d1 : Center Int := (Center.window? xs054_d1 0 4).get (by decide)
+  L100: def led054_d1 : StageLedger ruleSL0Cases 1 xs054_d1 [0] where
+  L114: def cert054_d1 (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger ruleSL0Cases 1 ys ms) :=
+  L117: def decomp054_d1 : Decomposition Int :=
+  L124: theorem case054_d1_all_agree :
+  L140: def path033_d1 : List Int :=
+  L152: def base033_d1 : AltSeq Int := ⟨segsOfPathInt path033_d1, by decide⟩
+  L153: def zig033_d1 : Zigzag Int := ⟨base033_d1, by decide⟩
+  L154: def ruleCNDefCases : BlockRule.{0} := carryNineRule CarryNineParams.default
+  L155: def row033_d1 : CutChain base033_d1.items.length :=
+  L157: def row033_d2 : CutChain base033_d1.items.length := ⟨[0, 27], by decide, by decide, by decide⟩
+  L158: def tower033_cn : LevelTower ruleCNDefCases .firstSegment base033_d1 :=
+  L161: def xs033_cn := (((tower033_cn.stages?).get (by decide)).1[1]'(by decide)).1.items
+  L162: def zA033_cn : Center Int := (Center.window? xs033_cn 0 3).get (by decide)
+  L163: def zB033_cn : Center Int := (Center.window? xs033_cn 5 8).get (by decide)
+  L164: def fin033_cn : Finished xs033_cn := ⟨0, 9, by decide, [zA033_cn, zB033_cn], by decide, by decide, by decide⟩
+  L166: def led033_cn : StageLedger ruleCNDefCases 1 xs033_cn [0, 9] where
+  L180: def cert033_cn (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger ruleCNDefCases 1 ys ms) :=
+  L183: def decomp033_cn : Decomposition Int :=
+  L192: theorem case033_d1_all_agree :
+=== ChanTest/Fm2555StructureWitnesses.lean ===
+  L65: def readPriceBiasUp : DirReader P :=
+  L72: abbrev firstPointConn (readConn : DirReader P) := firstPointWith readClose readConn
+  L75: abbrev firstPoint_open (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L79: abbrev firstPoint_close (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L83: abbrev firstPoint_price (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L87: abbrev firstPoint_openClose (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L91: abbrev firstPoint_openPrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L95: abbrev firstPoint_closePrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L99: abbrev firstPoint_allThree (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+  L103: abbrev oscillationPoint_price (d : Decomposition P) (s : Dir) (c : Nat) :=
+  L107: abbrev oscillationPoint_openClose (d : Decomposition P) (s : Dir) (c : Nat) :=
+  L111: abbrev oscillationPoint_openPrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+  L115: abbrev oscillationPoint_closePrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+  L119: abbrev oscillationPoint_allThree (d : Decomposition P) (s : Dir) (c : Nat) :=
+  L124: abbrev LivenessHyp_open := LivenessHypWith readOpen true
+  L127: abbrev LivenessHyp_close := LivenessHypWith readClose true
+  L130: abbrev LivenessHyp_price := LivenessHypWith readPrice false
+  L133: abbrev LivenessHyp_allThree := LivenessHypWith readAllThree true
+  L140: def mkSegInt (i : Nat) (a b : Int) : Seg Int :=
+  L148: def segsOfPathInt (path : List Int) : List (Seg Int) :=
+  L152: def mkSegRat (i : Nat) (a b : ℚ) : Seg ℚ :=
+  L160: def segsOfPathRat (path : List ℚ) : List (Seg ℚ) :=
+  L164: def trueJudge {P : Type} [LinearOrder P] : StrengthJudge P := fun _ _ _ _ => true
+  L168: def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
+  L227: def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
+  L313: def flatSeg : Seg Int :=
+  L319: theorem readPriceBiasUp_not_mirror :
+  L325: def smallDecomp (P : Type) [LinearOrder P] (s : Seg P) : Decomposition P :=
+  L347: theorem readPriceBiasUp_not_mirrorEquiv :
+  L362: def d0FlatSteps : List (Seg Int) :=
+  L367: def d0FlatZ : Center Int := (Center.window? d0FlatSteps 0 3).get (by decide)
+  L369: def d0FlatLed : StageLedger (sameLevelRule 0 noCapRule) 0 d0FlatSteps [0] where
+  L383: def d0FlatDecomp : Decomposition Int :=
+  L390: theorem depth0_flat_price_ne_open :
+  L403: def odd3FlatBase : AltSeq Int := ⟨segsOfPathInt [10, 20, 5, 10], by decide⟩
+  L404: def odd3FlatZig : Zigzag Int := ⟨odd3FlatBase, by decide⟩
+  L405: def odd3FlatRow : CutChain odd3FlatBase.items.length := ⟨[0, 3], by decide, by decide, by decide⟩
+  L406: def odd3FlatTower : LevelTower (sameLevelRule 0 noCapRule) .firstSegment odd3FlatBase :=
+  L413: theorem odd3_zigzag_flat_price_ne_open :
+  L420: def odd5OppBase : AltSeq Int := ⟨segsOfPathInt [20, 25, 10, 14, 11, 18, 16], by decide⟩
+  L421: def odd5OppZig : Zigzag Int := ⟨odd5OppBase, by decide⟩
+  L422: def odd5OppRow : CutChain odd5OppBase.items.length := ⟨[0, 5], by decide, by decide, by decide⟩
+  L423: def ruleCNDef0 : BlockRule.{0} := carryNineRule CarryNineParams.default
+  L424: def odd5OppTower : LevelTower ruleCNDef0 .firstSegment odd5OppBase :=
+  L426: def odd5OppStage := (odd5OppTower.stages?).get (by decide)
+  L431: theorem odd5_zigzag_lead_price_opp_open :
+  L437: def ruleSeedReq : BlockRule.{0} :=
+  L440: def even4All3Base : AltSeq Int := ⟨segsOfPathInt [5, 20, 12, 18, 5], by decide⟩
+  L441: def even4All3Zig : Zigzag Int := ⟨even4All3Base, by decide⟩
+  L442: def even4All3Row : CutChain even4All3Base.items.length := ⟨[0, 4], by decide, by decide, by decide⟩
+  L443: def even4All3Tower : LevelTower ruleSeedReq .firstSegment even4All3Base :=
+  L449: theorem shortest4_all_three_distinct :
+  L456: def even4OpenPriceBase : AltSeq Int := ⟨segsOfPathInt [4, 20, 12, 18, 5], by decide⟩
+  L457: def even4OpenPriceZig : Zigzag Int := ⟨even4OpenPriceBase, by decide⟩
+  L458: def even4OpenPriceRow : CutChain even4OpenPriceBase.items.length := ⟨[0, 4], by decide, by decide, by decide⟩
+  L459: def even4OpenPriceTower : LevelTower ruleSeedReq .firstSegment even4OpenPriceBase :=
+  L465: theorem shortest4_open_eq_price_ne_close :
+=== ChanTest/Fm2555MatrixAndExtraWitnesses.lean ===
+  L49: def acell (d : Decomposition Int) (r s : DirReader Int) : Bool × Bool :=
+  L52: def agrid (d : Decomposition Int) :=
+  L56: def connNine (d : Decomposition Int) (cut : Nat) :=
+  L63: theorem probe_osc_grids :
+  L80: theorem probe_conn_twoWindows :
+  L86: def sevenReaders : List (DirReader Int) :=
+  L89: def rOsc (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+  L92: def rConn (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+  L99: theorem extra_negativeCases :
+  L107: theorem extra_sellAbsent :
+  L116: def comboLine (a : DirReader Int) (b : DirReader Int) (noGate := false) : List Bool :=
+  L123: def comboSix :=
+  L130: theorem extra_combinationTable :
+  L141: theorem extra_f2Deep :
+  L149: theorem extra_independentHistory :

@@ -1,0 +1,284 @@
+
+================ ChanTest/DynamicsCrossingWitnesses.lean ================
+  L82: ChanTest.DynamicsCrossingWitnesses.mem_observedFrom
+      private theorem mem_observedFrom (h : List ℚ) {j i : ℕ} (hj : j ≤ i) (ht : i + 2 < h.length) : rawSeg h i ∈ observedFrom h j
+  L179: ChanTest.DynamicsCrossingWitnesses.mem_observedC
+      private theorem mem_observedC (h : List ℚ) (i : ℕ) (hi : 7 ≤ i) (ht : i + 2 < h.length) : rawSeg h i ∈ (readerC 0 h).val.steps
+  L239: ChanTest.DynamicsCrossingWitnesses.consol_signal_and_reg
+      private theorem consol_signal_and_reg (low : ℚ) (r : ℚ → ℚ) (B : ℚ) : let s
+  L257: ChanTest.DynamicsCrossingWitnesses.marketC_live
+      private theorem marketC_live (low : ℚ) (r : ℚ → ℚ) (B : ℚ) (hlt : low < 7) : LivenessHyp (marketC low r B).rule (marketC low r B).readStage (marketC low r B).depth (marketC low r B).livenessBound (marketC low r B).price
+  L294: ChanTest.DynamicsCrossingWitnesses.marketC_inertia
+      private theorem marketC_inertia (low : ℚ) (r : ℚ → ℚ) (B : ℚ) (h₁ : 1 ≤ low) (h₇ : low ≤ 7) : InertiaHyp (marketC low r B).price (marketC low r B).accelerationCap
+  L310: ChanTest.DynamicsCrossingWitnesses.period_residualC
+      private theorem period_residualC (low : ℚ) (r : ℚ → ℚ) (B : ℚ) (i : ℕ) : (marketC low r B).residual (8 + i) = (if i % 2 = 0 then 2 * (7 - low) - r low else 2 * (low - 7) - r 7) + (if i = 0 then 1 else 0)
+  L327: ChanTest.DynamicsCrossingWitnesses.consol_stays_above
+      private theorem consol_stays_above (r : ℚ → ℚ) (B : ℚ) : ¬ ∃ t, (marketC 6 r B).onset < t ∧ (marketC 6 r B).price t ≤ (marketC 6 r B).anchor.hi
+  L344: ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp
+      theorem wit_consol_refutes_divReturnsToCenterHyp : ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧ DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧ LivenessHyp consolNoBudget.rule consolNoBudget.readStage consolNoBudget.depth consolNoBudget.livenessBound consolNoB
+  L388: ChanTest.DynamicsCrossingWitnesses.wit_active_agreement
+      theorem wit_active_agreement : ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧ DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧ LivenessHyp consolActiveAgreement.rule consolActiveAgreement.readStage consolActiveAgreement.depth consolActiveAgreement.livenessBound c
+  L439: ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget
+      theorem wit_crossed_without_budget : ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧ DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧ LivenessHyp consolCrossedNoBudget.rule consolCrossedNoBudget.readStage consolCrossedNoBudget.depth consolCrossedNoBudget.livenessB
+  L536: ChanTest.DynamicsCrossingWitnesses.mem_observedT
+      private theorem mem_observedT (h : List ℚ) (i : ℕ) (hi : 7 ≤ i) (ht : i + 2 < h.length) : rawSeg h i ∈ (readerT 0 h).val.steps
+  L589: ChanTest.DynamicsCrossingWitnesses.wit_trend_refutes_divReturnsToCenterHyp
+      theorem wit_trend_refutes_divReturnsToCenterHyp : TrendDiv baseRule analyseT 0 0 obsT .up specT .strict = true ∧ DivOnline baseRule analyseT 0 0 obsT .up specT .strict = true ∧ LivenessHyp trendNoBudget.rule trendNoBudget.readStage trendNoBudget.depth trendNoBudget.livenessBound trendNoBudget.price 
+
+================ ChanTest/Closeout2322Witnesses.lean ================
+  L220: ChanTest.Closeout2322Witnesses.internal_reversal_reachable
+      theorem internal_reversal_reachable : DivGeometry.sameScope irPStage irZ.start irPH.length = [irZ] ∧ (DivGeometry.consolWindowPair irPFrame irZ.start .up).1 = none ∧ (DivGeometry.consolWindowPair irPFrame irZ.start .up).2.isSome = true ∧ DivGeometry.confirmedCase? witnessRule (twoFrames irPH irEH ir
+  L241: ChanTest.Closeout2322Witnesses.wit_k3_reference_set_gap
+      theorem wit_k3_reference_set_gap : MakesNewExtreme hK3 .up spanB_K3 spanC_K3 = true ∧ MakesNewExtreme hK3 .up spanExt_K3 spanC_K3 = false
+  L365: ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end
+      theorem wit_checkedChain_early_right_end : NestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧ StrictNestedDivChain ruleAlwaysNone analyseChain 0 hChain .up specChain .strict earlyEndChain = true ∧ (earlyEndChain[1]?.map (fun p => p.2.last) = some 5) ∧ (5
+  L470: ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry
+      theorem wit_firstPoint_connector_dir_asymmetry : let j
+  L511: ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines
+      theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) : ¬ ReturnUnderBudgetStmt overshootModel 0 deadline 0 0
+  L542: ChanTest.Closeout2322Witnesses.thm_overshoot_satisfies_crossing
+      theorem thm_overshoot_satisfies_crossing (deadline : ℕ) (hd : 0 < deadline) : BoundedCrossingReturn overshootModel 0 deadline
+
+================ ChanTest/Fm2556ExtremeRefWitnesses.lean ================
+  L43: ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover
+      theorem wit_c3_noncausal_future_cover : let h₁ : List ℚ
+  L61: ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c1_vs_c2_c3_c4
+      theorem wit_sep_c1_vs_c2_c3_c4 : makesNewExtremeWith .earlierOnly     0 hK3 .up wK3 = true  ∧ makesNewExtremeWith .betweenSegments 0 hK3 .up wK3 = false ∧ makesNewExtremeWith .earlierAndCover 0 hK3 .up wK3 = false ∧ makesNewExtremeWith .sinceTrendStart 0 hK3 .up wK3 = false
+  L77: ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c2_true_c3_false
+      theorem wit_sep_c2_true_c3_false : makesNewExtremeWith .earlierOnly     0 hRepeat .up wRepeat = true  ∧ makesNewExtremeWith .betweenSegments 0 hRepeat .up wRepeat = true  ∧ makesNewExtremeWith .earlierAndCover 0 hRepeat .up wRepeat = false ∧ makesNewExtremeWith .sinceTrendStart 0 hRepeat .up wRepeat
+  L94: ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c3_true_c2_false
+      theorem wit_sep_c3_true_c2_false : makesNewExtremeWith .earlierOnly     0 hGap .up wGap = true  ∧ makesNewExtremeWith .betweenSegments 0 hGap .up wGap = false ∧ makesNewExtremeWith .earlierAndCover 0 hGap .up wGap = true  ∧ makesNewExtremeWith .sinceTrendStart 0 hGap .up wGap = false
+  L110: ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c123_true_c4_false
+      theorem wit_sep_c123_true_c4_false : makesNewExtremeWith .earlierOnly     0 hEarlyTrend .up wEarlyTrend = true  ∧ makesNewExtremeWith .betweenSegments 0 hEarlyTrend .up wEarlyTrend = true  ∧ makesNewExtremeWith .earlierAndCover 0 hEarlyTrend .up wEarlyTrend = true  ∧ makesNewExtremeWith .sinceTrendS
+  L127: ChanTest.Fm2556ExtremeRefWitnesses.case_027_32_vanke_all_true
+      theorem case_027_32_vanke_all_true : makesNewExtremeWith .earlierOnly     0 hVanke027 .down wVanke027 = true ∧ makesNewExtremeWith .betweenSegments 0 hVanke027 .down wVanke027 = true ∧ makesNewExtremeWith .earlierAndCover 0 hVanke027 .down wVanke027 = true ∧ makesNewExtremeWith .sinceTrendStart 0 hV
+  L148: ChanTest.Fm2556ExtremeRefWitnesses.case_061_28_at69_all_false_at70_all_true
+      theorem case_061_28_at69_all_false_at70_all_true : (makesNewExtremeWith .earlierOnly     0 hLesson061 .up w061At69 = false ∧ makesNewExtremeWith .betweenSegments 0 hLesson061 .up w061At69 = false ∧ makesNewExtremeWith .earlierAndCover 0 hLesson061 .up w061At69 = false ∧ makesNewExtremeWith .sinceTre
+  L188: ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline
+      theorem wit_c1_not_implies_window_exit_even_polyline : zPoly.core = ⟨18, 22, by decide⟩ ∧ sB_poly.exit = sA_poly.entry ∧ sA_poly.exit = sM_poly.entry ∧ sM_poly.exit = sN_poly.entry ∧ makesNewExtremeWith .earlierOnly     0 hPoly .up wPoly = true  ∧ makesNewExtremeWith .betweenSegments 0 hPoly .up wPo
+  L218: ChanTest.Fm2556ExtremeRefWitnesses.wit_all_four_not_implies_firstExit_endpoint
+      theorem wit_all_four_not_implies_firstExit_endpoint : zOB.core = ⟨18, 20, by decide⟩ ∧ makesNewExtremeWith .earlierOnly     0 hOvershootBack .up wOB = true ∧ makesNewExtremeWith .betweenSegments 0 hOvershootBack .up wOB = true ∧ makesNewExtremeWith .earlierAndCover 0 hOvershootBack .up wOB = true ∧ 
+  L265: ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined
+      theorem alternatingJoined : (steps.zip steps.tail).all (fun (a, b) => a.dir != b.dir && a.exit == b.entry && a.source.last == b.source.first) = true ∧ z.core = ⟨18, 22, by decide⟩ ∧ progresses h w.earlier .up = true ∧ progresses h w.later .up = true ∧ MakesNewExtreme h .up w.earlier w.later = true ∧
+
+================ ChanTest/Fm2556InternalBranchWitnesses.lean ================
+  L289: ChanTest.Fm2556InternalBranchWitnesses.wit_b4_entry_internal_b1235_none
+      theorem wit_b4_entry_internal_b1235_none : sameScope ePreStage ePrev.stop hEntryPre.length = [eZ] ∧ (consolWindowPair ePreFrame ePrev.stop .up).1.isSome = true ∧ (consolWindowPair ePreFrame ePrev.stop .up).2 = none ∧ (consolWindowPair ePreFrame eZ.start .up) = (none, none) ∧ confirmedCaseWith .prevS
+  L304: ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird
+      theorem wit_b4_internal_vs_b1235_reverseThird : confirmedCaseWith .prevStop   ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .internalReversal ∧ confirmedCaseWith .zStart     ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧ confirmedCaseW
+  L475: ChanTest.Fm2556InternalBranchWitnesses.wit_repeat_b145_internal_b23_none
+      theorem wit_repeat_b145_internal_b23_none : confirmedCaseWith .zStart     ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = some .internalReversal ∧ confirmedCaseWith .prevStop   ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = some .internalReversal ∧ confirmedCaseWith .repeatOnly rule
+  L698: ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation
+      theorem realTrendSeparation : (trendWindow? ePreFrame 0 .up).any (fun w => w.earlier == entire.window.earlier && w.later == entire.window.later && passesWith .earlierOnly 0 .strict entire hEntryPre .up w && !passesWith .betweenSegments 0 .strict entire hEntryPre .up w) = true
+  L709: ChanTest.Fm2556InternalBranchWitnesses.P25.multiConnection
+      theorem multiConnection : (consolWindowPair ePreFrame ePrev.stop .up).1.any (fun w => w.earlier == single.window.earlier && !passes .strict single hEntryPre .up w && (trendWindowOfDecomp? ePreStage ePrev eZ w.later).any (fun whole => passes .strict entire hEntryPre .up whole)) = true ∧ confirmedCase
+  L721: ChanTest.Fm2556InternalBranchWitnesses.P25.wholeEntryInternal
+      theorem wholeEntryInternal : confirmedWholeEntry ruleW ana 0 0 hEntryPre [10] .up entire .strict = some .internalReversal
+  L898: ChanTest.Fm2556InternalBranchWitnesses.P21.entryRefChanges
+      theorem entryRefChanges : confirmedCaseWith .prevStop ruleW ana 0 0 hEntryPre [10] .up single .strict = some .internalReversal ∧ (consolWindowPair ePreFrame ePrev.stop .up).1.any (fun w => passesWith .earlierOnly 0 .strict single hEntryPre .up w && !passesWith .betweenSegments 0 .strict single hEntr
+
+================ ChanTest/Fm2556NestedAndLimitsWitnesses.lean ================
+  L181: ChanTest.Fm2556NestedAndLimitsWitnesses.wit_n1_true_n23_false_early_end
+      theorem wit_n1_true_n23_false_early_end : nestedDivChainWith .unconstrained   ruleN analyseNest 0 hNest .up specNest .strict chainEarlyEnd = true  ∧ nestedDivChainWith .lastAtNow       ruleN analyseNest 0 hNest .up specNest .strict chainEarlyEnd = false ∧ nestedDivChainWith .allAtNow        ruleN an
+  L193: ChanTest.Fm2556NestedAndLimitsWitnesses.case_061_32_pinned_chain_all_true
+      theorem case_061_32_pinned_chain_all_true : nestedDivChainWith .unconstrained   ruleN analyseNest 0 hNest .up specNest .strict chainPinnedNow = true ∧ nestedDivChainWith .lastAtNow       ruleN analyseNest 0 hNest .up specNest .strict chainPinnedNow = true ∧ nestedDivChainWith .allAtNow        ruleN 
+  L270: ChanTest.Fm2556NestedAndLimitsWitnesses.geometricClock_complete_iff
+      private theorem geometricClock_complete_iff (x : InfPath ℚ) (k m : Nat) : completeNonEmpty () (geometricClock k (prefixOf x m)).val ↔ 3 ^ k ≤ m
+  L279: ChanTest.Fm2556NestedAndLimitsWitnesses.lt_pow_three
+      private theorem lt_pow_three (k : Nat) : k < 3 ^ k
+  L289: ChanTest.Fm2556NestedAndLimitsWitnesses.wit_geometric_t2_true_t1_false
+      theorem wit_geometric_t2_true_t1_false : BoundedTerminationPerLayer ruleL geometricClock (fun _ => True) (fun k => 3 ^ k) (fun (_ : Unit) _ => True) completeNonEmpty (fun _ _ => False) ∧ (∀ k, BoundedTerminationAtDepth ruleL geometricClock k (fun _ => True) (3 ^ k) (fun (_ : Unit) _ => True) complet
+  L363: ChanTest.Fm2556NestedAndLimitsWitnesses.altPath_live_at_layer0
+      theorem altPath_live_at_layer0 : LivenessHyp ruleL layer0OnlyReader 0 2 altPath
+  L418: ChanTest.Fm2556NestedAndLimitsWitnesses.wit_single_layer_liveness_t3_true_t2_false
+      theorem wit_single_layer_liveness_t3_true_t2_false : BoundedTerminationAtDepth ruleL layer0OnlyReader 0 (LivenessHyp ruleL layer0OnlyReader 0 2) 2 (fun (_ : Unit) _ => True) completeNonEmpty (fun _ _ => False) ∧ (∀ boundFn : Nat → Nat, ¬ BoundedTerminationPerLayer ruleL layer0OnlyReader (LivenessHyp
+  L445: ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform
+      theorem unboundedDepthUniform : (∀ k, (clockOne k []).val.steps = []) ∧ BoundedTerminationUniform ruleL clockOne (fun _ => True) 1 (fun (_ : Unit) d => d.steps = []) completeNonEmpty (fun _ _ => False)
+  L472: ChanTest.Fm2556NestedAndLimitsWitnesses.wit_gap_ladder_never_seeds
+      theorem wit_gap_ladder_never_seeds (N i : Nat) : Center.CanSeedCenter ((List.range N).map gapSeg) i = false
+
+================ ChanTest/Fm2556Replay2479Witnesses.lean ================
+  L296: ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_not_implies_reverseThird
+      theorem wit_C3_smallDiv_not_implies_reverseThird : SmallDivTriggersBigTurn anySeededRule analyseW1 0 1 0 12 hW1 tailW1 .up specW1 .strict = true ∧ trendEndClassify anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict .reverseThird = false ∧ (analyseW1 1 hW1).isSome = true ∧ (analyseW1 1 fullW1)
+  L458: ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_and_reverseThird_both_true
+      theorem wit_C3_smallDiv_and_reverseThird_both_true : SmallDivTriggersBigTurn anySeededRule analyseW3 0 1 0 13 hW3 tailW3 .up specW1 .strict = true ∧ trendEndClassify anySeededRule analyseW3 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true
+  L483: ChanTest.Fm2556Replay2479Witnesses.wit_C3_reverseThird_not_implies_smallDiv
+      theorem wit_C3_reverseThird_not_implies_smallDiv : trendEndClassify anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict .reverseThird = true ∧ (∀ small turn, SmallDivTriggersBigTurn anySeededRule analyseW2 small 1 0 turn hW3 tailW3 .up specW1 .strict = false) ∧ (analyseW2 0 hW3).isSome = true 
+  L501: ChanTest.Fm2556Replay2479Witnesses.replayB4
+      theorem replayB4 : (confirmedCaseWith .prevStop anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict != some .reverseThird) = true ∧ confirmedCaseWith .prevStop anySeededRule analyseW3 1 0 hW3 tailW3 .up specW1 .strict = some .reverseThird ∧ confirmedCaseWith .prevStop anySeededRule analyseW2 1
+
+================ ChanTest/Fm2556SmallToBigWitnesses.lean ================
+  L420: ChanTest.Fm2556SmallToBigWitnesses.wit_s1_vs_s2_and_noncausal
+      theorem wit_s1_vs_s2_and_noncausal : let j
+  L452: ChanTest.Fm2556SmallToBigWitnesses.sameFrameRetrospective
+      theorem sameFrameRetrospective : (alignedAnalysis 1 hS).map DivFrame.stage = some bigDecompNow ∧ (let F
+
+================ ChanTest/Closeout2320Witnesses.lean ================
+  L63: ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid
+      theorem oscillationTower_canonical_valid : IsCanonical oscTower = true ∧ ValidDecomp oscTower = true
+  L104: ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable
+      theorem oscillationBuy_flip_reachable : oscExtracted.isSome = true ∧ (oscDecomp.steps[2]?.map Seg.dir) = some .up ∧ oscDecomp.closingDir? 2 = some .down ∧ (oscDecomp.steps[2]?.bind Seg.priceDir?) = some .down ∧ oscillationPoint oscDecomp .up 3 = false ∧ oscillationWithDir oscDecomp.closingDir? oscDe
+  L190: ChanTest.Closeout2320Witnesses.trendTower_canonical_valid
+      theorem trendTower_canonical_valid : IsCanonical trendTower = true ∧ ValidDecomp trendTower = true
+  L199: ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable
+      theorem trendFirstBuy_flip_reachable : trendExtracted.isSome = true ∧ trendDecomp.steps[3]?.map Seg.dir = some .up ∧ trendDecomp.closingDir? 3 = some .down ∧ trendDecomp.steps[3]?.bind Seg.priceDir? = some .down ∧ firstPoint trendDecomp (fun _ _ _ _ => true) .up 11 = false ∧ firstPointWithConnectorD
+
+================ ChanTest/Fm2555BridgeFramesWitnesses.lean ================
+  L58: ChanTest.Fm2555BridgeFramesWitnesses.P33.history
+      theorem history : base.items.length = 33 ∧ (base.items.zip base.items.tail).all (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧ base.items.all (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true
+  L141: ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t
+      theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧ firstPoint dec_t judge .up 9 = false ∧ firstPoint_close dec_t judge .up 9 = true ∧ firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧ c9 dec_t judge .up 9 = true
+  L161: ChanTest.Fm2555BridgeFramesWitnesses.P49.history
+      theorem history : base.items.length = 49 ∧ (base.items.zip base.items.tail).all (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧ base.items.all (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true
+  L244: ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t
+      theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧ firstPoint dec_t judge .up 10 = true ∧ firstPoint_close dec_t judge .up 10 = false ∧ firstPoint_price dec_t judge .up 10 = true ∧ firstPoint_noConnDir dec_t judge .up 10 = true ∧ c9 dec_t judge .up 10 = true
+
+================ ChanTest/Fm2555CouplingWitnesses.lean ================
+  L81: ChanTest.Fm2555CouplingWitnesses.osc_open_blocks_confirmed_witness
+      theorem osc_open_blocks_confirmed_witness : (baseOscBlock.items.length = 18 ∧ ValidDecomp tOscBlock = true ∧ IsCanonical tOscBlock = true ∧ readOpen dOscBlock 2 = some .down ∧ readClose dOscBlock 2 = some .up ∧ readPrice dOscBlock 2 = some .down ∧ readOpen dOscBlock 3 = some .down ∧ isOscillationBuy
+  L114: ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs
+      theorem osc_next_restore_23segs : baseOscNext23.items.length = 23 ∧ ValidDecomp tOscNext23 = true ∧ IsCanonical tOscNext23 = true ∧ readOpen dOscNext23 2 = some .down ∧ readClose dOscNext23 2 = some .up ∧ readPrice dOscNext23 2 = some .down ∧ readOpen dOscNext23 3 = some .down ∧ readClose dOscNext23
+  L205: ChanTest.Fm2555CouplingWitnesses.conn_open_price_vs_close_witness
+      theorem conn_open_price_vs_close_witness : baseConnOpenOnly.items.length = 49 ∧ ValidDecomp tConnOpenOnly = true ∧ IsCanonical tConnOpenOnly = true ∧ readOpen dConnOpenOnly 4 = some .up ∧ readClose dConnOpenOnly 4 = some .up ∧ readPrice dConnOpenOnly 4 = some .up ∧ readOpen dConnOpenOnly 5 = some .d
+  L316: ChanTest.Fm2555CouplingWitnesses.leave_open_vs_divJudge_polarity_witness
+      theorem leave_open_vs_divJudge_polarity_witness : baseLeavePolQ.items.length = 56 ∧ ValidDecomp tLeavePolQ = true ∧ IsCanonical tLeavePolQ = true ∧ readOpen dLeavePolQ 9 = some .down ∧ dLeavePolQ.closingDir? 9 = some .up ∧ firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe .strict hPol
+
+================ ChanTest/Fm2597SmallToBigWitnesses.lean ================
+  L485: ChanTest.Fm2597SmallToBigWitnesses.eval_T1a_053_smallToBig_and_c1_flip
+      theorem eval_T1a_053_smallToBig_and_c1_flip : let j
+  L520: ChanTest.Fm2597SmallToBigWitnesses.eval_T1b_below_center
+      theorem eval_T1b_below_center : let j
+  L551: ChanTest.Fm2597SmallToBigWitnesses.eval_T2_break_with_consolDiv
+      theorem eval_T2_break_with_consolDiv : let j
+  L581: ChanTest.Fm2597SmallToBigWitnesses.eval_T5_break_without_consolDiv_split
+      theorem eval_T5_break_without_consolDiv_split : let j
+  L645: ChanTest.Fm2597SmallToBigWitnesses.eval_T6_strongest_and_third_relation
+      theorem eval_T6_strongest_and_third_relation : let j
+
+================ ChanTest/Closeout2322Regressions.lean ================
+  L64: ChanTest.Closeout2322Regressions.w1
+      theorem w1 : let x
+  L68: ChanTest.Closeout2322Regressions.w2
+      theorem w2 : let a
+  L71: ChanTest.Closeout2322Regressions.w3
+      theorem w3 : let f
+  L74: ChanTest.Closeout2322Regressions.w4
+      theorem w4 : endpointDiff (price [1,5]) 1 0 = 0 ∧ posVar (price [1,5]) 1 0 - negVar (price [1,5]) 1 0 = 0
+  L77: ChanTest.Closeout2322Regressions.w5
+      theorem w5 : let l
+  L80: ChanTest.Closeout2322Regressions.w6
+      theorem w6 : let s
+  L83: ChanTest.Closeout2322Regressions.w7
+      theorem w7 : impulseFromRest .down (singleton (leg 0 1 (by decide +kernel) 10 4)) = ⟨6,6⟩ ∧ impulseFromRest .down (singleton (leg 2 3 (by decide +kernel) 4 2)) = ⟨2,2⟩
+  L86: ChanTest.Closeout2322Regressions.w8
+      theorem w8 : let w
+  L103: ChanTest.Closeout2322Regressions.w9
+      theorem w9 : impulseFromRest .up breakBW = ⟨2,8⟩ ∧ impulseFromRest .up breakCW = ⟨4,9⟩ ∧ impulseFromRest .up (singleton (leg 0 1 (by decide +kernel) 0 4)) = ⟨4,4⟩ ∧ impulseFromRest .up detourCW = ⟨5,73/8⟩
+  L106: ChanTest.Closeout2322Regressions.w10
+      theorem w10 : let w : ForceWindow
+  L109: ChanTest.Closeout2322Regressions.w11
+      theorem w11 : let s
+  L620: ChanTest.Closeout2322Regressions.w13
+      theorem w13 : ConsolDivEntry witnessRule (oneFrame w13aH w13aAFrame) 0 0 w13aH  .up (std 0 1 4 5 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict = true ∧ ConsolDivRepeat witnessRule (oneFrame w13bH w13bAFrame) 0 0 w13bH  .up (std 2 3 4 5 (by decide +kernel) (by decide +kernel) (
+  L623: ChanTest.Closeout2322Regressions.w14
+      theorem w14 : TrendDiv witnessRule (oneFrame w14H w14AFrame) 0 0 w14H  .up (std 3 6 10 11 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict = true
+  L626: ChanTest.Closeout2322Regressions.w15
+      theorem w15 : DivConfirmed witnessRule (oneFrame w15H w15Frame) 0 0 w15H [8] .up (std 4 5 6 7 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict = true ∧ DivTouchedCore witnessRule (oneFrame w15H w15Frame) 0 0 w15H [8] .up (std 4 5 6 7 (by decide +kernel) (by decide +kernel) (by de
+  L629: ChanTest.Closeout2322Regressions.w16
+      theorem w16 : trendEndClassify witnessRule (twoFrames w16PH w16EH w16PFrame w16EFrame) 0 0 w16PH [8,9] .up (std 3 4 7 8 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict .reverseThird = true
+  L632: ChanTest.Closeout2322Regressions.w19
+      theorem w19 : PrefixObservable (fun x : Nat → ℚ => ∃ t, x t = 1)
+  L642: ChanTest.Closeout2322Regressions.w25
+      theorem w25 : ExhaustionHyp (fun i => coast (i+2) - 2*coast (i+1) + coast i - (-2)) .up 0 0
+  L649: ChanTest.Closeout2322Regressions.w27
+      theorem w27 : SymUnimodalBarGroupHyp [1,2,2,1] ∧ 2 * halfPeakArea [1,2,2,1] = 6
+  L660: ChanTest.Closeout2322Regressions.w28b
+      theorem w28b : ¬ NonIdenticalTrading syncA
+  L694: ChanTest.Closeout2322Regressions.w29w32
+      theorem w29w32 : let m
+  L723: ChanTest.Closeout2322Regressions.bCoord_succ_zero
+      private theorem bCoord_succ_zero (k0 k1 : ℚ) (x : Fin 1 → Fin 2 → ℚ) (t : ℕ) : bCoord k0 k1 x (t+1) 0 = (1-k0)*bCoord k0 k1 x t 0-k1*bCoord k0 k1 x t 1
+  L726: ChanTest.Closeout2322Regressions.bCoord_succ_one
+      private theorem bCoord_succ_one (k0 k1 : ℚ) (x : Fin 1 → Fin 2 → ℚ) (t : ℕ) : bCoord k0 k1 x (t+1) 1 = bCoord k0 k1 x t 0
+  L729: ChanTest.Closeout2322Regressions.bCoord_two
+      private theorem bCoord_two (c : ℚ) (x : Fin 1 → Fin 2 → ℚ) (t : ℕ) (j : Fin 2) : bCoord 1 c x (t+2) j = -c * bCoord 1 c x t j
+  L739: ChanTest.Closeout2322Regressions.twoStep_pow
+      private theorem twoStep_pow (f : ℕ → ℚ) (c : ℚ) (h : ∀ t, f (t+2) = c * f t) (n r : ℕ) : f (2*n+r) = c^n * f r
+  L747: ChanTest.Closeout2322Regressions.twoStep_abs
+      private theorem twoStep_abs (f : ℕ → ℚ) (c : ℚ) (h : ∀ t, f (t+2) = c * f t) (t : ℕ) : |f t| = |c|^(t/2) * |f (t%2)|
+  L753: ChanTest.Closeout2322Regressions.half_lt
+      private theorem half_lt (f : ℕ → ℚ) (h : ∀ t, f (t+2) = -(1/2) * f t) (ε : ℚ) (h0 : |f 0| < ε) (h1 : |f 1| < ε) (t : ℕ) : |f t| < ε
+  L763: ChanTest.Closeout2322Regressions.half_eventual
+      private theorem half_eventual (f : ℕ → ℚ) (h : ∀ t, f (t+2) = -(1/2) * f t) (ε : ℚ) (he : 0 < ε) : ∃ n : ℕ, ∀ t ≥ n, |f t| < ε
+  L790: ChanTest.Closeout2322Regressions.modelB_half_stable
+      private theorem modelB_half_stable : AsymptoticStable (modelB 1 (1/2)) (fun _ => True) zeroOne
+  L845: ChanTest.Closeout2322Regressions.periodic_not_eventual
+      private theorem periodic_not_eventual (f : ℕ → ℚ) (p : ℕ) (hp : 0 < p) (period : ∀ t, f (t+p) = f t) (h0 : f 0 = 1) : ¬ ∃ n : ℕ, ∀ t ≥ n, |f t| < 1
+  L857: ChanTest.Closeout2322Regressions.bNotStable
+      private theorem bNotStable (k0 k1 : ℚ) (x : Fin 1 → Fin 2 → ℚ) (hn : ¬ ∃ n : ℕ, ∀ t ≥ n, |bCoord k0 k1 x t 0| < 1) : ¬ AsymptoticStable (modelB k0 k1) (fun _ => True) zeroOne
+  L869: ChanTest.Closeout2322Regressions.modelB_period_four
+      private theorem modelB_period_four (t : ℕ) (j : Fin 2) : bCoord 1 1 oneOsc (t+4) j = bCoord 1 1 oneOsc t j
+  L874: ChanTest.Closeout2322Regressions.modelB_alternating
+      private theorem modelB_alternating (t : ℕ) (j : Fin 2) : bCoord (5/2) (1/2) oneOsc (t+1) j = -bCoord (5/2) (1/2) oneOsc t j
+  L901: ChanTest.Closeout2322Regressions.w34w35
+      theorem w34w35 : AsymptoticStable (modelB 1 (1/2)) (fun _ => True) zeroOne ∧ (∀ t j, bCoord 1 1 oneOsc (t+4) j = bCoord 1 1 oneOsc t j) ∧ ¬ AsymptoticStable (modelB 1 1) (fun _ => True) zeroOne ∧ (∀ t j, bCoord (5/2) (1/2) oneOsc (t+1) j = -bCoord (5/2) (1/2) oneOsc t j) ∧ ¬ AsymptoticStable (modelB
+  L1327: ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span
+      theorem w17a_rejects_unobserved_lower_span : DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧ observedSpan absentLowerFrame topSpan = false ∧ NestedDivChain rule missingLower 0 crossingH .up afterBridge .strict [(2,topSpan), (0,topSpan)] = false ∧ NestedDivChain ru
+  L1340: ChanTest.Closeout2322Regressions.Paper.w17b_rejects_top_without_divergence
+      theorem w17b_rejects_top_without_divergence : observedSpan strongFrame topSpan = true ∧ observedSpan strongLowerFrame topSpan = true ∧ NestedDivChain rule noTopDiv 0 strongH .up afterBridge .strict [(1,topSpan),(0,topSpan)] = false
+  L1353: ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell
+      theorem w18a_requires_sublevel_third_sell : DivConfirmed rule bigTurnNoThird 2 0 crossingH [11] .up afterBridge .strict = true ∧ oldTrend? noThirdFrame.stage .up 9 = some ⟨0,9,by decide +kernel⟩ ∧ subBreak subNoThirdFrame.stage ⟨0,9,by decide +kernel⟩ 9 .down true = false ∧ SmallDivTriggersBigTurn r
+  L1409: ChanTest.Closeout2322Regressions.Paper.w23_formation_deadline_separates
+      theorem w23_formation_deadline_separates : ¬ Chan.Defs.Limits.WeakSafetySpec rule w23Read w23Buy ∧ w23Z.core.lo = 6 ∧ w23Z.core.hi = 7 ∧ ∃ exitTime, 0 < exitTime ∧ w23Price 0 ≤ w23Price exitTime
+  L1426: ChanTest.Closeout2322Regressions.Paper.w23_after_five
+      private theorem w23_after_five (n : Nat) (hn : 5 ≤ n) : w23Price n = 10
+  L1433: ChanTest.Closeout2322Regressions.Paper.w23_unbounded_on_path
+      theorem w23_unbounded_on_path (depth buy t : Nat) : buy < t → w23Buy (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (buy+1))).val → (∃ z ∈ (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (t+1))).val.ledger.centers, buy < z.c.source.last ∧ z.c.source.last ≤ t) → ∃ exitTime, buy < exitTime ∧ w2
+  L1458: ChanTest.Closeout2322Regressions.Paper.w24_prefix_values
+      theorem w24_prefix_values : (List.range 12).map w24Price = [0,1,-1,0,0,1,-1,0,0,0,1,-1]
+  L1461: ChanTest.Closeout2322Regressions.Paper.w24Start_mono
+      private theorem w24Start_mono : Monotone w24Start
+  L1466: ChanTest.Closeout2322Regressions.Paper.w24_flat
+      private theorem w24_flat (k t : Nat) (hl : w24Start k ≤ t) (hu : t ≤ w24Start k + k) : w24Price t = 0
+  L1485: ChanTest.Closeout2322Regressions.Paper.w24_no_uniform_bound
+      theorem w24_no_uniform_bound (readStage : Chan.Defs.Limits.StageReader ℚ rule) (bound : Nat) : ¬ Chan.Hypotheses.LivenessHyp rule readStage 0 bound w24Price
+  L1504: ChanTest.Closeout2322Regressions.Paper.PullbackRegression.w26_incomparable_pullbacks
+      theorem w26_incomparable_pullbacks : LinearPullbackHyp z linear 1 0 ∧ (∀ strength, ¬ PullbackHyp z linear strength) ∧ PullbackHyp z constant 2 ∧ ¬ LinearPullbackHyp z constant 1 0
+  L1544: ChanTest.Closeout2322Regressions.Paper.clock_read
+      theorem clock_read (k n : Nat) (x : InfPath ℚ) : completeClock () (stageClock k (prefixOf x n)).val ↔ k+1 ≤ n
+  L1551: ChanTest.Closeout2322Regressions.Paper.per_layer
+      theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val
+  L1554: ChanTest.Closeout2322Regressions.Paper.no_uniform
+      theorem no_uniform (B : Nat) : ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False)
+  L1563: ChanTest.Closeout2322Regressions.Paper.w22
+      theorem w22 (rs : StageReader ℚ rule) : ¬ BoundedTerminationSpec rule rs (fun _ => True) 0 (fun (_ : Unit) _ => True) (fun _ _ => True) (fun _ _ => False)
+  L1579: ChanTest.Closeout2322Regressions.Paper.w33
+      theorem w33 : ¬ BoundedReturn (tf ⟨0,1,by decide +kernel⟩ (1/2)) 0 0
+  L1593: ChanTest.Closeout2322Regressions.Paper.w31
+      theorem w31 (n : Nat) : ¬ FallsFromRest (staticWell ⟨0,1,by decide +kernel⟩ 5 (fun _ => 0)) 0 n
+  L1598: ChanTest.Closeout2322Regressions.Paper.w30
+      theorem w30 : WellSymmetric (staticWell ⟨0,2,by decide +kernel⟩ 0 symF)
+  L1613: ChanTest.Closeout2322Regressions.Paper.w28a
+      theorem w28a : EfficientPriceMarket tape28 (fun _ => 11) ∧ (∀ t, tradePrice empty28 t = 9)
+  L1625: ChanTest.Closeout2322Regressions.Paper.w12
+      theorem w12 : ¬ReadingShiftInvariant recipe12 ∧ ¬ ((span 0 1 (by decide +kernel)).last ≤ (span 0 1 (by decide +kernel)).first)
+  L1848: ChanTest.Closeout2322Regressions.Paper.w18b
+      theorem w18b : let sp
+  L1856: ChanTest.Closeout2322Regressions.Paper.w17a_literal
+      theorem w17a_literal (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) (ho : (a 0 h).any (fun f => observedSpan f ⟨4,7,by decide⟩) = false) (hp : (a 0 (h.take 8)).any (fun f => observedSpan f ⟨4,7,by decide⟩) = false) : NestedDivChain rule a n h d s m [(2
+  L1862: ChanTest.Closeout2322Regressions.Paper.w17b_literal
+      theorem w17b_literal (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) (ht : DivSegment rule a 1 n h d s m ⟨0,6,by decide⟩ = false) : NestedDivChain rule a n h d s m [(1,⟨0,6,by decide⟩),(0,⟨4,6,by decide⟩)] = false
+  L1867: ChanTest.Closeout2322Regressions.Paper.w18a_literal
+      theorem w18a_literal (a : DivAnalysis rule) (h tail : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) (g : DivFrame rule 1 (h++tail)) (hg : a 1 (h++tail) = some g) (ho : oldTrend? g.stage d 4 = none) : SmallDivTriggersBigTurn rule a 0 1 n 4 h tail d s m = false
+  L1872: ChanTest.Closeout2322Regressions.Paper.w23_global_unbounded_fails
+      theorem w23_global_unbounded_fails : ¬UnboundedWeakSafetySpec rule w23Read w23Buy
+  L1895: ChanTest.Closeout2322Regressions.Ties.laws
+      theorem laws : InterfaceLaws r
+  L1907: ChanTest.Closeout2322Regressions.Ties.w20
+      theorem w20 : DecompExistsSpec r .firstSegment (fun _ => base)
+  L1913: ChanTest.Closeout2322Regressions.Ties.w21
+      theorem w21 : ¬ CanonicalUniqueSpec r .firstSegment (fun _ => base)
+  L1931: ChanTest.Closeout2322Regressions.w13_combined
+      theorem w13_combined : ConsolDiv witnessRule (oneFrame w13aH w13aAFrame) 0 0 w13aH .up (std 0 1 4 5 (by decide) (by decide) (by decide)) .strict = true ∧ ConsolDiv witnessRule (oneFrame w13bH w13bAFrame) 0 0 w13bH .up (std 2 3 4 5 (by decide) (by decide) (by decide)) .strict = true
+  L1939: ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample
+      theorem reversed_interval_endpoint_counterexample : let x : Nat → ℚ

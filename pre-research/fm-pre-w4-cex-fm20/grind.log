@@ -1,0 +1,2628 @@
+Probe.lean:24:52: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zone.core = z.core
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zone.core = z.core
+  [eqc] False propositions
+    [prop] z.zone.core = z.core
+Probe.lean:26:53: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zZone.core = z.core
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zZone.core = z.core
+  [eqc] False propositions
+    [prop] z.zZone.core = z.core
+Probe.lean:29:92: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h_1 : ¬z.a.range.lo ≤ z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.a.range.lo ≤ z.core.lo ∨
+          ¬z.core.hi ≤ z.a.range.hi ∨
+            ¬z.b.range.lo ≤ z.core.lo ∨
+              ¬z.core.hi ≤ z.b.range.hi ∨ ¬z.c.range.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.c.range.hi
+    [prop] ¬z.a.range.lo ≤ z.core.lo
+  [eqc] True propositions
+    [prop] ¬z.a.range.lo ≤ z.core.lo
+    [prop] ¬z.a.range.lo ≤ z.core.lo ∨
+          ¬z.core.hi ≤ z.a.range.hi ∨
+            ¬z.b.range.lo ≤ z.core.lo ∨
+              ¬z.core.hi ≤ z.b.range.hi ∨ ¬z.c.range.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.c.range.hi
+  [eqc] False propositions
+    [prop] z.a.range.lo ≤ z.core.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬z.a.range.lo ≤ z.core.lo ∨
+          ¬z.core.hi ≤ z.a.range.hi ∨
+            ¬z.b.range.lo ≤ z.core.lo ∨
+              ¬z.core.hi ≤ z.b.range.hi ∨ ¬z.c.range.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.c.range.hi
+      [cases] source: Initial goal
+Probe.lean:31:70: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s ∈ z.cover
+h_1 : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_2 : z.core.hi ≤ s.range.hi
+h_3 : z.core.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ∈ z.cover
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] s ∈ z.cover
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:34:68: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zone.hull = hullInterval z.core (List.map (fun x => x.range) z.cover)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zone.hull = hullInterval z.core (List.map (fun x => x.range) z.cover)
+  [eqc] False propositions
+    [prop] z.zone.hull = hullInterval z.core (List.map (fun x => x.range) z.cover)
+  [eqc] Equivalence classes
+    [eqc] {Seg.range, fun x => x.range}
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+Probe.lean:37:69: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zZone.hull = hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zZone.hull = hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+  [eqc] False propositions
+    [prop] z.zZone.hull = hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+  [eqc] Equivalence classes
+    [eqc] {Seg.range, fun x => x.range}
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+Probe.lean:40:86: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zone.hull = hullInterval z.a.range (List.map (fun x => x.range) (z.b :: z.c :: z.more))
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zone.hull = hullInterval z.a.range (List.map (fun x => x.range) (z.b :: z.c :: z.more))
+    [prop] List.map (fun x => x.range) (z.b :: z.c :: z.more) = z.b.range :: List.map (fun x => x.range) (z.c :: z.more)
+    [prop] List.map (fun x => x.range) (z.c :: z.more) = z.c.range :: List.map (fun x => x.range) z.more
+  [eqc] False propositions
+    [prop] z.zone.hull = hullInterval z.a.range (List.map (fun x => x.range) (z.b :: z.c :: z.more))
+  [eqc] Equivalence classes
+    [eqc] {Seg.range, fun x => x.range}
+    [eqc] {List.map (fun x => x.range) (z.b :: z.c :: z.more), z.b.range :: List.map (fun x => x.range) (z.c :: z.more)}
+    [eqc] {List.map (fun x => x.range) (z.c :: z.more), z.c.range :: List.map (fun x => x.range) z.more}
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.map_cons ↦ 2
+Probe.lean:43:54: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s ∈ z.cover
+h_2 : ¬z.zone.hull.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ∈ z.cover
+    [prop] ¬z.zone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zone.hull.hi
+    [prop] ¬z.zone.hull.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] ¬z.zone.hull.lo ≤ s.range.lo
+    [prop] ¬z.zone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zone.hull.hi
+    [prop] s ∈ z.cover
+  [eqc] False propositions
+    [prop] z.zone.hull.lo ≤ s.range.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬z.zone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zone.hull.hi
+      [cases] source: Initial goal
+Probe.lean:46:55: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s ∈ z.zSegs
+h_2 : ¬z.zZone.hull.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s ∈ z.zSegs
+    [prop] ¬z.zZone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zZone.hull.hi
+    [prop] ¬z.zZone.hull.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] ¬z.zZone.hull.lo ≤ s.range.lo
+    [prop] ¬z.zZone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zZone.hull.hi
+    [prop] s ∈ z.zSegs
+  [eqc] False propositions
+    [prop] z.zZone.hull.lo ≤ s.range.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬z.zZone.hull.lo ≤ s.range.lo ∨ ¬s.range.hi ≤ z.zZone.hull.hi
+      [cases] source: Initial goal
+Probe.lean:48:60: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h_1 : ¬z.zZone.hull.lo ≤ z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zZone.hull.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.zZone.hull.hi
+    [prop] ¬z.zZone.hull.lo ≤ z.core.lo
+  [eqc] True propositions
+    [prop] ¬z.zZone.hull.lo ≤ z.core.lo
+    [prop] ¬z.zZone.hull.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.zZone.hull.hi
+  [eqc] False propositions
+    [prop] z.zZone.hull.lo ≤ z.core.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬z.zZone.hull.lo ≤ z.core.lo ∨ ¬z.core.hi ≤ z.zZone.hull.hi
+      [cases] source: Initial goal
+Probe.lean:50:65: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h_1 : ¬z.zone.hull.lo ≤ z.zZone.hull.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zone.hull.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ z.zone.hull.hi
+    [prop] ¬z.zone.hull.lo ≤ z.zZone.hull.lo
+  [eqc] True propositions
+    [prop] ¬z.zone.hull.lo ≤ z.zZone.hull.lo
+    [prop] ¬z.zone.hull.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ z.zone.hull.hi
+  [eqc] False propositions
+    [prop] z.zone.hull.lo ≤ z.zZone.hull.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬z.zone.hull.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ z.zone.hull.hi
+      [cases] source: Initial goal
+Probe.lean:53:33: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.cover, b.contains s.range
+h_2 : ¬b.lo ≤ z.zone.hull.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (∀ s ∈ z.cover, b.lo ≤ s.range.lo) ∧ ∀ s ∈ z.cover, s.range.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zone.hull.lo ∨ ¬z.zone.hull.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zone.hull.lo
+  [eqc] True propositions
+    [prop] ¬b.lo ≤ z.zone.hull.lo
+    [prop] (∀ s ∈ z.cover, b.lo ≤ s.range.lo) ∧ ∀ s ∈ z.cover, s.range.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zone.hull.lo ∨ ¬z.zone.hull.hi ≤ b.hi
+    [prop] ∀ s ∈ z.cover, s.range.hi ≤ b.hi
+    [prop] ∀ s ∈ z.cover, b.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] b.lo ≤ z.zone.hull.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬b.lo ≤ z.zone.hull.lo ∨ ¬z.zone.hull.hi ≤ b.hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.cover] #1]
+    [thm] local_0: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] (@Bar.hi `[P] `[inst] (@Seg.range `[P] `[inst] #1)) `[b.hi]]
+    [thm] local_0: [@Bar.hi `[P] `[inst] (@Seg.range `[P] `[inst] #1)]
+    [thm] local_0: [@Seg.range `[P] `[inst] #1]
+    [thm] local_1: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.cover] #1]
+    [thm] local_1: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] `[b.lo] (@Bar.lo `[P] `[inst] (@Seg.range `[P] `[inst] #1))]
+    [thm] local_1: [@Bar.lo `[P] `[inst] (@Seg.range `[P] `[inst] #1)]
+    [thm] local_1: [@Seg.range `[P] `[inst] #1]
+Probe.lean:56:76: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.zSegs, b.contains s.range
+h_2 : ¬b.lo ≤ z.zZone.hull.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (∀ s ∈ z.zSegs, b.lo ≤ s.range.lo) ∧ ∀ s ∈ z.zSegs, s.range.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zZone.hull.lo
+  [eqc] True propositions
+    [prop] ¬b.lo ≤ z.zZone.hull.lo
+    [prop] (∀ s ∈ z.zSegs, b.lo ≤ s.range.lo) ∧ ∀ s ∈ z.zSegs, s.range.hi ≤ b.hi
+    [prop] ¬b.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ b.hi
+    [prop] ∀ s ∈ z.zSegs, s.range.hi ≤ b.hi
+    [prop] ∀ s ∈ z.zSegs, b.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] b.lo ≤ z.zZone.hull.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬b.lo ≤ z.zZone.hull.lo ∨ ¬z.zZone.hull.hi ≤ b.hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.zSegs] #1]
+    [thm] local_0: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] (@Bar.hi `[P] `[inst] (@Seg.range `[P] `[inst] #1)) `[b.hi]]
+    [thm] local_0: [@Bar.hi `[P] `[inst] (@Seg.range `[P] `[inst] #1)]
+    [thm] local_0: [@Seg.range `[P] `[inst] #1]
+    [thm] local_1: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.zSegs] #1]
+    [thm] local_1: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] `[b.lo] (@Bar.lo `[P] `[inst] (@Seg.range `[P] `[inst] #1))]
+    [thm] local_1: [@Bar.lo `[P] `[inst] (@Seg.range `[P] `[inst] #1)]
+    [thm] local_1: [@Seg.range `[P] `[inst] #1]
+Probe.lean:60:45: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : z.a ∉ z.zSegs
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.a ∉ z.zSegs
+  [eqc] False propositions
+    [prop] z.a ∈ z.zSegs
+Probe.lean:62:55: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.zSegs.Sublist z.cover
+left : z.zSegs ⊆ z.cover
+right : ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.zSegs.Sublist z.cover
+    [prop] z.zSegs.Sublist z.cover → z.zSegs ⊆ z.cover
+    [prop] (z.zSegs ⊆ z.cover) = ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+    [prop] z.zSegs ⊆ z.cover
+    [prop] ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+  [eqc] True propositions
+    [prop] z.zSegs ⊆ z.cover
+    [prop] z.zSegs.Sublist z.cover → z.zSegs ⊆ z.cover
+    [prop] (z.zSegs ⊆ z.cover) = ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+    [prop] ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+  [eqc] False propositions
+    [prop] z.zSegs.Sublist z.cover
+  [cases] Case analyses
+    [cases] [1/2]: (z.zSegs ⊆ z.cover) = ∀ {a : Seg P}, a ∈ z.zSegs → a ∈ z.cover
+      [cases] source: E-matching `List.subset_def`
+  [ematch] E-matching patterns
+    [thm] List.Sublist.subset: [@List.Sublist #3 #2 #1]
+    [thm] List.Sublist.refl: [@List.Sublist #1 #0 #0]
+    [thm] List.subset_def: [@Subset (List #2) _ #1 #0]
+    [thm] local_0: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.zSegs] #1]
+    [thm] local_0: [@Membership.mem `[Seg P] `[List (Seg P)] `[List.instMembership] `[z.cover] #1]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.subset_def ↦ 1
+      [thm] List.Sublist.subset ↦ 1
+Probe.lean:65:54: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : (s ∈ z.zSegs) = (s ∉ z.cover ∨ ¬s.dir = z.a.dir)
+left : s ∈ z.zSegs
+right : s ∉ z.cover ∨ ¬s.dir = z.a.dir
+h_2 : s ∉ z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (s ∈ z.zSegs) = (s ∉ z.cover ∨ ¬s.dir = z.a.dir)
+    [prop] s ∈ z.zSegs
+    [prop] s ∉ z.cover ∨ ¬s.dir = z.a.dir
+    [prop] s ∉ z.cover
+  [eqc] True propositions
+    [prop] s ∉ z.cover
+    [prop] s ∉ z.cover ∨ ¬s.dir = z.a.dir
+    [prop] (s ∈ z.zSegs) = (s ∉ z.cover ∨ ¬s.dir = z.a.dir)
+    [prop] s ∈ z.zSegs
+  [eqc] False propositions
+    [prop] s ∈ z.cover
+  [cases] Case analyses
+    [cases] [1/2]: (s ∈ z.zSegs) = (s ∉ z.cover ∨ ¬s.dir = z.a.dir)
+      [cases] source: Initial goal
+    [cases] [1/2]: s ∉ z.cover ∨ ¬s.dir = z.a.dir
+      [cases] source: Initial goal
+Probe.lean:68:85: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : List.IsChain (fun a b => a.dir ≠ b.dir) z.cover
+h_1 : ¬z.zSegs = evens z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+    [prop] ¬z.zSegs = evens z.cover
+  [eqc] True propositions
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+  [eqc] False propositions
+    [prop] z.zSegs = evens z.cover
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+Probe.lean:71:81: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+h : window? xs i j = some z
+h_2 : ↑i + -1 * ↑j ≤ 0
+h_3 : ¬z.start = i
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? xs i j = some z
+    [prop] ¬z.start = i ∨ ¬z.cover = List.take (j - i) (List.drop i xs)
+    [prop] ↑(j - i) = if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0
+    [prop] ↑i + -1 * ↑j ≤ 0
+    [prop] ¬z.start = i
+  [eqc] True propositions
+    [prop] ¬z.start = i
+    [prop] ¬z.start = i ∨ ¬z.cover = List.take (j - i) (List.drop i xs)
+    [prop] ↑i + -1 * ↑j ≤ 0
+  [eqc] False propositions
+    [prop] z.start = i
+  [eqc] Equivalence classes
+    [eqc] {some z, window? xs i j}
+    [eqc] others
+      [eqc] {↑(j - i), if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0, -1 * ↑i + ↑j}
+  [cases] Case analyses
+    [cases] [1/2]: if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬z.start = i ∨ ¬z.cover = List.take (j - i) (List.drop i xs)
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.drop_take_self: [@List.drop #1 #2 (@List.take _ #2 #0)]
+    [thm] List.drop_zero: [@List.drop #1 `[0] #0]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+    [assign] j := 0
+    [assign] z.start := 1
+Probe.lean:75:53: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+h_1 : ¬List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? s.items i j = some z
+    [prop] ¬List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+  [eqc] False propositions
+    [prop] List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+  [eqc] Equivalence classes
+    [eqc] {some z, window? s.items i j}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+Probe.lean:78:85: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+h_1 : ¬z.zSegs = evens (List.take (j - i) (List.drop i s.items))
+h_2 : ↑i + -1 * ↑j ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? s.items i j = some z
+    [prop] ¬z.zSegs = evens (List.take (j - i) (List.drop i s.items))
+    [prop] ↑(j - i) = if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0
+    [prop] ↑i + -1 * ↑j ≤ 0
+  [eqc] True propositions
+    [prop] ↑i + -1 * ↑j ≤ 0
+  [eqc] False propositions
+    [prop] z.zSegs = evens (List.take (j - i) (List.drop i s.items))
+  [eqc] Equivalence classes
+    [eqc] {some z, window? s.items i j}
+    [eqc] others
+      [eqc] {↑(j - i), if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0, -1 * ↑i + ↑j}
+  [cases] Case analyses
+    [cases] [1/2]: if ↑i + -1 * ↑j ≤ 0 then -1 * ↑i + ↑j else 0
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.drop_take_self: [@List.drop #1 #2 (@List.take _ #2 #0)]
+    [thm] List.drop_zero: [@List.drop #1 `[0] #0]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+    [assign] j := 0
+Probe.lean:86:94: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h :
+  (z.thirdShapeAt Dir.up xs k = true) =
+    (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+      ∀ (a : Seg P),
+        xs[k]? = some a →
+          ∀ (a_2 : Seg P),
+            xs[k + 1]? = some a_2 →
+              ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo)
+h_1 : ↑z.start + -1 * ↑z.stop ≤ 0
+left : z.thirdShapeAt Dir.up xs k = true
+right :
+  ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+    ∀ (a : Seg P),
+      xs[k]? = some a →
+        ∀ (a_2 : Seg P),
+          xs[k + 1]? = some a_2 →
+            ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+              ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo
+h_3 : ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdShapeAt Dir.up xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                      ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo)
+    [prop] ↑(z.stop - z.start) = if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0
+    [prop] ↑z.start + -1 * ↑z.stop ≤ 0
+    [prop] z.thirdShapeAt Dir.up xs k = true
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                    ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+  [eqc] True propositions
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                    ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo
+    [prop] (z.thirdShapeAt Dir.up xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                      ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo)
+    [prop] z.thirdShapeAt Dir.up xs k = true
+    [prop] ↑z.start + -1 * ↑z.stop ≤ 0
+  [eqc] False propositions
+    [prop] List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdShapeAt Dir.up xs k}
+    [eqc] others
+      [eqc] {↑(z.stop - z.start),
+          if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0,
+          -1 * ↑z.start + ↑z.stop}
+  [cases] Case analyses
+    [cases] [1/2]: if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0
+      [cases] source: Initial goal
+    [cases] [1/2]: (z.thirdShapeAt Dir.up xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                      ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬z.core.hi < a.range.lo) ∨
+                    ¬z.core.hi < a.range.hi ∨ ¬a_2.dir = Dir.down ∨ ¬z.core.hi < a_2.range.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.drop_take_self: [@List.drop #1 #2 (@List.take _ #2 #0)]
+    [thm] List.drop_zero: [@List.drop #1 `[0] #0]
+    [thm] List.getElem?_drop: [@getElem? (List #3) `[ℕ] _ _ _ (@List.drop _ #1 #2) #0]
+    [thm] List.getElem?_take: [@getElem? (List #3) `[ℕ] _ _ _ (@List.take _ #1 #2) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.drop_length: [@List.drop #1 (@List.length _ #0) #0]
+    [thm] List.take_length: [@List.take #1 (@List.length _ #0) #0]
+    [thm] List.length_take: [@List.length #2 (@List.take _ #1 #0)]
+    [thm] List.length_drop: [@List.length #2 (@List.drop _ #1 #0)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 1
+    [assign] z.start := 0
+    [assign] z.stop := 0
+Probe.lean:92:97: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h :
+  (z.thirdShapeAt Dir.down xs k = true) =
+    (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+      ∀ (a : Seg P),
+        xs[k]? = some a →
+          ∀ (a_2 : Seg P),
+            xs[k + 1]? = some a_2 →
+              ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo)
+h_1 : ↑z.start + -1 * ↑z.stop ≤ 0
+left : z.thirdShapeAt Dir.down xs k = true
+right :
+  ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+    ∀ (a : Seg P),
+      xs[k]? = some a →
+        ∀ (a_2 : Seg P),
+          xs[k + 1]? = some a_2 →
+            ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+              ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo
+h_3 : ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdShapeAt Dir.down xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                      ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo)
+    [prop] ↑(z.stop - z.start) = if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0
+    [prop] ↑z.start + -1 * ↑z.stop ≤ 0
+    [prop] z.thirdShapeAt Dir.down xs k = true
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                    ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+  [eqc] True propositions
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+    [prop] ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                    ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo
+    [prop] (z.thirdShapeAt Dir.down xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                      ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo)
+    [prop] z.thirdShapeAt Dir.down xs k = true
+    [prop] ↑z.start + -1 * ↑z.stop ≤ 0
+  [eqc] False propositions
+    [prop] List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdShapeAt Dir.down xs k}
+    [eqc] others
+      [eqc] {↑(z.stop - z.start),
+          if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0,
+          -1 * ↑z.start + ↑z.stop}
+  [cases] Case analyses
+    [cases] [1/2]: if ↑z.start + -1 * ↑z.stop ≤ 0 then -1 * ↑z.start + ↑z.stop else 0
+      [cases] source: Initial goal
+    [cases] [1/2]: (z.thirdShapeAt Dir.down xs k = true) =
+          (¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+            ∀ (a : Seg P),
+              xs[k]? = some a →
+                ∀ (a_2 : Seg P),
+                  xs[k + 1]? = some a_2 →
+                    ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                      ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬List.take (z.stop - z.start) (List.drop z.start xs) = z.cover ∨
+          ∀ (a : Seg P),
+            xs[k]? = some a →
+              ∀ (a_2 : Seg P),
+                xs[k + 1]? = some a_2 →
+                  ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ ¬a.range.hi < z.core.lo) ∨
+                    ¬a.range.lo < z.core.lo ∨ ¬a_2.dir = Dir.up ∨ ¬a_2.range.hi < z.core.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.drop_take_self: [@List.drop #1 #2 (@List.take _ #2 #0)]
+    [thm] List.drop_zero: [@List.drop #1 `[0] #0]
+    [thm] List.getElem?_drop: [@getElem? (List #3) `[ℕ] _ _ _ (@List.drop _ #1 #2) #0]
+    [thm] List.getElem?_take: [@getElem? (List #3) `[ℕ] _ _ _ (@List.take _ #1 #2) #0]
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.drop_length: [@List.drop #1 (@List.length _ #0) #0]
+    [thm] List.take_length: [@List.take #1 (@List.length _ #0) #0]
+    [thm] List.length_take: [@List.length #2 (@List.take _ #1 #0)]
+    [thm] List.length_drop: [@List.length #2 (@List.drop _ #1 #0)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 1
+    [assign] z.start := 0
+    [assign] z.stop := 0
+Probe.lean:95:75: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdShapeAt d xs k = true
+left : ¬k + 1 = z.stop
+right : ¬k = z.stop
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdShapeAt d xs k = true
+    [prop] ¬k + 1 = z.stop
+    [prop] ¬k = z.stop
+  [eqc] False propositions
+    [prop] k = z.stop
+    [prop] k + 1 = z.stop
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdShapeAt d xs k}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] z.stop := 2
+Probe.lean:98:71: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+h_1 : z.thirdShapeAt d xs k = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt d xs k = true
+    [prop] z.thirdShapeAt d xs k = false
+  [eqc] Equivalence classes
+    [eqc] {false, z.thirdShapeAt d xs k}
+    [eqc] {true, z.thirdAt d xs k}
+Probe.lean:101:58: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+h_1 : k ≤ z.start + 2
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt d xs k = true
+    [prop] k ≤ z.start + 2
+  [eqc] True propositions
+    [prop] k ≤ z.start + 2
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d xs k}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] z.start := 0
+Probe.lean:104:85: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+j : ℕ
+h_1 : j + 1 ≤ k
+h_2 : z.thirdShapeAt d xs j = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt d xs k = true
+    [prop] j + 1 ≤ k
+    [prop] z.thirdShapeAt d xs j = true
+  [eqc] True propositions
+    [prop] j + 1 ≤ k
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d xs k, z.thirdShapeAt d xs j}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 1
+    [assign] j := 0
+Probe.lean:107:81: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k k' : ℕ
+h : z.thirdAt d xs k = true
+h' : z.thirdAt d xs k' = true
+h_1 : ¬k = k'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt d xs k = true
+    [prop] z.thirdAt d xs k' = true
+    [prop] ¬k = k'
+  [eqc] False propositions
+    [prop] k = k'
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d xs k, z.thirdAt d xs k'}
+Probe.lean:112:89: error: `grind` failed
+case grind.1.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h :
+  (z.thirdAt d xs k = true) =
+    (k ≤ z.start + 2 ∨
+      z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true))
+h_1 : -1 * ↑z.stop + 1 ≤ 0
+left : z.thirdAt d xs k = true
+right :
+  k ≤ z.start + 2 ∨
+    z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true)
+h_3 : k ≤ z.start + 2
+h_4 : k = z.stop - 1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdAt d xs k = true) =
+          (k ≤ z.start + 2 ∨
+            z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true))
+    [prop] ↑(z.stop - 1) = if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+    [prop] z.thirdAt d xs k = true
+    [prop] k ≤ z.start + 2 ∨
+          z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true)
+    [prop] k ≤ z.start + 2
+    [prop] k = z.stop - 1
+  [eqc] True propositions
+    [prop] k ≤ z.start + 2 ∨
+          z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true)
+    [prop] (z.thirdAt d xs k = true) =
+          (k ≤ z.start + 2 ∨
+            z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true))
+    [prop] z.thirdAt d xs k = true
+    [prop] k = z.stop - 1
+    [prop] k + 1 = z.stop
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+    [prop] k ≤ z.start + 2
+  [eqc] False propositions
+    [prop] ¬k + 1 = z.stop
+    [prop] ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true)
+  [eqc] Equivalence classes
+    [eqc] {k, z.stop - 1}
+    [eqc] {true, z.thirdAt d xs k}
+    [eqc] {z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true),
+        z.thirdShapeAt d xs k = false}
+    [eqc] {z.stop, k + 1}
+    [eqc] {z.thirdShapeAt d xs k, z.thirdShapeAt d xs (z.stop - 1)}
+    [eqc] others
+      [eqc] {↑k, ↑(z.stop - 1)}
+      [eqc] {↑k, ↑(z.stop - 1), if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0, ↑z.stop + -1}
+      [eqc] {↑z.stop, ↑(k + 1)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+      [cases] source: Initial goal
+    [cases] [1/2]: (z.thirdAt d xs k = true) =
+          (k ≤ z.start + 2 ∨
+            z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true))
+      [cases] source: Initial goal
+    [cases] [1/2]: k ≤ z.start + 2 ∨
+          z.thirdShapeAt d xs k = false ∨ ¬k + 1 = z.stop ∧ (¬k = z.stop ∨ z.thirdShapeAt d xs (z.stop - 1) = true)
+      [cases] source: Initial goal
+    [cases] [1/2]: k = z.stop - 1
+      [cases] source: Model-based theory combination at argument #5 of
+            z.thirdShapeAt d xs (z.stop - 1)
+          and
+            z.thirdShapeAt d xs k
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] z.start := 0
+    [assign] z.stop := 1
+  [ring] Rings
+    [ring] Ring `Lean.Grind.Ring.OfSemiring.Q ℕ`
+      [basis] Basis
+        [_] ↑k + -1 * ↑(z.stop - 1) = 0
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑k + -1 * ↑z.stop + 1 = 0
+Probe.lean:115:101: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k k' : ℕ
+h : z.thirdShapeAt d s.items k = true
+h' : z.thirdShapeAt d s.items k' = true
+h_1 : ¬k = k'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdShapeAt d s.items k = true
+    [prop] z.thirdShapeAt d s.items k' = true
+    [prop] ¬k = k'
+  [eqc] False propositions
+    [prop] k = k'
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdShapeAt d s.items k, z.thirdShapeAt d s.items k'}
+Probe.lean:118:93: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k : ℕ
+h : (z.thirdAt d s.items k = true) = (k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false)
+left : z.thirdAt d s.items k = true
+right : k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false
+h_2 : k ≤ z.start + 2
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdAt d s.items k = true) = (k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false)
+    [prop] z.thirdAt d s.items k = true
+    [prop] k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false
+    [prop] k ≤ z.start + 2
+  [eqc] True propositions
+    [prop] k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false
+    [prop] (z.thirdAt d s.items k = true) = (k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false)
+    [prop] z.thirdAt d s.items k = true
+    [prop] k ≤ z.start + 2
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d s.items k}
+  [cases] Case analyses
+    [cases] [1/2]: (z.thirdAt d s.items k = true) = (k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false)
+      [cases] source: Initial goal
+    [cases] [1/2]: k ≤ z.start + 2 ∨ z.thirdShapeAt d s.items k = false
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 0
+    [assign] z.start := 0
+Probe.lean:121:65: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+h : z.thirdAt d xs (z.stop - 1) = true
+h_1 : z.more = []
+h_2 : -1 * ↑z.stop + 1 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt d xs (z.stop - 1) = true
+    [prop] ↑(z.stop - 1) = if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+    [prop] z.more = []
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+  [eqc] True propositions
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d xs (z.stop - 1)}
+    [eqc] {[], z.more}
+    [eqc] others
+      [eqc] {↑(z.stop - 1), if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0, ↑z.stop + -1}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] z.stop := 1
+Probe.lean:125:82: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+hm : z.more = []
+h : z.thirdShapeAt d xs z.stop = true
+h_1 : (z.thirdAt d xs z.stop = true) = (z.thirdShapeAt d xs (z.stop - 1) = true)
+h_2 : -1 * ↑z.stop + 1 ≤ 0
+left : z.thirdAt d xs z.stop = true
+right : z.thirdShapeAt d xs (z.stop - 1) = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.more = []
+    [prop] z.thirdShapeAt d xs z.stop = true
+    [prop] (z.thirdAt d xs z.stop = true) = (z.thirdShapeAt d xs (z.stop - 1) = true)
+    [prop] ↑(z.stop - 1) = if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+    [prop] z.thirdAt d xs z.stop = true
+    [prop] z.thirdShapeAt d xs (z.stop - 1) = true
+  [eqc] True propositions
+    [prop] (z.thirdAt d xs z.stop = true) = (z.thirdShapeAt d xs (z.stop - 1) = true)
+    [prop] z.thirdAt d xs z.stop = true
+    [prop] z.thirdShapeAt d xs (z.stop - 1) = true
+    [prop] -1 * ↑z.stop + 1 ≤ 0
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt d xs z.stop, z.thirdShapeAt d xs z.stop, z.thirdShapeAt d xs (z.stop - 1)}
+    [eqc] {[], z.more}
+    [eqc] others
+      [eqc] {↑(z.stop - 1), if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0, ↑z.stop + -1}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑z.stop + 1 ≤ 0 then ↑z.stop + -1 else 0
+      [cases] source: Initial goal
+    [cases] [1/2]: (z.thirdAt d xs z.stop = true) = (z.thirdShapeAt d xs (z.stop - 1) = true)
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] z.stop := 1
+Probe.lean:128:68: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : (z.departureIndex? d xs = some k) = (z.thirdAt d xs k = false)
+left : z.departureIndex? d xs = some k
+right : z.thirdAt d xs k = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.departureIndex? d xs = some k) = (z.thirdAt d xs k = false)
+    [prop] z.departureIndex? d xs = some k
+    [prop] z.thirdAt d xs k = false
+  [eqc] True propositions
+    [prop] (z.departureIndex? d xs = some k) = (z.thirdAt d xs k = false)
+    [prop] z.thirdAt d xs k = false
+    [prop] z.departureIndex? d xs = some k
+  [eqc] Equivalence classes
+    [eqc] {false, z.thirdAt d xs k}
+    [eqc] {some k, z.departureIndex? d xs}
+  [cases] Case analyses
+    [cases] [1/2]: (z.departureIndex? d xs = some k) = (z.thirdAt d xs k = false)
+      [cases] source: Initial goal
+Probe.lean:131:71: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h : (z.thirdBuyAt xs k = true) = ¬z.departureIndex? Dir.up xs = some k
+left : z.thirdBuyAt xs k = true
+right : ¬z.departureIndex? Dir.up xs = some k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdBuyAt xs k = true) = ¬z.departureIndex? Dir.up xs = some k
+    [prop] z.thirdBuyAt xs k = true
+    [prop] ¬z.departureIndex? Dir.up xs = some k
+  [eqc] True propositions
+    [prop] ¬z.departureIndex? Dir.up xs = some k
+    [prop] (z.thirdBuyAt xs k = true) = ¬z.departureIndex? Dir.up xs = some k
+    [prop] z.thirdBuyAt xs k = true
+  [eqc] False propositions
+    [prop] z.departureIndex? Dir.up xs = some k
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdBuyAt xs k}
+  [cases] Case analyses
+    [cases] [1/2]: (z.thirdBuyAt xs k = true) = ¬z.departureIndex? Dir.up xs = some k
+      [cases] source: Initial goal
+Probe.lean:134:74: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h : (z.thirdSellAt xs k = true) = ¬z.departureIndex? Dir.down xs = some k
+left : z.thirdSellAt xs k = true
+right : ¬z.departureIndex? Dir.down xs = some k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.thirdSellAt xs k = true) = ¬z.departureIndex? Dir.down xs = some k
+    [prop] z.thirdSellAt xs k = true
+    [prop] ¬z.departureIndex? Dir.down xs = some k
+  [eqc] True propositions
+    [prop] ¬z.departureIndex? Dir.down xs = some k
+    [prop] (z.thirdSellAt xs k = true) = ¬z.departureIndex? Dir.down xs = some k
+    [prop] z.thirdSellAt xs k = true
+  [eqc] False propositions
+    [prop] z.departureIndex? Dir.down xs = some k
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdSellAt xs k}
+  [cases] Case analyses
+    [cases] [1/2]: (z.thirdSellAt xs k = true) = ¬z.departureIndex? Dir.down xs = some k
+      [cases] source: Initial goal
+Probe.lean:137:65: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+h : (z.destroyed xs = true) = ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+left : z.destroyed xs = true
+right : ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.destroyed xs = true) = ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+    [prop] z.destroyed xs = true
+    [prop] ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+  [eqc] True propositions
+    [prop] (z.destroyed xs = true) = ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+    [prop] z.destroyed xs = true
+    [prop] ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+  [eqc] Equivalence classes
+    [eqc] {true, z.destroyed xs}
+  [cases] Case analyses
+    [cases] [1/2]: (z.destroyed xs = true) = ∀ (a : Dir) (a_1 : ℕ), z.thirdAt a xs a_1 = false
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@thirdAt `[P] `[inst] `[z] #1 `[xs] #0]
+Probe.lean:142:44: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+left : z.core.hi < s.range.lo
+right : s.range.hi < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.core.hi < s.range.lo
+    [prop] s.range.hi < z.core.lo
+  [eqc] True propositions
+    [prop] s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo
+Probe.lean:151:80: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+left : z.thirdShapeAt Dir.up xs k = true
+right : z.thirdShapeAt Dir.down xs k = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdShapeAt Dir.up xs k = true
+    [prop] z.thirdShapeAt Dir.down xs k = true
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdShapeAt Dir.down xs k, z.thirdShapeAt Dir.up xs k}
+Probe.lean:154:71: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+left : z.thirdAt Dir.up xs k = true
+right : z.thirdAt Dir.down xs k' = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdAt Dir.up xs k = true
+    [prop] z.thirdAt Dir.down xs k' = true
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdAt Dir.down xs k', z.thirdAt Dir.up xs k}
+Probe.lean:157:68: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+left : z.thirdBuyAt xs k = true
+right : z.thirdSellAt xs k' = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.thirdBuyAt xs k = true
+    [prop] z.thirdSellAt xs k' = true
+  [eqc] Equivalence classes
+    [eqc] {true, z.thirdBuyAt xs k, z.thirdSellAt xs k'}
+Probe.lean:160:100: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+left : (z.departureIndex? Dir.up xs).isSome = true
+right : (z.departureIndex? Dir.down xs).isSome = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.departureIndex? Dir.up xs).isSome = true
+    [prop] (z.departureIndex? Dir.down xs).isSome = true
+  [eqc] Equivalence classes
+    [eqc] {true, (z.departureIndex? Dir.down xs).isSome, (z.departureIndex? Dir.up xs).isSome}
+Probe.lean:165:60: error: `grind` failed
+case grind.1.1.2
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : (¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+left : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+left_1 : ¬z.core.hi < s.range.lo
+right_1 : ¬s.range.hi < z.core.lo
+h_2 : z.core.lo ≤ s.range.lo
+h_3 : ¬z.core.hi ≤ s.range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] ¬z.core.hi ≤ s.range.hi
+  [eqc] True propositions
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo
+    [prop] (¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo
+    [prop] z.core.hi ≤ s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {s.range.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: (¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi) =
+          (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [2/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = s.range.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:170:64: error: `grind` failed
+case grind.2.1.2.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+left : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+h_2 : z.core.hi < s.range.lo
+h_3 : ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+h_4 : z.core.hi ≤ s.range.hi
+h_5 : z.core.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo
+    [prop] ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨ z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+    [prop] s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [2/2]: max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨
+          z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+      [cases] source: Initial goal
+    [cases] [1/2]: z.core.hi < s.range.lo ∨ ¬s.range.hi < z.core.lo
+      [cases] source: Initial goal
+    [cases] [2/2]: max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi ∨
+          ¬z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+      [cases] source: Initial goal
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:173:26: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.hi = z.core.lo
+h_1 : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_2 : z.core.hi ≤ s.range.hi
+h_3 : z.core.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s.range.hi = z.core.lo
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {s.range.hi, z.core.lo}
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:176:26: error: `grind` failed
+case grind.1.2
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.lo = z.core.hi
+h_1 : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_2 : z.core.hi ≤ s.range.hi
+h_3 : ¬z.core.lo ≤ s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s.range.lo = z.core.hi
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] ¬z.core.lo ≤ s.range.lo
+  [eqc] True propositions
+    [prop] z.core.hi ≤ s.range.hi
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+  [eqc] Equivalence classes
+    [eqc] {z.core.hi, s.range.lo, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {z.core.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [2/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max z.core.lo s.range.lo = z.core.lo
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:192:63: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h_1 : ((window? xs i (j + 1)).isSome = true) = ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+left : (window? xs i (j + 1)).isSome = true
+right : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_3 : z.core.lo ≤ s.range.lo
+h_4 : z.core.hi ≤ s.range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? xs i j = some z
+    [prop] xs[j]? = some s
+    [prop] ((window? xs i (j + 1)).isSome = true) = ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] (window? xs i (j + 1)).isSome = true
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] z.core.hi ≤ s.range.hi
+  [eqc] True propositions
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] ((window? xs i (j + 1)).isSome = true) = ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] (window? xs i (j + 1)).isSome = true
+    [prop] xs[j]? = some xs[j]
+    [prop] j + 1 ≤ xs.length
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] j < xs.length
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] xs[j]? = none
+    [prop] xs.length ≤ j
+  [eqc] Equivalence classes
+    [eqc] {s, xs[j]}
+    [eqc] {true, (window? xs i (j + 1)).isSome}
+    [eqc] {some s, xs[j]?, some xs[j]}
+    [eqc] {some z, window? xs i j}
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: ((window? xs i (j + 1)).isSome = true) = ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] isSome_getElem?: [@Option.isSome #6 (@getElem? #8 #7 _ #5 #4 #2 #1), true]
+    [thm] Option.isSome_some: [@Option.isSome #1 (@some _ #0)]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] Option.min_some_some: [@min (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.isSome_min: [@Option.isSome #3 (@min (Option _) _ #1 #0)]
+    [thm] Option.max_some_some: [@max (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.isSome_max: [@Option.isSome #3 (@max (Option _) _ #1 #0)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] Option.max_none_right: [@max (Option #2) _ #0 (@none _)]
+    [thm] Option.max_none_left: [@max (Option #2) _ (@none _) #0]
+    [thm] Option.min_none_right: [@min (Option #2) _ #0 (@none _)]
+    [thm] Option.min_none_left: [@min (Option #2) _ (@none _) #0]
+    [thm] Option.isSome_none: [@Option.isSome #0 (@none _)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 2
+    [assign] j := 0
+    [assign] xs.length := 1
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+Probe.lean:195:95: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z z' : Center P
+h : window? xs i j = some z
+h' : window? xs i (j + 1) = some z'
+h_1 : ¬z'.core = z.core
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? xs i j = some z
+    [prop] window? xs i (j + 1) = some z'
+    [prop] ¬z'.core = z.core
+  [eqc] False propositions
+    [prop] z'.core = z.core
+  [eqc] Equivalence classes
+    [eqc] {some z, window? xs i j}
+    [eqc] {some z', window? xs i (j + 1)}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 2
+    [assign] j := 0
+Probe.lean:199:36: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z z' : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h' : window? xs i (j + 1) = some z'
+h_1 : ¬z'.cover = z.cover ++ [s]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? xs i j = some z
+    [prop] xs[j]? = some s
+    [prop] window? xs i (j + 1) = some z'
+    [prop] ¬z'.cover = z.cover ++ [s]
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+  [eqc] True propositions
+    [prop] xs[j]? = some xs[j]
+    [prop] j + 1 ≤ xs.length
+    [prop] j < xs.length
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+  [eqc] False propositions
+    [prop] z'.cover = z.cover ++ [s]
+    [prop] xs[j]? = none
+    [prop] xs.length ≤ j
+  [eqc] Equivalence classes
+    [eqc] {s, xs[j]}
+    [eqc] {some s, xs[j]?, some xs[j]}
+    [eqc] {some z, window? xs i j}
+    [eqc] {some z', window? xs i (j + 1)}
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] List.length_append: [@List.length #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_append: [@getElem? (List #3) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.getElem?_cons: [@getElem? (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.getElem?_singleton: [@getElem? (List #2) `[ℕ] _ _ _ (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem?_nil: [@getElem? (List #1) `[ℕ] _ _ _ (@List.nil _) #0]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] List.getElem_append: [@getElem (List #4) `[ℕ] _ _ _ (@HAppend.hAppend (List _) (List _) (List _) _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 2
+    [assign] j := 0
+    [assign] xs.length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+Probe.lean:203:68: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h_1 : (window? xs i (j + 1) = none) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+left : window? xs i (j + 1) = none
+left_1 : ¬z.core.hi < s.range.lo
+right_1 : ¬s.range.hi < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] window? xs i j = some z
+    [prop] xs[j]? = some s
+    [prop] (window? xs i (j + 1) = none) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+    [prop] window? xs i (j + 1) = none
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ¬s.range.hi < z.core.lo
+  [eqc] True propositions
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo
+    [prop] (window? xs i (j + 1) = none) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+    [prop] window? xs i (j + 1) = none
+    [prop] xs[j]? = some xs[j]
+    [prop] j + 1 ≤ xs.length
+    [prop] j < xs.length
+    [prop] xs.length ≤ j → xs[j]? = none
+    [prop] ∀ (h : j + 1 ≤ xs.length), xs[j]? = some xs[j]
+  [eqc] False propositions
+    [prop] s.range.hi < z.core.lo
+    [prop] z.core.hi < s.range.lo
+    [prop] xs[j]? = none
+    [prop] xs.length ≤ j
+  [eqc] Equivalence classes
+    [eqc] {s, xs[j]}
+    [eqc] {none, window? xs i (j + 1)}
+    [eqc] {some s, xs[j]?, some xs[j]}
+    [eqc] {some z, window? xs i j}
+  [cases] Case analyses
+    [cases] [1/2]: (window? xs i (j + 1) = none) = (¬z.core.hi < s.range.lo ∧ ¬s.range.hi < z.core.lo)
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.none_lt_some: [@LT.lt (Option #2) _ (@none _) (@some _ #0)]
+    [thm] Option.not_lt_none: [@LT.lt (Option #2) _ #0 (@none _)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] Option.not_some_le_none: [@LE.le (Option #2) _ (@some _ #0) (@none _)]
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 2
+    [assign] j := 0
+    [assign] xs.length := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] getElem?_neg ↦ 1
+      [thm] getElem?_pos ↦ 1
+Probe.lean:207:50: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+h : z.destroyed xs = true
+h_1 :
+  ∀ (a : ℕ),
+    ¬a + 1 = z.stop ∧ ¬a = z.stop ∨
+      (∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬z.core.hi < a_1.range.lo) ∧
+        ∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬a_1.range.hi < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] z.destroyed xs = true
+    [prop] ∀ (a : ℕ),
+          ¬a + 1 = z.stop ∧ ¬a = z.stop ∨
+            (∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬z.core.hi < a_1.range.lo) ∧
+              ∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬a_1.range.hi < z.core.lo
+  [eqc] True propositions
+    [prop] ∀ (a : ℕ),
+          ¬a + 1 = z.stop ∧ ¬a = z.stop ∨
+            (∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬z.core.hi < a_1.range.lo) ∧
+              ∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬a_1.range.hi < z.core.lo
+  [eqc] Equivalence classes
+    [eqc] {true, z.destroyed xs}
+  [ematch] E-matching patterns
+    [thm] getElem?_neg: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] getElem?_pos: [@getElem? #8 #7 #6 #5 #4 #2 #1]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.getElem?_eq_none: [@List.length #3 #2, @getElem? (List _) `[ℕ] _ _ _ #2 #1]
+    [thm] Option.some_lt_some: [@LT.lt (Option #3) _ (@some _ #1) (@some _ #0)]
+[grind] Issues
+  [issue] failed to create E-match local theorem for
+        ∀ (a : ℕ),
+          ¬a + 1 = z.stop ∧ ¬a = z.stop ∨
+            (∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬z.core.hi < a_1.range.lo) ∧
+              ∀ (a_1 : Seg P), xs[a + 1]? = some a_1 → ¬a_1.range.hi < z.core.lo
+Probe.lean:210:73: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i : ℕ
+h : (CanSeedCenter xs i = true) = ((window? xs i (i + 3)).isSome = false)
+left : CanSeedCenter xs i = true
+right : (window? xs i (i + 3)).isSome = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (CanSeedCenter xs i = true) = ((window? xs i (i + 3)).isSome = false)
+    [prop] CanSeedCenter xs i = true
+    [prop] (window? xs i (i + 3)).isSome = false
+  [eqc] True propositions
+    [prop] (CanSeedCenter xs i = true) = ((window? xs i (i + 3)).isSome = false)
+    [prop] (window? xs i (i + 3)).isSome = false
+    [prop] CanSeedCenter xs i = true
+  [eqc] Equivalence classes
+    [eqc] {false, (window? xs i (i + 3)).isSome}
+    [eqc] {true, CanSeedCenter xs i}
+  [cases] Case analyses
+    [cases] [1/2]: (CanSeedCenter xs i = true) = ((window? xs i (i + 3)).isSome = false)
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+Probe.lean:215:60: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+h : ¬(centerMapEmb f z).zone = coreHullMapEmb f z.zone
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(centerMapEmb f z).zone = coreHullMapEmb f z.zone
+  [eqc] False propositions
+    [prop] (centerMapEmb f z).zone = coreHullMapEmb f z.zone
+Probe.lean:217:65: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : ¬z.dual.zone = dualCoreHull z.zone
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.dual.zone = dualCoreHull z.zone
+  [eqc] False propositions
+    [prop] z.dual.zone = dualCoreHull z.zone
+Probe.lean:220:72: error: `grind` failed
+case grind.1.1.1.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+h :
+  (max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+      min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi) =
+    ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+left :
+  max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤ min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi
+right : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_2 : z.core.hi ≤ s.range.hi
+h_3 : (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo
+h_4 : z.core.lo ≤ s.range.lo
+h_5 : (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+            min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo =
+          if (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo then (Seg.mapEmb f s).range.lo
+          else (centerMapEmb f z).core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi =
+          if (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi then (centerMapEmb f z).core.hi
+          else (Seg.mapEmb f s).range.hi
+    [prop] max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+          min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi
+  [eqc] True propositions
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] (max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+            min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+          min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi
+    [prop] (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {(centerMapEmb f z).core.hi, min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi}
+      [eqc] {if (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi then (centerMapEmb f z).core.hi
+          else (Seg.mapEmb f s).range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+    [eqc] {(Seg.mapEmb f s).range.lo, max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo}
+      [eqc] {if (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo then (Seg.mapEmb f s).range.lo
+          else (centerMapEmb f z).core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: (max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo ≤
+            min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.lo then (Seg.mapEmb f s).range.lo
+        else (centerMapEmb f z).core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if (centerMapEmb f z).core.hi ≤ (Seg.mapEmb f s).range.hi then (centerMapEmb f z).core.hi
+        else (Seg.mapEmb f s).range.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max (centerMapEmb f z).core.lo (Seg.mapEmb f s).range.lo = (Seg.mapEmb f s).range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min (centerMapEmb f z).core.hi (Seg.mapEmb f s).range.hi = (centerMapEmb f z).core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 2
+      [thm] min_def ↦ 2
+Probe.lean:223:66: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+h : ((centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo) = ¬z.core.hi < s.range.lo
+left : (centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo
+right : ¬z.core.hi < s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo) = ¬z.core.hi < s.range.lo
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo
+    [prop] ¬z.core.hi < s.range.lo
+  [eqc] True propositions
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ((centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo) = ¬z.core.hi < s.range.lo
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo
+  [eqc] False propositions
+    [prop] z.core.hi < s.range.lo
+  [cases] Case analyses
+    [cases] [1/2]: ((centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo) = ¬z.core.hi < s.range.lo
+      [cases] source: Initial goal
+Probe.lean:226:70: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+h : ((Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo) = ¬s.range.hi < z.core.lo
+left : (Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo
+right : ¬s.range.hi < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo) = ¬s.range.hi < z.core.lo
+    [prop] (Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo
+    [prop] ¬s.range.hi < z.core.lo
+  [eqc] True propositions
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] ((Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo) = ¬s.range.hi < z.core.lo
+    [prop] (Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo
+  [eqc] False propositions
+    [prop] s.range.hi < z.core.lo
+  [cases] Case analyses
+    [cases] [1/2]: ((Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo) = ¬s.range.hi < z.core.lo
+      [cases] source: Initial goal
+Probe.lean:230:39: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+h :
+  ((centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi ∧
+      (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo) =
+    (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+left : (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+left_1 : (Seg.mapEmb f back).dir = Dir.down
+left_2 : (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+right_2 : ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+h_2 : ¬z.core.hi < leave.range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi ∧
+            (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+    [prop] (Seg.mapEmb f back).dir = Dir.down
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+    [prop] ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+    [prop] ¬z.core.hi < leave.range.hi
+  [eqc] True propositions
+    [prop] ¬z.core.hi < leave.range.hi
+    [prop] (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi ∧
+          (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+    [prop] ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+    [prop] ((centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi ∧
+            (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+    [prop] (Seg.mapEmb f back).dir = Dir.down
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+    [prop] (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+  [eqc] False propositions
+    [prop] z.core.hi < leave.range.hi
+  [eqc] Equivalence classes
+    [eqc] {Dir.down, (Seg.mapEmb f back).dir}
+  [cases] Case analyses
+    [cases] [1/2]: ((centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi ∧
+            (Seg.mapEmb f back).dir = Dir.down ∧ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+      [cases] source: Initial goal
+Probe.lean:234:40: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+h :
+  ((Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo ∧
+      (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo) =
+    (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+left : (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+left_1 : (Seg.mapEmb f back).dir = Dir.up
+left_2 : (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+right_2 : ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+h_2 : ¬leave.range.lo < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo ∧
+            (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+    [prop] (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+    [prop] (Seg.mapEmb f back).dir = Dir.up
+    [prop] (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+    [prop] ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+    [prop] ¬leave.range.lo < z.core.lo
+  [eqc] True propositions
+    [prop] ¬leave.range.lo < z.core.lo
+    [prop] (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+    [prop] (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo ∧
+          (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+    [prop] ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+    [prop] ((Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo ∧
+            (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+    [prop] (Seg.mapEmb f back).dir = Dir.up
+    [prop] (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+    [prop] (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+  [eqc] False propositions
+    [prop] leave.range.lo < z.core.lo
+  [eqc] Equivalence classes
+    [eqc] {Dir.up, (Seg.mapEmb f back).dir}
+  [cases] Case analyses
+    [cases] [1/2]: ((Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo ∧
+            (Seg.mapEmb f back).dir = Dir.up ∧ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+      [cases] source: Initial goal
+Probe.lean:237:80: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+xs : List (Seg P)
+h : ¬(centerMapEmb f z).destroyed (List.map (Seg.mapEmb f) xs) = z.destroyed xs
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(centerMapEmb f z).destroyed (List.map (Seg.mapEmb f) xs) = z.destroyed xs
+  [eqc] False propositions
+    [prop] (centerMapEmb f z).destroyed (List.map (Seg.mapEmb f) xs) = z.destroyed xs
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+Probe.lean:240:59: error: `grind` failed
+case grind.1.1.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h :
+  (max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi) =
+    ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+left : max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi
+right : ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+h_2 : z.core.hi ≤ s.range.hi
+h_3 : z.dual.core.lo ≤ (dualSeg s).range.lo
+h_4 : z.core.lo ≤ s.range.lo
+h_5 : z.dual.core.hi ≤ (dualSeg s).range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.core.lo s.range.lo = if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+    [prop] max z.dual.core.lo (dualSeg s).range.lo =
+          if z.dual.core.lo ≤ (dualSeg s).range.lo then (dualSeg s).range.lo else z.dual.core.lo
+    [prop] min z.core.hi s.range.hi = if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+    [prop] min z.dual.core.hi (dualSeg s).range.hi =
+          if z.dual.core.hi ≤ (dualSeg s).range.hi then z.dual.core.hi else (dualSeg s).range.hi
+    [prop] max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.dual.core.lo ≤ (dualSeg s).range.lo
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] z.dual.core.hi ≤ (dualSeg s).range.hi
+  [eqc] True propositions
+    [prop] ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] (max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+    [prop] max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi
+    [prop] z.core.hi ≤ s.range.hi
+    [prop] z.core.lo ≤ s.range.lo
+    [prop] z.dual.core.hi ≤ (dualSeg s).range.hi
+    [prop] z.dual.core.lo ≤ (dualSeg s).range.lo
+  [eqc] False propositions
+    [prop] max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+  [eqc] Equivalence classes
+    [eqc] {z.core.hi, min z.core.hi s.range.hi}
+      [eqc] {if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi}
+    [eqc] {z.dual.core.hi, min z.dual.core.hi (dualSeg s).range.hi}
+      [eqc] {if z.dual.core.hi ≤ (dualSeg s).range.hi then z.dual.core.hi else (dualSeg s).range.hi}
+    [eqc] {s.range.lo, max z.core.lo s.range.lo}
+      [eqc] {if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo}
+    [eqc] {(dualSeg s).range.lo, max z.dual.core.lo (dualSeg s).range.lo}
+      [eqc] {if z.dual.core.lo ≤ (dualSeg s).range.lo then (dualSeg s).range.lo else z.dual.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: (max z.dual.core.lo (dualSeg s).range.lo ≤ min z.dual.core.hi (dualSeg s).range.hi) =
+          ¬max z.core.lo s.range.lo ≤ min z.core.hi s.range.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if z.core.hi ≤ s.range.hi then z.core.hi else s.range.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if z.dual.core.lo ≤ (dualSeg s).range.lo then (dualSeg s).range.lo else z.dual.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if z.core.lo ≤ s.range.lo then s.range.lo else z.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if z.dual.core.hi ≤ (dualSeg s).range.hi then z.dual.core.hi else (dualSeg s).range.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.dual.core.lo (dualSeg s).range.lo = (dualSeg s).range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.dual.core.hi (dualSeg s).range.hi = z.dual.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max z.core.lo s.range.lo = s.range.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min z.core.hi s.range.hi = z.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 2
+      [thm] min_def ↦ 2
+Probe.lean:243:55: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : (z.dual.core.hi < (dualSeg s).range.lo) = ¬s.range.hi < z.core.lo
+left : z.dual.core.hi < (dualSeg s).range.lo
+right : ¬s.range.hi < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.dual.core.hi < (dualSeg s).range.lo) = ¬s.range.hi < z.core.lo
+    [prop] z.dual.core.hi < (dualSeg s).range.lo
+    [prop] ¬s.range.hi < z.core.lo
+  [eqc] True propositions
+    [prop] ¬s.range.hi < z.core.lo
+    [prop] (z.dual.core.hi < (dualSeg s).range.lo) = ¬s.range.hi < z.core.lo
+    [prop] z.dual.core.hi < (dualSeg s).range.lo
+  [eqc] False propositions
+    [prop] s.range.hi < z.core.lo
+  [cases] Case analyses
+    [cases] [1/2]: (z.dual.core.hi < (dualSeg s).range.lo) = ¬s.range.hi < z.core.lo
+      [cases] source: Initial goal
+Probe.lean:246:55: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : ((dualSeg s).range.hi < z.dual.core.lo) = ¬z.core.hi < s.range.lo
+left : (dualSeg s).range.hi < z.dual.core.lo
+right : ¬z.core.hi < s.range.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((dualSeg s).range.hi < z.dual.core.lo) = ¬z.core.hi < s.range.lo
+    [prop] (dualSeg s).range.hi < z.dual.core.lo
+    [prop] ¬z.core.hi < s.range.lo
+  [eqc] True propositions
+    [prop] ¬z.core.hi < s.range.lo
+    [prop] ((dualSeg s).range.hi < z.dual.core.lo) = ¬z.core.hi < s.range.lo
+    [prop] (dualSeg s).range.hi < z.dual.core.lo
+  [eqc] False propositions
+    [prop] z.core.hi < s.range.lo
+  [cases] Case analyses
+    [cases] [1/2]: ((dualSeg s).range.hi < z.dual.core.lo) = ¬z.core.hi < s.range.lo
+      [cases] source: Initial goal
+Probe.lean:249:92: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+h :
+  (z.dual.core.hi < (dualSeg leave).range.hi ∧
+      (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo) =
+    (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+left : z.dual.core.hi < (dualSeg leave).range.hi
+left_1 : (dualSeg back).dir = Dir.down
+left_2 : z.dual.core.hi < (dualSeg back).range.lo
+right_2 : ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+h_2 : ¬leave.range.lo < z.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (z.dual.core.hi < (dualSeg leave).range.hi ∧
+            (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+    [prop] z.dual.core.hi < (dualSeg leave).range.hi
+    [prop] (dualSeg back).dir = Dir.down
+    [prop] z.dual.core.hi < (dualSeg back).range.lo
+    [prop] ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+    [prop] ¬leave.range.lo < z.core.lo
+  [eqc] True propositions
+    [prop] ¬leave.range.lo < z.core.lo
+    [prop] (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo
+    [prop] z.dual.core.hi < (dualSeg leave).range.hi ∧
+          (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo
+    [prop] ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+    [prop] (z.dual.core.hi < (dualSeg leave).range.hi ∧
+            (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+    [prop] (dualSeg back).dir = Dir.down
+    [prop] z.dual.core.hi < (dualSeg leave).range.hi
+    [prop] z.dual.core.hi < (dualSeg back).range.lo
+  [eqc] False propositions
+    [prop] leave.range.lo < z.core.lo
+  [eqc] Equivalence classes
+    [eqc] {Dir.down, (dualSeg back).dir}
+  [cases] Case analyses
+    [cases] [1/2]: (z.dual.core.hi < (dualSeg leave).range.hi ∧
+            (dualSeg back).dir = Dir.down ∧ z.dual.core.hi < (dualSeg back).range.lo) =
+          (¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬leave.range.lo < z.core.lo ∨ ¬back.dir = Dir.up ∨ ¬back.range.hi < z.core.lo
+      [cases] source: Initial goal
+Probe.lean:252:92: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+h :
+  ((dualSeg leave).range.lo < z.dual.core.lo ∧ (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo) =
+    (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+left : (dualSeg leave).range.lo < z.dual.core.lo
+left_1 : (dualSeg back).dir = Dir.up
+left_2 : (dualSeg back).range.hi < z.dual.core.lo
+right_2 : ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+h_2 : ¬z.core.hi < leave.range.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ((dualSeg leave).range.lo < z.dual.core.lo ∧
+            (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+    [prop] (dualSeg leave).range.lo < z.dual.core.lo
+    [prop] (dualSeg back).dir = Dir.up
+    [prop] (dualSeg back).range.hi < z.dual.core.lo
+    [prop] ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+    [prop] ¬z.core.hi < leave.range.hi
+  [eqc] True propositions
+    [prop] ¬z.core.hi < leave.range.hi
+    [prop] (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo
+    [prop] (dualSeg leave).range.lo < z.dual.core.lo ∧
+          (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo
+    [prop] ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+    [prop] ((dualSeg leave).range.lo < z.dual.core.lo ∧
+            (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+    [prop] (dualSeg back).dir = Dir.up
+    [prop] (dualSeg back).range.hi < z.dual.core.lo
+    [prop] (dualSeg leave).range.lo < z.dual.core.lo
+  [eqc] False propositions
+    [prop] z.core.hi < leave.range.hi
+  [eqc] Equivalence classes
+    [eqc] {Dir.up, (dualSeg back).dir}
+  [cases] Case analyses
+    [cases] [1/2]: ((dualSeg leave).range.lo < z.dual.core.lo ∧
+            (dualSeg back).dir = Dir.up ∧ (dualSeg back).range.hi < z.dual.core.lo) =
+          (¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬z.core.hi < leave.range.hi ∨ ¬back.dir = Dir.down ∨ ¬z.core.hi < back.range.lo
+      [cases] source: Initial goal
+Probe.lean:255:68: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h : ¬z.dual.thirdBuyAt (List.map dualSeg xs) k = z.thirdSellAt xs k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.dual.thirdBuyAt (List.map dualSeg xs) k = z.thirdSellAt xs k
+  [eqc] False propositions
+    [prop] z.dual.thirdBuyAt (List.map dualSeg xs) k = z.thirdSellAt xs k
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+Probe.lean:258:68: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+h : ¬z.dual.thirdSellAt (List.map dualSeg xs) k = z.thirdBuyAt xs k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.dual.thirdSellAt (List.map dualSeg xs) k = z.thirdBuyAt xs k
+  [eqc] False propositions
+    [prop] z.dual.thirdSellAt (List.map dualSeg xs) k = z.thirdBuyAt xs k
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+Probe.lean:261:61: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+h : ¬z.dual.destroyed (List.map dualSeg xs) = z.destroyed xs
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬z.dual.destroyed (List.map dualSeg xs) = z.destroyed xs
+  [eqc] False propositions
+    [prop] z.dual.destroyed (List.map dualSeg xs) = z.destroyed xs
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]

@@ -1,0 +1,5 @@
+source "$(dirname "$0")/env.sh"
+python3 "$D/deps.py"
+lean "$D/Fm20Stmts.lean" > "$D/types.log"
+sed 's/by sorry/by decide +kernel/g' "$D/Fm20Witnesses.lean" > "$D/KernelWitnesses.lean"
+lean "$D/KernelWitnesses.lean" > "$D/witness.log"

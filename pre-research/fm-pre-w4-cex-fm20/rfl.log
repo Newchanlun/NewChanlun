@@ -1,0 +1,905 @@
+Probe.lean:24:52: error: Tactic `rfl` failed: The left-hand side
+  z.zone.core
+is not definitionally equal to the right-hand side
+  z.core
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zone.core = z.core
+Probe.lean:26:53: error: Tactic `rfl` failed: The left-hand side
+  z.zZone.core
+is not definitionally equal to the right-hand side
+  z.core
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zZone.core = z.core
+Probe.lean:29:92: error: Tactic `rfl` failed: The left-hand side
+  z.a.range.contains z.core
+is not definitionally equal to the right-hand side
+  z.b.range.contains z.core ∧ z.c.range.contains z.core
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.a.range.contains z.core ∧ z.b.range.contains z.core ∧ z.c.range.contains z.core
+Probe.lean:31:70: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ ∀ s ∈ z.cover, overlaps z.core s.range
+Probe.lean:34:68: error: Tactic `rfl` failed: The left-hand side
+  z.zone.hull
+is not definitionally equal to the right-hand side
+  hullInterval z.core (List.map (fun x => x.range) z.cover)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zone.hull = hullInterval z.core (List.map (fun x => x.range) z.cover)
+Probe.lean:37:69: error: Tactic `rfl` failed: The left-hand side
+  z.zZone.hull
+is not definitionally equal to the right-hand side
+  hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zZone.hull = hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+Probe.lean:40:86: error: Tactic `rfl` failed: The left-hand side
+  z.zone.hull
+is not definitionally equal to the right-hand side
+  hullInterval z.a.range (List.map (fun x => x.range) (z.b :: z.c :: z.more))
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zone.hull = hullInterval z.a.range (List.map (fun x => x.range) (z.b :: z.c :: z.more))
+Probe.lean:43:54: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ ∀ s ∈ z.cover, z.zone.hull.contains s.range
+Probe.lean:46:55: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ ∀ s ∈ z.zSegs, z.zZone.hull.contains s.range
+Probe.lean:48:60: error: Tactic `rfl` failed: The left-hand side
+  z.zZone.hull.lo ≤ z.core.lo
+is not definitionally equal to the right-hand side
+  z.core.hi ≤ z.zZone.hull.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zZone.hull.contains z.core
+Probe.lean:50:65: error: Tactic `rfl` failed: The left-hand side
+  z.zone.hull.lo ≤ z.zZone.hull.lo
+is not definitionally equal to the right-hand side
+  z.zZone.hull.hi ≤ z.zone.hull.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zone.hull.contains z.zZone.hull
+Probe.lean:53:33: error: Tactic `rfl` failed: The left-hand side
+  b.lo ≤ z.zone.hull.lo
+is not definitionally equal to the right-hand side
+  z.zone.hull.hi ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.cover, b.contains s.range
+⊢ b.contains z.zone.hull
+Probe.lean:56:76: error: Tactic `rfl` failed: The left-hand side
+  b.lo ≤ z.zZone.hull.lo
+is not definitionally equal to the right-hand side
+  z.zZone.hull.hi ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.zSegs, b.contains s.range
+⊢ b.contains z.zZone.hull
+Probe.lean:60:45: error: Tactic `rfl` failed: The left-hand side
+  z.zSegs
+is not definitionally equal to the right-hand side
+  z.a
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.a ∈ z.zSegs
+Probe.lean:62:55: error: Tactic `rfl` failed: The left-hand side
+  z.zSegs
+is not definitionally equal to the right-hand side
+  z.cover
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.zSegs.Sublist z.cover
+Probe.lean:65:54: error: Tactic `rfl` failed: The left-hand side
+  s ∈ z.zSegs
+is not definitionally equal to the right-hand side
+  s ∈ z.cover ∧ s.dir = z.a.dir
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+⊢ s ∈ z.zSegs ↔ s ∈ z.cover ∧ s.dir = z.a.dir
+Probe.lean:68:85: error: Tactic `rfl` failed: The left-hand side
+  z.zSegs
+is not definitionally equal to the right-hand side
+  evens z.cover
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+h : List.IsChain (fun a b => a.dir ≠ b.dir) z.cover
+⊢ z.zSegs = evens z.cover
+Probe.lean:71:81: error: Tactic `rfl` failed: The left-hand side
+  Eq.{1} z.start i
+is not definitionally equal to the right-hand side
+  Eq.{u_1 + 1} z.cover (xs.extract i j)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+h : window? xs i j = some z
+⊢ z.start = i ∧ z.cover = xs.extract i j
+Probe.lean:75:53: error: Tactic `rfl` failed: The left-hand side
+  fun a b => a.dir ≠ b.dir
+is not definitionally equal to the right-hand side
+  z.cover
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+⊢ List.IsChain (fun a b => a.dir ≠ b.dir) z.cover
+Probe.lean:78:85: error: Tactic `rfl` failed: The left-hand side
+  z.zSegs
+is not definitionally equal to the right-hand side
+  evens (s.items.extract i j)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+⊢ z.zSegs = evens (s.items.extract i j)
+Probe.lean:86:94: error: Tactic `rfl` failed: The left-hand side
+  z.thirdShapeAt Dir.up xs k = true
+is not definitionally equal to the right-hand side
+  xs.extract z.start z.stop = z.cover ∧
+    ∃ leave back,
+      xs[k]? = some leave ∧
+        xs[k + 1]? = some back ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.leavesUp leave) ∧ z.thirdBuyEvent leave back
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.thirdShapeAt Dir.up xs k = true ↔
+    xs.extract z.start z.stop = z.cover ∧
+      ∃ leave back,
+        xs[k]? = some leave ∧
+          xs[k + 1]? = some back ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.leavesUp leave) ∧ z.thirdBuyEvent leave back
+Probe.lean:92:97: error: Tactic `rfl` failed: The left-hand side
+  z.thirdShapeAt Dir.down xs k = true
+is not definitionally equal to the right-hand side
+  xs.extract z.start z.stop = z.cover ∧
+    ∃ leave back,
+      xs[k]? = some leave ∧
+        xs[k + 1]? = some back ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.leavesDown leave) ∧ z.thirdSellEvent leave back
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.thirdShapeAt Dir.down xs k = true ↔
+    xs.extract z.start z.stop = z.cover ∧
+      ∃ leave back,
+        xs[k]? = some leave ∧
+          xs[k + 1]? = some back ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.leavesDown leave) ∧ z.thirdSellEvent leave back
+Probe.lean:95:75: error: Tactic `rfl` failed: The left-hand side
+  k + 1 = z.stop
+is not definitionally equal to the right-hand side
+  k = z.stop
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdShapeAt d xs k = true
+⊢ k + 1 = z.stop ∨ k = z.stop
+Probe.lean:98:71: error: Tactic `rfl` failed: The left-hand side
+  z.thirdShapeAt d xs k
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+⊢ z.thirdShapeAt d xs k = true
+Probe.lean:101:58: error: Tactic `rfl` failed: The left-hand side
+  z.start + 3
+is not definitionally equal to the right-hand side
+  k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+⊢ z.start + 3 ≤ k
+Probe.lean:104:85: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+⊢ ∀ j < k, z.thirdShapeAt d xs j = false
+Probe.lean:107:81: error: Tactic `rfl` failed: The left-hand side
+  k
+is not definitionally equal to the right-hand side
+  k'
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k k' : ℕ
+h : z.thirdAt d xs k = true
+h' : z.thirdAt d xs k' = true
+⊢ k = k'
+Probe.lean:112:89: error: Tactic `rfl` failed: The left-hand side
+  z.thirdAt d xs k = true
+is not definitionally equal to the right-hand side
+  z.start + 3 ≤ k ∧
+    z.thirdShapeAt d xs k = true ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+⊢ z.thirdAt d xs k = true ↔
+    z.start + 3 ≤ k ∧
+      z.thirdShapeAt d xs k = true ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false)
+Probe.lean:115:101: error: Tactic `rfl` failed: The left-hand side
+  k
+is not definitionally equal to the right-hand side
+  k'
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k k' : ℕ
+h : z.thirdShapeAt d s.items k = true
+h' : z.thirdShapeAt d s.items k' = true
+⊢ k = k'
+Probe.lean:118:93: error: Tactic `rfl` failed: The left-hand side
+  z.thirdAt d s.items k = true
+is not definitionally equal to the right-hand side
+  z.start + 3 ≤ k ∧ z.thirdShapeAt d s.items k = true
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k : ℕ
+⊢ z.thirdAt d s.items k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d s.items k = true
+Probe.lean:121:65: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+h : z.thirdAt d xs (z.stop - 1) = true
+⊢ z.more ≠ []
+Probe.lean:125:82: error: Tactic `rfl` failed: The left-hand side
+  z.thirdAt d xs z.stop = true
+is not definitionally equal to the right-hand side
+  z.thirdShapeAt d xs (z.stop - 1) = false
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+hm : z.more = []
+h : z.thirdShapeAt d xs z.stop = true
+⊢ z.thirdAt d xs z.stop = true ↔ z.thirdShapeAt d xs (z.stop - 1) = false
+Probe.lean:128:68: error: Tactic `rfl` failed: The left-hand side
+  z.departureIndex? d xs = some k
+is not definitionally equal to the right-hand side
+  z.thirdAt d xs k = true
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+⊢ z.departureIndex? d xs = some k ↔ z.thirdAt d xs k = true
+Probe.lean:131:71: error: Tactic `rfl` failed: The left-hand side
+  z.thirdBuyAt xs k = true
+is not definitionally equal to the right-hand side
+  z.departureIndex? Dir.up xs = some k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.thirdBuyAt xs k = true ↔ z.departureIndex? Dir.up xs = some k
+Probe.lean:134:74: error: Tactic `rfl` failed: The left-hand side
+  z.thirdSellAt xs k = true
+is not definitionally equal to the right-hand side
+  z.departureIndex? Dir.down xs = some k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.thirdSellAt xs k = true ↔ z.departureIndex? Dir.down xs = some k
+Probe.lean:137:65: error: Tactic `rfl` failed: The left-hand side
+  z.destroyed xs = true
+is not definitionally equal to the right-hand side
+  ∃ d k, z.thirdAt d xs k = true
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+⊢ z.destroyed xs = true ↔ ∃ d k, z.thirdAt d xs k = true
+Probe.lean:142:44: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+⊢ ¬(z.leavesUp s ∧ z.leavesDown s)
+Probe.lean:145:71: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+⊢ ¬(z.thirdBuyEvent leave back ∧ z.thirdSellEvent leave back)
+Probe.lean:148:65: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+l₁ l₂ back : Seg P
+⊢ ¬(z.thirdBuyEvent l₁ back ∧ z.thirdSellEvent l₂ back)
+Probe.lean:151:80: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ ¬(z.thirdShapeAt Dir.up xs k = true ∧ z.thirdShapeAt Dir.down xs k = true)
+Probe.lean:154:71: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+⊢ ¬(z.thirdAt Dir.up xs k = true ∧ z.thirdAt Dir.down xs k' = true)
+Probe.lean:157:68: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+⊢ ¬(z.thirdBuyAt xs k = true ∧ z.thirdSellAt xs k' = true)
+Probe.lean:160:100: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+⊢ ¬((z.departureIndex? Dir.up xs).isSome = true ∧ (z.departureIndex? Dir.down xs).isSome = true)
+Probe.lean:165:60: error: Tactic `rfl` failed: The left-hand side
+  ¬z.extendsWith s
+is not definitionally equal to the right-hand side
+  z.leavesUp s ∨ z.leavesDown s
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+⊢ ¬z.extendsWith s ↔ z.leavesUp s ∨ z.leavesDown s
+Probe.lean:170:64: error: Tactic `rfl` failed: The left-hand side
+  z.extendsWith s ∧ ¬z.leavesUp s ∧ ¬z.leavesDown s
+is not definitionally equal to the right-hand side
+  ¬z.extendsWith s ∧ z.leavesUp s ∧ ¬z.leavesDown s ∨ ¬z.extendsWith s ∧ ¬z.leavesUp s ∧ z.leavesDown s
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+⊢ z.extendsWith s ∧ ¬z.leavesUp s ∧ ¬z.leavesDown s ∨
+    ¬z.extendsWith s ∧ z.leavesUp s ∧ ¬z.leavesDown s ∨ ¬z.extendsWith s ∧ ¬z.leavesUp s ∧ z.leavesDown s
+Probe.lean:173:26: error: Tactic `rfl` failed: The left-hand side
+  max z.core.lo s.range.lo
+is not definitionally equal to the right-hand side
+  min z.core.hi s.range.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.hi = z.core.lo
+⊢ z.extendsWith s
+Probe.lean:176:26: error: Tactic `rfl` failed: The left-hand side
+  max z.core.lo s.range.lo
+is not definitionally equal to the right-hand side
+  min z.core.hi s.range.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.lo = z.core.hi
+⊢ z.extendsWith s
+Probe.lean:179:66: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+h : z.thirdBuyEvent leave back
+⊢ ¬z.extendsWith back
+Probe.lean:182:67: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+h : z.thirdSellEvent leave back
+⊢ ¬z.extendsWith back
+Probe.lean:185:74: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+h : back.range.hi = z.core.lo
+⊢ ¬z.thirdSellEvent leave back
+Probe.lean:188:73: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+h : back.range.lo = z.core.hi
+⊢ ¬z.thirdBuyEvent leave back
+Probe.lean:192:63: error: Tactic `rfl` failed: The left-hand side
+  (window? xs i (j + 1)).isSome = true
+is not definitionally equal to the right-hand side
+  z.extendsWith s
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+⊢ (window? xs i (j + 1)).isSome = true ↔ z.extendsWith s
+Probe.lean:195:95: error: Tactic `rfl` failed: The left-hand side
+  z'.core
+is not definitionally equal to the right-hand side
+  z.core
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z z' : Center P
+h : window? xs i j = some z
+h' : window? xs i (j + 1) = some z'
+⊢ z'.core = z.core
+Probe.lean:199:36: error: Tactic `rfl` failed: The left-hand side
+  z'.cover
+is not definitionally equal to the right-hand side
+  z.cover ++ [s]
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z z' : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h' : window? xs i (j + 1) = some z'
+⊢ z'.cover = z.cover ++ [s]
+Probe.lean:203:68: error: Tactic `rfl` failed: The left-hand side
+  window? xs i (j + 1) = none
+is not definitionally equal to the right-hand side
+  z.leavesUp s ∨ z.leavesDown s
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+⊢ window? xs i (j + 1) = none ↔ z.leavesUp s ∨ z.leavesDown s
+Probe.lean:207:50: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun k => ∃ back, (k + 1 = z.stop ∨ k = z.stop) ∧ xs[k + 1]? = some back ∧ (z.leavesUp back ∨ z.leavesDown back)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+h : z.destroyed xs = true
+⊢ ∃ k back, (k + 1 = z.stop ∨ k = z.stop) ∧ xs[k + 1]? = some back ∧ (z.leavesUp back ∨ z.leavesDown back)
+Probe.lean:210:73: error: Tactic `rfl` failed: The left-hand side
+  CanSeedCenter xs i = true
+is not definitionally equal to the right-hand side
+  (window? xs i (i + 3)).isSome = true
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+xs : List (Seg P)
+i : ℕ
+⊢ CanSeedCenter xs i = true ↔ (window? xs i (i + 3)).isSome = true
+Probe.lean:215:60: error: Tactic `rfl` failed: The left-hand side
+  (centerMapEmb f z).zone
+is not definitionally equal to the right-hand side
+  coreHullMapEmb f z.zone
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+⊢ (centerMapEmb f z).zone = coreHullMapEmb f z.zone
+Probe.lean:217:65: error: Tactic `rfl` failed: The left-hand side
+  z.dual.zone
+is not definitionally equal to the right-hand side
+  dualCoreHull z.zone
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+⊢ z.dual.zone = dualCoreHull z.zone
+Probe.lean:220:72: error: Tactic `rfl` failed: The left-hand side
+  extendsWith.{u_2} (centerMapEmb f z) (Seg.mapEmb f s)
+is not definitionally equal to the right-hand side
+  extendsWith.{u_1} z s
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+⊢ (centerMapEmb f z).extendsWith (Seg.mapEmb f s) ↔ z.extendsWith s
+Probe.lean:223:66: error: Tactic `rfl` failed: The left-hand side
+  leavesUp.{u_2} (centerMapEmb f z) (Seg.mapEmb f s)
+is not definitionally equal to the right-hand side
+  leavesUp.{u_1} z s
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+⊢ (centerMapEmb f z).leavesUp (Seg.mapEmb f s) ↔ z.leavesUp s
+Probe.lean:226:70: error: Tactic `rfl` failed: The left-hand side
+  leavesDown.{u_2} (centerMapEmb f z) (Seg.mapEmb f s)
+is not definitionally equal to the right-hand side
+  leavesDown.{u_1} z s
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+⊢ (centerMapEmb f z).leavesDown (Seg.mapEmb f s) ↔ z.leavesDown s
+Probe.lean:230:39: error: Tactic `rfl` failed: The left-hand side
+  thirdBuyEvent.{u_2} (centerMapEmb f z) (Seg.mapEmb f leave) (Seg.mapEmb f back)
+is not definitionally equal to the right-hand side
+  thirdBuyEvent.{u_1} z leave back
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+⊢ (centerMapEmb f z).thirdBuyEvent (Seg.mapEmb f leave) (Seg.mapEmb f back) ↔ z.thirdBuyEvent leave back
+Probe.lean:234:40: error: Tactic `rfl` failed: The left-hand side
+  thirdSellEvent.{u_2} (centerMapEmb f z) (Seg.mapEmb f leave) (Seg.mapEmb f back)
+is not definitionally equal to the right-hand side
+  thirdSellEvent.{u_1} z leave back
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+⊢ (centerMapEmb f z).thirdSellEvent (Seg.mapEmb f leave) (Seg.mapEmb f back) ↔ z.thirdSellEvent leave back
+Probe.lean:237:80: error: Tactic `rfl` failed: The left-hand side
+  destroyed.{u_2} (centerMapEmb f z) (List.map (Seg.mapEmb f) xs)
+is not definitionally equal to the right-hand side
+  destroyed.{u_1} z xs
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+xs : List (Seg P)
+⊢ (centerMapEmb f z).destroyed (List.map (Seg.mapEmb f) xs) = z.destroyed xs
+Probe.lean:249:92: error: Tactic `rfl` failed: The left-hand side
+  z.dual.thirdBuyEvent (dualSeg leave) (dualSeg back)
+is not definitionally equal to the right-hand side
+  z.thirdSellEvent leave back
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+⊢ z.dual.thirdBuyEvent (dualSeg leave) (dualSeg back) ↔ z.thirdSellEvent leave back
+Probe.lean:252:92: error: Tactic `rfl` failed: The left-hand side
+  z.dual.thirdSellEvent (dualSeg leave) (dualSeg back)
+is not definitionally equal to the right-hand side
+  z.thirdBuyEvent leave back
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+leave back : Seg P
+⊢ z.dual.thirdSellEvent (dualSeg leave) (dualSeg back) ↔ z.thirdBuyEvent leave back
+Probe.lean:255:68: error: Tactic `rfl` failed: The left-hand side
+  z.dual.thirdBuyAt (List.map dualSeg xs) k
+is not definitionally equal to the right-hand side
+  z.thirdSellAt xs k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.dual.thirdBuyAt (List.map dualSeg xs) k = z.thirdSellAt xs k
+Probe.lean:258:68: error: Tactic `rfl` failed: The left-hand side
+  z.dual.thirdSellAt (List.map dualSeg xs) k
+is not definitionally equal to the right-hand side
+  z.thirdBuyAt xs k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+⊢ z.dual.thirdSellAt (List.map dualSeg xs) k = z.thirdBuyAt xs k
+Probe.lean:261:61: error: Tactic `rfl` failed: The left-hand side
+  z.dual.destroyed (List.map dualSeg xs)
+is not definitionally equal to the right-hand side
+  z.destroyed xs
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+⊢ z.dual.destroyed (List.map dualSeg xs) = z.destroyed xs

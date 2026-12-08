@@ -1,0 +1,53 @@
+=== B-41: 登记 12 个实盘与图例候选判例（含 025:282,284 读者提问由作者澄清定义口径，待回归核验） ===
+disposition: 审计
+audit_status: 判例记录
+target_audit_status: 判例记录
+target_modules: ['Chan.Audit.Cases', '#2323']
+literal_lean_defs: []
+exact_proposition: 此处登记原典中 12 处候选判例供后续结合独立历史行情数据逐案导入 Audit 回归核验（当前仅作台账登记，尚未完成回归集载入）：其中 025:282,284 为读者提出驰宏锌锗两中枢外缘重叠疑问后，由作者澄清高低点旧定义向精确中枢定义的口径切换（不混称为作者自认划错）；其余 11 处为作者自行更正不严谨表述、笔误、改稿遗漏、数据源差异或划分错误（周线中枢、GG/ZG 混淆、点位/代码/卖点低点笔误、068:96 同花顺分段更正、080:220 严重错误、081:22/26/30 课图与 0.08 点成笔更正、102:426 成笔纠正）。
+history_revision: None
+
+=== B-42: 关键笔误、衍字、数字与逻辑方向写反（含 077:44 不等号写反与 052:22/017:66） ===
+disposition: 定义
+audit_status: 已否证
+target_audit_status: 已否证
+target_modules: ['Chan.Defs.Pen', 'Chan.Audit.Literal.PenAndSegment', '#2323']
+literal_lean_defs: ['Chan.Audit.Literal.b42_penProofCase1Literal', 'Chan.Audit.Literal.b42_penProofCase2Literal', 'Chan.Audit.Literal.b42_penProofCasesPartitionLiteral']
+exact_proposition: 原典存在影响逻辑命题的实质笔误：077:44 笔唯一性证明将“不高于”写反成“不低于”（局部转写为 b42_penProofCase1Literal 与 b42_penProofCase2Literal，独立于 B-7 的新老笔分离），导致与 077:42 情形在 d1 > d2 重叠且遗漏 d1 < d2 情形；017:66 买卖点定律一漏写第一类卖点侧；052:22 将“转折级别不小于背驰级别”方向写反；另有 044:26/049:42/077:38/034:22/107:16/108:18 及二级旁证 047:116/051:128 等衍字与点位笔误。待下游 Chan/Audit/Math 证伪 b42_penProofCasesPartitionLiteral。
+history_revision: 订正原典三处关键笔误对主线定义/证明的影响——077:44 笔唯一性证明“不低于”订正为“不高于”、017:66 买卖点定律一补齐卖点侧、052:22“背驰的级别一定不小于转折的级别”订正为“转折级别不小于背驰级别”。依 #2558，字面命题否定定理 Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral 已由 PR #2561 入库：针对 b42_penProofCase1Literal 与 b42_penProofCase2Literal 构成互斥且穷尽划分的局部命题，不替同条其他勘误作证。
+
+=== B-43: 承诺后续讲解而全库未展开的六项内容及作者自列未解开放问题（081:62） ===
+disposition: 审计
+audit_status: 不可证伪
+target_audit_status: 不可证伪
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 截至语料最后一帖（2008-10-10），原典预告后续展开但全库未见兑现的六项内容为：第 104 课能量动力结构续篇（104:28）、第二重表里关系（091:56）、盘整形态详解（二级旁证 106:174）、走势演化具体分析（二级旁证 107:124）、价值中枢定义（二级旁证 016:410）及背驰精确定义与证明（B-31）；另 081:62 的自相似结构容量与起始交易条件影响属作者明确标注的“暂时没有解决的问题”（开放研究问题），与未兑现课程预告分开登记。
+history_revision: None
+
+=== B-44: 整理版文本中编者意见与作者判定相反或并存处的归属隔离 ===
+disposition: 审计
+audit_status: 判例记录
+target_audit_status: 判例记录
+target_modules: ['Chan.Audit.Cases', '#2323']
+literal_lean_defs: []
+exact_proposition: 整理版博文至少在四处核心判例附近存在编者注对作者判定提出异议：第 69 课月线图笔划分（069:20/34 旁）、第 78 课点 81 修正（078:42 旁）、第 102 课绿箭头是否成笔（102:426 同行）、第 105 课 2990 点反弹确保幅度（105:518 同行）。按 #2317 正本归属准则，所有编者注与娇注已彻底剥离，绝不作为作者断言、硬证据或事后定论引用，仅在此登记存在外部编者异议的对应作者原句位置。
+history_revision: None
+
+=== B-45: 实盘方向预判、条件预案与“理论所允许”边界（不沿用娇注结论，待独立数据回归） ===
+disposition: 审计
+audit_status: 不可证伪
+target_audit_status: 不可证伪
+target_modules: ['Chan.Audit.Cases', '#2323']
+literal_lean_defs: []
+exact_proposition: 实盘解盘中的判断须严格按作者实际报告区分，不得沿用任何编者注/娇注结论并在缺乏独立历史行情数据前笼统称其“事后落空”：108:178 作者实际报告最基本升幅已达到而大盘选择最恶劣情形（属“理论所允许”范围）；102:376 仅公开记录当日尾盘开始买入；103:44 给出宽幅底部区域判断；105:526 自注 99% 把握且明言非理论 100% 确保（因可有大的第三中枢）；106:168 则是条件式预案（一旦构成第三类卖点则还有更断崖下跌）。对照 107:16 与 105:342 原则，带豁免条款的开放方向预判不可在纯形式逻辑下证伪，具体行情检验统一留待独立数据实证回归。
+history_revision: None
+
+=== B-46: 速率线、八分位、3% 目标位宽容、波浪类比与时间周期等非理论内容 ===
+disposition: 排除
+audit_status: None
+target_audit_status: None
+target_modules: ['Chan.Audit.Ledger', '#2323']
+literal_lean_defs: []
+exact_proposition: 解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均由本项目归为辅助方法，不纳入主线 Defs。080:314 谈一次未用本理论的预测分析，096:174 区分机会显发与点位、时间预测，105:566 明称前述 K 线方法属于经验辅助。
+history_revision: None

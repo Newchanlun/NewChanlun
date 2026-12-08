@@ -1,0 +1,1468 @@
+Probe.lean:24:52: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.zone.core = z.core
+Probe.lean:26:53: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.zZone.core = z.core
+Probe.lean:29:92: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:29:89: error: unsolved goals
+case left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.a.range.lo ≤ z.core.lo
+
+case left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.core.hi ≤ z.a.range.hi
+
+case right.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.b.range.lo ≤ z.core.lo
+
+case right.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.core.hi ≤ z.b.range.hi
+
+case right.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.c.range.lo ≤ z.core.lo
+
+case right.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.core.hi ≤ z.c.range.hi
+Probe.lean:31:70: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:31:67: error: unsolved goals
+case left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ z.core.lo ≤ z.core.hi
+
+case left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ s.range.lo ≤ z.core.hi
+
+case right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ z.core.lo ≤ s.range.hi
+
+case right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ s.range.lo ≤ s.range.hi
+Probe.lean:34:68: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.zone.hull = hullInterval z.core (List.map (fun x => x.range) z.cover)
+Probe.lean:37:69: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.zZone.hull = hullInterval z.core (List.map (fun x => x.range) z.zSegs)
+Probe.lean:40:86: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:40:83: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.zone.hull = hullInterval z.a.range (z.b.range :: z.c.range :: List.map (fun x => x.range) z.more)
+Probe.lean:43:54: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:43:51: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ z.zone.hull.lo ≤ s.range.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.cover
+⊢ s.range.hi ≤ z.zone.hull.hi
+Probe.lean:46:55: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:46:52: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.zSegs
+⊢ z.zZone.hull.lo ≤ s.range.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.zSegs
+⊢ s.range.hi ≤ z.zZone.hull.hi
+Probe.lean:48:60: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:48:57: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.zZone.hull.lo ≤ z.core.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.core.hi ≤ z.zZone.hull.hi
+Probe.lean:50:65: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:50:62: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.zone.hull.lo ≤ z.zZone.hull.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+⊢ z.zZone.hull.hi ≤ z.zone.hull.hi
+Probe.lean:53:33: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:53:30: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.cover, b.contains s.range
+⊢ b.lo ≤ z.zone.hull.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.cover, b.contains s.range
+⊢ z.zone.hull.hi ≤ b.hi
+Probe.lean:56:76: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:56:73: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.zSegs, b.contains s.range
+⊢ b.lo ≤ z.zZone.hull.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+b : Bar P
+h : ∀ s ∈ z.zSegs, b.contains s.range
+⊢ z.zZone.hull.hi ≤ b.hi
+Probe.lean:60:45: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.a ∈ z.zSegs
+Probe.lean:62:55: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.zSegs.Sublist z.cover
+Probe.lean:65:54: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:65:51: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.zSegs
+⊢ s ∈ z.cover
+
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : s ∈ z.zSegs
+⊢ s.dir = z.a.dir
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+left : s ∈ z.cover
+right : s.dir = z.a.dir
+⊢ s ∈ z.zSegs
+Probe.lean:68:85: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:68:82: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+h : List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+⊢ z.zSegs = evens z.cover
+Probe.lean:71:81: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:71:78: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+h : window? xs i j = some z
+⊢ z.start = i
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+h : window? xs i j = some z
+⊢ z.cover = List.take (j - i) (List.drop i xs)
+Probe.lean:75:53: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:75:50: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+⊢ List.IsChain (fun a b => ¬a.dir = b.dir) z.cover
+Probe.lean:78:85: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:78:82: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+i j : ℕ
+z : Center P
+h : window? s.items i j = some z
+⊢ z.zSegs = evens (List.take (j - i) (List.drop i s.items))
+Probe.lean:86:94: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:86:91: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdShapeAt Dir.up xs k = true
+⊢ List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdShapeAt Dir.up xs k = true
+⊢ ∃ leave,
+    xs[k]? = some leave ∧
+      ∃ x, xs[k + 1]? = some x ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.core.hi < leave.range.lo) ∧ z.thirdBuyEvent leave x
+
+case mpr.inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+left : List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+w : Seg P
+left_1 : xs[k]? = some w
+w_1 : Seg P
+left_2 : xs[z.stop]? = some w_1
+left_4 : z.core.hi < w.range.hi
+left_5 : w_1.dir = Dir.down
+right : z.core.hi < w_1.range.lo
+h : k + 1 = z.stop
+⊢ z.thirdShapeAt Dir.up xs k = true
+
+case mpr.inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+left : List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+w w_1 : Seg P
+left_1 : xs[z.stop]? = some w
+left_2 : xs[z.stop + 1]? = some w_1
+left_4 : z.core.hi < w.range.hi
+left_5 : w_1.dir = Dir.down
+right : z.core.hi < w_1.range.lo
+right_1 : z.core.hi < w.range.lo
+⊢ z.thirdShapeAt Dir.up xs z.stop = true
+Probe.lean:92:97: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:92:94: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdShapeAt Dir.down xs k = true
+⊢ List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdShapeAt Dir.down xs k = true
+⊢ ∃ leave,
+    xs[k]? = some leave ∧
+      ∃ x, xs[k + 1]? = some x ∧ (k + 1 = z.stop ∨ k = z.stop ∧ leave.range.hi < z.core.lo) ∧ z.thirdSellEvent leave x
+
+case mpr.inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+left : List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+w : Seg P
+left_1 : xs[k]? = some w
+w_1 : Seg P
+left_2 : xs[z.stop]? = some w_1
+left_4 : w.range.lo < z.core.lo
+left_5 : w_1.dir = Dir.up
+right : w_1.range.hi < z.core.lo
+h : k + 1 = z.stop
+⊢ z.thirdShapeAt Dir.down xs k = true
+
+case mpr.inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+left : List.take (z.stop - z.start) (List.drop z.start xs) = z.cover
+w w_1 : Seg P
+left_1 : xs[z.stop]? = some w
+left_2 : xs[z.stop + 1]? = some w_1
+left_4 : w.range.lo < z.core.lo
+left_5 : w_1.dir = Dir.up
+right : w_1.range.hi < z.core.lo
+right_1 : w.range.hi < z.core.lo
+⊢ z.thirdShapeAt Dir.down xs z.stop = true
+Probe.lean:95:75: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  d : Dir
+  xs : List (Seg P)
+  k : ℕ
+  h : z.thirdShapeAt d xs k = true
+  ⊢ k + 1 = z.stop ∨ k = z.stop
+Probe.lean:98:71: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  d : Dir
+  xs : List (Seg P)
+  k : ℕ
+  h : z.thirdAt d xs k = true
+  ⊢ z.thirdShapeAt d xs k = true
+Probe.lean:101:58: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  d : Dir
+  xs : List (Seg P)
+  k : ℕ
+  h : z.thirdAt d xs k = true
+  ⊢ z.start + 3 ≤ k
+Probe.lean:104:85: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:104:82: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+h : z.thirdAt d xs k = true
+j : ℕ
+a : j < k
+⊢ z.thirdShapeAt d xs j = false
+Probe.lean:107:81: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  d : Dir
+  xs : List (Seg P)
+  k k' : ℕ
+  h : z.thirdAt d xs k = true
+  h' : z.thirdAt d xs k' = true
+  ⊢ k = k'
+Probe.lean:112:89: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:112:86: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+a : z.thirdAt d xs k = true
+⊢ z.start + 3 ≤ k
+
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+a : z.thirdAt d xs k = true
+⊢ z.thirdShapeAt d xs k = true
+
+case mp.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+a : z.thirdAt d xs k = true
+⊢ k + 1 = z.stop ∨ k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false
+
+case mpr.inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+left : z.start + 3 ≤ k
+left_1 : z.thirdShapeAt d xs k = true
+h : k + 1 = z.stop
+⊢ z.thirdAt d xs k = true
+
+case mpr.inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+left : z.start + 3 ≤ z.stop
+left_1 : z.thirdShapeAt d xs z.stop = true
+right : z.thirdShapeAt d xs (z.stop - 1) = false
+⊢ z.thirdAt d xs z.stop = true
+Probe.lean:115:101: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  s : AltSeq P
+  z : Center P
+  d : Dir
+  k k' : ℕ
+  h : z.thirdShapeAt d s.items k = true
+  h' : z.thirdShapeAt d s.items k' = true
+  ⊢ k = k'
+Probe.lean:118:93: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:118:90: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k : ℕ
+a : z.thirdAt d s.items k = true
+⊢ z.start + 3 ≤ k
+
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k : ℕ
+a : z.thirdAt d s.items k = true
+⊢ z.thirdShapeAt d s.items k = true
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+s : AltSeq P
+z : Center P
+d : Dir
+k : ℕ
+left : z.start + 3 ≤ k
+right : z.thirdShapeAt d s.items k = true
+⊢ z.thirdAt d s.items k = true
+Probe.lean:121:65: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:121:62: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+h : z.thirdAt d xs (z.stop - 1) = true
+a : z.more = []
+⊢ False
+Probe.lean:125:82: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:125:79: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+hm : z.more = []
+h : z.thirdShapeAt d xs z.stop = true
+⊢ z.thirdAt d xs z.stop = !z.thirdShapeAt d xs (z.stop - 1)
+Probe.lean:128:68: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:128:65: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+a : z.departureIndex? d xs = some k
+⊢ z.thirdAt d xs k = true
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+d : Dir
+xs : List (Seg P)
+k : ℕ
+a : z.thirdAt d xs k = true
+⊢ z.departureIndex? d xs = some k
+Probe.lean:131:71: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:131:68: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdBuyAt xs k = true
+⊢ z.departureIndex? Dir.up xs = some k
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.departureIndex? Dir.up xs = some k
+⊢ z.thirdBuyAt xs k = true
+Probe.lean:134:74: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:134:71: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdSellAt xs k = true
+⊢ z.departureIndex? Dir.down xs = some k
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.departureIndex? Dir.down xs = some k
+⊢ z.thirdSellAt xs k = true
+Probe.lean:137:65: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:137:62: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+a : z.destroyed xs = true
+⊢ ∃ d k, z.thirdAt d xs k = true
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+w : Dir
+w_1 : ℕ
+h : z.thirdAt w xs w_1 = true
+⊢ z.destroyed xs = true
+Probe.lean:142:44: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:142:41: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : z.core.hi < s.range.lo
+⊢ z.core.lo ≤ s.range.hi
+Probe.lean:151:80: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:151:77: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k : ℕ
+a : z.thirdShapeAt Dir.up xs k = true
+⊢ z.thirdShapeAt Dir.down xs k = false
+Probe.lean:154:71: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:154:68: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+a : z.thirdAt Dir.up xs k = true
+⊢ z.thirdAt Dir.down xs k' = false
+Probe.lean:157:68: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:157:65: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+k k' : ℕ
+a : z.thirdBuyAt xs k = true
+⊢ z.thirdSellAt xs k' = false
+Probe.lean:160:100: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:160:97: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+a : (z.departureIndex? Dir.up xs).isSome = true
+⊢ z.departureIndex? Dir.down xs = none
+Probe.lean:165:60: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:165:57: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a : z.core.lo ≤ z.core.hi → s.range.lo ≤ z.core.hi → z.core.lo ≤ s.range.hi → s.range.hi < s.range.lo
+⊢ z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+
+case mpr.inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a_1 : z.core.lo ≤ z.core.hi
+a_2 : s.range.lo ≤ z.core.hi
+a_3 : z.core.lo ≤ s.range.hi
+h : z.core.hi < s.range.lo
+⊢ s.range.hi < s.range.lo
+
+case mpr.inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+a_1 : z.core.lo ≤ z.core.hi
+a_2 : s.range.lo ≤ z.core.hi
+a_3 : z.core.lo ≤ s.range.hi
+h_1 : s.range.hi < z.core.lo
+⊢ s.range.hi < s.range.lo
+Probe.lean:170:64: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:170:61: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+⊢ ((z.core.lo ≤ z.core.hi ∧ s.range.lo ≤ z.core.hi) ∧ z.core.lo ≤ s.range.hi ∧ s.range.lo ≤ s.range.hi) ∧
+      s.range.lo ≤ z.core.hi ∧ z.core.lo ≤ s.range.hi ∨
+    (z.core.lo ≤ z.core.hi → s.range.lo ≤ z.core.hi → z.core.lo ≤ s.range.hi → s.range.hi < s.range.lo) ∧
+        z.core.hi < s.range.lo ∧ z.core.lo ≤ s.range.hi ∨
+      (z.core.lo ≤ z.core.hi → s.range.lo ≤ z.core.hi → z.core.lo ≤ s.range.hi → s.range.hi < s.range.lo) ∧
+        s.range.lo ≤ z.core.hi ∧ s.range.hi < z.core.lo
+Probe.lean:173:26: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:173:23: error: unsolved goals
+case left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.hi = z.core.lo
+⊢ z.core.lo ≤ z.core.hi
+
+case left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.hi = z.core.lo
+⊢ s.range.lo ≤ z.core.hi
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.hi = z.core.lo
+⊢ s.range.lo ≤ z.core.lo
+Probe.lean:176:26: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:176:23: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.lo = z.core.hi
+⊢ z.core.lo ≤ z.core.hi
+
+case right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.lo = z.core.hi
+⊢ z.core.lo ≤ s.range.hi
+
+case right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+s : Seg P
+h : s.range.lo = z.core.hi
+⊢ z.core.hi ≤ s.range.hi
+Probe.lean:192:63: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:192:60: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+a : (window? xs i (j + 1)).isSome = true
+⊢ z.core.lo ≤ z.core.hi
+
+case mp.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+a : (window? xs i (j + 1)).isSome = true
+⊢ s.range.lo ≤ z.core.hi
+
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+a : (window? xs i (j + 1)).isSome = true
+⊢ z.core.lo ≤ s.range.hi
+
+case mp.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+a : (window? xs i (j + 1)).isSome = true
+⊢ s.range.lo ≤ s.range.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+left : z.core.lo ≤ z.core.hi
+right_1 : s.range.lo ≤ z.core.hi
+left_1 : z.core.lo ≤ s.range.hi
+right : s.range.lo ≤ s.range.hi
+⊢ (window? xs i (j + 1)).isSome = true
+Probe.lean:195:95: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  xs : List (Seg P)
+  i j : ℕ
+  z z' : Center P
+  h : window? xs i j = some z
+  h' : window? xs i (j + 1) = some z'
+  ⊢ z'.core = z.core
+Probe.lean:199:36: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  xs : List (Seg P)
+  i j : ℕ
+  z z' : Center P
+  s : Seg P
+  h : window? xs i j = some z
+  hs : xs[j]? = some s
+  h' : window? xs i (j + 1) = some z'
+  ⊢ z'.cover = z.cover ++ [s]
+Probe.lean:203:68: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:203:65: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+a : window? xs i (j + 1) = none
+⊢ z.core.hi < s.range.lo ∨ s.range.hi < z.core.lo
+
+case mpr.inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h_1 : z.core.hi < s.range.lo
+⊢ window? xs i (j + 1) = none
+
+case mpr.inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i j : ℕ
+z : Center P
+s : Seg P
+h : window? xs i j = some z
+hs : xs[j]? = some s
+h_2 : s.range.hi < z.core.lo
+⊢ window? xs i (j + 1) = none
+Probe.lean:207:50: warning: aesop: failed to prove the goal. Some goals were not explored because the maximum rule application depth (30) was reached. Set option 'maxRuleApplicationDepth' to increase the limit.
+Probe.lean:207:47: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+xs : List (Seg P)
+h : z.destroyed xs = true
+⊢ (∃ a, a + 1 = z.stop ∧ ∃ x, xs[a + 1]? = some x ∧ (z.core.hi < x.range.lo ∨ x.range.hi < z.core.lo)) ∨
+    ∃ x, xs[z.stop + 1]? = some x ∧ (z.core.hi < x.range.lo ∨ x.range.hi < z.core.lo)
+Probe.lean:210:73: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:210:70: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+xs : List (Seg P)
+i : ℕ
+⊢ CanSeedCenter xs i = (window? xs i (i + 3)).isSome
+Probe.lean:215:60: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type u_2
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  f : OrderEmb P Q
+  z : Center P
+  ⊢ (centerMapEmb f z).zone = coreHullMapEmb f z.zone
+Probe.lean:217:65: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  ⊢ z.dual.zone = dualCoreHull z.zone
+Probe.lean:220:72: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:220:69: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : (centerMapEmb f z).core.lo ≤ (centerMapEmb f z).core.hi
+right_1 : (Seg.mapEmb f s).range.lo ≤ (centerMapEmb f z).core.hi
+left_1 : (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.hi
+right : (Seg.mapEmb f s).range.lo ≤ (Seg.mapEmb f s).range.hi
+⊢ z.core.lo ≤ z.core.hi
+
+case mp.left.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : (centerMapEmb f z).core.lo ≤ (centerMapEmb f z).core.hi
+right_1 : (Seg.mapEmb f s).range.lo ≤ (centerMapEmb f z).core.hi
+left_1 : (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.hi
+right : (Seg.mapEmb f s).range.lo ≤ (Seg.mapEmb f s).range.hi
+⊢ s.range.lo ≤ z.core.hi
+
+case mp.right.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : (centerMapEmb f z).core.lo ≤ (centerMapEmb f z).core.hi
+right_1 : (Seg.mapEmb f s).range.lo ≤ (centerMapEmb f z).core.hi
+left_1 : (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.hi
+right : (Seg.mapEmb f s).range.lo ≤ (Seg.mapEmb f s).range.hi
+⊢ z.core.lo ≤ s.range.hi
+
+case mp.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : (centerMapEmb f z).core.lo ≤ (centerMapEmb f z).core.hi
+right_1 : (Seg.mapEmb f s).range.lo ≤ (centerMapEmb f z).core.hi
+left_1 : (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.hi
+right : (Seg.mapEmb f s).range.lo ≤ (Seg.mapEmb f s).range.hi
+⊢ s.range.lo ≤ s.range.hi
+
+case mpr.left.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : z.core.lo ≤ z.core.hi
+right_1 : s.range.lo ≤ z.core.hi
+left_1 : z.core.lo ≤ s.range.hi
+right : s.range.lo ≤ s.range.hi
+⊢ (centerMapEmb f z).core.lo ≤ (centerMapEmb f z).core.hi
+
+case mpr.left.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : z.core.lo ≤ z.core.hi
+right_1 : s.range.lo ≤ z.core.hi
+left_1 : z.core.lo ≤ s.range.hi
+right : s.range.lo ≤ s.range.hi
+⊢ (Seg.mapEmb f s).range.lo ≤ (centerMapEmb f z).core.hi
+
+case mpr.right.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : z.core.lo ≤ z.core.hi
+right_1 : s.range.lo ≤ z.core.hi
+left_1 : z.core.lo ≤ s.range.hi
+right : s.range.lo ≤ s.range.hi
+⊢ (centerMapEmb f z).core.lo ≤ (Seg.mapEmb f s).range.hi
+
+case mpr.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+left : z.core.lo ≤ z.core.hi
+right_1 : s.range.lo ≤ z.core.hi
+left_1 : z.core.lo ≤ s.range.hi
+right : s.range.lo ≤ s.range.hi
+⊢ (Seg.mapEmb f s).range.lo ≤ (Seg.mapEmb f s).range.hi
+Probe.lean:223:66: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:223:63: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+a : (centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo
+⊢ z.core.hi < s.range.lo
+
+case mpr
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+a : z.core.hi < s.range.lo
+⊢ (centerMapEmb f z).core.hi < (Seg.mapEmb f s).range.lo
+Probe.lean:226:70: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:226:67: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+a : (Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo
+⊢ s.range.hi < z.core.lo
+
+case mpr
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+s : Seg P
+a : s.range.hi < z.core.lo
+⊢ (Seg.mapEmb f s).range.hi < (centerMapEmb f z).core.lo
+Probe.lean:230:39: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:230:36: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+left_1 : (Seg.mapEmb f back).dir = Dir.down
+right : (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+⊢ z.core.hi < leave.range.hi
+
+case mp.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+left_1 : (Seg.mapEmb f back).dir = Dir.down
+right : (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+⊢ z.core.hi < back.range.lo
+
+case mpr.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : z.core.hi < leave.range.hi
+left_1 : back.dir = Dir.down
+right : z.core.hi < back.range.lo
+⊢ (centerMapEmb f z).core.hi < (Seg.mapEmb f leave).range.hi
+
+case mpr.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : z.core.hi < leave.range.hi
+left_1 : back.dir = Dir.down
+right : z.core.hi < back.range.lo
+⊢ (centerMapEmb f z).core.hi < (Seg.mapEmb f back).range.lo
+Probe.lean:234:40: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:234:37: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+left_1 : (Seg.mapEmb f back).dir = Dir.up
+right : (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+⊢ leave.range.lo < z.core.lo
+
+case mp.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+left_1 : (Seg.mapEmb f back).dir = Dir.up
+right : (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+⊢ back.range.hi < z.core.lo
+
+case mpr.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : leave.range.lo < z.core.lo
+left_1 : back.dir = Dir.up
+right : back.range.hi < z.core.lo
+⊢ (Seg.mapEmb f leave).range.lo < (centerMapEmb f z).core.lo
+
+case mpr.right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+z : Center P
+leave back : Seg P
+left : leave.range.lo < z.core.lo
+left_1 : back.dir = Dir.up
+right : back.range.hi < z.core.lo
+⊢ (Seg.mapEmb f back).range.hi < (centerMapEmb f z).core.lo
+Probe.lean:237:80: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type u_2
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  f : OrderEmb P Q
+  z : Center P
+  xs : List (Seg P)
+  ⊢ (centerMapEmb f z).destroyed (List.map (Seg.mapEmb f) xs) = z.destroyed xs
+Probe.lean:249:92: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:249:89: error: unsolved goals
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+left : z.dual.core.hi < (dualSeg leave).range.hi
+left_1 : (dualSeg back).dir = Dir.down
+right : z.dual.core.hi < (dualSeg back).range.lo
+⊢ back.dir = Dir.up
+
+case mpr.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+left : leave.range.lo < z.core.lo
+left_1 : back.dir = Dir.up
+right : back.range.hi < z.core.lo
+⊢ (dualSeg back).dir = Dir.down
+Probe.lean:252:92: warning: aesop: failed to prove the goal after exhaustive search.
+Probe.lean:252:89: error: unsolved goals
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+left : (dualSeg leave).range.lo < z.dual.core.lo
+left_1 : (dualSeg back).dir = Dir.up
+right : (dualSeg back).range.hi < z.dual.core.lo
+⊢ back.dir = Dir.down
+
+case mpr.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+z : Center P
+leave back : Seg P
+left : z.core.hi < leave.range.hi
+left_1 : back.dir = Dir.down
+right : z.core.hi < back.range.lo
+⊢ (dualSeg back).dir = Dir.up
+Probe.lean:255:68: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  xs : List (Seg P)
+  k : ℕ
+  ⊢ z.dual.thirdBuyAt (List.map dualSeg xs) k = z.thirdSellAt xs k
+Probe.lean:258:68: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  xs : List (Seg P)
+  k : ℕ
+  ⊢ z.dual.thirdSellAt (List.map dualSeg xs) k = z.thirdBuyAt xs k
+Probe.lean:261:61: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  z : Center P
+  xs : List (Seg P)
+  ⊢ z.dual.destroyed (List.map dualSeg xs) = z.destroyed xs

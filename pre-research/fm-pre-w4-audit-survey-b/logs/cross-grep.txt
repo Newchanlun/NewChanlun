@@ -1,0 +1,416 @@
+=== Chan/Audit/Literal/DynamicsAndAudit.lean (80 hits) ===
+  L19 [DivergenceObs]: structure DivergenceObs where
+  L30 [b16_]: def b16_conflatedPostHocGuardExample (obs : DivergenceObs) : Prop :=
+  L33 [b16_]: /-- `b16_conflatedPostHocGuardExample` 的可判定实例。 -/
+  L34 [DivergenceObs]: instance instDecidableB16ConflatedPostHocGuardExample (obs : DivergenceObs) :
+  L35 [b16_]: Decidable (b16_conflatedPostHocGuardExample obs) :=
+  L41 [b16_]: def b16_exAnteAndExPostSeparated : Prop :=
+  L42 [DivergenceObs]: ∃ obs : DivergenceObs,
+  L49 [NestLevelRecord]: structure NestLevelRecord where
+  L69 [b20_]: def b20_validNestTailBool (turnT : Nat) : List NestLevelRecord → Bool
+  L84 [b20_]: b20_validNestTailBool turnT (r2 :: rest)
+  L89 [b20_]: def b20_validMultiLevelNestChainBool (turnT : Nat) : List NestLevelRecord → Bool
+  L93 [b20_]: b20_validNestTailBool turnT (r1 :: r2 :: rest)
+  L98 [b20_]: def b20_validMultiLevelNestChain (turnT : Nat) (chain : List NestLevelRecord) : Prop :=
+  L99 [b20_]: b20_validMultiLevelNestChainBool turnT chain = true
+  L101 [b20_]: /-- `b20_validMultiLevelNestChain` 的可判定实例。 -/
+  L102 [NestLevelRecord]: instance instDecidableB20ValidMultiLevelNestChain (turnT : Nat) (chain : List NestLevelRecord) :
+  L103 [b20_]: Decidable (b20_validMultiLevelNestChain turnT chain) :=
+  L104 [b20_]: inferInstanceAs (Decidable (b20_validMultiLevelNestChainBool turnT chain = true))
+  L108 [b20_]: def b20_allLevelsHaveSameLevelDiv : List NestLevelRecord → Bool
+  L110 [b20_]: | r :: rest => r.hasSameLevelDiv && b20_allLevelsHaveSameLevelDiv rest
+  L115 [b20_]: def b20_existsAllDivNestChainForTurn (turnT : Nat) (chains : List (List NestLevelRecord)) : Prop :=
+  L116 [NestLevelRecord]: ∃ chain : List NestLevelRecord,
+  L118 [b20_]: b20_validMultiLevelNestChain turnT chain ∧
+  L119 [b20_]: b20_allLevelsHaveSameLevelDiv chain = true
+  L122 [b20_]: 所刻画确切命题：清晰分列 `027:44,46` 的存在性定位表述（`b20_existsAllDivNestChainForTurn`）与加强全称命题“任一合法逐级定位链每层必有同级背驰”；即使严格绑定同一 `turnT`、强制连续降级 `next.level + 1 = pr
+  L125 [b20_]: def b20_everyValidNestChainHasAllSameLevelDivProposal : Prop :=
+  L126 [NestLevelRecord]: ∀ (turnT : Nat) (chain : List NestLevelRecord),
+  L127 [b20_]: b20_validMultiLevelNestChain turnT chain →
+  L128 [b20_]: b20_allLevelsHaveSameLevelDiv chain = true
+  L143 [B31PairwiseLeaveCase]: structure B31PairwiseLeaveCase where
+  ... (50 more)
+=== Chan/Audit/Literal/OrderAndCenter.lean (94 hits) ===
+  L24 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L29 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L34 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L73 [d2]: 引文：[054:54]「三个小括弧里的1分钟中枢重叠构成了大括弧里的5分钟高一级别中枢。中枢的区间是[d2，g5]，注意，这时候，就要把1分钟的走势当成线段，小括弧里的都是线段，高低点就是这线段的端点。」 -/
+  L529 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L548 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L558 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L568 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L619 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L689 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L700 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L730 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L738 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L751 [d2]: 引文：[054:24]「当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就
+  L801 [d2]: let d2 := flipSegDir d1
+  L808 [d2]: b9_strokesChainValidBool d2 obs2 &&
+  L809 [d2]: segPairConfirmsDestructionBool d2 st2 confirmTail
+  L811 [d2]: b9_validStrokeSegBool d2 st2 &&
+  L813 [d2]: segNoDestructionBeforeLimitBool d2 obs2 st2.length 3 obs2.length &&
+  L894 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L902 [d2]: /-- 按 `020:52` 仅遍历与中枢方向一致的 `Z` 走势段 `(s1, s3)` 计算 `DD = min(d1, d2)`（绝不混入中间反向段 `s2` 的内部极端低点）。
+  L904 [b38_]: def b38_zSegsDD (s1 s3 : DirectedSeg) : Int :=
+  L909 [b38_]: def b38_zSegsGG (s1 s3 : DirectedSeg) : Int :=
+  L912 [d2]: /-- 按 `020:48` 取连续三段 `(s1, s2, s3)` 公共重叠区间下沿 `ZD = max(d1, d2, d3)`（保证中枢核心精确等于三段公共交，杜绝纳入中间段 `s2` 从未到过的价格）。
+  L914 [b38_]: def b38_threeSegsZD (s1 s2 s3 : DirectedSeg) : Int :=
+  L919 [b38_]: def b38_threeSegsZG (s1 s2 s3 : DirectedSeg) : Int :=
+  L925 [b38_]: def b38_centerMatchesThreeSegs (c : CenterMetrics) (s1 s2 s3 : DirectedSeg) : Prop :=
+  L935 [b38_]: c.dd = b38_zSegsDD s1 s3 ∧
+  L936 [b38_]: c.zd = b38_threeSegsZD s1 s2 s3 ∧
+  L937 [b38_]: c.zg = b38_threeSegsZG s1 s2 s3 ∧
+  ... (64 more)
+=== Chan/Audit/Literal/PenAndSegment.lean (48 hits) ===
+  L376 [d2]: /-- B-42 笔唯一性证明第一情形局部转写（`077:42`，独立于 B-7 新老笔分离）：前面的底高于后面的底（`d1 > d2`）。
+  L378 [b42_]: def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
+  L379 [d2]: d1 > d2
+  L381 [b42_]: /-- `b42_penProofCase1Literal` 的可判定实例。 -/
+  L382 [d2]: instance instDecidableB42PenProofCase1Literal (d1 d2 : Int) :
+  L383 [b42_]: Decidable (b42_penProofCase1Literal d1 d2) :=
+  L384 [d2]: inferInstanceAs (Decidable (d1 > d2))
+  L386 [d2]: /-- B-42 笔唯一性证明第二情形局部转写（`077:44` 不等号写反）：前面的底“不低于”后面的底（`d1 ≥ d2`）。
+  L387 [d2]: 所刻画确切命题：`077:44` 字面写作“不低于”，与 `077:42` 的“高于”在 `d1 > d2` 重叠并遗漏 `d1 < d2`（应为“不高于”）。
+  L389 [b42_]: def b42_penProofCase2Literal (d1 d2 : Int) : Prop :=
+  L390 [d2]: d1 ≥ d2
+  L392 [b42_]: /-- `b42_penProofCase2Literal` 的可判定实例。 -/
+  L393 [d2]: instance instDecidableB42PenProofCase2Literal (d1 d2 : Int) :
+  L394 [b42_]: Decidable (b42_penProofCase2Literal d1 d2) :=
+  L395 [d2]: inferInstanceAs (Decidable (d1 ≥ d2))
+  L397 [d2]: /-- B-42 笔唯一性证明分情况讨论合法性局部命题：`077:42` 与 `077:44` 构成对任意 `(d1, d2)` 的互斥且穷尽划分。
+  L400 [b42_]: def b42_penProofCasesPartitionLiteral : Prop :=
+  L401 [d2]: ∀ d1 d2 : Int,
+  L402 [b42_]: (b42_penProofCase1Literal d1 d2 ∨ b42_penProofCase2Literal d1 d2) ∧
+  L403 [b42_]: ¬ (b42_penProofCase1Literal d1 d2 ∧ b42_penProofCase2Literal d1 d2)
+  L409 [b36_]: def b36_bottomFractalUpperEdge (k1 k2 k3 : KBar) : Int :=
+  L415 [b36_]: def b36_breaksBelowLo (minLo : Int) : List KBar → Bool
+  L417 [b36_]: | k :: rest => decide (k.lo < minLo) || b36_breaksBelowLo minLo rest
+  L421 [b36_]: def b36_takeThroughFirstBreak (minLo : Int) : List KBar → List KBar
+  L425 [b36_]: else k :: b36_takeThroughFirstBreak minLo rest
+  L429 [b36_]: def b36_allHoldAtOrAboveEdge (upperEdge : Int) : List KBar → Bool
+  L431 [b36_]: | k :: rest => decide (k.lo ≥ upperEdge) && b36_allHoldAtOrAboveEdge upperEdge rest
+  L435 [b36_]: def b36_hasBarStandingAboveEdge (upperEdge : Int) : List KBar → Bool
+  L437 [b36_]: | k :: rest => decide (k.lo > upperEdge) || b36_hasBarStandingAboveEdge upperEdge rest
+  L441 [b36_]: 2. `followUp` 中存在跌破底分型最低点 `k2.lo` 的底部失败事件，并经 `b36_takeThroughFirstBreak k2.lo followUp` 严格截断到首次破底 K 线作为观察终点 `obsSeq`（其后追加的任何 K 线绝不参与计算）；
+  ... (18 more)
+=== Chan/Audit/Literal/SignalsAndLevels.lean (36 hits) ===
+  L241 [UpTrendCandidate]: structure UpTrendCandidate where
+  L254 [b22_]: def b22_completedUpTrendDef (t : UpTrendCandidate) : Prop :=
+  L257 [b22_]: /-- `b22_completedUpTrendDef` 的可判定实例。 -/
+  L258 [UpTrendCandidate]: instance instDecidableB22CompletedUpTrendDef (t : UpTrendCandidate) :
+  L259 [b22_]: Decidable (b22_completedUpTrendDef t) :=
+  L265 [b22_]: def b22_formingUpTrendCondition (t : UpTrendCandidate) : Prop :=
+  L271 [b22_]: /-- `b22_formingUpTrendCondition` 的可判定实例。 -/
+  L272 [UpTrendCandidate]: instance instDecidableB22FormingUpTrendCondition (t : UpTrendCandidate) :
+  L273 [b22_]: Decidable (b22_formingUpTrendCondition t) :=
+  L284 [b22_]: def b22_formingAndCompletedSeparated : Prop :=
+  L285 [UpTrendCandidate]: ∃ t : UpTrendCandidate,
+  L286 [b22_]: b22_formingUpTrendCondition t ∧ ¬ b22_completedUpTrendDef t
+  L315 [b23_]: def b23_adjacentWavesConnect (w1 w2 : CompletedWave) : Bool :=
+  L321 [b23_]: def b23_validAltWaveSeqBool : List CompletedWave → Bool
+  L326 [b23_]: b23_adjacentWavesConnect w1 w2 &&
+  L327 [b23_]: b23_validAltWaveSeqBool (w2 :: rest)
+  L331 [b23_]: def b23_tripleOverlapsBool (w1 w2 w3 : CompletedWave) : Bool :=
+  L336 [b23_]: def b23_existsHigherCenterAnywhereBool : List CompletedWave → Bool
+  L338 [b23_]: b23_tripleOverlapsBool w1 w2 w3 || b23_existsHigherCenterAnywhereBool (w2 :: w3 :: rest)
+  L363 [d2]: /-- 按 `020:54` 由同向 `Z` 段 `(s1, s3)` 推导中枢核心下沿 `ZD = max(d1, d2)`。
+  L364 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L369 [d2]: 引文：[020:54]「特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：」 -/
+  L373 [d2]: /-- 按 `020:52` 仅遍历同向 `Z` 段 `(s1, s3)` 推导波动最低点 `DD = min(d1, d2)`。
+  L385 [b23_]: def b23_validUpCenterWitness (c : B23CenterWitness) : Bool :=
+  L387 [b23_]: b23_validAltWaveSeqBool [c.s1, c.s2, c.s3] &&
+  L388 [b23_]: b23_tripleOverlapsBool c.s1 c.s2 c.s3
+  L401 [b23_]: def b23_validDownConnector (prevExit nextEntry : Int) : B23Connector → Bool
+  L418 [b23_]: def b23_validPostCompletedDownTrendTrace
+  L425 [b23_]: b23_validDownConnector t1.hi (centers 0).entryPrice bInit = true ∧
+  L428 [b23_]: b23_validUpCenterWitness (centers n) = true ∧
+  ... (6 more)
+=== Chan/Audit/Math/LiteralRefutations.lean (51 hits) ===
+  L27 [b38_]: 严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。
+  L28 [b42_]: 7. B-42：否定的是 `b42_penProofCase1Literal` 与 `b42_penProofCase2Literal` 构成互斥且穷尽划分的
+  L229 [b23_]: /-- 否定字面命题 `Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral`（台账组 B-23）。
+  L233 [b23_]: 该见证满足前提 `b23_validPostCompletedDownTrendTrace b23T1 b23BInit b23CenterAt b23LinkAt`
+  L236 [b23_]: `(b23CenterAt (n + 1)).gg = b23Base n - 11 < b23Base n - 5 = (b23CenterAt n).dd`，不满足 `b23_hasOverlappingCenterPair`。
+  L239 [b23_]: theorem refute_b23_unconditionalHigherCenterWithoutLivenessLiteral :
+  L240 [b23_]: ¬ b23_unconditionalHigherCenterWithoutLivenessLiteral := by
+  L242 [b23_]: have hpre : b23_validPostCompletedDownTrendTrace b23T1 b23BInit b23CenterAt b23LinkAt := by
+  L246 [b23_]: · simp [b23_validUpCenterWitness, b23_validAltWaveSeqBool, b23_adjacentWavesConnect,
+  L247 [b23_]: b23_tripleOverlapsBool, waveMax3, waveMin3, b23CenterAt, b23Base]
+  L248 [b23_]: · simp [b23_validDownConnector, B23CenterWitness.exitPrice, B23CenterWitness.entryPrice,
+  L283 [b36_]: /-- 否定字面命题 `Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral`（台账组 B-36）。
+  L286 [b36_]: 该见证满足前提 `b36_closedPostStandFailureTraceBool b36K1 b36K2 b36K3 b36ConfirmBars b36FollowUp = true`
+  L294 [b36_]: `b36_longWitness_no_top_fractal`。 -/
+  L295 [b36_]: theorem refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral :
+  L296 [b36_]: ¬ b36_standAboveEdgeEnsuresPenBeforeFailureLiteral := by
+  L299 [b36_]: b36_closedPostStandFailureTraceBool b36K1 b36K2 b36K3 b36ConfirmBars b36FollowUp = true := by
+  L313 [b36_]: `Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral`，本见证满足该字面命题的前提，但不满足其结论）。
+  L316 [b36_]: 该见证满足前提 `b36_closedPostStandFailureTraceBool`；截断至首次破底并去掉原底分型三根后余七根，
+  L317 [b36_]: 其中不含顶分型。它说明 `refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral` 的结论
+  L320 [b36_]: theorem b36_longWitness_no_top_fractal :
+  L321 [b36_]: b36_closedPostStandFailureTraceBool b36K1 b36K2 b36K3 b36ConfirmBarsLong b36FollowUpLong = true ∧
+  L323 [b36_]: b36_takeThroughFirstBreak b36K2.lo b36FollowUpLong)).drop 3).length = 7 ∧
+  L325 [b36_]: b36_takeThroughFirstBreak b36K2.lo b36FollowUpLong)).drop 3) = false := by
+  L346 [b38_]: /-- 否定字面命题 `Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral`（台账组 B-38）。
+  L349 [b38_]: 该见证满足前提 `b38_validLiteralDestructionChain b38TraceLiteral`
+  L355 [b38_]: 严格无缺口破坏的正向边界命题 `b38_centerTheorem2ExhaustiveStrictGaplessBoundary` 不在否定之列。 -/
+  L356 [b38_]: theorem refute_b38_centerTheorem2ExhaustiveLiteral :
+  L357 [b38_]: ¬ b38_centerTheorem2ExhaustiveLiteral := by
+  L359 [b38_]: have hpre : b38_validLiteralDestructionChain b38TraceLiteral := by decide
+  ... (21 more)
+=== Chan/Audit/Math/MainlinePenRefutations.lean (4 hits) ===
+  L137 [d2]: let d2 := [fs[0]'(by decide), fs[3]'(by decide)]
+  L138 [d2]: d1 ≠ d2 ∧
+  L139 [d2]: d1.head? = d2.head? ∧
+  L141 [d2]: ValidPenDecomp oldPenRule exF6 d2 := by
+=== Chan/Defs/Base/Instance.lean (1 hits) ===
+  L20 [循环]: [035:14] 如果理论就此打住，那么一个循环定义就不可避免。要解决该循环，级别的概念是不可缺少的。有了级别，一个严格的递归式定义才可以展开。 -/
+=== Chan/Defs/Base/Segment.lean (1 hits) ===
+  L329 [循环]: 则调用 `splicePen? a b`，仅在拼接成功时合并一次并返回净删笔数 2，拼接失败或不满足条件时原样返回且净删 0；至多并入一次，不循环吞并。
+=== Chan/Defs/Center/Center.lean (6 hits) ===
+  L47 [d2]: [020:54] 特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理： -/
+  L94 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L109 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L116 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L144 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L150 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+=== Chan/Defs/Dynamics/Divergence.lean (1 hits) ===
+  L372 [b23_]: `ChanTest.Fm2556InternalBranchWitnesses.wit_repeat_b145_internal_b23_none`）。
+=== Chan/Defs/Level/TrendType.lean (1 hits) ===
+  L58 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+=== Chan/Defs/Order/IntervalAlg.lean (5 hits) ===
+  L13 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L40 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L44 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L48 [d2]: [020:54] 特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：
+  L64 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+=== Chan/Defs/Signal/Phase.lean (2 hits) ===
+  L136 [d2]: [020:54] 特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理：
+  L143 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+=== Chan/Defs/Signal/Points.lean (8 hits) ===
+  L24 [d2]: [020:54] 特别地，再定义ZG= min(g1、g2),ZD=max(d1、d2)，显然，[ZD，ZG]就是缠中说禅走势中枢的区间，由此有了如下定理： -/
+  L33 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L114 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L172 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L180 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L186 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L192 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+  L198 [d2]: [054:24] 当走势发展到d2时，一个1分钟级别的中枢就形成，区间是[d1,g1]。后面出现的线段，就要以该区间来决定是中枢震荡还是第三类买卖点。由于d1=g2，那么d2g2这段就属于[d1,g1]中枢的震荡。而到d3g3这段，显然已经不能触及[d1,g1]，所以g3就是第三
+=== Chan/Proofs/CanonicalTowerBase.lean (13 hits) ===
+  L470 [空塔]: 的存在与切点唯一；允许所得规范塔为空塔。 -/
+  L495 [EmptyTower]: section ExtensionalityAndEmptyTower
+  L550 [emptyTower]: def emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+  L555 [emptyTower]: theorem validDecomp_emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+  L556 [emptyTower]: ValidDecomp (emptyTower r dir base) = true := by
+  L557 [emptyTower, ValidDecomp, LevelTower.stages?, LevelTower]: simp [emptyTower, ValidDecomp, LevelTower.stages?, LevelTower.cuts, realize]
+  L560 [emptyTower]: theorem emptyTower_checks (h : r.ends 0 base.items [] 0 = []) :
+  L561 [emptyTower r dir base) = true ∧ IsLocalCanonical (emptyTower]: ValidDecomp (emptyTower r dir base) = true ∧ IsLocalCanonical (emptyTower r dir base) = true := by
+  L562 [emptyTower, ValidDecomp, IsLocalCanonical, LevelTower.stages?, LevelTower]: simp [emptyTower, ValidDecomp, IsLocalCanonical, LevelTower.stages?, LevelTower.cuts,
+  L566 [emptyTower]: theorem emptyTower_unique (h : r.ends 0 base.items [] 0 = []) :
+  L569 [emptyTower]: let a := emptyTower r dir base
+  L570 [emptyTower]: have ha := emptyTower_checks (dir := dir) h
+  L573 [EmptyTower]: end ExtensionalityAndEmptyTower
+=== Chan/Proofs/CanonicalTowerExistence.lean (22 hits) ===
+  L18 [silentRule]: 因前件为假而空真；满足五项接口律的 `silentRule` 在每个输入上只产生唯一空塔。
+  L474 [emptyTower rule dir (extract h0) := levelTower]: have heq : a.val = emptyTower rule dir (extract h0) := levelTower_eq_of_sameCuts hc
+  L475 [emptyTower]: have htz : IsLocalCanonical (emptyTower rule dir (extract h0)) = true := heq ▸ a.property.2
+  L477 [emptyTower LevelTower.stages? LevelTower]: unfold TopZeroExhaust emptyTower LevelTower.stages? LevelTower.cuts at hprog
+  L531 [emptyTower r dir emptyBase := levelTower]: have heq : t = emptyTower r dir emptyBase := levelTower_eq_of_sameCuts hcuts
+  L533 [emptyTower, IsLocalCanonical, LevelTower.stages?, LevelTower]: simp [emptyTower, IsLocalCanonical, LevelTower.stages?, LevelTower.cuts, realize,
+  L605 [silentRule]: def silentRule : BlockRule.{u} where
+  L609 [silentRule]: /-- `silentRule` 满足全部五项接口律。 -/
+  L610 [silentRule]: theorem silentRule_interfaceLaws : InterfaceLaws (silentRule.{u}) := by
+  L612 [silentRule]: simp [checkStageInterfaceLaws, silentRule]
+  L614 [silentRule]: /-- 新规格边界见证二：满足五项接口律的 `silentRule` 在任意线序价格类型的任意有限交替段列上，
+  L616 [silentRule]: theorem silentRule_unique_empty_tower {A : Type u} [LinearOrder A]
+  L618 [silentRule]: ∃ a : LocalCanonicalDecomp (silentRule.{u}) dir b,
+  L619 [silentRule]: a.val.cuts = [] ∧ ∀ z : LocalCanonicalDecomp (silentRule.{u}) dir b, a = z := by
+  L620 [emptyTower]: let t := emptyTower (silentRule.{u}) dir b
+  L622 [emptyTower, IsLocalCanonical, LevelTower.stages?, LevelTower]: simp [t, emptyTower, IsLocalCanonical, LevelTower.stages?, LevelTower.cuts, realize,
+  L623 [silentRule]: BlockRule.ends, silentRule]
+  L624 [silentRule]: let a : LocalCanonicalDecomp (silentRule.{u}) dir b := ⟨t, validDecomp_emptyTower _ _ _, hz⟩
+  L627 [silentRule]: /-- `silentRule` 同时满足主干 `CanonicalUniqueSpec`（说明该规格不保证非空，不能单独验收规则质量）。 -/
+  L628 [silentRule]: theorem silentRule_canonicalUniqueSpec {A : Type u} [LinearOrder A]
+  L630 [silentRule]: CanonicalUniqueSpec (silentRule.{u}) dir extract := by
+  L632 [silentRule]: obtain ⟨a, _, huniq⟩ := silentRule_unique_empty_tower dir (extract h)
+=== Chan/Proofs/CanonicalTowerHistory.lean (31 hits) ===
+  L19 [空塔]: 4. 恢复出来的规范塔不限于空塔：提供四条严格共端非退化输入见证（13、17、22、28 段，
+  L20 [空塔]: 在 `.firstSegment` 下旧无塔而主干新规范得到非空塔），以及 `bPos` 上的非空正例对照。
+  L324 [emptyTower]: emptyTower_unique (by decide +kernel)
+  L332 [emptyTower]: emptyTower_unique (by decide +kernel)
+  L341 [emptyTower]: exact emptyTower_unique (heq0.trans (by decide +kernel))
+  L345 [空塔]: /-- 对任意目标深度 `d + 1 ≥ 1`，委托默认九段的同级别规则在 `bC` 上旧无塔、主干唯一规范塔为空塔 `[]`。 -/
+  L360 [emptyTower]: exact ⟨hno, emptyTower_unique (heq0.trans h0)⟩
+  L364 [空塔]: /-- 对任意目标深度 `d + 1 ≥ 1`，委托无上限规则的同级别规则在 `bN` 上旧无塔、主干唯一规范塔为空塔 `[]`。 -/
+  L379 [emptyTower]: exact ⟨hno, emptyTower_unique (heq0.trans h0)⟩
+  L511 [空塔]: 故凡旧无塔输入，其主干规范塔必为空塔。 -/
+  L554 [空塔]: /-- 目标深度 0 同级别规则上，若旧无塔，则任一主干规范塔必为空塔。 -/
+  L581 [空塔]: /-- 13 段非空恢复输入：同级别深度 1 委托默认九段在 `.firstSegment` 下旧无塔而新规范得非空塔。 -/
+  L594 [空塔]: /-- 17 段非空恢复输入：同级别深度 1 委托无上限在 `.firstSegment` 下旧无塔而新规范得非空塔。 -/
+  L607 [空塔]: /-- 22 段非空恢复输入：默认九段在 `.firstSegment` 下旧无塔而新规范得非空塔。 -/
+  L620 [空塔]: /-- 28 段非空恢复输入：无上限规则在 `.firstSegment` 下旧无塔而新规范得非空塔。 -/
+  L706 [空塔]: /-- 非空正例对照（默认九段）：在 `bPos` 上拒绝空塔，且新旧规范给出同一非空塔 `[[0, 5]]`。 -/
+  L708 [emptyTower]: IsLocalCanonical (emptyTower defaultCarryRule .firstSegment bPos) = false ∧
+  L711 [emptyTower]: have h1 : IsLocalCanonical (emptyTower defaultCarryRule .firstSegment bPos) = false := by decide +kernel
+  L719 [空塔]: /-- 非空正例对照（无上限）：在 `bPos` 上拒绝空塔，且新旧规范给出同一非空塔 `[[0, 5]]`。 -/
+  L721 [emptyTower]: IsLocalCanonical (emptyTower noCapRule .firstSegment bPos) = false ∧
+  L724 [emptyTower]: have h1 : IsLocalCanonical (emptyTower noCapRule .firstSegment bPos) = false := by decide +kernel
+  L730 [空塔]: /-- 非空正例对照（同级别深度 0 委托无上限）：在 `bPos` 上拒绝空塔，且新旧规范给出同一非空塔 `[[0, 3]]`。 -/
+  L732 [emptyTower]: IsLocalCanonical (emptyTower (sameLevelRule 0 noCapRule) .firstSegment bPos) = false ∧
+  L735 [emptyTower]: have h1 : IsLocalCanonical (emptyTower (sameLevelRule 0 noCapRule) .firstSegment bPos) = false := by decide +kernel
+  L755 [空塔]: /-- 主干 `IsLocalCanonical` 与历史旧全起点条款严格不等价：三例空塔满足前者而不满足后者。 -/
+  L757 [emptyTower]: (IsLocalCanonical (emptyTower defaultCarryRule .firstSegment bC) = true ∧
+  L758 [emptyTower]: IsLegacyAllStartsCanonical (emptyTower defaultCarryRule .firstSegment bC) = false) ∧
+  L759 [emptyTower]: (IsLocalCanonical (emptyTower noCapRule .firstSegment bN) = true ∧
+  L760 [emptyTower]: IsLegacyAllStartsCanonical (emptyTower noCapRule .firstSegment bN) = false) ∧
+  L761 [emptyTower]: (IsLocalCanonical (emptyTower (sameLevelRule 0 noCapRule) .firstSegment bS) = true ∧
+  ... (1 more)
+=== Chan/Proofs/CleanSplitUpper.lean (14 hits) ===
+  L123 [d2]: private theorem coarsen_range_indep_dir (xs : List (Seg P)) (i j : Nat) (d1 d2 : CoarseDirPolicy)
+  L125 [d2]: (h2 : BlockRule.coarsen xs i j d2 = some g2) : g1.range = g2.range := by
+  L126 [d2]: cases d1; cases d2
+  L391 [d2]: have hd23 : s2.dir ≠ s3.dir := (List.isChain_iff_getElem.mp z.val.alternating) (s + 2) (by omega)
+  L405 [d2]: cases hd2 : s2.dir <;> cases hd3 : s3.dir <;> cases hd4 : s4.dir <;> cases hd5 : s5.dir
+  L406 [d2]: all_goals try exact (hd23 (hd2.trans hd3.symm)).elim
+  L409 [d2]: · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3, hd4, hd5] at he23 he34 he45
+  L420 [d2]: · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3, hd4, hd5] at he23 he34 he45
+  L886 [d2]: have hd23 : seg2.dir ≠ seg3.dir := (List.isChain_iff_getElem.mp z.val.alternating) 2 (by omega)
+  L900 [d2]: cases hd2 : seg2.dir <;> cases hd3 : seg3.dir
+  L901 [d2]: · exact (hd23 (hd2.trans hd3.symm)).elim
+  L902 [d2]: · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3] at he23
+  L906 [d2]: · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3] at he23
+  L910 [d2]: · exact (hd23 (hd2.trans hd3.symm)).elim
+=== Chan/Proofs/DirectionReadersReachability.lean (5 hits) ===
+  L785 [d2]: have hd23 : s2.dir ≠ s3.dir := halt (i + 2) (by omega)
+  L806 [d2]: have hd2 : s2.dir = .up := by cases h : s2.dir <;> simp_all
+  L808 [d2]: simp only [Seg.zigStart, Seg.zigEnd, hd0, hd1, hd2, hd3] at hj01 hj12 hj23 hen0 hex3
+  L830 [d2]: have hd2 : s2.dir = .down := by cases h : s2.dir <;> simp_all
+  L832 [d2]: simp only [Seg.zigStart, Seg.zigEnd, hd0, hd1, hd2, hd3] at hj01 hj12 hj23 hen0 hex3
+=== Chan/Proofs/DivergenceLimitsNestedRightEnd.lean (8 hits) ===
+  L315 [d2]: | cons hd2 tl2 =>
+  L334 [d2]: | cons hd2 tl2 =>
+  L337 [d2]: have hlast' : (hd2 :: tl2).getLast? = some last := by
+  L340 [d2]: · have h2 := ih hspan.2 hlast' hd2 List.mem_cons_self
+  L354 [d2]: | cons hd2 tl2 =>
+  L357 [d2]: have hhead2 : (hd2 :: tl2).head?.any (fun (_, s) => s.last + 1 == target) = true := by
+  L359 [d2]: have hrec := ih hhead2 hpair.2
+  L371 [d2]: | cons hd2 tl2 =>
+=== Chan/Proofs/PenInvariantsBase.lean (1 hits) ===
+  L12 [循环]: 饱和循环 `Chan.Defs.Base.penPivots.saturatePivots` 共同保持的成员包含、合法边链与非空性不变式。
+=== Chan/Proofs/PenInvariantsDual.lean (2 hits) ===
+  L206 [d2]: · rename_i hd1 hd2
+  L208 [d2]: · rename_i hc; exact absurd (by rw [hct, hc]; rfl) hd2
+=== Chan/Proofs/PenInvariantsUniqueness.lean (9 hits) ===
+  L495 [d2]: have hd2 := hstep_i.2.2.2.2.2.1 hreq
+  L496 [d2]: simp only [hi_bot, ↓reduceIte, Bar.strictUp] at hd2
+  L502 [d2]: exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hi1_top]; exact hd2.2) hi1_le_p⟩
+  L600 [d2]: have hd2 := hstep_q_prev.2.2.2.2.2.1 hreq
+  L601 [d2]: simp only [hq_prev_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd2
+  L605 [d2]: exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hq_prev_top]; exact hd2.2) hq1_le_p⟩
+  L743 [d2]: have hd2 := hstep_q_next.2.2.2.2.2.1 hreq
+  L744 [d2]: simp only [hq_bot, ↓reduceIte, Bar.strictUp] at hd2
+  L750 [d2]: exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hq_next_top]; exact hd2.2) hhi_le⟩
+=== Chan/Proofs/PenStateMachine.lean (27 hits) ===
+  L237 [d2]: intro ⟨d1, p1⟩ ⟨d2, p2⟩ h
+  L238 [d2]: cases d1 <;> cases p1 <;> cases d2 <;> cases p2 <;> simp [PenOnlineState.code] at h ⊢
+  L843 [d2]: have hd21 := h21.2.2.2.2.2.1 hdisj
+  L854 [d2]: simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd12 hd21 ⊢
+  L857 [d2]: rw [localFractal_range_lo_of_bottom hk2] at hd21
+  L858 [d2]: exact lt_of_le_of_lt hu12_le hd21.1
+  L870 [d2]: simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd12 hd21 ⊢
+  L875 [d2]: rw [localFractal_range_hi_of_top hk2] at hd21
+  L876 [d2]: exact lt_of_lt_of_le hd21.2 hu21_le
+  L2698 [d2]: have hd21 := h21.2.2.2.2.2.1 hdisj
+  L2709 [d2]: simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd12 hd21 ⊢
+  L2714 [d2]: rw [localFractal_range_hi_of_top hvk1] at hd21
+  L2715 [d2]: exact lt_of_lt_of_le hd21.2 hv12_le
+  L2725 [d2]: simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd12 hd21 ⊢
+  L2728 [d2]: rw [localFractal_range_lo_of_bottom hvk1] at hd21
+  L2729 [d2]: exact lt_of_le_of_lt hv21_le hd21.1
+  L3765 [d2]: have hd22 := h22.2.2.2.2.2.1 hdisj
+  L3776 [d2]: simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+  L3779 [d2]: exact hd22.1
+  L3792 [d2]: simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+  L3798 [d2]: exact hd22.2
+  L5567 [d2]: have hd22 := h22.2.2.2.2.2.1 hdisj
+  L5577 [d2]: simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+  L5584 [d2]: exact ⟨lt_of_le_of_lt hu12 hd22.1, lt_of_lt_of_le hd11.2 hv12'⟩
+  L5593 [d2]: simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+  L5600 [d2]: exact ⟨lt_of_le_of_lt hv21' hd11.1, lt_of_lt_of_le hd22.2 hu21⟩
+  L7117 [d2]: | cons hd2 tl2 =>
+=== Chan/Proofs/RealEndpoints.lean (8 hits) ===
+  L121 [d2]: have hd2 : OrderDual.toDual s.exit < OrderDual.toDual s.entry :=
+  L123 [d2]: simp [dualSeg, h1, hd1, hd2, Dir.flip]
+  L130 [d2]: have hd2 : ¬ (OrderDual.toDual s.exit < OrderDual.toDual s.entry) := by
+  L132 [d2]: simp [dualSeg, h1, h2, hd1, hd2]
+  L1013 [d2]: obtain ⟨⟨_, hr2⟩, hd2⟩ := sameDirRange_cons_iff.mp hd1
+  L1018 [d2]: | cons _ _ => simp [SameDirRange] at hd2
+  L1021 [d2]: | nil => simp [SameDirRange] at hd2
+  L1023 [d2]: obtain ⟨⟨_, hr3⟩, hdt⟩ := sameDirRange_cons_iff.mp hd2
+=== Chan/Proofs/SameLevelSearchLead.lean (14 hits) ===
+  L621 [emptyTower]: obtain ⟨_, _, huniq⟩ := emptyTower_unique (r := sameLevelSearchLeadRule 0 sub) (dir := dir) he
+  L1072 [d2]: cases hd0 : s0.dir <;> cases hd1 : s1.dir <;> cases hd2 : s2.dir <;> cases hd3 : s3.dir <;>
+  L1074 [d2]: (try exact False.elim (h12_d (hd1.trans hd2.symm))) <;>
+  L1075 [d2]: (try exact False.elim (h23_d (hd2.trans hd3.symm)))
+  L1076 [d2]: · simp only [Seg.zigStart, Seg.zigEnd, hd0, hd1, hd2, hd3] at h01_j h12_j h23_j
+  L1079 [d2]: have hord2 := s2.range.ordered
+  L1095 [d2]: · rw [h12_j] at h2; exact False.elim (not_lt_of_ge hord2 h2)
+  L1099 [d2]: · rw [h12_j]; exact hord2
+  L1100 [d2]: · exact hord2
+  L1109 [d2]: · simp only [Seg.zigStart, Seg.zigEnd, hd0, hd1, hd2, hd3] at h01_j h12_j h23_j
+  L1112 [d2]: have hord2 := s2.range.ordered
+  L1128 [d2]: · rw [h12_j] at h2; exact False.elim (not_lt_of_ge hord2 h2)
+  L1138 [d2]: · rw [h12_j]; exact hord2
+  L1139 [d2]: · exact hord2
+=== Chan/Proofs/ScanLoopTight.lean (7 hits) ===
+  L9 [循环]: # 扫描器循环收紧与现行定义的全域等价定理
+  L18 [循环]: 收紧外层循环后的结构化扫描器与原循环版本在任意输入上逐点相等，覆盖全部返回分量。
+  L21 [循环]: `firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?`（在收紧循环下省去扩展分支
+  L47 [循环]: /-- 对照定义（结构化扫描器收紧版）：与 `Fm10bExpandBranch.scanHitWith?` 相比仅将外层循环
+  L121 [循环]: /-- 对照定义（去冗余上界门变体）：在 `[z.stop - 1, z.stop]` 循环下省去扩展分支的
+  L273 [循环]: 的外层循环收紧为 `[z.stop - 1, z.stop]` 后，在任意宇宙 `u` 的线序价格、任意段列、
+  L401 [循环]: /-- 去冗余上界门等价定理：在 `[z.stop - 1, z.stop]` 循环下，省去扩展分支的
+=== Chan/Proofs/SecondPointCandidatesMirror.lean (2 hits) ===
+  L556 [d2]: have hd2 : (test'.dir != side.flip.flip) = (test.dir != side.flip) := by
+  L558 [d2]: rw [hd1, hd2]
+=== Chan/Proofs/SegLandBase.lean (1 hits) ===
+  L1077 [循环]: /-- 证明模型工作循环的燃料无关性：当两燃料均不小于当前余列长度时，工作循环输出相等。 -/
+=== Chan/Proofs/SegLandMain.lean (2 hits) ===
+  L146 [循环]: /-- 身份桥（递归循环层）：主干 `segmentTrace.walkMain` 与证明模型 `modelWalk` 经 `rawSegmentOfRow`
+  L895 [循环]: /-- 证明用的非主配置追踪循环对照模型：直接沿 `walk` 迭代 `nonmainRefNextSegment`，不含 `walkMain`。
+=== Chan/Proofs/SegLandModel.lean (1 hits) ===
+  L158 [循环]: /-- 证明模型用的工作行递归推进循环。与主干 `segmentTrace.walkMain` 的逐项对应由
+=== Chan/Proofs/SegLandStability.lean (15 hits) ===
+  L633 [循环]: /-- 证明模型工作循环的延拓稳定引理：当 `xs <+: ys`、`f ≤ g` 且延长后的 `ys` 满足共端链与双向几何时，
+  L894 [d2]: private theorem observeBreakMain_first_advances_none (d2 : Dir) (mode : SegTermKind)
+  L896 [d2]: (hadv : advances d2 tip cX.stop.pivot.extreme = true) :
+  L897 [d2]: observeBreakMain d2 mode tip base i [m] [] false false (cX :: rest) = none := by
+  L904 [d2]: have hcnt : (false || recentFeatureTurn d2.flip
+  L905 [d2]: (if cX.dir = d2 then pushFeature d2.flip ⟨cX.range, ⟨i, i, Nat.le_refl _⟩⟩ [] else [])) = false := by
+  L906 [d2]: by_cases hcd : cX.dir = d2 <;> simp [hcd, pushFeature, recentFeatureTurn]
+  L909 [d2]: private theorem segmentBreak_main_first_advances_false {d2 : Dir} {chunk : List (Pen P)}
+  L911 [d2]: (hbrk : segmentBreak .main d2 chunk (s :: cX :: t :: rest) = some r) :
+  L912 [d2]: advances d2 s.start.pivot.extreme cX.stop.pivot.extreme = false := by
+  L914 [d2]: have hadv : advances d2 s.start.pivot.extreme cX.stop.pivot.extreme = true := by
+  L915 [d2]: cases h : advances d2 s.start.pivot.extreme cX.stop.pivot.extreme <;> simp_all
+  L917 [d2]: cases hlast : (stdFeatureSeq d2 (featureSeq d2 chunk)).getLast? with
+  L922 [d2]: by_cases hg1 : (s.dir = d2 || cX.dir ≠ d2 || t.dir = d2 ||
+  L926 [d2]: by_cases hg2 : (!advances d2 (if d2 = .up then l.range.hi else l.range.lo) s.start.pivot.extreme) = true
+=== ChanDyn/Thrust.lean (1 hits) ===
+  L10 [D2]: /-- D2 固定位置场与逐步外推力分别进入速度更新。推力预算只约束外推力，
+=== ChanTest/Fm2555CasesWitnesses.lean (3 hits) ===
+  L17 [d2]: 以第 54 课 `d1 = g2` 情形为蓝本构造的深度 0 输入（截到 `g3`，未覆盖 `d2 = g4`），
+  L157 [d2]: def row033_d2 : CutChain base033_d1.items.length := ⟨[0, 27], by decide, by decide, by decide⟩
+  L159 [d2]: ⟨⟨[row033_d1, row033_d2], by decide⟩, by decide, by decide⟩
+=== ChanTest/Fm2556InternalBranchWitnesses.lean (1 hits) ===
+  L475 [b23_]: theorem wit_repeat_b145_internal_b23_none :
+=== ChanTest/Fm2556NestedAndLimitsWitnesses.lean (4 hits) ===
+  L490 [d2]: have hd2 : (i + 2) / 2 = i / 2 + 1 := by omega
+  L491 [d2]: simp only [gapSeg, he, he1, he2, hd1, hd2, ↓reduceIte, Seg.ofBounds, Nat.cast_add, Nat.cast_one]
+  L504 [d2]: have hd2 : (i + 2) / 2 = i / 2 + 1 := by omega
+  L505 [d2]: simp only [gapSeg, he, he1, he2, hd1, hd2, ↓reduceIte, Seg.ofBounds, Nat.cast_add, Nat.cast_one]
+=== ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean (1 hits) ===
+  L65 [emptyTower]: emptyTower ruleS .firstSegment phaseBase
+=== ChanTest/SameLevelSearchLeadWitnesses.lean (2 hits) ===
+  L18 [空塔]: 2. 空塔见证与另一非空见证：`3` 段无核共端折线 `[1, 0, 3, 2]` 上规范塔唯一切点表为 `[]`；
+  L79 [空塔]: /-- 空塔见证：在找不到核的 `3` 段共端交替折线 `wEmptyNoSeed3` 上，`firstSeedFrom = none`，
