@@ -25,7 +25,8 @@
 
 ## 检出与分支
 
-- 你在 Mac（Apple Silicon）上，应当已经被放进一个独立工作树。先运行 `git rev-parse --show-toplevel`：如果结果是共享主检出 `/Users/silencehan/Projects/NewChanlun`，不要在里面做任何写操作，改为在 OrbStack Linux 的 `/var/tmp/fm-pre-w4-l1-fm40a/` 里做无 blob 稀疏克隆（`git clone --filter=blob:none --no-checkout https://github.com/Newchanlun/NewChanlun.git`，`git sparse-checkout set formal_math scripts`）当工作目录，并在回复里说明。不下载整仓压缩包。
+- 你在 Mac（Apple Silicon）上，起始目录是共享主检出 `/Users/silencehan/Projects/NewChanlun`：不要在里面做任何写操作。工作目录自己建：在 OrbStack Linux 的 `/var/tmp/fm-pre-w4-l1-fm40a/` 里做无 blob 稀疏克隆（`git clone --filter=blob:none --no-checkout https://github.com/Newchanlun/NewChanlun.git`，`git sparse-checkout set formal_math scripts`），之后全部在这个克隆里做。不下载整仓压缩包。
+- 上一轮同任务的工位开工约七分钟后被主控停掉，没有提交也没有推送。它的工作树还在 `/Users/silencehan/.t3/worktrees/NewChanlun/proof-fm-w4-fm40a-proxy-c4702b35f3ed8fcb`，里面可能有没提交的草稿（入库文件的半成品）。可以只读地看一眼，有用就把草稿内容抄到你自己的克隆里当起点，抄来的每条证明都要自己重新编过；不要在那个目录里做任何写操作，也不要在里面跑构建。没有可用内容就从头做。
 - 只读且不得修改：主检出（也不得在其中 `git fetch` 或建工作树）、`/Users/silencehan/.sandcastle-host/acceptance-2104.0P7t5f/worker-env-fix`、只读金源 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0`、旧缓存 `/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages`。不跑 `cargo`、`rustc`。
 - 从 `origin/main` 当时的头建分支 `proof/fm-w4-fm40a-proxy-kernel`；主干须含提交 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`（`git merge-base --is-ancestor` 核一下），把基线提交号记下来。
 - 提交身份一律 `-c user.name="逢亮" -c user.email="221749430+xy7365527-lang@users.noreply.github.com"`。提交说明用中文，首行形如 `proof(formal_math): #2624 M16a 指数均线与 MACD 的核恒等式、定态与零轴回拉界`，末行写 `作者模型：gemini-4-neon。`。每证完一批就提交一次；任务可能被打断后续跑，续跑时先清点检出与任务目录里已有的东西再接着做。
