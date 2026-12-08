@@ -104,6 +104,54 @@ private theorem idx_eq_of_getElem_eq {l : List Nat} (hp : l.Pairwise (· < ·))
   · exact h2
   · have := (List.pairwise_iff_getElem.mp hp) b a hb ha h3; omega
 
+private theorem idxOf_range_eq {n k : Nat} (hk : k < n) : (List.range n).idxOf k = k := by
+  have hget : (List.range n)[k]'(by simp [hk]) = k := List.getElem_range (by simp [hk])
+  have hnodup : (List.range n).Nodup := List.nodup_range
+  simpa [hget] using List.Nodup.idxOf_getElem hnodup k (by simp [hk])
+
+private theorem map_idxOf_bottom_eq {base : AltSeq P} (row : CutChain base.items.length) :
+    row.marks.map (Stage.bottom base).raw.idxOf = row.marks := by
+  conv_rhs => rw [← List.map_id (l := row.marks)]
+  apply List.map_congr_left
+  intro x hx
+  have hlt : x < base.items.length + 1 := Nat.lt_succ_of_le (row.bounded x hx)
+  simpa [Stage.bottom] using idxOf_range_eq hlt
+
+private theorem coarsen_exists {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy}
+    (hij : i < j) (hj : j ≤ xs.length) :
+    ∃ s : Seg P, BlockRule.coarsen xs i j dir = some s := by
+  unfold BlockRule.coarsen
+  simp only [hij, hj, and_self, ↓reduceIte]
+  cases he : xs.extract i j with
+  | nil =>
+    have hlen : (xs.extract i j).length = 0 := by rw [he]; rfl
+    simp [List.extract] at hlen
+    omega
+  | cons a tail =>
+    exact ⟨_, rfl⟩
+
+private theorem ascend_extract {s up : Stage P} {dir : CoarseDirPolicy} {row lc : List Nat}
+    (h : s.ascend dir row = some (lc, up)) :
+    2 ≤ row.length ∧ (∀ j ∈ row, j ∈ s.raw) ∧
+      lc = row.map (fun j => s.raw.idxOf j) ∧ up.raw = row := by
+  unfold Stage.ascend at h
+  split at h
+  · contradiction
+  · rename_i hgood
+    simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, not_lt,
+      Bool.not_eq_false] at hgood
+    simp only [bind, Option.bind] at h
+    cases hm : ((row.map fun j => s.raw.idxOf j).zip
+        (row.map fun j => s.raw.idxOf j).tail).mapM
+        (fun p => BlockRule.coarsen s.items p.1 p.2 dir) with
+    | none => simp [hm] at h
+    | some bs =>
+      rw [hm] at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨hlc, hup⟩ := h
+      refine ⟨hgood.1, fun j hj => by simpa using List.all_eq_true.mp hgood.2 j hj,
+        hlc.symm, by rw [← hup]⟩
+
 public section
 
 /-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
@@ -149,6 +197,100 @@ theorem parent_has_unique_rightmost_descendant {n : Nat} (part : NestedCuts n)
     have hm'_eq : m' = i2 - 1 := by omega
     subst hm'_eq
     rfl
+
+/-- 在固定的锚零塔语义中，空塔规范当且仅当同一输入没有非空合法塔。 -/
+theorem empty_canonical_iff_all_valid_empty
+    (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) :
+    IsLocalCanonical (emptyTower r dir base) = true ↔
+      ∀ t : LevelTower r dir base, ValidDecomp t = true → t.cuts = [] := by
+  have hempty_iff : IsLocalCanonical (emptyTower r dir base) = true ↔
+      r.ends 0 base.items [] 0 = [] := by
+    simp [IsLocalCanonical, emptyTower, LevelTower.stages?, LevelTower.cuts,
+      realize, Stage.bottom]
+  rw [hempty_iff]
+  constructor
+  · intro he t hvalid
+    cases hrows : t.partition.rows with
+    | nil => simp [LevelTower.cuts, hrows]
+    | cons first rest =>
+      unfold ValidDecomp LevelTower.stages? at hvalid
+      simp only [LevelTower.cuts, hrows, List.map_cons, realize, bind, Option.bind] at hvalid
+      cases hasc : (Stage.bottom base).ascend dir first.marks with
+      | none => simp [hasc] at hvalid
+      | some p =>
+        obtain ⟨lc, up⟩ := p
+        simp only [hasc] at hvalid
+        cases hrest : realize dir up (rest.map CutChain.marks) with
+        | none => simp [hrest] at hvalid
+        | some q =>
+          obtain ⟨lv', top'⟩ := q
+          simp only [hrest, List.zipIdx_cons, List.all_cons, Bool.and_eq_true_iff] at hvalid
+          obtain ⟨hlen, _, hlc, _⟩ := ascend_extract hasc
+          have hlc_eq : lc = first.marks := by
+            rw [hlc]
+            exact map_idxOf_bottom_eq first
+          have hanch : first.marks.head? = some 0 :=
+            t.anchored first (by rw [hrows]; exact List.mem_cons_self)
+          cases hm : first.marks with
+          | nil => simp [hm] at hanch
+          | cons a tail =>
+            rw [hm] at hanch hlen
+            simp only [List.head?_cons, Option.some.injEq] at hanch
+            subst a
+            cases tail with
+            | nil => simp at hlen
+            | cons j js =>
+              have hch := first.increasing
+              rw [hm, List.isChain_cons_cons] at hch
+              have hj_le : j ≤ base.items.length :=
+                first.bounded j (by rw [hm]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+              have hfirst_valid := hvalid.1
+              rw [hlc_eq, hm] at hfirst_valid
+              simp only [List.tail_cons, List.zip_cons_cons, List.zipIdx_cons,
+                List.all_cons, Bool.and_eq_true_iff, List.take_zero, List.reverse_nil] at hfirst_valid
+              cases hrank : r.rank 0 base.items [] 0 j with
+              | none => simp [hrank, Stage.bottom] at hfirst_valid
+              | some sc =>
+                have hmem := ranked_mem r hch.1 hj_le hrank
+                rw [he] at hmem
+                simp at hmem
+  · intro hall
+    by_contra hne
+    cases he : r.ends 0 base.items [] 0 with
+    | nil => exact hne he
+    | cons head tail =>
+      obtain ⟨j, sc⟩ := head
+      have hmem : (j, sc) ∈ r.ends 0 base.items [] 0 := by rw [he]; exact List.mem_cons_self
+      obtain ⟨hj_pos, hj_le, hrank⟩ := mem_ends r 0 base.items hmem
+      let row : CutChain base.items.length :=
+        ⟨[0, j], by simp, by simp [hj_pos], by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact Nat.zero_le _
+          · exact hj_le⟩
+      obtain ⟨seg, hcoarsen⟩ := coarsen_exists (xs := base.items) (dir := dir) hj_pos hj_le
+      have hasc : (Stage.bottom base).ascend dir [0, j] = some ([0, j], ⟨[seg], [0, j]⟩) := by
+        have hidx0 : (List.range (base.items.length + 1)).idxOf 0 = 0 :=
+          idxOf_range_eq (Nat.zero_lt_succ base.items.length)
+        have hidxj : (List.range (base.items.length + 1)).idxOf j = j :=
+          idxOf_range_eq (Nat.lt_succ_of_le hj_le)
+        have hj_lt : j < base.items.length + 1 := Nat.lt_succ_of_le hj_le
+        unfold Stage.ascend
+        simp [Stage.bottom, hj_lt, hidx0, hidxj, hcoarsen]
+      let t : LevelTower r dir base :=
+        ⟨⟨[row], by simp⟩,
+         by intro x hx; simp only [List.mem_singleton] at hx; subst x; rfl,
+         by simp [row, realize, hasc]⟩
+      have hvalid : ValidDecomp t = true := by
+        unfold ValidDecomp LevelTower.stages?
+        simp only [t, LevelTower.cuts, row, List.map_cons, List.map_nil, realize, hasc,
+          bind, Option.bind, List.zipIdx_cons, List.zipIdx_nil, List.all_cons, List.all_nil,
+          List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.take_zero,
+          List.reverse_nil, Bool.and_true]
+        simp [Stage.bottom, hrank]
+      have hcuts := hall t hvalid
+      simp [t, LevelTower.cuts, row] at hcuts
 
 end
 
