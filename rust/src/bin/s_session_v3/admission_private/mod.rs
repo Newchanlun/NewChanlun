@@ -1,5 +1,6 @@
 //! #1527：私有 SQLite 仅通过固定只读 FD VFS。无源 RW、无默认 VFS 兜底、无文件 clone。
 mod fd_wal;
+pub(crate) use fd_wal::is_hardened_readonly_session;
 mod mixed;
 mod mixed_accounting;
 mod mixed_sql;
