@@ -209,4 +209,87 @@ theorem eventuallyStable_const {P V : Type*} (v : V) (x : InfPath P) :
   rw [eventuallyStable_iff_exists_tail]
   exact ⟨0, fun _ _ => rfl⟩
 
+/-! ## 第 2 项：新式 `DecompExistsSpec` 对一切规则成立 -/
+
+private theorem idxOf_range_eq {n k : Nat} (hk : k < n) : (List.range n).idxOf k = k := by
+  have hget : (List.range n)[k]'(by simp [hk]) = k := List.getElem_range (by simp [hk])
+  have hnodup : (List.range n).Nodup := List.nodup_range
+  simpa [hget] using List.Nodup.idxOf_getElem hnodup k (by simp [hk])
+
+private theorem coarsen_exists {P : Type u} [LinearOrder P]
+    {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy}
+    (hij : i < j) (hj : j ≤ xs.length) :
+    ∃ s : Seg P, BlockRule.coarsen xs i j dir = some s := by
+  unfold BlockRule.coarsen
+  simp only [hij, hj, and_self, ↓reduceIte]
+  cases he : xs.extract i j with
+  | nil =>
+    have hlen : (xs.extract i j).length = 0 := by rw [he]; rfl
+    simp [List.extract] at hlen
+    omega
+  | cons a tail =>
+    exact ⟨_, rfl⟩
+
+/-- 新式存在规格 `DecompExistsSpec` 对任意线序载体、任意块规则、任意粗化方向策略与任意基底抽取器无条件成立，不要求接口律、确定性或三段下界。 -/
+theorem decompExistsSpec_all_rules {P : Type u} [LinearOrder P]
+    (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+    (extractBase : History P → AltSeq P) :
+    DecompExistsSpec rule dir extractBase := by
+  intro h
+  let b := extractBase h
+  cases hends : rule.ends 0 b.items [] 0 with
+  | nil =>
+    refine ⟨emptyTower rule dir b, validDecomp_emptyTower rule dir b, ?_⟩
+    intro hne
+    exact False.elim (hne rfl)
+  | cons p rest =>
+    obtain ⟨j, sc⟩ := p
+    have hmem : (j, sc) ∈ rule.ends 0 b.items [] 0 := by
+      rw [hends]
+      exact List.mem_cons_self
+    have ⟨hj_pos, hj_le, hrank⟩ := mem_ends rule 0 b.items hmem
+    let row : CutChain b.items.length :=
+      { marks := [0, j]
+        nonempty := by simp
+        increasing := by simp [hj_pos]
+        bounded := by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact Nat.zero_le _
+          · exact hj_le }
+    have hidx0 : (List.range (b.items.length + 1)).idxOf 0 = 0 :=
+      idxOf_range_eq (Nat.zero_lt_succ _)
+    have hidxj : (List.range (b.items.length + 1)).idxOf j = j :=
+      idxOf_range_eq (Nat.lt_succ_of_le hj_le)
+    obtain ⟨seg, hcoarsen⟩ := coarsen_exists (dir := dir) hj_pos hj_le
+    have hasc : (Stage.bottom b).ascend dir [0, j] = some ([0, j], ⟨[seg], [0, j]⟩) := by
+      unfold Stage.ascend
+      simp [Stage.bottom, Nat.lt_succ_of_le hj_le, hidx0, hidxj, hcoarsen]
+    let t : LevelTower rule dir b :=
+      { partition := ⟨[row], by simp⟩
+        anchored := by
+          intro r hr
+          rw [List.mem_singleton.mp hr]
+          rfl
+        realized := by
+          simp [row, realize, hasc] }
+    refine ⟨t, ?_, ?_⟩
+    · unfold ValidDecomp LevelTower.stages? LevelTower.cuts
+      have hreal : realize dir (Stage.bottom b) [[0, j]] =
+          some ([(Stage.bottom b, [0, j])], ⟨[seg], [0, j]⟩) := by
+        simp [realize, hasc]
+      change (match realize dir (Stage.bottom b) [[0, j]] with
+        | none => false
+        | some (levels, _) => levels.zipIdx.all fun entry =>
+            let (stage, cuts) := entry.1
+            (cuts.zip cuts.tail).zipIdx.all fun p =>
+              (rule.rank entry.2 stage.items (cuts.take p.2).reverse p.1.1 p.1.2).isSome) = true
+      rw [hreal]
+      simp [Stage.bottom, hrank]
+    · intro _
+      refine ⟨j, [], rfl, ?_⟩
+      change (rule.rank 0 b.items [] 0 j).isSome = true
+      simp [hrank]
+
 end Chan.Proofs.LivenessBasics
