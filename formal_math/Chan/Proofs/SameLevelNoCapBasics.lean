@@ -905,6 +905,57 @@ theorem nocap_allExtendInitialCore_unique_empty_tower {A : Type} [LinearOrder A]
   have hnil := nocap_allExtendInitialCore_ends_nil hcore 0 []
   exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
 
+/-- 在任意长度 `n` 的 `[0, 1]` 严格共端永久震荡输入 `oscAltSeq n` 与任意粗化方向策略下，
+不设上限规则的局部规范塔与旧全起点规范塔均唯一存在且切点为空表 `[]`（永不升级）。 -/
+theorem nocap_oscAltSeq_never_upgrades (n : Nat) (dir : CoarseDirPolicy) :
+    (∃ a : LocalCanonicalDecomp noCapRule dir (oscAltSeq n),
+      a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp noCapRule dir (oscAltSeq n), b.val.cuts = []) ∧
+    (∃ a : LegacyAllStartsDecomp noCapRule dir (oscAltSeq n),
+      a.val.cuts = [] ∧ ∀ b : LegacyAllStartsDecomp noCapRule dir (oscAltSeq n), b.val.cuts = []) := by
+  have hrange_all : ∀ start m s, s ∈ oscSegsFrom start m → s.range = ⟨0, 1, by decide⟩ := by
+    intro start m
+    induction m generalizing start with
+    | zero => intro s hs; simp [oscSegsFrom] at hs
+    | succ k ih =>
+      intro s hs
+      simp only [oscSegsFrom, List.mem_cons] at hs
+      rcases hs with rfl | htail
+      · simp [oscSeg, Seg.ofBounds]
+      · exact ih (start + 1) s htail
+  have hall_ends : ∀ i : Nat, noCapRule.ends 0 (oscAltSeq n).items [] i = [] := by
+    intro i
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro ⟨j, sc⟩ hmem
+    have ⟨_, _, hr⟩ := mem_ends noCapRule 0 (oscAltSeq n).items hmem
+    simp only [noCapRule, completesUncapped] at hr
+    cases hfs : firstSeedFrom (oscAltSeq n).items i with
+    | none => simp [hfs] at hr
+    | some seed =>
+      have hwin_some := (Chan.Proofs.InterfaceLaws.firstSeedFrom_info hfs).2.1
+      cases hw : Center.window? (oscAltSeq n).items seed (seed + 3) with
+      | none => simp [hw] at hwin_some
+      | some z =>
+        have ⟨_, _, _, hcov⟩ := window?_info hw
+        have hmem_cov : ∀ s ∈ z.cover, s ∈ (oscAltSeq n).items := by
+          intro s hs
+          rw [← hcov] at hs
+          exact List.mem_of_mem_drop (List.mem_of_mem_take hs)
+        have ha : z.a.range = ⟨0, 1, by decide⟩ :=
+          hrange_all 0 n z.a (hmem_cov z.a (by simp [Center.cover]))
+        have hb : z.b.range = ⟨0, 1, by decide⟩ :=
+          hrange_all 0 n z.b (hmem_cov z.b (by simp [Center.cover]))
+        have hc : z.c.range = ⟨0, 1, by decide⟩ :=
+          hrange_all 0 n z.c (hmem_cov z.c (by simp [Center.cover]))
+        have hext : ∀ s ∈ (oscAltSeq n).items.drop seed, z.extendsWith s := by
+          intro s hs
+          have hsr : s.range = ⟨0, 1, by decide⟩ :=
+            hrange_all 0 n s (List.mem_of_mem_drop hs)
+          unfold Center.extendsWith Center.core overlaps seedBounds
+          simp [ha, hb, hc, hsr]
+        have hnone := firstOnlineBreakOrExpand?_none_of_all_extend hw hext false
+        simp [hfs, hnone] at hr
+  exact ⟨emptyTower_unique (hall_ends 0), emptyTower_legacy_unique hall_ends⟩
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
