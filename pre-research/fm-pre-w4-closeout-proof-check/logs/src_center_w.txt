@@ -1,0 +1,123 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.InterfaceLaws
+     4	public import Chan.Proofs.CenterBasics
+     5	
+     6	@[expose] public section
+     7	
+     8	namespace ChanTest.CenterBasicsWitnesses
+     9	
+    10	open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Order Chan.Defs.Path
+    11	open Chan.Proofs.CenterBasics (evens)
+    12	
+    13	/-- 第 `i` 段：方向、值域 `[lo, hi]`、来源跨度 `[i, i]`；向上段从低到高，向下段从高到低。 -/
+    14	def sg (d : Dir) (lo hi : Nat) (h : lo ≤ hi) (i : Nat) : Seg Nat :=
+    15	  match d with
+    16	  | .up => Seg.ofBounds .up ⟨lo, hi, h⟩ ⟨i, i, Nat.le_refl i⟩ lo hi ⟨Nat.le_refl lo, h⟩ ⟨h, Nat.le_refl hi⟩
+    17	  | .down => Seg.ofBounds .down ⟨lo, hi, h⟩ ⟨i, i, Nat.le_refl i⟩ hi lo ⟨h, Nat.le_refl hi⟩ ⟨Nat.le_refl lo, h⟩
+    18	
+    19	/-! ## 仿 `054:24` 的数值：回抽恰好触及核边界归核内震荡
+    20	
+    21	这一组把回试放在第 5 段，比原文的转折次序晚两段，为的是满足正式判定的 `start + 3 ≤ k`。
+    22	原文次序上的读数见本文件末尾「`054:24` 的原文次序」一节。 -/
+    23	
+    24	/-- 前三段成核 `[12, 18]`；第 5 段向上回抽的高点恰为 12，第 7 段向上回抽的高点为 10。 -/
+    25	def xs054 : List (Seg Nat) :=
+    26	  [sg .down 10 20 (by decide) 0, sg .up 10 18 (by decide) 1, sg .down 12 18 (by decide) 2,
+    27	   sg .up 12 19 (by decide) 3, sg .down 6 19 (by decide) 4, sg .up 6 12 (by decide) 5,
+    28	   sg .down 4 12 (by decide) 6, sg .up 4 10 (by decide) 7]
+    29	
+    30	/-- 反事实：把第 5 段回抽的高点从 12 改成 11。 -/
+    31	def xs054' : List (Seg Nat) :=
+    32	  [sg .down 10 20 (by decide) 0, sg .up 10 18 (by decide) 1, sg .down 12 18 (by decide) 2,
+    33	   sg .up 12 19 (by decide) 3, sg .down 6 19 (by decide) 4, sg .up 6 11 (by decide) 5]
+    34	
+    35	theorem w054_touch_is_oscillation :
+    36	    (window? xs054 0 5).map
+    37	      (fun z => (z.core.lo, z.core.hi, z.thirdSellAt xs054 4, z.destroyed xs054)) =
+    38	      some (12, 18, false, false) := by decide +kernel
+    39	
+    40	theorem w054_touch_extends :
+    41	    (window? xs054 0 6).isSome = true ∧ (window? xs054 0 7).isSome = true ∧
+    42	      (window? xs054 0 8).isSome = false := by decide +kernel
+    43	
+    44	theorem w054_third_sell_after_gap :
+    45	    (window? xs054 0 7).map (fun z => (z.thirdSellAt xs054 6, z.destroyed xs054)) =
+    46	      some (true, true) := by decide +kernel
+    47	
+    48	theorem w054_counterfactual_third_sell :
+    49	    (window? xs054' 0 5).map (fun z => z.thirdSellAt xs054' 4) = some true := by decide +kernel
+    50	
+    51	/-! ## 在 xsNonAlt 的这组三段上，zSegs 不等于覆盖列的偶数位 -/
+    52	
+    53	def xsNonAlt : List (Seg Nat) :=
+    54	  [sg .up 10 20 (by decide) 0, sg .up 10 18 (by decide) 1, sg .down 12 18 (by decide) 2]
+    55	
+    56	theorem zSegs_ne_evens_nonalternating :
+    57	    (window? xsNonAlt 0 3).map (fun z => decide (z.zSegs = evens z.cover)) = some false := by
+    58	  decide +kernel
+    59	
+    60	/-! ## 两种外缘可以严格不同 -/
+    61	
+    62	def xsHull : List (Seg Nat) :=
+    63	  [sg .down 10 20 (by decide) 0, sg .up 5 18 (by decide) 1, sg .down 12 18 (by decide) 2]
+    64	
+    65	theorem zZone_hull_strictly_inside_zone_hull :
+    66	    (window? xsHull 0 3).map
+    67	      (fun z => (z.zZone.hull.lo, z.zZone.hull.hi, z.zone.hull.lo, z.zone.hull.hi)) =
+    68	      some (10, 20, 5, 20) := by decide +kernel
+    69	
+    70	/-! ## 两个候选位置同时满足几何定位（段列方向不交替）时只认靠前的一个 -/
+    71	
+    72	def xsTwoShapes : List (Seg Nat) :=
+    73	  [sg .down 10 20 (by decide) 0, sg .up 10 18 (by decide) 1, sg .down 12 18 (by decide) 2,
+    74	   sg .up 12 19 (by decide) 3, sg .down 19 25 (by decide) 4, sg .down 20 24 (by decide) 5]
+    75	
+    76	theorem two_shapes_first_wins :
+    77	    (window? xsTwoShapes 0 4).map
+    78	      (fun z => (z.thirdShapeAt .up xsTwoShapes 3, z.thirdShapeAt .up xsTwoShapes 4,
+    79	        z.thirdAt .up xsTwoShapes 3, z.thirdAt .up xsTwoShapes 4)) =
+    80	      some (true, true, true, false) := by decide +kernel
+    81	
+    82	/-! ## 只有成核三段时，第三段当离开段不算正式第三类事件 -/
+    83	
+    84	def xsSeedOnly : List (Seg Nat) :=
+    85	  [sg .up 10 20 (by decide) 0, sg .down 10 19 (by decide) 1, sg .up 12 22 (by decide) 2,
+    86	   sg .down 20 22 (by decide) 3]
+    87	
+    88	theorem seed_only_shape_but_not_third :
+    89	    (window? xsSeedOnly 0 3).map
+    90	      (fun z => (z.thirdShapeAt .up xsSeedOnly 2, z.thirdAt .up xsSeedOnly 2,
+    91	        z.thirdAt .up xsSeedOnly 3, z.destroyed xsSeedOnly)) =
+    92	      some (true, false, false, false) := by decide +kernel
+    93	
+    94	/-! ## `054:24` 的原文次序
+    95	
+    96	原文的转折次序里，离开段是第 2 段，回试 `d₂g₂` 是第 3 段。`g₂` 恰触核下沿时归震荡；
+    97	只把 `g₂` 降到核下方时，局部三卖事件与几何定位为真，正式三卖为假（被 `start + 3 ≤ k` 拦住）。 -/
+    98	
+    99	/-- 原文次序，`g₂ = 12` 恰触核 `[12, 18]` 的下沿。 -/
+   100	def xs054src : List (Seg Nat) :=
+   101	  [sg .down 12 20 (by decide) 0, sg .up 12 18 (by decide) 1, sg .down 6 18 (by decide) 2,
+   102	   sg .up 6 12 (by decide) 3, sg .down 4 12 (by decide) 4, sg .up 4 10 (by decide) 5]
+   103	
+   104	/-- 反事实：只把 `g₂` 从 12 降到 11。 -/
+   105	def xs054src' : List (Seg Nat) :=
+   106	  [sg .down 12 20 (by decide) 0, sg .up 12 18 (by decide) 1, sg .down 6 18 (by decide) 2,
+   107	   sg .up 6 11 (by decide) 3, sg .down 4 11 (by decide) 4, sg .up 4 10 (by decide) 5]
+   108	
+   109	theorem w054src_touch_is_oscillation :
+   110	    (window? xs054src 0 3).map
+   111	      (fun z => (z.core.lo, z.core.hi, decide (z.extendsWith (sg .up 6 12 (by decide) 3)),
+   112	        z.thirdSellAt xs054src 2)) = some (12, 18, true, false) := by decide +kernel
+   113	
+   114	theorem w054src_third_sell_after_gap :
+   115	    (window? xs054src 0 5).map (fun z => z.thirdSellAt xs054src 4) = some true := by decide +kernel
+   116	
+   117	theorem w054src_counterfactual_formal_third_sell_false :
+   118	    (window? xs054src' 0 3).map
+   119	      (fun z => (decide (z.thirdSellEvent (sg .down 6 18 (by decide) 2) (sg .up 6 11 (by decide) 3)),
+   120	        z.thirdShapeAt .down xs054src' 2, z.thirdSellAt xs054src' 2)) =
+   121	      some (true, true, false) := by decide +kernel
+   122	
+   123	end ChanTest.CenterBasicsWitnesses

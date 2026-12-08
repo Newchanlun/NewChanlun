@@ -1,0 +1,118 @@
+=== URL & COMMENT ID CHECK ===
+[closeout-2622.md] 15 distinct GH URLs:
+  ISSUE/PR link: issues/2622
+  OK=True issues/2622#issuecomment-7501784547 (found in issue-2622, len=1026)
+  OK=True issues/2622#issuecomment-7502492093 (found in issue-2622, len=878)
+  OK=True issues/2622#issuecomment-7503161559 (found in issue-2622, len=632)
+  ISSUE/PR link: pull/2635
+  OK=True pull/2635#issuecomment-7505009624 (found in pr-2635, len=8216)
+  OK=True pull/2635#issuecomment-7505800463 (found in pr-2635, len=7547)
+  OK=True pull/2635#issuecomment-7505982674 (found in pr-2635, len=4292)
+  OK=True pull/2635#issuecomment-7506877486 (found in pr-2635, len=6160)
+  OK=True pull/2635#issuecomment-7506975931 (found in pr-2635, len=3139)
+  OK=True pull/2635#issuecomment-7507508432 (found in pr-2635, len=3908)
+  ISSUE/PR link: pull/2643
+  OK=True pull/2643#issuecomment-7508701453 (found in pr-2643, len=6059)
+  OK=True pull/2643#issuecomment-7509883246 (found in pr-2643, len=4679)
+  OK=True pull/2643#issuecomment-7510632725 (found in pr-2643, len=3849)
+[closeout-2623.md] 15 distinct GH URLs:
+  ISSUE/PR link: issues/2623
+  OK=True issues/2623#issuecomment-7501785862 (found in issue-2623, len=741)
+  OK=True issues/2623#issuecomment-7502530981 (found in issue-2623, len=839)
+  OK=True issues/2623#issuecomment-7502982497 (found in issue-2623, len=380)
+  ISSUE/PR link: pull/2635
+  OK=True pull/2635#issuecomment-7505009624 (found in pr-2635, len=8216)
+  OK=True pull/2635#issuecomment-7505800463 (found in pr-2635, len=7547)
+  OK=True pull/2635#issuecomment-7505982674 (found in pr-2635, len=4292)
+  OK=True pull/2635#issuecomment-7506877486 (found in pr-2635, len=6160)
+  OK=True pull/2635#issuecomment-7506975931 (found in pr-2635, len=3139)
+  OK=True pull/2635#issuecomment-7507508432 (found in pr-2635, len=3908)
+  ISSUE/PR link: pull/2643
+  OK=True pull/2643#issuecomment-7508701453 (found in pr-2643, len=6059)
+  OK=True pull/2643#issuecomment-7509883246 (found in pr-2643, len=4679)
+  OK=True pull/2643#issuecomment-7510632725 (found in pr-2643, len=3849)
+[closeout-2624.md] 15 distinct GH URLs:
+  ISSUE/PR link: issues/2624
+  OK=True issues/2624#issuecomment-7501873518 (found in issue-2624, len=1184)
+  OK=True issues/2624#issuecomment-7502532111 (found in issue-2624, len=930)
+  OK=True issues/2624#issuecomment-7503162738 (found in issue-2624, len=997)
+  ISSUE/PR link: pull/2635
+  OK=True pull/2635#issuecomment-7505009624 (found in pr-2635, len=8216)
+  OK=True pull/2635#issuecomment-7505800463 (found in pr-2635, len=7547)
+  OK=True pull/2635#issuecomment-7505982674 (found in pr-2635, len=4292)
+  OK=True pull/2635#issuecomment-7506877486 (found in pr-2635, len=6160)
+  OK=True pull/2635#issuecomment-7506975931 (found in pr-2635, len=3139)
+  OK=True pull/2635#issuecomment-7507508432 (found in pr-2635, len=3908)
+  ISSUE/PR link: pull/2643
+  OK=True pull/2643#issuecomment-7508701453 (found in pr-2643, len=6059)
+  OK=True pull/2643#issuecomment-7509883246 (found in pr-2643, len=4679)
+  OK=True pull/2643#issuecomment-7510632725 (found in pr-2643, len=3849)
+[closeout-2625.md] 10 distinct GH URLs:
+  ISSUE/PR link: issues/2625
+  OK=True issues/2625#issuecomment-7502753447 (found in issue-2625, len=1215)
+  ISSUE/PR link: pull/2635
+  OK=True pull/2635#issuecomment-7505009624 (found in pr-2635, len=8216)
+  OK=True pull/2635#issuecomment-7505800463 (found in pr-2635, len=7547)
+  OK=True pull/2635#issuecomment-7505982674 (found in pr-2635, len=4292)
+  OK=True pull/2635#issuecomment-7506877486 (found in pr-2635, len=6160)
+  OK=True pull/2635#issuecomment-7506975931 (found in pr-2635, len=3139)
+  OK=True pull/2635#issuecomment-7507508432 (found in pr-2635, len=3908)
+  ISSUE/PR link: pull/2643
+
+=== PR #2635 & #2643 BINDING VERIFICATION ===
+--- PR 2635 R5 ---
+  head_sha     12a914d75c67193517c708c9422aee786c8379d6
+  base_sha     ce46b9dbd552095e368e2dd0253bb966b048b5d2
+  base_branch  main
+  patch-id     1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11
+  1. **绑定与托管检查：通过。** 开工先读 PR 头，与上述绑定相同。在 OrbStack Linux 独立稀疏克隆用 `git diff "$base" "$head" | git patch-id --stable` 重算，结果如上。按完整头 SHA 分页查询 check-runs，[formal-math-pr，编号 147210821375](https://github.com/Newchanlun/NewChanlun/actions/runs/47987319175/job/147210821375) 返回同一头，`app.id=15368`，状态为 `completed/success`。
+--- PR 2635 rebind ---
+  | `verified_head` → `new_head` | `12a914d75c67193517c708c9422aee786c8379d6` → `185d85fe01f41d4213bb3652d56b32d09840b69e` |
+  | `verified_base` → `new_base` | `ce46b9dbd552095e368e2dd0253bb966b048b5d2` → `7506cfb45214bad9f934ad536ef555303d2ba845` |
+  | `base_branch` | `main` |
+  | `patch_id` | `1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11` |
+  | `new_head` 上的检查（均为 App `15368`，`completed/success`） | `ci-ok` 147233468708，`DevSkim` 147233273350，`formal-math-pr` 147233256537 |
+  -- 本 PR 改动（verified_base..verified_head）
+  -- 累计追平改动（verified_base..new_base）
+  patch-id(new)=1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11
+  patch-id(verified)=1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11
+  == 4 new_base 与远端 main: new_base=7506cfb45214bad9f934ad536ef555303d2ba845 origin/main=7506cfb45214bad9f934ad536ef555303d2ba845
+  2. 三条祖先关系都退出 0；`git diff --raw -z --no-renames --no-abbrev` 在新旧两组上逐字节相同（`cmp` 退出 0）；`patch-id` 与原记录一致；两个头上 `formal_math` 的树对象相同。
+  4. `new_base` 等于贴本评论时的远端 `origin/main`。
+  5. `new_head` 上 `ci-ok`、`DevSkim`、`formal-math-pr` 三项检查均存在，`app.id` 为 15368，`completed/success`，编号见上表。
+--- PR 2643 R2 ---
+  head_sha=782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b
+  base_sha=dbb91e0dbb40e51c31210d7258e54891cb4b56ec
+  base_branch=main
+  patch-id=de00ba7c92fce194df63c8a190759d0ba57fa90b
+  patch-id 在 Orb 独立稀疏检出用 `git diff "$base_sha" "$head_sha" | git patch-id --stable` 重算。
+  **1. 新头七步闸门：通过。** 绑定头的 check-runs API 返回 `formal-math-pr`，app.id 为 15368，状态为 `completed/success`，head_sha 与上面相同。该检查指向[运行 48005651802，作业 147271107144](https://github.com/Newchanlun/NewChanlun/actions/runs/48005651802/job/147271107144)，事件为 `pull_request_target`。用 `gh run view --job 147271107144 --log` 取得下列结果行。独立解析基线的 `formal_math/verification/runner/run.py` 得 blob `ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0`，与日志一致。按 Git 树逐文件数内容模块：基线 195 个，加本 PR 的 7 个等于 202 个，与第 7 步一致。
+--- PR 2643 rebind ---
+  | `verified_head` → `new_head` | `782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b` → `94593fe0c19fd18727c28a22fe9026c25f48fff7` |
+  | `verified_base` → `new_base` | `dbb91e0dbb40e51c31210d7258e54891cb4b56ec` → `58fc938d3b64fa594bfb9ec24610e4efcb6a9f79` |
+  | `base_branch` | `main` |
+  | `patch_id` | `de00ba7c92fce194df63c8a190759d0ba57fa90b` |
+  | `new_head` 上的检查（均为 App `15368`，`completed/success`） | `ci-ok` 147296015565，`DevSkim` 147295787251，`formal-math-pr` 147295775851 |
+  -- 本 PR 改动（verified_base..verified_head）
+  -- 累计追平改动（verified_base..new_base）
+  patch-id(new)=de00ba7c92fce194df63c8a190759d0ba57fa90b
+  patch-id(verified)=de00ba7c92fce194df63c8a190759d0ba57fa90b
+  == 4 new_base 与远端 main: new_base=58fc938d3b64fa594bfb9ec24610e4efcb6a9f79 origin/main=58fc938d3b64fa594bfb9ec24610e4efcb6a9f79
+  2. 三条祖先关系都退出 0；`git diff --raw -z --no-renames --no-abbrev` 在新旧两组上逐字节相同（`cmp` 退出 0）；`patch-id` 与原记录一致；两个头上 `formal_math` 的树对象相同。
+  4. `new_base` 等于贴本评论时的远端 `origin/main`。
+  5. `new_head` 上 `ci-ok`、`DevSkim`、`formal-math-pr` 三项检查均存在，`app.id` 为 15368，`completed/success`，编号见上表。
+
+=== SQUASH COMMITS FROM PR JSON ===
+  pr-2635: mergeCommit={'oid': 'f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d'}
+  pr-2643: mergeCommit={'oid': '285b25acc9be0e057989f286ebf264c93dfa3ba5'}
+
+=== CHECK IDENTICAL PR #2635 & #2643 BLOCKS ACROSS DRAFTS ===
+2622 == 2623: True
+2622 == 2624: True
+2625 PR#2635 block == 2622 PR#2635 block: True
+
+=== CHECK UNBACKTICKED OR PARTIAL LEAN NAMES ===
+[closeout-2622.md] unbackticked Chan.*=[], unbackticked underscore_ids=['verified_headnew_head12a914d75c67193517c708c9422aee786c8379d6185d85fe01f41d4213bb3652d56b32d09840b69everified_basenew_basece46b9dbd552095e368e2dd0253bb966b048b5d27506cfb45214bad9f934ad536ef555303d2ba845base_branchmainpatch_id1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11285b25acc9be0e057989f286ebf264c93dfa3ba5', 'verified_headnew_head782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b94593fe0c19fd18727c28a22fe9026c25f48fff7verified_basenew_basedbb91e0dbb40e51c31210d7258e54891cb4b56ec58fc938d3b64fa594bfb9ec24610e4efcb6a9f79base_branchmainpatch_idde00ba7c92fce194df63c8a190759d0ba57fa90bgemini', 'neonthought_levelhighgemini', 'formal_math', 'leanformal_math', 'leanformal_math']
+[closeout-2623.md] unbackticked Chan.*=[], unbackticked underscore_ids=['verified_headnew_head12a914d75c67193517c708c9422aee786c8379d6185d85fe01f41d4213bb3652d56b32d09840b69everified_basenew_basece46b9dbd552095e368e2dd0253bb966b048b5d27506cfb45214bad9f934ad536ef555303d2ba845base_branchmainpatch_id1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11285b25acc9be0e057989f286ebf264c93dfa3ba5', 'verified_headnew_head782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b94593fe0c19fd18727c28a22fe9026c25f48fff7verified_basenew_basedbb91e0dbb40e51c31210d7258e54891cb4b56ec58fc938d3b64fa594bfb9ec24610e4efcb6a9f79base_branchmainpatch_idde00ba7c92fce194df63c8a190759d0ba57fa90bgemini', 'neonthought_levelhighgemini', 'formal_math', 'leanformal_math', 'leanformal_math', 'leanformal_math', 'leanformal_math', 'leanformal_math']
+[closeout-2624.md] unbackticked Chan.*=[], unbackticked underscore_ids=['formal_math', 'verified_headnew_head12a914d75c67193517c708c9422aee786c8379d6185d85fe01f41d4213bb3652d56b32d09840b69everified_basenew_basece46b9dbd552095e368e2dd0253bb966b048b5d27506cfb45214bad9f934ad536ef555303d2ba845base_branchmainpatch_id1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11285b25acc9be0e057989f286ebf264c93dfa3ba5', 'verified_headnew_head782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b94593fe0c19fd18727c28a22fe9026c25f48fff7verified_basenew_basedbb91e0dbb40e51c31210d7258e54891cb4b56ec58fc938d3b64fa594bfb9ec24610e4efcb6a9f79base_branchmainpatch_idde00ba7c92fce194df63c8a190759d0ba57fa90bgemini', 'neonthought_levelhighgemini', 'formal_math', 'leanformal_math', 'leanformal_math', 'leanformal_math']
+[closeout-2625.md] unbackticked Chan.*=[], unbackticked underscore_ids=['verified_headnew_head12a914d75c67193517c708c9422aee786c8379d6185d85fe01f41d4213bb3652d56b32d09840b69everified_basenew_basece46b9dbd552095e368e2dd0253bb966b048b5d27506cfb45214bad9f934ad536ef555303d2ba845base_branchmainpatch_id1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11285b25acc9be0e057989f286ebf264c93dfa3ba5gemini', 'neonthought_levelhighgemini', 'formal_math', 'leanformal_math']

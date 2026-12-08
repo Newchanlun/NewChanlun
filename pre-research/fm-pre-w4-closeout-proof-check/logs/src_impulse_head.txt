@@ -1,0 +1,120 @@
+     1	module
+     2	
+     3	public import Chan.Defs.Dynamics.StructImpulse
+     4	import Mathlib.Tactic.Linarith
+     5	import Mathlib.Tactic.NormNum
+     6	import Mathlib.Tactic.Ring
+     7	
+     8	@[expose] public section
+     9	
+    10	namespace Chan.Proofs.StructImpulseBasics
+    11	
+    12	open Chan.Defs.Alt Chan.Defs.Signal Chan.Defs.Dynamics
+    13	
+    14	/-! ## 辅助定义 -/
+    15	
+    16	/-- 窗的末段；只有一段时就是首段。 -/
+    17	def wLast (w : ImpulseWindow) : ImpulseLeg := w.rest.getLastD w.first
+    18	
+    19	/-- 窗内各段投到比较方向后的速度，依段序排列。 -/
+    20	def speeds (side : Dir) (w : ImpulseWindow) : List ℚ :=
+    21	  (w.first :: w.rest).map (·.speedAlong side)
+    22	
+    23	/-- `w` 是 `w₁` 后面紧接 `w₂` 拼成的窗。 -/
+    24	def IsConcat (w w₁ w₂ : ImpulseWindow) : Prop :=
+    25	  w.first = w₁.first ∧ w.rest = w₁.rest ++ w₂.first :: w₂.rest
+    26	
+    27	abbrev EndpointReading := ℚ → ImpulseWindow → ℚ
+    28	
+    29	def WindowLocal (F : EndpointReading) : Prop :=
+    30	  ∀ (u v : ℚ) (w : ImpulseWindow), F u w = F v w
+    31	
+    32	def CutAdditive (side : Dir) (F : EndpointReading) : Prop :=
+    33	  ∀ (u : ℚ) (w w₁ w₂ : ImpulseWindow), IsConcat w w₁ w₂ →
+    34	    F u w = F u w₁ + F ((wLast w₁).speedAlong side) w₂
+    35	
+    36	/-- none 检查所有来速；some s 只检查单段以 s 对该段给出的速度起算。 -/
+    37	def SingleZero (test : Option (ImpulseLeg → ℚ)) (F : EndpointReading) : Prop :=
+    38	  ∀ (u : ℚ) (w : ImpulseWindow), w.rest = [] →
+    39	    test.elim True (fun s => u = s w.first) → F u w = 0
+    40	
+    41	/-- 每段的投影速度等于该单段由零起算的端点差；逐段相加。 -/
+    42	def sumSingles (d : Dir) : EndpointReading := fun _ w => (speeds d w).sum
+    43	
+    44	/-- 任意指定起速 s：逐段扣去该段从 s 起算的端点差。 -/
+    45	def compensated (d : Dir) (s : ImpulseLeg → ℚ) : EndpointReading := fun u w =>
+    46	  impulseZero .endpointDiff d u w -
+    47	    ((w.first :: w.rest).map (fun l => l.speedAlong d - s l)).sum
+    48	
+    49	/-- 结构方向及时间跨度固定；只有端价参与线性组合，包络不必相同。 -/
+    50	def LegPriceMix (a b : ℚ) (l l₁ l₂ : ImpulseLeg) : Prop :=
+    51	  l.seg.dir = l₁.seg.dir ∧ l.seg.dir = l₂.seg.dir ∧
+    52	  l.seg.source = l₁.seg.source ∧ l.seg.source = l₂.seg.source ∧
+    53	  l.prices.entry = a * l₁.prices.entry + b * l₂.prices.entry ∧
+    54	  l.prices.exit = a * l₁.prices.exit + b * l₂.prices.exit
+    55	
+    56	/-- 同一段数，同位置的段分别满足 `LegPriceMix`。 -/
+    57	def WindowPriceMix (a b : ℚ) (w w₁ w₂ : ImpulseWindow) : Prop :=
+    58	  w.rest.length = w₁.rest.length ∧ w.rest.length = w₂.rest.length ∧
+    59	  ∀ t ∈ (w.first :: w.rest).zip ((w₁.first :: w₁.rest).zip (w₂.first :: w₂.rest)),
+    60	    LegPriceMix a b t.1 t.2.1 t.2.2
+    61	
+    62	/-- 从基速出发，包含基速到首样本的增量。 -/
+    63	def speedIncrements (v : ℚ) (xs : List ℚ) : List ℚ :=
+    64	  List.zipWith (· - ·) xs (v :: xs)
+    65	
+    66	end Chan.Proofs.StructImpulseBasics
+    67	
+    68	end
+    69	
+    70	public section
+    71	
+    72	namespace Chan.Proofs.StructImpulseBasics
+    73	
+    74	open Chan.Defs.Alt Chan.Defs.Signal Chan.Defs.Dynamics
+    75	
+    76	/-! ## 私有辅助引理 -/
+    77	
+    78	private theorem posVar_foldl_shift (first acc : ℚ) (rest : List ℚ) :
+    79	    (rest.foldl (fun (st : ℚ × ℚ) x => (x, st.2 + max (x - st.1) 0)) (first, acc)).2 =
+    80	      acc + (rest.foldl (fun (st : ℚ × ℚ) x => (x, st.2 + max (x - st.1) 0)) (first, 0)).2 := by
+    81	  induction rest generalizing first acc with
+    82	  | nil => simp
+    83	  | cons x xs ih =>
+    84	    simp only [List.foldl_cons]
+    85	    rw [ih x (acc + max (x - first) 0), ih x (0 + max (x - first) 0)]
+    86	    ring
+    87	
+    88	private theorem getLastD_map {α β : Type _} (f : α → β) (a : α) (xs : List α) :
+    89	    (xs.map f).getLastD (f a) = f (xs.getLastD a) := by
+    90	  induction xs generalizing a with
+    91	  | nil => rfl
+    92	  | cons x xs ih =>
+    93	    simp only [List.map_cons, List.getLastD_cons]
+    94	    exact ih x
+    95	
+    96	private theorem getLastD_append_cons {α : Type _} (d y : α) (xs ys : List α) :
+    97	    (xs ++ y :: ys).getLastD d = ys.getLastD y := by
+    98	  induction xs generalizing d with
+    99	  | nil => exact List.getLastD_cons
+   100	  | cons x xs ih =>
+   101	    simp only [List.cons_append, List.getLastD_cons]
+   102	    exact ih x
+   103	
+   104	/-! ## 一、采样读数 `readSamples` 的代数 -/
+   105	
+   106	theorem readSamples_nil (kind : ReadingKind) (first : ℚ) : readSamples kind first [] = 0 := by
+   107	  cases kind <;> simp [readSamples]
+   108	
+   109	theorem readSamples_endpointDiff_eq (first : ℚ) (rest : List ℚ) :
+   110	    readSamples .endpointDiff first rest = rest.getLastD first - first := rfl
+   111	
+   112	theorem readSamples_posVar_cons (first x : ℚ) (rest : List ℚ) :
+   113	    readSamples .posVar first (x :: rest) = max (x - first) 0 + readSamples .posVar x rest := by
+   114	  simp only [readSamples, List.foldl_cons, zero_add]
+   115	  exact posVar_foldl_shift x (max (x - first) 0) rest
+   116	
+   117	theorem readSamples_endpointDiff_cons (first x : ℚ) (rest : List ℚ) :
+   118	    readSamples .endpointDiff first (x :: rest) =
+   119	      (x - first) + readSamples .endpointDiff x rest := by
+   120	  simp only [readSamples, List.getLastD_cons]

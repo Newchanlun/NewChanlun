@@ -1,0 +1,1062 @@
+@Chan.Proofs.CenterBasics.zZone_hull_contains_core : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P),
+  z.zZone.hull.contains z.core
+@Chan.Proofs.CenterBasics.zone_hull_contains_zZone_hull : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (z : Chan.Defs.Center P), z.zone.hull.contains z.zZone.hull
+Chan.Defs.Center : (P : Type u_1) → [LinearOrder P] → Type u_1
+@Chan.Defs.Center.core : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Order.Bar P
+@Chan.Proofs.CenterBasics.zSegs_eq_evens_of_alternating : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (z : Chan.Defs.Center P),
+  List.IsChain (fun a b => a.dir ≠ b.dir) z.cover → z.zSegs = Chan.Proofs.CenterBasics.evens z.cover
+@Chan.Proofs.CenterBasics.window?_zSegs_eq_evens : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.AltSeq P)
+  {i j : ℕ} {z : Chan.Defs.Center P},
+  Chan.Defs.Center.window? s.items i j = some z → z.zSegs = Chan.Proofs.CenterBasics.evens (s.items.extract i j)
+@Chan.Proofs.CenterBasics.thirdAt_imp_thirdShapeAt : ∀ {P : Type u_1} [inst : LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ},
+  z.thirdAt d xs k = true → z.thirdShapeAt d xs k = true
+@Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {z : Chan.Defs.Center P} {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ},
+  z.thirdAt d xs k = true → z.start + 3 ≤ k
+@Chan.Proofs.CenterBasics.thirdAt_imp_first : ∀ {P : Type u_1} [inst : LinearOrder P] {z : Chan.Defs.Center P}
+  {d : Chan.Defs.Alt.Dir} {xs : List (Chan.Defs.Alt.Seg P)} {k : ℕ},
+  z.thirdAt d xs k = true → ∀ j < k, z.thirdShapeAt d xs j = false
+@Chan.Proofs.CenterBasics.thirdAt_iff : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  z.thirdAt d xs k = true ↔
+    z.start + 3 ≤ k ∧
+      z.thirdShapeAt d xs k = true ∧ (k + 1 = z.stop ∨ k = z.stop ∧ z.thirdShapeAt d xs (z.stop - 1) = false)
+@Chan.Proofs.CenterBasics.thirdBuyAt_thirdSellAt_exclusive : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (z : Chan.Defs.Center P) (xs : List (Chan.Defs.Alt.Seg P)) (k k' : ℕ),
+  ¬(z.thirdBuyAt xs k = true ∧ z.thirdSellAt xs k' = true)
+@Chan.Proofs.CenterBasics.thirdShapeAt_up_down_exclusive : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (z : Chan.Defs.Center P) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  ¬(z.thirdShapeAt Chan.Defs.Alt.Dir.up xs k = true ∧ z.thirdShapeAt Chan.Defs.Alt.Dir.down xs k = true)
+@Chan.Proofs.CenterBasics.not_extendsWith_iff : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), ¬z.extendsWith s ↔ z.leavesUp s ∨ z.leavesDown s
+@Chan.Proofs.CenterBasics.extendsWith_of_touch_lo : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), s.range.hi = z.core.lo → z.extendsWith s
+@Chan.Proofs.CenterBasics.extendsWith_of_touch_hi : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), s.range.lo = z.core.hi → z.extendsWith s
+@Chan.Proofs.CenterBasics.not_thirdSellEvent_of_touch : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P), back.range.hi = z.core.lo → ¬z.thirdSellEvent leave back
+@Chan.Proofs.CenterBasics.not_thirdBuyEvent_of_touch : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P), back.range.lo = z.core.hi → ¬z.thirdBuyEvent leave back
+@Chan.Proofs.CenterBasics.window?_stops_iff_leaves : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {xs : List (Chan.Defs.Alt.Seg P)} {i j : ℕ} {z : Chan.Defs.Center P} {s : Chan.Defs.Alt.Seg P},
+  Chan.Defs.Center.window? xs i j = some z →
+    xs[j]? = some s → (Chan.Defs.Center.window? xs i (j + 1) = none ↔ z.leavesUp s ∨ z.leavesDown s)
+@Chan.Proofs.CenterBasics.zone_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P] [inst_1 : LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).zone = Chan.Proofs.InterfaceLaws.coreHullMapEmb f z.zone
+@Chan.Proofs.CenterBasics.zone_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P),
+  z.dual.zone = Chan.Proofs.InterfaceLaws.dualCoreHull z.zone
+@Chan.Proofs.CenterBasics.destroyed_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P) (xs : List (Chan.Defs.Alt.Seg P)),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).destroyed (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) = z.destroyed xs
+@Chan.Proofs.CenterBasics.destroyed_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (xs : List (Chan.Defs.Alt.Seg P)), z.dual.destroyed (List.map Chan.Defs.Alt.dualSeg xs) = z.destroyed xs
+@Chan.Proofs.CenterBasics.extendsWith_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).extendsWith (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.extendsWith s
+@Chan.Proofs.CenterBasics.extendsWith_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), z.dual.extendsWith (Chan.Defs.Alt.dualSeg s) ↔ z.extendsWith s
+@Chan.Proofs.CenterBasics.leavesUp_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesUp (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesUp s
+@Chan.Proofs.CenterBasics.leavesDown_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P) (s : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).leavesDown (Chan.Defs.Alt.Seg.mapEmb f s) ↔ z.leavesDown s
+@Chan.Proofs.CenterBasics.leavesUp_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), z.dual.leavesUp (Chan.Defs.Alt.dualSeg s) ↔ z.leavesDown s
+@Chan.Proofs.CenterBasics.leavesDown_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (s : Chan.Defs.Alt.Seg P), z.dual.leavesDown (Chan.Defs.Alt.dualSeg s) ↔ z.leavesUp s
+@Chan.Proofs.CenterBasics.thirdBuyEvent_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdBuyEvent (Chan.Defs.Alt.Seg.mapEmb f leave)
+      (Chan.Defs.Alt.Seg.mapEmb f back) ↔
+    z.thirdBuyEvent leave back
+@Chan.Proofs.CenterBasics.thirdSellEvent_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdSellEvent (Chan.Defs.Alt.Seg.mapEmb f leave)
+      (Chan.Defs.Alt.Seg.mapEmb f back) ↔
+    z.thirdSellEvent leave back
+@Chan.Proofs.CenterBasics.thirdBuyEvent_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P),
+  z.dual.thirdBuyEvent (Chan.Defs.Alt.dualSeg leave) (Chan.Defs.Alt.dualSeg back) ↔ z.thirdSellEvent leave back
+@Chan.Proofs.CenterBasics.thirdSellEvent_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P),
+  z.dual.thirdSellEvent (Chan.Defs.Alt.dualSeg leave) (Chan.Defs.Alt.dualSeg back) ↔ z.thirdBuyEvent leave back
+@Chan.Proofs.CenterBasics.thirdBuyAt_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  z.dual.thirdBuyAt (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdSellAt xs k
+@Chan.Proofs.CenterBasics.thirdSellAt_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  z.dual.thirdSellAt (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdBuyAt xs k
+@Chan.Proofs.CleanSplit.canSeedCenter_mapEmb : ∀ {P Q : Type u_1} [inst : LinearOrder P] [inst_1 : LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ),
+  Chan.Defs.Center.CanSeedCenter (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = Chan.Defs.Center.CanSeedCenter xs k
+@Chan.Proofs.CleanSplit.canSeedCenter_dual : ∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P))
+  (k : ℕ), Chan.Defs.Center.CanSeedCenter (List.map Chan.Defs.Alt.dualSeg xs) k = Chan.Defs.Center.CanSeedCenter xs k
+@Chan.Proofs.InterfaceLaws.centerMapEmb_start : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).start = z.start
+@Chan.Proofs.InterfaceLaws.centerMapEmb_core : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).core = Chan.Defs.Path.mapBarEmb f z.core
+@Chan.Proofs.InterfaceLaws.centerMapEmb_cover : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).cover = List.map (Chan.Defs.Alt.Seg.mapEmb f) z.cover
+@Chan.Proofs.InterfaceLaws.centerMapEmb_stop : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).stop = z.stop
+@Chan.Proofs.InterfaceLaws.window?_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (xs : List (Chan.Defs.Alt.Seg A)) (i j : ℕ),
+  Chan.Defs.Center.window? (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) i j =
+    Option.map (Chan.Proofs.InterfaceLaws.centerMapEmb f) (Chan.Defs.Center.window? xs i j)
+@Chan.Proofs.InterfaceLaws.zSegs_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).zSegs = List.map (Chan.Defs.Alt.Seg.mapEmb f) z.zSegs
+@Chan.Proofs.InterfaceLaws.zZone_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).zZone = Chan.Proofs.InterfaceLaws.coreHullMapEmb f z.zZone
+@Chan.Proofs.InterfaceLaws.thirdShapeAt_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdShapeAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k =
+    z.thirdShapeAt d xs k
+@Chan.Proofs.InterfaceLaws.firstShapeIndex?_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).firstShapeIndex? d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) =
+    z.firstShapeIndex? d xs
+@Chan.Proofs.InterfaceLaws.thirdAt_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = z.thirdAt d xs k
+@Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb : ∀ {A : Type u_1} {B : Type u_2} [inst : LinearOrder A]
+  [inst_1 : LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg A)),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).departureIndex? d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) =
+    z.departureIndex? d xs
+@Chan.Proofs.InterfaceLaws.dual_start : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.start = z.start
+@Chan.Proofs.InterfaceLaws.dual_core : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.core = Chan.Defs.Path.dualBar z.core
+@Chan.Proofs.InterfaceLaws.dual_cover : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.cover = List.map Chan.Defs.Alt.dualSeg z.cover
+@Chan.Proofs.InterfaceLaws.dual_stop : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.stop = z.stop
+@Chan.Proofs.InterfaceLaws.window?_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (xs : List (Chan.Defs.Alt.Seg A))
+  (i j : ℕ),
+  Chan.Defs.Center.window? (List.map Chan.Defs.Alt.dualSeg xs) i j =
+    Option.map Chan.Defs.Center.dual (Chan.Defs.Center.window? xs i j)
+@Chan.Proofs.InterfaceLaws.zSegs_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.zSegs = List.map Chan.Defs.Alt.dualSeg z.zSegs
+@Chan.Proofs.InterfaceLaws.zZone_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A),
+  z.dual.zZone = Chan.Proofs.InterfaceLaws.dualCoreHull z.zZone
+@Chan.Proofs.InterfaceLaws.thirdShapeAt_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),
+  z.dual.thirdShapeAt d (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdShapeAt d.flip xs k
+@Chan.Proofs.InterfaceLaws.firstShapeIndex?_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)),
+  z.dual.firstShapeIndex? d (List.map Chan.Defs.Alt.dualSeg xs) = z.firstShapeIndex? d.flip xs
+@Chan.Proofs.InterfaceLaws.thirdAt_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ),
+  z.dual.thirdAt d (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdAt d.flip xs k
+@Chan.Proofs.InterfaceLaws.departureIndex?_dual : ∀ {A : Type u_1} [inst : LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)),
+  z.dual.departureIndex? d (List.map Chan.Defs.Alt.dualSeg xs) = z.departureIndex? d.flip xs
+@Chan.Proofs.CenterBasics.destroyed_iff : ∀ {P : Type u_1} [inst : LinearOrder P] (z : Chan.Defs.Center P)
+  (xs : List (Chan.Defs.Alt.Seg P)), z.destroyed xs = true ↔ ∃ d k, z.thirdAt d xs k = true
+@Chan.Proofs.CenterBasics.destroyed_imp_back_leaves : ∀ {P : Type u_1} [inst : LinearOrder P] {z : Chan.Defs.Center P}
+  {xs : List (Chan.Defs.Alt.Seg P)},
+  z.destroyed xs = true →
+    ∃ d k back,
+      z.thirdAt d xs k = true ∧
+        (k + 1 = z.stop ∨ k = z.stop) ∧
+          xs[k + 1]? = some back ∧
+            match d with
+            | Chan.Defs.Alt.Dir.up => z.leavesUp back
+            | Chan.Defs.Alt.Dir.down => z.leavesDown back
+ChanTest.CenterBasicsWitnesses.w054src_touch_is_oscillation : Option.map
+    (fun z =>
+      (z.core.lo, z.core.hi,
+        decide
+          (z.extendsWith
+            (ChanTest.CenterBasicsWitnesses.sg Chan.Defs.Alt.Dir.up 6 12 ChanTest.CenterBasicsWitnesses.xs054._proof_6
+              3)),
+        z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054src 2))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054src 0 3) =
+  some (12, 18, true, false)
+ChanTest.CenterBasicsWitnesses.w054_touch_is_oscillation : Option.map
+    (fun z =>
+      (z.core.lo, z.core.hi, z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054 4,
+        z.destroyed ChanTest.CenterBasicsWitnesses.xs054))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054 0 5) =
+  some (12, 18, false, false)
+ChanTest.CenterBasicsWitnesses.w054_touch_extends : (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054 0
+        6).isSome =
+    true ∧
+  (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054 0 7).isSome = true ∧
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054 0 8).isSome = false
+@Chan.Proofs.CenterBasics.centerMapEmb_dual : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (z : Chan.Defs.Center P),
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).dual =
+    Chan.Proofs.InterfaceLaws.centerMapEmb (Chan.Proofs.SymmetryBasics.embDual f) z.dual
+@Chan.Proofs.CenterBasics.centerMapEmb_undual_dual_dual : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (z : Chan.Defs.Center P), Chan.Proofs.InterfaceLaws.centerMapEmb Chan.Proofs.SymmetryBasics.embUndual z.dual.dual = z
+ChanTest.CenterBasicsWitnesses.zSegs_ne_evens_nonalternating : Option.map
+    (fun z => decide (z.zSegs = Chan.Proofs.CenterBasics.evens z.cover))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xsNonAlt 0 3) =
+  some false
+ChanTest.CenterBasicsWitnesses.zZone_hull_strictly_inside_zone_hull : Option.map
+    (fun z => (z.zZone.hull.lo, z.zZone.hull.hi, z.zone.hull.lo, z.zone.hull.hi))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xsHull 0 3) =
+  some (10, 20, 5, 20)
+ChanTest.CenterBasicsWitnesses.two_shapes_first_wins : Option.map
+    (fun z =>
+      (z.thirdShapeAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsTwoShapes 3,
+        z.thirdShapeAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsTwoShapes 4,
+        z.thirdAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsTwoShapes 3,
+        z.thirdAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsTwoShapes 4))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xsTwoShapes 0 4) =
+  some (true, true, true, false)
+ChanTest.CenterBasicsWitnesses.seed_only_shape_but_not_third : Option.map
+    (fun z =>
+      (z.thirdShapeAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsSeedOnly 2,
+        z.thirdAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsSeedOnly 2,
+        z.thirdAt Chan.Defs.Alt.Dir.up ChanTest.CenterBasicsWitnesses.xsSeedOnly 3,
+        z.destroyed ChanTest.CenterBasicsWitnesses.xsSeedOnly))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xsSeedOnly 0 3) =
+  some (true, false, false, false)
+ChanTest.CenterBasicsWitnesses.w054src_counterfactual_formal_third_sell_false : Option.map
+    (fun z =>
+      (decide
+          (z.thirdSellEvent
+            (ChanTest.CenterBasicsWitnesses.sg Chan.Defs.Alt.Dir.down 6 18
+              ChanTest.CenterBasicsWitnesses.xs054src._proof_2 2)
+            (ChanTest.CenterBasicsWitnesses.sg Chan.Defs.Alt.Dir.up 6 11 ChanTest.CenterBasicsWitnesses.xs054'._proof_1
+              3)),
+        z.thirdShapeAt Chan.Defs.Alt.Dir.down ChanTest.CenterBasicsWitnesses.xs054src' 2,
+        z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054src' 2))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054src' 0 3) =
+  some (true, true, false)
+ChanTest.CenterBasicsWitnesses.w054src_third_sell_after_gap : Option.map
+    (fun z => z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054src 4)
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054src 0 5) =
+  some true
+ChanTest.CenterBasicsWitnesses.w054_third_sell_after_gap : Option.map
+    (fun z => (z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054 6, z.destroyed ChanTest.CenterBasicsWitnesses.xs054))
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054 0 7) =
+  some (true, true)
+ChanTest.CenterBasicsWitnesses.w054_counterfactual_third_sell : Option.map
+    (fun z => z.thirdSellAt ChanTest.CenterBasicsWitnesses.xs054' 4)
+    (Chan.Defs.Center.window? ChanTest.CenterBasicsWitnesses.xs054' 0 5) =
+  some true
+@Chan.Proofs.KlineBasics.klineNormalize_inclusionFree : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  Chan.Defs.Base.IsInclusionFree (Chan.Defs.Base.klineNormalize policy xs)
+@Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  List.IsChain (fun a b => a.range.strictUp b.range ∨ a.range.strictDown b.range)
+    (Chan.Defs.Base.klineNormalize policy xs)
+@Chan.Proofs.KlineBasics.klineNormalize_idempotent_range : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (p q : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  List.map (fun x => x.range)
+      (Chan.Defs.Base.klineNormalize q (List.map (fun x => x.range) (Chan.Defs.Base.klineNormalize p xs))) =
+    List.map (fun x => x.range) (Chan.Defs.Base.klineNormalize p xs)
+@Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  List.IsChain (fun a b => ¬Chan.Defs.Base.hasInclusion a b) xs →
+    Chan.Defs.Base.klineNormalize policy xs = List.map (fun p => Chan.Defs.Base.MergedBar.singleton p.1 p.2) xs.zipIdx
+@Chan.Proofs.KlineBasics.klineNormalize_rawCount_sum : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  (List.map Chan.Defs.Base.MergedBar.rawCount (Chan.Defs.Base.klineNormalize policy xs)).sum = xs.length
+@Chan.Proofs.KlineBasics.klineNormalize_source_chain : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  List.IsChain (fun a b => a.source.last + 1 = b.source.first) (Chan.Defs.Base.klineNormalize policy xs)
+@Chan.Proofs.KlineBasics.klineNormalize_head_source : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)) (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).head? = some a → a.source.first = 0
+@Chan.Proofs.KlineBasics.klineNormalize_getLast_source : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)) (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).getLast? = some a → a.source.last + 1 = xs.length
+@Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  Chan.Defs.Base.klineNormalize policy xs = [] ↔ xs = []
+@Chan.Proofs.KlineBasics.klineNormalize_mapEmb : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q) (policy : Chan.Defs.Base.InitIncludePolicy)
+  (xs : List (Chan.Defs.Order.Bar P)),
+  Chan.Defs.Base.klineNormalize policy (List.map (Chan.Defs.Path.mapBarEmb f) xs) =
+    List.map (Chan.Proofs.KlineBasics.mapMergedBar f) (Chan.Defs.Base.klineNormalize policy xs)
+@Chan.Proofs.KlineBasics.mapMergedBar : {P : Type u_1} →
+  {Q : Type u_2} →
+    [inst : LinearOrder P] →
+      [inst_1 : LinearOrder Q] → Chan.Defs.Path.OrderEmb P Q → Chan.Defs.Base.MergedBar P → Chan.Defs.Base.MergedBar Q
+@Chan.Proofs.PenInvariantsDual.klineNormalize_dual : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  Chan.Defs.Base.klineNormalize { initial := policy.initial.flip } (List.map Chan.Defs.Path.dualBar xs) =
+    List.map Chan.Proofs.PenInvariantsDual.dualMergedBar (Chan.Defs.Base.klineNormalize policy xs)
+@Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs ys : List (Chan.Defs.Order.Bar P)),
+  (Chan.Defs.Base.klineNormalize policy xs).dropLast <+: Chan.Defs.Base.klineNormalize policy (xs ++ ys)
+@Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)) (b : Chan.Defs.Order.Bar P)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).getLast? = some a →
+    Chan.Defs.Base.hasInclusion a.range b →
+      Chan.Defs.Base.klineNormalize policy (xs ++ [b]) =
+        (Chan.Defs.Base.klineNormalize policy xs).dropLast ++
+          [Chan.Defs.Base.mergePair (Chan.Proofs.KlineBasics.lastDir policy (Chan.Defs.Base.klineNormalize policy xs)) a
+              (Chan.Defs.Base.MergedBar.singleton b xs.length)]
+@Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)) (b : Chan.Defs.Order.Bar P)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).getLast? = some a →
+    ¬Chan.Defs.Base.hasInclusion a.range b →
+      Chan.Defs.Base.klineNormalize policy (xs ++ [b]) =
+        Chan.Defs.Base.klineNormalize policy xs ++ [Chan.Defs.Base.MergedBar.singleton b xs.length]
+@Chan.Proofs.KlineBasics.lastDir : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.InitIncludePolicy → List (Chan.Defs.Base.MergedBar P) → Chan.Defs.Alt.Dir
+ChanTest.KlineBasicsWitnesses.swallowA_drops_unique_high : [ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.swallowA),
+    ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.down } ChanTest.KlineBasicsWitnesses.swallowA)] =
+  [[[1, 1, 0, 0, 0, 0], [0, 0, 1, 2, 1, 1]], [[1, 1, 0, 0, 0, 0], [0, 0, 1, 2, 1, 1]]]
+ChanTest.KlineBasicsWitnesses.swallowB_drops_unique_high : ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.swallowB) =
+    [[8, 11, 0, 0, 0, 0], [3, 10, 1, 2, 2, 1]] ∧
+  List.count 12 (List.map (fun x => x.hi) ChanTest.KlineBasicsWitnesses.swallowB) = 1 ∧
+    (ChanTest.KlineBasicsWitnesses.swallowB.all fun b => decide (b.hi ≤ 12)) = true ∧
+      ((Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.swallowB).all
+          fun m => decide (m.range.hi < 12)) =
+        true
+@Chan.Proofs.KlineBasics.klineNormalize_lowAt : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  ∀ m ∈ Chan.Defs.Base.klineNormalize policy xs,
+    m.source.first ≤ m.lowAt ∧ m.lowAt ≤ m.source.last ∧ ∃ b, xs[m.lowAt]? = some b ∧ b.lo = m.range.lo
+@Chan.Proofs.KlineBasics.klineNormalize_highAt : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  ∀ m ∈ Chan.Defs.Base.klineNormalize policy xs,
+    m.source.first ≤ m.highAt ∧ m.highAt ≤ m.source.last ∧ ∃ b, xs[m.highAt]? = some b ∧ b.hi = m.range.hi
+@Chan.Defs.Path.DelayedCausal : {A : Type u_1} → {B : Type u_2} → (Chan.Defs.Path.History A → ℕ → B) → ℕ → Prop
+@Chan.Proofs.KlineBasics.fm30DelayOwnerAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option ℕ
+@Chan.Proofs.KlineBasics.fm30DelayOwnerAt_causal_zero : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy),
+  Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30DelayOwnerAt policy) 0
+@Chan.Proofs.KlineBasics.fm30DelayRangeAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (P × P)
+@Chan.Proofs.KlineBasics.fm30DelayRangeAt_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ),
+  ¬Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30DelayRangeAt policy) k
+@Chan.Proofs.KlineBasics.fm30DelaySpanAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (ℕ × ℕ)
+@Chan.Proofs.KlineBasics.fm30DelaySpanAt_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nonempty P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ),
+  ¬Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30DelaySpanAt policy) k
+@Chan.Proofs.KlineBasics.fm30DelayOutputCount : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → ℕ
+@Chan.Proofs.KlineBasics.fm30DelayOutputCount_unbounded : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (k : ℕ),
+  ¬Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30DelayOutputCount policy) k
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → Chan.Defs.Path.History (Chan.Defs.Order.Bar P) → ℕ → Option (P × P)
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_causal_one : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy),
+  Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd policy) 1
+@Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd_not_causal_zero : ∀ {P : Type u_1} [inst : LinearOrder P] [Nontrivial P]
+  (policy : Chan.Defs.Base.InitIncludePolicy),
+  ¬Chan.Defs.Path.DelayedCausal (Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd policy) 0
+@Chan.Proofs.KlineBasics.fm30Settled_getElem_append : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs ys : Chan.Defs.Path.History (Chan.Defs.Order.Bar P)) (j : ℕ)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy xs).dropLast[j]? = some a →
+    (Chan.Defs.Base.klineNormalize policy (xs ++ ys)).dropLast[j]? = some a
+@Chan.Proofs.KlineBasics.fm30Settled_getElem_end_window : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (h : Chan.Defs.Path.History (Chan.Defs.Order.Bar P)) (j : ℕ)
+  (a : Chan.Defs.Base.MergedBar P),
+  (Chan.Defs.Base.klineNormalize policy h).dropLast[j]? = some a →
+    a.source.last + 1 < List.length h ∧
+      (Chan.Defs.Base.klineNormalize policy (List.take (a.source.last + 1) h)).dropLast[j]? = none ∧
+        (Chan.Defs.Base.klineNormalize policy (List.take (a.source.last + 2) h)).dropLast[j]? = some a
+ChanTest.KlineBasicsWitnesses.policy_matters_on_first_inclusion : [ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.firstPairIncl),
+    ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.down }
+        ChanTest.KlineBasicsWitnesses.firstPairIncl)] =
+  [[[6, 10, 0, 1, 1, 0]], [[5, 9, 0, 1, 0, 1]]]
+ChanTest.KlineBasicsWitnesses.append_rewrites_last_only : [ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.growBase),
+    ChanTest.KlineBasicsWitnesses.keys
+      (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up }
+        (ChanTest.KlineBasicsWitnesses.growBase ++
+          [ChanTest.KlineBasicsWitnesses.bar 4 7 ChanTest.KlineBasicsWitnesses.append_rewrites_last_only._proof_1]))] =
+  [[[1, 5, 0, 0, 0, 0], [3, 8, 1, 1, 1, 1]], [[1, 5, 0, 0, 0, 0], [4, 8, 1, 2, 2, 1]]]
+ChanTest.KlineBasicsWitnesses.inclusion_not_transitive : Chan.Defs.Base.hasInclusion
+    (ChanTest.KlineBasicsWitnesses.bar 2 6 ChanTest.KlineBasicsWitnesses.nonTransitive._proof_1)
+    (ChanTest.KlineBasicsWitnesses.bar 1 9 ChanTest.KlineBasicsWitnesses.nonTransitive._proof_2) ∧
+  Chan.Defs.Base.hasInclusion
+      (ChanTest.KlineBasicsWitnesses.bar 1 9 ChanTest.KlineBasicsWitnesses.nonTransitive._proof_2)
+      (ChanTest.KlineBasicsWitnesses.bar 3 8 ChanTest.KlineBasicsWitnesses.growBase._proof_2) ∧
+    ¬Chan.Defs.Base.hasInclusion
+          (ChanTest.KlineBasicsWitnesses.bar 2 6 ChanTest.KlineBasicsWitnesses.nonTransitive._proof_1)
+          (ChanTest.KlineBasicsWitnesses.bar 3 8 ChanTest.KlineBasicsWitnesses.growBase._proof_2) ∧
+      ChanTest.KlineBasicsWitnesses.keys
+          (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up }
+            ChanTest.KlineBasicsWitnesses.nonTransitive) =
+        [[3, 9, 0, 2, 2, 1]]
+ChanTest.KlineBasicsWitnesses.quantizer_does_not_commute : (Chan.Defs.Base.klineNormalize
+        { initial := Chan.Defs.Alt.Dir.up } ChanTest.KlineBasicsWitnesses.quantInput).length =
+    2 ∧
+  (Chan.Defs.Base.klineNormalize { initial := Chan.Defs.Alt.Dir.up }
+        (List.map ChanTest.KlineBasicsWitnesses.quarter.mapBar ChanTest.KlineBasicsWitnesses.quantInput)).length =
+    1
+ChanTest.KlineBasicsWitnesses.fm30Delay_range_rewrite_witness : ∀ d ∈ [Chan.Defs.Alt.Dir.up, Chan.Defs.Alt.Dir.down],
+  ∀ k ∈ [0, 1, 4, 16],
+    have h := ChanTest.KlineBasicsWitnesses.fm30DelayRewriteHistory d k;
+    0 + k < List.length h ∧
+      Chan.Proofs.KlineBasics.fm30DelayRangeAt { initial := d } (List.take (0 + k + 1) h) 0 = some (0, 1) ∧
+        (Chan.Proofs.KlineBasics.fm30DelayRangeAt { initial := d } h 0 =
+            if d = Chan.Defs.Alt.Dir.up then some (1, 1) else some (0, 0)) ∧
+          ¬Chan.Defs.Path.DelayedCausalOn [h] (Chan.Proofs.KlineBasics.fm30DelayRangeAt { initial := d }) k
+ChanTest.KlineBasicsWitnesses.fm30Delay_span_rewrite_witness : ∀ d ∈ [Chan.Defs.Alt.Dir.up, Chan.Defs.Alt.Dir.down],
+  ∀ k ∈ [0, 1, 4, 16],
+    have h := ChanTest.KlineBasicsWitnesses.fm30DelaySpanHistory k;
+    0 + k < List.length h ∧
+      Chan.Proofs.KlineBasics.fm30DelaySpanAt { initial := d } (List.take (0 + k + 1) h) 0 = some (0, k) ∧
+        Chan.Proofs.KlineBasics.fm30DelaySpanAt { initial := d } h 0 = some (0, k + 1) ∧
+          ¬Chan.Defs.Path.DelayedCausalOn [h] (Chan.Proofs.KlineBasics.fm30DelaySpanAt { initial := d }) k
+ChanTest.KlineBasicsWitnesses.fm30Delay_count_growth_witness : ∀ d ∈ [Chan.Defs.Alt.Dir.up, Chan.Defs.Alt.Dir.down],
+  ∀ k ∈ [0, 1, 4, 16],
+    have h := ChanTest.KlineBasicsWitnesses.fm30DelayGrowHistory k;
+    0 + k < List.length h ∧
+      Chan.Proofs.KlineBasics.fm30DelayOutputCount { initial := d } (List.take (0 + k + 1) h) 0 = 1 ∧
+        Chan.Proofs.KlineBasics.fm30DelayOutputCount { initial := d } h 0 = 2 ∧
+          ¬Chan.Defs.Path.DelayedCausalOn [h] (Chan.Proofs.KlineBasics.fm30DelayOutputCount { initial := d }) k
+ChanTest.KlineBasicsWitnesses.fm30Delay_owner_zero_witness : ∀ d ∈ [Chan.Defs.Alt.Dir.up, Chan.Defs.Alt.Dir.down],
+  have h :=
+    ChanTest.KlineBasicsWitnesses.fm30DelayGrowHistory 1 ++
+      [{ lo := 1, hi := 1, ordered := ChanTest.KlineBasicsWitnesses.fm30DelayRewriteHistory._proof_4 }];
+  Chan.Defs.Path.DelayedCausalOn [h] (Chan.Proofs.KlineBasics.fm30DelayOwnerAt { initial := d }) 0 ∧
+    List.map (Chan.Proofs.KlineBasics.fm30DelayOwnerAt { initial := d } h) (List.range (List.length h)) =
+      [some 0, some 0, some 1, some 1]
+ChanTest.KlineBasicsWitnesses.fm30Settled_end_delay_witness : have h :=
+  [ChanTest.KlineBasicsWitnesses.fm30SettledLow, ChanTest.KlineBasicsWitnesses.fm30SettledLow,
+    ChanTest.KlineBasicsWitnesses.fm30SettledHigh, ChanTest.KlineBasicsWitnesses.fm30SettledHigh];
+have i := 1;
+i + 1 < h.length ∧
+  List.map
+      (fun p =>
+        (Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd p (List.take (i + 0 + 1) h) i,
+          Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd p (List.take (i + 1 + 1) h) i,
+          Chan.Proofs.KlineBasics.fm30SettledRangeAtEnd p h i))
+      ChanTest.KlineBasicsWitnesses.fm30SettledPolicies =
+    [(none, some (0, 0), some (0, 0)), (none, some (0, 0), some (0, 0))]
+ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness : have h :=
+  [ChanTest.KlineBasicsWitnesses.fm30SettledLow, ChanTest.KlineBasicsWitnesses.fm30SettledLow,
+    ChanTest.KlineBasicsWitnesses.fm30SettledHigh, ChanTest.KlineBasicsWitnesses.fm30SettledHigh];
+have a :=
+  { range := ChanTest.KlineBasicsWitnesses.fm30SettledLow,
+    source :=
+      { first := 0, last := 1, ordered := ChanTest.KlineBasicsWitnesses.fm30Settled_index_window_witness._proof_1 },
+    lowAt := 0, highAt := 0 };
+List.map
+    (fun p =>
+      ((Chan.Defs.Base.klineNormalize p (List.take 2 h)).dropLast[0]?,
+        (Chan.Defs.Base.klineNormalize p (List.take 3 h)).dropLast[0]?,
+        (Chan.Defs.Base.klineNormalize p h).dropLast[0]?))
+    ChanTest.KlineBasicsWitnesses.fm30SettledPolicies =
+  [(none, some a, some a), (none, some a, some a)]
+ChanTest.KlineBasicsWitnesses.fm30Settled_pending_rewrite_witness : List.map
+    (fun x =>
+      match x with
+      | (p, b) =>
+        have key := fun a => (a.range.lo, a.range.hi, a.source.last);
+        (List.map key (Chan.Defs.Base.klineNormalize p [ChanTest.KlineBasicsWitnesses.fm30SettledWide]),
+          List.map key (Chan.Defs.Base.klineNormalize p [ChanTest.KlineBasicsWitnesses.fm30SettledWide, b])))
+    [({ initial := Chan.Defs.Alt.Dir.up }, ChanTest.KlineBasicsWitnesses.fm30SettledHigh),
+      ({ initial := Chan.Defs.Alt.Dir.down }, ChanTest.KlineBasicsWitnesses.fm30SettledLow)] =
+  [([(0, 1, 0)], [(1, 1, 1)]), ([(0, 1, 0)], [(0, 0, 1)])]
+ChanTest.KlineBasicsWitnesses.fm30Settled_other_index_one_counterexample : have h :=
+  [ChanTest.KlineBasicsWitnesses.fm30SettledLow, ChanTest.KlineBasicsWitnesses.fm30SettledLow,
+    ChanTest.KlineBasicsWitnesses.fm30SettledHigh];
+have i := 0;
+i + 1 < h.length ∧
+  List.map
+      (fun p =>
+        have cut := List.take (i + 1 + 1) h;
+        ((ChanTest.KlineBasicsWitnesses.fm30SettledByOwner p cut i,
+            ChanTest.KlineBasicsWitnesses.fm30SettledByOwner p h i),
+          ChanTest.KlineBasicsWitnesses.fm30SettledByOutput p cut i,
+          ChanTest.KlineBasicsWitnesses.fm30SettledByOutput p h i))
+      ChanTest.KlineBasicsWitnesses.fm30SettledPolicies =
+    [((none, some (0, 0)), none, some (0, 0)), ((none, some (0, 0)), none, some (0, 0))]
+Chan.Proofs.ProxyKernel.ema_residual_succ : ∀ (p : Chan.Proxy.EmaParams) (price : ℕ → ℚ) (t : ℕ),
+  p.alpha * (price (t + 1) - Chan.Proxy.emaSeq p price (t + 1)) =
+    (1 - p.alpha) * (Chan.Proxy.emaSeq p price (t + 1) - Chan.Proxy.emaSeq p price t)
+Chan.Proofs.ProxyKernel.ema_residual_succ_period : ∀ (N : ℕ+) (seed : Chan.Proxy.EmaSeed) (price : ℕ → ℚ) (t : ℕ),
+  price (t + 1) - Chan.Proxy.emaSeq (Chan.Proxy.EmaParams.ofPeriod N seed) price (t + 1) =
+    Chan.Proofs.ProxyKernel.lag N *
+      (Chan.Proxy.emaSeq (Chan.Proxy.EmaParams.ofPeriod N seed) price (t + 1) -
+        Chan.Proxy.emaSeq (Chan.Proxy.EmaParams.ofPeriod N seed) price t)
+Chan.Proofs.ProxyKernel.lag : ℕ+ → ℚ
+Chan.Proofs.ProxyKernel.ema_residual_zero_firstValue : ∀ (p : Chan.Proxy.EmaParams) (price : ℕ → ℚ),
+  p.seed = Chan.Proxy.EmaSeed.firstValue → price 0 - Chan.Proxy.emaSeq p price 0 = 0
+Chan.Proofs.ProxyKernel.ema_residual_zero_priorState : ∀ (p : Chan.Proxy.EmaParams) (price : ℕ → ℚ) (pre : ℚ),
+  p.seed = Chan.Proxy.EmaSeed.priorState pre →
+    p.alpha * (price 0 - Chan.Proxy.emaSeq p price 0) = (1 - p.alpha) * (Chan.Proxy.emaSeq p price 0 - pre)
+Chan.Proofs.ProxyKernel.macdSeq_hist_succ : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (t : ℕ),
+  (Chan.Proxy.macdSeq p price (t + 1)).hist =
+    (↑↑p.signal - 1) * ((Chan.Proxy.macdSeq p price (t + 1)).dea - (Chan.Proxy.macdSeq p price t).dea)
+Chan.Proofs.ProxyKernel.macd_posSum_eq : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (s e : ℕ),
+  Chan.Proxy.posSum (fun t => (Chan.Proxy.macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * Chan.Proxy.posVar (fun t => (Chan.Proxy.macdSeq p price t).dea) s e
+Chan.Proofs.ProxyKernel.macd_negSum_eq : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (s e : ℕ),
+  Chan.Proxy.negSum (fun t => (Chan.Proxy.macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * Chan.Proxy.negVar (fun t => (Chan.Proxy.macdSeq p price t).dea) s e
+Chan.Proofs.ProxyKernel.macd_absSum_eq : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (s e : ℕ),
+  Chan.Proxy.absSum (fun t => (Chan.Proxy.macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * Chan.Proxy.totalVar (fun t => (Chan.Proxy.macdSeq p price t).dea) s e
+Chan.Proofs.ProxyKernel.macd_signedSum_eq : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (s e : ℕ),
+  Chan.Proxy.signedSum (fun t => (Chan.Proxy.macdSeq p price t).hist) (s + 1) e =
+    (↑↑p.signal - 1) * Chan.Proxy.endpointDiff (fun t => (Chan.Proxy.macdSeq p price t).dea) s e
+Chan.Proofs.ProxyKernel.macdSeq_hist_zero_firstValue : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ),
+  p.sigSeed = Chan.Proxy.EmaSeed.firstValue → (Chan.Proxy.macdSeq p price 0).hist = 0
+Chan.Proxy.ZeroAxisBoundData : Type
+Chan.Proofs.ProxyKernel.abs_dif_le_bound : ∀ (d : Chan.Proxy.ZeroAxisBoundData) (seed : Chan.Proxy.EmaSeed) (δ : ℚ),
+  d.SeedWithinDelta seed δ → |d.dif seed| ≤ d.bound δ
+Chan.Proxy.ZeroAxisBoundData.SeedWithinDelta : Chan.Proxy.ZeroAxisBoundData → Chan.Proxy.EmaSeed → ℚ → Prop
+Chan.Proofs.ProxyKernel.difWithinSeedBound_iff : ∀ (d : Chan.Proxy.ZeroAxisBoundData) (seed : Chan.Proxy.EmaSeed)
+  (δ : ℚ), d.difWithinSeedBound seed δ ↔ d.SeedWithinDelta seed δ
+Chan.Proofs.ProxyKernel.difWithinBound_holds : ∀ (d : Chan.Proxy.ZeroAxisBoundData), d.difWithinBound
+Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide : ∀ (f g : ℕ → ℚ) (s e : ℕ) (h : s ≤ e),
+  Chan.Proxy.MaSameSide f g s e → Chan.Proxy.maAvgForce f g s e h = |Chan.Proxy.maSignedAvgForce f g s e h|
+Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff : ∀ (p q : Chan.Proxy.EmaParams) (x : ℕ → ℚ) (s e : ℕ),
+  1 ≤ s →
+    s ≤ e →
+      have f := Chan.Proxy.emaSeq p x;
+      have g := Chan.Proxy.emaSeq q x;
+      have ψ := fun t => (1 - q.alpha) / q.alpha * g t - (1 - p.alpha) / p.alpha * f t;
+      Chan.Proxy.maSignedArea f g s e = ψ e - ψ (s - 1)
+ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample : have x := fun t => if t = 0 then 0 else 2;
+have f :=
+  Chan.Proxy.emaSeq
+    { alpha := 1, alpha_pos := ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample._proof_1,
+      alpha_le_one := ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample._proof_2,
+      seed := Chan.Proxy.EmaSeed.firstValue }
+    x;
+have g :=
+  Chan.Proxy.emaSeq
+    { alpha := 1 / 2, alpha_pos := ChanTest.Closeout2322Regressions.w1._proof_2,
+      alpha_le_one := ChanTest.Closeout2322Regressions.w1._proof_4, seed := Chan.Proxy.EmaSeed.firstValue }
+    x;
+Chan.Proxy.maSignedArea f g 3 0 = 0 ∧ g 0 - g (3 - 1) = -(3 / 2)
+Chan.Proofs.ProxyKernel.macd_dif_linear_steady : ∀ (fast slow signal : ℕ+) (h : fast < slow) (sig : Chan.Proxy.EmaSeed)
+  (v : ℚ) (t : ℕ),
+  (Chan.Proxy.macdSeq
+        { fast := fast, slow := slow, signal := signal, fast_lt_slow := h,
+          fastSeed := Chan.Proxy.EmaSeed.priorState (-v - v * Chan.Proofs.ProxyKernel.lag fast),
+          slowSeed := Chan.Proxy.EmaSeed.priorState (-v - v * Chan.Proofs.ProxyKernel.lag slow), sigSeed := sig }
+        (fun k => v * ↑k) t).dif =
+    v * (Chan.Proofs.ProxyKernel.lag slow - Chan.Proofs.ProxyKernel.lag fast)
+Chan.Proofs.ProxyKernel.macd_standard_gain : 2 * Chan.Proofs.ProxyKernel.lag 9 *
+      (Chan.Proofs.ProxyKernel.lag 26 - Chan.Proofs.ProxyKernel.lag 12) =
+    56 ∧
+  Chan.Proofs.ProxyKernel.lag 9 * (Chan.Proofs.ProxyKernel.lag 26 - Chan.Proofs.ProxyKernel.lag 12) = 28 ∧
+    Chan.Proofs.ProxyKernel.lag 26 - Chan.Proofs.ProxyKernel.lag 12 = 7
+ChanTest.ProxyKernelWitnesses.red_sum_vs_signed_sum_opposite : [Chan.Proxy.posSum ChanTest.ProxyKernelWitnesses.barsA 0
+      2,
+    Chan.Proxy.posSum ChanTest.ProxyKernelWitnesses.barsB 0 2,
+    Chan.Proxy.signedSum ChanTest.ProxyKernelWitnesses.barsA 0 2,
+    Chan.Proxy.signedSum ChanTest.ProxyKernelWitnesses.barsB 0 2] =
+  [6, 4, 1, 4]
+ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite : have a := fun k =>
+  (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd (ChanTest.ProxyKernelWitnesses.seqOf [0, 2, 0, -2])
+      k).hist;
+have b := fun k =>
+  (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd (ChanTest.ProxyKernelWitnesses.seqOf [0, 0, 0, 1])
+      k).hist;
+[Chan.Proxy.posSum a 1 3, Chan.Proxy.posSum b 1 3, Chan.Proxy.signedSum a 1 3, Chan.Proxy.signedSum b 1 3] =
+    [1, 1 / 2, -5 / 4, 1 / 2] ∧
+  Chan.Proxy.posSum b 1 3 < Chan.Proxy.posSum a 1 3 ∧ Chan.Proxy.signedSum a 1 3 < Chan.Proxy.signedSum b 1 3
+Chan.Proofs.ProxyKernel.fine_paths_agree_on_coarse_samples : ∀ (t : ℕ),
+  Chan.Proofs.ProxyKernel.fineA (2 * t + 1) = Chan.Proofs.ProxyKernel.fineB (2 * t + 1)
+Chan.Proofs.ProxyKernel.fine_ema_separates : ∀ (p : Chan.Proxy.EmaParams),
+  p.alpha < 1 →
+    Chan.Proxy.emaSeq p Chan.Proofs.ProxyKernel.fineA 3 ≠ Chan.Proxy.emaSeq p Chan.Proofs.ProxyKernel.fineB 3
+ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates : (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd
+        Chan.Proofs.ProxyKernel.fineA 3).hist =
+    0 ∧
+  (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd Chan.Proofs.ProxyKernel.fineB 3).hist = -1 / 2 ∧
+    (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd (fun k => Chan.Proofs.ProxyKernel.fineA (2 * k + 1))
+            1).hist =
+        0 ∧
+      (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd (fun k => Chan.Proofs.ProxyKernel.fineB (2 * k + 1))
+            1).hist =
+        0
+Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ)
+  (red : Bool) (s e : ℕ),
+  1 < p.signal →
+    (Chan.Proofs.ProxyKernel.IsMaximalMacdColorRun false red p price s e ↔
+      Chan.Proofs.ProxyKernel.IsMaximalMacdDeaLeg false red p price s e)
+Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ) (red : Bool)
+  (s e : ℕ),
+  1 < p.signal →
+    (Chan.Proofs.ProxyKernel.IsMaximalMacdColorRun true red p price s e ↔
+      Chan.Proofs.ProxyKernel.IsMaximalMacdDeaLeg true red p price s e)
+Chan.Proofs.ProxyKernel.IsMaximalMacdColorRun : Bool → Bool → Chan.Proxy.MacdParams → (ℕ → ℚ) → ℕ → ℕ → Prop
+Chan.Proofs.ProxyKernel.IsMaximalMacdDeaLeg : Bool → Bool → Chan.Proxy.MacdParams → (ℕ → ℚ) → ℕ → ℕ → Prop
+Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary : ∀ (p : Chan.Proxy.MacdParams) (price : ℕ → ℚ)
+  (t : ℕ),
+  (Chan.Proxy.macdSeq p price t).hist =
+    ∑ j ∈ Finset.range (t - 1),
+        Chan.Proofs.ProxyKernel.macdSecondDiffKernel p j * (price (t - j) - 2 * price (t - j - 1) + price (t - j - 2)) +
+      Chan.Proofs.ProxyKernel.macdSeedBoundary p price t
+Chan.Proofs.ProxyKernel.macdSecondDiffKernel : Chan.Proxy.MacdParams → ℕ → ℚ
+Chan.Proofs.ProxyKernel.macdSeedBoundary : Chan.Proxy.MacdParams → (ℕ → ℚ) → ℕ → ℚ
+Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard : ∀ (fastSeed slowSeed sigSeed : Chan.Proxy.EmaSeed),
+  HasSum
+    (fun n =>
+      ↑(Chan.Proofs.ProxyKernel.macdSecondDiffKernel
+          { fast := 12, slow := 26, signal := 9,
+            fast_lt_slow := Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard._proof_1, fastSeed := fastSeed,
+            slowSeed := slowSeed, sigSeed := sigSeed }
+          n))
+    56
+Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient : ∀ (fast slow signal : ℕ+) (hOrder : fast < slow) (a v : ℚ)
+  (t : ℕ),
+  have x := Chan.Proxy.macdSeq (Chan.Proxy.MacdParams.firstValue fast slow signal hOrder) (fun k => a + v * ↑k) t;
+  have qf := Chan.Proxy.emaDecay fast;
+  have qs := Chan.Proxy.emaDecay slow;
+  have qg := Chan.Proxy.emaDecay signal;
+  have lf := Chan.Proofs.ProxyKernel.lag fast;
+  have ls := Chan.Proofs.ProxyKernel.lag slow;
+  have dif := v * (ls * (1 - qs ^ t) - lf * (1 - qf ^ t));
+  have dea :=
+    v *
+      ((ls - lf) * (1 - qg ^ t) - ls * Chan.Proofs.ProxyKernel.macdExpResponse qg qs t +
+        lf * Chan.Proofs.ProxyKernel.macdExpResponse qg qf t);
+  x.dif = dif ∧ x.dea = dea ∧ x.hist = 2 * (dif - dea)
+ChanTest.ProxyKernelWitnesses.variations_on_pathX : [Chan.Proxy.posVar ChanTest.ProxyKernelWitnesses.pathX 0 5,
+    Chan.Proxy.negVar ChanTest.ProxyKernelWitnesses.pathX 0 5,
+    Chan.Proxy.totalVar ChanTest.ProxyKernelWitnesses.pathX 0 5,
+    Chan.Proxy.endpointDiff ChanTest.ProxyKernelWitnesses.pathX 0 5] =
+  [6, 4, 10, 2]
+ChanTest.ProxyKernelWitnesses.small_macd_hist_is_scaled_dea_step : List.map
+    (fun t =>
+      (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd ChanTest.ProxyKernelWitnesses.pathY (t + 1)).hist)
+    (List.range 3) =
+  List.map
+    (fun t =>
+      2 *
+        ((Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd ChanTest.ProxyKernelWitnesses.pathY (t + 1)).dea -
+          (Chan.Proxy.macdSeq ChanTest.ProxyKernelWitnesses.smallMacd ChanTest.ProxyKernelWitnesses.pathY t).dea))
+    (List.range 3)
+Chan.Proofs.StructImpulseBasics.impulseIn_endpointDiff : ∀ (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ImpulseWindow),
+  Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff side w =
+    (Chan.Proofs.StructImpulseBasics.wLast w).speedAlong side - w.first.speedAlong side
+Chan.Proofs.StructImpulseBasics.impulsePre_endpointDiff : ∀ (side : Chan.Defs.Alt.Dir)
+  (prev : Chan.Defs.Dynamics.ImpulseLeg) (w : Chan.Defs.Dynamics.ImpulseWindow) (adj : prev.followedBy w.first),
+  Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff side prev w adj =
+    (Chan.Proofs.StructImpulseBasics.wLast w).speedAlong side - prev.speedAlong side
+Chan.Proofs.StructImpulseBasics.impulseZero_endpointDiff : ∀ (side : Chan.Defs.Alt.Dir) (v0 : ℚ)
+  (w : Chan.Defs.Dynamics.ImpulseWindow),
+  Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff side v0 w =
+    (Chan.Proofs.StructImpulseBasics.wLast w).speedAlong side - v0
+Chan.Proofs.StructImpulseBasics.impulseIn_concat : ∀ (kind : Chan.Defs.Dynamics.ReadingKind) (side : Chan.Defs.Alt.Dir)
+  {w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow} (h : Chan.Proofs.StructImpulseBasics.IsConcat w w₁ w₂),
+  Chan.Defs.Dynamics.impulseIn kind side w =
+    Chan.Defs.Dynamics.impulseIn kind side w₁ +
+      Chan.Defs.Dynamics.impulsePre kind side (Chan.Proofs.StructImpulseBasics.wLast w₁) w₂ ⋯
+Chan.Proofs.StructImpulseBasics.impulsePre_concat : ∀ (kind : Chan.Defs.Dynamics.ReadingKind) (side : Chan.Defs.Alt.Dir)
+  (prev : Chan.Defs.Dynamics.ImpulseLeg) {w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow}
+  (h : Chan.Proofs.StructImpulseBasics.IsConcat w w₁ w₂) (adj : prev.followedBy w.first)
+  (adj₁ : prev.followedBy w₁.first),
+  Chan.Defs.Dynamics.impulsePre kind side prev w adj =
+    Chan.Defs.Dynamics.impulsePre kind side prev w₁ adj₁ +
+      Chan.Defs.Dynamics.impulsePre kind side (Chan.Proofs.StructImpulseBasics.wLast w₁) w₂ ⋯
+Chan.Proofs.StructImpulseBasics.impulseZero_concat : ∀ (kind : Chan.Defs.Dynamics.ReadingKind)
+  (side : Chan.Defs.Alt.Dir) (v0 : ℚ) {w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow}
+  (h : Chan.Proofs.StructImpulseBasics.IsConcat w w₁ w₂),
+  Chan.Defs.Dynamics.impulseZero kind side v0 w =
+    Chan.Defs.Dynamics.impulseZero kind side v0 w₁ +
+      Chan.Defs.Dynamics.impulsePre kind side (Chan.Proofs.StructImpulseBasics.wLast w₁) w₂ ⋯
+Chan.Proofs.StructImpulseBasics.IsConcat : Chan.Defs.Dynamics.ImpulseWindow →
+  Chan.Defs.Dynamics.ImpulseWindow → Chan.Defs.Dynamics.ImpulseWindow → Prop
+Chan.Proofs.StructImpulseBasics.EndpointReading : Type
+Chan.Proofs.StructImpulseBasics.WindowLocal : Chan.Proofs.StructImpulseBasics.EndpointReading → Prop
+Chan.Proofs.StructImpulseBasics.CutAdditive : Chan.Defs.Alt.Dir → Chan.Proofs.StructImpulseBasics.EndpointReading → Prop
+Chan.Proofs.StructImpulseBasics.SingleZero : Option (Chan.Defs.Dynamics.ImpulseLeg → ℚ) →
+  Chan.Proofs.StructImpulseBasics.EndpointReading → Prop
+Chan.Proofs.StructImpulseBasics.endpoint_trilemma : ∀ (side : Chan.Defs.Alt.Dir)
+  (test : Option (Chan.Defs.Dynamics.ImpulseLeg → ℚ)) (F : Chan.Proofs.StructImpulseBasics.EndpointReading),
+  Chan.Proofs.StructImpulseBasics.WindowLocal F →
+    Chan.Proofs.StructImpulseBasics.CutAdditive side F →
+      Chan.Proofs.StructImpulseBasics.SingleZero test F → ∀ (u : ℚ) (w : Chan.Defs.Dynamics.ImpulseWindow), F u w = 0
+Chan.Proofs.StructImpulseBasics.cutAdditive_all_singles_zero : ∀ (side : Chan.Defs.Alt.Dir)
+  (F : Chan.Proofs.StructImpulseBasics.EndpointReading),
+  Chan.Proofs.StructImpulseBasics.CutAdditive side F →
+    Chan.Proofs.StructImpulseBasics.SingleZero none F → ∀ (u : ℚ) (w : Chan.Defs.Dynamics.ImpulseWindow), F u w = 0
+Chan.Proofs.StructImpulseBasics.single_scopes_agree_on_local : ∀ (F : Chan.Proofs.StructImpulseBasics.EndpointReading)
+  (s : Chan.Defs.Dynamics.ImpulseLeg → ℚ),
+  Chan.Proofs.StructImpulseBasics.WindowLocal F →
+    (Chan.Proofs.StructImpulseBasics.SingleZero (some s) F ↔ Chan.Proofs.StructImpulseBasics.SingleZero none F)
+Chan.Proofs.StructImpulseBasics.inside_profile : ∀ (k : Chan.Defs.Dynamics.ReadingKind) (d : Chan.Defs.Alt.Dir),
+  have F := fun x => Chan.Defs.Dynamics.impulseIn k d;
+  Chan.Proofs.StructImpulseBasics.WindowLocal F ∧
+    Chan.Proofs.StructImpulseBasics.SingleZero none F ∧ ¬Chan.Proofs.StructImpulseBasics.CutAdditive d F
+Chan.Proofs.StructImpulseBasics.sumSingles_profile : ∀ (d : Chan.Defs.Alt.Dir)
+  (test : Option (Chan.Defs.Dynamics.ImpulseLeg → ℚ)),
+  Chan.Proofs.StructImpulseBasics.WindowLocal (Chan.Proofs.StructImpulseBasics.sumSingles d) ∧
+    Chan.Proofs.StructImpulseBasics.CutAdditive d (Chan.Proofs.StructImpulseBasics.sumSingles d) ∧
+      ¬Chan.Proofs.StructImpulseBasics.SingleZero test (Chan.Proofs.StructImpulseBasics.sumSingles d)
+Chan.Proofs.StructImpulseBasics.compensated_profile : ∀ (d : Chan.Defs.Alt.Dir) (s : Chan.Defs.Dynamics.ImpulseLeg → ℚ),
+  Chan.Proofs.StructImpulseBasics.CutAdditive d (Chan.Proofs.StructImpulseBasics.compensated d s) ∧
+    Chan.Proofs.StructImpulseBasics.SingleZero (some s) (Chan.Proofs.StructImpulseBasics.compensated d s) ∧
+      ¬Chan.Proofs.StructImpulseBasics.WindowLocal (Chan.Proofs.StructImpulseBasics.compensated d s)
+Chan.Proofs.StructImpulseBasics.incoming_profile : ∀ (k : Chan.Defs.Dynamics.ReadingKind) (d : Chan.Defs.Alt.Dir),
+  have F := Chan.Defs.Dynamics.impulseZero k d;
+  Chan.Proofs.StructImpulseBasics.CutAdditive d F ∧
+    Chan.Proofs.StructImpulseBasics.SingleZero (some fun l => l.speedAlong d) F ∧
+      ¬Chan.Proofs.StructImpulseBasics.WindowLocal F ∧ ¬Chan.Proofs.StructImpulseBasics.SingleZero none F
+Chan.Proofs.StructImpulseBasics.fixed_rest_profile : ∀ (k : Chan.Defs.Dynamics.ReadingKind) (d : Chan.Defs.Alt.Dir)
+  (test : Option (Chan.Defs.Dynamics.ImpulseLeg → ℚ)),
+  have F := fun x => Chan.Defs.Dynamics.impulseZero k d 0;
+  Chan.Proofs.StructImpulseBasics.WindowLocal F ∧
+    ¬Chan.Proofs.StructImpulseBasics.CutAdditive d F ∧ ¬Chan.Proofs.StructImpulseBasics.SingleZero test F
+Chan.Proofs.StructImpulseBasics.impulseIn_endpointDiff_linear : ∀ (side : Chan.Defs.Alt.Dir) (a b : ℚ)
+  (w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow),
+  Chan.Proofs.StructImpulseBasics.WindowPriceMix a b w w₁ w₂ →
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff side w =
+      a * Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff side w₁ +
+        b * Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff side w₂
+Chan.Proofs.StructImpulseBasics.impulsePre_endpointDiff_linear : ∀ (side : Chan.Defs.Alt.Dir) (a b : ℚ)
+  (w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow) (p p₁ p₂ : Chan.Defs.Dynamics.ImpulseLeg),
+  Chan.Proofs.StructImpulseBasics.LegPriceMix a b p p₁ p₂ →
+    ∀ (adj : p.followedBy w.first) (adj₁ : p₁.followedBy w₁.first) (adj₂ : p₂.followedBy w₂.first),
+      Chan.Proofs.StructImpulseBasics.WindowPriceMix a b w w₁ w₂ →
+        Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff side p w adj =
+          a * Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff side p₁ w₁ adj₁ +
+            b * Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff side p₂ w₂ adj₂
+Chan.Proofs.StructImpulseBasics.impulseZero_endpointDiff_linear : ∀ (side : Chan.Defs.Alt.Dir) (a b v v₁ v₂ : ℚ)
+  (w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow),
+  v = a * v₁ + b * v₂ →
+    Chan.Proofs.StructImpulseBasics.WindowPriceMix a b w w₁ w₂ →
+      Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff side v w =
+        a * Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff side v₁ w₁ +
+          b * Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff side v₂ w₂
+Chan.Proofs.StructImpulseBasics.WindowPriceMix : ℚ →
+  ℚ → Chan.Defs.Dynamics.ImpulseWindow → Chan.Defs.Dynamics.ImpulseWindow → Chan.Defs.Dynamics.ImpulseWindow → Prop
+Chan.Proofs.StructImpulseBasics.LegPriceMix : ℚ →
+  ℚ → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg → Prop
+Chan.Proofs.StructImpulseBasics.impulseZero_posVar_linear_on_common_branch : ∀ (side : Chan.Defs.Alt.Dir)
+  (a b v v₁ v₂ : ℚ),
+  0 ≤ a →
+    0 ≤ b →
+      ∀ (w w₁ w₂ : Chan.Defs.Dynamics.ImpulseWindow),
+        v = a * v₁ + b * v₂ →
+          Chan.Proofs.StructImpulseBasics.WindowPriceMix a b w w₁ w₂ →
+            (∀
+                t ∈
+                  (Chan.Proofs.StructImpulseBasics.speedIncrements v₁
+                        (Chan.Proofs.StructImpulseBasics.speeds side w₁)).zip
+                    (Chan.Proofs.StructImpulseBasics.speedIncrements v₂
+                      (Chan.Proofs.StructImpulseBasics.speeds side w₂)),
+                0 ≤ t.1 ∧ 0 ≤ t.2 ∨ t.1 ≤ 0 ∧ t.2 ≤ 0) →
+              Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar side v w =
+                a * Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar side v₁ w₁ +
+                  b * Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar side v₂ w₂
+Chan.Proofs.StructImpulseBasics.fromRest_peak_le_positiveVariation : ∀ (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ImpulseWindow),
+  ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ (Chan.Defs.Dynamics.impulseFromRest side w).positiveVariation
+Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_of_unimodal : ∀ (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ImpulseWindow) (up down : List ℚ),
+  Chan.Proofs.StructImpulseBasics.speeds side w = up ++ down →
+    List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up) →
+      List.IsChain (fun x1 x2 => x1 ≥ x2) (up.getLastD 0 :: down) →
+        (Chan.Defs.Dynamics.impulseFromRest side w).positiveVariation = up.getLastD 0
+Chan.Proofs.StructImpulseBasics.fromRest_positiveVariation_eq_peak_of_unimodal : ∀ (side : Chan.Defs.Alt.Dir)
+  (w : Chan.Defs.Dynamics.ImpulseWindow) (up down : List ℚ),
+  Chan.Proofs.StructImpulseBasics.speeds side w = up ++ down →
+    List.IsChain (fun x1 x2 => x1 ≤ x2) (0 :: up) →
+      List.IsChain (fun x1 x2 => x1 ≥ x2) (up.getLastD 0 :: down) →
+        ∀ peak ∈ w.first :: w.rest,
+          (∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side) →
+            0 ≤ peak.speedAlong side →
+              (Chan.Defs.Dynamics.impulseFromRest side w).positiveVariation = peak.speedAlong side
+ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison : let b :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 2 10
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_1 100 108)
+    (ChanTest.StructImpulseWitnesses.leg 10 16
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_2 108 105)
+    (ChanTest.StructImpulseWitnesses.leg 16 24
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_3 105 121)
+    ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_5;
+let c :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 45 57
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_6 110 116)
+    (ChanTest.StructImpulseWitnesses.leg 57 63
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_7 116 114)
+    (ChanTest.StructImpulseWitnesses.leg 63 78
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_8 114 123)
+    ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_10;
+let pb :=
+  ChanTest.StructImpulseWitnesses.leg 0 2
+    ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_11 101 100;
+let pc :=
+  ChanTest.StructImpulseWitnesses.leg 40 45
+    ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_12 120 110;
+[Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up b,
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up c,
+    Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up pb b
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_14,
+    Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up pc c
+      ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison._proof_16] =
+  [1, 1 / 10, 5 / 2, 13 / 5]
+ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison : have b :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 0 1 ChanTest.StructImpulseWitnesses.legA._proof_1 0 3)
+    (ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 3 2)
+    (ChanTest.StructImpulseWitnesses.leg 2 6
+      ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_1 2 6)
+    ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_3;
+have c :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 7 9
+      ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_4 5 6)
+    (ChanTest.StructImpulseWitnesses.leg 9 10
+      ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_5 6 (11 / 2))
+    (ChanTest.StructImpulseWitnesses.leg 10 12
+      ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_6 (11 / 2) (71 / 10))
+    ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison._proof_8;
+[Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up b,
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up c,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0 b,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0 c] =
+  [-2, 3 / 10, 1, 4 / 5]
+ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed : have b :=
+  ChanTest.StructImpulseWitnesses.single
+    (ChanTest.StructImpulseWitnesses.leg 1 7 ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed._proof_1 0
+      30);
+have c :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 8 10 ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed._proof_2 29
+      30)
+    (ChanTest.StructImpulseWitnesses.leg 10 11 ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed._proof_3 30
+      (59 / 2))
+    (ChanTest.StructImpulseWitnesses.leg 11 13 ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed._proof_4
+      (59 / 2) (307 / 10))
+    ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed._proof_6;
+[Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up b,
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up c,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0 b,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0 c] =
+  [0, 1 / 10, 5, 3 / 5]
+ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises : have b :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 (199 / 2) 101)
+    (ChanTest.StructImpulseWitnesses.leg 2 3 ChanTest.StructImpulseWitnesses.legC._proof_1 101 (201 / 2))
+    (ChanTest.StructImpulseWitnesses.leg 3 4
+      ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_1 (201 / 2) 102)
+    ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_3;
+have c :=
+  ChanTest.StructImpulseWitnesses.threeLegs
+    (ChanTest.StructImpulseWitnesses.leg 5 7
+      ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_4 (203 / 2) (215 / 2))
+    (ChanTest.StructImpulseWitnesses.leg 7 8
+      ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_5 (215 / 2) 107)
+    (ChanTest.StructImpulseWitnesses.leg 8 9
+      ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_6 107 (1073 / 10))
+    ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_8;
+have qs := [100, 199 / 2, 101, 201 / 2, 102, 203 / 2, 209 / 2, 215 / 2, 107, 1073 / 10];
+have bars := fun t =>
+  (Chan.Proxy.macdSeq
+      (Chan.Proxy.MacdParams.firstValue 12 26 9
+        ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises._proof_9)
+      (fun x => qs.getD x 0) t).hist;
+[Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up b,
+      Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up c] =
+    [0, -27 / 10] ∧
+  102 - 199 / 2 < 1073 / 10 - 203 / 2 ∧
+    (102 - 199 / 2) / 3 < (1073 / 10 - 203 / 2) / 4 ∧ Chan.Proxy.posSum bars 1 4 < Chan.Proxy.posSum bars 5 9
+ChanTest.StructImpulseWitnesses.caseB_original_comparators : ChanTest.StructImpulseWitnesses.caseBPathReadings.1 =
+    [-2, 3 / 10, 3 / 2, 13 / 10, 1, 21 / 50, 6, 71 / 10] ∧
+  0 < ChanTest.StructImpulseWitnesses.caseBPathReadings.2.2 ∧
+    ChanTest.StructImpulseWitnesses.caseBPathReadings.2.2 < ChanTest.StructImpulseWitnesses.caseBPathReadings.2.1
+ChanTest.StructImpulseWitnesses.caseC_original_comparators : ChanTest.StructImpulseWitnesses.caseCPathReadings.1 =
+    [0, 1 / 10, 11 / 2, 8 / 5, 5, 17 / 50, 30, 307 / 10] ∧
+  0 < ChanTest.StructImpulseWitnesses.caseCPathReadings.2.2 ∧
+    ChanTest.StructImpulseWitnesses.caseCPathReadings.2.2 < ChanTest.StructImpulseWitnesses.caseCPathReadings.2.1
+ChanTest.StructImpulseWitnesses.readings_jump_across_merge : Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.dipTenth =
+    { terminalSpeed := 11 / 10, positiveVariation := 31 / 5 } ∧
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.dipThousandth =
+      { terminalSpeed := 1001 / 1000, positiveVariation := 3001 / 500 } ∧
+    Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+        (ChanTest.StructImpulseWitnesses.single
+          (ChanTest.StructImpulseWitnesses.leg 0 3 ChanTest.StructImpulseWitnesses.readings_jump_across_merge._proof_1 0
+            6)) =
+      { terminalSpeed := 2, positiveVariation := 2 }
+ChanTest.StructImpulseWitnesses.dip_formula_closed : Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      (ChanTest.StructImpulseWitnesses.dip (1 / 100) ChanTest.StructImpulseWitnesses.dip_formula_closed._proof_2) =
+    { terminalSpeed := 101 / 100, positiveVariation := 301 / 50 } ∧
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      (ChanTest.StructImpulseWitnesses.dip 2 ChanTest.StructImpulseWitnesses.dip_formula_closed._proof_3) =
+    { terminalSpeed := 3, positiveVariation := 10 }
+ChanTest.StructImpulseWitnesses.uniform_gap_closed : have x :=
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+    (ChanTest.StructImpulseWitnesses.dip (1 / 10) ChanTest.StructImpulseWitnesses.uniform_gap_closed._proof_2);
+have y :=
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+    (ChanTest.StructImpulseWitnesses.single
+      (ChanTest.StructImpulseWitnesses.leg 0 3 ChanTest.StructImpulseWitnesses.readings_jump_across_merge._proof_1 0
+        6));
+y.terminalSpeed - x.terminalSpeed = 9 / 10 ∧ 4 ≤ x.positiveVariation - y.positiveVariation
+ChanTest.StructImpulseWitnesses.six_readings_on_wBC : [Chan.Defs.Dynamics.impulseIn
+      Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.wBC,
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.wBC,
+    Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.legA ChanTest.StructImpulseWitnesses.wBC
+      ChanTest.StructImpulseWitnesses.six_readings_on_wBC._proof_2,
+    Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.legA ChanTest.StructImpulseWitnesses.wBC
+      ChanTest.StructImpulseWitnesses.six_readings_on_wBC._proof_2,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0
+      ChanTest.StructImpulseWitnesses.wBC,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 0
+      ChanTest.StructImpulseWitnesses.wBC] =
+  [3, 3, -3, 3, 2, 3]
+ChanTest.StructImpulseWitnesses.impulsePre_depends_on_predecessor : [Chan.Defs.Dynamics.impulsePre
+      Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.legA
+      ChanTest.StructImpulseWitnesses.wBC ChanTest.StructImpulseWitnesses.six_readings_on_wBC._proof_2,
+    Chan.Defs.Dynamics.impulsePre Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.legA' ChanTest.StructImpulseWitnesses.wBC
+      ChanTest.StructImpulseWitnesses.impulsePre_depends_on_predecessor._proof_2] =
+  [-3, -7]
+ChanTest.StructImpulseWitnesses.fromRest_two_readings_differ : Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.wABC =
+    { terminalSpeed := 2, positiveVariation := 8 } ∧
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+      (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legA) =
+    { terminalSpeed := 5, positiveVariation := 5 }
+ChanTest.StructImpulseWitnesses.impulseIn_not_additive : [Chan.Defs.Dynamics.impulseIn
+      Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.wABC,
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up
+      (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legA),
+    Chan.Defs.Dynamics.impulseIn Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up
+      ChanTest.StructImpulseWitnesses.wBC] =
+  [-3, 0, 3]
+ChanTest.StructImpulseWitnesses.impulseZero_not_additive : [Chan.Defs.Dynamics.impulseZero
+      Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0 ChanTest.StructImpulseWitnesses.wABC,
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0
+      (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legA),
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0
+      ChanTest.StructImpulseWitnesses.wBC] =
+  [2, 5, 2]
+ChanTest.StructImpulseWitnesses.inside_cut_fails_both : List.map
+    (fun k =>
+      (Chan.Defs.Dynamics.impulseIn k Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.wBC,
+        Chan.Defs.Dynamics.impulseIn k Chan.Defs.Alt.Dir.up
+            (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legB) +
+          Chan.Defs.Dynamics.impulseIn k Chan.Defs.Alt.Dir.up
+            (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)))
+    [Chan.Defs.Dynamics.ReadingKind.endpointDiff, Chan.Defs.Dynamics.ReadingKind.posVar] =
+  [(3, 0), (3, 0)]
+ChanTest.StructImpulseWitnesses.fixed_rest_fails_both : List.map
+    (fun k =>
+      [Chan.Defs.Dynamics.impulseZero k Chan.Defs.Alt.Dir.up 0 ChanTest.StructImpulseWitnesses.wBC,
+        Chan.Defs.Dynamics.impulseZero k Chan.Defs.Alt.Dir.up 0
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legB),
+        Chan.Defs.Dynamics.impulseZero k Chan.Defs.Alt.Dir.up 0
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC),
+        Chan.Defs.Dynamics.impulsePre k Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.legB
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)
+          ChanTest.StructImpulseWitnesses.incoming_separates_scopes._proof_2])
+    [Chan.Defs.Dynamics.ReadingKind.endpointDiff, Chan.Defs.Dynamics.ReadingKind.posVar] =
+  [[2, -1, 2, 3], [3, 0, 2, 3]]
+ChanTest.StructImpulseWitnesses.summed_singles_separate : [Chan.Proofs.StructImpulseBasics.sumSingles
+      Chan.Defs.Alt.Dir.up 9 ChanTest.StructImpulseWitnesses.wBC,
+    Chan.Proofs.StructImpulseBasics.sumSingles Chan.Defs.Alt.Dir.up 5
+      (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legB),
+    Chan.Proofs.StructImpulseBasics.sumSingles Chan.Defs.Alt.Dir.up (-1)
+      (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC),
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0
+        (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legB) +
+      Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 0
+        (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)] =
+  [1, -1, 2, 1]
+ChanTest.StructImpulseWitnesses.incoming_separates_scopes : let p :=
+  ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 7 4;
+List.map
+    (fun k =>
+      [Chan.Defs.Dynamics.impulsePre k Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.legB
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)
+          ChanTest.StructImpulseWitnesses.incoming_separates_scopes._proof_2,
+        Chan.Defs.Dynamics.impulsePre k Chan.Defs.Alt.Dir.up p
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)
+          ChanTest.StructImpulseWitnesses.incoming_separates_scopes._proof_4,
+        Chan.Defs.Dynamics.impulseZero k Chan.Defs.Alt.Dir.up
+          (ChanTest.StructImpulseWitnesses.legC.speedAlong Chan.Defs.Alt.Dir.up)
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC),
+        Chan.Defs.Dynamics.impulseZero k Chan.Defs.Alt.Dir.up 0
+          (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC)])
+    [Chan.Defs.Dynamics.ReadingKind.endpointDiff, Chan.Defs.Dynamics.ReadingKind.posVar] =
+  [[3, 5, 0, 2], [3, 5, 0, 2]]
+ChanTest.StructImpulseWitnesses.compensated_zero_separates : have F :=
+  Chan.Proofs.StructImpulseBasics.compensated Chan.Defs.Alt.Dir.up fun x => 0;
+[F 0 (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC),
+    F (-1) (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legC),
+    F 5 ChanTest.StructImpulseWitnesses.wBC,
+    F 5 (ChanTest.StructImpulseWitnesses.single ChanTest.StructImpulseWitnesses.legB)] =
+  [0, 1, -4, -5]
+ChanTest.StructImpulseWitnesses.fixed_shape_positive_variation_not_additive : [Chan.Defs.Dynamics.impulseZero
+      Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 2
+      (ChanTest.StructImpulseWitnesses.single
+        (ChanTest.StructImpulseWitnesses.leg 0 1 ChanTest.StructImpulseWitnesses.legA._proof_1 0 1)),
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 2
+      (ChanTest.StructImpulseWitnesses.single
+        (ChanTest.StructImpulseWitnesses.leg 0 1 ChanTest.StructImpulseWitnesses.legA._proof_1 0 3)),
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 4
+      (ChanTest.StructImpulseWitnesses.single
+        (ChanTest.StructImpulseWitnesses.leg 0 1 ChanTest.StructImpulseWitnesses.legA._proof_1 0 4))] =
+  [0, 1, 0]
+ChanTest.StructImpulseWitnesses.common_branch_nontrivial : let x :=
+  ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 0 2;
+let y := ChanTest.StructImpulseWitnesses.leg 2 3 ChanTest.StructImpulseWitnesses.legC._proof_1 2 1;
+let z := ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 0 3;
+let t := ChanTest.StructImpulseWitnesses.leg 2 3 ChanTest.StructImpulseWitnesses.legC._proof_1 3 1;
+let m := ChanTest.StructImpulseWitnesses.leg 1 2 ChanTest.StructImpulseWitnesses.legB._proof_1 0 5;
+let n := ChanTest.StructImpulseWitnesses.leg 2 3 ChanTest.StructImpulseWitnesses.legC._proof_1 5 2;
+have a := { first := x, rest := [y], connected := ChanTest.StructImpulseWitnesses.common_branch_nontrivial._proof_2 };
+have b := { first := z, rest := [t], connected := ChanTest.StructImpulseWitnesses.common_branch_nontrivial._proof_4 };
+have c := { first := m, rest := [n], connected := ChanTest.StructImpulseWitnesses.common_branch_nontrivial._proof_6 };
+Chan.Proofs.StructImpulseBasics.WindowPriceMix 1 1 c a b ∧
+  [Chan.Proofs.StructImpulseBasics.speedIncrements 0 (Chan.Proofs.StructImpulseBasics.speeds Chan.Defs.Alt.Dir.up a),
+        Chan.Proofs.StructImpulseBasics.speedIncrements 0
+          (Chan.Proofs.StructImpulseBasics.speeds Chan.Defs.Alt.Dir.up b),
+        Chan.Proofs.StructImpulseBasics.speedIncrements 0
+          (Chan.Proofs.StructImpulseBasics.speeds Chan.Defs.Alt.Dir.up c)] =
+      [[2, -3], [3, -5], [5, -8]] ∧
+    [Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 0 a,
+        Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 0 b,
+        Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 0 c] =
+      [2, 3, 5]
+ChanTest.StructImpulseWitnesses.negative_single_peak_not_equal_positive_variation : have l :=
+  ChanTest.StructImpulseWitnesses.leg 0 1 ChanTest.StructImpulseWitnesses.legA._proof_1 1 0;
+l.speedAlong Chan.Defs.Alt.Dir.up = -1 ∧
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up (ChanTest.StructImpulseWitnesses.single l) =
+    { terminalSpeed := -1, positiveVariation := 0 }
+ChanTest.StructImpulseWitnesses.raw_unimodal_positive_peak_is_insufficient : Chan.Proofs.StructImpulseBasics.speeds
+      Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.wBC =
+    [-1, 2] ∧
+  (Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up ChanTest.StructImpulseWitnesses.wBC).positiveVariation = 3

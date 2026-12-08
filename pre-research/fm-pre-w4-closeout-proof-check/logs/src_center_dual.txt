@@ -1,0 +1,36 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.CenterBasics
+     4	public import Chan.Proofs.SymmetryBasics
+     5	
+     6	public section
+     7	
+     8	namespace Chan.Proofs.CenterBasics
+     9	
+    10	open Chan.Defs Chan.Defs.Path
+    11	open Chan.Proofs.InterfaceLaws (centerMapEmb)
+    12	open Chan.Proofs.SymmetryBasics (embDual embUndual)
+    13	
+    14	private theorem seg_mapEmb_undual_dual_dual {P : Type _} [LinearOrder P]
+    15	    (s : Chan.Defs.Alt.Seg P) :
+    16	    (Chan.Defs.Alt.dualSeg (Chan.Defs.Alt.dualSeg s)).mapEmb embUndual = s := by
+    17	  cases s with
+    18	  | mk d r sp en ex he hx =>
+    19	    cases d <;> cases r <;> rfl
+    20	
+    21	/-- 中枢先换价再取对偶，等于先取对偶再用两端均反序的同一嵌入换价。 -/
+    22	theorem centerMapEmb_dual {P Q : Type _} [LinearOrder P] [LinearOrder Q]
+    23	    (f : OrderEmb P Q) (z : Center P) :
+    24	    (centerMapEmb f z).dual = centerMapEmb (embDual f) z.dual := by
+    25	  cases z
+    26	  simp only [Center.dual, centerMapEmb, List.map_map]
+    27	  rfl
+    28	
+    29	/-- 中枢两次取对偶，再用双反序的恒等嵌入运回原价格类型，得到原中枢。 -/
+    30	theorem centerMapEmb_undual_dual_dual {P : Type _} [LinearOrder P] (z : Center P) :
+    31	    centerMapEmb embUndual z.dual.dual = z := by
+    32	  cases z
+    33	  simp only [Center.dual, centerMapEmb, List.map_map, Function.comp_def,
+    34	    seg_mapEmb_undual_dual_dual, List.map_id']
+    35	
+    36	end Chan.Proofs.CenterBasics

@@ -1,0 +1,29 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.ProxyKernel
+     4	public import ChanTest.ProxyKernelWitnesses
+     5	
+     6	public section
+     7	
+     8	namespace ChanTest.ProxyKernelWitnesses
+     9	
+    10	open Chan.Proxy
+    11	open Chan.Proofs.ProxyKernel (fineA fineB)
+    12	
+    13	/-- 用 `smallMacd` 计算 `fineA` 与 `fineB`：两条细价路径的奇数时刻取价相同，时刻 3 的倍柱分别为 0 和 −1/2；按奇数时刻取价得到的两条粗价路径在时刻 1 的倍柱均为 0。 -/
+    14	theorem fine_macd_hist_separates :
+    15	    (macdSeq smallMacd fineA 3).hist = 0 ∧
+    16	    (macdSeq smallMacd fineB 3).hist = -1 / 2 ∧
+    17	    (macdSeq smallMacd (fun k => fineA (2*k+1)) 1).hist = 0 ∧
+    18	    (macdSeq smallMacd (fun k => fineB (2*k+1)) 1).hist = 0 := by
+    19	  decide +kernel
+    20	
+    21	/-- 价格 `[0,2,0,-2]` 和 `[0,0,0,1]` 经 `smallMacd` 生成倍柱后，在闭窗 `[1,3]` 内，前一路径的红柱和较大，带号和较小。 -/
+    22	theorem price_red_sum_vs_signed_sum_opposite :
+    23	    let a := fun k => (macdSeq smallMacd (seqOf [0, 2, 0, -2]) k).hist
+    24	    let b := fun k => (macdSeq smallMacd (seqOf [0, 0, 0, 1]) k).hist
+    25	    [posSum a 1 3, posSum b 1 3, signedSum a 1 3, signedSum b 1 3] = [1, 1/2, -5/4, 1/2] ∧
+    26	    posSum b 1 3 < posSum a 1 3 ∧ signedSum a 1 3 < signedSum b 1 3 := by
+    27	  decide +kernel
+    28	
+    29	end ChanTest.ProxyKernelWitnesses

@@ -1,0 +1,64 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.KlineBasicsDelay
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace ChanTest.KlineBasicsWitnesses
+     8	
+     9	open Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+    10	open Chan.Proofs.KlineBasics
+    11	
+    12	/-- 在 `k+1` 根 `[0,1]` 后追加一根：`d` 向上时追加 `[1,1]`，向下时追加 `[0,0]`。 -/
+    13	def fm30DelayRewriteHistory (d : Dir) (k : Nat) : History (Bar (Fin 2)) :=
+    14	  List.replicate (k + 1) ⟨0, 1, by decide +kernel⟩ ++
+    15	    [if d = .up then ⟨1, 1, by decide +kernel⟩ else ⟨0, 0, by decide +kernel⟩]
+    16	
+    17	/-- 构造 `k+2` 根相同的 `[0,0]` 单价 K 线，相邻两根互相包含。 -/
+    18	def fm30DelaySpanHistory (k : Nat) : History (Bar (Fin 1)) :=
+    19	  List.replicate (k + 2) ⟨0, 0, by decide +kernel⟩
+    20	
+    21	/-- 相同的单价线之后追加严格在上方的单价线。 -/
+    22	def fm30DelayGrowHistory (k : Nat) : History (Bar (Fin 2)) :=
+    23	  List.replicate (k + 1) ⟨0, 0, by decide +kernel⟩ ++ [⟨1, 1, by decide +kernel⟩]
+    24	
+    25	/-- 两种初始方向下，给定的四种延迟都允许未来改写已存在的首项值域。 -/
+    26	theorem fm30Delay_range_rewrite_witness :
+    27	    ∀ d ∈ [Dir.up, Dir.down], ∀ k ∈ [0, 1, 4, 16],
+    28	      let h := fm30DelayRewriteHistory d k
+    29	      0 + k < h.length ∧
+    30	      fm30DelayRangeAt ⟨d⟩ (h.take (0 + k + 1)) 0 = some (0, 1) ∧
+    31	      fm30DelayRangeAt ⟨d⟩ h 0 = (if d = .up then some (1, 1) else some (0, 0)) ∧
+    32	      ¬ DelayedCausalOn [h] (fm30DelayRangeAt ⟨d⟩) k := by
+    33	  decide +kernel
+    34	
+    35	/-- 两种初始方向下，给定的四种延迟都允许未来延长已存在的首项来源跨度。 -/
+    36	theorem fm30Delay_span_rewrite_witness :
+    37	    ∀ d ∈ [Dir.up, Dir.down], ∀ k ∈ [0, 1, 4, 16],
+    38	      let h := fm30DelaySpanHistory k
+    39	      0 + k < h.length ∧
+    40	      fm30DelaySpanAt ⟨d⟩ (h.take (0 + k + 1)) 0 = some (0, k) ∧
+    41	      fm30DelaySpanAt ⟨d⟩ h 0 = some (0, k + 1) ∧
+    42	      ¬ DelayedCausalOn [h] (fm30DelaySpanAt ⟨d⟩) k := by
+    43	  decide +kernel
+    44	
+    45	/-- 两种初始方向下，给定的四种延迟都允许未来新增一根合并 K 线。 -/
+    46	theorem fm30Delay_count_growth_witness :
+    47	    ∀ d ∈ [Dir.up, Dir.down], ∀ k ∈ [0, 1, 4, 16],
+    48	      let h := fm30DelayGrowHistory k
+    49	      0 + k < h.length ∧
+    50	      fm30DelayOutputCount ⟨d⟩ (h.take (0 + k + 1)) 0 = 1 ∧
+    51	      fm30DelayOutputCount ⟨d⟩ h 0 = 2 ∧
+    52	      ¬ DelayedCausalOn [h] (fm30DelayOutputCount ⟨d⟩) k := by
+    53	  decide +kernel
+    54	
+    55	/-- 两种初始方向下，样本内的原始归属零延迟，且确实有两个不同归属下标。 -/
+    56	theorem fm30Delay_owner_zero_witness :
+    57	    ∀ d ∈ [Dir.up, Dir.down],
+    58	      let h := fm30DelayGrowHistory 1 ++ [⟨1, 1, by decide +kernel⟩]
+    59	      DelayedCausalOn [h] (fm30DelayOwnerAt ⟨d⟩) 0 ∧
+    60	      (List.range h.length).map (fm30DelayOwnerAt ⟨d⟩ h) =
+    61	        [some 0, some 0, some 1, some 1] := by
+    62	  decide +kernel
+    63	
+    64	end ChanTest.KlineBasicsWitnesses

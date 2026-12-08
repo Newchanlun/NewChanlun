@@ -1,0 +1,70 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.KlineBasicsSettled
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace ChanTest.KlineBasicsWitnesses
+     8	
+     9	open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path Chan.Proofs.KlineBasics
+    10	
+    11	def fm30SettledLow : Bar (Fin 2) := ⟨0, 0, by decide⟩
+    12	def fm30SettledHigh : Bar (Fin 2) := ⟨1, 1, by decide⟩
+    13	def fm30SettledWide : Bar (Fin 2) := ⟨0, 1, by decide⟩
+    14	def fm30SettledPolicies : List InitIncludePolicy := [⟨.up⟩, ⟨.down⟩]
+    15	
+    16	/-- 在 `[低,低,高,高]` 上，两种初始方向下按原始下标 1 读落定项末端值域：读到第 2 根无值，读到第 3 根与读完 4 根均为 `some (0,0)`。 -/
+    17	theorem fm30Settled_end_delay_witness :
+    18	    let h := [fm30SettledLow, fm30SettledLow, fm30SettledHigh, fm30SettledHigh]
+    19	    let i := 1
+    20	    i + 1 < h.length ∧
+    21	      fm30SettledPolicies.map (fun p =>
+    22	        (fm30SettledRangeAtEnd p (h.take (i + 0 + 1)) i,
+    23	         fm30SettledRangeAtEnd p (h.take (i + 1 + 1)) i,
+    24	         fm30SettledRangeAtEnd p h i)) =
+    25	       [(none, some (0, 0), some (0, 0)), (none, some (0, 0), some (0, 0))] := by
+    26	  decide +kernel
+    27	
+    28	/-- 在 `[低,低,高,高]` 上，两种初始方向下读取落定列的输出下标 0：读到第 2 根无值，读到第 3、4 根得到同一个落定项。 -/
+    29	theorem fm30Settled_index_window_witness :
+    30	    let h := [fm30SettledLow, fm30SettledLow, fm30SettledHigh, fm30SettledHigh]
+    31	    let a : MergedBar (Fin 2) := ⟨fm30SettledLow, ⟨0, 1, by decide⟩, 0, 0⟩
+    32	    fm30SettledPolicies.map (fun p =>
+    33	      ((klineNormalize p (h.take 2)).dropLast[0]?,
+    34	       (klineNormalize p (h.take 3)).dropLast[0]?,
+    35	       (klineNormalize p h).dropLast[0]?)) =
+    36	      [(none, some a, some a), (none, some a, some a)] := by
+    37	  decide +kernel
+    38	
+    39	/-- 从一根 `[0,1]` 起，向上策略追加 `[1,1]` 后唯一合并项的值域为 `[1,1]`；向下策略追加 `[0,0]` 后唯一合并项的值域为 `[0,0]`。两例的来源末端都从 0 变为 1。 -/
+    40	theorem fm30Settled_pending_rewrite_witness :
+    41	    ([(⟨.up⟩, fm30SettledHigh), (⟨.down⟩, fm30SettledLow)] : List (InitIncludePolicy × Bar (Fin 2))).map
+    42	      (fun (p, b) =>
+    43	        let key := fun (a : MergedBar (Fin 2)) => (a.range.lo, a.range.hi, a.source.last)
+    44	        ((klineNormalize p [fm30SettledWide]).map key, (klineNormalize p [fm30SettledWide, b]).map key)) =
+    45	      [([(0, 1, 0)], [(1, 1, 1)]), ([(0, 1, 0)], [(0, 0, 1)])] := by
+    46	  decide +kernel
+    47	
+    48	def fm30SettledByOwner (p : InitIncludePolicy) (h : History (Bar (Fin 2))) (i : Nat) :
+    49	    Option (Fin 2 × Fin 2) :=
+    50	  (((klineNormalize p h).dropLast).find? fun a =>
+    51	    decide (a.source.first ≤ i ∧ i ≤ a.source.last)).map fun a => (a.range.lo, a.range.hi)
+    52	
+    53	def fm30SettledByOutput (p : InitIncludePolicy) (h : History (Bar (Fin 2))) (j : Nat) :
+    54	    Option (Fin 2 × Fin 2) :=
+    55	  ((klineNormalize p h).dropLast[j]?).map fun a => (a.range.lo, a.range.hi)
+    56	
+    57	/-- 按归属或输出下标读落定值域时，一步前缀都可能没有全历史中的值。 -/
+    58	theorem fm30Settled_other_index_one_counterexample :
+    59	    let h := [fm30SettledLow, fm30SettledLow, fm30SettledHigh]
+    60	    let i := 0
+    61	    i + 1 < h.length ∧
+    62	      fm30SettledPolicies.map (fun p =>
+    63	        let cut := h.take (i + 1 + 1)
+    64	        ((fm30SettledByOwner p cut i, fm30SettledByOwner p h i),
+    65	         (fm30SettledByOutput p cut i, fm30SettledByOutput p h i))) =
+    66	      [((none, some (0, 0)), (none, some (0, 0))),
+    67	       ((none, some (0, 0)), (none, some (0, 0)))] := by
+    68	  decide +kernel
+    69	
+    70	end ChanTest.KlineBasicsWitnesses

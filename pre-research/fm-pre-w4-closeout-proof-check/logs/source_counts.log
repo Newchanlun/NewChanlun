@@ -1,0 +1,26 @@
+=== 1. Self-check table line verification ===
+ALL 207 self-check table file:line entries match short name on exact line!
+
+=== 2. Theorem counts & line counts ===
+  formal_math/Chan/Proofs/CenterBasics.lean: lines=801, pub_theorem=73, priv_theorem=9, pub_def=1, pub_abbrev=0
+  formal_math/ChanTest/CenterBasicsWitnesses.lean: lines=123, pub_theorem=11, priv_theorem=0, pub_def=9, pub_abbrev=0
+  formal_math/Chan/Proofs/CenterBasicsDual.lean: lines=36, pub_theorem=2, priv_theorem=1, pub_def=0, pub_abbrev=0
+  formal_math/Chan/Proofs/KlineBasics.lean: lines=844, pub_theorem=27, priv_theorem=27, pub_def=2, pub_abbrev=0
+  formal_math/ChanTest/KlineBasicsWitnesses.lean: lines=83, pub_theorem=6, priv_theorem=0, pub_def=9, pub_abbrev=0
+  formal_math/Chan/Proofs/KlineBasicsDelay.lean: lines=281, pub_theorem=4, priv_theorem=4, pub_def=4, pub_abbrev=0
+  formal_math/ChanTest/KlineBasicsDelayWitnesses.lean: lines=64, pub_theorem=4, priv_theorem=0, pub_def=3, pub_abbrev=0
+  formal_math/Chan/Proofs/KlineBasicsSettled.lean: lines=210, pub_theorem=4, priv_theorem=4, pub_def=1, pub_abbrev=0
+  formal_math/ChanTest/KlineBasicsSettledWitnesses.lean: lines=70, pub_theorem=4, priv_theorem=0, pub_def=6, pub_abbrev=0
+  formal_math/Chan/Proofs/ProxyKernel.lean: lines=1100, pub_theorem=62, priv_theorem=19, pub_def=4, pub_abbrev=0
+  formal_math/ChanTest/ProxyKernelWitnesses.lean: lines=46, pub_theorem=3, priv_theorem=0, pub_def=6, pub_abbrev=0
+  formal_math/Chan/Proofs/ProxyKernelMacd.lean: lines=836, pub_theorem=5, priv_theorem=27, pub_def=7, pub_abbrev=0
+  formal_math/ChanTest/ProxyKernelMacdWitnesses.lean: lines=29, pub_theorem=2, priv_theorem=0, pub_def=0, pub_abbrev=0
+  formal_math/Chan/Proofs/StructImpulseBasics.lean: lines=950, pub_theorem=60, priv_theorem=13, pub_def=11, pub_abbrev=1
+  formal_math/ChanTest/StructImpulseWitnesses.lean: lines=277, pub_theorem=23, priv_theorem=0, pub_def=14, pub_abbrev=0
+
+=== 3. Chan/Proxy/ top-level declarations vs statement-lock.json ===
+  statement-lock.json total=3664, Chan.Proxy.* keys=0
+  formal_math/Chan/Proxy/Ema.lean: 17 explicit top-level decls
+  formal_math/Chan/Proxy/Macd.lean: 12 explicit top-level decls
+  formal_math/Chan/Proxy/MaArea.lean: 6 explicit top-level decls
+  Total explicit top-level decls in Chan/Proxy/: 35

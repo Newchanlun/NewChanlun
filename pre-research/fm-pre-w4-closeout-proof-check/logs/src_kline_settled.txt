@@ -1,0 +1,210 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.KlineBasics
+     4	public import Chan.Proofs.HistoryBasics
+     5	
+     6	namespace Chan.Proofs.KlineBasics
+     7	
+     8	open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+     9	
+    10	variable {P : Type*} [LinearOrder P]
+    11	
+    12	@[expose] public section
+    13	
+    14	/-- 去掉当前合并输出的末项，再按原始下标 `i` 查找来源末端恰为 `i` 的合并项。找到则返回低、高价，否则返回无值。 -/
+    15	def fm30SettledRangeAtEnd (policy : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    16	    Option (P × P) :=
+    17	  (((klineNormalize policy h).dropLast).find? fun a => a.source.last == i).map
+    18	    fun a => (a.range.lo, a.range.hi)
+    19	
+    20	end
+    21	
+    22	private theorem dropLast_snoc_cases (policy : InitIncludePolicy) (xs : History (Bar P)) (b : Bar P) :
+    23	    (klineNormalize policy (xs ++ [b])).dropLast = (klineNormalize policy xs).dropLast ∨
+    24	      ∃ a, (klineNormalize policy xs).getLast? = some a ∧
+    25	        a.source.last + 1 = xs.length ∧
+    26	        (klineNormalize policy (xs ++ [b])).dropLast = (klineNormalize policy xs).dropLast ++ [a] := by
+    27	  cases xs with
+    28	  | nil =>
+    29	    left
+    30	    rfl
+    31	  | cons x rest =>
+    32	    set L := klineNormalize policy (x :: rest)
+    33	    have hL_ne : L ≠ [] := fun hnil => by
+    34	      have := (klineNormalize_eq_nil_iff policy (x :: rest)).mp hnil
+    35	      cases this
+    36	    obtain ⟨a, ha⟩ : ∃ a, L.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+    37	      simpa [List.getLast?_eq_none_iff] using hL_ne)
+    38	    have hL_eq : L = L.dropLast ++ [a] := by
+    39	      have hlast : L.getLast hL_ne = a := by
+    40	        rw [List.getLast?_eq_some_getLast hL_ne] at ha
+    41	        exact Option.some.inj ha
+    42	      rw [← hlast]
+    43	      exact (List.dropLast_append_getLast hL_ne).symm
+    44	    by_cases hinc : hasInclusion a.range b
+    45	    · left
+    46	      have hsnoc := klineNormalize_snoc_of_inclusion policy (x :: rest) b a ha hinc
+    47	      rw [hsnoc]
+    48	      simp [L]
+    49	    · right
+    50	      have hsnoc := klineNormalize_snoc_of_not_inclusion policy (x :: rest) b a ha hinc
+    51	      have hsrc := klineNormalize_getLast_source policy (x :: rest) a ha
+    52	      refine ⟨a, ha, hsrc, ?_⟩
+    53	      rw [hsnoc, List.dropLast_concat]
+    54	      exact hL_eq
+    55	
+    56	private theorem dropLast_append_tail_ge (policy : InitIncludePolicy) (xs ys : History (Bar P)) :
+    57	    ∃ tail : List (MergedBar P),
+    58	      (klineNormalize policy (xs ++ ys)).dropLast = (klineNormalize policy xs).dropLast ++ tail ∧
+    59	      ∀ m ∈ tail, xs.length ≤ m.source.last + 1 := by
+    60	  induction ys generalizing xs with
+    61	  | nil =>
+    62	    exact ⟨[], by simp, fun m hm => by cases hm⟩
+    63	  | cons b bs ih =>
+    64	    have happ : xs ++ b :: bs = (xs ++ [b]) ++ bs := by simp [List.append_assoc]
+    65	    rw [happ]
+    66	    obtain ⟨tail, htail_eq, htail_ge⟩ := ih (xs ++ [b])
+    67	    rcases dropLast_snoc_cases policy xs b with hsame | ⟨a, _, ha_last, hpush⟩
+    68	    · refine ⟨tail, ?_, ?_⟩
+    69	      · rw [htail_eq, hsame]
+    70	      · intro m hm
+    71	        have hge := htail_ge m hm
+    72	        simp only [List.length_append, List.length_singleton] at hge
+    73	        omega
+    74	    · refine ⟨a :: tail, ?_, ?_⟩
+    75	      · rw [htail_eq, hpush, List.append_assoc]
+    76	        rfl
+    77	      · intro m hm
+    78	        rcases List.mem_cons.mp hm with rfl | hm'
+    79	        · omega
+    80	        · have hge := htail_ge m hm'
+    81	          simp only [List.length_append, List.length_singleton] at hge
+    82	          omega
+    83	
+    84	private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := by
+    85	  obtain ⟨x, y, hxy⟩ := exists_pair_ne P
+    86	  rcases lt_or_gt_of_ne hxy with h | h
+    87	  · exact ⟨x, y, h⟩
+    88	  · exact ⟨y, x, h⟩
+    89	
+    90	private theorem dropLast_mem_source_last_lt (policy : InitIncludePolicy) (xs : History (Bar P)) :
+    91	    ∀ m ∈ (klineNormalize policy xs).dropLast, m.source.last + 1 < xs.length := by
+    92	  refine List.reverseRecOn xs ?_ ?_
+    93	  · intro m hm
+    94	    simp [klineNormalize] at hm
+    95	  · intro init b ih m hm
+    96	    rcases dropLast_snoc_cases policy init b with hsame | ⟨a, _, ha_last, hpush⟩
+    97	    · rw [hsame] at hm
+    98	      have hlt := ih m hm
+    99	      simp only [List.length_append, List.length_singleton]
+   100	      omega
+   101	    · rw [hpush] at hm
+   102	      simp only [List.mem_append, List.mem_singleton] at hm
+   103	      simp only [List.length_append, List.length_singleton]
+   104	      rcases hm with hm' | rfl
+   105	      · have hlt := ih m hm'
+   106	        omega
+   107	      · omega
+   108	
+   109	public section
+   110	
+   111	/-- 任一初始方向下，若原始下标 `i` 后已有一根，则按 `i` 读取恰在该处结束的已落定合并项值域，截到 `i+1` 的前缀与全历史读数相同，包含两者都无值的情形。 -/
+   112	theorem fm30SettledRangeAtEnd_causal_one (policy : InitIncludePolicy) :
+   113	    DelayedCausal (fm30SettledRangeAtEnd (P := P) policy) 1 := by
+   114	  intro h i hi
+   115	  set xs := h.take (i + 1 + 1)
+   116	  set ys := h.drop (i + 1 + 1)
+   117	  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+   118	  have hxs_len : xs.length = i + 2 := by
+   119	    simp only [xs, List.length_take]
+   120	    omega
+   121	  obtain ⟨tail, htail_eq, htail_ge⟩ := dropLast_append_tail_ge policy xs ys
+   122	  have htail_none : tail.find? (fun a => a.source.last == i) = none := by
+   123	    rw [List.find?_eq_none]
+   124	    intro m hm
+   125	    have hge := htail_ge m hm
+   126	    simp only [beq_iff_eq]
+   127	    omega
+   128	  have hfind : ((klineNormalize policy h).dropLast).find? (fun a => a.source.last == i) =
+   129	      ((klineNormalize policy xs).dropLast).find? (fun a => a.source.last == i) := by
+   130	    rw [← hxy, htail_eq, List.find?_append, htail_none, Option.or_none]
+   131	  simp only [fm30SettledRangeAtEnd, hfind]
+   132	
+   133	/-- 价格至少有两个不同值时，任一初始方向下，都存在历史和原始下标 `i`，使截到 `i` 与用全历史读取恰在 `i` 结束的已落定合并项值域时，结果不同。 -/
+   134	theorem fm30SettledRangeAtEnd_not_causal_zero [Nontrivial P] (policy : InitIncludePolicy) :
+   135	    ¬ DelayedCausal (fm30SettledRangeAtEnd (P := P) policy) 0 := by
+   136	  intro hdc
+   137	  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+   138	  let barA : Bar P := ⟨a, a, le_refl a⟩
+   139	  let barB : Bar P := ⟨b, b, le_refl b⟩
+   140	  let h : History (Bar P) := [barA, barB]
+   141	  have hlt : 0 + 0 < h.length := by simp [h]
+   142	  have heq := hdc h 0 hlt
+   143	  have htake : h.take (0 + 0 + 1) = [barA] := rfl
+   144	  rw [htake] at heq
+   145	  have h1 : klineNormalize policy [barA] = [MergedBar.singleton barA 0] :=
+   146	    klineNormalize_singleton policy barA
+   147	  have hnot : ¬ hasInclusion (MergedBar.singleton barA 0).range barB := by
+   148	    rintro (⟨_, hba⟩ | ⟨hba, _⟩)
+   149	    · exact not_le_of_gt hab hba
+   150	    · exact not_le_of_gt hab hba
+   151	  have hlast? : (klineNormalize policy [barA]).getLast? = some (MergedBar.singleton barA 0) := by
+   152	    simp [h1]
+   153	  have h2 : klineNormalize policy h =
+   154	      [MergedBar.singleton barA 0, MergedBar.singleton barB 1] := by
+   155	    have hsnoc := klineNormalize_snoc_of_not_inclusion policy [barA] barB
+   156	      (MergedBar.singleton barA 0) hlast? hnot
+   157	    simpa [h, h1] using hsnoc
+   158	  simp [fm30SettledRangeAtEnd, h1, h2, MergedBar.singleton] at heq
+   159	
+   160	/-- 已落定项在任意延拓中保持同一输出下标与全部字段。 -/
+   161	theorem fm30Settled_getElem_append (policy : InitIncludePolicy) (xs ys : History (Bar P))
+   162	    (j : Nat) (a : MergedBar P)
+   163	    (ha : (klineNormalize policy xs).dropLast[j]? = some a) :
+   164	    (klineNormalize policy (xs ++ ys)).dropLast[j]? = some a := by
+   165	  obtain ⟨tail, htail_eq, _⟩ := dropLast_append_tail_ge policy xs ys
+   166	  have hj : j < (klineNormalize policy xs).dropLast.length := by
+   167	    by_contra h
+   168	    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)] at ha
+   169	    cases ha
+   170	  rw [htail_eq, List.getElem?_append_left hj, ha]
+   171	
+   172	/-- 已落定项在读到来源末端时尚未落定，下一根到来时在同一输出下标落定。 -/
+   173	theorem fm30Settled_getElem_end_window (policy : InitIncludePolicy) (h : History (Bar P))
+   174	    (j : Nat) (a : MergedBar P)
+   175	    (ha : (klineNormalize policy h).dropLast[j]? = some a) :
+   176	    a.source.last + 1 < h.length ∧
+   177	      (klineNormalize policy (h.take (a.source.last + 1))).dropLast[j]? = none ∧
+   178	      (klineNormalize policy (h.take (a.source.last + 2))).dropLast[j]? = some a := by
+   179	  have ha_mem : a ∈ (klineNormalize policy h).dropLast := List.mem_of_getElem? ha
+   180	  have hlt : a.source.last + 1 < h.length := dropLast_mem_source_last_lt policy h a ha_mem
+   181	  refine ⟨hlt, ?_, ?_⟩
+   182	  · cases hprev : (klineNormalize policy (h.take (a.source.last + 1))).dropLast[j]? with
+   183	    | none => rfl
+   184	    | some b =>
+   185	      have happ := fm30Settled_getElem_append policy (h.take (a.source.last + 1))
+   186	        (h.drop (a.source.last + 1)) j b hprev
+   187	      rw [List.take_append_drop, ha] at happ
+   188	      cases happ
+   189	      have hb_lt := dropLast_mem_source_last_lt policy (h.take (a.source.last + 1)) a
+   190	        (List.mem_of_getElem? hprev)
+   191	      have hlen : (h.take (a.source.last + 1)).length ≤ a.source.last + 1 := List.length_take_le _ _
+   192	      omega
+   193	  · set xs := h.take (a.source.last + 2)
+   194	    set ys := h.drop (a.source.last + 2)
+   195	    have hxy : xs ++ ys = h := List.take_append_drop (a.source.last + 2) h
+   196	    have hxs_len : xs.length = a.source.last + 2 := by
+   197	      simp only [xs, List.length_take]
+   198	      omega
+   199	    obtain ⟨tail, htail_eq, htail_ge⟩ := dropLast_append_tail_ge policy xs ys
+   200	    rw [← hxy, htail_eq] at ha
+   201	    by_cases hj : j < (klineNormalize policy xs).dropLast.length
+   202	    · rwa [List.getElem?_append_left hj] at ha
+   203	    · rw [List.getElem?_append_right (Nat.le_of_not_lt hj)] at ha
+   204	      have ha_tail : a ∈ tail := List.mem_of_getElem? ha
+   205	      have hge := htail_ge a ha_tail
+   206	      omega
+   207	
+   208	end
+   209	
+   210	end Chan.Proofs.KlineBasics

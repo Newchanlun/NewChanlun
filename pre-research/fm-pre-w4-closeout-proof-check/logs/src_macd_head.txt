@@ -1,0 +1,100 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.ProxyKernel
+     4	public import Mathlib.Topology.Algebra.InfiniteSum.Real
+     5	import Mathlib.Algebra.BigOperators.Ring.Finset
+     6	import Mathlib.Analysis.SpecificLimits.Basic
+     7	import Mathlib.Tactic.FieldSimp
+     8	import Mathlib.Tactic.Linarith
+     9	import Mathlib.Tactic.NormNum
+    10	import Mathlib.Tactic.Ring
+    11	
+    12	@[expose] public section
+    13	
+    14	namespace Chan.Proofs.ProxyKernel
+    15	
+    16	open Chan.Proxy
+    17	
+    18	/-- 红向保持符号，绿向反转符号。 -/
+    19	def orientMacdColor (red : Bool) (x : ℚ) : ℚ :=
+    20	  if red then x else -x
+    21	
+    22	/-- 输入 `x` 是按红绿方向换号后的数值。接平柱时要求 `0 ≤ x`；平柱切组时要求 `0 < x`。 -/
+    23	def macdColorStep (joinFlat : Bool) (x : ℚ) : Prop :=
+    24	  if joinFlat then 0 ≤ x else 0 < x
+    25	
+    26	/-- 倍柱组取 `[s+1,e]`，要求 `s < e`。窗内各柱须通过指定的平柱规则，且至少一柱严格同色。若 `s > 0`，时刻 `s` 的柱须不通过。无论 `s` 是否为 0，时刻 `e+1` 的柱都须不通过。组首最早可在时刻 1。 -/
+    27	def IsMaximalMacdColorRun (joinFlat red : Bool) (p : MacdParams)
+    28	    (price : ℕ → ℚ) (s e : ℕ) : Prop :=
+    29	  let h := fun t => orientMacdColor red (macdSeq p price t).hist
+    30	  s < e ∧
+    31	    (∀ k, s ≤ k → k < e → macdColorStep joinFlat (h (k + 1))) ∧
+    32	    (∃ k, s ≤ k ∧ k < e ∧ 0 < h (k + 1)) ∧
+    33	    (s = 0 ∨ ¬ macdColorStep joinFlat (h s)) ∧
+    34	    ¬ macdColorStep joinFlat (h (e + 1))
+    35	
+    36	/-- DEA 腿取点窗 `[s,e]`，要求 `s < e`。按方向换号后，切平时窗内严格递增，接平时窗内非递减，两者都要求末值大于首值；左端在时刻 0 或不能再向左延长，右端不能再向右延长。 -/
+    37	def IsMaximalMacdDeaLeg (joinFlat red : Bool) (p : MacdParams)
+    38	    (price : ℕ → ℚ) (s e : ℕ) : Prop :=
+    39	  let d := fun t => orientMacdColor red (macdSeq p price t).dea
+    40	  s < e ∧
+    41	    (∀ i j, s ≤ i → i < j → j ≤ e → macdColorStep joinFlat (d j - d i)) ∧
+    42	    d s < d e ∧
+    43	    (s = 0 ∨ ¬ macdColorStep joinFlat (d s - d (s - 1))) ∧
+    44	    ¬ macdColorStep joinFlat (d (e + 1) - d e)
+    45	
+    46	/-- 从时刻 0 的零状态起，自时刻 1 输入 `r^t`，旧状态权重为 `q`，当前输入权重为 `1-q`。本式接受任意有理数 `q`、`r`。 -/
+    47	def macdExpResponse (q r : ℚ) (t : ℕ) : ℚ :=
+    48	  (1 - q) * (Finset.range t).sum (fun j => q ^ j * r ^ (t - j))
+    49	
+    50	/-- 快、慢、信号三条几何列的卷积乘 `2*q信*(q慢-q快)`，得到倍柱的二阶差分核。 -/
+    51	def macdSecondDiffKernel (p : MacdParams) (n : ℕ) : ℚ :=
+    52	  let qf := emaDecay p.fast
+    53	  let qs := emaDecay p.slow
+    54	  let qg := emaDecay p.signal
+    55	  2 * qg * (qs - qf) * (Finset.range (n + 1)).sum (fun i =>
+    56	    (Finset.range (n + 1 - i)).sum (fun j => qf ^ i * qs ^ j * qg ^ (n - i - j)))
+    57	
+    58	/-- 时刻 0 不读取后续价格：按各线的周期和播种方式求快、慢线初值，再以两者之差求信号线初值。从时刻 1 起，以首价和首步价差确定仿射基线。用初态减去各自的仿射稳态值，再按衰减和信号线响应计算边界倍柱。 -/
+    59	def macdSeedBoundary (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) : ℚ :=
+    60	  let qf := emaDecay p.fast
+    61	  let qs := emaDecay p.slow
+    62	  let qg := emaDecay p.signal
+    63	  let x0 := price 0
+    64	  let v := price (min t 1) - x0
+    65	  let f0 := (EmaParams.ofPeriod p.fast p.fastSeed).init x0
+    66	  let s0 := (EmaParams.ofPeriod p.slow p.slowSeed).init x0
+    67	  let g0 := (EmaParams.ofPeriod p.signal p.sigSeed).init (f0 - s0)
+    68	  let af := f0 - x0 + lag p.fast * v
+    69	  let aslow := s0 - x0 + lag p.slow * v
+    70	  let ag := g0 - (lag p.slow - lag p.fast) * v
+    71	  2 * (af * (qf ^ t - macdExpResponse qg qf t) -
+    72	    aslow * (qs ^ t - macdExpResponse qg qs t) - ag * qg ^ t)
+    73	
+    74	end Chan.Proofs.ProxyKernel
+    75	
+    76	end
+    77	
+    78	public section
+    79	
+    80	namespace Chan.Proofs.ProxyKernel
+    81	
+    82	open Chan.Proxy
+    83	
+    84	private theorem orientMacdColor_hist_succ (p : MacdParams) (price : ℕ → ℚ)
+    85	    (red : Bool) (k : ℕ) :
+    86	    orientMacdColor red (macdSeq p price (k + 1)).hist =
+    87	      ((p.signal.val : ℚ) - 1) *
+    88	        (orientMacdColor red (macdSeq p price (k + 1)).dea -
+    89	          orientMacdColor red (macdSeq p price k).dea) := by
+    90	  cases red
+    91	  · simp [orientMacdColor, macdSeq_hist_succ]
+    92	    ring
+    93	  · simp [orientMacdColor, macdSeq_hist_succ]
+    94	
+    95	private theorem signal_sub_one_pos (p : MacdParams) (hSignal : 1 < p.signal) :
+    96	    (0 : ℚ) < (p.signal.val : ℚ) - 1 := by
+    97	  have h1 : (1 : ℚ) < (p.signal.val : ℚ) := by exact_mod_cast hSignal
+    98	  linarith
+    99	
+   100	private theorem macdColorStep_hist_iff_dea_diff (joinFlat red : Bool) (p : MacdParams)

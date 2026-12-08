@@ -1,0 +1,46 @@
+     1	module
+     2	
+     3	public import Chan.Proxy.Macd
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace ChanTest.ProxyKernelWitnesses
+     8	
+     9	open Chan.Proxy
+    10	
+    11	/-- 把有限表读成序列，表外取零。 -/
+    12	def seqOf (l : List ℚ) : ℕ → ℚ := fun t => l.getD t 0
+    13	
+    14	/-! ## 红柱和与带号和给出相反的强弱次序 -/
+    15	
+    16	def barsA : ℕ → ℚ := seqOf [3, -5, 3]
+    17	
+    18	def barsB : ℕ → ℚ := seqOf [2, 0, 2]
+    19	
+    20	theorem red_sum_vs_signed_sum_opposite :
+    21	    [posSum barsA 0 2, posSum barsB 0 2, signedSum barsA 0 2, signedSum barsB 0 2] =
+    22	      [6, 4, 1, 4] := by
+    23	  decide +kernel
+    24	
+    25	/-! ## 四种变差在一条具体路径上的读数 -/
+    26	
+    27	def pathX : ℕ → ℚ := seqOf [0, 3, 1, 4, 4, 2]
+    28	
+    29	theorem variations_on_pathX :
+    30	    [posVar pathX 0 5, negVar pathX 0 5, totalVar pathX 0 5, endpointDiff pathX 0 5] =
+    31	      [6, 4, 10, 2] := by
+    32	  decide +kernel
+    33	
+    34	/-! ## 小参数 MACD：柱高等于信号周期减一乘以 DEA 的增量 -/
+    35	
+    36	def smallMacd : MacdParams := MacdParams.firstValue 1 3 3 (by decide)
+    37	
+    38	def pathY : ℕ → ℚ := seqOf [10, 14, 12, 18]
+    39	
+    40	theorem small_macd_hist_is_scaled_dea_step :
+    41	    (List.range 3).map (fun t => (macdSeq smallMacd pathY (t + 1)).hist) =
+    42	      (List.range 3).map (fun t =>
+    43	        2 * ((macdSeq smallMacd pathY (t + 1)).dea - (macdSeq smallMacd pathY t).dea)) := by
+    44	  decide +kernel
+    45	
+    46	end ChanTest.ProxyKernelWitnesses

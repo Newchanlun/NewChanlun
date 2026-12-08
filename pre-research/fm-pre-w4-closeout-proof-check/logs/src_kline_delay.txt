@@ -1,0 +1,281 @@
+     1	module
+     2	
+     3	public import Chan.Proofs.KlineBasics
+     4	public import Chan.Proofs.HistoryBasics
+     5	
+     6	namespace Chan.Proofs.KlineBasics
+     7	
+     8	open Chan.Defs.Order Chan.Defs.Base Chan.Defs.Path
+     9	
+    10	variable {P : Type*} [LinearOrder P]
+    11	
+    12	@[expose] public section
+    13	
+    14	/-- 按原始下标读覆盖该根的首个合并项下标，找不到时返回无值。 -/
+    15	def fm30DelayOwnerAt (policy : InitIncludePolicy) (h : History (Bar P)) (i : Nat) :
+    16	    Option Nat :=
+    17	  (klineNormalize policy h).findIdx? fun a =>
+    18	    decide (a.source.first ≤ i ∧ i ≤ a.source.last)
+    19	
+    20	/-- 按合并输出下标读值域端点，尚无该项时返回无值。 -/
+    21	def fm30DelayRangeAt (policy : InitIncludePolicy) (h : History (Bar P)) (j : Nat) :
+    22	    Option (P × P) :=
+    23	  ((klineNormalize policy h)[j]?).map fun a => (a.range.lo, a.range.hi)
+    24	
+    25	/-- 按合并输出下标读闭来源跨度，尚无该项时返回无值。 -/
+    26	def fm30DelaySpanAt (policy : InitIncludePolicy) (h : History (Bar P)) (j : Nat) :
+    27	    Option (Nat × Nat) :=
+    28	  ((klineNormalize policy h)[j]?).map fun a => (a.source.first, a.source.last)
+    29	
+    30	/-- 读所给历史的整列合并项根数，观察下标不参与计数。 -/
+    31	def fm30DelayOutputCount (policy : InitIncludePolicy) (h : History (Bar P)) (_i : Nat) : Nat :=
+    32	  (klineNormalize policy h).length
+    33	
+    34	end
+    35	
+    36	private theorem source_last_lt_of_chain_append {pref : List (MergedBar P)} {a : MergedBar P}
+    37	    (hchain : (pref ++ [a]).IsChain (fun u v => u.source.last + 1 = v.source.first)) :
+    38	    ∀ m ∈ pref, m.source.last < a.source.first := by
+    39	  induction pref with
+    40	  | nil =>
+    41	    intro m hm
+    42	    cases hm
+    43	  | cons u rest ih =>
+    44	    intro m hm
+    45	    cases rest with
+    46	    | nil =>
+    47	      simp only [List.mem_singleton] at hm
+    48	      subst hm
+    49	      have hrel : m.source.last + 1 = a.source.first := by simpa using hchain
+    50	      omega
+    51	    | cons v vs =>
+    52	      rw [List.cons_append, List.cons_append, List.isChain_cons_cons] at hchain
+    53	      rcases hchain with ⟨huv, hrest⟩
+    54	      rcases List.mem_cons.mp hm with rfl | hmem
+    55	      · have hv : v.source.last < a.source.first := ih hrest v List.mem_cons_self
+    56	        have hvo : v.source.first ≤ v.source.last := v.source.ordered
+    57	        omega
+    58	      · exact ih hrest m hmem
+    59	
+    60	private theorem findIdx?_append_cons_of_all_false {α : Type*} {p : α → Bool}
+    61	    (pref tail : List α) (a : α) (hpref : ∀ m ∈ pref, p m = false) (ha : p a = true) :
+    62	    (pref ++ a :: tail).findIdx? p = some pref.length := by
+    63	  induction pref with
+    64	  | nil =>
+    65	    simp [List.findIdx?, List.findIdx?.go, ha]
+    66	  | cons x xs ih =>
+    67	    have hx : p x = false := hpref x List.mem_cons_self
+    68	    have hxs : ∀ m ∈ xs, p m = false := fun m hm => hpref m (List.mem_cons_of_mem x hm)
+    69	    simp only [List.cons_append, List.findIdx?_cons, hx, Bool.false_eq_true, ↓reduceIte,
+    70	      ih hxs, Option.map_some, List.length_cons]
+    71	
+    72	private theorem exists_lt_of_nontrivial [Nontrivial P] : ∃ a b : P, a < b := by
+    73	  obtain ⟨x, y, hxy⟩ := exists_pair_ne P
+    74	  rcases lt_or_gt_of_ne hxy with h | h
+    75	  · exact ⟨x, y, h⟩
+    76	  · exact ⟨y, x, h⟩
+    77	
+    78	private theorem klineNormalize_replicate_succ (policy : InitIncludePolicy) (b : Bar P) (n : Nat) :
+    79	    ∃ m : MergedBar P, klineNormalize policy (List.replicate (n + 1) b) = [m] ∧
+    80	      m.range = b ∧ m.source.first = 0 ∧ m.source.last = n := by
+    81	  induction n with
+    82	  | zero =>
+    83	    exact ⟨MergedBar.singleton b 0, klineNormalize_singleton policy b, rfl, rfl, rfl⟩
+    84	  | succ n ih =>
+    85	    obtain ⟨m, hm, hrange, hfirst, hlast⟩ := ih
+    86	    have hrep : List.replicate (n + 1 + 1) b = List.replicate (n + 1) b ++ [b] := by
+    87	      rw [List.replicate_add]
+    88	      rfl
+    89	    have hinc : hasInclusion m.range b := by
+    90	      rw [hrange]
+    91	      exact Or.inl ⟨le_refl b.lo, le_refl b.hi⟩
+    92	    have hlast? : (klineNormalize policy (List.replicate (n + 1) b)).getLast? = some m := by
+    93	      simp [hm]
+    94	    have hsnoc :=
+    95	      klineNormalize_snoc_of_inclusion policy (List.replicate (n + 1) b) b m hlast? hinc
+    96	    rw [hm] at hsnoc
+    97	    refine ⟨mergePair policy.initial m (MergedBar.singleton b (n + 1)), ?_, ?_, ?_, ?_⟩
+    98	    · rw [hrep]
+    99	      simpa [lastDir] using hsnoc
+   100	    · cases policy.initial <;> cases b <;>
+   101	        simp [mergePair, MergedBar.singleton, hrange]
+   102	    · cases policy.initial <;>
+   103	        simp [mergePair, MergedBar.singleton, Chan.Defs.Alt.Span.join, hfirst]
+   104	    · cases policy.initial <;>
+   105	        simp [mergePair, MergedBar.singleton, Chan.Defs.Alt.Span.join, hlast]
+   106	
+   107	public section
+   108	
+   109	/-- 任一初始方向下，原始 K 线一到达，其所属合并项的下标即固定。 -/
+   110	theorem fm30DelayOwnerAt_causal_zero (policy : InitIncludePolicy) :
+   111	    DelayedCausal (fm30DelayOwnerAt (P := P) policy) 0 := by
+   112	  intro h i hi
+   113	  have hi' : i < h.length := by omega
+   114	  have htake_add : i + 0 + 1 = i + 1 := by omega
+   115	  rw [htake_add]
+   116	  set xs := h.take (i + 1)
+   117	  set ys := h.drop (i + 1)
+   118	  have hxy : xs ++ ys = h := List.take_append_drop (i + 1) h
+   119	  have hxs_len : xs.length = i + 1 := by
+   120	    simp only [xs, List.length_take]
+   121	    omega
+   122	  have hxs_ne : xs ≠ [] := by
+   123	    intro hnil
+   124	    simp [hnil] at hxs_len
+   125	  set L1 := klineNormalize policy xs
+   126	  have hL1_ne : L1 ≠ [] := fun hnil =>
+   127	    hxs_ne ((klineNormalize_eq_nil_iff policy xs).mp hnil)
+   128	  obtain ⟨a, ha⟩ : ∃ a, L1.getLast? = some a := Option.ne_none_iff_exists'.mp (by
+   129	    simpa [List.getLast?_eq_none_iff] using hL1_ne)
+   130	  have hL1_eq : L1 = L1.dropLast ++ [a] := by
+   131	    have hlast : L1.getLast hL1_ne = a := by
+   132	      rw [List.getLast?_eq_some_getLast hL1_ne] at ha
+   133	      exact Option.some.inj ha
+   134	    rw [← hlast]
+   135	    exact (List.dropLast_append_getLast hL1_ne).symm
+   136	  have ha_last : a.source.last = i := by
+   137	    have := klineNormalize_getLast_source policy xs a ha
+   138	    omega
+   139	  have hchain : (L1.dropLast ++ [a]).IsChain (fun u v => u.source.last + 1 = v.source.first) := by
+   140	    rw [← hL1_eq]
+   141	    exact klineNormalize_source_chain policy xs
+   142	  set p : MergedBar P → Bool := fun m => decide (m.source.first ≤ i ∧ i ≤ m.source.last)
+   143	  have hpref_false : ∀ m ∈ L1.dropLast, p m = false := by
+   144	    intro m hm
+   145	    have hlt : m.source.last < a.source.first := source_last_lt_of_chain_append hchain m hm
+   146	    have ha_ord : a.source.first ≤ a.source.last := a.source.ordered
+   147	    simp only [p, decide_eq_false_iff_not]
+   148	    omega
+   149	  have hpa : p a = true := by
+   150	    have ha_ord : a.source.first ≤ a.source.last := a.source.ordered
+   151	    simp only [p, decide_eq_true_eq]
+   152	    omega
+   153	  have hfind1 : L1.findIdx? p = some L1.dropLast.length := by
+   154	    conv_lhs => rw [hL1_eq]
+   155	    exact findIdx?_append_cons_of_all_false L1.dropLast [] a hpref_false hpa
+   156	  have hpref_L2 : L1.dropLast <+: klineNormalize policy (xs ++ ys) :=
+   157	    klineNormalize_dropLast_prefix policy xs ys
+   158	  rcases hpref_L2 with ⟨tail, hL2_eq⟩
+   159	  obtain ⟨a', ha'_at, ha'_first, ha'_last⟩ :=
+   160	    klineNormalize_append_last_source_first policy xs ys a ha
+   161	  have hdl_len : L1.dropLast.length = L1.length - 1 := List.length_dropLast
+   162	  have htail_head : tail[0]? = some a' := by
+   163	    rw [← hL2_eq, ← hdl_len, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self] at ha'_at
+   164	    exact ha'_at
+   165	  cases tail with
+   166	  | nil => simp at htail_head
+   167	  | cons b bs =>
+   168	    simp only [List.getElem?_cons_zero, Option.some.injEq] at htail_head
+   169	    rcases htail_head with rfl
+   170	    have hpa' : p b = true := by
+   171	      have ha_ord : a.source.first ≤ a.source.last := a.source.ordered
+   172	      simp only [p, decide_eq_true_eq]
+   173	      omega
+   174	    have hfind2 : (klineNormalize policy (xs ++ ys)).findIdx? p = some L1.dropLast.length := by
+   175	      rw [← hL2_eq]
+   176	      exact findIdx?_append_cons_of_all_false L1.dropLast bs b hpref_false hpa'
+   177	    show L1.findIdx? p = (klineNormalize policy h).findIdx? p
+   178	    rw [← hxy, hfind1, hfind2]
+   179	
+   180	/-- 价格至少有两个不同值时，任一初始方向的输出值域都没有统一的有限确认延迟。 -/
+   181	theorem fm30DelayRangeAt_unbounded [Nontrivial P] (policy : InitIncludePolicy) (k : Nat) :
+   182	    ¬ DelayedCausal (fm30DelayRangeAt (P := P) policy) k := by
+   183	  intro hdc
+   184	  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+   185	  let barAB : Bar P := ⟨a, b, le_of_lt hab⟩
+   186	  let barEnd : Bar P := match policy.initial with
+   187	    | .up => ⟨b, b, le_refl b⟩
+   188	    | .down => ⟨a, a, le_refl a⟩
+   189	  let pref : History (Bar P) := List.replicate (k + 1) barAB
+   190	  let h : History (Bar P) := pref ++ [barEnd]
+   191	  have hlt : 0 + k < h.length := by
+   192	    simp only [h, pref, List.length_append, List.length_replicate, List.length_singleton]
+   193	    omega
+   194	  have htake : h.take (0 + k + 1) = pref := by simp [h, pref]
+   195	  have heq := hdc h 0 hlt
+   196	  rw [htake] at heq
+   197	  obtain ⟨m, hm, hrange, _, _⟩ := klineNormalize_replicate_succ policy barAB k
+   198	  have hm_pref : klineNormalize policy pref = [m] := hm
+   199	  have hinc : hasInclusion m.range barEnd := by
+   200	    rw [hrange]
+   201	    cases hdir : policy.initial with
+   202	    | up =>
+   203	      left
+   204	      simp only [barAB, barEnd, hdir, Bar.contains]
+   205	      exact ⟨le_of_lt hab, le_refl b⟩
+   206	    | down =>
+   207	      left
+   208	      simp only [barAB, barEnd, hdir, Bar.contains]
+   209	      exact ⟨le_refl a, le_of_lt hab⟩
+   210	  have hlast? : (klineNormalize policy pref).getLast? = some m := by simp [hm_pref]
+   211	  have hsnoc := klineNormalize_snoc_of_inclusion policy pref barEnd m hlast? hinc
+   212	  rw [hm_pref] at hsnoc
+   213	  have hnorm_h : klineNormalize policy h =
+   214	      [mergePair policy.initial m (MergedBar.singleton barEnd (k + 1))] := by
+   215	    simpa [h, pref, lastDir] using hsnoc
+   216	  simp only [fm30DelayRangeAt, hm_pref, hnorm_h, List.getElem?_cons_zero, Option.map_some,
+   217	    Option.some.injEq, Prod.mk.injEq] at heq
+   218	  cases hdir : policy.initial with
+   219	  | up =>
+   220	    simp only [hdir, barEnd, mergePair, hrange, barAB, MergedBar.singleton,
+   221	      max_eq_right (le_of_lt hab), max_self] at heq
+   222	    exact ne_of_lt hab heq.1
+   223	  | down =>
+   224	    simp only [hdir, barEnd, mergePair, hrange, barAB, MergedBar.singleton,
+   225	      min_self, min_eq_right (le_of_lt hab)] at heq
+   226	    exact ne_of_gt hab heq.2
+   227	
+   228	/-- 价格类型非空时，任一初始方向的闭来源跨度都没有统一的有限确认延迟。 -/
+   229	theorem fm30DelaySpanAt_unbounded [Nonempty P] (policy : InitIncludePolicy) (k : Nat) :
+   230	    ¬ DelayedCausal (fm30DelaySpanAt (P := P) policy) k := by
+   231	  intro hdc
+   232	  obtain ⟨a⟩ := ‹Nonempty P›
+   233	  let barA : Bar P := ⟨a, a, le_refl a⟩
+   234	  let h : History (Bar P) := List.replicate (k + 2) barA
+   235	  have hlt : 0 + k < h.length := by
+   236	    simp only [h, List.length_replicate]
+   237	    omega
+   238	  have htake : h.take (0 + k + 1) = List.replicate (k + 1) barA := by
+   239	    simp [h, List.take_replicate]
+   240	  have heq := hdc h 0 hlt
+   241	  rw [htake] at heq
+   242	  obtain ⟨m1, hm1, _, hfirst1, hlast1⟩ := klineNormalize_replicate_succ policy barA k
+   243	  obtain ⟨m2, hm2, _, hfirst2, hlast2⟩ := klineNormalize_replicate_succ policy barA (k + 1)
+   244	  have hm2_h : klineNormalize policy h = [m2] := hm2
+   245	  simp only [fm30DelaySpanAt, hm1, hm2_h, List.getElem?_cons_zero, Option.map_some,
+   246	    Option.some.injEq, Prod.mk.injEq, hfirst1, hlast1, hfirst2, hlast2] at heq
+   247	  omega
+   248	
+   249	/-- 价格至少有两个不同值时，任一初始方向的整列输出根数都没有统一的有限确认延迟。 -/
+   250	theorem fm30DelayOutputCount_unbounded [Nontrivial P]
+   251	    (policy : InitIncludePolicy) (k : Nat) :
+   252	    ¬ DelayedCausal (fm30DelayOutputCount (P := P) policy) k := by
+   253	  intro hdc
+   254	  obtain ⟨a, b, hab⟩ := exists_lt_of_nontrivial (P := P)
+   255	  let barA : Bar P := ⟨a, a, le_refl a⟩
+   256	  let barB : Bar P := ⟨b, b, le_refl b⟩
+   257	  let pref : History (Bar P) := List.replicate (k + 1) barA
+   258	  let h : History (Bar P) := pref ++ [barB]
+   259	  have hlt : 0 + k < h.length := by
+   260	    simp only [h, pref, List.length_append, List.length_replicate, List.length_singleton]
+   261	    omega
+   262	  have htake : h.take (0 + k + 1) = pref := by simp [h, pref]
+   263	  have heq := hdc h 0 hlt
+   264	  rw [htake] at heq
+   265	  obtain ⟨m, hm, hrange, _, _⟩ := klineNormalize_replicate_succ policy barA k
+   266	  have hm_pref : klineNormalize policy pref = [m] := hm
+   267	  have hnot : ¬ hasInclusion m.range barB := by
+   268	    rw [hrange]
+   269	    rintro (⟨_, hba⟩ | ⟨hba, _⟩)
+   270	    · exact not_le_of_gt hab hba
+   271	    · exact not_le_of_gt hab hba
+   272	  have hlast? : (klineNormalize policy pref).getLast? = some m := by simp [hm_pref]
+   273	  have hsnoc := klineNormalize_snoc_of_not_inclusion policy pref barB m hlast? hnot
+   274	  rw [hm_pref] at hsnoc
+   275	  have hnorm_h : klineNormalize policy h = [m, MergedBar.singleton barB (k + 1)] := by
+   276	    simpa [h, pref] using hsnoc
+   277	  simp [fm30DelayOutputCount, hm_pref, hnorm_h] at heq
+   278	
+   279	end
+   280	
+   281	end Chan.Proofs.KlineBasics
