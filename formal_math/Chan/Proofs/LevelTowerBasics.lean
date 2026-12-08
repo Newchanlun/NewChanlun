@@ -678,6 +678,82 @@ private theorem realize_direct_coarsen {base : AltSeq P} {st top : Stage P}
         · exact hdc
         · exact hmore entry hm
 
+private theorem realize_stages_head {dir : CoarseDirPolicy} {s top : Stage P}
+    {rows : List (List Nat)} {levels : List (Stage P × List Nat)}
+    (hreal : realize dir s rows = some (levels, top)) :
+    (levels.map Prod.fst ++ [top])[0]? = some s := by
+  cases rows with
+  | nil =>
+    simp [realize] at hreal
+    obtain ⟨rfl, rfl⟩ := hreal
+    rfl
+  | cons row rest =>
+    simp only [realize, bind, Option.bind] at hreal
+    cases hasc : s.ascend dir row with
+    | none => simp [hasc] at hreal
+    | some p =>
+      simp only [hasc] at hreal
+      cases hrest : realize dir p.2 rest with
+      | none => simp [hrest] at hreal
+      | some q =>
+        simp only [hrest, Option.some.injEq, Prod.mk.injEq] at hreal
+        obtain ⟨rfl, rfl⟩ := hreal
+        rfl
+
+private theorem realize_stage_raw_eq_cut {dir : CoarseDirPolicy} {s top upper : Stage P}
+    {rows : List (List Nat)} {levels : List (Stage P × List Nat)} {k : Nat}
+    (hreal : realize dir s rows = some (levels, top))
+    (hs : (levels.map Prod.fst ++ [top])[k + 1]? = some upper) :
+    rows[k]? = some upper.raw := by
+  induction rows generalizing s levels k with
+  | nil =>
+    simp [realize] at hreal
+    obtain ⟨rfl, rfl⟩ := hreal
+    simp at hs
+  | cons row rest ih =>
+    simp only [realize, bind, Option.bind] at hreal
+    cases hasc : s.ascend dir row with
+    | none => simp [hasc] at hreal
+    | some p =>
+      obtain ⟨lc, up⟩ := p
+      simp only [hasc] at hreal
+      cases hrest : realize dir up rest with
+      | none => simp [hrest] at hreal
+      | some q =>
+        obtain ⟨lv', top'⟩ := q
+        simp only [hrest, Option.some.injEq, Prod.mk.injEq] at hreal
+        obtain ⟨rfl, rfl⟩ := hreal
+        cases k with
+        | zero =>
+          have hhead := realize_stages_head hrest
+          simp only [List.map_cons, List.cons_append, List.getElem?_cons_succ] at hs
+          rw [hhead] at hs
+          obtain ⟨rfl⟩ := Option.some.inj hs
+          have hraw := (ascend_extract hasc).2.2.2
+          simp [hraw]
+        | succ k' =>
+          simp only [List.map_cons, List.cons_append, List.getElem?_cons_succ] at hs
+          exact ih hrest hs
+
+private theorem coarsen_first_dir {xs : List (Seg P)} {l h : Nat} {s : Seg P}
+    (hc : BlockRule.coarsen xs l h .firstSegment = some s) :
+    ∃ hl : l < xs.length, s.dir = (xs[l]'hl).dir := by
+  have ⟨hlh, hle⟩ := coarsen_bounds hc
+  have hl : l < xs.length := by omega
+  unfold BlockRule.coarsen at hc
+  simp only [hlh, hle, and_self, ↓reduceIte] at hc
+  cases hex : xs.extract l h with
+  | nil => simp [hex] at hc
+  | cons a tail =>
+    simp only [hex, Option.some.injEq] at hc
+    subst s
+    have h0 : (xs.extract l h)[0]'(by rw [hex]; simp) = a := by simp [hex]
+    have hget : (xs.extract l h)[0]'(by rw [hex]; simp) = xs[l]'hl := by
+      simp [List.extract]
+    refine ⟨hl, ?_⟩
+    change a.dir = (xs[l]'hl).dir
+    rw [← h0, hget]
+
 public section
 
 /-- 合法塔在三段下界下满足各行之间的三倍覆盖，且首行每块至少跨三个底层段。 -/
@@ -808,6 +884,51 @@ theorem local_canonical_restart_cuts_iff
   · intro heq
     rw [heq]
     exact hrun_restart
+
+/-- 已实现层的块按原始坐标衔接，无须先构造分解账本。 -/
+theorem realized_stage_seam
+    {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base)
+    {levels : List (Stage P × List Nat)} {top upper : Stage P} {k i : Nat}
+    (hr : t.stages? = some (levels, top))
+    (hs : (levels.map Prod.fst ++ [top])[k+1]? = some upper)
+    (hi : i+1 < upper.items.length) :
+    t.closingDir? (k+1) i = (upper.items[i+1]?).map (fun s => s.dir.flip) := by
+  have hcut : t.cuts[k]? = some upper.raw := realize_stage_raw_eq_cut hr hs
+  obtain ⟨hlev, htop⟩ := realize_direct_coarsen (stage_bottom_direct_coarsen base) hr
+  have hdc : StageDirectCoarsen base upper := by
+    have hmem : upper ∈ levels.map Prod.fst ++ [top] := List.mem_of_getElem? hs
+    simp only [List.mem_append, List.mem_map, List.mem_singleton] at hmem
+    rcases hmem with ⟨entry, hentry, rfl⟩ | rfl
+    · exact hlev entry hentry
+    · exact htop
+  obtain ⟨hlen, hpw, hbnd, hblk⟩ := hdc
+  have hi1_raw : i + 1 < upper.raw.length := by omega
+  have hi2_raw : i + 2 < upper.raw.length := by omega
+  set q := upper.raw[i + 1]'hi1_raw
+  have hq0 : upper.raw[i]'(by omega) < q :=
+    (List.pairwise_iff_getElem.mp hpw) i (i + 1) (by omega) hi1_raw (by omega)
+  have hq2 : q < upper.raw[i + 2]'hi2_raw :=
+    (List.pairwise_iff_getElem.mp hpw) (i + 1) (i + 2) hi1_raw hi2_raw (by omega)
+  have hq2_le : upper.raw[i + 2]'hi2_raw ≤ base.items.length :=
+    hbnd _ (List.getElem_mem hi2_raw)
+  have hq_pos : 0 < q := by omega
+  have hq_lt : q < base.items.length := by omega
+  obtain ⟨hl, hdir_next⟩ := coarsen_first_dir (hblk (i + 1) hi)
+  have hdir_eq : (upper.items[i + 1]'hi).dir = (base.items[q]'hq_lt).dir := hdir_next
+  unfold LevelTower.closingDir?
+  simp only [hcut, bind, Option.bind, List.getElem?_eq_getElem hi1_raw,
+    List.getElem?_eq_getElem hi, Option.map_some]
+  obtain ⟨m, hm⟩ : ∃ m, q = m + 1 := ⟨q - 1, by omega⟩
+  have hm_lt : m < base.items.length := by omega
+  have hm1_lt : m + 1 < base.items.length := by omega
+  have hch := List.isChain_iff_getElem.mp base.alternating m hm1_lt
+  have hneq : (base.items[m]'hm_lt).dir ≠ (base.items[q]'hq_lt).dir := by
+    simpa [hm] using hch
+  rw [show upper.raw[i + 1]'hi1_raw = m + 1 from hm]
+  simp only [closingDirBefore?, List.getElem?_eq_getElem hm_lt, Option.map_some,
+    Option.some.injEq, hdir_eq]
+  cases ha : (base.items[m]'hm_lt).dir <;> cases hb : (base.items[q]'hq_lt).dir <;>
+    simp_all [Dir.flip]
 
 /-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
 theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy}
