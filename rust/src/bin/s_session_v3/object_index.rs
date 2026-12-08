@@ -5040,7 +5040,6 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse() {
         fixed_candidate_bad_fields(None);

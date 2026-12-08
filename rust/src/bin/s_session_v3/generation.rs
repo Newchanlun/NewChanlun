@@ -3250,7 +3250,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_six_roots_revision_swap_insertion_and_metadata_match_full() {
         let events = delta_raw_fixture();
@@ -3307,7 +3306,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_direction_correction_competing_extremes_and_coordinate_removal_match_full() {
         let mut events: Vec<Value> = [(10,10,5),(11,15,8),(37,15,6),(900,12,6),(9001,9,4),(12345,9,3)]
@@ -3342,7 +3340,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn delta_full_cold_matches_independent_sealed_v2_oracle() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -5125,7 +5122,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn oracle_prefix_parity_two_prefixes() {
         let rows = tb02b_oracle_rows();
@@ -5236,7 +5232,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn oracle_incremental_second_generation_parity() {
         let rows = tb02b_oracle_rows();
@@ -5936,7 +5931,6 @@ mod tests {
     /// `5123c9e273`（ADR 0037 段 B 之前）同一输入的逐代 `state_without_axes` 根（独审探针
     /// `1780-review-7cf8-probes/neutral-main-roots.txt`），锁住「本段 B 对 layout/1 生产逐位中性」。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout1_generation_roots_frozen_from_base_main() {
         fn run(events: &[Value], cuts: &[usize], rule: &str, expected: &[&str]) {
@@ -6058,7 +6052,6 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn layout1_generation_has_no_development_batch_and_keeps_line_order_requests() {
         let events = delta_long_fixture();
