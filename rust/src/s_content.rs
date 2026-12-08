@@ -5756,6 +5756,7 @@ struct Verifier<'a, 'capture> {
     field_steps: WorkVec<FieldStep>,
     field_aggs: WorkVec<FieldAgg>,
     track_read_digests: bool,
+    gate_on_memo_hit: bool,
 }
 
 impl<'a, 'capture> Verifier<'a, 'capture> {
@@ -5807,6 +5808,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             elem_counts: WorkVec::default(),
             field_steps: WorkVec::default(),
             field_aggs: WorkVec::default(),
+            gate_on_memo_hit: false,
         }
     }
     fn into_memo(self) -> AuditMemo {
@@ -5837,7 +5839,10 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
 
     #[inline]
     fn check_verify_gate(&self) -> Result<(), CodecError> {
-        self.source.check_verify_gate()
+        if self.gate_on_memo_hit {
+            self.source.check_verify_gate()?;
+        }
+        Ok(())
     }
 
     /// 读节点 + 核摘要 + 记唯一节点。
@@ -8966,6 +8971,7 @@ impl AuditPublicMemo {
         let memo = std::mem::take(&mut self.0);
         let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
         verifier.track_read_digests = verifier.work.is_some();
+        verifier.gate_on_memo_hit = true;
         for reference in refs {
             verifier.verify_refview(reference)?;
         }
@@ -8980,6 +8986,7 @@ impl AuditPublicMemo {
     ) -> Result<(), CodecError> {
         let mut verifier = Verifier::new(source, Mode::Template);
         verifier.track_read_digests = verifier.work.is_some();
+        verifier.gate_on_memo_hit = true;
         verifier.public_prior = Some(&self.0);
         verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
@@ -11074,5 +11081,16 @@ mod verified_public_subroots_tests {
             "verify_deadline"
         );
         assert!(src.gate_checks.get() >= 1);
+
+        // 3) 普通单次 audit_verify 不触发 memo 命中门（保持既有计费 precheck 轨迹不变）。
+        let dup_arr = Value::Array(vec![
+            Value::String("alpha".into()),
+            Value::String("alpha".into()),
+        ]);
+        let dup_ref = write_value(&mut src.nodes, &dup_arr).unwrap().content_ref();
+        src.gate_checks.set(0);
+        src.fail_gate = true;
+        audit_verify(&mut src, &dup_ref, Mode::Public).unwrap();
+        assert_eq!(src.gate_checks.get(), 0);
     }
 }
