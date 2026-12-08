@@ -1,0 +1,11 @@
+counts: verified_head=142, new_base=176, new_head=176
+check_row_set_eq_new_base_176: OK
+check_manual_fields_vs_new_base: OK (all 176 rows byte-identical)
+check_original_142_non_base_commit: OK (0 diffs)
+original_142_base_commit_diffs: 0
+new_rows_count: 34
+check_34_tower_rows: OK
+check_sorted_by_name: OK
+check_key_order: OK
+check_canonical_encoding: OK
+STATIC_LEDGER_CHECK: PASS
