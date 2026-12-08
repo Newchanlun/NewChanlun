@@ -1,0 +1,29 @@
+module
+
+public import Chan.Defs.Alt.Zigzag
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def localIdentity (s : Chan.Defs.Alt.Seg Nat) : Chan.Defs.Alt.Seg Nat := s
+
+def LocalImpure : Prop :=
+  ∀ (xs : List (Chan.Defs.Alt.Seg Nat)),
+    match xs[0]? with
+    | some a => (localIdentity a).range = a.range
+    | none => True
+
+end
+
+public section
+
+theorem LocalImpure_proved : LocalImpure := by
+  intro xs
+  cases xs[0]? with
+  | none => trivial
+  | some a => rfl
+
+end
+
+end ChanLab.Selftest

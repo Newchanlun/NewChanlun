@@ -1,0 +1,8 @@
+module
+import ChanLab.Proved.Seed.ElabDef
+namespace ChanLab.Selftest
+lab_selftest_write
+public section
+theorem ElabUse : True := trivial
+end
+end ChanLab.Selftest

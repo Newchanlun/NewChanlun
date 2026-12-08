@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -77,7 +78,7 @@ COMMENT_END = re.compile(r"/-|-/")
 TOKEN = re.compile(
     r'(?P<comment>--|/-)|(?P<raw>r#*")|(?P<interp>[sf]!\x22)|(?P<string>")|'
     r"(?P<char>'(?:[^'\\\n]|\\(?:[^\n]|x[0-9a-fA-F]{2}))')|"
-    r"(?P<quoted>«[^»]*»)|(?P<word>[\w#][\w'.]*|[{}])"
+    r"(?P<quoted>«[^»]*»)|(?P<word>[\w#][\w'.]*|[{}]|@\[|[\[\]])"
 )
 
 
@@ -128,12 +129,62 @@ def tokens(source, start=0, stop_at_brace=False):
     return len(source)
 
 
+# 构建期能执行研究库代码的源码结构（#2665 验收第 4 项）。
+COMPILE_TIME_WORDS = frozenset({
+    "meta", "#guard", "run_cmd", "run_elab", "run_meta", "run_tac", "by_elab",
+    "elab", "elab_rules", "macro", "macro_rules", "syntax", "declare_syntax_cat", "binder_predicate",
+    "notation", "infix", "infixl", "infixr", "prefix", "postfix",
+    "native_decide", "native", "unsafe", "implemented_by", "extern",
+    "plausible", "slim_check", "#test", "#sample",
+})
+COMPILE_TIME_PREFIXES = ("builtin_", "register_", "declare_")
+COMPILE_TIME_INFIXES = ("simproc", "sevalproc")
+NATIVE_CONSTANTS = frozenset({"reduceBool", "reduceNat", "ofReduceBool", "ofReduceNat"})
+CODE_ATTRIBUTES = frozenset({
+    "init", "macro", "tactic", "delab", "app_unexpander", "formatter", "parenthesizer",
+    "code_action", "incremental", "library_suggestions", "env_linter", "cpass",
+    "norm_num", "positivity", "aesop",
+})
+CODE_ATTRIBUTE_SUFFIXES = (
+    "_init", "_elab", "_parser", "_delab", "_formatter", "_parenthesizer", "_unexpander",
+    "_tactic", "_discharger", "_code_action", "_precheck", "_linter",
+)
+
+
+def compile_time_word(word):
+    last = word.rsplit(".", 1)[-1]
+    return (
+        word in COMPILE_TIME_WORDS or word.startswith(COMPILE_TIME_PREFIXES)
+        or any(x in word for x in COMPILE_TIME_INFIXES) or last in NATIVE_CONSTANTS
+    )
+
+
+def code_attribute(word):
+    return (
+        word in CODE_ATTRIBUTES or word.startswith(COMPILE_TIME_PREFIXES)
+        or word.endswith(CODE_ATTRIBUTE_SUFFIXES) or any(x in word for x in COMPILE_TIME_INFIXES)
+    )
+
+
 def text_issues(path, source):
     last = ""
-    for word, offset in tokens(source):
+    attribute = 0
+    for raw, offset in tokens(source):
+        # «init» 与 init 是同一个标识符。
+        word = raw.replace("«", "").replace("»", "")
         code = detail = None
-        if word == "#eval":
+        if attribute:
+            attribute += (word in ("[", "@[")) - (word == "]")
+        elif word == "@[" or (word == "[" and last == "attribute"):
+            attribute = 1
+        if attribute and code_attribute(word):
+            code, detail = "TEXT_COMPILE_TIME_CODE", f"定理库不得使用注册执行代码的属性 {word}"
+        elif word == "#eval":
             code, detail = "TEXT_EVAL", "定理库不得使用 #eval"
+        elif word in ("initialize", "builtin_initialize"):
+            code, detail = "TEXT_INITIALIZE", f"定理库不得使用 {word}"
+        elif compile_time_word(word):
+            code, detail = "TEXT_COMPILE_TIME_CODE", f"定理库不得使用构建期执行代码的 {word}"
         elif last == "set_option" and (
             word == "linter" or word.startswith(("linter.", "«linter»"))
         ):
@@ -157,10 +208,12 @@ class Project:
         self.main = root.parent / "formal_math"
         self.git_root = git_root or root.parent
         self.ledger = root / "ledger.jsonl"
+        # 源码门：文本门与模块头的 meta import 检查。只有自测的桩会关掉它，单独检验构建后的核对。
+        self.source_gate = True
 
-    def run(self, *args):
+    def run(self, *args, input=None):
         return subprocess.run(
-            args, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            args, cwd=self.root, input=input, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding="utf-8", errors="replace", check=False,
         )
 
@@ -226,7 +279,8 @@ class Project:
                 if lane == "study":
                     if len(parts) < 4 or parts[1] not in LANES:
                         issues.append(("LANE_PATH", str(rel), "研究模块须落在形态及主题目录内"))
-                    issues.extend(text_issues(rel, path.read_text(encoding="utf-8")))
+                    if self.source_gate:
+                        issues.extend(text_issues(rel, path.read_text(encoding="utf-8")))
                 if lane == "tool" and len(parts) < 2:
                     issues.append(("MODULE_PATH", str(rel), "工具模块须落在 ChanLabTools/ 下"))
                 files.append([lane, str(rel)])
@@ -235,17 +289,57 @@ class Project:
             ["tool", str(path.relative_to(self.root))]
             for path in sorted((self.root / "tools").glob("*.lean"))
         ]
+        if (self.root / "lakefile.lean").exists():
+            issues.append(("LAKE_CONFIG", "lakefile.lean", "研究包只用 lakefile.toml，Lean 配置会在 lake 启动时执行"))
         return files, modules, issues
 
-    def audit(self, mode, items, *args):
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=self.root / ".lake",
-        ) as manifest:
+    def trusted_inputs(self):
+        # 审计结论依赖的、不应被构建改动的文件：审计与入库程序、台账、主线锁、包配置。
+        paths = [
+            path for path in (self.root / "tools").rglob("*")
+            if path.is_file() and "__pycache__" not in path.relative_to(self.root).parts
+        ]
+        paths += [
+            self.ledger, self.main / "statement-lock.json",
+            self.root / "lakefile.toml", self.root / "lean-toolchain", self.root / "lake-manifest.json",
+        ]
+        return {os.path.relpath(path, self.root.parent): path for path in sorted(paths)}
+
+    def seal(self, vault):
+        """构建前把受信输入复制到工作树外，记下 SHA-256；审计只从副本运行。"""
+        vault = Path(vault).resolve()
+        if vault.is_relative_to(self.root.parent.resolve()) or vault.is_relative_to(Path(self.git_root).resolve()):
+            raise ValueError(f"受信副本须在工作树之外：{vault}")
+        digests = self.digests()
+        for rel, path in self.trusted_inputs().items():
+            if digests[rel] is not None:
+                copy = vault / "trusted" / rel
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_bytes(path.read_bytes())
+        return digests
+
+    def digests(self):
+        return {
+            rel: hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+            for rel, path in self.trusted_inputs().items()
+        }
+
+    def tampered(self, digests):
+        now = self.digests()
+        return [
+            ("TOOLS_TAMPERED", rel, "构建期间受信输入被改动、新增或删除，不再往下审计")
+            for rel in sorted(set(now) | set(digests)) if now.get(rel) != digests.get(rel)
+        ]
+
+    def audit(self, vault, mode, items, *args):
+        prefix = f"LABREC:{secrets.token_hex(16)}:"
+        program = Path(vault) / "trusted" / os.path.relpath(self.root / "tools" / "Audit.lean", self.root.parent)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=vault) as manifest:
             manifest.write(packed(items))
             manifest.flush()
             result = self.run(
-                "lake", "env", "lean", "--run", "tools/Audit.lean", mode,
-                manifest.name, *args,
+                "lake", "env", "lean", "--run", str(program), mode,
+                manifest.name, *args, input=prefix + "\n",
             )
         if result.returncode:
             return {}, [
@@ -253,7 +347,11 @@ class Project:
             ] or [("AUDIT", mode, f"退出 {result.returncode}")]
         entries, issues = {}, []
         try:
-            records = [json.loads(line) for line in result.stdout.splitlines()]
+            records = [
+                json.loads(line[len(prefix):])
+                for line in result.stdout.splitlines()
+                if line.startswith(prefix)
+            ]
             if not records or records.pop() != ["done", len(items)]:
                 raise ValueError("审计没有完整处理清单")
             for tag, *fields in records:
@@ -298,23 +396,33 @@ class Project:
         ).returncode == 0
 
     def admit(self, check):
+        with tempfile.TemporaryDirectory(prefix="chanlab-audit-") as vault:
+            return self.admit_sealed(vault, check)
+
+    def admit_sealed(self, vault, check):
+        digests = self.seal(vault)
+        trusted = Path(vault) / "trusted"
         files, modules, issues = self.source_material()
         ledger, ledger_issues = self.read_ledger()
+        ledger_bytes = self.ledger.read_bytes()
         issues.extend(ledger_issues)
-        (self.root / ".lake").mkdir(exist_ok=True)
-        _, header_issues = self.audit("headers", files)
-        issues.extend(header_issues)
+        _, header_issues = self.audit(vault, "headers", files)
+        issues.extend(x for x in header_issues if self.source_gate or x[0] != "META_IMPORT")
         if issues:
             return None, issues
 
         build = self.run("lake", "build", "--wfail", "ChanLab", "ChanLabTools")
+        # 构建会执行研究库与工具库的代码；先核对受信输入，再看构建结果。
+        if tampered := self.tampered(digests):
+            return None, tampered
         if build.returncode:
             return None, build_issues(build, "ChanLab")
-        entries, issues = self.audit(
-            "environment", modules, str(self.main / "statement-lock.json"),
-        )
+        lock = trusted / os.path.relpath(self.main / "statement-lock.json", self.root.parent)
+        entries, issues = self.audit(vault, "environment", modules, str(lock))
         if issues:
             return None, issues
+        if tampered := self.tampered(digests):
+            return None, tampered
 
         for n in entries.keys() - ledger.keys():
             issues.append(("LEDGER_MISSING", n, "环境有条目，台账缺行"))
@@ -340,7 +448,7 @@ class Project:
             entry.update((k, ledger[n][k]) for k in MANUAL)
         if not issues:
             if check:
-                if self.ledger.read_bytes() != ledger_text(entries.values()).encode("utf-8"):
+                if ledger_bytes != ledger_text(entries.values()).encode("utf-8"):
                     issues.append(("LEDGER_CANONICAL", "ledger.jsonl", "行序、键序或编码不规范"))
             else:
                 self.save_ledger(entries.values())
@@ -356,6 +464,7 @@ class Project:
             return [], [("STALE_ENV", "formal_math", ready.stdout.strip().replace("\n", " "))]
         # 按模块构建，使一个坏模块不影响不依赖它的条目。
         modules = sorted({row["module"] for row in rows.values()})
+        digests = self.digests()
         bad = set()
         for m in modules:
             if not all(p.isidentifier() for p in m.split(".")) or not m.startswith("ChanLab."):
@@ -363,6 +472,8 @@ class Project:
             build = self.run("lake", "build", "--wfail", "+" + m)
             if build.returncode:
                 bad.add(m)
+        if tampered := self.tampered(digests):
+            return [], tampered
         for row in rows.values():
             row["stale"] = row["module"] in bad
         self.save_ledger(rows.values())
@@ -405,20 +516,26 @@ def selftest(proj):
     expected = (
         ("sorry", "Proved", {"BUILD_WFAIL"}),
         ("axiom", "Proved", {"ENV_AXIOM"}),
-        ("native_decide", "Proved", {"ENV_AXIOM_DEP"}),
+        ("native_decide", "Proved", {"TEXT_COMPILE_TIME_CODE"}),
         ("tool_import", "Proved", {"IMPORT_EDGE"}),
         ("missing_refutation", "Refuted", {"MISSING_PROOF"}),
         ("wrong_refutation", "Refuted", {"PROOF_TYPE"}),
         ("open_proved", "Proved", {"OPEN_PROOF"}),
         ("eval", "Proved", {"TEXT_EVAL"}),
         ("linter", "Proved", {"TEXT_LINTER"}),
-        ("unsafe", "Proved", {"ENV_UNSAFE"}),
+        ("unsafe", "Proved", {"TEXT_COMPILE_TIME_CODE"}),
         ("partial", "Proved", {"ENV_PARTIAL"}),
-        ("implemented_by", "Proved", {"ENV_IMPLEMENTED_BY"}),
-        ("extern", "Proved", {"ENV_EXTERN"}),
+        ("implemented_by", "Proved", {"TEXT_COMPILE_TIME_CODE"}),
+        ("extern", "Proved", {"TEXT_COMPILE_TIME_CODE"}),
         ("module", "Proved", {"MODULE_FIRST"}),
         ("mathlib", "Proved", {"WHOLE_MATHLIB"}),
     )
+    # 这些样本先被源码门拦下；关掉源码门的桩再核对环境门仍各自报红。
+    env_only = {
+        "native_decide": {"ENV_AXIOM_DEP"}, "unsafe": {"ENV_UNSAFE"},
+        "implemented_by": {"ENV_IMPLEMENTED_BY"}, "extern": {"ENV_EXTERN"},
+    }
+    guarded = proj.digests()
     runs = []
     (proj.root / ".lake").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="selftest-", dir=proj.root / ".lake") as tmp:
@@ -460,6 +577,10 @@ def selftest(proj):
             sample = root / "ChanLab" / lane / "Seed" / "Bad.lean"
             shutil.copyfile(fixtures / f"{label}.lean.txt", sample)
             record(label, wanted, trial.admit(check=True)[1])
+            if label in env_only:
+                trial.source_gate = False
+                record(label + "/env", env_only[label], trial.admit(check=True)[1])
+                trial.source_gate = True
             sample.unlink()
         main_link = root.parent / "formal_math"
         main_link.unlink()
@@ -576,6 +697,97 @@ def selftest(proj):
                 [] if same_statement else [("TEST_PROMOTE", open_row["name"], "升格改变了陈述摘要")]
             ),
         )
+        shutil.copyfile(fixtures / "match_pure.lean.txt", root / "ChanLab" / "Proved" / "Seed" / "MatchPure.lean")
+        shutil.copyfile(fixtures / "local_impure.lean.txt", root / "ChanLab" / "Proved" / "Seed" / "LocalImpure.lean")
+        with trial.ledger.open("a", encoding="utf-8") as sink:
+            sink.write(packed(manual("ChanLab.Selftest.MatchPure")) + "\n")
+            sink.write(packed(manual("ChanLab.Selftest.LocalImpure")) + "\n")
+        _, problems = trial.admit(check=False)
+        after_refs, format_issues = trial.read_ledger(complete=True)
+        match_row = after_refs.get("ChanLab.Selftest.MatchPure", {})
+        match_ok = (
+            match_row.get("pure") is True
+            and match_row.get("refs_local") == []
+            and match_row.get("refs_unlocked") == []
+            and "Chan.Defs.Alt.Seg" in match_row.get("refs_locked", [])
+        )
+        record(
+            "refs/match_pure", set(), problems + format_issues + (
+                [] if match_ok else [("TEST_REFS", "MatchPure", f"match 匹配器分类不符：{match_row}")]
+            ),
+        )
+        local_row = after_refs.get("ChanLab.Selftest.LocalImpure", {})
+        local_ok = (
+            local_row.get("pure") is False
+            and local_row.get("refs_local") == ["ChanLab.Selftest.localIdentity"]
+        )
+        record(
+            "refs/local_impure", set(), problems + format_issues + (
+                [] if local_ok else [("TEST_REFS", "LocalImpure", f"局部定义分类不符：{local_row}")]
+            ),
+        )
+        for label, wanted in (
+            ("initialize", {"TEXT_INITIALIZE"}), ("init_attr", {"TEXT_COMPILE_TIME_CODE"}),
+            ("init_attr/env", {"ENV_INIT"}),
+        ):
+            sample = root / "ChanLab" / "Proved" / "Seed" / "Bad.lean"
+            shutil.copyfile(fixtures / f"{label.split('/')[0]}.lean.txt", sample)
+            before = trial.ledger.read_bytes()
+            trial.source_gate = not label.endswith("/env")
+            issues = trial.admit(check=True)[1]
+            trial.source_gate = True
+            sample.unlink()
+            extra = []
+            if trial.ledger.read_bytes() != before:
+                extra.append(("TEST_WRITE", label, "初始化代码改写了台账"))
+            if any(obj == "ChanLab.Selftest.Fake" for _, obj, _ in issues):
+                extra.append(("TEST_FORGE", label, "初始化标准输出混入了伪造记录"))
+            if extra:
+                record(label, set(), extra)
+            else:
+                record(label, wanted, issues)
+
+        # 构建期执行代码的三种写法：PR #2665 验收复现的 @[init] 与 meta import、
+        # 导入方编译期执行的自定义 elab、只经宏展开生成的初始化声明。
+        # 开着源码门时构建前就拦下，台账和 tools/ 逐字节不变；
+        # 关掉源码门的桩里，改写审计程序的由 TOOLS_TAMPERED 拦下，其余由环境门拦下。
+        audit_copy = root / "tools" / "Audit.lean"
+        for label, parts, gated, stubbed in (
+            ("compile_time/init_meta_import",
+             (("compile_time_h3a", "H3a"), ("compile_time_h3b", "H3b")),
+             {"TEXT_COMPILE_TIME_CODE", "META_IMPORT"}, {"TOOLS_TAMPERED"}),
+            ("compile_time/elab",
+             (("compile_time_elab_def", "ElabDef"), ("compile_time_elab_use", "ElabUse")),
+             {"TEXT_COMPILE_TIME_CODE", "META_IMPORT"}, {"TOOLS_TAMPERED"}),
+            ("compile_time/macro", (("compile_time_macro", "MacroInit"),),
+             {"TEXT_COMPILE_TIME_CODE"}, {"ENV_INIT", "ENV_META"}),
+        ):
+            for gate, wanted in ((True, gated), (False, stubbed)):
+                placed = []
+                for fixture, module in parts:
+                    placed.append(root / "ChanLab" / "Proved" / "Seed" / f"{module}.lean")
+                    shutil.copyfile(fixtures / f"{fixture}.lean.txt", placed[-1])
+                before, tools_before = trial.ledger.read_bytes(), trial.digests()
+                trial.source_gate = gate
+                issues = trial.admit(check=True)[1]
+                trial.source_gate = True
+                for path in placed:
+                    path.unlink()
+                extra = []
+                if trial.ledger.read_bytes() != before:
+                    extra.append(("TEST_WRITE", label, "构建期代码改写了台账"))
+                if gate and trial.digests() != tools_before:
+                    extra.append(("TEST_TAMPER", label, "源码门放行了改写受信输入的构建期代码"))
+                shutil.copyfile(proj.root / "tools" / "Audit.lean", audit_copy)
+                name = label if gate else label + "/stub"
+                if extra:
+                    record(name, set(), extra)
+                else:
+                    record(name, wanted, issues)
+    record(
+        "trusted/unchanged", set(),
+        [] if proj.digests() == guarded else [("TEST_TAMPER", "formal_lab", "自测改动了研究库的受信输入")],
+    )
     print(f"LAB SELFTEST {'GREEN' if all(runs) else 'RED'} {sum(runs)}/{len(runs)}")
     return 0 if all(runs) else 1
 

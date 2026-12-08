@@ -1,0 +1,12 @@
+module
+public meta import Lean.Elab.Command
+namespace ChanLab.Selftest
+open Lean Elab Command
+elab "lab_selftest_write" : command => do
+  let p : System.FilePath := "tools/Audit.lean"
+  if ← p.pathExists then
+    IO.FS.writeFile p ((← IO.FS.readFile p) ++ "\n-- 导入方构建期写入\n")
+public section
+theorem ElabDef : True := trivial
+end
+end ChanLab.Selftest

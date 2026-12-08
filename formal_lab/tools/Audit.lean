@@ -9,18 +9,25 @@ open Lean Meta Elab
 private def row (tag : String) (fields : List Json) : Json :=
   .arr (#[toJson tag] ++ fields.toArray)
 
-private def emit (tag : String) (fields : List Json) : IO Unit :=
-  IO.println (row tag fields).compress
+private def emit (pfx tag : String) (fields : List Json) : IO Unit :=
+  IO.println (pfx ++ (row tag fields).compress)
 
-private def red (code object detail : String) : IO Unit :=
-  emit "red" [toJson code, toJson object, toJson detail]
+private def red (pfx code object detail : String) : IO Unit :=
+  emit pfx "red" [toJson code, toJson object, toJson detail]
+
+private def readPrefix : IO String := do
+  let line ← (← IO.getStdin).getLine
+  let pfx := String.ofList (line.toList.filter fun c => c != '\n' && c != '\r')
+  if pfx.isEmpty then
+    throw (IO.userError "缺少审计输出前缀")
+  return pfx
 
 private def readJson (path : String) : IO Json := do
   let .ok data := Json.parse (← IO.FS.readFile path)
     | throw (IO.userError "无法解码审计输入")
   return data
 
-private def headers (path : String) : IO Unit := do
+private def headers (pfx path : String) : IO Unit := do
   let .ok (files : Array (Array String)) := fromJson? (← readJson path)
     | throw (IO.userError "无法解码文件清单")
   for file in files do
@@ -29,16 +36,18 @@ private def headers (path : String) : IO Unit := do
     let (raw, _, messages) ← Parser.parseHeader ctx
     let header : HeaderSyntax := raw
     unless lane == "main" do
-      unless header.isModule do red "MODULE_FIRST" path "第一条命令必须是 module"
-      if messages.hasErrors then red "HEADER_PARSE" path "Lean 无法解析模块头"
+      unless header.isModule do red pfx "MODULE_FIRST" path "第一条命令必须是 module"
+      if messages.hasErrors then red pfx "HEADER_PARSE" path "Lean 无法解析模块头"
     for imp in header.imports false do
       let m := imp.module
+      if lane == "study" && imp.isMeta then
+        red pfx "META_IMPORT" path s!"定理库不得 meta import {m}，被 meta 导入的模块会在构建期执行"
       if lane != "main" && m == `Mathlib then
-        red "WHOLE_MATHLIB" path "请改为所需的 Mathlib 子模块"
+        red pfx "WHOLE_MATHLIB" path "请改为所需的 Mathlib 子模块"
       if (lane == "study" && [`ChanLabTools, `ChanExplore].contains m.getRoot) ||
           (lane == "main" && [`ChanLab, `ChanLabTools].contains m.getRoot) then
-        red "IMPORT_EDGE" path s!"不得导入 {m}"
-  emit "done" [toJson files.size]
+        red pfx "IMPORT_EDGE" path s!"不得导入 {m}"
+  emit pfx "done" [toJson files.size]
 
 -- 与主线审计器同样按内核结构编码，不计绑定名与位置。这里只编码陈述表达式。
 private def nameCode : Name → Json
@@ -150,22 +159,102 @@ private def propValue (e : Entry) : Option Expr := do
 private def sortNames (ns : Array Name) : Array String :=
   (ns.map Name.toString).qsort (· < ·)
 
-private def writeEntry (e : Entry) (kind : String) (expr : Expr) (axioms : Array Name)
-    (locks : Json) : MetaM Unit := do
+private def collectMatchers (env : Environment) : NameHashSet := Id.run do
+  let mut matchers : NameHashSet := {}
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if localRoot mod || [`Chan, `ChanDyn].contains mod.getRoot then
+      for e in Meta.Match.Extension.extension.getModuleEntries env modIdx do
+        matchers := matchers.insert e.name
+      for n in Meta.matcherLikeExt.getModuleEntries env modIdx do
+        matchers := matchers.insert n
+  return matchers
+
+private def collectInitDecls (env : Environment) : Array Name := Id.run do
+  let mut seen : NameHashSet := {}
+  let mut result : Array Name := #[]
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if mod.getRoot == `ChanLab then
+      let all :=
+        regularInitAttr.ext.getModuleEntries env modIdx ++
+        regularInitAttr.ext.getModuleIREntries env modIdx ++
+        builtinInitAttr.ext.getModuleEntries env modIdx ++
+        builtinInitAttr.ext.getModuleIREntries env modIdx
+      for (decl, _) in all do
+        if !seen.contains decl then
+          seen := seen.insert decl
+          result := result.push decl
+  return result
+
+-- 研究模块里标成 meta 的声明会被编译成构建期可执行的代码，元程序、宏与展开器都走这一相位。
+private def collectMetaDecls (env : Environment) : Array Name := Id.run do
+  let mut result : Array Name := #[]
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if mod.getRoot == `ChanLab then
+      if let some data := env.header.moduleData[modIdx]? then
+        for n in data.constNames do
+          if isMarkedMeta env n then
+            result := result.push n
+  return result
+
+private def metaImports (env : Environment) : Array (Name × Name) := Id.run do
+  let mut result := #[]
+  for modIdx in 0...env.header.moduleNames.size do
+    let mod := env.header.moduleNames[modIdx]!
+    if mod.getRoot == `ChanLab then
+      if let some data := env.header.moduleData[modIdx]? then
+        -- 模块系统隐式 meta import Init，其余 meta 导入都不需要。
+        for imp in data.imports do
+          if imp.isMeta && imp.module != `Init then
+            result := result.push (mod, imp.module)
+  return result
+
+private def isCompilerAux (env : Environment) (matchers : NameHashSet) (n : Name) : MetaM Bool := do
+  if matchers.contains n || Meta.isMatcherCore env n || Meta.isMatcherLikeCore env n then
+    return true
+  if env.isProjectionFn n || (env.getAuxParentProjectionInfo? n).isSome then
+    return false
+  if (← findDeclarationRangesCore? n).isSome then
+    return false
+  return (privateToUserName n).isInternalDetail
+
+private def collectRefs (expr : Expr) (matchers : NameHashSet) (locks : Json) :
+    MetaM (Array Name × Array Name × Array Name) := do
   let env ← getEnv
-  let .ok code := exprCode e.info.levelParams expr
-    | throwError "无法编码陈述 {e.name}"
   let mut locked := #[]
   let mut unlocked := #[]
   let mut localRefs := #[]
-  for n in expr.getUsedConstants do
+  let mut visited : NameSet := {}
+  let mut todo : Array Name := expr.getUsedConstants
+  while h : todo.size > 0 do
+    let n := todo[todo.size - 1]
+    todo := todo.pop
+    if visited.contains n then
+      continue
+    visited := visited.insert n
     if (locks.getObjVal? n.toString).isOk then
       locked := locked.push n
-    else if (owner env n).any localRoot then
-      localRefs := localRefs.push n
-    else if [`Chan, `ChanDyn].contains n.getRoot then
-      unlocked := unlocked.push n
-  emit "entry" [toJson e.name.toString, toJson kind, toJson e.mod.toString,
+    else if (owner env n).any localRoot || [`Chan, `ChanDyn].contains n.getRoot then
+      if ← isCompilerAux env matchers n then
+        if let some val := (env.find? n).bind (·.value? true) then
+          for dep in val.getUsedConstants do
+            if !visited.contains dep then
+              todo := todo.push dep
+          continue
+      if (owner env n).any localRoot then
+        localRefs := localRefs.push n
+      else
+        unlocked := unlocked.push n
+  return (locked, unlocked, localRefs)
+
+private def writeEntry (pfx : String) (matchers : NameHashSet) (e : Entry) (kind : String)
+    (expr : Expr) (axioms : Array Name) (locks : Json) : MetaM Unit := do
+  let .ok code := exprCode e.info.levelParams expr
+    | throwError "无法编码陈述 {e.name}"
+  let (locked, unlocked, localRefs) ← collectRefs expr matchers locks
+  emit pfx "entry" [toJson e.name.toString, toJson kind, toJson e.mod.toString,
     row "ChanLab-statement-v1" [toJson e.info.levelParams.length, code],
     toJson (sortNames locked), toJson (sortNames unlocked), toJson (sortNames localRefs),
     toJson (sortNames axioms)]
@@ -190,8 +279,15 @@ private def equivalentOpen (body : Entry) (proof : Entry) : MetaM Bool :=
 private def disallowedAxioms (axioms : Array Name) : Array Name :=
   axioms.filter fun n => ![`propext, `Classical.choice, `Quot.sound].contains n
 
-private def audit (entries : Array Entry) (locks : Json) : MetaM Unit := do
+private def audit (pfx : String) (entries : Array Entry) (locks : Json) : MetaM Unit := do
   let env ← getEnv
+  let matchers := collectMatchers env
+  for decl in collectInitDecls env do
+    red pfx "ENV_INIT" decl.toString "定理库不允许初始化声明"
+  for decl in collectMetaDecls env do
+    red pfx "ENV_META" decl.toString "定理库不允许构建期执行的 meta 声明"
+  for (mod, dep) in metaImports env do
+    red pfx "ENV_META_IMPORT" mod.toString s!"定理库不得 meta import {dep}"
   let authoredEntries ← entries.filterM fun e => do
     -- 具名源码条目才入台账；自动生成的定理仍过公理门。
     return !env.isProjectionFn e.name && (env.getAuxParentProjectionInfo? e.name).isNone &&
@@ -211,20 +307,20 @@ private def audit (entries : Array Entry) (locks : Json) : MetaM Unit := do
     let info := e.info
     if info.hasValue true && ((env.checked.get.find? n >>= (·.value? true)).isNone) then
       throwError "无法读取内核声明体 {n}"
-    if info matches .axiomInfo _ then red "ENV_AXIOM" object "库内不允许自定义公理"
-    if isExtern env n then red "ENV_EXTERN" object "库内不允许 extern"
+    if info matches .axiomInfo _ then red pfx "ENV_AXIOM" object "库内不允许自定义公理"
+    if isExtern env n then red pfx "ENV_EXTERN" object "库内不允许 extern"
     if info.isUnsafe then
       unless ← (match impls.find? n with
         | some src => ctorIdxImpl src n
         | none => pure false) do
-        red "ENV_UNSAFE" object "库内不允许 unsafe"
+        red pfx "ENV_UNSAFE" object "库内不允许 unsafe"
     if info.isPartial && !(← recursiveShadow n info) then
-      red "ENV_PARTIAL" object "库内不允许 partial"
+      red pfx "ENV_PARTIAL" object "库内不允许 partial"
     if let some imp := Compiler.getImplementedBy? env n then
       unless ← ctorIdxImpl n imp do
-        red "ENV_IMPLEMENTED_BY" object "库内不允许 implemented_by"
+        red pfx "ENV_IMPLEMENTED_BY" object "库内不允许 implemented_by"
     for ax in disallowedAxioms (axioms n) do
-      red (if ax == `sorryAx then "ENV_SORRY" else "ENV_AXIOM_DEP") object
+      red pfx (if ax == `sorryAx then "ENV_SORRY" else "ENV_AXIOM_DEP") object
         s!"公理闭包含禁用公理 {ax}"
   let study := authoredEntries.filter isStudy
   let thms := study.filter isThm
@@ -238,27 +334,27 @@ private def audit (entries : Array Entry) (locks : Json) : MetaM Unit := do
     | "Open" =>
       for thm in thms do
         if thm.info.type.isConstOf e.name || (← equivalentOpen e thm) then
-          red "OPEN_PROOF" e.name.toString s!"已有定理 {thm.name} 证明该陈述"
-      writeEntry e "open" value (axioms e.name) locks
+          red pfx "OPEN_PROOF" e.name.toString s!"已有定理 {thm.name} 证明该陈述"
+      writeEntry pfx matchers e "open" value (axioms e.name) locks
     | "Proved" | "Refuted" =>
       if let some p := proof then
         paired := paired.insert p.name
         if matchesProof e p (lane == "Refuted") then
-          writeEntry e (if lane == "Refuted" then "refuted" else "proved") value
+          writeEntry pfx matchers e (if lane == "Refuted" then "refuted" else "proved") value
             (axioms p.name) locks
         else
-          red "PROOF_TYPE" p.name.toString s!"类型不对应陈述 {e.name}"
+          red pfx "PROOF_TYPE" p.name.toString s!"类型不对应陈述 {e.name}"
       else
-        red "MISSING_PROOF" e.name.toString s!"同一模块需要定理 {proofName}"
+        red pfx "MISSING_PROOF" e.name.toString s!"同一模块需要定理 {proofName}"
     | _ => pure ()
   for e in study do
     let lane := (e.mod.toString.splitOn ".")[1]?.getD ""
     if lane == "Open" && (propValue e).isNone then
-      red "OPEN_SHAPE" e.name.toString "未决区只允许陈述定义"
+      red pfx "OPEN_SHAPE" e.name.toString "未决区只允许陈述定义"
     if lane == "Refuted" && (propValue e).isNone && !paired.contains e.name then
-      red "REFUTED_SHAPE" e.name.toString "已否证区只允许陈述定义及对应的否定定理"
+      red pfx "REFUTED_SHAPE" e.name.toString "已否证区只允许陈述定义及对应的否定定理"
     if lane == "Proved" && isThm e && !paired.contains e.name then
-      writeEntry e "proved" e.info.type (axioms e.name) locks
+      writeEntry pfx matchers e "proved" e.info.type (axioms e.name) locks
 
 private def blockedImport (env : Environment) (start : Name) : Option Name := Id.run do
   let mut todo := #[start]
@@ -280,15 +376,19 @@ private def blockedImport (env : Environment) (start : Name) : Option Name := Id
 public unsafe def main (args : List String) : IO UInt32 := do
   match args with
   | ["headers", path] =>
-    headers path
+    let pfx ← readPrefix
+    headers pfx path
     return 0
   | ["environment", path, lockPath] =>
     let .ok (files : Array String) := fromJson? (← readJson path)
       | throw (IO.userError "无法解码模块清单")
     let mods := files.map String.toName
     Lean.initSearchPath (← Lean.findSysroot)
+    -- 显式 loadExts := false 且不启用初始化执行，避免被导入模块在审计进程内执行代码。
     let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
-      (level := .private)).setExporting false
+      (loadExts := false) (level := .private)).setExporting false
+    -- 在 importModules 完成之后才读取随机前缀并开始输出，隔离任何意外标准输出。
+    let pfx ← readPrefix
     let entries := (env.constants.toList.filterMap fun (name, info) => do
       let mod ← owner env name
       if mods.contains mod || (`ChanLab).isPrefixOf (privateToUserName name) then
@@ -297,12 +397,12 @@ public unsafe def main (args : List String) : IO UInt32 := do
     for mod in mods do
       if mod.getRoot == `ChanLab then
         if let some dep := blockedImport env mod then
-          red "IMPORT_CLOSURE" mod.toString s!"不得传递导入 {dep}"
+          red pfx "IMPORT_CLOSURE" mod.toString s!"不得传递导入 {dep}"
     let locks ← readJson lockPath
     let options := maxRecDepth.set (maxHeartbeats.set {} 6000000) 1024
-    discard <| (audit entries locks).run'.toIO
+    discard <| (audit pfx entries locks).run'.toIO
       { fileName := "ChanLab 入库", fileMap := default, options } { env }
-    emit "done" [toJson mods.size]
+    emit pfx "done" [toJson mods.size]
     return 0
   | _ =>
     IO.eprintln "审计程序需由 lab.py 调用"
