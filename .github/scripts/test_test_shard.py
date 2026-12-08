@@ -1306,6 +1306,93 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertEqual(first_batch[:6], sorted(light_slow))
         self.assertEqual(sorted(n for r in light_batches for n in r[1].split(",")), sorted(light_names))
 
+    def test_plan_order_weight_desc_preserves_partition_and_sorts_heaviest_first(self) -> None:
+        weights = self.root / "plan-order-weights.tsv"
+        weights.write_text(
+            "20.0\ttests::a_head\n"
+            "14.0\ttests::z_second\n"
+            "6.0\ttests::m_mid_b\n"
+            "6.0\ttests::m_mid_a\n"
+            "0.1\ttests::b_fast\n",
+            encoding="utf-8",
+        )
+        all_names = [
+            "tests::a_head",
+            "tests::b_fast",
+            "tests::m_mid_a",
+            "tests::m_mid_b",
+            "tests::u_unknown",
+            "tests::z_second",
+        ]
+        stdin_text = "\n".join(all_names) + "\n"
+        name_union: list[str] = []
+        desc_union: list[str] = []
+        for idx in range(2):
+            p_name = subprocess.run(
+                [sys.executable, str(SCRIPT), "plan", "--index", str(idx), "--count", "2", "--weights", str(weights)],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            p_desc = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "plan",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--order",
+                    "weight-desc",
+                ],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            by_name = p_name.stdout.splitlines()
+            by_desc = p_desc.stdout.splitlines()
+            self.assertEqual(sorted(by_desc), by_name)
+            name_union.extend(by_name)
+            desc_union.extend(by_desc)
+        self.assertEqual(sorted(name_union), sorted(all_names))
+        self.assertEqual(sorted(desc_union), sorted(all_names))
+        # Single-shard order check: known heavy -> tie-broken mid -> unknown (median=6.0) -> light
+        p_all = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "plan",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--order",
+                "weight-desc",
+            ],
+            input=stdin_text,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(
+            p_all.stdout.splitlines(),
+            [
+                "tests::a_head",
+                "tests::z_second",
+                "tests::m_mid_a",
+                "tests::m_mid_b",
+                "tests::u_unknown",
+                "tests::b_fast",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
