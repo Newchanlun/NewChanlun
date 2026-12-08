@@ -596,9 +596,9 @@ jobs:
 
   # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
   #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
-  #   错峰排在 rust-build-s-economic-bin 之后，释放 s-observer 后的 Wave-2 槽位供 rust-check-s-incremental 先行，同入 ci-ok / rust-green。
+  #   错峰排在 rust-test-production-session（~127–150s）之后，避免在 t=94s 抢占 rust-test-s-economic 槽位，同时在 ~198s 内收尾不入关键路径，同入 ci-ok / rust-green。
   rust-test-default-bins:
-    needs: [changes, rust-build-s-economic-bin]
+    needs: [changes, rust-test-production-session]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -858,10 +858,11 @@ jobs:
 
   # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
   #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
+  #   无下游作业且仅 ~10–21s：错峰排在 rust-test-production-session 之后，避免在 Wave-3 峰值与 rust-test-s-session 抢占槽位。
   rust-test-s-native-coverage:
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
-    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list]
-    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list, rust-test-production-session]
+    if: ${{ success() && !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     defaults:
       run:
