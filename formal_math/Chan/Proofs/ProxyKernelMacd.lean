@@ -23,7 +23,7 @@ def orientMacdColor (red : Bool) (x : ℚ) : ℚ :=
 def macdColorStep (joinFlat : Bool) (x : ℚ) : Prop :=
   if joinFlat then 0 ≤ x else 0 < x
 
-/-- 倍柱组取 `[s+1,e]`，要求 `s < e`。窗内各柱须通过指定的平柱规则，且至少一柱严格同色；若 `s > 0`，时刻 `s` 的柱须不通过，时刻 `e+1` 的柱也须不通过。组首最早可在时刻 1。 -/
+/-- 倍柱组取 `[s+1,e]`，要求 `s < e`。窗内各柱须通过指定的平柱规则，且至少一柱严格同色。若 `s > 0`，时刻 `s` 的柱须不通过。无论 `s` 是否为 0，时刻 `e+1` 的柱都须不通过。组首最早可在时刻 1。 -/
 def IsMaximalMacdColorRun (joinFlat red : Bool) (p : MacdParams)
     (price : ℕ → ℚ) (s e : ℕ) : Prop :=
   let h := fun t => orientMacdColor red (macdSeq p price t).hist
@@ -55,7 +55,7 @@ def macdSecondDiffKernel (p : MacdParams) (n : ℕ) : ℚ :=
   2 * qg * (qs - qf) * (Finset.range (n + 1)).sum (fun i =>
     (Finset.range (n + 1 - i)).sum (fun j => qf ^ i * qs ^ j * qg ^ (n - i - j)))
 
-/-- 时刻 0 只用首价与三线播种值；从时刻 1 起，以首价和首步价差确定仿射基线。用初态减去各自的仿射稳态值，再按衰减和信号线响应计算边界倍柱。 -/
+/-- 时刻 0 不读取后续价格：按各线的周期和播种方式求快、慢线初值，再以两者之差求信号线初值。从时刻 1 起，以首价和首步价差确定仿射基线。用初态减去各自的仿射稳态值，再按衰减和信号线响应计算边界倍柱。 -/
 def macdSeedBoundary (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) : ℚ :=
   let qf := emaDecay p.fast
   let qs := emaDecay p.slow
