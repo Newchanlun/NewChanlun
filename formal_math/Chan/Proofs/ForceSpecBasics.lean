@@ -453,5 +453,12 @@ theorem bounds_strictMono (f : ℚ → ℚ) (hf : StrictMono f) (h : List ℚ) (
     DivGeometry.bounds? (h.map f) w = (DivGeometry.bounds? h w).map (fun (x, y) => (f x, f y)) :=
   bounds?_map_strictMono f hf h w
 
+/-- 同时保序换价中枢和探测价，闭核触及判定不变。 -/
+theorem touches_mapEmb (f : OrderEmb ℚ ℚ) (z : Chan.Defs.Center ℚ) (x : ℚ) :
+    DivGeometry.touches (centerMapEmb f z) (f.apply x) = DivGeometry.touches z x := by
+  unfold DivGeometry.touches
+  rw [centerMapEmb_core]
+  exact decide_eq_decide.mpr (by simp only [mapBarEmb, f.le_iff])
+
 end Chan.Proofs.ForceSpecBasics
 end
