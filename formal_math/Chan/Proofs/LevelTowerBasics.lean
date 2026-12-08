@@ -61,6 +61,49 @@ private theorem cutPresent_mono {r : BlockRule.{u}} {dir : CoarseDirPolicy}
     simp only [Option.map_some, Option.any_some, List.contains_eq_mem, decide_eq_true_eq]
     exact hsub j hpos
 
+private theorem mem_zip_tail_iff_getElem {α : Type*} {l : List α} {x : α × α} :
+    x ∈ l.zip l.tail ↔
+      ∃ (m : Nat) (hm : m + 1 < l.length), x = (l[m]'(by omega), l[m + 1]'hm) := by
+  constructor
+  · intro hx
+    obtain ⟨m, hm, hget⟩ := List.mem_iff_getElem.mp hx
+    have hml : m + 1 < l.length := by
+      simp only [List.length_zip, List.length_tail] at hm
+      omega
+    refine ⟨m, hml, ?_⟩
+    rw [← hget]
+    simp [List.getElem_zip, List.getElem_tail]
+  · rintro ⟨m, hm, rfl⟩
+    have hzm : m < (l.zip l.tail).length := by
+      simp only [List.length_zip, List.length_tail]
+      omega
+    have hget : (l.zip l.tail)[m]'hzm = (l[m]'(by omega), l[m + 1]'hm) := by
+      simp [List.getElem_zip, List.getElem_tail]
+    rw [← hget]
+    exact List.getElem_mem hzm
+
+private theorem getElem_le_of_pairwise_lt {l : List Nat} (hp : l.Pairwise (· < ·))
+    {a b : Nat} (ha : a < l.length) (hb : b < l.length) (hab : a ≤ b) :
+    l[a]'ha ≤ l[b]'hb := by
+  rcases Nat.eq_or_lt_of_le hab with rfl | hlt
+  · exact Nat.le_refl _
+  · exact Nat.le_of_lt ((List.pairwise_iff_getElem.mp hp) a b ha hb hlt)
+
+private theorem idx_lt_of_getElem_lt {l : List Nat} (hp : l.Pairwise (· < ·))
+    {a b : Nat} (ha : a < l.length) (hb : b < l.length) (hlt : l[a]'ha < l[b]'hb) :
+    a < b := by
+  by_contra hnot
+  have hle : l[b]'hb ≤ l[a]'ha := getElem_le_of_pairwise_lt hp hb ha (Nat.le_of_not_lt hnot)
+  omega
+
+private theorem idx_eq_of_getElem_eq {l : List Nat} (hp : l.Pairwise (· < ·))
+    {a b : Nat} (ha : a < l.length) (hb : b < l.length) (heq : l[a]'ha = l[b]'hb) :
+    a = b := by
+  rcases Nat.lt_trichotomy a b with h1 | h2 | h3
+  · have := (List.pairwise_iff_getElem.mp hp) a b ha hb h1; omega
+  · exact h2
+  · have := (List.pairwise_iff_getElem.mp hp) b a hb ha h3; omega
+
 public section
 
 /-- 对同一座塔快照中的同一原始切点，若高层已出现且在所有有限延拓中保持存在，低层也如此。这里的确认是切点存在读数的稳定性，不是 BlockRule.confirmed 的评分接口标志。 -/
@@ -76,6 +119,36 @@ theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolic
   have hhi_tail : cutPresent snap hi j (h ++ tail) = true := by
     rw [hstable tail, hpos]
   rw [cutPresent_mono snap hle (h ++ tail) hhi_tail, hlo]
+
+/-- 锁定父块后，任一下层中恰有一个包含于父块且与之共享右边界的块。 -/
+theorem parent_has_unique_rightmost_descendant {n : Nat} (part : NestedCuts n)
+    {i k : Nat} {low high : CutChain n} (hlt : i < k)
+    (hl : part.rows[i]? = some low) (hh : part.rows[k]? = some high)
+    {b : Nat × Nat} (hb : b ∈ blocksOf high) :
+    ∃! c : Nat × Nat, c ∈ blocksOf low ∧ b.1 ≤ c.1 ∧ c.2 = b.2 := by
+  have hsub := nested_trans part (Nat.le_of_lt hlt) hl hh
+  have hblt : b.1 < b.2 := blocksOf_lt high b hb
+  obtain ⟨m_hi, hm_hi, hbeq⟩ := mem_zip_tail_iff_getElem.mp hb
+  have hb1_mem : b.1 ∈ low.marks := hsub b.1 (by rw [hbeq]; exact List.getElem_mem (by omega))
+  have hb2_mem : b.2 ∈ low.marks := hsub b.2 (by rw [hbeq]; exact List.getElem_mem hm_hi)
+  obtain ⟨i1, hi1, h1eq⟩ := List.mem_iff_getElem.mp hb1_mem
+  obtain ⟨i2, hi2, h2eq⟩ := List.mem_iff_getElem.mp hb2_mem
+  have hp : low.marks.Pairwise (· < ·) := List.isChain_iff_pairwise.mp low.increasing
+  have hi12 : i1 < i2 := idx_lt_of_getElem_lt hp hi1 hi2 (by omega)
+  have hm_lt : (i2 - 1) + 1 < low.marks.length := by omega
+  refine ⟨(low.marks[i2 - 1]'(by omega), low.marks[(i2 - 1) + 1]'hm_lt), ?_, ?_⟩
+  · refine ⟨mem_zip_tail_iff_getElem.mpr ⟨i2 - 1, hm_lt, rfl⟩, ?_, ?_⟩
+    · rw [← h1eq]
+      exact getElem_le_of_pairwise_lt hp hi1 (by omega) (by omega)
+    · simpa [show (i2 - 1) + 1 = i2 by omega] using h2eq
+  · rintro c ⟨hc_mem, _, hc2⟩
+    obtain ⟨m', hm', rfl⟩ := mem_zip_tail_iff_getElem.mp hc_mem
+    have heq : low.marks[m' + 1]'hm' = low.marks[(i2 - 1) + 1]'hm_lt := by
+      simpa [show (i2 - 1) + 1 = i2 by omega, h2eq] using hc2
+    have hm_eq : m' + 1 = (i2 - 1) + 1 := idx_eq_of_getElem_eq hp hm' hm_lt heq
+    have hm'_eq : m' = i2 - 1 := by omega
+    subst hm'_eq
+    rfl
 
 end
 
