@@ -2782,62 +2782,114 @@ fn audit_generated_in_store_with_raw_cache(
     if object_array.kind() != Kind::Array {
         return Err(err("预期数组"));
     }
-    let mut cursor = if s.audit_full_array_scan() {
-        s.array_cursor(object_array.view()).map_err(err)?
-    } else {
-        None
-    };
-    let owned_items = if cursor.is_none() {
-        Some(elements_ref(s, object_array.view())?)
-    } else {
-        None
-    };
-    for i in 0..object_array.extent().ok_or_else(|| err("数组缺长度"))? {
-        let record = if let Some(cursor) = &mut cursor {
-            s.next_array_member(cursor).map_err(err)?
-        } else {
-            s.native_ref_clone(&owned_items.as_ref().unwrap()[i as usize])
+    let digest_fast = ordinary.is_some()
+        && s.ordinary_unmetered_fast_qualified()
+        && s.has_verified_history_public_root();
+    if digest_fast {
+        let count = object_array.extent().ok_or_else(|| err("数组缺长度"))?;
+        let mut digest_cursor =
+            sc::path::NativeArrayCursor::new(s.generic_source(), object_array.view())
+                .map_err(err)?;
+        for _ in 0..count {
+            let item_digest = digest_cursor
+                .next_leaf_digest(s.generic_source())
                 .map_err(err)?
-        };
-        super::history::check_deadline(deadline)?;
-        let memo_fields = s.fields.is_some();
-        let object = if let Some(proofs) = ordinary.as_deref_mut() {
-            proofs.object(
+                .ok_or_else(|| err("数组游标提前耗尽"))?;
+            super::history::check_deadline(deadline)?;
+            let proofs = ordinary.as_deref_mut().unwrap();
+            let object = if let Some(hit) = proofs.object_hit_by_digest(
                 s,
-                &record,
+                item_digest,
                 raw,
-                &producer,
                 &mut FullObjectSlots {
                     ids: &mut ids,
                     groups: &mut groups,
                     owners: Some(&mut owners),
                 },
-                &mut checked_refs,
-                raw_prefix.len(),
-                deadline,
-                budget,
-            )?
+            )? {
+                hit
+            } else {
+                let record = RefValue::from(
+                    sc::path::verified_member_ref_from_digest(s.generic_source(), item_digest)
+                        .map_err(err)?,
+                );
+                proofs.object(
+                    s,
+                    &record,
+                    raw,
+                    &producer,
+                    &mut FullObjectSlots {
+                        ids: &mut ids,
+                        groups: &mut groups,
+                        owners: Some(&mut owners),
+                    },
+                    &mut checked_refs,
+                    raw_prefix.len(),
+                    deadline,
+                    budget,
+                )?
+            };
+            s.native_codec_room(&mut objects, 1).map_err(err)?;
+            objects.try_push(object).map_err(err)?;
+        }
+    } else {
+        let mut cursor = if s.audit_full_array_scan() {
+            s.array_cursor(object_array.view()).map_err(err)?
         } else {
-            audit_object_record_with_slots(
-                s,
-                &record,
-                raw,
-                &producer,
-                &mut FullObjectSlots {
-                    ids: &mut ids,
-                    groups: &mut groups,
-                    owners: Some(&mut owners),
-                },
-                &mut checked_refs,
-                native_sources.as_deref_mut(),
-                raw_prefix.len(),
-                memo_fields,
-                deadline,
-                budget,
-            )?
+            None
         };
-        s.native_codec_room(&mut objects, 1).map_err(err)?;
-        objects.try_push(object).map_err(err)?;
+        let owned_items = if cursor.is_none() {
+            Some(elements_ref(s, object_array.view())?)
+        } else {
+            None
+        };
+        for i in 0..object_array.extent().ok_or_else(|| err("数组缺长度"))? {
+            let record = if let Some(cursor) = &mut cursor {
+                s.next_array_member(cursor).map_err(err)?
+            } else {
+                s.native_ref_clone(&owned_items.as_ref().unwrap()[i as usize])
+                    .map_err(err)?
+            };
+            super::history::check_deadline(deadline)?;
+            let memo_fields = s.fields.is_some();
+            let object = if let Some(proofs) = ordinary.as_deref_mut() {
+                proofs.object(
+                    s,
+                    &record,
+                    raw,
+                    &producer,
+                    &mut FullObjectSlots {
+                        ids: &mut ids,
+                        groups: &mut groups,
+                        owners: Some(&mut owners),
+                    },
+                    &mut checked_refs,
+                    raw_prefix.len(),
+                    deadline,
+                    budget,
+                )?
+            } else {
+                audit_object_record_with_slots(
+                    s,
+                    &record,
+                    raw,
+                    &producer,
+                    &mut FullObjectSlots {
+                        ids: &mut ids,
+                        groups: &mut groups,
+                        owners: Some(&mut owners),
+                    },
+                    &mut checked_refs,
+                    native_sources.as_deref_mut(),
+                    raw_prefix.len(),
+                    memo_fields,
+                    deadline,
+                    budget,
+                )?
+            };
+            s.native_codec_room(&mut objects, 1).map_err(err)?;
+            objects.try_push(object).map_err(err)?;
+        }
     }
     // #1394 r3：先绑定已发布未定事实，再核组成员与 pending 的不交完备并集。
     let pending = source_pending::audit_with_proofs(
@@ -2945,29 +2997,68 @@ fn audit_generated_in_store_with_raw_cache(
     let mut seen = bj::new_map(allocation.as_ref());
     #[cfg(test)]
     source_call_note(|n| n.full_members_enumerations += 1);
-    for witness in elements(s, &witness_array)? {
-        super::history::check_deadline(deadline)?;
-        if let Some(proofs) = ordinary.as_deref_mut() {
-            proofs.witness(
+    let witness_digest_fast = ordinary.is_some()
+        && s.ordinary_unmetered_fast_qualified()
+        && s.has_verified_history_public_root()
+        && witness_array.kind() == Kind::Array;
+    if witness_digest_fast {
+        let mut digest_cursor =
+            sc::path::NativeArrayCursor::new(s.generic_source(), witness_array.view())
+                .map_err(err)?;
+        while let Some(item_digest) = digest_cursor
+            .next_leaf_digest(s.generic_source())
+            .map_err(err)?
+        {
+            super::history::check_deadline(deadline)?;
+            let proofs = ordinary.as_deref_mut().unwrap();
+            if !proofs.witness_hit_by_digest(
                 s,
-                &witness,
+                item_digest,
                 raw,
                 &groups,
                 &shapes,
                 &mut FullWitnessSlots(&mut seen),
-                deadline,
-            )?;
-        } else {
-            audit_witness_record(
-                s,
-                &witness,
-                raw,
-                &groups,
-                &shapes,
-                &mut seen,
-                native_identity.as_deref_mut(),
-                deadline,
-            )?;
+            )? {
+                let witness = RefValue::from(
+                    sc::path::verified_member_ref_from_digest(s.generic_source(), item_digest)
+                        .map_err(err)?,
+                );
+                proofs.witness(
+                    s,
+                    &witness,
+                    raw,
+                    &groups,
+                    &shapes,
+                    &mut FullWitnessSlots(&mut seen),
+                    deadline,
+                )?;
+            }
+        }
+    } else {
+        for witness in elements(s, &witness_array)? {
+            super::history::check_deadline(deadline)?;
+            if let Some(proofs) = ordinary.as_deref_mut() {
+                proofs.witness(
+                    s,
+                    &witness,
+                    raw,
+                    &groups,
+                    &shapes,
+                    &mut FullWitnessSlots(&mut seen),
+                    deadline,
+                )?;
+            } else {
+                audit_witness_record(
+                    s,
+                    &witness,
+                    raw,
+                    &groups,
+                    &shapes,
+                    &mut seen,
+                    native_identity.as_deref_mut(),
+                    deadline,
+                )?;
+            }
         }
     }
     if seen.len() != shapes.len() * 3 {
