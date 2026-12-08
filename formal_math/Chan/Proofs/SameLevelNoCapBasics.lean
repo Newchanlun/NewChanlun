@@ -2161,6 +2161,12 @@ theorem nocap_depthShiftRank (k : Nat) :
   intro _ _ _ _ _ _ _
   rfl
 
+/-- 不设上限规则对任意移位深度 `k` 自身满足 `DepthShiftAgreement noCapRule noCapRule k`。 -/
+theorem nocap_depthShiftAgreement (k : Nat) :
+    DepthShiftAgreement noCapRule noCapRule k := by
+  intro _ _ _ _ _ _ _
+  exact ⟨rfl, rfl⟩
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
