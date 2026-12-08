@@ -30,6 +30,7 @@ B/B+1 接纳全部剩余节点，含 LF 与逗号
 B11 恒等式：封存后live = 残余M + 封存池逐张许可之和
 B11：同父峰须在夹具帽内
 B11：审计前父账残余只有根控制块M
+BEGIN IMMEDIATE 下新建 TEMP VIEW 遮蔽必须生效并拒绝
 Begin 倒退必须拒绝
 Begin不能使A2或S漏过本次raw变化
 C4 池析构期间签发新许可
@@ -235,6 +236,8 @@ StorageUnavailable：本次对象缺不可变字段 kind
 System 提交必须带封批读数
 TB1717_S_EXPORT
 TB1717_S_EXPORT 未设置
+TEMP DDL 使旧 sentinel 过期后必须回库重读 s_content_objects
+TEMP DDL 后旧 sentinel 必须立即过期
 TOP 窗口应产对象
 TOP/BOTTOM 窗口应产对象
 TOP/BOTTOM 窗口必产 CC007
@@ -461,6 +464,10 @@ superseded_by 自指
 synthetic v2 已签，正式写入口可开
 s不得吸收进U
 tag转换先于复用和F
+temp DML 推进 total_changes 后必须令缓存失效
+temp DML 推进 total_changes 后必须清空 cached_births
+temp 已初始化的干净 BEGIN IMMEDIATE 仍须安装 cached_births
+temp 已初始化的干净 BEGIN IMMEDIATE 仍须安装预加载
 temp 遮蔽表必须令 cached_births 失效
 test.content/重
 testonly-q-content-measurement/1
@@ -1440,6 +1447,7 @@ writer/recover闭合后无SHM
 第一对象必须已写真实wire
 第一次错误直接返回，不重试全量
 第二个合法字节块
+第二次解析应直接命中 cached_births 零 SQL 读 s_content_objects
 第二次调用重新写入全部唯一材料
 签发后owner持有资格
 算法错误必须直传
@@ -1448,6 +1456,7 @@ writer/recover闭合后无SHM
 累计 11 超过上限 10
 纯 DDL 后 sentinel 必须过期
 纯 DDL 后消费端必须清空旧 cached_births
+纯 TEMP DDL 必须令 clean_immediate 缓存失效
 纯F复用不放行当前Public判据
 纯统计callback读取真实owner overlay峰值
 组对象必须带请求
@@ -1669,6 +1678,7 @@ writer/recover闭合后无SHM
 预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births
 预先存在投出有效节点的 TEMP VIEW s_content_nodes 时不得安装 raw_staging
 预加载命中不发单条 SQL
+预加载命中不应再发 SQL 点查
 预算 0 无调度检查点
 预算 1 须出现耗尽
 预算前门拒绝不读SQL

@@ -2522,9 +2522,11 @@ fn snapshot_epoch_checked_raw(
             }
         }
         Some(entry_changes) => {
+            // 连接一旦初始化过 temp（例如前一次只读事务调用 PRAGMA temp.table_list），
+            // 后续 BEGIN IMMEDIATE 会由 SQLite 自动把 main 与 temp 一并置为 SQLITE_TXN_WRITE；
+            // 任意 main/temp DML 由 total_changes != entry_changes 拦截，任意 DDL 由门 3 stmt.is_expired() 拦截。
             if total_changes != entry_changes
                 || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_WRITE
-                || unsafe { ffi::sqlite3_txn_state(db, c"temp".as_ptr()) } > ffi::SQLITE_TXN_READ
             {
                 return None;
             }
@@ -2796,7 +2798,8 @@ impl<'a> ReadStore<'a> {
     /// 四道门全部成立时给出纪元，否则 None：
     /// 1. 普通只读事务：main 为 `SQLITE_TXN_READ` 且全库不超过 READ；
     ///    刚开启且未写入的 `BEGIN IMMEDIATE`（`clean_immediate = Some(entry_changes)`）：
-    ///    main 为 `SQLITE_TXN_WRITE`、temp 不超过 READ 且 `total_changes == entry_changes`；
+    ///    main 为 `SQLITE_TXN_WRITE` 且 `total_changes == entry_changes`（已初始化的 temp 在
+    ///    `BEGIN IMMEDIATE` 下同为 WRITE，temp/main 任意 DML 与 DDL 分别由 `total_changes` 与门 3 拦截）；
     /// 2. temp 里没有遮蔽不带库名 `s_content_nodes` 的同名表（首次建立纪元或纪元变化时查，
     ///    后续任何 temp schema 变更都会令本连接全部语句过期并由门 3 立即挡住）；
     /// 3. 本快照私有的预编译 `READ_NODE_SQL` 语句未过期（O(1) `sqlite3_expired`）；
@@ -4299,6 +4302,83 @@ mod tests {
             assert!(reader.checked_read(&digest).unwrap().is_none());
         }
         drop(external);
+        drop(conn);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn read_snapshot_clean_immediate_reuses_after_temp_initialized_and_invalidates_on_temp_dml_ddl()
+    {
+        use rusqlite::{ffi, TransactionBehavior};
+        let (path, mut conn, digest) = snapshot_fixture();
+        // 1. 先跑一次只读事务预加载，借 PRAGMA temp.table_list 初始化连接的 temp 库。
+        {
+            let tx = conn.transaction().unwrap();
+            let snap = ReadSnapshot::new(&tx);
+            snap.preload_unmetered_raw_nodes();
+            assert_eq!(snap.frames.borrow().raw_staging.valid_count, 1);
+            tx.commit().unwrap();
+        }
+        // 2. 紧接着开启 BEGIN IMMEDIATE：SQLite 会将 main 与已初始化的 temp 同时置为 SQLITE_TXN_WRITE。
+        {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let entry = tx.total_changes();
+            assert_eq!(
+                unsafe { ffi::sqlite3_txn_state(tx.handle(), c"main".as_ptr()) },
+                ffi::SQLITE_TXN_WRITE
+            );
+            assert_eq!(
+                unsafe { ffi::sqlite3_txn_state(tx.handle(), c"temp".as_ptr()) },
+                ffi::SQLITE_TXN_WRITE
+            );
+            let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+            snap.preload_unmetered_raw_nodes();
+            assert_eq!(
+                snap.frames.borrow().raw_staging.valid_count,
+                1,
+                "temp 已初始化的干净 BEGIN IMMEDIATE 仍须安装预加载"
+            );
+            let mut reader = snap.store().unwrap();
+            let f0 = s_content::frame_calls_on_thread();
+            let (_, sql1) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql1, 0, "预加载命中不应再发 SQL 点查");
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 1);
+            let (_, sql2) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql2, 0);
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 2);
+
+            // 事务内建无关 TEMP 表（纯 DDL）：门 3 stmt.is_expired() 立即作废缓存。
+            tx.execute_batch("CREATE TEMP TABLE unrelated_clean_imm_1875(x INTEGER);")
+                .unwrap();
+            let (_, sql3) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql3, 1, "纯 TEMP DDL 必须令 clean_immediate 缓存失效");
+            tx.commit().unwrap();
+        }
+        // 3. 预先存在无关 TEMP 表时，新开 BEGIN IMMEDIATE 仍可预加载复用；一旦向 temp 表 DML，total_changes 推进立即作废。
+        {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let entry = tx.total_changes();
+            assert_eq!(
+                unsafe { ffi::sqlite3_txn_state(tx.handle(), c"temp".as_ptr()) },
+                ffi::SQLITE_TXN_WRITE
+            );
+            let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+            snap.preload_unmetered_raw_nodes();
+            assert_eq!(snap.frames.borrow().raw_staging.valid_count, 1);
+            let mut reader = snap.store().unwrap();
+            let (_, sql1) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql1, 0);
+            tx.execute("INSERT INTO temp.unrelated_clean_imm_1875 VALUES (1)", [])
+                .unwrap();
+            assert_ne!(tx.total_changes(), entry);
+            let (_, sql2) = sql_reads_during(|| reader.checked_read(&digest).unwrap().unwrap());
+            assert_eq!(sql2, 1, "temp DML 推进 total_changes 后必须令缓存失效");
+            tx.commit().unwrap();
+        }
         drop(conn);
         std::fs::remove_file(path).unwrap();
     }
