@@ -106,4 +106,12 @@ theorem prefixObservable_or {P : Type*} {Q₁ Q₂ : InfPath P → Prop}
   · obtain ⟨n, hn⟩ := h₂ x hx₂
     exact ⟨n, fun y hpre => Or.inr (hn y hpre)⟩
 
+/-- 若指标族中的每个路径性质 `Q i` 都满足 `PrefixObservable`，则其存在并 `∃ i, Q i x` 也满足 `PrefixObservable`。 -/
+theorem prefixObservable_iExists {P : Type*} {ι : Type*} {Q : ι → InfPath P → Prop}
+    (h : ∀ i, PrefixObservable (Q i)) :
+    PrefixObservable (fun x => ∃ i, Q i x) := by
+  intro x ⟨i, hxi⟩
+  obtain ⟨n, hn⟩ := h i x hxi
+  exact ⟨n, fun y hpre => ⟨i, hn y hpre⟩⟩
+
 end Chan.Proofs.LivenessBasics
