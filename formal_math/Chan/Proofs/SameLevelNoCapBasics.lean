@@ -2167,6 +2167,33 @@ theorem nocap_depthShiftAgreement (k : Nat) :
   intro _ _ _ _ _ _ _
   exact ⟨rfl, rfl⟩
 
+/-- 同级别规则保持绝对目标深度 `d` 不平移时，对任意正移位深度 `0 < k` 与任意委托子规则 `sub`，
+均不满足 `DepthShiftRank (sameLevelRule d sub) (sameLevelRule d sub) k`。 -/
+theorem sameLevel_unshifted_not_depthShiftRank (d k : Nat) (sub : BlockRule.{u})
+    (hk : 0 < k) :
+    ¬ DepthShiftRank (sameLevelRule d sub) (sameLevelRule d sub) k := by
+  intro hshift
+  let s : Seg PUnit.{u + 1} :=
+    Seg.ofBounds .up ⟨PUnit.unit, PUnit.unit, le_rfl⟩ ⟨0, 1, Nat.le_succ 0⟩
+      PUnit.unit PUnit.unit ⟨le_rfl, le_rfl⟩ ⟨le_rfl, le_rfl⟩
+  let xs : List (Seg PUnit.{u + 1}) := [s, s, s]
+  have hwin : (Center.window? xs 0 3).isSome = true := by
+    unfold Center.window?
+    have hex : xs.extract 0 3 = [s, s, s] := rfl
+    have hsb : (seedBounds s s s).1 ≤ (seedBounds s s s).2 := le_rfl
+    have hext : ∀ x ∈ ([] : List (Seg PUnit.{u + 1})),
+        overlaps ⟨(seedBounds s s s).1, (seedBounds s s s).2, hsb⟩ x.range := by simp
+    simp only [xs, List.length_cons, List.length_nil, show ¬ (3 > 3) by omega, ↓reduceIte,
+      hex, dite_eq_left_of_eq_true (eq_true hsb), dite_eq_left_of_eq_true (eq_true hext),
+      Option.isSome_some]
+  have heq := hshift (A := PUnit.{u + 1}) d xs [] 0 3
+  have hlt1 : ¬ (d < d) := Nat.lt_irrefl d
+  have hlt2 : ¬ (k + d < d) := by omega
+  have hne : (k + d == d) = false := beq_false_of_ne (by omega)
+  simp only [sameLevelRule, hlt1, hlt2, ↓reduceIte, beq_self_eq_true, Bool.true_and,
+    Nat.zero_add, hwin, hne, Bool.false_and, Bool.false_eq_true] at heq
+  cases heq
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
