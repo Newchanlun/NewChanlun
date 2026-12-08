@@ -214,6 +214,26 @@ theorem fm31_merged_output_append (xs ys : History (MergedBar P))
     cases _hf
   rw [htail_eq, List.getElem?_append_left hj, _hf]
 
+/-- 合并历史到达位置 `i` 的后一根后，以 `i` 为中心的完整分型对象与完整历史相同。 -/
+theorem fm31_merged_center_causal_one :
+    DelayedCausal (fm31MergedCenterAt (P := P)) 1 := by
+  intro h i hi
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by
+    simp only [xs, List.length_take]
+    omega
+  obtain ⟨tail, htail_eq, htail_ge⟩ := scanLocalFractals_append_tail_ge xs ys
+  have htail_none : tail.find? (fun f => f.center == i) = none := by
+    rw [List.find?_eq_none]
+    intro f hf
+    have hge := htail_ge f hf
+    simp only [LocalFractal.center, beq_iff_eq]
+    omega
+  unfold fm31MergedCenterAt
+  rw [← hxy, htail_eq, List.find?_append, htail_none, Option.or_none]
+
 end
 
 end Chan.Proofs.FractalBasics
