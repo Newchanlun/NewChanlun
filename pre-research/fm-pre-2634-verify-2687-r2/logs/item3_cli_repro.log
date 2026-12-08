@@ -1,0 +1,12 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{"main_commit":"5c92e4ff4b39b0778f2afef6ddf7595388520719","objects_by_length":{"7":186102},"shapes_by_length":{"7":26586},"attributes":2,"literals":4,"backed_attributes":0,"candidate_counts":{},"candidates":0,"trivial":0,"exact_mainline":0,"backed":0,"always":1,"table_bytes":903938,"object_seconds":3.213,"mining_seconds":0.0,"probe_seconds":1.896,"equivalence_classes":0,"canonical_implications":0,"canonical_rules":0,"basis":0,"basis_counts":{"equivalence":0,"implication_1":0,"implication_2":0},"probe_counts":{},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+{"main_commit":"5c92e4ff4b39b0778f2afef6ddf7595388520719","objects_by_length":{"7":186102},"shapes_by_length":{"7":26586},"attributes":2,"literals":4,"backed_attributes":0,"candidate_counts":{},"candidates":0,"trivial":0,"exact_mainline":0,"backed":0,"always":0,"table_bytes":903938,"object_seconds":2.803,"mining_seconds":0.0,"probe_seconds":1.944,"equivalence_classes":0,"canonical_implications":0,"canonical_rules":0,"basis":0,"basis_counts":{"equivalence":0,"implication_1":0,"implication_2":0},"probe_counts":{},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+CLI_FIN_PI_7: total=53172 diff=4392 first=(7, '[0,1,0,1,0,3,2,3]', 1, True, False)
+CLI_LETI_7: total=53172 diff=9604 first=(7, '[0,1,0,1,0,3,2,3]', 0, False, True)
+("fin_pi_direct_i0", false)
+("fin_pi_outer_i0", true)
+("fin_pi_outer_i1", false)
+("letI_direct_i0", true)
+("letI_outer_i0", false)

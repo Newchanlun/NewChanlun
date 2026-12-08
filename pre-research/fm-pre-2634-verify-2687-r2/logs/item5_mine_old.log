@@ -1,0 +1,33 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/wt-31054bfa06/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [1/1352] Built ChanLab.Open.Seed.TwoPlusTwo (84ms)
+✔ [1883/1934] Built ChanLab.Refuted.Seed.OneEqualsZero (92ms)
+✔ [1885/1934] Built ChanLabTools.BuildAnchor (98ms)
+✔ [1886/1934] Built ChanLab.Proved.Tower.Evaluator (711ms)
+✔ [1887/1934] Built ChanLabTools.SmallModel (598ms)
+✔ [1888/1934] Built ChanLabTools.DropSamplesRemoved (95ms)
+✔ [1889/1934] Built ChanLab.Proved.Mined2634.Seeding (965ms)
+✔ [1895/1934] Built ChanLabTools.DropSamples (349ms)
+✔ [1896/1934] Built ChanLabTools.MineProbe (450ms)
+✔ [1897/1934] Built ChanLab.Proved.Tower.Invariance (513ms)
+✔ [1898/1934] Built ChanLab.Proved.Tower.Prefix (796ms)
+✔ [1899/1934] Built ChanLab.Proved.Tower.Cases (627ms)
+✔ [1900/1934] Built ChanLabTools.TowerEval (452ms)
+✔ [1906/1934] Built ChanLabTools.SmallModelSamples (388ms)
+✔ [1909/1934] Built ChanLab.Proved.Tower.RowInvariance (482ms)
+✔ [1910/1934] Built ChanLab.Proved.Units2493.Interface (2.7s)
+✔ [1913/1934] Built ChanLabTools.Drop (875ms)
+✔ [1915/1934] Built ChanLab.Proved.Mined2634.LeavingAndGap (995ms)
+✔ [1917/1934] Built ChanLab.Proved.Tower.PrefixCases (505ms)
+✔ [1919/1934] Built ChanLabTools.TowerPrefix (574ms)
+✔ [1922/1934] Built ChanLab.Proved.Mined2634.Extension (732ms)
+✔ [1924/1934] Built ChanLab.Proved.Mined2634.Containment (780ms)
+✔ [1926/1934] Built ChanLab.Proved.Mined2634b.BreakCore (1.9s)
+✔ [1928/1934] Built ChanLab.Proved.Mined2634.AdjacentCenters (1.7s)
+✔ [1930/1934] Built ChanLab.Proved.Mined2634b.BreakLeavingAndContainment (1.0s)
+✔ [1932/1934] Built ChanLab.Proved.Mined2634b.BreakAdjacentCenters (802ms)
+Build completed successfully (1934 jobs).
+{"main_commit":"325822d1db1b5ade6a91a78a498bcf6a606b3195","objects_by_length":{"7":186102},"shapes_by_length":{"7":26586},"attributes":24,"literals":48,"backed_attributes":24,"candidate_counts":{},"candidates":0,"trivial":0,"exact_mainline":0,"backed":0,"always":2,"table_bytes":1270294,"object_seconds":22.992,"mining_seconds":0.009,"probe_seconds":1.665,"equivalence_classes":0,"canonical_implications":0,"canonical_rules":0,"basis":0,"basis_counts":{"equivalence":0,"implication_1":0,"implication_2":0},"probe_counts":{},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+84d83e64bd7ca3369c6d8261eff43fb389f4fe8ae918b69a285572b19283d2f9  /var/tmp/fm-pre-2634-verify-2687-r2/out-item5-old/objects.tsv
+ITEM5_OBJECTS_CMP_OK

@@ -1,0 +1,41 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{"main_commit":"5c92e4ff4b39b0778f2afef6ddf7595388520719","objects_by_length":{"3":66,"4":408,"5":2810,"6":21708},"shapes_by_length":{"3":22,"4":102,"5":562,"6":3618},"attributes":86,"literals":172,"backed_attributes":58,"candidate_counts":{"implication":1530,"equivalence":42},"candidates":1572,"trivial":3,"exact_mainline":3,"backed":564,"always":12,"table_bytes":663800,"object_seconds":3.434,"mining_seconds":0.814,"probe_seconds":24.453,"equivalence_classes":20,"canonical_implications":147,"canonical_rules":165,"basis":43,"basis_counts":{"equivalence":18,"implication_1":15,"implication_2":10},"probe_counts":{"exact?":3},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/wt-new-base/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [1/1424] Built ChanLab.Open.Seed.TwoPlusTwo (81ms)
+✔ [1883/1932] Built ChanLab.Refuted.Seed.OneEqualsZero (88ms)
+✔ [1885/1932] Built ChanLabTools.BuildAnchor (95ms)
+✔ [1886/1932] Built ChanLab.Proved.Tower.Evaluator (727ms)
+✔ [1887/1932] Built ChanLabTools.SmallModel (516ms)
+✔ [1888/1932] Built ChanLabTools.DropSamplesRemoved (89ms)
+✔ [1889/1932] Built ChanLab.Proved.Mined2634.Seeding (974ms)
+✔ [1895/1932] Built ChanLabTools.DropSamples (356ms)
+✔ [1896/1932] Built ChanLabTools.MineProbe (426ms)
+✔ [1897/1932] Built ChanLabTools.SmallModelSamples (401ms)
+✔ [1898/1932] Built ChanLabTools.TowerEval (441ms)
+✔ [1899/1932] Built ChanLabTools.Drop (931ms)
+✔ [1900/1932] Built ChanLab.Proved.Tower.Invariance (504ms)
+✔ [1902/1932] Built ChanLab.Proved.Tower.Prefix (753ms)
+✔ [1909/1932] Built ChanLab.Proved.Tower.Cases (629ms)
+✔ [1911/1932] Built ChanLab.Proved.Units2493.Interface (2.7s)
+✔ [1913/1932] Built ChanLabTools.TowerPrefix (545ms)
+✔ [1916/1932] Built ChanLab.Proved.Mined2634.LeavingAndGap (990ms)
+✔ [1918/1932] Built ChanLab.Proved.Tower.PrefixCases (481ms)
+✔ [1920/1932] Built ChanLab.Proved.Mined2634.Extension (723ms)
+✔ [1922/1932] Built ChanLab.Proved.Mined2634.Containment (779ms)
+✔ [1924/1932] Built ChanLab.Proved.Mined2634b.BreakCore (1.9s)
+✔ [1926/1932] Built ChanLab.Proved.Mined2634.AdjacentCenters (1.6s)
+✔ [1928/1932] Built ChanLab.Proved.Mined2634b.BreakLeavingAndContainment (992ms)
+✔ [1930/1932] Built ChanLab.Proved.Mined2634b.BreakAdjacentCenters (810ms)
+Build completed successfully (1932 jobs).
+{"main_commit":"5c92e4ff4b39b0778f2afef6ddf7595388520719","objects_by_length":{"3":66,"4":408,"5":2810,"6":21708},"shapes_by_length":{"3":22,"4":102,"5":562,"6":3618},"attributes":86,"literals":172,"backed_attributes":58,"candidate_counts":{"implication":1530,"equivalence":42},"candidates":1572,"trivial":3,"exact_mainline":3,"backed":564,"always":12,"table_bytes":663800,"object_seconds":3.139,"mining_seconds":0.805,"probe_seconds":23.83,"equivalence_classes":20,"canonical_implications":147,"canonical_rules":165,"basis":43,"basis_counts":{"equivalence":18,"implication_1":15,"implication_2":10},"probe_counts":{"exact?":3},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+EXACT objects.tsv: same=True bytes=663800/663800 sha256=19052442a0d9def24af8f20b8a3062e4e6be757eae709cc566e3f22355a5677e
+EXACT always.json: same=True bytes=1530/1530 sha256=f99c4f08f887115ded5c2ff7ff0b271c1a7d29616aab37502270775e5dcde7a9
+EXACT classes.json: same=True bytes=3417/3417 sha256=bd1640abfdd37be23ebf151735f4fecc02b0c7fa14448e65055e62f8eb4d39b9
+EXACT Candidates.lean: same=True bytes=16159/16159 sha256=3bd41f4e0be612a8acde7f69bb3502de94aad837610a8655b9efcbb110e1a452
+EXACT candidates.jsonl: same=True bytes=1468801/1468801 sha256=602920b14768672f04032d87e0783867c0bfcdb7f77d3555f54537440b6e3aed
+BASIS_STRIP_PROBE_MS: same=True lines=43/43
+ITEM6_ALL_MATCH_OK

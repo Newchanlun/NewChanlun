@@ -1,0 +1,11 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+R1_SHADOW_VS_DIRECT: {6: [3618, 0], 7: [53172, 0]} first_diff: None
+R1_NOCAP_MEMO_VS_NOMEMO: {6: [7236, 0], 7: [79758, 0]} first_diff: None
+NONMEMO_LET_VS_DIRECT: {6: [3618, 0]} first_diff: None
+NONMEMO_MATCH_VS_DIRECT: {6: [3618, 0]} first_diff: None
+BYPASS_letI_binder: EXECUTED stats={6: [3618, 708], 7: [53172, 9604]} first_diff=(6, '[0,1,0,1,0,3,2]', 0, False, True)
+BYPASS_fin_pi_binder: EXECUTED stats={6: [3618, 284], 7: [53172, 4392]} first_diff=(6, '[0,3,2,3,0,1,0]', 0, True, False)
+BYPASS_let_fun_binder: FAILED_IN_OBJECT_TABLE: read
+BYPASS_letI_xs_binder: EXECUTED stats={6: [3618, 708], 7: [53172, 9604]} first_diff=(6, '[0,1,0,1,0,3,2]', 0, False, True)

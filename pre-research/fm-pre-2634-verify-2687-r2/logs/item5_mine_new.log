@@ -1,0 +1,5 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r2/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{"main_commit":"5c92e4ff4b39b0778f2afef6ddf7595388520719","objects_by_length":{"7":186102},"shapes_by_length":{"7":26586},"attributes":24,"literals":48,"backed_attributes":24,"candidate_counts":{},"candidates":0,"trivial":0,"exact_mainline":0,"backed":0,"always":2,"table_bytes":1270294,"object_seconds":24.339,"mining_seconds":0.009,"probe_seconds":1.946,"equivalence_classes":0,"canonical_implications":0,"canonical_rules":0,"basis":0,"basis_counts":{"equivalence":0,"implication_1":0,"implication_2":0},"probe_counts":{},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+84d83e64bd7ca3369c6d8261eff43fb389f4fe8ae918b69a285572b19283d2f9  /var/tmp/fm-pre-2634-verify-2687-r2/out-item5-new/objects.tsv
