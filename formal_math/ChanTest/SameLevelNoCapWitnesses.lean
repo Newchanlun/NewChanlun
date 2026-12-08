@@ -266,7 +266,7 @@ theorem nocap_four_seg_continuous_breakout_no_block :
     break5NoCapTower.cuts = [[0, 4]] := by
   decide +kernel
 
-/-- 手给 4 段非共端交替段列（`AltSeq Nat`）：前 3 段在 `[10, 20]` 交替（向上、向下、向上），第 4 段向下跳空至 `[25, 35]`。 -/
+/-- 手给 4 段非共端交替段列（`AltSeq Nat`）：前 3 段在 `[10, 20]` 交替（向上、向下、向上），第 4 段是向下段，值域 `[25, 35]` 整体高于 `[10, 20]`（入口 35、出口 25），与第 3 段出口 20 之间向上跳空、不共端。 -/
 def gapBreak4Base : AltSeq Nat :=
   ⟨[mkSegNat .up 10 20 0 (by decide),
     mkSegNat .down 10 20 1 (by decide),
