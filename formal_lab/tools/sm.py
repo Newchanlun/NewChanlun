@@ -1060,9 +1060,91 @@ def reduction_selftest(mod):
             "约简不合并有反例的平移，原偏移仍在")
 
 
+def constant_literals_selftest(mod):
+    """手造两个恒真文字和一个恒假文字，核对常值文字仅入 always 且不进等价类与基。"""
+    names = ("T1", "T2", "F1", "A", "B", "C")
+    columns = [
+        dict(id=name, prop="True", backed=True, span=[0, 2 if name == "T2" else 1])
+        for name in names
+    ]
+
+    def bits(active):
+        return sum(1 << (len(names) - 1 - k) for k, name in enumerate(names) if name in active)
+
+    # T1、T2 恒真，F1 恒假（!F1 恒真）；仅 A -> B 成立，A/B/C 互不等价，C 不推出 B。
+    # 在剩余段数为 1 时 T2 越界，仅 T1/F1/A/B/C 适用；其余行 T2 适用且恒真。
+    patterns = {
+        5: Counter({
+            (5, bits({"T1", "T2", "A", "B"})): 4,
+            (5, bits({"T1", "T2", "A", "B", "C"})): 4,
+            (5, bits({"T1", "T2", "B"})): 4,
+            (5, bits({"T1", "T2", "B", "C"})): 4,
+            (5, bits({"T1", "T2", "C"})): 4,
+            (5, bits({"T1", "T2"})): 4,
+            (1, bits({"T1", "C"})): 4,
+        }),
+        6: Counter({
+            (6, bits({"T1", "T2", "A", "B"})): 4,
+            (6, bits({"T1", "T2", "A", "B", "C"})): 4,
+            (6, bits({"T1", "T2", "B"})): 4,
+            (6, bits({"T1", "T2", "B", "C"})): 4,
+            (6, bits({"T1", "T2", "C"})): 4,
+            (6, bits({"T1", "T2"})): 4,
+        }),
+    }
+    mining = mod.Mining(columns, patterns)
+    qualified, always = mining.qualify(2, 4)
+    rows = mining.display(qualified)
+    classes, basis, _ = mod.Reduction(mining, qualified).reduce(rows, 4)
+
+    always_lits = [r["literal"] for r in always]
+    const_all = {"T1", "!T1", "T2", "!T2", "F1", "!F1"}
+    class_lits = {
+        lit
+        for group in (*classes["classes"], *classes["direction_alternation"]["classes"])
+        for lit in group["members"]
+    }
+    basis_lits = {lit for r in basis for lit in (*r["premises"], r["conclusion"])}
+    basis_pairs = {(tuple(r["premises"]), r["conclusion"]) for r in basis}
+    require(
+        set(always_lits) == {"T1", "T2", "!F1"} and len(always_lits) == 3,
+        "常值文字仅将恒真项与恒假项之否定不重复列入 always.json",
+    )
+    require(
+        not (class_lits & const_all) and not (basis_lits & const_all),
+        "常值文字不出现在 classes.json 与 basis.jsonl 中",
+    )
+    require(
+        basis_pairs <= {(("A",), "B"), (("!B",), "!A")} and len(basis_pairs) == 1,
+        "排除常值文字后仍保留非平凡蕴含",
+    )
+
+    # 直接向约简喂入含恒假前件和含恒真前件的规则，核对恒假空真丢掉、恒真删去再判。
+    idx = mining.index
+    injected_q = dict(qualified)
+    injected_rows = [
+        mining.render((idx["F1"],), idx["B"], "implication", {5: 4, 6: 4}),
+        mining.render((idx["F1"], idx["C"]), idx["B"], "implication", {5: 4, 6: 4}),
+        mining.render((idx["T2"], idx["C"]), idx["B"], "implication", {5: 4, 6: 4}),
+        mining.render((idx["T1"], idx["A"]), idx["B"], "implication", {5: 4, 6: 4}),
+    ]
+    injected_q[(idx["F1"],), idx["B"]] = {5: 4, 6: 4}
+    injected_q[(idx["F1"], idx["C"]), idx["B"]] = {5: 4, 6: 4}
+    injected_q[(idx["T2"], idx["C"]), idx["B"]] = {5: 4, 6: 4}
+    injected_q[(idx["T1"], idx["A"]), idx["B"]] = {5: 4, 6: 4}
+    _, injected_basis, _ = mod.Reduction(mining, injected_q).reduce(injected_rows, 4)
+    injected_pairs = {(tuple(r["premises"]), r["conclusion"]) for r in injected_basis}
+    require(
+        injected_pairs <= {(("A",), "B"), (("!B",), "!A")} and len(injected_pairs) == 1
+        and not any(lit in const_all for r in injected_basis for lit in (*r["premises"], r["conclusion"])),
+        "约简丢弃含恒假前件的空真规则，并将恒真前件删去后重判",
+    )
+
+
 def mine_selftest(lean, d):
     mod = mining_module()
     reduction_selftest(mod)
+    constant_literals_selftest(mod)
     names = ("A", "B", "C", "E", "F", "G", "R", "U")
     columns = [dict(id=name, prop="True", backed=True, span=[0, 4 if name == "G" else 1]) for name in names]
 
@@ -1109,6 +1191,17 @@ def mine_selftest(lean, d):
              ("!Seed+0", "!Seed+1")} <= comparable, "真实出题找回三条校准规律")
     probes = [json.loads(line) for line in (a / "basis.jsonl").read_text().splitlines()]
     require(bool(probes) and all(r["probe_ms"] for r in probes), "真实基声明经过同进程类型检查和实测探针")
+    real_always = {r["literal"] for r in json.loads((a / "always.json").read_text())}
+    real_consts = real_always | {mod.opposite(lit) for lit in real_always}
+    real_classes = json.loads((a / "classes.json").read_text())
+    real_class_lits = {
+        lit
+        for group in (*real_classes["classes"], *real_classes["direction_alternation"]["classes"])
+        for lit in group["members"]
+    }
+    real_basis_lits = {lit for r in probes for lit in (*r["premises"], r["conclusion"])}
+    require(bool(real_always) and not (real_class_lits & real_consts) and not (real_basis_lits & real_consts),
+            "真实 3..5 挖掘的常值文字均不出现在 classes.json 与 basis.jsonl 中")
 
 
 

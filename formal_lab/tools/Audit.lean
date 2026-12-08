@@ -150,21 +150,49 @@ private def propValue (e : Entry) : Option Expr := do
 private def sortNames (ns : Array Name) : Array String :=
   (ns.map Name.toString).qsort (· < ·)
 
-private def writeEntry (e : Entry) (kind : String) (expr : Expr) (axioms : Array Name)
-    (locks : Json) : MetaM Unit := do
+private def isCompilerAux (env : Environment) (n : Name) : MetaM Bool := do
+  if Meta.isMatcherCore env n || Meta.isMatcherLikeCore env n then
+    return true
+  if env.isProjectionFn n || (env.getAuxParentProjectionInfo? n).isSome then
+    return false
+  if (← findDeclarationRangesCore? n).isSome then
+    return false
+  return (privateToUserName n).isInternalDetail
+
+private def collectRefs (expr : Expr) (locks : Json) :
+    MetaM (Array Name × Array Name × Array Name) := do
   let env ← getEnv
-  let .ok code := exprCode e.info.levelParams expr
-    | throwError "无法编码陈述 {e.name}"
   let mut locked := #[]
   let mut unlocked := #[]
   let mut localRefs := #[]
-  for n in expr.getUsedConstants do
+  let mut visited : NameSet := {}
+  let mut todo : Array Name := expr.getUsedConstants
+  while h : todo.size > 0 do
+    let n := todo[todo.size - 1]
+    todo := todo.pop
+    if visited.contains n then
+      continue
+    visited := visited.insert n
     if (locks.getObjVal? n.toString).isOk then
       locked := locked.push n
-    else if (owner env n).any localRoot then
-      localRefs := localRefs.push n
-    else if [`Chan, `ChanDyn].contains n.getRoot then
-      unlocked := unlocked.push n
+    else if (owner env n).any localRoot || [`Chan, `ChanDyn].contains n.getRoot then
+      if ← isCompilerAux env n then
+        if let some val := (env.find? n).bind (·.value? true) then
+          for dep in val.getUsedConstants do
+            if !visited.contains dep then
+              todo := todo.push dep
+          continue
+      if (owner env n).any localRoot then
+        localRefs := localRefs.push n
+      else
+        unlocked := unlocked.push n
+  return (locked, unlocked, localRefs)
+
+private def writeEntry (e : Entry) (kind : String) (expr : Expr) (axioms : Array Name)
+    (locks : Json) : MetaM Unit := do
+  let .ok code := exprCode e.info.levelParams expr
+    | throwError "无法编码陈述 {e.name}"
+  let (locked, unlocked, localRefs) ← collectRefs expr locks
   emit "entry" [toJson e.name.toString, toJson kind, toJson e.mod.toString,
     row "ChanLab-statement-v1" [toJson e.info.levelParams.length, code],
     toJson (sortNames locked), toJson (sortNames unlocked), toJson (sortNames localRefs),
@@ -286,9 +314,10 @@ public unsafe def main (args : List String) : IO UInt32 := do
     let .ok (files : Array String) := fromJson? (← readJson path)
       | throw (IO.userError "无法解码模块清单")
     let mods := files.map String.toName
+    Lean.enableInitializersExecution
     Lean.initSearchPath (← Lean.findSysroot)
     let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
-      (level := .private)).setExporting false
+      (loadExts := true) (level := .private)).setExporting false
     let entries := (env.constants.toList.filterMap fun (name, info) => do
       let mod ← owner env name
       if mods.contains mod || (`ChanLab).isPrefixOf (privateToUserName name) then

@@ -144,20 +144,32 @@ class Mining:
         qualified, always = self.qualify(max_premises, min_support)
         return self.display(qualified), always
 
-    def qualify(self, max_premises, min_support):
-        universe = range(len(self.names))
-        constants = {}
-        for y in universe:
+    def constants(self, min_support):
+        """先求出全部常值文字：在自身适用对象上取值恒定，且支持不少于 min_support、覆盖至少两种段数。"""
+        always_true = {}
+        for y in range(len(self.names)):
             counts = self.evaluate((), y)
-            if counts and sum(counts.values()):
-                constants[y] = counts
+            if (counts is not None
+                    and sum(counts.values()) >= min_support
+                    and sum(v > 0 for v in counts.values()) >= 2):
+                always_true[y] = counts
+        always_false = {y ^ 1 for y in always_true}
         always = [dict(literal=self.names[y], support=sum(counts.values()), support_by_length=counts,
-                       backed=self.columns[y//2]["backed"]) for y, counts in constants.items()]
+                       backed=self.columns[y//2]["backed"]) for y, counts in always_true.items()]
+        return always_true, always_false, always
+
+    def qualify(self, max_premises, min_support):
+        always_true, always_false, always = self.constants(min_support)
+        const_lits = set(always_true) | always_false
+        # 适用域上无反例但未达支持门槛的恒真文字也不应被当成非平凡后件。
+        all_true = {y for y in range(len(self.names))
+                    if (counts := self.evaluate((), y)) is not None and sum(counts.values())}
+        active = [x for x in range(len(self.names)) if x not in const_lits]
         # 比较真子集时不用支持门槛，否则低频的充分条件会被误报为非极小规律。
         valid = {}
         qualified = {}
         for k in range(1, min(max_premises, len(self.columns)) + 1):
-            for p in combinations(universe, k):
+            for p in combinations(active, k):
                 if any(x ^ 1 in p for x in p):
                     continue
                 masks = self._intersect(p)
@@ -165,8 +177,8 @@ class Mining:
                     continue
                 smaller = set().union(*(valid.get(sub, ()) for j in range(1, k)
                                         for sub in combinations(p, j)))
-                for y in universe:
-                    if y in p or y ^ 1 in p or y in constants or y in smaller:
+                for y in active:
+                    if y in p or y ^ 1 in p or y in all_true or y in smaller:
                         continue
                     counts = self._supports(masks, y)
                     if counts is None or not sum(counts.values()):
@@ -245,6 +257,9 @@ class Reduction:
             self.duals[opposite(name)] = opposite(dual)
         self.reps = {}
         self.inferences = {}
+        self.always_true = set()
+        self.always_false = set()
+        self.const_names = set()
 
     @staticmethod
     def _parts(name):
@@ -292,6 +307,8 @@ class Reduction:
             if placed is None:
                 continue
             for instance in sorted(self.variants(placed)):
+                if any(x in self.const_names for x in (*instance[0], instance[1])):
+                    continue
                 # 同一规则的逆否无需同样的支持门槛。平移、对偶仍须过对象表，
                 # 且不能把比当前目标更宽的窗口用到较窄窗口上。
                 counts = self.measure(instance)
@@ -314,8 +331,32 @@ class Reduction:
                     changed = True
         return (sorted(facts[target]), False) if target in facts else (None, False)
 
+    def _load_constants(self, min_support):
+        always_true_idx, always_false_idx, _ = self.mine.constants(min_support)
+        self.always_true = {self.mine.names[x] for x in always_true_idx}
+        self.always_false = {self.mine.names[x] for x in always_false_idx}
+        self.const_names = self.always_true | self.always_false
+
+    def _clean_rule(self, key, min_support):
+        """常值文字不作前件或后件：前件含恒假空真丢掉，含恒真则删去后再判断。"""
+        premises, target = key
+        if target in self.const_names or any(x in self.always_false for x in premises):
+            return None, None
+        if any(x in self.always_true for x in premises):
+            stripped = tuple(x for x in premises if x not in self.always_true)
+            if not stripped:
+                return None, None
+            cleaned = rule(stripped, target)
+            counts = self.measure(cleaned)
+            if (counts is None or sum(counts.values()) < min_support
+                    or sum(v > 0 for v in counts.values()) < 2):
+                return None, None
+            return cleaned, counts
+        return key, None
+
     def equivalences(self, min_support):
-        names = sorted(self.mine.names, key=self.preference)
+        self._load_constants(min_support)
+        names = [n for n in sorted(self.mine.names, key=self.preference) if n not in self.const_names]
         edges = {}
         for a, b in combinations(names, 2):
             counts = self.measure(rule((a,), b))
@@ -395,6 +436,13 @@ class Reduction:
         return key, self.start(key) > 0
 
     def reduce(self, rows, min_support):
+        self._load_constants(min_support)
+        cleaned_qualified = {}
+        for qkey, qcounts in self.qualified.items():
+            ckey, ccounts = self._clean_rule(qkey, min_support)
+            if ckey is not None:
+                cleaned_qualified[ckey] = ccounts if ccounts is not None else qcounts
+        self.qualified = cleaned_qualified
         classes, basis = self.equivalences(min_support)
         groups = {}
         eq_by_pair = {}
@@ -406,6 +454,8 @@ class Reduction:
         for row in rows:
             key = rule(row["premises"], row["conclusion"])
             if row["type"] == "equivalence":
+                if any(x in self.const_names for x in (*key[0], key[1])):
+                    continue
                 pair = frozenset((*key[0], key[1]))
                 if pair in eq_by_pair:
                     ident = eq_by_pair[pair]
@@ -417,6 +467,12 @@ class Reduction:
                     if a is not None and b is not None:
                         row["derived_from"] = sorted(set(a + b))
                 continue
+            key, remeasured = self._clean_rule(key, min_support)
+            if key is None:
+                continue
+            if remeasured is not None:
+                row = dict(row, premises=list(key[0]), support=sum(remeasured.values()),
+                           support_by_length=remeasured)
             derivation, contradiction = self.trace(key)
             represented = self.replace(key)
             if derivation is not None and (contradiction or represented[1] in represented[0]):

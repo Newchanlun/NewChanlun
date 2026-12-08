@@ -45,7 +45,7 @@ python3 -I formal_lab/tools/lab.py admit --check
 
 第一条运行严格构建，检查实际 Lean 环境、模块导入、条目形态和台账，一致后写回现算字段。第二条不写台账，适合提交前和 CI。绿行是 `LAB GREEN OK <条目数>`，红行以 `LAB RED` 开头。
 
-`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录该条目首次入库、或其现算字段发生变化时，最近改变 `formal_math/` 的提交（不计 README 指针）。主线前进而条目未变时它保持原值，`admit --check` 只要求它是当前检出的祖先提交。建议检出完整提交历史（可用无 blob 的部分克隆）；浅历史若截断了从 `HEAD` 到任一台账基线的祖先链，检查会对相应条目报 `LEDGER_COMPUTED`，补全历史后重跑即可。条目是否仍能对着当前主线编过，由 `admit` 的严格构建与 `stale` 判定。
+`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。`refs_local` 不计编译器生成的辅助常量，按其定义值穿透分类。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录该条目首次入库、或其现算字段发生变化时，最近改变 `formal_math/` 的提交（不计 README 指针）。主线前进而条目未变时它保持原值，`admit --check` 只要求它是当前检出的祖先提交。建议检出完整提交历史（可用无 blob 的部分克隆）；浅历史若截断了从 `HEAD` 到任一台账基线的祖先链，检查会对相应条目报 `LEDGER_COMPUTED`，补全历史后重跑即可。条目是否仍能对着当前主线编过，由 `admit` 的严格构建与 `stale` 判定。
 
 ## 检查主线变化及生成任务书提示
 
@@ -104,7 +104,7 @@ python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
 
 `Candidates.lean` 只为基生成可类型检查的命题定义。探针一次导入环境并初始化共用的定理索引，再依次独立尝试 `decide`、`simp`、引入变量后 `simp_all`、引入变量后 `exact?`。首个内核校验通过的战术记入 `probe`；`probe_ms` 记录每次实际经过的毫秒，`probe_timeouts` 记录超限，`exact_theorems` 记录证明项直接引用的主线证明名。可用 `--decide-seconds`、`--simp-seconds`、`--intro-seconds`、`--exact-seconds` 调整各自的墙钟预算，默认 20、20、20、60 秒。
 
-`--raw` 跳过约简，以原口径输出全部候选的 Lean 定义与原探针字段。建议另用一个输出目录，以免和先前的基文件混淆。`always.json` 单列适用域内恒真的文字。`objects.tsv` 首行是背书标志数组，其余每行是段数、序型键和按位置排列的真值位图；位图最高位对应词汇表第一列。`summary.json` 汇总数量与耗时。
+`--raw` 跳过约简，以原口径输出全部候选的 Lean 定义与原探针字段。建议另用一个输出目录，以免和先前的基文件混淆。`always.json` 单列适用域内恒真的文字；常值文字进 `always.json`（恒假项以否定恒真形式列入），不参加等价类与规则。`objects.tsv` 首行是背书标志数组，其余每行是段数、序型键和按位置排列的真值位图；位图最高位对应词汇表第一列。`summary.json` 汇总数量与耗时。
 
 候选只在指定搜索范围内没有反例，还不是定理。`backed: false` 表示至少一个属性没有保序不变背书，该候选是启发式。候选交证明工位证出并入研究库后才算数。
 

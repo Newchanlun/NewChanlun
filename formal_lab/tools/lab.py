@@ -576,6 +576,35 @@ def selftest(proj):
                 [] if same_statement else [("TEST_PROMOTE", open_row["name"], "升格改变了陈述摘要")]
             ),
         )
+        shutil.copyfile(fixtures / "match_pure.lean.txt", root / "ChanLab" / "Proved" / "Seed" / "MatchPure.lean")
+        shutil.copyfile(fixtures / "local_impure.lean.txt", root / "ChanLab" / "Proved" / "Seed" / "LocalImpure.lean")
+        with trial.ledger.open("a", encoding="utf-8") as sink:
+            sink.write(packed(manual("ChanLab.Selftest.MatchPure")) + "\n")
+            sink.write(packed(manual("ChanLab.Selftest.LocalImpure")) + "\n")
+        _, problems = trial.admit(check=False)
+        after_refs, format_issues = trial.read_ledger(complete=True)
+        match_row = after_refs.get("ChanLab.Selftest.MatchPure", {})
+        match_ok = (
+            match_row.get("pure") is True
+            and match_row.get("refs_local") == []
+            and match_row.get("refs_unlocked") == []
+            and "Chan.Defs.Alt.Seg" in match_row.get("refs_locked", [])
+        )
+        record(
+            "refs/match_pure", set(), problems + format_issues + (
+                [] if match_ok else [("TEST_REFS", "MatchPure", f"match 匹配器分类不符：{match_row}")]
+            ),
+        )
+        local_row = after_refs.get("ChanLab.Selftest.LocalImpure", {})
+        local_ok = (
+            local_row.get("pure") is False
+            and local_row.get("refs_local") == ["ChanLab.Selftest.localIdentity"]
+        )
+        record(
+            "refs/local_impure", set(), problems + format_issues + (
+                [] if local_ok else [("TEST_REFS", "LocalImpure", f"局部定义分类不符：{local_row}")]
+            ),
+        )
     print(f"LAB SELFTEST {'GREEN' if all(runs) else 'RED'} {sum(runs)}/{len(runs)}")
     return 0 if all(runs) else 1
 
