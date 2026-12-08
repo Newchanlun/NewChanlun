@@ -1,3 +1,15 @@
 TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
 .lake=/var/tmp/fm-pre-2634-verify-2681/repo/formal_math/.lake
 Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+len=7 rule=carry seqs=26586 mismatches=0 nonEmptyConfSeqs=2388 cuts=9212 confCuts=2388 maxConfLen=1 rewritten=2388 both=2388 confOnly=0 rwOnly=0 rwShortConfNonEmpty=0 ms=78905
+  sampleBoth=[([0, 3, 2, 3, 0, 1, 0, 3], [4], [7], [7]),
+ ([0, 3, 2, 3, 0, 1, 0, 2], [4], [7], [7]),
+ ([0, 3, 2, 3, 0, 1, 0, 1], [4], [7], [7])]
+len=7 rule=nocap seqs=26586 mismatches=0 nonEmptyConfSeqs=7586 cuts=7586 confCuts=7586 maxConfLen=1 rewritten=0 both=0 confOnly=7586 rwOnly=0 rwShortConfNonEmpty=0 ms=22094
+  sampleConfirmedOnly=[([0, 1, 0, 1, 0, 4, 2, 3], [5], [5], [5]),
+ ([0, 1, 0, 1, 0, 3, 2, 4], [5], [5], [5]),
+ ([0, 1, 0, 1, 0, 3, 2, 3], [5], [5], [5])]
+len=7 rule=same0 seqs=26586 mismatches=0 nonEmptyConfSeqs=24160 cuts=47520 confCuts=47520 maxConfLen=2 rewritten=0 both=0 confOnly=24160 rwOnly=0 rwShortConfNonEmpty=0 ms=2649
+  sampleConfirmedOnly=[([0, 1, 0, 1, 0, 2, 0, 1], [3, 6], [3, 6], [3, 6]),
+ ([0, 1, 0, 1, 0, 1, 0, 2], [3, 6], [3, 6], [3, 6]),
+ ([0, 1, 0, 1, 0, 1, 0, 1], [3, 6], [3, 6], [3, 6])]

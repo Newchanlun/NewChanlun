@@ -1,0 +1,7 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2681/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+isZigzag=true len=17
+walkRow=[4, 14]
+confirmedRow=[]
+  j=4 class=some 0 rank=some 0 confirmed=false
