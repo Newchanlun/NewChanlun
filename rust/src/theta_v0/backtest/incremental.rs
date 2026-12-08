@@ -1011,6 +1011,7 @@ mod tests {
 }
 
 #[cfg(test)]
+#[cfg(not(feature = "default_theta_v0_slim_lib_testonly"))]
 mod profile {
     use super::super::super::config::ThetaConfig;
     use super::super::super::{classifier, parser};

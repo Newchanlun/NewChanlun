@@ -169,35 +169,43 @@ runs:
 
     # main push 通过 actions/cache@v4 读写第三方依赖缓存；PR 与其他分支只用 actions/cache/restore@v4 按精确 key 只读恢复
     #   main 作用域已预热的编译产物，永不写入 PR 缓存作用域，既避免同 PR 历史提交污染，又消除 PR 重复冷编第三方 crate。
-    #   rust-test-default / rust-test-default-bins 仅在只读恢复侧启用（不写 s-session-v1，避免以不含 rusqlite 的子集覆盖主缓存）；
-    #   Belay 实测恢复 s-session-v1 后默认特性测试仅需重编 hashbrown，pyo3/syn/serde/serde_json/sha2/tempfile 全命中。
+    #   rust-test-default / rust-test-default-theta-o1 / rust-test-default-bins 仅在只读恢复侧启用（不写 s-session-v2，避免以不含 rusqlite 的子集覆盖主缓存）；
+    #   Cargo 1.100+ Build Dir Layout v2 把本仓产物放在 target/*/build/newchan_rust/，须以 build/* 配 !build/newchan_rust 显式排除。
     - name: Cache compiled third-party Cargo dependencies (dev, main only) (#1875)
       id: cargo-deps-dev-cache
-      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.job != 'rust-test-default-bins' && github.job != 'rust-check-s-incremental' && github.job != 'rust-build-s-native-list' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.job != 'rust-test-default-theta-o1' && github.job != 'rust-test-default-bins' && github.job != 'rust-check-s-incremental' && github.job != 'rust-build-s-native-list' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
       with:
         path: |
           rust/target/debug/deps/lib*
-          rust/target/debug/build
+          rust/target/debug/build/*
           rust/target/debug/.fingerprint/*
           !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/build/newchan_rust
+          !rust/target/debug/build/newchan_rust/**
+          !rust/target/debug/build/newchan_rust-*
+          !rust/target/debug/build/newchan_rust-*/**
           !rust/target/debug/.fingerprint/newchan_rust-*
           !rust/target/debug/.fingerprint/newchan_rust-*/**
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
     - name: Restore compiled third-party Cargo dependencies (dev, read-only from main) (#1875)
       id: cargo-deps-dev-restore
-      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && (github.job == 'rust-test-default' || github.job == 'rust-test-default-bins' || github.job == 'rust-check-s-incremental' || github.job == 'rust-build-s-native-list' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && (github.job == 'rust-test-default' || github.job == 'rust-test-default-theta-o1' || github.job == 'rust-test-default-bins' || github.job == 'rust-check-s-incremental' || github.job == 'rust-build-s-native-list' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
       uses: actions/cache/restore@v4
       with:
         path: |
           rust/target/debug/deps/lib*
-          rust/target/debug/build
+          rust/target/debug/build/*
           rust/target/debug/.fingerprint/*
           !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/build/newchan_rust
+          !rust/target/debug/build/newchan_rust/**
+          !rust/target/debug/build/newchan_rust-*
+          !rust/target/debug/build/newchan_rust-*/**
           !rust/target/debug/.fingerprint/newchan_rust-*
           !rust/target/debug/.fingerprint/newchan_rust-*/**
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v2-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
     - name: Cache compiled third-party Cargo dependencies (release, main only) (#1875)
       id: cargo-deps-release-cache
@@ -206,12 +214,16 @@ runs:
       with:
         path: |
           rust/target/release/deps/lib*
-          rust/target/release/build
+          rust/target/release/build/*
           rust/target/release/.fingerprint/*
           !rust/target/release/deps/libnewchan_rust*
+          !rust/target/release/build/newchan_rust
+          !rust/target/release/build/newchan_rust/**
+          !rust/target/release/build/newchan_rust-*
+          !rust/target/release/build/newchan_rust-*/**
           !rust/target/release/.fingerprint/newchan_rust-*
           !rust/target/release/.fingerprint/newchan_rust-*/**
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v2-${{ github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
     - name: Restore compiled third-party Cargo dependencies (release, read-only from main) (#1875)
       id: cargo-deps-release-restore
@@ -220,12 +232,16 @@ runs:
       with:
         path: |
           rust/target/release/deps/lib*
-          rust/target/release/build
+          rust/target/release/build/*
           rust/target/release/.fingerprint/*
           !rust/target/release/deps/libnewchan_rust*
+          !rust/target/release/build/newchan_rust
+          !rust/target/release/build/newchan_rust/**
+          !rust/target/release/build/newchan_rust-*
+          !rust/target/release/build/newchan_rust-*/**
           !rust/target/release/.fingerprint/newchan_rust-*
           !rust/target/release/.fingerprint/newchan_rust-*/**
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ inputs.cache-release-key-job || github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v2-${{ inputs.cache-release-key-job || github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
     # 遥测包装器的边界快照对 `du target` 失败即判红；拆 job 后首个 cargo 步可能就是被包装的那一步，
     # 此时 target 尚不存在，故预先建空目录（不影响构建产物）。
