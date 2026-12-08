@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+@[extern "lab_selftest_extern"] def BadExtern : Nat := 0
+
+end
+
+end ChanLab.Selftest

@@ -1,0 +1,11 @@
+module
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+unsafe def BadUnsafe : Nat := 0
+
+end
+
+end ChanLab.Selftest
