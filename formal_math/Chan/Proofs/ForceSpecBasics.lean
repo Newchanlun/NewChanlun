@@ -566,5 +566,46 @@ theorem dip_jump_in_every_neighborhood (δ : ℚ) (hδ : 0 < δ) :
   dsimp only
   linarith
 
+private theorem commonSpeedBranch_mem {xs ys : List ℚ} (h : CommonSpeedBranch xs ys) :
+    ∀ t ∈ xs.zip ys, (0 ≤ t.1 ∧ 0 ≤ t.2) ∨ (t.1 ≤ 0 ∧ t.2 ≤ 0) := by
+  intro t ht
+  exact of_decide_eq_true (List.all_eq_true.mp h t ht)
+
+private theorem impulseZero_posVar_self (side : Dir) (w : ImpulseWindow) :
+    impulseZero .posVar side (w.first.speedAlong side) w = impulseIn .posVar side w := by
+  rw [impulseZero_posVar_eq_in_add, sub_self, max_self, zero_add]
+
+/-- 同结构窗的端价按非负权重组合，窗内对应速度增量同支时，窗内正变差也按该权重组合。 -/
+theorem impulseIn_posVar_linear_on_common_branch (side : Dir) (a b : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (w w₁ w₂ : ImpulseWindow)
+    (hmix : WindowPriceMix a b w w₁ w₂)
+    (hbranch : CommonSpeedBranch (speedIncrements (w₁.first.speedAlong side) (speeds side w₁).tail)
+      (speedIncrements (w₂.first.speedAlong side) (speeds side w₂).tail)) :
+    impulseIn .posVar side w = a * impulseIn .posVar side w₁ + b * impulseIn .posVar side w₂ := by
+  rw [← impulseZero_posVar_self side w, ← impulseZero_posVar_self side w₁,
+    ← impulseZero_posVar_self side w₂]
+  have hfirst : LegPriceMix a b w.first w₁.first w₂.first :=
+    hmix.2.2 (w.first, w₁.first, w₂.first) (by simp)
+  have hv : w.first.speedAlong side =
+      a * w₁.first.speedAlong side + b * w₂.first.speedAlong side :=
+    speedAlong_linear side w.first w₁.first w₂.first a b
+      hfirst.2.2.1 hfirst.2.2.2.1 hfirst.2.2.2.2.1 hfirst.2.2.2.2.2
+  apply impulseZero_posVar_linear_on_common_branch side a b
+    (w.first.speedAlong side) (w₁.first.speedAlong side) (w₂.first.speedAlong side)
+    ha hb w w₁ w₂ hv hmix
+  intro t ht
+  have hinc₁ : speedIncrements (w₁.first.speedAlong side) (speeds side w₁) =
+      0 :: speedIncrements (w₁.first.speedAlong side) (speeds side w₁).tail := by
+    simp only [speedIncrements, speeds, List.map_cons, List.tail_cons, List.zipWith_cons_cons,
+      sub_self]
+  have hinc₂ : speedIncrements (w₂.first.speedAlong side) (speeds side w₂) =
+      0 :: speedIncrements (w₂.first.speedAlong side) (speeds side w₂).tail := by
+    simp only [speedIncrements, speeds, List.map_cons, List.tail_cons, List.zipWith_cons_cons,
+      sub_self]
+  rw [hinc₁, hinc₂, List.zip_cons_cons, List.mem_cons] at ht
+  rcases ht with rfl | hmem
+  · exact Or.inl ⟨le_rfl, le_rfl⟩
+  · exact commonSpeedBranch_mem hbranch t hmem
+
 end Chan.Proofs.ForceSpecBasics
 end
