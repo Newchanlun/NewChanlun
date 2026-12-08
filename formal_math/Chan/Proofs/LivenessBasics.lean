@@ -375,4 +375,16 @@ theorem exists_uniform_iff_exists_bounded_perLayer {P : Type u} [LinearOrder P] 
   · rintro ⟨boundFn, ⟨B, hle⟩, hbt⟩
     exact ⟨B, boundedTerminationPerLayer_mono_bound hle hbt⟩
 
+/-- 只要存在满足活性前提的路径以及某时刻、某层深、某对象的待决实例，步数界取 `0` 的 `BoundedTerminationSpec` 必然不成立。 -/
+theorem not_boundedTerminationSpec_zero {P : Type u} [LinearOrder P] {Id : Type*}
+    (rule : BlockRule.{u}) (readStage : StageReader P rule)
+    (live : InfPath P → Prop)
+    (pending complete promoted : Id → Decomposition P → Prop)
+    (hinh : ∃ x n depth id, live x ∧ pending id (readStage depth (prefixOf x n)).val) :
+    ¬ BoundedTerminationSpec rule readStage live 0 pending complete promoted := by
+  intro hbt
+  obtain ⟨x, n, depth, id, hl, hp⟩ := hinh
+  obtain ⟨m, hnm, hmle, _⟩ := hbt x hl n depth id hp
+  omega
+
 end Chan.Proofs.LivenessBasics
