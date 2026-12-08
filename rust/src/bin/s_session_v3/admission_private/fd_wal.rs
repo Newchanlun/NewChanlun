@@ -1070,6 +1070,10 @@ mod authorization_tests {
             ));
             assert_eq!(reg.sql_denials(), 0);
             session.connection().execute_batch("ROLLBACK").unwrap();
+            assert!(!crate::content_store::main_tables_unshadowed(
+                session.connection(),
+                &["s_content_nodes"]
+            ));
             session.close().unwrap();
             assert!(!is_hardened_readonly_session(raw));
             reg.finish().unwrap();
@@ -1131,9 +1135,7 @@ pub(crate) fn is_hardened_readonly_session(db: *mut ffi::sqlite3) -> bool {
 
 fn unregister_hardened_handle(handle: Option<usize>) {
     if let Some(addr) = handle {
-        let mut set = hardened_handles()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut set = hardened_handles().lock().unwrap_or_else(|e| e.into_inner());
         set.remove(&addr);
     }
 }
