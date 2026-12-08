@@ -252,6 +252,26 @@ theorem fm31_merged_extreme_causal_one :
   intro h i hi
   exact congrArg (Option.map LocalFractal.extreme) (fm31_merged_center_causal_one h i hi)
 
+/-- 合并历史到达位置 `i` 的后一根后，中心不晚于 `i` 的累计分型数与完整历史相同。 -/
+theorem fm31_merged_countUpTo_causal_one :
+    DelayedCausal (fm31MergedCountUpTo (P := P)) 1 := by
+  intro h i hi
+  set xs := h.take (i + 1 + 1)
+  set ys := h.drop (i + 1 + 1)
+  have hxy : xs ++ ys = h := List.take_append_drop (i + 1 + 1) h
+  have hxs_len : xs.length = i + 2 := by
+    simp only [xs, List.length_take]
+    omega
+  obtain ⟨tail, htail_eq, htail_ge⟩ := scanLocalFractals_append_tail_ge xs ys
+  have htail_nil : tail.filter (fun f => decide (f.center ≤ i)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro f hf hle
+    have hge := htail_ge f hf
+    have hle' : f.first + 1 ≤ i := of_decide_eq_true hle
+    omega
+  unfold fm31MergedCountUpTo
+  rw [← hxy, htail_eq, List.filter_append, htail_nil, List.append_nil]
+
 end
 
 end Chan.Proofs.FractalBasics
