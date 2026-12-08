@@ -740,6 +740,211 @@ theorem additive_determined_by_singles (F G : ImpulseWindow → ℚ)
   | mk first rest hconn =>
     exact additive_determined_by_singles_aux F G hF hG single rest first hconn
 
+/-! ## 六、从静止起算：正变差不小于峰值速度 -/
+
+private theorem getLastD_mem_of_cons {α : Type _} (d x : α) (xs : List α) :
+    (x :: xs).getLastD d ∈ x :: xs := by
+  induction xs generalizing x with
+  | nil => simp
+  | cons y ys ih =>
+    have h := ih y
+    rw [List.getLastD_cons] at h
+    rw [List.getLastD_cons, List.getLastD_cons]
+    exact List.mem_cons_of_mem x h
+
+theorem fromRest_positiveVariation_nonneg (side : Dir) (w : ImpulseWindow) :
+    0 ≤ (impulseFromRest side w).positiveVariation := by
+  rw [impulseFromRest_positiveVariation]
+  exact readSamples_posVar_nonneg 0 (speeds side w)
+
+theorem fromRest_terminal_le_positiveVariation (side : Dir) (w : ImpulseWindow) :
+    (impulseFromRest side w).terminalSpeed ≤ (impulseFromRest side w).positiveVariation := by
+  rw [impulseFromRest_terminalSpeed, impulseFromRest_positiveVariation]
+  have hle := readSamples_endpointDiff_le_posVar 0 (speeds side w)
+  rw [← impulseZero_eq_readSamples .endpointDiff side 0 w, impulseZero_endpointDiff, sub_zero] at hle
+  exact hle
+
+theorem fromRest_peak_le_positiveVariation (side : Dir) (w : ImpulseWindow) :
+    ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ (impulseFromRest side w).positiveVariation := by
+  intro l hl
+  rw [impulseFromRest_positiveVariation]
+  have hmem : l.speedAlong side ∈ speeds side w := List.mem_map_of_mem hl
+  have hle := readSamples_posVar_ge_sample 0 (speeds side w) (l.speedAlong side) hmem
+  linarith
+
+theorem fromRest_positiveVariation_of_unimodal (side : Dir) (w : ImpulseWindow)
+    (up down : List ℚ) (hsplit : speeds side w = up ++ down)
+    (hup : ((0 : ℚ) :: up).IsChain (· ≤ ·))
+    (hdown : (up.getLastD 0 :: down).IsChain (· ≥ ·)) :
+    (impulseFromRest side w).positiveVariation = up.getLastD 0 := by
+  rw [impulseFromRest_positiveVariation, hsplit, readSamples_posVar_of_unimodal 0 up down hup hdown]
+  ring
+
+/-- 窗内确有非负峰值时，单峰正变差等于该段速度本身，不只是加零样本后的峰。 -/
+theorem fromRest_positiveVariation_eq_peak_of_unimodal (side : Dir) (w : ImpulseWindow)
+    (up down : List ℚ) (hsplit : speeds side w = up ++ down)
+    (hup : ((0 : ℚ) :: up).IsChain (· ≤ ·))
+    (hdown : (up.getLastD 0 :: down).IsChain (· ≥ ·))
+    (peak : ImpulseLeg) (hmem : peak ∈ w.first :: w.rest)
+    (hmax : ∀ l ∈ w.first :: w.rest, l.speedAlong side ≤ peak.speedAlong side)
+    (hpeak : 0 ≤ peak.speedAlong side) :
+    (impulseFromRest side w).positiveVariation = peak.speedAlong side := by
+  have hpv := fromRest_positiveVariation_of_unimodal side w up down hsplit hup hdown
+  have hge : peak.speedAlong side ≤ (impulseFromRest side w).positiveVariation :=
+    fromRest_peak_le_positiveVariation side w peak hmem
+  have hle : up.getLastD 0 ≤ peak.speedAlong side := by
+    cases up with
+    | nil =>
+      simpa using hpeak
+    | cons u us =>
+      have hu : (u :: us).getLastD 0 ∈ u :: us := getLastD_mem_of_cons 0 u us
+      have hsp : (u :: us).getLastD 0 ∈ speeds side w := by
+        rw [hsplit]
+        exact List.mem_append_left down hu
+      rcases List.mem_map.mp hsp with ⟨l, hl, hleq⟩
+      rw [← hleq]
+      exact hmax l hl
+  rw [hpv] at hge ⊢
+  exact le_antisymm hle hge
+
+/-! ## 七、固定组合型的端价线性与正变差分片 -/
+
+private theorem map_speedAlong_priceMix (side : Dir) (a b : ℚ)
+    (ls ls₁ ls₂ : List ImpulseLeg) (h₁ : ls.length = ls₁.length) (h₂ : ls.length = ls₂.length)
+    (hmix : ∀ t ∈ ls.zip (ls₁.zip ls₂), LegPriceMix a b t.1 t.2.1 t.2.2) :
+    ls.map (·.speedAlong side) =
+      List.zipWith (fun x y => a * x + b * y) (ls₁.map (·.speedAlong side))
+        (ls₂.map (·.speedAlong side)) := by
+  induction ls generalizing ls₁ ls₂ with
+  | nil =>
+    cases ls₁ with
+    | nil =>
+      cases ls₂ with
+      | nil => rfl
+      | cons _ _ => simp at h₂
+    | cons _ _ => simp at h₁
+  | cons l ls ih =>
+    cases ls₁ with
+    | nil => simp at h₁
+    | cons l₁ ls₁ =>
+      cases ls₂ with
+      | nil => simp at h₂
+      | cons l₂ ls₂ =>
+        simp only [List.length_cons, Nat.succ.injEq] at h₁ h₂
+        have hhead : LegPriceMix a b l l₁ l₂ := hmix (l, l₁, l₂) (by simp)
+        have htail : ∀ t ∈ ls.zip (ls₁.zip ls₂), LegPriceMix a b t.1 t.2.1 t.2.2 :=
+          fun t ht => hmix t (by simp [ht])
+        simp only [List.map_cons, List.zipWith_cons_cons]
+        rw [speedAlong_linear side l l₁ l₂ a b
+          hhead.2.2.1 hhead.2.2.2.1 hhead.2.2.2.2.1 hhead.2.2.2.2.2,
+          ih ls₁ ls₂ h₁ h₂ htail]
+
+private theorem speeds_priceMix (side : Dir) (a b : ℚ) (w w₁ w₂ : ImpulseWindow)
+    (hmix : WindowPriceMix a b w w₁ w₂) :
+    speeds side w =
+      List.zipWith (fun x y => a * x + b * y) (speeds side w₁) (speeds side w₂) := by
+  apply map_speedAlong_priceMix side a b (w.first :: w.rest) (w₁.first :: w₁.rest)
+    (w₂.first :: w₂.rest)
+  · simp [hmix.1]
+  · simp [hmix.2.1]
+  · exact hmix.2.2
+
+private theorem readSamples_posVar_linear_on_common_branch (a b : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (v₁ v₂ : ℚ) (xs₁ xs₂ : List ℚ)
+    (hlen : xs₁.length = xs₂.length)
+    (hbranch : ∀ t ∈ (speedIncrements v₁ xs₁).zip (speedIncrements v₂ xs₂),
+      (0 ≤ t.1 ∧ 0 ≤ t.2) ∨ (t.1 ≤ 0 ∧ t.2 ≤ 0)) :
+    readSamples .posVar (a * v₁ + b * v₂) (List.zipWith (fun x y => a * x + b * y) xs₁ xs₂) =
+      a * readSamples .posVar v₁ xs₁ + b * readSamples .posVar v₂ xs₂ := by
+  induction xs₁ generalizing v₁ v₂ xs₂ with
+  | nil =>
+    cases xs₂ with
+    | nil => simp [readSamples_nil]
+    | cons _ _ => simp at hlen
+  | cons x₁ r₁ ih =>
+    cases xs₂ with
+    | nil => simp at hlen
+    | cons x₂ r₂ =>
+      simp only [List.length_cons, Nat.succ.injEq] at hlen
+      simp only [List.zipWith_cons_cons, readSamples_posVar_cons]
+      have hhead : (0 ≤ x₁ - v₁ ∧ 0 ≤ x₂ - v₂) ∨ (x₁ - v₁ ≤ 0 ∧ x₂ - v₂ ≤ 0) :=
+        hbranch (x₁ - v₁, x₂ - v₂) (by simp [speedIncrements])
+      have htail : ∀ t ∈ (speedIncrements x₁ r₁).zip (speedIncrements x₂ r₂),
+          (0 ≤ t.1 ∧ 0 ≤ t.2) ∨ (t.1 ≤ 0 ∧ t.2 ≤ 0) :=
+        fun t ht => hbranch t (by
+          simp only [speedIncrements, List.zipWith_cons_cons, List.zip_cons_cons] at ht ⊢
+          exact List.mem_cons_of_mem _ ht)
+      have hstep : max (a * x₁ + b * x₂ - (a * v₁ + b * v₂)) 0 =
+          a * max (x₁ - v₁) 0 + b * max (x₂ - v₂) 0 := by
+        rcases hhead with ⟨h1, h2⟩ | ⟨h1, h2⟩
+        · have hcomb : 0 ≤ a * x₁ + b * x₂ - (a * v₁ + b * v₂) := by nlinarith
+          rw [max_eq_left hcomb, max_eq_left h1, max_eq_left h2]
+          ring
+        · have hcomb : a * x₁ + b * x₂ - (a * v₁ + b * v₂) ≤ 0 := by nlinarith
+          rw [max_eq_right hcomb, max_eq_right h1, max_eq_right h2]
+          ring
+      rw [hstep, ih x₁ x₂ r₂ hlen htail]
+      ring
+
+theorem impulseZero_endpointDiff_linear (side : Dir) (a b v v₁ v₂ : ℚ)
+    (w w₁ w₂ : ImpulseWindow) (hv : v = a * v₁ + b * v₂)
+    (hmix : WindowPriceMix a b w w₁ w₂) :
+    impulseZero .endpointDiff side v w =
+      a * impulseZero .endpointDiff side v₁ w₁ + b * impulseZero .endpointDiff side v₂ w₂ := by
+  rw [impulseZero_eq_readSamples, impulseZero_eq_readSamples, impulseZero_eq_readSamples,
+    hv, speeds_priceMix side a b w w₁ w₂ hmix]
+  apply readSamples_endpointDiff_linear
+  simp [speeds, ← hmix.1, hmix.2.1]
+
+theorem impulseIn_endpointDiff_linear (side : Dir) (a b : ℚ) (w w₁ w₂ : ImpulseWindow)
+    (hmix : WindowPriceMix a b w w₁ w₂) :
+    impulseIn .endpointDiff side w =
+      a * impulseIn .endpointDiff side w₁ + b * impulseIn .endpointDiff side w₂ := by
+  have hfirst : LegPriceMix a b w.first w₁.first w₂.first :=
+    hmix.2.2 (w.first, w₁.first, w₂.first) (by simp)
+  have hf : w.first.speedAlong side =
+      a * w₁.first.speedAlong side + b * w₂.first.speedAlong side :=
+    speedAlong_linear side w.first w₁.first w₂.first a b
+      hfirst.2.2.1 hfirst.2.2.2.1 hfirst.2.2.2.2.1 hfirst.2.2.2.2.2
+  have hrest : w.rest.map (·.speedAlong side) =
+      List.zipWith (fun x y => a * x + b * y) (w₁.rest.map (·.speedAlong side))
+        (w₂.rest.map (·.speedAlong side)) := by
+    apply map_speedAlong_priceMix side a b w.rest w₁.rest w₂.rest hmix.1 hmix.2.1
+    intro t ht
+    exact hmix.2.2 t (by simp [ht])
+  unfold impulseIn
+  rw [hf, hrest]
+  apply readSamples_endpointDiff_linear
+  simp [← hmix.1, hmix.2.1]
+
+theorem impulsePre_endpointDiff_linear (side : Dir) (a b : ℚ) (w w₁ w₂ : ImpulseWindow)
+    (p p₁ p₂ : ImpulseLeg) (hp : LegPriceMix a b p p₁ p₂)
+    (adj : p.followedBy w.first) (adj₁ : p₁.followedBy w₁.first) (adj₂ : p₂.followedBy w₂.first)
+    (hmix : WindowPriceMix a b w w₁ w₂) :
+    impulsePre .endpointDiff side p w adj =
+      a * impulsePre .endpointDiff side p₁ w₁ adj₁ + b * impulsePre .endpointDiff side p₂ w₂ adj₂ := by
+  rw [impulsePre_eq_impulseZero, impulsePre_eq_impulseZero, impulsePre_eq_impulseZero]
+  have hpv : p.speedAlong side = a * p₁.speedAlong side + b * p₂.speedAlong side :=
+    speedAlong_linear side p p₁ p₂ a b
+      hp.2.2.1 hp.2.2.2.1 hp.2.2.2.2.1 hp.2.2.2.2.2
+  exact impulseZero_endpointDiff_linear side a b (p.speedAlong side) (p₁.speedAlong side)
+    (p₂.speedAlong side) w w₁ w₂ hpv hmix
+
+theorem impulseZero_posVar_linear_on_common_branch (side : Dir) (a b v v₁ v₂ : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (w w₁ w₂ : ImpulseWindow)
+    (hv : v = a * v₁ + b * v₂) (hmix : WindowPriceMix a b w w₁ w₂)
+    (hbranch : ∀ t ∈ (speedIncrements v₁ (speeds side w₁)).zip
+      (speedIncrements v₂ (speeds side w₂)),
+      (0 ≤ t.1 ∧ 0 ≤ t.2) ∨ (t.1 ≤ 0 ∧ t.2 ≤ 0)) :
+    impulseZero .posVar side v w =
+      a * impulseZero .posVar side v₁ w₁ + b * impulseZero .posVar side v₂ w₂ := by
+  rw [impulseZero_eq_readSamples, impulseZero_eq_readSamples, impulseZero_eq_readSamples,
+    hv, speeds_priceMix side a b w w₁ w₂ hmix]
+  apply readSamples_posVar_linear_on_common_branch a b ha hb v₁ v₂ (speeds side w₁)
+    (speeds side w₂)
+  · simp [speeds, ← hmix.1, hmix.2.1]
+  · exact hbranch
+
 end Chan.Proofs.StructImpulseBasics
 
 end
