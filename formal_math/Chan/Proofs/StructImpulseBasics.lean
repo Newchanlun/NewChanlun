@@ -363,17 +363,19 @@ theorem impulseIn_endpointDiff (side : Dir) (w : ImpulseWindow) :
   simp only [speeds, List.map_cons, List.tail_cons, wLast]
   rw [getLastD_map (·.speedAlong side) w.first w.rest]
 
+theorem impulsePre_endpointDiff (side : Dir) (prev : ImpulseLeg) (w : ImpulseWindow)
+    (adj : prev.followedBy w.first) :
+    impulsePre .endpointDiff side prev w adj =
+      (wLast w).speedAlong side - prev.speedAlong side := by
+  rw [impulsePre_eq_impulseZero, impulseZero_eq_readSamples, readSamples_endpointDiff_eq]
+  simp only [speeds, List.map_cons, List.getLastD_cons, wLast]
+  rw [getLastD_map (·.speedAlong side) w.first w.rest]
+
 theorem impulseZero_endpointDiff (side : Dir) (v0 : ℚ) (w : ImpulseWindow) :
     impulseZero .endpointDiff side v0 w = (wLast w).speedAlong side - v0 := by
   rw [impulseZero_eq_readSamples, readSamples_endpointDiff_eq]
   simp only [speeds, List.map_cons, List.getLastD_cons, wLast]
   rw [getLastD_map (·.speedAlong side) w.first w.rest]
-
-theorem impulsePre_endpointDiff (side : Dir) (prev : ImpulseLeg) (w : ImpulseWindow)
-    (adj : prev.followedBy w.first) :
-    impulsePre .endpointDiff side prev w adj =
-      (wLast w).speedAlong side - prev.speedAlong side := by
-  rw [impulsePre_eq_impulseZero, impulseZero_endpointDiff]
 
 theorem impulseZero_endpointDiff_eq_in_add (side : Dir) (v0 : ℚ) (w : ImpulseWindow) :
     impulseZero .endpointDiff side v0 w =
@@ -403,6 +405,340 @@ theorem impulseFromRest_terminalSpeed (side : Dir) (w : ImpulseWindow) :
 
 theorem impulseFromRest_positiveVariation (side : Dir) (w : ImpulseWindow) :
     (impulseFromRest side w).positiveVariation = readSamples .posVar 0 (speeds side w) := rfl
+
+/-! ## 四、左闭约定下相邻窗可加 -/
+
+private theorem isChain_getLastD_rel {α : Type _} {R : α → α → Prop} {a b : α} {xs ys : List α}
+    (hc : (a :: (xs ++ b :: ys)).IsChain R) : R (xs.getLastD a) b := by
+  induction xs generalizing a with
+  | nil =>
+    exact (List.isChain_cons_cons.mp hc).1
+  | cons x xs ih =>
+    simp only [List.cons_append, List.getLastD_cons] at hc ⊢
+    exact ih (List.isChain_cons_cons.mp hc).2
+
+private theorem readSamples_append (kind : ReadingKind) (first : ℚ) (xs ys : List ℚ) :
+    readSamples kind first (xs ++ ys) =
+      readSamples kind first xs + readSamples kind (xs.getLastD first) ys := by
+  cases ys with
+  | nil =>
+    simp [readSamples_nil]
+  | cons y ys =>
+    rw [readSamples_split]
+    cases kind with
+    | endpointDiff =>
+      rw [readSamples_snoc_endpointDiff, readSamples_endpointDiff_cons]
+      ring
+    | posVar =>
+      rw [readSamples_snoc_posVar, readSamples_posVar_cons]
+      ring
+
+theorem isConcat_adjacent {w w₁ w₂ : ImpulseWindow} (h : IsConcat w w₁ w₂) :
+    (wLast w₁).followedBy w₂.first := by
+  have hc := w.connected
+  rw [h.1, h.2] at hc
+  exact isChain_getLastD_rel hc
+
+theorem impulseIn_concat (kind : ReadingKind) (side : Dir) {w w₁ w₂ : ImpulseWindow}
+    (h : IsConcat w w₁ w₂) :
+    impulseIn kind side w =
+      impulseIn kind side w₁ + impulsePre kind side (wLast w₁) w₂ (isConcat_adjacent h) := by
+  unfold impulseIn impulsePre
+  rw [h.1, h.2, List.map_append, readSamples_append]
+  rw [getLastD_map (·.speedAlong side) w₁.first w₁.rest]
+  rfl
+
+theorem impulseZero_concat (kind : ReadingKind) (side : Dir) (v0 : ℚ) {w w₁ w₂ : ImpulseWindow}
+    (h : IsConcat w w₁ w₂) :
+    impulseZero kind side v0 w =
+      impulseZero kind side v0 w₁ + impulsePre kind side (wLast w₁) w₂ (isConcat_adjacent h) := by
+  unfold impulseZero impulsePre
+  have hlist : w.first :: w.rest = (w₁.first :: w₁.rest) ++ (w₂.first :: w₂.rest) := by
+    simp [h.1, h.2]
+  rw [hlist, List.map_append, readSamples_append]
+  simp only [List.map_cons, List.getLastD_cons]
+  rw [getLastD_map (·.speedAlong side) w₁.first w₁.rest]
+  rfl
+
+theorem impulsePre_concat (kind : ReadingKind) (side : Dir) (prev : ImpulseLeg)
+    {w w₁ w₂ : ImpulseWindow} (h : IsConcat w w₁ w₂)
+    (adj : prev.followedBy w.first) (adj₁ : prev.followedBy w₁.first) :
+    impulsePre kind side prev w adj =
+      impulsePre kind side prev w₁ adj₁ +
+        impulsePre kind side (wLast w₁) w₂ (isConcat_adjacent h) := by
+  rw [impulsePre_eq_impulseZero, impulsePre_eq_impulseZero,
+    impulseZero_concat kind side (prev.speedAlong side) h]
+
+/-! ## 五、端点三难：单段取零的量词决定是否有三个独立条件 -/
+
+private def mkUnitLeg (d : Dir) (a b : Nat) (hab : a < b) (p q : ℚ) : ImpulseLeg :=
+  let s := Seg.ofBounds d ⟨min p q, max p q, min_le_max⟩ ⟨a, b, Nat.le_of_lt hab⟩ p q
+    ⟨min_le_left _ _, le_max_left _ _⟩ ⟨min_le_right _ _, le_max_right _ _⟩
+  ⟨s, DirectedEndpoints.fromSeg s, hab⟩
+
+private def mkSingleWin (l : ImpulseLeg) : ImpulseWindow :=
+  ⟨l, [], List.IsChain.singleton l⟩
+
+private def testLeg1 (d : Dir) : ImpulseLeg :=
+  match d with
+  | .up => mkUnitLeg .down 0 1 (by decide) 2 0
+  | .down => mkUnitLeg .down 0 1 (by decide) 0 2
+
+private def testLeg2 (d : Dir) : ImpulseLeg :=
+  match d with
+  | .up => mkUnitLeg .up 1 2 (by decide) 0 1
+  | .down => mkUnitLeg .up 1 2 (by decide) 1 0
+
+private def testWin (d : Dir) : ImpulseWindow :=
+  ⟨testLeg1 d, [testLeg2 d], by
+    cases d <;> simp [testLeg1, testLeg2, mkUnitLeg, ImpulseLeg.followedBy, Seg.ofBounds]⟩
+
+private theorem testLeg1_speed (d : Dir) : (testLeg1 d).speedAlong d = -2 := by
+  cases d <;>
+    simp only [testLeg1, mkUnitLeg, ImpulseLeg.speedAlong, orientValue, segSlope,
+      DirectedEndpoints.fromSeg, Seg.ofBounds] <;>
+    norm_num
+
+private theorem testLeg2_speed (d : Dir) : (testLeg2 d).speedAlong d = 1 := by
+  cases d <;>
+    simp only [testLeg2, mkUnitLeg, ImpulseLeg.speedAlong, orientValue, segSlope,
+      DirectedEndpoints.fromSeg, Seg.ofBounds] <;>
+    norm_num
+
+private theorem cutAdditive_all_singles_zero_aux (side : Dir) (F : EndpointReading)
+    (hA : CutAdditive side F) (hS : SingleZero none F) :
+    ∀ (rest : List ImpulseLeg) (first : ImpulseLeg)
+      (hconn : (first :: rest).IsChain ImpulseLeg.followedBy) (u : ℚ),
+      F u ⟨first, rest, hconn⟩ = 0 := by
+  intro rest
+  induction rest with
+  | nil =>
+    intro first hconn u
+    exact hS u ⟨first, [], hconn⟩ rfl trivial
+  | cons next tail ih =>
+    intro first hconn u
+    have htail : (next :: tail).IsChain ImpulseLeg.followedBy :=
+      (List.isChain_cons_cons.mp hconn).2
+    let w : ImpulseWindow := ⟨first, next :: tail, hconn⟩
+    let w₁ : ImpulseWindow := ⟨first, [], List.IsChain.singleton first⟩
+    let w₂ : ImpulseWindow := ⟨next, tail, htail⟩
+    have hc : IsConcat w w₁ w₂ := ⟨rfl, rfl⟩
+    rw [hA u w w₁ w₂ hc]
+    have h1 : F u w₁ = 0 := hS u w₁ rfl trivial
+    have h2 : F ((wLast w₁).speedAlong side) w₂ = 0 := ih next htail _
+    rw [h1, h2, add_zero]
+
+/-- 按所有来速检查单段时，局部性是冗余前提。 -/
+theorem cutAdditive_all_singles_zero (side : Dir) (F : EndpointReading)
+    (hA : CutAdditive side F) (hS : SingleZero none F) :
+    ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0 := by
+  intro u w
+  cases w with
+  | mk first rest hconn =>
+    exact cutAdditive_all_singles_zero_aux side F hA hS rest first hconn u
+
+theorem single_scopes_agree_on_local (F : EndpointReading) (s : ImpulseLeg → ℚ)
+    (hL : WindowLocal F) : SingleZero (some s) F ↔ SingleZero none F := by
+  constructor
+  · intro hS u w hw _
+    rw [hL u (s w.first) w]
+    exact hS (s w.first) w hw rfl
+  · intro hS u w hw _
+    exact hS u w hw trivial
+
+theorem endpoint_trilemma (side : Dir) (test : Option (ImpulseLeg → ℚ))
+    (F : EndpointReading) (hL : WindowLocal F) (hA : CutAdditive side F)
+    (hS : SingleZero test F) : ∀ (u : ℚ) (w : ImpulseWindow), F u w = 0 := by
+  cases test with
+  | none =>
+    exact cutAdditive_all_singles_zero side F hA hS
+  | some s =>
+    exact cutAdditive_all_singles_zero side F hA ((single_scopes_agree_on_local F s hL).mp hS)
+
+/-- 以前驱速度求值即原 impulsePre，见 impulsePre_eq_impulseZero；
+    以首速求值即窗内读数。 -/
+theorem incoming_at_first (k : ReadingKind) (d : Dir) (w : ImpulseWindow) :
+    impulseZero k d (w.first.speedAlong d) w = impulseIn k d w := by
+  cases k with
+  | endpointDiff =>
+    rw [impulseZero_endpointDiff_eq_in_add]
+    ring
+  | posVar =>
+    rw [impulseZero_posVar_eq_in_add]
+    simp
+
+theorem incoming_same_value_iff (k : ReadingKind) (d : Dir) (u v : ℚ) (w : ImpulseWindow) :
+    impulseZero k d u w = impulseZero k d v w ↔
+      match k with
+      | .endpointDiff => u = v
+      | .posVar => max (w.first.speedAlong d - u) 0 = max (w.first.speedAlong d - v) 0 := by
+  cases k with
+  | endpointDiff =>
+    rw [impulseZero_endpointDiff, impulseZero_endpointDiff]
+    constructor <;> intro h <;> linarith
+  | posVar =>
+    rw [impulseZero_posVar_eq_in_add, impulseZero_posVar_eq_in_add]
+    constructor <;> intro h <;> linarith
+
+theorem speed_sum_additive (side : Dir) (w w₁ w₂ : ImpulseWindow) (h : IsConcat w w₁ w₂) :
+    (speeds side w).sum = (speeds side w₁).sum + (speeds side w₂).sum := by
+  have hlist : w.first :: w.rest = (w₁.first :: w₁.rest) ++ (w₂.first :: w₂.rest) := by
+    simp [h.1, h.2]
+  simp [speeds, hlist, List.map_append, List.sum_append]
+  ring
+
+theorem inside_profile (k : ReadingKind) (d : Dir) :
+    let F : EndpointReading := fun _ => impulseIn k d
+    WindowLocal F ∧ SingleZero none F ∧ ¬ CutAdditive d F := by
+  refine ⟨fun _ _ _ => rfl, fun _ w hw _ => impulseIn_single k d w hw, ?_⟩
+  intro hA
+  have h := hA 0 (testWin d) (mkSingleWin (testLeg1 d)) (mkSingleWin (testLeg2 d)) ⟨rfl, rfl⟩
+  dsimp only at h
+  have h1 : impulseIn k d (mkSingleWin (testLeg1 d)) = 0 := impulseIn_single k d _ rfl
+  have h2 : impulseIn k d (mkSingleWin (testLeg2 d)) = 0 := impulseIn_single k d _ rfl
+  rw [h1, h2, add_zero] at h
+  cases k with
+  | endpointDiff =>
+    rw [impulseIn_endpointDiff] at h
+    simp only [testWin, wLast, List.getLastD_cons, List.getLastD_nil,
+      testLeg1_speed, testLeg2_speed] at h
+    norm_num at h
+  | posVar =>
+    simp only [impulseIn, testWin, List.map_cons, List.map_nil, readSamples_posVar_cons,
+      readSamples_nil, testLeg1_speed, testLeg2_speed] at h
+    norm_num at h
+
+theorem sumSingles_profile (d : Dir) (test : Option (ImpulseLeg → ℚ)) :
+    WindowLocal (sumSingles d) ∧ CutAdditive d (sumSingles d) ∧
+      ¬ SingleZero test (sumSingles d) := by
+  refine ⟨fun _ _ _ => rfl, fun _ w w₁ w₂ hc => speed_sum_additive d w w₁ w₂ hc, ?_⟩
+  intro hS
+  have hval : sumSingles d 0 (mkSingleWin (testLeg2 d)) = 1 := by
+    simp [sumSingles, speeds, mkSingleWin, testLeg2_speed]
+  cases test with
+  | none =>
+    have h0 := hS 0 (mkSingleWin (testLeg2 d)) rfl trivial
+    linarith
+  | some s =>
+    have h0 := hS (s (testLeg2 d)) (mkSingleWin (testLeg2 d)) rfl rfl
+    have hval' : sumSingles d (s (testLeg2 d)) (mkSingleWin (testLeg2 d)) = 1 := by
+      simp [sumSingles, speeds, mkSingleWin, testLeg2_speed]
+    linarith
+
+theorem incoming_profile (k : ReadingKind) (d : Dir) :
+    let F := impulseZero k d
+    CutAdditive d F ∧ SingleZero (some (fun l => l.speedAlong d)) F ∧
+      ¬ WindowLocal F ∧ ¬ SingleZero none F := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro u w w₁ w₂ hc
+    rw [impulseZero_concat k d u hc, impulsePre_eq_impulseZero]
+  · intro u w hw hu
+    rw [hu, incoming_at_first, impulseIn_single k d w hw]
+  · intro hL
+    have h := hL 0 (-2) (mkSingleWin (testLeg2 d))
+    cases k with
+    | endpointDiff =>
+      rw [impulseZero_single_endpointDiff d 0 _ rfl,
+        impulseZero_single_endpointDiff d (-2) _ rfl] at h
+      linarith
+    | posVar =>
+      simp only [impulseZero, mkSingleWin, List.map_cons, List.map_nil,
+        readSamples_posVar_cons, readSamples_nil, testLeg2_speed] at h
+      norm_num at h
+  · intro hS
+    have h := hS 0 (mkSingleWin (testLeg2 d)) rfl trivial
+    cases k with
+    | endpointDiff =>
+      rw [impulseZero_single_endpointDiff d 0 _ rfl] at h
+      simp only [mkSingleWin, testLeg2_speed] at h
+      norm_num at h
+    | posVar =>
+      simp only [impulseZero, mkSingleWin, List.map_cons, List.map_nil,
+        readSamples_posVar_cons, readSamples_nil, testLeg2_speed] at h
+      norm_num at h
+
+theorem fixed_rest_profile (k : ReadingKind) (d : Dir) (test : Option (ImpulseLeg → ℚ)) :
+    let F : EndpointReading := fun _ => impulseZero k d 0
+    WindowLocal F ∧ ¬ CutAdditive d F ∧ ¬ SingleZero test F := by
+  refine ⟨fun _ _ _ => rfl, ?_, ?_⟩
+  · intro hA
+    have h := hA 0 (testWin d) (mkSingleWin (testLeg1 d)) (mkSingleWin (testLeg2 d)) ⟨rfl, rfl⟩
+    cases k with
+    | endpointDiff =>
+      simp only [impulseZero_endpointDiff, testWin, mkSingleWin, wLast,
+        List.getLastD_cons, List.getLastD_nil, testLeg1_speed, testLeg2_speed] at h
+      norm_num at h
+    | posVar =>
+      simp only [impulseZero, testWin, mkSingleWin, List.map_cons, List.map_nil,
+        readSamples_posVar_cons, readSamples_nil, testLeg1_speed, testLeg2_speed] at h
+      norm_num at h
+  · intro hS
+    have h0 : impulseZero k d 0 (mkSingleWin (testLeg2 d)) = 0 := by
+      cases test with
+      | none => exact hS 0 (mkSingleWin (testLeg2 d)) rfl trivial
+      | some s => exact hS (s (testLeg2 d)) (mkSingleWin (testLeg2 d)) rfl rfl
+    cases k with
+    | endpointDiff =>
+      rw [impulseZero_single_endpointDiff d 0 _ rfl] at h0
+      simp only [mkSingleWin, testLeg2_speed] at h0
+      norm_num at h0
+    | posVar =>
+      simp only [impulseZero, mkSingleWin, List.map_cons, List.map_nil,
+        readSamples_posVar_cons, readSamples_nil, testLeg2_speed] at h0
+      norm_num at h0
+
+theorem compensated_profile (d : Dir) (s : ImpulseLeg → ℚ) :
+    CutAdditive d (compensated d s) ∧ SingleZero (some s) (compensated d s) ∧
+      ¬ WindowLocal (compensated d s) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro u w w₁ w₂ hc
+    unfold compensated
+    rw [impulseZero_concat .endpointDiff d u hc, impulsePre_eq_impulseZero]
+    have hlist : w.first :: w.rest = (w₁.first :: w₁.rest) ++ (w₂.first :: w₂.rest) := by
+      simp [hc.1, hc.2]
+    rw [hlist, List.map_append, List.sum_append]
+    ring
+  · intro u w hw hu
+    unfold compensated
+    rw [impulseZero_single_endpointDiff d u w hw, hw, hu]
+    simp
+  · intro hL
+    have h := hL 0 (-2) (mkSingleWin (testLeg2 d))
+    unfold compensated at h
+    rw [impulseZero_single_endpointDiff d 0 _ rfl,
+      impulseZero_single_endpointDiff d (-2) _ rfl] at h
+    linarith
+
+private theorem additive_determined_by_singles_aux (F G : ImpulseWindow → ℚ)
+    (hF : ∀ w w₁ w₂ : ImpulseWindow, IsConcat w w₁ w₂ → F w = F w₁ + F w₂)
+    (hG : ∀ w w₁ w₂ : ImpulseWindow, IsConcat w w₁ w₂ → G w = G w₁ + G w₂)
+    (single : ∀ w : ImpulseWindow, w.rest = [] → F w = G w) :
+    ∀ (rest : List ImpulseLeg) (first : ImpulseLeg)
+      (hconn : (first :: rest).IsChain ImpulseLeg.followedBy),
+      F ⟨first, rest, hconn⟩ = G ⟨first, rest, hconn⟩ := by
+  intro rest
+  induction rest with
+  | nil =>
+    intro first hconn
+    exact single ⟨first, [], hconn⟩ rfl
+  | cons next tail ih =>
+    intro first hconn
+    have htail : (next :: tail).IsChain ImpulseLeg.followedBy :=
+      (List.isChain_cons_cons.mp hconn).2
+    let w : ImpulseWindow := ⟨first, next :: tail, hconn⟩
+    let w₁ : ImpulseWindow := ⟨first, [], List.IsChain.singleton first⟩
+    let w₂ : ImpulseWindow := ⟨next, tail, htail⟩
+    have hc : IsConcat w w₁ w₂ := ⟨rfl, rfl⟩
+    rw [hF w w₁ w₂ hc, hG w w₁ w₂ hc, single w₁ rfl, ih next htail]
+
+theorem additive_determined_by_singles (F G : ImpulseWindow → ℚ)
+    (hF : ∀ w w₁ w₂ : ImpulseWindow, IsConcat w w₁ w₂ → F w = F w₁ + F w₂)
+    (hG : ∀ w w₁ w₂ : ImpulseWindow, IsConcat w w₁ w₂ → G w = G w₁ + G w₂)
+    (single : ∀ w : ImpulseWindow, w.rest = [] → F w = G w) : ∀ w, F w = G w := by
+  intro w
+  cases w with
+  | mk first rest hconn =>
+    exact additive_determined_by_singles_aux F G hF hG single rest first hconn
 
 end Chan.Proofs.StructImpulseBasics
 
