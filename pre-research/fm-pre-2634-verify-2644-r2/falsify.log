@@ -1,0 +1,2 @@
+执行: python3 -I formal_lab/tools/sm.py falsify --pred ChanLabTools.SmallModelSamples.allTriplesOverlap --import ChanLabTools.SmallModelSamples --len 3..5 --out /var/tmp/fm-pre-2634-verify-2644-r2/logs/falsify.json
+退出码: 0

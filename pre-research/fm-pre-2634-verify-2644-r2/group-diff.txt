@@ -1,0 +1,274 @@
+diff --git a/formal_math/Chan/Proofs/PenStateMachine.lean b/formal_math/Chan/Proofs/PenStateMachine.lean
+index c0a592ce..9cfe7640 100644
+--- a/formal_math/Chan/Proofs/PenStateMachine.lean
++++ b/formal_math/Chan/Proofs/PenStateMachine.lean
+@@ -1409,7 +1409,7 @@ private theorem linkPivot_some_info {edge : LocalFractal P → LocalFractal P 
+       exact ⟨m, hfilt.1, rfl, hfilt.2⟩⟩
+ 
+ private theorem rewindPivots_spec (r : PenRule) (bars : List (MergedBar P))
+-    (w : LocalFractal P) (hw_scan : w ∈ scanLocalFractals bars) :
++    (w : LocalFractal P) :
+     ∀ (st : List (PenPivotCluster P)) (k0 : FractalKind) (ys : List (PenPivotCluster P)),
+       Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st →
+       StackTimeOrdR2 st →
+@@ -1478,7 +1478,7 @@ private theorem rewindPivots_spec (r : PenRule) (bars : List (MergedBar P))
+               cases hp1 : p.first.1.kind <;> cases hq1 : q.first.1.kind <;>
+                 cases he1 : e.first.1.kind <;> simp_all
+             obtain ⟨pop', rest', m, hst_e, hpop_ne, hys_eq, hm1, hpop_bet, hlink_d, hnil_m, htime_ys⟩ :=
+-              rewindPivots_spec r bars w hw_scan (e :: es) k0 ys hpol_e htime.2.2
++              rewindPivots_spec r bars w (e :: es) k0 ys hpol_e htime.2.2
+                 (fun c hc => hmem c (by simp [hc])) (fun _ => hek) hrew
+             refine ⟨p :: q :: pop', rest', m, ?_, by simp, hys_eq, hm1, ?_, hlink_d, hnil_m, htime_ys⟩
+             · simp [hst_e]
+@@ -1573,7 +1573,7 @@ private theorem suffix_split_of_append_eq {α : Type _} {a b c d : List α}
+       · right; exact ⟨mid, by simp, rfl⟩
+ 
+ private theorem rewindPivots_peak_persist (r : PenRule) (bars : List (MergedBar P))
+-    (z w : LocalFractal P) (hw_scan : w ∈ scanLocalFractals bars)
++    (z w : LocalFractal P)
+     {k0 : FractalKind} {st ys : List (PenPivotCluster P)}
+     (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st)
+     (htime : StackTimeOrdR2 st)
+@@ -1587,7 +1587,7 @@ private theorem rewindPivots_peak_persist (r : PenRule) (bars : List (MergedBar
+     (hpeak : HasPeakGe z above) :
+     HasPeakGe z above' := by
+   obtain ⟨popped, rest, m, hst_pop, hpop_ne, hys_m, hm1, hpop_bet, hlink_d, _, _⟩ :=
+-    rewindPivots_spec r bars w hw_scan st k0 ys hpol htime hmem hhead hrew
++    rewindPivots_spec r bars w st k0 ys hpol htime hmem hhead hrew
+   cases above' with
+   | nil =>
+     exfalso
+@@ -1672,8 +1672,7 @@ private theorem stepPivots_preserves_time_ord {edge : LocalFractal P → LocalFr
+     {k0 : FractalKind} {st : List (PenPivotCluster P)} {w : LocalFractal P}
+     (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st)
+     (htime : StackTimeOrdR2 st)
+-    (hmem : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first)
+-    (hw_scan : w ∈ scanLocalFractals bars) :
++    (hmem : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first) :
+     StackTimeOrdR2 (penPivots.stepPivots edge st w) := by
+   subst hedge
+   cases hst : st with
+@@ -1700,7 +1699,7 @@ private theorem stepPivots_preserves_time_ord {edge : LocalFractal P → LocalFr
+           have hhead : ∀ h : a :: rest ≠ [], ((a :: rest).head h).first.1.kind = w.kind := by
+             intro _; symm; assumption
+           obtain ⟨_, _, _, _, _, _, _, _, _, _, htime_ys⟩ :=
+-            rewindPivots_spec r bars w hw_scan (a :: rest) k0 ys hpol htime hmem hhead hrew
++            rewindPivots_spec r bars w (a :: rest) k0 ys hpol htime hmem hhead hrew
+           exact htime_ys
+       · cases hlink : penPivots.linkPivot (fun a b => decide (ValidPenPair r bars a b)) (some a) w with
+         | some m =>
+@@ -1729,7 +1728,7 @@ private theorem stepPivots_preserves_time_ord {edge : LocalFractal P → LocalFr
+                 bottom_kind := by simpa using hpol.bottom_kind
+               }
+               obtain ⟨_, _, _, _, _, _, _, _, _, _, htime_ys⟩ :=
+-                rewindPivots_spec r bars w hw_scan (b :: bs) k0 ys hpol_r htime.2
++                rewindPivots_spec r bars w (b :: bs) k0 ys hpol_r htime.2
+                   (fun c hc => hmem c (by simp [hc])) (fun _ => hbw) hrew
+               exact htime_ys
+ 
+@@ -1854,7 +1853,7 @@ private theorem stepPivots_preserves_noBypass (r : PenRule) (bars : List (Merged
+         | some ys =>
+           simp only [hrew, Option.getD_some] at hst'
+           obtain ⟨popped, rest', m_w, hst_pop, hpop_ne, hys_m, hm_w1, _, _, _, _⟩ :=
+-            rewindPivots_spec r bars w hw_scan (a :: rest) k0 ys hpol htime hmem hhead hrew
++            rewindPivots_spec r bars w (a :: rest) k0 ys hpol htime hmem hhead hrew
+           rcases List.mem_append.mp hx_mem with hx_s | hx_w
+           · cases above' with
+             | nil =>
+@@ -1874,7 +1873,7 @@ private theorem stepPivots_preserves_noBypass (r : PenRule) (bars : List (Merged
+               have habove_st : a :: rest = (popped ++ tl) ++ c :: below := by
+                 rw [hst_pop, hrest_eq, List.append_assoc]
+               have hpeak_old := hnb (popped ++ tl) c below habove_st ⟨m, hm_c, x, hx_s, hxz, hmx⟩
+-              exact rewindPivots_peak_persist r bars z w hw_scan hpol htime hmem hhead hrew
++              exact rewindPivots_peak_persist r bars z w hpol htime hmem hhead hrew
+                 habove_st hys_eq' hck_ne hpeak_old
+           · simp only [List.mem_singleton] at hx_w; cases hx_w
+             cases above' with
+@@ -1971,7 +1970,7 @@ private theorem stepPivots_preserves_noBypass (r : PenRule) (bars : List (Merged
+                 bottom_kind := by simpa using hpol.bottom_kind
+               }
+               obtain ⟨popped, rest', m_w, hst_pop, hpop_ne, hys_m, hm_w1, _, hlink_d, _, _⟩ :=
+-                rewindPivots_spec r bars w hw_scan (b :: bs) k0 ys hpol_r htime.2
++                rewindPivots_spec r bars w (b :: bs) k0 ys hpol_r htime.2
+                   (fun c hc => hmem c (by simp [hc])) (fun _ => hbw) hrew
+               rcases List.mem_append.mp hx_mem with hx_s | hx_w
+               · cases above' with
+@@ -2025,7 +2024,7 @@ private theorem stepPivots_preserves_noBypass (r : PenRule) (bars : List (Merged
+                         simp [hnot_bet_dm] at h2
+                       obtain ⟨hdk', hnb'⟩ := betterExtreme_false_of_not_better_trans (hdk.trans hTk.symm) hnot_bet_d hTk hTnb
+                       exact ⟨d, by simp, hdk', hnb'⟩
+-                  · exact rewindPivots_peak_persist r bars z w hw_scan hpol_r htime.2
++                  · exact rewindPivots_peak_persist r bars z w hpol_r htime.2
+                       (fun c hc => hmem c (by simp [hc])) (fun _ => hbw) hrew
+                       (by rw [hst_pop, hrest_eq, List.append_assoc]) hys_eq' hck_ne ⟨T, hT_pt, hTk, hTnb⟩
+               · simp only [List.mem_singleton] at hx_w; cases hx_w
+@@ -2152,7 +2151,7 @@ private theorem foldl_stepPivots_noBypass_aux (r : PenRule) (bars : List (Merged
+       fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+     obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+     have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+-      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
++      stepPivots_preserves_time_ord rfl hpol htime hmem_w
+     have hnb' := stepPivots_preserves_noBypass r bars z w hw_scan hpol htime
+       (fun c hc m hm => (hmem c hc m hm).1) hmem_w hseen_lt hnb
+     have hmem_seen' := stepPivots_preserves_mem (S := seen ++ [w]) edge st w (by simp)
+@@ -2236,7 +2235,7 @@ private theorem foldl_stepPivots_noBypass (r : PenRule) (bars : List (MergedBar
+ /-! ## 第三层：栈最优极值、栈底等值完备性与末分型锚链分情况（私有） -/
+ 
+ private theorem stepPivots_preserves_hasPeakGe_all (r : PenRule) (bars : List (MergedBar P))
+-    (z w : LocalFractal P) (hw_scan : w ∈ scanLocalFractals bars)
++    (z w : LocalFractal P)
+     {k0 : FractalKind} {st : List (PenPivotCluster P)}
+     (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st)
+     (htime : StackTimeOrdR2 st)
+@@ -2267,7 +2266,7 @@ private theorem stepPivots_preserves_hasPeakGe_all (r : PenRule) (bars : List (M
+         | some ys =>
+           simp only [Option.getD_some]
+           obtain ⟨popped, rest', m_w, hst_pop, _, hys_m, hm_w1, hpop_bet, hlink_d, _, _⟩ :=
+-            rewindPivots_spec r bars w hw_scan (a :: rest) k0 ys hpol htime hmem hhead hrew
++            rewindPivots_spec r bars w (a :: rest) k0 ys hpol htime hmem hhead hrew
+           rw [hst_pop, List.mem_append] at hT
+           rcases hT with hT_pop | hT_rest
+           · by_cases hwk : w.kind = z.kind
+@@ -2347,7 +2346,7 @@ private theorem stepPivots_preserves_hasPeakGe_all (r : PenRule) (bars : List (M
+                 bottom_kind := by simpa using hpol.bottom_kind
+               }
+               obtain ⟨popped, rest', m_w, hst_pop, _, hys_m, hm_w1, hpop_bet, hlink_d, _, _⟩ :=
+-                rewindPivots_spec r bars w hw_scan (b :: bs) k0 ys hpol_r htime.2
++                rewindPivots_spec r bars w (b :: bs) k0 ys hpol_r htime.2
+                   (fun c hc => hmem c (by simp [hc])) (fun _ => hbw) hrew
+               have hrest'_ne : w.kind ≠ z.kind → rest' ≠ [] := by
+                 intro hwk hnil
+@@ -2477,7 +2476,7 @@ private theorem rewindPivots_succeeds_of_beats_all_k0
+             (fun c hc hck => hbeats c (by simp [hc]) hck)
+ 
+ private theorem stepPivots_hasPeakGe_self (r : PenRule) (bars : List (MergedBar P))
+-    (w : LocalFractal P) (hw_scan : w ∈ scanLocalFractals bars)
++    (w : LocalFractal P)
+     {st : List (PenPivotCluster P)}
+     (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st)
+     (htime : StackTimeOrdR2 st)
+@@ -2485,7 +2484,7 @@ private theorem stepPivots_hasPeakGe_self (r : PenRule) (bars : List (MergedBar
+     HasPeakGe w (penPivots.stepPivots (fun a b => decide (ValidPenPair r bars a b)) st w) := by
+   set edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+   by_cases hhas : HasPeakGe w st
+-  · exact stepPivots_preserves_hasPeakGe_all r bars w w hw_scan hpol htime hmem rfl hhas
++  · exact stepPivots_preserves_hasPeakGe_all r bars w w hpol htime hmem rfl hhas
+   · have hbeats : ∀ c ∈ st, c.first.1.kind = w.kind → penPivots.betterExtreme w c.first.1 = true := by
+       intro c hc hck
+       by_contra hne
+@@ -2566,7 +2565,7 @@ private theorem foldl_stepPivots_hasBest_k0_aux (r : PenRule) (bars : List (Merg
+       fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+     obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+     have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+-      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
++      stepPivots_preserves_time_ord rfl hpol htime hmem_w
+     have hmem' : ∀ c ∈ penPivots.stepPivots edge st w, ∀ m ∈ c.first :: c.laterRev,
+         m.1 ∈ seen ++ [w] ∧ m.1 ∈ scanLocalFractals bars :=
+       fun c hc m hm =>
+@@ -2577,10 +2576,10 @@ private theorem foldl_stepPivots_hasBest_k0_aux (r : PenRule) (bars : List (Merg
+     have hbest' : ∀ x ∈ seen ++ [w], x.kind = k0 → HasPeakGe x (penPivots.stepPivots edge st w) := by
+       intro x hx hxk
+       rcases List.mem_append.mp hx with hx_s | hx_w
+-      · exact stepPivots_preserves_hasPeakGe_all r bars x w hw_scan hpol htime hmem_w hxk (hbest x hx_s hxk)
++      · exact stepPivots_preserves_hasPeakGe_all r bars x w hpol htime hmem_w hxk (hbest x hx_s hxk)
+       · simp only [List.mem_singleton] at hx_w; cases hx_w
+         have hpol_w : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st := hxk ▸ hpol
+-        exact stepPivots_hasPeakGe_self r bars w hw_scan hpol_w htime hmem_w
++        exact stepPivots_hasPeakGe_self r bars w hpol_w htime hmem_w
+     have hord' : ∀ u ∈ seen ++ [w], ∀ v ∈ ws, u.first < v.first := by
+       intro u hu v hv
+       rcases List.mem_append.mp hu with hu_s | hu_w
+@@ -2885,7 +2884,7 @@ private theorem stepPivots_last_z_cases (r : PenRule) (bars : List (MergedBar P)
+         m.1 ∈ scanLocalFractals (bars ++ [b]) ∧ m.1.first < z.first :=
+       fun c hc => hmem0_z c (by rw [hsplit]; exact List.mem_append_right _ hc)
+     obtain ⟨popped, rest', m_z, hsub_pop, _, hys_m, hm_z1, hpop_bet, hlink_d, hnil_m, _⟩ :=
+-      rewindPivots_spec r (bars ++ [b]) z hz_scan sub_st f0.kind ys hpol_s htime_s hmem_s hhead_s hrew
++      rewindPivots_spec r (bars ++ [b]) z sub_st f0.kind ys hpol_s htime_s hmem_s hhead_s hrew
+     refine ⟨m_z.2.reverse, ?_, ?_, ?_⟩
+     · simp [hys_m, hm_z1]
+     · intro hnil x hx
+@@ -3998,7 +3997,6 @@ private def StackClusterComplete (edge : LocalFractal P → LocalFractal P → B
+ private theorem stepPivots_preserves_clusterComplete (r : PenRule) (bars : List (MergedBar P))
+     (k0 : FractalKind) (seen : List (LocalFractal P)) (st : List (PenPivotCluster P))
+     (w : LocalFractal P)
+-    (hw_scan : w ∈ scanLocalFractals bars)
+     (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st)
+     (htime : StackTimeOrdR2 st)
+     (hmem : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first)
+@@ -4033,7 +4031,7 @@ private theorem stepPivots_preserves_clusterComplete (r : PenRule) (bars : List
+         m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first :=
+       fun c hc => hmem c (by rw [hsplit]; exact List.mem_append_right _ hc)
+     obtain ⟨popped, rest', m_w, hsub_pop, _, hys_m, hm_w1, hpop_bet, _, _, _⟩ :=
+-      rewindPivots_spec r bars w hw_scan sub_st k0 ys hpol_s htime_s hmem_s hhead_s hrew
++      rewindPivots_spec r bars w sub_st k0 ys hpol_s htime_s hmem_s hhead_s hrew
+     have htop : ClusterCompleteBelow edge (seen ++ [w]) ⟨m_w, []⟩ rest' true := by
+       intro y hy hy_eq _ hprev
+       rcases List.mem_append.mp hy with hy_s | hy_w
+@@ -4251,7 +4249,7 @@ private theorem foldl_stepPivots_clusterComplete_aux (r : PenRule) (bars : List
+       fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+     obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+     have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+-      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
++      stepPivots_preserves_time_ord rfl hpol htime hmem_w
+     have hmem' : ∀ c ∈ penPivots.stepPivots edge st w, ∀ m ∈ c.first :: c.laterRev,
+         m.1 ∈ seen ++ [w] ∧ m.1 ∈ scanLocalFractals bars :=
+       fun c hc m hm =>
+@@ -4262,15 +4260,15 @@ private theorem foldl_stepPivots_clusterComplete_aux (r : PenRule) (bars : List
+     have hbest' : ∀ x ∈ seen ++ [w], x.kind = k0 → HasPeakGe x (penPivots.stepPivots edge st w) := by
+       intro x hx hxk
+       rcases List.mem_append.mp hx with hx_s | hx_w
+-      · exact stepPivots_preserves_hasPeakGe_all r bars x w hw_scan hpol htime hmem_w hxk (hbest x hx_s hxk)
++      · exact stepPivots_preserves_hasPeakGe_all r bars x w hpol htime hmem_w hxk (hbest x hx_s hxk)
+       · simp only [List.mem_singleton] at hx_w; cases hx_w
+         have hpol_w : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st := hxk ▸ hpol
+-        exact stepPivots_hasPeakGe_self r bars w hw_scan hpol_w htime hmem_w
++        exact stepPivots_hasPeakGe_self r bars w hpol_w htime hmem_w
+     have hnb' : ∀ z : LocalFractal P, StackNoBypass edge z (seen ++ [w]) (penPivots.stepPivots edge st w) :=
+       fun z => stepPivots_preserves_noBypass r bars z w hw_scan hpol htime
+         (fun c hc m hm => (hmem c hc m hm).1) hmem_w hseen_lt (hnb z)
+     have hcc' : StackClusterComplete edge (seen ++ [w]) (penPivots.stepPivots edge st w) :=
+-      stepPivots_preserves_clusterComplete r bars k0 seen st w hw_scan hpol htime hmem_w hbest hnb hcc
++      stepPivots_preserves_clusterComplete r bars k0 seen st w hpol htime hmem_w hbest hnb hcc
+     have hord' : ∀ u ∈ seen ++ [w], ∀ v ∈ ws, u.first < v.first := by
+       intro u hu v hv
+       rcases List.mem_append.mp hu with hu_s | hu_w
+@@ -7081,7 +7079,7 @@ private theorem foldl_stepPivots_bottomBestBefore_aux (r : PenRule) (bars : List
+       fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+     obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+     have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+-      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
++      stepPivots_preserves_time_ord rfl hpol htime hmem_w
+     have hmem' : ∀ c ∈ penPivots.stepPivots edge st w, ∀ m ∈ c.first :: c.laterRev,
+         m.1 ∈ seen ++ [w] ∧ m.1 ∈ scanLocalFractals bars :=
+       fun c hc m hm =>
+@@ -7092,10 +7090,10 @@ private theorem foldl_stepPivots_bottomBestBefore_aux (r : PenRule) (bars : List
+     have hbest' : ∀ x ∈ seen ++ [w], x.kind = k0 → HasPeakGe x (penPivots.stepPivots edge st w) := by
+       intro x hx hxk
+       rcases List.mem_append.mp hx with hx_s | hx_w
+-      · exact stepPivots_preserves_hasPeakGe_all r bars x w hw_scan hpol htime hmem_w hxk (hbest x hx_s hxk)
++      · exact stepPivots_preserves_hasPeakGe_all r bars x w hpol htime hmem_w hxk (hbest x hx_s hxk)
+       · simp only [List.mem_singleton] at hx_w; cases hx_w
+         have hpol_w : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st := hxk ▸ hpol
+-        exact stepPivots_hasPeakGe_self r bars w hw_scan hpol_w htime hmem_w
++        exact stepPivots_hasPeakGe_self r bars w hpol_w htime hmem_w
+     have hbb' : StackBottomBestBefore (seen ++ [w]) (penPivots.stepPivots edge st w) := by
+       intro cb hcb_last m hm x hx hxm
+       -- Case 1: `stepPivots` produced a singleton `[cb]` -> `hbest'` proves NO `x ∈ seen ++ [w]` beats `cb`!
+@@ -7142,7 +7140,7 @@ private theorem foldl_stepPivots_bottomBestBefore_aux (r : PenRule) (bars : List
+                     rw [hst0] at hpol htime hmem_w
+                     rename_i _ hwk_a
+                     obtain ⟨popped, rest', mw, hpop, _, hys_m, _, _, _, _, _⟩ :=
+-                      rewindPivots_spec r bars w hw_scan (a :: rest0) k0 ys hpol htime hmem_w (fun _ => hwk_a.symm) hrew
++                      rewindPivots_spec r bars w (a :: rest0) k0 ys hpol htime hmem_w (fun _ => hwk_a.symm) hrew
+                     rw [hys_m] at hst'
+                     cases rest' with
+                     | nil => simp at hst'
+@@ -7180,7 +7178,7 @@ private theorem foldl_stepPivots_bottomBestBefore_aux (r : PenRule) (bars : List
+                           bottom_kind := by simpa using hpol.bottom_kind
+                         }
+                         obtain ⟨popped, rest', mw, hpop, _, hys_m, _, _, _, _, _⟩ :=
+-                          rewindPivots_spec r bars w hw_scan (d :: ds) k0 ys hpol_r htime.2
++                          rewindPivots_spec r bars w (d :: ds) k0 ys hpol_r htime.2
+                             (fun c hc => hmem_w c (by simp [hc])) (fun _ => hdw) hrew
+                         rw [hys_m] at hst'
+                         cases rest' with

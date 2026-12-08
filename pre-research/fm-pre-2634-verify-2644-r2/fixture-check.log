@@ -1,0 +1,7 @@
+执行: python3 /mnt/mac/private/tmp/fm-pre-2634-verify-2644-r2/check-fixture.py
+aLeaf redundant ChanLabTools.DropSamples.ReviewR2.zAnchor#4 [{'callee': 'ChanLabTools.DropSamples.ReviewR2.mHop', 'index': 4, 'premise': 'hi'}]
+mHop redundant ChanLabTools.DropSamples.ReviewR2.zAnchor#4 [{'callee': 'ChanLabTools.DropSamples.ReviewR2.zAnchor', 'index': 4, 'premise': '_limit'}]
+mixed necessary None None
+transformed undecided None None
+zAnchor redundant ChanLabTools.DropSamples.ReviewR2.zAnchor#4 None
+退出码: 0

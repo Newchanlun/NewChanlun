@@ -1,0 +1,12 @@
+diff --git a/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean b/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+index b3177a63..5447df28 100644
+--- a/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
++++ b/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+@@ -1130,7 +1130,6 @@ theorem item5_tu12_unique_decomp (r : PenRule) (bars : List (MergedBar P))
+ 引用主干声明 `Chan.Defs.Base.PenRule.requireDisjointFractal`、`Chan.Defs.Base.IsInclusionFree`、
+ `Chan.Defs.Base.scanLocalFractals`、`Chan.Defs.Base.ValidPenPair` 与 `Chan.Defs.Base.ValidPenDecomp`。 -/
+ theorem item6_r10_unique_decomp_disjoint (r : PenRule) (bars : List (MergedBar P))
+-    (_hdisj : r.requireDisjointFractal = true)
+     (hfree : IsInclusionFree bars)
+     (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars)) :
+     (∀ xs, ValidPenDecompOld r bars xs ↔ xs = scanLocalFractals bars) ∧

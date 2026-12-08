@@ -1,0 +1,6 @@
+rewindPivots_peak_persist 形参 1，实参 2
+rewindPivots_spec 形参 1，实参 12
+stepPivots_hasPeakGe_self 形参 1，实参 3
+stepPivots_preserves_clusterComplete 形参 1，实参 1
+stepPivots_preserves_hasPeakGe_all 形参 1，实参 4
+stepPivots_preserves_time_ord 形参 1，实参 4

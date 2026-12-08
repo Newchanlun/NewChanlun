@@ -1,0 +1,7 @@
+执行: python3 /mnt/mac/private/tmp/fm-pre-2634-verify-2644-r2/witness.py
+necessary 总数 32
+2 altSeq_adjacent_dir hb [0, 1] [0, 0, 0]
+8 zigzag_thirdEvent_iff hb [0, 1, 0, 3, 2] [0, 3, 0, 0, 3]
+14 zigzag_triple_overlaps_iff hc [1, 0, 3, 2] [1, 1, 2, 0]
+20 zigzag_triple_overlaps_iff_up hb [0, 1, 0, 3, 2] [0, 0, 3, 2]
+退出码: 0

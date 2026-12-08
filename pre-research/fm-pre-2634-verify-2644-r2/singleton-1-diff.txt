@@ -1,0 +1,12 @@
+diff --git a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+index 9354ecbb..c99691ee 100644
+--- a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
++++ b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+@@ -749,7 +749,6 @@ theorem c1_implies_window_exit_of_earlier_reaches_edge
+ `Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore` 蕴含 `Chan.Defs.Signal.firstExit`。 -/
+ theorem window_exit_implies_firstExit_of_extreme_at_end
+     (h : List ℚ) (z : Center ℚ) (side : Dir) (c : Span) (lastPrice : ℚ)
+-    (_hlast : h[c.last]? = some lastPrice)
+     (hext : ∀ lo hi, bounds? h c = some (lo, hi) → extremum side (lo, hi) = lastPrice)
+     (hwin : windowExtremeExitsCore h z side c = true) :
+     firstExit z side lastPrice = true := by

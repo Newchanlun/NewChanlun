@@ -1,0 +1,6 @@
+执行: python3 /mnt/mac/private/tmp/fm-pre-2634-verify-2644-r2/compare.py
+数据行（head、base） 3618 3618
+表头差异字段 []
+同序数据行逐字节相同
+最小键 [1, 0, 3, 2]
+退出码: 0

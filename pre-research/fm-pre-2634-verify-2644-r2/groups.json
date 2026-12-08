@@ -1,0 +1,222 @@
+{
+  "Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end#5": [
+    {
+      "theorem": "Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end",
+      "module": "Chan.Proofs.DivergenceLimitsExtremeRef",
+      "private": false,
+      "premise": {
+        "index": 5,
+        "name": "_hlast",
+        "type": "Eq (List.instGetElem?NatLtLength.getElem? h c.last) (Option.some lastPrice)"
+      },
+      "status": "redundant",
+      "detail": "证明项、后续绑定类型和结论均不依赖此前提",
+      "reason": "unused_in_proof_and_type",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end#5",
+      "via": null
+    }
+  ],
+  "Chan.Proofs.PenInvariantsUniqueness.item5_tu12_unique_decomp#4": [
+    {
+      "theorem": "Chan.Proofs.PenInvariantsUniqueness.item5_tu12_unique_decomp",
+      "module": "Chan.Proofs.PenInvariantsUniqueness",
+      "private": false,
+      "premise": {
+        "index": 4,
+        "name": "_hdisj",
+        "type": "Eq r.requireDisjointFractal Bool.false"
+      },
+      "status": "redundant",
+      "detail": "证明项、后续绑定类型和结论均不依赖此前提",
+      "reason": "unused_in_proof_and_type",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "Chan.Proofs.PenInvariantsUniqueness.item5_tu12_unique_decomp#4",
+      "via": null
+    }
+  ],
+  "Chan.Proofs.PenInvariantsUniqueness.item6_r10_unique_decomp_disjoint#4": [
+    {
+      "theorem": "Chan.Proofs.PenInvariantsUniqueness.item6_r10_unique_decomp_disjoint",
+      "module": "Chan.Proofs.PenInvariantsUniqueness",
+      "private": false,
+      "premise": {
+        "index": 4,
+        "name": "_hdisj",
+        "type": "Eq r.requireDisjointFractal Bool.true"
+      },
+      "status": "redundant",
+      "detail": "证明项、后续绑定类型和结论均不依赖此前提",
+      "reason": "unused_in_proof_and_type",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "Chan.Proofs.PenInvariantsUniqueness.item6_r10_unique_decomp_disjoint#4",
+      "via": null
+    }
+  ],
+  "_private.Chan.Proofs.DivergenceLimitsExtremeRef.0.Chan.Proofs.DivergenceLimitsExtremeRef.mem_samples_iff#2": [
+    {
+      "theorem": "_private.Chan.Proofs.DivergenceLimitsExtremeRef.0.Chan.Proofs.DivergenceLimitsExtremeRef.mem_samples_iff",
+      "module": "Chan.Proofs.DivergenceLimitsExtremeRef",
+      "private": true,
+      "premise": {
+        "index": 2,
+        "name": "_hw",
+        "type": "instLTNat.lt w.last h.length"
+      },
+      "status": "redundant",
+      "detail": "证明项、后续绑定类型和结论均不依赖此前提",
+      "reason": "unused_in_proof_and_type",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.DivergenceLimitsExtremeRef.0.Chan.Proofs.DivergenceLimitsExtremeRef.mem_samples_iff#2",
+      "via": null
+    }
+  ],
+  "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5": [
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_peak_persist",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 6,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "只用于传给 rewindPivots_spec 的 hw_scan，这些参数直接未用或也只作空传",
+      "reason": "forwarded_to_redundant",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": [
+        {
+          "callee": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec",
+          "index": 5,
+          "premise": "hw_scan"
+        }
+      ]
+    },
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 5,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "证明项、后续绑定类型和结论均不依赖此前提",
+      "reason": "unused_in_proof_and_type",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": null
+    },
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.stepPivots_hasPeakGe_self",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 5,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "只用于传给 stepPivots_preserves_hasPeakGe_all 的 hw_scan，这些参数直接未用或也只作空传",
+      "reason": "forwarded_to_redundant",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": [
+        {
+          "callee": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.stepPivots_preserves_hasPeakGe_all",
+          "index": 6,
+          "premise": "hw_scan"
+        }
+      ]
+    },
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.stepPivots_preserves_clusterComplete",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 8,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "只用于传给 rewindPivots_spec 的 hw_scan，这些参数直接未用或也只作空传",
+      "reason": "forwarded_to_redundant",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": [
+        {
+          "callee": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec",
+          "index": 5,
+          "premise": "hw_scan"
+        }
+      ]
+    },
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.stepPivots_preserves_hasPeakGe_all",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 6,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "只用于传给 rewindPivots_spec 的 hw_scan，这些参数直接未用或也只作空传",
+      "reason": "forwarded_to_redundant",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": [
+        {
+          "callee": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec",
+          "index": 5,
+          "premise": "hw_scan"
+        }
+      ]
+    },
+    {
+      "theorem": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.stepPivots_preserves_time_ord",
+      "module": "Chan.Proofs.PenStateMachine",
+      "private": true,
+      "premise": {
+        "index": 12,
+        "name": "hw_scan",
+        "type": "List.instMembership.mem (Chan.Defs.Base.scanLocalFractals bars) w"
+      },
+      "status": "redundant",
+      "detail": "只用于传给 rewindPivots_spec 的 hw_scan，这些参数直接未用或也只作空传",
+      "reason": "forwarded_to_redundant",
+      "witness": null,
+      "searched": null,
+      "evidence": "证明项检查",
+      "group": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec#5",
+      "via": [
+        {
+          "callee": "_private.Chan.Proofs.PenStateMachine.0.Chan.Proofs.PenStateMachine.rewindPivots_spec",
+          "index": 5,
+          "premise": "hw_scan"
+        }
+      ]
+    }
+  ]
+}
