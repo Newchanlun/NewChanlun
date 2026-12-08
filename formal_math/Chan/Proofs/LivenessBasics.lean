@@ -72,4 +72,10 @@ theorem prefixOf_eq_of_le {P : Type*} {x y : InfPath P} {m n : Nat}
   intro i hi
   exact h i (Nat.lt_of_lt_of_le hi hmn)
 
+/-- 恒真路径性质满足柱集可观测 `PrefixObservable`。 -/
+theorem prefixObservable_true {P : Type*} :
+    PrefixObservable (fun _ : InfPath P => True) := by
+  intro _ _
+  exact ⟨0, fun _ _ => trivial⟩
+
 end Chan.Proofs.LivenessBasics
