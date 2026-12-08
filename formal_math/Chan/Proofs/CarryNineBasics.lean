@@ -1768,6 +1768,15 @@ theorem standardUp_zZone_separated_and_default_ordinary {P : Type u} [LinearOrde
     · rw [hno_ge5 6 (by omega)]; rfl
     · rw [hno_ge5 7 (by omega)]; rfl
 
+/-! ## 第 8 项：塔的移位（层深一致与重起） -/
+
+/-- 对任意参数档 `p : CarryNineParams` 与任意层深平移量 `k`，
+`carryNineRule p` 的评分与确认标志均不依赖层深，满足 `DepthShiftAgreement`。 -/
+theorem carryNine_depthShiftAgreement (p : CarryNineParams) (k : Nat) :
+    DepthShiftAgreement (carryNineRule.{u} p) (carryNineRule.{u} p) k := by
+  intro A _ j xs past i stop
+  exact ⟨rfl, rfl⟩
+
 end
 
 end Chan.Proofs.CarryNineBasics
