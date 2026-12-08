@@ -231,6 +231,11 @@ impl Receipt {
             .ok_or_else(|| "审计receipt容量溢出".to_string())?;
         u64::try_from(nodes).map_err(|_| "审计receipt容量超出u64".to_string())
     }
+
+    #[cfg(all(test, feature = "s_incremental"))]
+    pub(super) fn node_digests(&self) -> Vec<NodeDigest> {
+        self.nodes.iter().map(|u| *u.digest()).collect()
+    }
 }
 
 fn codec(error: sc::CodecError) -> sc::CodecError {

@@ -689,15 +689,20 @@ fn resolve_objects_cached(
     let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
         return Err(err("数组游标不可用"));
     };
+    let batch_replace_mode = store.ordinary_unmetered_fast_qualified();
     let batch_step = [PathStep::Field("batch_id".into())];
-    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut updated_elems = if batch_replace_mode {
+        Vec::<VV<'_>>::with_capacity(n as usize)
+    } else {
+        Vec::new()
+    };
     let mut any_replaced = false;
     let mut seen_fast =
         hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
             n as usize,
             PubDigestBuildHasher::default(),
         );
-    for _ in 0..n {
+    for i in 0..n {
         let elem_digest = cursor
             .next_leaf_digest(store.generic_source())
             .map_err(err)?
@@ -743,26 +748,43 @@ fn resolve_objects_cached(
             if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
                 return Err(err("本批出生索引/占位不符"));
             }
-            let key =
-                PublicationKey::Canonical(elem_digest, Kind::Object.name(), fields.record_extent);
-            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
-                resolved
+            if batch_replace_mode {
+                let key = PublicationKey::Canonical(
+                    elem_digest,
+                    Kind::Object.name(),
+                    fields.record_extent,
+                );
+                let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                    resolved
+                } else {
+                    let rec = RefValue::from(ContentRef {
+                        format: sc::CONTENT_FORMAT.into(),
+                        root: sc::root_string(&elem_digest),
+                        kind: Kind::Object,
+                        extent: fields.record_extent,
+                    });
+                    let updated = store
+                        .replace_ref(rec.view(), &batch_step, batch)
+                        .map_err(err)?;
+                    let resolved = updated.digest().map_err(err)?;
+                    replaced_records.insert(key, resolved);
+                    resolved
+                };
+                updated_elems.push(VV::Edge(resolved));
+                any_replaced = true;
             } else {
-                let rec = RefValue::from(ContentRef {
-                    format: sc::CONTENT_FORMAT.into(),
-                    root: sc::root_string(&elem_digest),
-                    kind: Kind::Object,
-                    extent: fields.record_extent,
-                });
-                let updated = store
-                    .replace_ref(rec.view(), &batch_step, batch)
+                let target = PublicationPath::new(
+                    store,
+                    [
+                        sc::path::PathStepView::Field(name),
+                        sc::path::PathStepView::Index(i),
+                        sc::path::PathStepView::Field("batch_id"),
+                    ],
+                )?;
+                *root = store
+                    .replace_ref(root.view(), &target.steps, batch)
                     .map_err(err)?;
-                let resolved = updated.digest().map_err(err)?;
-                replaced_records.insert(key, resolved);
-                resolved
-            };
-            updated_elems.push(VV::Edge(resolved));
-            any_replaced = true;
+            }
         } else {
             if b.batch.as_str() == batch {
                 return Err(err("旧出生记录不得换成本批身份"));
@@ -770,10 +792,12 @@ fn resolve_objects_cached(
             if batch_digest != b.batch_digest {
                 return Err(err("batch_id 与独立记录不同"));
             }
-            updated_elems.push(VV::Edge(elem_digest));
+            if batch_replace_mode {
+                updated_elems.push(VV::Edge(elem_digest));
+            }
         }
     }
-    if any_replaced {
+    if batch_replace_mode && any_replaced {
         let built = store
             .write_template_view(VV::Array(&updated_elems))
             .map_err(err)?;
@@ -814,8 +838,13 @@ fn resolve_observations_cached(
     let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
         return Err(err("数组游标不可用"));
     };
+    let batch_replace_mode = store.ordinary_unmetered_fast_qualified();
     let batch_step = [PathStep::Field("batch_id".into())];
-    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut updated_elems = if batch_replace_mode {
+        Vec::<VV<'_>>::with_capacity(n as usize)
+    } else {
+        Vec::new()
+    };
     let mut any_replaced = false;
     let mut seen_fast =
         hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
@@ -844,7 +873,7 @@ fn resolve_observations_cached(
         }
         Ok(slot.as_ref().unwrap().view())
     }
-    for _ in 0..n {
+    for i in 0..n {
         let elem_digest = cursor
             .next_leaf_digest(store.generic_source())
             .map_err(err)?
@@ -896,18 +925,32 @@ fn resolve_observations_cached(
             if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
                 return Err(err("本批出生索引/占位不符"));
             }
-            let key = PublicationKey::Canonical(elem_digest, Kind::Object.name(), rec_extent);
-            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
-                resolved
+            if batch_replace_mode {
+                let key = PublicationKey::Canonical(elem_digest, Kind::Object.name(), rec_extent);
+                let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                    resolved
+                } else {
+                    let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                    let updated = store.replace_ref(rv, &batch_step, batch).map_err(err)?;
+                    let resolved = updated.digest().map_err(err)?;
+                    replaced_records.insert(key, resolved);
+                    resolved
+                };
+                updated_elems.push(VV::Edge(resolved));
+                any_replaced = true;
             } else {
-                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
-                let updated = store.replace_ref(rv, &batch_step, batch).map_err(err)?;
-                let resolved = updated.digest().map_err(err)?;
-                replaced_records.insert(key, resolved);
-                resolved
-            };
-            updated_elems.push(VV::Edge(resolved));
-            any_replaced = true;
+                let target = PublicationPath::new(
+                    store,
+                    [
+                        sc::path::PathStepView::Field("observations"),
+                        sc::path::PathStepView::Index(i),
+                        sc::path::PathStepView::Field("batch_id"),
+                    ],
+                )?;
+                *root = store
+                    .replace_ref(root.view(), &target.steps, batch)
+                    .map_err(err)?;
+            }
         } else {
             if b.batch.as_str() == batch {
                 return Err(err("旧出生记录不得换成本批身份"));
@@ -915,10 +958,12 @@ fn resolve_observations_cached(
             if batch_digest != b.batch_digest {
                 return Err(err("batch_id 与独立记录不同"));
             }
-            updated_elems.push(VV::Edge(elem_digest));
+            if batch_replace_mode {
+                updated_elems.push(VV::Edge(elem_digest));
+            }
         }
     }
-    if any_replaced {
+    if batch_replace_mode && any_replaced {
         let built = store
             .write_template_view(VV::Array(&updated_elems))
             .map_err(err)?;
@@ -940,9 +985,8 @@ fn resolve_indexed_templates_pending_core(
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<PendingRefTemplates, String> {
     if memo.is_none()
-        && store.ordinary_unmetered_fast_qualified()
+        && store.ordinary_verified_fast_qualified()
         && store.codec_work().is_none()
-        && store.audit_full_array_scan()
         && projection.as_deref().is_some_and(|p| p.verified_templates)
     {
         let p = projection.as_deref_mut().unwrap();
@@ -6164,10 +6208,14 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         digest: NodeDigest,
     ) -> Result<std::rc::Rc<OrdinaryObjectFields>, String> {
         if let Some(fields) = self.verified_current.get(&digest) {
+            store.precheck_audit_gate().map_err(err)?;
             return Ok(std::rc::Rc::clone(fields));
         }
         let fields = match self.verified_previous.get(&digest) {
-            Some(fields) => std::rc::Rc::clone(fields),
+            Some(fields) => {
+                store.precheck_audit_gate().map_err(err)?;
+                std::rc::Rc::clone(fields)
+            }
             None => {
                 let cref =
                     sc::path::verified_member_ref_from_digest(store.generic_source(), digest)
@@ -6179,13 +6227,32 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                     Some(15) => Some(typed_wire_sorted_keys()),
                     _ => None,
                 };
-                let fast_found = exact_sorted
-                    .and_then(|sorted| store.lookup_fields_verified_ref(record.view(), sorted).ok())
-                    .or_else(|| {
-                        store
-                            .lookup_subset_ref(record.view(), ORDINARY_OBJECT_FIELD_NAMES)
-                            .ok()
-                    });
+                let fast_found = match exact_sorted {
+                    Some(sorted) => match store.lookup_fields_verified_ref(record.view(), sorted) {
+                        Ok(found) => Some(found),
+                        Err(_) => {
+                            store.precheck_audit_gate().map_err(err)?;
+                            match store
+                                .lookup_subset_ref(record.view(), ORDINARY_OBJECT_FIELD_NAMES)
+                            {
+                                Ok(found) => Some(found),
+                                Err(_) => {
+                                    store.precheck_audit_gate().map_err(err)?;
+                                    None
+                                }
+                            }
+                        }
+                    },
+                    None => {
+                        match store.lookup_subset_ref(record.view(), ORDINARY_OBJECT_FIELD_NAMES) {
+                            Ok(found) => Some(found),
+                            Err(_) => {
+                                store.precheck_audit_gate().map_err(err)?;
+                                None
+                            }
+                        }
+                    }
+                };
                 let found = match fast_found {
                     Some(found) => {
                         #[cfg(test)]
@@ -6222,9 +6289,11 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         digest: NodeDigest,
     ) -> Result<Option<std::rc::Rc<OrdinaryObsFields>>, String> {
         if let Some(fields) = self.verified_obs_current.get(&digest) {
+            store.precheck_audit_gate().map_err(err)?;
             return Ok(Some(std::rc::Rc::clone(fields)));
         }
         if let Some(fields) = self.verified_obs_previous.get(&digest) {
+            store.precheck_audit_gate().map_err(err)?;
             let cloned = std::rc::Rc::clone(fields);
             self.verified_obs_current
                 .insert(digest, std::rc::Rc::clone(&cloned));
@@ -6235,6 +6304,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         let record_extent = cref.extent;
         let record = RefValue::from(cref);
         let Ok(found) = store.lookup_subset_ref(record.view(), ORDINARY_OBS_FIELD_NAMES) else {
+            store.precheck_audit_gate().map_err(err)?;
             return Ok(None);
         };
         let observation_id = found
