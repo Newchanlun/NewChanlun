@@ -148,7 +148,7 @@ run_delta() {
   if [[ -n "$weights_file" && $# -gt 0 ]]; then
     local plan_out="$work/$target.part.$i.$n.txt"
     printf '%s\n' "$@" | python3 "$script_dir/test-shard.py" plan \
-      --index "$i" --count "$n" --weights "$weights_file" >"$plan_out"
+      --index "$i" --count "$n" --weights "$weights_file" --order weight-desc >"$plan_out"
     while IFS= read -r name; do
       [[ -n "$name" ]] || continue
       part+=("$name")

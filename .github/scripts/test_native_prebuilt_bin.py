@@ -1696,14 +1696,19 @@ class NativePrebuiltBinTest(unittest.TestCase):
             rust = root / "rust"
             rust.mkdir()
             base_tests = ["b::one"]
-            light_tests = [f"n::l_{k:02d}" for k in range(15)]
+            light_tests = [f"n::a_fast_{k:02d}" for k in range(14)] + ["n::z_heavy_rest"]
             feat_tests = base_tests + ["n::heavy_head"] + light_tests
             base_list = root / "base.list"
             feat_list = root / "feat.list"
             base_list.write_text("\n".join(sorted(base_tests)) + "\n", encoding="utf-8")
             feat_list.write_text("\n".join(sorted(feat_tests)) + "\n", encoding="utf-8")
             weights = root / "weights.tsv"
-            weights.write_text("20.00\tn::heavy_head\n", encoding="utf-8")
+            weights.write_text(
+                "20.00\tn::heavy_head\n"
+                "14.00\tn::z_heavy_rest\n"
+                + "".join(f"0.10\tn::a_fast_{k:02d}\n" for k in range(14)),
+                encoding="utf-8",
+            )
             stub = root / "delta_thr_bin"
             stub.write_text(
                 "#!/usr/bin/env bash\n"
@@ -1752,11 +1757,13 @@ class NativePrebuiltBinTest(unittest.TestCase):
             rows = [line.split("\t") for line in thr_log.read_text(encoding="utf-8").splitlines()]
             rest_rows = [r for r in rows if r[1] != "n::heavy_head"]
             self.assertEqual([r[0] for r in rest_rows], ["3", "4"])
+            # Heaviest rest test (alphabetically last) runs first in the initial 3-thread chunk
+            self.assertEqual(rest_rows[0][1].split()[0], "n::z_heavy_rest")
             ran_lights = [t for r in rest_rows for t in r[1].split()]
             self.assertEqual(sorted(ran_lights), sorted(light_tests))
 
             # Non-zero exit code from either first 3-thread chunk or merged 4-thread tail propagates
-            for fail_target in (light_tests[0], light_tests[-1]):
+            for fail_target in ("n::z_heavy_rest", light_tests[-2]):
                 flog = root / f"fail-{fail_target.split('::')[-1]}.log"
                 pfail = subprocess.run(
                     [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
