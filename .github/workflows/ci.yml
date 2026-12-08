@@ -453,78 +453,116 @@ jobs:
           done
           exit "$rc"
 
-      # #1608：告警清零后防回潮——三档 cargo check 以 -D warnings 运行，任何新告警即红。
-      #   依赖由 cargo 以 --cap-lints 处理，不受影响。工具链未钉死：stable 新增 lint 也会在此暴露，
-      #   届时按真信号修，不得回退为整体 allow。
-      - name: cargo check — default targets（required-features 未启用的 bin 不在内）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      - name: cargo check — backtest_bin feature（#438：闭合 required-features 盲区）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      - name: cargo check — s_session feature（#1608：S 会话面告警此前只在 test 步骤编译、不设门）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-
-      # #1875：原 rust-test-production-session 的 backtest_bin 库测试（窄通道走 Opt0 dev 依赖，~44s）
-      #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖缓存），
-      #   将 production-session（~318s）压至全 --release 作业（~274s），不增机、不改覆盖集合；
-      #   setup 位于全部检查与脚本自测之前，本步带 !cancelled() && steps.setup.outcome == 'success' 保持故障隔离。
-      - name: cargo test — backtest_bin feature 新增的库测试
+      # #1608/#1875：三档 cargo check（-D warnings）与 backtest_bin nautilus 库测试。
+      #   命中温热第三方依赖缓存且空闲磁盘充足（CI_CARGO_JOBS >= 2）时，用无锁硬链接克隆（仅 cp -al deps/build
+      #   + cp -a .fingerprint，不复制 .cargo-lock）拆成两条并行车道（车道 1 在 target/ 跑 s_session + backtest_bin
+      #   nautilus 库测试；车道 2 在同文件系统临时 target 跑 default + backtest_bin），各用 CI_CARGO_JOBS/2 并发，
+      #   互不争用 .cargo-lock 且零额外第三方磁盘占用；冷缓存（含 push main 首次建缓存）或低磁盘自动回退串行，
+      #   保证全部第三方依赖写入主 target 供缓存保存。四项各自独立落日志、按固定顺序展开并逐项核退出码。
+      - name: Parallel cargo check (default / backtest_bin / s_session) and backtest_bin lib test (#438/#1608/#1875)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        # 2026-08-16 磁盘实撞（#993 收口轮）：三轮 runner 爆盘（No space left on device）——
-        # --all-targets 在 feature 下额外编 56 个探针 bin 的 test 目标（各链 nautilus 套件，
-        # 本地实测 debug 全 target 55G ⟹ 14G 盘必爆）。改 --lib；tests/ 与 bins 由 default 步覆盖。
-        # #1875：不带特性的 3151 条库测试 rust-test-default 已跑过；开 backtest_bin 后新增的 11 条全在
-        #   theta_v0::nautilus 下（Belay 两份 --list 对比，0 条消失）。backtest-feature-scope.py 核对
-        #   nautilus/ 之外的特性门控只有不改变测试构建的两种写法时，只跑 theta_v0::nautilus；否则全跑。
-        #   只跑的那条路径上，过滤后为 0 条即失败。
         run: |
           set -euo pipefail
-          tel=../.github/scripts/run-cargo-with-telemetry.sh
-          args=(--locked --lib --features backtest_bin --jobs "${CI_CARGO_JOBS:-1}")
-          if ! python3 ../.github/scripts/backtest-feature-scope.py; then
-            "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
-            exit 0
+          log_dir="$(mktemp -d)"
+          par_target=""
+          trap 'rm -rf "$log_dir" ${par_target:+"$par_target"}' EXIT
+
+          run_check() {
+            local target_dir="$1" jobs="$2"
+            shift 2
+            set -x
+            free -b
+            df -B1 -T .
+            du -sx -B1 target 2>/dev/null || true
+            if [ -n "$target_dir" ]; then
+              CARGO_TARGET_DIR="$target_dir" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --jobs "$jobs" "$@"
+            else
+              RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --jobs "$jobs" "$@"
+            fi
+            free -b
+            df -B1 -T .
+            du -sx -B1 target 2>/dev/null || true
+          }
+
+          run_backtest_lib_test() {
+            local jobs="$1"
+            local tel=../.github/scripts/run-cargo-with-telemetry.sh
+            local args=(--locked --lib --features backtest_bin --jobs "$jobs")
+            if ! python3 ../.github/scripts/backtest-feature-scope.py; then
+              "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
+              return 0
+            fi
+            local scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "$jobs")
+            "$tel" cargo "${scoped[@]}" --no-run
+            cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
+            local n
+            n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
+            echo "backtest_bin nautilus tests: $n"
+            [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; return 1; }
+            "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
+          }
+
+          names=(
+            "cargo check — default targets（required-features 未启用的 bin 不在内）"
+            "cargo check — backtest_bin feature（#438：闭合 required-features 盲区）"
+            "cargo check — s_session feature（#1608：S 会话面告警此前只在 test 步骤编译、不设门）"
+            "cargo test — backtest_bin feature 新增的库测试"
+          )
+
+          total_jobs="${CI_CARGO_JOBS:-1}"
+          if [ "$total_jobs" -ge 2 ] \
+             && [ -d target/debug/deps ] && [ -d target/debug/build ] && [ -d target/debug/.fingerprint ] \
+             && find target/debug/deps -maxdepth 1 -name 'librusqlite*' -print -quit | grep -q . \
+             && find target/debug/deps -maxdepth 1 -name 'libnautilus_backtest*' -print -quit | grep -q .; then
+            lane_jobs=$(( total_jobs / 2 ))
+            par_target="$(mktemp -d "$PWD/target-check-par.XXXXXX")"
+            mkdir -p "$par_target/debug"
+            cp -al target/debug/deps target/debug/build "$par_target/debug/"
+            cp -a target/debug/.fingerprint "$par_target/debug/"
+            echo "rust-check mode=parallel lane_jobs=$lane_jobs par_target=$par_target"
+
+            (
+              st2=0
+              ( run_check "" "$lane_jobs" --features s_session ) >"$log_dir/2.log" 2>&1 || st2=$?
+              echo "$st2" >"$log_dir/2.rc"
+              st3=0
+              ( run_backtest_lib_test "$lane_jobs" ) >"$log_dir/3.log" 2>&1 || st3=$?
+              echo "$st3" >"$log_dir/3.rc"
+            ) &
+            pid_lane1=$!
+
+            (
+              st0=0
+              ( run_check "$par_target" "$lane_jobs" ) >"$log_dir/0.log" 2>&1 || st0=$?
+              echo "$st0" >"$log_dir/0.rc"
+              st1=0
+              ( run_check "$par_target" "$lane_jobs" --features backtest_bin ) >"$log_dir/1.log" 2>&1 || st1=$?
+              echo "$st1" >"$log_dir/1.rc"
+            ) &
+            pid_lane2=$!
+
+            wait "$pid_lane1" || true
+            wait "$pid_lane2" || true
+          else
+            echo "rust-check mode=sequential jobs=$total_jobs"
+            st0=0; ( run_check "" "$total_jobs" ) >"$log_dir/0.log" 2>&1 || st0=$?; echo "$st0" >"$log_dir/0.rc"
+            st1=0; ( run_check "" "$total_jobs" --features backtest_bin ) >"$log_dir/1.log" 2>&1 || st1=$?; echo "$st1" >"$log_dir/1.rc"
+            st2=0; ( run_check "" "$total_jobs" --features s_session ) >"$log_dir/2.log" 2>&1 || st2=$?; echo "$st2" >"$log_dir/2.rc"
+            st3=0; ( run_backtest_lib_test "$total_jobs" ) >"$log_dir/3.log" 2>&1 || st3=$?; echo "$st3" >"$log_dir/3.rc"
           fi
-          # #1875：窄通道只执行 nautilus 具名锁（依赖编译用 Opt0 + backtest_nautilus_slim_lib_testonly 窄库跳过无关模块与测试）；
-          #   完整回退显式保留第三方依赖 Opt2 与全量库测试。
-          scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "${CI_CARGO_JOBS:-1}")
-          "$tel" cargo "${scoped[@]}" --no-run
-          cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
-          n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
-          echo "backtest_bin nautilus tests: $n"
-          [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
-          "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
+
+          rc=0
+          for i in "${!names[@]}"; do
+            st=$(cat "$log_dir/$i.rc" 2>/dev/null || echo 1)
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log" 2>/dev/null || true
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+              rc=1
+            fi
+          done
+          exit "$rc"
 
   # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~87 s）从 rust-check 拆为独立作业；
   #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变（错峰编排见下方 needs）。
@@ -548,17 +586,70 @@ jobs:
       - uses: ./.github/actions/rust-job-setup
         id: setup
 
-      # #1640（ADR 0042 D1）：S 写者增量生产构建；testonly = 增量 + 测试钩子，此步只验生产形态。
-      - name: cargo check — s_session,s_incremental 生产增量构建（#1640）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental
+      # #1640/#1875（ADR 0042 D1）：S 写者增量生产构建与 testonly 对照臂两档 -D warnings 检查。
+      #   命中温热第三方依赖缓存且 CI_CARGO_JOBS >= 2 时，用无锁硬链接克隆（仅 cp -al deps/build + cp -a .fingerprint，
+      #   不复制 .cargo-lock）双车道并行（Belay 实测 109.79s -> 88.57s）；冷缓存或低磁盘自动回退串行。
+      - name: Parallel cargo check — s_incremental & s_capture_native_testonly (#1640/#1875)
+        run: |
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          par_target=""
+          trap 'rm -rf "$log_dir" ${par_target:+"$par_target"}' EXIT
 
-      # #1640：testonly 对照臂（增量 + 测试钩子）同样以 -D warnings 设门；Native 作业只编译测试、不设告警门。
-      - name: cargo check — s_session,s_capture_native_testonly 对照臂（#1640）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly
+          names=(
+            "cargo check — s_session,s_incremental 生产增量构建（#1640）"
+            "cargo check — s_session,s_capture_native_testonly 对照臂（#1640）"
+          )
+
+          total_jobs="${CI_CARGO_JOBS:-1}"
+          if [ "$total_jobs" -ge 2 ] \
+             && [ -d target/debug/deps ] && [ -d target/debug/build ] && [ -d target/debug/.fingerprint ] \
+             && find target/debug/deps -maxdepth 1 -name 'librusqlite*' -print -quit | grep -q .; then
+            lane_jobs=$(( total_jobs / 2 ))
+            par_target="$(mktemp -d "$PWD/target-inc-par.XXXXXX")"
+            mkdir -p "$par_target/debug"
+            cp -al target/debug/deps target/debug/build "$par_target/debug/"
+            cp -a target/debug/.fingerprint "$par_target/debug/"
+            echo "rust-check-s-incremental mode=parallel lane_jobs=$lane_jobs par_target=$par_target"
+
+            (
+              st0=0
+              RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$lane_jobs" >"$log_dir/0.log" 2>&1 || st0=$?
+              echo "$st0" >"$log_dir/0.rc"
+            ) &
+            pid0=$!
+
+            (
+              st1=0
+              CARGO_TARGET_DIR="$par_target" RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$lane_jobs" >"$log_dir/1.log" 2>&1 || st1=$?
+              echo "$st1" >"$log_dir/1.rc"
+            ) &
+            pid1=$!
+
+            wait "$pid0" || true
+            wait "$pid1" || true
+          else
+            echo "rust-check-s-incremental mode=sequential jobs=$total_jobs"
+            st0=0
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_incremental --jobs "$total_jobs" >"$log_dir/0.log" 2>&1 || st0=$?
+            echo "$st0" >"$log_dir/0.rc"
+            st1=0
+            RUSTFLAGS="-D warnings" cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly --jobs "$total_jobs" >"$log_dir/1.log" 2>&1 || st1=$?
+            echo "$st1" >"$log_dir/1.rc"
+          fi
+
+          rc=0
+          for i in "${!names[@]}"; do
+            st=$(cat "$log_dir/$i.rc" 2>/dev/null || echo 1)
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log" 2>/dev/null || true
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+              rc=1
+            fi
+          done
+          exit "$rc"
 
   # #810：`cargo check` 只保证编译、从不执行——34 个 Lean↔Rust parity 断言与
   # `rust/tests/nest_isolation_guard.rs` 的「违规即测试红」此前只编译不运行，
@@ -596,9 +687,10 @@ jobs:
 
   # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
   #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
-  #   错峰排在 rust-prod-artifact-hooks-1640（~132s，同属 rust==true）之后，消除此前等 rust-build-s-native-list（+162s）导致的 +218s 尾拖，同入 ci-ok / rust-green。
+  #   错峰排在 rust-test-production-session（~+113s，同属 rust==true 且无同刻新起下游）之后，零增峰值并发，
+  #   消除等 rust-prod-artifact-hooks-1640（~+188s）导致的 +243s 尾拖，同入 ci-ok / rust-green。
   rust-test-default-bins:
-    needs: [changes, rust-prod-artifact-hooks-1640]
+    needs: [changes, rust-test-production-session]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -2077,37 +2169,71 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Python observer and lifecycle tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb01c_*.py' -v
-      - name: TB-02-A capture deadline and cleanup tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb02a_*.py' -v
-      - name: '#1716 formal consumption driver cleanup outcome'
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb1716_*.py' -v
-      - name: Install TB-02-C trace comparison dependency
-        run: python -m pip install -r s_session/tests/requirements-tb02c.txt
-      - name: TB-02-C public contract and oracle tests
-        run: python -B -m unittest discover -s s_session/tests -p 'test_tb02c_*.py' -v
-      - name: Browser protocol tests
-        run: node s_session/tests/test_tb01c_browser.cjs
-      - name: TB-02-B version and root-set contracts (#1405)
+      # #1372/#1394/#1405/#1420/#1716/#1875：四组只读观察/协议/契约测试彼此无共享写入状态，
+      #   在 4 vCPU 托管机上并行执行（TB-02-C 的 ijson 安装到独立 --target 临时目录避免写入共享 site-packages），
+      #   逐组独立落日志、按固定顺序展开并逐项核退出码，任一失败即红；保持全量检出（test_tb02c_node_stdin.py 需仓内 git grep）。
+      #   #1394 C-2 裁定 1：v3（s-session/3）validate-once 锁（完整 Q3 客户端套件约 10.5 分钟不进 CI，只执行该锁及其判据）。
+      - name: Parallel Python & JS observer, lifecycle, and contract tests (#1372/#1394/#1405/#1420/#1716/#1875)
         run: |
-          python -B -m unittest discover -s s_session/tests -p 'test_tb02b_contract.py' -v
-          node --test s_session/tests/test_tb02b_contract.cjs
-          node --test s_session/tests/test_tb02b_layout_cc007.cjs
-          node s_session/tests/build_tb01c_browser.cjs --check
-      - name: TB-02-C observer contract tests
-        run: node --test s_session/tests/test_tb02c_contract.cjs
-      # #1394 C-2 裁定 1：v3（s-session/3）validate-once 锁。完整 Q3 客户端套件约 10.5 分钟不进 CI，
-      #   只把这条锁连同其判据（钩子不再验、重载命中重放计费、Reader 根变化必重验）单独成套执行。
-      - name: Q3 v3 validate-once lock (#1394)
-        run: node --test s_session/tests/test_q3_v3_validate_once.cjs
-      - name: TB-02-W terminal and cursor contract tests (#1420)
-        if: ${{ !cancelled() }}
-        working-directory: s_session/tests
-        run: python -B -m unittest -v test_tb02w_contract
-      - name: TB-02-W modular observer contract tests (#1420)
-        if: ${{ !cancelled() }}
-        run: node --test s_session/tests/test_tb02w_contract.cjs
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          tb02c_pkgs="$(mktemp -d)"
+          trap 'rm -rf "$log_dir" "$tb02c_pkgs"' EXIT
+
+          names=(
+            "Q3 v3 validate-once lock (#1394)"
+            "Browser protocol & JS observer contract tests (#1405/#1420)"
+            "Python observer, lifecycle, TB-02-A/B/W & #1716 tests"
+            "TB-02-C public contract and oracle tests"
+          )
+          pids=()
+
+          (
+            set -euo pipefail
+            node --test s_session/tests/test_q3_v3_validate_once.cjs
+          ) >"$log_dir/0.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            node s_session/tests/test_tb01c_browser.cjs
+            node --test s_session/tests/test_tb02b_contract.cjs
+            node --test s_session/tests/test_tb02b_layout_cc007.cjs
+            node s_session/tests/build_tb01c_browser.cjs --check
+            node --test s_session/tests/test_tb02c_contract.cjs
+            node --test s_session/tests/test_tb02w_contract.cjs
+          ) >"$log_dir/1.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -B -m unittest discover -s s_session/tests -p 'test_tb01c_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02a_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb1716_*.py' -v
+            python -B -m unittest discover -s s_session/tests -p 'test_tb02b_contract.py' -v
+            (cd s_session/tests && python -B -m unittest -v test_tb02w_contract)
+          ) >"$log_dir/2.log" 2>&1 & pids+=($!)
+
+          (
+            set -euo pipefail
+            python -m pip install --target "$tb02c_pkgs" -r s_session/tests/requirements-tb02c.txt
+            PYTHONPATH="$tb02c_pkgs${PYTHONPATH:+:$PYTHONPATH}" python -B -m unittest discover -s s_session/tests -p 'test_tb02c_*.py' -v
+          ) >"$log_dir/3.log" 2>&1 & pids+=($!)
+
+          rc=0
+          for i in "${!names[@]}"; do
+            if wait "${pids[$i]}"; then
+              st=0
+            else
+              st=$?
+              rc=1
+            fi
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log"
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+            fi
+          done
+          exit "$rc"
       # #1414：TB-02-D 单元测试固定 CPython 3.14.6。s_query_integrity.py 的同次解析池只在
       #   3.14.6 / 64 位、实测 dict 布局匹配时启用；test_tb02d_parse_pool 的播种、命中与容量
       #   断言绑定该布局，其它解释器上池自动停用、断言失败而不是跳过。上面 3.11 的步骤不变，

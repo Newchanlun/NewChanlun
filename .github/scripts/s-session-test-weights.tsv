@@ -1,31 +1,32 @@
 # #1588/#1875 ci-time：s_structure_session bin 测试（--skip v3::financial_session）的耗时权重，秒<TAB>测试名。
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay Linux EPYC 7552，ee083f94e1 / PR #2594 后，-O1 debug=0）：全量 899 条单测实测，32 条 >=2.5s 重尾用例单线程独跑复测，执行项最低记 0.01 s。
-# 校准（PR #2602 托管实测回调）：tb02c 4 片下改记 125.00 s（与少量 11 s 轻量用例并行，总耗时仍由 tb02c 决定）、tb02w 记 32.00 s，将原 shard 2/3 各 148.85 s 压回 136.39 s，4 片均齐且 2 片 Boat 保持 50/50（272.78 / 272.77 s）。
-125.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-32.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
-23.46	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
-20.96	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
-17.68	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
-13.14	tests::tb02b_persisted_identity_lifecycle_revision_and_old_cuts
-12.96	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior
-12.88	v3::object_index::tests::history_public_coverage_complete_load_real_generations
-11.68	v3::generation::tests::bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold
-10.89	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
-9.27	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
-8.38	tests::issue1394_incremental_matches_oracle_on_revision_return
+# 校准（Belay 96b43ebd20 / PR #2658 后 -O1 实测重校前 15 条重尾用例）：tb02c 降至 43.98 s、tb02w 降至 24.09 s，
+#   4 片和均齐 110.38 s（消除 shard 0 空闲 55.37 s vs shard 1-3 125.86-132.19 s 偏斜），2 片 Boat 保持 50/50（220.76 / 220.76 s）。
+43.98	tests::tb02c_persistent_first_kind_and_normal_recovery
+24.09	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+23.57	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
+15.95	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
+15.53	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
+12.36	tests::tb02b_persisted_identity_lifecycle_revision_and_old_cuts
+11.53	v3::generation::tests::bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold
+10.86	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
+9.93	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior
+9.41	v3::object_index::tests::history_public_coverage_complete_load_real_generations
+9.21	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
+7.91	tests::issue1394_incremental_matches_oracle_on_revision_return
 6.51	tests::tb1405_old_rule_store_with_hot_rollback_journal_is_refused_unchanged
-6.14	tests::tb02b_batched_history_revision_and_tail_keep_distinct_fact_generation
 6.05	tests::storage_format_registry_corruption_is_rejected_before_any_write
 5.89	tests::evidence_graph_downgrade_is_strict
+5.73	tests::tb02b_batched_history_revision_and_tail_keep_distinct_fact_generation
 5.56	v3::generation::tests::bounded_layout_cc007_entries_window_order_on_mid_birth
+5.34	tests::evidence_graph_is_lossless_public_identical_and_shared
 5.27	v3::history::tests::history_layout_multicut_publish_equals_audit_rebuild
-4.90	tests::evidence_graph_is_lossless_public_identical_and_shared
 4.72	v3::generation::tests::bounded_layout_cc007_batches_survive_revision_swap_insertion_incremental_equals_cold
 4.49	v3::generation::tests::bounded_layout_cc007_batches_crosswalk_layout1_and_fractals_born_once
 4.43	staged_graph_audit_regressions::graph3_delta_and_fact_damage_blocks_every_write_before_it_happens
-4.42	tests::changes_only_delta_omits_unchanged_objects_and_keeps_first_metadata
 4.42	tests::evidence_graph_damage_blocks_every_write_before_it_happens
+4.33	tests::changes_only_delta_omits_unchanged_objects_and_keeps_first_metadata
 3.88	v3::history::tests::history_layout_multicut_wrong_array_order_rejects
 3.38	v3::atomic_init_tests::killed_mid_write_leaves_only_identifiable_staging_and_retry_succeeds
 2.96	v3::q_watch::tests::three_gap_reasons_preserve_cursor_and_rebuild_with_new_snapshot_token
