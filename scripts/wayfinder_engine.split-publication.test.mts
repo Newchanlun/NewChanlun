@@ -1,30 +1,199 @@
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { specBodyDigest, specRulingBody, splitTicketBody } from './wayfinder_engine.mts';
 
-const runNode = (root: string): Promise<{ status: number | null; stdout: string; stderr: string }> =>
-  new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      ['--experimental-strip-types', 'scripts/wayfinder_engine.mts', '--live', '--once'],
-      {
-        cwd: root,
-        env: { ...process.env, PATH: `${root}:${process.env.PATH}`, FIXTURE: root, GH_REPO: 'fixture/repo', WAYFINDER_ORCHESTRATOR: 'fixture', WAYFINDER_GH_MAX_ATTEMPTS: '1' },
-        encoding: 'utf8',
-        timeout: 30000,
-      },
-      (err, stdout, stderr) => {
-        const code = err && typeof (err as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
-          ? (err as unknown as { code: number }).code
-          : err ? 1 : 0;
-        resolve({ status: code, stdout: stdout ?? '', stderr: stderr ?? '' });
-      },
-    );
+const LOOPBACK = "127.0.0.1"; // DevSkim: ignore DS162092 有意使用本机回环（本地服务/测试），非调试残留
+
+function handleFakeGh(root: string, a: string[]): { rc: number; stdout: string; stderr: string } {
+  const p = join(root, 'state.json');
+  const s = JSON.parse(readFileSync(p, 'utf8'));
+  const cmd = a.join(' ');
+  const val = (k: string) => a[a.indexOf(k) + 1];
+  const save = () => writeFileSync(p, JSON.stringify(s));
+  const spec = { number: 2, title: 'SPEC: fixture', body: s.body, state: 'OPEN', labels: [] };
+  const raw = (i: any) => ({
+    ...i,
+    id: i.number,
+    user: { login: i.author ?? 'fixture' },
+    ...(i.pr ? { pull_request: { url: 'x' } } : {}),
+    labels: i.labels.map((name: string) => ({ name })),
+    assignees: (i.assignees ?? []).map((login: string) => ({ login })),
+    state: 'OPEN',
+    issue_dependencies_summary: { blocked_by: s.edges.filter((e: number[]) => e[0] === i.number).length },
+    blockedBy: { nodes: s.edges.filter((e: number[]) => e[0] === i.number).map(() => ({ state: 'OPEN' })) },
   });
+  const check = () => {
+    for (const i of s.issues)
+      if (
+        i.labels.some((l: string) => ['sandcastle', 'deepagents:queue', 'ready-for-agent'].includes(l)) &&
+        !s.edges.some((e: number[]) => e[0] === 102 && e[1] === 101)
+      )
+        s.violations.push(cmd);
+  };
+  const cut = (k: string): { rc: number; stdout: string; stderr: string } | null => {
+    if (s.fault === k && !s.used) {
+      s.used = true;
+      save();
+      return { rc: 73, stdout: '', stderr: '' };
+    }
+    return null;
+  };
+  const out = (x: unknown) => {
+    save();
+    return { rc: 0, stdout: `${JSON.stringify(x)}\n`, stderr: '' };
+  };
+  if (a[0] === 'issue' && a[1] === 'list') {
+    return out(
+      cmd.includes('wayfinder:map')
+        ? [{ number: 1, title: 'map', body: '', state: 'OPEN', labels: [] }]
+        : s.issues.filter((i: any) => i.labels.includes(val('--label'))).map(raw),
+    );
+  }
+  if (a[0] === 'issue' && a[1] === 'view') {
+    const res = out(a[2] === '2' ? spec : raw(s.issues.find((i: any) => i.number === +a[2])));
+    if (s.race && !s.raced && a[2] === '101' && cmd.includes('assignees,body')) {
+      const i = s.issues.find((x: any) => x.number === 101);
+      i.labels = i.labels.filter((l: string) => l !== 'sandcastle');
+      i.assignees = ['legacy-worker'];
+      s.raced = true;
+      save();
+    }
+    return res;
+  }
+  if (a[0] === 'issue' && a[1] === 'create') {
+    const i = {
+      number: 101 + s.issues.length,
+      title: val('--title'),
+      body: readFileSync(val('--body-file'), 'utf8'),
+      labels: a.flatMap((x, k) => (x === '--label' ? [a[k + 1]] : [])),
+    };
+    s.issues.push(i);
+    check();
+    const cutRes = cut('create');
+    if (cutRes) return cutRes;
+    save();
+    return { rc: 0, stdout: `https://github.com/fixture/repo/issues/${i.number}\n`, stderr: '' };
+  }
+  if (a[0] === 'issue' && a[1] === 'edit') {
+    const i = s.issues.find((x: any) => x.number === +a[2]);
+    if (a.includes('--body')) i.body = val('--body');
+    if (a.includes('--body-file')) i.body = readFileSync(val('--body-file'), 'utf8');
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] === '--add-label') i.labels = [...new Set([...i.labels, ...a[k + 1].split(',')])];
+      if (a[k] === '--remove-label') i.labels = i.labels.filter((l: string) => !a[k + 1].split(',').includes(l));
+    }
+    check();
+    if (a.includes('--body') && i.body.includes('wayfinder-published:')) {
+      const cutRes = cut('receipt');
+      if (cutRes) return cutRes;
+    }
+    if (a.includes('--add-label')) {
+      const cutRes = cut('publish');
+      if (cutRes) return cutRes;
+    }
+    return out({});
+  }
+  if (a[0] === 'api') {
+    const ep = a.find((x) => x.startsWith('repos/')) ?? '';
+    if (cmd.includes('--method POST')) {
+      if (ep.endsWith('/sub_issues')) {
+        const c1 = cut('link');
+        if (c1) return c1;
+        const n = +a.find((x) => x.startsWith('sub_issue_id='))!.split('=')[1];
+        s.links = [...new Set([...s.links, n])];
+        const c2 = cut('link-ack');
+        if (c2) return c2;
+        if (s.links.length === 2 && s.fault === 'block' && !s.used) {
+          s.used = true;
+          s.blocked = true;
+        }
+      } else if (ep.endsWith('/dependencies/blocked_by')) {
+        const c1 = cut('edge');
+        if (c1) return c1;
+        const n = +ep.split('/').at(-3)!;
+        const d = +a.find((x) => x.startsWith('issue_id='))!.split('=')[1];
+        s.edges.push([n, d]);
+        const c2 = cut('edge-ack');
+        if (c2) return c2;
+      } else {
+        return { rc: 74, stdout: '', stderr: '' };
+      }
+      check();
+      return out({});
+    }
+    if (ep.endsWith('/1/sub_issues'))
+      return out([spec, ...s.issues.filter((i: any) => s.links.includes(i.number)).map(raw)]);
+    if (ep.endsWith('/2/comments')) return out([s.pass, ...(s.blocked ? [s.block] : [])]);
+    if (ep.includes('/dependencies/blocked_by'))
+      return out([
+        s.edges
+          .filter((e: number[]) => e[0] === +ep.split('/').at(-3)!)
+          .map((e: number[]) => ({ id: e[1], number: e[1], state: 'OPEN' })),
+      ]);
+    if (/issues\?/.test(ep)) return out([[], [...s.issues, ...s.foreign].map(raw)]);
+    if (/issues\/\d+$/.test(ep)) {
+      save();
+      return { rc: 0, stdout: `${+ep.split('/').pop()!}\n`, stderr: '' };
+    }
+    return { rc: 74, stdout: '', stderr: `unexpected ${cmd}\n` };
+  }
+  return { rc: 74, stdout: '', stderr: `unexpected ${cmd}\n` };
+}
+
+const ghServer = createServer((sock) => {
+  const chunks: Buffer[] = [];
+  let handled = false;
+  sock.on('data', (chunk) => {
+    if (handled) return;
+    chunks.push(chunk);
+    const buf = Buffer.concat(chunks);
+    const fields: string[] = [];
+    let start = 0;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i] === 0) {
+        fields.push(buf.subarray(start, i).toString('utf8'));
+        start = i + 1;
+      }
+    }
+    if (fields.length < 2) return;
+    const argc = Number(fields[1]);
+    if (fields.length < 2 + argc) return;
+    handled = true;
+    try {
+      const res = handleFakeGh(fields[0], fields.slice(2, 2 + argc));
+      sock.end(`${res.rc}\0${res.stdout}\0${res.stderr}\0`);
+    } catch (err) {
+      sock.end(`1\0\0${String(err)}\n\0`);
+    }
+  });
+});
+const ghPortPromise = new Promise<number>((resolve, reject) => {
+  ghServer.once('error', reject);
+  ghServer.listen(0, LOOPBACK, () => {
+    ghServer.unref();
+    resolve((ghServer.address() as AddressInfo).port);
+  });
+});
+after(() => {
+  ghServer.close();
+});
+
+const fakeGhStub = (port: number) => `#!/bin/bash
+exec 3<>"/dev/tcp/${LOOPBACK}/${port}"
+printf '%s\\0%d\\0' "$FIXTURE" "$#" >&3
+for a in "$@"; do printf '%s\\0' "$a" >&3; done
+IFS= read -r -d '' rc <&3
+IFS= read -r -d '' out <&3
+IFS= read -r -d '' err <&3
+[ -n "$out" ] && printf '%s' "$out"
+[ -n "$err" ] && printf '%s' "$err" >&2
+exit "$rc"
+`;
 
 const repo = new URL('../', import.meta.url);
 const STATIC_FILES = [
@@ -66,7 +235,7 @@ function runEngine(root: string): Promise<{ status: number | null; stdout: strin
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
-    const timer = setTimeout(() => { child.kill('SIGKILL'); }, 30000);
+    const timer = setTimeout(() => { child.kill('SIGKILL'); }, 30000); // DevSkim: ignore DS172411 回调为函数字面量而非字符串
     child.on('error', (err) => { clearTimeout(timer); reject(err); });
     child.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
   });
@@ -85,30 +254,7 @@ for (const label of ['sandcastle', 'deepagents:queue']) {
         const body = '<!-- wayfinder-split -->\n```json\n'+JSON.stringify({tickets:[{id:'S1',title:'first',depends_on:fault==='cycle'?['S2']:[]},{id:'S2',title:'second',depends_on:[fault==='unknown-dependency'?'missing':'S1']}]})+'\n```';
         const ruling = (verdict: 'PASS'|'BLOCK') => ({user:{login:'fixture'}, body:specRulingBody({specNumber:2,verdict,author:'draft',reviewer:'review',digest:specBodyDigest(body),evidence:'/fake/review'}),created_at:verdict==='PASS'?'2026-11-07T01:00:00Z':'2026-11-07T02:00:00Z'});
         writeFileSync(join(root, 'state.json'), JSON.stringify({body,pass:ruling('PASS'),block:ruling('BLOCK'),issues:fault==='legacy-race'?[{number:101,title:'[impl] S1 first',body:'原票正文',labels:['sandcastle']},{number:102,title:'[impl] S2 second',body:'',labels:[]}]:fault==='stale-body'?[{number:101,title:'[impl] S1 first',body:'<!-- wayfinder-ticket:2:S1 -->\nPart of [SPEC #9](https://github.com/fixture/repo/issues/9)（map [#1](https://github.com/fixture/repo/issues/1) 图内实施票）。\n\n## 目标（spec S1）\n\n旧版 SPEC 的过期目标\n\n追加验收：跑通 X 并附日志\n',labels:[]}]:fault.startsWith('title-only')?[{number:101,title:'[impl] S1 first',body:'原实施票的额外验收条件',labels:fault==='title-only-held'?['deepagents','deepagents:queue']:[]},{number:102,title:'[impl] S2 second',body:'',labels:[]}]:[],links:fault.startsWith('title-only')||fault==='legacy-race'?[101,102]:fault==='stale-body'?[101]:[],edges:fault==='title-only-held'?[[102,101]]:[],foreign:fault==='forged'?[{number:150,title:'[impl] S1 first',body:'<!-- wayfinder-ticket:2:S1 -->\n外部账号预建的票',labels:[],author:'outsider'},{number:151,title:'PR 里贴了标记',body:'<!-- wayfinder-ticket:2:S1 -->',labels:[],pr:true}]:[],fault:fault==='title-only-edge'?'edge':fault,race:fault==='legacy-race'&&label==='sandcastle',raced:false,used:false,blocked:false,violations:[]}));
-        writeFileSync(join(root, 'gh'), `#!${process.execPath}
-const fs=require('node:fs'), p=process.env.FIXTURE+'/state.json', s=JSON.parse(fs.readFileSync(p)), a=process.argv.slice(2), cmd=a.join(' ');
-const val=k=>a[a.indexOf(k)+1], save=()=>fs.writeFileSync(p,JSON.stringify(s));
-const out=x=>{save();console.log(JSON.stringify(x));};
-const spec={number:2,title:'SPEC: fixture',body:s.body,state:'OPEN',labels:[]};
-const raw=i=>({...i,id:i.number,user:{login:i.author??'fixture'},...(i.pr?{pull_request:{url:'x'}}:{}),labels:i.labels.map(name=>({name})),assignees:(i.assignees??[]).map(login=>({login})),state:'OPEN',issue_dependencies_summary:{blocked_by:s.edges.filter(e=>e[0]===i.number).length},blockedBy:{nodes:s.edges.filter(e=>e[0]===i.number).map(()=>({state:'OPEN'}))}});
-const check=()=>{for(const i of s.issues) if(i.labels.some(l=>['sandcastle','deepagents:queue','ready-for-agent'].includes(l)) && !s.edges.some(e=>e[0]===102&&e[1]===101)) s.violations.push(cmd);};
-const cut=k=>{if(s.fault===k&&!s.used){s.used=true;save();process.exit(73);}};
-if(a[0]==='issue'&&a[1]==='list'){out(cmd.includes('wayfinder:map')?[{number:1,title:'map',body:'',state:'OPEN',labels:[]}]:s.issues.filter(i=>i.labels.includes(val('--label'))).map(raw));}
-else if(a[0]==='issue'&&a[1]==='view'){out(a[2]==='2'?spec:raw(s.issues.find(i=>i.number===+a[2])));if(s.race&&!s.raced&&a[2]==='101'&&cmd.includes('assignees,body')){const i=s.issues.find(i=>i.number===101);i.labels=i.labels.filter(l=>l!=='sandcastle');i.assignees=['legacy-worker'];s.raced=true;save();}}
-else if(a[0]==='issue'&&a[1]==='create'){const i={number:101+s.issues.length,title:val('--title'),body:fs.readFileSync(val('--body-file'),'utf8'),labels:a.flatMap((x,k)=>x==='--label'?[a[k+1]]:[])};s.issues.push(i);check();cut('create');save();console.log('https://github.com/fixture/repo/issues/'+i.number);}
-else if(a[0]==='issue'&&a[1]==='edit'){const i=s.issues.find(i=>i.number===+a[2]);if(a.includes('--body'))i.body=val('--body');if(a.includes('--body-file'))i.body=fs.readFileSync(val('--body-file'),'utf8');for(let k=0;k<a.length;k++){if(a[k]==='--add-label') i.labels=[...new Set([...i.labels,...a[k+1].split(',')])];if(a[k]==='--remove-label')i.labels=i.labels.filter(l=>!a[k+1].split(',').includes(l));}check();if(a.includes('--body')&&i.body.includes('wayfinder-published:'))cut('receipt');if(a.includes('--add-label'))cut('publish');out({});}
-else if(a[0]==='api') {
- const ep=a.find(x=>x.startsWith('repos/'));
- if(cmd.includes('--method POST')){if(ep.endsWith('/sub_issues')){cut('link');const n=+a.find(x=>x.startsWith('sub_issue_id=')).split('=')[1];s.links=[...new Set([...s.links,n])];cut('link-ack');if(s.links.length===2&&s.fault==='block'&&!s.used){s.used=true;s.blocked=true;}}
- else if(ep.endsWith('/dependencies/blocked_by')){cut('edge');const n=+ep.split('/').at(-3), d=+a.find(x=>x.startsWith('issue_id=')).split('=')[1];s.edges.push([n,d]);cut('edge-ack');}else process.exit(74);check();out({});}
- else if(ep.endsWith('/1/sub_issues'))out([spec,...s.issues.filter(i=>s.links.includes(i.number)).map(raw)]);
- else if(ep.endsWith('/2/comments'))out([s.pass,...(s.blocked?[s.block]:[])]);
- else if(ep.includes('/dependencies/blocked_by'))out([s.edges.filter(e=>e[0]===+ep.split('/').at(-3)).map(e=>({id:e[1],number:e[1],state:'OPEN'}))]);
- else if(/issues\\?/.test(ep))out([[],[...s.issues,...s.foreign].map(raw)]);
- else if(/issues\\/\\d+$/.test(ep)){save();console.log(+ep.split('/').pop());}
- else {console.error('unexpected '+cmd);process.exit(74);}
-} else {console.error('unexpected '+cmd);process.exit(74);}
-`, {mode:0o755});
+        writeFileSync(join(root, 'gh'), fakeGhStub(await ghPortPromise), {mode:0o755});
         const run = () => runEngine(root);
         const read = () => JSON.parse(readFileSync(join(root,'state.json'),'utf8'));
         const initial = JSON.parse(readFileSync(join(root,'state.json'),'utf8'));

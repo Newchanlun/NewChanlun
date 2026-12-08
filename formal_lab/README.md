@@ -87,6 +87,29 @@ python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /tmp/sm-tab
 
 `zigzag` 只枚举首段向上或向下、相邻严格升降交替的共端折线；同一序型只取稠密排名代表。表上的规律只适用于指定长度。表头用 `backed` 标出环境中是否存在词汇表所列的保序不变定理。凡使用未背书列的读数都是启发式；工具只核对 `backed_by` 的声明名在环境里存在，自定义词汇表里该定理的陈述是否对得上这一列须人工核对；证伪和分离也不自动为调用方谓词证明保序不变性。找到的具体反例或分离见证由内核另行核验。本段不含一般段表与动力学命题。
 
+### 把跨长度、跨位置的规律写成命题
+
+要找「位置 i 不成核时，下一位置会怎样」这类规律，运行：
+
+```sh
+python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
+(cd formal_lab && lake env lean /tmp/sm-mine/Candidates.lean)
+```
+
+每个对象是一条折线和其中一个位置。只有前件、后件的窗口都在折线内才计数；越界既不算真也不算假。默认前件至多两个文字，支持至少 20 个对象且覆盖两个长度。可用 `--max-premises`、`--min-support` 调整。
+
+先读 `basis.jsonl` 选择待证明的命题。相等文字按共同适用域比较，类内以有背书、正文字、词汇优先级、较小偏移的顺序选代表。普通等价式只列从代表出发的边，方向交替另列。蕴含换成等价类代表，再比较平移、上下对偶、逆否。只有实测合格的规则可当规范形；无合格零偏移写法的保留原偏移，标为 `shift_only`。同组的 `support` 和 `support_by_length` 取支持最大的原写法，`backed`、`span` 则描述生成的陈述。
+
+按前件数升序、支持数降序、文本序逐条留下尚不能由已保留规则推出的蕴含。推理只实例化实测成立且窗口不超出待推陈述的规则；原偏移实例无法复用该推理时保留规范形，不套用超出原窗口的推导。原始全集仍在 `candidates.jsonl`，`canonical_id` 指向规范形，`derived_from` 列出前向推理所用规则。方向交替的推理 ID 见 `classes.json`。
+
+`Candidates.lean` 只为基生成可类型检查的命题定义。探针一次导入环境并初始化共用的定理索引，再依次独立尝试 `decide`、`simp`、引入变量后 `simp_all`、引入变量后 `exact?`。首个内核校验通过的战术记入 `probe`；`probe_ms` 记录每次实际经过的毫秒，`probe_timeouts` 记录超限，`exact_theorems` 记录证明项直接引用的主线证明名。可用 `--decide-seconds`、`--simp-seconds`、`--intro-seconds`、`--exact-seconds` 调整各自的墙钟预算，默认 20、20、20、60 秒。
+
+`--raw` 跳过约简，以原口径输出全部候选的 Lean 定义与原探针字段。建议另用一个输出目录，以免和先前的基文件混淆。`always.json` 单列适用域内恒真的文字。`objects.tsv` 首行是背书标志数组，其余每行是段数、序型键和按位置排列的真值位图；位图最高位对应词汇表第一列。`summary.json` 汇总数量与耗时。
+
+候选只在指定搜索范围内没有反例，还不是定理。`backed: false` 表示至少一个属性没有保序不变背书，该候选是启发式。候选交证明工位证出并入研究库后才算数。
+
+`--local <文件>` 可替换 `tools/smallmodel/local.json`。每个属性的 `lean` 项写为 `fun xs i => decide (命题)`，用同一命题求值和生成 Lean 陈述。主线自身返回 `Bool` 的定义以 `= true` 写成命题。用非负左闭右开的 `span: [lo, hi]` 声明逻辑读取范围，位置合法条件为 `i + hi ≤ xs.length`。属性的否定会自动加入。可用整数 `priority` 指定代表的优先级（越小越靠前），用 `dual` 指定同偏移的对偶文字（例如 `Up+0` 的 `!Up+0`）；省略时分别为 0 和自对偶。只使用受信的本地属性文件，`backed_by` 的定理是否与属性匹配仍须人工核对。
+
 ### 接入自己的性质或词汇
 
 - 在 `ChanLabTools/` 或 `ChanLab/` 暴露 Lean 定义。证伪的输入类型为 `List (Seg Nat) → Bool`；分离的两个函数须同返回类型，返回类型提供 `DecidableEq` 和 `ToJson`。可加 `--import <模块全名>` 只加载指定模块，多个模块可重复该选项。
