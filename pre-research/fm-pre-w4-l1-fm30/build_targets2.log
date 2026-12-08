@@ -1,0 +1,52 @@
+✖ [1754/1755] Building Chan.Proofs.KlineBasics (704ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/Chan/Proofs/KlineBasics.lean -o /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean/Chan/Proofs/KlineBasics.olean -i /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean/Chan/Proofs/KlineBasics.ilean -c /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/ir/Chan/Proofs/KlineBasics.c --setup /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/ir/Chan/Proofs/KlineBasics.setup.json --json
+error: Chan/Proofs/KlineBasics.lean:203:17: unsolved goals
+case cons
+P : Type u_1
+inst✝ : LinearOrder P
+x : Bar P
+xs : List (Bar P)
+ih : ∀ (k : ℕ), List.map (fun x => x.range) (List.map (fun p => MergedBar.singleton p.1 p.2) (xs.zipIdx k)) = xs
+k : ℕ
+⊢ x ::
+      List.map (fun x => x.range)
+        (List.map
+          (fun p =>
+            { range := p.1, source := { first := p.2, last := p.2, ordered := ⋯ }, lowAt := p.2, highAt := p.2 })
+          (xs.zipIdx (k + 1))) =
+    x :: xs
+warning: Chan/Proofs/KlineBasics.lean:204:69: This simp argument is unused:
+  ih
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.zipIdx_cons, List.map_cons, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:309:59: Application type mismatch: The argument
+  hne
+has type
+  (d :: ds).reverse ≠ []
+of sort `Prop` but is expected to have type
+  List ?m.168
+of sort `Type ?u.82` in the application
+  @List.head?_append_of_ne_nil ?m.168 hne
+error: Chan/Proofs/KlineBasics.lean:314:57: Application type mismatch: The argument
+  hne
+has type
+  (a :: doneRev).reverse ≠ []
+of sort `Prop` but is expected to have type
+  List ?m.204
+of sort `Type ?u.97` in the application
+  @List.head?_append_of_ne_nil ?m.204 hne
+error: Chan/Proofs/KlineBasics.lean:555:4: Type mismatch: After simplification, term
+  klineNormalize_inclusionFree p xs
+ has type
+  IsInclusionFree (klineNormalize p xs)
+but is expected to have type
+  List.IsChain
+    (fun a b =>
+      (a.range.lo ≤ b.range.lo → a.range.hi < b.range.hi) ∧ (b.range.lo ≤ a.range.lo → b.range.hi < a.range.hi))
+    (klineNormalize p xs)
+Some required targets logged failures:
+- Chan.Proofs.KlineBasics
+error: build failed

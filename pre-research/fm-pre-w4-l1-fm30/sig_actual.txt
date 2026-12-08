@@ -1,0 +1,29 @@
+@Chan.Proofs.KlineBasics.mapMergedBar.{u_1,
+@Chan.Proofs.KlineBasics.lastDir.{u_1} : {P : Type u_1} →
+@Chan.Proofs.KlineBasics.klineNormalize_inclusionFree.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.not_hasInclusion_iff_strict.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_singleton.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_idempotent_range.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_length_eq_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_length_le.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_rawCount_sum.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_source_chain.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_head_source.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_getLast_source.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_lowAt.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_highAt.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_range_within_raw_hull.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_snoc_nil.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_length_mono.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_append_last_source_first.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.klineNormalize_policy_irrelevant.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+@Chan.Proofs.KlineBasics.hasInclusion_mapBarEmb.{u_1,
+@Chan.Proofs.KlineBasics.mergePair_mapEmb.{u_1,
+@Chan.Proofs.KlineBasics.klineNormalize_mapEmb.{u_1,
+@Chan.Proofs.KlineBasics.isInclusionFree_mapMergedBar_iff.{u_1,

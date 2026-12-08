@@ -1,0 +1,909 @@
+✔ [1292/1755] Built Chan.Defs.Alt.CutChain (366ms)
+✔ [1294/1755] Built Chan.Defs.Path.History (390ms)
+✔ [1724/1755] Built Chan.Proofs.OrderIntervals (548ms)
+✔ [1726/1755] Built Chan.Defs.Center.Center (491ms)
+✔ [1728/1755] Built ChanTest.KlineBasicsWitnesses (361ms)
+✔ [1730/1755] Built Chan.Defs.Level.Rule (403ms)
+✔ [1732/1755] Built Chan.Defs.Level.Tower (369ms)
+✔ [1734/1755] Built Chan.Defs.Level.SameLevel (330ms)
+✔ [1736/1755] Built Chan.Defs.Level.CarryNine (528ms)
+✔ [1738/1755] Built Chan.Defs.Level.Canonical (348ms)
+✔ [1740/1755] Built Chan.Defs.Level.TrendType (405ms)
+✔ [1742/1755] Built Chan.Defs.Level.NoCap (366ms)
+✔ [1744/1755] Built Chan.Defs.Signal.Phase (447ms)
+✔ [1746/1755] Built Chan.Defs.Limits.Liveness (351ms)
+✔ [1748/1755] Built Chan.Proofs.CanonicalTowerBase (1.3s)
+✔ [1750/1755] Built Chan.Proofs.InterfaceLaws (1.7s)
+✔ [1752/1755] Built Chan.Proofs.SymmetryBasics (590ms)
+✖ [1754/1755] Building Chan.Proofs.KlineBasics (749ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/Cli/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/batteries/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/Qq/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/aesop/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/proofwidgets/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/importGraph/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/plausible/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/packages/mathlib/.lake/build/lib/lean:/var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/Chan/Proofs/KlineBasics.lean -o /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean/Chan/Proofs/KlineBasics.olean -i /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/lib/lean/Chan/Proofs/KlineBasics.ilean -c /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/ir/Chan/Proofs/KlineBasics.c --setup /var/tmp/fm-pre-w4-l1-fm30/repo/formal_math/.lake/build/ir/Chan/Proofs/KlineBasics.setup.json --json
+error: Chan/Proofs/KlineBasics.lean:59:2: unsolved goals
+case inr.inr.inl
+P : Type u_1
+inst✝ : LinearOrder P
+p a : MergedBar P
+h : ¬hasInclusion p.range a.range
+hu : p.range.strictUp a.range
+⊢ p.range.strictUp a.range
+warning: Chan/Proofs/KlineBasics.lean:59:28: This simp argument is unused:
+  hu
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [normAligns, hu.2]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:173:6: Type mismatch: After simplification, term
+  normTurn a (MergedBar.singleton b i) hn
+ has type
+  @normAligns P inst✝ (if a.range.hi < b.hi then Dir.up else Dir.down) a
+    { range := b, source := { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i }
+but is expected to have type
+  @normAligns P inst✝ (if a.range.hi < b.hi then Dir.up else Dir.down) a
+    { range := b, source := { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i }
+error: Chan/Proofs/KlineBasics.lean:193:8: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  klineNormalize.loop (k + 1 + 1) ?m.89 (MergedBar.singleton x k :: doneRev) (MergedBar.singleton y (k + 1)) ys
+in the target expression
+  klineNormalize.loop (k + 1 + 1) (if x.hi < y.hi then Dir.up else Dir.down)
+      ({ range := x, source := { first := k, last := k, ordered := ⋯ }, lowAt := k, highAt := k } :: doneRev)
+      { range := y, source := { first := k + 1, last := k + 1, ordered := ⋯ }, lowAt := k + 1, highAt := k + 1 } ys =
+    doneRev.reverse ++
+      List.map
+        (fun p => { range := p.1, source := { first := p.2, last := p.2, ordered := ⋯ }, lowAt := p.2, highAt := p.2 })
+        ((x :: y :: ys).zipIdx k)
+
+case cons
+P : Type u_1
+inst✝ : LinearOrder P
+y : Bar P
+ys : List (Bar P)
+ih :
+  ∀ (k : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (x : Bar P),
+    List.IsChain (fun a b => ¬hasInclusion a b) (x :: ys) →
+      klineNormalize.loop (k + 1) dir doneRev (MergedBar.singleton x k) ys =
+        doneRev.reverse ++ List.map (fun p => MergedBar.singleton p.1 p.2) ((x :: ys).zipIdx k)
+k : ℕ
+dir : Dir
+doneRev : List (MergedBar P)
+x : Bar P
+h : List.IsChain (fun a b => ¬hasInclusion a b) (x :: y :: ys)
+hxy : ¬hasInclusion x y
+htail : List.IsChain (fun a b => ¬hasInclusion a b) (y :: ys)
+⊢ klineNormalize.loop (k + 1 + 1) (if x.hi < y.hi then Dir.up else Dir.down)
+      ({ range := x, source := { first := k, last := k, ordered := ⋯ }, lowAt := k, highAt := k } :: doneRev)
+      { range := y, source := { first := k + 1, last := k + 1, ordered := ⋯ }, lowAt := k + 1, highAt := k + 1 } ys =
+    doneRev.reverse ++
+      List.map
+        (fun p => { range := p.1, source := { first := p.2, last := p.2, ordered := ⋯ }, lowAt := p.2, highAt := p.2 })
+        ((x :: y :: ys).zipIdx k)
+
+Note: The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.
+Full error:
+  Application type mismatch: The argument
+    LinearOrder.toDecidableLT (MergedBar.singleton x k).range.hi y.hi
+  has type
+    Decidable ((MergedBar.singleton x k).range.hi < y.hi)
+  but is expected to have type
+    Decidable (x.hi < y.hi)
+  in the application
+    @ite Dir (x.hi < y.hi) (LinearOrder.toDecidableLT (MergedBar.singleton x k).range.hi y.hi)
+error: Chan/Proofs/KlineBasics.lean:200:17: unsolved goals
+case cons
+P : Type u_1
+inst✝ : LinearOrder P
+x : Bar P
+xs : List (Bar P)
+ih : ∀ (k : ℕ), List.map (fun x => x.range) (List.map (fun p => MergedBar.singleton p.1 p.2) (xs.zipIdx k)) = xs
+k : ℕ
+⊢ List.map
+      ((fun x => x.range) ∘ fun p =>
+        { range := p.1, source := { first := p.2, last := p.2, ordered := ⋯ }, lowAt := p.2, highAt := p.2 })
+      (xs.zipIdx (k + 1)) =
+    xs
+warning: Chan/Proofs/KlineBasics.lean:201:49: This simp argument is unused:
+  ih
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [List.zipIdx_cons, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:253:67: This simp argument is unused:
+  Nat.add_comm
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [klineNormalize.loop, List.map_reverse, List.sum_reverse]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:312:17: Application type mismatch: The argument
+  hh
+has type
+  (doneRev.reverse ++ [a] ++ [MergedBar.singleton b i]).head? = some h
+but is expected to have type
+  (a :: doneRev).reverse.head? = some h
+in the application
+  h0 h hh
+warning: Chan/Proofs/KlineBasics.lean:306:38: This simp argument is unused:
+  List.head?_append_of_ne_nil _ hne
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.reverse_cons] at hh
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:311:36: This simp argument is unused:
+  List.head?_append_of_ne_nil _ hne
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [List.reverse_cons] at hh
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:350:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_1
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ (a.source.join { first := i, last := i, ordered := ⋯ }).first ≤ if a.range.lo < b.lo then i else a.lowAt
+error: Chan/Proofs/KlineBasics.lean:352:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_2
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ (if a.range.lo < b.lo then i else a.lowAt) ≤ (a.source.join { first := i, last := i, ordered := ⋯ }).last
+error: Chan/Proofs/KlineBasics.lean:354:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_3
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ ∃ b_1, orig[if a.range.lo < b.lo then i else a.lowAt]? = some b_1 ∧ b_1.lo = max a.range.lo b.lo
+error: Chan/Proofs/KlineBasics.lean:360:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_4
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ (a.source.join { first := i, last := i, ordered := ⋯ }).first ≤ if a.range.hi < b.hi then i else a.highAt
+error: Chan/Proofs/KlineBasics.lean:362:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_5
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ (if a.range.hi < b.hi then i else a.highAt) ≤ (a.source.join { first := i, last := i, ordered := ⋯ }).last
+error: Chan/Proofs/KlineBasics.lean:364:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case up.refine_6
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.up a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.up a (MergedBar.singleton b i)).source.last = i
+⊢ ∃ b_1, orig[if a.range.hi < b.hi then i else a.highAt]? = some b_1 ∧ b_1.hi = max a.range.hi b.hi
+error: Chan/Proofs/KlineBasics.lean:372:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_1
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ (a.source.join { first := i, last := i, ordered := ⋯ }).first ≤ if b.lo < a.range.lo then i else a.lowAt
+error: Chan/Proofs/KlineBasics.lean:374:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_2
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ (if b.lo < a.range.lo then i else a.lowAt) ≤ (a.source.join { first := i, last := i, ordered := ⋯ }).last
+error: Chan/Proofs/KlineBasics.lean:376:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_3
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ ∃ b_1, orig[if b.lo < a.range.lo then i else a.lowAt]? = some b_1 ∧ b_1.lo = min a.range.lo b.lo
+error: Chan/Proofs/KlineBasics.lean:382:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_4
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ (a.source.join { first := i, last := i, ordered := ⋯ }).first ≤ if b.hi < a.range.hi then i else a.highAt
+error: Chan/Proofs/KlineBasics.lean:384:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_5
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ (if b.hi < a.range.hi then i else a.highAt) ≤ (a.source.join { first := i, last := i, ordered := ⋯ }).last
+error: Chan/Proofs/KlineBasics.lean:386:6: Tactic `split` failed: Could not split an `if` or `match` expression in the goal
+
+Hint: Use `set_option trace.split.failure true` to display additional diagnostic information
+
+case down.refine_6
+P : Type u_1
+inst✝ : LinearOrder P
+orig : List (Bar P)
+a : MergedBar P
+b : Bar P
+i : ℕ
+hb : orig[i]? = some b
+hord : a.source.last < i
+hlo1 : a.source.first ≤ a.lowAt
+hlo2 : a.lowAt ≤ a.source.last
+blo : Bar P
+hblo1 : orig[a.lowAt]? = some blo
+hblo2 : blo.lo = a.range.lo
+hhi1 : a.source.first ≤ a.highAt
+hhi2 : a.highAt ≤ a.source.last
+bhi : Bar P
+hbhi1 : orig[a.highAt]? = some bhi
+hbhi2 : bhi.hi = a.range.hi
+hfi : a.source.first ≤ i
+hf : (mergePair Dir.down a (MergedBar.singleton b i)).source.first = a.source.first
+hl : (mergePair Dir.down a (MergedBar.singleton b i)).source.last = i
+⊢ ∃ b_1, orig[if b.hi < a.range.hi then i else a.highAt]? = some b_1 ∧ b_1.hi = min a.range.hi b.hi
+warning: Chan/Proofs/KlineBasics.lean:349:49: This simp argument is unused:
+  hf
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:351:49: This simp argument is unused:
+  hl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:359:49: This simp argument is unused:
+  hf
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:361:49: This simp argument is unused:
+  hl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:371:49: This simp argument is unused:
+  hf
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:373:49: This simp argument is unused:
+  hl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:381:49: This simp argument is unused:
+  hf
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:383:49: This simp argument is unused:
+  hl
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [mergePair, MergedBar.singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:479:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if a.range.lo < b.lo then i else a.lowAt,
+    highAt := if a.range.hi < b.hi then i else a.highAt }
+
+case up.isTrue.isTrue
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : a.range.lo < b.lo
+h✝ : a.range.hi < b.hi
+⊢ {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i } =
+    {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if a.range.lo < b.lo then i else a.lowAt, highAt := if a.range.hi < b.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:479:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := a.highAt }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if a.range.lo < b.lo then i else a.lowAt,
+    highAt := if a.range.hi < b.hi then i else a.highAt }
+
+case up.isTrue.isFalse
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : a.range.lo < b.lo
+h✝ : ¬a.range.hi < b.hi
+⊢ {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := a.highAt } =
+    {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if a.range.lo < b.lo then i else a.lowAt, highAt := if a.range.hi < b.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:479:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := i }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if a.range.lo < b.lo then i else a.lowAt,
+    highAt := if a.range.hi < b.hi then i else a.highAt }
+
+case up.isFalse.isTrue
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : ¬a.range.lo < b.lo
+h✝ : a.range.hi < b.hi
+⊢ {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := i } =
+    {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if a.range.lo < b.lo then i else a.lowAt, highAt := if a.range.hi < b.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:479:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := a.highAt }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if a.range.lo < b.lo then i else a.lowAt,
+    highAt := if a.range.hi < b.hi then i else a.highAt }
+
+case up.isFalse.isFalse
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : ¬a.range.lo < b.lo
+h✝ : ¬a.range.hi < b.hi
+⊢ {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := a.highAt } =
+    {
+      range :=
+        { lo := max (f.apply a.range.lo) (f.apply b.lo), hi := max (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if a.range.lo < b.lo then i else a.lowAt, highAt := if a.range.hi < b.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:483:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if b.lo < a.range.lo then i else a.lowAt,
+    highAt := if b.hi < a.range.hi then i else a.highAt }
+
+case down.isTrue.isTrue
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : b.lo < a.range.lo
+h✝ : b.hi < a.range.hi
+⊢ {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := i } =
+    {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if b.lo < a.range.lo then i else a.lowAt, highAt := if b.hi < a.range.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:483:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := a.highAt }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if b.lo < a.range.lo then i else a.lowAt,
+    highAt := if b.hi < a.range.hi then i else a.highAt }
+
+case down.isTrue.isFalse
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : b.lo < a.range.lo
+h✝ : ¬b.hi < a.range.hi
+⊢ {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := i, highAt := a.highAt } =
+    {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if b.lo < a.range.lo then i else a.lowAt, highAt := if b.hi < a.range.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:483:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := i }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if b.lo < a.range.lo then i else a.lowAt,
+    highAt := if b.hi < a.range.hi then i else a.highAt }
+
+case down.isFalse.isTrue
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : ¬b.lo < a.range.lo
+h✝ : b.hi < a.range.hi
+⊢ {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := i } =
+    {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if b.lo < a.range.lo then i else a.lowAt, highAt := if b.hi < a.range.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:483:28: Tactic `rfl` failed: The left-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := a.highAt }
+is not definitionally equal to the right-hand side
+  {
+    range :=
+      { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+    source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := if b.lo < a.range.lo then i else a.lowAt,
+    highAt := if b.hi < a.range.hi then i else a.highAt }
+
+case down.isFalse.isFalse
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+b : Bar P
+bs : List (Bar P)
+ih :
+  ∀ (i : ℕ) (dir : Dir) (doneRev : List (MergedBar P)) (a : MergedBar P),
+    klineNormalize.loop i dir (List.map (mapMergedBar f) doneRev) (mapMergedBar f a) (List.map (mapBarEmb f) bs) =
+      List.map (mapMergedBar f) (klineNormalize.loop i dir doneRev a bs)
+i : ℕ
+doneRev : List (MergedBar P)
+a : MergedBar P
+hsm : StrictMono f.apply
+hinc : hasInclusion (mapBarEmb f a.range) (mapBarEmb f b) ↔ hasInclusion a.range b
+hlt : (mapBarEmb f a.range).hi < (mapBarEmb f b).hi ↔ a.range.hi < b.hi
+hmono : Monotone f.apply
+h✝¹ : ¬b.lo < a.range.lo
+h✝ : ¬b.hi < a.range.hi
+⊢ {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ }, lowAt := a.lowAt, highAt := a.highAt } =
+    {
+      range :=
+        { lo := min (f.apply a.range.lo) (f.apply b.lo), hi := min (f.apply a.range.hi) (f.apply b.hi), ordered := ⋯ },
+      source := a.source.join { first := i, last := i, ordered := ⋯ },
+      lowAt := if b.lo < a.range.lo then i else a.lowAt, highAt := if b.hi < a.range.hi then i else a.highAt }
+error: Chan/Proofs/KlineBasics.lean:488:6: Type mismatch: After simplification, term
+  ih (i + 1) dir doneRev (mergePair dir a (MergedBar.singleton b i))
+ has type
+  klineNormalize.loop (i + 1) dir (List.map (mapMergedBar f) doneRev)
+      { range := mapBarEmb f (mergePair dir a (MergedBar.singleton b i)).range,
+        source := (mergePair dir a (MergedBar.singleton b i)).source,
+        lowAt := (mergePair dir a (MergedBar.singleton b i)).lowAt,
+        highAt := (mergePair dir a (MergedBar.singleton b i)).highAt }
+      (List.map (mapBarEmb f) bs) =
+    List.map (mapMergedBar f) (klineNormalize.loop (i + 1) dir doneRev (mergePair dir a (MergedBar.singleton b i)) bs)
+but is expected to have type
+  klineNormalize.loop (i + 1) dir (List.map (mapMergedBar f) doneRev)
+      (mergePair dir { range := mapBarEmb f a.range, source := a.source, lowAt := a.lowAt, highAt := a.highAt }
+        (MergedBar.singleton (mapBarEmb f b) i))
+      (List.map (mapBarEmb f) bs) =
+    List.map (mapMergedBar f) (klineNormalize.loop (i + 1) dir doneRev (mergePair dir a (MergedBar.singleton b i)) bs)
+error: Chan/Proofs/KlineBasics.lean:551:4: Unknown constant `List.isChain_map.mpr`
+error: Chan/Proofs/KlineBasics.lean:582:4: unsolved goals
+case cons.mp
+P : Type u_1
+inst✝ : LinearOrder P
+policy : InitIncludePolicy
+x : Bar P
+rest : List (Bar P)
+h : klineNormalize policy (x :: rest) = []
+hge : 1 ≤ (klineNormalize.loop 1 policy.initial [] (MergedBar.singleton x 0) rest).length
+⊢ x :: rest = []
+warning: Chan/Proofs/KlineBasics.lean:584:12: This simp argument is unused:
+  klineNormalize
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [h] at hge
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Chan/Proofs/KlineBasics.lean:584:28: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [klineNormalize] at hge
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/KlineBasics.lean:792:6: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  d ≥ 0
+  c ≥ 0
+  c - d ≥ 2
+  b ≥ 1
+where
+ b := ↑(loopState 1 policy.initial [] (MergedBar.singleton x 0) rest).1
+ c := ↑st.1
+ d := ↑st.2.2.2.source.last
+error: Chan/Proofs/KlineBasics.lean:822:4: No goals to be solved
+error: Chan/Proofs/KlineBasics.lean:825:4: No goals to be solved
+Some required targets logged failures:
+- Chan.Proofs.KlineBasics
+error: build failed

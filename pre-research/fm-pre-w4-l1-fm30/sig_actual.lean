@@ -1,0 +1,32 @@
+import Chan.Proofs.KlineBasics
+set_option pp.universes true
+set_option pp.binderTypes true
+#check @Chan.Proofs.KlineBasics.mapMergedBar
+#check @Chan.Proofs.KlineBasics.lastDir
+#check @Chan.Proofs.KlineBasics.klineNormalize_inclusionFree
+#check @Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict
+#check @Chan.Proofs.KlineBasics.not_hasInclusion_iff_strict
+#check @Chan.Proofs.KlineBasics.klineNormalize_singleton
+#check @Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree
+#check @Chan.Proofs.KlineBasics.klineNormalize_idempotent_range
+#check @Chan.Proofs.KlineBasics.klineNormalize_length_eq_iff
+#check @Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff
+#check @Chan.Proofs.KlineBasics.klineNormalize_length_le
+#check @Chan.Proofs.KlineBasics.klineNormalize_rawCount_sum
+#check @Chan.Proofs.KlineBasics.klineNormalize_source_chain
+#check @Chan.Proofs.KlineBasics.klineNormalize_head_source
+#check @Chan.Proofs.KlineBasics.klineNormalize_getLast_source
+#check @Chan.Proofs.KlineBasics.klineNormalize_lowAt
+#check @Chan.Proofs.KlineBasics.klineNormalize_highAt
+#check @Chan.Proofs.KlineBasics.klineNormalize_range_within_raw_hull
+#check @Chan.Proofs.KlineBasics.klineNormalize_snoc_nil
+#check @Chan.Proofs.KlineBasics.klineNormalize_snoc_of_inclusion
+#check @Chan.Proofs.KlineBasics.klineNormalize_snoc_of_not_inclusion
+#check @Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix
+#check @Chan.Proofs.KlineBasics.klineNormalize_length_mono
+#check @Chan.Proofs.KlineBasics.klineNormalize_append_last_source_first
+#check @Chan.Proofs.KlineBasics.klineNormalize_policy_irrelevant
+#check @Chan.Proofs.KlineBasics.hasInclusion_mapBarEmb
+#check @Chan.Proofs.KlineBasics.mergePair_mapEmb
+#check @Chan.Proofs.KlineBasics.klineNormalize_mapEmb
+#check @Chan.Proofs.KlineBasics.isInclusionFree_mapMergedBar_iff

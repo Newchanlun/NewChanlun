@@ -1,0 +1,10 @@
+proof(formal_math): #2622 M5 中枢的核与外缘、第三类事件定位、延伸判据、换价与对偶等变
+
+入库文件：
+1. `formal_math/Chan/Proofs/CenterBasics.lean`：公开辅助定义 `evens` 与 73 条公开定理，与孤立分支 `pack/w4-stmts` 提交 `b9e3b7021380d5efcda86039c6e0eb5e1bd2f971` 的冻结文件 `Fm20Frozen.lean`（SHA-256 `3c6c560170b257836035b1282904ef34cedeecd228bb24a5c53bca7959bf5150`）逐条一致。
+2. `formal_math/ChanTest/CenterBasicsWitnesses.lean`：11 条判例全部以 `decide +kernel` 通过，与冻结文件 `Fm20Witnesses.lean`（SHA-256 `5c8a0573edcbc176af6ca3c7f7bc663e39e7d2154306b90c1394ee433d240289`）一致，并删除重复的 `evens` 定义改为导入引用 `Chan.Proofs.CenterBasics.evens`。
+
+验证：
+全包 `lake build --wfail` 退出码 0；73 条定理与 11 条判例的 `#print axioms` 仅含标准公理（`propext`、`Classical.choice`、`Quot.sound` 或无公理），无 `sorry` 与禁用语法。
+
+作者模型：gemini-4-neon。

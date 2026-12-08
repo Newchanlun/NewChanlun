@@ -1,0 +1,9 @@
+proof(formal_math): #2623 M10 K 线包含规范化的无包含、幂等、根数守恒、等变与前缀稳定
+
+入库文件：
+1. formal_math/Chan/Proofs/KlineBasics.lean：2 个辅助定义与 27 条定理，与 pack/w4-stmts 提交 b9e3b7021380d5efcda86039c6e0eb5e1bd2f971 的冻结件 Fm30Frozen.lean（SHA-256 a9256678f82d7efe70725d4b9cebe795f323a55d20070bcdce845c81afa42a2f）逐条一致。
+2. formal_math/ChanTest/KlineBasicsWitnesses.lean：6 条判例均以 decide +kernel 过内核，与同提交冻结件 Fm30Witnesses.lean（SHA-256 be6bcecd6959184fb058b5c5f081c61c306b69c2a0b07e6a821e95803e0b9423）逐条一致。
+
+复用主干公开定理 Chan.Proofs.OrderIntervals.contains_or_strict、Chan.Proofs.OrderIntervals.strictUp_not_contains、Chan.Proofs.SymmetryBasics.mapBarEmb_contains 与 Chan.Proofs.SymmetryBasics.emb_strictMono，不含 sorry 与禁用战术。
+
+作者模型：gemini-4-neon。
