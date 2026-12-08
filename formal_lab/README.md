@@ -45,7 +45,7 @@ python3 -I formal_lab/tools/lab.py admit --check
 
 第一条运行严格构建，检查实际 Lean 环境、模块导入、条目形态和台账，一致后写回现算字段。第二条不写台账，适合提交前和 CI。绿行是 `LAB GREEN OK <条目数>`，红行以 `LAB RED` 开头。
 
-`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录最近改变 `formal_math/` 的提交（不计 README 指针），因此单独提交研究条目不会让台账自指。
+`refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录该条目首次入库、或其现算字段发生变化时，最近改变 `formal_math/` 的提交（不计 README 指针）。主线前进而条目未变时它保持原值，`admit --check` 只要求它是当前检出的祖先提交，所以检出须带完整提交历史（无 blob 的部分克隆可以，浅克隆不行）。条目是否仍能对着当前主线编过，由 `admit` 的严格构建与 `stale` 判定。
 
 ## 检查主线变化及生成任务书提示
 
@@ -85,7 +85,7 @@ python3 -I formal_lab/tools/sm.py separate --a ChanLabTools.SmallModelSamples.co
 python3 -I formal_lab/tools/sm.py table --space zigzag --len 6 --out /tmp/sm-table.jsonl
 ```
 
-`zigzag` 只枚举首段向上或向下、相邻严格升降交替的共端折线；同一序型只取稠密排名代表。表上的规律只适用于指定长度。表头用 `backed` 标出环境中是否存在词汇表所列的保序不变定理。凡使用未背书列的读数都是启发式；证伪和分离也不自动为调用方谓词证明保序不变性。找到的具体反例或分离见证由内核另行核验。本段不含一般段表与动力学命题。
+`zigzag` 只枚举首段向上或向下、相邻严格升降交替的共端折线；同一序型只取稠密排名代表。表上的规律只适用于指定长度。表头用 `backed` 标出环境中是否存在词汇表所列的保序不变定理。凡使用未背书列的读数都是启发式；工具只核对 `backed_by` 的声明名在环境里存在，自定义词汇表里该定理的陈述是否对得上这一列须人工核对；证伪和分离也不自动为调用方谓词证明保序不变性。找到的具体反例或分离见证由内核另行核验。本段不含一般段表与动力学命题。
 
 ### 接入自己的性质或词汇
 

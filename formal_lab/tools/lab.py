@@ -288,6 +288,14 @@ class Project:
             raise ValueError("无法定位 formal_math 所在提交")
         return commit
 
+    def known_base(self, commit):
+        # 台账里留存的基线须是当前检出的祖先提交，防止手填任意值。
+        if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+            return False
+        return self.run(
+            "git", "-C", str(self.git_root), "merge-base", "--is-ancestor", commit, "HEAD",
+        ).returncode == 0
+
     def admit(self, check):
         files, modules, issues = self.source_material()
         ledger, ledger_issues = self.read_ledger()
@@ -312,9 +320,15 @@ class Project:
         for n in ledger.keys() - entries.keys():
             issues.append(("LEDGER_EXTRA", n, "台账有记录，环境没有对应条目"))
         commit = self.base_commit()
+        settled = [k for k in COMPUTED if k != "base_commit"]
         for n in entries.keys() & ledger.keys():
             entry = entries[n]
-            entry["base_commit"] = commit
+            kept = ledger[n].get("base_commit")
+            same = all(
+                k in ledger[n] and packed(ledger[n][k]) == packed(entry[k]) for k in settled
+            )
+            # 基线记条目首次入库或现算字段变化时的主线提交；主线前进而条目未变时保留原值。
+            entry["base_commit"] = kept if same and self.known_base(kept) else commit
             if check:
                 keys = [
                     k for k in COMPUTED
@@ -424,7 +438,8 @@ def selftest(proj):
             success = wanted <= actual if wanted else not actual
             runs.append(success)
             print(
-                f"LAB SELFTEST {label} 预期={','.join(sorted(wanted)) or 'GREEN'} "
+                f"LAB SELFTEST {label} {'必含' if wanted else '预期'}="
+                f"{','.join(sorted(wanted)) or 'GREEN'} "
                 f"实际={','.join(sorted(actual)) or 'GREEN'} {'通过' if success else '不符'}",
                 flush=True,
             )
@@ -480,6 +495,35 @@ def selftest(proj):
             record(label, {wanted}, trial.admit(check=True)[1])
             if before != trial.ledger.read_bytes():
                 record(label + "/readonly", set(), [("TEST_WRITE", label, "--check 修改了台账")])
+
+        # 主线前进而条目未变：台账留着较早的祖先提交，--check 仍须为绿，且不改写它。
+        current = trial.base_commit()
+        parent = trial.run(
+            "git", "-C", str(trial.git_root), "rev-parse", "--verify", "--quiet", current + "^",
+        ).stdout.strip()
+        for label, base, wanted in (
+            ("base/advance", parent, set()),
+            ("base/forged", "0" * 40, {"LEDGER_COMPUTED"}),
+        ):
+            if not re.fullmatch(r"[0-9a-f]{40}", base):
+                record(label, wanted, [("TEST_HISTORY", current, "取不到父提交，检出须带完整提交历史")])
+                continue
+            rows = [dict(json.loads(line), base_commit=base) for line in green.splitlines()]
+            trial.ledger.write_text("".join(packed(r) + "\n" for r in rows), encoding="utf-8")
+            before = trial.ledger.read_bytes()
+            record(label, wanted, trial.admit(check=True)[1])
+            if before != trial.ledger.read_bytes():
+                record(label + "/readonly", set(), [("TEST_WRITE", label, "--check 修改了台账")])
+        # 写入模式同样保留仍然有效的旧基线。
+        rows = [dict(json.loads(line), base_commit=parent) for line in green.splitlines()]
+        trial.ledger.write_text("".join(packed(r) + "\n" for r in rows), encoding="utf-8")
+        _, problems = trial.admit(check=False)
+        kept = {json.loads(line)["base_commit"] for line in trial.ledger.read_text().splitlines()}
+        record(
+            "base/keep", set(), problems + (
+                [] if kept == {parent} else [("TEST_BASE", "ledger.jsonl", f"写入后基线不符：{sorted(kept)}")]
+            ),
+        )
 
         trial.ledger.write_bytes(green)
         stmt = next(row for row in map(json.loads, green.splitlines()) if row["refs_locked"])
