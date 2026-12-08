@@ -459,6 +459,15 @@ private theorem option_rel_map_eq {α β : Type*} {R : α → α → Prop} {g : 
   | none => rfl
   | some hab => exact congrArg some (hg _ _ hab)
 
+private theorem forall₂_filter_length_eq {α : Type*} {R : α → α → Prop} {q : α → Bool}
+    {s1 s2 : List α} (h : List.Forall₂ R s1 s2) (hq : ∀ a b, R a b → q a = q b) :
+    (s1.filter q).length = (s2.filter q).length := by
+  induction h with
+  | nil => rfl
+  | cons hab _ ih =>
+    simp only [List.filter_cons, hq _ _ hab]
+    cases q _ <;> simp [ih]
+
 public section
 
 /-- 分类器返回某种形状，当且仅当满足该形状的两步严格方向判据。 -/
@@ -700,6 +709,21 @@ theorem fm31_raw_settled_extreme_causal_one (p : InitIncludePolicy) :
   unfold fm31RawSettledExtremeAtEnd fm31RawSettledCenterAtEnd
   rw [hscan, List.find?_append, hfTail_none, Option.or_none]
   exact option_rel_map_eq hopt (fun _ _ hab => by simp only [LocalFractal.extreme, hab.1, hab.2])
+
+/-- 任一初始方向下，原始下标 `i` 后已有一根时，中心来源末端不晚于 `i` 的累计分型数与全历史相同。 -/
+theorem fm31_raw_settled_countUpToEnd_causal_one (p : InitIncludePolicy) :
+    DelayedCausal (fm31RawSettledCountUpToEnd (P := P) p) 1 := by
+  intro h i hi
+  obtain ⟨s2, fTail, hscan, hrel, htail_gt⟩ := raw_settled_scan_core_eq p h i hi
+  have hfTail_nil : fTail.filter (fun f => decide (f.middle.source.last ≤ i)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro f hf hle
+    have hgt := htail_gt f hf
+    have hle' : f.middle.source.last ≤ i := of_decide_eq_true hle
+    omega
+  unfold fm31RawSettledCountUpToEnd
+  rw [hscan, List.filter_append, hfTail_nil, List.append_nil]
+  exact forall₂_filter_length_eq hrel (fun _ _ hab => by simp only [hab.1])
 
 end
 
