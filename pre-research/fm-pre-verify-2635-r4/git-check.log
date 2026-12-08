@@ -1,0 +1,77 @@
+ancestor 6ee0c9cdf6ba31283d94883f2830aa833cde8109 9b1e4a171d8c430438e5b320117855f481cb56a3 rc 0 stdout b'' stderr b''
+ancestor 6ee0c9cdf6ba31283d94883f2830aa833cde8109 ce46b9dbd552095e368e2dd0253bb966b048b5d2 rc 0 stdout b'' stderr b''
+ancestor ce46b9dbd552095e368e2dd0253bb966b048b5d2 12a914d75c67193517c708c9422aee786c8379d6 rc 0 stdout b'' stderr b''
+parents 9b1e4a171d8c430438e5b320117855f481cb56a3 ce46b9dbd552095e368e2dd0253bb966b048b5d2
+raw 6ee0c9cdf6ba31283d94883f2830aa833cde8109 9b1e4a171d8c430438e5b320117855f481cb56a3 rc 0 bytes 1156 records 8
+raw ce46b9dbd552095e368e2dd0253bb966b048b5d2 12a914d75c67193517c708c9422aee786c8379d6 rc 0 bytes 1156 records 8
+cmp rc 0 stdout b'' stderr b''
+raw 9b1e4a171d8c430438e5b320117855f481cb56a3 12a914d75c67193517c708c9422aee786c8379d6 rc 0 bytes 2906 records 19
+raw 6ee0c9cdf6ba31283d94883f2830aa833cde8109 ce46b9dbd552095e368e2dd0253bb966b048b5d2 rc 0 bytes 2906 records 19
+cmp rc 0 stdout b'' stderr b''
+patch ce46b9dbd552095e368e2dd0253bb966b048b5d2 12a914d75c67193517c708c9422aee786c8379d6 diff rc 0 patch-id rc 0 1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11 0000000000000000000000000000000000000000
+patch 6ee0c9cdf6ba31283d94883f2830aa833cde8109 9b1e4a171d8c430438e5b320117855f481cb56a3 diff rc 0 patch-id rc 0 1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11 0000000000000000000000000000000000000000
+patch 37cb70ab3d02c490e6c244e5d694de530c5bad6b 9dcefb30090d8a74deb5080ed10b0608dbe068fe diff rc 0 patch-id rc 0 7dda4b75a7b977b07fc206171da1387b6182479d 0000000000000000000000000000000000000000
+diff paths rc 0, counts 8 19 overlap []
+PR paths match API: True
+A	formal_math/Chan/Proofs/CenterBasics.lean
+A	formal_math/Chan/Proofs/KlineBasics.lean
+A	formal_math/Chan/Proofs/ProxyKernel.lean
+A	formal_math/Chan/Proofs/StructImpulseBasics.lean
+A	formal_math/ChanTest/CenterBasicsWitnesses.lean
+A	formal_math/ChanTest/KlineBasicsWitnesses.lean
+A	formal_math/ChanTest/ProxyKernelWitnesses.lean
+A	formal_math/ChanTest/StructImpulseWitnesses.lean
+A	formal_math/Chan/Audit/Cases/Fm82BottomThirdSell.lean
+A	formal_math/Chan/Audit/Cases/Fm82Lesson54.lean
+A	formal_math/Chan/Audit/Cases/SegmentStandardizationCase.lean
+A	formal_math/Chan/Audit/Math/Fm80FixedExpansion.lean
+A	formal_math/Chan/Audit/Math/Fm80LevelLiteral.lean
+A	formal_math/Chan/Audit/Math/Fm82ThirdPointRefutation.lean
+A	formal_math/Chan/Audit/Math/PrecisionRefutation.lean
+A	formal_math/Chan/Audit/Math/SegmentBoundaryRefutation.lean
+A	formal_math/Chan/Audit/Separation/Fm80Base.lean
+A	formal_math/Chan/Audit/Separation/Fm80Centers.lean
+A	formal_math/Chan/Audit/Separation/Fm80Decomp.lean
+A	formal_math/Chan/Audit/Separation/Fm80LevelRules.lean
+A	formal_math/Chan/Audit/Separation/Fm80UpperScan.lean
+A	formal_math/Chan/Audit/Separation/Fm82Oscillation.lean
+A	formal_math/Chan/Audit/Separation/Fm82SecondBuy.lean
+A	formal_math/Chan/Audit/Separation/Fm82ThirdPoints.lean
+A	formal_math/Chan/Audit/Separation/Fm82WeakSafety.lean
+A	formal_math/Chan/Audit/Separation/PenRuleSeparation.lean
+A	formal_math/Chan/Audit/Separation/SegmentRuleSeparation.lean
+PR NUMSTAT
+801	0	formal_math/Chan/Proofs/CenterBasics.lean
+844	0	formal_math/Chan/Proofs/KlineBasics.lean
+1100	0	formal_math/Chan/Proofs/ProxyKernel.lean
+950	0	formal_math/Chan/Proofs/StructImpulseBasics.lean
+123	0	formal_math/ChanTest/CenterBasicsWitnesses.lean
+83	0	formal_math/ChanTest/KlineBasicsWitnesses.lean
+46	0	formal_math/ChanTest/ProxyKernelWitnesses.lean
+277	0	formal_math/ChanTest/StructImpulseWitnesses.lean
+run.py ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+base/head merge-base ce46b9dbd552095e368e2dd0253bb966b048b5d2
+later main
+c0b5cffb ci: stagger Wave-3 leaf jobs behind rust-check-s-incremental to clear s-session slot contention (#2642)
+6077b258 perf(s_session): verified-closure budget fastpaths and TxMaterialStore owned read stmt (#2639)
+0d780eed feat(formal-lab): #2634 共端折线小模型、证伪与分离 (#2640)
+M	.github/prod-banned-literals.txt
+M	.github/workflows/ci.yml
+A	formal_lab/ChanLabTools/SmallModel.lean
+A	formal_lab/ChanLabTools/SmallModelSamples.lean
+M	formal_lab/README.md
+M	formal_lab/tools/lab.py
+A	formal_lab/tools/sm.py
+A	formal_lab/tools/smallmodel/vocab.json
+M	rust/src/bin/s_session_v2/content_publication.rs
+M	rust/src/bin/s_session_v2/content_store.rs
+M	rust/src/bin/s_session_v3/audit_budget.rs
+M	rust/src/bin/s_session_v3/audit_store.rs
+M	rust/src/bin/s_session_v3/history.rs
+M	rust/src/bin/s_session_v3/object_index.rs
+M	rust/src/bin/s_session_v3/ordinary_source.rs
+M	rust/src/bin/s_session_v3/source_audit.rs
+modules 6ee0c9cdf6ba31283d94883f2830aa833cde8109 153 {'Chan.lean': 1, 'Chan': 98, 'ChanChallenge': 1, 'ChanDyn': 5, 'ChanExplore.lean': 1, 'ChanExplore': 5, 'ChanTest': 42}
+modules 9b1e4a171d8c430438e5b320117855f481cb56a3 161 {'Chan.lean': 1, 'Chan': 102, 'ChanChallenge': 1, 'ChanDyn': 5, 'ChanExplore.lean': 1, 'ChanExplore': 5, 'ChanTest': 46}
+modules ce46b9dbd552095e368e2dd0253bb966b048b5d2 172 {'Chan.lean': 1, 'Chan': 117, 'ChanChallenge': 1, 'ChanDyn': 5, 'ChanExplore.lean': 1, 'ChanExplore': 5, 'ChanTest': 42}
+modules 12a914d75c67193517c708c9422aee786c8379d6 180 {'Chan.lean': 1, 'Chan': 121, 'ChanChallenge': 1, 'ChanDyn': 5, 'ChanExplore.lean': 1, 'ChanExplore': 5, 'ChanTest': 46}

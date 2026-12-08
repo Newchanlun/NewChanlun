@@ -1,0 +1,32 @@
+Chan.Proofs.CenterBasics
+Chan.Proofs.KlineBasics
+Chan.Proofs.ProxyKernel
+Chan.Proofs.StructImpulseBasics
+ChanTest.CenterBasicsWitnesses
+ChanTest.KlineBasicsWitnesses
+ChanTest.ProxyKernelWitnesses
+ChanTest.StructImpulseWitnesses
+namespaces 8 explicit top-level public {'def': 56, 'theorem': 265, 'abbrev': 1} 322
+Chan.Audit.Cases.Fm82BottomThirdSell
+Chan.Audit.Cases.Fm82Lesson54
+Chan.Audit.Cases.SegmentStandardizationCase
+Chan.Audit.Math.Fm80FixedExpansion
+Chan.Audit.Math.Fm80LevelLiteral
+Chan.Audit.Math.Fm82ThirdPointRefutation
+Chan.Audit.Math.PrecisionRefutation
+Chan.Audit.Math.SegmentBoundaryRefutation
+Chan.Audit.Separation.Fm80Base
+Chan.Audit.Separation.Fm80Centers
+Chan.Audit.Separation.Fm80Decomp
+Chan.Audit.Separation.Fm80LevelRules
+Chan.Audit.Separation.Fm80UpperScan
+Chan.Audit.Separation.Fm82Oscillation
+Chan.Audit.Separation.Fm82SecondBuy
+Chan.Audit.Separation.Fm82ThirdPoints
+Chan.Audit.Separation.Fm82WeakSafety
+Chan.Audit.Separation.PenRuleSeparation
+Chan.Audit.Separation.SegmentRuleSeparation
+namespaces 19 explicit top-level public {'def': 134, 'theorem': 50, 'inductive': 1} 185
+namespace overlap [] declaration overlap []
+PR to audit direct cross-imports [] reachable targets []
+audit to PR direct cross-imports [] reachable targets []
