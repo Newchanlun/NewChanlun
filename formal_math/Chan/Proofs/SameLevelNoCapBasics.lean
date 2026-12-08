@@ -2087,6 +2087,19 @@ theorem three_rules_no_all_nonempty_separation_len_le_six {A : Type} [LinearOrde
     tC.val.cuts = tN.val.cuts :=
   len_le_six_nocap_nonempty_eq_carry dir hlen tC tN hne
 
+/-! ## 五、第 6 项：两条负面结果的一般结构陈述 -/
+
+/-- 第 6 项前件（现行局部规范性）：对任意首三段不成核的交替段列与任意委托子规则，
+目标深度 0 同级别规则的任意合法塔切点均为空，且存在唯一的现行局部规范塔并为空塔。 -/
+theorem sameLevel_zero_unseeded_head_local_empty {P : Type u} [LinearOrder P]
+    (sub : BlockRule.{u}) (dir : CoarseDirPolicy) {base : AltSeq P}
+    (hno : Center.window? base.items 0 3 = none) :
+    (∀ t : LevelTower (sameLevelRule 0 sub) dir base, ValidDecomp t = true → t.cuts = []) ∧
+    (∃ a : LocalCanonicalDecomp (sameLevelRule 0 sub) dir base,
+      a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp (sameLevelRule 0 sub) dir base, b.val.cuts = []) := by
+  have hnil := sameLevel_zero_ends_nil_of_window_none sub hno []
+  exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
