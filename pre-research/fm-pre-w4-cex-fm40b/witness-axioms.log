@@ -1,0 +1,32 @@
+'ChanTest.StructImpulseWitnesses.six_readings_on_wBC' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.impulseIn_not_additive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.impulseZero_not_additive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.impulsePre_depends_on_predecessor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.fromRest_two_readings_differ' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.readings_jump_across_merge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.readings_dip_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.StructImpulseWitnesses.readings_uniform_gap_across_merge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseA_predecessor_reverses_comparison' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseB_slow_acceleration_reverses_comparison' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseC_single_leg_masks_speed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.caseG_last_leg_slows_but_red_area_rises' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.fixed_shape_positive_variation_not_additive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.StructImpulseWitnesses.negative_single_peak_not_equal_positive_variation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

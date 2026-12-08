@@ -1,0 +1,3 @@
+virtiofs ro,relatime
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       113G   79G   35G  70% /

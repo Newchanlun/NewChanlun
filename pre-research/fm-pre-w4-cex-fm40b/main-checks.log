@@ -1,0 +1,35 @@
+ChanTest.Closeout2322Regressions.w6 :
+  let s :=
+    Chan.Defs.Alt.Seg.ofBounds Chan.Defs.Alt.Dir.up
+      { lo := 0, hi := 10, ordered := ChanTest.Closeout2322Regressions.w6._proof_2 }
+      (ChanTest.Closeout2322Regressions.span 0 4 ChanTest.Closeout2322Regressions.w6._proof_4) 2 6
+      ChanTest.Closeout2322Regressions.w6._proof_6 ChanTest.Closeout2322Regressions.w6._proof_8;
+  Chan.Defs.Dynamics.segSlope s (Chan.Proofs.RealEndpoints.segDirectedEndpoints s)
+      ChanTest.Closeout2322Regressions.w6._proof_10 =
+    1
+ChanTest.Closeout2322Regressions.w7 :
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.down
+        (ChanTest.Closeout2322Regressions.singleton
+          (ChanTest.Closeout2322Regressions.leg 0 1 ChanTest.Closeout2322Regressions.w7._proof_2 10 4)) =
+      { terminalSpeed := 6, positiveVariation := 6 } ∧
+    Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.down
+        (ChanTest.Closeout2322Regressions.singleton
+          (ChanTest.Closeout2322Regressions.leg 2 3 ChanTest.Closeout2322Regressions.w7._proof_4 4 2)) =
+      { terminalSpeed := 2, positiveVariation := 2 }
+ChanTest.Closeout2322Regressions.w8 :
+  have w :=
+    ChanTest.Closeout2322Regressions.singleton
+      (ChanTest.Closeout2322Regressions.leg 0 1 ChanTest.Closeout2322Regressions.w7._proof_2 0 5);
+  Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.endpointDiff Chan.Defs.Alt.Dir.up 2 w = 3 ∧
+    Chan.Defs.Dynamics.impulseZero Chan.Defs.Dynamics.ReadingKind.posVar Chan.Defs.Alt.Dir.up 2 w = 3
+ChanTest.Closeout2322Regressions.w9 :
+  Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.breakBW =
+      { terminalSpeed := 2, positiveVariation := 8 } ∧
+    Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.breakCW =
+        { terminalSpeed := 4, positiveVariation := 9 } ∧
+      Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up
+            (ChanTest.Closeout2322Regressions.singleton
+              (ChanTest.Closeout2322Regressions.leg 0 1 ChanTest.Closeout2322Regressions.w7._proof_2 0 4)) =
+          { terminalSpeed := 4, positiveVariation := 4 } ∧
+        Chan.Defs.Dynamics.impulseFromRest Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Regressions.detourCW =
+          { terminalSpeed := 5, positiveVariation := 73 / 8 }
