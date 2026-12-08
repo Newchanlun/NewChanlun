@@ -1011,6 +1011,154 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(mutated_heavy.returncode, 0)
         self.assertIn("after --exact (heavy)", mutated_heavy.stderr)
 
+    def test_dual_prebuilt_recovers_full_threads_for_rest_light_after_head_finishes(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys, time
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            # Make rest_heavy wait slightly so head finishes before rest_light starts
+            if role == "HEAVY" and len(rest[1:]) == 1 and rest[1] == "tests::heavy_other":
+                time.sleep(0.15)
+            log_path = os.environ["STUB_THR_LOG"]
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write(f"{role}\t{os.environ.get('RUST_TEST_THREADS', '')}\t{','.join(rest[1:])}\\n")
+            for n in rest[1:]:
+                print(f"test {n} ... ok")
+            """
+        )
+        base_bin = self.root / "base_thr_bin"
+        heavy_bin = self.root / "heavy_thr_bin"
+        for p in (base_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        base_sha = shard.sha256_file(base_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        light_names = [f"tests::light_{i:02d}" for i in range(15)]
+        heavy_names = ["tests::heavy_head", "tests::heavy_other"]
+        base_names = heavy_names + light_names
+        weights = self.root / "thr-weights.tsv"
+        weights.write_text(
+            "20.0\ttests::heavy_head\n15.0\ttests::heavy_other\n"
+            + "".join(f"1.0\t{n}\n" for n in light_names),
+            encoding="utf-8",
+        )
+        thr_log = self.root / "thr.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_base_thr_bin="BASE",
+            STUB_ROLE_heavy_thr_bin="HEAVY",
+            STUB_NAMES_BASE=",".join(base_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_THR_LOG=str(thr_log),
+            RUST_TEST_THREADS="4",
+        )
+        done = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "thr-shard-0"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+                "--light-weight-scale",
+                "3.5",
+            ],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = [line.split("\t") for line in thr_log.read_text(encoding="utf-8").splitlines()]
+        base_rows = [r for r in rows if r[0] == "BASE"]
+        self.assertEqual(len(base_rows), 1)
+        self.assertEqual(base_rows[0][1], "4")
+        self.assertEqual(sorted(base_rows[0][2].split(",")), sorted(light_names))
+
+        # Two-batch split path: head finishes during first 1/3 batch (threads=3), tail 2/3 upgrades to threads=4
+        split_stub = self.root / "split_thr_bin"
+        split_stub.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys, time
+                names = os.environ["STUB_NAMES"].split(",")
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    for n in names:
+                        print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                thr = os.environ.get("RUST_TEST_THREADS", "")
+                if rest[1:] == ["tests::heavy_head"]:
+                    time.sleep(0.05)
+                elif thr == "3":
+                    time.sleep(0.15)
+                with open(os.environ["STUB_SPLIT_LOG"], "a", encoding="utf-8") as f:
+                    f.write(f"{thr}\t{','.join(rest[1:])}\\n")
+                for n in rest[1:]:
+                    print(f"test {n} ... ok")
+                """
+            ),
+            encoding="utf-8",
+        )
+        split_stub.chmod(0o755)
+        split_sha = shard.sha256_file(split_stub)
+        split_names = ["tests::heavy_head"] + light_names
+        split_log = self.root / "split-thr.log"
+        done2 = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "thr-split-0"),
+                "--prebuilt-bin",
+                str(split_stub),
+                "--expected-binary-sha256",
+                split_sha,
+            ],
+            cwd=self.root,
+            env=dict(self.env, STUB_NAMES=",".join(split_names), STUB_SPLIT_LOG=str(split_log), RUST_TEST_THREADS="4"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done2.returncode, 0, done2.stderr)
+        srows = [line.split("\t") for line in split_log.read_text(encoding="utf-8").splitlines()]
+        light_batches = [r for r in srows if r[1] != "tests::heavy_head"]
+        self.assertEqual(len(light_batches), 2)
+        self.assertEqual([r[0] for r in light_batches], ["3", "4"])
+        executed_light = [n for r in light_batches for n in r[1].split(",")]
+        self.assertEqual(sorted(executed_light), sorted(light_names))
+
 
 if __name__ == "__main__":
     unittest.main()
