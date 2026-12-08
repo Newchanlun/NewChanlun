@@ -2100,6 +2100,36 @@ theorem sameLevel_zero_unseeded_head_local_empty {P : Type u} [LinearOrder P]
   have hnil := sameLevel_zero_ends_nil_of_window_none sub hno []
   exact ⟨validDecomp_cuts_nil_of_ends_nil hnil, emptyTower_unique hnil⟩
 
+/-- 第 6 项前件（旧全起点规范性）：若交替段列首三段不成核，且存在某有效位置 `i` 可三段成核，
+则对任意委托子规则与方向策略，目标深度 0 同级别规则不存在旧全起点规范塔。 -/
+theorem sameLevel_zero_unseeded_head_with_later_seed_no_legacy {P : Type u} [LinearOrder P]
+    (sub : BlockRule.{u}) (dir : CoarseDirPolicy) {base : AltSeq P}
+    (hno : Center.window? base.items 0 3 = none)
+    {i : Nat} (hi : i < base.items.length)
+    (hlater : (Center.window? base.items i (i + 3)).isSome = true) :
+    ¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule 0 sub) dir base) := by
+  let t := emptyTower (sameLevelRule 0 sub) dir base
+  have hnil := sameLevel_zero_ends_nil_of_window_none sub hno []
+  have hnew : IsLocalCanonical t = true := (emptyTower_checks (dir := dir) hnil).2
+  have hnotold : IsLegacyAllStartsCanonical t = false := by
+    cases hw : Center.window? base.items i (i + 3) with
+    | none => simp [hw] at hlater
+    | some z =>
+      have hle : i + 3 ≤ base.items.length := (window?_info hw).1
+      have hrank : (sameLevelRule 0 sub).rank 0 base.items [] i (i + 3) = some 0 := by
+        simp [sameLevelRule, hw]
+      have hmem : (i + 3, 0) ∈ (sameLevelRule 0 sub).ends 0 base.items [] i :=
+        ranked_mem (sameLevelRule 0 sub) (by omega) hle hrank
+      have hne : ((sameLevelRule 0 sub).ends 0 base.items [] i).isEmpty = false := by
+        cases he : (sameLevelRule 0 sub).ends 0 base.items [] i with
+        | nil => rw [he] at hmem; simp at hmem
+        | cons _ _ => rfl
+      simp only [t, emptyTower, IsLegacyAllStartsCanonical, LevelTower.stages?, LevelTower.cuts,
+        List.map_nil, realize, List.zipIdx_nil, List.all_nil, List.length_nil, Stage.bottom,
+        Bool.true_and]
+      exact List.all_eq_false.mpr ⟨i, List.mem_range.mpr hi, by simp [hne]⟩
+  exact no_legacy_of_local_not_legacy t hnew hnotold
+
 end
 
 end Chan.Proofs.SameLevelNoCapBasics
