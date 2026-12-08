@@ -16,3 +16,7 @@ import Mathlib.Data.Stream.Defs
 #check Array.getEvenElems
 #check Stream'.even
 example : (([0,1,2,3,4] : List Nat).toArray.getEvenElems.toList) = [0,2,4] := by decide
+#check Chan.Proofs.SymmetryBasics.mapBarEmb_strictAbove
+#check Chan.Proofs.SymmetryBasics.mapBarEmb_strictBelow
+#check Chan.Proofs.SymmetryBasics.dualBar_gapUp
+#check Chan.Proofs.SymmetryBasics.dualBar_gapDown

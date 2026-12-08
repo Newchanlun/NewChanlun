@@ -1,0 +1,7 @@
+import ChanTest.Closeout2322Regressions
+#check ChanTest.Closeout2322Regressions.w1
+#check ChanTest.Closeout2322Regressions.w2
+#check ChanTest.Closeout2322Regressions.w3
+#check ChanTest.Closeout2322Regressions.w4
+#check ChanTest.Closeout2322Regressions.w5
+#check ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample

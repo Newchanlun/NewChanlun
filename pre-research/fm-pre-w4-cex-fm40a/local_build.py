@@ -10,6 +10,7 @@ def build(m):
         assert not m.startswith(('Chan.', 'ChanTest.')),m
         return
     dest=out/p.with_suffix('.olean')
+    if dest.exists():return
     for dep in re.findall(r'^(?:(?:public|meta|all) )*import (?:all )?([\w.]+)',p.read_text(),re.M):
         build(dep)
     dest.parent.mkdir(parents=True,exist_ok=True)

@@ -19,3 +19,13 @@ Chan.Audit.Literal.b37_validSubOscillation (a b : ℤ) (o : Chan.Audit.Literal.S
 Chan.Audit.Literal.b37_midpointExitsBand (a b : ℤ) (o : Chan.Audit.Literal.SubOscillation) : Prop
 Array.getEvenElems.{u} {α : Type u} (as : Array α) : Array α
 Stream'.even.{u} {α : Type u} (s : Stream' α) : Stream' α
+Chan.Proofs.SymmetryBasics.mapBarEmb_strictAbove.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (a : Chan.Defs.Order.Bar P) (p : P) :
+  Chan.Defs.Order.strictAbove (Chan.Defs.Path.mapBarEmb f a) (f.apply p) ↔ Chan.Defs.Order.strictAbove a p
+Chan.Proofs.SymmetryBasics.mapBarEmb_strictBelow.{u, v} {P : Type u} {Q : Type v} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (a : Chan.Defs.Order.Bar P) (p : P) :
+  Chan.Defs.Order.strictBelow (Chan.Defs.Path.mapBarEmb f a) (f.apply p) ↔ Chan.Defs.Order.strictBelow a p
+Chan.Proofs.SymmetryBasics.dualBar_gapUp.{u} {P : Type u} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  Chan.Defs.Order.gapUp (Chan.Defs.Path.dualBar a) (Chan.Defs.Path.dualBar b) ↔ Chan.Defs.Order.gapDown a b
+Chan.Proofs.SymmetryBasics.dualBar_gapDown.{u} {P : Type u} [LinearOrder P] (a b : Chan.Defs.Order.Bar P) :
+  Chan.Defs.Order.gapDown (Chan.Defs.Path.dualBar a) (Chan.Defs.Path.dualBar b) ↔ Chan.Defs.Order.gapUp a b

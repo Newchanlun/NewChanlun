@@ -1,7 +1,7 @@
 from pathlib import Path
 import re,json
 D=Path(__file__).resolve().parent
-records=[json.loads(s) for s in (D/'models.jsonl').read_text().splitlines()]
+records=[json.loads(s) for s in (D/'models.txt').read_text().splitlines()]
 assert len(records)==73
 out=['import Chan.Proofs.InterfaceLaws','open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Order Chan.Defs.Path Chan.Proofs.InterfaceLaws','namespace Recheck','set_option maxRecDepth 8192','set_option maxHeartbeats 500000', '''
 def evens {α : Type _} : List α → List α

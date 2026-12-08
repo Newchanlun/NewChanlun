@@ -45,7 +45,7 @@ def run(n):
  pos,model=solve(keys,h,good)
  alt={a:solve(keys,b,Not(q)) for a,b in drops.items()}
  ans={'编号':n,'名':name,'域':keys,'赋值数':math.prod(sizes[a] for a in keys),'否定':res,'反例':m,'前提':pos,'实例':model,'撤前提':alt}
- with (D/'models.jsonl').open('a') as f:f.write(json.dumps(ans,ensure_ascii=False)+'\n')
+ with (D/'models.txt').open('a') as f:f.write(json.dumps(ans,ensure_ascii=False)+'\n')
  ts='、'.join(t for t in probes if probes[t][n-1]) or '均不能'
  summary={'无解':'无反例','未知':'未检完','有解':'有反例'}[res]
  verdict=('可冻结' if res=='无解' and pos=='有解' else ('须改' if res=='有解' else '待核'))

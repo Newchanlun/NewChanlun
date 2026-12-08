@@ -1,0 +1,12 @@
+ema_residual_zero_firstValue ('A', 11) 失败数 1106 检验数 1120
+ema_residual_zero_firstValue ('P', -13) 失败数 960 检验数 1120
+emaSeq_const ('A', 11) 失败数 147 检验数 168
+emaSeq_const ('P', -13) 失败数 144 检验数 168
+emaSeq_add_const ('A', 11) 失败数 15680 检验数 26880
+emaSeq_add_const ('P', -13) 失败数 15360 检验数 26880
+emaSeq_mul_const ('A', 11) 失败数 23520 检验数 26880
+emaSeq_mul_const ('P', -13) 失败数 23040 检验数 26880
+emaSeq_linear_firstValue ('A', 11) 失败数 441 检验数 504
+emaSeq_linear_firstValue ('P', -13) 失败数 432 检验数 504
+macdSeq_hist_zero_firstValue ('A', 11) 失败数 72000 检验数 72000
+macdSeq_hist_zero_firstValue ('P', -13) 失败数 57600 检验数 72000
