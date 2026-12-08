@@ -195,6 +195,45 @@ theorem price_shift_nonrest (k : ReadingKind) (e : EndpointConv)
     (by norm_num) (fun _ x => by simp [pricePotential])
   simpa using h1
 
+private theorem evalSpan_map_eq (pot : CausalPotential) (k : ReadingKind) (e : EndpointConv)
+    (s : Span) (h : List ℚ) (side side' : Dir) (g : ℚ → ℚ)
+    (hval : ∀ past x,
+      orientValue side' (pot.sample (past.map g) (g x)) = orientValue side (pot.sample past x)) :
+    evalSpan pot k e s (h.map g) side' = evalSpan pot k e s h side := by
+  unfold evalSpan
+  rw [List.length_map]
+  by_cases hlen : s.last ≥ h.length
+  · simp [hlen]
+  · simp only [hlen, ↓reduceIte, extract_map]
+    have hpts :
+        ((h.extract s.first (s.last + 1)).map g).mapIdx
+            (fun i x => orientValue side' (pot.sample ((h.map g).take (s.first + i)) x)) =
+          (h.extract s.first (s.last + 1)).mapIdx
+            (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x)) := by
+      simpa using mapIdx_map_eq (h.extract s.first (s.last + 1)) g
+        (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))
+        (fun i x => orientValue side' (pot.sample ((h.map g).take (s.first + i)) x))
+        id (fun i x => by rw [take_map]; exact hval (h.take (s.first + i)) x)
+    rw [hpts]
+    generalize
+      ((h.extract s.first (s.last + 1)).mapIdx
+        (fun i x => orientValue side (pot.sample (h.take (s.first + i)) x))) = pts
+    cases pts with
+    | nil => rfl
+    | cons first rest =>
+      cases e with
+      | interiorOnly => rfl
+      | fromRest => rfl
+      | withPredecessor =>
+        by_cases hf0 : s.first = 0
+        · simp [hf0]
+        · simp only [hf0, ↓reduceIte, List.getElem?_map]
+          cases h[s.first - 1]? with
+          | none => rfl
+          | some x =>
+            simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+            rw [take_map, hval (h.take (s.first - 1)) x]
+
 /-- 恒等势在窗内起算或以前驱起算时，正仿射换价使有值读数同比缩放，且保留无值。 -/
 theorem price_posAffine_nonrest (k : ReadingKind) (e : EndpointConv)
     (he : e ≠ .fromRest) : PositiveAffineEquiv ⟨pricePotential, k, e⟩ := by
@@ -203,6 +242,15 @@ theorem price_posAffine_nonrest (k : ReadingKind) (e : EndpointConv)
   exact evalSpan_map_affine_nonrest pricePotential k e he
     (match leg with | .earlier => w.earlier | .later => w.later) h side
     (fun x => a * x + b) a b (le_of_lt ha) (fun _ _ => rfl)
+
+/-- 恒等势的三种起算和两种读法均在价格反号、方向翻转后保持读数。 -/
+theorem price_mirror (k : ReadingKind) (e : EndpointConv) (w : ForceWindow) :
+    ReadingMirrorSymmetric (ForceRecipe.atWindow ⟨pricePotential, k, e⟩ w) := by
+  intro h side leg
+  rw [evalForce_eq_evalSpan, evalForce_eq_evalSpan]
+  exact evalSpan_map_eq pricePotential k e
+    (match leg with | .earlier => w.earlier | .later => w.later) h side side.flip Neg.neg
+    (fun _ x => orientValue_flip_neg side x)
 
 end Chan.Proofs.ForceSpecBasics
 end
