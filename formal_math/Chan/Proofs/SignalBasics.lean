@@ -549,6 +549,20 @@ theorem secondStrength_buy_sell_disjoint {P : Type} [LinearOrder P] (d : Decompo
       cases d.prices? (cut - 1) <;> cases d.recent 0 (cut - 2) <;>
       simp [hr, hdir]
 
+/-- 同一分解同一切点上，向上第三类点与向下第三类点互斥。 -/
+theorem thirdPoint_buy_sell_disjoint (d : Decomposition P) (cut : Nat)
+    (h : thirdPoint d .up cut = true) :
+    thirdPoint d .down cut = false := by
+  cases hd : thirdPoint d .down cut with
+  | false => rfl
+  | true =>
+    exfalso
+    obtain ⟨_, _, _, z₁, hz₁, ht₁⟩ := thirdPoint_implies_thirdAt d .up cut h
+    obtain ⟨_, _, _, z₂, hz₂, ht₂⟩ := thirdPoint_implies_thirdAt d .down cut hd
+    rw [hz₁] at hz₂
+    cases hz₂
+    exact Chan.Proofs.CenterBasics.thirdAt_up_down_exclusive z₁ d.steps (cut - 2) (cut - 2) ⟨ht₁, ht₂⟩
+
 end OverlapAndDisjointness
 
 end
