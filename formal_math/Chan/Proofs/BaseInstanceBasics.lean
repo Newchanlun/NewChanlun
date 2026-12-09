@@ -1208,6 +1208,17 @@ theorem fourBases_empty_input_nil (policy : InitIncludePolicy) (r : PenRule)
     (Nat.zero_le start)
   rw [hseg]
 
+/-- 同基底标签下的 `BaseLevel.atMost` 满足自反性、传递性与反对称性。 -/
+theorem baseLevel_atMost_preorder {tag : BaseTag} (a b c : BaseLevel tag) :
+    BaseLevel.atMost a a = true ∧
+    (BaseLevel.atMost a b = true → BaseLevel.atMost b c = true → BaseLevel.atMost a c = true) ∧
+    (BaseLevel.atMost a b = true → BaseLevel.atMost b a = true → a = b) := by
+  cases a with | mk da =>
+  cases b with | mk db =>
+  cases c with | mk dc =>
+  simp only [BaseLevel.atMost, decide_eq_true_eq, BaseLevel.mk.injEq]
+  exact ⟨Nat.le_refl da, Nat.le_trans, Nat.le_antisymm⟩
+
 end Item2BaseInterface
 
 end
