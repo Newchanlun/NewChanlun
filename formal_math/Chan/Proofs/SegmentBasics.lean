@@ -12,6 +12,7 @@ import Chan.Proofs.KlineBasics
 import Chan.Proofs.PenInvariantsBase
 import Chan.Proofs.PenInvariantsDecomp
 import Chan.Proofs.PenInvariantsUniqueness
+import Chan.Proofs.SymmetryBasics
 
 /-!
 # M13 线段基础性质（FM-33，#2696）
@@ -3411,6 +3412,3587 @@ theorem fm33_raw_allAdj_settledConfirmedCountUpToRightEnd_causal_one (policy : I
     (parsePens_isChain_links r _ tie) (fun d' => parsePens_penGeometry r _ tie d') htail_gt).2
   unfold fm33RawSettledConfirmedCountUpToRightEnd
   exact congrArg List.length hres
+
+end
+
+/-! ## 保序嵌入与笔列序型模拟基础设施 -/
+
+section OrderSim
+
+variable {A : Type*} {B : Type*} [LinearOrder A] [LinearOrder B]
+
+private def PenOrderRel (f : OrderEmb A B) (p : Pen A) (q : Pen B) : Prop :=
+  p.dir = q.dir ∧
+  f.apply p.start.pivot.extreme = q.start.pivot.extreme ∧
+  f.apply p.stop.pivot.extreme = q.stop.pivot.extreme
+
+private def FeatOrderRel (f : OrderEmb A B) (e₁ : FeatureElem A) (e₂ : FeatureElem B) : Prop :=
+  e₂.range = mapBarEmb f e₁.range ∧ e₁.penSpan = e₂.penSpan
+
+private def SegOrderRel (f : OrderEmb A B) (s₁ : Segment A) (s₂ : Segment B) : Prop :=
+  s₁.firstPen = s₂.firstPen ∧
+  s₁.endedBy = s₂.endedBy ∧
+  s₁.a.dir = s₂.a.dir ∧
+  s₁.more.length = s₂.more.length ∧
+  List.Forall₂ (PenOrderRel f) (s₁.a :: s₁.b :: s₁.c :: s₁.more) (s₂.a :: s₂.b :: s₂.c :: s₂.more)
+
+private theorem emb_lt_iff' (f : OrderEmb A B) (x y : A) : f.apply x < f.apply y ↔ x < y := by
+  constructor
+  · intro h
+    exact lt_of_not_ge fun hle => not_le_of_gt h ((f.le_iff y x).mpr hle)
+  · intro h
+    exact lt_of_not_ge fun hle => not_le_of_gt h ((f.le_iff y x).mp hle)
+
+private theorem emb_eq_iff' (f : OrderEmb A B) (x y : A) : f.apply x = f.apply y ↔ x = y :=
+  (Chan.Proofs.SymmetryBasics.emb_injective f).eq_iff
+
+private theorem emb_min' (f : OrderEmb A B) (x y : A) : f.apply (min x y) = min (f.apply x) (f.apply y) := by
+  by_cases h : x ≤ y
+  · rw [min_eq_left h, min_eq_left ((f.le_iff x y).mpr h)]
+  · have h' : y ≤ x := le_of_not_ge h
+    rw [min_eq_right h', min_eq_right ((f.le_iff y x).mpr h')]
+
+private theorem emb_max' (f : OrderEmb A B) (x y : A) : f.apply (max x y) = max (f.apply x) (f.apply y) := by
+  by_cases h : x ≤ y
+  · rw [max_eq_right h, max_eq_right ((f.le_iff x y).mpr h)]
+  · have h' : y ≤ x := le_of_not_ge h
+    rw [max_eq_left h', max_eq_left ((f.le_iff y x).mpr h')]
+
+private theorem bar_ext' {x y : Bar B} (hlo : x.lo = y.lo) (hhi : x.hi = y.hi) : x = y := by
+  cases x; cases y; simp only at hlo hhi; subst hlo; subst hhi; rfl
+
+private theorem PenOrderRel.range {f : OrderEmb A B} {p : Pen A} {q : Pen B}
+    (h : PenOrderRel f p q) : q.range = mapBarEmb f p.range := by
+  apply bar_ext'
+  · simp only [Pen.range, mapBarEmb, ← h.2.1, ← h.2.2, emb_min']
+  · simp only [Pen.range, mapBarEmb, ← h.2.1, ← h.2.2, emb_max']
+
+private theorem advances_emb (f : OrderEmb A B) (d : Dir) (x y : A) :
+    advances d (f.apply x) (f.apply y) = advances d x y := by
+  cases d <;> simp [advances, emb_lt_iff']
+
+private theorem overlaps_emb (f : OrderEmb A B) (a b : Bar A) :
+    overlaps (mapBarEmb f a) (mapBarEmb f b) ↔ overlaps a b := by
+  simp only [overlaps, mapBarEmb, ← emb_max' f, ← emb_min' f, f.le_iff]
+
+private theorem hullInterval_emb (f : OrderEmb A B) (a : Bar A) (bs : List (Bar A)) :
+    hullInterval (mapBarEmb f a) (bs.map (mapBarEmb f)) = mapBarEmb f (hullInterval a bs) := by
+  induction bs generalizing a with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [List.map_cons, hullInterval, List.foldl_cons]
+    have hjoin : (⟨min (mapBarEmb f a).lo (mapBarEmb f b).lo, max (mapBarEmb f a).hi (mapBarEmb f b).hi,
+        le_trans (min_le_left _ _) (le_trans (mapBarEmb f a).ordered (le_max_left _ _))⟩ : Bar B) =
+        mapBarEmb f ⟨min a.lo b.lo, max a.hi b.hi, le_trans (min_le_left _ _) (le_trans a.ordered (le_max_left _ _))⟩ := by
+      apply bar_ext'
+      · exact (emb_min' f a.lo b.lo).symm
+      · exact (emb_max' f a.hi b.hi).symm
+    rw [hjoin]
+    exact ih _
+
+private theorem overlapsList_emb (f : OrderEmb A B) (a : Bar A) (bs : List (Bar A)) :
+    overlapsList (mapBarEmb f a) (bs.map (mapBarEmb f)) ↔ overlapsList a bs := by
+  unfold overlapsList
+  have hfold : ∀ (lo hi : A) (l : List (Bar A)),
+      (l.map (mapBarEmb f)).foldl (fun acc b => max acc b.lo) (f.apply lo) =
+        f.apply (l.foldl (fun acc b => max acc b.lo) lo) ∧
+      (l.map (mapBarEmb f)).foldl (fun acc b => min acc b.hi) (f.apply hi) =
+        f.apply (l.foldl (fun acc b => min acc b.hi) hi) := by
+    intro lo hi l
+    induction l generalizing lo hi with
+    | nil => exact ⟨rfl, rfl⟩
+    | cons b bs ih =>
+      simp only [List.map_cons, List.foldl_cons, mapBarEmb]
+      rw [← emb_max' f lo b.lo, ← emb_min' f hi b.hi]
+      exact ih (max lo b.lo) (min hi b.hi)
+  obtain ⟨h1, h2⟩ := hfold a.lo a.hi bs
+  change (bs.map (mapBarEmb f)).foldl (fun acc b => max acc b.lo) (f.apply a.lo) ≤
+      (bs.map (mapBarEmb f)).foldl (fun acc b => min acc b.hi) (f.apply a.hi) ↔ _
+  rw [h1, h2, f.le_iff]
+
+private theorem hasInclusion_emb (f : OrderEmb A B) (a b : Bar A) :
+    hasInclusion (mapBarEmb f a) (mapBarEmb f b) ↔ hasInclusion a b := by
+  simp only [hasInclusion, Chan.Proofs.SymmetryBasics.mapBarEmb_contains]
+
+private theorem hasFeatureGap_emb (f : OrderEmb A B) {e₁ e₂ : FeatureElem A} {e₁' e₂' : FeatureElem B}
+    (h1 : FeatOrderRel f e₁ e₁') (h2 : FeatOrderRel f e₂ e₂') :
+    hasFeatureGap e₁' e₂' ↔ hasFeatureGap e₁ e₂ := by
+  unfold hasFeatureGap
+  rw [h1.1, h2.1, Chan.Proofs.SymmetryBasics.mapBarEmb_gapUp,
+    Chan.Proofs.SymmetryBasics.mapBarEmb_gapDown]
+
+private theorem classifyTriple_emb (f : OrderEmb A B) (a b c : Bar A) :
+    classifyTriple (mapBarEmb f a) (mapBarEmb f b) (mapBarEmb f c) = classifyTriple a b c := by
+  simp only [classifyTriple, Bar.strictDown, Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp]
+
+private theorem pushFeature_orderRel (f : OrderEmb A B) (d : Dir)
+    {e₁ : FeatureElem A} {e₂ : FeatureElem B} (he : FeatOrderRel f e₁ e₂)
+    {st₁ : List (FeatureElem A)} {st₂ : List (FeatureElem B)}
+    (hst : List.Forall₂ (FeatOrderRel f) st₁ st₂) :
+    List.Forall₂ (FeatOrderRel f) (pushFeature d e₁ st₁) (pushFeature d e₂ st₂) := by
+  induction hst generalizing e₁ e₂ with
+  | nil => exact .cons he .nil
+  | cons ha hrest ih =>
+    rename_i a₁ a₂ r₁ r₂
+    simp only [pushFeature]
+    have hinc : hasInclusion a₂.range e₂.range ↔ hasInclusion a₁.range e₁.range := by
+      rw [ha.1, he.1]; exact hasInclusion_emb f a₁.range e₁.range
+    by_cases h : hasInclusion a₁.range e₁.range
+    · rw [ite_eq_left h, ite_eq_left (hinc.mpr h)]
+      apply ih
+      refine ⟨?_, ?_⟩
+      · cases d <;> apply bar_ext' <;>
+          simp only [mergePair, mapBarEmb, ha.1, he.1] <;>
+          first | exact (emb_min' f _ _).symm | exact (emb_max' f _ _).symm
+      · cases d <;> simp only [mergePair, ha.2, he.2]
+    · rw [ite_eq_right h, ite_eq_right (mt hinc.mp h)]
+      exact .cons he (.cons ha hrest)
+
+private theorem featureSeq_orderRel (f : OrderEmb A B) (d : Dir)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    List.Forall₂ (FeatOrderRel f) (featureSeq d ps₁) (featureSeq d ps₂) := by
+  unfold featureSeq
+  suffices hgo : ∀ (off : Nat) {l₁ : List (Pen A)} {l₂ : List (Pen B)},
+      List.Forall₂ (PenOrderRel f) l₁ l₂ →
+      List.Forall₂ (FeatOrderRel f)
+        ((l₁.zipIdx off).filterMap fun (p, i) => if p.dir ≠ d then some ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ else none)
+        ((l₂.zipIdx off).filterMap fun (p, i) => if p.dir ≠ d then some ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ else none) by
+    exact hgo 0 hps
+  intro off l₁ l₂ hl
+  induction hl generalizing off with
+  | nil => exact .nil
+  | cons hp _ ih =>
+    simp only [List.zipIdx_cons, List.filterMap_cons, hp.1]
+    split_ifs
+    · exact .cons ⟨hp.range, rfl⟩ (ih (off + 1))
+    · exact ih (off + 1)
+
+private theorem stdFeatureSeq_orderRel (f : OrderEmb A B) (d : Dir)
+    {fs₁ : List (FeatureElem A)} {fs₂ : List (FeatureElem B)}
+    (hfs : List.Forall₂ (FeatOrderRel f) fs₁ fs₂) :
+    List.Forall₂ (FeatOrderRel f) (stdFeatureSeq d fs₁) (stdFeatureSeq d fs₂) := by
+  unfold stdFeatureSeq
+  suffices hfold : ∀ {st₁ st₂ : List (FeatureElem A)} {st₁' st₂' : List (FeatureElem B)},
+      List.Forall₂ (FeatOrderRel f) st₁ st₁' →
+      List.Forall₂ (FeatOrderRel f) st₂ st₂' →
+      List.Forall₂ (FeatOrderRel f)
+        (st₂.foldl (fun st e => pushFeature d e st) st₁)
+        (st₂'.foldl (fun st e => pushFeature d e st) st₁') by
+    exact List.forall₂_reverse_iff.mpr (hfold .nil hfs)
+  intro st₁ st₂ st₁' st₂' h1 h2
+  induction h2 generalizing st₁ st₁' with
+  | nil => exact h1
+  | cons he _ ih => exact ih (pushFeature_orderRel f d he h1)
+
+private theorem recentFeatureTurn_orderRel (f : OrderEmb A B) (d : Dir)
+    {st₁ : List (FeatureElem A)} {st₂ : List (FeatureElem B)}
+    (hst : List.Forall₂ (FeatOrderRel f) st₁ st₂) :
+    recentFeatureTurn d st₁ = recentFeatureTurn d st₂ := by
+  cases hst with
+  | nil => rfl
+  | cons hc h1 =>
+    cases h1 with
+    | nil => rfl
+    | cons hb h2 =>
+      cases h2 with
+      | nil => rfl
+      | cons ha _ =>
+        simp only [recentFeatureTurn, ha.1, hb.1, hc.1, classifyTriple_emb]
+
+private theorem observeBreak_orderRel (f : OrderEmb A B) (d : Dir) (kind : SegTermKind)
+    (tip base : A) (i : Nat)
+    {s₁ second₁ : List (FeatureElem A)} {s₂ second₂ : List (FeatureElem B)}
+    (hs : List.Forall₂ (FeatOrderRel f) s₁ s₂)
+    (hsec : List.Forall₂ (FeatOrderRel f) second₁ second₂)
+    (ft st : Bool) {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    observeBreak d kind tip base i s₁ second₁ ft st ps₁ =
+      observeBreak d kind (f.apply tip) (f.apply base) i s₂ second₂ ft st ps₂ := by
+  induction hps generalizing i s₁ s₂ second₁ second₂ ft st with
+  | nil => rfl
+  | cons hp hrest ih =>
+    rename_i p₁ p₂ r₁ r₂
+    unfold observeBreak
+    dsimp only
+    rw [← hp.2.2, advances_emb f d tip p₁.stop.pivot.extreme]
+    by_cases hadv : advances d tip p₁.stop.pivot.extreme = true
+    · rw [ite_eq_left hadv, ite_eq_left hadv]
+    · rw [ite_eq_right hadv, ite_eq_right hadv]
+      have hs' : List.Forall₂ (FeatOrderRel f)
+          (if p₁.dir ≠ d then pushFeature d ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ s₁ else s₁)
+          (if p₂.dir ≠ d then pushFeature d ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ s₂ else s₂) := by
+        rw [← hp.1]
+        by_cases hpd : p₁.dir ≠ d
+        · rw [ite_eq_left hpd, ite_eq_left hpd]
+          exact pushFeature_orderRel f d ⟨hp.range, rfl⟩ hs
+        · rw [ite_eq_right hpd, ite_eq_right hpd]; exact hs
+      have hsec' : List.Forall₂ (FeatOrderRel f)
+          (if p₁.dir = d then pushFeature d.flip ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ second₁ else second₁)
+          (if p₂.dir = d then pushFeature d.flip ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ second₂ else second₂) := by
+        rw [← hp.1]
+        by_cases hpd : p₁.dir = d
+        · rw [ite_eq_left hpd, ite_eq_left hpd]
+          exact pushFeature_orderRel f d.flip ⟨hp.range, rfl⟩ hsec
+        · rw [ite_eq_right hpd, ite_eq_right hpd]; exact hsec
+      have hst_step := recentFeatureTurn_orderRel f d.flip hsec'
+      generalize hu1 : (if p₁.dir ≠ d then pushFeature d ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ s₁ else s₁) = u₁
+      generalize hu2 : (if p₂.dir ≠ d then pushFeature d ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ s₂ else s₂) = u₂
+      generalize hv1 : (if p₁.dir = d then pushFeature d.flip ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ second₁ else second₁) = v₁
+      generalize hv2 : (if p₂.dir = d then pushFeature d.flip ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ second₂ else second₂) = v₂
+      rw [hu1, hu2] at hs'
+      rw [hv1, hv2] at hsec' hst_step
+      clear hu1 hu2 hv1 hv2
+      have hrev := List.forall₂_reverse_iff.mpr hs'
+      generalize hrv1 : u₁.reverse = rev₁ at hrev ⊢
+      generalize hrv2 : u₂.reverse = rev₂ at hrev ⊢
+      clear hrv1 hrv2
+      cases hrev with
+      | nil =>
+        cases kind
+        · dsimp only
+          rw [hst_step, ← hp.1, ← hp.2.1, advances_emb]
+          simp only [emb_eq_iff' f]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+        · dsimp only
+          rw [hst_step]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+      | @cons m₁ m₂ t₁ t₂ hm hrev2 =>
+        cases hrev2 with
+        | nil =>
+          cases kind
+          · dsimp only
+            rw [hst_step, ← hp.1, ← hp.2.1, advances_emb]
+            simp only [emb_eq_iff' f]
+            split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+          · dsimp only
+            rw [hst_step]
+            split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+        | @cons r₁' r₂' _ _ hr' _ =>
+          have hsd : m₂.range.strictDown r₂'.range ↔ m₁.range.strictDown r₁'.range := by
+            rw [hm.1, hr'.1]; simp only [Bar.strictDown, Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp]
+          have hsu : m₂.range.strictUp r₂'.range ↔ m₁.range.strictUp r₁'.range := by
+            rw [hm.1, hr'.1]; simp only [Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp]
+          cases kind
+          · dsimp only
+            rw [hst_step, ← hp.1, ← hp.2.1, advances_emb]
+            simp only [emb_eq_iff' f, hsd, hsu]
+            split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+          · dsimp only
+            rw [hst_step]
+            simp only [hsd, hsu]
+            split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+
+private theorem observeBreakMain_orderRel (f : OrderEmb A B) (d : Dir) (kind : SegTermKind)
+    (tip base : A) (i : Nat)
+    {s₁ second₁ : List (FeatureElem A)} {s₂ second₂ : List (FeatureElem B)}
+    (hs : List.Forall₂ (FeatOrderRel f) s₁ s₂)
+    (hsec : List.Forall₂ (FeatOrderRel f) second₁ second₂)
+    (ft st : Bool) {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    observeBreakMain d kind tip base i s₁ second₁ ft st ps₁ =
+      observeBreakMain d kind (f.apply tip) (f.apply base) i s₂ second₂ ft st ps₂ := by
+  induction hps generalizing i s₁ s₂ second₁ second₂ ft st with
+  | nil => rfl
+  | cons hp hrest ih =>
+    rename_i p₁ p₂ r₁ r₂
+    unfold observeBreakMain
+    dsimp only
+    have hs' : List.Forall₂ (FeatOrderRel f)
+        (if p₁.dir ≠ d then pushFeature d ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ s₁ else s₁)
+        (if p₂.dir ≠ d then pushFeature d ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ s₂ else s₂) := by
+      rw [← hp.1]
+      by_cases hpd : p₁.dir ≠ d
+      · rw [ite_eq_left hpd, ite_eq_left hpd]
+        exact pushFeature_orderRel f d ⟨hp.range, rfl⟩ hs
+      · rw [ite_eq_right hpd, ite_eq_right hpd]; exact hs
+    have hsec' : List.Forall₂ (FeatOrderRel f)
+        (if p₁.dir = d then pushFeature d.flip ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ second₁ else second₁)
+        (if p₂.dir = d then pushFeature d.flip ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ second₂ else second₂) := by
+      rw [← hp.1]
+      by_cases hpd : p₁.dir = d
+      · rw [ite_eq_left hpd, ite_eq_left hpd]
+        exact pushFeature_orderRel f d.flip ⟨hp.range, rfl⟩ hsec
+      · rw [ite_eq_right hpd, ite_eq_right hpd]; exact hsec
+    have hst_step := recentFeatureTurn_orderRel f d.flip hsec'
+    generalize hu1 : (if p₁.dir ≠ d then pushFeature d ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ s₁ else s₁) = u₁
+    generalize hu2 : (if p₂.dir ≠ d then pushFeature d ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ s₂ else s₂) = u₂
+    generalize hv1 : (if p₁.dir = d then pushFeature d.flip ⟨p₁.range, ⟨i, i, Nat.le_refl _⟩⟩ second₁ else second₁) = v₁
+    generalize hv2 : (if p₂.dir = d then pushFeature d.flip ⟨p₂.range, ⟨i, i, Nat.le_refl _⟩⟩ second₂ else second₂) = v₂
+    rw [hu1, hu2] at hs'
+    rw [hv1, hv2] at hsec' hst_step
+    clear hu1 hu2 hv1 hv2
+    have hrev := List.forall₂_reverse_iff.mpr hs'
+    generalize hrv1 : u₁.reverse = rev₁ at hrev ⊢
+    generalize hrv2 : u₂.reverse = rev₂ at hrev ⊢
+    clear hrv1 hrv2
+    cases hrev with
+    | nil =>
+      cases kind
+      · dsimp only
+        have hstart_eq : (p₂.start.pivot.extreme = f.apply tip) ↔ (p₁.start.pivot.extreme = tip) := by
+          rw [← hp.2.1]; exact emb_eq_iff' f _ _
+        rw [← hp.1, ← hp.2.2, hst_step]
+        simp only [hstart_eq, advances_emb]
+        split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+      · dsimp only
+        rw [← hp.2.2, hst_step]
+        simp only [advances_emb]
+        split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+    | @cons m₁ m₂ t₁ t₂ hm hrev2 =>
+      cases hrev2 with
+      | nil =>
+        cases kind
+        · dsimp only
+          have hstart_eq : (p₂.start.pivot.extreme = f.apply tip) ↔ (p₁.start.pivot.extreme = tip) := by
+            rw [← hp.2.1]; exact emb_eq_iff' f _ _
+          rw [← hp.1, ← hp.2.2, hst_step]
+          simp only [hstart_eq, advances_emb]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+        · dsimp only
+          rw [← hp.2.2, hst_step]
+          simp only [advances_emb]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+      | @cons r₁' r₂' _ _ hr' _ =>
+        have hsd : m₂.range.strictDown r₂'.range ↔ m₁.range.strictDown r₁'.range := by
+          rw [hm.1, hr'.1]; simp only [Bar.strictDown, Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp]
+        have hsu : m₂.range.strictUp r₂'.range ↔ m₁.range.strictUp r₁'.range := by
+          rw [hm.1, hr'.1]; simp only [Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp]
+        cases kind
+        · dsimp only
+          have hstart_eq : (p₂.start.pivot.extreme = f.apply tip) ↔ (p₁.start.pivot.extreme = tip) := by
+            rw [← hp.2.1]; exact emb_eq_iff' f _ _
+          rw [← hp.1, ← hp.2.2, hst_step]
+          simp only [hstart_eq, advances_emb, hsd, hsu]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+        · dsimp only
+          rw [← hp.2.2, hst_step]
+          simp only [advances_emb, hsd, hsu]
+          split_ifs <;> first | rfl | exact ih (i + 1) hs' hsec' _ _
+
+private theorem getLast?_orderRel {α β : Type*} {R : α → β → Prop} {l₁ : List α} {l₂ : List β}
+    (h : List.Forall₂ R l₁ l₂) :
+    match l₁.getLast?, l₂.getLast? with
+    | none, none => True
+    | some a, some b => R a b
+    | _, _ => False := by
+  induction h with
+  | nil => trivial
+  | cons hab hrest ih =>
+    cases hrest with
+    | nil => simpa using hab
+    | cons _ _ => simpa using ih
+
+private theorem segmentBreak_orderRel (f : OrderEmb A B) (cfg : SegRuleConfig) (d : Dir)
+    {b₁ a₁ : List (Pen A)} {b₂ a₂ : List (Pen B)}
+    (hb : List.Forall₂ (PenOrderRel f) b₁ b₂) (ha : List.Forall₂ (PenOrderRel f) a₁ a₂) :
+    segmentBreak cfg d b₁ a₁ = segmentBreak cfg d b₂ a₂ := by
+  unfold segmentBreak
+  have hlast := getLast?_orderRel (stdFeatureSeq_orderRel f d (featureSeq_orderRel f d hb))
+  cases hl1 : (stdFeatureSeq d (featureSeq d b₁)).getLast? with
+  | none =>
+    cases hl2 : (stdFeatureSeq d (featureSeq d b₂)).getLast? with
+    | none => rfl
+    | some l₂ => rw [hl1, hl2] at hlast; exact False.elim hlast
+  | some l₁ =>
+    cases hl2 : (stdFeatureSeq d (featureSeq d b₂)).getLast? with
+    | none => rw [hl1, hl2] at hlast; exact False.elim hlast
+    | some l₂ =>
+      rw [hl1, hl2] at hlast
+      cases ha with
+      | nil => rfl
+      | @cons f₁ f₂ _ _ hf ha1 =>
+        cases ha1 with
+        | nil => rfl
+        | @cons s₁ s₂ _ _ hs ha2 =>
+          cases ha2 with
+          | nil => rfl
+          | @cons t₁ t₂ r₁ r₂ ht hrest =>
+            dsimp only
+            have hov : overlapsList f₂.range [s₂.range, t₂.range] ↔ overlapsList f₁.range [s₁.range, t₁.range] := by
+              rw [hf.range, hs.range, ht.range]
+              simpa using overlapsList_emb f f₁.range [s₁.range, t₁.range]
+            have hg1 : (decide (f₁.dir = d) || decide (s₁.dir ≠ d) || decide (t₁.dir = d) ||
+                !decide (overlapsList f₁.range [s₁.range, t₁.range])) =
+                (decide (f₂.dir = d) || decide (s₂.dir ≠ d) || decide (t₂.dir = d) ||
+                !decide (overlapsList f₂.range [s₂.range, t₂.range])) := by
+              simp only [hf.1, hs.1, ht.1, hov]
+            rw [hg1]
+            by_cases h1 : (decide (f₂.dir = d) || decide (s₂.dir ≠ d) || decide (t₂.dir = d) ||
+                !decide (overlapsList f₂.range [s₂.range, t₂.range])) = true
+            · rw [ite_eq_left h1, ite_eq_left h1]
+            · rw [ite_eq_right h1, ite_eq_right h1]
+              have hleft : advances d (if d = Dir.up then l₁.range.hi else l₁.range.lo) f₁.start.pivot.extreme =
+                  advances d (if d = Dir.up then l₂.range.hi else l₂.range.lo) f₂.start.pivot.extreme := by
+                rw [hlast.1, ← hf.2.1]
+                cases d <;> simp [mapBarEmb, advances_emb]
+              rw [hleft]
+              by_cases h2 : (!advances d (if d = Dir.up then l₂.range.hi else l₂.range.lo) f₂.start.pivot.extreme) = true
+              · rw [ite_eq_left h2, ite_eq_left h2]
+              · rw [ite_eq_right h2, ite_eq_right h2]
+                have hlen_b : b₁.length = b₂.length := hb.length_eq
+                have hfe : FeatOrderRel f ⟨f₁.range, ⟨b₁.length, b₁.length, Nat.le_refl _⟩⟩
+                    ⟨f₂.range, ⟨b₁.length, b₁.length, Nat.le_refl _⟩⟩ := ⟨hf.range, rfl⟩
+                have hgap : hasFeatureGap l₂ ⟨f₂.range, ⟨b₂.length, b₂.length, Nat.le_refl _⟩⟩ ↔
+                    hasFeatureGap l₁ ⟨f₁.range, ⟨b₁.length, b₁.length, Nat.le_refl _⟩⟩ :=
+                  hasFeatureGap_emb f hlast ⟨hf.range, by simp [hlen_b]⟩
+                simp only [hgap, ← hlen_b, ← hf.2.1, ← hf.2.2]
+                by_cases hgp : hasFeatureGap l₁ ⟨f₁.range, ⟨b₁.length, b₁.length, Nat.le_refl _⟩⟩
+                · simp only [hgp, ite_true]
+                  by_cases hmain : cfg = .main
+                  · rw [ite_eq_left hmain, ite_eq_left hmain]
+                    exact observeBreakMain_orderRel f d .secondFractal
+                      f₁.start.pivot.extreme f₁.stop.pivot.extreme (b₁.length + 1)
+                      (.cons hfe .nil) .nil false false (.cons hs (.cons ht hrest))
+                  · rw [ite_eq_right hmain, ite_eq_right hmain]
+                    simp only [reduceCtorEq, decide_false, Bool.false_and, Bool.false_eq_true, ite_false]
+                    exact observeBreak_orderRel f d .secondFractal
+                      f₁.start.pivot.extreme f₁.stop.pivot.extreme (b₁.length + 1)
+                      (.cons hfe .nil) .nil false false (.cons hs (.cons ht hrest))
+                · simp only [hgp, ite_false]
+                  by_cases hmain : cfg = .main
+                  · rw [ite_eq_left hmain, ite_eq_left hmain]
+                    exact observeBreakMain_orderRel f d .noGap
+                      f₁.start.pivot.extreme f₁.stop.pivot.extreme (b₁.length + 1)
+                      (.cons hfe .nil) .nil false false (.cons hs (.cons ht hrest))
+                  · rw [ite_eq_right hmain, ite_eq_right hmain]
+                    simp only [decide_true, Bool.true_and]
+                    by_cases hany : (decide (cfg.breakConfirm = .anyThreePens)) = true
+                    · rw [ite_eq_left hany, ite_eq_left hany]
+                      rw [← hs.2.2, ← ht.2.2, advances_emb, advances_emb]
+                    · rw [ite_eq_right hany, ite_eq_right hany]
+                      exact observeBreak_orderRel f d .noGap
+                        f₁.start.pivot.extreme f₁.stop.pivot.extreme (b₁.length + 1)
+                        (.cons hfe .nil) .nil false false (.cons hs (.cons ht hrest))
+
+private theorem getLast_orderRel {α β : Type*} {R : α → β → Prop} {l₁ : List α} {l₂ : List β}
+    (h : List.Forall₂ R l₁ l₂) (h1 : l₁ ≠ []) (h2 : l₂ ≠ []) :
+    R (l₁.getLast h1) (l₂.getLast h2) := by
+  have hgl := getLast?_orderRel h
+  rw [List.getLast?_eq_getLast_of_ne_nil h1, List.getLast?_eq_getLast_of_ne_nil h2] at hgl
+  exact hgl
+
+private theorem isChain_penLinks_iff_dir_link {ps : List (Pen A)} :
+    ps.IsChain penLinks ↔ ps.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) := by
+  constructor
+  · intro h
+    exact h.imp fun _ _ hlink => ⟨pen_dir_ne_of_link hlink, hlink⟩
+  · intro h
+    exact h.imp fun _ _ hxy => hxy.2
+
+private def OptionRel {α β : Type*} (R : α → β → Prop) : Option α → Option β → Prop
+  | none, none => True
+  | some a, some b => R a b
+  | _, _ => False
+
+private theorem segmentOfPens_orderRel (f : OrderEmb A B) (firstPen : Nat) (endedBy : Option SegTermKind)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    OptionRel (SegOrderRel f) (segmentOfPens firstPen endedBy ps₁) (segmentOfPens firstPen endedBy ps₂) := by
+  cases hps with
+  | nil => trivial
+  | cons ha h1 =>
+    cases h1 with
+    | nil => trivial
+    | cons hb h2 =>
+      cases h2 with
+      | nil => trivial
+      | cons hc hmore =>
+        rename_i a₁ a₂ b₁ b₂ c₁ c₂ m₁ m₂
+        simp only [segmentOfPens]
+        have hov : overlapsList a₂.range [b₂.range, c₂.range] ↔ overlapsList a₁.range [b₁.range, c₁.range] := by
+          rw [ha.range, hb.range, hc.range]
+          simpa using overlapsList_emb f a₁.range [b₁.range, c₁.range]
+        have hlen : m₁.length = m₂.length := hmore.length_eq
+        have hch1 := isChain_penLinks_iff_dir_link.mp ch₁
+        have hch2 := isChain_penLinks_iff_dir_link.mp ch₂
+        have hlast := getLast_orderRel (.cons hc hmore) (List.cons_ne_nil _ _) (List.cons_ne_nil _ _)
+        have hfwd : advances a₂.dir a₂.start.pivot.extreme ((c₂ :: m₂).getLast (by simp)).stop.pivot.extreme =
+            advances a₁.dir a₁.start.pivot.extreme ((c₁ :: m₁).getLast (by simp)).stop.pivot.extreme := by
+          rw [← ha.1, ← ha.2.1, ← hlast.2.2, advances_emb]
+        have hcond : (overlapsList a₁.range [b₁.range, c₁.range] ∧ m₁.length % 2 = 0 ∧
+              (a₁ :: b₁ :: c₁ :: m₁).IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+              advances a₁.dir a₁.start.pivot.extreme ((c₁ :: m₁).getLast (by simp)).stop.pivot.extreme = true) ↔
+            (overlapsList a₂.range [b₂.range, c₂.range] ∧ m₂.length % 2 = 0 ∧
+              (a₂ :: b₂ :: c₂ :: m₂).IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+              advances a₂.dir a₂.start.pivot.extreme ((c₂ :: m₂).getLast (by simp)).stop.pivot.extreme = true) := by
+          simp only [hov, hlen, hch1, hch2, hfwd]
+        by_cases hcnd : overlapsList a₁.range [b₁.range, c₁.range] ∧ m₁.length % 2 = 0 ∧
+            (a₁ :: b₁ :: c₁ :: m₁).IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+            advances a₁.dir a₁.start.pivot.extreme ((c₁ :: m₁).getLast (by simp)).stop.pivot.extreme = true
+        · rw [dite_eq_left hcnd, dite_eq_left (hcond.mp hcnd)]
+          exact ⟨rfl, rfl, ha.1, hlen, .cons ha (.cons hb (.cons hc hmore))⟩
+        · rw [dite_eq_right hcnd, dite_eq_right (mt hcond.mpr hcnd)]
+          trivial
+
+private theorem SegOrderRel.entry {f : OrderEmb A B} {s₁ : Segment A} {s₂ : Segment B}
+    (h : SegOrderRel f s₁ s₂) : f.apply s₁.toSeg.entry = s₂.toSeg.entry := by
+  have ha := (List.forall₂_cons.mp h.2.2.2.2).1
+  exact ha.2.1
+
+private theorem SegOrderRel.exit {f : OrderEmb A B} {s₁ : Segment A} {s₂ : Segment B}
+    (h : SegOrderRel f s₁ s₂) : f.apply s₁.toSeg.exit = s₂.toSeg.exit := by
+  have hcm := (List.forall₂_cons.mp (List.forall₂_cons.mp h.2.2.2.2).2).2
+  have hlast := getLast_orderRel hcm (List.cons_ne_nil _ _) (List.cons_ne_nil _ _)
+  exact hlast.2.2
+
+private theorem SegOrderRel.range {f : OrderEmb A B} {s₁ : Segment A} {s₂ : Segment B}
+    (h : SegOrderRel f s₁ s₂) : s₂.toSeg.range = mapBarEmb f s₁.toSeg.range := by
+  obtain ⟨ha, htail⟩ := List.forall₂_cons.mp h.2.2.2.2
+  have hmap : ∀ {t₁ : List (Pen A)} {t₂ : List (Pen B)},
+      List.Forall₂ (PenOrderRel f) t₁ t₂ →
+      t₂.map Pen.range = (t₁.map Pen.range).map (mapBarEmb f) := by
+    intro t₁ t₂ ht
+    induction ht with
+    | nil => rfl
+    | cons hp _ ih => simp only [List.map_cons, hp.range, ih]
+  simp only [Segment.toSeg, ha.range, hmap htail]
+  exact hullInterval_emb f s₁.a.range ((s₁.b :: s₁.c :: s₁.more).map Pen.range)
+
+private theorem SegOrderRel.standardize {f : OrderEmb A B} {s₁ : Segment A} {s₂ : Segment B}
+    (h : SegOrderRel f s₁ s₂) :
+    f.apply (standardizeSegment s₁).1 = (standardizeSegment s₂).1 ∧
+    f.apply (standardizeSegment s₁).2 = (standardizeSegment s₂).2 := by
+  have hr := h.range
+  unfold standardizeSegment
+  rw [← h.2.2.1, hr]
+  cases s₁.a.dir <;> simp [mapBarEmb]
+
+private theorem forall₂_take {α β : Type*} {R : α → β → Prop} {l₁ : List α} {l₂ : List β}
+    (h : List.Forall₂ R l₁ l₂) (n : Nat) : List.Forall₂ R (l₁.take n) (l₂.take n) := by
+  induction h generalizing n with
+  | nil => simp
+  | cons hab _ ih =>
+    cases n with
+    | zero => simp
+    | succ n => exact .cons hab (ih n)
+
+private theorem forall₂_drop {α β : Type*} {R : α → β → Prop} {l₁ : List α} {l₂ : List β}
+    (h : List.Forall₂ R l₁ l₂) (n : Nat) : List.Forall₂ R (l₁.drop n) (l₂.drop n) := by
+  induction h generalizing n with
+  | nil => simp
+  | cons hab _ ih =>
+    cases n with
+    | zero => exact .cons hab ‹_›
+    | succ n => exact ih n
+
+private theorem splicePen?_some_of_even_chain {ps : List (Pen A)}
+    (ch : ps.IsChain penLinks) {a b : Pen A} {j : Nat}
+    (ha : ps[0]? = some a) (hb : ps[j]? = some b) (heven : j % 2 = 0) :
+    ∃ g, splicePen? a b = some g ∧
+      g.start = a.start ∧ g.stop.pivot = b.stop.pivot ∧
+      (g :: ps.drop (j + 1)).IsChain penLinks := by
+  obtain ⟨m, rfl⟩ : ∃ m, j = 2 * m := ⟨j / 2, by omega⟩
+  have hwalk : ∀ m (l : List (Pen A)) (x y : Pen A),
+      l.IsChain penLinks → l[0]? = some x → l[2 * m]? = some y →
+      x.start.pivot.kind = y.start.pivot.kind ∧ x.start.pivot.first ≤ y.start.pivot.first := by
+    intro m
+    induction m with
+    | zero =>
+      intro l x y _ hx hy
+      rw [hx] at hy; cases Option.some.inj hy; exact ⟨rfl, Nat.le_refl _⟩
+    | succ m ih =>
+      intro l x y hch hx hy
+      cases l with
+      | nil => simp at hx
+      | cons p0 r1 =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hx
+        subst hx
+        cases r1 with
+        | nil =>
+          have := (List.getElem?_eq_some_iff.mp hy).1; simp at this
+        | cons p1 r2 =>
+          cases r2 with
+          | nil =>
+            have := (List.getElem?_eq_some_iff.mp hy).1; simp at this; omega
+          | cons p2 r3 =>
+            obtain ⟨h01, hch1⟩ := List.isChain_cons_cons.mp hch
+            obtain ⟨h12, hch2⟩ := List.isChain_cons_cons.mp hch1
+            have hy' : (p2 :: r3)[2 * m]? = some y := by
+              have hm2 : 2 * (m + 1) = (2 * m + 1) + 1 := by omega
+              rw [hm2, List.getElem?_cons_succ, List.getElem?_cons_succ] at hy
+              exact hy
+            obtain ⟨hk_ih, hf_ih⟩ := ih (p2 :: r3) p2 y hch2 rfl hy'
+            have hsep0 := p0.stop.separated
+            simp only [p0.linked] at hsep0
+            have hsep1 := p1.stop.separated
+            simp only [p1.linked] at hsep1
+            have hk0 := (hsep0 p0.start.pivot rfl).1
+            have hf0 := (hsep0 p0.start.pivot rfl).2
+            have hk1 := (hsep1 p1.start.pivot rfl).1
+            have hf1 := (hsep1 p1.start.pivot rfl).2
+            change p0.stop.pivot = p1.start.pivot at h01
+            change p1.stop.pivot = p2.start.pivot at h12
+            have hk02 : p0.start.pivot.kind = p2.start.pivot.kind := by
+              rw [h01] at hk0; rw [h12] at hk1
+              cases hka : p0.start.pivot.kind <;> cases hkb : p1.start.pivot.kind <;>
+                cases hkc : p2.start.pivot.kind <;> simp_all
+            refine ⟨hk02.trans hk_ih, ?_⟩
+            rw [h01] at hf0; rw [h12] at hf1
+            omega
+  obtain ⟨hkind_eq, hfirst_le⟩ := hwalk m ps a b ch ha hb
+  have hsepb := b.stop.separated
+  simp only [b.linked] at hsepb
+  have hkb := (hsepb b.start.pivot rfl).1
+  have hfb := (hsepb b.start.pivot rfl).2
+  have hcond : a.start.pivot.kind ≠ b.stop.pivot.kind ∧ a.start.pivot.first + 3 ≤ b.stop.pivot.first :=
+    ⟨by rw [hkind_eq]; exact hkb, by omega⟩
+  refine ⟨⟨a.start, ⟨b.stop.pivot, some a.start.pivot, by simpa using hcond⟩, rfl⟩,
+    by simp [splicePen?, hcond], rfl, rfl, ?_⟩
+  have hdrop : ps.drop (2 * m) = b :: ps.drop (2 * m + 1) := by
+    have hlt := (List.getElem?_eq_some_iff.mp hb).1
+    have heq := (List.getElem?_eq_some_iff.mp hb).2
+    simpa [heq] using List.drop_eq_getElem_cons hlt
+  have hch_drop : (b :: ps.drop (2 * m + 1)).IsChain penLinks := hdrop ▸ ch.drop (2 * m)
+  cases htl : ps.drop (2 * m + 1) with
+  | nil => exact List.isChain_singleton _
+  | cons q qs =>
+    rw [htl] at hch_drop
+    obtain ⟨hbq, hch_q⟩ := List.isChain_cons_cons.mp hch_drop
+    exact List.isChain_cons_cons.mpr ⟨hbq, hch_q⟩
+
+private theorem markFirstAbsorb_orderRel (f : OrderEmb A B) (d : Dir) (tip base L : A)
+    (i last : Nat) {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    markFirstAbsorb d tip base L i last ps₁ =
+      markFirstAbsorb d (f.apply tip) (f.apply base) (f.apply L) i last ps₂ := by
+  induction hps generalizing L i last with
+  | nil => rfl
+  | cons hp hrest ih =>
+    rename_i p₁ p₂ r₁ r₂
+    simp only [markFirstAbsorb, hp.1, ← hp.2.1, ← hp.2.2, ne_eq, emb_eq_iff' f, advances_emb]
+    split_ifs <;> first | rfl | exact ih _ _ _
+
+private theorem atTimeMain_orderRel (f : OrderEmb A B)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    match atTimeMain ps₁, atTimeMain ps₂ with
+    | none, none => True
+    | some (n₁, r₁, k₁, h₁, e₁), some (n₂, r₂, k₂, h₂, e₂) =>
+      n₁ = n₂ ∧ r₁ = r₂ ∧ k₁ = k₂ ∧ PenOrderRel f h₁ h₂ ∧ e₁ = e₂ ∧
+      (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁).IsChain penLinks ∧
+      (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂).IsChain penLinks ∧
+      List.Forall₂ (PenOrderRel f) (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁) (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂)
+    | _, _ => False := by
+  unfold atTimeMain
+  cases hps with
+  | nil => trivial
+  | @cons a₁ a₂ rest₁ rest₂ ha hrest =>
+    dsimp only
+    have hlen : (a₁ :: rest₁).length = (a₂ :: rest₂).length := by simp [hrest.length_eq]
+    rw [hlen]
+    generalize ((List.range (((a₂ :: rest₂).length - 1) / 2)).map (fun n => 3 + 2 * n)) = ns
+    induction ns with
+    | nil => trivial
+    | cons n ns ih =>
+      simp only [List.findSome?_cons]
+      have hps_all : List.Forall₂ (PenOrderRel f) (a₁ :: rest₁) (a₂ :: rest₂) := .cons ha hrest
+      have htk := forall₂_take hps_all n
+      have hdr := forall₂_drop hps_all n
+      have hbrk : segmentBreak .main a₁.dir ((a₁ :: rest₁).take n) ((a₁ :: rest₁).drop n) =
+          segmentBreak .main a₂.dir ((a₂ :: rest₂).take n) ((a₂ :: rest₂).drop n) := by
+        rw [← ha.1]; exact segmentBreak_orderRel f .main a₁.dir htk hdr
+      rw [hbrk]
+      cases hbr : segmentBreak .main a₂.dir ((a₂ :: rest₂).take n) ((a₂ :: rest₂).drop n) with
+      | none => exact ih
+      | some r =>
+        dsimp only
+        have hseg := segmentOfPens_orderRel f 0 (some r) (ch₁.take n) (ch₂.take n) htk
+        cases hs1 : segmentOfPens 0 (some r) ((a₁ :: rest₁).take n) with
+        | none =>
+          cases hs2 : segmentOfPens 0 (some r) ((a₂ :: rest₂).take n) with
+          | none => exact ih
+          | some _ => rw [hs1, hs2] at hseg; exact False.elim hseg
+        | some s1 =>
+          cases hs2 : segmentOfPens 0 (some r) ((a₂ :: rest₂).take n) with
+          | none => rw [hs1, hs2] at hseg; exact False.elim hseg
+          | some s2 =>
+            cases hdr1 : (a₁ :: rest₁).drop n with
+            | nil =>
+              cases hdr2 : (a₂ :: rest₂).drop n with
+              | nil => exact ih
+              | cons _ _ => rw [hdr1, hdr2] at hdr; cases hdr
+            | cons f₁ tl₁ =>
+              cases hdr2 : (a₂ :: rest₂).drop n with
+              | nil => rw [hdr1, hdr2] at hdr; cases hdr
+              | cons f₂ tl₂ =>
+                rw [hdr1, hdr2] at hdr
+                obtain ⟨hf, htl⟩ := List.forall₂_cons.mp hdr
+                have hdrop1_eq : (a₁ :: rest₁).drop (n + 1) = tl₁ := by
+                  have := congrArg List.tail hdr1; simpa [List.tail_drop] using this
+                have hdrop2_eq : (a₂ :: rest₂).drop (n + 1) = tl₂ := by
+                  have := congrArg List.tail hdr2; simpa [List.tail_drop] using this
+                have hch_f1 : (f₁ :: tl₁).IsChain penLinks := hdr1 ▸ ch₁.drop n
+                have hch_f2 : (f₂ :: tl₂).IsChain penLinks := hdr2 ▸ ch₂.drop n
+                dsimp only
+                by_cases hr : r = .noGap
+                · rw [ite_eq_left hr, ite_eq_left hr]
+                  simp only [List.take_length]
+                  have hmfa : markFirstAbsorb a₁.dir f₁.start.pivot.extreme f₁.stop.pivot.extreme f₁.stop.pivot.extreme 1 0 tl₁ =
+                      markFirstAbsorb a₂.dir f₂.start.pivot.extreme f₂.stop.pivot.extreme f₂.stop.pivot.extreme 1 0 tl₂ := by
+                    rw [← ha.1, ← hf.2.1, ← hf.2.2]
+                    exact markFirstAbsorb_orderRel f a₁.dir _ _ _ 1 0 htl
+                  rw [hmfa]
+                  set j := markFirstAbsorb a₂.dir f₂.start.pivot.extreme f₂.stop.pivot.extreme f₂.stop.pivot.extreme 1 0 tl₂
+                  by_cases hj0 : j = 0
+                  · rw [ite_eq_left hj0, ite_eq_left hj0]
+                    refine ⟨rfl, rfl, htl.length_eq, hf, rfl, ?_, ?_, ?_⟩
+                    · rw [hdrop1_eq, List.drop_zero]; exact hch_f1
+                    · rw [hdrop2_eq, List.drop_zero]; exact hch_f2
+                    · rw [hdrop1_eq, hdrop2_eq, List.drop_zero, List.drop_zero]; exact .cons hf htl
+                  · rw [ite_eq_right hj0, ite_eq_right hj0]
+                    have hj_le : j ≤ tl₂.length := by
+                      have hle := markFirstAbsorb_le a₂.dir f₂.start.pivot.extreme f₂.stop.pivot.extreme f₂.stop.pivot.extreme 1 0 tl₂ (by omega) (by omega)
+                      omega
+                    have hf2_opp : f₂.dir ≠ a₂.dir := by
+                      unfold segmentBreak at hbr
+                      rw [hdr2] at hbr
+                      cases hl : (stdFeatureSeq a₂.dir (featureSeq a₂.dir ((a₂ :: rest₂).take n))).getLast? with
+                      | none => rw [hl] at hbr; simp at hbr
+                      | some l =>
+                        rw [hl] at hbr
+                        cases htl2_eq : tl₂ with
+                        | nil => rw [htl2_eq] at hbr; simp at hbr
+                        | cons s2 r2 =>
+                          cases r2 with
+                          | nil => rw [htl2_eq] at hbr; simp at hbr
+                          | cons t2 r3 =>
+                            rw [htl2_eq] at hbr; dsimp only at hbr
+                            intro heq; simp [heq] at hbr
+                    have hj_even : j % 2 = 0 :=
+                      markFirstAbsorb_even a₂.dir _ _ _ f₂ 1 0 tl₂ hch_f2 (by decide)
+                        (by simp [hf2_opp])
+                    have hj_lt2 : j < (f₂ :: tl₂).length := by simp; omega
+                    have hj_lt1 : j < (f₁ :: tl₁).length := by simp [htl.length_eq]; omega
+                    obtain ⟨p₁, hp1⟩ : ∃ p₁, (f₁ :: tl₁)[j]? = some p₁ := ⟨(f₁ :: tl₁)[j]'hj_lt1, List.getElem?_eq_getElem hj_lt1⟩
+                    obtain ⟨p₂, hp2⟩ : ∃ p₂, (f₂ :: tl₂)[j]? = some p₂ := ⟨(f₂ :: tl₂)[j]'hj_lt2, List.getElem?_eq_getElem hj_lt2⟩
+                    obtain ⟨g₁, hg1, hg1_st, hg1_sp, hch_g1⟩ := splicePen?_some_of_even_chain hch_f1 rfl hp1 hj_even
+                    obtain ⟨g₂, hg2, hg2_st, hg2_sp, hch_g2⟩ := splicePen?_some_of_even_chain hch_f2 rfl hp2 hj_even
+                    rw [hp1, hp2]
+                    dsimp only
+                    rw [hg1, hg2]
+                    have hp_rel : PenOrderRel f p₁ p₂ := by
+                      have hfa : ∀ {l₁ : List (Pen A)} {l₂ : List (Pen B)} (h : List.Forall₂ (PenOrderRel f) l₁ l₂)
+                          (idx : Nat) {a b}, l₁[idx]? = some a → l₂[idx]? = some b → PenOrderRel f a b := by
+                        intro l₁ l₂ h
+                        induction h with
+                        | nil => intro idx a b h1; simp at h1
+                        | cons ha _ ih =>
+                          intro idx a b h1 h2
+                          cases idx with
+                          | zero => simp at h1 h2; subst h1 h2; exact ha
+                          | succ k => exact ih k h1 h2
+                      exact hfa (.cons hf htl) j hp1 hp2
+                    have hg_rel : PenOrderRel f g₁ g₂ :=
+                      ⟨by simp [Pen.dir, hg1_st, hg2_st]; exact hf.1,
+                       by simp [hg1_st, hg2_st]; exact hf.2.1,
+                       by simp [hg1_sp, hg2_sp]; exact hp_rel.2.2⟩
+                    have hdrop_g1 : (f₁ :: tl₁).drop (j + 1) = tl₁.drop j := by simp
+                    have hdrop_g2 : (f₂ :: tl₂).drop (j + 1) = tl₂.drop j := by simp
+                    refine ⟨rfl, rfl, htl.length_eq, hg_rel, rfl, ?_, ?_, ?_⟩
+                    · rw [hdrop1_eq, ← hdrop_g1]; exact hch_g1
+                    · rw [hdrop2_eq, ← hdrop_g2]; exact hch_g2
+                    · rw [hdrop1_eq, hdrop2_eq]; exact .cons hg_rel (forall₂_drop htl j)
+                · rw [ite_eq_right hr, ite_eq_right hr]
+                  refine ⟨rfl, rfl, htl.length_eq, hf, rfl, ?_, ?_, ?_⟩
+                  · rw [hdrop1_eq, List.drop_zero]; exact hch_f1
+                  · rw [hdrop2_eq, List.drop_zero]; exact hch_f2
+                  · rw [hdrop1_eq, hdrop2_eq, List.drop_zero, List.drop_zero]; exact .cons hf htl
+
+private theorem atTimeMain_some_stop_pivot {ps : List (Pen A)} {n k e : Nat} {r : SegTermKind} {h : Pen A}
+    (hat : atTimeMain ps = some (n, r, k, h, e)) :
+    ∃ (hbd : n + 1 + e ≤ ps.length), h.stop.pivot = (ps[n + e]'(by omega)).stop.pivot := by
+  unfold atTimeMain at hat
+  cases hps : ps with
+  | nil => rw [hps] at hat; simp at hat
+  | cons a rest =>
+    rw [hps] at hat
+    obtain ⟨m, _, hm_eq⟩ := List.exists_of_findSome?_eq_some hat
+    dsimp only at hm_eq
+    cases hbr : segmentBreak .main a.dir ((a :: rest).take m) ((a :: rest).drop m) with
+    | none => rw [hbr] at hm_eq; simp at hm_eq
+    | some rk =>
+      rw [hbr] at hm_eq; dsimp only at hm_eq
+      cases hsg : segmentOfPens 0 (some rk) ((a :: rest).take m) with
+      | none => rw [hsg] at hm_eq; simp at hm_eq
+      | some sg =>
+        rw [hsg] at hm_eq
+        cases hdr : (a :: rest).drop m with
+        | nil => rw [hdr] at hm_eq; simp at hm_eq
+        | cons f0 tl0 =>
+          rw [hdr] at hm_eq
+          have hlen_dr : (f0 :: tl0).length = (a :: rest).length - m := by rw [← hdr, List.length_drop]
+          have hm_lt : m < (a :: rest).length := by
+            have : 0 < (f0 :: tl0).length := by simp
+            omega
+          have hget_f0 : ∀ idx (hidx : idx < (f0 :: tl0).length),
+              (f0 :: tl0)[idx] = (a :: rest)[m + idx]'(by
+                simp only [List.length_cons] at hlen_dr hm_lt hidx ⊢; omega) := by
+            intro idx hidx
+            have h1' : ((a :: rest).drop m)[idx]? = some (f0 :: tl0)[idx] := by
+              rw [hdr, List.getElem?_eq_getElem hidx]
+            rw [List.getElem?_drop] at h1'
+            exact (List.getElem?_eq_some_iff.mp h1').2.symm
+          dsimp only at hm_eq
+          by_cases hrk : rk = .noGap
+          · rw [ite_eq_left hrk] at hm_eq
+            simp only [List.take_length] at hm_eq
+            set j0 := markFirstAbsorb a.dir f0.start.pivot.extreme f0.stop.pivot.extreme f0.stop.pivot.extreme 1 0 tl0
+            have hj0_le : j0 ≤ tl0.length := by
+              have hle := markFirstAbsorb_le a.dir f0.start.pivot.extreme f0.stop.pivot.extreme f0.stop.pivot.extreme 1 0 tl0 (by omega) (by omega)
+              omega
+            by_cases hjz : j0 = 0
+            · rw [ite_eq_left hjz] at hm_eq
+              simp only [Option.some.injEq, Prod.mk.injEq] at hm_eq
+              rcases hm_eq with ⟨hmn, _, _, hmh, hme⟩
+              subst hmn hmh hme
+              refine ⟨by omega, ?_⟩
+              have := hget_f0 0 (by simp)
+              simpa using congrArg (fun p => p.stop.pivot) this
+            · rw [ite_eq_right hjz] at hm_eq
+              cases hp0 : (f0 :: tl0)[j0]? with
+              | none => rw [hp0] at hm_eq; simp at hm_eq
+              | some p0 =>
+                rw [hp0] at hm_eq
+                dsimp only at hm_eq
+                cases hsp0 : splicePen? f0 p0 with
+                | none => rw [hsp0] at hm_eq; simp at hm_eq
+                | some g0 =>
+                  rw [hsp0] at hm_eq
+                  simp only [Option.some.injEq, Prod.mk.injEq] at hm_eq
+                  rcases hm_eq with ⟨hmn, _, _, hmh, hme⟩
+                  subst hmn hmh hme
+                  have hlt_j : j0 < (f0 :: tl0).length := (List.getElem?_eq_some_iff.mp hp0).1
+                  have hp0_eq : (f0 :: tl0)[j0] = p0 := (List.getElem?_eq_some_iff.mp hp0).2
+                  have hg0_sp : g0.stop.pivot = p0.stop.pivot := by
+                    unfold splicePen? at hsp0
+                    split_ifs at hsp0
+                    simp only [Option.some.injEq] at hsp0
+                    rw [← hsp0]
+                  refine ⟨by simp only [List.length_cons] at hlen_dr ⊢; omega, ?_⟩
+                  rw [hg0_sp, ← hp0_eq, hget_f0 j0 hlt_j]
+          · rw [ite_eq_right hrk] at hm_eq
+            simp only [Option.some.injEq, Prod.mk.injEq] at hm_eq
+            rcases hm_eq with ⟨hmn, _, _, hmh, hme⟩
+            subst hmn hmh hme
+            refine ⟨by omega, ?_⟩
+            have := hget_f0 0 (by simp)
+            simpa using congrArg (fun p => p.stop.pivot) this
+
+private theorem winnerMain_orderRel (f : OrderEmb A B)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    match ps₁.inits.findSome? atTimeMain, ps₂.inits.findSome? atTimeMain with
+    | none, none => True
+    | some (n₁, r₁, k₁, h₁, e₁), some (n₂, r₂, k₂, h₂, e₂) =>
+      n₁ = n₂ ∧ r₁ = r₂ ∧ k₁ = k₂ ∧ PenOrderRel f h₁ h₂ ∧ e₁ = e₂ ∧
+      (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁).IsChain penLinks ∧
+      (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂).IsChain penLinks ∧
+      List.Forall₂ (PenOrderRel f) (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁) (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂)
+    | _, _ => False := by
+  have hlen : ps₁.length = ps₂.length := hps.length_eq
+  have hinits1 : ps₁.inits = (List.range (ps₁.length + 1)).map ps₁.take := by
+    apply List.ext_getElem
+    · simp
+    · intro i hi1 hi2
+      simp [List.getElem_inits]
+  have hinits2 : ps₂.inits = (List.range (ps₂.length + 1)).map ps₂.take := by
+    apply List.ext_getElem
+    · simp
+    · intro i hi1 hi2
+      simp [List.getElem_inits]
+  rw [hinits1, hinits2, hlen]
+  suffices hgo : ∀ (ts : List Nat), (∀ t ∈ ts, t ≤ ps₂.length) →
+      match (ts.map ps₁.take).findSome? atTimeMain, (ts.map ps₂.take).findSome? atTimeMain with
+      | none, none => True
+      | some (n₁, r₁, k₁, h₁, e₁), some (n₂, r₂, k₂, h₂, e₂) =>
+        n₁ = n₂ ∧ r₁ = r₂ ∧ k₁ = k₂ ∧ PenOrderRel f h₁ h₂ ∧ e₁ = e₂ ∧
+        (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁).IsChain penLinks ∧
+        (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂).IsChain penLinks ∧
+        List.Forall₂ (PenOrderRel f) (h₁ :: (ps₁.drop (n₁ + 1)).drop e₁) (h₂ :: (ps₂.drop (n₂ + 1)).drop e₂)
+      | _, _ => False by
+    exact hgo (List.range (ps₂.length + 1)) (fun t ht => Nat.lt_succ_iff.mp (List.mem_range.mp ht))
+  intro ts hts
+  induction ts with
+  | nil => trivial
+  | cons t ts ih =>
+    simp only [List.map_cons, List.findSome?_cons]
+    have ht_le : t ≤ ps₂.length := hts t (by simp)
+    have hat := atTimeMain_orderRel f (ch₁.take t) (ch₂.take t) (forall₂_take hps t)
+    cases h1 : atTimeMain (ps₁.take t) with
+    | none =>
+      cases h2 : atTimeMain (ps₂.take t) with
+      | none => exact ih (fun x hx => hts x (List.mem_cons_of_mem _ hx))
+      | some _ => rw [h1, h2] at hat; exact False.elim hat
+    | some tup1 =>
+      cases h2 : atTimeMain (ps₂.take t) with
+      | none => rw [h1, h2] at hat; exact False.elim hat
+      | some tup2 =>
+        rw [h1, h2] at hat
+        rcases tup1 with ⟨n, r, k, h₁, e⟩
+        rcases tup2 with ⟨n', r', k', h₂, e'⟩
+        rcases hat with ⟨rfl, rfl, rfl, hh_rel, rfl, _, _, _⟩
+        obtain ⟨hbd1, hstop1'⟩ := atTimeMain_some_stop_pivot h1
+        obtain ⟨hbd2, hstop2'⟩ := atTimeMain_some_stop_pivot h2
+        have hbd1' : n + 1 + e ≤ t := by simp only [List.length_take] at hbd1; omega
+        have hstop1 : h₁.stop.pivot = (ps₁[n + e]'(by omega)).stop.pivot := by
+          simpa [List.getElem_take] using hstop1'
+        have hstop2 : h₂.stop.pivot = (ps₂[n + e]'(by omega)).stop.pivot := by
+          simpa [List.getElem_take] using hstop2'
+        have hch_full1 : (h₁ :: (ps₁.drop (n + 1)).drop e).IsChain penLinks := by
+          rw [List.drop_drop]
+          have hdr := List.drop_eq_getElem_cons (show n + e < ps₁.length by omega)
+          have hch_d : (ps₁[n + e]'(by omega) :: ps₁.drop (n + e + 1)).IsChain penLinks := hdr ▸ ch₁.drop (n + e)
+          have hadd : n + 1 + e = n + e + 1 := by omega
+          rw [hadd]
+          cases htl : ps₁.drop (n + e + 1) with
+          | nil => exact List.isChain_singleton _
+          | cons q qs =>
+            rw [htl] at hch_d
+            obtain ⟨hl, hcr⟩ := List.isChain_cons_cons.mp hch_d
+            exact List.isChain_cons_cons.mpr ⟨by change h₁.stop.pivot = q.start.pivot; rw [hstop1]; exact hl, hcr⟩
+        have hch_full2 : (h₂ :: (ps₂.drop (n + 1)).drop e).IsChain penLinks := by
+          rw [List.drop_drop]
+          have hdr := List.drop_eq_getElem_cons (show n + e < ps₂.length by omega)
+          have hch_d : (ps₂[n + e]'(by omega) :: ps₂.drop (n + e + 1)).IsChain penLinks := hdr ▸ ch₂.drop (n + e)
+          have hadd : n + 1 + e = n + e + 1 := by omega
+          rw [hadd]
+          cases htl : ps₂.drop (n + e + 1) with
+          | nil => exact List.isChain_singleton _
+          | cons q qs =>
+            rw [htl] at hch_d
+            obtain ⟨hl, hcr⟩ := List.isChain_cons_cons.mp hch_d
+            exact List.isChain_cons_cons.mpr ⟨by change h₂.stop.pivot = q.start.pivot; rw [hstop2]; exact hl, hcr⟩
+        exact ⟨rfl, rfl, rfl, hh_rel, rfl, hch_full1, hch_full2,
+          .cons hh_rel (forall₂_drop (forall₂_drop hps (n + 1)) e)⟩
+
+private theorem editConfirmOnce_orderRel (f : OrderEmb A B) (j : Nat)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    let r₁ := editConfirmOnce j ps₁
+    let r₂ := editConfirmOnce j ps₂
+    r₁.2 = r₂.2 ∧ r₁.1.IsChain penLinks ∧ r₂.1.IsChain penLinks ∧
+    List.Forall₂ (PenOrderRel f) r₁.1 r₂.1 := by
+  induction j generalizing ps₁ ps₂ with
+  | zero =>
+    cases hps with
+    | nil => exact ⟨rfl, .nil, .nil, .nil⟩
+    | @cons a₁ a₂ _ _ ha h1 =>
+      cases h1 with
+      | nil => exact ⟨rfl, ch₁, ch₂, .cons ha .nil⟩
+      | @cons x₁ x₂ _ _ hx h2 =>
+        cases h2 with
+        | nil => exact ⟨rfl, ch₁, ch₂, .cons ha (.cons hx .nil)⟩
+        | @cons b₁ b₂ r₁ r₂ hb hrest =>
+          simp only [editConfirmOnce]
+          have hinc : a₂.range.contains b₂.range ↔ a₁.range.contains b₁.range := by
+            rw [ha.range, hb.range]
+            exact Chan.Proofs.SymmetryBasics.mapBarEmb_contains f a₁.range b₁.range
+          by_cases hc : a₁.range.contains b₁.range
+          · rw [ite_eq_left hc, ite_eq_left (hinc.mpr hc)]
+            obtain ⟨g₁, hg1, hg1_st, hg1_sp, hch_g1⟩ :=
+              splicePen?_some_of_even_chain ch₁ (j := 2) rfl rfl (by decide)
+            obtain ⟨g₂, hg2, hg2_st, hg2_sp, hch_g2⟩ :=
+              splicePen?_some_of_even_chain ch₂ (j := 2) rfl rfl (by decide)
+            rw [hg1, hg2]
+            have hg_rel : PenOrderRel f g₁ g₂ :=
+              ⟨by simp [Pen.dir, hg1_st, hg2_st]; exact ha.1,
+               by simp [hg1_st, hg2_st]; exact ha.2.1,
+               by simp [hg1_sp, hg2_sp]; exact hb.2.2⟩
+            exact ⟨rfl, hch_g1, hch_g2, .cons hg_rel hrest⟩
+          · rw [ite_eq_right hc, ite_eq_right (mt hinc.mp hc)]
+            exact ⟨rfl, ch₁, ch₂, .cons ha (.cons hx (.cons hb hrest))⟩
+  | succ j ih =>
+    cases hps with
+    | nil => exact ⟨rfl, .nil, .nil, .nil⟩
+    | cons ha hrest =>
+      rename_i a₁ a₂ t₁ t₂
+      have ch₁_t : t₁.IsChain penLinks := by
+        cases t₁ with
+        | nil => exact .nil
+        | cons _ _ => exact (List.isChain_cons_cons.mp ch₁).2
+      have ch₂_t : t₂.IsChain penLinks := by
+        cases t₂ with
+        | nil => exact .nil
+        | cons _ _ => exact (List.isChain_cons_cons.mp ch₂).2
+      obtain ⟨h2, hch1', hch2', hrel'⟩ := ih ch₁_t ch₂_t hrest
+      simp only [editConfirmOnce]
+      have hhead_start : ∀ (k : Nat) (l : List (Pen A)) (p q : Pen A),
+          l.head? = some p → (editConfirmOnce k l).1.head? = some q → q.start = p.start := by
+        intro k l p q hp hq
+        cases k with
+        | zero =>
+          cases l with
+          | nil => simp at hp
+          | cons u us =>
+            simp only [List.head?_cons, Option.some.injEq] at hp; subst hp
+            cases us with
+            | nil => simp [editConfirmOnce] at hq; rw [← hq]
+            | cons x xs =>
+              cases xs with
+              | nil => simp [editConfirmOnce] at hq; rw [← hq]
+              | cons b bs =>
+                simp only [editConfirmOnce] at hq
+                split_ifs at hq
+                · cases hsp : splicePen? u b with
+                  | none => rw [hsp] at hq; simp at hq; rw [← hq]
+                  | some g =>
+                    rw [hsp] at hq; simp at hq; rw [← hq]
+                    unfold splicePen? at hsp; split_ifs at hsp
+                    simp only [Option.some.injEq] at hsp; rw [← hsp]
+                · simp at hq; rw [← hq]
+        | succ k =>
+          cases l with
+          | nil => simp at hp
+          | cons u us =>
+            simp only [List.head?_cons, Option.some.injEq] at hp; subst hp
+            simp only [editConfirmOnce, List.head?_cons, Option.some.injEq] at hq
+            rw [← hq]
+      have hhead_start2 : ∀ (k : Nat) (l : List (Pen B)) (p q : Pen B),
+          l.head? = some p → (editConfirmOnce k l).1.head? = some q → q.start = p.start := by
+        intro k l p q hp hq
+        cases k with
+        | zero =>
+          cases l with
+          | nil => simp at hp
+          | cons u us =>
+            simp only [List.head?_cons, Option.some.injEq] at hp; subst hp
+            cases us with
+            | nil => simp [editConfirmOnce] at hq; rw [← hq]
+            | cons x xs =>
+              cases xs with
+              | nil => simp [editConfirmOnce] at hq; rw [← hq]
+              | cons b bs =>
+                simp only [editConfirmOnce] at hq
+                split_ifs at hq
+                · cases hsp : splicePen? u b with
+                  | none => rw [hsp] at hq; simp at hq; rw [← hq]
+                  | some g =>
+                    rw [hsp] at hq; simp at hq; rw [← hq]
+                    unfold splicePen? at hsp; split_ifs at hsp
+                    simp only [Option.some.injEq] at hsp; rw [← hsp]
+                · simp at hq; rw [← hq]
+        | succ k =>
+          cases l with
+          | nil => simp at hp
+          | cons u us =>
+            simp only [List.head?_cons, Option.some.injEq] at hp; subst hp
+            simp only [editConfirmOnce, List.head?_cons, Option.some.injEq] at hq
+            rw [← hq]
+      refine ⟨h2, ?_, ?_, .cons ha hrel'⟩
+      · cases he1 : (editConfirmOnce j t₁).1 with
+        | nil => exact List.isChain_singleton _
+        | cons q qs =>
+          rw [he1] at hch1'
+          cases t₁ with
+          | nil => simp [editConfirmOnce] at he1
+          | cons p ps =>
+            have hq_st := hhead_start j (p :: ps) p q rfl (by simp [he1])
+            obtain ⟨hap, _⟩ := List.isChain_cons_cons.mp ch₁
+            exact List.isChain_cons_cons.mpr ⟨by change a₁.stop.pivot = q.start.pivot; rw [hq_st]; exact hap, hch1'⟩
+      · cases he2 : (editConfirmOnce j t₂).1 with
+        | nil => exact List.isChain_singleton _
+        | cons q qs =>
+          rw [he2] at hch2'
+          cases t₂ with
+          | nil => simp [editConfirmOnce] at he2
+          | cons p ps =>
+            have hq_st := hhead_start2 j (p :: ps) p q rfl (by simp [he2])
+            obtain ⟨hap, _⟩ := List.isChain_cons_cons.mp ch₂
+            exact List.isChain_cons_cons.mpr ⟨by change a₂.stop.pivot = q.start.pivot; rw [hq_st]; exact hap, hch2'⟩
+
+private theorem walkMain_orderRel (f : OrderEmb A B)
+    {orig₁ : List (Pen A)} {orig₂ : List (Pen B)}
+    (cho₁ : orig₁.IsChain penLinks) (cho₂ : orig₂.IsChain penLinks)
+    (horig : List.Forall₂ (PenOrderRel f) orig₁ orig₂) :
+    ∀ (fuel : Nat) (pos : Nat → Nat) {rest₁ : List (Pen A)} {rest₂ : List (Pen B)},
+      rest₁.IsChain penLinks → rest₂.IsChain penLinks →
+      List.Forall₂ (PenOrderRel f) rest₁ rest₂ →
+      List.Forall₂ (SegOrderRel f)
+        (segmentTrace.walkMain orig₁ pos rest₁ fuel)
+        (segmentTrace.walkMain orig₂ pos rest₂ fuel)
+  | 0, _, _, _, _, _, _ => .nil
+  | fuel + 1, pos, rest₁, rest₂, ch₁, ch₂, hrest => by
+    unfold segmentTrace.walkMain
+    have hw := winnerMain_orderRel f ch₁ ch₂ hrest
+    cases hw1 : rest₁.inits.findSome? atTimeMain <;>
+    cases hw2 : rest₂.inits.findSome? atTimeMain <;>
+    rw [hw1, hw2] at hw
+    · dsimp only
+      have hlen : rest₁.length = rest₂.length := hrest.length_eq
+      have hfind : (List.map (fun n => 3 + 2 * n) (List.range ((rest₁.length - 1) / 2))).reverse.findSome?
+            (fun n => match segmentOfPens 0 none (rest₁.take n) with | some _ => some n | none => none) =
+          (List.map (fun n => 3 + 2 * n) (List.range ((rest₂.length - 1) / 2))).reverse.findSome?
+            (fun n => match segmentOfPens 0 none (rest₂.take n) with | some _ => some n | none => none) := by
+        rw [hlen]
+        congr 1; funext n
+        have hs := segmentOfPens_orderRel f 0 none (ch₁.take n) (ch₂.take n) (forall₂_take hrest n)
+        cases h1 : segmentOfPens 0 none (rest₁.take n) with
+        | none =>
+          cases h2 : segmentOfPens 0 none (rest₂.take n) with
+          | none => rfl
+          | some _ => rw [h1, h2] at hs; exact False.elim hs
+        | some _ =>
+          cases h2 : segmentOfPens 0 none (rest₂.take n) with
+          | none => rw [h1, h2] at hs; exact False.elim hs
+          | some _ => rfl
+      generalize hf1 : (List.map (fun n => 3 + 2 * n) (List.range ((rest₁.length - 1) / 2))).reverse.findSome?
+          (fun n => match segmentOfPens 0 none (rest₁.take n) with | some _ => some n | none => none) = o1 at hfind ⊢
+      generalize hf2 : (List.map (fun n => 3 + 2 * n) (List.range ((rest₂.length - 1) / 2))).reverse.findSome?
+          (fun n => match segmentOfPens 0 none (rest₂.take n) with | some _ => some n | none => none) = o2 at hfind ⊢
+      subst hfind
+      cases o1 with
+      | none => exact .nil
+      | some n =>
+        dsimp only
+        have hs := segmentOfPens_orderRel f (pos 0) none
+          ((cho₁.drop (pos 0)).take (pos n - pos 0))
+          ((cho₂.drop (pos 0)).take (pos n - pos 0))
+          (forall₂_take (forall₂_drop horig (pos 0)) (pos n - pos 0))
+        cases h1 : segmentOfPens (pos 0) none ((orig₁.drop (pos 0)).take (pos n - pos 0)) <;>
+        cases h2 : segmentOfPens (pos 0) none ((orig₂.drop (pos 0)).take (pos n - pos 0)) <;>
+        rw [h1, h2] at hs
+        · exact .nil
+        · exact False.elim hs
+        · exact False.elim hs
+        · exact .cons hs .nil
+    · exact False.elim hw
+    · exact False.elim hw
+    · rename_i tup1 tup2
+      rcases tup1 with ⟨n₁, r₁, k₁, h₁, e₁⟩
+      rcases tup2 with ⟨n₂, r₂, k₂, h₂, e₂⟩
+      rcases hw with ⟨rfl, rfl, rfl, _, rfl, hch1_t, hch2_t, hrel_t⟩
+      dsimp only
+      have hres :
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+           else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).2 =
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+           else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).2 ∧
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+           else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).1.IsChain penLinks ∧
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+           else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).1.IsChain penLinks ∧
+          List.Forall₂ (PenOrderRel f)
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+             else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).1
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+             else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).1 := by
+        by_cases hr : r₁ = .noGap
+        · rw [ite_eq_left hr, ite_eq_left hr]
+          exact editConfirmOnce_orderRel f (k₁ - e₁) hch1_t hch2_t hrel_t
+        · rw [ite_eq_right hr, ite_eq_right hr]
+          exact ⟨rfl, hch1_t, hch2_t, hrel_t⟩
+      rcases hres with ⟨hh_eq, hch1_q, hch2_q, hrel_q⟩
+      rw [hh_eq]
+      have hih := walkMain_orderRel f cho₁ cho₂ horig fuel
+        (fun v => pos (n₁ + v + (if 0 < v then e₁ else 0) +
+          (if k₁ - e₁ < v then
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+             else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).2
+          else 0)))
+        hch1_q hch2_q hrel_q
+      have hs := segmentOfPens_orderRel f (pos 0) (some r₁)
+        ((cho₁.drop (pos 0)).take (pos n₁ - pos 0))
+        ((cho₂.drop (pos 0)).take (pos n₁ - pos 0))
+        (forall₂_take (forall₂_drop horig (pos 0)) (pos n₁ - pos 0))
+      cases h1 : segmentOfPens (pos 0) (some r₁) ((orig₁.drop (pos 0)).take (pos n₁ - pos 0)) <;>
+      cases h2 : segmentOfPens (pos 0) (some r₁) ((orig₂.drop (pos 0)).take (pos n₁ - pos 0)) <;>
+      rw [h1, h2] at hs
+      · exact hih
+      · exact False.elim hs
+      · exact False.elim hs
+      · exact .cons hs hih
+
+private theorem isExtremeVertex_orderRel (f : OrderEmb A B) (d : Dir)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    isExtremeVertex d ps₁ = isExtremeVertex d ps₂ := by
+  unfold isExtremeVertex
+  have hrev := List.forall₂_reverse_iff.mpr hps
+  generalize hr1 : ps₁.reverse = l₁ at hrev ⊢
+  generalize hr2 : ps₂.reverse = l₂ at hrev ⊢
+  cases hrev with
+  | nil => rfl
+  | @cons p₁ p₂ pr₁ pr₂ hp hprior =>
+    dsimp only
+    clear hr1 hr2
+    induction hprior with
+    | nil => rfl
+    | @cons q₁ q₂ _ _ hq hrest ih =>
+      simp only [List.all_cons, hq.1, ← hq.2.2, ← hp.2.2, advances_emb, ih]
+
+private theorem orElse_orderRel {α β : Type*} {R : α → β → Prop}
+    {o₁ : Option α} {p₁ : Unit → Option α} {o₂ : Option β} {p₂ : Unit → Option β}
+    (ho : OptionRel R o₁ o₂) (hp : OptionRel R (p₁ ()) (p₂ ())) :
+    OptionRel R (o₁.orElse p₁) (o₂.orElse p₂) := by
+  cases o₁ with
+  | none =>
+    cases o₂ with
+    | none => simpa [Option.orElse] using hp
+    | some _ => exact False.elim ho
+  | some _ =>
+    cases o₂ with
+    | none => exact False.elim ho
+    | some _ => simpa [Option.orElse] using ho
+
+private theorem nextSegment_orderRel (f : OrderEmb A B) (cfg : SegRuleConfig) (start : Nat)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    OptionRel (SegOrderRel f) (nextSegment cfg start ps₁) (nextSegment cfg start ps₂) := by
+  unfold nextSegment
+  cases hps with
+  | nil => trivial
+  | cons ha hrest =>
+    rename_i a₁ a₂ r₁ r₂
+    have hps_all : List.Forall₂ (PenOrderRel f) (a₁ :: r₁) (a₂ :: r₂) := .cons ha hrest
+    dsimp only
+    have hlen : (a₁ :: r₁).length = (a₂ :: r₂).length := hps_all.length_eq
+    apply orElse_orderRel (R := SegOrderRel f)
+    · by_cases hmain : cfg = .main
+      · rw [ite_eq_left hmain, ite_eq_left hmain]
+        have hw := winnerMain_orderRel f ch₁ ch₂ hps_all
+        cases hw1 : (a₁ :: r₁).inits.findSome? atTimeMain with
+        | none =>
+          cases hw2 : (a₂ :: r₂).inits.findSome? atTimeMain with
+          | none => trivial
+          | some _ => rw [hw1, hw2] at hw; exact False.elim hw
+        | some t1 =>
+          cases hw2 : (a₂ :: r₂).inits.findSome? atTimeMain with
+          | none => rw [hw1, hw2] at hw; exact False.elim hw
+          | some t2 =>
+            rw [hw1, hw2] at hw
+            rcases t1 with ⟨n₁, r₁', _, _, _⟩
+            rcases t2 with ⟨n₂, r₂', _, _, _⟩
+            rcases hw with ⟨rfl, rfl, _⟩
+            exact segmentOfPens_orderRel f start (some r₁') (ch₁.take n₁) (ch₂.take n₁) (forall₂_take hps_all n₁)
+      · rw [ite_eq_right hmain, ite_eq_right hmain, hlen]
+        generalize ((List.range (((a₂ :: r₂).length - 1) / 2)).map (fun n => 3 + 2 * n)) = ns
+        induction ns with
+        | nil => trivial
+        | cons n ns ih =>
+          simp only [List.findSome?_cons]
+          have htk := forall₂_take hps_all n
+          have hex : isExtremeVertex a₁.dir ((a₁ :: r₁).take n) = isExtremeVertex a₂.dir ((a₂ :: r₂).take n) := by
+            rw [← ha.1]; exact isExtremeVertex_orderRel f a₁.dir htk
+          rw [hex]
+          by_cases hpiv : (cfg.pivot = .extremeVertex && !isExtremeVertex a₂.dir ((a₂ :: r₂).take n)) = true
+          · rw [ite_eq_left hpiv, ite_eq_left hpiv]; exact ih
+          · rw [ite_eq_right hpiv, ite_eq_right hpiv]
+            have hbrk : segmentBreak cfg a₁.dir ((a₁ :: r₁).take n) ((a₁ :: r₁).drop n) =
+                segmentBreak cfg a₂.dir ((a₂ :: r₂).take n) ((a₂ :: r₂).drop n) := by
+              rw [← ha.1]; exact segmentBreak_orderRel f cfg a₁.dir htk (forall₂_drop hps_all n)
+            rw [hbrk]
+            cases hbr : segmentBreak cfg a₂.dir ((a₂ :: r₂).take n) ((a₂ :: r₂).drop n) with
+            | none => exact ih
+            | some reason =>
+              dsimp only
+              have hs := segmentOfPens_orderRel f start (some reason) (ch₁.take n) (ch₂.take n) htk
+              cases hs1 : segmentOfPens start (some reason) ((a₁ :: r₁).take n) with
+              | none =>
+                cases hs2 : segmentOfPens start (some reason) ((a₂ :: r₂).take n) with
+                | none => exact ih
+                | some _ => rw [hs1, hs2] at hs; exact False.elim hs
+              | some s1 =>
+                cases hs2 : segmentOfPens start (some reason) ((a₂ :: r₂).take n) with
+                | none => rw [hs1, hs2] at hs; exact False.elim hs
+                | some s2 => rw [hs1, hs2] at hs; exact hs
+    · rw [hlen]
+      generalize ((List.range (((a₂ :: r₂).length - 1) / 2)).map (fun n => 3 + 2 * n)).reverse = ns
+      induction ns with
+      | nil => trivial
+      | cons n ns ih =>
+        simp only [List.findSome?_cons]
+        have hs := segmentOfPens_orderRel f start none (ch₁.take n) (ch₂.take n) (forall₂_take hps_all n)
+        cases hs1 : segmentOfPens start none ((a₁ :: r₁).take n) with
+        | none =>
+          cases hs2 : segmentOfPens start none ((a₂ :: r₂).take n) with
+          | none => exact ih
+          | some _ => rw [hs1, hs2] at hs; exact False.elim hs
+        | some s1 =>
+          cases hs2 : segmentOfPens start none ((a₂ :: r₂).take n) with
+          | none => rw [hs1, hs2] at hs; exact False.elim hs
+          | some s2 => rw [hs1, hs2] at hs; exact hs
+
+private theorem walk_orderRel (f : OrderEmb A B) (cfg : SegRuleConfig) :
+    ∀ (fuel start : Nat) {ps₁ : List (Pen A)} {ps₂ : List (Pen B)},
+      ps₁.IsChain penLinks → ps₂.IsChain penLinks →
+      List.Forall₂ (PenOrderRel f) ps₁ ps₂ →
+      List.Forall₂ (SegOrderRel f)
+        (segmentTrace.walk cfg start ps₁ fuel)
+        (segmentTrace.walk cfg start ps₂ fuel)
+  | 0, _, _, _, _, _, _ => .nil
+  | fuel + 1, start, ps₁, ps₂, ch₁, ch₂, hps => by
+    unfold segmentTrace.walk
+    have hns := nextSegment_orderRel f cfg start ch₁ ch₂ hps
+    cases h1 : nextSegment cfg start ps₁ with
+    | none =>
+      cases h2 : nextSegment cfg start ps₂ with
+      | none => exact .nil
+      | some _ => rw [h1, h2] at hns; exact False.elim hns
+    | some s₁ =>
+      cases h2 : nextSegment cfg start ps₂ with
+      | none => rw [h1, h2] at hns; exact False.elim hns
+      | some s₂ =>
+        rw [h1, h2] at hns
+        dsimp only
+        rw [← hns.2.1, ← hns.2.2.2.1]
+        by_cases he : s₁.endedBy.isSome = true
+        · rw [ite_eq_left he, ite_eq_left he]
+          exact .cons hns (walk_orderRel f cfg fuel (start + (3 + s₁.more.length))
+            (ch₁.drop _) (ch₂.drop _) (forall₂_drop hps _))
+        · rw [ite_eq_right he, ite_eq_right he]
+          exact .cons hns .nil
+
+private theorem segmentTrace_orderRel (f : OrderEmb A B) (cfg : SegRuleConfig) (start : Nat)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    List.Forall₂ (SegOrderRel f) (segmentTrace cfg ps₁ start) (segmentTrace cfg ps₂ start) := by
+  unfold segmentTrace
+  dsimp only
+  have hdr := forall₂_drop hps start
+  have hlen : (ps₁.drop start).length = (ps₂.drop start).length := hdr.length_eq
+  rw [hlen]
+  by_cases hmain : cfg = .main
+  · rw [ite_eq_left hmain, ite_eq_left hmain]
+    exact walkMain_orderRel f ch₁ ch₂ hps _ (start + ·) (ch₁.drop start) (ch₂.drop start) hdr
+  · rw [ite_eq_right hmain, ite_eq_right hmain]
+    exact walk_orderRel f cfg _ start (ch₁.drop start) (ch₂.drop start) hdr
+
+private theorem fm33ConfirmedWithClock_go_orderRel (f : OrderEmb A B)
+    {orig₁ : List (Pen A)} {orig₂ : List (Pen B)}
+    (cho₁ : orig₁.IsChain penLinks) (cho₂ : orig₂.IsChain penLinks)
+    (horig : List.Forall₂ (PenOrderRel f) orig₁ orig₂) :
+    ∀ (fuel : Nat) (pos : Nat → Nat) {rest₁ : List (Pen A)} {rest₂ : List (Pen B)} (prevCum : Nat),
+      rest₁.IsChain penLinks → rest₂.IsChain penLinks →
+      List.Forall₂ (PenOrderRel f) rest₁ rest₂ →
+      List.Forall₂ (fun x y => SegOrderRel f x.1 y.1 ∧ x.2 = y.2)
+        (fm33ConfirmedWithClock.go orig₁ pos rest₁ fuel prevCum)
+        (fm33ConfirmedWithClock.go orig₂ pos rest₂ fuel prevCum)
+  | 0, _, _, _, _, _, _, _ => .nil
+  | fuel + 1, pos, rest₁, rest₂, prevCum, ch₁, ch₂, hrest => by
+    unfold fm33ConfirmedWithClock.go
+    have hw := winnerMain_orderRel f ch₁ ch₂ hrest
+    cases hw1 : rest₁.inits.findSome? atTimeMain <;>
+    cases hw2 : rest₂.inits.findSome? atTimeMain <;>
+    rw [hw1, hw2] at hw
+    · exact .nil
+    · exact False.elim hw
+    · exact False.elim hw
+    · rename_i tup1 tup2
+      rcases tup1 with ⟨n₁, r₁, k₁, h₁, e₁⟩
+      rcases tup2 with ⟨n₂, r₂, k₂, h₂, e₂⟩
+      rcases hw with ⟨rfl, rfl, rfl, _, rfl, hch1_t, hch2_t, hrel_t⟩
+      dsimp only
+      have hres :
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+           else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).2 =
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+           else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).2 ∧
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+           else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).1.IsChain penLinks ∧
+          (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+           else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).1.IsChain penLinks ∧
+          List.Forall₂ (PenOrderRel f)
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁)
+             else (h₁ :: (rest₁.drop (n₁ + 1)).drop e₁, 0)).1
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+             else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).1 := by
+        by_cases hr : r₁ = .noGap
+        · rw [ite_eq_left hr, ite_eq_left hr]
+          exact editConfirmOnce_orderRel f (k₁ - e₁) hch1_t hch2_t hrel_t
+        · rw [ite_eq_right hr, ite_eq_right hr]
+          exact ⟨rfl, hch1_t, hch2_t, hrel_t⟩
+      rcases hres with ⟨hh_eq, hch1_q, hch2_q, hrel_q⟩
+      rw [hh_eq]
+      have hih := fm33ConfirmedWithClock_go_orderRel f cho₁ cho₂ horig fuel
+        (fun v => pos (n₁ + v + (if 0 < v then e₁ else 0) +
+          (if k₁ - e₁ < v then
+            (if r₁ = .noGap then editConfirmOnce (k₁ - e₁) (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁)
+             else (h₂ :: (rest₂.drop (n₁ + 1)).drop e₁, 0)).2
+          else 0)))
+        (max prevCum (pos (n₁ + k₁))) hch1_q hch2_q hrel_q
+      have hs := segmentOfPens_orderRel f (pos 0) (some r₁)
+        ((cho₁.drop (pos 0)).take (pos n₁ - pos 0))
+        ((cho₂.drop (pos 0)).take (pos n₁ - pos 0))
+        (forall₂_take (forall₂_drop horig (pos 0)) (pos n₁ - pos 0))
+      cases h1 : segmentOfPens (pos 0) (some r₁) ((orig₁.drop (pos 0)).take (pos n₁ - pos 0)) <;>
+      cases h2 : segmentOfPens (pos 0) (some r₁) ((orig₂.drop (pos 0)).take (pos n₁ - pos 0)) <;>
+      rw [h1, h2] at hs
+      · exact hih
+      · exact False.elim hs
+      · exact False.elim hs
+      · exact .cons ⟨hs, rfl⟩ hih
+
+private theorem fm33ConfirmedWithClock_orderRel (f : OrderEmb A B) (start : Nat)
+    {ps₁ : List (Pen A)} {ps₂ : List (Pen B)}
+    (ch₁ : ps₁.IsChain penLinks) (ch₂ : ps₂.IsChain penLinks)
+    (hps : List.Forall₂ (PenOrderRel f) ps₁ ps₂) :
+    List.Forall₂ (fun x y => SegOrderRel f x.1 y.1 ∧ x.2 = y.2)
+      (fm33ConfirmedWithClock ps₁ start) (fm33ConfirmedWithClock ps₂ start) := by
+  unfold fm33ConfirmedWithClock
+  dsimp only
+  have hdr := forall₂_drop hps start
+  rw [hdr.length_eq]
+  exact fm33ConfirmedWithClock_go_orderRel f ch₁ ch₂ hps _ (start + ·) 0 (ch₁.drop start) (ch₂.drop start) hdr
+
+private def mapMergedBar (f : OrderEmb A B) (m : MergedBar A) : MergedBar B :=
+  ⟨mapBarEmb f m.range, m.source, m.lowAt, m.highAt⟩
+
+private def mapLocalFractal (f : OrderEmb A B) (lf : LocalFractal A) : LocalFractal B :=
+  ⟨lf.first, mapMergedBar f lf.left, mapMergedBar f lf.middle, mapMergedBar f lf.right, lf.kind, by
+    have hk := lf.shape
+    simpa [mapMergedBar, classifyTriple_emb f] using hk⟩
+
+private theorem mapLocalFractal_extreme (f : OrderEmb A B) (lf : LocalFractal A) :
+    (mapLocalFractal f lf).extreme = f.apply lf.extreme := by
+  cases hk : lf.kind <;> simp [LocalFractal.extreme, mapLocalFractal, mapMergedBar, mapBarEmb, hk]
+
+private def mapRetainedFractal (f : OrderEmb A B) (rf : RetainedFractal A) : RetainedFractal B :=
+  ⟨mapLocalFractal f rf.pivot, rf.previous.map (mapLocalFractal f), by
+    intro p hp
+    cases hprev : rf.previous with
+    | none => rw [hprev] at hp; simp at hp
+    | some q =>
+      rw [hprev] at hp
+      simp only [Option.map_some, Option.mem_some_iff] at hp
+      subst hp
+      have hsep := rf.separated q (by simp [hprev])
+      simpa [mapLocalFractal] using hsep⟩
+
+private def mapPen (f : OrderEmb A B) (p : Pen A) : Pen B :=
+  ⟨mapRetainedFractal f p.start, mapRetainedFractal f p.stop, by
+    simp [mapRetainedFractal, p.linked]⟩
+
+private theorem penOrderRel_mapPen (f : OrderEmb A B) (p : Pen A) :
+    PenOrderRel f p (mapPen f p) :=
+  ⟨rfl, (mapLocalFractal_extreme f p.start.pivot).symm, (mapLocalFractal_extreme f p.stop.pivot).symm⟩
+
+private theorem forall₂_mapPen (f : OrderEmb A B) (ps : List (Pen A)) :
+    List.Forall₂ (PenOrderRel f) ps (ps.map (mapPen f)) := by
+  induction ps with
+  | nil => exact .nil
+  | cons p ps ih => exact .cons (penOrderRel_mapPen f p) ih
+
+private theorem isChain_mapPen (f : OrderEmb A B) {ps : List (Pen A)}
+    (ch : ps.IsChain penLinks) : (ps.map (mapPen f)).IsChain penLinks := by
+  rw [List.isChain_map]
+  exact ch.imp fun p q h => by
+    simp only [penLinks, mapPen, mapRetainedFractal]
+    exact congrArg (mapLocalFractal f) h
+
+private theorem penGeometry_mapPen (f : OrderEmb A B) (d : Dir) {ps : List (Pen A)}
+    (hg : penGeometry d ps) : penGeometry d (ps.map (mapPen f)) := by
+  intro q hq hdir
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
+  have hrel := penOrderRel_mapPen f p
+  have hfit := hg p hp (by rwa [hrel.1])
+  rcases hfit with ⟨hnear, hfar⟩
+  constructor
+  · rw [hrel.range, ← hrel.2.1]
+    cases d <;> simp [penNear, mapBarEmb, ← hnear]
+  · rw [hrel.range, ← hrel.2.2]
+    cases d <;> simp [penFar, mapBarEmb, ← hfar]
+
+private theorem penPos_mapPen (f : OrderEmb A B) {ps : List (Pen A)}
+    (hpos : ∀ p ∈ ps, p.range.lo < p.range.hi) :
+    ∀ q ∈ ps.map (mapPen f), q.range.lo < q.range.hi := by
+  intro q hq
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
+  have hrel := penOrderRel_mapPen f p
+  rw [hrel.range]
+  have hlt := hpos p hp
+  exact lt_iff_le_not_ge.mpr ⟨(f.le_iff _ _).2 (le_of_lt hlt), fun hle => not_le_of_gt hlt ((f.le_iff _ _).1 hle)⟩
+
+private def embFin3 {P : Type u} [LinearOrder P] (a b c : P) (hab : a < b) (hbc : b < c) :
+    OrderEmb (Fin 3) P :=
+  OrderEmb.strict (fun i : Fin 3 => match i.val with | 0 => a | 1 => b | _ => c) (by
+    intro i j hij
+    rcases i with ⟨iv, hi⟩
+    rcases j with ⟨jv, hj⟩
+    have hlt : iv < jv := hij
+    cases iv with
+    | zero =>
+      cases jv with
+      | zero => omega
+      | succ jv' =>
+        cases jv' with
+        | zero => exact hab
+        | succ _ => exact lt_trans hab hbc
+    | succ iv' =>
+      cases iv' with
+      | zero =>
+        cases jv with
+        | zero => omega
+        | succ jv' =>
+          cases jv' with
+          | zero => omega
+          | succ _ => exact hbc
+      | succ _ => omega)
+
+private def embFin4 {P : Type u} [LinearOrder P] (g : Nat → P) (hg : ∀ i j, i < j → g i < g j) :
+    OrderEmb (Fin 4) P :=
+  OrderEmb.strict (fun i : Fin 4 => g i.val) (fun _ _ hij => hg _ _ hij)
+
+private def embNat {P : Type u} [LinearOrder P] (g : Nat → P) (hg : ∀ i j, i < j → g i < g j) :
+    OrderEmb Nat P :=
+  OrderEmb.strict g hg
+
+private def embId {A : Type u} [LinearOrder A] : OrderEmb A A :=
+  OrderEmb.strict id (fun _ _ h => h)
+
+private theorem forall₂_append {α β : Type*} {R : α → β → Prop}
+    {l₁ l₂ : List α} {r₁ r₂ : List β}
+    (h1 : List.Forall₂ R l₁ r₁) (h2 : List.Forall₂ R l₂ r₂) :
+    List.Forall₂ R (l₁ ++ l₂) (r₁ ++ r₂) := by
+  induction h1 with
+  | nil => exact h2
+  | cons ha _ ih => exact .cons ha ih
+
+private theorem mem_inits_exists_take {α : Type*} {l pref : List α} (h : pref ∈ l.inits) :
+    ∃ j ≤ l.length, pref = l.take j := by
+  induction l generalizing pref with
+  | nil =>
+    simp only [List.inits, List.mem_singleton] at h
+    exact ⟨0, le_rfl, h⟩
+  | cons a tl ih =>
+    simp only [List.inits, List.mem_cons, List.mem_map] at h
+    rcases h with rfl | ⟨q, hq, rfl⟩
+    · exact ⟨0, Nat.zero_le _, rfl⟩
+    · obtain ⟨j, hj, rfl⟩ := ih hq
+      exact ⟨j + 1, Nat.succ_le_succ hj, rfl⟩
+
+private theorem inits_eq_map_take_succ {α : Type*} (l : List α) :
+    l.inits = (List.range (l.length + 1)).map (fun j => l.take j) := by
+  induction l with
+  | nil => rfl
+  | cons a tl ih =>
+    simp only [List.inits, List.length_cons, List.range_succ_eq_map, List.map_cons, List.take_zero,
+      List.map_map, Function.comp_def, List.take_succ_cons, ih]
+
+private theorem forall₂_filter_seg_isSome (f : OrderEmb A B)
+    {l₁ : List (Segment A)} {l₂ : List (Segment B)}
+    (h : List.Forall₂ (SegOrderRel f) l₁ l₂) :
+    List.Forall₂ (SegOrderRel f)
+      (l₁.filter (fun s => s.endedBy.isSome))
+      (l₂.filter (fun s => s.endedBy.isSome)) := by
+  induction h with
+  | nil => exact .nil
+  | cons hs _ ih =>
+    simp only [List.filter_cons, hs.2.1]
+    split_ifs
+    · exact .cons hs ih
+    · exact ih
+
+private theorem forall₂_filter_seg_endAt (f : OrderEmb A B) (i : Nat)
+    {l₁ : List (Segment A)} {l₂ : List (Segment B)}
+    (h : List.Forall₂ (SegOrderRel f) l₁ l₂) :
+    List.Forall₂ (SegOrderRel f)
+      (l₁.filter (fun s => s.endedBy.isSome && s.firstPen + 3 + s.more.length == i))
+      (l₂.filter (fun s => s.endedBy.isSome && s.firstPen + 3 + s.more.length == i)) := by
+  induction h with
+  | nil => exact .nil
+  | cons hs _ ih =>
+    simp only [List.filter_cons, hs.1, hs.2.1, hs.2.2.2.1]
+    split_ifs
+    · exact .cons hs ih
+    · exact ih
+
+private theorem findSome?_inits_append_of_some {α β : Type*} (f : List α → Option β)
+    {pref suf : List α} {x : β}
+    (h : pref.inits.findSome? f = some x) :
+    (pref ++ suf).inits.findSome? f = some x := by
+  have hpre : pref.inits <+: (pref ++ suf).inits := by
+    rw [List.inits_append]
+    exact List.prefix_append _ _
+  obtain ⟨tail, htail⟩ := hpre
+  rw [← htail, List.findSome?_append, h]
+  rfl
+
+private theorem atTimeMain_none_of_length_lt_six {A : Type u} [LinearOrder A]
+    {ps : List (Pen A)} (hlen : ps.length < 6) : atTimeMain ps = none := by
+  unfold atTimeMain
+  cases ps with
+  | nil => rfl
+  | cons a rest =>
+    dsimp only
+    rw [List.findSome?_eq_none_iff]
+    intro n hn
+    simp only [List.mem_map, List.mem_range] at hn
+    rcases hn with ⟨k, hk, rfl⟩
+    have hdrop_len : ((a :: rest).drop (3 + 2 * k)).length < 3 := by
+      simp only [List.length_drop, List.length_cons] at hlen ⊢; omega
+    have hbr : segmentBreak .main a.dir ((a :: rest).take (3 + 2 * k)) ((a :: rest).drop (3 + 2 * k)) = none := by
+      unfold segmentBreak
+      cases h1 : (stdFeatureSeq a.dir (featureSeq a.dir ((a :: rest).take (3 + 2 * k)))).getLast? with
+      | none => rfl
+      | some l =>
+        cases h2 : (a :: rest).drop (3 + 2 * k) with
+        | nil => rfl
+        | cons f r1 =>
+          cases r1 with
+          | nil => rfl
+          | cons s r2 =>
+            cases r2 with
+            | nil => rfl
+            | cons t r3 => rw [h2] at hdrop_len; simp at hdrop_len; omega
+    simp [hbr]
+
+private theorem segmentOfPens_some_props {A : Type u} [LinearOrder A]
+    {start : Nat} {r : Option SegTermKind} {ps : List (Pen A)} {s : Segment A}
+    (h : segmentOfPens start r ps = some s) :
+    s.firstPen = start ∧ s.endedBy = r ∧ 3 + s.more.length = ps.length ∧
+    ∀ start', ∃ s', segmentOfPens start' r ps = some s' ∧ s'.more.length = s.more.length := by
+  cases ps with
+  | nil => simp [segmentOfPens] at h
+  | cons a l1 =>
+    cases l1 with
+    | nil => simp [segmentOfPens] at h
+    | cons b l2 =>
+      cases l2 with
+      | nil => simp [segmentOfPens] at h
+      | cons c mo =>
+        unfold segmentOfPens at h
+        dsimp only at h
+        split_ifs at h with hc
+        simp only [Option.some.injEq] at h
+        subst h
+        refine ⟨rfl, rfl, by simp; omega, fun start' => ?_⟩
+        unfold segmentOfPens
+        dsimp only
+        rw [dite_eq_left hc]
+        exact ⟨_, rfl, rfl⟩
+
+end OrderSim
+
+/-! ### 第 4a 项与第 7 项笔层无界延迟 -/
+
+section Group6
+
+private def fin3Bot (x : Fin 3) (hx : x < 2) (i : Nat) : LocalFractal (Fin 3) :=
+  mkVertex .up x 2 i (by simpa using hx)
+
+private def fin3Top (x : Fin 3) (hx : 0 < x) (i : Nat) : LocalFractal (Fin 3) :=
+  mkVertex .down x 0 i (by simpa using hx)
+
+private def waveTailFracs3 (i : Nat) : Nat → List (LocalFractal (Fin 3))
+  | 0 => []
+  | m + 1 =>
+    fin3Top 1 (by decide) i ::
+    fin3Bot 0 (by decide) (i + 4) ::
+    fin3Top 2 (by decide) (i + 8) ::
+    fin3Bot 1 (by decide) (i + 12) ::
+    fin3Top 2 (by decide) (i + 16) ::
+    fin3Bot 0 (by decide) (i + 20) ::
+    waveTailFracs3 (i + 24) m
+
+private def waveStartFrac3 (i : Nat) : RetainedFractal (Fin 3) :=
+  ⟨fin3Bot 0 (by decide) i, none, by simp⟩
+
+private def wavePens3 (m : Nat) : List (Pen (Fin 3)) :=
+  connectPivots (waveStartFrac3 0) (waveTailFracs3 4 m)
+
+private theorem waveTail_props (m i : Nat) (prev : RetainedFractal (Fin 3))
+    (hpk : prev.pivot.kind = .bottom) (hpx : prev.pivot.extreme = 0)
+    (hpf : prev.pivot.first + 4 ≤ i) :
+    let ps := connectPivots prev (waveTailFracs3 i m)
+    ps.length = 6 * m ∧
+    ps.IsChain penLinks ∧
+    (∀ d', penGeometry d' ps) ∧
+    (∀ prev2 i2, prev2.pivot.kind = .bottom → prev2.pivot.extreme = 0 → prev2.pivot.first + 4 ≤ i2 →
+      List.Forall₂ (PenOrderRel embId) ps (connectPivots prev2 (waveTailFracs3 i2 m))) ∧
+    (∀ k, k ≤ m →
+      List.Forall₂ (PenOrderRel embId) (ps.drop (6 * k)) (wavePens3 (m - k))) ∧
+    (∀ k, k ≤ m →
+      List.Forall₂ (PenOrderRel embId) (ps.take (6 * k)) (wavePens3 k)) := by
+  have hstep : ∀ (m : Nat) (i : Nat) (prev : RetainedFractal (Fin 3))
+      (_ : prev.pivot.kind = .bottom) (_ : prev.pivot.extreme = 0) (_ : prev.pivot.first + 4 ≤ i),
+      let ps := connectPivots prev (waveTailFracs3 i m)
+      ps.length = 6 * m ∧
+      ps.IsChain penLinks ∧
+      (∀ d', penGeometry d' ps) ∧
+      (∀ prev2 i2, prev2.pivot.kind = .bottom → prev2.pivot.extreme = 0 → prev2.pivot.first + 4 ≤ i2 →
+        List.Forall₂ (PenOrderRel embId) ps (connectPivots prev2 (waveTailFracs3 i2 m))) := by
+    intro m
+    induction m with
+    | zero =>
+      intro i prev _ _ _
+      refine ⟨rfl, List.isChain_nil, fun _ _ h => by simp [waveTailFracs3, connectPivots] at h, ?_⟩
+      intro prev2 i2 _ _ _
+      exact .nil
+    | succ m ih =>
+      intro i prev hpk hpx hpf
+      have hsep0 : prev.pivot.kind ≠ (fin3Top 1 (by decide) i).kind ∧ prev.pivot.first + 3 ≤ (fin3Top 1 (by decide) i).first := by
+        refine ⟨by rw [hpk]; simp [fin3Top, mkVertex_kind], by simp [fin3Top, mkVertex_first]; omega⟩
+      let r0 : RetainedFractal (Fin 3) := ⟨fin3Top 1 (by decide) i, some prev.pivot, by simpa using hsep0⟩
+      have hsep1 : r0.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 4)).kind ∧ r0.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 4)).first :=
+        ⟨by simp [r0, fin3Top, fin3Bot, mkVertex_kind], by simp [r0, fin3Top, fin3Bot, mkVertex_first]⟩
+      let r1 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 4), some r0.pivot, by simpa using hsep1⟩
+      have hsep2 : r1.pivot.kind ≠ (fin3Top 2 (by decide) (i + 8)).kind ∧ r1.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 8)).first :=
+        ⟨by simp [r1, fin3Top, fin3Bot, mkVertex_kind], by simp [r1, fin3Top, fin3Bot, mkVertex_first]⟩
+      let r2 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 8), some r1.pivot, by simpa using hsep2⟩
+      have hsep3 : r2.pivot.kind ≠ (fin3Bot 1 (by decide) (i + 12)).kind ∧ r2.pivot.first + 3 ≤ (fin3Bot 1 (by decide) (i + 12)).first :=
+        ⟨by simp [r2, fin3Top, fin3Bot, mkVertex_kind], by simp [r2, fin3Top, fin3Bot, mkVertex_first]⟩
+      let r3 : RetainedFractal (Fin 3) := ⟨fin3Bot 1 (by decide) (i + 12), some r2.pivot, by simpa using hsep3⟩
+      have hsep4 : r3.pivot.kind ≠ (fin3Top 2 (by decide) (i + 16)).kind ∧ r3.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 16)).first :=
+        ⟨by simp [r3, fin3Top, fin3Bot, mkVertex_kind], by simp [r3, fin3Top, fin3Bot, mkVertex_first]⟩
+      let r4 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 16), some r3.pivot, by simpa using hsep4⟩
+      have hsep5 : r4.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 20)).kind ∧ r4.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 20)).first :=
+        ⟨by simp [r4, fin3Top, fin3Bot, mkVertex_kind], by simp [r4, fin3Top, fin3Bot, mkVertex_first]⟩
+      let r5 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 20), some r4.pivot, by simpa using hsep5⟩
+      let p0 : Pen (Fin 3) := ⟨prev, r0, rfl⟩
+      let p1 : Pen (Fin 3) := ⟨r0, r1, rfl⟩
+      let p2 : Pen (Fin 3) := ⟨r1, r2, rfl⟩
+      let p3 : Pen (Fin 3) := ⟨r2, r3, rfl⟩
+      let p4 : Pen (Fin 3) := ⟨r3, r4, rfl⟩
+      let p5 : Pen (Fin 3) := ⟨r4, r5, rfl⟩
+      have hunf : connectPivots prev (waveTailFracs3 i (m + 1)) =
+          p0 :: p1 :: p2 :: p3 :: p4 :: p5 :: connectPivots r5 (waveTailFracs3 (i + 24) m) := by
+        simp only [waveTailFracs3]
+        rw [connectPivots_cons_of_sep prev _ _ hsep0,
+            connectPivots_cons_of_sep r0 _ _ hsep1,
+            connectPivots_cons_of_sep r1 _ _ hsep2,
+            connectPivots_cons_of_sep r2 _ _ hsep3,
+            connectPivots_cons_of_sep r3 _ _ hsep4,
+            connectPivots_cons_of_sep r4 _ _ hsep5]
+      obtain ⟨hlen_t, hch_t, hgeom_t, hrel_t⟩ :=
+        ih (i + 24) r5 (by simp [r5, fin3Bot, mkVertex_kind]) (by simp [r5, fin3Bot, mkVertex_extreme])
+          (by simp [r5, fin3Bot, mkVertex_first])
+      have hch_all : (p0 :: p1 :: p2 :: p3 :: p4 :: p5 :: connectPivots r5 (waveTailFracs3 (i + 24) m)).IsChain penLinks := by
+        have hch5 : (p5 :: connectPivots r5 (waveTailFracs3 (i + 24) m)).IsChain penLinks := by
+          cases htail : connectPivots r5 (waveTailFracs3 (i + 24) m) with
+          | nil => exact List.isChain_singleton _
+          | cons q qs =>
+            have hhead : q.start = r5 := by
+              cases m with
+              | zero => simp [waveTailFracs3, connectPivots] at htail
+              | succ m' =>
+                simp only [waveTailFracs3] at htail
+                have hs : r5.pivot.kind ≠ (fin3Top 1 (by decide) (i + 24)).kind ∧
+                    r5.pivot.first + 3 ≤ (fin3Top 1 (by decide) (i + 24)).first :=
+                  ⟨by simp [r5, fin3Bot, fin3Top, mkVertex_kind], by simp [r5, fin3Bot, fin3Top, mkVertex_first]⟩
+                rw [connectPivots_cons_of_sep r5 _ _ hs] at htail
+                exact congrArg Pen.start (List.cons.inj htail).1.symm
+            rw [htail] at hch_t
+            exact List.isChain_cons_cons.mpr ⟨by simp [penLinks, p5, hhead], hch_t⟩
+        exact List.isChain_cons_cons.mpr ⟨rfl,
+          List.isChain_cons_cons.mpr ⟨rfl,
+          List.isChain_cons_cons.mpr ⟨rfl,
+          List.isChain_cons_cons.mpr ⟨rfl,
+          List.isChain_cons_cons.mpr ⟨rfl, hch5⟩⟩⟩⟩⟩
+      have hgeom6 : ∀ d', penGeometry d' [p0, p1, p2, p3, p4, p5] := by
+        intro d' q hq hdir
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
+        · have hd : p0.dir = .up := by simp [Pen.dir, p0, hpk]
+          cases d'
+          · exact absurd hd hdir
+          · simp [penFits, penNear, penFar, Pen.range, p0, r0, fin3Top, mkVertex_extreme, hpx]
+        · have hd : p1.dir = .down := by simp [Pen.dir, p1, r0, fin3Top, mkVertex_kind]
+          cases d'
+          · simp [penFits, penNear, penFar, Pen.range, p1, r0, r1, fin3Top, fin3Bot, mkVertex_extreme]
+          · exact absurd hd hdir
+        · have hd : p2.dir = .up := by simp [Pen.dir, p2, r1, fin3Bot, mkVertex_kind]
+          cases d'
+          · exact absurd hd hdir
+          · simp [penFits, penNear, penFar, Pen.range, p2, r1, r2, fin3Top, fin3Bot, mkVertex_extreme]
+        · have hd : p3.dir = .down := by simp [Pen.dir, p3, r2, fin3Top, mkVertex_kind]
+          cases d'
+          · simp [penFits, penNear, penFar, Pen.range, p3, r2, r3, fin3Top, fin3Bot, mkVertex_extreme]
+          · exact absurd hd hdir
+        · have hd : p4.dir = .up := by simp [Pen.dir, p4, r3, fin3Bot, mkVertex_kind]
+          cases d'
+          · exact absurd hd hdir
+          · simp [penFits, penNear, penFar, Pen.range, p4, r3, r4, fin3Top, fin3Bot, mkVertex_extreme]
+        · have hd : p5.dir = .down := by simp [Pen.dir, p5, r4, fin3Top, mkVertex_kind]
+          cases d'
+          · simp [penFits, penNear, penFar, Pen.range, p5, r4, r5, fin3Top, fin3Bot, mkVertex_extreme]
+          · exact absurd hd hdir
+      refine ⟨by rw [hunf]; simp [hlen_t]; omega, by rw [hunf]; exact hch_all, ?_, ?_⟩
+      · intro d' q hq hdir
+        rw [hunf] at hq
+        simp only [List.mem_cons] at hq
+        rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | hq
+        · exact hgeom6 d' p0 (by simp) hdir
+        · exact hgeom6 d' p1 (by simp) hdir
+        · exact hgeom6 d' p2 (by simp) hdir
+        · exact hgeom6 d' p3 (by simp) hdir
+        · exact hgeom6 d' p4 (by simp) hdir
+        · exact hgeom6 d' p5 (by simp) hdir
+        · exact hgeom_t d' q hq hdir
+      · intro prev2 i2 hpk2 hpx2 hpf2
+        have hsep0' : prev2.pivot.kind ≠ (fin3Top 1 (by decide) i2).kind ∧ prev2.pivot.first + 3 ≤ (fin3Top 1 (by decide) i2).first := by
+          refine ⟨by rw [hpk2]; simp [fin3Top, mkVertex_kind], by simp [fin3Top, mkVertex_first]; omega⟩
+        let r0' : RetainedFractal (Fin 3) := ⟨fin3Top 1 (by decide) i2, some prev2.pivot, by simpa using hsep0'⟩
+        have hsep1' : r0'.pivot.kind ≠ (fin3Bot 0 (by decide) (i2 + 4)).kind ∧ r0'.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i2 + 4)).first :=
+          ⟨by simp [r0', fin3Top, fin3Bot, mkVertex_kind], by simp [r0', fin3Top, fin3Bot, mkVertex_first]⟩
+        let r1' : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i2 + 4), some r0'.pivot, by simpa using hsep1'⟩
+        have hsep2' : r1'.pivot.kind ≠ (fin3Top 2 (by decide) (i2 + 8)).kind ∧ r1'.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i2 + 8)).first :=
+          ⟨by simp [r1', fin3Top, fin3Bot, mkVertex_kind], by simp [r1', fin3Top, fin3Bot, mkVertex_first]⟩
+        let r2' : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i2 + 8), some r1'.pivot, by simpa using hsep2'⟩
+        have hsep3' : r2'.pivot.kind ≠ (fin3Bot 1 (by decide) (i2 + 12)).kind ∧ r2'.pivot.first + 3 ≤ (fin3Bot 1 (by decide) (i2 + 12)).first :=
+          ⟨by simp [r2', fin3Top, fin3Bot, mkVertex_kind], by simp [r2', fin3Top, fin3Bot, mkVertex_first]⟩
+        let r3' : RetainedFractal (Fin 3) := ⟨fin3Bot 1 (by decide) (i2 + 12), some r2'.pivot, by simpa using hsep3'⟩
+        have hsep4' : r3'.pivot.kind ≠ (fin3Top 2 (by decide) (i2 + 16)).kind ∧ r3'.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i2 + 16)).first :=
+          ⟨by simp [r3', fin3Top, fin3Bot, mkVertex_kind], by simp [r3', fin3Top, fin3Bot, mkVertex_first]⟩
+        let r4' : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i2 + 16), some r3'.pivot, by simpa using hsep4'⟩
+        have hsep5' : r4'.pivot.kind ≠ (fin3Bot 0 (by decide) (i2 + 20)).kind ∧ r4'.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i2 + 20)).first :=
+          ⟨by simp [r4', fin3Top, fin3Bot, mkVertex_kind], by simp [r4', fin3Top, fin3Bot, mkVertex_first]⟩
+        let r5' : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i2 + 20), some r4'.pivot, by simpa using hsep5'⟩
+        have hunf2 : connectPivots prev2 (waveTailFracs3 i2 (m + 1)) =
+            ⟨prev2, r0', rfl⟩ :: ⟨r0', r1', rfl⟩ :: ⟨r1', r2', rfl⟩ :: ⟨r2', r3', rfl⟩ ::
+            ⟨r3', r4', rfl⟩ :: ⟨r4', r5', rfl⟩ :: connectPivots r5' (waveTailFracs3 (i2 + 24) m) := by
+          simp only [waveTailFracs3]
+          rw [connectPivots_cons_of_sep prev2 _ _ hsep0',
+              connectPivots_cons_of_sep r0' _ _ hsep1',
+              connectPivots_cons_of_sep r1' _ _ hsep2',
+              connectPivots_cons_of_sep r2' _ _ hsep3',
+              connectPivots_cons_of_sep r3' _ _ hsep4',
+              connectPivots_cons_of_sep r4' _ _ hsep5']
+        rw [hunf, hunf2]
+        refine .cons ⟨by simp [Pen.dir, p0, hpk, hpk2], by simp [embId, OrderEmb.strict, p0, hpx, hpx2],
+            by simp [embId, OrderEmb.strict, p0, r0, r0', fin3Top, mkVertex_extreme]⟩
+          (.cons ⟨by simp [Pen.dir, p1, r0, r0', fin3Top, mkVertex_kind],
+              by simp [embId, OrderEmb.strict, p1, r0, r0', fin3Top, mkVertex_extreme],
+              by simp [embId, OrderEmb.strict, p1, r1, r1', fin3Bot, mkVertex_extreme]⟩
+          (.cons ⟨by simp [Pen.dir, p2, r1, r1', fin3Bot, mkVertex_kind],
+              by simp [embId, OrderEmb.strict, p2, r1, r1', fin3Bot, mkVertex_extreme],
+              by simp [embId, OrderEmb.strict, p2, r2, r2', fin3Top, mkVertex_extreme]⟩
+          (.cons ⟨by simp [Pen.dir, p3, r2, r2', fin3Top, mkVertex_kind],
+              by simp [embId, OrderEmb.strict, p3, r2, r2', fin3Top, mkVertex_extreme],
+              by simp [embId, OrderEmb.strict, p3, r3, r3', fin3Bot, mkVertex_extreme]⟩
+          (.cons ⟨by simp [Pen.dir, p4, r3, r3', fin3Bot, mkVertex_kind],
+              by simp [embId, OrderEmb.strict, p4, r3, r3', fin3Bot, mkVertex_extreme],
+              by simp [embId, OrderEmb.strict, p4, r4, r4', fin3Top, mkVertex_extreme]⟩
+          (.cons ⟨by simp [Pen.dir, p5, r4, r4', fin3Top, mkVertex_kind],
+              by simp [embId, OrderEmb.strict, p5, r4, r4', fin3Top, mkVertex_extreme],
+              by simp [embId, OrderEmb.strict, p5, r5, r5', fin3Bot, mkVertex_extreme]⟩
+          (hrel_t r5' (i2 + 24) (by simp [r5', fin3Bot, mkVertex_kind])
+            (by simp [r5', fin3Bot, mkVertex_extreme])
+            (by simp [r5', fin3Bot, mkVertex_first])))))))
+  obtain ⟨hlen, hch, hgeom, hrel⟩ := hstep m i prev hpk hpx hpf
+  have hdrop_eq : ∀ (k m i : Nat) (prev : RetainedFractal (Fin 3)),
+      k ≤ m → prev.pivot.kind = .bottom → prev.pivot.extreme = 0 → prev.pivot.first + 4 ≤ i →
+      List.Forall₂ (PenOrderRel embId) ((connectPivots prev (waveTailFracs3 i m)).drop (6 * k)) (wavePens3 (m - k)) := by
+    intro k
+    induction k with
+    | zero =>
+      intro m i prev _ hpk' hpx' hpf'
+      simp only [Nat.mul_zero, List.drop_zero, Nat.sub_zero, wavePens3]
+      exact (hstep m i prev hpk' hpx' hpf').2.2.2 (waveStartFrac3 0) 4
+        (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+        (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+        (by simp [waveStartFrac3, fin3Bot, mkVertex_first])
+    | succ k ihk =>
+      intro m i prev hk' hpk' hpx' hpf'
+      cases m with
+      | zero => omega
+      | succ m' =>
+        have hsep0 : prev.pivot.kind ≠ (fin3Top 1 (by decide) i).kind ∧ prev.pivot.first + 3 ≤ (fin3Top 1 (by decide) i).first :=
+          ⟨by rw [hpk']; simp [fin3Top, mkVertex_kind], by simp [fin3Top, mkVertex_first]; omega⟩
+        let r0 : RetainedFractal (Fin 3) := ⟨fin3Top 1 (by decide) i, some prev.pivot, by simpa using hsep0⟩
+        have hsep1 : r0.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 4)).kind ∧ r0.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 4)).first :=
+          ⟨by simp [r0, fin3Top, fin3Bot, mkVertex_kind], by simp [r0, fin3Top, fin3Bot, mkVertex_first]⟩
+        let r1 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 4), some r0.pivot, by simpa using hsep1⟩
+        have hsep2 : r1.pivot.kind ≠ (fin3Top 2 (by decide) (i + 8)).kind ∧ r1.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 8)).first :=
+          ⟨by simp [r1, fin3Top, fin3Bot, mkVertex_kind], by simp [r1, fin3Top, fin3Bot, mkVertex_first]⟩
+        let r2 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 8), some r1.pivot, by simpa using hsep2⟩
+        have hsep3 : r2.pivot.kind ≠ (fin3Bot 1 (by decide) (i + 12)).kind ∧ r2.pivot.first + 3 ≤ (fin3Bot 1 (by decide) (i + 12)).first :=
+          ⟨by simp [r2, fin3Top, fin3Bot, mkVertex_kind], by simp [r2, fin3Top, fin3Bot, mkVertex_first]⟩
+        let r3 : RetainedFractal (Fin 3) := ⟨fin3Bot 1 (by decide) (i + 12), some r2.pivot, by simpa using hsep3⟩
+        have hsep4 : r3.pivot.kind ≠ (fin3Top 2 (by decide) (i + 16)).kind ∧ r3.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 16)).first :=
+          ⟨by simp [r3, fin3Top, fin3Bot, mkVertex_kind], by simp [r3, fin3Top, fin3Bot, mkVertex_first]⟩
+        let r4 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 16), some r3.pivot, by simpa using hsep4⟩
+        have hsep5 : r4.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 20)).kind ∧ r4.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 20)).first :=
+          ⟨by simp [r4, fin3Top, fin3Bot, mkVertex_kind], by simp [r4, fin3Top, fin3Bot, mkVertex_first]⟩
+        let r5 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 20), some r4.pivot, by simpa using hsep5⟩
+        have hunf : connectPivots prev (waveTailFracs3 i (m' + 1)) =
+            ⟨prev, r0, rfl⟩ :: ⟨r0, r1, rfl⟩ :: ⟨r1, r2, rfl⟩ :: ⟨r2, r3, rfl⟩ ::
+            ⟨r3, r4, rfl⟩ :: ⟨r4, r5, rfl⟩ :: connectPivots r5 (waveTailFracs3 (i + 24) m') := by
+          simp only [waveTailFracs3]
+          rw [connectPivots_cons_of_sep prev _ _ hsep0,
+              connectPivots_cons_of_sep r0 _ _ hsep1,
+              connectPivots_cons_of_sep r1 _ _ hsep2,
+              connectPivots_cons_of_sep r2 _ _ hsep3,
+              connectPivots_cons_of_sep r3 _ _ hsep4,
+              connectPivots_cons_of_sep r4 _ _ hsep5]
+        have hdrop6 : (connectPivots prev (waveTailFracs3 i (m' + 1))).drop (6 * (k + 1)) =
+            (connectPivots r5 (waveTailFracs3 (i + 24) m')).drop (6 * k) := by
+          rw [hunf, show 6 * (k + 1) = 6 + 6 * k by omega, ← List.drop_drop]
+          rfl
+        rw [hdrop6, Nat.succ_sub_succ]
+        exact ihk m' (i + 24) r5 (by omega)
+          (by simp [r5, fin3Bot, mkVertex_kind])
+          (by simp [r5, fin3Bot, mkVertex_extreme])
+          (by simp [r5, fin3Bot, mkVertex_first])
+  refine ⟨hlen, hch, hgeom, hrel, fun k hk => hdrop_eq k m i prev hk hpk hpx hpf, ?_⟩
+  · intro k hk
+    have htake_eq : ∀ (k m i : Nat) (prev : RetainedFractal (Fin 3)),
+        k ≤ m → prev.pivot.kind = .bottom → prev.pivot.extreme = 0 → prev.pivot.first + 4 ≤ i →
+        List.Forall₂ (PenOrderRel embId) ((connectPivots prev (waveTailFracs3 i m)).take (6 * k)) (wavePens3 k) := by
+      intro k
+      induction k with
+      | zero => intro _ _ _ _ _ _ _; exact .nil
+      | succ k ihk =>
+        intro m i prev hk' hpk' hpx' hpf'
+        cases m with
+        | zero => omega
+        | succ m' =>
+          have hsep0 : prev.pivot.kind ≠ (fin3Top 1 (by decide) i).kind ∧ prev.pivot.first + 3 ≤ (fin3Top 1 (by decide) i).first :=
+            ⟨by rw [hpk']; simp [fin3Top, mkVertex_kind], by simp [fin3Top, mkVertex_first]; omega⟩
+          let r0 : RetainedFractal (Fin 3) := ⟨fin3Top 1 (by decide) i, some prev.pivot, by simpa using hsep0⟩
+          have hsep1 : r0.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 4)).kind ∧ r0.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 4)).first :=
+            ⟨by simp [r0, fin3Top, fin3Bot, mkVertex_kind], by simp [r0, fin3Top, fin3Bot, mkVertex_first]⟩
+          let r1 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 4), some r0.pivot, by simpa using hsep1⟩
+          have hsep2 : r1.pivot.kind ≠ (fin3Top 2 (by decide) (i + 8)).kind ∧ r1.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 8)).first :=
+            ⟨by simp [r1, fin3Top, fin3Bot, mkVertex_kind], by simp [r1, fin3Top, fin3Bot, mkVertex_first]⟩
+          let r2 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 8), some r1.pivot, by simpa using hsep2⟩
+          have hsep3 : r2.pivot.kind ≠ (fin3Bot 1 (by decide) (i + 12)).kind ∧ r2.pivot.first + 3 ≤ (fin3Bot 1 (by decide) (i + 12)).first :=
+            ⟨by simp [r2, fin3Top, fin3Bot, mkVertex_kind], by simp [r2, fin3Top, fin3Bot, mkVertex_first]⟩
+          let r3 : RetainedFractal (Fin 3) := ⟨fin3Bot 1 (by decide) (i + 12), some r2.pivot, by simpa using hsep3⟩
+          have hsep4 : r3.pivot.kind ≠ (fin3Top 2 (by decide) (i + 16)).kind ∧ r3.pivot.first + 3 ≤ (fin3Top 2 (by decide) (i + 16)).first :=
+            ⟨by simp [r3, fin3Top, fin3Bot, mkVertex_kind], by simp [r3, fin3Top, fin3Bot, mkVertex_first]⟩
+          let r4 : RetainedFractal (Fin 3) := ⟨fin3Top 2 (by decide) (i + 16), some r3.pivot, by simpa using hsep4⟩
+          have hsep5 : r4.pivot.kind ≠ (fin3Bot 0 (by decide) (i + 20)).kind ∧ r4.pivot.first + 3 ≤ (fin3Bot 0 (by decide) (i + 20)).first :=
+            ⟨by simp [r4, fin3Top, fin3Bot, mkVertex_kind], by simp [r4, fin3Top, fin3Bot, mkVertex_first]⟩
+          let r5 : RetainedFractal (Fin 3) := ⟨fin3Bot 0 (by decide) (i + 20), some r4.pivot, by simpa using hsep5⟩
+          have hunf : connectPivots prev (waveTailFracs3 i (m' + 1)) =
+              ⟨prev, r0, rfl⟩ :: ⟨r0, r1, rfl⟩ :: ⟨r1, r2, rfl⟩ :: ⟨r2, r3, rfl⟩ ::
+              ⟨r3, r4, rfl⟩ :: ⟨r4, r5, rfl⟩ :: connectPivots r5 (waveTailFracs3 (i + 24) m') := by
+            simp only [waveTailFracs3]
+            rw [connectPivots_cons_of_sep prev _ _ hsep0,
+                connectPivots_cons_of_sep r0 _ _ hsep1,
+                connectPivots_cons_of_sep r1 _ _ hsep2,
+                connectPivots_cons_of_sep r2 _ _ hsep3,
+                connectPivots_cons_of_sep r3 _ _ hsep4,
+                connectPivots_cons_of_sep r4 _ _ hsep5]
+          have hrel_same := (hstep (k + 1) i prev hpk' hpx' hpf').2.2.2 (waveStartFrac3 0) 4
+            (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+            (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+            (by simp [waveStartFrac3, fin3Bot, mkVertex_first])
+          have htk_same := forall₂_take hrel_same 6
+          have h6_1 : (connectPivots prev (waveTailFracs3 i (m' + 1))).take (6 * (k + 1)) =
+              (connectPivots prev (waveTailFracs3 i (k + 1))).take 6 ++
+              (connectPivots r5 (waveTailFracs3 (i + 24) m')).take (6 * k) := by
+            rw [hunf, show 6 * (k + 1) = 6 + 6 * k by omega]
+            simp only [waveTailFracs3]
+            rw [connectPivots_cons_of_sep prev _ _ hsep0,
+                connectPivots_cons_of_sep r0 _ _ hsep1,
+                connectPivots_cons_of_sep r1 _ _ hsep2,
+                connectPivots_cons_of_sep r2 _ _ hsep3,
+                connectPivots_cons_of_sep r3 _ _ hsep4,
+                connectPivots_cons_of_sep r4 _ _ hsep5]
+            simp only [show 6 + 6 * k = (6 * k) + 6 by omega, List.take_succ_cons, List.take_zero,
+              List.cons_append, List.nil_append]
+            rfl
+          have h6_2 : wavePens3 (k + 1) = (wavePens3 (k + 1)).take 6 ++ (wavePens3 (k + 1)).drop 6 :=
+            (List.take_append_drop 6 _).symm
+          have hdrop_rel : List.Forall₂ (PenOrderRel embId) (wavePens3 k) ((wavePens3 (k + 1)).drop 6) := by
+            have hd := hdrop_eq 1 (k + 1) 4 (waveStartFrac3 0) (by omega)
+              (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+              (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+              (by simp [waveStartFrac3, fin3Bot, mkVertex_first])
+            have hsym : ∀ {l₁ l₂ : List (Pen (Fin 3))},
+                List.Forall₂ (PenOrderRel embId) l₁ l₂ → List.Forall₂ (PenOrderRel embId) l₂ l₁ := by
+              intro l₁ l₂ h
+              induction h with
+              | nil => exact .nil
+              | cons ha _ ih => exact .cons ⟨ha.1.symm, ha.2.1.symm, ha.2.2.symm⟩ ih
+            simpa [wavePens3] using hsym hd
+          have htrans : ∀ {l₁ l₂ l₃ : List (Pen (Fin 3))},
+              List.Forall₂ (PenOrderRel embId) l₁ l₂ →
+              List.Forall₂ (PenOrderRel embId) l₂ l₃ →
+              List.Forall₂ (PenOrderRel embId) l₁ l₃ := by
+            intro l₁ l₂ l₃ h1 h2
+            induction h1 generalizing l₃ with
+            | nil => cases h2; exact .nil
+            | cons ha _ ih =>
+              cases h2 with
+              | cons hb h2' =>
+                exact .cons ⟨ha.1.trans hb.1, ha.2.1.trans hb.2.1, ha.2.2.trans hb.2.2⟩ (ih h2')
+          rw [h6_1, h6_2]
+          exact forall₂_append htk_same
+            (htrans (ihk m' (i + 24) r5 (by omega)
+              (by simp [r5, fin3Bot, mkVertex_kind])
+              (by simp [r5, fin3Bot, mkVertex_extreme])
+              (by simp [r5, fin3Bot, mkVertex_first])) hdrop_rel)
+    exact htake_eq k m i prev hk hpk hpx hpf
+
+private theorem wavePens3_length (m : Nat) : (wavePens3 m).length = 6 * m :=
+  (waveTail_props m 4 (waveStartFrac3 0)
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_first])).1
+
+private theorem wavePens3_chain (m : Nat) : (wavePens3 m).IsChain penLinks :=
+  (waveTail_props m 4 (waveStartFrac3 0)
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_first])).2.1
+
+private theorem wavePens3_geom (m : Nat) : ∀ d', penGeometry d' (wavePens3 m) :=
+  (waveTail_props m 4 (waveStartFrac3 0)
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_first])).2.2.1
+
+private theorem wavePens3_drop_rel (m k : Nat) (hk : k ≤ m) :
+    List.Forall₂ (PenOrderRel embId) ((wavePens3 m).drop (6 * k)) (wavePens3 (m - k)) :=
+  (waveTail_props m 4 (waveStartFrac3 0)
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_first])).2.2.2.2.1 k hk
+
+private theorem wavePens3_take_rel (m k : Nat) (hk : k ≤ m) :
+    List.Forall₂ (PenOrderRel embId) ((wavePens3 m).take (6 * k)) (wavePens3 k) :=
+  (waveTail_props m 4 (waveStartFrac3 0)
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_kind])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_extreme])
+    (by simp [waveStartFrac3, fin3Bot, mkVertex_first])).2.2.2.2.2 k hk
+
+private theorem forall₂_penOrderRel_trans {A : Type u} [LinearOrder A]
+    {l₁ l₂ l₃ : List (Pen A)}
+    (h1 : List.Forall₂ (PenOrderRel embId) l₁ l₂)
+    (h2 : List.Forall₂ (PenOrderRel embId) l₂ l₃) :
+    List.Forall₂ (PenOrderRel embId) l₁ l₃ := by
+  induction h1 generalizing l₃ with
+  | nil => cases h2; exact .nil
+  | cons ha _ ih =>
+    cases h2 with
+    | cons hb h2' =>
+      exact .cons ⟨ha.1.trans hb.1, ha.2.1.trans hb.2.1, ha.2.2.trans hb.2.2⟩ (ih h2')
+
+private theorem forall₂_penOrderRel_refl {A : Type u} [LinearOrder A] (l : List (Pen A)) :
+    List.Forall₂ (PenOrderRel embId) l l := by
+  induction l with
+  | nil => exact .nil
+  | cons p ps ih => exact .cons ⟨rfl, rfl, rfl⟩ ih
+
+private theorem wavePens3_step1_eval :
+    (match (wavePens3 1).inits.findSome? atTimeMain with
+     | some (3, .noGap, 2, h, 0) => decide (h.dir = .down ∧ h.start.pivot.extreme = 2 ∧ h.stop.pivot.extreme = 1)
+     | _ => false) = true := by decide +kernel
+
+private theorem wavePens3_step1_seg0_eval :
+    (segmentOfPens 0 (some .noGap) ((wavePens3 1).take 3)).isSome = true := by decide +kernel
+
+private theorem wavePens3_step1_seg7_eval :
+    (segmentOfPens 0 (some .noGap) (((wavePens3 2).drop 2).take 7)).isSome = true := by decide +kernel
+
+private theorem wavePens3_step2_seg5_eval :
+    (segmentOfPens 0 (some .noGap) (((wavePens3 2).drop 3).take 5)).isSome = true := by decide +kernel
+
+private def waveQs1 (m : Nat) : List (Pen (Fin 3)) :=
+  match (wavePens3 m).inits.findSome? atTimeMain with
+  | some (n, r, k, h, e) =>
+    let tail := h :: ((wavePens3 m).drop (n + 1)).drop e
+    (if r = .noGap then editConfirmOnce (k - e) tail else (tail, 0)).1
+  | none => []
+
+private theorem wavePens3_m2_stop_eval :
+    (waveQs1 2).inits.findSome? atTimeMain = none := by decide +kernel
+
+private theorem wavePens3_m3_step2_eval :
+    (match ((waveQs1 3).take 12).inits.findSome? atTimeMain with
+     | some (3, .noGap, 8, h, 4) => decide (h.dir = .up ∧ h.start.pivot.extreme = 0 ∧ h.stop.pivot.extreme = 1)
+     | _ => false) = true := by decide +kernel
+
+private theorem wavePens3_m3_sh1_eval :
+    (match (wavePens3 3).inits.findSome? atTimeMain with
+     | some (3, .noGap, 2, h, 0) => (editConfirmOnce 2 (h :: (wavePens3 3).drop 4)).2 == 2
+     | _ => false) = true := by decide +kernel
+
+private def WavePosInv (base : Nat) (pos : Nat → Nat) : Prop :=
+  (pos 0 = base ∨ pos 0 + 4 = base) ∧ ∀ v, 0 < v → pos v = base + v
+
+private theorem wavePens3_seg_some_base (M base : Nat)
+    (hdiv : 6 ∣ base) (hbd : base + 6 ≤ 6 * M) :
+    ∃ s, segmentOfPens base (some .noGap) (((wavePens3 M).drop base).take 3) = some s ∧
+      s.firstPen + 3 + s.more.length = base + 3 := by
+  obtain ⟨q, rfl⟩ := hdiv
+  have hq : q + 1 ≤ M := by omega
+  have hrel_dr := wavePens3_drop_rel M q (by omega)
+  have hrel_tk := forall₂_take (forall₂_penOrderRel_trans (forall₂_take hrel_dr (6 * 1)) (wavePens3_take_rel (M - q) 1 (by omega))) 3
+  rw [List.take_take] at hrel_tk
+  have hmin : min 3 (6 * 1) = 3 := rfl
+  rw [hmin] at hrel_tk
+  have hseg := segmentOfPens_orderRel embId (6 * q) (some .noGap)
+    (((wavePens3_chain M).drop (6 * q)).take 3) ((wavePens3_chain 1).take 3) hrel_tk
+  have hsome := wavePens3_step1_seg0_eval
+  cases h2 : segmentOfPens 0 (some .noGap) ((wavePens3 1).take 3) with
+  | none => rw [h2] at hsome; simp at hsome
+  | some s2 =>
+    obtain ⟨_, _, hlen_s2, hall2⟩ := segmentOfPens_some_props h2
+    obtain ⟨s2', hs2', hmo2'⟩ := hall2 (6 * q)
+    have hlen_t : ((wavePens3 1).take 3).length = 3 := by simp [wavePens3_length]
+    cases h1 : segmentOfPens (6 * q) (some .noGap) (((wavePens3 M).drop (6 * q)).take 3) with
+    | none => rw [h1, hs2'] at hseg; exact False.elim hseg
+    | some s1 =>
+      rw [h1, hs2'] at hseg
+      exact ⟨s1, rfl, by
+        have hfp : s1.firstPen = 6 * q := hseg.1.trans (segmentOfPens_some_props hs2').1
+        have hmo : s1.more.length = s2.more.length := hseg.2.2.2.1.trans hmo2'
+        omega⟩
+
+private theorem wavePens3_seg_some_minus4 (M base : Nat)
+    (hdiv : 6 ∣ base) (hpos : 6 ≤ base) (hbd : base + 6 ≤ 6 * M) :
+    ∃ s, segmentOfPens (base - 4) (some .noGap) (((wavePens3 M).drop (base - 4)).take 7) = some s ∧
+      s.firstPen + 3 + s.more.length = base + 3 := by
+  obtain ⟨q, rfl⟩ := hdiv
+  have hq1 : 1 ≤ q := by omega
+  have hq2 : q + 1 ≤ M := by omega
+  have hsub : 6 * q - 4 = 6 * (q - 1) + 2 := by omega
+  rw [hsub]
+  have hrel_dr := wavePens3_drop_rel M (q - 1) (by omega)
+  have hrel_2 := forall₂_penOrderRel_trans (forall₂_take hrel_dr (6 * 2)) (wavePens3_take_rel (M - (q - 1)) 2 (by omega))
+  have hrel_sl : List.Forall₂ (PenOrderRel embId)
+      (((wavePens3 M).drop (6 * (q - 1) + 2)).take 7) (((wavePens3 2).drop 2).take 7) := by
+    have h1 := forall₂_take (forall₂_drop hrel_2 2) 7
+    have heq : ((((wavePens3 M).drop (6 * (q - 1))).take (6 * 2)).drop 2).take 7 =
+        ((wavePens3 M).drop (6 * (q - 1) + 2)).take 7 := by
+      rw [List.drop_take, List.take_take, List.drop_drop]
+      have : min 7 (6 * 2 - 2) = 7 := rfl
+      rw [this]
+    simpa [heq] using h1
+  have hseg := segmentOfPens_orderRel embId (6 * (q - 1) + 2) (some .noGap)
+    (((wavePens3_chain M).drop (6 * (q - 1) + 2)).take 7) (((wavePens3_chain 2).drop 2).take 7) hrel_sl
+  have hsome := wavePens3_step1_seg7_eval
+  cases h2 : segmentOfPens 0 (some .noGap) (((wavePens3 2).drop 2).take 7) with
+  | none => rw [h2] at hsome; simp at hsome
+  | some s2 =>
+    obtain ⟨_, _, hlen_s2, hall2⟩ := segmentOfPens_some_props h2
+    obtain ⟨s2', hs2', hmo2'⟩ := hall2 (6 * (q - 1) + 2)
+    have hlen_t : (((wavePens3 2).drop 2).take 7).length = 7 := by simp [wavePens3_length]
+    cases h1 : segmentOfPens (6 * (q - 1) + 2) (some .noGap) (((wavePens3 M).drop (6 * (q - 1) + 2)).take 7) with
+    | none => rw [h1, hs2'] at hseg; exact False.elim hseg
+    | some s1 =>
+      rw [h1, hs2'] at hseg
+      exact ⟨s1, rfl, by
+        have hfp : s1.firstPen = 6 * (q - 1) + 2 := hseg.1.trans (segmentOfPens_some_props hs2').1
+        have hmo : s1.more.length = s2.more.length := hseg.2.2.2.1.trans hmo2'
+        omega⟩
+
+private theorem wavePens3_seg_some_step2 (M base : Nat)
+    (hdiv : 6 ∣ base) (hbd : base + 12 ≤ 6 * M) :
+    ∃ s, segmentOfPens (base + 3) (some .noGap) (((wavePens3 M).drop (base + 3)).take 5) = some s ∧
+      s.firstPen + 3 + s.more.length = base + 8 := by
+  obtain ⟨q, rfl⟩ := hdiv
+  have hq : q + 2 ≤ M := by omega
+  have hrel_dr := wavePens3_drop_rel M q (by omega)
+  have hrel_2 := forall₂_penOrderRel_trans (forall₂_take hrel_dr (6 * 2)) (wavePens3_take_rel (M - q) 2 (by omega))
+  have hrel_sl : List.Forall₂ (PenOrderRel embId)
+      (((wavePens3 M).drop (6 * q + 3)).take 5) (((wavePens3 2).drop 3).take 5) := by
+    have h1 := forall₂_take (forall₂_drop hrel_2 3) 5
+    have heq : ((((wavePens3 M).drop (6 * q)).take (6 * 2)).drop 3).take 5 =
+        ((wavePens3 M).drop (6 * q + 3)).take 5 := by
+      rw [List.drop_take, List.take_take, List.drop_drop]
+      have : min 5 (6 * 2 - 3) = 5 := rfl
+      rw [this]
+    simpa [heq] using h1
+  have hseg := segmentOfPens_orderRel embId (6 * q + 3) (some .noGap)
+    (((wavePens3_chain M).drop (6 * q + 3)).take 5) (((wavePens3_chain 2).drop 3).take 5) hrel_sl
+  have hsome := wavePens3_step2_seg5_eval
+  cases h2 : segmentOfPens 0 (some .noGap) (((wavePens3 2).drop 3).take 5) with
+  | none => rw [h2] at hsome; simp at hsome
+  | some s2 =>
+    obtain ⟨_, _, hlen_s2, hall2⟩ := segmentOfPens_some_props h2
+    obtain ⟨s2', hs2', hmo2'⟩ := hall2 (6 * q + 3)
+    have hlen_t : (((wavePens3 2).drop 3).take 5).length = 5 := by simp [wavePens3_length]
+    cases h1 : segmentOfPens (6 * q + 3) (some .noGap) (((wavePens3 M).drop (6 * q + 3)).take 5) with
+    | none => rw [h1, hs2'] at hseg; exact False.elim hseg
+    | some s1 =>
+      rw [h1, hs2'] at hseg
+      exact ⟨s1, rfl, by
+        have hfp : s1.firstPen = 6 * q + 3 := hseg.1.trans (segmentOfPens_some_props hs2').1
+        have hmo : s1.more.length = s2.more.length := hseg.2.2.2.1.trans hmo2'
+        omega⟩
+
+private theorem wavePens3_walkMain_spec (M : Nat) :
+    ∀ (m : Nat) (base : Nat) (pos : Nat → Nat) (rest : List (Pen (Fin 3))) (fuel : Nat),
+      6 ∣ base → base + 6 * m = 6 * M →
+      WavePosInv base pos →
+      rest.IsChain penLinks →
+      List.Forall₂ (PenOrderRel embId) rest (wavePens3 m) →
+      rest.length ≤ fuel →
+      let cs := (segmentTrace.walkMain (wavePens3 M) pos rest fuel).filter (fun s => s.endedBy.isSome)
+      2 * ((m - 1) / 2) ≤ cs.length ∧
+      ∀ s ∈ cs, (s.firstPen + 3 + s.more.length) % 12 = (base + 3) % 12 ∨
+                (s.firstPen + 3 + s.more.length) % 12 = (base + 8) % 12 := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | ind m ih =>
+    intro base pos rest fuel hdiv hsum hpos hch hrel hfuel
+    have hlen_rest : rest.length = 6 * m := hrel.length_eq.trans (wavePens3_length m)
+    match m with
+    | 0 =>
+      have hnil : rest = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst hnil
+      cases fuel with
+      | zero => simp [segmentTrace.walkMain]
+      | succ f =>
+        simp [segmentTrace.walkMain, atTimeMain, segmentOfPens]
+    | 1 =>
+      have hf1 : ∃ f1, fuel = f1 + 1 := ⟨fuel - 1, by omega⟩
+      obtain ⟨f1, rfl⟩ := hf1
+      have hw := winnerMain_orderRel embId hch (wavePens3_chain 1) hrel
+      have hev := wavePens3_step1_eval
+      cases hw2 : (wavePens3 1).inits.findSome? atTimeMain with
+      | none => rw [hw2] at hev; simp at hev
+      | some t2 =>
+        rw [hw2] at hev
+        rcases t2 with ⟨n2, r2, k2, h2, e2⟩
+        cases n2 with
+        | zero => simp at hev
+        | succ a => cases a with | zero => simp at hev | succ b => cases b with | zero => simp at hev | succ c => cases c with | succ _ => simp at hev | zero =>
+        cases r2 with
+        | secondFractal => simp at hev
+        | noGap =>
+        cases k2 with
+        | zero => simp at hev
+        | succ a => cases a with | zero => simp at hev | succ b => cases b with | succ _ => simp at hev | zero =>
+        cases e2 with
+        | succ _ => simp at hev
+        | zero =>
+        cases hw1 : rest.inits.findSome? atTimeMain with
+        | none => rw [hw1, hw2] at hw; exact False.elim hw
+        | some t1 =>
+          rw [hw1, hw2] at hw
+          rcases t1 with ⟨n1, r1, k1, h1, e1⟩
+          rcases hw with ⟨rfl, rfl, rfl, _, rfl, _, _, _⟩
+          have hstep1_seg : ∃ s1, segmentOfPens (pos 0) (some .noGap)
+              (((wavePens3 M).drop (pos 0)).take (pos 3 - pos 0)) = some s1 ∧
+              s1.firstPen + 3 + s1.more.length = base + 3 := by
+            have hpos3 : pos 3 = base + 3 := hpos.2 3 (by omega)
+            rcases hpos.1 with h0 | h0
+            · rw [h0, hpos3, show base + 3 - base = 3 by omega]
+              exact wavePens3_seg_some_base M base hdiv (by omega)
+            · have hb6 : 6 ≤ base := by obtain ⟨q, rfl⟩ := hdiv; omega
+              have h0' : pos 0 = base - 4 := by omega
+              rw [h0', hpos3, show base + 3 - (base - 4) = 7 by omega]
+              exact wavePens3_seg_some_minus4 M base hdiv hb6 (by omega)
+          obtain ⟨s1, hs1, hs1_end⟩ := hstep1_seg
+          have hqs1_len : (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1.length = 3 := by
+            have hdrop_len : (rest.drop 4).length = 2 := by simp [hlen_rest]
+            cases hd : rest.drop 4 with
+            | nil => rw [hd] at hdrop_len; simp at hdrop_len
+            | cons x l1 =>
+              cases l1 with
+              | nil => rw [hd] at hdrop_len; simp at hdrop_len
+              | cons y l2 =>
+                cases l2 with
+                | cons _ _ => rw [hd] at hdrop_len; simp at hdrop_len
+                | nil => simp [editConfirmOnce]
+          have hqs1_none : (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1.inits.findSome? atTimeMain = none := by
+            rw [List.findSome?_eq_none_iff]
+            intro pref hpref
+            obtain ⟨j, _, rfl⟩ := mem_inits_exists_take hpref
+            have hpl : ((editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1.take j).length ≤ 3 := by
+              simp only [List.length_take, hqs1_len]; omega
+            exact atTimeMain_none_of_length_lt_six (by omega)
+          have hnext_filt : ∀ pos',
+              ((segmentTrace.walkMain (wavePens3 M) pos' (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1 f1).filter
+                (fun s => s.endedBy.isSome)) = [] := by
+            intro pos'
+            cases f1 with
+            | zero => rfl
+            | succ f2 =>
+              unfold segmentTrace.walkMain
+              rw [hqs1_none]
+              dsimp only
+              split
+              · rfl
+              · rename_i n _
+                cases hsg : segmentOfPens (pos' 0) none (((wavePens3 M).drop (pos' 0)).take (pos' n - pos' 0)) with
+                | none => rfl
+                | some sg =>
+                  have hnone := (segmentOfPens_some_props hsg).2.1
+                  simp [hnone]
+          have hs1_is : s1.endedBy = some .noGap := (segmentOfPens_some_props hs1).2.1
+          simp only [segmentTrace.walkMain, hw1, ite_true, Nat.sub_zero, hs1, List.filter_cons, hs1_is,
+            Option.isSome_some, hnext_filt]
+          exact ⟨by omega, fun s hs => by
+            simp only [List.mem_singleton] at hs; subst hs; left; rw [hs1_end]⟩
+    | 2 =>
+      have hf1 : ∃ f1, fuel = f1 + 1 := ⟨fuel - 1, by omega⟩
+      obtain ⟨f1, rfl⟩ := hf1
+      have hw1_6 := winnerMain_orderRel embId (hch.take 6) (wavePens3_chain 1)
+        (forall₂_penOrderRel_trans (forall₂_take hrel 6) (wavePens3_take_rel 2 1 (by omega)))
+      have hev := wavePens3_step1_eval
+      cases hw2_1 : (wavePens3 1).inits.findSome? atTimeMain with
+      | none => rw [hw2_1] at hev; simp at hev
+      | some t2 =>
+        rw [hw2_1] at hev
+        rcases t2 with ⟨n2, r2, k2, h2, e2⟩
+        cases n2 with | zero => simp at hev | succ a => cases a with | zero => simp at hev | succ b => cases b with | zero => simp at hev | succ c => cases c with | succ _ => simp at hev | zero =>
+        cases r2 with | secondFractal => simp at hev | noGap =>
+        cases k2 with | zero => simp at hev | succ a => cases a with | zero => simp at hev | succ b => cases b with | succ _ => simp at hev | zero =>
+        cases e2 with | succ _ => simp at hev | zero =>
+        cases hw1_tk : (rest.take 6).inits.findSome? atTimeMain with
+        | none => rw [hw1_tk, hw2_1] at hw1_6; exact False.elim hw1_6
+        | some t1 =>
+          rw [hw1_tk, hw2_1] at hw1_6
+          rcases t1 with ⟨n1, r1, k1, h1, e1⟩
+          rcases hw1_6 with ⟨rfl, rfl, rfl, _, rfl, _, _, _⟩
+          have hw1 : rest.inits.findSome? atTimeMain = some (3, .noGap, 2, h1, 0) := by
+            have := findSome?_inits_append_of_some atTimeMain (suf := rest.drop 6) hw1_tk
+            rwa [List.take_append_drop] at this
+          have hw_full := winnerMain_orderRel embId hch (wavePens3_chain 2) hrel
+          cases hw2_full : (wavePens3 2).inits.findSome? atTimeMain with
+          | none => rw [hw1, hw2_full] at hw_full; exact False.elim hw_full
+          | some t2f =>
+            rw [hw1, hw2_full] at hw_full
+            rcases t2f with ⟨n2f, r2f, k2f, h2f, e2f⟩
+            rcases hw_full with ⟨rfl, rfl, rfl, _, rfl, hch1_t, hch2_t, hrel_t⟩
+            have hedit := editConfirmOnce_orderRel embId (2 - 0) hch1_t hch2_t hrel_t
+            have hqs2_eq : (editConfirmOnce (2 - 0) (h2f :: ((wavePens3 2).drop 4).drop 0)).1 = waveQs1 2 := by
+              unfold waveQs1; rw [hw2_full]; simp
+            have hq1_none : (editConfirmOnce (2 - 0) (h1 :: (rest.drop 4).drop 0)).1.inits.findSome? atTimeMain = none := by
+              have hwq := winnerMain_orderRel embId hedit.2.1 hedit.2.2.1 hedit.2.2.2
+              rw [hqs2_eq, wavePens3_m2_stop_eval] at hwq
+              cases hq1 : (editConfirmOnce (2 - 0) (h1 :: (rest.drop 4).drop 0)).1.inits.findSome? atTimeMain with
+              | none => rfl
+              | some _ => rw [hq1] at hwq; exact False.elim hwq
+            have hstep1_seg : ∃ s1, segmentOfPens (pos 0) (some .noGap)
+                (((wavePens3 M).drop (pos 0)).take (pos 3 - pos 0)) = some s1 ∧
+                s1.firstPen + 3 + s1.more.length = base + 3 := by
+              have hpos3 : pos 3 = base + 3 := hpos.2 3 (by omega)
+              rcases hpos.1 with h0 | h0
+              · rw [h0, hpos3, show base + 3 - base = 3 by omega]
+                exact wavePens3_seg_some_base M base hdiv (by omega)
+              · have hb6 : 6 ≤ base := by obtain ⟨q, rfl⟩ := hdiv; omega
+                have h0' : pos 0 = base - 4 := by omega
+                rw [h0', hpos3, show base + 3 - (base - 4) = 7 by omega]
+                exact wavePens3_seg_some_minus4 M base hdiv hb6 (by omega)
+            obtain ⟨s1, hs1, hs1_end⟩ := hstep1_seg
+            have hs1_is : s1.endedBy = some .noGap := (segmentOfPens_some_props hs1).2.1
+            have hnext_filt : ∀ pos',
+                ((segmentTrace.walkMain (wavePens3 M) pos' (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1 f1).filter
+                  (fun s => s.endedBy.isSome)) = [] := by
+              intro pos'
+              cases f1 with
+              | zero => rfl
+              | succ f2 =>
+                unfold segmentTrace.walkMain
+                rw [hq1_none]
+                dsimp only
+                split
+                · rfl
+                · rename_i n _
+                  cases hsg : segmentOfPens (pos' 0) none (((wavePens3 M).drop (pos' 0)).take (pos' n - pos' 0)) with
+                  | none => rfl
+                  | some sg =>
+                    have hnone := (segmentOfPens_some_props hsg).2.1
+                    simp [hnone]
+            simp only [segmentTrace.walkMain, hw1, ite_true, Nat.sub_zero, hs1, List.filter_cons, hs1_is,
+              Option.isSome_some, hnext_filt]
+            exact ⟨by omega, fun s hs => by
+              simp only [List.mem_singleton] at hs; subst hs; left; rw [hs1_end]⟩
+    | m' + 3 =>
+      have hf2 : ∃ f2, fuel = f2 + 2 := ⟨fuel - 2, by omega⟩
+      obtain ⟨f2, rfl⟩ := hf2
+      -- Step 1: rest.take 6 determines winnerMain
+      have hrel_6 : List.Forall₂ (PenOrderRel embId) (rest.take 6) (wavePens3 1) :=
+        forall₂_penOrderRel_trans (forall₂_take hrel 6) (wavePens3_take_rel (m' + 3) 1 (by omega))
+      have hw1_6 := winnerMain_orderRel embId (hch.take 6) (wavePens3_chain 1) hrel_6
+      have hev1 := wavePens3_step1_eval
+      cases hw2_1 : (wavePens3 1).inits.findSome? atTimeMain with
+      | none => rw [hw2_1] at hev1; simp at hev1
+      | some t2 =>
+        rw [hw2_1] at hev1
+        rcases t2 with ⟨n2, r2, k2, h2, e2⟩
+        cases n2 with | zero => simp at hev1 | succ a => cases a with | zero => simp at hev1 | succ b => cases b with | zero => simp at hev1 | succ c => cases c with | succ _ => simp at hev1 | zero =>
+        cases r2 with | secondFractal => simp at hev1 | noGap =>
+        cases k2 with | zero => simp at hev1 | succ a => cases a with | zero => simp at hev1 | succ b => cases b with | succ _ => simp at hev1 | zero =>
+        cases e2 with | succ _ => simp at hev1 | zero =>
+        cases hw1_tk : (rest.take 6).inits.findSome? atTimeMain with
+        | none => rw [hw1_tk, hw2_1] at hw1_6; exact False.elim hw1_6
+        | some t1 =>
+          rw [hw1_tk, hw2_1] at hw1_6
+          rcases t1 with ⟨n1, r1, k1, h1, e1⟩
+          rcases hw1_6 with ⟨rfl, rfl, rfl, hh1_rel, rfl, _, _, _⟩
+          have hw1 : rest.inits.findSome? atTimeMain = some (3, .noGap, 2, h1, 0) := by
+            have := findSome?_inits_append_of_some atTimeMain (suf := rest.drop 6) hw1_tk
+            rwa [List.take_append_drop] at this
+          -- Also compare rest with wavePens3 (m'+3) via winnerMain_orderRel to get chain & rel on tail1
+          have hw_m := winnerMain_orderRel embId hch (wavePens3_chain (m' + 3)) hrel
+          cases hw_ref : (wavePens3 (m' + 3)).inits.findSome? atTimeMain with
+          | none => rw [hw1, hw_ref] at hw_m; exact False.elim hw_m
+          | some tref =>
+            rw [hw1, hw_ref] at hw_m
+            rcases tref with ⟨nref, rref, kref, href, eref⟩
+            rcases hw_m with ⟨rfl, rfl, rfl, _, rfl, hch1_t1, hchref_t1, hrel_t1⟩
+            -- Step 1 editConfirmOnce 2 on tail1: verify sh1 = 2 and qs1.take 12 matches (waveQs1 3).take 12
+            have hedit1 := editConfirmOnce_orderRel embId (2 - 0) hch1_t1 hchref_t1 hrel_t1
+            -- Also compare rest.take 18 with wavePens3 3 to get sh1 = 2 and qs1.take 12 relation!
+            have hrel_18 : List.Forall₂ (PenOrderRel embId) (rest.take 18) (wavePens3 3) :=
+              forall₂_penOrderRel_trans (forall₂_take hrel 18) (wavePens3_take_rel (m' + 3) 3 (by omega))
+            have hw1_18 : (rest.take 18).inits.findSome? atTimeMain = some (3, .noGap, 2, h1, 0) := by
+              have h18_eq : (rest.take 18).take 6 = rest.take 6 := by rw [List.take_take]; rfl
+              have := findSome?_inits_append_of_some atTimeMain (suf := (rest.take 18).drop 6) (h18_eq ▸ hw1_tk)
+              rwa [List.take_append_drop] at this
+            have hw_3 := winnerMain_orderRel embId (hch.take 18) (wavePens3_chain 3) hrel_18
+            cases hw3_ref : (wavePens3 3).inits.findSome? atTimeMain with
+            | none => rw [hw1_18, hw3_ref] at hw_3; exact False.elim hw_3
+            | some t3 =>
+              rw [hw1_18, hw3_ref] at hw_3
+              rcases t3 with ⟨n3, r3, k3, h3w, e3⟩
+              rcases hw_3 with ⟨rfl, rfl, rfl, _, rfl, hch1_3, hch3_3, hrel_3⟩
+              have hedit_3 := editConfirmOnce_orderRel embId (2 - 0) hch1_3 hch3_3 hrel_3
+              -- editConfirmOnce 2 only inspects positions 0..4, so on (rest.take 18) vs rest it gives same sh and matching prefix!
+              have hsh1_eq : ∀ (x : Pen (Fin 3)) (l : List (Pen (Fin 3))), 4 ≤ l.length →
+                  (editConfirmOnce 2 (x :: l)).2 = (editConfirmOnce 2 (x :: l.take 14)).2 ∧
+                  ((editConfirmOnce 2 (x :: l)).1).take 12 = ((editConfirmOnce 2 (x :: l.take 14)).1).take 12 ∧
+                  ((editConfirmOnce 2 (x :: l)).2 = 2 → ((editConfirmOnce 2 (x :: l)).1).drop 3 = l.drop 4) ∧
+                  (editConfirmOnce 2 (x :: l)).1.length + (editConfirmOnce 2 (x :: l)).2 = l.length + 1 := by
+                intro x l hl
+                cases l with
+                | nil => simp at hl
+                | cons a1 l1 =>
+                  cases l1 with
+                  | nil => simp at hl
+                  | cons a2 l2 =>
+                    cases l2 with
+                    | nil => simp at hl
+                    | cons a3 l3 =>
+                      cases l3 with
+                      | nil => simp at hl
+                      | cons a4 l4 =>
+                        simp only [List.take_succ_cons, editConfirmOnce]
+                        by_cases hc : a2.range.contains a4.range
+                        · rw [ite_eq_left hc, ite_eq_left hc]
+                          cases hs : splicePen? a2 a4 with
+                          | none => simp [List.take_take, Nat.add_comm]
+                          | some g => simp [List.take_take, Nat.add_comm]; omega
+                        · rw [ite_eq_right hc, ite_eq_right hc]
+                          simp [List.take_take, Nat.add_comm]
+              have hlen_dr4 : 4 ≤ (rest.drop 4).length := by simp [hlen_rest]; omega
+              have htake14 : (rest.take 18).drop 4 = (rest.drop 4).take 14 := by rw [List.drop_take]
+              obtain ⟨hsh1_18, hqs1_tk12, hqs1_dr3, hqs1_len⟩ := hsh1_eq h1 (rest.drop 4) hlen_dr4
+              -- Check sh1 = 2 on wavePens3 3 using wavePens3_m3_sh1_eval
+              have hsh1_3_val : (editConfirmOnce 2 (h3w :: ((wavePens3 3).drop 4).drop 0)).2 = 2 := by
+                have hsh_check := wavePens3_m3_sh1_eval
+                rw [hw3_ref] at hsh_check
+                simpa [beq_iff_eq] using hsh_check
+              have hsh1 : (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).2 = 2 := by
+                have h1' : (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).2 =
+                    (editConfirmOnce 2 (h1 :: ((rest.take 18).drop 4).drop 0)).2 := by
+                  simpa [htake14] using hsh1_18
+                rw [h1', hedit_3.1, hsh1_3_val]
+              -- Step 1 segment emission
+              have hstep1_seg : ∃ s1, segmentOfPens (pos 0) (some .noGap)
+                  (((wavePens3 M).drop (pos 0)).take (pos 3 - pos 0)) = some s1 ∧
+                  s1.firstPen + 3 + s1.more.length = base + 3 := by
+                have hpos3 : pos 3 = base + 3 := hpos.2 3 (by omega)
+                rcases hpos.1 with h0 | h0
+                · rw [h0, hpos3, show base + 3 - base = 3 by omega]
+                  exact wavePens3_seg_some_base M base hdiv (by omega)
+                · have hb6 : 6 ≤ base := by obtain ⟨q, rfl⟩ := hdiv; omega
+                  have h0' : pos 0 = base - 4 := by omega
+                  rw [h0', hpos3, show base + 3 - (base - 4) = 7 by omega]
+                  exact wavePens3_seg_some_minus4 M base hdiv hb6 (by omega)
+              obtain ⟨s1, hs1, hs1_end⟩ := hstep1_seg
+              have hs1_is : s1.endedBy = some .noGap := (segmentOfPens_some_props hs1).2.1
+              -- Step 2: qs1.take 12 matches (waveQs1 3).take 12
+              set qs1 := (editConfirmOnce 2 (h1 :: (rest.drop 4).drop 0)).1
+              have hch_qs1 : qs1.IsChain penLinks := hedit1.2.1
+              have hqs1_eq_wqs1 : (editConfirmOnce 2 (h3w :: ((wavePens3 3).drop 4).drop 0)).1 = waveQs1 3 := by
+                unfold waveQs1; rw [hw3_ref]; simp
+              have hrel_qs1_12 : List.Forall₂ (PenOrderRel embId) (qs1.take 12) ((waveQs1 3).take 12) := by
+                have h1' : qs1.take 12 = ((editConfirmOnce 2 (h1 :: ((rest.take 18).drop 4).drop 0)).1).take 12 := by
+                  simpa [qs1, htake14] using hqs1_tk12
+                rw [h1', ← hqs1_eq_wqs1]
+                exact forall₂_take hedit_3.2.2.2 12
+              have hw2_12 := winnerMain_orderRel embId (hch_qs1.take 12)
+                (hqs1_eq_wqs1 ▸ hedit_3.2.2.1.take 12) hrel_qs1_12
+              have hev2 := wavePens3_m3_step2_eval
+              cases hw2_ref : ((waveQs1 3).take 12).inits.findSome? atTimeMain with
+              | none => rw [hw2_ref] at hev2; simp at hev2
+              | some t2s =>
+                rw [hw2_ref] at hev2
+                rcases t2s with ⟨n2s, r2s, k2s, h2s, e2s⟩
+                cases n2s with | zero => simp at hev2 | succ a => cases a with | zero => simp at hev2 | succ b => cases b with | zero => simp at hev2 | succ c => cases c with | succ _ => simp at hev2 | zero =>
+                cases r2s with | secondFractal => simp at hev2 | noGap =>
+                cases k2s with | zero => simp at hev2 | succ a => cases a with | zero => simp at hev2 | succ b => cases b with | zero => simp at hev2 | succ c => cases c with | zero => simp at hev2 | succ d => cases d with | zero => simp at hev2 | succ e => cases e with | zero => simp at hev2 | succ f => cases f with | zero => simp at hev2 | succ g => cases g with | zero => simp at hev2 | succ h => cases h with | succ _ => simp at hev2 | zero =>
+                cases e2s with | zero => simp at hev2 | succ a => cases a with | zero => simp at hev2 | succ b => cases b with | zero => simp at hev2 | succ c => cases c with | zero => simp at hev2 | succ d => cases d with | succ _ => simp at hev2 | zero =>
+                have hev2_p : h2s.dir = .up ∧ h2s.start.pivot.extreme = 0 ∧ h2s.stop.pivot.extreme = 1 :=
+                  of_decide_eq_true hev2
+                cases hw2_tk : (qs1.take 12).inits.findSome? atTimeMain with
+                | none => rw [hw2_tk, hw2_ref] at hw2_12; exact False.elim hw2_12
+                | some t2q =>
+                  rw [hw2_tk, hw2_ref] at hw2_12
+                  rcases t2q with ⟨n2q, r2q, k2q, h2q, e2q⟩
+                  rcases hw2_12 with ⟨rfl, rfl, rfl, hh2q_rel, rfl, _, _, _⟩
+                  have hw2 : qs1.inits.findSome? atTimeMain = some (3, .noGap, 8, h2q, 4) := by
+                    have := findSome?_inits_append_of_some atTimeMain (suf := qs1.drop 12) hw2_tk
+                    rwa [List.take_append_drop] at this
+                  -- Obtain chain on tail2 via winnerMain_orderRel embId qs1 qs1
+                  have hw2_self := winnerMain_orderRel embId hch_qs1 hch_qs1 (forall₂_penOrderRel_refl qs1)
+                  rw [hw2] at hw2_self
+                  have hch_tail2 : (h2q :: (qs1.drop 4).drop 4).IsChain penLinks := hw2_self.2.2.2.2.2.1
+                  -- Compute (qs1.drop 4).drop 4 = rest.drop 13
+                  have hqs1_drop8 : (qs1.drop 4).drop 4 = rest.drop 13 := by
+                    rw [List.drop_drop]
+                    have h3_eq : qs1.drop 3 = rest.drop 8 := by
+                      have h1' : qs1.drop 3 = (rest.drop 4).drop 4 := by
+                        simpa [qs1] using hqs1_dr3 hsh1
+                      rw [h1', List.drop_drop]
+                    have : qs1.drop 8 = (qs1.drop 3).drop 5 := by rw [List.drop_drop]
+                    rw [this, h3_eq, List.drop_drop]
+                  -- Show editConfirmOnce (8 - 4) (h2q :: (qs1.drop 4).drop 4) does NO splice (sh2 = 0)
+                  have htail2_rel : List.Forall₂ (PenOrderRel embId) (h2q :: (qs1.drop 4).drop 4) (wavePens3 (m' + 1)) := by
+                    rw [hqs1_drop8]
+                    have hdrop12 : List.Forall₂ (PenOrderRel embId) (rest.drop 12) (wavePens3 (m' + 1)) :=
+                      forall₂_penOrderRel_trans (forall₂_drop hrel 12)
+                        (by simpa [show m' + 3 - 2 = m' + 1 by omega] using wavePens3_drop_rel (m' + 3) 2 (by omega))
+                    cases hw_hd : wavePens3 (m' + 1) with
+                    | nil =>
+                      have := wavePens3_length (m' + 1); rw [hw_hd] at this; simp at this
+                    | cons w0 ws =>
+                      have hw0_props : w0.dir = .up ∧ w0.start.pivot.extreme = 0 ∧ w0.stop.pivot.extreme = 1 := by
+                        have htk1 := wavePens3_take_rel (m' + 1) 1 (by omega)
+                        rw [hw_hd] at htk1
+                        have hval : ((wavePens3 1)[0]'(by simp [wavePens3_length])).dir = .up ∧
+                            ((wavePens3 1)[0]'(by simp [wavePens3_length])).start.pivot.extreme = 0 ∧
+                            ((wavePens3 1)[0]'(by simp [wavePens3_length])).stop.pivot.extreme = 1 := by decide +kernel
+                        have hfa0 : ∀ {l₁ l₂ : List (Pen (Fin 3))} (h : List.Forall₂ (PenOrderRel embId) l₁ l₂)
+                            {x y}, l₁[0]? = some x → l₂[0]? = some y → PenOrderRel embId x y := by
+                          intro l₁ l₂ h x y h1 h2
+                          cases h with | nil => simp at h1 | cons ha _ => simp at h1 h2; subst h1 h2; exact ha
+                        have hw0_r := hfa0 htk1 (show ((w0 :: ws).take (6 * 1))[0]? = some w0 from rfl)
+                          (List.getElem?_eq_getElem (by simp [wavePens3_length]))
+                        exact ⟨hw0_r.1.trans hval.1,
+                               hw0_r.2.1.trans hval.2.1,
+                               hw0_r.2.2.trans hval.2.2⟩
+                      rw [hw_hd] at hdrop12
+                      cases hdr12 : rest.drop 12 with
+                      | nil => rw [hdr12] at hdrop12; cases hdrop12
+                      | cons r12 r13s =>
+                        rw [hdr12] at hdrop12
+                        have hr13 : rest.drop 13 = r13s := by
+                          have := congrArg List.tail hdr12
+                          simpa [List.tail_drop] using this
+                        rw [hr13]
+                        refine .cons ?_ (List.forall₂_cons.mp hdrop12).2
+                        exact ⟨hh2q_rel.1.trans (hev2_p.1.trans hw0_props.1.symm),
+                               hh2q_rel.2.1.trans (hev2_p.2.1.trans hw0_props.2.1.symm),
+                               hh2q_rel.2.2.trans (hev2_p.2.2.trans hw0_props.2.2.symm)⟩
+                  have hedit2_eq : editConfirmOnce (8 - 4) (h2q :: (qs1.drop 4).drop 4) =
+                      (h2q :: (qs1.drop 4).drop 4, 0) := by
+                    have hrel_t2 := htail2_rel
+                    have hlen_t2 : (h2q :: (qs1.drop 4).drop 4).length = 6 * (m' + 1) :=
+                      hrel_t2.length_eq.trans (wavePens3_length (m' + 1))
+                    match m' with
+                    | 0 =>
+                      -- length 6: editConfirmOnce 4 sees tail of length 2 -> no splice
+                      generalize hls : (h2q :: (qs1.drop 4).drop 4) = ls at hlen_t2 ⊢
+                      rcases ls with _ | ⟨x0, _ | ⟨x1, _ | ⟨x2, _ | ⟨x3, _ | ⟨x4, _ | ⟨x5, _ | ⟨x6, xs⟩⟩⟩⟩⟩⟩⟩ <;>
+                        simp [editConfirmOnce] at hlen_t2 ⊢
+                    | m'' + 1 =>
+                      -- length ≥ 12: compare positions 4 and 6 with wavePens3 2 (where [1,2].contains [0,1] = false)
+                      have hrel_2 := forall₂_penOrderRel_trans (forall₂_take hrel_t2 12)
+                        (wavePens3_take_rel (m'' + 2) 2 (by omega))
+                      have hnot_cont : ¬ (((wavePens3 2)[4]'(by simp [wavePens3_length])).range.contains
+                          ((wavePens3 2)[6]'(by simp [wavePens3_length])).range) := by decide +kernel
+                      generalize hls : (h2q :: (qs1.drop 4).drop 4) = ls at hlen_t2 hrel_2 ⊢
+                      rcases ls with _ | ⟨x0, _ | ⟨x1, _ | ⟨x2, _ | ⟨x3, _ | ⟨x4, _ | ⟨x5, _ | ⟨x6, xs⟩⟩⟩⟩⟩⟩⟩
+                      · simp at hlen_t2
+                      · simp at hlen_t2; omega
+                      · simp at hlen_t2; omega
+                      · simp at hlen_t2; omega
+                      · simp at hlen_t2; omega
+                      · simp at hlen_t2; omega
+                      · simp at hlen_t2; omega
+                      · simp only [editConfirmOnce]
+                        have h46 : x4.range = ((wavePens3 2)[4]'(by simp [wavePens3_length])).range ∧
+                            x6.range = ((wavePens3 2)[6]'(by simp [wavePens3_length])).range := by
+                          have hfa : ∀ {l₁ l₂ : List (Pen (Fin 3))} (h : List.Forall₂ (PenOrderRel embId) l₁ l₂)
+                              (idx : Nat) {a b}, l₁[idx]? = some a → l₂[idx]? = some b → a.range = b.range := by
+                            intro l₁ l₂ h
+                            induction h with
+                            | nil => intro idx _ _ h1; simp at h1
+                            | cons ha _ ih =>
+                              intro idx a b h1 h2
+                              cases idx with
+                              | zero =>
+                                simp at h1 h2; subst h1 h2
+                                have := ha.range; simpa [mapBarEmb, embId, OrderEmb.strict] using this.symm
+                              | succ k => exact ih k h1 h2
+                          have h4 := hfa hrel_2 4 rfl (List.getElem?_eq_getElem (by simp [wavePens3_length]))
+                          have h6 := hfa hrel_2 6 rfl (List.getElem?_eq_getElem (by simp [wavePens3_length]))
+                          exact ⟨h4, h6⟩
+                        rw [h46.1, h46.2, ite_eq_right hnot_cont]
+                  -- Step 2 segment emission and pos2 invariant
+                  let pos1 : Nat → Nat := fun v => pos (3 + v + (if 0 < v then 0 else 0) + (if 2 - 0 < v then 2 else 0))
+                  have hpos1_0 : pos1 0 = base + 3 := by
+                    simp only [pos1, Nat.add_zero, Nat.sub_zero]; exact hpos.2 3 (by omega)
+                  have hpos1_3 : pos1 3 = base + 8 := by
+                    simp only [pos1, Nat.sub_zero, show 0 < 3 by omega, show 2 < 3 by omega, ite_true]
+                    exact hpos.2 8 (by omega)
+                  have hstep2_seg : ∃ s2, segmentOfPens (pos1 0) (some .noGap)
+                      (((wavePens3 M).drop (pos1 0)).take (pos1 3 - pos1 0)) = some s2 ∧
+                      s2.firstPen + 3 + s2.more.length = base + 8 := by
+                    rw [hpos1_0, hpos1_3, show base + 8 - (base + 3) = 5 by omega]
+                    exact wavePens3_seg_some_step2 M base hdiv (by omega)
+                  obtain ⟨s2, hs2, hs2_end⟩ := hstep2_seg
+                  have hs2_is : s2.endedBy = some .noGap := (segmentOfPens_some_props hs2).2.1
+                  let pos2 : Nat → Nat := fun v => pos1 (3 + v + (if 0 < v then 4 else 0) + (if 8 - 4 < v then 0 else 0))
+                  have hpos2_inv : WavePosInv (base + 12) pos2 := by
+                    refine ⟨Or.inr ?_, ?_⟩
+                    · simp only [pos2, show ¬ (0 < 0) by omega, show ¬ (8 - 4 < 0) by omega, ite_false, Nat.add_zero]
+                      rw [hpos1_3]
+                    · intro v hv
+                      simp only [pos2, pos1, hv, ite_true, ite_self, Nat.add_zero]
+                      have hgt : 2 - 0 < 3 + v + 4 := by omega
+                      rw [ite_eq_left hgt]
+                      have hgt0 : 0 < 3 + (3 + v + 4) + 0 + 2 := by omega
+                      rw [hpos.2 _ hgt0]; omega
+                  -- Apply IH to m' + 1
+                  have hlen_qs2 : (h2q :: (qs1.drop 4).drop 4).length = 6 * (m' + 1) :=
+                    htail2_rel.length_eq.trans (wavePens3_length (m' + 1))
+                  obtain ⟨hih_len, hih_mod⟩ := ih (m' + 1) (by omega) (base + 12) pos2
+                    (h2q :: (qs1.drop 4).drop 4) f2
+                    (by obtain ⟨q, rfl⟩ := hdiv; exact ⟨q + 2, by omega⟩)
+                    (by omega) hpos2_inv hch_tail2 htail2_rel (by omega)
+                  -- Unfold 2 steps of walkMain
+                  have hunf_wm : segmentTrace.walkMain (wavePens3 M) pos rest (f2 + 2) =
+                      s1 :: s2 :: segmentTrace.walkMain (wavePens3 M) pos2 (h2q :: (qs1.drop 4).drop 4) f2 := by
+                    conv_lhs => unfold segmentTrace.walkMain
+                    rw [hw1]
+                    dsimp only
+                    have hsh1' : (editConfirmOnce (2 - 0) (h1 :: (rest.drop 4).drop 0)).2 = 2 := hsh1
+                    have hqs1_def : (editConfirmOnce (2 - 0) (h1 :: (rest.drop 4).drop 0)).1 = qs1 := rfl
+                    simp only [ite_true]
+                    rw [hsh1', hqs1_def, hs1]
+                    dsimp only
+                    congr 1
+                    conv_lhs => unfold segmentTrace.walkMain
+                    rw [hw2]
+                    dsimp only
+                    simp only [ite_true]
+                    rw [hedit2_eq]
+                    dsimp only
+                    have hs2' : segmentOfPens (pos ((3 + 0 + (if 0 < 0 then 0 else 0)) + (if 2 - 0 < 0 then 2 else 0))) (some .noGap)
+                        (((wavePens3 M).drop (pos ((3 + 0 + (if 0 < 0 then 0 else 0)) + (if 2 - 0 < 0 then 2 else 0)))).take
+                          (pos ((3 + 3 + (if 0 < 3 then 0 else 0)) + (if 2 - 0 < 3 then 2 else 0)) -
+                            pos ((3 + 0 + (if 0 < 0 then 0 else 0)) + (if 2 - 0 < 0 then 2 else 0)))) = some s2 := hs2
+                    rw [hs2']
+                  rw [hunf_wm]
+                  simp only [List.filter_cons, hs1_is, hs2_is, Option.isSome_some, ite_true, List.length_cons]
+                  refine ⟨by omega, ?_⟩
+                  intro s hs
+                  simp only [List.mem_cons] at hs
+                  rcases hs with rfl | rfl | hs
+                  · left; rw [hs1_end]
+                  · right; rw [hs2_end]
+                  · have hm := hih_mod s hs
+                    simpa [show (base + 12 + 3) % 12 = (base + 3) % 12 by omega,
+                           show (base + 12 + 8) % 12 = (base + 8) % 12 by omega] using hm
+
+private def fin4Bot (x : Fin 4) (hx : x < 3) (i : Nat) : LocalFractal (Fin 4) :=
+  mkVertex .up x 3 i (by simpa using hx)
+
+private def fin4Top (x : Fin 4) (hx : 0 < x) (i : Nat) : LocalFractal (Fin 4) :=
+  mkVertex .down x 0 i (by simpa using hx)
+
+private def latMidFracs4 (i : Nat) : Nat → List (LocalFractal (Fin 4))
+  | 0 => [fin4Bot 2 (by decide) i, fin4Top 3 (by decide) (i + 4), fin4Bot 1 (by decide) (i + 8)]
+  | k + 1 =>
+    fin4Bot 2 (by decide) i ::
+    fin4Top 3 (by decide) (i + 4) ::
+    latMidFracs4 (i + 8) k
+
+private def latPrefixFracs4 : List (LocalFractal (Fin 4)) :=
+  [fin4Top 2 (by decide) 4, fin4Bot 1 (by decide) 8, fin4Top 3 (by decide) 12]
+
+private def latStartFrac4 : RetainedFractal (Fin 4) :=
+  ⟨fin4Bot 0 (by decide) 0, none, by simp⟩
+
+private def latPens4 (k : Nat) : List (Pen (Fin 4)) :=
+  connectPivots latStartFrac4 (latPrefixFracs4 ++ latMidFracs4 16 k)
+
+private theorem latMid_props (k i : Nat) (prev : RetainedFractal (Fin 4))
+    (hpk : prev.pivot.kind = .top) (hpx : prev.pivot.extreme = 3)
+    (hpf : prev.pivot.first + 4 ≤ i) :
+    let ps := connectPivots prev (latMidFracs4 i k)
+    ps.length = 2 * k + 3 ∧
+    ps.IsChain penLinks ∧
+    (∀ d', penGeometry d' ps) ∧
+    (∀ p ∈ ps, p.range.lo < p.range.hi) ∧
+    (∀ j (hj : j < ps.length), j < 2 * k + 2 →
+      let p := ps[j]'hj
+      if j % 2 = 0 then
+        p.dir = .down ∧ p.start.pivot.extreme = 3 ∧ p.stop.pivot.extreme = 2 ∧ p.range = ⟨2, 3, by decide⟩
+      else
+        p.dir = .up ∧ p.start.pivot.extreme = 2 ∧ p.stop.pivot.extreme = 3 ∧ p.range = ⟨2, 3, by decide⟩) ∧
+    (∀ (hl : 2 * k + 2 < ps.length),
+     let p := ps[2 * k + 2]'hl
+     p.dir = .down ∧ p.start.pivot.extreme = 3 ∧ p.stop.pivot.extreme = 1 ∧ p.range = ⟨1, 3, by decide⟩) := by
+  induction k generalizing i prev with
+  | zero =>
+    have hsep1 : prev.pivot.kind ≠ (fin4Bot 2 (by decide) i).kind ∧ prev.pivot.first + 3 ≤ (fin4Bot 2 (by decide) i).first :=
+      ⟨by rw [hpk]; simp [fin4Bot, mkVertex_kind], by simp [fin4Bot, mkVertex_first]; omega⟩
+    let r1 : RetainedFractal (Fin 4) := ⟨fin4Bot 2 (by decide) i, some prev.pivot, by simpa using hsep1⟩
+    have hsep2 : r1.pivot.kind ≠ (fin4Top 3 (by decide) (i + 4)).kind ∧ r1.pivot.first + 3 ≤ (fin4Top 3 (by decide) (i + 4)).first :=
+      ⟨by simp [r1, fin4Bot, fin4Top, mkVertex_kind], by simp [r1, fin4Bot, fin4Top, mkVertex_first]⟩
+    let r2 : RetainedFractal (Fin 4) := ⟨fin4Top 3 (by decide) (i + 4), some r1.pivot, by simpa using hsep2⟩
+    have hsep3 : r2.pivot.kind ≠ (fin4Bot 1 (by decide) (i + 8)).kind ∧ r2.pivot.first + 3 ≤ (fin4Bot 1 (by decide) (i + 8)).first :=
+      ⟨by simp [r2, fin4Bot, fin4Top, mkVertex_kind], by simp [r2, fin4Bot, fin4Top, mkVertex_first]⟩
+    let r3 : RetainedFractal (Fin 4) := ⟨fin4Bot 1 (by decide) (i + 8), some r2.pivot, by simpa using hsep3⟩
+    let p1 : Pen (Fin 4) := ⟨prev, r1, rfl⟩
+    let p2 : Pen (Fin 4) := ⟨r1, r2, rfl⟩
+    let p3 : Pen (Fin 4) := ⟨r2, r3, rfl⟩
+    have hunf : connectPivots prev (latMidFracs4 i 0) = [p1, p2, p3] := by
+      simp only [latMidFracs4]
+      rw [connectPivots_cons_of_sep prev _ _ hsep1,
+          connectPivots_cons_of_sep r1 _ _ hsep2,
+          connectPivots_cons_of_sep r2 _ _ hsep3]
+      rfl
+    rw [hunf]
+    refine ⟨rfl, List.isChain_cons_cons.mpr ⟨rfl, List.isChain_cons_cons.mpr ⟨rfl, List.isChain_singleton _⟩⟩, ?_, ?_, ?_, ?_⟩
+    · intro d' q hq hdir
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl
+      · have hd : p1.dir = .down := by simp [Pen.dir, p1, hpk]
+        cases d'
+        · simp [penFits, penNear, penFar, Pen.range, p1, r1, fin4Bot, mkVertex_extreme, hpx]
+        · exact absurd hd hdir
+      · have hd : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+        cases d'
+        · exact absurd hd hdir
+        · simp [penFits, penNear, penFar, Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+      · have hd : p3.dir = .down := by simp [Pen.dir, p3, r2, fin4Top, mkVertex_kind]
+        cases d'
+        · simp [penFits, penNear, penFar, Pen.range, p3, r2, r3, fin4Bot, fin4Top, mkVertex_extreme]
+        · exact absurd hd hdir
+    · intro q hq
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl <;>
+        simp [Pen.range, p1, p2, p3, r1, r2, r3, fin4Bot, fin4Top, mkVertex_extreme, hpx]
+    · intro j hj hlt
+      cases j with
+      | zero => simp [Pen.dir, Pen.range, p1, r1, fin4Bot, mkVertex_extreme, hpk, hpx]
+      | succ j' =>
+        cases j' with
+        | zero => simp [Pen.dir, Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_kind, mkVertex_extreme]
+        | succ _ => omega
+    · intro _
+      simp [Pen.dir, Pen.range, p3, r2, r3, fin4Bot, fin4Top, mkVertex_kind, mkVertex_extreme]
+  | succ k ih =>
+    have hsep1 : prev.pivot.kind ≠ (fin4Bot 2 (by decide) i).kind ∧ prev.pivot.first + 3 ≤ (fin4Bot 2 (by decide) i).first :=
+      ⟨by rw [hpk]; simp [fin4Bot, mkVertex_kind], by simp [fin4Bot, mkVertex_first]; omega⟩
+    let r1 : RetainedFractal (Fin 4) := ⟨fin4Bot 2 (by decide) i, some prev.pivot, by simpa using hsep1⟩
+    have hsep2 : r1.pivot.kind ≠ (fin4Top 3 (by decide) (i + 4)).kind ∧ r1.pivot.first + 3 ≤ (fin4Top 3 (by decide) (i + 4)).first :=
+      ⟨by simp [r1, fin4Bot, fin4Top, mkVertex_kind], by simp [r1, fin4Bot, fin4Top, mkVertex_first]⟩
+    let r2 : RetainedFractal (Fin 4) := ⟨fin4Top 3 (by decide) (i + 4), some r1.pivot, by simpa using hsep2⟩
+    let p1 : Pen (Fin 4) := ⟨prev, r1, rfl⟩
+    let p2 : Pen (Fin 4) := ⟨r1, r2, rfl⟩
+    have hunf : connectPivots prev (latMidFracs4 i (k + 1)) =
+        p1 :: p2 :: connectPivots r2 (latMidFracs4 (i + 8) k) := by
+      simp only [latMidFracs4]
+      rw [connectPivots_cons_of_sep prev _ _ hsep1, connectPivots_cons_of_sep r1 _ _ hsep2]
+    obtain ⟨hlen_t, hch_t, hgeom_t, hpos_t, hmid_t, hlast_t⟩ :=
+      ih (i + 8) r2 (by simp [r2, fin4Top, mkVertex_kind]) (by simp [r2, fin4Top, mkVertex_extreme])
+        (by simp [r2, fin4Top, mkVertex_first])
+    rw [hunf]
+    have hch_all : (p1 :: p2 :: connectPivots r2 (latMidFracs4 (i + 8) k)).IsChain penLinks := by
+      cases htl : connectPivots r2 (latMidFracs4 (i + 8) k) with
+      | nil => rw [htl] at hlen_t; simp at hlen_t
+      | cons q qs =>
+        have hq_st : q.start = r2 := by
+          cases k with
+          | zero =>
+            simp only [latMidFracs4] at htl
+            have hs : r2.pivot.kind ≠ (fin4Bot 2 (by decide) (i + 8)).kind ∧
+                r2.pivot.first + 3 ≤ (fin4Bot 2 (by decide) (i + 8)).first :=
+              ⟨by simp [r2, fin4Bot, fin4Top, mkVertex_kind], by simp [r2, fin4Bot, fin4Top, mkVertex_first]⟩
+            rw [connectPivots_cons_of_sep r2 _ _ hs] at htl
+            exact congrArg Pen.start (List.cons.inj htl).1.symm
+          | succ k' =>
+            simp only [latMidFracs4] at htl
+            have hs : r2.pivot.kind ≠ (fin4Bot 2 (by decide) (i + 8)).kind ∧
+                r2.pivot.first + 3 ≤ (fin4Bot 2 (by decide) (i + 8)).first :=
+              ⟨by simp [r2, fin4Bot, fin4Top, mkVertex_kind], by simp [r2, fin4Bot, fin4Top, mkVertex_first]⟩
+            rw [connectPivots_cons_of_sep r2 _ _ hs] at htl
+            exact congrArg Pen.start (List.cons.inj htl).1.symm
+        rw [htl] at hch_t
+        exact List.isChain_cons_cons.mpr ⟨rfl, List.isChain_cons_cons.mpr ⟨by simp [penLinks, p2, hq_st], hch_t⟩⟩
+    refine ⟨by simp [hlen_t]; omega, hch_all, ?_, ?_, ?_, ?_⟩
+    · intro d' q hq hdir
+      simp only [List.mem_cons] at hq
+      rcases hq with rfl | rfl | hq
+      · have hd : p1.dir = .down := by simp [Pen.dir, p1, hpk]
+        cases d'
+        · simp [penFits, penNear, penFar, Pen.range, p1, r1, fin4Bot, mkVertex_extreme, hpx]
+        · exact absurd hd hdir
+      · have hd : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+        cases d'
+        · exact absurd hd hdir
+        · simp [penFits, penNear, penFar, Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+      · exact hgeom_t d' q hq hdir
+    · intro q hq
+      simp only [List.mem_cons] at hq
+      rcases hq with rfl | rfl | hq
+      · simp [Pen.range, p1, r1, fin4Bot, mkVertex_extreme, hpx]
+      · simp [Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+      · exact hpos_t q hq
+    · intro j hj hlt
+      cases j with
+      | zero => simp [Pen.dir, Pen.range, p1, r1, fin4Bot, mkVertex_extreme, hpk, hpx]
+      | succ j' =>
+        cases j' with
+        | zero => simp [Pen.dir, Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_kind, mkVertex_extreme]
+        | succ j'' =>
+          have hmod : (j'' + 2) % 2 = j'' % 2 := by omega
+          simpa [hmod] using hmid_t j'' (by simp at hj; omega) (by omega)
+    · intro hl
+      simpa [show 2 * (k + 1) + 2 = (2 * k + 2) + 2 by omega] using hlast_t (by simp at hl; omega)
+
+private theorem pushFeature_up_23_singleton (s0 x : FeatureElem (Fin 4))
+    (hs0 : s0.range = ⟨2, 3, by decide⟩) (hx : x.range = ⟨2, 3, by decide⟩) :
+    ∃ s1, pushFeature .up x [s0] = [s1] ∧ s1.range = ⟨2, 3, by decide⟩ := by
+  unfold pushFeature
+  have hinc : hasInclusion s0.range x.range := by rw [hs0, hx]; decide
+  rw [ite_eq_left hinc]
+  dsimp only
+  unfold pushFeature
+  refine ⟨_, rfl, ?_⟩
+  simp [mergePair, hs0, hx]
+
+private theorem observeBreakMain_lat_mid (i : Nat) (s0 : FeatureElem (Fin 4))
+    (hs0 : s0.range = ⟨2, 3, by decide⟩) (second : List (FeatureElem (Fin 4))) (st : Bool)
+    (ps : List (Pen (Fin 4)))
+    (hall : ∀ p ∈ ps,
+      (p.dir = .up ∧ p.start.pivot.extreme = 2 ∧ p.stop.pivot.extreme = 3 ∧ p.range = ⟨2, 3, by decide⟩) ∨
+      (p.dir = .down ∧ p.start.pivot.extreme = 3 ∧ p.stop.pivot.extreme = 2 ∧ p.range = ⟨2, 3, by decide⟩)) :
+    observeBreakMain .up .noGap (3 : Fin 4) (2 : Fin 4) i [s0] second false st ps = none := by
+  induction ps generalizing i s0 second st with
+  | nil => rfl
+  | cons p ps ih =>
+    have hp := hall p List.mem_cons_self
+    have hrest : ∀ q ∈ ps, _ := fun q hq => hall q (List.mem_cons_of_mem _ hq)
+    unfold observeBreakMain
+    dsimp only
+    rcases hp with ⟨hdir, hst_x, hsp_x, hrng⟩ | ⟨hdir, hst_x, hsp_x, hrng⟩
+    · simp only [hdir, hsp_x, advances, ite_true]
+      exact ih (i + 1) s0 hs0 _ _ hrest
+    · obtain ⟨s1, hpush, hs1⟩ := pushFeature_up_23_singleton s0 ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ hs0 hrng
+      simp only [hdir, hst_x, hsp_x, advances, ite_false, ite_true, reduceCtorEq, hpush]
+      exact ih (i + 1) s1 hs1 _ _ hrest
+
+private theorem observeBreakMain_lat_hit (i : Nat) (s0 : FeatureElem (Fin 4))
+    (hs0 : s0.range = ⟨2, 3, by decide⟩) (second : List (FeatureElem (Fin 4))) (st : Bool)
+    (ps : List (Pen (Fin 4))) (pLast : Pen (Fin 4))
+    (hall : ∀ p ∈ ps,
+      (p.dir = .up ∧ p.start.pivot.extreme = 2 ∧ p.stop.pivot.extreme = 3 ∧ p.range = ⟨2, 3, by decide⟩) ∨
+      (p.dir = .down ∧ p.start.pivot.extreme = 3 ∧ p.stop.pivot.extreme = 2 ∧ p.range = ⟨2, 3, by decide⟩))
+    (hlast : pLast.dir = .down ∧ pLast.start.pivot.extreme = 3 ∧ pLast.stop.pivot.extreme = 1) :
+    observeBreakMain .up .noGap (3 : Fin 4) (2 : Fin 4) i [s0] second false st (ps ++ [pLast]) = some .noGap := by
+  induction ps generalizing i s0 second st with
+  | nil =>
+    rw [List.nil_append]
+    unfold observeBreakMain
+    simp [hlast.1, hlast.2.1, hlast.2.2, advances, Dir.flip]
+  | cons p ps ih =>
+    have hp := hall p List.mem_cons_self
+    have hrest : ∀ q ∈ ps, _ := fun q hq => hall q (List.mem_cons_of_mem _ hq)
+    rw [List.cons_append]
+    unfold observeBreakMain
+    dsimp only
+    rcases hp with ⟨hdir, hst_x, hsp_x, hrng⟩ | ⟨hdir, hst_x, hsp_x, hrng⟩
+    · simp only [hdir, hsp_x, advances, ite_true]
+      exact ih (i + 1) s0 hs0 _ _ hrest
+    · obtain ⟨s1, hpush, hs1⟩ := pushFeature_up_23_singleton s0 ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ hs0 hrng
+      simp only [hdir, hst_x, hsp_x, advances, ite_false, ite_true, reduceCtorEq, hpush]
+      exact ih (i + 1) s1 hs1 _ _ hrest
+
+private theorem pushFeature_up_23_pair (a b x : FeatureElem (Fin 4))
+    (ha : a.range = ⟨2, 3, by decide⟩) (hb : b.range = ⟨1, 2, by decide⟩) (hx : x.range = ⟨2, 3, by decide⟩) :
+    ∃ a', pushFeature .up x [a, b] = [a', b] ∧ a'.range = ⟨2, 3, by decide⟩ := by
+  unfold pushFeature
+  have hinc1 : hasInclusion a.range x.range := by rw [ha, hx]; decide
+  rw [ite_eq_left hinc1]
+  dsimp only
+  unfold pushFeature
+  have hmr : (mergePair .up (MergedBar.mk a.range a.penSpan a.penSpan.first a.penSpan.first)
+      (MergedBar.mk x.range x.penSpan x.penSpan.first x.penSpan.first)).range = ⟨2, 3, by decide⟩ := by
+    simp [mergePair, ha, hx]
+  have hinc2 : ¬ hasInclusion b.range (mergePair .up (MergedBar.mk a.range a.penSpan a.penSpan.first a.penSpan.first)
+      (MergedBar.mk x.range x.penSpan x.penSpan.first x.penSpan.first)).range := by
+    rw [hb, hmr]; decide
+  rw [ite_eq_right hinc2]
+  exact ⟨_, rfl, hmr⟩
+
+private theorem foldl_pushFeature_up_23_pair (fs : List (FeatureElem (Fin 4)))
+    (hall : ∀ x ∈ fs, x.range = ⟨2, 3, by decide⟩)
+    (a b : FeatureElem (Fin 4))
+    (ha : a.range = ⟨2, 3, by decide⟩) (hb : b.range = ⟨1, 2, by decide⟩) :
+    ∃ a', fs.foldl (fun s x => pushFeature .up x s) [a, b] = [a', b] ∧ a'.range = ⟨2, 3, by decide⟩ := by
+  induction fs generalizing a with
+  | nil => exact ⟨a, rfl, ha⟩
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    obtain ⟨a1, hp1, ha1⟩ := pushFeature_up_23_pair a b x ha hb (hall x List.mem_cons_self)
+    rw [hp1]
+    exact ih (fun z hz => hall z (List.mem_cons_of_mem _ hz)) a1 ha1
+
+private theorem latPens4_spec (k : Nat) :
+    let h := latPens4 k
+    h.IsChain penLinks ∧ (∀ d', penGeometry d' h) ∧
+    (∀ p ∈ h, p.range.lo < p.range.hi) ∧
+    h.length = 2 * k + 6 ∧
+    fm33PenConfirmedEndingAt 0 (h.take (3 + k + 1)) 3 = [] ∧
+    fm33PenConfirmedEndingAt 0 h 3 ≠ [] := by
+  -- Unfold first 3 pens of latPens4 k
+  have hsep0 : latStartFrac4.pivot.kind ≠ (fin4Top 2 (by decide) 4).kind ∧
+      latStartFrac4.pivot.first + 3 ≤ (fin4Top 2 (by decide) 4).first :=
+    ⟨by simp [latStartFrac4, fin4Bot, fin4Top, mkVertex_kind], by simp [latStartFrac4, fin4Bot, fin4Top, mkVertex_first]⟩
+  let r0 : RetainedFractal (Fin 4) := ⟨fin4Top 2 (by decide) 4, some latStartFrac4.pivot, by simpa using hsep0⟩
+  have hsep1 : r0.pivot.kind ≠ (fin4Bot 1 (by decide) 8).kind ∧
+      r0.pivot.first + 3 ≤ (fin4Bot 1 (by decide) 8).first :=
+    ⟨by simp [r0, fin4Bot, fin4Top, mkVertex_kind], by simp [r0, fin4Bot, fin4Top, mkVertex_first]⟩
+  let r1 : RetainedFractal (Fin 4) := ⟨fin4Bot 1 (by decide) 8, some r0.pivot, by simpa using hsep1⟩
+  have hsep2 : r1.pivot.kind ≠ (fin4Top 3 (by decide) 12).kind ∧
+      r1.pivot.first + 3 ≤ (fin4Top 3 (by decide) 12).first :=
+    ⟨by simp [r1, fin4Bot, fin4Top, mkVertex_kind], by simp [r1, fin4Bot, fin4Top, mkVertex_first]⟩
+  let r2 : RetainedFractal (Fin 4) := ⟨fin4Top 3 (by decide) 12, some r1.pivot, by simpa using hsep2⟩
+  let p0 : Pen (Fin 4) := ⟨latStartFrac4, r0, rfl⟩
+  let p1 : Pen (Fin 4) := ⟨r0, r1, rfl⟩
+  let p2 : Pen (Fin 4) := ⟨r1, r2, rfl⟩
+  let tail := connectPivots r2 (latMidFracs4 16 k)
+  have hunf : latPens4 k = p0 :: p1 :: p2 :: tail := by
+    unfold latPens4 latPrefixFracs4
+    simp only [List.cons_append, List.nil_append]
+    rw [connectPivots_cons_of_sep latStartFrac4 _ _ hsep0,
+        connectPivots_cons_of_sep r0 _ _ hsep1,
+        connectPivots_cons_of_sep r1 _ _ hsep2]
+  obtain ⟨hlen_t0, hch_t, hgeom_t, hpos_t, hmid_t, hlast_t⟩ :=
+    latMid_props k 16 r2 (by simp [r2, fin4Top, mkVertex_kind])
+      (by simp [r2, fin4Top, mkVertex_extreme]) (by simp [r2, fin4Top, mkVertex_first])
+  have hlen_t : tail.length = 2 * k + 3 := hlen_t0
+  have hch : (latPens4 k).IsChain penLinks := by
+    rw [hunf]
+    cases htl : tail with
+    | nil => rw [htl] at hlen_t; simp at hlen_t
+    | cons q qs =>
+      have hq_st : q.start = r2 := by
+        cases k with
+        | zero =>
+          simp only [tail, latMidFracs4] at htl
+          have hs : r2.pivot.kind ≠ (fin4Bot 2 (by decide) 16).kind ∧
+              r2.pivot.first + 3 ≤ (fin4Bot 2 (by decide) 16).first :=
+            ⟨by simp [r2, fin4Bot, fin4Top, mkVertex_kind], by simp [r2, fin4Bot, fin4Top, mkVertex_first]⟩
+          rw [connectPivots_cons_of_sep r2 _ _ hs] at htl
+          exact congrArg Pen.start (List.cons.inj htl).1.symm
+        | succ k' =>
+          simp only [tail, latMidFracs4] at htl
+          have hs : r2.pivot.kind ≠ (fin4Bot 2 (by decide) 16).kind ∧
+              r2.pivot.first + 3 ≤ (fin4Bot 2 (by decide) 16).first :=
+            ⟨by simp [r2, fin4Bot, fin4Top, mkVertex_kind], by simp [r2, fin4Bot, fin4Top, mkVertex_first]⟩
+          rw [connectPivots_cons_of_sep r2 _ _ hs] at htl
+          exact congrArg Pen.start (List.cons.inj htl).1.symm
+      have hch_t' : (q :: qs).IsChain penLinks := htl ▸ hch_t
+      exact List.isChain_cons_cons.mpr ⟨rfl, List.isChain_cons_cons.mpr ⟨rfl,
+        List.isChain_cons_cons.mpr ⟨by simp [penLinks, p2, hq_st], hch_t'⟩⟩⟩
+  have hgeom : ∀ d', penGeometry d' (latPens4 k) := by
+    intro d' q hq hdir
+    rw [hunf] at hq
+    simp only [List.mem_cons] at hq
+    rcases hq with rfl | rfl | rfl | hq
+    · have hd : p0.dir = .up := by simp [Pen.dir, p0, latStartFrac4, fin4Bot, mkVertex_kind]
+      cases d'
+      · exact absurd hd hdir
+      · simp [penFits, penNear, penFar, Pen.range, p0, latStartFrac4, r0, fin4Bot, fin4Top, mkVertex_extreme]
+    · have hd : p1.dir = .down := by simp [Pen.dir, p1, r0, fin4Top, mkVertex_kind]
+      cases d'
+      · simp [penFits, penNear, penFar, Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+      · exact absurd hd hdir
+    · have hd : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+      cases d'
+      · exact absurd hd hdir
+      · simp [penFits, penNear, penFar, Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+    · exact hgeom_t d' q hq hdir
+  have hpos : ∀ p ∈ latPens4 k, p.range.lo < p.range.hi := by
+    intro q hq
+    rw [hunf] at hq
+    simp only [List.mem_cons] at hq
+    rcases hq with rfl | rfl | rfl | hq
+    · simp [Pen.range, p0, latStartFrac4, r0, fin4Bot, fin4Top, mkVertex_extreme]
+    · simp [Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+    · simp [Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+    · exact hpos_t q hq
+  have hlen : (latPens4 k).length = 2 * k + 6 := by rw [hunf]; simp [hlen_t]
+  -- Helper: any prefix of tail of length ≤ 2*k+2 has only 3→2 and 2→3 pens
+  have htail_mid : ∀ m (hm : m ≤ 2 * k + 2) p, p ∈ tail.take m →
+      (p.dir = .up ∧ p.start.pivot.extreme = 2 ∧ p.stop.pivot.extreme = 3 ∧ p.range = ⟨2, 3, by decide⟩) ∨
+      (p.dir = .down ∧ p.start.pivot.extreme = 3 ∧ p.stop.pivot.extreme = 2 ∧ p.range = ⟨2, 3, by decide⟩) := by
+    intro m hm p hp
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hp
+    rw [List.getElem_take]
+    simp only [List.length_take] at hj
+    have hj' : j < 2 * k + 2 := by omega
+    have hmj := hmid_t j (by omega) hj'
+    by_cases hev : j % 2 = 0
+    · right; simpa [hev] using hmj
+    · left; simpa [hev] using hmj
+  -- Key lemma: segmentBreak .main .up fails for ALL odd n ≥ 5 on any prefix of latPens4 k
+  have hbrk_ge5 : ∀ m n, n ≥ 5 → n % 2 = 1 →
+      segmentBreak .main .up (((latPens4 k).take m).take n) (((latPens4 k).take m).drop n) = none := by
+    intro m n hn hodd
+    unfold segmentBreak
+    cases h1 : (stdFeatureSeq .up (featureSeq .up (((latPens4 k).take m).take n))).getLast? with
+    | none => rfl
+    | some l =>
+      cases h2 : ((latPens4 k).take m).drop n with
+      | nil => rfl
+      | cons f r1' =>
+        cases r1' with
+        | nil => rfl
+        | cons s r2' =>
+          cases r2' with
+          | nil => rfl
+          | cons t r3' =>
+            dsimp only
+            have hdr_len : (((latPens4 k).take m).drop n).length = min m (2 * k + 6) - n := by
+              simp [hlen]
+            rw [h2] at hdr_len
+            have hn_bd : n + 3 ≤ min m (2 * k + 6) := by simp at hdr_len; omega
+            have hf_eq : f = tail[n - 3]'(by omega) := by
+              have hget : (((latPens4 k).take m).drop n)[0]? = some f := by rw [h2]; rfl
+              rw [List.getElem?_drop, List.getElem?_take_of_lt (by omega), hunf] at hget
+              have hn3 : n = (n - 3) + 3 := by omega
+              rw [hn3] at hget
+              simp only [List.getElem?_cons_succ] at hget
+              rw [List.getElem?_eq_getElem (by omega)] at hget
+              exact (Option.some.inj hget).symm
+            have hf_props := hmid_t (n - 3) (by omega) (by omega)
+            have hfev : (n - 3) % 2 = 0 := by omega
+            simp only [hfev, ite_true] at hf_props
+            have htk_eq : ((latPens4 k).take m).take n = p0 :: p1 :: p2 :: tail.take (n - 3) := by
+              rw [List.take_take, show min n m = n by omega, hunf]
+              obtain ⟨d, hd⟩ : ∃ d, n = d + 3 := ⟨n - 3, by omega⟩
+              rw [hd]; simp [show d + 3 - 3 = d by omega]
+            have hp0d : p0.dir = .up := by simp [Pen.dir, p0, latStartFrac4, fin4Bot, mkVertex_kind]
+            have hp1d : p1.dir = .down := by simp [Pen.dir, p1, r0, fin4Top, mkVertex_kind]
+            have hp2d : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+            have hfeat_unfold : featureSeq .up (p0 :: p1 :: p2 :: tail.take (n - 3)) =
+                ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩ :: featureSeq .up (tail.take (n - 3)) 3 := by
+              simp [featureSeq, List.zipIdx_cons, hp0d, hp1d, hp2d]
+            have hgo_mem : ∀ (idx : Nat) (l' : List (Pen (Fin 4))),
+                (∀ q ∈ l', (q.dir = .up ∧ q.start.pivot.extreme = 2 ∧ q.stop.pivot.extreme = 3 ∧ q.range = ⟨2, 3, by decide⟩) ∨
+                  (q.dir = .down ∧ q.start.pivot.extreme = 3 ∧ q.stop.pivot.extreme = 2 ∧ q.range = ⟨2, 3, by decide⟩)) →
+                ∀ x ∈ featureSeq .up l' idx, x.range = ⟨2, 3, by decide⟩ := by
+              intro idx l' hl' x hx
+              simp only [featureSeq, List.mem_filterMap] at hx
+              rcases hx with ⟨⟨q, j⟩, hmem_z, hfx⟩
+              have hq_mem : q ∈ l' := by
+                have hgo : ∀ (xs : List (Pen (Fin 4))) (k0 : Nat), (q, j) ∈ xs.zipIdx k0 → q ∈ xs := by
+                  intro xs
+                  induction xs with
+                  | nil => intro _ hm; simp at hm
+                  | cons y ys ihy =>
+                    intro k0 hm
+                    simp only [List.zipIdx_cons, List.mem_cons, Prod.mk.injEq] at hm
+                    rcases hm with ⟨rfl, _⟩ | hm
+                    · exact List.mem_cons_self
+                    · exact List.mem_cons_of_mem _ (ihy (k0 + 1) hm)
+                exact hgo l' idx hmem_z
+              rcases hl' q hq_mem with ⟨hd, _, _, _⟩ | ⟨hd, _, _, hr⟩
+              · simp [hd] at hfx
+              · simp [hd] at hfx; rw [← hfx]; exact hr
+            have hgo_cons : ∃ x0 xs, featureSeq .up (tail.take (n - 3)) 3 = x0 :: xs ∧
+                x0.range = ⟨2, 3, by decide⟩ ∧ ∀ y ∈ xs, y.range = ⟨2, 3, by decide⟩ := by
+              have hlen_tk : 1 ≤ (tail.take (n - 3)).length := by simp [hlen_t]; omega
+              cases htk' : tail.take (n - 3) with
+              | nil => rw [htk'] at hlen_tk; simp at hlen_tk
+              | cons q qs =>
+                have hq0 : q = tail[0]'(by omega) := by
+                  have := congrArg (·[0]?) htk'
+                  rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem (by omega)] at this
+                  exact (Option.some.inj this).symm
+                have hqp : q.dir = .down ∧ q.range = ⟨2, 3, by decide⟩ := by
+                  rw [hq0]
+                  have hm0 := hmid_t 0 (by omega) (by omega)
+                  simp only [Nat.zero_mod, ite_true] at hm0
+                  exact ⟨hm0.1, hm0.2.2.2⟩
+                have hfs : featureSeq .up (q :: qs) 3 = ⟨q.range, ⟨3, 3, Nat.le_refl _⟩⟩ :: featureSeq .up qs 4 := by
+                  simp [featureSeq, List.zipIdx_cons, hqp.1]
+                refine ⟨⟨q.range, ⟨3, 3, Nat.le_refl _⟩⟩, featureSeq .up qs 4, hfs, hqp.2, ?_⟩
+                exact hgo_mem 4 qs (fun u hu => htail_mid (n - 3) (by omega) u (by rw [htk']; exact List.mem_cons_of_mem _ hu))
+            obtain ⟨x0, xs, hfs_eq, hx0_rng, hxs_rng⟩ := hgo_cons
+            have hl_hi : l.range.hi = 3 := by
+              rw [htk_eq, hfeat_unfold, hfs_eq] at h1
+              unfold stdFeatureSeq at h1
+              dsimp only at h1
+              simp only [List.foldl_cons] at h1
+              have hp1_rng : p1.range = ⟨1, 2, by decide⟩ := by
+                simp [Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+              have hst1 : pushFeature .up ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩ [] = [⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩] := rfl
+              have hst2 : pushFeature .up x0 [⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩] = [x0, ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩] := by
+                unfold pushFeature
+                have hni : ¬ hasInclusion p1.range x0.range := by rw [hp1_rng, hx0_rng]; decide
+                rw [ite_eq_right hni]
+              rw [hst1, hst2] at h1
+              obtain ⟨a', hfold, ha'⟩ := foldl_pushFeature_up_23_pair xs hxs_rng x0 ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩ hx0_rng hp1_rng
+              rw [hfold] at h1
+              simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,
+                List.getLast?_cons_cons, List.getLast?_singleton, Option.some.injEq] at h1
+              rw [← h1, ha']
+            have hf_st : f.start.pivot.extreme = 3 := hf_eq ▸ hf_props.2.1
+            simp only [hl_hi, hf_st, advances, ite_true, lt_self_iff_false, decide_false, Bool.not_false]
+            split_ifs <;> rfl
+  -- Key lemma: atTimeMain ((latPens4 k).take m) = none for all m < 2*k+6
+  have hat_proper : ∀ m, m < 2 * k + 6 → atTimeMain ((latPens4 k).take m) = none := by
+    intro m hm
+    by_cases hm6 : m < 6
+    · exact atTimeMain_none_of_length_lt_six (by simp [hlen]; omega)
+    · have hp0d : p0.dir = .up := by simp [Pen.dir, p0, latStartFrac4, fin4Bot, mkVertex_kind]
+      have htk_cons : (latPens4 k).take m = p0 :: (p1 :: p2 :: tail).take (m - 1) := by
+        rw [hunf]; cases m with | zero => omega | succ m' => rfl
+      unfold atTimeMain
+      rw [htk_cons]
+      dsimp only
+      rw [List.findSome?_eq_none_iff]
+      intro n hn
+      simp only [List.mem_map, List.mem_range] at hn
+      rcases hn with ⟨q, hq, rfl⟩
+      rw [← htk_cons, hp0d]
+      cases q with
+      | zero =>
+        have hbrk3 : segmentBreak .main .up (((latPens4 k).take m).take 3) (((latPens4 k).take m).drop 3) = none := by
+          have htk3 : ((latPens4 k).take m).take 3 = [p0, p1, p2] := by
+            rw [List.take_take, show min 3 m = 3 by omega, hunf]; rfl
+          have hdr3 : ((latPens4 k).take m).drop 3 = tail.take (m - 3) := by
+            rw [List.drop_take, hunf]; rfl
+          rw [htk3, hdr3]
+          unfold segmentBreak
+          have hstd3 : (stdFeatureSeq .up (featureSeq .up [p0, p1, p2])).getLast? =
+              some ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩ := by
+            have hp1d : p1.dir = .down := by simp [Pen.dir, p1, r0, fin4Top, mkVertex_kind]
+            have hp2d : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+            simp [featureSeq, List.zipIdx_cons, hp0d, hp1d, hp2d, stdFeatureSeq, pushFeature]
+          rw [hstd3]
+          cases hdr_eq : tail.take (m - 3) with
+          | nil => rfl
+          | cons f r1' =>
+            cases r1' with
+            | nil => rfl
+            | cons s r2' =>
+              cases r2' with
+              | nil => rfl
+              | cons t r3' =>
+                dsimp only
+                have hmem_all := htail_mid (m - 3) (by omega)
+                rw [hdr_eq] at hmem_all
+                have hf_eq : f = tail[0]'(by omega) := by
+                  have := congrArg (·[0]?) hdr_eq
+                  rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem (by omega)] at this
+                  exact (Option.some.inj this).symm
+                have hf_p : f.dir = .down ∧ f.start.pivot.extreme = 3 ∧ f.stop.pivot.extreme = 2 ∧ f.range = ⟨2, 3, by decide⟩ := by
+                  rw [hf_eq]; simpa using hmid_t 0 (by omega) (by omega)
+                have hs_eq : s = tail[1]'(by omega) := by
+                  have := congrArg (·[1]?) hdr_eq
+                  rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem (by omega)] at this
+                  exact (Option.some.inj this).symm
+                have hs_p : s.dir = .up ∧ s.start.pivot.extreme = 2 ∧ s.stop.pivot.extreme = 3 ∧ s.range = ⟨2, 3, by decide⟩ := by
+                  rw [hs_eq]; simpa using hmid_t 1 (by omega) (by omega)
+                have ht_eq : t = tail[2]'(by omega) := by
+                  have := congrArg (·[2]?) hdr_eq
+                  have hlt2 : 2 < m - 3 := by
+                    have := congrArg List.length hdr_eq; simp [hlen_t] at this; omega
+                  rw [List.getElem?_take_of_lt hlt2, List.getElem?_eq_getElem (by omega)] at this
+                  exact (Option.some.inj this).symm
+                have ht_p : t.dir = .down ∧ t.start.pivot.extreme = 3 ∧ t.stop.pivot.extreme = 2 ∧ t.range = ⟨2, 3, by decide⟩ := by
+                  rw [ht_eq]; simpa using hmid_t 2 (by omega) (by omega)
+                have hp1_rng : p1.range = ⟨1, 2, by decide⟩ := by
+                  simp [Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+                have hov : overlapsList f.range [s.range, t.range] := by
+                  rw [hf_p.2.2.2, hs_p.2.2.2, ht_p.2.2.2]; decide
+                have hgap : ¬ hasFeatureGap ⟨⟨1, 2, by decide⟩, ⟨1, 1, Nat.le_refl _⟩⟩ ⟨⟨2, 3, by decide⟩, ⟨3, 3, Nat.le_refl _⟩⟩ := by
+                  decide
+                have hgap' : ¬ hasFeatureGap ⟨⟨1, 2, by decide⟩, ⟨1, 1, Nat.le_refl _⟩⟩ ⟨f.range, ⟨3, 3, Nat.le_refl _⟩⟩ := by
+                  rw [hf_p.2.2.2]; exact hgap
+                have h23 : decide ((2 : Fin 4) < 3) = true := by decide
+                simp only [hf_p.1, hs_p.1, ht_p.1, hf_p.2.1, hf_p.2.2.1, hp1_rng, hov,
+                  advances, h23, decide_true, decide_false, Bool.false_or, Bool.not_true,
+                  Bool.false_eq_true, ite_true, ite_false, ne_eq, not_true_eq_false, reduceCtorEq]
+                rw [show ([p0, p1, p2] : List (Pen (Fin 4))).length = 3 from rfl, ite_eq_right hgap']
+                exact observeBreakMain_lat_mid 4 ⟨f.range, ⟨3, 3, Nat.le_refl _⟩⟩ hf_p.2.2.2 [] false (s :: t :: r3')
+                  (fun q hq => hmem_all q (List.mem_cons_of_mem _ hq))
+        simp [hbrk3]
+      | succ q' =>
+        rw [hbrk_ge5 m (3 + 2 * (q' + 1)) (by omega) (by omega)]
+  -- Part 1: confirmed ending at 3 on prefix of length 3 + k + 1 is []
+  have hpre_empty : fm33PenConfirmedEndingAt 0 ((latPens4 k).take (3 + k + 1)) 3 = [] := by
+    unfold fm33PenConfirmedEndingAt segmentTrace
+    simp only [ite_true, List.drop_zero]
+    have hnone : (((latPens4 k).take (3 + k + 1)).inits.findSome? atTimeMain) = none := by
+      rw [List.findSome?_eq_none_iff]
+      intro pref hpref
+      obtain ⟨j, _, rfl⟩ := mem_inits_exists_take hpref
+      rw [List.take_take]
+      have hlt : min j (3 + k + 1) < 2 * k + 6 := by omega
+      exact hat_proper _ hlt
+    cases hfl : ((latPens4 k).take (3 + k + 1)).length with
+    | zero => rfl
+    | succ fl =>
+      unfold segmentTrace.walkMain
+      rw [hnone]
+      dsimp only
+      split
+      · rfl
+      · rename_i n _
+        simp only [Nat.zero_add, Nat.sub_zero, List.drop_zero]
+        cases hsg : segmentOfPens 0 none (((latPens4 k).take (3 + k + 1)).take n) with
+        | none => simp
+        | some sg =>
+          have hsg_none := (segmentOfPens_some_props hsg).2.1
+          simp [hsg_none]
+  -- Part 2: confirmed ending at 3 on full latPens4 k is non-empty!
+  have hfull_ne : fm33PenConfirmedEndingAt 0 (latPens4 k) 3 ≠ [] := by
+    have hp0d : p0.dir = .up := by simp [Pen.dir, p0, latStartFrac4, fin4Bot, mkVertex_kind]
+    have hseg0 : ∃ s0, segmentOfPens 0 (some .noGap) [p0, p1, p2] = some s0 ∧
+        s0.firstPen = 0 ∧ s0.more = [] ∧ s0.endedBy = some .noGap := by
+      have hp0_rng : p0.range = ⟨0, 2, by decide⟩ := by
+        simp [Pen.range, p0, latStartFrac4, r0, fin4Bot, fin4Top, mkVertex_extreme]
+      have hp1_rng : p1.range = ⟨1, 2, by decide⟩ := by
+        simp [Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+      have hp2_rng : p2.range = ⟨1, 3, by decide⟩ := by
+        simp [Pen.range, p2, r1, r2, fin4Bot, fin4Top, mkVertex_extreme]
+      have hcnd : overlapsList p0.range [p1.range, p2.range] ∧ ([] : List (Pen (Fin 4))).length % 2 = 0 ∧
+          [p0, p1, p2].IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+          advances p0.dir p0.start.pivot.extreme ([p2].getLast (by simp)).stop.pivot.extreme = true := by
+        refine ⟨by rw [hp0_rng, hp1_rng, hp2_rng]; decide, rfl, ?_, ?_⟩
+        · have hch3 : [p0, p1, p2].IsChain penLinks := by
+            have := hch.take 3; rw [hunf] at this; exact this
+          exact isChain_penLinks_iff_dir_link.mp hch3
+        · have hst0 : p0.start.pivot.extreme = 0 := by simp [p0, latStartFrac4, fin4Bot, mkVertex_extreme]
+          have hsp2 : ([p2].getLast (by simp)).stop.pivot.extreme = 3 := by simp [p2, r2, fin4Top, mkVertex_extreme]
+          rw [hp0d, hst0, hsp2]; decide
+      unfold segmentOfPens
+      dsimp only
+      rw [dite_eq_left hcnd]
+      exact ⟨_, rfl, rfl, rfl, rfl⟩
+    obtain ⟨s0, hs0_eq, hs0_fp, hs0_mo, hs0_end⟩ := hseg0
+    have hbrk3_full : segmentBreak .main .up [p0, p1, p2] tail = some .noGap := by
+      unfold segmentBreak
+      have hstd3 : (stdFeatureSeq .up (featureSeq .up [p0, p1, p2])).getLast? =
+          some ⟨p1.range, ⟨1, 1, Nat.le_refl _⟩⟩ := by
+        have hp1d : p1.dir = .down := by simp [Pen.dir, p1, r0, fin4Top, mkVertex_kind]
+        have hp2d : p2.dir = .up := by simp [Pen.dir, p2, r1, fin4Bot, mkVertex_kind]
+        simp [featureSeq, List.zipIdx_cons, hp0d, hp1d, hp2d, stdFeatureSeq, pushFeature]
+      rw [hstd3]
+      have hlt_last : 2 * k + 2 < tail.length := by omega
+      have hsplit : tail = tail.take (2 * k + 2) ++ [tail[2 * k + 2]'hlt_last] := by
+        have h1 : tail = tail.take (2 * k + 2) ++ tail.drop (2 * k + 2) := (List.take_append_drop _ _).symm
+        have h2 : tail.drop (2 * k + 2) = [tail[2 * k + 2]'hlt_last] := by
+          have hl : (tail.drop (2 * k + 2)).length = 1 := by simp [hlen_t]
+          cases hdr : tail.drop (2 * k + 2) with
+          | nil => rw [hdr] at hl; simp at hl
+          | cons z zs =>
+            cases zs with
+            | cons _ _ => rw [hdr] at hl; simp at hl
+            | nil =>
+              have hz : z = tail[2 * k + 2]'hlt_last := by
+                have := congrArg (·[0]?) hdr
+                rw [List.getElem?_drop, Nat.add_zero, List.getElem?_eq_getElem hlt_last] at this
+                exact (Option.some.inj this).symm
+              rw [hz]
+        exact h1.trans (congrArg (tail.take (2 * k + 2) ++ ·) h2)
+      cases htl : tail with
+      | nil => rw [htl] at hlen_t; simp at hlen_t
+      | cons f r1' =>
+        cases r1' with
+        | nil => rw [htl] at hlen_t; simp at hlen_t
+        | cons s r2' =>
+          cases r2' with
+          | nil => rw [htl] at hlen_t; simp at hlen_t
+          | cons t r3' =>
+            dsimp only
+            have hf_eq : f = tail[0]'(by omega) := by
+              have := congrArg (·[0]?) htl; rw [List.getElem?_eq_getElem (by omega)] at this
+              exact (Option.some.inj this).symm
+            have hs_eq : s = tail[1]'(by omega) := by
+              have := congrArg (·[1]?) htl; rw [List.getElem?_eq_getElem (by omega)] at this
+              exact (Option.some.inj this).symm
+            have hf_p : f.dir = .down ∧ f.start.pivot.extreme = 3 ∧ f.stop.pivot.extreme = 2 ∧ f.range = ⟨2, 3, by decide⟩ := by
+              rw [hf_eq]; simpa using hmid_t 0 (by omega) (by omega)
+            have hs_p : s.dir = .up ∧ s.start.pivot.extreme = 2 ∧ s.stop.pivot.extreme = 3 ∧ s.range = ⟨2, 3, by decide⟩ := by
+              rw [hs_eq]; simpa using hmid_t 1 (by omega) (by omega)
+            have ht_p : t.dir = .down ∧ (t.range = ⟨2, 3, by decide⟩ ∨ t.range = ⟨1, 3, by decide⟩) := by
+              have ht_eq : t = tail[2]'(by omega) := by
+                have := congrArg (·[2]?) htl; rw [List.getElem?_eq_getElem (by omega)] at this
+                exact (Option.some.inj this).symm
+              rw [ht_eq]
+              cases k with
+              | zero =>
+                have hlt0 := hlast_t hlt_last
+                exact ⟨hlt0.1, Or.inr hlt0.2.2.2⟩
+              | succ k' =>
+                have h2p : (tail[2]'(by omega)).dir = .down ∧ (tail[2]'(by omega)).start.pivot.extreme = 3 ∧
+                    (tail[2]'(by omega)).stop.pivot.extreme = 2 ∧ (tail[2]'(by omega)).range = ⟨2, 3, by decide⟩ := by
+                  simpa using hmid_t 2 (by omega) (by omega)
+                exact ⟨h2p.1, Or.inl h2p.2.2.2⟩
+            have hp1_rng : p1.range = ⟨1, 2, by decide⟩ := by
+              simp [Pen.range, p1, r0, r1, fin4Bot, fin4Top, mkVertex_extreme]
+            have hov : overlapsList f.range [s.range, t.range] := by
+              rcases ht_p.2 with hr | hr <;> rw [hf_p.2.2.2, hs_p.2.2.2, hr] <;> decide
+            have hgap : ¬ hasFeatureGap ⟨⟨1, 2, by decide⟩, ⟨1, 1, Nat.le_refl _⟩⟩ ⟨⟨2, 3, by decide⟩, ⟨3, 3, Nat.le_refl _⟩⟩ := by
+              decide
+            have hgap' : ¬ hasFeatureGap ⟨⟨1, 2, by decide⟩, ⟨1, 1, Nat.le_refl _⟩⟩ ⟨f.range, ⟨3, 3, Nat.le_refl _⟩⟩ := by
+              rw [hf_p.2.2.2]; exact hgap
+            have hrest_eq : s :: t :: r3' = (tail.take (2 * k + 2)).drop 1 ++ [tail[2 * k + 2]'hlt_last] := by
+              have h1 := (congrArg List.tail htl).symm.trans (congrArg List.tail hsplit)
+              simp only [List.tail_cons] at h1
+              rw [List.tail_append_of_ne_nil (by intro hnil; have := congrArg List.length hnil; simp [hlen_t] at this)] at h1
+              simpa [List.drop_one] using h1
+            have h23 : decide ((2 : Fin 4) < 3) = true := by decide
+            simp only [hf_p.1, hs_p.1, ht_p.1, hf_p.2.1, hf_p.2.2.1, hp1_rng, hov,
+              advances, h23, decide_true, decide_false, Bool.false_or, Bool.not_true,
+              Bool.false_eq_true, ite_true, ite_false, ne_eq, not_true_eq_false, reduceCtorEq]
+            rw [show ([p0, p1, p2] : List (Pen (Fin 4))).length = 3 from rfl, ite_eq_right hgap']
+            have hlast_p := hlast_t hlt_last
+            have hobs := observeBreakMain_lat_hit 4
+              ⟨f.range, ⟨3, 3, Nat.le_refl _⟩⟩ hf_p.2.2.2 [] false
+              ((tail.take (2 * k + 2)).drop 1) (tail[2 * k + 2]'hlt_last)
+              (fun q hq => htail_mid (2 * k + 2) le_rfl q (List.mem_of_mem_drop hq))
+              ⟨hlast_p.1, hlast_p.2.1, hlast_p.2.2.1⟩
+            rwa [← hrest_eq] at hobs
+    have hat_full : ∃ k_w h_w e_w, atTimeMain (latPens4 k) = some (3, .noGap, k_w, h_w, e_w) := by
+      unfold atTimeMain
+      rw [hunf]
+      dsimp only
+      have hlen_ge : 1 ≤ ((p0 :: p1 :: p2 :: tail).length - 1) / 2 := by
+        simp only [List.length_cons]; omega
+      cases hrg : ((p0 :: p1 :: p2 :: tail).length - 1) / 2 with
+      | zero => omega
+      | succ rg' =>
+        rw [List.range_succ_eq_map, List.map_cons, List.findSome?_cons]
+        rw [hp0d]
+        have htk3 : (p0 :: p1 :: p2 :: tail).take 3 = [p0, p1, p2] := rfl
+        have hdr3 : (p0 :: p1 :: p2 :: tail).drop 3 = tail := rfl
+        rw [htk3, hdr3, hbrk3_full]
+        dsimp only
+        rw [hs0_eq]
+        cases htl : tail with
+        | nil => rw [htl] at hlen_t; simp at hlen_t
+        | cons f0 tl0 =>
+          dsimp only
+          simp only [ite_true, List.take_length]
+          set j0 := markFirstAbsorb .up f0.start.pivot.extreme f0.stop.pivot.extreme f0.stop.pivot.extreme 1 0 tl0
+          by_cases hj0 : j0 = 0
+          · rw [ite_eq_left hj0]; exact ⟨_, _, _, rfl⟩
+          · rw [ite_eq_right hj0]
+            have hch_f0 : (f0 :: tl0).IsChain penLinks := htl ▸ hch_t
+            have hf0_opp : f0.dir ≠ .up := by
+              have hf0_eq : f0 = tail[0]'(by omega) := by
+                have := congrArg (·[0]?) htl; rw [List.getElem?_eq_getElem (by omega)] at this
+                exact (Option.some.inj this).symm
+              have hm0 := hmid_t 0 (by omega) (by omega)
+              simp only [Nat.zero_mod, ite_true] at hm0
+              rw [hf0_eq, hm0.1]; decide
+            have hj0_le : j0 ≤ tl0.length := by
+              have hle := markFirstAbsorb_le .up f0.start.pivot.extreme f0.stop.pivot.extreme
+                f0.stop.pivot.extreme 1 0 tl0 (by omega) (by omega)
+              omega
+            have hj0_even : j0 % 2 = 0 := by
+              exact markFirstAbsorb_even .up f0.start.pivot.extreme f0.stop.pivot.extreme
+                f0.stop.pivot.extreme f0 1 0 tl0 hch_f0 (by decide) (by simp [hf0_opp])
+            have hlt_j0 : j0 < (f0 :: tl0).length := by simp; omega
+            obtain ⟨p_j, hp_j⟩ : ∃ p_j, (f0 :: tl0)[j0]? = some p_j := ⟨(f0 :: tl0)[j0]'hlt_j0, List.getElem?_eq_getElem hlt_j0⟩
+            obtain ⟨g0, hg0, _, _, _⟩ := splicePen?_some_of_even_chain hch_f0 rfl hp_j hj0_even
+            rw [hp_j]
+            dsimp only
+            rw [hg0]
+            exact ⟨_, _, _, rfl⟩
+    obtain ⟨k_w, h_w, e_w, hat_eq⟩ := hat_full
+    have hwin_full : (latPens4 k).inits.findSome? atTimeMain = some (3, .noGap, k_w, h_w, e_w) := by
+      have hin : (latPens4 k).inits =
+          (List.range (latPens4 k).length).map (fun m => (latPens4 k).take m) ++ [latPens4 k] := by
+        rw [inits_eq_map_take_succ, List.range_succ, List.map_append, List.map_singleton, List.take_length]
+      rw [hin, List.findSome?_append]
+      have hnone_pre : ((List.range (latPens4 k).length).map (fun m => (latPens4 k).take m)).findSome? atTimeMain = none := by
+        rw [List.findSome?_eq_none_iff]
+        intro pref hpref
+        simp only [List.mem_map, List.mem_range] at hpref
+        rcases hpref with ⟨m, hm, rfl⟩
+        exact hat_proper m (by omega)
+      rw [hnone_pre]
+      simpa using hat_eq
+    unfold fm33PenConfirmedEndingAt segmentTrace
+    simp only [ite_true, List.drop_zero]
+    have hfl : (latPens4 k).length = (2 * k + 5) + 1 := by omega
+    rw [hfl]
+    unfold segmentTrace.walkMain
+    rw [hwin_full]
+    dsimp only
+    have htk3 : ((latPens4 k).drop 0).take (3 - 0) = [p0, p1, p2] := by rw [hunf]; rfl
+    rw [htk3, hs0_eq]
+    simp [hs0_fp, hs0_mo, hs0_end]
+  exact ⟨hch, hgeom, hpos, hlen, hpre_empty, hfull_ne⟩
+
+end Group6
+
+public section
+
+/-- 第 4a 项否证（同向不同起点永不汇合，参数化确认段数下界）：
+对任意至少含三个严格递增价位的价格类型与任意 `K`，存在满足 `IsChain penLinks` 与 `penGeometry`
+的笔列 `pens` 及两个同向起点 `s₁`、`s₂`，使两个起点在 `.main` 下均至少产生 `K` 条已确认线段，
+且两者所有已确认线段的右端点下标（`firstPen + 3 + more.length`）两两不相等。 -/
+theorem fm33_different_starts_never_align (h3 : fm33HasThreeOrdered P) (K : Nat) :
+    ∃ (pens : List (Pen P)) (s₁ s₂ : Nat),
+      pens.IsChain penLinks ∧
+      (∀ d', penGeometry d' pens) ∧
+      (∃ p₁ p₂, pens[s₁]? = some p₁ ∧ pens[s₂]? = some p₂ ∧ p₁.dir = p₂.dir) ∧
+      K ≤ ((segmentTrace .main pens s₁).filter fun s => s.endedBy.isSome).length ∧
+      K ≤ ((segmentTrace .main pens s₂).filter fun s => s.endedBy.isSome).length ∧
+      ∀ a ∈ (segmentTrace .main pens s₁).filter (fun s => s.endedBy.isSome),
+        ∀ b ∈ (segmentTrace .main pens s₂).filter (fun s => s.endedBy.isSome),
+          a.firstPen + 3 + a.more.length ≠ b.firstPen + 3 + b.more.length := by
+  obtain ⟨a0, b0, c0, hab, hbc⟩ := h3
+  let f : OrderEmb (Fin 3) P := embFin3 a0 b0 c0 hab hbc
+  let M := K + 3
+  let pens0 := wavePens3 M
+  let pens := pens0.map (mapPen f)
+  refine ⟨pens, 0, 6, isChain_mapPen f (wavePens3_chain M),
+    fun d' => penGeometry_mapPen f d' (wavePens3_geom M d'), ?_, ?_, ?_, ?_⟩
+  · have hlt0 : 0 < pens0.length := by simp [pens0, wavePens3_length]; omega
+    have hlt6 : 6 < pens0.length := by simp [pens0, wavePens3_length]; omega
+    refine ⟨mapPen f (pens0[0]'hlt0), mapPen f (pens0[6]'hlt6),
+      by simp [pens, List.getElem?_eq_getElem hlt0],
+      by simp [pens, List.getElem?_eq_getElem hlt6], ?_⟩
+    have h0_up : (pens0[0]'hlt0).dir = .up := by
+      have hrel := wavePens3_take_rel M 1 (by omega)
+      have hget : (pens0.take 6)[0]? = some (pens0[0]'hlt0) := by
+        rw [List.getElem?_take_of_lt (by omega), List.getElem?_eq_getElem hlt0]
+      have hfa : ∀ {l₁ l₂ : List (Pen (Fin 3))} (h : List.Forall₂ (PenOrderRel embId) l₁ l₂)
+          {x y}, l₁[0]? = some x → l₂[0]? = some y → x.dir = y.dir := by
+        intro l₁ l₂ h x y h1 h2; cases h with | nil => simp at h1 | cons ha _ => simp at h1 h2; subst h1 h2; exact ha.1
+      have h1 : ((wavePens3 1)[0]'(by simp [wavePens3_length])).dir = .up := by decide +kernel
+      exact (hfa hrel hget (List.getElem?_eq_getElem (by simp [wavePens3_length]))).trans h1
+    have h6_up : (pens0[6]'hlt6).dir = .up := by
+      have hget : ((pens0.drop 6).take 6)[0]? = some (pens0[6]'hlt6) := by
+        rw [List.getElem?_take_of_lt (by omega), List.getElem?_drop, List.getElem?_eq_getElem hlt6]
+      have hfa : ∀ {l₁ l₂ : List (Pen (Fin 3))} (h : List.Forall₂ (PenOrderRel embId) l₁ l₂)
+          {x y}, l₁[0]? = some x → l₂[0]? = some y → x.dir = y.dir := by
+        intro l₁ l₂ h x y h1 h2; cases h with | nil => simp at h1 | cons ha _ => simp at h1 h2; subst h1 h2; exact ha.1
+      have h1 : ((wavePens3 1)[0]'(by simp [wavePens3_length])).dir = .up := by decide +kernel
+      have hrel' : List.Forall₂ (PenOrderRel embId) ((pens0.drop 6).take 6) (wavePens3 1) := by
+        have h1' := forall₂_take (wavePens3_drop_rel M 1 (by omega)) 6
+        exact forall₂_penOrderRel_trans h1' (wavePens3_take_rel (M - 1) 1 (by omega))
+      exact (hfa hrel' hget (List.getElem?_eq_getElem (by simp [wavePens3_length]))).trans h1
+    rw [← (penOrderRel_mapPen f _).1, ← (penOrderRel_mapPen f _).1, h0_up, h6_up]
+  · have htr := segmentTrace_orderRel f .main 0 (wavePens3_chain M) (isChain_mapPen f (wavePens3_chain M))
+      (forall₂_mapPen f pens0)
+    have hfilt := forall₂_filter_seg_isSome f htr
+    rw [← hfilt.length_eq]
+    have hspec := wavePens3_walkMain_spec M M 0 (0 + ·) pens0 pens0.length
+      ⟨0, rfl⟩ (by simp) ⟨Or.inl rfl, fun _ _ => rfl⟩ (wavePens3_chain M)
+      (forall₂_penOrderRel_refl pens0) le_rfl
+    have htr_eq : segmentTrace .main pens0 0 = segmentTrace.walkMain (wavePens3 M) (0 + ·) pens0 pens0.length := by
+      simp [segmentTrace, pens0]
+    rw [htr_eq]
+    have hlen_ge := hspec.1
+    omega
+  · have htr := segmentTrace_orderRel f .main 6 (wavePens3_chain M) (isChain_mapPen f (wavePens3_chain M))
+      (forall₂_mapPen f pens0)
+    have hfilt := forall₂_filter_seg_isSome f htr
+    rw [← hfilt.length_eq]
+    have hspec := wavePens3_walkMain_spec M (M - 1) 6 (6 + ·) (pens0.drop 6) (pens0.drop 6).length
+      ⟨1, rfl⟩ (by omega) ⟨Or.inl rfl, fun _ _ => rfl⟩ ((wavePens3_chain M).drop 6)
+      (wavePens3_drop_rel M 1 (by omega)) le_rfl
+    have htr_eq : segmentTrace .main pens0 6 = segmentTrace.walkMain (wavePens3 M) (6 + ·) (pens0.drop 6) (pens0.drop 6).length := by
+      simp [segmentTrace, pens0]
+    rw [htr_eq]
+    have hlen_ge := hspec.1
+    omega
+  · intro a ha b hb
+    have htr0 := segmentTrace_orderRel f .main 0 (wavePens3_chain M) (isChain_mapPen f (wavePens3_chain M))
+      (forall₂_mapPen f pens0)
+    have htr6 := segmentTrace_orderRel f .main 6 (wavePens3_chain M) (isChain_mapPen f (wavePens3_chain M))
+      (forall₂_mapPen f pens0)
+    have hfilt_mem : ∀ {l₁ : List (Segment (Fin 3))} {l₂ : List (Segment P)},
+        List.Forall₂ (SegOrderRel f) l₁ l₂ →
+        ∀ x ∈ l₂.filter (fun s => s.endedBy.isSome),
+          ∃ y ∈ l₁.filter (fun s => s.endedBy.isSome), SegOrderRel f y x := by
+      intro l₁ l₂ h
+      induction h with
+      | nil => intro x hx; simp at hx
+      | cons hs _ ih =>
+        intro x hx
+        simp only [List.filter_cons, hs.2.1] at hx ⊢
+        split_ifs at hx ⊢
+        · simp only [List.mem_cons] at hx
+          rcases hx with rfl | hx
+          · exact ⟨_, List.mem_cons_self, hs⟩
+          · obtain ⟨y, hy, hrel⟩ := ih x hx
+            exact ⟨y, List.mem_cons_of_mem _ hy, hrel⟩
+        · exact ih x hx
+    obtain ⟨a0', ha0', hrel_a⟩ := hfilt_mem htr0 a ha
+    obtain ⟨b0', hb0', hrel_b⟩ := hfilt_mem htr6 b hb
+    have hspec0 := wavePens3_walkMain_spec M M 0 (0 + ·) pens0 pens0.length
+      ⟨0, rfl⟩ (by simp) ⟨Or.inl rfl, fun _ _ => rfl⟩ (wavePens3_chain M)
+      (forall₂_penOrderRel_refl pens0) le_rfl
+    have hspec6 := wavePens3_walkMain_spec M (M - 1) 6 (6 + ·) (pens0.drop 6) (pens0.drop 6).length
+      ⟨1, rfl⟩ (by omega) ⟨Or.inl rfl, fun _ _ => rfl⟩ ((wavePens3_chain M).drop 6)
+      (wavePens3_drop_rel M 1 (by omega)) le_rfl
+    have hma := hspec0.2 a0' (by simpa [segmentTrace] using ha0')
+    have hmb := hspec6.2 b0' (by simpa [segmentTrace] using hb0')
+    have heq_a : a.firstPen + 3 + a.more.length = a0'.firstPen + 3 + a0'.more.length := by
+      rw [← hrel_a.1, ← hrel_a.2.2.2.1]
+    have heq_b : b.firstPen + 3 + b.more.length = b0'.firstPen + 3 + b0'.more.length := by
+      rw [← hrel_b.1, ← hrel_b.2.2.2.1]
+    rw [heq_a, heq_b]
+    omega
+
+/-- 第 7 项笔层回溯延迟无界：按段终点索引读取已确认段时，对任意延迟 `k` 存在严格递增笔列，
+其首段终点在下标 `3`，但直到 `3 + k` 笔都未确认，扩展至全列才在终点 `3` 出现确认段。 -/
+theorem fm33_pen_confirmedEndingAt_latency_unbounded (hinf : fm33HasInfiniteAsc P) (k : Nat) :
+    ∃ h : History (Pen P),
+      h.IsChain penLinks ∧ (∀ d', penGeometry d' h) ∧
+      (∀ p ∈ h, p.range.lo < p.range.hi) ∧
+      3 + k < h.length ∧
+      fm33PenConfirmedEndingAt 0 (h.take (3 + k + 1)) 3 = [] ∧
+      fm33PenConfirmedEndingAt 0 h 3 ≠ [] := by
+  obtain ⟨g, hg⟩ := hinf
+  let f : OrderEmb (Fin 4) P := embFin4 g hg
+  let h0 := latPens4 k
+  obtain ⟨hch0, hgeom0, hpos0, hlen0, hpre0, hfull0⟩ := latPens4_spec k
+  let h := h0.map (mapPen f)
+  have hch : h.IsChain penLinks := isChain_mapPen f hch0
+  refine ⟨h, hch, fun d' => penGeometry_mapPen f d' (hgeom0 d'), penPos_mapPen f hpos0, ?_, ?_, ?_⟩
+  · have hl : h.length = (latPens4 k).length := by simp [h, h0]
+    omega
+  · have htk_eq : h.take (3 + k + 1) = (h0.take (3 + k + 1)).map (mapPen f) := by
+      simp [h, List.map_take]
+    rw [htk_eq]
+    have htr := segmentTrace_orderRel f .main 0 (hch0.take (3 + k + 1))
+      (isChain_mapPen f (hch0.take (3 + k + 1))) (forall₂_mapPen f (h0.take (3 + k + 1)))
+    have hfilt := forall₂_filter_seg_endAt f 3 htr
+    change List.Forall₂ (SegOrderRel f)
+      (fm33PenConfirmedEndingAt 0 (h0.take (3 + k + 1)) 3)
+      (fm33PenConfirmedEndingAt 0 ((h0.take (3 + k + 1)).map (mapPen f)) 3) at hfilt
+    rw [hpre0] at hfilt
+    exact List.eq_nil_of_length_eq_zero hfilt.length_eq.symm
+  · have htr := segmentTrace_orderRel f .main 0 hch0 hch (forall₂_mapPen f h0)
+    have hfilt := forall₂_filter_seg_endAt f 3 htr
+    change List.Forall₂ (SegOrderRel f)
+      (fm33PenConfirmedEndingAt 0 h0 3)
+      (fm33PenConfirmedEndingAt 0 h 3) at hfilt
+    intro hempty
+    rw [hempty] at hfilt
+    exact hfull0 (List.eq_nil_of_length_eq_zero hfilt.length_eq)
+
+/-- 以段终点为轴读已确认段的 `fm33PenConfirmedEndingAt 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm33_pen_confirmedEndingAt_unbounded (hinf : fm33HasInfiniteAsc P) (k : Nat) :
+    ¬ DelayedCausal (fm33PenConfirmedEndingAt (P := P) 0) k := by
+  intro hdc
+  obtain ⟨h, _, _, _, hlen, hpre, hfull⟩ := fm33_pen_confirmedEndingAt_latency_unbounded hinf k
+  exact hfull (hpre ▸ (hdc h 3 hlen).symm)
 
 end
 
