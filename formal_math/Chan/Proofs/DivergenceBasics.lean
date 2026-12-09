@@ -415,6 +415,25 @@ theorem trendWindow_consolWindows_disjoint {rule : BlockRule.{0}} {depth : Nat} 
     | nil => simp [hsc, trendSide, guard] at ht
     | cons z₂ zs₂ => rfl
 
+/-- 在同一规则、分析器、层深、走势起点 `since` 与历史前缀 `h` 上，趋势背驰 `TrendDiv` 与盘整背驰 `ConsolDiv` 作用域互斥（即使两侧方向、力度配置与比较档不同）。 -/
+theorem trendDiv_consolDiv_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h : List ℚ)
+    (side₁ side₂ : Dir) (spec₁ spec₂ : ForceSpec) (mode₁ mode₂ : ForceCompareMode)
+    (ht : TrendDiv rule analyse depth since h side₁ spec₁ mode₁ = true) :
+    ConsolDiv rule analyse depth since h side₂ spec₂ mode₂ = false := by
+  unfold TrendDiv at ht
+  unfold ConsolDiv
+  cases hf : analyse depth h with
+  | none => simp [hf] at ht
+  | some f =>
+    rw [hf] at ht
+    simp only [Option.any_some] at ht ⊢
+    cases htw : trendWindow? f since side₁ with
+    | none => simp [htw] at ht
+    | some w =>
+      rw [trendWindow_consolWindows_disjoint f since side₁ side₂ w htw]
+      rfl
+
 end
 
 end Chan.Proofs.DivergenceBasics
