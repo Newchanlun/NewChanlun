@@ -877,6 +877,66 @@ private theorem priceRuns_zigzag_of_stepOk (xs : List (Bar P × Span))
       have hzig := alternateRanges_zigzag_of_runsZigzag res.2.reverse fd hzz
       exact ⟨hzig, alternateRanges_joined_of_zigzag fd res.2.reverse hzig⟩
 
+private theorem alternateRanges_source_chain (d : Dir) (ys : List (Bar P × Span))
+    (h : ys.IsChain (fun a b => a.2.last = b.2.first)) :
+    (alternateRanges d ys).1.items.IsChain (fun a b => a.source.last = b.source.first) := by
+  induction ys generalizing d with
+  | nil => exact .nil
+  | cons a rest ih =>
+    cases rest with
+    | nil => exact List.isChain_singleton _
+    | cons b tl =>
+      obtain ⟨hab, htail⟩ := List.isChain_cons_cons.mp h
+      have hrec := ih d.flip htail
+      simp only [alternateRanges] at hrec ⊢
+      exact List.isChain_cons_cons.mpr ⟨hab, hrec⟩
+
+private theorem priceRuns_walk_spans (prev current : Bar P × Span) (first dir : Option Dir)
+    (doneRev rest : List (Bar P × Span))
+    (hpt_prev : prev.2.first = prev.2.last)
+    (hpt_rest : ∀ y ∈ rest, y.2.first = y.2.last)
+    (htime : (prev :: rest).IsChain (fun u v => u.2.last < v.2.first))
+    (hlast : current.2.last = prev.2.last)
+    (hrev : (current :: doneRev).IsChain (fun a b => b.2.last = a.2.first)) :
+    (priceRuns.walk prev current first dir doneRev rest).2.IsChain (fun a b => b.2.last = a.2.first) := by
+  induction rest generalizing prev current first dir doneRev with
+  | nil => exact hrev
+  | cons y ys ih =>
+    obtain ⟨hlt, htail⟩ := List.isChain_cons_cons.mp htime
+    have hpt_y : y.2.first = y.2.last := hpt_rest y List.mem_cons_self
+    have hpt_ys : ∀ z ∈ ys, z.2.first = z.2.last := fun z hz => hpt_rest z (List.mem_cons_of_mem y hz)
+    have hcur_le : current.2.first ≤ y.2.first :=
+      Nat.le_trans current.2.ordered (hlast ▸ Nat.le_of_lt hlt)
+    have hcur_join_first : (current.2.join y.2).first = current.2.first :=
+      Nat.min_eq_left hcur_le
+    have hcur_join_last : (current.2.join y.2).last = y.2.last :=
+      Nat.max_eq_right (hlast ▸ hpt_y ▸ Nat.le_of_lt hlt)
+    have hprev_join_first : (prev.2.join y.2).first = current.2.last := by
+      simp only [Span.join, hpt_prev, Nat.min_eq_left (Nat.le_of_lt hlt), hlast]
+    have hprev_join_last : (prev.2.join y.2).last = y.2.last :=
+      Nat.max_eq_right (hpt_y ▸ Nat.le_of_lt hlt)
+    have hrev_keep : ((hullInterval current.1 [y.1], current.2.join y.2) :: doneRev).IsChain
+        (fun a b => b.2.last = a.2.first) := by
+      cases doneRev with
+      | nil => exact List.isChain_singleton _
+      | cons b tl =>
+        obtain ⟨hcb, hbt⟩ := List.isChain_cons_cons.mp hrev
+        exact List.isChain_cons_cons.mpr ⟨by simpa [hcur_join_first] using hcb, hbt⟩
+    simp only [priceRuns.walk]
+    cases rangeStep prev.1 y.1 with
+    | none =>
+      exact ih y (hullInterval current.1 [y.1], current.2.join y.2) first dir doneRev
+        hpt_y hpt_ys htail hcur_join_last hrev_keep
+    | some d =>
+      dsimp only
+      split
+      · exact ih y (hullInterval prev.1 [y.1], prev.2.join y.2) first (some d) (current :: doneRev)
+          hpt_y hpt_ys htail hprev_join_last
+          (List.isChain_cons_cons.mpr ⟨hprev_join_first.symm, hrev⟩)
+      · exact ih y (hullInterval current.1 [y.1], current.2.join y.2)
+          (first.orElse fun _ => some d) (some d) doneRev
+          hpt_y hpt_ys htail hcur_join_last hrev_keep
+
 end PrivateHelpers
 
 public section
@@ -1071,6 +1131,62 @@ theorem klineOverlapBase_strictPriceDir_zigzag_joined (policy : InitIncludePolic
       (fun _ _ h => by rcases h with hu | hd; exact Or.inl hu; exact Or.inr (Or.inl hd)) hbars
   have hzj := priceRuns_zigzag_of_stepOk _ hchain
   exact ⟨priceRuns_strictPriceDir _, hzj.1, hzj.2⟩
+
+/-- 对任意时间戳严格递增的逐笔成交序列 `ts`，`tickBase` 的输出同时满足 `HasStrictPriceDir`、
+`IsZigzagAlt`、`HasJoinedEndpoints`，且相邻两段的来源跨度首尾相接。 -/
+theorem tickBase_strictPriceDir_zigzag_joined_spans
+    (ts : (tickBase (P := P)).Input) :
+    let s := (tickBase.build ts).seq
+    HasStrictPriceDir s ∧ IsZigzagAlt s ∧ HasJoinedEndpoints s ∧
+      (∀ p ∈ s.items.zip s.items.tail, p.1.source.last = p.2.source.first) := by
+  dsimp only [tickBase]
+  set f : Tick P → Bar P × Span := fun t =>
+    (⟨t.price, t.price, le_rfl⟩, ⟨t.time, t.time, Nat.le_refl _⟩)
+  have hstep : (ts.val.map f).IsChain (fun u v => stepOk u.1 v.1) := by
+    have hall : ∀ (l : List (Tick P)), (l.map f).IsChain (fun u v => stepOk u.1 v.1) := by
+      intro l
+      induction l with
+      | nil => exact .nil
+      | cons a rest ih =>
+        cases rest with
+        | nil => exact List.isChain_singleton _
+        | cons b tl =>
+          refine List.isChain_cons_cons.mpr ⟨?_, ih⟩
+          rcases lt_trichotomy a.price b.price with hlt | heq | hgt
+          · exact Or.inl ⟨hlt, hlt⟩
+          · exact Or.inr (Or.inr (by simp [f, heq]))
+          · exact Or.inr (Or.inl ⟨hgt, hgt⟩)
+    exact hall ts.val
+  have hzj := priceRuns_zigzag_of_stepOk (ts.val.map f) hstep
+  refine ⟨priceRuns_strictPriceDir _, hzj.1, hzj.2, ?_⟩
+  have htime : (ts.val.map f).IsChain (fun u v => u.2.last < v.2.first) :=
+    List.isChain_map_of_isChain f (fun _ _ h => h) ts.property
+  have hpt : ∀ y ∈ ts.val.map f, y.2.first = y.2.last := by
+    intro y hy
+    obtain ⟨t, _, rfl⟩ := List.mem_map.mp hy
+    rfl
+  cases hmap : ts.val.map f with
+  | nil =>
+    intro p hp
+    simp [priceRuns] at hp
+  | cons a rest =>
+    rw [hmap] at htime hpt
+    unfold priceRuns
+    dsimp only
+    generalize hw : priceRuns.walk a a none none [] rest = res
+    cases hf : res.1 with
+    | none =>
+      intro p hp
+      simp at hp
+    | some fd =>
+      apply zip_tail_of_isChain (R := fun (a b : Seg P) => a.source.last = b.source.first)
+      apply alternateRanges_source_chain
+      have hsp := priceRuns_walk_spans a a none none [] rest
+        (hpt a List.mem_cons_self)
+        (fun y hy => hpt y (List.mem_cons_of_mem a hy))
+        htime rfl (List.isChain_singleton a)
+      rw [hw] at hsp
+      exact List.isChain_reverse.mpr hsp
 
 end Item1Alternating
 
