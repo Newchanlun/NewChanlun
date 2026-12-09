@@ -508,6 +508,13 @@ theorem secondStrength_oscillationPoint_disjoint {P : Type} [LinearOrder P]
   have hphase := (secondStrength_some_implies_firstPoint d judge s₁ cut st h).2.2.2.2.2
   simp [oscillationPoint, hphase]
 
+/-- 同一分解同一切点上，三类点与震荡点互斥。 -/
+theorem thirdPoint_oscillationPoint_disjoint (d : Decomposition P)
+    (s₁ s₂ : Dir) (cut : Nat) (h : thirdPoint d s₁ cut = true) :
+    oscillationPoint d s₂ cut = false := by
+  have hphase := (thirdPoint_implies_thirdAt d s₁ cut h).2.1
+  simp [oscillationPoint, hphase]
+
 end OverlapAndDisjointness
 
 end
