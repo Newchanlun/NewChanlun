@@ -28,6 +28,7 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 ## 包结构
 
 - `Chan/` 是主库，现有 `Chan/Smoke.lean` 检查工具链与 Mathlib 名称。后续可信定义在 `Chan/Defs/`，命名假设在 `Chan/Hypotheses/`；定理、证明、审计和可执行纯函数分别进 `Thm/`、`Proofs/`、`Audit/`、`Exec/`。
-- `ChanTest/` 是随全包构建的见证与反例库。小判例用 `decide`，不借助原生执行证明。研究库、陈述镜像和可运行小模型分别预留给 `ChanDyn/`、`ChanChallenge/` 和 `ChanExplore/`。
+- `ChanTest/` 是随全包构建的见证与反例库。小判例用 `decide`，不借助原生执行证明。动力学模型、陈述镜像和可运行小模型分别放在 `ChanDyn/`、`ChanChallenge/` 和 `ChanExplore/`。
 - `formalization.yaml` 登记原文断言与 Lean 声明，`HISTORY.md` 记录修订和理由，`statement-lock.json` 预留给声明锁门禁。
 - [verification/](verification/README.md) 存放门禁与自测夹具。红夹具故意含禁用构造，不编入任何 Lean 库。
+- 主线之外的独立研究库在仓库根的 [`formal_lab/`](../formal_lab/README.md)（#2633）。它依赖本包，本包不导入它；研究库里的结论不构成主线的依据，升格照旧走 `decl` 与 `proof` 角色 PR 和非作者独审。证明流程有三处接到它：对撞找到的分离路径与反例先行找到的反例，暂不进 `Chan/Audit/` 的，先以已否证形态落研究库；不可证报告处置为「确属难题，标为研究项」的陈述，落研究库的未决区；预研产出的 Lean 件落研究库，票上只留台账行与 SHA-256。入口命令、入库检查与台账查询见 `formal_lab/README.md`。
