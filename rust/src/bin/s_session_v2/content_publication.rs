@@ -2132,7 +2132,11 @@ fn resolve_objects(
             let batch_step = [PathStep::Field("batch_id".into())];
             let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
             let mut any_replaced = false;
-            let mut seen_fast = std::collections::HashSet::<NodeDigest>::with_capacity(n as usize);
+            let mut seen_fast =
+                hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+                    n as usize,
+                    PubDigestBuildHasher::default(),
+                );
             for _ in 0..n {
                 let elem_digest = cursor
                     .next_leaf_digest(store.generic_source())
@@ -2486,7 +2490,11 @@ fn resolve_observations(
             let batch_step = [PathStep::Field("batch_id".into())];
             let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
             let mut any_replaced = false;
-            let mut seen_fast = std::collections::HashSet::<NodeDigest>::with_capacity(n as usize);
+            let mut seen_fast =
+                hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+                    n as usize,
+                    PubDigestBuildHasher::default(),
+                );
             fn get_rec<'a>(
                 store: &mut (impl CodecStore + ?Sized),
                 slot: &'a mut Option<RefValue>,
@@ -4827,6 +4835,126 @@ mod tests {
 
     #[cfg(feature = "s_incremental")]
     #[test]
+    fn ordinary_verified_object_fields_digest_fast_path_matches_wire_shapes_and_batch_kinds() {
+        use crate::v3::audit_store::HashReader;
+        let expected_batch_self = sc::write_template_view(&mut HashOnly, VV::BatchSelf)
+            .unwrap()
+            .digest;
+        assert_eq!(static_template_batch_digest(), expected_batch_self);
+
+        let mut fixture = OrdinaryFixture::new(FixtureChange::None, None);
+        let tx = fixture.db.transaction().unwrap();
+        let mut nodes = sc::MemoryNodes::new();
+
+        let make_wire =
+            |nodes: &mut sc::MemoryNodes, keys: &[(&'static str, NodeDigest)], batch: V| {
+                let mut fields = Vec::with_capacity(keys.len());
+                for &(name, _) in keys {
+                    let val = match name {
+                        "batch_id" => batch.clone(),
+                        "withdrawn_generation" | "withdrawal_reason" | "superseded_by" => V::Null,
+                        "lifecycle" => V::String("active".into()),
+                        "object_id" => V::String("obj-fast".into()),
+                        "object_revision" | "first_known_generation" | "published_generation" => {
+                            V::String("1".into())
+                        }
+                        "first_known_cut" => V::String("cut-1".into()),
+                        "kind" => V::String("CC-010.bi".into()),
+                        _ => V::String(format!("v-{name}")),
+                    };
+                    fields.push((name.to_owned(), val));
+                }
+                sc::write_template(nodes, &V::Object(fields))
+                    .unwrap()
+                    .content_ref()
+            };
+
+        let cases = [
+            (
+                make_wire(&mut nodes, shape_wire_sorted_keys(), V::BatchSelf),
+                Some(20u64),
+                true,
+            ),
+            (
+                make_wire(
+                    &mut nodes,
+                    shape_wire_sorted_keys(),
+                    V::String("batch-old".into()),
+                ),
+                Some(20u64),
+                false,
+            ),
+            (
+                make_wire(&mut nodes, typed_wire_sorted_keys(), V::BatchSelf),
+                Some(15u64),
+                true,
+            ),
+            (
+                make_wire(
+                    &mut nodes,
+                    typed_wire_sorted_keys(),
+                    V::String("batch-old".into()),
+                ),
+                Some(15u64),
+                false,
+            ),
+            (
+                make_wire(&mut nodes, typed_wire_sorted_keys(), V::Null),
+                Some(15u64),
+                false,
+            ),
+            (
+                sc::write_template(&mut nodes, &object("fallback-12", "1", V::BatchSelf))
+                    .unwrap()
+                    .content_ref(),
+                Some(12u64),
+                true,
+            ),
+        ];
+
+        let mut reader = HashReader::ordinary_publication_reader_for_test(&mut nodes);
+        let mut proj = PublicationProjection::new(&tx, &reader).unwrap();
+        for (cref, expected_extent, expect_template_batch) in cases {
+            let cref_view: sc::RefView<'_> = (&cref).into();
+            let digest = cref_view.digest().unwrap();
+            let before = NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.get());
+            let fast = proj
+                .read_verified_object_fields(&mut reader, digest)
+                .unwrap();
+            let after_first = NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.get());
+            assert_eq!(after_first - before, 1);
+            // Second lookup hits verified_current with zero extra field reads.
+            let hit = proj
+                .read_verified_object_fields(&mut reader, digest)
+                .unwrap();
+            assert!(std::rc::Rc::ptr_eq(&fast, &hit));
+            assert_eq!(
+                NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.get()),
+                after_first
+            );
+
+            // Compare field-by-field against generic slow lookup.
+            let slow = read_publication_fields(&mut reader, cref_view).unwrap();
+            assert_eq!(fast.record_extent, expected_extent);
+            for (slot, name) in PUBLICATION_FIELD_NAMES.iter().enumerate() {
+                assert_eq!(
+                    fast.digests[slot],
+                    slow.get(name).map(|v| v.digest().unwrap())
+                );
+            }
+            let slow_batch = reader.lookup_field_ref(cref_view, "batch_id").unwrap();
+            let (fast_kind, fast_batch_digest) = fast.batch.unwrap();
+            assert_eq!(fast_batch_digest, slow_batch.digest().unwrap());
+            assert_eq!(fast_kind == Kind::TemplateBatch, expect_template_batch);
+            assert_eq!(
+                fast_kind == Kind::TemplateBatch,
+                slow_batch.kind() == Kind::TemplateBatch
+            );
+        }
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
     fn ordinary_proof_publication_exact_declarations_never_hit_good_root_entry() {
         use crate::v3::audit_store::HashReader;
         let mut fixture = OrdinaryFixture::new(FixtureChange::None, None);
@@ -5588,6 +5716,10 @@ fn static_null_digest() -> NodeDigest {
     static NULL_DIGEST: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
     *NULL_DIGEST.get_or_init(|| sc::frame(sc::tag::NULL, &[]))
 }
+fn static_template_batch_digest() -> NodeDigest {
+    static BATCH_SELF: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *BATCH_SELF.get_or_init(|| sc::frame(sc::tag::BATCH_SELF, &[]))
+}
 fn static_active_digest() -> NodeDigest {
     static ACTIVE: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
     *ACTIVE.get_or_init(|| {
@@ -5656,6 +5788,33 @@ fn shape_wire_sorted_keys() -> &'static [(&'static str, NodeDigest); 20] {
         ];
         sc::path::sorted_verified_field_keys(&KEYS)
     })
+}
+struct WirePubIdx {
+    pub_fields: [usize; 10],
+    batch_id: usize,
+}
+fn build_wire_pub_idx(keys: &[(&'static str, NodeDigest)]) -> WirePubIdx {
+    let pos = |name: &str| {
+        keys.iter()
+            .position(|(k, _)| *k == name)
+            .expect("publication field in sorted wire keys")
+    };
+    let mut pub_fields = [0usize; 10];
+    for (slot, &name) in PUBLICATION_FIELD_NAMES.iter().enumerate() {
+        pub_fields[slot] = pos(name);
+    }
+    WirePubIdx {
+        pub_fields,
+        batch_id: pos("batch_id"),
+    }
+}
+fn shape_wire_pub_idx() -> &'static WirePubIdx {
+    static IDX: std::sync::OnceLock<WirePubIdx> = std::sync::OnceLock::new();
+    IDX.get_or_init(|| build_wire_pub_idx(shape_wire_sorted_keys()))
+}
+fn typed_wire_pub_idx() -> &'static WirePubIdx {
+    static IDX: std::sync::OnceLock<WirePubIdx> = std::sync::OnceLock::new();
+    IDX.get_or_init(|| build_wire_pub_idx(typed_wire_sorted_keys()))
 }
 
 struct OrdinaryObjectFields {
@@ -5867,14 +6026,18 @@ pub(crate) struct PublicationProjection<'scope, 'tx> {
     verified_templates: bool,
     previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
-    verified_previous: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>>,
-    verified_current: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>>,
+    verified_previous:
+        hashbrown::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>, PubDigestBuildHasher>,
+    verified_current:
+        hashbrown::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>, PubDigestBuildHasher>,
     batch_previous: std::collections::HashMap<PublicationKey, ContentRef>,
     batch_current: std::collections::HashMap<PublicationKey, ContentRef>,
     obs_previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     obs_current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
-    verified_obs_previous: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>>,
-    verified_obs_current: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>>,
+    verified_obs_previous:
+        hashbrown::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>, PubDigestBuildHasher>,
+    verified_obs_current:
+        hashbrown::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>, PubDigestBuildHasher>,
     batch_digests: std::collections::HashMap<String, NodeDigest>,
     small_int_digests: Vec<Option<NodeDigest>>,
     cut_digests: Vec<Option<NodeDigest>>,
@@ -6266,6 +6429,55 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                 std::rc::Rc::clone(fields)
             }
             None => {
+                if store.ordinary_unmetered_fast_qualified() {
+                    match sc::path::lookup_exact_field_digests_either_verified(
+                        store.generic_source(),
+                        &digest,
+                        shape_wire_sorted_keys(),
+                        typed_wire_sorted_keys(),
+                    ) {
+                        Ok(Some(res)) => {
+                            store.precheck_audit_gate().map_err(err)?;
+                            #[cfg(test)]
+                            NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
+                            let (digests, batch_digest, record_extent) = match res {
+                                Ok(vals) => {
+                                    let idx = shape_wire_pub_idx();
+                                    let mut out = [None; 10];
+                                    for (slot, &pos) in idx.pub_fields.iter().enumerate() {
+                                        out[slot] = Some(vals[pos]);
+                                    }
+                                    (out, vals[idx.batch_id], Some(20u64))
+                                }
+                                Err(vals) => {
+                                    let idx = typed_wire_pub_idx();
+                                    let mut out = [None; 10];
+                                    for (slot, &pos) in idx.pub_fields.iter().enumerate() {
+                                        out[slot] = Some(vals[pos]);
+                                    }
+                                    (out, vals[idx.batch_id], Some(15u64))
+                                }
+                            };
+                            let batch_kind = if batch_digest == static_template_batch_digest() {
+                                Kind::TemplateBatch
+                            } else {
+                                Kind::String
+                            };
+                            let fields = std::rc::Rc::new(OrdinaryObjectFields {
+                                digests,
+                                batch: Some((batch_kind, batch_digest)),
+                                record_extent,
+                            });
+                            self.verified_current
+                                .insert(digest, std::rc::Rc::clone(&fields));
+                            return Ok(fields);
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            store.precheck_audit_gate().map_err(err)?;
+                        }
+                    }
+                }
                 let cref =
                     sc::path::verified_member_ref_from_digest(store.generic_source(), digest)
                         .map_err(err)?;
