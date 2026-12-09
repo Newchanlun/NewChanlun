@@ -1408,6 +1408,31 @@ theorem proxy_macdSeq_hist_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k
   have hpos : (0 : ℚ) < 2 * (1 - (EmaParams.ofPeriod sig .firstValue).alpha) := by linarith
   exact mul_neg_of_pos_of_neg hpos hdif
 
+/-- 对任意周期倍数 `k ≥ 2`、任意首值播种的细周期参数 `(fast, slow, sig)` 与任意粗周期参数 `q`（周期与播种方式均不限），
+细周期 `macdSeq` 在各粗周期收盘时刻 `k * m + (k - 1)` 的读数不能对所有细周期价格序列都等于粗周期收盘序列
+`coarseClose k price` 上的 `macdSeq q` 读数；即「把细周期 MACD 参数调大等于大周期图」在主干代理实现上不成立。 -/
+theorem proxy_fine_macd_ne_coarse_macd (k : Nat) (hk : 2 ≤ k)
+    (fast slow sig : ℕ+) (hOrder : fast < slow) (q : MacdParams) :
+    ¬ ∀ price : ℕ → ℚ, ∀ m : ℕ,
+      macdSeq (MacdParams.firstValue fast slow sig hOrder) price (k * m + (k - 1)) =
+        macdSeq q (coarseClose k price) m := by
+  intro hall
+  have hcc : coarseClose k fineZero = coarseClose k (fineLeadPulse k) :=
+    funext (coarseClose_fineZero_eq_fineLeadPulse k hk)
+  have heq0 := hall fineZero 0
+  have heq1 := hall (fineLeadPulse k) 0
+  simp only [Nat.mul_zero, Nat.zero_add] at heq0 heq1
+  have hsame : macdSeq (MacdParams.firstValue fast slow sig hOrder) fineZero (k - 1) =
+      macdSeq (MacdParams.firstValue fast slow sig hOrder) (fineLeadPulse k) (k - 1) := by
+    rw [heq0, heq1, hcc]
+  have hdif : (macdSeq (MacdParams.firstValue fast slow sig hOrder) fineZero (k - 1)).dif =
+      (macdSeq (MacdParams.firstValue fast slow sig hOrder) (fineLeadPulse k) (k - 1)).dif :=
+    congrArg MacdPoint.dif hsame
+  obtain ⟨hz, hlt⟩ := proxy_macdSeq_dif_separates_on_same_coarseClose k hk fast slow sig hOrder
+  rw [hz] at hdif
+  rw [← hdif] at hlt
+  exact lt_irrefl 0 hlt
+
 end Item5ProxyMacdSeparation
 
 end
