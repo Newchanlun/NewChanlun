@@ -124,6 +124,29 @@ theorem prices?_eq_some_spec (d : Decomposition P) (i : Nat) (en ex : P)
       p.entryInside.1, p.entryInside.2, p.exitInside.1, p.exitInside.2⟩
   · simp [hi] at h
 
+/-- `phaseAt d cut` 有值当且仅当切点 `cut` 落在 `[d.origin, d.steps.length]` 内。 -/
+theorem phaseAt_isSome_iff (d : Decomposition P) (cut : Nat) :
+    (phaseAt d cut).isSome = true ↔ d.origin ≤ cut ∧ cut ≤ d.steps.length := by
+  unfold phaseAt
+  by_cases hbound : cut < d.origin ∨ d.steps.length < cut
+  · have hcond : (cut < d.origin || d.steps.length < cut) = true := by
+      simpa [Bool.or_eq_true, decide_eq_true_eq] using hbound
+    simp only [hcond, ↓reduceIte, Option.isSome_none, Bool.false_eq_true]
+    exact ⟨False.elim, fun h => by omega⟩
+  · have hle : d.origin ≤ cut ∧ cut ≤ d.steps.length := by omega
+    have hcond : (cut < d.origin || d.steps.length < cut) = false := by
+      simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]; omega
+    simp only [hcond, Bool.false_eq_true, ↓reduceIte]
+    cases hr : d.recent d.origin cut with
+    | none => simp [hle]
+    | some z =>
+      by_cases hcz : cut ≤ z.stop
+      · simp [hcz, hle]
+      · have hzspec := recent_spec d d.origin cut z hr
+        have hlt : cut - 1 < d.steps.length := by omega
+        simp only [hcz, ↓reduceIte, List.getElem?_eq_getElem hlt]
+        by_cases he : z.extendsWith (d.steps[cut - 1]'hlt) <;> simp [he, hle]
+
 end Invariants
 
 end
