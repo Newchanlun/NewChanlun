@@ -8,7 +8,6 @@ import Chan.Proofs.SecondPointCandidatesDefs
 import Chan.Proofs.SecondPointCandidatesMirror
 import Chan.Proofs.OrderIntervals
 import Chan.Proofs.InterfaceLaws
-import Chan.Proofs.RhythmTimelineBasics
 
 /-!
 # FM-25 买卖点谓词族基础陈述草案（#2708）
@@ -828,6 +827,137 @@ theorem rhythmAt?_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)
     | some v => cases u <;> cases v <;> rfl
 
 end MirrorSymmetry
+
+section ReviewAdditions
+
+private def r2Seg0 : Seg ℤ := ⟨.up, ⟨0, 1, by decide⟩, ⟨0, 1, by decide⟩, 0, 1, by decide, by decide⟩
+private def r2Seg1 : Seg ℤ := ⟨.down, ⟨0, 1, by decide⟩, ⟨1, 2, by decide⟩, 1, 0, by decide, by decide⟩
+private def r2Seg2 : Seg ℤ := ⟨.up, ⟨0, 3, by decide⟩, ⟨2, 3, by decide⟩, 0, 3, by decide, by decide⟩
+private def r2Seg3 : Seg ℤ := ⟨.down, ⟨2, 3, by decide⟩, ⟨3, 4, by decide⟩, 3, 2, by decide, by decide⟩
+
+private def r2Steps : List (Seg ℤ) := [r2Seg0, r2Seg1, r2Seg2, r2Seg3]
+
+private def r2Center : Center ℤ :=
+  ⟨0, r2Seg0, r2Seg1, r2Seg2, [], by decide, by intro _ h; cases h⟩
+
+private def r2Rule : BlockRule.{0} where
+  rank _ xs _ i j := if decide (i = 0 ∧ j = 4 ∧ j ≤ xs.length) then some 0 else none
+  confirmed _ xs _ i j := decide (i = 0 ∧ j = 4 ∧ j ≤ xs.length)
+
+private def r2Finished : Finished r2Steps where
+  first := 0
+  stop := 4
+  bounded := by decide +kernel
+  centers := [r2Center]
+  inside := by decide +kernel
+  ordered := by decide +kernel
+  accounted := by decide +kernel
+
+private def r2Stage : Decomposition ℤ where
+  depth := 1
+  rule := r2Rule
+  steps := r2Steps
+  marks := [0, 4]
+  ledger :=
+    { validMarks := by decide +kernel
+      price := fun i => DirectedEndpoints.fromSeg r2Steps[i.val]
+      legal := by decide +kernel
+      completed := [r2Finished]
+      aligned := rfl
+      centers := [r2Center]
+      chronological := r2Finished.ordered
+      actual := by decide +kernel
+      respectsCuts := by decide +kernel
+      accounts := by
+        intro b hb
+        have he := List.mem_singleton.mp hb
+        subst b
+        decide +kernel
+      origin := 0
+      originBounded := by decide +kernel }
+  closingDir? := fun i => r2Steps[i]?.map Seg.dir
+  closingAtBase := fun h => by cases h
+
+private theorem r2_no_signal_at_4 (d' : Decomposition ℤ) (hd' : d'.steps = r2Steps)
+    (judge : StrengthJudge ℤ) (side : Dir) :
+    ¬ (firstPoint d' judge side 4 = true ∨ (secondStrength? d' judge side 4).isSome = true ∨
+      thirdPoint d' side 4 = true ∨ oscillationPoint d' side 4 = true) := by
+  rintro (h1 | h2 | h3 | h4)
+  · have h8 := (firstPoint_implies_structure_and_judge d' judge side 4 h1).2.2.1
+    omega
+  · obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp h2
+    have h10 := (secondStrength_some_implies_firstPoint d' judge side 4 st hst).2.1
+    omega
+  · obtain ⟨_, _, _, z, _, ht⟩ := thirdPoint_implies_thirdAt d' side 4 h3
+    have hge := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le ht
+    omega
+  · unfold oscillationPoint at h4
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h4
+    have hbody := h4.2
+    cases hr : d'.recent d'.origin 4 with
+    | none => simp [hr] at hbody
+    | some z =>
+      cases ha : d'.steps[3]? with
+      | none => simp [hr, ha] at hbody
+      | some a =>
+        cases hp : d'.prices? 3 with
+        | none => simp [hr, ha, hp] at hbody
+        | some pr =>
+          simp only [hr, ha, hp, Bool.and_eq_true, decide_eq_true_eq] at hbody
+          have hext : z.extendsWith a := hbody.1.2
+          obtain ⟨_, _, hz3, hstopLe, hex⟩ := recent_spec d' d'.origin 4 z hr
+          rw [hd'] at ha hstopLe hex
+          have haeq : a = r2Seg3 := by
+            simp [r2Steps] at ha
+            exact ha.symm
+          subst haeq
+          have hst3 := center_stop_ge_start_add_three z
+          have hlen4 : r2Steps.length = 4 := rfl
+          have hcases : (z.start = 0 ∧ z.stop = 3) ∨ (z.start = 0 ∧ z.stop = 4) ∨
+              (z.start = 1 ∧ z.stop = 4) := by omega
+          rcases hcases with ⟨hs0, he3⟩ | ⟨hs0, he4⟩ | ⟨hs1, he4⟩
+          · rw [hs0, he3] at hex
+            have hcov : [r2Seg0, r2Seg1, r2Seg2] = z.a :: z.b :: z.c :: z.more := hex
+            simp only [List.cons.injEq] at hcov
+            obtain ⟨ha', hb', hc', _⟩ := hcov
+            have hcore : z.core = r2Center.core := by
+              unfold Center.core r2Center
+              congr 1 <;> simp [← ha', ← hb', ← hc']
+            rw [Center.extendsWith, hcore] at hext
+            exact absurd hext (by decide +kernel)
+          · rw [hs0, he4] at hex
+            have hcov : [r2Seg0, r2Seg1, r2Seg2, r2Seg3] = z.a :: z.b :: z.c :: z.more := hex
+            simp only [List.cons.injEq] at hcov
+            obtain ⟨ha', hb', hc', _⟩ := hcov
+            have hcore : z.core = r2Center.core := by
+              unfold Center.core r2Center
+              congr 1 <;> simp [← ha', ← hb', ← hc']
+            rw [Center.extendsWith, hcore] at hext
+            exact absurd hext (by decide +kernel)
+          · rw [hs1, he4] at hex
+            have hcov : [r2Seg1, r2Seg2, r2Seg3] = z.a :: z.b :: z.c :: z.more := hex
+            simp only [List.cons.injEq] at hcov
+            obtain ⟨ha', hb', hc', _⟩ := hcov
+            have hseed := z.seed
+            rw [← ha', ← hb', ← hc'] at hseed
+            exact absurd hseed (by decide +kernel)
+
+/-- 第 7 项在读法 R1 下为假：存在合法分解，其某个有类型完成块的非首切点端点在任何观察起点与力度判定下
+都不落在谓词族之一（实例：四段单枢盘整 `[10, 15, 11, 16, 13]` 的终点 4，末段收在核内）。 -/
+theorem structuralCompletenessR1_false :
+    ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR1 d := by
+  refine ⟨r2Stage, fun hR1 => ?_⟩
+  have hct : classifyTrend r2Finished ≠ none := by decide +kernel
+  have hhead : r2Stage.marks.head? ≠ some 4 := by decide +kernel
+  obtain ⟨o, d', hre, judge, side, hsig⟩ :=
+    hR1 r2Finished List.mem_cons_self hct 4 (Or.inr rfl) hhead
+  have hsteps : d'.steps = r2Steps := by
+    unfold Decomposition.reorigin? at hre
+    split at hre <;> cases hre
+    rfl
+  exact r2_no_signal_at_4 d' hsteps judge side hsig
+
+end ReviewAdditions
 
 end
 
