@@ -1237,6 +1237,15 @@ theorem segmentBase_localCanonical_carry_eq (policy : InitIncludePolicy) (r : Pe
         a = c :=
   localCanonical_carry_param_eq p
 
+/-- 四实例套用二：`fractalDirectBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
+在任意初始包含策略与原始 K 线列上得到对象唯一的局部规范分解塔。 -/
+theorem fractalDirectBase_localCanonical_carry_eq (policy : InitIncludePolicy)
+    (p : CarryNineParams) (dir : CoarseDirPolicy) (xs : List (Bar P)) :
+    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir ((fractalDirectBase policy).build xs).seq,
+      ∀ c : LocalCanonicalDecomp (carryNineRule p) dir ((fractalDirectBase policy).build xs).seq,
+        a = c :=
+  localCanonical_carry_param_eq p
+
 end Item3CoreBridgeAndInstances
 
 end
