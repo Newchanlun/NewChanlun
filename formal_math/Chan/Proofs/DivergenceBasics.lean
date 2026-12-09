@@ -434,6 +434,19 @@ theorem trendDiv_consolDiv_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysi
       rw [trendWindow_consolWindows_disjoint f since side₁ side₂ w htw]
       rfl
 
+/-! ### 三、趋势终结三标签互斥（对应第 6 项） -/
+
+/-- 在同一组参数下，`trendEndClassify` 对两个不同的终结标签 `l₁ ≠ l₂` 不能同时返回 `true`。 -/
+theorem trendEndClassify_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode) (l₁ l₂ : TrendEndCase)
+    (hne : l₁ ≠ l₂)
+    (h₁ : trendEndClassify rule analyse depth since h tail side spec mode l₁ = true) :
+    trendEndClassify rule analyse depth since h tail side spec mode l₂ = false := by
+  unfold trendEndClassify at h₁ ⊢
+  simp only [decide_eq_true_eq] at h₁
+  simp [h₁, hne]
+
 end
 
 end Chan.Proofs.DivergenceBasics
