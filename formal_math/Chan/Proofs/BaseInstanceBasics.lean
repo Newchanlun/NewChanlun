@@ -10,6 +10,8 @@ public import Chan.Proxy.Macd
 import Chan.Proofs.KlineBasics
 import Chan.Proofs.PenBridge
 import Chan.Proofs.SegLandPipeline
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # M14 四种基底实例的交替输出、接口套用与跨周期 MACD 分离陈述（FM-34，#2709；反例先行修订 r1）
@@ -937,6 +939,96 @@ private theorem priceRuns_walk_spans (prev current : Bar P × Span) (first dir :
           (first.orElse fun _ => some d) (some d) doneRev
           hpt_y hpt_ys htail hcur_join_last hrev_keep
 
+private theorem ofPeriod_seed (n : ℕ+) (s : EmaSeed) :
+    (EmaParams.ofPeriod n s).seed = s := rfl
+
+private theorem ofPeriod_alpha (n : ℕ+) (s : EmaSeed) :
+    (EmaParams.ofPeriod n s).alpha = 2 / ((n.val : ℚ) + 1) := rfl
+
+private theorem mix_self (a c : ℚ) : (1 - a) * c + a * c = c := by
+  ring
+
+private theorem macdSeq_fineZero_eq_zero (fast slow sig : ℕ+) (hOrder : fast < slow) (t : ℕ) :
+    macdSeq (MacdParams.firstValue fast slow sig hOrder) fineZero t = ⟨0, 0, 0⟩ := by
+  unfold macdSeq MacdParams.firstValue fineZero
+  dsimp only [EmaParams.init, ofPeriod_seed]
+  rw [sub_self]
+  have hrec : ∀ n : ℕ,
+      Nat.rec (motive := fun _ => ℚ × ℚ × ℚ) (0, 0, 0)
+        (fun _ state =>
+          let pf := EmaParams.ofPeriod fast .firstValue
+          let ps := EmaParams.ofPeriod slow .firstValue
+          let pd := EmaParams.ofPeriod sig .firstValue
+          let f := (1 - pf.alpha) * state.1 + pf.alpha * 0
+          let s := (1 - ps.alpha) * state.2.1 + ps.alpha * 0
+          (f, s, (1 - pd.alpha) * state.2.2 + pd.alpha * (f - s))) n = (0, 0, 0) := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      dsimp only
+      rw [ih]
+      simp
+  rw [hrec t]
+  simp
+
+private theorem macdSeq_fineLeadPulse_closed (k : Nat) (hk : 2 ≤ k)
+    (fast slow sig : ℕ+) (hOrder : fast < slow) :
+    let p := MacdParams.firstValue fast slow sig hOrder
+    let αf := (EmaParams.ofPeriod fast .firstValue).alpha
+    let αs := (EmaParams.ofPeriod slow .firstValue).alpha
+    let αd := (EmaParams.ofPeriod sig .firstValue).alpha
+    macdSeq p (fineLeadPulse k) (k - 1) =
+      ⟨αs - αf, αd * (αs - αf), 2 * (1 - αd) * (αs - αf)⟩ := by
+  dsimp only
+  unfold macdSeq MacdParams.firstValue
+  dsimp only [EmaParams.init, ofPeriod_seed]
+  have h0 : fineLeadPulse k 0 = 1 := by
+    unfold fineLeadPulse
+    have hlt : 0 < k - 1 := by omega
+    rw [ite_eq_left hlt]
+  rw [h0, sub_self]
+  have hrec : ∀ n : ℕ, n ≤ k - 2 →
+      Nat.rec (motive := fun _ => ℚ × ℚ × ℚ) (1, 1, 0)
+        (fun j state =>
+          let pf := EmaParams.ofPeriod fast .firstValue
+          let ps := EmaParams.ofPeriod slow .firstValue
+          let pd := EmaParams.ofPeriod sig .firstValue
+          let f := (1 - pf.alpha) * state.1 + pf.alpha * fineLeadPulse k (j + 1)
+          let s := (1 - ps.alpha) * state.2.1 + ps.alpha * fineLeadPulse k (j + 1)
+          (f, s, (1 - pd.alpha) * state.2.2 + pd.alpha * (f - s))) n = (1, 1, 0) := by
+    intro n hn
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      dsimp only
+      rw [ih (by omega)]
+      have h1 : fineLeadPulse k (n + 1) = 1 := by
+        unfold fineLeadPulse
+        have hlt : n + 1 < k - 1 := by omega
+        rw [ite_eq_left hlt]
+      simp only [h1, mix_self, sub_self, mul_zero, add_zero]
+  have hk1 : k - 1 = (k - 2) + 1 := by omega
+  have hlast : fineLeadPulse k ((k - 2) + 1) = 0 := by
+    unfold fineLeadPulse
+    have hnot : ¬ (k - 2) + 1 < k - 1 := by omega
+    rw [ite_eq_right hnot]
+  rw [hk1]
+  dsimp only
+  rw [hrec (k - 2) le_rfl, hlast]
+  congr 1 <;> ring
+
+private theorem ofPeriod_alpha_lt_of_lt {fast slow : ℕ+} (hOrder : fast < slow) :
+    (EmaParams.ofPeriod slow .firstValue).alpha < (EmaParams.ofPeriod fast .firstValue).alpha := by
+  rw [ofPeriod_alpha, ofPeriod_alpha]
+  have hfs : (fast.val : ℚ) < (slow.val : ℚ) := by exact_mod_cast hOrder
+  have hf1 : (1 : ℚ) ≤ (fast.val : ℚ) := by exact_mod_cast fast.pos
+  have hs1 : (1 : ℚ) ≤ (slow.val : ℚ) := by exact_mod_cast slow.pos
+  have hfpos : (0 : ℚ) < (fast.val : ℚ) + 1 := by linarith
+  have hspos : (0 : ℚ) < (slow.val : ℚ) + 1 := by linarith
+  rw [div_lt_div_iff₀ hspos hfpos]
+  linarith
+
 end PrivateHelpers
 
 public section
@@ -1279,6 +1371,19 @@ theorem coarseClose_fineZero_eq_fineLeadPulse (k : Nat) (hk : 2 ≤ k) (m : Nat)
     omega
   simp only [coarseClose, fineZero, fineLeadPulse]
   rw [ite_eq_right hnot]
+
+/-- 对任意周期倍数 `k ≥ 2` 与任意首值播种参数 `MacdParams.firstValue fast slow sig hOrder`，
+在首根粗周期收盘时刻 `k - 1`，主干 `macdSeq` 对 `fineZero` 给出零 `dif`，对 `fineLeadPulse k`
+给出严格为负的 `dif`，因而二者虽具相同粗周期收盘序列却在细周期 `dif` 上分离。 -/
+theorem proxy_macdSeq_dif_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
+    (fast slow sig : ℕ+) (hOrder : fast < slow) :
+    let p := MacdParams.firstValue fast slow sig hOrder
+    (macdSeq p fineZero (k - 1)).dif = 0 ∧
+      (macdSeq p (fineLeadPulse k) (k - 1)).dif < 0 := by
+  dsimp only
+  rw [macdSeq_fineZero_eq_zero fast slow sig hOrder (k - 1),
+    macdSeq_fineLeadPulse_closed k hk fast slow sig hOrder]
+  exact ⟨rfl, sub_neg.mpr (ofPeriod_alpha_lt_of_lt hOrder)⟩
 
 end Item5ProxyMacdSeparation
 
