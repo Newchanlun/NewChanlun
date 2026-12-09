@@ -325,12 +325,47 @@ test('异步图值保留根集合/区间合同与期限检查，原件不改写'
       Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete rec.input_refs[0]; return origPh; } });
       await API.validateTyped(rec);
     }
-    // R2-N1: 尾部多余 source_coords 槽位稀疏校验
+    // R2-N1 & R3-B1: 尾部多余 source_coords 槽位稀疏校验与截断防绕过（validateTyped + state 5 E2E）
     {
       const rec = clone(cc004); rec.source_coords.push("999999");
       const ref = rec.input_refs[0]; let phReads = 0; const origPh = ref.payload_hash;
       Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete rec.source_coords[1]; return origPh; } });
       await assert.rejects(() => API.validateTyped(rec), /稀疏数组/);
+    }
+    {
+      const rec = clone(cc004); rec.source_coords.push("999999"); let c1Reads = 0;
+      Object.defineProperty(rec.source_coords, "1", { enumerable: true, configurable: true, get() { c1Reads++; if (c1Reads === 2) rec.source_coords.length = 1; return "999999"; } });
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+      assert.equal(c1Reads, 2);
+    }
+    {
+      const rec = clone(cc004); rec.input_refs = []; let c0Reads = 0; const origC0 = rec.source_coords[0];
+      Object.defineProperty(rec.source_coords, "0", { enumerable: true, configurable: true, get() { c0Reads++; if (c0Reads === 2) rec.source_coords.length = 0; return origC0; } });
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+      assert.equal(c0Reads, 2);
+    }
+    {
+      const rec = clone(cc004); rec.input_refs = []; let c0Reads = 0; const origC0 = rec.source_coords[0];
+      Object.defineProperty(rec.source_coords, "0", { enumerable: true, configurable: true, get() { c0Reads++; if (c0Reads === 1) queueMicrotask(() => delete rec.source_coords[0]); return origC0; } });
+      await assert.rejects(() => API.validateTyped(rec), /稀疏数组/);
+    }
+    {
+      const snap = clone(fx.states[5].snapshot);
+      const obj = snap.objects.find((o) => o.kind === "CC-004.inclusion_step");
+      obj.source_coords.push("999999"); let c1Reads = 0;
+      Object.defineProperty(obj.source_coords, "1", { enumerable: true, configurable: true, get() { c1Reads++; if (c1Reads === 2) obj.source_coords.length = 1; return "999999"; } });
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /typed 源引用\/坐标不一一对应/);
+      assert.equal(c1Reads, 2);
+    }
+    {
+      const snap = clone(fx.states[5].snapshot);
+      const obj = snap.objects.find((o) => o.kind === "CC-004.inclusion_step");
+      const realRef = clone(obj.input_refs[0]);
+      const badRef = Object.assign(clone(realRef), { source_coord: "999" });
+      let phReads = 0; const origPh = badRef.payload_hash;
+      Object.defineProperty(badRef, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) obj.input_refs[0] = { source_coord: obj.source_coords[0] }; return origPh; } });
+      obj.input_refs[0] = badRef;
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /typed 源引用\/坐标不一一对应/);
     }
   });
 }

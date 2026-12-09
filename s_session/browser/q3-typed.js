@@ -84,7 +84,7 @@
   }
   async function reference(v, name, revisionMessage) {
     await keys(v, REF_KEYS, name);
-    if (!(v instanceof Value && v.reader)) { await undefined; const p = v instanceof Value ? v.plain : v; need(p !== null && typeof p === "object" && !Array.isArray(p) && !isNumber(p), "要求对象"); const ks = Object.keys(p); checkKeysWF(ks); let s = true; for (let i = 1; i < ks.length; i++) if (cmpFast(ks[i - 1], ks[i]) >= 0) { s = false; break; } if (!s) ks.sort(cmpFast); for (let i = 0; i < ks.length; i++) { const rv = p[ks[i]]; if (rv instanceof Value && rv.reader) await T(rv); else { await undefined; const t = plainScalar(rv); wellFormed(t); need(t.length > 0, "身份文本为空"); } } } else { for await (const entry of V.of(v).entries()) await T(entry.value); }
+    if (!(v instanceof Value && v.reader)) { await undefined; const p = v instanceof Value ? v.plain : v; need(p !== null && typeof p === "object" && !Array.isArray(p) && !isNumber(p), "要求对象"); const ks = Object.keys(p); checkKeysWF(ks); let s = true; for (let i = 1; i < ks.length; i++) if (cmpFast(ks[i - 1], ks[i]) >= 0) { s = false; break; } if (!s) ks.sort(cmpFast); for (let i = 0; i < ks.length; i++) { const rv = p[ks[i]]; if (rv instanceof Value && rv.reader) { await undefined; await T(rv); } else { await undefined; const t = plainScalar(rv); wellFormed(t); need(t.length > 0, "身份文本为空"); } } } else { for await (const entry of V.of(v).entries()) await T(entry.value); }
     const ph = await fS(v, "payload_hash"); need(HEX64_RE.test(ph), "SHA-256 文本不规范"); await fI(v, "input_revision", true); await fI(v, "revision", true); await fI(v, "seq"); await fI(v, "source_coord"); need(await fEqF(v, "input_revision", v, "revision"), revisionMessage);
   }
   // 比较规范文本槽时逐片消费，避免把无限长窗口或 payload 物化。
@@ -119,7 +119,7 @@
     if (!refs.reader && !coords.reader) {
       await undefined; const ra = refs.plain, ca = coords.plain; let ci = 0;
       for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
-      if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; } need(ci >= ca.length, "typed 源引用/坐标不一一对应");
+      if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; need(false, "typed 源引用/坐标不一一对应"); }
     } else { const coordIterator = coords.items()[Symbol.asyncIterator](); for await (const ref of refs.items()) { await reference(ref, "typed input_ref", "输入修订引用不同"); const next = await coordIterator.next(); need(!next.done && await equal(next.value, await field(ref, "source_coord")), "typed 源引用/坐标不一一对应"); }
       need((await coordIterator.next()).done, "typed 源引用/坐标不一一对应"); }
     const p = await field(record, "payload");

@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 72800968605ef9a1a9a5d1d8c712f452c39d0fb237cebb36b818d4471abd87b8 */
+/* exact source q3-values.js SHA256 57ef2ed5883bfaca6e44a2563d192c04416f9c01b4d8f82dd0fe9d5fa9abed6d */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2104,14 +2104,14 @@ if (typeof module !== 'object' || !module.exports) {
     if (v instanceof Value && v.reader) return N(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return N(fv); } const s = plainScalar(fv); wellFormed(s);
     need(s.length <= 20 && NUM_RE.test(s), "价格须为规范整数文本"); const n = BigInt(s); need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64"); return n;
   }
-  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; if (fv instanceof Value && fv.reader) await undefined; return equal(fv, exp); }
+  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; if ((fv instanceof Value && fv.reader) || (exp instanceof Value && exp.reader)) await undefined; return equal(fv, exp); }
   async function fEqF(a, ka, b, kb) { const aR = a instanceof Value && a.reader, va = aR ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? (aR ? await b.field(kb) : (await undefined, await b.field(kb))) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; if ((va instanceof Value && va.reader) || (vb instanceof Value && vb.reader)) await undefined; return equal(va, vb); }
   async function rawRefMatches(ref, r, refKeys) {
     const out = {};
     if (r instanceof Value && r.reader) {
       for (let j = 0; j < refKeys.length; j++) out[refKeys[j]] = await r.field(refKeys[j]);
     } else {
-      for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; wellFormed(k); await undefined; out[k] = plainFieldRead(r, k); }
+      for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; wellFormed(k); await undefined; out[k] = plainFieldRead(r, k); } if (ref instanceof Value && ref.reader) await undefined;
     }
     return equal(ref, of(out));
   }
@@ -2600,7 +2600,7 @@ if (typeof module !== 'object' || !module.exports) {
   });
 });
 
-/* exact source q3-typed.js SHA256 1e7fd58731c01cdd4ddc8c9462e7b3cd1411ad4941aa10499452fc91eefc72d3 */
+/* exact source q3-typed.js SHA256 b00e5bf784082e792d7d769253cf8b6bd685694663a05ec09032c08abcd5ec96 */
 /* #1394：typed 与形态来源的同一判据；只把访问迁为完整异步 Value 遍历。 */
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./q3-values.js") : root.Q3Values);
@@ -2687,7 +2687,7 @@ if (typeof module !== 'object' || !module.exports) {
   }
   async function reference(v, name, revisionMessage) {
     await keys(v, REF_KEYS, name);
-    if (!(v instanceof Value && v.reader)) { await undefined; const p = v instanceof Value ? v.plain : v; need(p !== null && typeof p === "object" && !Array.isArray(p) && !isNumber(p), "要求对象"); const ks = Object.keys(p); checkKeysWF(ks); let s = true; for (let i = 1; i < ks.length; i++) if (cmpFast(ks[i - 1], ks[i]) >= 0) { s = false; break; } if (!s) ks.sort(cmpFast); for (let i = 0; i < ks.length; i++) { const rv = p[ks[i]]; if (rv instanceof Value && rv.reader) await T(rv); else { await undefined; const t = plainScalar(rv); wellFormed(t); need(t.length > 0, "身份文本为空"); } } } else { for await (const entry of V.of(v).entries()) await T(entry.value); }
+    if (!(v instanceof Value && v.reader)) { await undefined; const p = v instanceof Value ? v.plain : v; need(p !== null && typeof p === "object" && !Array.isArray(p) && !isNumber(p), "要求对象"); const ks = Object.keys(p); checkKeysWF(ks); let s = true; for (let i = 1; i < ks.length; i++) if (cmpFast(ks[i - 1], ks[i]) >= 0) { s = false; break; } if (!s) ks.sort(cmpFast); for (let i = 0; i < ks.length; i++) { const rv = p[ks[i]]; if (rv instanceof Value && rv.reader) { await undefined; await T(rv); } else { await undefined; const t = plainScalar(rv); wellFormed(t); need(t.length > 0, "身份文本为空"); } } } else { for await (const entry of V.of(v).entries()) await T(entry.value); }
     const ph = await fS(v, "payload_hash"); need(HEX64_RE.test(ph), "SHA-256 文本不规范"); await fI(v, "input_revision", true); await fI(v, "revision", true); await fI(v, "seq"); await fI(v, "source_coord"); need(await fEqF(v, "input_revision", v, "revision"), revisionMessage);
   }
   // 比较规范文本槽时逐片消费，避免把无限长窗口或 payload 物化。
@@ -2722,7 +2722,7 @@ if (typeof module !== 'object' || !module.exports) {
     if (!refs.reader && !coords.reader) {
       await undefined; const ra = refs.plain, ca = coords.plain; let ci = 0;
       for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
-      if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; } need(ci >= ca.length, "typed 源引用/坐标不一一对应");
+      if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; need(false, "typed 源引用/坐标不一一对应"); }
     } else { const coordIterator = coords.items()[Symbol.asyncIterator](); for await (const ref of refs.items()) { await reference(ref, "typed input_ref", "输入修订引用不同"); const next = await coordIterator.next(); need(!next.done && await equal(next.value, await field(ref, "source_coord")), "typed 源引用/坐标不一一对应"); }
       need((await coordIterator.next()).done, "typed 源引用/坐标不一一对应"); }
     const p = await field(record, "payload");
