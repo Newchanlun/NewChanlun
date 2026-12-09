@@ -182,3 +182,5 @@ info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Pr
 ✔ [3991/4000] Built ChanExplore (93ms)
 ✔ [3993/4000] Built ChanExplore.Bench (228ms)
 ✔ [3995/4000] Built ChanTest.Fm2555BridgeFramesWitnesses (8.8s)
+✔ [3998/4000] Built ChanExplore.PenBudgetExhaustive (29s)
+Build completed successfully (4000 jobs).
