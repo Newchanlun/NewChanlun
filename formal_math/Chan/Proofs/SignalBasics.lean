@@ -515,6 +515,40 @@ theorem thirdPoint_oscillationPoint_disjoint (d : Decomposition P)
   have hphase := (thirdPoint_implies_thirdAt d s₁ cut h).2.1
   simp [oscillationPoint, hphase]
 
+/-- 同一分解同一切点上，买侧二类点与卖侧二类点互斥，不依赖两个力度判定相同。 -/
+theorem secondStrength_buy_sell_disjoint {P : Type} [LinearOrder P] (d : Decomposition P)
+    (judge₁ judge₂ : StrengthJudge P) (cut : Nat) (st : SecondStrength)
+    (h : secondStrength? d judge₁ .up cut = some st) :
+    secondStrength? d judge₂ .down cut = none := by
+  have hrebound : ∃ rebound, d.steps[cut - 2]? = some rebound ∧ rebound.dir = .up := by
+    unfold secondStrength? at h
+    split at h
+    · cases h
+    · cases hr : d.steps[cut - 2]? with
+      | none => simp [hr] at h
+      | some rebound =>
+        cases ht : d.steps[cut - 1]? with
+        | none => simp [hr, ht] at h
+        | some test =>
+          cases hp1 : d.prices? (cut - 3) with
+          | none => simp [hr, ht, hp1] at h
+          | some pr1 =>
+            cases hp2 : d.prices? (cut - 1) with
+            | none => simp [hr, ht, hp1, hp2] at h
+            | some pr2 =>
+              cases hz : d.recent 0 (cut - 2) with
+              | none => simp [hr, ht, hp1, hp2, hz] at h
+              | some z =>
+                simp [hr, ht, hp1, hp2, hz] at h
+                exact ⟨rebound, rfl, h.1.1⟩
+  obtain ⟨rebound, hr, hdir⟩ := hrebound
+  unfold secondStrength?
+  split
+  · rfl
+  · cases d.steps[cut - 1]? <;> cases d.prices? (cut - 3) <;>
+      cases d.prices? (cut - 1) <;> cases d.recent 0 (cut - 2) <;>
+      simp [hr, hdir]
+
 end OverlapAndDisjointness
 
 end
