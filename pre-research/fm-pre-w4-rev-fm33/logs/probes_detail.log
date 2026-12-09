@@ -1,0 +1,36 @@
+[FAIL] 16_nonmain_confirmed_iff_has_successor / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__rfl.lean:21:2: error: Tactic `rfl` failed: The left-hand side
+[FAIL] 16_nonmain_confirmed_iff_has_successor / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__decide.lean:21:2: error: Expected type must not contain free variables
+[FAIL] 16_nonmain_confirmed_iff_has_successor / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__simp.lean:20:30: error: unsolved goals
+[FAIL] 16_nonmain_confirmed_iff_has_successor / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__omega.lean:21:2: error: omega could not prove the goal:
+[FAIL] 16_nonmain_confirmed_iff_has_successor / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__grind.lean:21:2: error: `grind` failed
+[FAIL] 16_nonmain_confirmed_iff_has_successor / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/16_nonmain_confirmed_iff_has_successor__aesop.lean:20:30: error: unsolved goals
+[FAIL] addA_segmentBreak_no_revive / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__rfl.lean:15:2: error: Tactic `rfl` failed: The left-hand side
+[FAIL] addA_segmentBreak_no_revive / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__decide.lean:15:2: error: Expected type must not contain free variables
+[FAIL] addA_segmentBreak_no_revive / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__simp.lean:15:2: error: `simp` made no progress
+[FAIL] addA_segmentBreak_no_revive / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__omega.lean:15:2: error: omega could not prove the goal:
+[FAIL] addA_segmentBreak_no_revive / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__grind.lean:15:2: error: `grind` failed
+[FAIL] addA_segmentBreak_no_revive / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/addA_segmentBreak_no_revive__aesop.lean:15:2: error: Tactic `aesop` failed, made no progress
+[FAIL] addB_fin_case2_unbounded_claude / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__rfl.lean:23:2: error: Tactic `rfl` failed: The left-hand side
+[FAIL] addB_fin_case2_unbounded_claude / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__decide.lean:23:2: error: Expected type must not contain free variables
+[FAIL] addB_fin_case2_unbounded_claude / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__simp.lean:22:53: error: unsolved goals
+[FAIL] addB_fin_case2_unbounded_claude / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__omega.lean:23:2: error: omega could not prove the goal:
+[FAIL] addB_fin_case2_unbounded_claude / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__grind.lean:23:2: error: `grind` failed
+[FAIL] addB_fin_case2_unbounded_claude / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_claude__aesop.lean:22:53: error: unsolved goals
+[FAIL] addB_fin_case2_unbounded_replaced / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__rfl.lean:26:2: error: Tactic `rfl` failed: The left-hand side
+[FAIL] addB_fin_case2_unbounded_replaced / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__decide.lean:26:2: error: Expected type must not contain free variables
+[FAIL] addB_fin_case2_unbounded_replaced / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__simp.lean:25:53: error: unsolved goals
+[FAIL] addB_fin_case2_unbounded_replaced / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__omega.lean:26:2: error: omega could not prove the goal:
+[FAIL] addB_fin_case2_unbounded_replaced / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__grind.lean:26:2: error: `grind` failed
+[FAIL] addB_fin_case2_unbounded_replaced / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/addB_fin_case2_unbounded_replaced__aesop.lean:25:53: error: unsolved goals
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__rfl.lean:17:2: error: Tactic `rfl` failed: The left-hand side
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__decide.lean:17:2: error: Expected type must not contain free variables
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__simp.lean:16:45: error: unsolved goals
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__omega.lean:17:2: error: omega could not prove the goal:
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__grind.lean:17:2: error: `grind` failed
+[FAIL] addC_pen_confirmedEndingAt_latency_unbounded / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/addC_pen_confirmedEndingAt_latency_unbounded__aesop.lean:16:45: error: unsolved goals
+[FAIL] addD_pen_confirmedEndingAt_unbounded / rfl :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__rfl.lean:12:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+[FAIL] addD_pen_confirmedEndingAt_unbounded / decide :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__decide.lean:12:2: error: Expected type must not contain free variables
+[FAIL] addD_pen_confirmedEndingAt_unbounded / simp :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__simp.lean:12:2: error: `simp` made no progress
+[FAIL] addD_pen_confirmedEndingAt_unbounded / omega :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__omega.lean:12:2: error: omega could not prove the goal:
+[FAIL] addD_pen_confirmedEndingAt_unbounded / grind :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__grind.lean:12:2: error: `grind` failed
+[FAIL] addD_pen_confirmedEndingAt_unbounded / aesop :: /var/tmp/fm-pre-w4-rev-fm33/probes/addD_pen_confirmedEndingAt_unbounded__aesop.lean:11:63: error: unsolved goals

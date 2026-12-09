@@ -1,0 +1,14 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+[Add-A nonstrict 0..3 len 5..7] chains=17216 premHits=158120 (preEmpty=73448, nonVacNoGap=1480, nonVacCase2=1120) fails=0
+[Add-A unchained arbitrary] premHits=1324 fails=0
+[Add-B cheatFin8 stack lengths (r,len)]=[(1, 3), (2, 5), (3, 7), (4, 9), (5, 11), (6, 13)]
+[Add-B latticeFin8 strengthened j=0..10] ok=11 fail=0 (j,stackLen,hasBotFrac)=[(0, (1, false)), (1, (3, true)), (2, (5, true)), (3, (7, true)), (4, (9, true)), (5, (11, true)), (6, (13, true)), (7, (15, true)), (8, (17, true)), (9, (19, true)), (10, (21, true))]
+[Add-B Fin5 check j=1..5] ok=5/5
+[Add-CD strict 0..3 len 0..9] chains=14428 confirmedHits=1694 lenGt1=0 revocations=0 badSpan=0
+[Add-CD latencyVerts j=0..12] ok=13/13 prefixRevocations=0
+[Add-CD 3-price family j=0..10] ok=11/11
+[Add-CD 2-price strict confirmed count len 0..10]=0
+'RevItem3.addA_premises_necessary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RevItem3.claude_additionB_degenerate_cheat_N5' depends on axioms: [propext, Classical.choice, Quot.sound]

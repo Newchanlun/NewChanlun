@@ -1,0 +1,22 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm33/scripts/verify_item1_5b.lean:104:6: warning: Variable name `cfgs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _cfgs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm33/scripts/verify_item1_5b.lean:125:6: warning: Variable name `cfgs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _cfgs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+[nonstrict 0..3 len 6..7] chains=15802 instances=126416 fails(main,tpf-ext,any-each,any-ext)=[0, 0, 504, 504]
+[strict 0..3 len 0..9] chains=14428 instances=230848 fails(main,tpf-ext,any-each,any-ext)=[0, 0, 0, 0]
+[strict 0..4 len 0..7] chains=17968 instances=287488 fails(main,tpf-ext,any-each,any-ext)=[0, 0, 0, 0]
+[strict 0..5 len 0..6] chains=23124 instances=277488 fails(main,tpf-ext,any-each,any-ext)=[0, 0, 0, 0]
+[random-strict 0..7 len 10..24] chains=2000 instances=56000 fails(main,tpf-ext,any-each,any-ext)=[0, 0, 0, 0]
+'RevItem1.orig_thm16_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RevItem1.parsePens_pos_width' depends on axioms: [propext, Classical.choice, Quot.sound]

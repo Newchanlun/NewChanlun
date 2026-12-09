@@ -1,0 +1,10 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+compactConfirmedRaw27 len=27: penRevocations=0, segRevocationsMain=0, segRevocationsAllCfg=0
+klineNormalize up==m: true, down==m: true
+cfg=main: cnt(0->1) nth(false->true) base(false->true)
+cfg=tpf-ext: cnt(0->1) nth(false->true) base(false->true)
+cfg=any-each: cnt(0->1) nth(false->true) base(false->true)
+cfg=any-ext: cnt(0->1) nth(false->true) base(false->true)
+'RevItem2.deleted_three_fail_without_revocation_all_cfgs' depends on axioms: [propext, Quot.sound]

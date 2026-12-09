@@ -1,0 +1,8 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'RevCexCheck.cex_5b_nonmain_last_confirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RevCexCheck.cex_item3_lattice_pending_stack_grows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RevCexCheck.cex_item7_ordinal_and_count_artifacts' depends on axioms: [propext, Quot.sound]
+'RevCexCheck.cex_item7_end_indexed_latency' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RevCexCheck.cex_item4a_other_start_pairs' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,42 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+⚠ [1900/1903] Built Chan.Proofs.SegmentBasics (768ms)
+warning: Chan/Proofs/SegmentBasics.lean:169:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:177:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:187:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:196:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:206:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:217:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:236:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:247:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:265:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:272:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:283:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:293:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:313:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:337:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:355:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:370:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:380:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:394:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:411:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:423:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:438:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:452:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:461:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:469:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:478:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:488:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:498:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:508:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:520:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:536:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:548:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:554:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:560:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:566:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:573:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:583:8: declaration uses `sorry`
+✔ [1902/1903] Built ChanTest.SegmentBasicsWitnesses (1.6s)
+Build completed successfully (1903 jobs).

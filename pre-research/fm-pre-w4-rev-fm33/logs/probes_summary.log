@@ -1,0 +1,7 @@
+16_nonmain_confirmed_iff_has_successor: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+addA_segmentBreak_no_revive: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+addB_fin_case2_unbounded_claude: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+addB_fin_case2_unbounded_replaced: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+addC_pen_confirmedEndingAt_latency_unbounded: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+addD_pen_confirmedEndingAt_unbounded: rfl:FAIL decide:FAIL simp:FAIL omega:FAIL grind:FAIL aesop:FAIL
+SUMMARY total=36 pass=0 fail=36
