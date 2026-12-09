@@ -3217,12 +3217,44 @@ mod tests {
                 .unwrap();
             assert_eq!(actual.generated_state, expected.generated_state);
             assert_eq!(actual.catalog_axes, expected.catalog_axes);
-            let (a_text, value) = state_value(&mut ds, &actual);
-            let (e_text, _) = state_value(&mut fs, &expected);
-            assert_eq!(a_text, e_text, "A2 第 {gen} 代完整规范字节");
-            assert_eq!(value["generation"], gen);
-            assert_eq!(value["structure_cut"], cut);
-            assert_eq!(value["raw_events"].as_array().unwrap().len(), prefix);
+            assert_same_closure_bytes(
+                &mut ds,
+                &mut fs,
+                &actual.generated_state,
+                &format!("A2 第 {gen} 代完整闭包"),
+            );
+            assert_eq!(
+                parse_small_json(
+                    &field_text(&mut ds, &actual.generated_state, "generation").unwrap(),
+                    "generation",
+                )
+                .unwrap(),
+                json!(gen)
+            );
+            assert_eq!(
+                parse_small_json(
+                    &field_text(&mut ds, &actual.generated_state, "structure_cut").unwrap(),
+                    "structure_cut",
+                )
+                .unwrap(),
+                json!(cut)
+            );
+            assert_eq!(
+                path_of(
+                    &mut ds,
+                    &actual.generated_state,
+                    &[step_field("raw_events")],
+                )
+                .unwrap()
+                .extent,
+                Some(prefix as u64)
+            );
+            if turn + 1 == cuts.len() {
+                let (_, value) = state_value(&mut ds, &actual);
+                assert_eq!(value["generation"], gen);
+                assert_eq!(value["structure_cut"], cut);
+                assert_eq!(value["raw_events"].as_array().unwrap().len(), prefix);
+            }
             actual.verify_new_closure(&mut ds).unwrap();
             expected.verify_new_closure(&mut fs).unwrap();
             witness_total += actual.witnesses.len();
@@ -4790,6 +4822,43 @@ mod tests {
         String::from_utf8(bytes).expect("规范 JSON 是 UTF-8")
     }
 
+    fn assert_same_closure_bytes(
+        left: &mut MemoryNodes,
+        right: &mut MemoryNodes,
+        root: &ContentRef,
+        label: &str,
+    ) {
+        fn trace(
+            nodes: &mut MemoryNodes,
+            root: &ContentRef,
+        ) -> std::collections::BTreeSet<NodeDigest> {
+            struct Reads<'a> {
+                nodes: &'a mut MemoryNodes,
+                seen: std::collections::BTreeSet<NodeDigest>,
+            }
+            impl sc::NodeSource for Reads<'_> {
+                fn read(&mut self, digest: &NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
+                    self.seen.insert(*digest);
+                    self.nodes.read(digest)
+                }
+            }
+            let mut reads = Reads {
+                nodes,
+                seen: std::collections::BTreeSet::new(),
+            };
+            sc::verify_many(&mut reads, std::iter::once(root.clone())).unwrap();
+            reads.seen
+        }
+        let l_seen = trace(left, root);
+        let r_seen = trace(right, root);
+        assert_eq!(l_seen, r_seen, "{label} 可达节点集合");
+        for digest in &l_seen {
+            let lhs = left.get(digest).unwrap();
+            let rhs = right.get(digest).unwrap();
+            assert_eq!(lhs, rhs, "{label} 可达节点原字节");
+        }
+    }
+
     fn state_value(store: &mut MemoryNodes, generated: &Generated<'_>) -> (String, Value) {
         let text = canonical_text(store, &generated.generated_state);
         let value: Value = serde_json::from_str(&text).expect("生成态是规范 JSON");
@@ -5441,10 +5510,18 @@ mod tests {
                 "bounded 增量≠冷算：第 {gen} 代"
             );
             b.verify_new_closure(&mut bs).unwrap();
+            assert_eq!(
+                b.generated_state, c.generated_state,
+                "bounded 增量≠冷算生成态根：第 {gen} 代"
+            );
+            assert_same_closure_bytes(
+                &mut bs,
+                &mut cs,
+                &b.generated_state,
+                &format!("bounded 增量≠冷算闭包：第 {gen} 代"),
+            );
             let (_, sv) = state_value(&mut ss, &s);
-            let (b_text, bv) = state_value(&mut bs, &b);
-            let (c_text, _) = state_value(&mut cs, &c);
-            assert_eq!(b_text, c_text, "bounded 增量≠冷算规范字节：第 {gen} 代");
+            let (_, bv) = state_value(&mut bs, &b);
             out.push((sv, bv));
         }
         out
