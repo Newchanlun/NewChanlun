@@ -1,0 +1,9 @@
+'VerifyFM41Rev.check_del_divJudge_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'VerifyFM41Rev.check_del_prefixObservable_any' does not depend on any axioms
+'VerifyFM41Rev.check_del_exists_prefixObservable_any' does not depend on any axioms
+'VerifyFM41Rev.check_divOnline_delayedCausal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'VerifyFM41Rev.check_trendDiv_later_first_lt_last' depends on axioms: [propext, Classical.choice, Quot.sound]
+'VerifyFM41Rev.check_divergentExit_internalReversal_gates_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'VerifyFM41Rev.check_divOnline_two_way_extension' depends on axioms: [propext, Classical.choice, Quot.sound]

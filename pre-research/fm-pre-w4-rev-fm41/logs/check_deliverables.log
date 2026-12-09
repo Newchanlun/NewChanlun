@@ -1,0 +1,20 @@
+=== Count theorems ===
+Fm41Stmts.lean theorems: 24
+Fm41Stmts.lean sorry lines: 24
+Fm41Witnesses.lean theorems: 11
+=== Check forbidden constructs ===
+FORBIDDEN_CLEAN
+=== Check sorry in Fm41Witnesses.lean ===
+WITNESSES_NO_SORRY
+=== Check namespaces ===
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/Fm41Stmts.lean:23:namespace Chan.Proofs.DivergenceBasics
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/Fm41Witnesses.lean:31:namespace ChanTest.DivergenceWitnesses
+=== SHA-256 ===
+d11b1a610b2a20d4f8dadb11e51cdeaa07a4c8bb7f20f9b74dec044d6f284e02  /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/Fm41Stmts.lean
+3e3061b792c5b805da2915426acb1810d02f975ce708fd3501a582695b117ad3  /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/Fm41Witnesses.lean
+=== Typecheck final deliverables on baseline ===
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-rev-fm41/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+final_stmts_typecheck EXIT=0 warnings=24
+final_witnesses_typecheck EXIT=0 lines=0

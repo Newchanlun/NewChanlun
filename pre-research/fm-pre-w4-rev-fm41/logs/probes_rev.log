@@ -1,0 +1,363 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:15:84: error: Tactic `rfl` failed: The left-hand side
+  fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode
+is not definitionally equal to the right-hand side
+  0
+
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+⊢ Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:21:84: error: Expected type must not contain free variables
+  Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:27:84: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:33:84: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:39:84: error: `grind` failed
+case grind
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+h : ¬Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+  [eqc] False propositions
+    [prop] Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+  [ematch] E-matching patterns
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.take_add: [@List.take #3 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #1 #0) #2]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] depth := 1
+    [assign] since := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:45:84: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  rule : BlockRule
+  analyse : DivAnalysis rule
+  depth since : ℕ
+  side : Dir
+  spec : ForceSpec
+  mode : ForceCompareMode
+  ⊢ Path.DelayedCausal (fun H i => DivOnline rule analyse depth since (List.take (i + 1) H) side spec mode) 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:59:98: error: Tactic `rfl` failed: The left-hand side
+  DivFrame rule depth h
+is not definitionally equal to the right-hand side
+  fun f =>
+    ∃ z,
+      analyse depth h = some f ∧
+        (sameScope f.stage since h.length).getLast? = some z ∧
+          (∃ tail₁,
+              tail₁ ≠ [] ∧
+                tail₁.all (touches z) = true ∧ DivTouchedCore rule analyse depth since h tail₁ side spec mode = true) ∧
+            ∀ (m : ℕ),
+              ∃ tail₂,
+                tail₂.length = m ∧
+                  (tail₂.all fun p => ahead side p (edge side z.core)) = true ∧
+                    ∀ (n : ℕ), DivConfirmed rule analyse depth since h (List.take n tail₂) side spec mode = false
+
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+hon : DivOnline rule analyse depth since h side spec mode = true
+⊢ ∃ f z,
+    analyse depth h = some f ∧
+      (sameScope f.stage since h.length).getLast? = some z ∧
+        (∃ tail₁,
+            tail₁ ≠ [] ∧
+              tail₁.all (touches z) = true ∧ DivTouchedCore rule analyse depth since h tail₁ side spec mode = true) ∧
+          ∀ (m : ℕ),
+            ∃ tail₂,
+              tail₂.length = m ∧
+                (tail₂.all fun p => ahead side p (edge side z.core)) = true ∧
+                  ∀ (n : ℕ), DivConfirmed rule analyse depth since h (List.take n tail₂) side spec mode = false
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:72:98: error: Expected type must not contain free variables
+  ∃ f z,
+    analyse depth h = some f ∧
+      (sameScope f.stage since h.length).getLast? = some z ∧
+        (∃ tail₁,
+            tail₁ ≠ [] ∧
+              tail₁.all (touches z) = true ∧ DivTouchedCore rule analyse depth since h tail₁ side spec mode = true) ∧
+          ∀ (m : ℕ),
+            ∃ tail₂,
+              tail₂.length = m ∧
+                (tail₂.all fun p => ahead side p (edge side z.core)) = true ∧
+                  ∀ (n : ℕ), DivConfirmed rule analyse depth since h (List.take n tail₂) side spec mode = false
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:85:95: error: unsolved goals
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+hon : DivOnline rule analyse depth since h side spec mode = true
+⊢ ∃ f,
+    analyse depth h = some f ∧
+      ∃ x,
+        (sameScope f.stage since h.length).getLast? = some x ∧
+          (∃ tail₁,
+              ¬tail₁ = [] ∧
+                (∀ x_1 ∈ tail₁, touches x x_1 = true) ∧
+                  DivTouchedCore rule analyse depth since h tail₁ side spec mode = true) ∧
+            ∀ (m : ℕ),
+              ∃ tail₂,
+                tail₂.length = m ∧
+                  (∀ x_1 ∈ tail₂, ahead side x_1 (edge side x.core) = true) ∧
+                    ∀ (n : ℕ), DivConfirmed rule analyse depth since h (List.take n tail₂) side spec mode = false
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:98:98: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:111:98: error: `grind` failed
+case grind
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+hon : DivOnline rule analyse depth since h side spec mode = true
+h_1 :
+  ∀ (a : DivFrame rule depth h),
+    analyse depth h = some a →
+      ∀ (a_2 : Center ℚ) (a_3 : List ℚ),
+        a_3 = [] ∨
+          a_3.all (touches a_2) = false ∨
+            DivTouchedCore rule analyse depth since h a_3 side spec mode = false ∨
+              ¬(sameScope a.stage since h.length).getLast? = some a_2 ∨
+                ∃ m,
+                  ∀ (a : List ℚ),
+                    a.length = m →
+                      (a.all fun p => ahead side p (edge side a_2.core)) = false ∨
+                        ∃ n, DivConfirmed rule analyse depth since h (List.take n a) side spec mode = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] DivOnline rule analyse depth since h side spec mode = true
+    [prop] ∀ (a : DivFrame rule depth h),
+          analyse depth h = some a →
+            ∀ (a_2 : Center ℚ) (a_3 : List ℚ),
+              a_3 = [] ∨
+                a_3.all (touches a_2) = false ∨
+                  DivTouchedCore rule analyse depth since h a_3 side spec mode = false ∨
+                    ¬(sameScope a.stage since h.length).getLast? = some a_2 ∨
+                      ∃ m,
+                        ∀ (a : List ℚ),
+                          a.length = m →
+                            (a.all fun p => ahead side p (edge side a_2.core)) = false ∨
+                              ∃ n, DivConfirmed rule analyse depth since h (List.take n a) side spec mode = true
+  [eqc] True propositions
+    [prop] ∀ (a : DivFrame rule depth h),
+          analyse depth h = some a →
+            ∀ (a_2 : Center ℚ) (a_3 : List ℚ),
+              a_3 = [] ∨
+                a_3.all (touches a_2) = false ∨
+                  DivTouchedCore rule analyse depth since h a_3 side spec mode = false ∨
+                    ¬(sameScope a.stage since h.length).getLast? = some a_2 ∨
+                      ∃ m,
+                        ∀ (a : List ℚ),
+                          a.length = m →
+                            (a.all fun p => ahead side p (edge side a_2.core)) = false ∨
+                              ∃ n, DivConfirmed rule analyse depth since h (List.take n a) side spec mode = true
+  [eqc] Equivalence classes
+    [eqc] {true, DivOnline rule analyse depth since h side spec mode}
+  [ematch] E-matching patterns
+    [thm] List.all_eq: [@List.all #2 #0 #1]
+    [thm] List.all_nil: [@List.all #1 (@List.nil _) #0]
+    [thm] List.getLast?_eq_getElem?: [@List.getLast? #1 #0]
+    [thm] List.getLast?_nil: [@List.getLast? #0 (@List.nil _)]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.length_take: [@List.length #2 (@List.take _ #1 #0)]
+    [thm] List.take_take: [@List.take #3 #2 (@List.take _ #1 #0)]
+    [thm] List.take_length: [@List.take #1 (@List.length _ #0) #0]
+    [thm] List.take_zero: [@List.take #1 `[0] #0]
+    [thm] List.take_nil: [@List.take #1 #0 (@List.nil _)]
+    [thm] h_1: [@some `[DivFrame rule depth h] #3, @List.all `[ℚ] #0 (touches #1)]
+    [thm] h_1: [@List.all `[ℚ] #0 (touches #1), @DivFrame.stage `[rule] `[depth] `[h] #3]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] depth := 1
+    [assign] since := 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:124:98: warning: aesop: failed to prove the goal. Some goals were not explored because the maximum rule application depth (30) was reached. Set option 'maxRuleApplicationDepth' to increase the limit.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:124:95: error: unsolved goals
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+hon : DivOnline rule analyse depth since h side spec mode = true
+⊢ ∃ f,
+    analyse depth h = some f ∧
+      ∃ x,
+        (sameScope f.stage since h.length).getLast? = some x ∧
+          (∃ tail₁,
+              ¬tail₁ = [] ∧
+                (∀ x_1 ∈ tail₁, touches x x_1 = true) ∧
+                  DivTouchedCore rule analyse depth since h tail₁ side spec mode = true) ∧
+            ∀ (m : ℕ),
+              ∃ tail₂,
+                tail₂.length = m ∧
+                  (∀ x_1 ∈ tail₂, ahead side x_1 (edge side x.core) = true) ∧
+                    ∀ (n : ℕ), DivConfirmed rule analyse depth since h (List.take n tail₂) side spec mode = false
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:130:59: error: Tactic `rfl` failed: The left-hand side
+  spec.window.later.first
+is not definitionally equal to the right-hand side
+  spec.window.later.last
+
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+ht : TrendDiv rule analyse depth since h side spec mode = true
+⊢ spec.window.later.first < spec.window.later.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:135:59: error: Expected type must not contain free variables
+  spec.window.later.first < spec.window.later.last
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:140:59: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:145:59: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  e ≥ 0
+  d ≥ 0
+  d - e ≥ 0
+where
+ d := ↑spec.window.later.first
+ e := ↑spec.window.later.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:150:59: error: `grind` failed
+case grind
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+ht : TrendDiv rule analyse depth since h side spec mode = true
+h_1 : spec.window.later.last ≤ spec.window.later.first
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] TrendDiv rule analyse depth since h side spec mode = true
+    [prop] spec.window.later.last ≤ spec.window.later.first
+  [eqc] True propositions
+    [prop] spec.window.later.last ≤ spec.window.later.first
+  [eqc] Equivalence classes
+    [eqc] {true, TrendDiv rule analyse depth since h side spec mode}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] depth := 1
+    [assign] since := 2
+    [assign] spec.window.later.first := 0
+    [assign] spec.window.later.last := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:155:59: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  rule : BlockRule
+  analyse : DivAnalysis rule
+  depth since : ℕ
+  h : List ℚ
+  side : Dir
+  spec : ForceSpec
+  mode : ForceCompareMode
+  ht : TrendDiv rule analyse depth since h side spec mode = true
+  ⊢ spec.window.later.first < spec.window.later.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:162:77: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+endZ : ℕ
+ht : TrendDiv rule analyse depth since h side spec mode = true
+⊢ ¬(endZ ≤ spec.window.later.first ∧ spec.window.later.last ≤ endZ)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:168:77: error: Expected type must not contain free variables
+  ¬(endZ ≤ spec.window.later.first ∧ spec.window.later.last ≤ endZ)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:174:74: error: unsolved goals
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+endZ : ℕ
+ht : TrendDiv rule analyse depth since h side spec mode = true
+⊢ endZ ≤ spec.window.later.first → endZ < spec.window.later.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:180:77: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ 0
+  d ≥ 0
+  d - e ≥ 0
+where
+ d := ↑spec.window.later.first
+ e := ↑endZ
+ f := ↑spec.window.later.last
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:186:77: error: `grind` failed
+case grind
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+endZ : ℕ
+ht : TrendDiv rule analyse depth since h side spec mode = true
+left : endZ ≤ spec.window.later.first
+right : spec.window.later.last ≤ endZ
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] TrendDiv rule analyse depth since h side spec mode = true
+    [prop] endZ ≤ spec.window.later.first
+    [prop] spec.window.later.last ≤ endZ
+  [eqc] True propositions
+    [prop] endZ ≤ spec.window.later.first
+    [prop] spec.window.later.last ≤ endZ
+  [eqc] Equivalence classes
+    [eqc] {true, TrendDiv rule analyse depth since h side spec mode}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] depth := 1
+    [assign] since := 2
+    [assign] endZ := 0
+    [assign] spec.window.later.first := 0
+    [assign] spec.window.later.last := 0
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:192:77: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm41/scripts/ProbesRev.lean:192:74: error: unsolved goals
+rule : BlockRule
+analyse : DivAnalysis rule
+depth since : ℕ
+h : List ℚ
+side : Dir
+spec : ForceSpec
+mode : ForceCompareMode
+endZ : ℕ
+ht : TrendDiv rule analyse depth since h side spec mode = true
+a : endZ ≤ spec.window.later.first
+⊢ endZ < spec.window.later.last

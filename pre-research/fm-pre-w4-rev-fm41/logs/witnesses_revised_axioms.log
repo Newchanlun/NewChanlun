@@ -1,0 +1,33 @@
+'ChanTest.DivergenceWitnesses.wit_divConfirmed_not_prefix_determined' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_sellTrend_divergentExit_and_firstSell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_fixture_multibar_nondegenerate_and_nested' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_trendEndClassify_nonexhaustive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_firstPoint_and_confirmedCase_boundaries' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_trendSide_classifyTrend_alignment_and_counterexamples' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_smallToBig_separation_and_premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_extreme_force_four_combinations' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_double_divergence_and_third_center_case' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_extremeRef_1101_c4_true_c3_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_prefix_and_mirror_premises_satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,4 @@
+[consol_two_way] checked=53744 online_hits=3936 failures=0
+[trend_two_way_and_added] checked=94336 trend_hits=58284 degen_opened_checked=53868 no_premise_degen_witnesses=53868 failures=0
+[delayed_causal_0] checked=6015 failures=0
+ALL_EXHAUST_CHECKS_PASSED
