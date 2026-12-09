@@ -574,6 +574,61 @@ theorem divergentExit_internalReversal_gates_disjoint (rule : BlockRule.{0})
   have hlt := trendDiv_later_first_lt_last rule analyse depth since h side spec mode ht
   omega
 
+/-! ### 四、`trendSide` 与 `classifyTrend` 对齐（对应第 7 项） -/
+
+private theorem not_gapUp_and_gapDown {a b : Bar ℚ}
+    (hu : gapUp a b) (hd : gapDown a b) : False := by
+  have h1 : a.hi < b.lo := hu
+  have h2 : b.hi < a.lo := hd
+  have h3 : a.lo ≤ a.hi := a.ordered
+  have h4 : b.lo ≤ b.hi := b.ordered
+  exact not_lt.mpr (le_trans h4 (le_trans (le_of_lt h2) h3)) h1
+
+/-- 当 `DivGeometry.trendSide` 的中枢列表输入取为完成块 `b` 的中枢列表 `b.centers` 时，其布尔输出与 `classifyTrend b = some (trendKind side)` 一致。 -/
+theorem trendSide_eq_classifyTrend (xs : List (Seg ℚ)) (b : Finished xs) (side : Dir) :
+    trendSide side b.centers = decide (classifyTrend b = some (trendKind side)) := by
+  apply Bool.eq_iff_iff.mpr
+  rw [decide_eq_true_eq]
+  unfold trendSide classifyTrend
+  cases hb : b.centers with
+  | nil => simp
+  | cons z₁ rest =>
+    cases rest with
+    | nil => cases side <;> simp [trendKind]
+    | cons z₂ zs =>
+      simp only [List.length_cons, ge_iff_le, Nat.le_add_left, decide_true, Bool.true_and]
+      set pairs := (z₁ :: z₂ :: zs).zip (z₁ :: z₂ :: zs).tail
+      have hUpEq :
+          (pairs.all fun (a, b) => decide (gapUp a.zZone.hull b.zZone.hull)) =
+            (pairs.all fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) := rfl
+      have hDownEq :
+          (pairs.all fun (a, b) => decide (gapDown a.zZone.hull b.zZone.hull)) =
+            (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) := rfl
+      cases side with
+      | up =>
+        simp only [trendKind]
+        rw [hUpEq]
+        cases (pairs.all fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) with
+        | true => simp
+        | false =>
+          cases (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) <;> simp
+      | down =>
+        simp only [trendKind]
+        rw [hDownEq]
+        cases hU : (pairs.all fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) with
+        | true =>
+          have hDf : (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = false := by
+            rw [List.all_eq_true] at hU
+            have h12 : gapUp z₁.zZone.hull z₂.zZone.hull :=
+              of_decide_eq_true (hU (z₁, z₂) (by simp [pairs]))
+            apply Bool.eq_false_iff.mpr
+            intro hD
+            rw [List.all_eq_true] at hD
+            exact not_gapUp_and_gapDown h12 (of_decide_eq_true (hD (z₁, z₂) (by simp [pairs])))
+          simp [hDf]
+        | false =>
+          cases (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) <;> simp
+
 end
 
 end Chan.Proofs.DivergenceBasics
