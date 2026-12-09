@@ -602,6 +602,281 @@ private theorem fractal_runs_zigzag_and_head :
       subst hs
       exact hs0_start
 
+private def dirStart (d : Dir) (r : Bar P) : P :=
+  match d with | .up => r.lo | .down => r.hi
+
+private def dirEnd (d : Dir) (r : Bar P) : P :=
+  match d with | .up => r.hi | .down => r.lo
+
+private def stepOk (a b : Bar P) : Prop :=
+  a.strictUp b ∨ a.strictDown b ∨ a = b
+
+private def runsZigzag : Dir → List (Bar P × Span) → Prop
+  | _, [] => True
+  | _, [_] => True
+  | d, a :: b :: tl => dirEnd d a.1 = dirStart d.flip b.1 ∧ runsZigzag d.flip (b :: tl)
+
+private def runsZigzagRev : Dir → List (Bar P × Span) → Prop
+  | _, [] => True
+  | _, [_] => True
+  | d, a :: b :: tl => dirStart d a.1 = dirEnd d.flip b.1 ∧ runsZigzagRev d.flip (b :: tl)
+
+private theorem dir_flip_flip (d : Dir) : d.flip.flip = d := by
+  cases d <;> rfl
+
+private theorem parity_succ_dir (n : Nat) (d : Dir) :
+    (if (n + 1) % 2 = 0 then d.flip else d) = (if n % 2 = 0 then d else d.flip) := by
+  by_cases h : n % 2 = 0
+  · have h1 : ¬ (n + 1) % 2 = 0 := by omega
+    rw [ite_eq_right h1, ite_eq_left h]
+  · have h1 : (n + 1) % 2 = 0 := by omega
+    rw [ite_eq_left h1, ite_eq_right h]
+
+private theorem alternateRanges_zigzag_of_runsZigzag :
+    ∀ (ys : List (Bar P × Span)) (d : Dir),
+      runsZigzag d ys → IsZigzagAlt (alternateRanges d ys).1
+  | [], _, _ => fun _ hp => by simp [alternateRanges] at hp
+  | [_], _, _ => fun _ hp => by simp [alternateRanges] at hp
+  | a :: b :: tl, d, ⟨hjoin, htail⟩ => by
+    have hrec := alternateRanges_zigzag_of_runsZigzag (b :: tl) d.flip htail
+    intro p hp
+    simp only [alternateRanges, List.tail_cons, List.zip_cons_cons, List.mem_cons] at hp
+    rcases hp with rfl | hmem
+    · cases d <;> simpa [Seg.zigEnd, Seg.zigStart, dirEnd, dirStart, Dir.flip] using hjoin
+    · exact hrec p hmem
+
+private theorem runsZigzag_concat :
+    ∀ (xs : List (Bar P × Span)) (d0 : Dir) (last : Bar P × Span),
+      runsZigzag d0 xs →
+      (∀ x ∈ xs.getLast?,
+        dirEnd (if xs.length % 2 = 0 then d0.flip else d0) x.1 =
+          dirStart (if xs.length % 2 = 0 then d0 else d0.flip) last.1) →
+      runsZigzag d0 (xs ++ [last])
+  | [], _, _, _, _ => trivial
+  | [x], d0, last, _, hlast => by
+    refine ⟨?_, trivial⟩
+    simpa using hlast x (by simp)
+  | x :: y :: tl, d0, last, ⟨hxy, htail⟩, hlast => by
+    refine ⟨hxy, runsZigzag_concat (y :: tl) d0.flip last htail ?_⟩
+    intro z hz
+    have hz' : z ∈ (x :: y :: tl).getLast? := by
+      simpa [List.getLast?_cons_cons] using hz
+    have h := hlast z hz'
+    simp only [List.length_cons] at h ⊢
+    rw [parity_succ_dir (tl.length + 1) d0] at h
+    have h2 : (if (tl.length + 1 + 1) % 2 = 0 then d0 else d0.flip) =
+        (if (tl.length + 1) % 2 = 0 then d0.flip else d0) := by
+      simpa [dir_flip_flip] using parity_succ_dir (tl.length + 1) d0.flip
+    rw [h2] at h
+    simpa [dir_flip_flip] using h
+
+private theorem runsZigzag_of_rev :
+    ∀ (rev : List (Bar P × Span)) (d : Dir),
+      runsZigzagRev d rev →
+      runsZigzag (if rev.length % 2 = 0 then d.flip else d) rev.reverse
+  | [], _, _ => trivial
+  | [_], _, _ => trivial
+  | a :: b :: tl, d, ⟨hab, htail⟩ => by
+    have hrec := runsZigzag_of_rev (b :: tl) d.flip htail
+    have hd_eq : (if (a :: b :: tl).length % 2 = 0 then d.flip else d) =
+        (if (b :: tl).length % 2 = 0 then d.flip.flip else d.flip) := by
+      simp only [List.length_cons, dir_flip_flip]
+      exact parity_succ_dir (b :: tl).length d
+    rw [List.reverse_cons, hd_eq]
+    apply runsZigzag_concat (b :: tl).reverse _ a hrec
+    intro x hx
+    have hxb : x = b := by
+      rw [List.getLast?_reverse] at hx
+      exact (by simpa using hx : b = x).symm
+    rw [hxb]
+    have hlen : (b :: tl).reverse.length = (b :: tl).length := List.length_reverse
+    rw [hlen]
+    simp only [List.length_cons]
+    cases d <;> by_cases hev : (tl.length + 1) % 2 = 0 <;>
+      simpa [hev, Dir.flip] using hab.symm
+
+private theorem rangeStep_none_eq_of_stepOk {a b : Bar P} (hok : stepOk a b)
+    (hnone : rangeStep a b = none) : a = b := by
+  rcases hok with hu | hd | heq
+  · unfold rangeStep at hnone
+    rw [ite_eq_left hu] at hnone
+    cases hnone
+  · unfold rangeStep at hnone
+    have hnot : ¬ a.strictUp b := fun h => lt_asymm h.1 hd.1
+    rw [ite_eq_right hnot, ite_eq_left hd] at hnone
+    cases hnone
+  · exact heq
+
+private theorem rangeStep_some_spec {a b : Bar P} {d : Dir} (h : rangeStep a b = some d) :
+    (d = .up ∧ a.strictUp b) ∨ (d = .down ∧ a.strictDown b) := by
+  unfold rangeStep at h
+  by_cases hu : a.strictUp b
+  · rw [ite_eq_left hu] at h
+    injection h with hd
+    exact Or.inl ⟨hd.symm, hu⟩
+  · rw [ite_eq_right hu] at h
+    by_cases hd : a.strictDown b
+    · rw [ite_eq_left hd] at h
+      injection h with hdir
+      exact Or.inr ⟨hdir.symm, hd⟩
+    · rw [ite_eq_right hd] at h
+      cases h
+
+private theorem priceRuns_walk_zigzag (prev current : Bar P × Span) (first dir : Option Dir)
+    (doneRev rest : List (Bar P × Span))
+    (hchain : (prev :: rest).IsChain (fun u v => stepOk u.1 v.1))
+    (hprev : current.1.lo ≤ prev.1.lo ∧ prev.1.hi ≤ current.1.hi)
+    (hnone : dir = none → first = none ∧ doneRev = [] ∧ current.1 = prev.1)
+    (hsome : ∀ d, dir = some d →
+      first = some (if doneRev.length % 2 = 0 then d else d.flip) ∧
+      dirEnd d current.1 = dirEnd d prev.1 ∧
+      runsZigzagRev d (current :: doneRev)) :
+    ∀ fd, (priceRuns.walk prev current first dir doneRev rest).1 = some fd →
+      runsZigzag fd (priceRuns.walk prev current first dir doneRev rest).2.reverse := by
+  induction rest generalizing prev current first dir doneRev with
+  | nil =>
+    intro fd hfd
+    simp only [priceRuns.walk] at hfd ⊢
+    cases hdir : dir with
+    | none =>
+      have ⟨hf, _, _⟩ := hnone hdir
+      rw [hf] at hfd
+      cases hfd
+    | some d =>
+      have ⟨hf, _, hzz⟩ := hsome d hdir
+      rw [hf] at hfd
+      injection hfd with hfeq
+      subst hfeq
+      have hrev := runsZigzag_of_rev (current :: doneRev) d hzz
+      simp only [List.length_cons] at hrev
+      rw [parity_succ_dir doneRev.length d] at hrev
+      exact hrev
+  | cons y ys ih =>
+    obtain ⟨hpy, htail⟩ := List.isChain_cons_cons.mp hchain
+    simp only [priceRuns.walk]
+    cases hs : rangeStep prev.1 y.1 with
+    | none =>
+      dsimp only
+      have heq : prev.1 = y.1 := rangeStep_none_eq_of_stepOk hpy hs
+      have hcur_eq : hullInterval current.1 [y.1] = current.1 := by
+        have hlo : min current.1.lo y.1.lo = current.1.lo := min_eq_left (heq ▸ hprev.1)
+        have hhi : max current.1.hi y.1.hi = current.1.hi := max_eq_left (heq ▸ hprev.2)
+        cases hc : current.1
+        simp only [hullInterval, List.foldl_cons, List.foldl_nil]
+        congr 1
+        · simpa [hc] using hlo
+        · simpa [hc] using hhi
+      apply ih y (hullInterval current.1 [y.1], current.2.join y.2) first dir doneRev htail
+      · exact ⟨min_le_right _ _, le_max_right _ _⟩
+      · intro hd
+        obtain ⟨hf, hdn, hcp⟩ := hnone hd
+        exact ⟨hf, hdn, by rw [hcur_eq, hcp, heq]⟩
+      · intro d hd
+        obtain ⟨hf, hend, hzz⟩ := hsome d hd
+        refine ⟨hf, ?_, ?_⟩
+        · simp only [hcur_eq, hend, heq]
+        · cases doneRev with
+          | nil => trivial
+          | cons b tl =>
+            obtain ⟨h1, h2⟩ := hzz
+            exact ⟨by simpa [hcur_eq] using h1, h2⟩
+    | some d =>
+      dsimp only
+      have hspec := rangeStep_some_spec hs
+      by_cases hturn : (dir.isSome && decide (dir ≠ some d)) = true
+      · rw [ite_eq_left hturn]
+        have ⟨hdir_some, hne_dec⟩ := Bool.and_eq_true _ _ |>.mp hturn
+        have hne : dir ≠ some d := of_decide_eq_true hne_dec
+        cases hdir : dir with
+        | none => simp [hdir] at hdir_some
+        | some d0 =>
+          rw [hdir] at hne
+          have hd0 : d0 = d.flip := by
+            cases d <;> cases d0 <;> simp_all [Dir.flip]
+          subst hd0
+          obtain ⟨hf, hend, hzz⟩ := hsome d.flip hdir
+          apply ih y (hullInterval prev.1 [y.1], prev.2.join y.2) first (some d) (current :: doneRev) htail
+          · exact ⟨min_le_right _ _, le_max_right _ _⟩
+          · intro hc; cases hc
+          · intro d' hd'
+            injection hd' with hdeq
+            subst hdeq
+            refine ⟨?_, ?_, ?_⟩
+            · rw [hf]
+              congr 1
+              simp only [List.length_cons]
+              simpa [dir_flip_flip] using (parity_succ_dir doneRev.length d.flip).symm
+            · rcases hspec with ⟨rfl, hu⟩ | ⟨rfl, hd'⟩
+              · simp [dirEnd, hullInterval, max_eq_right hu.2.le]
+              · simp [dirEnd, hullInterval, min_eq_right hd'.1.le]
+            · refine ⟨?_, hzz⟩
+              rcases hspec with ⟨rfl, hu⟩ | ⟨rfl, hd'⟩
+              · simpa [dirStart, dirEnd, Dir.flip, hullInterval, min_eq_left hu.1.le] using hend.symm
+              · simpa [dirStart, dirEnd, Dir.flip, hullInterval, max_eq_left hd'.2.le] using hend.symm
+      · rw [ite_eq_right hturn]
+        apply ih y (hullInterval current.1 [y.1], current.2.join y.2)
+          (first.orElse fun _ => some d) (some d) doneRev htail
+        · exact ⟨min_le_right _ _, le_max_right _ _⟩
+        · intro hc; cases hc
+        · intro d' hd'
+          injection hd' with hdeq
+          subst hdeq
+          cases hdir : dir with
+          | none =>
+            obtain ⟨hf, hdn, hcp⟩ := hnone hdir
+            refine ⟨by simp [hf, hdn], ?_, by simp [hdn, runsZigzagRev]⟩
+            rcases hspec with ⟨rfl, hu⟩ | ⟨rfl, hd'⟩
+            · simp [dirEnd, hullInterval, hcp, max_eq_right hu.2.le]
+            · simp [dirEnd, hullInterval, hcp, min_eq_right hd'.1.le]
+          | some d0 =>
+            have hd0 : d0 = d := by
+              by_contra hne
+              have : (dir.isSome && decide (dir ≠ some d)) = true := by
+                simp [hdir, hne]
+              exact hturn this
+            subst hd0
+            obtain ⟨hf, hend, hzz⟩ := hsome d0 hdir
+            refine ⟨by simp [hf], ?_, ?_⟩
+            · rcases hspec with ⟨rfl, hu⟩ | ⟨rfl, hd'⟩
+              · simp only [dirEnd] at hend ⊢
+                simp [hullInterval, hend, max_eq_right hu.2.le]
+              · simp only [dirEnd] at hend ⊢
+                simp [hullInterval, hend, min_eq_right hd'.1.le]
+            · cases doneRev with
+              | nil => trivial
+              | cons b tl =>
+                obtain ⟨h1, h2⟩ := hzz
+                refine ⟨?_, h2⟩
+                rcases hspec with ⟨rfl, hu⟩ | ⟨rfl, hd'⟩
+                · simp only [dirStart, hullInterval, List.foldl_cons, List.foldl_nil] at h1 ⊢
+                  rw [min_eq_left (le_trans hprev.1 hu.1.le)]
+                  exact h1
+                · simp only [dirStart, hullInterval, List.foldl_cons, List.foldl_nil] at h1 ⊢
+                  rw [max_eq_left (le_trans hd'.2.le hprev.2)]
+                  exact h1
+
+private theorem priceRuns_zigzag_of_stepOk (xs : List (Bar P × Span))
+    (hchain : xs.IsChain (fun u v => stepOk u.1 v.1)) :
+    IsZigzagAlt (priceRuns xs) ∧ HasJoinedEndpoints (priceRuns xs) := by
+  cases xs with
+  | nil =>
+    exact ⟨(fun _ hp => by simp [priceRuns] at hp), (fun _ hp => by simp [priceRuns] at hp)⟩
+  | cons a rest =>
+    unfold priceRuns
+    dsimp only
+    generalize hw : priceRuns.walk a a none none [] rest = res
+    cases hf : res.1 with
+    | none =>
+      exact ⟨(fun _ hp => by simp at hp), (fun _ hp => by simp at hp)⟩
+    | some fd =>
+      have hzz : runsZigzag fd res.2.reverse := by
+        have h := priceRuns_walk_zigzag a a none none [] rest hchain
+          ⟨le_rfl, le_rfl⟩ (fun _ => ⟨rfl, rfl, rfl⟩) (fun _ hc => by cases hc) fd
+        rw [hw] at h
+        exact h hf
+      have hzig := alternateRanges_zigzag_of_runsZigzag res.2.reverse fd hzz
+      exact ⟨hzig, alternateRanges_joined_of_zigzag fd res.2.reverse hzig⟩
+
 end PrivateHelpers
 
 public section
@@ -781,6 +1056,21 @@ theorem fractalDirectBase_strictPriceDir_zigzag_joined (policy : InitIncludePoli
       · simp [mkFractalRun, min_eq_left hlt.le, max_eq_right hlt.le, hlt]
       · simp [mkFractalRun, min_eq_right hlt.le, max_eq_left hlt.le, hlt]
     exact ⟨hstrict, hzig, alternateRanges_joined_of_zigzag _ _ hzig⟩
+
+/-- 对任意初始包含策略与原始 K 线列，`klineOverlapBase` 的输出同时满足
+`HasStrictPriceDir`、`IsZigzagAlt` 与 `HasJoinedEndpoints`。 -/
+theorem klineOverlapBase_strictPriceDir_zigzag_joined (policy : InitIncludePolicy)
+    (xs : List (Bar P)) :
+    let s := ((klineOverlapBase policy).build xs).seq
+    HasStrictPriceDir s ∧ IsZigzagAlt s ∧ HasJoinedEndpoints s := by
+  dsimp only [klineOverlapBase]
+  have hbars := Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict policy xs
+  have hchain : ((klineNormalize policy xs).map fun b => (b.range, b.source)).IsChain
+      (fun u v => stepOk u.1 v.1) :=
+    List.isChain_map_of_isChain (fun b => (b.range, b.source))
+      (fun _ _ h => by rcases h with hu | hd; exact Or.inl hu; exact Or.inr (Or.inl hd)) hbars
+  have hzj := priceRuns_zigzag_of_stepOk _ hchain
+  exact ⟨priceRuns_strictPriceDir _, hzj.1, hzj.2⟩
 
 end Item1Alternating
 
