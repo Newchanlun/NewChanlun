@@ -162,6 +162,27 @@ theorem phaseAt_origin (d : Decomposition P) :
     rfl
   simp [phaseAt, hrec, d.ledger.originBounded]
 
+/-- 在切点 `0` 处，一类点、二类点、三类点与震荡点对任意分解、力度判定与方向均不成立。 -/
+theorem cut_zero_no_signal {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) :
+    firstPoint d judge side 0 = false ∧
+    secondStrength? d judge side 0 = none ∧
+    thirdPoint d side 0 = false ∧
+    oscillationPoint d side 0 = false := by
+  refine ⟨?_, by simp [secondStrength?], by simp [thirdPoint, thirdGeometry], by simp [oscillationPoint]⟩
+  unfold firstPoint
+  rw [Bool.and_eq_false_iff]
+  right
+  rw [List.any_eq_false]
+  intro b _
+  cases hrev : b.centers.reverse with
+  | nil => simp
+  | cons z rest =>
+    cases rest with
+    | nil => simp
+    | cons prev _ =>
+      cases d.closingDir? 0 <;> cases d.prices? 0 <;> simp
+
 end Invariants
 
 end
