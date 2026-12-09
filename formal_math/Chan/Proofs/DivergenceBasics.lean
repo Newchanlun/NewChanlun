@@ -564,6 +564,16 @@ theorem trendDiv_later_first_lt_last (rule : BlockRule.{0}) (analyse : DivAnalys
       rw [hlat]
       exact progresses_implies_first_lt_last h w.later side hprog
 
+/-- 趋势终结情形一的位置门 `endZ ≤ w.first` 与情形二的位置门 `w.last ≤ endZ` 在趋势背驰成立时不能同时成立，
+不依赖 `confirmedCase?` 的分派次序；情形三与前两者的条件重叠在 #2556 登记为未决，不在此陈述。 -/
+theorem divergentExit_internalReversal_gates_disjoint (rule : BlockRule.{0})
+    (analyse : DivAnalysis rule) (depth since : Nat) (h : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode) (endZ : Nat)
+    (ht : TrendDiv rule analyse depth since h side spec mode = true) :
+    ¬ (endZ ≤ spec.window.later.first ∧ spec.window.later.last ≤ endZ) := by
+  have hlt := trendDiv_later_first_lt_last rule analyse depth since h side spec mode ht
+  omega
+
 end
 
 end Chan.Proofs.DivergenceBasics
