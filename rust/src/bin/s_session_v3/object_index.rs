@@ -492,6 +492,8 @@ fn candidate_with_memo(
     match (&root, memo) {
         (RefValue::Plain(reference), Some(memo)) => s.verify_public_with_memo(memo, reference),
         (RefValue::Plain(reference), None) => s.verify_audit_fresh(reference, sc::Mode::Public),
+        (RefValue::Shared(reference), Some(memo)) => s.verify_public_with_memo(memo, reference),
+        (RefValue::Shared(reference), None) => s.verify_audit_fresh(reference, sc::Mode::Public),
         (RefValue::Owned(_), _) => s.verify_many_ref_fresh([root.view()], sc::Mode::Public),
     }
     .map_err(err)?;

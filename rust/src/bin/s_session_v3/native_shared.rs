@@ -368,7 +368,10 @@ macro_rules! slice_copy {
                     Self::try_copy_slice(self, Some(work))
                 }
             }
-            #[cfg_attr(not(test), allow(dead_code, reason = "#1488 再合 #1608：仅测试使用"))]
+            #[allow(
+                dead_code,
+                reason = "#1488 再合 #1608：共享宏的Rc/Arc与i64/u8实例消费者不同，保留同一切片复制接口"
+            )]
             pub(crate) fn try_copy_slice(
                 values: &[$element],
                 work: Option<&WorkScope>,

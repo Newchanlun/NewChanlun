@@ -555,6 +555,7 @@ impl RetainedReference for super::super::audit_store::RefValue {
     fn retained_text_capacity(&self) -> usize {
         match self {
             Self::Plain(r) => r.retained_text_capacity(),
+            Self::Shared(r) => r.retained_text_capacity(),
             Self::Owned(_) => 0,
         }
     }
