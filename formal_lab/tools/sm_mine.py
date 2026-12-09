@@ -6,20 +6,28 @@ import json
 import re
 
 
-# 可共享的塔首元：三条规则在窗口 (xs.drop i).take w 上的 walkRow 或 confirmedRow 首元。
+# 可共享的塔首元：三条规则在窗口 (xs.drop i).take w 上的 walkRow 或 confirmedRow 首元，
+# 以及默认九段规则更宽确认行 widerConfirmedRow 的首元。
 TOWER_HEAD = re.compile(
-    r"\(ChanLab\.Tower\.(?:walkRow|confirmedRow)\s+"
+    r"\(ChanLab\.Tower\.(?:"
+    r"(?:walkRow|confirmedRow)\s+"
     r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
-    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
+    r"|widerConfirmedRow)"
+    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?",
+    re.ASCII,
 )
 # memo 属性按文本共享塔首元，与逐对象直接求值取值相同，靠三条：
 # 一、命题去掉塔首元后只剩比较、字面量与逻辑连接（白名单），这些记号不能绑定变量，也不提 xs、i，
-#     于是共享的塔首元里的 xs 与 i 必是外层的对象与位置；
-# 二、塔首元窗口不超过 span 上界，外层守卫 i + span 上界 ≤ n 成立时共享变量的守卫 i + w ≤ n 也成立，
-#     共享值就是塔首元本身；
+#     于是共享的塔首元（walkRow、confirmedRow、widerConfirmedRow）里的 xs 与 i 必是外层的对象与位置；
+# 二、塔首元窗口不超过 span 上界（且不超过 14），外层守卫 i + span 上界 ≤ n 成立时共享变量的守卫
+#     i + w ≤ n 也成立，共享值就是塔首元本身；
 # 三、缓存键是（位置，窗口稠密序型）：同键的两段窗口每段 source 相同、价位只差一个严格保序映射，
-#     由 ChanLab.Tower.walkRow_mapEmb 一族定理取值相同。
-MEMO_REST = re.compile(r"(?:\s*(?:\x00|\.isSome|\.isNone|some|none|true|false|\d+|=|≠|∧|∨|¬|&&|\|\||!|\(|\)))*\s*")
+#     由 ChanLab.Tower.walkRow_mapEmb、confirmedRow_mapEmb 与 widerConfirmedRow_mapEmb 一族定理，
+#     新旧首元的取值都只依赖窗口的稠密序型（与同位置下的 source），因而取值相同。
+MEMO_REST = re.compile(
+    r"(?:\s*(?:\x00|\.isSome|\.isNone|some|none|true|false|\d+|=|≠|∧|∨|¬|&&|\|\||!|\(|\)))*\s*",
+    re.ASCII,
+)
 
 
 def load_local(paths):
@@ -58,6 +66,8 @@ def load_local(paths):
             if type(row.setdefault("memo", False)) is not bool:
                 raise ValueError(f"{name} 的 memo 须为布尔值")
             if row["memo"]:
+                if "\x00" in row["prop"]:
+                    raise ValueError(f"{name} 声明 memo，但命题不能含空字节")
                 heads = [int(m[1]) for m in TOWER_HEAD.finditer(row["prop"])]
                 if not heads:
                     raise ValueError(f"{name} 声明 memo，但命题里没有可共享的塔首元")

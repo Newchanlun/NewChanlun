@@ -128,7 +128,7 @@ python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
 
 `noCapRule` 定义在 `Type 0` 上，`tower.json` 中涉及它的 8 个属性标有 `"universe": 0`，对应候选命题自动渲染为 `∀ {P : Type}`，其余保持宇宙多态 `∀ {P : Type u}`。
 
-`tower.json` 的属性都标有 `"memo": true`：对象表只对这些属性把同一位置重复出现的塔首元（三条规则在 `(xs.drop i).take w` 上的 `walkRow` 或 `confirmedRow` 首元）共享求值，7 段及以上再按（位置，窗口稠密序型）缓存。依据是这三条规则的首元在严格保序嵌入下不变；同一位置的窗口里每段的 `source` 也相同。`memo` 按白名单校验：命题里须有可共享的塔首元，塔首元之外只许出现 `=`、`≠`、`some`、`none`、`true`、`false`、数字、`.isSome`、`.isNone`、括号与逻辑连接，塔首元窗口不超过 `span` 上界，否则载入即报错。自己的属性不要标 `memo`，按原样逐对象求值。
+`tower.json` 与 `tower_wider.json` 的属性都标有 `"memo": true`：对象表只对这些属性把同一位置重复出现的塔首元（三条规则在 `(xs.drop i).take w` 上的 `walkRow`、`confirmedRow` 首元，以及默认九段规则的 `widerConfirmedRow` 首元）共享求值，7 段及以上再按（位置，窗口稠密序型）缓存。依据是这些首元在严格保序嵌入下不变（分别由 `ChanLab.Proved.Tower.RowInvariance` 与 `ChanLab.Proved.Tower.WiderInvariance` 证明）；同一位置的窗口里每段的 `source` 也相同。`memo` 按白名单校验：命题里须有可共享的塔首元，塔首元之外只许出现 `=`、`≠`、`some`、`none`、`true`、`false`、数字、`.isSome`、`.isNone`、括号与逻辑连接，塔首元窗口不超过 `span` 上界且不超过 14，否则载入即报错。自己的属性不要标 `memo`，按原样逐对象求值。
 
 在仓库根目录加载工具链后，主控可直接运行：
 
@@ -144,7 +144,31 @@ python3 -I formal_lab/tools/sm.py mine \
 
 需要覆盖 `span = [0, 8]`（如 `CarryStableW7+0`、`CarryConfW8+0`）的两长度门槛时，把 `--len 3..8` 改为 `--len 3..9`（对象表耗时更长）。
 
-读结果时注意：每个塔属性都是把位置 `i` 当作新起点、以空历史 `past = []` 在切片 `(xs.drop i).take w` 上独立走出的第一块，等同于后缀窗口规范塔第 0 层的第一块；它不带 `i` 之前的既往切点，与整条折线规范塔在位置 `i` 处的切法不是一回事。
+`formal_lab/tools/smallmodel/tower_wider.json` 在同一窗口体系（`w ≤ 8`）上补充默认九段规则的 7 个更宽确认属性，均镜像不变（`dual` 取自身）、标有 `"memo": true`，并由 `ChanLab.Proved.Tower.WiderInvariance` 的保序不变推论背书：
+
+- **第一块经更宽条件确认**（`WiderConfW4+0`、`WiderConfW5+0`、`WiderConfW6+0`、`WiderConfW7+0`、`WiderConfW8+0`）：在位置 `i` 起的 4 至 8 段窗口上，`widerConfirmedRow 0 ((xs.drop i).take w)` 非空，即第一块满足原确认条件或首三段成核且第 4 段即脱核的 3 段极短脱核块条件。窗口 4 至 7 与 `tower.json` 的 `CarryStableW4+0` 至 `CarryStableW7+0` 一一对齐，窗口 7 与 8 与 `CarryConfW7+0`、`CarryConfW8+0` 一一对齐。
+- **更宽确认但原条件不确认**（`WiderOnlyW7+0`、`WiderOnlyW8+0`）：在位置 `i` 起的 7 段或 8 段窗口上，`widerConfirmedRow` 非空且原 `confirmedRow` 为空（跨首元合取由 `widerConfirmedRow_and_confirmedRow_mapEmb` 背书），专门区分更宽确认新增覆盖的情形。
+
+联合局部词汇、原塔属性与更宽确认属性出题，在仓库根目录加载工具链后可直接运行：
+
+```sh
+python3 -I formal_lab/tools/sm.py mine \
+  --len 3..9 \
+  --local formal_lab/tools/smallmodel/local.json \
+  --local formal_lab/tools/smallmodel/tower.json \
+  --local formal_lab/tools/smallmodel/tower_wider.json \
+  --import ChanLab.Proved.Tower.RowInvariance \
+  --import ChanLab.Proved.Tower.WiderInvariance \
+  --out /tmp/sm-tower-wider-mine
+(cd formal_lab && lake env lean /tmp/sm-tower-wider-mine/Candidates.lean)
+```
+
+若预算较紧、只做快速验证，可把 `--len 3..9` 改为 `--len 3..8`（此时 `span = [0, 8]` 的属性只覆盖长度 8 一档，不满足默认的两长度门槛）。
+
+读结果时注意两点：
+
+- 每个塔属性都是把位置 `i` 当作新起点、以空历史 `past = []` 在切片 `(xs.drop i).take w` 上独立走出的第一块，等同于后缀窗口规范塔第 0 层的第一块；它不带 `i` 之前的既往切点，与整条折线规范塔在位置 `i` 处的切法不是一回事。
+- 稳定性定理（`widerConfirmedRow_stable` 与原 `confirmedRow` 稳定性）只管已完成段列的前缀延长；表尾那段如果还在延伸（端点继续移动），不属于前缀延长。在线计算时只能把后面已出现下一段的已完成段交给确认条件，不要对仍在延伸的末段直接套用稳定性结论。
 
 ### 接入自己的性质或词汇
 
