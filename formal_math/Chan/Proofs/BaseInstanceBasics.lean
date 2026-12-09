@@ -1255,6 +1255,15 @@ theorem klineOverlapBase_localCanonical_carry_eq (policy : InitIncludePolicy)
         a = c :=
   localCanonical_carry_param_eq p
 
+/-- 四实例套用四：`tickBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
+在任意严格增时逐笔序列上得到对象唯一的局部规范分解塔。 -/
+theorem tickBase_localCanonical_carry_eq (p : CarryNineParams) (dir : CoarseDirPolicy)
+    (ts : (tickBase (P := P)).Input) :
+    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir (tickBase.build ts).seq,
+      ∀ c : LocalCanonicalDecomp (carryNineRule p) dir (tickBase.build ts).seq,
+        a = c :=
+  localCanonical_carry_param_eq p
+
 end Item3CoreBridgeAndInstances
 
 end
