@@ -534,6 +534,14 @@ theorem classifyTrend_finishedDual {xs : List (Seg P)} (b : Finished xs) :
     classifyTrend (finishedDual b) = (classifyTrend b).map TrendKind.dual :=
   classifyTrend_dual_of_centers b (finishedDual b) rfl
 
+/-- `finishedDual b` 为上涨当且仅当 `b` 为下跌。 -/
+theorem classifyTrend_finishedDual_uptrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend (finishedDual b) = some .uptrend ↔ classifyTrend b = some .downtrend := by
+  rw [classifyTrend_finishedDual]
+  cases classifyTrend b with
+  | none => simp
+  | some k => cases k <;> simp [TrendKind.dual]
+
 end
 
 end Chan.Proofs.TrendTypeBasics
