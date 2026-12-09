@@ -11,8 +11,8 @@ open Chan.Defs.Base Chan.Proofs.PenBridge ChanTest.SegmentBasicsWitnesses
 /-- 手给的 8 笔整数笔列，顶点 `[0, 2, 1, 4, 2, 4, 1, 4, 4]`，末笔 `4 → 4` 零长。 -/
 def cand5b : List (Pen Int) := pensFromVertsInt .up [0, 2, 1, 4, 2, 4, 1, 4, 4]
 
-/-- 在整数价格上，不带严格正宽前提时，主配置下「线段被确认破坏当且仅当存在反向后继段」不成立：
-手给笔列 `cand5b` 满足共端链与双向几何，`segmentTrace .main cand5b 0` 只有一段且已被确认破坏，却没有后继段。 -/
+/-- 在整数价格上，仅凭共端链与双向几何而不带严格正宽前提时，
+主配置下「`segmentTrace .main pens start` 中任意第 `j` 段 `s` 被确认破坏（`s.endedBy.isSome = true`）当且仅当存在第 `j + 1` 段 `s2` 满足原笔切片首尾相接（`s.firstPen + 3 + s.more.length = s2.firstPen`）且方向相反（`s.a.dir ≠ s2.a.dir`）」不成立（证明中以手给笔列 `cand5b` 在起点 `0` 处给出反例）。 -/
 theorem refute_fm33_segmentTrace_main_confirmed_iff_has_successor :
     ¬ (∀ (pens : List (Pen Int)) (start : Nat)
         (_ch : pens.IsChain penLinks) (_hg : ∀ d, penGeometry d pens)

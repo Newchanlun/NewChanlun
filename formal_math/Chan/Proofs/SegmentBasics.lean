@@ -14,18 +14,10 @@ import Chan.Proofs.PenInvariantsDecomp
 import Chan.Proofs.PenInvariantsUniqueness
 import Chan.Proofs.SymmetryBasics
 
-/-!
-# M13 线段基础性质（FM-33，#2696）
+/-! # 线段基础性质
 
-本文件证明票 #2696 清单中的线段基础性质定理：
-- 第 1 项补齐：任意合法 `Segment` 与 `segmentTrace` 输出的奇数笔计数；
-- 第 2 项：先越过转折点的候选不复活，以及无缺口起价并列正控；
-- 第 3 项：离散价格格 `Fin (M + 1)` 上无反分型标准特征栈有界、`Fin 8` 整体未决无界与稠密序 `ℚ` 反例族；
-- 第 4 项：不同起点永不重合否证族与端点标准化不恒为折线否证；
-- 第 5 项补齐：非主配置燃料无关确定性、破坏与后继线段充要关系、笔层三笔重叠引理；
-- 第 6 项：最高点或最低点严格不在端点的已确认线段；
-- 第 7 项：累积确认时钟与笔级延迟 0、全相邻成笔子类延迟 1、一般历史强形式延迟撤销与无界定理。
--/
+本文件收录线段层的辅助定义与定理，主题包括线段笔数奇偶性、候选分界与第二特征标准栈、不同起点的切点、非主配置的燃料无关性与破坏后继关系、笔层三笔重叠、已确认线段的极值位置，以及确认时钟与各类延迟读数。
+主配置下破坏与后继线段关系的带严格正宽前提版本在 `Chan.Proofs.SegmentBasicsMain`，不带该前提时的否证见证在 `ChanTest.SegmentBasicsMainRefutation`。 -/
 
 namespace Chan.Proofs.SegmentBasics
 
@@ -39,11 +31,11 @@ variable {P : Type u} [LinearOrder P]
 
 /-! ## 辅助定义：价格序前提、特征栈与延迟读数 -/
 
-/-- 价格类型中存在三个严格递增的值，作为不同起点永不重合周期族的充分前提。 -/
+/-- 价格类型 `P` 中存在三个严格递增的值 `p₀ < p₁ < p₂`。 -/
 def fm33HasThreeOrdered (P : Type u) [LinearOrder P] : Prop :=
   ∃ p₀ p₁ p₂ : P, p₀ < p₁ ∧ p₁ < p₂
 
-/-- 价格类型中存在严格递增的无穷序列，作为任意笔规则下全管线见证族的充分前提。 -/
+/-- 价格类型 `P` 中存在严格递增的无穷序列 `f : Nat → P`（`StrictMono f`）。 -/
 def fm33HasInfiniteAsc (P : Type u) [LinearOrder P] : Prop :=
   ∃ f : Nat → P, StrictMono f
 
@@ -56,13 +48,13 @@ def fm33NoTurnInBars (d : Dir) (bs : List (Bar P)) : Prop :=
   ∀ i (h : i + 2 < bs.length),
     classifyTriple bs[i] bs[i + 1] bs[i + 2] ≠ some (if d = .up then .top else .bottom)
 
-/-- 将一列笔中与段方向 `d` 相同的笔依次按反方向 `d.flip` 压入第二特征标准栈，返回从旧到新排列的标准列。 -/
+/-- 将一列笔中与段方向 `d` 相同的笔依次按反方向 `d.flip` 压入第二特征标准栈（入栈元素 `penSpan` 以 `0..0` 占位），返回从旧到新排列的标准列；无匹配笔时返回空表。 -/
 def fm33Case2SecondStack (d : Dir) (ps : List (Pen P)) : List (FeatureElem P) :=
   (ps.foldl (fun (st : List (FeatureElem P)) (p : Pen P) =>
     if p.dir = d then pushFeature d.flip ⟨p.range, ⟨0, 0, Nat.le_refl _⟩⟩ st else st) []).reverse
 
-/-- 笔列级主配置追踪：沿 `segmentTrace.walkMain` 的相同步进递归，仅保留已确认段并附带累积确认笔全局下标
-（在原笔列中的零基下标，取前段累积确认下标与本段首次确认前缀末笔全局下标的较大值）。 -/
+/-- 笔列级主配置追踪：沿 `segmentTrace.walkMain` 的相同步进递归，仅保留已确认段并附带累积确认笔全局下标（在原笔列中的零基下标，
+取前段累积确认下标与本段首次确认前缀末笔全局下标的较大值）；无已确认段时返回空表，映射回原笔列的切片不成段时跳过该项。 -/
 def fm33ConfirmedWithClock (orig : List (Pen P)) (start : Nat) : List (Segment P × Nat) :=
   let remaining := orig.drop start
   go orig (start + ·) remaining remaining.length 0
@@ -86,15 +78,16 @@ where
         | some s => (s, cIdx) :: next
         | none => next
 
-/-- 笔列级主配置读数：返回累积确认笔全局下标恰为 `i` 的已确认段列表。 -/
+/-- 笔列级主配置读数：返回累积确认笔全局下标恰为 `i` 的已确认段列表，无匹配时返回空表。 -/
 def fm33PenConfirmedAtClock (start : Nat) (h : History (Pen P)) (i : Nat) : List (Segment P) :=
   ((fm33ConfirmedWithClock h start).filter fun p => p.2 == i).map Prod.fst
 
-/-- 笔列级主配置读数：统计累积确认笔全局下标不大于 `i` 的已确认段数。 -/
+/-- 笔列级主配置读数：统计累积确认笔全局下标不大于 `i` 的已确认段数，无匹配时返回 `0`。 -/
 def fm33PenConfirmedCountUpToClock (start : Nat) (h : History (Pen P)) (i : Nat) : Nat :=
   ((fm33ConfirmedWithClock h start).filter fun p => decide (p.2 ≤ i)).length
 
-/-- 合并 K 线级主配置读数：返回累积确认笔的终点中心合并下标恰为 `i` 的已确认段列表。 -/
+/-- 合并 K 线级主配置读数：经 `parsePens r h tie` 取笔后，返回累积确认笔终点中心合并下标恰为 `i` 的已确认段列表；
+`pens[cIdx]?` 越界项滤除，无匹配时返回空表。 -/
 def fm33MergedConfirmedAtClock (r : PenRule) (tie : PenTiePolicy) (start : Nat)
     (h : History (MergedBar P)) (i : Nat) : List (Segment P) :=
   let pens := parsePens r h tie
@@ -103,7 +96,8 @@ def fm33MergedConfirmedAtClock (r : PenRule) (tie : PenTiePolicy) (start : Nat)
     | some q => q.stop.pivot.center == i
     | none => false).map Prod.fst
 
-/-- 合并 K 线级主配置读数：统计累积确认笔的终点中心合并下标不大于 `i` 的已确认段数。 -/
+/-- 合并 K 线级主配置读数：经 `parsePens r h tie` 取笔后，统计累积确认笔终点中心合并下标不大于 `i` 的已确认段数；
+`pens[cIdx]?` 越界项不计，无匹配时返回 `0`。 -/
 def fm33MergedConfirmedCountUpToClock (r : PenRule) (tie : PenTiePolicy) (start : Nat)
     (h : History (MergedBar P)) (i : Nat) : Nat :=
   let pens := parsePens r h tie
@@ -122,7 +116,7 @@ def fm33MergedConfirmedCount (cfg : SegRuleConfig) (r : PenRule) (tie : PenTiePo
     (h : History (MergedBar P)) (_i : Nat) : Nat :=
   ((segmentTrace cfg (parsePens r h tie) start).filter fun s => s.endedBy.isSome).length
 
-/-- 原始 K 线级主配置读数：归并取笔后，返回累积确认笔终点中心合并项原始来源末端恰为 `i` 的已确认段列表。 -/
+/-- 原始 K 线级主配置读数：归并取笔后，返回累积确认笔终点中心合并项原始来源末端恰为 `i` 的已确认段列表；`pens[cIdx]?` 越界项滤除，无匹配时返回空表。 -/
 def fm33RawConfirmedAtClockEnd (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy)
     (start : Nat) (h : History (Bar P)) (i : Nat) : List (Segment P) :=
   let pens := parsePens r (klineNormalize policy h) tie
@@ -131,7 +125,7 @@ def fm33RawConfirmedAtClockEnd (policy : InitIncludePolicy) (r : PenRule) (tie :
     | some q => q.stop.pivot.middle.source.last == i
     | none => false).map Prod.fst
 
-/-- 原始 K 线级主配置读数：归并取笔后，统计累积确认笔终点中心合并项原始来源末端不大于 `i` 的已确认段数。 -/
+/-- 原始 K 线级主配置读数：归并取笔后，统计累积确认笔终点中心合并项原始来源末端不大于 `i` 的已确认段数；`pens[cIdx]?` 越界项不计，无匹配时返回 `0`。 -/
 def fm33RawConfirmedCountUpToClockEnd (policy : InitIncludePolicy) (r : PenRule)
     (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat) : Nat :=
   let pens := parsePens r (klineNormalize policy h) tie
@@ -150,8 +144,8 @@ def fm33RawBaseSegAt (policy : InitIncludePolicy) (r : PenRule) (start : Nat)
     (cfg : SegRuleConfig) (h : History (Bar P)) (j : Nat) : Option (Seg P) :=
   ((segmentBase policy r start cfg).build h).seq.items[j]?
 
-/-- 原始 K 线级归并去末项主配置读数：先对 `klineNormalize policy h` 去掉末项再取笔，
-返回累积确认笔终点右翼合并项原始来源末端恰为 `i` 的已确认段列表。 -/
+/-- 原始 K 线级归并去末项主配置读数：先对 `klineNormalize policy h` 去掉末项再取笔，返回累积确认笔终点右翼合并项原始来源末端恰为 `i` 的已确认段列表；
+`pens[cIdx]?` 越界项滤除，无匹配时返回空表。 -/
 def fm33RawSettledConfirmedAtRightEnd (policy : InitIncludePolicy) (r : PenRule)
     (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat) : List (Segment P) :=
   let pens := parsePens r (klineNormalize policy h).dropLast tie
@@ -160,8 +154,8 @@ def fm33RawSettledConfirmedAtRightEnd (policy : InitIncludePolicy) (r : PenRule)
     | some q => q.stop.pivot.right.source.last == i
     | none => false).map Prod.fst
 
-/-- 原始 K 线级归并去末项主配置读数：先对 `klineNormalize policy h` 去掉末项再取笔，
-统计累积确认笔终点右翼合并项原始来源末端不大于 `i` 的已确认段数。 -/
+/-- 原始 K 线级归并去末项主配置读数：先对 `klineNormalize policy h` 去掉末项再取笔，统计累积确认笔终点右翼合并项原始来源末端不大于 `i` 的已确认段数；
+`pens[cIdx]?` 越界项不计，无匹配时返回 `0`。 -/
 def fm33RawSettledConfirmedCountUpToRightEnd (policy : InitIncludePolicy) (r : PenRule)
     (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat) : Nat :=
   let pens := parsePens r (klineNormalize policy h).dropLast tie
@@ -170,14 +164,14 @@ def fm33RawSettledConfirmedCountUpToRightEnd (policy : InitIncludePolicy) (r : P
     | some q => decide (q.stop.pivot.right.source.last ≤ i)
     | none => false).length
 
-/-- 笔列级主配置读数：返回终点笔下标（`firstPen + 3 + more.length`）恰为 `i` 的已确认段列表。 -/
+/-- 笔列级主配置读数：返回半开右端笔下标（`firstPen + 3 + more.length`）恰为 `i` 的已确认段列表，无匹配时返回空表。 -/
 def fm33PenConfirmedEndingAt (start : Nat) (h : History (Pen P)) (i : Nat) : List (Segment P) :=
   (segmentTrace .main h start).filter fun s =>
     s.endedBy.isSome && s.firstPen + 3 + s.more.length == i
 
 end
 
-/-! ## 第 1 项补齐：全配置无前提的每段笔数为奇数 -/
+/-! ## 全配置每段笔数为奇数 -/
 
 public section
 
@@ -202,7 +196,7 @@ theorem fm33_segmentTrace_pen_count_odd (cfg : SegRuleConfig) (pens : List (Pen 
 
 end
 
-/-! ## 第 2 项：先越过转折点的候选不复活，以及正控 -/
+/-! ## 先越过转折点的候选不复活与无缺口并列正控 -/
 
 public section
 
@@ -355,9 +349,11 @@ private theorem observeBreakMain_secondFractal_init_singleton_none (d : Dir) (ti
 
 public section
 
-/-- 在任意配置 `cfg` 与满足无缺口入口条件的候选分界上，若后侧前缀 `f :: pre` 尚未确认，
-且紧接一笔 `p` 满足 `advances d f.start.pivot.extreme p.stop.pivot.extreme = true`，
-则在 `p` 之后追加任意笔列 `ext` 后，`segmentBreak cfg d before (f :: (pre ++ p :: ext))` 仍返回 `none`。 -/
+/-- 对任意配置 `cfg`，若前段 `before` 标准特征列末项为 `l` 且与 `f` 无特征缺口、对应无缺口观察器（主配置为 `observeBreakMain`，
+非主配置为 `observeBreak`）在 `pre` 上返回 `none`、
+当 `cfg ≠ .main` 且 `cfg.breakConfirm = .anyThreePens` 时满足 `pre.length ≤ 1`，
+且笔 `p` 满足 `advances d f.start.pivot.extreme p.stop.pivot.extreme = true`，
+则对任意后继笔列 `ext` 有 `segmentBreak cfg d before (f :: (pre ++ p :: ext)) = none`。 -/
 theorem fm33_segmentBreak_noGap_prefix_no_revive (cfg : SegRuleConfig) (d : Dir)
     (before : List (Pen P)) (f : Pen P) (l : FeatureElem P)
     (hlast : (stdFeatureSeq d (featureSeq d before)).getLast? = some l)
@@ -418,9 +414,10 @@ theorem fm33_segmentBreak_noGap_prefix_no_revive (cfg : SegRuleConfig) (d : Dir)
                 f.stop.pivot.extreme (before.length + 1)
                 [⟨f.range, ⟨before.length, before.length, Nat.le_refl _⟩⟩] [] false false pre p ext hpre hadv
 
-/-- 第 2 项一般不复活（全配置、两种情况）：在候选分界 `before | f` 上，若后侧前缀 `f :: (pre ++ [p])`
-仍未确认，且 `p` 的终点沿原段方向 `d` 严格越过转折点 `f.start.pivot.extreme`，则其后追加任意笔列 `ext`，
-`segmentBreak` 仍返回 `none`。 -/
+/-- 全配置、涵盖有缺口与无缺口两种情况的一般不复活：在候选分界 `before` 与 `f` 上，
+若 `segmentBreak cfg d before (f :: (pre ++ [p])) = none`，
+且 `p` 的终点沿原段方向 `d` 严格越过 `f.start.pivot.extreme`，
+则对任意追加笔列 `ext` 仍有 `segmentBreak cfg d before (f :: (pre ++ p :: ext)) = none`。 -/
 theorem fm33_segmentBreak_no_revive (cfg : SegRuleConfig) (d : Dir)
     (before : List (Pen P)) (f : Pen P) (pre : List (Pen P)) (p : Pen P) (ext : List (Pen P))
     (hnone : segmentBreak cfg d before (f :: (pre ++ [p])) = none)
@@ -532,10 +529,12 @@ theorem fm33_segmentBreak_no_revive (cfg : SegRuleConfig) (d : Dir)
                   (s :: t :: pre2) p ext hnone hadv
                 simpa only [List.cons_append] using h1
 
-/-- 第 2 项无缺口并列正控（全配置）：在满足无缺口入口条件的三笔后侧 `f :: s :: t :: rest` 上，
-若第二笔 `s` 终点恰好与转折点 `tip` 并列（不严格越过 `tip`）、第三笔 `t` 共端起于 `tip`、
-不沿 `d` 越过 `tip` 且沿反方向 `d.flip` 严格突破原始首笔终点 `base`，
-则全部四种配置上 `segmentBreak cfg d before (f :: s :: t :: rest) = some .noGap`。 -/
+/-- 全配置无缺口并列正控：在满足无缺口入口条件（前段标准特征末项为 `l`、后侧前三笔 `f`、`s`、`t` 方向依次为非 `d`、`d`、非 `d` 且区间共交、
+左邻推进且 `l` 与 `f` 无特征缺口）的 `f :: s :: t :: rest` 上，
+若 `s.stop.pivot.extreme = f.start.pivot.extreme`、
+`t.start.pivot.extreme = f.start.pivot.extreme`、
+`t.stop.pivot.extreme` 不沿 `d` 严格越过 `f.start.pivot.extreme` 且沿 `d.flip` 严格越过 `f.stop.pivot.extreme`，
+则对任意配置 `cfg` 有 `segmentBreak cfg d before (f :: s :: t :: rest) = some .noGap`。 -/
 theorem fm33_segmentBreak_all_cfg_noGap_tie_positive_control (cfg : SegRuleConfig) (d : Dir)
     (before : List (Pen P)) (l : FeatureElem P) (f s t : Pen P) (rest : List (Pen P))
     (hlast : (stdFeatureSeq d (featureSeq d before)).getLast? = some l)
@@ -565,7 +564,7 @@ theorem fm33_segmentBreak_all_cfg_noGap_tie_positive_control (cfg : SegRuleConfi
 
 end
 
-/-! ## 第 3 项：离散价格格上第二种情况未决链长度有界 -/
+/-! ## 离散价格格 `Fin (M + 1)` 上无反分型特征栈有界与未决链无界族 -/
 
 private theorem strictUp_or_strictDown_of_not_inclusion {a b : Bar P} (h : ¬ hasInclusion a b) :
     a.strictUp b ∨ a.strictDown b := by
@@ -865,8 +864,8 @@ private theorem isChain_reverse_of_symm {α : Type _} {R : α → α → Prop}
 
 public section
 
-/-- 在有限离散价格格 `Fin (M + 1)` 上，任意无相邻包含且不含方向 `d` 分型的区间列（单峰区间列），
-其长度不超过 `2 * M + 1`。 -/
+/-- 在有限离散价格格 `Fin (M + 1)` 上，
+任意无相邻包含（`fm33InclusionFreeBars`）且不含方向 `d` 分型（`fm33NoTurnInBars d`）的区间列 `bs`，其长度不超过 `2 * M + 1`。 -/
 theorem fm33_no_turn_inclusionFree_fin_len_le (M : Nat) (d : Dir) (bs : List (Bar (Fin (M + 1))))
     (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars d bs) :
     bs.length ≤ 2 * M + 1 := by
@@ -902,10 +901,10 @@ theorem fm33_no_turn_strict_bar_fin_len_le (M : Nat) (hM : 1 ≤ M) (d : Dir)
       have h := noBottom_fin_strict_len_pot M (a :: rest) hfree hnoturn hstrict a (by simp)
       omega
 
-/-- 在有限离散价格格 `Fin (M + 1)`（`1 ≤ M`）上，对任意满足双向几何的笔列 `ps`，
-若第二特征标准栈 `fm33Case2SecondStack d ps` 不含方向 `d.flip` 分型，则该栈长度不超过 `2 * M - 1`。
-本条只约束「第二特征列尚未成分型」这一种未决；第二种情况候选整体未决（例如第二列已成分型而首特征列始终未成转折）
-在有限格上可任意长，见 `fm33_fin_case2_pending_secondStack_unbounded`。 -/
+/-- 在有限离散价格格 `Fin (M + 1)`（`1 ≤ M`）上，对任意满足「凡与 `d` 同向的笔均严格正宽（`p.range.lo < p.range.hi`）」的笔列 `ps`，
+若第二特征标准栈 `fm33Case2SecondStack d ps` 的区间列不含方向 `d.flip` 分型，则该栈长度不超过 `2 * M - 1`。
+本条仅约束第二特征标准栈尚未出现 `d.flip` 分型这一种未决；
+第二种情况候选整体未决在有限格 `Fin 8` 上可任意长，见 `fm33_fin_case2_pending_secondStack_unbounded`。 -/
 theorem fm33_case2_pending_secondStack_bounded_fin (M : Nat) (hM : 1 ≤ M) (d : Dir)
     (ps : List (Pen (Fin (M + 1))))
     (hgeom : ∀ p ∈ ps, p.dir = d → p.range.lo < p.range.hi)
@@ -952,7 +951,7 @@ theorem fm33_case2_pending_secondStack_bounded_fin (M : Nat) (hM : 1 ≤ M) (d :
 
 end
 
-/-! ### 第 3 项补齐：`Fin 8` 整体未决无界族与 `ℚ` 稠密序未决族 -/
+/-! ### 有限格 `Fin 8` 上第二种情况整体未决无界族 -/
 
 private def mkMergedPt {α : Type u} [LinearOrder α] (x : α) (n : Nat) : MergedBar α :=
   MergedBar.singleton ⟨x, x, le_rfl⟩ n
@@ -1258,10 +1257,12 @@ private theorem fin8_secondStack_fold (j : Nat) (st : List (FeatureElem (Fin 8))
 
 public section
 
-/-- 有限格 `Fin 8` 上第二种情况候选整体未决的反例族：对任意 `N`，存在共端、双向几何且每笔严格正宽的笔列，
-前三笔构成向上段，后侧至少三笔且满足三笔共交、左邻推进与特征缺口（真正进入第二种情况观察器）、
-后侧无笔越过转折点、四种配置均未确认，而第二特征标准栈长度不小于 `N`
-（栈内已有底分型，首特征列始终未成转折）。 -/
+/-- 有限格 `Fin 8` 上第二种情况候选整体未决的无界族：对任意 `N`，存在共端、双向几何且每笔严格正宽的笔列 `before ++ after`，
+满足 `before.length = 3`、`segmentOfPens 0 none before` 为 `some`、`before` 的 `.up` 方向标准特征末项为 `l`、
+后侧形如 `f :: s :: t :: rest` 且前三笔区间共交、`advances .up l.range.hi f.start.pivot.extreme = true`、
+`l` 与 `f` 有特征缺口、`s :: t :: rest` 中无笔沿 `.up` 越过 `f.start.pivot.extreme`，
+对全部配置 `cfg` 有 `segmentBreak cfg .up before after = none`，
+且 `N ≤ (fm33Case2SecondStack .up after).length`。 -/
 theorem fm33_fin_case2_pending_secondStack_unbounded (N : Nat) :
     ∃ (before after : List (Pen (Fin 8))),
       (before ++ after).IsChain penLinks ∧
@@ -1385,7 +1386,7 @@ theorem fm33_fin_case2_pending_secondStack_unbounded (N : Nat) :
 
 end
 
-/-! ### 第 3 项补齐：`ℚ` 稠密序未决族 -/
+/-! ### 稠密序 `ℚ` 上第二种情况未决链无界族 -/
 
 private def pow2InvQ : Nat → Rat
   | 0 => 1
@@ -1685,11 +1686,13 @@ private def ratBotSeq (k : Nat) : Rat := pow2InvQ (k + 2) + 1 / 2
 
 public section
 
-/-- 稠密线性序 `ℚ` 上的第二种情况未决链无界反例：对任意满足 `1 ≤ N` 的自然数 `N`，
-存在全部端点与区间严格落在有界闭区间 `[0, 1] ⊂ ℚ` 内的共端双向几何笔列 `before ++ after`，
-其中 `before` 为三笔向上段，后侧 `after` 至少三笔且满足三笔共交、左邻推进与特征缺口（真正进入第二种情况观察器），
-`after` 中无笔沿 `.up` 越过转折点（未撤回），全部四种配置上 `segmentBreak cfg .up before after = none`（未确认），
-且第二特征标准栈长度恰为 `N`。 -/
+/-- 稠密线性序 `ℚ` 上第二种情况未决链无界族：对任意满足 `1 ≤ N` 的自然数 `N`，存在共端且双向几何的笔列 `before ++ after`，
+其每笔区间落在闭区间 `[0, 1] ⊂ ℚ` 内（`0 ≤ p.range.lo ∧ p.range.hi ≤ 1`），满足 `before.length = 3`、
+`segmentOfPens 0 none before` 为 `some`、`before` 的 `.up` 方向标准特征末项为 `l`、
+后侧形如 `f :: s :: t :: rest` 且前三笔区间共交、`advances .up l.range.hi f.start.pivot.extreme = true`、
+`l` 与 `f` 有特征缺口、`s :: t :: rest` 中无笔沿 `.up` 越过 `f.start.pivot.extreme`，
+对全部配置 `cfg` 有 `segmentBreak cfg .up before after = none`，
+且 `(fm33Case2SecondStack .up after).length = N`。 -/
 theorem fm33_rat_case2_pending_unbounded (N : Nat) (hN : 1 ≤ N) :
     ∃ (before after : List (Pen Rat)),
       (before ++ after).IsChain penLinks ∧
@@ -1917,7 +1920,7 @@ theorem fm33_rat_case2_pending_unbounded (N : Nat) (hN : 1 ≤ N) :
 
 end
 
-/-! ## 第 5 项补齐：非主配置燃料无关确定性、破坏与后继线段充要关系、带前提三笔重叠引理 -/
+/-! ## 非主配置燃料无关确定性、非主配置破坏与后继线段充要关系及笔层三笔重叠引理 -/
 
 private theorem segmentBreak_nonmain_some_props {cfg : SegRuleConfig} (hnm : cfg ≠ .main)
     {d : Dir} {before after : List (Pen P)} {k : SegTermKind}
@@ -2189,9 +2192,10 @@ private theorem walk_nonmain_confirmed_iff_succ (cfg : SegRuleConfig) (hnm : cfg
 
 public section
 
-/-- 第 5b 项（非主配置线段破坏当且仅当被后继反向线段接续）：
-在共端链、双向几何与每笔严格正宽（`hpos`，排除零长笔；`parsePens` 的输出满足）前提下，对任意满足 `cfg ≠ .main` 的配置与 `ss := segmentTrace cfg pens start` 中任意第 `j` 段 `s`，
-`s` 被确认破坏（`s.endedBy.isSome = true`）当且仅当 `ss` 中存在紧随其后的下一段 `s'`（原笔切片首尾相接且方向相反）。 -/
+/-- 非主配置下线段确认破坏与后继反向线段的充要关系：在共端链、双向几何与每笔严格正宽（`∀ p ∈ pens, p.range.lo < p.range.hi`）前提下，
+对任意满足 `cfg ≠ .main` 的配置、任意起点 `start` 与 `segmentTrace cfg pens start` 中任意第 `j` 段 `s`，
+`s.endedBy.isSome = true` 当且仅当存在第 `j + 1` 段 `s'`，
+满足 `s.firstPen + 3 + s.more.length = s'.firstPen` 且 `s.a.dir ≠ s'.a.dir`。 -/
 theorem fm33_segmentTrace_nonmain_confirmed_iff_has_successor (cfg : SegRuleConfig) (hnm : cfg ≠ .main)
     (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens)
@@ -2253,7 +2257,7 @@ private theorem walk_nonmain_fuel_eq (cfg : SegRuleConfig) :
 
 public section
 
-/-- 第 5a 项补齐（非主配置燃料无关确定性）：对任意满足 `cfg ≠ .main` 的配置、任意笔列 `pens`、
+/-- 非主配置燃料无关确定性：对任意满足 `cfg ≠ .main` 的配置、任意笔列 `pens`、
 任意起点 `start` 与任意满足 `fuel ≥ (pens.drop start).length` 的燃料，
 `segmentTrace.walk cfg start (pens.drop start) fuel = segmentTrace cfg pens start`。 -/
 theorem fm33_segmentTrace_nonmain_deterministic (cfg : SegRuleConfig) (hnm : cfg ≠ .main)
@@ -2266,10 +2270,10 @@ theorem fm33_segmentTrace_nonmain_deterministic (cfg : SegRuleConfig) (hnm : cfg
   exact walk_nonmain_fuel_eq cfg (pens.drop start).length (pens.drop start) rfl start
     fuel (pens.drop start).length hfuel (Nat.le_refl _)
 
-/-- 第 5c 项（笔层三笔重叠充要引理）：
-对共端交替且满足双向几何的连续三笔 `a`、`b`、`c`，三笔区间有公共交（`overlapsList a.range [b.range, c.range]`）
-当且仅当首末两笔区间重叠（`overlaps a.range c.range`），
-等价于：向上起头时 `a.start.pivot.extreme ≤ c.stop.pivot.extreme`，向下起头时 `c.stop.pivot.extreme ≤ a.start.pivot.extreme`。 -/
+/-- 笔层三笔重叠充要引理：对满足共端（`penLinks a b`、`penLinks b c`）与双向几何（`∀ d', penGeometry d' [a, b, c]`）的三笔 `a`、
+`b`、`c`，
+三笔区间有公共交（`overlapsList a.range [b.range, c.range]`）当且仅当向上起头时 `a.start.pivot.extreme ≤ c.stop.pivot.extreme`、
+向下起头时 `c.stop.pivot.extreme ≤ a.start.pivot.extreme`。 -/
 theorem fm33_pen_triple_overlaps_iff (a b c : Pen P)
     (hab : penLinks a b) (hbc : penLinks b c)
     (hg : ∀ d', penGeometry d' [a, b, c]) :
@@ -2324,10 +2328,11 @@ theorem fm33_pen_triple_overlaps_iff (a b c : Pen P)
       have h2 : b.range.hi = c.range.hi := by rw [hfb.2, hfc.1, hbc_pt]
       grind
 
-/-- 第 5c 项（「三笔必有重叠」带前提充分引理）：
-对共端交替且满足双向几何的连续三笔 `a`、`b`、`c`，若第二笔终点不越过第一笔起点
-（即向上起头时 `a.start.pivot.extreme ≤ b.stop.pivot.extreme`，向下起头时 `b.stop.pivot.extreme ≤ a.start.pivot.extreme`），
-则三笔区间必有公共交 `overlapsList a.range [b.range, c.range]`。 -/
+/-- 笔层三笔重叠带前提充分引理：对满足共端（`penLinks a b`、
+`penLinks b c`）与双向几何（`∀ d', penGeometry d' [a, b, c]`）的三笔 `a`、`b`、`c`，
+若第二笔终点不越过第一笔起点（向上起头时 `a.start.pivot.extreme ≤ b.stop.pivot.extreme`，
+向下起头时 `b.stop.pivot.extreme ≤ a.start.pivot.extreme`），
+则三笔区间有公共交 `overlapsList a.range [b.range, c.range]`。 -/
 theorem fm33_pen_triple_overlaps_of_no_break_start (a b c : Pen P)
     (hab : penLinks a b) (hbc : penLinks b c)
     (hg : ∀ d', penGeometry d' [a, b, c])
@@ -2358,7 +2363,7 @@ theorem fm33_pen_triple_overlaps_of_no_break_start (a b c : Pen P)
 
 end
 
-/-! ## 第 7 项：累积确认时钟与有限延迟读数 -/
+/-! ## 累积确认时钟与有限延迟读数 -/
 
 private theorem segmentOfPens_endedBy_eq (firstPen : Nat) (endedBy : Option SegTermKind)
     (ps : List (Pen P)) (s : Segment P)
@@ -5070,7 +5075,7 @@ private theorem segmentOfPens_some_props {A : Type u} [LinearOrder A]
 
 end OrderSim
 
-/-! ### 第 4a 项与第 7 项笔层无界延迟 -/
+/-! ### 构造族定理：不同起点分离、端点标准化不相连、段内严格极值与各层延迟无界 -/
 
 section Group6
 
@@ -6839,10 +6844,10 @@ end Group6
 
 public section
 
-/-- 第 4a 项否证（同向不同起点永不汇合，参数化确认段数下界）：
-对任意至少含三个严格递增价位的价格类型与任意 `K`，存在满足 `IsChain penLinks` 与 `penGeometry`
-的笔列 `pens` 及两个同向起点 `s₁`、`s₂`，使两个起点在 `.main` 下均至少产生 `K` 条已确认线段，
-且两者所有已确认线段的右端点下标（`firstPen + 3 + more.length`）两两不相等。 -/
+/-- 主配置下「同向不同起点必汇合」的存在性否证：对任意满足 `fm33HasThreeOrdered P` 的价格类型与任意 `K`，
+存在满足共端链（`IsChain penLinks`）与双向几何（`∀ d', penGeometry d' pens`）的笔列 `pens`（证明中以手给三价周期笔列族构造）及两个同向起点 `s₁`、
+`s₂`，使 `segmentTrace .main pens s₁` 与 `segmentTrace .main pens s₂` 各至少产出 `K` 条已确认线段，
+且两者全部已确认线段的半开右端笔下标（`firstPen + 3 + more.length`）两两不相等。 -/
 theorem fm33_different_starts_never_align (h3 : fm33HasThreeOrdered P) (K : Nat) :
     ∃ (pens : List (Pen P)) (s₁ s₂ : Nat),
       pens.IsChain penLinks ∧
@@ -6949,8 +6954,9 @@ theorem fm33_different_starts_never_align (h3 : fm33HasThreeOrdered P) (K : Nat)
     rw [heq_a, heq_b]
     omega
 
-/-- 第 7 项笔层回溯延迟无界：按段终点索引读取已确认段时，对任意延迟 `k` 存在严格递增笔列，
-其首段终点在下标 `3`，但直到 `3 + k` 笔都未确认，扩展至全列才在终点 `3` 出现确认段。 -/
+/-- 笔列级主配置按段半开右端笔下标读取的确认等待无界：在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，对任意延迟 `k`，存在满足共端链、
+双向几何与每笔严格正宽（`p.range.lo < p.range.hi`）的笔列历史 `h`，满足 `3 + k < h.length`，
+使 `fm33PenConfirmedEndingAt 0` 在观察下标 `3` 处于前缀 `h.take (3 + k + 1)` 上返回 `[]`，而在整列 `h` 上非空。 -/
 theorem fm33_pen_confirmedEndingAt_latency_unbounded (hinf : fm33HasInfiniteAsc P) (k : Nat) :
     ∃ h : History (Pen P),
       h.IsChain penLinks ∧ (∀ d', penGeometry d' h) ∧
@@ -6987,7 +6993,9 @@ theorem fm33_pen_confirmedEndingAt_latency_unbounded (hinf : fm33HasInfiniteAsc 
     rw [hempty] at hfilt
     exact hfull0 (List.eq_nil_of_length_eq_zero hfilt.length_eq)
 
-/-- 以段终点为轴读已确认段的 `fm33PenConfirmedEndingAt 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+/-- 在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，
+笔列历史上主配置（起点 `0`）按已确认段半开右端笔下标（`firstPen + 3 + more.length`）定位的读数 `fm33PenConfirmedEndingAt 0`，
+对任意自然数 `k` 均不满足 `DelayedCausal`。 -/
 theorem fm33_pen_confirmedEndingAt_unbounded (hinf : fm33HasInfiniteAsc P) (k : Nat) :
     ¬ DelayedCausal (fm33PenConfirmedEndingAt (P := P) 0) k := by
   intro hdc
@@ -8067,12 +8075,11 @@ end ZigzagPipeline
 
 public section
 
-/-- 第 4b 项否证（端点标准化之后不恒为首尾相连折线）：
-若价格类型存在严格递增的无穷序列，则对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
-存在原始 K 线列 `xs`，经 `klineNormalize policy xs` 与 `parsePens r _ tie` 后，
-`segmentTrace .main` 输出中存在两条相邻且均已确认的线段 `s₁`、`s₂`，
-二者真实端价相接（`s₁.toSeg.exit = s₂.toSeg.entry`），
-而经 `standardizeSegment` 标准化后前段末值不等于后段初值（`(standardizeSegment s₁).2 ≠ (standardizeSegment s₂).1`）。 -/
+/-- 主配置下「端点标准化之后恒为首尾相连折线」的存在性否证：若价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`），则对任意初始包含策略 `policy`、
+笔规则 `r` 与破平策略 `tie`，存在原始 K 线列 `xs`（证明中以手给点价折线族构造），
+使 `segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0` 中存在相邻第 `i`、
+第 `i + 1` 条均已确认的线段 `s₁`、`s₂`，
+满足真实端价相接（`s₁.toSeg.exit = s₂.toSeg.entry`）而 `(standardizeSegment s₁).2 ≠ (standardizeSegment s₂).1`。 -/
 theorem fm33_standardizeSegment_not_polyline (hinf : fm33HasInfiniteAsc P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :
     ∃ (xs : List (Bar P)) (i : Nat) (s₁ s₂ : Segment P),
@@ -8114,11 +8121,9 @@ theorem fm33_standardizeSegment_not_polyline (hinf : fm33HasInfiniteAsc P)
         intro heq
         exact hev.1.1.1.1.2 ((emb_eq_iff' f _ _).mp heq)
 
-/-- 第 6 项（最高点或最低点严格不在端点的已确认线段）：
-若价格类型存在严格递增的无穷序列，则对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
-存在原始 K 线列 `xs`，经 `klineNormalize policy xs` 与 `parsePens r _ tie` 后，
-`segmentTrace .main` 输出中同时存在已确认向上段 `sUp`（实际高点严格大于首尾两端点）
-与已确认向下段 `sDn`（实际低点严格小于首尾两端点）。 -/
+/-- 最高点或最低点严格不在端点的已确认线段存在性：若价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`），则对任意初始包含策略 `policy`、
+笔规则 `r` 与破平策略 `tie`，存在原始 K 线列 `xs`，
+使 `segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0` 中同时存在已确认向上段 `sUp`（`sUp.toSeg.entry < sUp.toSeg.range.hi` 且 `sUp.toSeg.exit < sUp.toSeg.range.hi`）与已确认向下段 `sDn`（`sDn.toSeg.range.lo < sDn.toSeg.entry` 且 `sDn.toSeg.range.lo < sDn.toSeg.exit`）。 -/
 theorem fm33_exists_confirmed_segment_strict_internal_extreme (hinf : fm33HasInfiniteAsc P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :
     ∃ (xs : List (Bar P)) (sUp sDn : Segment P),
@@ -9166,10 +9171,9 @@ end ErasurePipeline
 
 public section
 
-/-- 合并 K 线级强形式延迟后撤销见证族：若价格类型存在严格递增的无穷序列，
-则对任意笔规则 `r`、破平策略 `tie`、线段配置 `cfg` 与自然数 `k`，
-存在无包含合并 K 线历史 `h`、合并下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
-使前缀 `h.take (i + d + 1)` 上已存在由 `segmentTrace cfg` 产出的已确认线段（在主配置下 `fm33MergedConfirmedAtClock r tie 0 _ i` 亦非空），
+/-- 合并 K 线级延迟后撤销族：若价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`），则对任意线段配置 `cfg`、笔规则 `r`、
+破平策略 `tie` 与自然数 `k`，存在无包含合并 K 线历史 `h`、合并下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上通用配置读数 `fm33MergedConfirmedNth cfg r tie 0 _ 0` 为 `some` 且主配置时钟读数 `fm33MergedConfirmedAtClock r tie 0 _ i` 非空，
 而整列 `h` 上 `parsePens r h tie = []` 且 `segmentTrace cfg (parsePens r h tie) 0 = []`。 -/
 theorem fm33_merged_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P)
     (cfg : SegRuleConfig) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
@@ -9187,7 +9191,8 @@ theorem fm33_merged_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc 
   rw [hp]
   exact zz_segmentTrace_nil cfg 0
 
-/-- 一般合并 K 线历史上，按确认笔终点中心下标读取已确认段的 `fm33MergedConfirmedAtClock r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+/-- 在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，对任意笔规则 `r`、破平策略 `tie` 与自然数 `k`，
+合并 K 线历史上主配置（起点 `0`）按累积确认笔终点中心合并下标定位的已确认段列表读数 `fm33MergedConfirmedAtClock r tie 0` 不满足 `DelayedCausal`。 -/
 theorem fm33_merged_confirmedAtClock_unbounded (hinf : fm33HasInfiniteAsc P)
     (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm33MergedConfirmedAtClock (P := P) r tie 0) k := by
@@ -9199,7 +9204,8 @@ theorem fm33_merged_confirmedAtClock_unbounded (hinf : fm33HasInfiniteAsc P)
     simp [fm33MergedConfirmedAtClock, hnil, zz_confirmedWithClock_nil]
   exact hpre (heq.trans hfull)
 
-/-- 一般合并 K 线历史上，按确认笔终点中心下标统计已确认段数的 `fm33MergedConfirmedCountUpToClock r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+/-- 在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，对任意笔规则 `r`、破平策略 `tie` 与自然数 `k`，
+合并 K 线历史上主配置（起点 `0`）按累积确认笔终点中心合并下标定位的已确认段计数读数 `fm33MergedConfirmedCountUpToClock r tie 0` 不满足 `DelayedCausal`。 -/
 theorem fm33_merged_confirmedCountUpToClock_unbounded (hinf : fm33HasInfiniteAsc P)
     (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm33MergedConfirmedCountUpToClock (P := P) r tie 0) k := by
@@ -9238,12 +9244,11 @@ end
 
 public section
 
-/-- 原始 K 线级强形式延迟后撤销见证族：若价格类型存在严格递增的无穷序列，
-则对任意初始包含策略 `policy`、笔规则 `r`、破平策略 `tie`、线段配置 `cfg` 与自然数 `k`，
-存在原始 K 线历史 `h`、原始下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
-使前缀 `h.take (i + d + 1)` 上已存在由 `segmentTrace cfg` 产出的已确认线段（在主配置下 `fm33RawConfirmedAtClockEnd policy r tie 0 _ i` 亦非空），
-而整列 `h` 上 `parsePens r (klineNormalize policy h) tie = []`、`segmentTrace cfg _ 0 = []`
-且 `(segmentBase policy r 0 cfg).build h = ⟨⟨[], .nil⟩⟩`。 -/
+/-- 原始 K 线级延迟后撤销族：若价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`），则对任意线段配置 `cfg`、初始包含策略 `policy`、笔规则 `r`、
+破平策略 `tie` 与自然数 `k`，存在原始 K 线历史 `h`、原始下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上通用配置读数 `fm33RawConfirmedNth cfg policy r tie 0 _ 0` 为 `some` 且主配置时钟读数 `fm33RawConfirmedAtClockEnd policy r tie 0 _ i` 非空，
+而整列 `h` 上 `parsePens r (klineNormalize policy h) tie = []`、
+`segmentTrace cfg (parsePens r (klineNormalize policy h) tie) 0 = []` 且 `(segmentBase policy r 0 cfg).build h = ⟨⟨[], .nil⟩⟩`。 -/
 theorem fm33_raw_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P)
     (cfg : SegRuleConfig) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ∃ (h : History (Bar P)) (i d : Nat),
@@ -9268,7 +9273,8 @@ theorem fm33_raw_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P)
     exact zz_segmentTrace_nil cfg 0
   · simp [segmentBase, hp_def, parseSegments, zz_segmentTrace_nil]
 
-/-- 一般原始 K 线历史上，按确认笔终点中心原始来源末端读取已确认段的 `fm33RawConfirmedAtClockEnd policy r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+/-- 在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，对任意初始包含策略 `policy`、笔规则 `r`、破平策略 `tie` 与自然数 `k`，
+原始 K 线历史上主配置（起点 `0`）按累积确认笔终点中心合并项原始来源末端定位的已确认段列表读数 `fm33RawConfirmedAtClockEnd policy r tie 0` 不满足 `DelayedCausal`。 -/
 theorem fm33_raw_confirmedAtClockEnd_unbounded (hinf : fm33HasInfiniteAsc P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm33RawConfirmedAtClockEnd (P := P) policy r tie 0) k := by
@@ -9280,7 +9286,8 @@ theorem fm33_raw_confirmedAtClockEnd_unbounded (hinf : fm33HasInfiniteAsc P)
     simp [fm33RawConfirmedAtClockEnd, hnil, zz_confirmedWithClock_nil]
   exact hpre (heq.trans hfull)
 
-/-- 一般原始 K 线历史上，按确认笔终点中心原始来源末端统计已确认段数的 `fm33RawConfirmedCountUpToClockEnd policy r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+/-- 在价格类型存在严格递增无穷序列（`fm33HasInfiniteAsc P`）前提下，对任意初始包含策略 `policy`、笔规则 `r`、破平策略 `tie` 与自然数 `k`，
+原始 K 线历史上主配置（起点 `0`）按累积确认笔终点中心合并项原始来源末端定位的已确认段计数读数 `fm33RawConfirmedCountUpToClockEnd policy r tie 0` 不满足 `DelayedCausal`。 -/
 theorem fm33_raw_confirmedCountUpToClockEnd_unbounded (hinf : fm33HasInfiniteAsc P)
     (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
     ¬ DelayedCausal (fm33RawConfirmedCountUpToClockEnd (P := P) policy r tie 0) k := by
