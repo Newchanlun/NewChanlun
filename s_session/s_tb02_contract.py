@@ -136,25 +136,13 @@ def text(value, name):
     return value
 
 
-def integer(value, name, minimum=None):
-    if type(value) is not str:
+_CANONICAL_I64_FULLMATCH = re.compile(r"0|-?[1-9][0-9]{0,19}", re.ASCII).fullmatch
+
+
+def integer(value, name, minimum=None, _fullmatch=_CANONICAL_I64_FULLMATCH, _str=str, _int=int, _type=type, _len=len):
+    if _type(value) is not _str or _len(value) > 20 or _fullmatch(value) is None:
         raise ValueError(name + " 必须是规范 i64 文本")
-    n = len(value)
-    if n == 0 or n > 20:
-        raise ValueError(name + " 必须是规范 i64 文本")
-    c0 = value[0]
-    if c0 == "0":
-        if n != 1:
-            raise ValueError(name + " 必须是规范 i64 文本")
-        number = 0
-    elif c0 == "-":
-        if n == 1 or value[1] == "0" or not (value.isascii() and value[1:].isdigit()):
-            raise ValueError(name + " 必须是规范 i64 文本")
-        number = int(value)
-    else:
-        if not (value.isascii() and value.isdigit()):
-            raise ValueError(name + " 必须是规范 i64 文本")
-        number = int(value)
+    number = _int(value)
     if number < _I64_MIN or number >= _I64_MAX or (minimum is not None and number < minimum):
         raise ValueError(name + " 超出整数域")
     return number
@@ -194,35 +182,43 @@ def coords(value, name):
 
 def wire_tree(value, _dict=dict, _list=list, _str=str, _bool=bool, _type=type):
     tv = _type(value)
-    if tv is _dict:
-        for key, item in value.items():
-            if _type(key) is not _str or not key:
-                raise ValueError("payload.key 必须是非空文本")
-            if not key.isascii():
-                key.encode("utf-8")
-            ti = _type(item)
-            if ti is _str:
-                if not item.isascii():
-                    item.encode("utf-8")
-            elif ti is _dict or ti is _list:
-                wire_tree(item)
-            elif item is not None and ti is not _bool:
-                raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
-    elif tv is _list:
-        for item in value:
-            ti = _type(item)
-            if ti is _str:
-                if not item.isascii():
-                    item.encode("utf-8")
-            elif ti is _dict or ti is _list:
-                wire_tree(item)
-            elif item is not None and ti is not _bool:
-                raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
-    elif tv is _str:
+    if tv is _str:
         if not value.isascii():
             value.encode("utf-8")
-    elif value is not None and tv is not _bool:
-        raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+        return
+    if tv is not _dict and tv is not _list:
+        if value is not None and tv is not _bool:
+            raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+        return
+    stack = [value]
+    pop = stack.pop
+    append = stack.append
+    while stack:
+        cur = pop()
+        if _type(cur) is _dict:
+            for key, item in cur.items():
+                if _type(key) is not _str or not key:
+                    raise ValueError("payload.key 必须是非空文本")
+                if not key.isascii():
+                    key.encode("utf-8")
+                ti = _type(item)
+                if ti is _str:
+                    if not item.isascii():
+                        item.encode("utf-8")
+                elif ti is _dict or ti is _list:
+                    append(item)
+                elif item is not None and ti is not _bool:
+                    raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+        else:
+            for item in cur:
+                ti = _type(item)
+                if ti is _str:
+                    if not item.isascii():
+                        item.encode("utf-8")
+                elif ti is _dict or ti is _list:
+                    append(item)
+                elif item is not None and ti is not _bool:
+                    raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
 
 
 def bar(value, name):
@@ -449,21 +445,41 @@ def _validate_fact(value, meta=None, raw=None, *, _identity_hash=None):
     _validate_payload_fields(value["kind"], value["payload"])
     references = array(value["input_refs"], "input_refs")
     raw_len = len(raw) if raw is not None else 0
+    _str = str
+    _dict = dict
+    _type = type
+    _ref_fields = REF_FIELDS
+    _ref_keys = _REF_FIELDS_SET
+    _hex64 = _HEX64_FULLMATCH
     for ref in references:
-        keys(ref, _REF_FIELDS_SET, "input_ref")
-        for name in REF_FIELDS:
-            text(ref[name], name)
-        integer(ref["input_revision"], "input_revision", 1)
-        integer(ref["revision"], "revision", 1)
+        if _type(ref) is not _dict or ref.keys() != _ref_keys:
+            raise ValueError("input_ref 字段缺失/多余")
+        for name in _ref_fields:
+            rv = ref[name]
+            if _type(rv) is not _str or not rv:
+                raise ValueError(name + " 必须是非空文本")
+            if not rv.isascii():
+                rv.encode("utf-8")
+        irev = ref["input_revision"]
+        rev = ref["revision"]
+        integer(irev, "input_revision", 1)
+        integer(rev, "revision", 1)
         seq = integer(ref["seq"], "seq", 0)
         integer(ref["source_coord"], "source_coord", 0)
-        if ref["input_revision"] != ref["revision"] or _HEX64_FULLMATCH(ref["payload_hash"]) is None:
+        if irev != rev or _hex64(ref["payload_hash"]) is None:
             raise ValueError("input_ref 修订/hash 不规范")
         if raw is not None:
             if seq >= raw_len:
                 raise ValueError("typed input_ref 与完整已接纳账不一致")
             raw_row = raw[seq]
-            if any(ref[key] != raw_row[key] for key in REF_FIELDS):
+            if (ref["identity_key"] != raw_row["identity_key"]
+                    or ref["payload_hash"] != raw_row["payload_hash"]
+                    or ref["receipt_id"] != raw_row["receipt_id"]
+                    or ref["event_id"] != raw_row["event_id"]
+                    or irev != raw_row["input_revision"]
+                    or rev != raw_row["revision"]
+                    or ref["seq"] != raw_row["seq"]
+                    or ref["source_coord"] != raw_row["source_coord"]):
                 raise ValueError("typed input_ref 与完整已接纳账不一致")
     source_coords = coords(value["source_coords"], "source_coords")
     if len(source_coords) != len(references) or any(sc != ref["source_coord"] for sc, ref in zip(source_coords, references)):

@@ -27,10 +27,10 @@
     cmp,
   } = V;
   const f = field,
-    t = async (v, k) => T(await f(v, k)),
-    s = async (v, k) => S(await f(v, k)),
-    i = async (v, k, p = false, fr = false) => I(await f(v, k), p, fr),
-    n = async (v, k) => N(await f(v, k));
+    t = V.fT,
+    s = V.fS,
+    i = V.fI,
+    n = V.fN;
   const FAMILIES = [
     "objects",
     "withdrawn_objects",
@@ -432,24 +432,24 @@
               await s(ref, "revision"),
             ]),
           );
-          need(
-            r && (await equal(ref, await rawReference(r))),
-            "对象八键来源未绑定独立完整原始历史",
-          );
-          if (active)
-            need(
-              await equal(
-                ref,
-                await rawReference(
-                  raw.effective.get(await s(ref, "source_coord")) || {},
-                ),
-              ),
-              "活动对象使用旧修订",
-            );
+          const m1 = r ? V.rawRefMatches(ref, r, RAWREF) : false;
+          need(m1 === null ? await equal(ref, await rawReference(r)) : m1, "对象八键来源未绑定独立完整原始历史");
+          if (active) {
+            const eff = raw.effective.get(await s(ref, "source_coord")) || {};
+            const m2 = V.rawRefMatches(ref, eff, RAWREF);
+            need(m2 === null ? await equal(ref, await rawReference(eff)) : m2, "活动对象使用旧修订");
+          }
         }
         if (typed.TB02_KINDS.includes(kind)) {
-          for await (const ref of refs.items()) await checkRef(ref);
+          if (!refs.reader && Array.isArray(refs.plain)) { const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await checkRef(ra[idx]); } }
+          else for await (const ref of refs.items()) await checkRef(ref);
         } else
+
+
+
+
+
+
           for await (const group of refs.items())
             for (const name of ["raw_refs", "dependency_refs"])
               for await (const ref of (await f(group, name)).items())
