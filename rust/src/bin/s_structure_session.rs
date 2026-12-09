@@ -45,6 +45,25 @@ compile_error!(
     "s_session_heavy_subset_testonly is mutually exclusive with other s_*_subset_testonly features"
 );
 
+#[cfg(all(
+    not(test),
+    any(
+        feature = "s_native_delta_part_a_testonly",
+        feature = "s_native_delta_part_b_testonly"
+    )
+))]
+compile_error!(
+    "s_native_delta_part_a_testonly and s_native_delta_part_b_testonly are only supported for --bin s_structure_session tests"
+);
+
+#[cfg(all(
+    feature = "s_native_delta_part_a_testonly",
+    feature = "s_native_delta_part_b_testonly"
+))]
+compile_error!(
+    "s_native_delta_part_a_testonly and s_native_delta_part_b_testonly are mutually exclusive"
+);
+
 #[path = "s_session_v2/mod.rs"]
 mod v2;
 // #1394 C §5.1/5.8：S3 新域（s-session/3）的隔离初始化与版本分派；本文件只挂模块与入口选择。
@@ -6763,9 +6782,17 @@ pub(crate) mod test_input_helpers {
 
 #[cfg(all(
     test,
-    feature = "s_owned_lock_subset_testonly",
-    not(feature = "s_s4_lock_subset_testonly"),
-    not(feature = "s_h1_lock_subset_testonly")
+    any(
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        ),
+        all(
+            feature = "s_native_delta_part_a_testonly",
+            not(feature = "s_lock_subset_testonly")
+        )
+    )
 ))]
 mod tests {
     pub(super) use super::test_input_helpers::{
@@ -6776,6 +6803,7 @@ mod tests {
 
 #[cfg(all(
     test,
+    not(feature = "s_native_delta_part_a_testonly"),
     any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly"

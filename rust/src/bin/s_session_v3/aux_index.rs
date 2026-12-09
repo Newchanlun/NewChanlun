@@ -3834,6 +3834,7 @@ pub(super) fn stage_in_material(
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]

@@ -2794,6 +2794,7 @@ fn bind_shape_leaf(
 ) -> Result<(), String> {
     #[cfg(all(
         test,
+        not(feature = "s_native_delta_part_b_testonly"),
         any(
             not(feature = "s_lock_subset_testonly"),
             feature = "s_session_heavy_subset_testonly"
@@ -4663,6 +4664,7 @@ thread_local! {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;
@@ -4752,6 +4754,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses() {
         fixed_candidate_late_trigger(None);
@@ -4955,6 +4958,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_second_object_failure_rolls_back_and_retries_full_plan() {
         fixed_candidate_second_object_failure(None);
@@ -5039,6 +5043,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_same_entry_full_nodes_and_actual_reads_as_legacy() {
         fixed_candidate_same_inputs(None);
@@ -5151,6 +5156,7 @@ mod tests {
         }
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_reidentified_metadata_slot_schema_and_late_null_refuse() {
         fixed_candidate_bad_fields(None);
@@ -5163,6 +5169,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire() {
         let (mut nodes, mut objects) = native_candidate_fixture();
@@ -5240,6 +5247,7 @@ mod tests {
     }
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_candidate_plain_fresh_generated_deep_leaf_and_independent_internal_refuse() {
         fixed_candidate_corrupt_content(None);

@@ -5348,7 +5348,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_native_delta_subset_testonly")))]
 #[test]
 #[ignore = "explicit isolated database diagnostic"]
 fn testonly_audit_cost_breakdown() {
