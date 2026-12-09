@@ -846,6 +846,14 @@ theorem nestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalys
       DivSegment rule analyse k since h side spec mode s := by
   simp [NestedDivChain, DivGeometry.checkedChain]
 
+/-- 单元素链满足严格口径区间套 `StrictNestedDivChain`，当且仅当该项满足 `DivSegment`。 -/
+theorem strictNestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+    (mode : ForceCompareMode) (k : Nat) (s : Span) :
+    StrictNestedDivChain rule analyse since h side spec mode [(k, s)] =
+      DivSegment rule analyse k since h side spec mode s := by
+  simp [StrictNestedDivChain, DivGeometry.checkedChain]
+
 end
 
 end Chan.Proofs.DivergenceBasics
