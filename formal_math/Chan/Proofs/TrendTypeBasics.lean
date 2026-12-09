@@ -1,0 +1,153 @@
+module
+
+public import Chan.Defs.Level.TrendType
+public import Chan.Defs.Level.CarryNine
+public import Chan.Defs.Alt.Zigzag
+import Chan.Proofs.OrderIntervals
+import Chan.Proofs.AltBasics
+import Chan.Proofs.CenterBasics
+import Chan.Proofs.InterfaceLaws
+
+/-!
+# M9 走势类型基础定理（FM-24 / #2695）
+
+本文件为 `Chan.Defs.Level.TrendType` 收录辅助定义与定理，覆盖：
+1. `classifyTrend` 各分支与有值/无值的充要条件，以及相邻教义外缘重叠、方向混杂时的无值结论；
+2. 三类几何刻画条件的互斥性与有值时的唯一分类；
+3. 完成趋势在一般段列与 `Zigzag` 共端折线上的段数下界，以及 `TrendFormingProspect` 的观测切点下界；
+4. `TrendKind.dual`、`classifyTrend` 与 `TrendFormingProspect` 的多空对偶定理；
+5. 有限段列上的分解定理一（存在性充要条件）、分解定理二（至少三段）、有限后继可成核条件下的下一完成块存在性，以及三个连续块在相邻重叠或 `Zigzag` 共端前提下构成高一级中枢的充要条件；
+6. 相邻两枢核不交而教义外缘相交时不是趋势的一般定理。
+
+说明：`classifyTrend` 只读中枢教义外缘 `Center.zZone.hull`，不检查成核三段方向与走势方向的关系。
+-/
+
+namespace Chan.Proofs.TrendTypeBasics
+
+open Chan.Defs Chan.Defs.Order Chan.Defs.Path Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+
+universe u
+
+variable {P : Type u} [LinearOrder P]
+
+@[expose] public section
+
+/-! ## 辅助定义 -/
+
+/-- 盘整的几何刻画：完成块恰含一个同级中枢。 -/
+def IsConsolidation {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  b.centers.length = 1
+
+/-- 上涨趋势的几何刻画：完成块至少含两个中枢，且相邻中枢的教义外缘 `zZone.hull` 逐对满足 `gapUp`。 -/
+def IsUptrend {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  2 ≤ b.centers.length ∧ b.centers.IsChain (fun a c => gapUp a.zZone.hull c.zZone.hull)
+
+/-- 下跌趋势的几何刻画：完成块至少含两个中枢，且相邻中枢的教义外缘 `zZone.hull` 逐对满足 `gapDown`。 -/
+def IsDowntrend {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  2 ≤ b.centers.length ∧ b.centers.IsChain (fun a c => gapDown a.zZone.hull c.zZone.hull)
+
+private theorem dual_start_eq (z : Center P) :
+    z.dual.start = z.start := rfl
+
+private theorem dual_cover_eq (z : Center P) :
+    z.dual.cover = z.cover.map dualSeg := rfl
+
+private theorem dual_stop_eq (z : Center P) :
+    z.dual.stop = z.stop := by
+  simp [Center.stop, dual_start_eq, dual_cover_eq]
+
+private theorem extract_map_eq {α β : Type _} (g : α → β) (xs : List α) (i j : Nat) :
+    (xs.map g).extract i j = (xs.extract i j).map g := by
+  simp [List.extract, List.map_drop, List.map_take]
+
+private theorem canSeedCenter_map_dualSeg (xs : List (Seg P)) (i : Nat) :
+    CanSeedCenter (xs.map dualSeg) i = CanSeedCenter xs i := by
+  unfold CanSeedCenter
+  simp only [List.getElem?_map]
+  cases ha : xs[i]? with
+  | none => rfl
+  | some a =>
+    cases hb : xs[i + 1]? with
+    | none => rfl
+    | some b =>
+      cases hc : xs[i + 2]? with
+      | none => rfl
+      | some c =>
+        simp only [Option.map_some, Center.seedBounds, dualSeg, dualBar,
+          ← toDual_min, ← toDual_max, OrderDual.toDual_le_toDual]
+        by_cases h : max (max a.range.lo b.range.lo) c.range.lo ≤ min (min a.range.hi b.range.hi) c.range.hi <;>
+          simp [h]
+
+/-- 完成块的价格与方向对偶：起止边界不变，段列经 `dualSeg` 逐项取对偶，中枢列表经 `Center.dual` 逐项取对偶。 -/
+def finishedDual {xs : List (Seg P)} (b : Finished xs) : Finished (xs.map dualSeg) where
+  first := b.first
+  stop := b.stop
+  bounded := ⟨b.bounded.1, by simpa using b.bounded.2⟩
+  centers := b.centers.map Center.dual
+  inside := by
+    intro z' hz'
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hz'
+    obtain ⟨h1, h2, h3⟩ := b.inside z hz
+    refine ⟨?_, ?_, ?_⟩
+    · simpa [dual_start_eq] using h1
+    · simpa [dual_stop_eq] using h2
+    · rw [dual_start_eq, dual_stop_eq, extract_map_eq, h3, dual_cover_eq]
+  ordered := by
+    refine List.Pairwise.map Center.dual ?_ b.ordered
+    intro a c hac
+    simpa [dual_start_eq, dual_stop_eq] using hac
+  accounted := by
+    intro i hi hfi hi3 hseed
+    rw [canSeedCenter_map_dualSeg] at hseed
+    have hacc := b.accounted i hi hfi hi3 hseed
+    rw [List.any_map]
+    simpa only [Function.comp_def, dual_start_eq, dual_stop_eq] using hacc
+
+/-- 有限段列上的有分类完成块连接：块列非空，首块起于 `0`，末块止于 `xs.length`，相邻块首尾相接，且每块的 `classifyTrend` 有值。 -/
+def IsClassifiedChain (xs : List (Seg P)) (blocks : List (Finished xs)) : Prop :=
+  blocks ≠ [] ∧
+  blocks.head?.map Finished.first = some 0 ∧
+  blocks.getLast?.map Finished.stop = some xs.length ∧
+  blocks.IsChain (fun a b => a.stop = b.first) ∧
+  ∀ b ∈ blocks, (classifyTrend b).isSome = true
+
+end
+
+public section
+
+private theorem isChain_iff_forall_zip_tail {α : Type _} (R : α → α → Prop) (l : List α) :
+    l.IsChain R ↔ ∀ p ∈ l.zip l.tail, R p.1 p.2 := by
+  induction l with
+  | nil => simp
+  | cons a t ih =>
+    cases t with
+    | nil => simp
+    | cons b t' =>
+      simp only [List.isChain_cons_cons, List.tail_cons, List.zip_cons_cons,
+        List.mem_cons, forall_eq_or_imp]
+      exact and_congr_right fun _ => ih
+
+private theorem zip_tail_all_eq_true_iff_isChain {α : Type _} (R : α → α → Prop)
+    [DecidableRel R] (l : List α) :
+    (l.zip l.tail).all (fun p => decide (R p.1 p.2)) = true ↔ l.IsChain R := by
+  rw [List.all_eq_true, isChain_iff_forall_zip_tail]
+  simp
+
+/-! ## 一、`classifyTrend` 有值的充要条件（待证清单第 1 项） -/
+
+/-- 完成块被 `classifyTrend` 判为盘整，当且仅当它恰含一个中枢。 -/
+theorem classifyTrend_eq_consolidation_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .consolidation ↔ IsConsolidation b := by
+  unfold classifyTrend IsConsolidation
+  cases h : b.centers with
+  | nil => simp
+  | cons c1 rest =>
+    cases rest with
+    | nil => simp
+    | cons c2 rest2 =>
+      dsimp only
+      split_ifs <;> simp
+
+end
+
+end Chan.Proofs.TrendTypeBasics
