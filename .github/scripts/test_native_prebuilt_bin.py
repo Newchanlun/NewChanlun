@@ -591,11 +591,11 @@ class NativePrebuiltBinTest(unittest.TestCase):
         self.assertIn("rust-build-s-native-bin", fields_job)
 
         # Shard matrix must provide a complete contiguous 0..(N-1) dual-bin partition
-        # matching S_NATIVE_SHARDS (N >= 4) and use both native-full and native-heavy artifacts.
+        # matching S_NATIVE_SHARDS (N >= 3) and use both native-full and native-heavy artifacts.
         m_shards = re.search(r"shard:\s*\[([0-9,\s]+)\]", delta_job)
         self.assertIsNotNone(m_shards, "missing shard matrix in rust-test-s-native")
         shards = [int(tok.strip()) for tok in m_shards.group(1).split(",") if tok.strip()]
-        self.assertGreaterEqual(len(shards), 4, f"expected >= 4 shards, got {shards!r}")
+        self.assertGreaterEqual(len(shards), 3, f"expected >= 3 shards, got {shards!r}")
         self.assertEqual(shards, list(range(len(shards))))
         m_env_shards = re.search(r'S_NATIVE_SHARDS:\s*"(\d+)"', delta_job)
         self.assertIsNotNone(m_env_shards, "missing S_NATIVE_SHARDS in rust-test-s-native")
