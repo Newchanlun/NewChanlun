@@ -559,7 +559,688 @@ theorem fm33_segmentBreak_all_cfg_noGap_tie_positive_control (cfg : SegRuleConfi
 
 end
 
-/-! ## 第 5 项补齐：非主配置燃料无关确定性、带前提三笔重叠引理 -/
+/-! ## 第 3 项：离散价格格上第二种情况未决链长度有界 -/
+
+private theorem strictUp_or_strictDown_of_not_inclusion {a b : Bar P} (h : ¬ hasInclusion a b) :
+    a.strictUp b ∨ a.strictDown b := by
+  simp only [hasInclusion, Bar.contains, not_or, not_and_or, not_le] at h
+  have ha := a.ordered
+  have hb := b.ordered
+  grind
+
+private theorem noTurn_tail {d : Dir} {a : Bar P} {bs : List (Bar P)}
+    (h : fm33NoTurnInBars d (a :: bs)) : fm33NoTurnInBars d bs := by
+  intro i hi
+  have h1 := h (i + 1) (by simp; omega)
+  simpa using h1
+
+private theorem inclusionFree_tail {a : Bar P} {bs : List (Bar P)}
+    (h : fm33InclusionFreeBars (a :: bs)) : fm33InclusionFreeBars bs := by
+  cases bs with
+  | nil => exact .nil
+  | cons b cs => exact (List.isChain_cons_cons.mp h).2
+
+private theorem strictUp_chain_of_head_strictUp_noTop {a b : Bar P} {rest : List (Bar P)}
+    (hfree : fm33InclusionFreeBars (a :: b :: rest))
+    (hnoturn : fm33NoTurnInBars .up (a :: b :: rest))
+    (hab : a.strictUp b) :
+    (a :: b :: rest).IsChain Bar.strictUp := by
+  induction rest generalizing a b with
+  | nil => exact List.isChain_cons_cons.mpr ⟨hab, List.isChain_singleton b⟩
+  | cons c cs ih =>
+    have hbc_ni : ¬ hasInclusion b c := (List.isChain_cons_cons.mp (List.isChain_cons_cons.mp hfree).2).1
+    have hbc : b.strictUp c := by
+      rcases strictUp_or_strictDown_of_not_inclusion hbc_ni with hup | hdn
+      · exact hup
+      · exfalso
+        have h0 := hnoturn 0 (by simp)
+        simp only [List.getElem_cons_zero, List.getElem_cons_succ, ite_true] at h0
+        have hnot_up : ¬ b.strictUp c := by
+          simp only [Bar.strictUp, Bar.strictDown] at hdn ⊢
+          grind
+        have hcls : classifyTriple a b c = some .top := by
+          unfold classifyTriple
+          rw [ite_eq_left hab, ite_eq_right hnot_up, ite_eq_left hdn]
+        exact h0 hcls
+    exact List.isChain_cons_cons.mpr
+      ⟨hab, ih (inclusionFree_tail hfree) (noTurn_tail hnoturn) hbc⟩
+
+private theorem strictDown_chain_of_head_strictDown_noBottom {a b : Bar P} {rest : List (Bar P)}
+    (hfree : fm33InclusionFreeBars (a :: b :: rest))
+    (hnoturn : fm33NoTurnInBars .down (a :: b :: rest))
+    (hab : a.strictDown b) :
+    (a :: b :: rest).IsChain Bar.strictDown := by
+  induction rest generalizing a b with
+  | nil => exact List.isChain_cons_cons.mpr ⟨hab, List.isChain_singleton b⟩
+  | cons c cs ih =>
+    have hbc_ni : ¬ hasInclusion b c := (List.isChain_cons_cons.mp (List.isChain_cons_cons.mp hfree).2).1
+    have hbc : b.strictDown c := by
+      rcases strictUp_or_strictDown_of_not_inclusion hbc_ni with hup | hdn
+      · exfalso
+        have h0 := hnoturn 0 (by simp)
+        simp only [List.getElem_cons_zero, List.getElem_cons_succ, reduceCtorEq, ite_false] at h0
+        have hnot_up : ¬ a.strictUp b := by
+          simp only [Bar.strictUp, Bar.strictDown] at hab ⊢
+          grind
+        have hnot_dn : ¬ b.strictDown c := by
+          simp only [Bar.strictUp, Bar.strictDown] at hup ⊢
+          grind
+        have hcls : classifyTriple a b c = some .bottom := by
+          unfold classifyTriple
+          rw [ite_eq_right hnot_up, ite_eq_left hab, ite_eq_right hnot_dn, ite_eq_left hup]
+        exact h0 hcls
+      · exact hdn
+    exact List.isChain_cons_cons.mpr
+      ⟨hab, ih (inclusionFree_tail hfree) (noTurn_tail hnoturn) hbc⟩
+
+private theorem strictUp_fin_len_le (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hch : bs.IsChain Bar.strictUp) :
+    ∀ b ∈ bs.head?, bs.length ≤ M + 1 - b.lo.val := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    cases rest with
+    | nil =>
+      have hlt : a.lo.val < M + 1 := a.lo.isLt
+      simp only [List.length_singleton]
+      omega
+    | cons c cs =>
+      obtain ⟨hac, htail⟩ := List.isChain_cons_cons.mp hch
+      have hrec := ih htail c (by simp)
+      have hlo : a.lo.val < c.lo.val := hac.1
+      have hlt : c.lo.val < M + 1 := c.lo.isLt
+      simp only [List.length_cons] at hrec ⊢
+      omega
+
+private theorem strictUp_fin_strict_len_le (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hch : bs.IsChain Bar.strictUp) (hstrict : ∀ b ∈ bs, b.lo < b.hi) :
+    ∀ b ∈ bs.head?, bs.length ≤ M - b.lo.val := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    have ha_lt : a.lo.val < a.hi.val := hstrict a (by simp)
+    have ha_hi : a.hi.val < M + 1 := a.hi.isLt
+    cases rest with
+    | nil =>
+      simp only [List.length_singleton]
+      omega
+    | cons c cs =>
+      obtain ⟨hac, htail⟩ := List.isChain_cons_cons.mp hch
+      have hrec := ih htail (fun x hx => hstrict x (List.mem_cons_of_mem _ hx)) c (by simp)
+      have hlo : a.lo.val < c.lo.val := hac.1
+      have hc_lt : c.lo.val < c.hi.val := hstrict c (by simp)
+      have hc_hi : c.hi.val < M + 1 := c.hi.isLt
+      simp only [List.length_cons] at hrec ⊢
+      omega
+
+private theorem strictDown_fin_len_le (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hch : bs.IsChain Bar.strictDown) :
+    ∀ b ∈ bs.head?, bs.length ≤ b.lo.val + 1 := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    cases rest with
+    | nil => simp
+    | cons c cs =>
+      obtain ⟨hac, htail⟩ := List.isChain_cons_cons.mp hch
+      have hrec := ih htail c (by simp)
+      have hlo : c.lo.val < a.lo.val := hac.1
+      simp only [List.length_cons] at hrec ⊢
+      omega
+
+private theorem noTop_fin_len_pot (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars .up bs) :
+    ∀ b ∈ bs.head?, bs.length ≤ b.lo.val + M + 1 := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    cases rest with
+    | nil => simp
+    | cons c cs =>
+      have hac_ni : ¬ hasInclusion a c := (List.isChain_cons_cons.mp hfree).1
+      rcases strictUp_or_strictDown_of_not_inclusion hac_ni with hup | hdn
+      · have hch := strictUp_chain_of_head_strictUp_noTop hfree hnoturn hup
+        have hlen := strictUp_fin_len_le M (a :: c :: cs) hch a (by simp)
+        omega
+      · have hrec := ih (inclusionFree_tail hfree) (noTurn_tail hnoturn) c (by simp)
+        have hlo : c.lo.val < a.lo.val := hdn.1
+        simp only [List.length_cons] at hrec ⊢
+        omega
+
+private theorem noBottom_fin_len_pot (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars .down bs) :
+    ∀ b ∈ bs.head?, bs.length ≤ (M - b.lo.val) + M + 1 := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    have ha_lt : a.lo.val < M + 1 := a.lo.isLt
+    cases rest with
+    | nil => simp
+    | cons c cs =>
+      have hac_ni : ¬ hasInclusion a c := (List.isChain_cons_cons.mp hfree).1
+      rcases strictUp_or_strictDown_of_not_inclusion hac_ni with hup | hdn
+      · have hrec := ih (inclusionFree_tail hfree) (noTurn_tail hnoturn) c (by simp)
+        have hlo : a.lo.val < c.lo.val := hup.1
+        have hc_lt : c.lo.val < M + 1 := c.lo.isLt
+        simp only [List.length_cons] at hrec ⊢
+        omega
+      · have hch := strictDown_chain_of_head_strictDown_noBottom hfree hnoturn hdn
+        have hlen := strictDown_fin_len_le M (a :: c :: cs) hch a (by simp)
+        omega
+
+private theorem noTop_fin_strict_len_pot (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars .up bs)
+    (hstrict : ∀ b ∈ bs, b.lo < b.hi) :
+    ∀ b ∈ bs.head?, bs.length ≤ b.lo.val + M := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    have ha_lt : a.lo.val < a.hi.val := hstrict a (by simp)
+    have ha_hi : a.hi.val < M + 1 := a.hi.isLt
+    cases rest with
+    | nil =>
+      simp only [List.length_singleton]
+      omega
+    | cons c cs =>
+      have hac_ni : ¬ hasInclusion a c := (List.isChain_cons_cons.mp hfree).1
+      rcases strictUp_or_strictDown_of_not_inclusion hac_ni with hup | hdn
+      · have hch := strictUp_chain_of_head_strictUp_noTop hfree hnoturn hup
+        have hlen := strictUp_fin_strict_len_le M (a :: c :: cs) hch hstrict a (by simp)
+        omega
+      · have hrec := ih (inclusionFree_tail hfree) (noTurn_tail hnoturn)
+          (fun x hx => hstrict x (List.mem_cons_of_mem _ hx)) c (by simp)
+        have hlo : c.lo.val < a.lo.val := hdn.1
+        simp only [List.length_cons] at hrec ⊢
+        omega
+
+private theorem noBottom_fin_strict_len_pot (M : Nat) (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars .down bs)
+    (hstrict : ∀ b ∈ bs, b.lo < b.hi) :
+    ∀ b ∈ bs.head?, bs.length ≤ (M - 1 - b.lo.val) + M := by
+  induction bs with
+  | nil => simp
+  | cons a rest ih =>
+    intro b hb
+    simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hb
+    subst hb
+    have ha_lt : a.lo.val < a.hi.val := hstrict a (by simp)
+    have ha_hi : a.hi.val < M + 1 := a.hi.isLt
+    cases rest with
+    | nil =>
+      simp only [List.length_singleton]
+      omega
+    | cons c cs =>
+      have hac_ni : ¬ hasInclusion a c := (List.isChain_cons_cons.mp hfree).1
+      rcases strictUp_or_strictDown_of_not_inclusion hac_ni with hup | hdn
+      · have hrec := ih (inclusionFree_tail hfree) (noTurn_tail hnoturn)
+          (fun x hx => hstrict x (List.mem_cons_of_mem _ hx)) c (by simp)
+        have hlo : a.lo.val < c.lo.val := hup.1
+        have hc_lt : c.lo.val < c.hi.val := hstrict c (by simp)
+        have hc_hi : c.hi.val < M + 1 := c.hi.isLt
+        simp only [List.length_cons] at hrec ⊢
+        omega
+      · have hch := strictDown_chain_of_head_strictDown_noBottom hfree hnoturn hdn
+        have hlen := strictDown_fin_len_le M (a :: c :: cs) hch a (by simp)
+        omega
+
+private theorem hasInclusion_symm {a b : Bar P} (h : hasInclusion a b) : hasInclusion b a := by
+  rcases h with h1 | h2
+  · exact Or.inr h1
+  · exact Or.inl h2
+
+private theorem pushFeature_inclusionFree (d : Dir) (e : FeatureElem P) (st : List (FeatureElem P))
+    (hst : fm33InclusionFreeBars (st.map FeatureElem.range)) :
+    fm33InclusionFreeBars ((pushFeature d e st).map FeatureElem.range) := by
+  induction st generalizing e with
+  | nil => simp [pushFeature, fm33InclusionFreeBars]
+  | cons a rest ih =>
+    simp only [pushFeature]
+    by_cases hinc : hasInclusion a.range e.range
+    · rw [ite_eq_left hinc]
+      exact ih _ (inclusionFree_tail (by simpa [fm33InclusionFreeBars] using hst))
+    · rw [ite_eq_right hinc]
+      simp only [fm33InclusionFreeBars, List.map_cons] at hst ⊢
+      exact List.isChain_cons_cons.mpr ⟨fun h => hinc (hasInclusion_symm h), hst⟩
+
+private theorem pushFeature_strict (d : Dir) (e : FeatureElem P) (st : List (FeatureElem P))
+    (he : e.range.lo < e.range.hi) (hst : ∀ x ∈ st, x.range.lo < x.range.hi) :
+    ∀ x ∈ pushFeature d e st, x.range.lo < x.range.hi := by
+  induction st generalizing e with
+  | nil =>
+    intro x hx
+    simp only [pushFeature, List.mem_singleton] at hx
+    subst hx
+    exact he
+  | cons a rest ih =>
+    simp only [pushFeature]
+    by_cases hinc : hasInclusion a.range e.range
+    · rw [ite_eq_left hinc]
+      have ha : a.range.lo < a.range.hi := hst a (by simp)
+      have hm : (mergePair d ⟨a.range, a.penSpan, a.penSpan.first, a.penSpan.first⟩
+          ⟨e.range, e.penSpan, e.penSpan.first, e.penSpan.first⟩).range.lo <
+          (mergePair d ⟨a.range, a.penSpan, a.penSpan.first, a.penSpan.first⟩
+          ⟨e.range, e.penSpan, e.penSpan.first, e.penSpan.first⟩).range.hi := by
+        cases d <;> simp only [mergePair] <;> grind
+      exact ih _ hm (fun x hx => hst x (List.mem_cons_of_mem _ hx))
+    · rw [ite_eq_right hinc]
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hmem
+      · exact he
+      · exact hst x hmem
+
+private theorem isChain_reverse_of_symm {α : Type _} {R : α → α → Prop}
+    (hsym : ∀ x y, R x y → R y x) {l : List α} (h : l.IsChain R) : l.reverse.IsChain R := by
+  rw [List.isChain_iff_getElem] at h ⊢
+  intro i hi
+  simp only [List.length_reverse] at hi
+  simp only [List.getElem_reverse]
+  have hj : l.length - 1 - (i + 1) + 1 = l.length - 1 - i := by omega
+  have hstep := h (l.length - 1 - (i + 1)) (by omega)
+  simp only [hj] at hstep
+  exact hsym _ _ hstep
+
+public section
+
+/-- 在有限离散价格格 `Fin (M + 1)` 上，任意无相邻包含且不含方向 `d` 分型的区间列（单峰区间列），
+其长度不超过 `2 * M + 1`。 -/
+theorem fm33_no_turn_inclusionFree_fin_len_le (M : Nat) (d : Dir) (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars d bs) :
+    bs.length ≤ 2 * M + 1 := by
+  cases bs with
+  | nil => simp
+  | cons a rest =>
+    have ha : a.lo.val < M + 1 := a.lo.isLt
+    cases d with
+    | up =>
+      have h := noTop_fin_len_pot M (a :: rest) hfree hnoturn a (by simp)
+      omega
+    | down =>
+      have h := noBottom_fin_len_pot M (a :: rest) hfree hnoturn a (by simp)
+      omega
+
+/-- 在有限离散价格格 `Fin (M + 1)`（`1 ≤ M`）上，若无相邻包含且不含方向 `d` 分型的区间列中每项均为严格正宽区间（`b.lo < b.hi`），
+则其长度不超过 `2 * M - 1`。 -/
+theorem fm33_no_turn_strict_bar_fin_len_le (M : Nat) (hM : 1 ≤ M) (d : Dir)
+    (bs : List (Bar (Fin (M + 1))))
+    (hfree : fm33InclusionFreeBars bs) (hnoturn : fm33NoTurnInBars d bs)
+    (hstrict : ∀ b ∈ bs, b.lo < b.hi) :
+    bs.length ≤ 2 * M - 1 := by
+  cases bs with
+  | nil => simp
+  | cons a rest =>
+    have ha_lt : a.lo.val < a.hi.val := hstrict a (by simp)
+    have ha_hi : a.hi.val < M + 1 := a.hi.isLt
+    cases d with
+    | up =>
+      have h := noTop_fin_strict_len_pot M (a :: rest) hfree hnoturn hstrict a (by simp)
+      omega
+    | down =>
+      have h := noBottom_fin_strict_len_pot M (a :: rest) hfree hnoturn hstrict a (by simp)
+      omega
+
+/-- 在有限离散价格格 `Fin (M + 1)`（`1 ≤ M`）上，对任意满足双向几何的笔列 `ps`，
+若第二特征标准栈 `fm33Case2SecondStack d ps` 不含方向 `d.flip` 分型，则该栈长度不超过 `2 * M - 1`。
+本条只约束「第二特征列尚未成分型」这一种未决；第二种情况候选整体未决（例如第二列已成分型而首特征列始终未成转折）
+在有限格上可任意长，见 `fm33_fin_case2_pending_secondStack_unbounded`。 -/
+theorem fm33_case2_pending_secondStack_bounded_fin (M : Nat) (hM : 1 ≤ M) (d : Dir)
+    (ps : List (Pen (Fin (M + 1))))
+    (hgeom : ∀ p ∈ ps, p.dir = d → p.range.lo < p.range.hi)
+    (hnoturn : fm33NoTurnInBars d.flip ((fm33Case2SecondStack d ps).map FeatureElem.range)) :
+    (fm33Case2SecondStack d ps).length ≤ 2 * M - 1 := by
+  have hfold : ∀ (qs : List (Pen (Fin (M + 1)))) (st : List (FeatureElem (Fin (M + 1)))),
+      (∀ p ∈ qs, p.dir = d → p.range.lo < p.range.hi) →
+      fm33InclusionFreeBars (st.map FeatureElem.range) →
+      (∀ x ∈ st, x.range.lo < x.range.hi) →
+      let res := qs.foldl (fun (st : List (FeatureElem (Fin (M + 1)))) (p : Pen (Fin (M + 1))) =>
+        if p.dir = d then pushFeature d.flip ⟨p.range, ⟨0, 0, Nat.le_refl _⟩⟩ st else st) st
+      fm33InclusionFreeBars (res.map FeatureElem.range) ∧ (∀ x ∈ res, x.range.lo < x.range.hi) := by
+    intro qs
+    induction qs with
+    | nil =>
+      intro st _ h1 h2
+      exact ⟨h1, h2⟩
+    | cons p qs ih =>
+      intro st hq h1 h2
+      simp only [List.foldl_cons]
+      have hq' : ∀ x ∈ qs, x.dir = d → x.range.lo < x.range.hi :=
+        fun x hx => hq x (List.mem_cons_of_mem _ hx)
+      by_cases hpd : p.dir = d
+      · rw [ite_eq_left hpd]
+        exact ih _ hq' (pushFeature_inclusionFree d.flip _ st h1)
+          (pushFeature_strict d.flip _ st (hq p (by simp) hpd) h2)
+      · rw [ite_eq_right hpd]
+        exact ih st hq' h1 h2
+  obtain ⟨hfree_rev, hstr_rev⟩ := hfold ps [] hgeom (by simp [fm33InclusionFreeBars]) (by simp)
+  have hfree : fm33InclusionFreeBars ((fm33Case2SecondStack d ps).map FeatureElem.range) := by
+    unfold fm33Case2SecondStack
+    rw [List.map_reverse]
+    exact isChain_reverse_of_symm (fun _ _ h h' => h (hasInclusion_symm h')) hfree_rev
+  have hstr : ∀ b ∈ (fm33Case2SecondStack d ps).map FeatureElem.range, b.lo < b.hi := by
+    intro b hb
+    rw [List.mem_map] at hb
+    obtain ⟨x, hx, rfl⟩ := hb
+    unfold fm33Case2SecondStack at hx
+    rw [List.mem_reverse] at hx
+    exact hstr_rev x hx
+  have hbound := fm33_no_turn_strict_bar_fin_len_le M hM d.flip
+    ((fm33Case2SecondStack d ps).map FeatureElem.range) hfree hnoturn hstr
+  simpa using hbound
+
+end
+
+/-! ## 第 5 项补齐：非主配置燃料无关确定性、破坏与后继线段充要关系、带前提三笔重叠引理 -/
+
+private theorem segmentBreak_nonmain_some_props {cfg : SegRuleConfig} (hnm : cfg ≠ .main)
+    {d : Dir} {before after : List (Pen P)} {k : SegTermKind}
+    (h : segmentBreak cfg d before after = some k) :
+    ∃ f s t rest,
+      after = f :: s :: t :: rest ∧
+      f.dir ≠ d ∧ s.dir = d ∧ t.dir ≠ d ∧
+      overlapsList f.range [s.range, t.range] ∧
+      advances d f.start.pivot.extreme s.stop.pivot.extreme = false := by
+  unfold segmentBreak at h
+  cases hlast : (stdFeatureSeq d (featureSeq d before)).getLast? with
+  | none => simp [hlast] at h
+  | some l =>
+    rw [hlast] at h
+    cases after with
+    | nil => simp at h
+    | cons f r1 =>
+      cases r1 with
+      | nil => simp at h
+      | cons s r2 =>
+        cases r2 with
+        | nil => simp at h
+        | cons t rest =>
+          dsimp only at h
+          by_cases hg1 : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d) ||
+              !decide (overlapsList f.range [s.range, t.range])) = true
+          · rw [ite_eq_left hg1] at h; contradiction
+          rw [ite_eq_right hg1] at h
+          by_cases hg2 : (!advances d (if d = .up then l.range.hi else l.range.lo) f.start.pivot.extreme) = true
+          · rw [ite_eq_left hg2] at h; contradiction
+          rw [ite_eq_right hg2, ite_eq_right hnm] at h
+          have hfdir : f.dir ≠ d := by intro heq; apply hg1; simp [heq]
+          have hsdir : s.dir = d := by by_contra hne; apply hg1; simp [hne]
+          have htdir : t.dir ≠ d := by intro heq; apply hg1; simp [heq]
+          have hov : overlapsList f.range [s.range, t.range] := by
+            by_contra hno; apply hg1; simp only [decide_eq_false hno, Bool.not_false, Bool.or_true]
+          have hs_not : advances d f.start.pivot.extreme s.stop.pivot.extreme = false := by
+            by_contra htrue
+            have hadv : advances d f.start.pivot.extreme s.stop.pivot.extreme = true := by
+              cases h1 : advances d f.start.pivot.extreme s.stop.pivot.extreme <;> simp_all
+            set mode := if hasFeatureGap l ⟨f.range, ⟨before.length, before.length, Nat.le_refl _⟩⟩
+              then SegTermKind.secondFractal else SegTermKind.noGap
+            by_cases hc : (decide (mode = .noGap) && decide (cfg.breakConfirm = .anyThreePens)) = true
+            · rw [ite_eq_left hc] at h
+              simp [hadv] at h
+            · rw [ite_eq_right hc] at h
+              rw [fm33_observeBreak_no_revive_after_advance d mode f.start.pivot.extreme
+                f.stop.pivot.extreme (before.length + 1) _ _ _ _ s (t :: rest) hadv] at h
+              contradiction
+          exact ⟨f, s, t, rest, rfl, hfdir, hsdir, htdir, hov, hs_not⟩
+
+private theorem nextSegment_nonmain_spec_full {cfg : SegRuleConfig} (hnm : cfg ≠ .main)
+    {i : Nat} {l : List (Pen P)} {s : Segment P} (h : nextSegment cfg i l = some s) :
+    s.firstPen = i ∧ l.head? = some s.a ∧
+    (s.endedBy.isSome = true →
+      ∃ f s0 t0 rest,
+        l.drop (3 + s.more.length) = f :: s0 :: t0 :: rest ∧
+        f.dir ≠ s.a.dir ∧ s0.dir = s.a.dir ∧ t0.dir ≠ s.a.dir ∧
+        overlapsList f.range [s0.range, t0.range] ∧
+        advances s.a.dir f.start.pivot.extreme s0.stop.pivot.extreme = false) := by
+  cases l with
+  | nil => simp [nextSegment] at h
+  | cons p ps =>
+    unfold nextSegment at h
+    dsimp only at h
+    rw [ite_eq_right hnm] at h
+    generalize e : List.findSome? _ _ = ans at h
+    cases ans with
+    | none =>
+      simp only [Option.orElse_none] at h
+      obtain ⟨n, _, hn⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨hc, hfp, hr⟩ := segmentOfPens_spec hn
+      have hp : p = s.a := by
+        cases n with
+        | zero => simp at hc
+        | succ n => simpa using (congrArg List.head? hc)
+      exact ⟨hfp, by simp [hp], by simp [hr]⟩
+    | some y =>
+      change some y = some s at h
+      cases h
+      obtain ⟨n, _, hn⟩ := List.exists_of_findSome?_eq_some e
+      by_cases hext : (decide (cfg.pivot = .extremeVertex) && !isExtremeVertex p.dir ((p :: ps).take n)) = true
+      · rw [ite_eq_left hext] at hn; contradiction
+      rw [ite_eq_right hext] at hn
+      cases hk : segmentBreak cfg p.dir ((p :: ps).take n) ((p :: ps).drop n) with
+      | none => rw [hk] at hn; contradiction
+      | some rk =>
+        rw [hk] at hn
+        obtain ⟨hc, hfp, _⟩ := segmentOfPens_spec hn
+        obtain ⟨f, s0, t0, rest, hd, hfdir, hsdir, htdir, hov, hs_not⟩ :=
+          segmentBreak_nonmain_some_props hnm hk
+        have hp : p = s.a := by
+          cases n with
+          | zero => simp at hc
+          | succ n => simpa using (congrArg List.head? hc)
+        have hlen := congrArg List.length hc
+        simp only [List.length_take, List.length_cons] at hlen
+        have hlt : n < (p :: ps).length := by
+          by_contra hge
+          have hge' : (p :: ps).length ≤ n := Nat.le_of_not_lt hge
+          rw [List.drop_eq_nil_iff.mpr hge'] at hd
+          contradiction
+        have hneq : n = 3 + s.more.length := by
+          simp only [List.length_cons] at hlt
+          omega
+        refine ⟨hfp, by simp [hp], fun _ => ⟨f, s0, t0, rest, by simpa [hneq] using hd,
+          hp ▸ hfdir, hp ▸ hsdir, hp ▸ htdir, hov, hp ▸ hs_not⟩⟩
+
+private theorem nextSegment_nonmain_isSome_of_triple (cfg : SegRuleConfig) (hnm : cfg ≠ .main)
+    (i : Nat) (f s0 t0 : Pen P) (rest : List (Pen P))
+    (ch : (f :: s0 :: t0 :: rest).IsChain penLinks)
+    (hg : ∀ d', penGeometry d' (f :: s0 :: t0 :: rest))
+    (hpos : ∀ p ∈ f :: s0 :: t0 :: rest, p.range.lo < p.range.hi)
+    (hov : overlapsList f.range [s0.range, t0.range])
+    (hnot : advances f.dir.flip f.start.pivot.extreme s0.stop.pivot.extreme = false) :
+    (nextSegment cfg i (f :: s0 :: t0 :: rest)).isSome = true := by
+  have hfs := (List.isChain_cons_cons.mp ch).1
+  have hst := (List.isChain_cons_cons.mp (List.isChain_cons_cons.mp ch).2).1
+  have hfd_ne : f.dir ≠ s0.dir := pen_dir_ne_of_link hfs
+  have hst_ne : s0.dir ≠ t0.dir := pen_dir_ne_of_link hst
+  have hft_dir : t0.dir = f.dir := by
+    cases hf : f.dir <;> cases hs : s0.dir <;> cases ht : t0.dir <;> simp_all
+  have hst_pt : s0.stop.pivot.extreme = t0.start.pivot.extreme := congrArg LocalFractal.extreme hst
+  have ht_pos : t0.range.lo < t0.range.hi := hpos t0 (by simp)
+  have hfwd : advances f.dir f.start.pivot.extreme t0.stop.pivot.extreme = true := by
+    cases hf : f.dir with
+    | up =>
+      have ht_up : t0.dir = .up := hft_dir.trans hf
+      have hfit := hg .down t0 (by simp) (by simp [ht_up])
+      simp only [penFits, penNear, penFar, reduceCtorEq, ite_false] at hfit
+      simp only [hf, Dir.flip, advances, reduceCtorEq, ite_false, decide_eq_false_iff_not, not_lt] at hnot
+      simp only [advances, ite_true, decide_eq_true_eq]
+      rw [hfit.1, hfit.2] at ht_pos
+      exact lt_of_le_of_lt (hst_pt ▸ hnot) ht_pos
+    | down =>
+      have ht_dn : t0.dir = .down := hft_dir.trans hf
+      have hfit := hg .up t0 (by simp) (by simp [ht_dn])
+      simp only [penFits, penNear, penFar, ite_true] at hfit
+      simp only [hf, Dir.flip, advances, ite_true, decide_eq_false_iff_not, not_lt] at hnot
+      simp only [advances, reduceCtorEq, ite_false, decide_eq_true_eq]
+      rw [hfit.1, hfit.2] at ht_pos
+      exact lt_of_lt_of_le ht_pos (hst_pt ▸ hnot)
+  have hseg3 : (segmentOfPens i none [f, s0, t0]).isSome = true := by
+    have hch3 : [f, s0, t0].IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) :=
+      List.isChain_cons_cons.mpr ⟨⟨hfd_ne, hfs⟩,
+        List.isChain_cons_cons.mpr ⟨⟨hst_ne, hst⟩, List.isChain_singleton t0⟩⟩
+    dsimp only [segmentOfPens]
+    rw [dite_eq_left ⟨hov, rfl, hch3, hfwd⟩]
+    rfl
+  unfold nextSegment
+  dsimp only
+  rw [ite_eq_right hnm]
+  cases hconf : List.findSome? _ _ with
+  | some s => simp
+  | none =>
+    simp only [Option.orElse_none]
+    cases h2 : (((List.range (((f :: s0 :: t0 :: rest).length - 1) / 2)).map (fun n => 3 + 2 * n)).reverse.findSome?
+        (fun n => segmentOfPens i none ((f :: s0 :: t0 :: rest).take n))) with
+    | some _ => rfl
+    | none =>
+      exfalso
+      have hmem3 : 3 ∈ ((List.range (((f :: s0 :: t0 :: rest).length - 1) / 2)).map (fun n => 3 + 2 * n)).reverse := by
+        rw [List.mem_reverse, List.mem_map]
+        refine ⟨0, List.mem_range.mpr ?_, by omega⟩
+        simp only [List.length_cons]
+        omega
+      have h3none := List.findSome?_eq_none_iff.mp h2 3 hmem3
+      have htk3 : (f :: s0 :: t0 :: rest).take 3 = [f, s0, t0] := rfl
+      rw [htk3] at h3none
+      simp [h3none] at hseg3
+
+private theorem walk_nonmain_confirmed_iff_succ (cfg : SegRuleConfig) (hnm : cfg ≠ .main) :
+    ∀ (fuel i : Nat) (rest : List (Pen P)),
+      rest.length ≤ fuel →
+      rest.IsChain penLinks →
+      (∀ d', penGeometry d' rest) →
+      (∀ p ∈ rest, p.range.lo < p.range.hi) →
+      let ss := segmentTrace.walk cfg i rest fuel
+      (∀ s ∈ ss.head?, s.firstPen = i ∧ rest.head? = some s.a) ∧
+      ∀ (j : Nat) (s : Segment P), ss[j]? = some s →
+        (s.endedBy.isSome = true ↔
+          ∃ s' : Segment P,
+            ss[j + 1]? = some s' ∧
+            s.firstPen + 3 + s.more.length = s'.firstPen ∧
+            s.a.dir ≠ s'.a.dir) := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro i rest hfuel _ _ _
+    simp [segmentTrace.walk]
+  | succ f ih =>
+    intro i rest hfuel ch hg hpos
+    unfold segmentTrace.walk
+    cases hns : nextSegment cfg i rest with
+    | none => simp
+    | some s0 =>
+      obtain ⟨hfp0, hhd0, hconf0⟩ := nextSegment_nonmain_spec_full hnm hns
+      dsimp only
+      by_cases hend0 : s0.endedBy.isSome = true
+      · rw [ite_eq_left hend0]
+        obtain ⟨fp, sp, tp, tl, hdrop, hfdir, hsdir, htdir, hov, hs_not⟩ := hconf0 hend0
+        have hdrop_ch : (rest.drop (3 + s0.more.length)).IsChain penLinks := ch.drop _
+        have hdrop_hg : ∀ d', penGeometry d' (rest.drop (3 + s0.more.length)) :=
+          fun d' p hp => hg d' p (List.mem_of_mem_drop hp)
+        have hdrop_pos : ∀ p ∈ rest.drop (3 + s0.more.length), p.range.lo < p.range.hi :=
+          fun p hp => hpos p (List.mem_of_mem_drop hp)
+        have hdrop_len : (rest.drop (3 + s0.more.length)).length ≤ f := by
+          simp only [List.length_drop]
+          omega
+        obtain ⟨hrec_hd, hrec_iff⟩ := ih (i + (3 + s0.more.length)) (rest.drop (3 + s0.more.length))
+          hdrop_len hdrop_ch hdrop_hg hdrop_pos
+        have hf_flip : fp.dir.flip = s0.a.dir := by
+          cases h1 : fp.dir <;> cases h2 : s0.a.dir <;> simp_all [Dir.flip]
+        have hnext_some : (nextSegment cfg (i + (3 + s0.more.length)) (rest.drop (3 + s0.more.length))).isSome = true := by
+          rw [hdrop]
+          exact nextSegment_nonmain_isSome_of_triple cfg hnm _ fp sp tp tl
+            (hdrop ▸ hdrop_ch) (hdrop ▸ hdrop_hg) (hdrop ▸ hdrop_pos) hov (by rwa [hf_flip])
+        have hf_pos : 1 ≤ f := by
+          have : (rest.drop (3 + s0.more.length)).length = tl.length + 3 := by rw [hdrop]; simp
+          omega
+        have hrec_ne : segmentTrace.walk cfg (i + (3 + s0.more.length)) (rest.drop (3 + s0.more.length)) f ≠ [] := by
+          cases hf' : f with
+          | zero => omega
+          | succ f' =>
+            unfold segmentTrace.walk
+            cases hn2 : nextSegment cfg (i + (3 + s0.more.length)) (rest.drop (3 + s0.more.length)) with
+            | none => simp [hn2] at hnext_some
+            | some s1 =>
+              dsimp only
+              split <;> simp
+        refine ⟨?_, ?_⟩
+        · intro x hx
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+          subst hx
+          exact ⟨hfp0, hhd0⟩
+        · intro j s hs
+          cases j with
+          | zero =>
+            simp only [List.getElem?_cons_zero, Option.some.injEq] at hs
+            subst hs
+            constructor
+            · intro _
+              cases htl : segmentTrace.walk cfg (i + (3 + s0.more.length)) (rest.drop (3 + s0.more.length)) f with
+              | nil => exact absurd htl hrec_ne
+              | cons s1 ss1 =>
+                rw [htl] at hrec_hd
+                obtain ⟨hfp1, hhd1⟩ := hrec_hd s1 (by simp)
+                rw [hdrop] at hhd1
+                have hfa1 : fp = s1.a := Option.some.inj (by simpa using hhd1)
+                exact ⟨s1, by simp, by omega, by rw [← hfa1]; exact hfdir.symm⟩
+            · intro _; exact hend0
+          | succ j' =>
+            simp only [List.getElem?_cons_succ] at hs ⊢
+            exact hrec_iff j' s hs
+      · rw [ite_eq_right hend0]
+        refine ⟨?_, ?_⟩
+        · intro x hx
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+          subst hx
+          exact ⟨hfp0, hhd0⟩
+        · intro j s hs
+          cases j with
+          | zero =>
+            simp only [List.getElem?_cons_zero, Option.some.injEq] at hs
+            subst hs
+            simp [hend0]
+          | succ j' =>
+            simp at hs
+
+public section
+
+/-- 第 5b 项（非主配置线段破坏当且仅当被后继反向线段接续）：
+在共端链、双向几何与每笔严格正宽（`hpos`，排除零长笔；`parsePens` 的输出满足）前提下，对任意满足 `cfg ≠ .main` 的配置与 `ss := segmentTrace cfg pens start` 中任意第 `j` 段 `s`，
+`s` 被确认破坏（`s.endedBy.isSome = true`）当且仅当 `ss` 中存在紧随其后的下一段 `s'`（原笔切片首尾相接且方向相反）。 -/
+theorem fm33_segmentTrace_nonmain_confirmed_iff_has_successor (cfg : SegRuleConfig) (hnm : cfg ≠ .main)
+    (pens : List (Pen P)) (start : Nat)
+    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens)
+    (hpos : ∀ p ∈ pens, p.range.lo < p.range.hi)
+    (j : Nat) (s : Segment P)
+    (hs : (segmentTrace cfg pens start)[j]? = some s) :
+    s.endedBy.isSome = true ↔
+      ∃ s' : Segment P,
+        (segmentTrace cfg pens start)[j + 1]? = some s' ∧
+        s.firstPen + 3 + s.more.length = s'.firstPen ∧
+        s.a.dir ≠ s'.a.dir := by
+  have htr : segmentTrace cfg pens start =
+      segmentTrace.walk cfg start (pens.drop start) (pens.drop start).length := by
+    simp [segmentTrace, hnm]
+  rw [htr] at hs ⊢
+  exact (walk_nonmain_confirmed_iff_succ cfg hnm (pens.drop start).length start (pens.drop start)
+    (Nat.le_refl _) (ch.drop start) (fun d' p hp => hg d' p (List.mem_of_mem_drop hp))
+    (fun p hp => hpos p (List.mem_of_mem_drop hp))).2 j s hs
+
+end
 
 private theorem walk_nonmain_fuel_eq (cfg : SegRuleConfig) :
     ∀ (n : Nat) (rest : List (Pen P)), rest.length = n →
