@@ -12,8 +12,13 @@ TOWER_HEAD = re.compile(
     r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
     r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
 )
-# 声明 memo 的命题去掉塔首元后，只许剩下比较、字面量与逻辑连接（白名单）。这些记号都不能绑定变量，
-# 也不提 xs、i，于是按文本共享的塔首元里的 xs 与 i 必是外层的对象与位置。
+# memo 属性按文本共享塔首元，与逐对象直接求值取值相同，靠三条：
+# 一、命题去掉塔首元后只剩比较、字面量与逻辑连接（白名单），这些记号不能绑定变量，也不提 xs、i，
+#     于是共享的塔首元里的 xs 与 i 必是外层的对象与位置；
+# 二、塔首元窗口不超过 span 上界，外层守卫 i + span 上界 ≤ n 成立时共享变量的守卫 i + w ≤ n 也成立，
+#     共享值就是塔首元本身；
+# 三、缓存键是（位置，窗口稠密序型）：同键的两段窗口每段 source 相同、价位只差一个严格保序映射，
+#     由 ChanLab.Tower.walkRow_mapEmb 一族定理取值相同。
 MEMO_REST = re.compile(r"(?:\s*(?:\x00|\.isSome|\.isNone|some|none|true|false|\d+|=|≠|∧|∨|¬|&&|\|\||!|\(|\)))*\s*")
 
 
@@ -58,6 +63,8 @@ def load_local(paths):
                     raise ValueError(f"{name} 声明 memo，但命题里没有可共享的塔首元")
                 if max(heads) > 14:
                     raise ValueError(f"{name} 的塔窗口超出稠密编码的 4 位排名")
+                if max(heads) > span[1]:
+                    raise ValueError(f"{name} 声明 memo，但塔首元窗口 {max(heads)} 超出 span 上界 {span[1]}")
                 if not MEMO_REST.fullmatch(TOWER_HEAD.sub("\x00", row["prop"])):
                     raise ValueError(f"{name} 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接")
             seen.add(name)

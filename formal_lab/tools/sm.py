@@ -1491,6 +1491,7 @@ def tower_selftest(lean, mod, d):
                                or bool(m & bit["NoCapHasW5+0"]) != bool(m & bit["NoCapHasW5Plain+0"]))
     require(checked > 0 and differ == 0, "未声明 memo 的属性不被共享或缓存，memo 与直接求值逐对象相同")
     # 第二轮验收的绕过：依赖箭头与 letI 重绑定 i、xs。memo 按白名单校验，这些写法在载入时就报错。
+    # 第三轮验收的绕过：塔首元窗口大于 span 上界，载入时报错。
     head5 = "(ChanLab.Tower.walkRow noCapRule 0 ((xs.drop i).take 5) [] 0).head?.isSome = true"
     bypasses = [
         shadow_rows[0]["lean"],
@@ -1499,17 +1500,20 @@ def tower_selftest(lean, mod, d):
         f"fun xs i => decide (letI xs := xs.drop 1; {head5})",
     ]
     memo_errors = []
-    for k, lean_term in enumerate([*bypasses, shadow_rows[1]["lean"]]):
+    bad_rows = [*({"lean": t} for t in bypasses), {"lean": shadow_rows[1]["lean"]},
+                {"lean": f"fun xs i => decide ({head5})", "span": [0, 4]}]
+    for k, change in enumerate(bad_rows):
         bad_file = d / f"bad-memo-{k}.json"
         bad_file.write_text(packed([{**shadow_rows[1], "id": "BadMemo+0", "dual": "BadMemo+0",
-                                     "lean": lean_term, "memo": True}]), encoding="utf-8")
+                                     **change, "memo": True}]), encoding="utf-8")
         try:
             mod.load_local(bad_file)
         except ValueError as err:
             memo_errors.append(str(err))
-    require(len(memo_errors) == len(bypasses) + 1
-            and all("只允许比较" in e for e in memo_errors[:-1]) and "没有可共享" in memo_errors[-1],
-            "memo 属性在塔首元之外只许比较、字面量与逻辑连接，且须含塔首元")
+    require(len(memo_errors) == len(bad_rows)
+            and all("只允许比较" in e for e in memo_errors[:len(bypasses)])
+            and "没有可共享" in memo_errors[len(bypasses)] and "超出 span" in memo_errors[-1],
+            "memo 属性须含塔首元，塔首元之外只许比较、字面量与逻辑连接，窗口不超过 span 上界")
 
     # 手算折线核对：objects.tsv 中 CarryHasW4+0 在位置 0 的取值与 ChanLabTools.TowerEval 打印一致。
     all_cols = [*local_cols, *tower_cols]

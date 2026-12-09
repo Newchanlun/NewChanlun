@@ -128,7 +128,7 @@ python3 -I formal_lab/tools/sm.py mine --len 3..8 --out /tmp/sm-mine
 
 `noCapRule` 定义在 `Type 0` 上，`tower.json` 中涉及它的 8 个属性标有 `"universe": 0`，对应候选命题自动渲染为 `∀ {P : Type}`，其余保持宇宙多态 `∀ {P : Type u}`。
 
-`tower.json` 的属性都标有 `"memo": true`：对象表只对这些属性把同一位置重复出现的塔首元（三条规则在 `(xs.drop i).take w` 上的 `walkRow` 或 `confirmedRow` 首元）共享求值，7 段及以上再按（位置，窗口稠密序型）缓存。依据是这三条规则的首元在严格保序嵌入下不变；同一位置的窗口里每段的 `source` 也相同。`memo` 按白名单校验：命题里须有可共享的塔首元，塔首元之外只许出现 `=`、`≠`、`some`、`none`、`true`、`false`、数字、`.isSome`、`.isNone`、括号与逻辑连接，否则载入即报错。自己的属性不要标 `memo`，按原样逐对象求值。
+`tower.json` 的属性都标有 `"memo": true`：对象表只对这些属性把同一位置重复出现的塔首元（三条规则在 `(xs.drop i).take w` 上的 `walkRow` 或 `confirmedRow` 首元）共享求值，7 段及以上再按（位置，窗口稠密序型）缓存。依据是这三条规则的首元在严格保序嵌入下不变；同一位置的窗口里每段的 `source` 也相同。`memo` 按白名单校验：命题里须有可共享的塔首元，塔首元之外只许出现 `=`、`≠`、`some`、`none`、`true`、`false`、数字、`.isSome`、`.isNone`、括号与逻辑连接，塔首元窗口不超过 `span` 上界，否则载入即报错。自己的属性不要标 `memo`，按原样逐对象求值。
 
 在仓库根目录加载工具链后，主控可直接运行：
 
