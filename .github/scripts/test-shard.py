@@ -170,6 +170,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             "Invalid light weight scale",
             f"--light-weight-scale must be a finite positive number, got {args.light_weight_scale!r}",
         )
+    two_wave_threshold: float | None = getattr(args, "two_wave_threshold", None)
+    if two_wave_threshold is not None:
+        if not math.isfinite(two_wave_threshold) or two_wave_threshold <= 0.0:
+            fail(
+                "Invalid two-wave threshold",
+                f"--two-wave-threshold must be a finite positive number, got {two_wave_threshold!r}",
+            )
     prebuilt_bin: Path | None = None
     expected_sha: str | None = None
     heavy_prebuilt_bin: Path | None = None
@@ -220,6 +227,14 @@ def cmd_run(args: argparse.Namespace) -> int:
             "Invalid light weight scale",
             "--light-weight-scale != 1.0 requires --heavy-prebuilt-bin",
         )
+    if two_wave_threshold is not None:
+        if prebuilt_bin is None:
+            fail("Invalid two-wave threshold", "--two-wave-threshold requires --prebuilt-bin")
+        if heavy_prebuilt_bin is not None:
+            fail(
+                "Invalid two-wave threshold",
+                "--two-wave-threshold cannot be combined with --heavy-prebuilt-bin",
+            )
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -302,7 +317,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     threads = parse_test_threads(prebuilt_env)
     head = (
         pick_head_test(mine, eff_weights, HEAD_START_MIN_WEIGHT)
-        if prebuilt_bin is not None and threads >= 2
+        if prebuilt_bin is not None and threads >= 2 and two_wave_threshold is None
         else None
     )
     if prebuilt_bin is not None:
@@ -436,6 +451,25 @@ def cmd_run(args: argparse.Namespace) -> int:
         if duplicates:
             fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
         status = rc_head[0] if rc_head[0] != 0 else rc_rest[0]
+    elif two_wave_threshold is not None:
+        assert prebuilt_bin is not None and prebuilt_env is not None
+        wave_heavy = [name for name in mine if eff_weights.get(name, 0.0) >= two_wave_threshold]
+        wave_light = [name for name in mine if eff_weights.get(name, 0.0) < two_wave_threshold]
+        if len(wave_heavy) + len(wave_light) != len(mine):
+            fail(
+                "Two-wave partition mismatch",
+                f"heavy={len(wave_heavy)} light={len(wave_light)} mine={len(mine)}",
+            )
+        print(
+            f"shard_two_wave index={args.index} threshold={two_wave_threshold:.2f} "
+            f"heavy={len(wave_heavy)} light={len(wave_light)} threads={threads}",
+            flush=True,
+        )
+        rc_h = _run_prebuilt_batch(prebuilt_bin, wave_heavy, prebuilt_env) if wave_heavy else 0
+        rc_l = _run_prebuilt_batch(prebuilt_bin, wave_light, prebuilt_env) if wave_light else 0
+        if duplicates:
+            fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
+        status = rc_h if rc_h != 0 else rc_l
     elif heavy_prebuilt_bin is not None:
         assert prebuilt_bin is not None and prebuilt_env is not None
         mine_heavy = [name for name in mine if name in heavy_set]
@@ -610,6 +644,7 @@ def main(argv: list[str]) -> int:
     run.add_argument("--heavy-prebuilt-bin", default=None)
     run.add_argument("--expected-heavy-binary-sha256", default=None)
     run.add_argument("--light-weight-scale", type=float, default=1.0)
+    run.add_argument("--two-wave-threshold", type=float, default=None)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
     plan = sub.add_parser("plan")
     plan.add_argument("--index", type=int, required=True)

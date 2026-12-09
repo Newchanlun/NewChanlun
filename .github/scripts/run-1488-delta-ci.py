@@ -1491,6 +1491,12 @@ ESTIMATED_SECONDS = {
     "v3::audit_owner::construction_tests::b2_native_source_phase_errors_precede_later_bad_material": 261,
     "v3::audit_owner::construction_tests::b2_native_source_future_duplicates_preserve_earlier_actual_fault": 141,
     "v3::generation::tests::delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full": 100,
+    "v3::source_audit::source_delta::tests::four_cuts_add_replace_remove_observations_keep_multiset_counts": 18,
+    "v3::source_audit::source_delta::tests::missing_and_duplicate_witness_slots_match_frozen_rejection": 16,
+    "v3::source_audit::source_delta::tests::first_occurrence_payload_identity_precedes_later_duplicate_id": 14,
+    "v3::source_audit::source_delta::tests::nonempty_root_and_unchanged_cut_match_independent_oracle": 12,
+    "v3::source_audit::source_delta::tests::first_occurrence_witness_payload_precedes_later_duplicate_slot": 10,
+    "v3::generation::tests::delta_full_six_roots_revision_swap_insertion_and_metadata_match_full": 8,
 }
 
 
