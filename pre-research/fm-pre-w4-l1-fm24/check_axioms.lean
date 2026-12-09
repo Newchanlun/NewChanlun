@@ -1,0 +1,46 @@
+import Chan.Proofs.TrendTypeBasics
+import ChanTest.TrendTypeWitnesses
+
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_consolidation_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_uptrend_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_downtrend_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_isSome_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_none_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_none_of_adjacent_overlaps
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_none_of_mixed_direction
+#print axioms Chan.Proofs.TrendTypeBasics.trendKind_clauses_pairwise_disjoint
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_existsUnique_of_isSome
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_trichotomy_of_isSome
+#print axioms Chan.Proofs.TrendTypeBasics.trend_len_ge_six
+#print axioms Chan.Proofs.TrendTypeBasics.trend_len_ge_seven_of_zigzag
+#print axioms Chan.Proofs.TrendTypeBasics.trendFormingProspect_atCut_ge_six
+#print axioms Chan.Proofs.TrendTypeBasics.trendKind_dual_dual
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_dual_of_centers
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_finishedDual
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_finishedDual_uptrend_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_finishedDual_downtrend_iff
+#print axioms Chan.Proofs.TrendTypeBasics.trendFormingProspect_dual
+#print axioms Chan.Proofs.TrendTypeBasics.finished_decomp_exists_iff
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_isSome_imp_len_ge_three
+#print axioms Chan.Proofs.TrendTypeBasics.next_classified_block_exists_of_canSeed
+#print axioms Chan.Proofs.TrendTypeBasics.three_segs_canSeed_iff_of_adjacent_overlaps
+#print axioms Chan.Proofs.TrendTypeBasics.three_consecutive_blocks_higher_center_iff_of_zigzag
+#print axioms Chan.Proofs.TrendTypeBasics.classifyTrend_eq_none_of_adjacent_expandsWith
+
+#print axioms ChanTest.TrendTypeWitnesses.wit_zero_center_classify_none
+#print axioms ChanTest.TrendTypeWitnesses.wit_touching_zZone_classify_none
+#print axioms ChanTest.TrendTypeWitnesses.wit_mixed_direction_classify_none
+#print axioms ChanTest.TrendTypeWitnesses.wit_all_down_seed_still_uptrend
+#print axioms ChanTest.TrendTypeWitnesses.wit_altSeq_six_segs_uptrend_tight
+#print axioms ChanTest.TrendTypeWitnesses.wit_zigzag_seven_segs_uptrend_tight
+#print axioms ChanTest.TrendTypeWitnesses.wit_trendFormingProspect_six_segs_tight
+#print axioms ChanTest.TrendTypeWitnesses.wit_dual_swaps_uptrend_downtrend_and_keeps_consolidation
+#print axioms ChanTest.TrendTypeWitnesses.wit_decomp_three_segs_consolidation_tight
+#print axioms ChanTest.TrendTypeWitnesses.wit_no_seed_no_classified_block
+#print axioms ChanTest.TrendTypeWitnesses.wit_next_block_exists_instance
+#print axioms ChanTest.TrendTypeWitnesses.wit_three_blocks_zigzag_overlap_gives_higher_center
+#print axioms ChanTest.TrendTypeWitnesses.wit_three_blocks_zigzag_disjoint_no_higher_center
+#print axioms ChanTest.TrendTypeWitnesses.wit_three_segs_overlap13_without_adjacent_no_higher_center
+#print axioms ChanTest.TrendTypeWitnesses.wit_core_disjoint_zZone_overlap_not_trend
+#print axioms ChanTest.TrendTypeWitnesses.wit_alternation_no_successor_counterexample
+#print axioms ChanTest.TrendTypeWitnesses.wit_alternation_same_kind_adjacent_blocks

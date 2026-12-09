@@ -1,0 +1,295 @@
+module
+
+public import Chan.Defs.Level.TrendType
+public import Chan.Defs.Level.CarryNine
+public import Chan.Defs.Alt.Zigzag
+
+/-!
+# M9 走势类型基础定理的目标陈述（FM-24 / #2695）
+
+本文件为 `Chan.Defs.Level.TrendType` 收录目标陈述（`sorry` 占位），覆盖：
+1. `classifyTrend` 各分支与有值/无值的充要条件，以及相邻教义外缘重叠、方向混杂时的无值结论；
+2. 三类几何刻画条件的互斥性与有值时的唯一分类；
+3. 完成趋势在一般段列与 `Zigzag` 共端折线上的段数下界，以及 `TrendFormingProspect` 的观测切点下界；
+4. `TrendKind.dual`、`classifyTrend` 与 `TrendFormingProspect` 的多空对偶定理；
+5. 有限段列上的分解定理一（存在性充要条件）、分解定理二（至少三段）、有限后继可成核条件下的下一完成块存在性，以及三个连续块在相邻重叠或 `Zigzag` 共端前提下构成高一级中枢的充要条件；
+6. 相邻两枢核不交而教义外缘相交时不是趋势的一般定理。
+
+说明：`classifyTrend` 只读中枢教义外缘 `Center.zZone.hull`，不检查成核三段方向与走势方向的关系。
+-/
+
+namespace Chan.Proofs.TrendTypeBasics
+
+open Chan.Defs Chan.Defs.Order Chan.Defs.Path Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+
+universe u
+
+variable {P : Type u} [LinearOrder P]
+
+@[expose] public section
+
+/-! ## 辅助定义 -/
+
+/-- 盘整的几何刻画：完成块恰含一个同级中枢。 -/
+def IsConsolidation {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  b.centers.length = 1
+
+/-- 上涨趋势的几何刻画：完成块至少含两个中枢，且相邻中枢的教义外缘 `zZone.hull` 逐对满足 `gapUp`。 -/
+def IsUptrend {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  2 ≤ b.centers.length ∧ b.centers.IsChain (fun a c => gapUp a.zZone.hull c.zZone.hull)
+
+/-- 下跌趋势的几何刻画：完成块至少含两个中枢，且相邻中枢的教义外缘 `zZone.hull` 逐对满足 `gapDown`。 -/
+def IsDowntrend {xs : List (Seg P)} (b : Finished xs) : Prop :=
+  2 ≤ b.centers.length ∧ b.centers.IsChain (fun a c => gapDown a.zZone.hull c.zZone.hull)
+
+private theorem dual_start_eq (z : Center P) :
+    z.dual.start = z.start := rfl
+
+private theorem dual_cover_eq (z : Center P) :
+    z.dual.cover = z.cover.map dualSeg := rfl
+
+private theorem dual_stop_eq (z : Center P) :
+    z.dual.stop = z.stop := by
+  simp [Center.stop, dual_start_eq, dual_cover_eq]
+
+private theorem extract_map_eq {α β : Type _} (g : α → β) (xs : List α) (i j : Nat) :
+    (xs.map g).extract i j = (xs.extract i j).map g := by
+  simp [List.extract, List.map_drop, List.map_take]
+
+private theorem canSeedCenter_map_dualSeg (xs : List (Seg P)) (i : Nat) :
+    CanSeedCenter (xs.map dualSeg) i = CanSeedCenter xs i := by
+  unfold CanSeedCenter
+  simp only [List.getElem?_map]
+  cases ha : xs[i]? with
+  | none => rfl
+  | some a =>
+    cases hb : xs[i + 1]? with
+    | none => rfl
+    | some b =>
+      cases hc : xs[i + 2]? with
+      | none => rfl
+      | some c =>
+        simp only [Option.map_some, Center.seedBounds, dualSeg, dualBar,
+          ← toDual_min, ← toDual_max, OrderDual.toDual_le_toDual]
+        by_cases h : max (max a.range.lo b.range.lo) c.range.lo ≤ min (min a.range.hi b.range.hi) c.range.hi <;>
+          simp [h]
+
+/-- 完成块的价格与方向对偶：起止边界不变，段列经 `dualSeg` 逐项取对偶，中枢列表经 `Center.dual` 逐项取对偶。 -/
+def finishedDual {xs : List (Seg P)} (b : Finished xs) : Finished (xs.map dualSeg) where
+  first := b.first
+  stop := b.stop
+  bounded := ⟨b.bounded.1, by simpa using b.bounded.2⟩
+  centers := b.centers.map Center.dual
+  inside := by
+    intro z' hz'
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hz'
+    obtain ⟨h1, h2, h3⟩ := b.inside z hz
+    refine ⟨?_, ?_, ?_⟩
+    · simpa [dual_start_eq] using h1
+    · simpa [dual_stop_eq] using h2
+    · rw [dual_start_eq, dual_stop_eq, extract_map_eq, h3, dual_cover_eq]
+  ordered := by
+    refine List.Pairwise.map Center.dual ?_ b.ordered
+    intro a c hac
+    simpa [dual_start_eq, dual_stop_eq] using hac
+  accounted := by
+    intro i hi hfi hi3 hseed
+    rw [canSeedCenter_map_dualSeg] at hseed
+    have hacc := b.accounted i hi hfi hi3 hseed
+    rw [List.any_map]
+    simpa only [Function.comp_def, dual_start_eq, dual_stop_eq] using hacc
+
+/-- 有限段列上的有分类完成块连接：块列非空，首块起于 `0`，末块止于 `xs.length`，相邻块首尾相接，且每块的 `classifyTrend` 有值。 -/
+def IsClassifiedChain (xs : List (Seg P)) (blocks : List (Finished xs)) : Prop :=
+  blocks ≠ [] ∧
+  blocks.head?.map Finished.first = some 0 ∧
+  blocks.getLast?.map Finished.stop = some xs.length ∧
+  blocks.IsChain (fun a b => a.stop = b.first) ∧
+  ∀ b ∈ blocks, (classifyTrend b).isSome = true
+
+end
+
+public section
+
+/-! ## 一、`classifyTrend` 有值的充要条件（待证清单第 1 项） -/
+
+/-- 完成块被 `classifyTrend` 判为盘整，当且仅当它恰含一个中枢。 -/
+theorem classifyTrend_eq_consolidation_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .consolidation ↔ IsConsolidation b := by
+  sorry
+
+/-- 完成块被 `classifyTrend` 判为上涨，当且仅当它至少含两个中枢且相邻中枢教义外缘 `zZone.hull` 逐对满足 `gapUp`。
+本条件只读 `zZone.hull`，不约束成核三段方向。 -/
+theorem classifyTrend_eq_uptrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .uptrend ↔ IsUptrend b := by
+  sorry
+
+/-- 完成块被 `classifyTrend` 判为下跌，当且仅当它至少含两个中枢且相邻中枢教义外缘 `zZone.hull` 逐对满足 `gapDown`。
+本条件只读 `zZone.hull`，不约束成核三段方向。 -/
+theorem classifyTrend_eq_downtrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .downtrend ↔ IsDowntrend b := by
+  sorry
+
+/-- `classifyTrend b` 有值，当且仅当 `b` 满足盘整、上涨或下跌三条几何刻画条件之一。 -/
+theorem classifyTrend_isSome_iff {xs : List (Seg P)} (b : Finished xs) :
+    (classifyTrend b).isSome = true ↔
+      IsConsolidation b ∨ IsUptrend b ∨ IsDowntrend b := by
+  sorry
+
+/-- `classifyTrend b = none`，当且仅当 `b` 不含中枢，或者至少含两个中枢但相邻教义外缘既不全满足 `gapUp` 也不全满足 `gapDown`。 -/
+theorem classifyTrend_eq_none_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = none ↔
+      b.centers = [] ∨
+        (2 ≤ b.centers.length ∧
+          ¬ b.centers.IsChain (fun a c => gapUp a.zZone.hull c.zZone.hull) ∧
+          ¬ b.centers.IsChain (fun a c => gapDown a.zZone.hull c.zZone.hull)) := by
+  sorry
+
+/-- 若完成块中存在相邻两枢的教义外缘 `zZone.hull` 重叠（含端点相触），则 `classifyTrend b = none`。 -/
+theorem classifyTrend_eq_none_of_adjacent_overlaps {xs : List (Seg P)} (b : Finished xs)
+    {z1 z2 : Center P} (hmem : (z1, z2) ∈ b.centers.zip b.centers.tail)
+    (hov : overlaps z1.zZone.hull z2.zZone.hull) :
+    classifyTrend b = none := by
+  sorry
+
+/-- 若完成块中既有相邻两枢教义外缘满足 `gapUp`，又有相邻两枢教义外缘满足 `gapDown`（方向混杂），则 `classifyTrend b = none`。 -/
+theorem classifyTrend_eq_none_of_mixed_direction {xs : List (Seg P)} (b : Finished xs)
+    {u1 u2 d1 d2 : Center P}
+    (huMem : (u1, u2) ∈ b.centers.zip b.centers.tail)
+    (hdMem : (d1, d2) ∈ b.centers.zip b.centers.tail)
+    (hup : gapUp u1.zZone.hull u2.zZone.hull)
+    (hdn : gapDown d1.zZone.hull d2.zZone.hull) :
+    classifyTrend b = none := by
+  sorry
+
+/-! ## 二、有值时三类互斥（待证清单第 2 项） -/
+
+/-- 盘整、上涨与下跌三条几何刻画条件在任意完成块上两两互斥。 -/
+theorem trendKind_clauses_pairwise_disjoint {xs : List (Seg P)} (b : Finished xs) :
+    ¬ (IsConsolidation b ∧ IsUptrend b) ∧
+    ¬ (IsConsolidation b ∧ IsDowntrend b) ∧
+    ¬ (IsUptrend b ∧ IsDowntrend b) := by
+  sorry
+
+/-- 当 `classifyTrend b` 有值时，存在唯一的 `TrendKind` 等于其分类值。 -/
+theorem classifyTrend_existsUnique_of_isSome {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    ∃! k : TrendKind, classifyTrend b = some k := by
+  sorry
+
+/-- 当 `classifyTrend b` 有值时，`classifyTrend b` 恰落入盘整、上涨、下跌三类之一且与其余两类不等。 -/
+theorem classifyTrend_trichotomy_of_isSome {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    (classifyTrend b = some .consolidation ∧
+      classifyTrend b ≠ some .uptrend ∧ classifyTrend b ≠ some .downtrend) ∨
+    (classifyTrend b = some .uptrend ∧
+      classifyTrend b ≠ some .consolidation ∧ classifyTrend b ≠ some .downtrend) ∨
+    (classifyTrend b = some .downtrend ∧
+      classifyTrend b ≠ some .consolidation ∧ classifyTrend b ≠ some .uptrend) := by
+  sorry
+
+/-! ## 三、趋势的段数下界（待证清单第 3 项） -/
+
+/-- 任意段列上被判为上涨或下跌的完成块，其跨度 `b.stop - b.first` 至少包含 6 个本层输入段（从而也至少 5 段）。 -/
+theorem trend_len_ge_six {xs : List (Seg P)} (b : Finished xs)
+    (h : classifyTrend b = some .uptrend ∨ classifyTrend b = some .downtrend) :
+    6 ≤ b.stop - b.first := by
+  sorry
+
+/-- 在方向交替且相邻共端的 `Zigzag` 段列上，被判为上涨或下跌的完成块跨度 `b.stop - b.first` 至少包含 7 个输入段。 -/
+theorem trend_len_ge_seven_of_zigzag (z : Zigzag P) (b : Finished z.toAltSeq.items)
+    (h : classifyTrend b = some .uptrend ∨ classifyTrend b = some .downtrend) :
+    7 ≤ b.stop - b.first := by
+  sorry
+
+/-- 形成中趋势前瞻 `TrendFormingProspect xs [z] d atCut = true` 时，观测切点满足 `z.start + 6 ≤ atCut` 且 `atCut ≤ xs.length`。 -/
+theorem trendFormingProspect_atCut_ge_six {xs : List (Seg P)} {z : Center P}
+    {d : Dir} {atCut : Nat} (h : TrendFormingProspect xs [z] d atCut = true) :
+    z.start + 6 ≤ atCut ∧ atCut ≤ xs.length := by
+  sorry
+
+/-! ## 四、多空对偶（待证清单第 4 项） -/
+
+/-- `TrendKind.dual` 是对合：连取两次回到自身。 -/
+theorem trendKind_dual_dual (k : TrendKind) : k.dual.dual = k := by
+  sorry
+
+/-- 若完成块 `b'` 的中枢列表等于 `b` 的中枢列表逐项取 `Center.dual`，则 `classifyTrend b'` 等于 `(classifyTrend b).map TrendKind.dual`。 -/
+theorem classifyTrend_dual_of_centers {xs : List (Seg P)} {xs' : List (Seg (OrderDual P))}
+    (b : Finished xs) (b' : Finished xs')
+    (hcs : b'.centers = b.centers.map Center.dual) :
+    classifyTrend b' = (classifyTrend b).map TrendKind.dual := by
+  sorry
+
+/-- 对任意完成块 `b`，其对偶完成块 `finishedDual b` 的分类等于 `(classifyTrend b).map TrendKind.dual`。 -/
+theorem classifyTrend_finishedDual {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend (finishedDual b) = (classifyTrend b).map TrendKind.dual := by
+  sorry
+
+/-- `finishedDual b` 为上涨当且仅当 `b` 为下跌。 -/
+theorem classifyTrend_finishedDual_uptrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend (finishedDual b) = some .uptrend ↔ classifyTrend b = some .downtrend := by
+  sorry
+
+/-- `finishedDual b` 为下跌当且仅当 `b` 为上涨。 -/
+theorem classifyTrend_finishedDual_downtrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend (finishedDual b) = some .downtrend ↔ classifyTrend b = some .uptrend := by
+  sorry
+
+/-- `TrendFormingProspect` 在段列、中枢与方向同时取对偶后取值不变。 -/
+theorem trendFormingProspect_dual (xs : List (Seg P)) (centers : List (Center P))
+    (d : Dir) (atCut : Nat) :
+    TrendFormingProspect (xs.map dualSeg) (centers.map Center.dual) d.flip atCut =
+      TrendFormingProspect xs centers d atCut := by
+  sorry
+
+/-! ## 五、分解定理一、二、有限后继与高一级中枢（待证清单第 6 项） -/
+
+/-- 有限段列上的分解定理一（存在性充要条件）：存在覆盖整条段列 `[0, xs.length)` 且每块 `classifyTrend` 有值的相邻完成块列，当且仅当 `xs` 中至少存在一处可成核三段窗口。 -/
+theorem finished_decomp_exists_iff (xs : List (Seg P)) :
+    (∃ blocks : List (Finished xs), IsClassifiedChain xs blocks) ↔
+      ∃ i, CanSeedCenter xs i = true := by
+  sorry
+
+/-- 分解定理二：任意 `classifyTrend` 有值的完成块，其跨度 `b.stop - b.first` 至少包含 3 个本层输入段。 -/
+theorem classifyTrend_isSome_imp_len_ge_three {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    3 ≤ b.stop - b.first := by
+  sorry
+
+/-- 有限后继可成核前提下的下一完成块存在性：若在完成块 `b` 之后存在不早于 `b.stop` 的可成核三段窗口，则存在紧接其后的完成块 `b'` 使 `b'.first = b.stop` 且 `classifyTrend b'` 有值。 -/
+theorem next_classified_block_exists_of_canSeed {xs : List (Seg P)} (b : Finished xs)
+    (h : ∃ i, b.stop ≤ i ∧ CanSeedCenter xs i = true) :
+    ∃ b' : Finished xs, b'.first = b.stop ∧ (classifyTrend b').isSome = true := by
+  sorry
+
+/-- 相邻段重叠前提下的高一级中枢成核充要条件：若 `s1` 与 `s2` 值域重叠且 `s2` 与 `s3` 值域重叠，则 `[s1, s2, s3]` 成核当且仅当 `s3` 与 `s1` 值域重叠。 -/
+theorem three_segs_canSeed_iff_of_adjacent_overlaps (s1 s2 s3 : Seg P)
+    (h12 : overlaps s1.range s2.range) (h23 : overlaps s2.range s3.range) :
+    CanSeedCenter [s1, s2, s3] 0 = true ↔ overlaps s1.range s3.range := by
+  sorry
+
+/-- 在 `Zigzag` 共端折线上，三个首尾相接的完成块粗化为上层三段 `s1, s2, s3` 后，三段构成高一级中枢窗口当且仅当第三块粗化值域与第一块重叠。 -/
+theorem three_consecutive_blocks_higher_center_iff_of_zigzag
+    (z : Zigzag P) (dir : CoarseDirPolicy)
+    (b1 b2 b3 : Finished z.toAltSeq.items)
+    (h12 : b1.stop = b2.first) (h23 : b2.stop = b3.first)
+    {s1 s2 s3 : Seg P}
+    (hs1 : BlockRule.coarsen z.toAltSeq.items b1.first b1.stop dir = some s1)
+    (hs2 : BlockRule.coarsen z.toAltSeq.items b2.first b2.stop dir = some s2)
+    (hs3 : BlockRule.coarsen z.toAltSeq.items b3.first b3.stop dir = some s3) :
+    (Center.window? [s1, s2, s3] 0 3).isSome = true ↔ overlaps s1.range s3.range := by
+  sorry
+
+/-! ## 六、核不交而教义外缘相交不是趋势（待证清单第 7 项） -/
+
+/-- 若完成块中存在相邻两枢满足 `expandsWith z1 z2 = true`（即核分离而教义外缘 `zZone.hull` 相交），则 `classifyTrend b = none`，故既不是上涨也不是下跌趋势。 -/
+theorem classifyTrend_eq_none_of_adjacent_expandsWith {xs : List (Seg P)} (b : Finished xs)
+    {z1 z2 : Center P} (hmem : (z1, z2) ∈ b.centers.zip b.centers.tail)
+    (hexp : expandsWith z1 z2 = true) :
+    classifyTrend b = none := by
+  sorry
+
+end
+
+end Chan.Proofs.TrendTypeBasics
