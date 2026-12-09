@@ -358,6 +358,78 @@ theorem trend_len_ge_six {xs : List (Seg P)} (b : Finished xs)
       have hs2 := center_stop_ge_start_add_three z2
       omega
 
+private theorem overlaps_of_contains_overlaps {a b c d : Bar P}
+    (ha : a.contains c) (hb : b.contains d) (hcd : overlaps c d) :
+    overlaps a b := by
+  rw [Chan.Proofs.OrderIntervals.overlaps_iff_exists_common] at hcd ⊢
+  obtain ⟨p, hcp, hdp⟩ := hcd
+  exact ⟨p, ⟨le_trans ha.1 hcp.1, le_trans hcp.2 ha.2⟩,
+    ⟨le_trans hb.1 hdp.1, le_trans hdp.2 hb.2⟩⟩
+
+private theorem getElem?_of_extract_eq {α : Type _} {xs ys : List α} {i j k : Nat}
+    (hex : xs.extract i j = ys) (hk : k < ys.length) :
+    xs[i + k]? = ys[k]? := by
+  have hk' : k < j - i := by
+    have hlen : ys.length ≤ j - i := by
+      rw [← hex]
+      simp [List.extract]
+    omega
+  rw [← hex, List.extract, List.getElem?_take_of_lt hk', List.getElem?_drop]
+
+/-- 在方向交替且相邻共端的 `Zigzag` 段列上，被判为上涨或下跌的完成块跨度 `b.stop - b.first` 至少包含 7 个输入段。 -/
+theorem trend_len_ge_seven_of_zigzag (z : Zigzag P) (b : Finished z.toAltSeq.items)
+    (h : classifyTrend b = some .uptrend ∨ classifyTrend b = some .downtrend) :
+    7 ≤ b.stop - b.first := by
+  have h6 := trend_len_ge_six b h
+  by_contra hlt
+  have hlen : 2 ≤ b.centers.length := by
+    rcases h with hu | hd
+    · exact ((classifyTrend_eq_uptrend_iff b).mp hu).1
+    · exact ((classifyTrend_eq_downtrend_iff b).mp hd).1
+  cases hcs : b.centers with
+  | nil => simp [hcs] at hlen
+  | cons z1 rest =>
+    cases rest with
+    | nil => simp [hcs] at hlen
+    | cons z2 rest2 =>
+      have hord : z1.stop ≤ z2.start := by
+        have hp := b.ordered
+        rw [hcs, List.pairwise_cons] at hp
+        exact hp.1 z2 List.mem_cons_self
+      have h1 := b.inside z1 (by rw [hcs]; exact List.mem_cons_self)
+      have h2 := b.inside z2 (by rw [hcs]; exact List.mem_cons_of_mem z1 List.mem_cons_self)
+      have hs1 := center_stop_ge_start_add_three z1
+      have hs2 := center_stop_ge_start_add_three z2
+      have hz2start : z2.start = z1.start + 3 := by omega
+      have hget1a : z.toAltSeq.items[z1.start]? = some z1.a := by
+        have := getElem?_of_extract_eq h1.2.2 (k := 0) (by simp [Center.cover])
+        simpa [Center.cover] using this
+      have hget1c : z.toAltSeq.items[z1.start + 2]? = some z1.c := by
+        have := getElem?_of_extract_eq h1.2.2 (k := 2) (by simp [Center.cover])
+        simpa [Center.cover] using this
+      have hget2a : z.toAltSeq.items[z1.start + 2 + 1]? = some z2.a := by
+        have := getElem?_of_extract_eq h2.2.2 (k := 0) (by simp [Center.cover])
+        rw [hz2start] at this
+        simpa [Center.cover] using this
+      have hdir : z1.a.dir = z1.c.dir :=
+        (Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity z.toAltSeq hget1a hget1c).mpr (by omega)
+      have hcMem : z1.c ∈ z1.zSegs :=
+        (Chan.Proofs.CenterBasics.mem_zSegs_iff z1 z1.c).mpr ⟨by simp [Center.cover], hdir.symm⟩
+      have haMem : z2.a ∈ z2.zSegs := Chan.Proofs.CenterBasics.a_mem_zSegs z2
+      have hcov1 : z1.zZone.hull.contains z1.c.range :=
+        Chan.Proofs.CenterBasics.zZone_hull_contains_zSegs z1 z1.c hcMem
+      have hcov2 : z2.zZone.hull.contains z2.a.range :=
+        Chan.Proofs.CenterBasics.zZone_hull_contains_zSegs z2 z2.a haMem
+      have hadj : overlaps z1.c.range z2.a.range :=
+        Chan.Proofs.AltBasics.zigzag_adjacent_overlaps z hget1c hget2a
+      have hov : overlaps z1.zZone.hull z2.zZone.hull :=
+        overlaps_of_contains_overlaps hcov1 hcov2 hadj
+      have hmem : (z1, z2) ∈ b.centers.zip b.centers.tail := by
+        rw [hcs]; exact List.mem_cons_self
+      have hnone := classifyTrend_eq_none_of_adjacent_overlaps b hmem hov
+      rw [hnone] at h
+      simp at h
+
 end
 
 end Chan.Proofs.TrendTypeBasics
