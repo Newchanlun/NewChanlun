@@ -490,6 +490,15 @@ theorem firstPoint_thirdPoint_disjoint (d : Decomposition P) (judge : StrengthJu
   have hphase := (firstPoint_implies_structure_and_judge d judge s₁ cut h).2.1
   simp [thirdPoint, hphase]
 
+/-- 同一分解同一切点上，二类点与三类点互斥。 -/
+theorem secondStrength_thirdPoint_disjoint {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P)
+    (s₁ s₂ : Dir) (cut : Nat) (st : SecondStrength)
+    (h : secondStrength? d judge s₁ cut = some st) :
+    thirdPoint d s₂ cut = false := by
+  have hphase := (secondStrength_some_implies_firstPoint d judge s₁ cut st h).2.2.2.2.2
+  simp [thirdPoint, hphase]
+
 end OverlapAndDisjointness
 
 end
