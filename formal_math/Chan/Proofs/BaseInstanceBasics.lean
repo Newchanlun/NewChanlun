@@ -1221,6 +1221,24 @@ theorem baseLevel_atMost_preorder {tag : BaseTag} (a b c : BaseLevel tag) :
 
 end Item2BaseInterface
 
+/-! ## 第 3 项：四实例直接套用主干核心定理（核心定理改写为以 `BaseInterface` 为前提的版本不在本票） -/
+
+section Item3CoreBridgeAndInstances
+
+variable {P : Type u} [LinearOrder P]
+
+/-- 四实例套用一：`segmentBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
+在任意合法参数与原始 K 线列上得到对象唯一的局部规范分解塔。 -/
+theorem segmentBase_localCanonical_carry_eq (policy : InitIncludePolicy) (r : PenRule)
+    (start : Nat) (cfg : SegRuleConfig) (p : CarryNineParams) (dir : CoarseDirPolicy)
+    (xs : List (Bar P)) :
+    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir ((segmentBase policy r start cfg).build xs).seq,
+      ∀ c : LocalCanonicalDecomp (carryNineRule p) dir ((segmentBase policy r start cfg).build xs).seq,
+        a = c :=
+  localCanonical_carry_param_eq p
+
+end Item3CoreBridgeAndInstances
+
 end
 
 end Chan.Proofs.BaseInstanceBasics
