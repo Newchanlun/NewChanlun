@@ -752,6 +752,19 @@ theorem finished_decomp_exists_iff (xs : List (Seg P)) :
   · rintro ⟨i, hi⟩
     exact exists_classified_chain_from xs 0 ⟨i, Nat.zero_le i, hi⟩
 
+/-- 分解定理二：任意 `classifyTrend` 有值的完成块，其跨度 `b.stop - b.first` 至少包含 3 个本层输入段。 -/
+theorem classifyTrend_isSome_imp_len_ge_three {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    3 ≤ b.stop - b.first := by
+  cases hcs : b.centers with
+  | nil =>
+    have hnone : classifyTrend b = none := by unfold classifyTrend; simp [hcs]
+    simp [hnone] at h
+  | cons z _ =>
+    have hzIn := b.inside z (by rw [hcs]; exact List.mem_cons_self)
+    have hstop := center_stop_ge_start_add_three z
+    omega
+
 end
 
 end Chan.Proofs.TrendTypeBasics
