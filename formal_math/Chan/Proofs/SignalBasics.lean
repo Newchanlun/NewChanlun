@@ -78,6 +78,31 @@ theorem recent_spec (d : Decomposition P) (since cut : Nat) (z : Center P)
   obtain ⟨hstop, hex⟩ := d.ledger.actual z hcz
   exact ⟨hcz, hpred.1, hpred.2, hstop, hex⟩
 
+private theorem pairwise_getLast?_eq_or_rel {α : Type _} {R : α → α → Prop} {l : List α} {x y : α}
+    (hp : l.Pairwise R) (hx : x ∈ l) (hy : l.getLast? = some y) :
+    x = y ∨ R x y := by
+  obtain ⟨init, rfl⟩ := List.getLast?_eq_some_iff.mp hy
+  rw [List.mem_append, List.mem_singleton] at hx
+  rcases hx with hinit | rfl
+  · right
+    exact (List.pairwise_append.mp hp).2.2 x hinit y List.mem_cons_self
+  · exact Or.inl rfl
+
+/-- 固定观察起点 `since`，切点增大时 `d.recent` 所选中的中枢保持不变或在时间上不早于前者。 -/
+theorem recent_mono (d : Decomposition P) (since cut₁ cut₂ : Nat) (z₁ z₂ : Center P)
+    (hle : cut₁ ≤ cut₂)
+    (h₁ : d.recent since cut₁ = some z₁)
+    (h₂ : d.recent since cut₂ = some z₂) :
+    z₁ = z₂ ∨ z₁.stop ≤ z₂.start := by
+  obtain ⟨hmem₁, hsince₁, hcut₁, _, _⟩ := recent_spec d since cut₁ z₁ h₁
+  have hpw : (d.ledger.centers.filter fun w => decide (since ≤ w.start ∧ w.start + 3 ≤ cut₂)).Pairwise
+      (fun a b => a.stop ≤ b.start) :=
+    d.ledger.chronological.sublist (List.filter_sublist)
+  have hmem₂ : z₁ ∈ d.ledger.centers.filter fun w => decide (since ≤ w.start ∧ w.start + 3 ≤ cut₂) := by
+    rw [List.mem_filter]
+    exact ⟨hmem₁, by simp only [decide_eq_true_eq]; omega⟩
+  exact pairwise_getLast?_eq_or_rel hpw hmem₂ h₂
+
 end Invariants
 
 end
