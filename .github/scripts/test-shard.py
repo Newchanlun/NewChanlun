@@ -341,38 +341,60 @@ def cmd_run(args: argparse.Namespace) -> int:
             finally:
                 head_done.set()
 
+        min_items = max(threads - 1, 1)
+        head_weight = eff_weights.get(head, 0.0)
+
+        def _run_adaptive_batches(binary: Path, items: list[str]) -> int:
+            # 按有效权重降序排列，避免慢测集中在字母序末尾造成单批长尾。
+            ordered = sorted(items, key=lambda n: (-eff_weights.get(n, 0.0), n))
+            if head_done.is_set():
+                # head 已先结束，回收全部核心运行该批次避免空核。
+                return _run_prebuilt_batch(binary, ordered, full_env)
+            if len(ordered) < max(min_items * 2, 4):
+                return _run_prebuilt_batch(binary, ordered, rest_env)
+            # head 仍在运行时按小块（约 1/3、上限 24 条，并按首测并行核与 head 权重控批大小）以 threads-1 推进；
+            # 每次小块结束后若 head 已完成，立即将全部剩余测试合并为单批切回满线程。
+            max_chunk = min(max(len(ordered) // 3, min_items), 24)
+            target_budget = max(head_weight * 0.35, 3.0) * min_items if head_weight > 0.0 else 0.0
+            rc_group = 0
+            pos = 0
+            while pos < len(ordered):
+                if head_done.is_set():
+                    rc_step = _run_prebuilt_batch(binary, ordered[pos:], full_env)
+                    if rc_group == 0 and rc_step != 0:
+                        rc_group = rc_step
+                    break
+                remaining = len(ordered) - pos
+                if remaining <= max_chunk:
+                    end = len(ordered)
+                else:
+                    end = pos + max_chunk
+                    if target_budget > 0.0:
+                        first_w = eff_weights.get(ordered[pos], 0.0)
+                        chunk_budget = max(target_budget, first_w * min_items)
+                        acc = 0.0
+                        cut = pos
+                        while cut < end:
+                            acc += eff_weights.get(ordered[cut], 0.0)
+                            cut += 1
+                            if cut - pos >= min_items and acc >= chunk_budget:
+                                break
+                        end = cut
+                rc_step = _run_prebuilt_batch(binary, ordered[pos:end], rest_env)
+                if rc_group == 0 and rc_step != 0:
+                    rc_group = rc_step
+                pos = end
+            return rc_group
+
         def _run_rest() -> None:
             try:
                 rc_h = 0
                 rc_l = 0
                 if rest_heavy:
                     assert heavy_prebuilt_bin is not None
-                    ordered_heavy = sorted(rest_heavy, key=lambda n: (-eff_weights.get(n, 0.0), n))
-                    rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, ordered_heavy, rest_env)
+                    rc_h = _run_adaptive_batches(heavy_prebuilt_bin, rest_heavy)
                 if rest_light:
-                    # 按有效权重降序排列轻测试，避免慢测集中在字母序末尾造成单批长尾。
-                    ordered_light = sorted(rest_light, key=lambda n: (-eff_weights.get(n, 0.0), n))
-                    if head_done.is_set():
-                        # head 已先结束，回收全部核心运行轻尾批次避免空核。
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, full_env)
-                    elif len(ordered_light) >= 12:
-                        # head 仍在运行时按小块（约 1/3、上限 24 条）以 threads-1 推进；
-                        # 每次小块结束后若 head 已完成，立即将全部剩余轻测合并为单批切回满线程。
-                        chunk = min(max(len(ordered_light) // 3, 4), 24)
-                        pos = 0
-                        while pos < len(ordered_light):
-                            if head_done.is_set():
-                                rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:], full_env)
-                                if rc_l == 0 and rc_step != 0:
-                                    rc_l = rc_step
-                                break
-                            end = min(pos + chunk, len(ordered_light))
-                            rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:end], rest_env)
-                            if rc_l == 0 and rc_step != 0:
-                                rc_l = rc_step
-                            pos = end
-                    else:
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, rest_env)
+                    rc_l = _run_adaptive_batches(prebuilt_bin, rest_light)
                 rc_rest[0] = rc_h if rc_h != 0 else rc_l
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
