@@ -1,0 +1,7 @@
+Build completed successfully (1907 jobs).
+'Chan.Proofs.SegmentBasics.fm33_segmentTrace_main_confirmed_iff_has_successor_of_pos' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsMainRefutation.refute_fm33_segmentTrace_main_confirmed_iff_has_successor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
