@@ -755,6 +755,31 @@ theorem confirmedCase_divergentExit_has_independent_exit
             obtain ⟨_, _, _, _, _, _, hret⟩ := hbody
             simp [pure] at hret
 
+/-- 若 `DivGeometry.oldTrend? d side turn = some span`，则账本中存在相邻完成块 `(a, b)` 满足 `a.stop = b.first`、`a` 分类为原方向趋势，且异类后继 `b` 恰分类为盘整或反向趋势二者之一。 -/
+theorem oldTrend?_implies_post_turn_classification (d : Decomposition ℚ)
+    (side : Dir) (turn : Nat) (span : Span)
+    (hold : oldTrend? d side turn = some span) :
+    ∃ a b,
+      (a, b) ∈ d.ledger.completed.zip d.ledger.completed.tail ∧
+      a.stop = b.first ∧
+      classifyTrend a = some (trendKind side) ∧
+      (classifyTrend b = some .consolidation ∨ classifyTrend b = some (trendKind side.flip)) := by
+  unfold oldTrend? at hold
+  simp only [bind, Option.bind_eq_some_iff] at hold
+  obtain ⟨⟨a, b⟩, hfind, _⟩ := hold
+  have hmem : (a, b) ∈ d.ledger.completed.zip d.ledger.completed.tail :=
+    List.mem_of_find?_eq_some hfind
+  have hpred := List.find?_some hfind
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hpred
+  obtain ⟨⟨⟨hstop, hca⟩, hcb⟩, _⟩ := hpred
+  refine ⟨a, b, hmem, hstop, hca, ?_⟩
+  cases hkb : classifyTrend b with
+  | none => simp [hkb] at hcb
+  | some k =>
+    rw [hkb] at hcb
+    simp only [Option.any_some, bne_iff_ne, ne_eq] at hcb
+    cases side <;> cases k <;> simp [Dir.flip, trendKind] at hcb ⊢
+
 end
 
 end Chan.Proofs.DivergenceBasics
