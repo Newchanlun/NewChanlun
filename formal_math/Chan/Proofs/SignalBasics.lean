@@ -806,6 +806,27 @@ theorem constructionOutcome?_mirror {d : Decomposition P} {d' : Decomposition (O
         simp only [h.depthEq, Dir.flip, (isThirdBuy_mirror h _).1, (isThirdBuy_mirror h _).2,
           (isPseudoThirdBuy_mirror h _).1, (isPseudoThirdBuy_mirror h _).2]
 
+/-- 在成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`rhythmAt?` 经 `rhythmDual` 互换底与顶并保持中间阶段。 -/
+theorem rhythmAt?_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (cut : Nat) :
+    rhythmAt? d' jD cut = (rhythmAt? d jP cut).map rhythmDual := by
+  have hup : constructionOutcome? d' jD .up cut = constructionOutcome? d jP .down cut :=
+    constructionOutcome?_mirror h hj .down cut
+  have hdn : constructionOutcome? d' jD .down cut = constructionOutcome? d jP .up cut :=
+    constructionOutcome?_mirror h hj .up cut
+  unfold rhythmAt?
+  rw [hup, hdn]
+  cases constructionOutcome? d jP .up cut with
+  | none =>
+    cases constructionOutcome? d jP .down cut with
+    | none => rfl
+    | some v => cases v <;> rfl
+  | some u =>
+    cases constructionOutcome? d jP .down cut with
+    | none => cases u <;> rfl
+    | some v => cases u <;> cases v <;> rfl
+
 end MirrorSymmetry
 
 end
