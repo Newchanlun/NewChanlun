@@ -108,6 +108,22 @@ theorem prices?_isSome_iff (d : Decomposition P) (i : Nat) :
     (d.prices? i).isSome = true ↔ i < d.steps.length := by
   by_cases hi : i < d.steps.length <;> simp [Decomposition.prices?, hi]
 
+/-- 若 `d.prices? i = some (en, ex)`，则存在对应段 `s`，使 `(en, ex)` 等于 `(s.entry, s.exit)` 且落在 `s.range` 内。 -/
+theorem prices?_eq_some_spec (d : Decomposition P) (i : Nat) (en ex : P)
+    (h : d.prices? i = some (en, ex)) :
+    ∃ s, d.steps[i]? = some s ∧
+      en = s.entry ∧ ex = s.exit ∧
+      s.range.lo ≤ en ∧ en ≤ s.range.hi ∧
+      s.range.lo ≤ ex ∧ ex ≤ s.range.hi := by
+  unfold Decomposition.prices? at h
+  by_cases hi : i < d.steps.length
+  · simp only [hi, ↓reduceDIte, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    let p := d.ledger.price ⟨i, hi⟩
+    refine ⟨d.steps[i]'hi, List.getElem?_eq_getElem hi, p.bound.1, p.bound.2,
+      p.entryInside.1, p.entryInside.2, p.exitInside.1, p.exitInside.2⟩
+  · simp [hi] at h
+
 end Invariants
 
 end
