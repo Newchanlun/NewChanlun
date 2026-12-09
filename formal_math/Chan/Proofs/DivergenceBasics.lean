@@ -629,6 +629,14 @@ theorem trendSide_eq_classifyTrend (xs : List (Seg ℚ)) (b : Finished xs) (side
         | false =>
           cases (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) <;> simp
 
+/-- 当分解 `d` 在 `(since, n)` 上的作用域中枢列表 `sameScope d since n` 与完成块 `b` 的中枢列表 `b.centers` 相等时，`trendSide` 与 `classifyTrend` 同输出。 -/
+theorem trendSide_sameScope_eq_classifyTrend (d : Decomposition ℚ) (since n : Nat)
+    (b : Finished d.steps) (side : Dir)
+    (halign : sameScope d since n = b.centers) :
+    trendSide side (sameScope d since n) = decide (classifyTrend b = some (trendKind side)) := by
+  rw [halign]
+  exact trendSide_eq_classifyTrend d.steps b side
+
 end
 
 end Chan.Proofs.DivergenceBasics
