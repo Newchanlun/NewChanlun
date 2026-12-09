@@ -167,6 +167,225 @@ theorem divJudge_indepOfIndex (recipe : ForceRecipe) (mode : ForceCompareMode) :
     DivJudgeIndepOfIndex recipe mode :=
   fun _ _ _ _ _ _ => rfl
 
+private theorem orientValue_flip_neg (side : Dir) (x : ℚ) :
+    orientValue side.flip (-x) = orientValue side x := by
+  cases side <;> simp [Dir.flip, orientValue]
+
+private theorem evalSpan_mirror (pot : CausalPotential) (hanti : MirrorAntiSym pot)
+    (k : ReadingKind) (e : EndpointConv) (w : Span) (h : List ℚ) (side : Dir) :
+    evalSpan pot k e w (h.map Neg.neg) side.flip = evalSpan pot k e w h side := by
+  unfold evalSpan
+  rw [List.length_map]
+  by_cases hlen : w.last ≥ h.length
+  · simp [hlen]
+  · simp only [hlen, ↓reduceIte]
+    have hex : (h.map Neg.neg).extract w.first (w.last + 1) =
+        (h.extract w.first (w.last + 1)).map Neg.neg := by
+      simp [List.extract_eq_take_drop, List.map_drop, List.map_take]
+    have hpts :
+        ((h.map Neg.neg).extract w.first (w.last + 1)).mapIdx
+            (fun i x => orientValue side.flip (pot.sample ((h.map Neg.neg).take (w.first + i)) x)) =
+          (h.extract w.first (w.last + 1)).mapIdx
+            (fun i x => orientValue side (pot.sample (h.take (w.first + i)) x)) := by
+      rw [hex]
+      apply List.ext_getElem
+      · simp
+      · intro i hi₁ _
+        simp only [List.length_mapIdx, List.length_map] at hi₁
+        simp only [List.getElem_mapIdx, List.getElem_map, ← List.map_take]
+        rw [hanti, orientValue_flip_neg]
+    rw [hpts]
+    generalize (h.extract w.first (w.last + 1)).mapIdx
+        (fun i x => orientValue side (pot.sample (h.take (w.first + i)) x)) = pts
+    cases pts with
+    | nil => rfl
+    | cons first rest =>
+      cases e with
+      | interiorOnly => rfl
+      | fromRest => rfl
+      | withPredecessor =>
+        by_cases hf0 : w.first = 0
+        · simp [hf0]
+        · simp only [hf0, ↓reduceIte, List.getElem?_map]
+          cases h[w.first - 1]? with
+          | none => rfl
+          | some x =>
+            simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some, ← List.map_take]
+            rw [hanti, orientValue_flip_neg]
+
+private theorem map_takeWhile_eq {α β : Type _} (f : α → β) (q : β → Bool) :
+    ∀ {xs ys : List α}, xs.map f = ys.map f →
+      (xs.takeWhile (fun x => q (f x))).map f = (ys.takeWhile (fun y => q (f y))).map f
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | x :: xs, y :: ys, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    rcases h with ⟨hxy, hrest⟩
+    simp only [List.takeWhile_cons, hxy]
+    cases q (f y) with
+    | false => rfl
+    | true => simp [hxy, map_takeWhile_eq f q hrest]
+
+/-- 对任意力度配方与比较档，`divJudge` 满足镜像规格 `DivJudgeMirrorEquiv`：当势满足反号等变且分解与中枢按规格镜像时，取反价格后的判定与原判定相等。 -/
+theorem divJudge_mirrorEquiv (recipe : ForceRecipe) (mode : ForceCompareMode) :
+    DivJudgeMirrorEquiv recipe mode := by
+  intro hanti h d d' z z' i j hsteps hclose hcent hzs hze _ _
+  have hsrc : d'.steps.map Seg.source = d.steps.map Seg.source := by
+    have h1 := congrArg (List.map Prod.fst) hsteps
+    simpa [List.map_map, Function.comp_def] using h1
+  have hstep_src : ∀ k : Nat, d'.steps[k]?.map Seg.source = d.steps[k]?.map Seg.source := by
+    intro k
+    rw [← List.getElem?_map, ← List.getElem?_map, hsrc]
+  have htw_map :
+      (d'.ledger.centers.takeWhile (fun p => decide (p.start < z'.start))).map
+          (fun p => (p.start, p.stop)) =
+        (d.ledger.centers.takeWhile (fun p => decide (p.start < z.start))).map
+          (fun p => (p.start, p.stop)) := by
+    rw [hzs]
+    exact map_takeWhile_eq (fun p : Center ℚ => (p.start, p.stop))
+      (fun ab => decide (ab.1 < z.start)) hcent
+  have hprev_eq :
+      ((d'.ledger.centers.takeWhile (fun p => decide (p.start < z'.start))).getLast?).map
+          (fun p => (p.start, p.stop)) =
+        ((d.ledger.centers.takeWhile (fun p => decide (p.start < z.start))).getLast?).map
+          (fun p => (p.start, p.stop)) := by
+    rw [← List.getLast?_map, ← List.getLast?_map, htw_map]
+  unfold divJudge
+  simp only [Id.run, pure]
+  cases hc' : d'.steps[j]? with
+  | none =>
+    cases hc : d.steps[j]? with
+    | none => rfl
+    | some cSeg =>
+      have := hstep_src j
+      rw [hc', hc] at this
+      simp at this
+  | some cSeg' =>
+    cases hc : d.steps[j]? with
+    | none =>
+      have := hstep_src j
+      rw [hc', hc] at this
+      simp at this
+    | some cSeg =>
+      have hcsrc : cSeg'.source = cSeg.source := by
+        have := hstep_src j
+        rw [hc', hc] at this
+        simpa using this
+      rw [hclose j]
+      cases hcl : d.closingDir? j with
+      | none => rfl
+      | some side =>
+        simp only [Option.map_some, hze]
+        by_cases hj : j < z.stop
+        · simp [hj]
+        · simp only [hj, ↓reduceIte]
+          cases hp' : (d'.ledger.centers.takeWhile (fun p => decide (p.start < z'.start))).getLast? with
+          | none =>
+            cases hp : (d.ledger.centers.takeWhile (fun p => decide (p.start < z.start))).getLast? with
+            | none => rfl
+            | some prev =>
+              rw [hp', hp] at hprev_eq
+              simp at hprev_eq
+          | some prev' =>
+            cases hp : (d.ledger.centers.takeWhile (fun p => decide (p.start < z.start))).getLast? with
+            | none =>
+              rw [hp', hp] at hprev_eq
+              simp at hprev_eq
+            | some prev =>
+              have hp_st : prev'.start = prev.start ∧ prev'.stop = prev.stop := by
+                rw [hp', hp] at hprev_eq
+                simpa using hprev_eq
+              dsimp only
+              have hcstart :
+                  d'.steps[z.stop]?.map (·.source.first) = d.steps[z.stop]?.map (·.source.first) := by
+                have := congrArg (Option.map Span.first) (hstep_src z.stop)
+                simpa [Option.map_map, Function.comp_def] using this
+              rw [hcstart]
+              cases d.steps[z.stop]?.map (·.source.first) with
+              | none => rfl
+              | some cStart =>
+                dsimp only
+                rw [hcsrc]
+                cases hcs : span? cStart cSeg.source.last with
+                | none => rfl
+                | some c =>
+                  dsimp only
+                  simp only [trendWindowOfDecomp?, DivGeometry.window?, hp_st.2, hzs,
+                    bind, Option.bind]
+                  by_cases hgap : prev.stop < z.start
+                  · simp only [guard, hgap, ↓reduceIte, pure]
+                    cases hfb' : d'.steps[prev.stop]? with
+                    | none =>
+                      cases hfb : d.steps[prev.stop]? with
+                      | none => rfl
+                      | some fb =>
+                        have := hstep_src prev.stop
+                        rw [hfb', hfb] at this
+                        simp at this
+                    | some fb' =>
+                      cases hfb : d.steps[prev.stop]? with
+                      | none =>
+                        have := hstep_src prev.stop
+                        rw [hfb', hfb] at this
+                        simp at this
+                      | some fb =>
+                        dsimp only
+                        have hfbsrc : fb'.source = fb.source := by
+                          have := hstep_src prev.stop
+                          rw [hfb', hfb] at this
+                          simpa using this
+                        cases hlb' : d'.steps[z.start - 1]? with
+                        | none =>
+                          cases hlb : d.steps[z.start - 1]? with
+                          | none => rfl
+                          | some lb =>
+                            have := hstep_src (z.start - 1)
+                            rw [hlb', hlb] at this
+                            simp at this
+                        | some lb' =>
+                          cases hlb : d.steps[z.start - 1]? with
+                          | none =>
+                            have := hstep_src (z.start - 1)
+                            rw [hlb', hlb] at this
+                            simp at this
+                          | some lb =>
+                            dsimp only
+                            have hlbsrc : lb'.source = lb.source := by
+                              have := hstep_src (z.start - 1)
+                              rw [hlb', hlb] at this
+                              simpa using this
+                            rw [hfbsrc, hlbsrc]
+                            cases hb : span? fb.source.first lb.source.last with
+                            | none => rfl
+                            | some b =>
+                              dsimp only
+                              by_cases hbc : b.last ≤ c.first
+                              · simp only [hbc, ↓reduceDIte]
+                                rw [← List.map_take]
+                                set past := h.take (cSeg.source.last + 1)
+                                have hme :
+                                    MakesNewExtreme (past.map Neg.neg) side.flip b c =
+                                      MakesNewExtreme past side b c := by
+                                  let w₀ : ForceWindow := ⟨b, c, none, hbc⟩
+                                  simpa [Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith, w₀] using
+                                    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_mirror
+                                      .earlierOnly 0 past side w₀
+                                have hfw :
+                                    forceWeaker mode
+                                      (recipe.atWindow ⟨b, c, some ((z'.b :: z'.c :: z'.more).foldl (fun raw seg => raw.join seg.source) z'.a.source, z'.core), hbc⟩)
+                                      (past.map Neg.neg) side.flip =
+                                    forceWeaker mode
+                                      (recipe.atWindow ⟨b, c, some ((z.b :: z.c :: z.more).foldl (fun raw seg => raw.join seg.source) z.a.source, z.core), hbc⟩)
+                                      past side := by
+                                  unfold forceWeaker
+                                  simp only [evalForce_eq_evalSpan, ForceRecipe.atWindow]
+                                  rw [evalSpan_mirror recipe.potential hanti recipe.reading recipe.endpoint b past side,
+                                    evalSpan_mirror recipe.potential hanti recipe.reading recipe.endpoint c past side]
+                                rw [hme, hfw]
+                              · simp [hbc]
+                  · simp [guard, hgap]
+
 end
 
 end Chan.Proofs.DivergenceBasics
