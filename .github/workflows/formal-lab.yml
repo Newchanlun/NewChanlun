@@ -1,0 +1,149 @@
+name: formal-lab
+
+# #2633：研究库 formal_lab/ 的严格构建、入库检查与工具自测。
+#
+# 边界：
+#   1. 只用 `pull_request`（PR 自己的工作流定义、只读令牌、不带机密），不用 `pull_request_target`。
+#      研究库在构建期能执行代码（见 formal_lab/README.md「入库」一节），不得进受信作业；
+#      也不并入 formal-math.yml 的受信门与七步。
+#   2. 本检查不是分支保护必需检查，所以可以用 `paths` 过滤。改动 formal_lab/ 的 PR 须在精确 head 上
+#      本检查通过，由合入者按 .agents/playbooks/shipping.md 核对。
+#   3. 主线 formal_math/ 的 PR 不触发本检查：研究库条目因主线改动编不过是「过期」，不挡主线。
+#      每日定时在 main 上重跑；红了先运行 `lab.py stale`，再按 README 处理过期条目。
+#   4. 缓存只读复用 formal-math.yml 已存的 elan 与 Mathlib 缓存（同一键）；构建产物缓存只在 main 上写，
+#      PR 只读，不新增 PR 作用域的大缓存。
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'formal_lab/**'
+      - '.github/workflows/formal-lab.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'formal_lab/**'
+      - '.github/workflows/formal-lab.yml'
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-lab-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # 钉选的 elan 发行包（x86_64-unknown-linux-gnu）的公开 SHA-256，不是认证凭据；与 formal-math.yml 相同。
+  ELAN_VERSION: v4.4.0
+  ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+
+jobs:
+  formal-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      # 台账的 base_commit 须是当前检出的祖先，所以取完整提交历史（不取 blob 的部分克隆）。
+      - name: Checkout (full history, no persisted credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            formal_math
+            formal_lab
+            scripts
+          persist-credentials: false
+
+      # 依赖包解开后 formal_math/.lake 下会多出 Mathlib 源码，键在检出后一次算定，恢复与保存共用。
+      - name: Compute build cache key
+        id: keys
+        env:
+          DEPS: ${{ hashFiles('formal_math/lake-manifest.json', 'formal_math/lean-toolchain') }}
+          SRC: ${{ hashFiles('formal_math/**/*.lean', 'formal_lab/**/*.lean', 'formal_lab/lake-manifest.json', '!formal_math/.lake/**', '!formal_lab/.lake/**') }}
+        run: |
+          set -euo pipefail
+          echo "build=fm-lab-build-$DEPS-$SRC" >> "$GITHUB_OUTPUT"
+          echo "build_prefix=fm-lab-build-$DEPS-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore elan toolchain cache (read-only, shared with formal-math)
+        id: elan_cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.elan
+          key: fm-elan-${{ env.ELAN_VERSION }}-${{ hashFiles('formal_math/lean-toolchain') }}
+
+      - name: Install elan and the pinned Lean toolchain
+        env:
+          CACHE_HIT: ${{ steps.elan_cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          bash formal_math/verification/ci/install_elan.sh
+          "$HOME/.elan/bin/elan" toolchain install "$(cat formal_math/lean-toolchain)"
+
+      - name: Restore Mathlib build artifacts (read-only, shared with formal-math)
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/mathlib
+          key: fm-mathlib-${{ hashFiles('formal_math/lake-manifest.json', 'formal_math/lean-toolchain') }}
+
+      - name: Restore build outputs (written only on main)
+        id: build_cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            formal_math/.lake/build
+            formal_lab/.lake/build
+          key: ${{ steps.keys.outputs.build }}
+          restore-keys: |
+            ${{ steps.keys.outputs.build_prefix }}
+
+      - name: Fetch pinned dependencies (lake exe cache get)
+        env:
+          FM_TMPDIR: ${{ runner.temp }}/fm-tmp
+        run: |
+          set -euo pipefail
+          mkdir -p "$FM_TMPDIR"
+          source scripts/fm_env.sh
+          cd formal_math
+          lake exe cache get
+
+      - name: Lab admission check (strict build, ledger, axioms)
+        id: admit
+        env:
+          FM_TMPDIR: ${{ runner.temp }}/fm-tmp
+          # 清单已在仓内，跳过 Mathlib 的更新后取缓存钩子（formal_lab/README.md「依赖与首次构建」）。
+          MATHLIB_NO_CACHE_ON_UPDATE: '1'
+        run: |
+          set -euo pipefail
+          source scripts/fm_env.sh
+          python3 -I formal_lab/tools/lab.py admit --check
+
+      - name: Save build outputs (main only)
+        if: ${{ always() && steps.admit.outcome != 'skipped' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.build_cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            formal_math/.lake/build
+            formal_lab/.lake/build
+          key: ${{ steps.keys.outputs.build }}
+
+      - name: Ledger tool selftest
+        env:
+          FM_TMPDIR: ${{ runner.temp }}/fm-tmp
+        run: |
+          set -euo pipefail
+          source scripts/fm_env.sh
+          python3 -I formal_lab/tools/lab.py selftest
+
+      - name: Small-model tool selftest
+        timeout-minutes: 40
+        env:
+          FM_TMPDIR: ${{ runner.temp }}/fm-tmp
+        run: |
+          set -euo pipefail
+          source scripts/fm_env.sh
+          python3 -I formal_lab/tools/sm.py selftest
