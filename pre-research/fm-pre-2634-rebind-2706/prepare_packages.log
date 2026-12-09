@@ -1,0 +1,9 @@
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       113G   59G   55G  52% /
+Copying golden packages to /var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages ...
+REAL_PKG=/var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages
+REAL_MATHLIB=/var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages/mathlib
+Checking for symlinks pointing outside /var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages ...
+PACKAGES_READY OK
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       113G   65G   48G  58% /

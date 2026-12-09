@@ -1,0 +1,117 @@
+=== ITEM 1: LINEAGE ===
+is-ancestor a7d34a231e55075ebb8886ba50d5214f4a81d9f2 3c4ccd2bf01152453e6cf2f9a789ae092a6ba512 -> exit=0
+is-ancestor 3c4ccd2bf01152453e6cf2f9a789ae092a6ba512 0982cd2b9fbba2175969222a6e086581dfef2d5e -> exit=0
+is-ancestor 1603cfa04e30afed960cab17f53e6468de7b2b9e 0982cd2b9fbba2175969222a6e086581dfef2d5e -> exit=0
+is-ancestor a7d34a231e55075ebb8886ba50d5214f4a81d9f2 1603cfa04e30afed960cab17f53e6468de7b2b9e -> exit=0
+ls-remote origin refs/heads/main (exit=0): 1603cfa04e30afed960cab17f53e6468de7b2b9e	refs/heads/main
+remote_main_sha=1603cfa04e30afed960cab17f53e6468de7b2b9e expected=1603cfa04e30afed960cab17f53e6468de7b2b9e match=YES
+
+=== ITEM 2: DIFF SURFACE & PATCH-ID ===
+--- name-only new_base..new_head ---
+formal_lab/ChanLab/Proved/Tower/SettledConfirm.lean
+formal_lab/ChanLab/Proved/Tower/SettledConfirmCases.lean
+formal_lab/ChanLabTools/TowerSettled.lean
+formal_lab/ledger.jsonl
+exit=0
+diff --raw exit_new=0 exit_old=0 cmp_exit=0
+:000000 100644 0000000000000000000000000000000000000000 7511d2aec88a1f6009a21bf1d4431192d443d28e A	formal_lab/ChanLab/Proved/Tower/SettledConfirm.lean
+:000000 100644 0000000000000000000000000000000000000000 daf7946ee7bcf92505183ae71e17fa8e6e006230 A	formal_lab/ChanLab/Proved/Tower/SettledConfirmCases.lean
+:000000 100644 0000000000000000000000000000000000000000 c761fe465bb2d289d65291fec0da1cb8ee98063f A	formal_lab/ChanLabTools/TowerSettled.lean
+:100644 100644 f68806ad7212d00669e86cdbf52c42da4805d2cd bf948946b16fe7a9888157548dab3fc6f39a3558 M	formal_lab/ledger.jsonl
+fatal: unable to access 'https://github.com/Newchanlun/NewChanlun.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated.
+fatal: could not fetch f68806ad7212d00669e86cdbf52c42da4805d2cd from promisor remote
+patch-id (exit=128): 
+patch-id match=NO
+
+=== ITEM 3: BASE ADVANCE TOUCHES ===
+--- formal_lab scripts ---
+exit=0
+--- formal_math MDRT ---
+formal_math/README.md
+exit=0
+--- formal_math all (for observation) ---
+A	formal_math/Chan/Proofs/SegmentBasics.lean
+A	formal_math/Chan/Proofs/SegmentBasicsMain.lean
+A	formal_math/Chan/Proofs/TrendTypeBasics.lean
+A	formal_math/ChanTest/SegmentBasicsMainRefutation.lean
+A	formal_math/ChanTest/SegmentBasicsWitnesses.lean
+A	formal_math/ChanTest/TrendTypeWitnesses.lean
+M	formal_math/README.md
+
+=== ITEM 6: HUMAN-CONFIRM PATHS ===
+[verified_base..new_base] count=67
+[verified_base..new_base] hits=[]
+  .github/actions/rust-job-setup/action.yml
+  .github/scripts/native-prebuilt-bin.py
+  .github/scripts/run-1488-delta-ci.py
+  .github/scripts/s-session-test-weights.tsv
+  .github/scripts/test_native_prebuilt_bin.py
+  .github/scripts/test_run_1488_delta_ci.py
+  .github/workflows/ci.yml
+  formal_math/Chan/Proofs/SegmentBasics.lean
+  formal_math/Chan/Proofs/SegmentBasicsMain.lean
+  formal_math/Chan/Proofs/TrendTypeBasics.lean
+  formal_math/ChanTest/SegmentBasicsMainRefutation.lean
+  formal_math/ChanTest/SegmentBasicsWitnesses.lean
+  formal_math/ChanTest/TrendTypeWitnesses.lean
+  formal_math/README.md
+  rust/Cargo.toml
+  rust/src/bin/s_session_v2/cache.rs
+  rust/src/bin/s_session_v2/content_manifest.rs
+  rust/src/bin/s_session_v2/content_producer.rs
+  rust/src/bin/s_session_v2/content_publication.rs
+  rust/src/bin/s_session_v2/content_store.rs
+  rust/src/bin/s_session_v2/mod.rs
+  rust/src/bin/s_session_v2/s_fact_cache.rs
+  rust/src/bin/s_session_v2/staged_nodes.rs
+  rust/src/bin/s_session_v2/tb02a_facts.rs
+  rust/src/bin/s_session_v3/admission_anchor/ram.rs
+  rust/src/bin/s_session_v3/admission_private/mod.rs
+  rust/src/bin/s_session_v3/admission_provider.rs
+  rust/src/bin/s_session_v3/audit_ledger.rs
+  rust/src/bin/s_session_v3/audit_owner.rs
+  rust/src/bin/s_session_v3/audit_owner/effects.rs
+  rust/src/bin/s_session_v3/audit_owner/native.rs
+  rust/src/bin/s_session_v3/audit_owner/q.rs
+  rust/src/bin/s_session_v3/audit_store.rs
+  rust/src/bin/s_session_v3/aux_index.rs
+  rust/src/bin/s_session_v3/business_json.rs
+  rust/src/bin/s_session_v3/capture.rs
+  rust/src/bin/s_session_v3/catalog_evidence.rs
+  rust/src/bin/s_session_v3/construction_set.rs
+  rust/src/bin/s_session_v3/construction_state.rs
+  rust/src/bin/s_session_v3/control_audit.rs
+  rust/src/bin/s_session_v3/cross_request_source_cache.rs
+  rust/src/bin/s_session_v3/driver.rs
+  rust/src/bin/s_session_v3/generation.rs
+  rust/src/bin/s_session_v3/history.rs
+  rust/src/bin/s_session_v3/native_record_fields.rs
+  rust/src/bin/s_session_v3/object_diff.rs
+  rust/src/bin/s_session_v3/object_index.rs
+  rust/src/bin/s_session_v3/object_records.rs
+  rust/src/bin/s_session_v3/ordinary_materials.rs
+  rust/src/bin/s_session_v3/ordinary_source.rs
+  rust/src/bin/s_session_v3/prepared.rs
+  rust/src/bin/s_session_v3/q_retained.rs
+  rust/src/bin/s_session_v3/request_audit.rs
+  rust/src/bin/s_session_v3/s_allocation.rs
+  rust/src/bin/s_session_v3/source_audit.rs
+  rust/src/bin/s_session_v3/source_contributions.rs
+  rust/src/bin/s_session_v3/source_delta.rs
+  rust/src/bin/s_session_v3/source_order.rs
+  rust/src/bin/s_session_v3/source_pending.rs
+  rust/src/bin/s_session_v3/source_prefix.rs
+  rust/src/bin/s_session_v3/source_receipt.rs
+  rust/src/bin/s_session_v3/sqlite_pager_probe.rs
+  rust/src/bin/s_session_v3/state.rs
+  rust/src/bin/s_session_v3/writer_cli.rs
+  rust/src/bin/s_structure_session.rs
+  rust/src/s_content.rs
+  rust/src/s_content/capture_allocation/work.rs
+[new_base..new_head] count=4
+[new_base..new_head] hits=[]
+  formal_lab/ChanLab/Proved/Tower/SettledConfirm.lean
+  formal_lab/ChanLab/Proved/Tower/SettledConfirmCases.lean
+  formal_lab/ChanLabTools/TowerSettled.lean
+  formal_lab/ledger.jsonl
+item6 python exit=0

@@ -1,0 +1,93 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== PRE-CHECK PACKAGES REALPATH ===
+/var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages
+/var/tmp/fm-pre-2634-rebind-2706/repo/formal_math/.lake/packages/mathlib
+
+=== STEP 4A: lake build --wfail ChanLab ChanLabTools ===
+✔ [1/1286] Built ChanLab.Open.Seed.TwoPlusTwo (91ms)
+✔ [1805/1946] Built ChanLab.Refuted.Seed.OneEqualsZero (102ms)
+✔ [1807/1946] Built ChanLabTools.BuildAnchor (92ms)
+✔ [1808/1946] Built Chan.Defs.Order.Bar (396ms)
+✔ [1810/1946] Built Chan.Defs.Alt.CutChain (359ms)
+✔ [1812/1946] Built Chan.Defs.Path.History (395ms)
+✔ [1815/1946] Built ChanLabTools.DropSamplesRemoved (93ms)
+✔ [1817/1946] Built Chan.Defs.Order.IntervalAlg (365ms)
+✔ [1819/1946] Built Chan.Defs.Path.Symmetry (390ms)
+✔ [1821/1946] Built ChanLabTools.MineProbe (515ms)
+✔ [1823/1946] Built Chan.Defs.Alt.Basic (412ms)
+✔ [1825/1946] Built Chan.Proofs.OrderIntervals (532ms)
+✔ [1827/1946] Built Chan.Defs.Alt.Zigzag (325ms)
+✔ [1829/1946] Built Chan.Defs.Base.Kline (387ms)
+✔ [1831/1946] Built Chan.Defs.Center.Center (473ms)
+✔ [1833/1946] Built ChanLabTools.DropSamples (346ms)
+✔ [1835/1946] Built Chan.Defs.Base.Fractal (404ms)
+✔ [1837/1946] Built Chan.Defs.Level.Rule (402ms)
+✔ [1839/1946] Built Chan.Defs.Level.SameLevel (335ms)
+✔ [1841/1946] Built Chan.Defs.Level.Tower (371ms)
+✔ [1843/1946] Built Chan.Defs.Level.CarryNine (539ms)
+✔ [1845/1946] Built Chan.Defs.Base.Pen (628ms)
+✔ [1846/1946] Built Chan.Defs.Level.Canonical (366ms)
+✔ [1848/1946] Built Chan.Defs.Level.TrendType (421ms)
+✔ [1851/1946] Built Chan.Defs.Level.SameLevelSearchLead (337ms)
+✔ [1853/1946] Built Chan.Defs.Level.CleanSplit (460ms)
+✔ [1855/1946] Built Chan.Defs.Level.NoCap (379ms)
+✔ [1857/1946] Built Chan.Defs.Signal.Phase (484ms)
+✔ [1859/1946] Built Chan.Defs.Base.Segment (737ms)
+✔ [1861/1946] Built Chan.Defs.Limits.Liveness (371ms)
+✔ [1863/1946] Built Chan.Defs.Dynamics.Potential (368ms)
+✔ [1865/1946] Built Chan.Defs.Signal.Points (443ms)
+✔ [1867/1946] Built Chan.Defs.Dynamics.ForceSpec (395ms)
+✔ [1869/1946] Built Chan.Defs.Dynamics.Divergence (644ms)
+✔ [1871/1946] Built Chan.Proofs.CanonicalTowerBase (1.3s)
+✔ [1873/1946] Built Chan.Proofs.InterfaceLaws (1.7s)
+✔ [1875/1946] Built Chan.Proofs.SymmetryBasics (642ms)
+✔ [1877/1946] Built Chan.Proofs.CanonicalTowerExistence (1.2s)
+✔ [1879/1946] Built ChanLab.Proved.Tower.Evaluator (713ms)
+✔ [1881/1946] Built ChanLabTools.SmallModel (612ms)
+✔ [1883/1946] Built ChanLabTools.SmallModelSamples (382ms)
+✔ [1884/1946] Built ChanLab.Proved.Units2493.Interface (2.6s)
+✔ [1885/1946] Built Chan.Proofs.CleanSplitBase (1.5s)
+✔ [1886/1946] Built ChanLabTools.TowerEval (454ms)
+✔ [1887/1946] Built ChanLabTools.Drop (948ms)
+✔ [1889/1946] Built ChanLab.Proved.Tower.Prefix (757ms)
+✔ [1895/1946] Built ChanLab.Proved.Tower.Invariance (517ms)
+✔ [1896/1946] Built ChanLab.Proved.Tower.Cases (641ms)
+✔ [1899/1946] Built ChanLabTools.TowerPrefix (544ms)
+✔ [1901/1946] Built ChanLab.Proved.Tower.PrefixCases (502ms)
+✔ [1903/1946] Built Chan.Proofs.RealEndpoints (2.7s)
+✔ [1905/1946] Built ChanLab.Proved.Tower.RowInvariance (498ms)
+✔ [1907/1946] Built Chan.Proofs.AltBasics (571ms)
+✔ [1909/1946] Built Chan.Proofs.CenterBasics (993ms)
+✔ [1911/1946] Built Chan.Proofs.CleanSplitLaws (2.6s)
+✔ [1913/1946] Built ChanLab.Proved.Tower.WiderConfirm (1.2s)
+✔ [1915/1946] Built ChanLabTools.TowerWider (482ms)
+✔ [1917/1946] Built ChanLab.Proved.Tower.WiderConfirmCases (811ms)
+✔ [1919/1946] Built ChanLab.Proved.Tower.SettledConfirm (1.2s)
+✔ [1921/1946] Built ChanLabTools.TowerSettled (702ms)
+✔ [1924/1946] Built ChanLab.Proved.Tower.SettledConfirmCases (1.1s)
+✔ [1926/1946] Built Chan.Proofs.CleanSplitRelations (6.6s)
+✔ [1928/1946] Built Chan.Proofs.SameLevelSearchLead (1.1s)
+✔ [1930/1946] Built ChanLab.Proved.Mined2634.Seeding (836ms)
+✔ [1932/1946] Built ChanLab.Proved.Mined2634.LeavingAndGap (886ms)
+✔ [1934/1946] Built ChanLab.Proved.Mined2634.Extension (751ms)
+✔ [1936/1946] Built ChanLab.Proved.Mined2634.Containment (791ms)
+✔ [1938/1946] Built ChanLab.Proved.Mined2634b.BreakCore (1.9s)
+✔ [1940/1946] Built ChanLab.Proved.Mined2634.AdjacentCenters (1.6s)
+✔ [1942/1946] Built ChanLab.Proved.Mined2634b.BreakLeavingAndContainment (994ms)
+✔ [1944/1946] Built ChanLab.Proved.Mined2634b.BreakAdjacentCenters (792ms)
+Build completed successfully (1946 jobs).
+lake_build_exit=0
+
+=== STEP 4B: lab.py admit --check ===
+LAB GREEN OK 363
+admit_check_exit=0
+ledger_sha_before=dbf9530178d489d1a245f010986c147186596fd6f12c8dc48417121cd68fe102
+ledger_sha_after=dbf9530178d489d1a245f010986c147186596fd6f12c8dc48417121cd68fe102
+ledger_unchanged=YES
+
+=== STEP 4C: #print axioms ===
+'ChanLab.Tower.settled_stable_of_isSettledOrdinary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.settledConfirmedCuts_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+axioms_check_exit=0
