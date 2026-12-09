@@ -1,0 +1,121 @@
+=== EXP 1: sorry warning with --wfail, then re-run with restored build ===
+info: exp: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+error: build failed
+⚠ [2/4] Building Exp.Warn (112ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:8: declaration uses `sorry`
+Some required targets logged failures:
+- Exp.Warn
+EXP1_RUN1_EXIT=1
+--- trace content ---
+-rw-r--r-- 1 silencehan silencehan 2240 Dec  9 07:01 .lake/build/ir/Exp/Warn.c
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/ir/Exp/Warn.c.hash
+-rw-r--r-- 1 silencehan silencehan  213 Dec  9 07:01 .lake/build/ir/Exp/Warn.setup.json
+-rw-r--r-- 1 silencehan silencehan  277 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ilean
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ilean.hash
+-rw-r--r-- 1 silencehan silencehan 1240 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ir
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ir.hash
+-rw-r--r-- 1 silencehan silencehan  176 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ir.sig
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.ir.sig.hash
+-rw-r--r-- 1 silencehan silencehan 2256 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean.hash
+-rw-r--r-- 1 silencehan silencehan 4192 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean.private
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean.private.hash
+-rw-r--r-- 1 silencehan silencehan  576 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean.server
+-rw-r--r-- 1 silencehan silencehan   16 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.olean.server.hash
+-rw-r--r-- 1 silencehan silencehan 1890 Dec  9 07:01 .lake/build/lib/lean/Exp/Warn.trace
+
+⚠ [2/4] Replaying Exp.Warn
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:8: declaration uses `sorry`
+error: build failed
+Some required targets logged failures:
+- Exp.Warn
+EXP1_RUN2_AFTER_RESTORE_EXIT=1
+=== EXP 2: unused variable warning with --wfail ===
+error: build failed
+⚠ [2/4] Building Exp.Warn (75ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:11: Variable name `x` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _x
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Exp.Warn
+EXP2_RUN1_EXIT=1
+error: build failed
+⚠ [2/4] Replaying Exp.Warn
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:11: Variable name `x` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _x
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Exp.Warn
+EXP2_RUN2_EXIT=1
+=== EXP 3: clean build cached, then source edited with older mtime ===
+✔ [2/4] Built Exp.Warn (74ms)
+Build completed successfully (4 jobs).
+EXP3_CLEAN_EXIT=0
+⚠ [2/4] Building Exp.Warn (73ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:8: declaration uses `sorry`
+error: build failed
+Some required targets logged failures:
+- Exp.Warn
+EXP3_EDITED_OLD_MTIME_EXIT=1
+=== EXP 4: leanOptions changed in lakefile.toml without editing .lean ===
+✔ [2/4] Built Exp.Warn (72ms)
+Build completed successfully (4 jobs).
+EXP4_LINTER_OFF_EXIT=0
+⚠ [2/4] Building Exp.Warn (81ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+warning: Exp/Warn.lean:3:11: Variable name `x` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _x
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+Some required targets logged failures:
+- Exp.Warn
+error: build failed
+EXP4_LINTER_ON_EXIT=1
+=== EXP 5: stale .olean left in build after source deleted, imported by another module ===
+✔ [2/6] Built Exp.Deleted (82ms)
+error: build failed
+✖ [4/6] Building Exp.Warn (78ms)
+trace: .> LEAN_PATH=/var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean /home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Warn.lean -o /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.olean -i /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/lib/lean/Exp/Warn.ilean -c /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.c --setup /var/tmp/fm-pre-2633-verify-2705/lake-exp/.lake/build/ir/Exp/Warn.setup.json --json
+error: Exp/Warn.lean:4:0: Not a definitional equality: the left-hand side
+  helper
+is not definitionally equal to the right-hand side
+  1
+error: Exp/Warn.lean:4:26: Type mismatch
+  rfl
+has type
+  ?m.5 = ?m.5
+but is expected to have type
+  helper = 1
+
+Note: The following definitions were not unfolded because their definition is not exposed:
+  helper ↦ 1
+Some required targets logged failures:
+- Exp.Warn
+EXP5_WITH_DELETED_EXIT=1
+error: build failed
+✖ [0/6] Running job computation
+error: Exp: some modules have bad imports or could not be read
+✖ [2/6] Running Exp.Deleted
+error: no such file or directory (error code: 2)
+  file: /var/tmp/fm-pre-2633-verify-2705/lake-exp/Exp/Deleted.lean
+✖ [4/6] Running Exp.Warn
+error: Exp/Warn.lean: bad import 'Exp.Deleted'
+Some required targets logged failures:
+- job computation
+- Exp.Deleted
+- Exp.Warn
+EXP5_AFTER_DELETE_EXIT=1

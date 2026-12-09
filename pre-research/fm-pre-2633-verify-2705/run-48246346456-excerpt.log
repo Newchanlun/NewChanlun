@@ -1,0 +1,412 @@
+formal-lab	Set up job	﻿2026-12-09T06:46:20.1314155Z Current runner version: '2.338.2'
+formal-lab	Set up job	2026-12-09T06:46:20.1334101Z ##[group]Runner Image Provisioner
+formal-lab	Set up job	2026-12-09T06:46:20.1334819Z Hosted Compute Agent
+formal-lab	Set up job	2026-12-09T06:46:20.1335231Z Version: 20261111.635
+formal-lab	Set up job	2026-12-09T06:46:20.1335713Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+formal-lab	Set up job	2026-12-09T06:46:20.1336231Z Build Date: 2026-11-11T01:49:01Z
+formal-lab	Set up job	2026-12-09T06:46:20.1336728Z Worker ID: {86be3613-13b8-4cf8-ae9d-e1323efe382d}
+formal-lab	Set up job	2026-12-09T06:46:20.1337368Z Region: us-west-2
+formal-lab	Set up job	2026-12-09T06:46:20.1337799Z Cloud: AWS
+formal-lab	Set up job	2026-12-09T06:46:20.1338192Z ##[endgroup]
+formal-lab	Set up job	2026-12-09T06:46:20.1339498Z ##[group]Operating System
+formal-lab	Set up job	2026-12-09T06:46:20.1339971Z Ubuntu
+formal-lab	Set up job	2026-12-09T06:46:20.1340370Z 24.04.5
+formal-lab	Set up job	2026-12-09T06:46:20.1340739Z LTS
+formal-lab	Set up job	2026-12-09T06:46:20.1341116Z ##[endgroup]
+formal-lab	Set up job	2026-12-09T06:46:20.1341502Z ##[group]Runner Image
+formal-lab	Set up job	2026-12-09T06:46:20.1341919Z Image: ubuntu-24.04
+formal-lab	Set up job	2026-12-09T06:46:20.1342354Z Version: 20261129.29.1
+formal-lab	Set up job	2026-12-09T06:46:20.1343094Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+formal-lab	Set up job	2026-12-09T06:46:20.1344414Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+formal-lab	Set up job	2026-12-09T06:46:20.1345082Z ##[endgroup]
+formal-lab	Set up job	2026-12-09T06:46:20.1345914Z ##[group]GITHUB_TOKEN Permissions
+formal-lab	Set up job	2026-12-09T06:46:20.1347475Z Contents: read
+formal-lab	Set up job	2026-12-09T06:46:20.1347927Z Metadata: read
+formal-lab	Set up job	2026-12-09T06:46:20.1348318Z ##[endgroup]
+formal-lab	Set up job	2026-12-09T06:46:20.1350173Z Secret source: Actions
+formal-lab	Set up job	2026-12-09T06:46:20.1350831Z Cache mode: write
+formal-lab	Set up job	2026-12-09T06:46:20.1351335Z Prepare workflow directory
+formal-lab	Set up job	2026-12-09T06:46:20.1622843Z Prepare all required actions
+formal-lab	Set up job	2026-12-09T06:46:20.1675197Z Getting action download info
+formal-lab	Set up job	2026-12-09T06:46:20.6505647Z Download action repository 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683' (SHA:11bd71901bbe5b1630ceea73d27597364c9af683)
+formal-lab	Set up job	2026-12-09T06:46:22.0463107Z Download action repository 'actions/cache@5a3ec84eff668545956fd18022155c47e93e2684' (SHA:5a3ec84eff668545956fd18022155c47e93e2684)
+formal-lab	Set up job	2026-12-09T06:46:22.3476473Z Complete job name: formal-lab
+formal-lab	Checkout (full history, no persisted credentials)	﻿2026-12-09T06:46:22.4144983Z ##[group]Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4145951Z with:
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4146373Z   fetch-depth: 0
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4146796Z   filter: blob:none
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4147290Z   sparse-checkout: formal_math
+formal-lab	Checkout (full history, no persisted credentials)	formal_lab
+formal-lab	Checkout (full history, no persisted credentials)	scripts
+formal-lab	Checkout (full history, no persisted credentials)	
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4147868Z   persist-credentials: false
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4148378Z   repository: Newchanlun/NewChanlun
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4151881Z   token: ***
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4152324Z   ssh-strict: true
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4152754Z   ssh-user: git
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4153147Z   clean: true
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4153597Z   sparse-checkout-cone-mode: true
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4154087Z   fetch-tags: false
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4154521Z   show-progress: true
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4154989Z   lfs: false
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4155364Z   submodules: false
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4155802Z   set-safe-directory: true
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4156476Z env:
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4156867Z   ELAN_VERSION: v4.4.0
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4157543Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:22.4158326Z ##[endgroup]
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:26.2118400Z Syncing repository: Newchanlun/NewChanlun
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:26.2120323Z ##[group]Getting Git version info
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:26.2120785Z Working directory is '/home/runner/work/NewChanlun/NewChanlun'
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9748946Z   git switch -
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9749136Z 
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9749368Z Turn off this advice by setting config variable advice.detachedHead to false
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9749738Z 
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9750108Z HEAD is now at 65e5ef7b Merge 93f505412e4b497164d400fd22e9307467ffbbaf into adc6be8d8dfab8aeb031241f66b9a53e3ee05165
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9758379Z ##[endgroup]
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9801599Z [command]/usr/bin/git log -1 --format=%H
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9824824Z 65e5ef7bdd16295dc19717a3fda4ad88f80bf752
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9834117Z ##[group]Removing auth
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9837243Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:30.9861693Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:31.0038523Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:31.0062848Z http.https://github.com/.extraheader
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:31.0070474Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:31.0096664Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+formal-lab	Checkout (full history, no persisted credentials)	2026-12-09T06:46:31.0258646Z ##[endgroup]
+formal-lab	Compute build cache key	﻿2026-12-09T06:46:31.6647166Z ##[group]Run set -euo pipefail
+formal-lab	Compute build cache key	2026-12-09T06:46:31.6647567Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Compute build cache key	2026-12-09T06:46:31.6647978Z ^[[36;1mecho "build=fm-lab-build-$DEPS-$SRC" >> "$GITHUB_OUTPUT"^[[0m
+formal-lab	Compute build cache key	2026-12-09T06:46:31.6648374Z ^[[36;1mecho "build_prefix=fm-lab-build-$DEPS-" >> "$GITHUB_OUTPUT"^[[0m
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0136590Z shell: /usr/bin/bash -e {0}
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0136962Z env:
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0137188Z   ELAN_VERSION: v4.4.0
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0137795Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0138382Z   DEPS: 037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0139019Z   SRC: 944655e32b410016b34588ce3c56ba78a9ba1bfc431ebc0f05cff0b11a446ab2
+formal-lab	Compute build cache key	2026-12-09T06:46:32.0139361Z ##[endgroup]
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	﻿2026-12-09T06:46:32.0723067Z ##[group]Run actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0723447Z with:
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0723664Z   path: ~/.elan
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0724029Z   key: fm-elan-v4.4.0-f1af3c079dde05193ce999583ed74e58e2896e972355cd12e94ff826c8baeda6
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0724433Z   enableCrossOsArchive: false
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0724677Z   fail-on-cache-miss: false
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0724935Z   lookup-only: false
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0725170Z env:
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0725382Z   ELAN_VERSION: v4.4.0
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0725718Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.0726067Z ##[endgroup]
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.1537510Z (node:2216) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.1538504Z (Use `node --trace-deprecation ...` to show where the warning was created)
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.4144264Z Cache hit for: fm-elan-v4.4.0-f1af3c079dde05193ce999583ed74e58e2896e972355cd12e94ff826c8baeda6
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:32.4219613Z (node:2216) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:33.7629732Z Received 0 of 796176385 (0.0%), 0.0 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:34.7633812Z Received 79691776 of 796176385 (10.0%), 38.0 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:35.7641495Z Received 184549376 of 796176385 (23.2%), 58.6 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:36.7641333Z Received 310378496 of 796176385 (39.0%), 74.0 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:37.7629038Z Received 402653184 of 796176385 (50.6%), 76.8 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:38.7637659Z Received 524288000 of 796176385 (65.9%), 83.3 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:39.7651983Z Received 620756992 of 796176385 (78.0%), 84.5 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:40.7648425Z Received 717225984 of 796176385 (90.1%), 85.5 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:41.4738430Z Received 796176385 of 796176385 (100.0%), 87.2 MBs/sec
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:41.4740672Z Cache Size: ~759 MB (796176385 B)
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:41.4823542Z [command]/usr/bin/tar -xf /home/runner/work/_temp/9c35cc78-12ed-4cd7-b92a-5859618f84fd/cache.tzst -P -C /home/runner/work/NewChanlun/NewChanlun --use-compress-program unzstd
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:48.9608069Z Cache restored successfully
+formal-lab	Restore elan toolchain cache (read-only, shared with formal-math)	2026-12-09T06:46:49.3274974Z Cache restored from key: fm-elan-v4.4.0-f1af3c079dde05193ce999583ed74e58e2896e972355cd12e94ff826c8baeda6
+formal-lab	Install elan and the pinned Lean toolchain	﻿2026-12-09T06:46:49.3422189Z ##[group]Run set -euo pipefail
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3422549Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3422890Z ^[[36;1mbash formal_math/verification/ci/install_elan.sh^[[0m
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3423359Z ^[[36;1m"$HOME/.elan/bin/elan" toolchain install "$(cat formal_math/lean-toolchain)"^[[0m
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3452163Z shell: /usr/bin/bash -e {0}
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3452538Z env:
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3452826Z   ELAN_VERSION: v4.4.0
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3453182Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3453585Z   CACHE_HIT: true
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3453811Z ##[endgroup]
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3608912Z elan 4.4.0 (3cc76985a 2026-11-18)
+formal-lab	Install elan and the pinned Lean toolchain	2026-12-09T06:46:49.3641205Z info: toolchain 'leanprover/lean4:v4.36.0' is already installed
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	﻿2026-12-09T06:46:49.4179075Z ##[group]Run actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4179501Z with:
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4179724Z   path: ~/.cache/mathlib
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4180111Z   key: fm-mathlib-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4180653Z   enableCrossOsArchive: false
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4181033Z   fail-on-cache-miss: false
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4181408Z   lookup-only: false
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4181650Z env:
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4181885Z   ELAN_VERSION: v4.4.0
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4182241Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.4182630Z ##[endgroup]
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.5081562Z (node:2258) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.5082509Z (Use `node --trace-deprecation ...` to show where the warning was created)
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.8150233Z Cache hit for: fm-mathlib-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:49.8229142Z (node:2258) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:51.1674273Z Received 0 of 450044536 (0.0%), 0.0 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:52.1683754Z Received 58720256 of 450044536 (13.0%), 28.0 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:53.1686914Z Received 176160768 of 450044536 (39.1%), 56.0 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:54.1691287Z Received 285212672 of 450044536 (63.4%), 68.0 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:55.1696588Z Received 402653184 of 450044536 (89.5%), 76.8 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:55.6333912Z Received 450044536 of 450044536 (100.0%), 78.5 MBs/sec
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:55.6334437Z Cache Size: ~429 MB (450044536 B)
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:55.6366819Z [command]/usr/bin/tar -xf /home/runner/work/_temp/20d4f7b1-986f-44ea-a312-f97142e4db0b/cache.tzst -P -C /home/runner/work/NewChanlun/NewChanlun --use-compress-program unzstd
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:56.0430129Z Cache restored successfully
+formal-lab	Restore Mathlib build artifacts (read-only, shared with formal-math)	2026-12-09T06:46:56.0669840Z Cache restored from key: fm-mathlib-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed
+formal-lab	Restore build outputs (written only on main)	﻿2026-12-09T06:46:56.0880348Z ##[group]Run actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0880750Z with:
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0881059Z   path: formal_math/.lake/build
+formal-lab	Restore build outputs (written only on main)	formal_lab/.lake/build
+formal-lab	Restore build outputs (written only on main)	
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0881746Z   key: fm-lab-build-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed-944655e32b410016b34588ce3c56ba78a9ba1bfc431ebc0f05cff0b11a446ab2
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0882488Z   restore-keys: fm-lab-build-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed-
+formal-lab	Restore build outputs (written only on main)	
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0882934Z   enableCrossOsArchive: false
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0883225Z   fail-on-cache-miss: false
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0883473Z   lookup-only: false
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0883721Z env:
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0883947Z   ELAN_VERSION: v4.4.0
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0884310Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.0884761Z ##[endgroup]
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.1729669Z (node:2275) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.1730540Z (Use `node --trace-deprecation ...` to show where the warning was created)
+formal-lab	Restore build outputs (written only on main)	2026-12-09T06:46:56.4423432Z Cache not found for input keys: fm-lab-build-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed-944655e32b410016b34588ce3c56ba78a9ba1bfc431ebc0f05cff0b11a446ab2, fm-lab-build-037956eeebf038b4da215996722a3172981c983e30cf6c39258d126e4bb2e4ed-
+formal-lab	Fetch pinned dependencies (lake exe cache get)	﻿2026-12-09T06:46:56.4488176Z ##[group]Run set -euo pipefail
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4488550Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4489197Z ^[[36;1mmkdir -p "$FM_TMPDIR"^[[0m
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4489658Z ^[[36;1msource scripts/fm_env.sh^[[0m
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4489959Z ^[[36;1mcd formal_math^[[0m
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4490214Z ^[[36;1mlake exe cache get^[[0m
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4518255Z shell: /usr/bin/bash -e {0}
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4518553Z env:
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4518946Z   ELAN_VERSION: v4.4.0
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4519351Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4519770Z   FM_TMPDIR: /home/runner/work/_temp/fm-tmp
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.4520093Z ##[endgroup]
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.6090837Z TMPDIR=/home/runner/work/_temp/fm-tmp
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.6091772Z .lake=/home/runner/work/NewChanlun/NewChanlun/formal_math/.lake
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.6092264Z Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.6425039Z info: mathlib: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:56.6476006Z info: mathlib: fetching revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842' from https://github.com/leanprover-community/mathlib4.git
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:46:57.8465368Z info: mathlib: checking out revision 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:08.1509448Z info: plausible: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:08.1663881Z info: plausible: fetching revision '054b228ce0ac61d767c6e71ba73a24728f191b72' from https://github.com/leanprover-community/plausible
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:08.5107523Z info: plausible: checking out revision '054b228ce0ac61d767c6e71ba73a24728f191b72'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:09.2278952Z info: LeanSearchClient: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:09.2407432Z info: LeanSearchClient: fetching revision '4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9' from https://github.com/leanprover-community/LeanSearchClient
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:09.7089799Z info: LeanSearchClient: checking out revision '4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:10.4566229Z info: importGraph: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:10.4687809Z info: importGraph: fetching revision '8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0' from https://github.com/leanprover-community/import-graph
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:10.8715470Z info: importGraph: checking out revision '8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:11.8199507Z info: proofwidgets: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:11.8322049Z info: proofwidgets: fetching revision '2f0f3520daeac2d9310ff25b7a877a0e5cdaa203' from https://github.com/leanprover-community/ProofWidgets4
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:12.2763387Z info: proofwidgets: checking out revision '2f0f3520daeac2d9310ff25b7a877a0e5cdaa203'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:13.8351492Z info: aesop: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:13.8516108Z info: aesop: fetching revision '66ff77cf0c4c898799e4b94d14db55f7a02d0c5a' from https://github.com/leanprover-community/aesop
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:14.2553612Z info: aesop: checking out revision '66ff77cf0c4c898799e4b94d14db55f7a02d0c5a'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:15.0333967Z info: Qq: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:15.0466721Z info: Qq: fetching revision 'ff055a2fcc835935e0ae607339b455a5f5896b4b' from https://github.com/leanprover-community/quote4
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:15.4545710Z info: Qq: checking out revision 'ff055a2fcc835935e0ae607339b455a5f5896b4b'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:16.1967819Z info: batteries: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:16.2096891Z info: batteries: fetching revision 'b4b25a3886a16daacaf6615c2eea7170a6e8f458' from https://github.com/leanprover-community/batteries
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:16.7833164Z info: batteries: checking out revision 'b4b25a3886a16daacaf6615c2eea7170a6e8f458'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:17.7581316Z info: Cli: materializing new dependency
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:17.7704725Z info: Cli: fetching revision '50810f72af7618bee62fe9800dc26e806c188703' from https://github.com/leanprover/lean4-cli
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:18.1594548Z info: Cli: checking out revision '50810f72af7618bee62fe9800dc26e806c188703'
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.2223841Z ✔ [2/61] Built Cache.Cli (204ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.2249665Z ✔ [4/61] Built Cache.Lean (249ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.4183834Z ✔ [8/61] Built Cache.Cli:c.o (128ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.4184667Z ✔ [9/61] Built Cache.Lean:c.o (185ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.5210760Z ✔ [10/61] Built Cache.Env (263ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.6191681Z ✔ [12/61] Built Cache.Env:c.o (147ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.8210659Z ✔ [13/61] Built Cache.Infra (259ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.9231256Z ✔ [15/61] Built Batteries.Tactic.OpenPrivate (685ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:19.9245371Z ✔ [17/61] Built Cache.Infra:c.o (151ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:20.1207077Z ✔ [18/61] Built Cache.Location (312ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:20.3213446Z ✔ [20/61] Built Cache.Location:c.o (219ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:20.8220941Z ✔ [21/61] Built Batteries.Tactic.OpenPrivate:c.o (886ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:20.9220632Z ✔ [22/61] Built Cache.IO (977ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:21.3225276Z ✔ [24/61] Built Cache.Hashing (389ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:21.7243815Z ✔ [26/61] Built Cache.Hashing:c.o (462ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:22.2248884Z ✔ [27/61] Built Cache.IO:c.o (1.4s)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:22.6270630Z ✔ [28/61] Built Cache.Requests (1.3s)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:22.8300993Z ✔ [30/61] Built Cache.Marker (212ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.0297206Z ✔ [32/61] Built Cache.Marker:c.o (134ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.3320889Z ✔ [33/61] Built Cache.Upload.Curl (464ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.3406880Z ✔ [35/61] Built Cache.Upload.Rclone (495ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.5310552Z ✔ [37/61] Built Cache.Query (508ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.5339952Z ✔ [39/61] Built Cache.Upload.Curl:c.o (233ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.6293381Z ✔ [40/61] Built Cache.Upload.Azure (313ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.7295220Z ✔ [42/61] Built Cache.Upload.Rclone:c.o (254ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:23.9293552Z ✔ [43/61] Built Cache.Query:c.o (280ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.0297643Z ✔ [44/61] Built Cache.Upload.S3 (456ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.0330362Z ✔ [46/61] Built Cache.Upload.Azure:c.o (118ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.2331013Z ✔ [47/61] Built Cache.Warning (502ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.3324701Z ✔ [49/61] Built Cache.Upload.S3:c.o (306ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.4325863Z ✔ [50/61] Built Cache.Upload.Defs (346ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.5327647Z ✔ [52/61] Built Cache.Upload.Defs:c.o (150ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.5328667Z ✔ [53/61] Built Cache.Warning:c.o (319ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.6401804Z ✔ [54/61] Built Cache.Upload (259ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:24.7355422Z ✔ [56/61] Built Cache.Upload:c.o (105ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:25.2362730Z ✔ [57/61] Built Cache.Main (580ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:25.2363685Z ✔ [59/61] Built Cache.Requests:c.o (2.6s)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:25.9372449Z ✔ [60/61] Built Cache.Main:c.o (669ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:26.4379828Z ✔ [61/61] Built cache:exe (566ms)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2017342Z Current branch: HEAD
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2029337Z Using cache from origin: (some leanprover-community/mathlib4)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2029839Z Decompressing 9116 already-cached file(s) (1 already decompressed)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2030242Z No files to download
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2030504Z Decompressed 9116 already-cached file(s)
+formal-lab	Fetch pinned dependencies (lake exe cache get)	2026-12-09T06:47:54.2030978Z Completed successfully in 26387 ms!
+formal-lab	Lab admission check (strict build, ledger, axioms)	﻿2026-12-09T06:47:54.3063515Z ##[group]Run set -euo pipefail
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3063877Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3064132Z ^[[36;1msource scripts/fm_env.sh^[[0m
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3064517Z ^[[36;1mpython3 -I formal_lab/tools/lab.py admit --check^[[0m
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3094109Z shell: /usr/bin/bash -e {0}
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3094424Z env:
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3094720Z   ELAN_VERSION: v4.4.0
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3095119Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3095553Z   FM_TMPDIR: /home/runner/work/_temp/fm-tmp
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3095847Z   MATHLIB_NO_CACHE_ON_UPDATE: 1
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.3096162Z ##[endgroup]
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.4586861Z TMPDIR=/home/runner/work/_temp/fm-tmp
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.4589826Z .lake=/home/runner/work/NewChanlun/NewChanlun/formal_math/.lake
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:47:54.4590527Z Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T06:49:10.7157793Z LAB GREEN OK 324
+formal-lab	Ledger tool selftest	﻿2026-12-09T06:49:10.7273229Z ##[group]Run set -euo pipefail
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7273509Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7273706Z ^[[36;1msource scripts/fm_env.sh^[[0m
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7273957Z ^[[36;1mpython3 -I formal_lab/tools/lab.py selftest^[[0m
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7302030Z shell: /usr/bin/bash -e {0}
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7302263Z env:
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7302428Z   ELAN_VERSION: v4.4.0
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7302721Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7303075Z   FM_TMPDIR: /home/runner/work/_temp/fm-tmp
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.7303301Z ##[endgroup]
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.8746268Z TMPDIR=/home/runner/work/_temp/fm-tmp
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.8746787Z .lake=/home/runner/work/NewChanlun/NewChanlun/formal_math/.lake
+formal-lab	Ledger tool selftest	2026-12-09T06:49:10.8747333Z Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+formal-lab	Ledger tool selftest	2026-12-09T06:49:18.0185742Z LAB SELFTEST pass/write 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:23.6587656Z LAB SELFTEST pass/check 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:26.0651622Z LAB SELFTEST sorry 必含=BUILD_WFAIL 实际=BUILD_WFAIL 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:31.8499909Z LAB SELFTEST axiom 必含=ENV_AXIOM 实际=ENV_AXIOM,ENV_AXIOM_DEP 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:33.4987139Z LAB SELFTEST native_decide 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:40.0201244Z LAB SELFTEST native_decide/env 必含=ENV_AXIOM_DEP 实际=ENV_AXIOM,ENV_AXIOM_DEP 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:41.6709112Z LAB SELFTEST tool_import 必含=IMPORT_EDGE 实际=IMPORT_EDGE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:47.3543315Z LAB SELFTEST missing_refutation 必含=MISSING_PROOF 实际=MISSING_PROOF 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:53.0637181Z LAB SELFTEST wrong_refutation 必含=PROOF_TYPE 实际=PROOF_TYPE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:49:58.8674261Z LAB SELFTEST open_proved 必含=OPEN_PROOF 实际=OPEN_PROOF 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:00.5316663Z LAB SELFTEST eval 必含=TEXT_EVAL 实际=TEXT_EVAL 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:02.1742537Z LAB SELFTEST linter 必含=TEXT_LINTER 实际=TEXT_LINTER 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:03.8163177Z LAB SELFTEST unsafe 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:09.5664256Z LAB SELFTEST unsafe/env 必含=ENV_UNSAFE 实际=ENV_UNSAFE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:15.3075475Z LAB SELFTEST partial 必含=ENV_PARTIAL 实际=ENV_PARTIAL 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:16.9240179Z LAB SELFTEST implemented_by 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:22.6262839Z LAB SELFTEST implemented_by/env 必含=ENV_IMPLEMENTED_BY 实际=ENV_IMPLEMENTED_BY 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:24.2680146Z LAB SELFTEST extern 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:30.0106073Z LAB SELFTEST extern/env 必含=ENV_EXTERN 实际=ENV_EXTERN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:31.6483368Z LAB SELFTEST module 必含=MODULE_FIRST 实际=MODULE_FIRST 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:33.2960788Z LAB SELFTEST mathlib 必含=WHOLE_MATHLIB 实际=WHOLE_MATHLIB 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:34.7525815Z LAB SELFTEST main_import 必含=IMPORT_EDGE 实际=IMPORT_EDGE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:40.3603004Z LAB SELFTEST ledger_missing 必含=LEDGER_MISSING 实际=LEDGER_MISSING 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:45.9846528Z LAB SELFTEST ledger_extra 必含=LEDGER_EXTRA 实际=LEDGER_EXTRA 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:51.6114356Z LAB SELFTEST ledger_computed 必含=LEDGER_COMPUTED 实际=LEDGER_COMPUTED 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:50:57.2523102Z LAB SELFTEST ledger_order 必含=LEDGER_CANONICAL 实际=LEDGER_CANONICAL 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:02.8730394Z LAB SELFTEST base/advance 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:08.5028546Z LAB SELFTEST base/forged 必含=LEDGER_COMPUTED 实际=LEDGER_COMPUTED 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:14.2849650Z LAB SELFTEST base/keep 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:14.2854373Z LAB SELFTEST status/decl 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:16.6978529Z LAB SELFTEST stale/mark 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:19.0657401Z LAB SELFTEST stale/clear 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:24.7623264Z LAB SELFTEST promote/hash 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:31.0409142Z LAB SELFTEST refs/match_pure 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:31.0409715Z LAB SELFTEST refs/local_impure 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:32.6824099Z LAB SELFTEST initialize 必含=TEXT_INITIALIZE 实际=TEXT_INITIALIZE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:34.3286662Z LAB SELFTEST init_attr 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:40.2378546Z LAB SELFTEST init_attr/env 必含=ENV_INIT 实际=ENV_INIT 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:41.9155223Z LAB SELFTEST compile_time/init_meta_import 必含=META_IMPORT,TEXT_COMPILE_TIME_CODE 实际=META_IMPORT,TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:44.5361760Z LAB SELFTEST compile_time/init_meta_import/stub 必含=TOOLS_TAMPERED 实际=TOOLS_TAMPERED 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:46.1942683Z LAB SELFTEST compile_time/elab 必含=META_IMPORT,TEXT_COMPILE_TIME_CODE 实际=META_IMPORT,TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:48.9064634Z LAB SELFTEST compile_time/elab/stub 必含=TOOLS_TAMPERED 实际=TOOLS_TAMPERED 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:50.5668573Z LAB SELFTEST compile_time/macro 必含=TEXT_COMPILE_TIME_CODE 实际=TEXT_COMPILE_TIME_CODE 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:56.4350039Z LAB SELFTEST compile_time/macro/stub 必含=ENV_INIT,ENV_META 实际=ENV_INIT,ENV_META 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:56.4402281Z LAB SELFTEST trusted/unchanged 预期=GREEN 实际=GREEN 通过
+formal-lab	Ledger tool selftest	2026-12-09T06:51:56.4404425Z LAB SELFTEST GREEN 45/45
+formal-lab	Small-model tool selftest	﻿2026-12-09T06:51:56.4504822Z ##[group]Run set -euo pipefail
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4505173Z ^[[36;1mset -euo pipefail^[[0m
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4505463Z ^[[36;1msource scripts/fm_env.sh^[[0m
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4505783Z ^[[36;1mpython3 -I formal_lab/tools/sm.py selftest^[[0m
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4534884Z shell: /usr/bin/bash -e {0}
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4535323Z env:
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4535561Z   ELAN_VERSION: v4.4.0
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4535934Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4536395Z   FM_TMPDIR: /home/runner/work/_temp/fm-tmp
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.4536701Z ##[endgroup]
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.6024022Z TMPDIR=/home/runner/work/_temp/fm-tmp
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.6024754Z .lake=/home/runner/work/NewChanlun/NewChanlun/formal_math/.lake
+formal-lab	Small-model tool selftest	2026-12-09T06:51:56.6025468Z Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0643797Z 小模型自测通过：#2318 全长度计数
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0645329Z 小模型自测通过：allTriplesOverlap 找到反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0647568Z 小模型自测通过：coreAlwaysStrict 找到反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0648241Z 小模型自测通过：firstSeedAlwaysZero 找到反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0649004Z 小模型自测通过：三段反例为字典序最小
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0649583Z 小模型自测通过：tripleCriterion 在 3 至 7 段无反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0651994Z 小模型自测通过：windowSeeds 在 3 至 7 段无反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0652425Z 小模型自测通过：overlapNotGap 在 3 至 7 段无反例
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0652866Z 小模型自测通过：异函数可分离，恒等函数不分离
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0653469Z 小模型自测通过：有背书列的有限穷举标记
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0653856Z 小模型自测通过：同一输入的整表逐字节一致
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0654319Z 小模型自测通过：拼错背书声明标为启发式
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0654706Z 小模型自测通过：三段整表的序型、顺序、首段方向逐行对照
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0655314Z 小模型自测通过：默认词汇表全部有主线定理背书
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0655758Z 小模型自测通过：约简三成员等价类只出两条等价式
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0656173Z 小模型自测通过：约简四个平移副本共享一条规范形
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0656585Z 小模型自测通过：约简上下对偶只出一条
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0656956Z 小模型自测通过：约简推理删除传递蕴含并指向两条前提规则
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0657329Z 小模型自测通过：约简不合并有反例的平移，原偏移仍在
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0657996Z 小模型自测通过：常值文字仅将恒真项与恒假项之否定不重复列入 always.json
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0658432Z 小模型自测通过：常值文字不出现在 classes.json 与 basis.jsonl 中
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0659109Z 小模型自测通过：排除常值文字后仍保留非平凡蕴含
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0659646Z 小模型自测通过：约简丢弃含恒假前件的空真规则，并将恒真前件删去后重判
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0660204Z 小模型自测通过：单一长度适用的常值文字列入 always.json 且 qualified 为假，不进 classes.json 与 basis.jsonl
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0660814Z 小模型自测通过：挖掘排除空真前件和矛盾前件
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0661212Z 小模型自测通过：挖掘排除支持不足或只支持一个长度，不把越界记为否定
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0661592Z 小模型自测通过：挖掘排除非极小前件，恒真后件独列
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0662079Z 小模型自测通过：挖掘保留非平凡蕴含、逆否去重、等价合并
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0662448Z 小模型自测通过：真实候选和约简路径逐字节一致
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0662803Z 小模型自测通过：真实出题找回三条校准规律
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0663559Z 小模型自测通过：真实基声明经过同进程类型检查和实测探针
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0663972Z 小模型自测通过：真实 3..5 挖掘的 always.json 每条带布尔 qualified
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0664490Z 小模型自测通过：真实 3..5 挖掘的常值文字均不出现在 classes.json 与 basis.jsonl 中
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0664951Z 小模型自测通过：不传新选项时输出逐字节一致且 Candidates.lean 保持基线文件头
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0666416Z 小模型自测通过：命令行不传 --import 与 --local 时对象表、基与 Candidates.lean 与默认基线逐字节一致
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0667015Z 小模型自测通过：重复 --local 遇重名属性报错
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0667634Z 小模型自测通过：--import 指定不存在模块时报错
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0668097Z 小模型自测通过：--import 与重复 --local 拼接全部属性、核验研究库背书并通过 Candidates.lean 类型检查
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0669074Z 小模型自测通过：noCapRule 对应的 Type 0 候选以 P : Type 渲染并通过类型检查与探针
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0669537Z 小模型自测通过：未声明 memo 的属性不被共享或缓存，memo 与直接求值逐对象相同
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0670122Z 小模型自测通过：memo 属性须含塔首元，塔首元之外只许比较、字面量与逻辑连接，窗口不超过 span 上界
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0670701Z 小模型自测通过：手算折线上 CarryHasW4+0 的对象表取值与 ChanLabTools.TowerEval 打印一致
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0671237Z 小模型自测通过：工具谓词展开后通过研究库 admit
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0671817Z LAB GREEN OK 334
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0672294Z 小模型自测通过：去前提识别私有定理与未用前提，保留依赖绑定，排除类型类
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0672821Z 小模型自测通过：直接未用沿两层调用传播，空传不入库，有其他用法或先改写的前提不报空传
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0673246Z 小模型自测通过：整组删参的对照夹具通过严格构建
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0673607Z 小模型自测通过：只输出 C 时仍沿所选模块的调用链判定
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0674008Z 小模型自测通过：必要前提的最小见证通过内核
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0674345Z 小模型自测通过：必要性逐一保留其余前提
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0674731Z 小模型自测通过：区分未决、形状不支持与实例不支持
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0675158Z 小模型自测通过：三种去前提条目在隔离包完成入库
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0675483Z 小模型自测通过：隔离包去前提入库复查通过
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0675786Z 小模型自测通过：同一去前提输入逐字节一致
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0676278Z 小模型自测通过：超时保留未决状态，不冒充穷举
+formal-lab	Small-model tool selftest	2026-12-09T06:55:38.0676617Z {"selftest":"通过"}
+formal-lab	Post Checkout (full history, no persisted credentials)	﻿2026-12-09T06:55:38.1093720Z Post job cleanup.
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.1962773Z [command]/usr/bin/git version
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.1991966Z git version 2.56.1
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2015521Z Temporarily overriding HOME='/home/runner/work/_temp/8c349ecf-f46c-462f-99a0-972661f6ea42' before making global git config changes
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2016894Z Adding repository directory to the temporary git global config as a safe directory
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2019840Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/NewChanlun/NewChanlun
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2048007Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2072605Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2409406Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+formal-lab	Post Checkout (full history, no persisted credentials)	2026-12-09T06:55:38.2444354Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+formal-lab	Complete job	﻿2026-12-09T06:55:38.2827011Z Cleaning up orphan processes
+formal-lab	Complete job	2026-12-09T06:55:38.3281562Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684, actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
