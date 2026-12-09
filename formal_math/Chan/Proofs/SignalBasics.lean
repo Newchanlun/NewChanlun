@@ -563,6 +563,25 @@ theorem thirdPoint_buy_sell_disjoint (d : Decomposition P) (cut : Nat)
     cases hz₂
     exact Chan.Proofs.CenterBasics.thirdAt_up_down_exclusive z₁ d.steps (cut - 2) (cut - 2) ⟨ht₁, ht₂⟩
 
+/-- 最强档二类点成立时，针对同一分解账本中的原先导中枢 `z`，`z.thirdAt side d.steps (cut - 2)` 恒为 `false`。 -/
+theorem strongest_not_same_center_thirdAt {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat)
+    (h : secondStrength? d judge side cut = some .strongest) :
+    ∀ z, d.recent 0 (cut - 2) = some z → z.thirdAt side d.steps (cut - 2) = false := by
+  intro z hz
+  obtain ⟨z', _, _, hz', _, _, _, _, _, _, hstop⟩ :=
+    secondStrength_strongest_implies_departure_ge_seed_add_three d judge side cut h
+  rw [hz'] at hz
+  cases hz
+  cases ht : z.thirdAt side d.steps (cut - 2) with
+  | false => rfl
+  | true =>
+    exfalso
+    have hpos := Chan.Proofs.CenterBasics.thirdShapeAt_position
+      (Chan.Proofs.CenterBasics.thirdAt_imp_thirdShapeAt ht)
+    omega
+
 end OverlapAndDisjointness
 
 end
