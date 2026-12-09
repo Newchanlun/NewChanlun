@@ -654,6 +654,37 @@ impl<'read, 'capture> CodecContext<'read, 'capture> {
         }
     }
 
+    #[inline]
+    pub(super) fn enter_read_batch(&mut self) -> bool {
+        match self {
+            Self::Source(s) => s.enter_read_batch(),
+            Self::Store(s) => s.enter_read_batch(),
+            _ => false,
+        }
+    }
+
+    #[inline]
+    pub(super) fn leave_read_batch(&mut self) {
+        match self {
+            Self::Source(s) => s.leave_read_batch(),
+            Self::Store(s) => s.leave_read_batch(),
+            _ => {}
+        }
+    }
+
+    #[inline]
+    pub(super) fn with_read_batch<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        if !self.enter_read_batch() {
+            return f(self);
+        }
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
+        self.leave_read_batch();
+        match res {
+            Ok(v) => v,
+            Err(p) => std::panic::resume_unwind(p),
+        }
+    }
+
     pub(super) fn check_verify_gate(&self) -> Result<(), CodecError> {
         match self {
             Self::Source(s) => s.check_verify_gate(),

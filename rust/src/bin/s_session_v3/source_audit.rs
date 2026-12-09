@@ -514,6 +514,15 @@ impl NodeSource for ArrayAuditSource<'_, '_, '_, '_> {
     fn codec_work(&self) -> Option<&sc::capture_allocation::scratch::WorkScope> {
         self.source.codec_work()
     }
+    fn enter_read_batch(&mut self) -> bool {
+        if self.preserve_sequence_read_trace() {
+            return false;
+        }
+        self.source.enter_read_batch()
+    }
+    fn leave_read_batch(&mut self) {
+        self.source.leave_read_batch()
+    }
     fn audit_full_array_scan(&self) -> bool {
         self.full_arrays && (self.source.native_measure().is_some() || self.deadline.is_none())
     }
