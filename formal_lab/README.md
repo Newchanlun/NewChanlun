@@ -69,6 +69,12 @@ python3 -I formal_lab/tools/lab.py brief
 
 研究库的结论不构成主线依据。升格沿用主线 `decl` 与 `proof` 角色 PR，并经非作者独立评审。
 
+## CI
+
+`.github/workflows/formal-lab.yml` 的 `formal-lab` 检查依次运行 `lab.py admit --check`、`lab.py selftest` 与 `sm.py selftest`。触发时机有三种：改动 `formal_lab/` 的 PR；`main` 上改动研究库的推送；每日定时（UTC 19:17）。它用普通 `pull_request` 事件，不带机密，也不进 `formal-math.yml` 的受信门。
+
+它不是分支保护必需检查。合入改动 `formal_lab/` 的 PR 前，合入者核对同一 head 上它已通过（见 `.agents/playbooks/shipping.md`）。主线 `formal_math/` 的 PR 不触发它：研究库条目因主线改动编不过，只算过期，不挡主线。`main` 上的定时运行变红时，先运行 `lab.py stale` 标出过期条目，再决定修复还是保留过期标记。
+
 ## 小模型工具
 
 怀疑「共端交替就足以保证每三段都有公共交」时，先找一条能被 Lean 内核核验的反例。加载工具链并准备好上面的预编译依赖后，在仓库根目录运行：
