@@ -118,8 +118,8 @@
     const refs = await array(await field(record, "input_refs"), "typed input_refs 不是数组"), coords = await coordinates(await field(record, "source_coords"));
     if (!refs.reader && !coords.reader) {
       await undefined; const ra = refs.plain, ca = coords.plain; let ci = 0;
-      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await reference(ra[idx], "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ra[idx], "source_coord", cv), "typed 源引用/坐标不一一对应"); }
-      if (ci === 0) await undefined; need(ci >= ca.length, "typed 源引用/坐标不一一对应");
+      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
+      if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; } need(ci >= ca.length, "typed 源引用/坐标不一一对应");
     } else { const coordIterator = coords.items()[Symbol.asyncIterator](); for await (const ref of refs.items()) { await reference(ref, "typed input_ref", "输入修订引用不同"); const next = await coordIterator.next(); need(!next.done && await equal(next.value, await field(ref, "source_coord")), "typed 源引用/坐标不一一对应"); }
       need((await coordIterator.next()).done, "typed 源引用/坐标不一一对应"); }
     const p = await field(record, "payload");

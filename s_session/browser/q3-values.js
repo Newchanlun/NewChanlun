@@ -194,18 +194,18 @@
     need(s.length <= 20 && NUM_RE.test(s), "价格须为规范整数文本");
     const n = BigInt(s); need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64"); return n;
   }
-  async function fS(v, k) { if (v instanceof Value && v.reader) return S(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) return S(fv); const s = plainScalar(fv); wellFormed(s); return s; }
-  async function fT(v, k) { if (v instanceof Value && v.reader) return T(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) return T(fv); const s = plainScalar(fv); wellFormed(s); need(s.length > 0, "身份文本为空"); return s; }
+  async function fS(v, k) { if (v instanceof Value && v.reader) return S(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return S(fv); } const s = plainScalar(fv); wellFormed(s); return s; }
+  async function fT(v, k) { if (v instanceof Value && v.reader) return T(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return T(fv); } const s = plainScalar(fv); wellFormed(s); need(s.length > 0, "身份文本为空"); return s; }
   async function fI(v, k, p = false, fr = false) {
-    if (v instanceof Value && v.reader) return I(await v.field(k), p, fr); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) return I(fv, p, fr); const s = plainScalar(fv); wellFormed(s);
+    if (v instanceof Value && v.reader) return I(await v.field(k), p, fr); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return I(fv, p, fr); } const s = plainScalar(fv); wellFormed(s);
     need(s.length <= 19 && INT_RE.test(s), "精确整数必须是规范文本"); const n = BigInt(s); need(n >= (fr ? -1n : p ? 1n : 0n) && n <= 9223372036854775807n, "精确整数超出 i64 域"); return n;
   }
   async function fN(v, k) {
-    if (v instanceof Value && v.reader) return N(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) return N(fv); const s = plainScalar(fv); wellFormed(s);
+    if (v instanceof Value && v.reader) return N(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return N(fv); } const s = plainScalar(fv); wellFormed(s);
     need(s.length <= 20 && NUM_RE.test(s), "价格须为规范整数文本"); const n = BigInt(s); need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64"); return n;
   }
-  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; return equal(fv, exp); }
-  async function fEqF(a, ka, b, kb) { const va = a instanceof Value && a.reader ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? await b.field(kb) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; return equal(va, vb); }
+  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; if (fv instanceof Value && fv.reader) await undefined; return equal(fv, exp); }
+  async function fEqF(a, ka, b, kb) { const aR = a instanceof Value && a.reader, va = aR ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? (aR ? await b.field(kb) : (await undefined, await b.field(kb))) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; if ((va instanceof Value && va.reader) || (vb instanceof Value && vb.reader)) await undefined; return equal(va, vb); }
   async function rawRefMatches(ref, r, refKeys) {
     const out = {};
     if (r instanceof Value && r.reader) {

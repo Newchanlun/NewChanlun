@@ -303,5 +303,34 @@ test('异步图值保留根集合/区间合同与期限检查，原件不改写'
       Object.defineProperty(r0, "identity_key", { enumerable: true, configurable: true, get() { reads++; if (reads === 62) queueMicrotask(() => { r0.receipt_id = "rcpt-microtask-bypass"; }); return origId; } });
       await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /对象八键来源未绑定独立完整原始历史/);
     }
+    // R2-B1: validateTyped 单次绑定 ra[idx]，防槽替换/索引 getter 双读 Fail-Open 及合法对象删槽误拒
+    {
+      const rec = clone(cc004); const realRef = clone(rec.input_refs[0]);
+      const badRef = Object.assign(clone(realRef), { source_coord: "999" });
+      let phReads = 0; const origPh = badRef.payload_hash;
+      Object.defineProperty(badRef, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) rec.input_refs[0] = { source_coord: rec.source_coords[0] }; return origPh; } });
+      rec.input_refs[0] = badRef;
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+    }
+    {
+      const rec = clone(cc004); const realRef = clone(rec.input_refs[0]);
+      const badRef = Object.assign(clone(realRef), { source_coord: "999" });
+      let idxReads = 0;
+      Object.defineProperty(rec.input_refs, "0", { enumerable: true, configurable: true, get() { idxReads++; return idxReads === 1 ? badRef : realRef; } });
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+      assert.equal(idxReads, 1);
+    }
+    {
+      const rec = clone(cc004); const ref = rec.input_refs[0]; let phReads = 0; const origPh = ref.payload_hash;
+      Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete rec.input_refs[0]; return origPh; } });
+      await API.validateTyped(rec);
+    }
+    // R2-N1: 尾部多余 source_coords 槽位稀疏校验
+    {
+      const rec = clone(cc004); rec.source_coords.push("999999");
+      const ref = rec.input_refs[0]; let phReads = 0; const origPh = ref.payload_hash;
+      Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete rec.source_coords[1]; return origPh; } });
+      await assert.rejects(() => API.validateTyped(rec), /稀疏数组/);
+    }
   });
 }
