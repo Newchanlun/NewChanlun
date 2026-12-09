@@ -430,6 +430,33 @@ theorem trend_len_ge_seven_of_zigzag (z : Zigzag P) (b : Finished z.toAltSeq.ite
       rw [hnone] at h
       simp at h
 
+/-- 形成中趋势前瞻 `TrendFormingProspect xs [z] d atCut = true` 时，观测切点满足 `z.start + 6 ≤ atCut` 且 `atCut ≤ xs.length`。 -/
+theorem trendFormingProspect_atCut_ge_six {xs : List (Seg P)} {z : Center P}
+    {d : Dir} {atCut : Nat} (h : TrendFormingProspect xs [z] d atCut = true) :
+    z.start + 6 ≤ atCut ∧ atCut ≤ xs.length := by
+  unfold TrendFormingProspect at h
+  cases hdep : z.departureIndex? d (xs.take atCut) with
+  | none => simp [hdep] at h
+  | some k =>
+    simp only [hdep, Bool.and_eq_true, decide_eq_true_eq] at h
+    have hthird :=
+      (Chan.Proofs.CenterBasics.departureIndex?_eq_some_iff z d (xs.take atCut) k).mp hdep
+    have hk : z.start + 3 ≤ k := Chan.Proofs.CenterBasics.thirdAt_imp_start_add_three_le hthird
+    have hle : atCut ≤ xs.length := h.1.1
+    cases hxk : xs[k]? with
+    | none => simp [hxk] at h
+    | some leave =>
+      have hany := h.2
+      simp only [hxk] at hany
+      obtain ⟨x, hxMem, _⟩ := List.any_eq_true.mp hany
+      have hne : (xs.extract (k + 2) atCut).length ≠ 0 := by
+        intro h0
+        rw [List.length_eq_zero_iff.mp h0] at hxMem
+        simp at hxMem
+      have hlen : (xs.extract (k + 2) atCut).length ≤ atCut - (k + 2) := by
+        simp [List.extract]
+      exact ⟨by omega, hle⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
