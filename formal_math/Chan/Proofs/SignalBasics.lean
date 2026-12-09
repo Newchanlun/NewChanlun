@@ -957,6 +957,16 @@ theorem structuralCompletenessR1_false :
     rfl
   exact r2_no_signal_at_4 d' hsteps judge side hsig
 
+/-- 第 7 项在读法 R2 下仍为假（实例：严格交替折线 `[0, 1, 0, 3, 2]` 上以 `[0, 3)` 为唯一中枢的盘整块 `[0, 4)`；
+终点 4 处段 2 向上离开、段 3 回试不回核，但离开段是成核第三段，过不了 `thirdAt` 的时序门，
+段表上也没有别的可成核窗口）。 -/
+theorem structuralCompletenessR2_false :
+    ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR2 d := by
+  refine ⟨r2Stage, fun hR2 => ?_⟩
+  have hct : classifyTrend r2Finished ≠ none := by decide +kernel
+  obtain ⟨d', hsteps, judge, side, hsig⟩ := hR2 r2Finished List.mem_cons_self hct
+  exact r2_no_signal_at_4 d' hsteps judge side hsig
+
 end ReviewAdditions
 
 end
