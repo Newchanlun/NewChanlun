@@ -257,6 +257,26 @@ theorem classifyTrend_eq_none_of_adjacent_overlaps {xs : List (Seg P)} (b : Fini
   · intro hdn
     exact hnd ((isChain_iff_forall_zip_tail _ _).mp hdn (z1, z2) hmem)
 
+/-- 若完成块中既有相邻两枢教义外缘满足 `gapUp`，又有相邻两枢教义外缘满足 `gapDown`（方向混杂），则 `classifyTrend b = none`。 -/
+theorem classifyTrend_eq_none_of_mixed_direction {xs : List (Seg P)} (b : Finished xs)
+    {u1 u2 d1 d2 : Center P}
+    (huMem : (u1, u2) ∈ b.centers.zip b.centers.tail)
+    (hdMem : (d1, d2) ∈ b.centers.zip b.centers.tail)
+    (hup : gapUp u1.zZone.hull u2.zZone.hull)
+    (hdn : gapDown d1.zZone.hull d2.zZone.hull) :
+    classifyTrend b = none := by
+  rw [classifyTrend_eq_none_iff]
+  right
+  refine ⟨len_ge_two_of_mem_zip_tail huMem, ?_, ?_⟩
+  · intro hallUp
+    have hdUp : gapUp d1.zZone.hull d2.zZone.hull :=
+      (isChain_iff_forall_zip_tail _ _).mp hallUp (d1, d2) hdMem
+    exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown hdUp hdn
+  · intro hallDn
+    have huDn : gapDown u1.zZone.hull u2.zZone.hull :=
+      (isChain_iff_forall_zip_tail _ _).mp hallDn (u1, u2) huMem
+    exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown hup huDn
+
 end
 
 end Chan.Proofs.TrendTypeBasics
