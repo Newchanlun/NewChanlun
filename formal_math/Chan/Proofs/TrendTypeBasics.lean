@@ -457,6 +457,12 @@ theorem trendFormingProspect_atCut_ge_six {xs : List (Seg P)} {z : Center P}
         simp [List.extract]
       exact ⟨by omega, hle⟩
 
+/-! ## 四、多空对偶（待证清单第 4 项） -/
+
+/-- `TrendKind.dual` 是对合：连取两次回到自身。 -/
+theorem trendKind_dual_dual (k : TrendKind) : k.dual.dual = k := by
+  cases k <;> rfl
+
 end
 
 end Chan.Proofs.TrendTypeBasics
