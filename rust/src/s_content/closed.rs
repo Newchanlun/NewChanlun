@@ -1060,7 +1060,7 @@ mod native_local_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
     fn capture(nodes: MemoryNodes, extra: usize) -> (AuditCapture, OwnedBudget, usize) {
@@ -1399,7 +1399,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod ordinary_sink_regression {
     use super::*;
     #[test]
@@ -1425,7 +1425,7 @@ mod ordinary_sink_regression {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod codec_workset_growth_probe {
     use super::*;
     fn make_capture(nodes: MemoryNodes, extra: usize) -> (AuditCapture, OwnedBudget, usize) {
@@ -1591,7 +1591,7 @@ mod codec_workset_growth_probe {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod writer_error_cause_probe {
     use super::*;
     #[test]
@@ -1627,7 +1627,7 @@ mod writer_error_cause_probe {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod owned_ref_tests {
     use super::*;
     fn capture(nodes: MemoryNodes, extra: usize) -> (AuditCapture, OwnedBudget, usize) {
@@ -2078,7 +2078,7 @@ mod owned_ref_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod observer_gate_tests {
     use super::*;
     use std::cell::{Cell, RefCell};
@@ -2218,7 +2218,7 @@ mod observer_gate_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod q_put_post_gate_tests {
     use super::*;
     struct StopAfterAccept {

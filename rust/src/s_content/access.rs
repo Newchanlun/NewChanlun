@@ -160,7 +160,7 @@ impl NodeSource for MeteredSource<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
     use crate::s_content::{frame, tag};

@@ -418,7 +418,7 @@ pub unsafe fn checked_column_text<'a>(
     unsafe { checked_column_text_with_db(stmt, db, column) }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
     #[test]
