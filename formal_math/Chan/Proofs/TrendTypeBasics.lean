@@ -463,6 +463,72 @@ theorem trendFormingProspect_atCut_ge_six {xs : List (Seg P)} {z : Center P}
 theorem trendKind_dual_dual (k : TrendKind) : k.dual.dual = k := by
   cases k <;> rfl
 
+private theorem dualCenter_zZone_hull (z : Center P) :
+    z.dual.zZone.hull = dualBar z.zZone.hull := by
+  rw [Chan.Proofs.InterfaceLaws.zZone_dual]
+  rfl
+
+private theorem gapUp_dualBar (a b : Bar P) :
+    gapUp (dualBar a) (dualBar b) ↔ gapDown a b := by
+  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
+
+private theorem gapDown_dualBar (a b : Bar P) :
+    gapDown (dualBar a) (dualBar b) ↔ gapUp a b := by
+  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
+
+/-- 若完成块 `b'` 的中枢列表等于 `b` 的中枢列表逐项取 `Center.dual`，则 `classifyTrend b'` 等于 `(classifyTrend b).map TrendKind.dual`。 -/
+theorem classifyTrend_dual_of_centers {xs : List (Seg P)} {xs' : List (Seg (OrderDual P))}
+    (b : Finished xs) (b' : Finished xs')
+    (hcs : b'.centers = b.centers.map Center.dual) :
+    classifyTrend b' = (classifyTrend b).map TrendKind.dual := by
+  unfold classifyTrend
+  rw [hcs]
+  cases hbc : b.centers with
+  | nil => rfl
+  | cons c1 rest =>
+    cases rest with
+    | nil => rfl
+    | cons c2 rest2 =>
+      let pairs := (c1 :: c2 :: rest2).zip (c2 :: rest2)
+      let pairs' := (c1.dual :: c2.dual :: rest2.map Center.dual).zip (c2.dual :: rest2.map Center.dual)
+      have hzip : pairs' = pairs.map (fun p => (p.1.dual, p.2.dual)) := by
+        show (List.map Center.dual (c1 :: c2 :: rest2)).zip (List.map Center.dual (c2 :: rest2)) = _
+        exact List.zip_map
+      have hallUp : pairs'.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) =
+          pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) := by
+        rw [hzip, List.all_map]
+        congr 1; funext p
+        simp only [Function.comp_apply, dualCenter_zZone_hull]
+        exact decide_eq_decide.mpr (gapUp_dualBar p.1.zZone.hull p.2.zZone.hull)
+      have hallDn : pairs'.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) =
+          pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) := by
+        rw [hzip, List.all_map]
+        congr 1; funext p
+        simp only [Function.comp_apply, dualCenter_zZone_hull]
+        exact decide_eq_decide.mpr (gapDown_dualBar p.1.zZone.hull p.2.zZone.hull)
+      change (if pairs'.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) then some .uptrend
+        else if pairs'.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) then some .downtrend
+        else none) =
+        Option.map TrendKind.dual
+          (if pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) then some .uptrend
+           else if pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) then some .downtrend
+           else none)
+      rw [hallUp, hallDn]
+      by_cases hu : pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) = true
+      · have hnotd : pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = false := by
+          have hmem : gapUp c1.zZone.hull c2.zZone.hull :=
+            of_decide_eq_true (List.all_eq_true.mp hu (c1, c2) (by simp [pairs]))
+          have hnd : ¬ gapDown c1.zZone.hull c2.zZone.hull :=
+            Chan.Proofs.OrderIntervals.gapUp_not_gapDown hmem
+          rw [List.all_eq_false]
+          exact ⟨(c1, c2), by simp [pairs], by simp [hnd]⟩
+        rw [hu, hnotd]; rfl
+      · simp only [Bool.not_eq_true] at hu
+        by_cases hd : pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = true
+        · rw [hu, hd]; rfl
+        · simp only [Bool.not_eq_true] at hd
+          rw [hu, hd]; rfl
+
 end
 
 end Chan.Proofs.TrendTypeBasics
