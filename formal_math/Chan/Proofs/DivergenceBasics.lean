@@ -144,6 +144,24 @@ theorem forceWeaker_causal (mode : ForceCompareMode) (spec : ForceSpec)
   unfold forceWeaker
   rw [evalForce_causal spec h₁ h₂ side .earlier hpre, evalForce_causal spec h₁ h₂ side .later hpre]
 
+/-- 若两条价格历史在 `spec.window.later.last` 及之前逐项相同，则对任意候选窗口 `w`，`DivGeometry.passes` 的结果相同。 -/
+theorem passes_causal (mode : ForceCompareMode) (spec : ForceSpec)
+    (h₁ h₂ : List ℚ) (side : Dir) (w : ForceWindow)
+    (hpre : h₁.take (spec.window.later.last + 1) = h₂.take (spec.window.later.last + 1)) :
+    passes mode spec h₁ side w = passes mode spec h₂ side w := by
+  unfold passes
+  cases hm : matchesWindow spec.window w with
+  | false => simp
+  | true =>
+    unfold matchesWindow at hm
+    simp only [Bool.and_eq_true, beq_iff_eq] at hm
+    have hlat : spec.window.later = w.later := hm.1.2
+    have hme : MakesNewExtreme h₁ side w.earlier w.later = MakesNewExtreme h₂ side w.earlier w.later := by
+      simpa [Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith] using
+        Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_causal .earlierOnly 0 h₁ h₂ side w
+          (by intro h; cases h) (hlat ▸ hpre)
+    simp only [Bool.true_and, hme, forceWeaker_causal mode spec h₁ h₂ side hpre]
+
 end
 
 end Chan.Proofs.DivergenceBasics
