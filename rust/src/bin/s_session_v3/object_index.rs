@@ -4218,11 +4218,122 @@ fn verify_generated_members_swept_with_records_mode(
     };
     let fast_member_scan = sweep.is_none() && s.ordinary_verified_fast_qualified();
     let verified_fast = fast_member_scan && verified_state;
+    let pure_digest_fast =
+        verified_fast && s.ordinary_unmetered_fast_qualified() && records.is_none();
+    let mut pre_digests = if pure_digest_fast {
+        let digests =
+            sc::path::NativeArrayCursor::collect_leaf_digests(s.generic_source(), objects.view())
+                .map_err(err)?;
+        Some(digests)
+    } else {
+        None
+    };
     let mut by_id_digest: Option<std::collections::HashMap<NodeDigest, &Entry>> = None;
     let mut seen_digests: Option<std::collections::HashSet<NodeDigest>> = None;
     let mut expected_meta: Option<(NodeDigest, NodeDigest)> = None;
-    for n in 0..objects.extent().ok_or_else(|| err("生成集缺长度"))? {
-        let object = if let Some(cursor) = &mut cursor {
+    let total_objects = objects.extent().ok_or_else(|| err("生成集缺长度"))?;
+    if let Some(digests) = &pre_digests {
+        if digests.len() as u64 != total_objects {
+            pre_digests = None;
+        }
+    }
+    for n in 0..total_objects {
+        if let Some(digests) = &pre_digests {
+            let obj_digest = digests[n as usize];
+            if let Some(sealed) = sc::path::lookup_exact_field_digests_either_verified(
+                s.generic_source(),
+                &obj_digest,
+                shape_sealed_sorted_arr(),
+                typed_sealed_sorted_arr(),
+            )
+            .map_err(err)?
+            {
+                let (expected_gen_num, expected_cut_str) =
+                    *expected_meta.get_or_insert_with(|| {
+                        (
+                            num_node_digest(g),
+                            str_node_digest(&format!("cut-{}", cut_number.text())),
+                        )
+                    });
+                let map = by_id_digest.get_or_insert_with(|| {
+                    let mut m = std::collections::HashMap::with_capacity(by_id.len());
+                    for (k, v) in by_id.iter() {
+                        m.insert(str_node_digest(k), *v);
+                    }
+                    m
+                });
+                let fast_ok = match &sealed {
+                    Ok(r) => {
+                        let idx = shape_bind_idx();
+                        let id_d = r[idx.r_object_id];
+                        if let Some(&e) = map.get(&id_d).filter(|e| e.slot.is_shape()) {
+                            if r[idx.r_first_known_generation] == expected_gen_num
+                                && r[idx.r_published_generation] == expected_gen_num
+                                && r[idx.r_first_known_cut] == expected_cut_str
+                                && immutable_digest_from_field_digests(r, &idx.r_immut).as_ref()
+                                    == Some(&e.immutable)
+                                && (e.life.first_known_generation != g
+                                    || (e.generated.kind == Kind::Object
+                                        && e.generated.extent == Some(15)
+                                        && e.generated.digest == obj_digest))
+                            {
+                                Some((id_d, e))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                    Err(r) => {
+                        let idx = typed_bind_idx();
+                        let id_d = r[idx.r_object_id];
+                        if let Some(&e) = map.get(&id_d).filter(|e| !e.slot.is_shape()) {
+                            if r[idx.r_first_known_generation] == expected_gen_num
+                                && r[idx.r_published_generation] == expected_gen_num
+                                && r[idx.r_first_known_cut] == expected_cut_str
+                                && immutable_digest_from_field_digests(r, &idx.r_immut).as_ref()
+                                    == Some(&e.immutable)
+                                && (e.life.first_known_generation != g
+                                    || (e.generated.kind == Kind::Object
+                                        && e.generated.extent == Some(10)
+                                        && e.generated.digest == obj_digest))
+                            {
+                                Some((id_d, e))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                };
+                if let Some((id_d, e)) = fast_ok {
+                    s.precheck_audit_gate().map_err(err)?;
+                    let set = seen_digests.get_or_insert_with(|| {
+                        std::collections::HashSet::with_capacity(by_id.len())
+                    });
+                    if !set.insert(id_d) {
+                        return Err(err("生成集重复对象身份"));
+                    }
+                    let id = s.native_text(e.id.as_str())?;
+                    s.native_codec_room(&mut new, 1).map_err(err)?;
+                    new.try_push(object_diff::Key {
+                        object_id: id,
+                        slot: &e.slot,
+                        immutable: object_diff::Ready(e.immutable.digest),
+                    })
+                    .map_err(err)?;
+                    continue;
+                }
+            }
+        }
+        let object = if let Some(digests) = &pre_digests {
+            RefValue::from(
+                sc::path::verified_member_ref_from_digest(s.generic_source(), digests[n as usize])
+                    .map_err(err)?,
+            )
+        } else if let Some(cursor) = &mut cursor {
             s.next_array_member(cursor).map_err(err)?
         } else if let Some(items) = &items {
             s.native_ref_clone(&items[n as usize]).map_err(err)?

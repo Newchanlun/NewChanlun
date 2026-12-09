@@ -686,10 +686,28 @@ fn resolve_objects_cached(
     if n != expected_len {
         return Err(err(format!("{name} 与独立索引成员数不符")));
     }
-    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
-        return Err(err("数组游标不可用"));
-    };
     let batch_replace_mode = store.ordinary_unmetered_fast_qualified();
+    let mut pre_digests = if batch_replace_mode {
+        let digests =
+            sc::path::NativeArrayCursor::collect_leaf_digests(store.generic_source(), array.view())
+                .map_err(err)?;
+        if digests.len() as u64 != n {
+            return Err(err("数组游标提前结束"));
+        }
+        Some(digests.into_iter())
+    } else {
+        None
+    };
+    let mut cursor = if pre_digests.is_none() {
+        Some(
+            store
+                .array_cursor(array.view())
+                .map_err(err)?
+                .ok_or_else(|| err("数组游标不可用"))?,
+        )
+    } else {
+        None
+    };
     let batch_step = [PathStep::Field("batch_id".into())];
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)
@@ -703,10 +721,16 @@ fn resolve_objects_cached(
             PubDigestBuildHasher::default(),
         );
     for i in 0..n {
-        let elem_digest = cursor
-            .next_leaf_digest(store.generic_source())
-            .map_err(err)?
-            .ok_or_else(|| err("数组游标提前结束"))?;
+        let elem_digest = if let Some(it) = pre_digests.as_mut() {
+            it.next().ok_or_else(|| err("数组游标提前结束"))?
+        } else {
+            cursor
+                .as_mut()
+                .unwrap()
+                .next_leaf_digest(store.generic_source())
+                .map_err(err)?
+                .ok_or_else(|| err("数组游标提前结束"))?
+        };
         let fields = p.read_verified_object_fields(store, elem_digest)?;
         let id = fields.digests[0].ok_or_else(|| err("缺object_id"))?;
         let Some(&idx) = cache.objects_by_id.get(&id) else {
@@ -835,10 +859,28 @@ fn resolve_observations_cached(
     if n != expected_len {
         return Err(err("观察与独立索引成员数不符"));
     }
-    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
-        return Err(err("数组游标不可用"));
-    };
     let batch_replace_mode = store.ordinary_unmetered_fast_qualified();
+    let mut pre_digests = if batch_replace_mode {
+        let digests =
+            sc::path::NativeArrayCursor::collect_leaf_digests(store.generic_source(), array.view())
+                .map_err(err)?;
+        if digests.len() as u64 != n {
+            return Err(err("数组游标提前结束"));
+        }
+        Some(digests.into_iter())
+    } else {
+        None
+    };
+    let mut cursor = if pre_digests.is_none() {
+        Some(
+            store
+                .array_cursor(array.view())
+                .map_err(err)?
+                .ok_or_else(|| err("数组游标不可用"))?,
+        )
+    } else {
+        None
+    };
     let batch_step = [PathStep::Field("batch_id".into())];
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)
@@ -874,10 +916,16 @@ fn resolve_observations_cached(
         Ok(slot.as_ref().unwrap().view())
     }
     for i in 0..n {
-        let elem_digest = cursor
-            .next_leaf_digest(store.generic_source())
-            .map_err(err)?
-            .ok_or_else(|| err("数组游标提前结束"))?;
+        let elem_digest = if let Some(it) = pre_digests.as_mut() {
+            it.next().ok_or_else(|| err("数组游标提前结束"))?
+        } else {
+            cursor
+                .as_mut()
+                .unwrap()
+                .next_leaf_digest(store.generic_source())
+                .map_err(err)?
+                .ok_or_else(|| err("数组游标提前结束"))?
+        };
         let obs_fields = p.read_verified_obs_fields(store, elem_digest)?;
         let mut fallback_rec: Option<RefValue> = None;
         let rec_extent = obs_fields.as_ref().and_then(|f| f.record_extent);
