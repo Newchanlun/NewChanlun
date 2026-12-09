@@ -1,0 +1,4 @@
+'ChanLab.Tower.zigzag_liveConfirmedRow_stable_of_extendsLastSeg' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanLab.Tower.zigzag_upgrade_block_length_le_19' depends on axioms: [propext, Classical.choice, Quot.sound]

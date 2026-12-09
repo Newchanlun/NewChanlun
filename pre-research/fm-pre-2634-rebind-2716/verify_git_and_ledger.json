@@ -1,0 +1,115 @@
+remote: Enumerating objects: 1, done.        
+remote: Counting objects: 100% (1/1)        remote: Counting objects: 100% (1/1), done.        
+remote: Total 1 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)        
+Receiving objects: 100% (1/1)Receiving objects: 100% (1/1), 38.73 KiB | 2.77 MiB/s, done.
+{
+  "item1": {
+    "ok": true,
+    "ancestry": [
+      [
+        "verified_base..verified_head",
+        0
+      ],
+      [
+        "verified_head..new_head",
+        0
+      ],
+      [
+        "new_base..new_head",
+        0
+      ],
+      [
+        "verified_base..new_base",
+        0
+      ]
+    ],
+    "ls_remote_rc": 0,
+    "remote_main": "42ce24275267a4056dff5a648b9cfa6478f0a96e"
+  },
+  "patch_id": {
+    "actual": "631f5814c3ff22b9901bd6dac2fdb6ac8fed5a41",
+    "expected": "631f5814c3ff22b9901bd6dac2fdb6ac8fed5a41",
+    "match": true
+  },
+  "item2": {
+    "ok": true,
+    "files_rc": 0,
+    "actual_files": [
+      "formal_lab/ChanLab/Proved/Tower/BlockLengthBounds.lean",
+      "formal_lab/ChanLab/Proved/Tower/DepartureAuto.lean",
+      "formal_lab/ChanLab/Proved/Tower/LiveTail.lean",
+      "formal_lab/ChanLab/Proved/Tower/SettledParity.lean",
+      "formal_lab/ChanLab/Proved/Tower/ShapeCases.lean",
+      "formal_lab/ChanLabTools/TowerShape.lean",
+      "formal_lab/ledger.jsonl"
+    ],
+    "blobs": {
+      "formal_lab/ChanLab/Proved/Tower/BlockLengthBounds.lean": {
+        "verified_head": "c2b71f2cad0347cdad6b2f3d20da7d2ab4647b39",
+        "new_head": "c2b71f2cad0347cdad6b2f3d20da7d2ab4647b39",
+        "equal": true
+      },
+      "formal_lab/ChanLab/Proved/Tower/DepartureAuto.lean": {
+        "verified_head": "177f86b0d6bc7ccb9fa0214502055932002f3205",
+        "new_head": "177f86b0d6bc7ccb9fa0214502055932002f3205",
+        "equal": true
+      },
+      "formal_lab/ChanLab/Proved/Tower/LiveTail.lean": {
+        "verified_head": "db1008f2b54defaac8f2b1fa73ed6065f8a60dbe",
+        "new_head": "db1008f2b54defaac8f2b1fa73ed6065f8a60dbe",
+        "equal": true
+      },
+      "formal_lab/ChanLab/Proved/Tower/SettledParity.lean": {
+        "verified_head": "d6b36aa53d1876c977bf24070a03fa09979a3464",
+        "new_head": "d6b36aa53d1876c977bf24070a03fa09979a3464",
+        "equal": true
+      },
+      "formal_lab/ChanLab/Proved/Tower/ShapeCases.lean": {
+        "verified_head": "a18d74b5f81c8b3066f0d8ad687e7b552954dcde",
+        "new_head": "a18d74b5f81c8b3066f0d8ad687e7b552954dcde",
+        "equal": true
+      },
+      "formal_lab/ChanLabTools/TowerShape.lean": {
+        "verified_head": "e10048ee58585c7722e489ee0612dfc8b7613cce",
+        "new_head": "e10048ee58585c7722e489ee0612dfc8b7613cce",
+        "equal": true
+      }
+    }
+  },
+  "item3": {
+    "ok": true,
+    "ends_single_nl": true,
+    "nb_count": 404,
+    "pr_added_count": 73,
+    "pr_removed_count": 0,
+    "nh_count": 477,
+    "overlap_nb_pr": 0,
+    "union_exact": true,
+    "names_unique": true,
+    "names_sorted": true
+  },
+  "item6": {
+    "ok": true,
+    "vb_to_nb_count": 6,
+    "vb_to_nb_paths": [
+      "formal_lab/ChanLab/Open/Tower/NeverRewrittenOrderType.lean",
+      "formal_lab/ChanLab/Proved/Tower/RewriteDynamics.lean",
+      "formal_lab/ChanLab/Proved/Tower/RewriteDynamicsCases.lean",
+      "formal_lab/ChanLab/Refuted/Tower/DelayBoundNine.lean",
+      "formal_lab/ChanLabTools/TowerRewrite.lean",
+      "formal_lab/ledger.jsonl"
+    ],
+    "vb_to_nb_hits": [],
+    "nb_to_nh_count": 7,
+    "nb_to_nh_paths": [
+      "formal_lab/ChanLab/Proved/Tower/BlockLengthBounds.lean",
+      "formal_lab/ChanLab/Proved/Tower/DepartureAuto.lean",
+      "formal_lab/ChanLab/Proved/Tower/LiveTail.lean",
+      "formal_lab/ChanLab/Proved/Tower/SettledParity.lean",
+      "formal_lab/ChanLab/Proved/Tower/ShapeCases.lean",
+      "formal_lab/ChanLabTools/TowerShape.lean",
+      "formal_lab/ledger.jsonl"
+    ],
+    "nb_to_nh_hits": []
+  }
+}
