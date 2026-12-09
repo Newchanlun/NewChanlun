@@ -1,0 +1,16 @@
+[EXP 1] evalForce_causal: checked=155880, failures=0
+[EXP 2] trendSide_eq_classifyTrend: checked=2222, failures=0
+[EXP 3] combo (True, True): h=[0, 10, 8, 12], MNE=True, fe=10, fl=4, strict=True, nonStrict=True
+[EXP 3] combo (True, False): h=[0, 5, 4, 12], MNE=True, fe=5, fl=8, strict=False, nonStrict=False
+[EXP 3] combo (False, True): h=[0, 10, 5, 9], MNE=False, fe=10, fl=4, strict=True, nonStrict=True
+[EXP 3] combo (False, False): h=[0, 10, -2, 10], MNE=False, fe=10, fl=12, strict=False, nonStrict=False
+[EXP 4] reachable ExtremeRef vectors (7):
+  0000: ts=0, cov=(0, 3), h=[0, 0, 0, 0, 0, 0]
+  1000: ts=0, cov=(0, 3), h=[0, 1, 0, 0, 1, 0]
+  1010: ts=0, cov=(0, 3), h=[0, 0, 0, 0, 1, 0]
+  1100: ts=0, cov=(0, 3), h=[0, 1, 0, 0, 0, 1]
+  1101: ts=2, cov=(0, 3), h=[0, 1, 0, 0, 0, 1]
+  1110: ts=0, cov=(1, 4), h=[1, 0, 0, 0, 0, 1]
+  1111: ts=0, cov=(0, 3), h=[0, 0, 0, 0, 0, 1]
+[EXP 5] nondegenerate multibars: len=21, ep=(12,6), posVar=(14,8), MNE=True
+ALL PYTHON CHECKS PASSED

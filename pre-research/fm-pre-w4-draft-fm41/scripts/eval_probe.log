@@ -1,0 +1,14 @@
+sellTrend c1=(some (2, (4, (1, 5))))
+sellTrend c2=(some (10, (12, (9, 13))))
+multi ep: (some 12), (some 6), weaker=true
+multi pv: (some 14), (some 8), weaker=true
+multi spd: (some 14), (some 11), weaker=true
+multi MNE: true
+indep TT: MNE=true, strict=true, nonStrict=true
+indep TF: MNE=true, strict=false, nonStrict=false
+indep FT: MNE=false, strict=true, nonStrict=true
+indep FF: MNE=false, strict=false, nonStrict=false
+1101: C1=true, C2=true, C3=false, C4=true
+back c1=(some (26, (28, (25, 29))))
+back c2=(some (18, (20, (17, 21))))
+back c3=(some (14, (15, (13, 16))))

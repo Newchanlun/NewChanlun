@@ -1,0 +1,42 @@
+=== AUDIT Fm41Stmts.lean ===
+  theorems=25, defs=0, sorries=25, collisions=0
+  SHA256=7f9d2a52af847da418409e0723329f726f69641e2651698fc4ff3ea1c3c34c18
+    thm: evalForce_causal
+    thm: forceWeaker_causal
+    thm: passes_causal
+    thm: divJudge_causal
+    thm: divJudge_indepOfIndex
+    thm: divJudge_mirrorEquiv
+    thm: divOnline_prefix_determined
+    thm: divOnline_prefixObservable
+    thm: divOnline_exists_prefixObservable
+    thm: trendWindow_consolWindows_disjoint
+    thm: trendDiv_consolDiv_disjoint
+    thm: trendEndClassify_disjoint
+    thm: trendSide_eq_classifyTrend
+    thm: trendSide_sameScope_eq_classifyTrend
+    thm: no_firstPoint_without_independent_exit
+    thm: confirmedCase_divergentExit_has_independent_exit
+    thm: oldTrend?_implies_post_turn_classification
+    thm: smallDivTriggersBigTurn_implies_sublevel_third
+    thm: nestedDivChain_singleton_iff
+    thm: strictNestedDivChain_singleton_iff
+    thm: nestedDivChain_pairwise_nested
+    thm: strictNestedDivChain_pairwise_strict
+    thm: divOnline_two_way_extension
+    thm: divConfirmed_return_by_projection
+    thm: divTouchedCore_return_by_projection
+=== AUDIT Fm41Witnesses.lean ===
+  theorems=11, defs=110, sorries=0, collisions=0
+  SHA256=8fb9ce4070604396b4c25f4d772cea4f8cb1b5fce748e0886c5d4357333329f7
+    thm: wit_divConfirmed_not_prefix_determined
+    thm: wit_sellTrend_divergentExit_and_firstSell
+    thm: wit_fixture_multibar_nondegenerate_and_nested
+    thm: wit_trendEndClassify_nonexhaustive
+    thm: wit_firstPoint_and_confirmedCase_boundaries
+    thm: wit_trendSide_classifyTrend_alignment_and_counterexamples
+    thm: wit_smallToBig_separation_and_premise
+    thm: wit_extreme_force_four_combinations
+    thm: wit_double_divergence_and_third_center_case
+    thm: wit_extremeRef_1101_c4_true_c3_false
+    thm: wit_prefix_and_mirror_premises_satisfiable
