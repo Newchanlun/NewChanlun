@@ -1,0 +1,6 @@
+=== 1. Testing DelayedCausal k=0 for confirmGlobalIdx on valid pen chains ===
+  checked_pairs=641657, fail_mono=141, fail_at=27, fail_cnt=55
+  FIRST FAILURE: ('mono', [0], [(0, 3, 'secondFractal', 8), (3, 6, 'noGap', 8)])
+
+=== 2. Testing non-main (anyThreePens, eachTurningPoint) confirmed rewrite on valid pen chains ===
+  anyThreePens+eachTurningPoint rewrites=12, shortest=([0, 3, 2, 6, 4, 5, 2, 6, 1, 3, 0, 6, 2, 4, 3], 10, [(0, 7, 'noGap')], [(0, 3, 'secondFractal'), (3, 10, 'noGap')])
