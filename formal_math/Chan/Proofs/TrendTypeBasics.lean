@@ -876,6 +876,21 @@ theorem three_consecutive_blocks_higher_center_iff_of_zigzag
   have hov23 := coarsen_adjacent_overlaps_of_zigzag z dir h23 hs2 hs3
   exact three_segs_canSeed_iff_of_adjacent_overlaps s1 s2 s3 hov12 hov23
 
+/-! ## 六、核不交而教义外缘相交不是趋势（待证清单第 7 项） -/
+
+/-- 若完成块中存在相邻两枢满足 `expandsWith z1 z2 = true`（即核分离而教义外缘 `zZone.hull` 相交），则 `classifyTrend b = none`，故既不是上涨也不是下跌趋势。 -/
+theorem classifyTrend_eq_none_of_adjacent_expandsWith {xs : List (Seg P)} (b : Finished xs)
+    {z1 z2 : Center P} (hmem : (z1, z2) ∈ b.centers.zip b.centers.tail)
+    (hexp : expandsWith z1 z2 = true) :
+    classifyTrend b = none := by
+  have hrel : relPos z1.zZone z2.zZone = .expansionUp ∨
+      relPos z1.zZone z2.zZone = .expansionDown := by
+    unfold expandsWith at hexp
+    cases h : relPos z1.zZone z2.zZone <;> simp [h] at hexp ⊢
+  have hov : overlaps z1.zZone.hull z2.zZone.hull :=
+    Chan.Proofs.OrderIntervals.relPos_expansion_imp_hulls_overlap hrel
+  exact classifyTrend_eq_none_of_adjacent_overlaps b hmem hov
+
 end
 
 end Chan.Proofs.TrendTypeBasics
