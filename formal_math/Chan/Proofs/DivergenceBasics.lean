@@ -854,6 +854,62 @@ theorem strictNestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : Div
       DivSegment rule analyse k since h side spec mode s := by
   simp [StrictNestedDivChain, DivGeometry.checkedChain]
 
+private theorem adjacent_implies_pairwise {α : Type _} {R : α → α → Prop}
+    (htrans : ∀ {a b c}, R a b → R b c → R a c) :
+    ∀ {xs : List α}, (∀ p ∈ xs.zip xs.tail, R p.1 p.2) → xs.Pairwise R
+  | [], _ => List.Pairwise.nil
+  | [_], _ => List.pairwise_singleton _ _
+  | x :: y :: rest, hadj => by
+    have hxy : R x y := hadj (x, y) (by simp)
+    have hrest : (y :: rest).Pairwise R :=
+      adjacent_implies_pairwise (R := R) (xs := y :: rest) htrans
+        (fun p hp => hadj p (List.mem_cons_of_mem _ hp))
+    rw [List.pairwise_cons]
+    refine ⟨?_, hrest⟩
+    intro z hz
+    rcases List.mem_cons.mp hz with rfl | hzt
+    · exact hxy
+    · exact htrans hxy ((List.pairwise_cons.mp hrest).1 z hzt)
+
+private theorem pairwise_strict_fst_length_le :
+    ∀ {k₀ : Nat} {s₀ : Span} {tl : List (Nat × Span)},
+      ((k₀, s₀) :: tl).Pairwise (fun x y => y.1 < x.1 ∧ SpanWithin y.2 x.2) →
+      ((k₀, s₀) :: tl).length ≤ k₀ + 1
+  | _, _, [], _ => by simp
+  | k₀, _, (k₁, s₁) :: rest, hpw => by
+    rw [List.pairwise_cons] at hpw
+    have hlt : k₁ < k₀ := (hpw.1 (k₁, s₁) List.mem_cons_self).1
+    have ih := pairwise_strict_fst_length_le hpw.2
+    simp only [List.length_cons] at ih ⊢
+    omega
+
+/-- 若 `NestedDivChain` 在 `chain` 上成立，则 `chain` 非空，首项 `(k₀, s₀)` 满足 `DivSegment`，链上任意前后两项均层深严格下降且跨度非严格嵌套，并且链长不超过 `k₀ + 1`。 -/
+theorem nestedDivChain_pairwise_nested (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+    (mode : ForceCompareMode) (chain : List (Nat × Span))
+    (hnest : NestedDivChain rule analyse since h side spec mode chain = true) :
+    ∃ k₀ s₀ tl,
+      chain = (k₀, s₀) :: tl ∧
+      DivSegment rule analyse k₀ since h side spec mode s₀ = true ∧
+      chain.Pairwise (fun x y => y.1 < x.1 ∧ SpanWithin y.2 x.2) ∧
+      chain.length ≤ k₀ + 1 := by
+  unfold NestedDivChain DivGeometry.checkedChain at hnest
+  simp only [Bool.and_eq_true, List.all_eq_true] at hnest
+  obtain ⟨⟨hhead, _⟩, hadj⟩ := hnest
+  cases chain with
+  | nil => simp at hhead
+  | cons hd tl =>
+    rcases hd with ⟨k₀, s₀⟩
+    simp only [List.head?_cons, Option.any_some] at hhead
+    have hpw : ((k₀, s₀) :: tl).Pairwise (fun x y => y.1 < x.1 ∧ SpanWithin y.2 x.2) := by
+      apply adjacent_implies_pairwise
+      · intro a b c hab hbc
+        exact ⟨lt_trans hbc.1 hab.1, le_trans hab.2.1 hbc.2.1, le_trans hbc.2.2 hab.2.2⟩
+      · intro p hp
+        rcases p with ⟨⟨k, u⟩, ⟨j, v⟩⟩
+        exact of_decide_eq_true (hadj ((k, u), (j, v)) hp)
+    exact ⟨k₀, s₀, tl, rfl, hhead, hpw, pairwise_strict_fst_length_le hpw⟩
+
 end
 
 end Chan.Proofs.DivergenceBasics
