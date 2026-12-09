@@ -10,14 +10,8 @@ import Chan.Proofs.InterfaceLaws
 
 /-! # 走势类型基础定理
 
-本文件收录 `Chan.Defs.Level.TrendType` 相关的辅助定义与定理，涵盖以下主题：
-1. 盘整、上涨与下跌的几何谓词、`finishedDual` 对偶构造与有分类完成块链定义；
-2. `classifyTrend` 各分支及有值与无值的充要条件，以及相邻教义外缘重叠、方向混杂时的无值充分条件；
-3. 三类几何刻画条件的互斥性与 `classifyTrend` 有值时的分类唯一性；
-4. 完成块判为上涨或下跌时的跨度下界，以及 `TrendFormingProspect` 的观测切点下界；
-5. `TrendKind.dual`、`finishedDual`、`classifyTrend` 与 `TrendFormingProspect` 的多空对偶性质；
-6. 有限段列上的有分类完成块链存在性、`classifyTrend` 有值时的跨度下界、有限后继完成块存在性，以及三段或三连续块构成中枢窗口的充要条件；
-7. 相邻两枢满足 `expandsWith` 时的无值充分条件。 -/
+本文件收录 `Chan.Defs.Level.TrendType` 相关的辅助定义与定理，主题包括 `classifyTrend` 各分支的有值与无值条件、几何刻画的互斥与分类唯一性、跨度与切点下界、多空对偶，以及有限段列上的有分类完成块链与中枢窗口。
+各条的前提以签名为准。 -/
 
 namespace Chan.Proofs.TrendTypeBasics
 

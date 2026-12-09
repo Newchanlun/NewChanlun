@@ -4,14 +4,9 @@ public import Chan.Defs.Level.TrendType
 public import Chan.Defs.Level.CarryNine
 public import Chan.Defs.Alt.Zigzag
 
-/-! # 走势类型具体见证、紧性例与反例
+/-! # 走势类型的见证与反例
 
-本文件收录 `Chan.Defs.Level.TrendType` 相关的具体见证与反例，涵盖以下主题：
-1. `classifyTrend` 无值情形（零中枢、教义外缘端点相触、三枢方向混杂）以及全向下成核段列的分类见证；
-2. 趋势跨度下界紧性见证（`AltSeq` 6 段、`Zigzag` 7 段）与 `TrendFormingProspect` 切点下界 6 的紧性见证；
-3. 多空对偶在具体盘整、上涨、下跌与形成前景实例上的核验；
-4. 有分类完成块链正例与无成核段列实例、跨度下界 3 的紧性见证、有限后继完成块实例，以及三连续块与三段成核的正例和去前提反例；
-5. 相邻两枢满足 `expandsWith` 时的分类见证，以及有限段列上后继残余段不足成核与同类完成块相邻的具体反例。 -/
+本文件收录 `Chan.Proofs.TrendTypeBasics` 各主题在具体输入上的见证与反例，输入多为手给。 -/
 
 @[expose] public section
 
