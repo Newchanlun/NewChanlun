@@ -604,7 +604,9 @@ fn with_checked_read_observed_slice_matches_scoped_and_usage_only_budget_parity(
     let tx = conn.transaction().unwrap();
     let snap = ReadSnapshot::new(&tx);
 
-    // 对拍：未缓存 ReadStore + AuditJob（usage-only 零分配切片路径）vs 小容量池（含主池命中 + 溢出至 SnapshotFrames）。
+    // Direct ReadStore preserves the legacy 2x F contract (source F + HashReader F),
+    // while AuditMaterialSource (both cold 0-cap and small-cap + SnapshotFrames spill) runs 1x F
+    // with identical AuditJob node/byte accounting.
     let mut base_job = make_job();
     let base_f0 = sc::frame_calls_on_thread();
     {
@@ -615,6 +617,18 @@ fn with_checked_read_observed_slice_matches_scoped_and_usage_only_budget_parity(
         sc::verify(&mut reader, &reference).unwrap();
     }
     let base_f = sc::frame_calls_on_thread() - base_f0;
+
+    let mut cold_pool_job = make_job();
+    let mut cold_p = OrdinaryAuditMaterials::allocate(0, Layout::checked(1, 2, 8).unwrap());
+    let cold_pool_f0 = sc::frame_calls_on_thread();
+    {
+        let audit = AuditJob::new(&mut cold_pool_job);
+        let mut src = cold_p.source(content_store::ReadStore::new(&tx).unwrap());
+        let mut reader = history::HashReader::metered(&mut src, None, None, Some(&audit));
+        sc::verify(&mut reader, &reference).unwrap();
+        sc::verify(&mut reader, &reference).unwrap();
+    }
+    let cold_pool_f = sc::frame_calls_on_thread() - cold_pool_f0;
 
     let mut pool_job = make_job();
     let mut p = pool(2, 512);
@@ -634,10 +648,16 @@ fn with_checked_read_observed_slice_matches_scoped_and_usage_only_budget_parity(
     }
     let pool_f = sc::frame_calls_on_thread() - pool_f0;
 
-    assert_eq!(pool_f, base_f, "usage-only slice F parity");
+    assert_eq!(pool_f, cold_pool_f, "usage-only slice F parity");
+    assert_eq!(base_f, pool_f * 2, "direct ReadStore keeps 2x F");
     assert_eq!(pool_job.snapshot().nodes, base_job.snapshot().nodes);
     assert_eq!(
         pool_job.snapshot().node_bytes,
+        base_job.snapshot().node_bytes
+    );
+    assert_eq!(cold_pool_job.snapshot().nodes, base_job.snapshot().nodes);
+    assert_eq!(
+        cold_pool_job.snapshot().node_bytes,
         base_job.snapshot().node_bytes
     );
     assert_eq!(p.stats.saved_entries, 2);

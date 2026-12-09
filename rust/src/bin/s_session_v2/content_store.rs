@@ -3871,43 +3871,6 @@ impl NodeSource for ReadStore<'_> {
         }
     }
 
-    fn checked_read_observed(
-        &mut self,
-        digest: &NodeDigest,
-        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
-    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        self.checked_read_observed_with_frames(digest, prepare)
-            .map(|got| got.map(|(frame, _)| frame))
-    }
-
-    fn checked_read_observed_scoped_hint(
-        &mut self,
-        digest: &NodeDigest,
-        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
-    ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
-        self.checked_read_observed_scoped_with_frames(digest, prepare)
-            .map(|got| got.map(|(frame, _)| frame))
-    }
-
-    fn with_checked_read_observed_slice(
-        &mut self,
-        digest: &NodeDigest,
-        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
-        visit: &mut dyn FnMut(
-            u8,
-            &[u8],
-            &s_content::job::CheckedNodeUsage,
-        ) -> Result<(), CodecError>,
-    ) -> Result<bool, CodecError> {
-        self.with_checked_read_observed_slice_with_frames(
-            digest,
-            prepare,
-            &|_| true,
-            &mut |_, _| true,
-            visit,
-        )
-    }
-
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
         if self.batch_depth > 0 {
             if let Some(cell) = self.frames {
