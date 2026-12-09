@@ -838,6 +838,14 @@ theorem smallDivTriggersBigTurn_implies_sublevel_third
               · exact ⟨g, sub, span, z, i, retest, rfl, rfl, hold, hspan_le, hz, hdep, hret, hre⟩
               · simp [hre] at hsb
 
+/-- 单元素链满足主口径区间套 `NestedDivChain`，当且仅当该项满足 `DivSegment`。 -/
+theorem nestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+    (mode : ForceCompareMode) (k : Nat) (s : Span) :
+    NestedDivChain rule analyse since h side spec mode [(k, s)] =
+      DivSegment rule analyse k since h side spec mode s := by
+  simp [NestedDivChain, DivGeometry.checkedChain]
+
 end
 
 end Chan.Proofs.DivergenceBasics
