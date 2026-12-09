@@ -1,0 +1,14 @@
+[grilling] FM-10b 冻结 formal_math/ 全局蓝图、修复版定义签名与反例清单
+closed
+Part of #2293
+
+## 目标
+
+在全量 108 课 + 答疑扫描登记册（`FM-09`）与 `formal_math/` 骨架/门禁就绪（`FM-02`、`FM-04`）之后，围绕用户已拍板的 7 项裁定（详见 #2295 resolution，含**决策 0 = 乙：原典考据 + 严格数学修复**与**追求动力学本质**），由 Claude Fable 5.2 主笔并经异构盲写对撞与独审，冻结 `formal_math/` 全局蓝图（Verso Blueprint + `formalization.yaml` + `Chan/Defs/` + `ChanChallenge/` + `statement-lock.json`）。
+
+## 验收口径（声明冻结门）
+
+1. 架构以「抽象折线 → 中枢 → 级别规则接口 → 级别塔」为核心，K 线/分型/笔/线段作为可替换基底实例，完整覆盖形态学、结构内蕴动力学与 M19a/M19b 动力学假设研究层；
+2. 凡原典存在漏洞或矛盾处，在 `Chan/Audit/` 列出机检反例并在 `Chan/Defs/` 给出公理自洽的严格修复版定义，逐条标注修订理由与原典行号；
+3. 零预计算自由 `Bool`/自由标量占位、零把结论塞进前提、零 `total_unique_of_fun` 充数，通过全部机械门禁与非作者声明独审封闸。
+

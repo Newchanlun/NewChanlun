@@ -1,0 +1,92 @@
+=== COMMENT 7522124493 by xy7365527-lang at 2026-12-08T15:39:37Z ===
+立项草稿（未审，未冻结）：逐项对照主干后，新写 25 条一般陈述与 12 条见证，在主干 `93e86d558563463f1765b880ae1eb91b454ee6b6` 上过类型检查。
+
+- 分支 `pack/w4-stmts` 提交 `71d887fd413ec160980edbc898dc7cf59bb67b6a`：`pack/w4-stmts/draft/Fm50Stmts.lean`（SHA-256 `471885c7748ec95c202bd2d360e9806054bd822a179f5a1ed51332ee855a13fd`）、`pack/w4-stmts/draft/Fm50Witnesses.lean`（SHA-256 `6184a763653a6260c2044726c84ab01d77afbb82e62a9035491dd50e4646fd67`）。
+- 起草报告（逐项对照表）：分支 `wip/fm-pre-research-mirror` 提交 `eb557ae63a4532358c6127526d826593745b541e` 的 `pre-research/fm-pre-w4-draft-fm50/REPORT.md`。
+
+起草方的对照结论（待核，不是已证事实）：第 3 项的两条与第 5 项 B-37 的字面部分主干已有；第 4 项两读法的基本蕴含大部分已有；第 1、2 项与第 3、4 项的其余部分新写陈述。起草方认为第 2 项（新式 `DecompExistsSpec` 对一切规则成立）靠空塔或单块塔平凡成立，这一点交反例先行判断是否有内容。第 5 项（b）（B-37 实际终结层）缺同级监控对象与实际终结次级震荡读取器两项主干接口，第 6 项（稠密性）缺 `InfPath` 上的拓扑与稠密性定义，均登记为未决。
+
+下一步：非作者做反例先行（任务书 `pack/w4-stmts/briefs/CEX-FM-50.md`，提交 `88844506f6db8ecba97c217b91641c78574c11ef`）。
+
+
+=== COMMENT 7525324410 by xy7365527-lang at 2026-12-08T17:30:42Z ===
+反例先行（非作者，`gemini-4-neon` `xhigh`，与起草方是两个独立进程）：25 条里可冻结 23 条，须改 2 条，须删 0 条，建议追加 1 条。报告在分支 `wip/fm-pre-research-mirror` 提交 `0d9ec0528ce3fef3d6cb9c24e62bceab5e8bda7b` 的 `pre-research/fm-pre-w4-cex-fm50/REPORT.md`。「主干已有」的各行核为属实。
+
+- 须改：`weakSafety_of_unbounded_of_immediate_registration` 的前提「价序无最小元」多余，排除了 `Nat`、`Fin k` 这类有最小元的价序；核验方在不带它的情况下证出了结论。`not_uniform_boundedTermination_of_minThree_tower` 原陈述只看同一条路径的前几个前缀，塔高天然有上限，三段下界、段数不超过历史长度、合法性与行非空这几个前提全成了用不上的前提，与它宣称的「由三段下界推出」不符；核验方改写了待决对象的量词。
+- 建议追加：一条定量的逐层下界，对存在待决对象的正层深 `depth`，起始前缀长度 `n` 与按层界满足 `3 ^ depth ≤ n + boundFn depth`。
+- 第 2 项：核验方核实新式 `DecompExistsSpec` 对一切规则成立是因为规格写得宽（无首块候选给空塔，有首块候选给单块塔），并在小模型上试了三个更强的候选，全部有规则实例上的反例。
+- 见证文件有两处事实性文档错，另有几个手给的读层器没有写明是手给的。
+
+主控裁定：采纳两条替换与一条追加。这三条出自反例先行工位，起草与反例先行都是 Gemini，另派 Claude 家族的独立进程复核并合稿后再冻结（任务书 `pack/w4-stmts/briefs/REV-FM-50.md`，提交 `19371f99669a2a6beba1ce87baccd7eb6aa10e49`；修订件在提交 `5508dda7ba0c5a926aa0e69ef7cc8a64112b9de5` 的 `pack/w4-stmts/draft/Fm50Stmts.revised.lean`）。以上都是核验报告的内容，修订与追加陈述是待证目标。
+
+
+=== COMMENT 7528079393 by xy7365527-lang at 2026-12-08T19:10:19Z ===
+复核与合稿（非作者，Claude Opus 5.5，本机）：3 条修订与追加陈述可冻结 3 条，须改 0 条。报告在分支 `pack/w4-stmts` 提交 `d2137442d7ad998fcd0f79b53a0c2780afd81396` 的 `pack/w4-stmts/cex-local/fm50/REPORT.md`，内核脚本在同目录 `RevCheck.lean`。
+
+- 修订后的弱安全反方向那条（去掉「价序无最小元」）：核验方在内核里证出；在三种有最小元的价序上穷举 22080 组读层器，0 反例；去掉「即时登记」前提有反例。
+- 修订后的「共用界不成立」那条：原陈述的死前提问题已消除，三段下界、合法性、完成与升级的行支撑、待决对象各前提去掉任一条都有反例（去掉「段数不超过历史长度」那一条的反例只做了纸面构造）；用主干默认九段进位规则加手给读层器给出了满足全部前提的实例。
+- 追加的逐层下界：内核证出，各前提去掉任一条都有内核反例；它推出上一条。
+- 见证文件改正了三处事实性文档错，手给的读层器与时钟写明是手给的，并新增追加陈述的前提实例。
+
+另追加 1 条陈述 `three_pow_rows_le`（主控裁定）：对满足三段下界的规则上的合法塔，切点行数 `L ≥ 1` 时 `3 ^ L ≤` 底层段数。它是 #2649 对账评论里第 4 项的未决部分，核验方在内核里证出（要附 `L ≥ 1`：零行塔在空基底上照字面为假），已实现塔每个切点行非空这一步也证出了。随本票入库。
+
+冻结：分支 `pack/w4-stmts` 提交 `d2137442d7ad998fcd0f79b53a0c2780afd81396`，27 条陈述与 13 条见证。
+
+- `pack/w4-stmts/Fm50Frozen.lean`，SHA-256 `563716cb406ff5c8ca9496aea155e9c1cdfaa2e729bc12fa8a055272a79630c5`
+- `pack/w4-stmts/Fm50Witnesses.lean`，SHA-256 `27fcd515b7bcddcff9d72418698c1c1687285ce93d345b073d9f78fdf21c0b3a`
+
+此后证不出不改陈述。证明阶梯第一级已派（任务书 `pack/w4-stmts/briefs/L1-FM-50.md`，提交 `f98b6b80ef3d8dc55c96534d2d25bb353e47ee35`）。
+
+
+=== COMMENT 7528689033 by xy7365527-lang at 2026-12-08T19:30:47Z ===
+证明阶梯第一级（`gemini-4-neon`，`thought_level: high`）：尝试 27 条，证出 27 条，其中 26 条在第一轮、`decompExistsSpec_all_rules` 在第二轮；第二、三级尝试 0 条。分支 `proof/fm-w4-fm50` 头 `f5a1dcc997bfe05f1681ba9feca6a61c9f817596`，全包 `lake build --wfail` 退出 0（工位自报）。
+
+证明后审计（主控，本机）：
+
+- 签名比对：冻结件 27 条定理与入库文件逐条一致，入库文件没有冻结件以外的公开声明；见证文件与冻结件逐字节相同。
+- 本机 `lake build --wfail` 两个模块通过；40 条定理的 `#print axioms` 只出现 `propext`、`Classical.choice`、`Quot.sound`（其中 7 条不依赖任何公理）；没有 `sorry`、`native_decide`、局部 `set_option`。
+
+文字预审已派；等 #2670 的证明一起开 PR。
+
+
+=== COMMENT 7535584370 by xy7365527-lang at 2026-12-09T00:14:49Z ===
+## 结论对账（FM-50，#2669）
+
+### 待证清单
+
+1. **定理，附反例。** 柱集可观测（`Chan.Defs.Limits.PrefixObservable`）与最终稳定（`Chan.Defs.Limits.EventuallyStable`）基本引理：`Chan.Proofs.LivenessBasics.prefixOf_length`、`Chan.Proofs.LivenessBasics.prefixOf_eq_iff`、`Chan.Proofs.LivenessBasics.prefixOf_isPrefix_of_le`、`Chan.Proofs.LivenessBasics.prefixOf_eq_of_le` 刻画有限前缀长度与包含；`Chan.Proofs.LivenessBasics.prefixObservable_true`、`Chan.Proofs.LivenessBasics.prefixObservable_false`、`Chan.Proofs.LivenessBasics.prefixObservable_and`、`Chan.Proofs.LivenessBasics.prefixObservable_or`、`Chan.Proofs.LivenessBasics.prefixObservable_iExists`、`Chan.Proofs.LivenessBasics.prefixObservable_exists_prefixPred`、`Chan.Proofs.LivenessBasics.prefixObservable_iff_exists_prefixPred`、`Chan.Proofs.LivenessBasics.prefixObservable_confirmed_value` 刻画 `PrefixObservable` 对有限交、任意并、有限前缀存在谓词及已确认取值的封闭与等价；`Chan.Proofs.LivenessBasics.eventuallyStable_iff_exists_tail`、`Chan.Proofs.LivenessBasics.eventuallyStable_iff_limitStable`（与 `Chan.Defs.Path.LimitStable` 逐点等价）、`Chan.Proofs.LivenessBasics.eventuallyStable_of_confirmed_prefix`、`Chan.Proofs.LivenessBasics.eventuallyStable_of_delayedCausal`、`Chan.Proofs.LivenessBasics.eventuallyStable_comp`、`Chan.Proofs.LivenessBasics.eventuallyStable_const` 刻画 `EventuallyStable`。反例与前提见证：`ChanTest.LivenessWitnesses.wit_prefixObservable_open_and_complement_fails` 与 `ChanTest.LivenessWitnesses.wit_prefixObservable_countable_inter_fails` 在 `InfPath Bool` 上否证 `PrefixObservable` 对补集与可数交封闭；`ChanTest.LivenessWitnesses.wit_eventuallyStable_not_prefixObservable_and_not_confirmed` 在手给末项读数器 `lastBoolReadout` 与手给恒假路径 `zeroBoolPath` 上见证 `EventuallyStable` 成立但该性质不满足 `PrefixObservable` 且任意前缀未 `Confirmed`；计算与前提见证见 `ChanTest.LivenessWitnesses.wit_prefixOf_basic` 与 `ChanTest.LivenessWitnesses.wit_confirmed_and_delayedCausal_premises`（手给路径与读数器）。
+
+2. **定理。** 新式 `Chan.Defs.Limits.DecompExistsSpec` 对一切规则成立：`Chan.Proofs.LivenessBasics.decompExistsSpec_all_rules` 对任意线序载体、任意块规则、任意粗化方向策略与任意基底抽取器证明 `DecompExistsSpec` 成立，不要求接口律、确定性或三段下界（因该规格本身较宽，零起点无合法块尾时取空塔、存在合法块尾时取单行单块塔即可满足，并非有内容的完整分解存在性）。具体实例见证见 `ChanTest.LivenessWitnesses.wit_decompExistsSpec_badNoLawsRule`（在不满足 `InterfaceLaws` 的 `badNoLawsRule` 与手给单段基底 `oneSegBase` 上，手给单行塔 `oneRowBadTower` 满足 `Chan.Defs.Level.ValidDecomp = true` 及首块进展子句）。
+
+3a. **主干已有。** 弱安全正向蕴含与第三段内不低于买入价的时刻：`Chan.Proofs.DivergenceCloseout.weakSafety_imp_unbounded` 证明同一规则、读层器与买点谓词下 `Chan.Defs.Limits.WeakSafetySpec` 推出 `Chan.Defs.Limits.UnboundedWeakSafetySpec`；`Chan.Proofs.DivergenceCloseout.weakSafety_exit_in_third_leg` 在 `x buy = z.a.range.lo`、`buy < z.c.source.first` 及第三段来源跨度内取到 `z.c.range.hi` 前提下证明第三段来源跨度内存在晚于 `buy` 且 `x buy ≤ x t` 的时刻 `t`（`ℚ` 上由观测前缀 `bounds?` 触发的版本见 `Chan.Proofs.DivergenceCloseout.third_leg_of_observed`）。
+
+3b. **定理，附反例。** 弱安全两读法反方向与分离：`Chan.Proofs.LivenessBasics.weakSafety_of_unbounded_of_immediate_registration` 对任意线序价格 `P`（允许有最小元），在即时登记前提（中枢 `z` 出现在 `prefixOf x (t + 1)` 账本且 `z.c.source.last ≤ t` 时，已在 `prefixOf x (z.c.source.last + 1)` 账本出现）下证明 `UnboundedWeakSafetySpec` 推出 `WeakSafetySpec`。反例见证 `ChanTest.LivenessWitnesses.wit_unboundedWeakSafety_without_weakSafety` 在 `Int`、规则 `carryDefault`、手给延迟登记开关读层器 `delayedWsReader` 与手给买点谓词 `wsBuyNow` 上分离两规格，表明即时登记前提不可省；前提可满足见证见 `ChanTest.LivenessWitnesses.wit_immediate_registration_premises` 与 `ChanTest.LivenessWitnesses.wit_wsCenter_props`（手给 `immediateWsReader` 与手给三段样本 `wsSteps`）。
+
+4. **定理，附反例。** 有界终结两读法与共用界否定：主干已有 `Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`（`BoundedTerminationUniform` 与 `Chan.Defs.Limits.BoundedTerminationSpec` 定义相等）、`Chan.Proofs.DivergenceLimitsBoundedTerm.t1_implies_t2`、`Chan.Proofs.DivergenceLimitsBoundedTerm.t2_iff_forall_t3`、`Chan.Proofs.DivergenceLimitsBoundedTerm.t1_iff_forall_t3_const`、`Chan.Proofs.DivergenceLimitsBoundedTerm.t1_t2_t3_equiv_on_single_depth` 与有限活跃层深充分条件 `Chan.Proofs.DivergenceLimitsBoundedTerm.t2_implies_t1_of_bounded_depth`。本 PR 新增：`Chan.Proofs.LivenessBasics.boundedTerminationSpec_mono_bound`、`Chan.Proofs.LivenessBasics.boundedTerminationPerLayer_mono_bound`、`Chan.Proofs.LivenessBasics.exists_uniform_iff_exists_bounded_perLayer`（存在跨层共用常数界当且仅当存在有统一上界的按层界函数）与 `Chan.Proofs.LivenessBasics.not_boundedTerminationSpec_zero`（存在活跃待决实例时步数界 0 不成立）；在前提 `Chan.Proofs.CanonicalTower.MinThree rule`、任意历史基底抽取段数不超过历史长度、`ValidDecomp (towerOf h) = true` 及正层深完成与升级均由 `towerOf h` 第 `depth - 1` 行支撑下，`Chan.Proofs.LivenessBasics.three_pow_le_add_perLayer_of_minThree_tower` 对满足按层界 `BoundedTerminationPerLayer` 且在 `prefixOf x n` 正层深 `depth` 存在活跃待决对象的情形证明 `3 ^ depth ≤ n + boundFn depth`，`Chan.Proofs.LivenessBasics.not_uniform_boundedTermination_of_minThree_tower` 进一步在「对任意 `k` 存在活跃路径与 `k ≤ depth` 在 `prefixOf x 1` 上待决」前提下证明任意跨层共用常数界 `B` 的 `BoundedTerminationSpec` 均不成立。见证：`ChanTest.LivenessWitnesses.wit_carryNine_perLayer_true_uniform_false`（手给几何时钟读层器 `carryGeomClock`，仅在类型上绑定 `carryDefault`，`3 ^ k` 阈值由时钟手给，并非由九段规则机制导出；主干同类见 `ChanTest.Fm2556NestedAndLimitsWitnesses.wit_geometric_t2_true_t1_false`）见证按层界成立而任意共用界不成立；`ChanTest.LivenessWitnesses.wit_carryNine_uniform_bound_one`（手给单步时钟 `carryClockOne`，仅类型绑定 `carryDefault`）见证共用界 1 成立；`ChanTest.LivenessWitnesses.wit_minThree_tower_premises` 与 `ChanTest.LivenessWitnesses.wit_perLayer_tower_premises` 以 `carryDefault` 配手给抽取器、手给塔族与手给开关读层器 `towerBackedReader` 见证上述两条塔族定理前提可满足。
+
+5a. **主干已有。** B-37 字面窗口与无升级边界否证证书：主干 `Chan.Audit.Math.Fm84B37.countBoundary`、`Chan.Audit.Math.Fm84B37.withinNineWindow`、`Chan.Audit.Math.Fm84B37.refuteNoUpgradeBoundary`（及 `Chan.Audit.Math.Fm84B37.seedCore`、`Chan.Audit.Math.Fm84B37.endingGeometryDoesNotSupplyMonitor`、`Chan.Audit.Math.Fm84B37.midpointExitWithoutThird`）已入库（对账见 #2630）。
+
+5b. **未决。** B-37 实际终结层否证证书：主干仍缺同级监控对象与实际终结次级震荡读取器两项接口。
+
+6. **未决。** 稠密性（延伸目标，不阻塞关票）：缺 `InfPath` 上的拓扑与稠密性定义。
+
+7. **不列（票面排除）。** 票面原注：同级别规则下的规范唯一不能整句列为待证，见 FM-21；本票不列。
+
+票外追加（复核合稿时主控裁定随本票入库，不属本票待证清单）：`Chan.Proofs.LivenessBasics.three_pow_rows_le` 在 `ValidDecomp t = true`、`MinThree rule` 与切点行数至少为 1 的前提下证明 `3 ^ t.partition.rows.length ≤ base.items.length`，补上 #2649 结论对账第 4 项未决部分所缺的成文陈述（附切点行数至少为 1 的前提；零行塔在空基底上照字面为假，见复核合稿评论）。
+
+### 阶梯读数
+
+第一级（`gemini-4-neon`，`thought_level: high`）：尝试 27 条，证出 27 条，其中 26 条在第一轮、`Chan.Proofs.LivenessBasics.decompExistsSpec_all_rules` 在第二轮；第二级与第三级各尝试 0 条。13 条见证文件定理随冻结件入库，不计入证明阶梯。出处：https://github.com/Newchanlun/NewChanlun/issues/2669#issuecomment-7528689033 。
+
+### 入库与核验
+
+PR #2682，squash 提交 df15b54b2ff28dc41614e80c141cd0f662aa8b10；独审评论：https://github.com/Newchanlun/NewChanlun/pull/2682#issuecomment-7532126759 （第二轮，PASS+NOTES）、https://github.com/Newchanlun/NewChanlun/pull/2682#issuecomment-7533028215 （追平重验，PASS+NOTES）。本票新增文件：`formal_math/Chan/Proofs/LivenessBasics.lean`（27 条公开定理、0 个公开定义）与 `formal_math/ChanTest/LivenessWitnesses.lean`（13 条公开定理）。
+
+### 留给后续
+
+- 第 5 项（b）未决：B-37 实际终结层否证证书，等主干补齐同级监控对象与实际终结次级震荡读取器两项接口后再接续。
+- 第 6 项未决：稠密性（延伸目标，不阻塞关票），等 `InfPath` 上的拓扑与稠密性定义定型后再立项。
+- 已登记的规格观察：现式 `DecompExistsSpec` 规格较宽，仅靠空塔或单块塔即对一切规则成立，小模型上试过的三个更强候选均有规则实例反例；若后续需要有内容的完整分解存在规格，等声明评审再定。
+- 复核合稿评论登记：修订后的「共用界不成立」陈述 `Chan.Proofs.LivenessBasics.not_uniform_boundedTermination_of_minThree_tower`，去掉「段数不超过历史长度」前提的反例只做了纸面构造，没有内核见证。
+
+

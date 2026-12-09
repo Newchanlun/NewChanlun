@@ -1,0 +1,99 @@
+{
+  "items": {
+    "1_lineage": {
+      "pass": true,
+      "details": {
+        "verified_base->verified_head": {
+          "rc": 0,
+          "err": ""
+        },
+        "verified_head->new_head": {
+          "rc": 0,
+          "err": ""
+        },
+        "new_base->new_head": {
+          "rc": 0,
+          "err": ""
+        },
+        "verified_base->new_base": {
+          "rc": 0,
+          "err": ""
+        },
+        "ls_remote_main": {
+          "rc": 0,
+          "sha": "2663371682bef0190d9b2f47372d38bd724701f3"
+        },
+        "new_base->remote_main": {
+          "rc": 0,
+          "err": ""
+        }
+      }
+    },
+    "2_pr_bytes": {
+      "pass": true,
+      "names_equal": true,
+      "file_count": 13,
+      "files": [
+        "formal_lab/ChanLab/Proved/Signal/Certifier.lean",
+        "formal_lab/ChanLab/Proved/Signal/CertifierCases.lean",
+        "formal_lab/ChanLab/Proved/Signal/CrossBlockFirstBuy.lean",
+        "formal_lab/ChanLab/Proved/Signal/FirstPointReachability.lean",
+        "formal_lab/ChanLab/Proved/Signal/OneTwoThreeRising.lean",
+        "formal_lab/ChanLab/Proved/Signal/SignalGapBound.lean",
+        "formal_lab/ChanLab/Refuted/Signal/CarryFirstPointAlwaysFalse.lean",
+        "formal_lab/ChanLab/Refuted/Signal/CrossBlockFirstBuyReturnsCenter.lean",
+        "formal_lab/ChanLab/Refuted/Signal/CrossBlockFirstBuyRevokeIffBreak.lean",
+        "formal_lab/ChanLab/Refuted/Signal/OneTwoThreeRisingFromStrengthOnly.lean",
+        "formal_lab/ChanLab/Refuted/Signal/SignalGapBoundSix.lean",
+        "formal_lab/ChanLabTools/SignalEval.lean",
+        "formal_lab/ledger.jsonl"
+      ],
+      "raw_excl_ledger_equal": true,
+      "ledger_new_deleted_count": 0,
+      "ledger_new_added_count": 71,
+      "ledger_ver_added_count": 71,
+      "ledger_added_sorted_equal": true,
+      "verified_patch_id": "f1ac3b0db952372a50ed1104af010876f7e0d790",
+      "new_patch_id": "2cf92df2d26a69efb69c41a4a473aefd9c7fc593"
+    },
+    "3_mainline_formal": {
+      "pass": true,
+      "scripts_wf_empty": true,
+      "scripts_wf_files": [],
+      "fm_mdrt_empty": true,
+      "fm_mdrt_files": [],
+      "fm_all_changes": [
+        "A\tformal_math/Chan/Proofs/BaseInstanceBasics.lean",
+        "A\tformal_math/Chan/Proofs/SignalBasics.lean",
+        "A\tformal_math/ChanTest/BaseInstanceWitnesses.lean",
+        "A\tformal_math/ChanTest/SignalWitnesses.lean"
+      ],
+      "fl_commits": [
+        "a39ce54c533a148bcb4d9bf4053afd927cc5fbc3",
+        "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+      ],
+      "fl_commits_exact": true
+    },
+    "4_ledger_merge": {
+      "pass": true,
+      "new_base_lines": 560,
+      "new_head_lines": 631,
+      "count_ok": true,
+      "valid_json": true,
+      "json_errors": [],
+      "strictly_ascending": true,
+      "no_dups": true,
+      "nb_subsequence_ok": true,
+      "remaining_count": 71,
+      "remaining_exact_match_verified_added": true
+    },
+    "6_high_risk_paths": {
+      "pass": true,
+      "base_path_count": 34,
+      "pr_path_count": 13,
+      "hits_live": [],
+      "hits_secret": []
+    }
+  },
+  "observations": []
+}
