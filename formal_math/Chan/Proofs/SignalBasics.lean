@@ -4,6 +4,7 @@ public import Chan.Defs.Signal.RhythmTimeline
 public import Chan.Proofs.DirectionReadersStructure
 import Chan.Proofs.CenterBasics
 import Chan.Proofs.DirectionReadersDefs
+import Chan.Proofs.SecondPointCandidatesDefs
 import Chan.Proofs.SecondPointCandidatesMirror
 import Chan.Proofs.OrderIntervals
 import Chan.Proofs.InterfaceLaws
@@ -322,6 +323,37 @@ theorem firstPoint_implies_structure_and_judge (d : Decomposition P) (judge : St
             refine ⟨horig, hphase, by omega, b, hb, hbstop, by cases side <;> exact hct,
               z, prev, rest, entry, lastPrice, hrev, rfl, rfl, hzstop, hprevstop, hexit,
               prev.stop + n, connector, by omega, by omega, hget, hconn.1, hconn.2⟩
+
+/-- `secondStrength?` 有值蕴含切点满足 `3 ≤ cut`、`10 ≤ cut`、`10 ≤ d.steps.length`、`cut = d.origin + 2`、处于中阴，且前两段处同侧一类点为真。 -/
+theorem secondStrength_some_implies_firstPoint {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) (st : SecondStrength)
+    (h : secondStrength? d judge side cut = some st) :
+    3 ≤ cut ∧
+    10 ≤ cut ∧
+    10 ≤ d.steps.length ∧
+    cut = d.origin + 2 ∧
+    firstPoint d judge side (cut - 2) = true ∧
+    phaseAt d cut = some .transition := by
+  have hfp : firstPoint d judge side (cut - 2) = true := by
+    cases hf : firstPoint d judge side (cut - 2) with
+    | true => rfl
+    | false =>
+      rw [Chan.Proofs.SecondPointCandidatesDefs.main_none_of_not_firstPoint d judge side cut hf] at h
+      cases h
+  have hcut3 : 3 ≤ cut := by
+    by_contra hlt
+    have hlt' : cut < 3 := by omega
+    simp [secondStrength?, hlt'] at h
+  have hphase : phaseAt d cut = some .transition := by
+    by_contra hne
+    have hne' : (phaseAt d cut != some .transition) = true := by
+      simp [bne_iff_ne, hne]
+    simp [secondStrength?, hne'] at h
+  obtain ⟨horig, _, h8, _⟩ := firstPoint_implies_structure_and_judge d judge side (cut - 2) hfp
+  have hlen : cut ≤ d.steps.length :=
+    ((phaseAt_isSome_iff d cut).mp (by simp [hphase])).2
+  exact ⟨hcut3, by omega, by omega, by omega, hfp, hphase⟩
 
 end FirstAndSecondImplications
 
