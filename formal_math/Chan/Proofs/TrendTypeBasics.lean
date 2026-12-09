@@ -168,6 +168,32 @@ theorem classifyTrend_eq_uptrend_iff {xs : List (Seg P)} (b : Finished xs) :
       · simp only [hu, reduceCtorEq, Option.some.injEq]
       · simp only [hu, reduceCtorEq]
 
+/-- 完成块被 `classifyTrend` 判为下跌，当且仅当它至少含两个中枢且相邻中枢教义外缘 `zZone.hull` 逐对满足 `gapDown`。
+本条件只读 `zZone.hull`，不约束成核三段方向。 -/
+theorem classifyTrend_eq_downtrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .downtrend ↔ IsDowntrend b := by
+  unfold classifyTrend IsDowntrend
+  cases h : b.centers with
+  | nil => simp
+  | cons c1 rest =>
+    cases rest with
+    | nil => simp
+    | cons c2 rest2 =>
+      dsimp only
+      have hlen : 2 ≤ (c1 :: c2 :: rest2).length := by simp
+      simp only [hlen, true_and]
+      rw [← zip_tail_all_eq_true_iff_isChain (fun a c : Center P => gapDown a.zZone.hull c.zZone.hull)]
+      split_ifs with hu hd
+      · simp only [Option.some.injEq, reduceCtorEq, false_iff]
+        intro hdn
+        have h1 : gapUp c1.zZone.hull c2.zZone.hull :=
+          of_decide_eq_true (List.all_eq_true.mp hu (c1, c2) (by simp))
+        have h2 : gapDown c1.zZone.hull c2.zZone.hull :=
+          of_decide_eq_true (List.all_eq_true.mp hdn (c1, c2) (by simp))
+        exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown h1 h2
+      · simp only [hd]
+      · simp only [hd, reduceCtorEq]
+
 end
 
 end Chan.Proofs.TrendTypeBasics
