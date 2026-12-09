@@ -2,8 +2,8 @@
 
 ## 绑定
 
-- `head_sha`：`51e82253efd88c106e59ee6f99c8758ce1eb7d41`（分支 `infra/fm-readme-formal-lab`，角色 `infra`）
-- `base_sha`：`adc6be8d8dfab8aeb031241f66b9a53e3ee05165`
+- `head_sha`：`3d53ca8a197b2cafbc713805a30601442a7605e8`（分支 `infra/fm-readme-formal-lab`，角色 `infra`）
+- `base_sha`：`a7d34a231e55075ebb8886ba50d5214f4a81d9f2`
 - `base_branch`：`main`
 - 期望的 `git diff "$base_sha" "$head_sha" | git patch-id --stable`：`9444af18459d410fa924c7d972ebac2450778324`（你自己重算并核对）
 
@@ -11,7 +11,7 @@
 
 ## 被审对象
 
-PR 的差分（只应有 `formal_math/README.md` 一个文件）与 PR 正文（发本任务时 `gh pr view 2704 --repo Newchanlun/NewChanlun --json body -q .body | sha256sum` 为 `0f89c3d07af29c0d9b58a8b7baedde58abe7d966680cc74479e928a5f94997b1`）。改动的来由：票 #2633（研究库 `formal_lab/`）的验收项要求把三处流程接点写进 `formal_math/README.md`；文字由研究库线主控起草、本 PR 作者改写。两位都是 Claude 家族，所以本轮由你（另一家族）核。
+PR 的差分（只应有 `formal_math/README.md` 一个文件）与 PR 正文（发本任务时 `gh pr view 2704 --repo Newchanlun/NewChanlun --json body -q .body | sha256sum` 为 `3af721c169ce0e1633483da6884b1d1eb9021f6b6e1ae0a192f479abfaca76b1`）。改动的来由：票 #2633（研究库 `formal_lab/`）的验收项要求把三处流程接点写进 `formal_math/README.md`；文字由研究库线主控起草、本 PR 作者改写。两位都是 Claude 家族，所以本轮由你（另一家族）核。
 
 ## 阻断清单（封闭）
 
@@ -26,7 +26,7 @@ PR 的差分（只应有 `formal_math/README.md` 一个文件）与 PR 正文（
 
 ## 七步闸门：取托管 CI 的证据
 
-托管作业：运行号 `48245816556`，作业号 `148103895377`。发本任务时它可能还在跑；先用 `gh run view 48245816556 --repo Newchanlun/NewChanlun --json status,conclusion` 看状态，没跑完就隔几分钟再看，直到 `completed`，期间先做其余各项。用 `gh api repos/Newchanlun/NewChanlun/commits/51e82253efd88c106e59ee6f99c8758ce1eb7d41/check-runs --paginate` 找名为 `formal-math-pr` 的 check-run，核对 `app.id` 为 `15368`、`completed/success`、`head_sha` 等于本轮的头；用 `gh run view 48245816556 --repo Newchanlun/NewChanlun --job 148103895377 --log` 取日志，自己找出 `FM_CI PREFLIGHT_OK`、`FM MODE`、`FM RUNNER`、`FM STEP 1` 至 `FM STEP 7`、`FM RESULT`、`FM_CI GREEN` 各行（某步若按设计对只改 README 的 PR 跳过或空跑，照实抄录该行），核对 `base`、`head` 与本轮绑定相同、第 1 步的 `role=infra`、结果为绿；`FM RUNNER blob=` 后的对象号等于 `git rev-parse adc6be8d8dfab8aeb031241f66b9a53e3ee05165:formal_math/verification/runner/run.py`（主控算得 `ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0`，你自己重算）；该运行的事件是 `pull_request_target`。
+托管作业：运行号 `48249374037`，作业号 `148115678150`。发本任务时它可能还在跑；先用 `gh run view 48249374037 --repo Newchanlun/NewChanlun --json status,conclusion` 看状态，没跑完就隔几分钟再看，直到 `completed`，期间先做其余各项。用 `gh api repos/Newchanlun/NewChanlun/commits/3d53ca8a197b2cafbc713805a30601442a7605e8/check-runs --paginate` 找名为 `formal-math-pr` 的 check-run，核对 `app.id` 为 `15368`、`completed/success`、`head_sha` 等于本轮的头；用 `gh run view 48249374037 --repo Newchanlun/NewChanlun --job 148115678150 --log` 取日志，自己找出 `FM_CI PREFLIGHT_OK`、`FM MODE`、`FM RUNNER`、`FM STEP 1` 至 `FM STEP 7`、`FM RESULT`、`FM_CI GREEN` 各行（某步若按设计对只改 README 的 PR 跳过或空跑，照实抄录该行），核对 `base`、`head` 与本轮绑定相同、第 1 步的 `role=infra`、结果为绿；`FM RUNNER blob=` 后的对象号等于 `git rev-parse a7d34a231e55075ebb8886ba50d5214f4a81d9f2:formal_math/verification/runner/run.py`（主控算得 `ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0`，你自己重算）；该运行的事件是 `pull_request_target`。
 
 ## 结论与记录
 
@@ -38,4 +38,4 @@ PR 的差分（只应有 `formal_math/README.md` 一个文件）与 PR 正文（
 
 ## 回复
 
-回复正文写：结论、PR 评论的链接、发评时刻你看到的远端 `main` 提交号；给 `BLOCK` 时把阻断项全文写在回复里。最后一行写 `RESULT: <PASS|PASS+NOTES|BLOCK|INFRA>，head 51e82253efd88c106e59ee6f99c8758ce1eb7d41，base adc6be8d8dfab8aeb031241f66b9a53e3ee05165，patch-id <你重算的值>`。
+回复正文写：结论、PR 评论的链接、发评时刻你看到的远端 `main` 提交号；给 `BLOCK` 时把阻断项全文写在回复里。最后一行写 `RESULT: <PASS|PASS+NOTES|BLOCK|INFRA>，head 3d53ca8a197b2cafbc713805a30601442a7605e8，base a7d34a231e55075ebb8886ba50d5214f4a81d9f2，patch-id <你重算的值>`。
