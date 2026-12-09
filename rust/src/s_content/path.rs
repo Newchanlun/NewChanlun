@@ -542,7 +542,8 @@ pub(super) fn object_fields_output<'names, O: FieldOutput<'names>>(
     exact: bool,
 ) -> Result<O, CodecError> {
     let operation_work = source.work_budget();
-    let operation_result = object_fields_output_inner(source, reference, names, exact);
+    let operation_result = source
+        .with_read_batch(|source| object_fields_output_inner(source, reference, names, exact));
     if let Some(work) = operation_work {
         work.observe(&operation_result);
     }
@@ -2507,21 +2508,23 @@ pub fn lookup_path_native(
     reference: RefView<'_>,
     path: &[PathStep],
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    lookup_path_output(&mut CodecContext::Source(source), reference, path)
+    CodecContext::Source(source).with_read_batch(|ctx| lookup_path_output(ctx, reference, path))
 }
 pub fn lookup_path_view_native(
     source: &mut dyn NodeSource,
     reference: RefView<'_>,
     path: &dyn PathView,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    lookup_path_view_output(&mut CodecContext::Source(source), reference, path, false)
+    CodecContext::Source(source)
+        .with_read_batch(|ctx| lookup_path_view_output(ctx, reference, path, false))
 }
 pub fn lookup_optional_field_native(
     source: &mut dyn NodeSource,
     reference: RefView<'_>,
     name: &str,
 ) -> Result<Option<super::capture_allocation::native_owned::NativeValue<ContentRef>>, CodecError> {
-    lookup_optional_field_output(&mut CodecContext::Source(source), reference, name)
+    CodecContext::Source(source)
+        .with_read_batch(|ctx| lookup_optional_field_output(ctx, reference, name))
 }
 pub fn lookup_array_items_native(
     source: &mut dyn NodeSource,
@@ -2530,7 +2533,7 @@ pub fn lookup_array_items_native(
     super::CodecVec<super::capture_allocation::native_owned::NativeValue<ContentRef>>,
     CodecError,
 > {
-    lookup_array_output(&mut CodecContext::Source(source), reference)
+    CodecContext::Source(source).with_read_batch(|ctx| lookup_array_output(ctx, reference))
 }
 pub fn replace_batch_placeholder_native(
     store: &mut dyn NodeStore,
@@ -2538,7 +2541,7 @@ pub fn replace_batch_placeholder_native(
     path: &[PathStep],
     batch: &str,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    replace_output(&mut CodecContext::Store(store), reference, path, batch)
+    CodecContext::Store(store).with_read_batch(|ctx| replace_output(ctx, reference, path, batch))
 }
 
 /// 仅接受同 store 刚构建的 `&Built` 边替换顶层对象字段。定位与形状核验先于任何写入。
@@ -2655,12 +2658,9 @@ pub fn lookup_fields_verified_sorted_native(
     sorted_keys: &[(&str, NodeDigest)],
     subset: bool,
 ) -> Result<super::capture_allocation::native_owned::NativeRefFields, CodecError> {
-    object_fields_output_verified_sorted(
-        &mut CodecContext::Source(source),
-        reference,
-        sorted_keys,
-        !subset,
-    )
+    CodecContext::Source(source).with_read_batch(|ctx| {
+        object_fields_output_verified_sorted(ctx, reference, sorted_keys, !subset)
+    })
 }
 
 fn object_fields_output_verified_sorted<'names>(
@@ -2804,50 +2804,52 @@ pub fn lookup_exact_field_digests_verified<const N: usize>(
     if ctx.work_budget().is_some() || ctx.budget().is_some() || ctx.preserve_sequence_read_trace() {
         return Ok(None);
     }
-    let (node_tag, body) = ctx.read(object_digest)?;
-    if node_tag != tag::OBJECT {
-        return Ok(None);
-    }
-    let count = framed_len(&body, "对象")?;
-    if count != N as u64 {
-        return Ok(None);
-    }
-    let root = digest_at(&body, 8);
-    let mut out = [NodeDigest::default(); N];
-    let mut stack = [(NodeDigest::default(), 0u64); 64];
-    let mut sp = 1usize;
-    stack[0] = (root, count);
-    let mut at = 0usize;
-    while sp > 0 {
-        sp -= 1;
-        let (digest, cnt) = stack[sp];
-        match read_seq_node(&mut ctx, &digest, cnt)? {
-            SeqNode::Empty => {}
-            SeqNode::Branch { k, left, right } => {
-                if sp + 2 > stack.len() {
-                    return Ok(None);
+    ctx.with_read_batch(|ctx| {
+        let (node_tag, body) = ctx.read(object_digest)?;
+        if node_tag != tag::OBJECT {
+            return Ok(None);
+        }
+        let count = framed_len(&body, "对象")?;
+        if count != N as u64 {
+            return Ok(None);
+        }
+        let root = digest_at(&body, 8);
+        let mut out = [NodeDigest::default(); N];
+        let mut stack = [(NodeDigest::default(), 0u64); 64];
+        let mut sp = 1usize;
+        stack[0] = (root, count);
+        let mut at = 0usize;
+        while sp > 0 {
+            sp -= 1;
+            let (digest, cnt) = stack[sp];
+            match read_seq_node(ctx, &digest, cnt)? {
+                SeqNode::Empty => {}
+                SeqNode::Branch { k, left, right } => {
+                    if sp + 2 > stack.len() {
+                        return Ok(None);
+                    }
+                    stack[sp] = (right, cnt - k);
+                    stack[sp + 1] = (left, k);
+                    sp += 2;
                 }
-                stack[sp] = (right, cnt - k);
-                stack[sp + 1] = (left, k);
-                sp += 2;
-            }
-            SeqNode::Leaf(field) => {
-                if at >= N {
-                    return Ok(None);
+                SeqNode::Leaf(field) => {
+                    if at >= N {
+                        return Ok(None);
+                    }
+                    let (key, value) = read_field(ctx, &field)?;
+                    if key != sorted_keys[at].1 {
+                        return Ok(None);
+                    }
+                    out[at] = value;
+                    at += 1;
                 }
-                let (key, value) = read_field(&mut ctx, &field)?;
-                if key != sorted_keys[at].1 {
-                    return Ok(None);
-                }
-                out[at] = value;
-                at += 1;
             }
         }
-    }
-    if at != N {
-        return Ok(None);
-    }
-    Ok(Some(out))
+        if at != N {
+            return Ok(None);
+        }
+        Ok(Some(out))
+    })
 }
 
 /// 仅用于已在同一 ReadSnapshot 中完成 Public 闭包核验且无计费/预算/期限的对象语义摘要读取。
@@ -2863,23 +2865,25 @@ pub fn lookup_object_semantic_digests_verified(
     if ctx.work_budget().is_some() || ctx.budget().is_some() || ctx.preserve_sequence_read_trace() {
         return Ok(None);
     }
-    let (node_tag, body) = ctx.read(object_digest)?;
-    if node_tag != tag::OBJECT {
-        return Ok(None);
-    }
-    let count = framed_len(&body, "对象")?;
-    let root = digest_at(&body, 8);
-    match count {
-        15 => Ok(
-            read_object_field_digests_sorted(&mut ctx, root, count, shape_keys)?
-                .map(VerifiedObjectSemantic::Shape),
-        ),
-        10 => Ok(
-            read_object_field_digests_sorted(&mut ctx, root, count, typed_keys)?
-                .map(VerifiedObjectSemantic::Typed),
-        ),
-        _ => Ok(None),
-    }
+    ctx.with_read_batch(|ctx| {
+        let (node_tag, body) = ctx.read(object_digest)?;
+        if node_tag != tag::OBJECT {
+            return Ok(None);
+        }
+        let count = framed_len(&body, "对象")?;
+        let root = digest_at(&body, 8);
+        match count {
+            15 => Ok(
+                read_object_field_digests_sorted(ctx, root, count, shape_keys)?
+                    .map(VerifiedObjectSemantic::Shape),
+            ),
+            10 => Ok(
+                read_object_field_digests_sorted(ctx, root, count, typed_keys)?
+                    .map(VerifiedObjectSemantic::Typed),
+            ),
+            _ => Ok(None),
+        }
+    })
 }
 
 /// #1488 原 content_ref_ctx 共核；不经过擦除许可的旧 ContentRef 返回口。
@@ -3025,31 +3029,33 @@ impl NativeArrayCursor {
         &mut self,
         source: &mut dyn NodeSource,
     ) -> Result<Option<NodeDigest>, CodecError> {
-        let mut source = CodecContext::Source(source);
+        let mut ctx = CodecContext::Source(source);
         if self.index == self.count {
             return Ok(None);
         }
-        source.before_path_index(&[], self.index)?;
-        if let Some((root, count)) = self.root.take() {
-            self.stack
-                .push((read_seq_node(&mut source, &root, count)?, count))?;
-        }
-        while let Some((node, count)) = self.stack.pop() {
-            match node {
-                SeqNode::Empty => return Err(index_range_error(self.index, self.count)),
-                SeqNode::Branch { k, left, right } => {
-                    let left = read_seq_node(&mut source, &left, k)?;
-                    let right = read_seq_node(&mut source, &right, count - k)?;
-                    self.stack.push((right, count - k))?;
-                    self.stack.push((left, k))?;
-                }
-                SeqNode::Leaf(value) => {
-                    self.index += 1;
-                    return Ok(Some(value));
+        ctx.before_path_index(&[], self.index)?;
+        ctx.with_read_batch(|source| {
+            if let Some((root, count)) = self.root.take() {
+                self.stack
+                    .push((read_seq_node(source, &root, count)?, count))?;
+            }
+            while let Some((node, count)) = self.stack.pop() {
+                match node {
+                    SeqNode::Empty => return Err(index_range_error(self.index, self.count)),
+                    SeqNode::Branch { k, left, right } => {
+                        let left = read_seq_node(source, &left, k)?;
+                        let right = read_seq_node(source, &right, count - k)?;
+                        self.stack.push((right, count - k))?;
+                        self.stack.push((left, k))?;
+                    }
+                    SeqNode::Leaf(value) => {
+                        self.index += 1;
+                        return Ok(Some(value));
+                    }
                 }
             }
-        }
-        Err(index_range_error(self.index, self.count))
+            Err(index_range_error(self.index, self.count))
+        })
     }
 }
 

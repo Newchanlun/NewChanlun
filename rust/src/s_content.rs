@@ -574,6 +574,16 @@ pub trait NodeSource {
         false
     }
 
+    /// 仅由只读快照来源在无外部回调的单次 `s_content` 遍历内批固定已核快照纪元；
+    /// 进入时必须完整核验全部快照门，批内遇任何 SQL 回退必须立即退回逐次核门。默认关闭。
+    #[doc(hidden)]
+    fn enter_read_batch(&mut self) -> bool {
+        false
+    }
+
+    #[doc(hidden)]
+    fn leave_read_batch(&mut self) {}
+
     /// 同次读取的已核帧。旧 NodeSource 无须覆写：默认先读取原 Vec，再核一次 F。
     /// 包装器可沿同一调用栈传递证明；作用域内也可先实际重读全部原件，在请求摘要、tag
     /// 与完整 body 逐字相同后仅复用纯 F 证明。只读快照作用域外不得按摘要跳过真实读取；
@@ -6978,20 +6988,38 @@ pub fn verify_template(
     verify_with_mode(source, reference, Mode::Template)
 }
 
+#[inline]
+fn with_node_source_read_batch<T>(
+    source: &mut dyn NodeSource,
+    f: impl FnOnce(&mut dyn NodeSource) -> T,
+) -> T {
+    if !source.enter_read_batch() {
+        return f(source);
+    }
+    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(source)));
+    source.leave_read_batch();
+    match res {
+        Ok(v) => v,
+        Err(p) => std::panic::resume_unwind(p),
+    }
+}
+
 fn verify_with_mode(
     source: &mut dyn NodeSource,
     reference: &ContentRef,
     mode: Mode,
 ) -> Result<Verified, CodecError> {
-    let mut verifier = Verifier::new(source, mode);
-    let (digest, kind, extent) = verifier.verify_reference(reference)?;
-    let nodes = verifier.read_digests.len();
-    Ok(Verified {
-        content_ref: reference.clone(),
-        digest,
-        kind,
-        extent,
-        nodes,
+    with_node_source_read_batch(source, |source| {
+        let mut verifier = Verifier::new(source, mode);
+        let (digest, kind, extent) = verifier.verify_reference(reference)?;
+        let nodes = verifier.read_digests.len();
+        Ok(Verified {
+            content_ref: reference.clone(),
+            digest,
+            kind,
+            extent,
+            nodes,
+        })
     })
 }
 
@@ -8900,7 +8928,9 @@ pub fn verify_refview(
     r: RefView<'_>,
     mode: Mode,
 ) -> Result<(), CodecError> {
-    Verifier::new(source, mode).verify_refview(r).map(|_| ())
+    with_node_source_read_batch(source, |source| {
+        Verifier::new(source, mode).verify_refview(r).map(|_| ())
+    })
 }
 #[doc(hidden)]
 pub fn render_refview(
@@ -8917,15 +8947,17 @@ pub fn audit_verify_refview_headers<'a>(
     source: &mut dyn NodeSource,
     refs: impl IntoIterator<Item = RefView<'a>>,
 ) -> Result<(), CodecError> {
-    let mut verifier = Verifier::new(source, Mode::Template);
-    for reference in refs {
-        let result = verifier.verify_refview_header(reference);
-        if let Some(work) = &verifier.work {
-            work.observe(&result);
+    with_node_source_read_batch(source, |source| {
+        let mut verifier = Verifier::new(source, Mode::Template);
+        for reference in refs {
+            let result = verifier.verify_refview_header(reference);
+            if let Some(work) = &verifier.work {
+                work.observe(&result);
+            }
+            result?;
         }
-        result?;
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 /// 已覆盖子根必须在同一不可变读集以 Public 完整核验成功。
@@ -8936,22 +8968,24 @@ pub fn audit_verify_public_with_verified_subroots<'a, 'b>(
     refs: impl IntoIterator<Item = RefView<'a>>,
     verified: impl IntoIterator<Item = RefView<'b>>,
 ) -> Result<(), CodecError> {
-    let mut verifier = Verifier::new(source, Mode::Public);
-    for reference in verified {
-        let (digest, kind, _) = verifier.verify_refview_header(reference)?;
-        if kind == Kind::TemplateBatch {
-            return Err(CodecError::new(
-                code::TEMPLATE_PLACEHOLDER,
-                "Public覆盖不能包含模板占位",
-            ));
+    with_node_source_read_batch(source, |source| {
+        let mut verifier = Verifier::new(source, Mode::Public);
+        for reference in verified {
+            let (digest, kind, _) = verifier.verify_refview_header(reference)?;
+            if kind == Kind::TemplateBatch {
+                return Err(CodecError::new(
+                    code::TEMPLATE_PLACEHOLDER,
+                    "Public覆盖不能包含模板占位",
+                ));
+            }
+            verifier.seen.insert((digest, Flavor::Value))?;
+            verifier.pushed.insert((digest, Flavor::Value))?;
         }
-        verifier.seen.insert((digest, Flavor::Value))?;
-        verifier.pushed.insert((digest, Flavor::Value))?;
-    }
-    for reference in refs {
-        verifier.verify_refview(reference)?;
-    }
-    Ok(())
+        for reference in refs {
+            verifier.verify_refview(reference)?;
+        }
+        Ok(())
+    })
 }
 
 /// 已覆盖子根必须在同一不可变读集以 Public 完整核验成功；Public 的有效 Value 闭包不含模板占位，
@@ -8962,22 +8996,24 @@ pub fn audit_verify_template_with_verified_public_subroots<'a, 'b>(
     refs: impl IntoIterator<Item = RefView<'a>>,
     verified: impl IntoIterator<Item = RefView<'b>>,
 ) -> Result<(), CodecError> {
-    let mut verifier = Verifier::new(source, Mode::Template);
-    for reference in verified {
-        let (digest, kind, _) = verifier.verify_refview_header(reference)?;
-        if kind == Kind::TemplateBatch {
-            return Err(CodecError::new(
-                code::TEMPLATE_PLACEHOLDER,
-                "Public覆盖不能包含模板占位",
-            ));
+    with_node_source_read_batch(source, |source| {
+        let mut verifier = Verifier::new(source, Mode::Template);
+        for reference in verified {
+            let (digest, kind, _) = verifier.verify_refview_header(reference)?;
+            if kind == Kind::TemplateBatch {
+                return Err(CodecError::new(
+                    code::TEMPLATE_PLACEHOLDER,
+                    "Public覆盖不能包含模板占位",
+                ));
+            }
+            verifier.seen.insert((digest, Flavor::Value))?;
+            verifier.pushed.insert((digest, Flavor::Value))?;
         }
-        verifier.seen.insert((digest, Flavor::Value))?;
-        verifier.pushed.insert((digest, Flavor::Value))?;
-    }
-    for reference in refs {
-        verifier.verify_refview(reference)?;
-    }
-    Ok(())
+        for reference in refs {
+            verifier.verify_refview(reference)?;
+        }
+        Ok(())
+    })
 }
 
 #[doc(hidden)]
@@ -8986,12 +9022,14 @@ pub fn audit_verify_many_refview<'a>(
     refs: impl IntoIterator<Item = RefView<'a>>,
     mode: Mode,
 ) -> Result<(), CodecError> {
-    let mut verifier = Verifier::new(source, mode);
-    verifier.track_read_digests = verifier.work.is_some();
-    for r in refs {
-        verifier.verify_refview(r)?;
-    }
-    Ok(())
+    with_node_source_read_batch(source, |source| {
+        let mut verifier = Verifier::new(source, mode);
+        verifier.track_read_digests = verifier.work.is_some();
+        for r in refs {
+            verifier.verify_refview(r)?;
+        }
+        Ok(())
+    })
 }
 
 /// 单次不可变普通读集内共享的 Public/Template 核验记忆（仅用于无预算/无期限普通审计与单事务生成核验）：
@@ -9049,15 +9087,18 @@ impl AuditPublicMemo {
         source: &mut dyn NodeSource,
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
-        let memo = std::mem::take(&mut self.public);
-        let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
-        verifier.track_read_digests = verifier.work.is_some();
-        verifier.gate_on_memo_hit = true;
-        for reference in refs {
-            verifier.verify_refview(reference)?;
-        }
-        self.public = verifier.into_memo();
-        Ok(())
+        with_node_source_read_batch(source, |source| {
+            let memo = std::mem::take(&mut self.public);
+            let mut verifier =
+                Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
+            verifier.track_read_digests = verifier.work.is_some();
+            verifier.gate_on_memo_hit = true;
+            for reference in refs {
+                verifier.verify_refview(reference)?;
+            }
+            self.public = verifier.into_memo();
+            Ok(())
+        })
     }
 
     pub fn verify_template_refs<'a>(
@@ -9065,21 +9106,23 @@ impl AuditPublicMemo {
         source: &mut dyn NodeSource,
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
-        let mut verifier = Verifier::new(source, Mode::Template);
-        verifier.track_read_digests = verifier.work.is_some();
-        verifier.gate_on_memo_hit = true;
-        verifier.public_prior = Some(&self.public);
-        verifier.template_prior = Some(&self.template);
-        verifier.template_taint = Some(TemplateTaint::default());
-        for reference in refs {
-            verifier.verify_refview(reference)?;
-        }
-        let tainted = verifier
-            .template_taint
-            .take()
-            .unwrap_or_default()
-            .compute_tainted();
-        let template_memo = verifier.into_memo();
+        let (tainted, template_memo) = with_node_source_read_batch(source, |source| {
+            let mut verifier = Verifier::new(source, Mode::Template);
+            verifier.track_read_digests = verifier.work.is_some();
+            verifier.gate_on_memo_hit = true;
+            verifier.public_prior = Some(&self.public);
+            verifier.template_prior = Some(&self.template);
+            verifier.template_taint = Some(TemplateTaint::default());
+            for reference in refs {
+                verifier.verify_refview(reference)?;
+            }
+            let tainted = verifier
+                .template_taint
+                .take()
+                .unwrap_or_default()
+                .compute_tainted();
+            Ok::<_, CodecError>((tainted, verifier.into_memo()))
+        })?;
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.bytes_memo, template_memo.bytes_memo)
         {

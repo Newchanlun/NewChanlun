@@ -2614,6 +2614,7 @@ impl<'s> ReadSnapshot<'s> {
             same_material: None,
             clean_immediate: self.clean_immediate,
             frames: Some(&self.frames),
+            batch_depth: 0,
         })
     }
     /// 以下只转发既有的只读读取函数，全部经这里。测试构建下断言被转发的读取既没写库
@@ -3067,6 +3068,9 @@ pub(super) struct ReadStore<'a> {
     clean_immediate: Option<u64>,
     /// 只有经 [`ReadSnapshot::store`] 取得的读者才有表；作用域外的读者每次真读。
     frames: Option<&'a std::cell::RefCell<SnapshotFrames>>,
+    /// 单次无外部回调 `s_content` 只读遍历批内的嵌套深度；进入时已过完整四道门，
+    /// 批内仅允许纯内存命中（`frames`/`raw_staging`），任一 SQL 未命中立即归零回退逐次核门。
+    batch_depth: u32,
 }
 
 impl<'a> ReadStore<'a> {
@@ -3078,6 +3082,7 @@ impl<'a> ReadStore<'a> {
             same_material: None,
             clean_immediate: None,
             frames: None,
+            batch_depth: 0,
         })
     }
 
@@ -3228,7 +3233,52 @@ impl NodeSource for ReadStore<'_> {
         self.frames.is_some()
     }
 
+    fn enter_read_batch(&mut self) -> bool {
+        if self.batch_depth > 0 {
+            self.batch_depth += 1;
+            return true;
+        }
+        if self.frames().is_some() {
+            self.batch_depth = 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn leave_read_batch(&mut self) {
+        self.batch_depth = self.batch_depth.saturating_sub(1);
+    }
+
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+        if self.batch_depth > 0 {
+            if let Some(cell) = self.frames {
+                let mut frames = cell.borrow_mut();
+                if frames.read_stmt.is_some() {
+                    if let Some(frame) = frames.get_shared(digest) {
+                        let (tag, body) = s_content::job::CheckedFrame::checked(
+                            digest,
+                            frame.tag(),
+                            frame.body().to_vec(),
+                        )?
+                        .into_parts();
+                        return Ok(NodeRead::Found { tag, body });
+                    }
+                    if let Some((tag, off, len)) = frames.raw_staging.get_valid(digest) {
+                        let bytes = &frames.raw_staging.slab[off as usize..(off + len) as usize];
+                        let frame =
+                            s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())?;
+                        if frames.keep(digest, &frame) {
+                            frames.raw_staging.remove_promoted(digest);
+                        }
+                        let (tag, body) = frame.into_parts();
+                        return Ok(NodeRead::Found { tag, body });
+                    }
+                }
+                drop(frames);
+            }
+            self.batch_depth = 0;
+        }
         if let Some(mut frames) = self.frames() {
             if let Some(frame) = frames.get_shared(digest) {
                 let (tag, body) = s_content::job::CheckedFrame::checked(
@@ -3257,6 +3307,42 @@ impl NodeSource for ReadStore<'_> {
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
         if let Some(cell) = self.frames {
+            if self.batch_depth > 0 {
+                let mut frames = cell.borrow_mut();
+                if frames.read_stmt.is_some() {
+                    if let Some(frame) = frames.get_shared(digest) {
+                        return if self.same_material.is_some() {
+                            if frame.digest() == digest {
+                                Ok(frame.to_checked_frame())
+                            } else {
+                                frame.checked_same_material(
+                                    digest,
+                                    frame.tag(),
+                                    frame.body().to_vec(),
+                                )
+                            }
+                        } else {
+                            s_content::job::CheckedFrame::checked(
+                                digest,
+                                frame.tag(),
+                                frame.body().to_vec(),
+                            )
+                        }
+                        .map(Some);
+                    }
+                    if let Some((tag, off, len)) = frames.raw_staging.get_valid(digest) {
+                        let bytes = &frames.raw_staging.slab[off as usize..(off + len) as usize];
+                        let frame =
+                            s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())?;
+                        if frames.keep(digest, &frame) {
+                            frames.raw_staging.remove_promoted(digest);
+                        }
+                        return Ok(Some(frame));
+                    }
+                }
+                drop(frames);
+                self.batch_depth = 0;
+            }
             if let Some(mut frames) = self.frames() {
                 if let Some(frame) = frames.get_shared(digest) {
                     return if self.same_material.is_some() {
@@ -3362,6 +3448,42 @@ impl NodeSource for ReadStore<'_> {
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
         if let Some(cell) = self.frames {
+            if self.batch_depth > 0 {
+                let mut frames = cell.borrow_mut();
+                if frames.read_stmt.is_some() {
+                    if let Some(frame) = frames.frames.get(digest) {
+                        return if self.same_material.is_some() {
+                            Ok(Some(s_content::job::ScopedFrame::from_shared(
+                                frame.clone(),
+                                None,
+                            )))
+                        } else {
+                            frame.recheck(digest)?;
+                            Ok(Some(s_content::job::ScopedFrame::from_shared(
+                                frame.clone(),
+                                None,
+                            )))
+                        };
+                    }
+                    if let Some((tag, off, len)) = frames.raw_staging.get_valid(digest) {
+                        let bytes = &frames.raw_staging.slab[off as usize..(off + len) as usize];
+                        let read = s_content::job::SharedCheckedFrame::try_checked_or_owned(
+                            digest, tag, bytes,
+                        )?;
+                        return match read {
+                            Ok(shared) => {
+                                if frames.keep_shared(digest, &shared) {
+                                    frames.raw_staging.remove_promoted(digest);
+                                }
+                                Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
+                            }
+                            Err(frame) => Ok(Some(s_content::job::ScopedFrame::new(frame, None))),
+                        };
+                    }
+                }
+                drop(frames);
+                self.batch_depth = 0;
+            }
             if let Some(mut frames) = self.frames() {
                 if let Some(frame) = frames.frames.get(digest) {
                     return if self.same_material.is_some() {
@@ -3680,6 +3802,7 @@ mod tests {
             same_material: Some(SameMaterial::default()),
             clean_immediate: None,
             frames: None,
+            batch_depth: 0,
         };
         assert!(reader.checked_read(&digest).unwrap().is_some());
         external
@@ -5106,6 +5229,74 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn read_snapshot_read_batch_pins_in_memory_and_fails_closed_on_miss_and_main_ddl() {
+        use rusqlite::config::DbConfig;
+        use rusqlite::TransactionBehavior;
+        let (path, mut conn, digest) = snapshot_fixture();
+        assert!(conn
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap());
+        {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let entry = tx.total_changes();
+            let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+            snap.preload_unmetered_raw_nodes();
+            let mut reader = snap.store().unwrap();
+            reader.enable_audit_same_material();
+
+            // 1. 批内嵌套进入与退出：纯内存命中不走 SQL，退出后 batch_depth 归零。
+            assert!(reader.enter_read_batch());
+            assert_eq!(reader.batch_depth, 1);
+            assert!(reader.enter_read_batch());
+            assert_eq!(reader.batch_depth, 2);
+            let (hit, sql_hit) =
+                sql_reads_during(|| reader.checked_read_scoped(&digest).unwrap().unwrap());
+            assert_eq!(sql_hit, 0);
+            assert_eq!(hit.digest(), &digest);
+            assert_eq!(reader.batch_depth, 2);
+
+            // 2. 批内遇 SQL 未命中：立即归零 batch_depth 并走完整四道门 + SQL。
+            let missing = [0xAAu8; 32];
+            assert!(reader.checked_read_scoped(&missing).unwrap().is_none());
+            assert_eq!(reader.batch_depth, 0);
+            reader.leave_read_batch();
+            reader.leave_read_batch();
+            assert_eq!(reader.batch_depth, 0);
+
+            // 3. 通过 s_content::verify_refview 走完整批固定后，同事务 main DDL 仍立即令下一批失效。
+            let cref = s_content::ContentRef {
+                format: s_content::CONTENT_FORMAT.into(),
+                root: s_content::root_string(&digest),
+                kind: s_content::Kind::Bool,
+                extent: None,
+            };
+            s_content::verify_refview(&mut reader, (&cref).into(), s_content::Mode::Public)
+                .unwrap();
+            assert_eq!(reader.batch_depth, 0);
+
+            tx.execute_batch(
+                "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_batch_1875;
+                 CREATE VIEW main.s_content_nodes AS
+                   SELECT digest, tag, x'01' AS body FROM old_nodes_batch_1875;",
+            )
+            .unwrap();
+            assert_eq!(tx.total_changes(), entry);
+            assert!(!reader.enter_read_batch());
+            assert_eq!(reader.batch_depth, 0);
+            let err =
+                s_content::verify_refview(&mut reader, (&cref).into(), s_content::Mode::Public)
+                    .unwrap_err();
+            assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+            tx.rollback().unwrap();
+        }
+        drop(conn);
+        std::fs::remove_file(path).unwrap();
     }
 
     // 使用 S 的实际协议元数据表形状；本夹具只证明节点存储，不证明完整 clock/session 初始化。

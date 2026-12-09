@@ -1243,6 +1243,12 @@ impl NodeSource for StoreView<'_, '_> {
     fn before_path_index(&mut self, p: &[sc::path::PathStep], i: u64) -> Result<(), CodecError> {
         self.store().before_path_index(p, i)
     }
+    fn enter_read_batch(&mut self) -> bool {
+        self.store().enter_read_batch()
+    }
+    fn leave_read_batch(&mut self) {
+        self.store().leave_read_batch()
+    }
     fn audit_full_array_scan(&self) -> bool {
         self.source().audit_full_array_scan()
     }
