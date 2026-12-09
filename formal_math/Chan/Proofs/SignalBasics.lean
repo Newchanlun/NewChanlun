@@ -264,6 +264,67 @@ theorem thirdPoint_depth_partition (d : Decomposition P) (cut : Nat) :
 
 end ThirdPointImplications
 
+section FirstAndSecondImplications
+
+variable {P : Type u} [LinearOrder P]
+
+private theorem center_stop_ge_start_add_three (z : Center P) : z.start + 3 ≤ z.stop := by
+  unfold Center.stop Center.cover
+  simp only [List.length_cons]
+  omega
+
+/-- 一类点为真蕴含切点等于观察起点、处于中阴且不少于 `8`，并存在完成的反向趋势块、最后两枢、收笔与出核条件以及使 `judge` 为真的连接段。 -/
+theorem firstPoint_implies_structure_and_judge (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) (h : firstPoint d judge side cut = true) :
+    cut = d.origin ∧
+    phaseAt d cut = some .transition ∧
+    8 ≤ cut ∧
+    ∃ b ∈ d.ledger.completed,
+      b.stop = cut ∧
+      classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend) ∧
+      ∃ z prev rest entry lastPrice,
+        b.centers.reverse = z :: prev :: rest ∧
+        d.closingDir? (cut - 1) = some side.flip ∧
+        d.prices? (cut - 1) = some (entry, lastPrice) ∧
+        z.stop < cut ∧ prev.stop < z.start ∧
+        firstExit z side.flip lastPrice = true ∧
+        ∃ i connector,
+          prev.stop ≤ i ∧ i < z.start ∧
+          d.steps[i]? = some connector ∧
+          connector.dir = side.flip ∧
+          judge d z i (cut - 1) = true := by
+  unfold firstPoint at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+  obtain ⟨⟨horig, hphase⟩, b, hb, ⟨hbstop, hct⟩, hbody⟩ := h
+  cases hrev : b.centers.reverse with
+  | nil => simp [hrev] at hbody
+  | cons z tail =>
+    cases tail with
+    | nil => simp [hrev] at hbody
+    | cons prev rest =>
+      cases hcl : d.closingDir? (cut - 1) with
+      | none => simp [hrev, hcl] at hbody
+      | some closing =>
+        cases hp : d.prices? (cut - 1) with
+        | none => simp [hrev, hcl, hp] at hbody
+        | some pr =>
+          rcases pr with ⟨entry, lastPrice⟩
+          simp only [hrev, hcl, hp, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hbody
+          obtain ⟨⟨⟨hzstop, hprevstop, hclose⟩, hexit⟩, n, hn, hconn⟩ := hbody
+          rw [List.mem_range] at hn
+          cases hget : d.steps[prev.stop + n]? with
+          | none => simp [hget] at hconn
+          | some connector =>
+            simp only [hget, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at hconn
+            have hz3 := center_stop_ge_start_add_three z
+            have hp3 := center_stop_ge_start_add_three prev
+            subst hclose
+            refine ⟨horig, hphase, by omega, b, hb, hbstop, by cases side <;> exact hct,
+              z, prev, rest, entry, lastPrice, hrev, rfl, rfl, hzstop, hprevstop, hexit,
+              prev.stop + n, connector, by omega, by omega, hget, hconn.1, hconn.2⟩
+
+end FirstAndSecondImplications
+
 end
 
 end Chan.Proofs.SignalBasics
