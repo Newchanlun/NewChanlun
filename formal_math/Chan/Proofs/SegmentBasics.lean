@@ -9235,4 +9235,85 @@ theorem fm33_merged_confirmedCountUpToClock_unbounded (hinf : fm33HasInfiniteAsc
 
 end
 
+
+public section
+
+/-- 原始 K 线级强形式延迟后撤销见证族：若价格类型存在严格递增的无穷序列，
+则对任意初始包含策略 `policy`、笔规则 `r`、破平策略 `tie`、线段配置 `cfg` 与自然数 `k`，
+存在原始 K 线历史 `h`、原始下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上已存在由 `segmentTrace cfg` 产出的已确认线段（在主配置下 `fm33RawConfirmedAtClockEnd policy r tie 0 _ i` 亦非空），
+而整列 `h` 上 `parsePens r (klineNormalize policy h) tie = []`、`segmentTrace cfg _ 0 = []`
+且 `(segmentBase policy r 0 cfg).build h = ⟨⟨[], .nil⟩⟩`。 -/
+theorem fm33_raw_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P)
+    (cfg : SegRuleConfig) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ∃ (h : History (Bar P)) (i d : Nat),
+      k ≤ d ∧ i + d < h.length ∧
+      (fm33RawConfirmedNth cfg policy r tie 0 (h.take (i + d + 1)) 0).isSome = true ∧
+      (fm33RawConfirmedAtClockEnd policy r tie 0 (h.take (i + d + 1)) i ≠ []) ∧
+      parsePens r (klineNormalize policy h) tie = [] ∧
+      segmentTrace cfg (parsePens r (klineNormalize policy h) tie) 0 = [] ∧
+      (segmentBase policy r 0 cfg).build h = ⟨⟨[], .nil⟩⟩ := by
+  obtain ⟨g, hg⟩ := hinf
+  obtain ⟨rawFull, mFull, i, d, _, hkn_full, hkn_pref, hkd, hid, hlen, hnth, _, hclk_r, herase⟩ :=
+    zz_erasure_master g hg cfg policy r tie k
+  have hp_tie : parsePens r (klineNormalize policy rawFull) tie = [] := by
+    rw [hkn_full]; exact herase tie
+  have hp_def : parsePens r (klineNormalize policy rawFull) .preferEarlier = [] := by
+    rw [hkn_full]; exact herase .preferEarlier
+  refine ⟨rawFull, i, d, hkd, by omega, ?_, hclk_r, hp_tie, ?_, ?_⟩
+  · unfold fm33RawConfirmedNth
+    rw [hkn_pref]
+    exact hnth
+  · rw [hp_tie]
+    exact zz_segmentTrace_nil cfg 0
+  · simp [segmentBase, hp_def, parseSegments, zz_segmentTrace_nil]
+
+/-- 一般原始 K 线历史上，按确认笔终点中心原始来源末端读取已确认段的 `fm33RawConfirmedAtClockEnd policy r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm33_raw_confirmedAtClockEnd_unbounded (hinf : fm33HasInfiniteAsc P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm33RawConfirmedAtClockEnd (P := P) policy r tie 0) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hid, _, hpre, hnil, _, _⟩ :=
+    fm33_raw_confirmed_seg_erased_after_delay hinf .main policy r tie k
+  have heq := zz_delayedCausal_mono hdc hkd h i hid
+  have hfull : fm33RawConfirmedAtClockEnd policy r tie 0 h i = [] := by
+    simp [fm33RawConfirmedAtClockEnd, hnil, zz_confirmedWithClock_nil]
+  exact hpre (heq.trans hfull)
+
+/-- 一般原始 K 线历史上，按确认笔终点中心原始来源末端统计已确认段数的 `fm33RawConfirmedCountUpToClockEnd policy r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm33_raw_confirmedCountUpToClockEnd_unbounded (hinf : fm33HasInfiniteAsc P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm33RawConfirmedCountUpToClockEnd (P := P) policy r tie 0) k := by
+  intro hdc
+  obtain ⟨h, i, d, hkd, hid, _, hpre, hnil, _, _⟩ :=
+    fm33_raw_confirmed_seg_erased_after_delay hinf .main policy r tie k
+  have heq := zz_delayedCausal_mono hdc hkd h i hid
+  have hfull : fm33RawConfirmedCountUpToClockEnd policy r tie 0 h i = 0 := by
+    simp [fm33RawConfirmedCountUpToClockEnd, hnil, zz_confirmedWithClock_nil]
+  have hpos : 0 < fm33RawConfirmedCountUpToClockEnd policy r tie 0 (h.take (i + d + 1)) i := by
+    unfold fm33RawConfirmedAtClockEnd at hpre
+    have hne : ((fm33ConfirmedWithClock (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie) 0).filter
+        fun (_, cIdx) => match (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie)[cIdx]? with
+          | some q => q.stop.pivot.middle.source.last == i
+          | none => false) ≠ [] := by
+      intro h0; exact hpre (by simp [h0])
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hne
+    rw [List.mem_filter] at hx
+    have hmem : x ∈ (fm33ConfirmedWithClock (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie) 0).filter
+        fun (_, cIdx) => match (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie)[cIdx]? with
+          | some q => decide (q.stop.pivot.middle.source.last ≤ i)
+          | none => false := by
+      rw [List.mem_filter]
+      refine ⟨hx.1, ?_⟩
+      cases hq : (parsePens r (klineNormalize policy (h.take (i + d + 1))) tie)[x.2]? with
+      | none => simp [hq] at hx
+      | some q =>
+        have hqeq := hx.2
+        simp only [hq, beq_iff_eq] at hqeq
+        simp [hq, hqeq]
+    exact List.length_pos_of_mem hmem
+  omega
+
+end
+
 end Chan.Proofs.SegmentBasics
