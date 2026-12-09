@@ -2900,10 +2900,10 @@ jobs:
           [ "$rc_tc" -eq 0 ] && [ "$rc_wf" -eq 0 ] && [ "$rc_sch" -eq 0 ] && [ "$rc_scr" -eq 0 ]
 
   deepagents-pilot:
-    # #1875：错峰排在 rust-build-s-economic-bin（~59 s，PR #2702 后）之后，释放 s-observer（~53 s）后仅有的 4 个
-    #   Wave-2 空槽位给 rust-check / rust-check-s-incremental / rust-build-s-native-list / rust-test-default-theta-o1
-    #   （消除 rust-check 排队 16 s；rust=false 时 rust-build-s-economic-bin 立即 skipped 不阻塞本作业）。
-    needs: [changes, rust-build-s-economic-bin]
+    # #1875：改挂 rust-build-s-session-bin（~50–63 s，PR #2713 实测早于 rust-build-s-economic-bin 16 s 完工且
+    #   rust-test-s-session 仍需等待 rust-build-s-session-heavy-bin 约 28 s），直接复填该空档而不挤占 s-observer 后的
+    #   Wave-2 四槽位；rust=false 时 rust-build-s-session-bin 立即 skipped 不阻塞本作业。
+    needs: [changes, rust-build-s-session-bin]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -2932,9 +2932,23 @@ jobs:
           path: ~/.cache/uv
           key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
           restore-keys: uv-deepagents-${{ runner.os }}-py312-
+      - name: Restore uv cache (deepagents-pilot, PR read-only)
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/approval-signing/pyproject.toml') }}
+          restore-keys: uv-deepagents-${{ runner.os }}-py312-
       - name: Cache mypy (deepagents-pilot, main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
+        with:
+          path: .sandcastle/deepagents-pilot/.mypy_cache
+          key: mypy-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/deepagents-pilot/pilot1742/**') }}
+          restore-keys: mypy-deepagents-${{ runner.os }}-py312-
+      - name: Restore mypy cache (deepagents-pilot, PR read-only)
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v4
         with:
           path: .sandcastle/deepagents-pilot/.mypy_cache
           key: mypy-deepagents-${{ runner.os }}-py312-${{ hashFiles('.sandcastle/deepagents-pilot/requirements.lock', '.sandcastle/deepagents-pilot/requirements*.txt', '.sandcastle/deepagents-pilot/pilot1742/**') }}
