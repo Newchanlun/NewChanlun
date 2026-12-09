@@ -529,6 +529,11 @@ theorem classifyTrend_dual_of_centers {xs : List (Seg P)} {xs' : List (Seg (Orde
         · simp only [Bool.not_eq_true] at hd
           rw [hu, hd]; rfl
 
+/-- 对任意完成块 `b`，其对偶完成块 `finishedDual b` 的分类等于 `(classifyTrend b).map TrendKind.dual`。 -/
+theorem classifyTrend_finishedDual {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend (finishedDual b) = (classifyTrend b).map TrendKind.dual :=
+  classifyTrend_dual_of_centers b (finishedDual b) rfl
+
 end
 
 end Chan.Proofs.TrendTypeBasics
