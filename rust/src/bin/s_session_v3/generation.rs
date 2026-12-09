@@ -2623,7 +2623,6 @@ fn codec_error(error: sc::CodecError) -> String {
         )
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]

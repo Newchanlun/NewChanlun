@@ -5197,7 +5197,6 @@ pub(super) mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn h1_owner_retained_prefix_normal_append_and_revision_matches_oracle() {
         use crate::v3::audit_retention::{Retained, RetainedDelta};
         let capture = sc::AuditCapture::new(sc::MemoryNodes::new());
@@ -5236,7 +5235,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_history_prefix_effective_topology_keeps_last_coord_overwrite() {
         let capture = sc::AuditCapture::new(sc::MemoryNodes::new());
         let mut reader = HashReader::captured_for_audit(&capture, None).unwrap();
@@ -5283,7 +5281,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_full_audit_duplicate_put_keeps_current_source_vec_and_first_f() {
         let body = vec![0x5a; 4096];
         let digest = sc::frame(sc::tag::BYTES_CHUNK, &body);
@@ -5353,7 +5350,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_full_audit_duplicate_put_keeps_conflict_bad_f_missing_and_existing_overlay() {
         let body = b"source";
         let digest = sc::frame(sc::tag::BYTES_CHUNK, body);
@@ -5418,7 +5414,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_measured_reader_retains_source_role_and_actual_frame_observation() {
         #[derive(Default)]
         struct Meter(std::cell::Cell<usize>);
@@ -5478,7 +5473,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_full_audit_duplicate_put_excludes_non_native_owned_bounded_and_gates() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
         #[derive(Default)]
@@ -5586,7 +5580,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_cut_projection_gate_excludes_reader_dynamic_owned_and_deadline_native_publication_fields(
     ) {
         struct Gate;
@@ -7061,7 +7054,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn ordinary_material_whole_readonly_audit_heap_releases() {
         let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
         let (envelope, token) = f.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
@@ -7097,7 +7089,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn ordinary_proof_owner_commits_only_after_whole_cut_and_reopen_starts_empty() {
         let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
         let (envelope, token) = f.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
@@ -7322,7 +7313,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn metered_verified_fastpaths_match_uncached_receipt_and_enforce_budget_identity_and_gates() {
         use newchan_rust::s_content::job::{Existing, Job, JobLimits};
         let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
@@ -7786,7 +7776,6 @@ pub(super) mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn history_layout_multicut_native_projection_equals_plain_audit() {
         let bounded_rule = format!("{}+bounded-layout/1", crate::V3_RULE_REVISION);
         for rule in [crate::V3_RULE_REVISION, bounded_rule.as_str()] {
@@ -7817,7 +7806,6 @@ pub(super) mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn r9a_new_cut_manifest_consumes_scoped_sql_source_and_publication() {
         let mut fixture = published();
         let tx = fixture.conn.transaction().unwrap();
@@ -7879,7 +7867,6 @@ pub(super) mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn h1_native_history_prefix_real_multicut_roots_and_linear_leaf_visits() {
         let bars = [(6, 12, 3, 7), (8, 16, 6, 12), (8, 13, 4, 7), (8, 17, 6, 12)];
         for (coords, ids, revisions, fast_effective, old_effective) in [
@@ -7982,7 +7969,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_history_prefix_bad_cut_and_unpublished_future_material_still_reject() {
         let mut fixture = super::prepared::tests::Fixture::new();
         for (n, row) in [
@@ -8134,7 +8120,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_cut_projection_full_history_matches_ordinary_and_rejects_fresh_damage() {
         let mut f = published();
         let tx = f.conn.transaction().unwrap();
@@ -8197,7 +8182,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_dual_real_multicut_roots_and_scoped_projection() {
         let mut fixture = super::prepared::tests::Fixture::new();
         for (n, row, revision) in [
@@ -8374,7 +8358,6 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
     fn native_dual_actual_template_negative_matrix() {
         // Component-level valid-Merkle negatives, not service/e2e acceptance.
         fn clone_ref(value: &RefValue) -> RefValue {
@@ -9081,7 +9064,6 @@ pub(super) mod tests {
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod audit_capture_prototype_tests {
     use super::*;
     #[test]
@@ -9274,7 +9256,6 @@ mod audit_capture_prototype_tests {
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod audit_capture_closed_owner_tests {
     use super::*;
     #[test]
@@ -9927,7 +9908,6 @@ pub(super) fn append_owner_cut(
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod native_reader_owner_tests {
     use super::*;
 
@@ -9968,7 +9948,6 @@ mod native_reader_owner_tests {
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod manifest_template_coverage_tests {
     use super::*;
     use std::{cell::Cell, rc::Rc};
@@ -10761,7 +10740,6 @@ impl EffectiveSequenceFacts {
     not(feature = "s_s4_lock_subset_testonly"),
     not(feature = "s_owned_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod effective_sequence_tests {
     use super::super::audit_retention::Retained;
     use super::*;
@@ -10967,7 +10945,6 @@ std::thread_local! {
     not(feature = "s_s4_lock_subset_testonly"),
     not(feature = "s_owned_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod request_closure_tests {
     use super::super::audit_owner::native::Budget;
     use super::*;

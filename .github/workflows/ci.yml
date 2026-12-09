@@ -872,7 +872,7 @@ jobs:
   # #1588：按测试名分片。全集每片现场 `--list` 动态生成（不维护静态清单），按
   #   .github/scripts/s-session-test-weights.tsv 的实测耗时做 LPT 分配；权重只管均衡、不管覆盖，
   #   表外新测试取中位数权重照常入片。改片数须同时改 matrix.shard 与本作业及 coverage 作业的 S_SESSION_SHARDS。
-  # #1875：Boat 上分 2 片、托管机分 4 片（两者用与 runs-on 相同的判断式）；重尾 259 条走 -O1、其余 651 条走 -O0，
+  # #1875：Boat 上分 2 片、托管机分 3 片（PR #2733 压降后 4 片中 3 片仅 17–28 s 远低于 shard 0 的 49 s，压至 3 片省 1 槽位；两者用与 runs-on 相同的判断式）；重尾 259 条走 -O1、其余 651 条走 -O0，
   #   s-session-test-weights.tsv 已直接按真实双二进制（-O1 重尾 / -O0 轻尾）全量 910 条实测定权（--light-weight-scale 1.0），
   #   并在 head 结束后自适应按块回收 4 核跑轻尾（按权重降序消除字母序尾部慢测长尾）。
   #   Boat 每轮少起 2 台机器（每小时 210 次启动上限下，一轮 CI 约 19 次）。
@@ -963,9 +963,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3]') }}
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
     env:
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1060,8 +1060,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 4 片。
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 3 片。
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -1209,10 +1209,10 @@ jobs:
           --rust-dir .
           --unpack-root "$HOME/s-native-coverage-verify"
 
-  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片双二进制并行执行（重尾走 -O1、轻尾走 -O0）：
+  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 3 片双二进制并行执行（重尾走 -O1、轻尾走 -O0）：
   #   每片现场校验 base / native-full / native-heavy 三份预构建二进制的 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list，
   #   断言 base <= full、heavy <= full，按同一 native-1488-locks.txt（80 条 A/B/C 具名锁 + 5 条 native-fields/native-union 锁）去重后，
-  #   经 test-shard.py run 统一做 4 片 LPT 均衡与自适应 head_done 满核回收，覆盖集合逐条不变。
+  #   经 test-shard.py run 统一做 3 片 LPT 均衡与自适应 head_done 满核回收（PR #2733 压降后 4 片单步合计 102 s，压至 3 片省 1 槽位），覆盖集合逐条不变。
   #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
   rust-test-s-native:
     needs: [changes, rust-build-s-native-list, rust-build-s-native-bin, rust-build-s-session-bin]
@@ -1221,11 +1221,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
-      S_NATIVE_SHARDS: "4"
+      S_NATIVE_SHARDS: "3"
       RUST_TEST_THREADS: "4"
     defaults:
       run:

@@ -1343,8 +1343,7 @@ impl AuditConnection {
                             any(
                                 not(feature = "s_s4_lock_subset_testonly"),
                                 feature = "s_native_heavy_subset_testonly"
-                            ),
-                            not(feature = "s_native_delta_part_b_testonly")
+                            )
                         ))]
                         construction_tests::select_for_formal_accept(&active, context)?;
                         active.before_fixed_write(FixedOperation::Accept, Some(context))?;
@@ -2240,7 +2239,6 @@ impl std::ops::DerefMut for AuditConnection {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::super::prepared::tests::Fixture;
     use super::*;
@@ -3792,7 +3790,6 @@ impl AuditConnection {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn audit_owner_ended_cannot_promote_earlier_context_or_fixture_life() {
     let mut f = prepared::tests::Fixture::new();
     let (envelope, token) = f.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
@@ -4769,7 +4766,6 @@ impl AuditConnection {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     use super::audit_retention::Retained;
     let mut f = prepared::tests::Fixture::new();
@@ -4880,7 +4876,6 @@ fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
     use super::audit_retention::Retained;
     let mut f = prepared::tests::Fixture::new();
@@ -4999,7 +4994,6 @@ fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn r13_optional_sql_rows_share_parent_without_changing_cells() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE exact(a,b); INSERT INTO exact VALUES(NULL,1),(1.5,'abc'),(x'00ff','中'),('01',NULL),(7,x'')").unwrap();
@@ -5161,7 +5155,6 @@ fn seal_census_check(
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
     use cross_request_source_cache::{SealFault, SEAL_FAULT};
     let mut f = prepared::tests::Fixture::new();
@@ -5294,7 +5287,6 @@ fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
     let mut f = prepared::tests::Fixture::new();
     let (envelope, token) = f.accept_begin(1, ("p12-source", 0, 6, 12, 3, 7), 1);
@@ -5409,7 +5401,6 @@ fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
     not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn p1_alpha_stray_on_keeper_ledger_survives_discard_retry_and_is_rejected() {
     let mut f = prepared::tests::Fixture::new();
     let (envelope, token) = f.accept_begin(1, ("p1a-source", 0, 6, 12, 3, 7), 1);
@@ -5482,7 +5473,6 @@ fn p1_alpha_stray_on_keeper_ledger_survives_discard_retry_and_is_rejected() {
     not(feature = "s_s4_lock_subset_testonly")
 ))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn r14_source_keeper_seal_and_next_request_share_explicit_parent() {
     fn complete(a: &state::AuditedState) -> Value {
         let cuts = a
@@ -5871,7 +5861,6 @@ pub(super) mod s4_audit_helpers {
         feature = "s_native_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 pub(super) mod construction_tests {
     pub(in crate::v3) use super::s4_audit_helpers::assert_complete_and_b2_counts;
     use super::*;
@@ -7700,7 +7689,6 @@ pub(super) mod construction_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod raw_native_move_ownership_tests {
     use super::*;
 
@@ -8132,7 +8120,6 @@ thread_local! {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod publication_degrade_verdict_tests {
     use super::*;
     use newchan_rust::s_content::capture_allocation::scratch::{ScratchFailure, WorkScope};
@@ -8365,7 +8352,6 @@ thread_local! {
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod p6_ledger_tests {
     use super::super::audit_ledger;
     use super::*;

@@ -121,11 +121,6 @@ default_theta_v0_slim_lib_testonly = []
 #   s_capture_native_testonly/s_incremental 新增测试的纯基线测试模块，由 rust-build-s-native-list（-O0 全集）
 #   + rust-test-s-native-coverage 机械断言「基线无删除且增量集合逐条等于全集增量」。
 s_native_delta_subset_testonly = []
-# CI rust-build-s-native-bin 2 路并行半集开关（无依赖、生产构型不启用、两档严格互斥）：
-#   part_a 承载全部 85 条 #1488 Native bin 锁所在模块（audit_owner/source_audit/generation/s_fact_cache/object_index/prepared/audit_ledger），
-#   part_b 承载其余全部增量测试模块；rust-test-s-native-coverage 机械断言两半不交且并集逐条等于全集增量。
-s_native_delta_part_a_testonly = ["s_native_delta_subset_testonly"]
-s_native_delta_part_b_testonly = ["s_native_delta_subset_testonly"]
 # CI rust-build-s-native-bin 两档重尾窄集开关（无依赖、生产构型不启用）：基于
 #   s_s4_lock_subset_testonly + s_native_delta_subset_testonly 跳过纯基线与轻尾增量测试，
 #   保留全部 85 条 #1488 Native bin 锁及 7 个重尾模块以 -O1 编译，其余轻尾增量由 Wave-1

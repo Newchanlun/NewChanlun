@@ -2865,7 +2865,6 @@ fn bind_shape_leaf(
 ) -> Result<(), String> {
     #[cfg(all(
         test,
-        not(feature = "s_native_delta_part_b_testonly"),
         any(
             not(feature = "s_lock_subset_testonly"),
             feature = "s_session_heavy_subset_testonly",
@@ -4784,7 +4783,6 @@ thread_local! {
         feature = "s_native_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;
