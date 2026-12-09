@@ -397,6 +397,24 @@ theorem divOnline_delayedCausal (rule : BlockRule.{0}) (analyse : DivAnalysis ru
   intro h i _
   simp [List.take_take]
 
+/-! ### 二、趋势背驰与盘整背驰的作用域互斥（对应第 5 项） -/
+
+/-- 在同一帧 `f` 与同一走势起点 `since` 上，若 `trendWindow?` 返回非空比较窗（作用域至少两枢），则对任意方向 `side₂`，盘整比较窗列表 `consolWindows` 必为空。 -/
+theorem trendWindow_consolWindows_disjoint {rule : BlockRule.{0}} {depth : Nat} {h : List ℚ}
+    (f : DivFrame rule depth h) (since : Nat) (side₁ side₂ : Dir) (w : ForceWindow)
+    (ht : trendWindow? f since side₁ = some w) :
+    consolWindows f since side₂ = [] := by
+  unfold trendWindow? at ht
+  simp only [bind, Option.bind] at ht
+  unfold consolWindows consolWindowPair
+  simp only [Id.run, pure]
+  cases hsc : sameScope f.stage since h.length with
+  | nil => simp [hsc, trendSide, guard] at ht
+  | cons z zs =>
+    cases zs with
+    | nil => simp [hsc, trendSide, guard] at ht
+    | cons z₂ zs₂ => rfl
+
 end
 
 end Chan.Proofs.DivergenceBasics
