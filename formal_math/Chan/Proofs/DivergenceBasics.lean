@@ -780,6 +780,64 @@ theorem oldTrend?_implies_post_turn_classification (d : Decomposition ℚ)
     simp only [Option.any_some, bne_iff_ne, ne_eq] at hcb
     cases side <;> cases k <;> simp [Dir.flip, trendKind] at hcb ⊢
 
+/-- 若 `SmallDivTriggersBigTurn` 返回 `true`，则可由定义抽取出 `small < big`、小级事后确认背驰、大级 `oldTrend?` 转折跨度，以及该跨度内最后一个次级中枢上在转折起点之后的反向第三类事件（对应 `subBreak ... thirdOnly := true` 门）。 -/
+theorem smallDivTriggersBigTurn_implies_sublevel_third
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (small big since turn : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (htrig : SmallDivTriggersBigTurn rule analyse small big since turn h tail side spec mode = true) :
+    small < big ∧
+    h.length - 1 ≤ turn ∧
+    (∃ n < tail.length,
+      DivConfirmed rule analyse small since h (tail.take (n + 1)) side spec mode = true) ∧
+    ∃ (g : DivFrame rule big (h ++ tail)) (sub : DivFrame rule (big - 1) (h ++ tail))
+      (span : Span) (z : Center ℚ) (i : Nat) (retest : Seg ℚ),
+      analyse big (h ++ tail) = some g ∧
+      analyse (big - 1) (h ++ tail) = some sub ∧
+      oldTrend? g.stage side turn = some span ∧
+      span.first ≤ spec.window.later.first ∧
+      (sub.stage.ledger.centers.filter fun v =>
+        decide (span.first ≤ v.a.source.first ∧ v.c.source.last ≤ span.last)).getLast? = some z ∧
+      z.departureIndex? side.flip sub.stage.steps = some i ∧
+      sub.stage.steps[i + 1]? = some retest ∧
+      h.length - 1 ≤ retest.source.last := by
+  unfold SmallDivTriggersBigTurn at htrig
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range] at htrig
+  obtain ⟨⟨⟨hlt, hturn⟩, ⟨n, hn, hconf⟩⟩, hmatch⟩ := htrig
+  refine ⟨hlt, hturn, ⟨n, hn, hconf⟩, ?_⟩
+  cases hg : analyse big (h ++ tail) with
+  | none => simp [hg] at hmatch
+  | some g =>
+    cases hsub : analyse (big - 1) (h ++ tail) with
+    | none => simp [hg, hsub] at hmatch
+    | some sub =>
+      rw [hg, hsub] at hmatch; dsimp only at hmatch
+      cases hold : oldTrend? g.stage side turn with
+      | none => simp [hold] at hmatch
+      | some span =>
+        rw [hold] at hmatch
+        simp only [Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at hmatch
+        obtain ⟨hspan_le, hsb⟩ := hmatch
+        unfold subBreak at hsb
+        simp only [Id.run, pure] at hsb
+        cases hz : (sub.stage.ledger.centers.filter fun v =>
+            decide (span.first ≤ v.a.source.first ∧ v.c.source.last ≤ span.last)).getLast? with
+        | none => rw [hz] at hsb; simp at hsb
+        | some z =>
+          rw [hz] at hsb; dsimp only at hsb
+          cases hdep : z.departureIndex? side.flip sub.stage.steps with
+          | none => rw [hdep] at hsb; simp at hsb
+          | some i =>
+            rw [hdep] at hsb; dsimp only at hsb
+            cases hret : sub.stage.steps[i + 1]? with
+            | none => rw [hret] at hsb; simp at hsb
+            | some retest =>
+              rw [hret] at hsb
+              simp only [Option.any_some, decide_eq_true_eq] at hsb
+              by_cases hre : h.length - 1 ≤ retest.source.last
+              · exact ⟨g, sub, span, z, i, retest, rfl, rfl, hold, hspan_le, hz, hdep, hret, hre⟩
+              · simp [hre] at hsb
+
 end
 
 end Chan.Proofs.DivergenceBasics
