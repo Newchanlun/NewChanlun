@@ -1824,6 +1824,63 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(res_combo.returncode, 0)
         self.assertIn("Invalid two-wave threshold", res_combo.stderr)
 
+        # Wave 2 failure also propagates non-zero exit code
+        res_fail2 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-fail-w2"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=dict(env, STUB_TW_FAIL="e::light_2"), capture_output=True, text=True,
+        )
+        self.assertEqual(res_fail2.returncode, 101)
+
+        # Negative / NaN / Inf thresholds fail closed
+        for bad_val in ("-1.0", "nan", "inf", "-inf"):
+            res_bad = subprocess.run(
+                [
+                    sys.executable, str(SCRIPT), "run",
+                    "--index", "0", "--count", "1",
+                    "--weights", str(weights),
+                    "--out", str(self.root / f"tw-bad-{bad_val}"),
+                    "--prebuilt-bin", str(prebuilt),
+                    "--expected-binary-sha256", sha,
+                    f"--two-wave-threshold={bad_val}",
+                ],
+                cwd=self.root, env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(res_bad.returncode, 0, bad_val)
+            self.assertIn("Invalid two-wave threshold", res_bad.stderr)
+
+        # Single-empty-wave boundaries (all light or all heavy) still execute full set once
+        for label, thresh, want_h, want_l in (("all-light", "99.0", 0, 5), ("all-heavy", "0.05", 5, 0)):
+            single_log = self.root / f"tw-{label}.log"
+            single_out = self.root / f"tw-{label}"
+            res_single = subprocess.run(
+                [
+                    sys.executable, str(SCRIPT), "run",
+                    "--index", "0", "--count", "1",
+                    "--weights", str(weights),
+                    "--out", str(single_out),
+                    "--prebuilt-bin", str(prebuilt),
+                    "--expected-binary-sha256", sha,
+                    "--two-wave-threshold", thresh,
+                ],
+                cwd=self.root, env=dict(env, STUB_TW_LOG=str(single_log)), capture_output=True, text=True,
+            )
+            self.assertEqual(res_single.returncode, 0, res_single.stderr)
+            self.assertIn(f"heavy={want_h} light={want_l}", res_single.stdout)
+            lines = single_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(len(lines[0].split("\t")[1].split(",")), 5)
+            ver_single = self.verify(1, [str(single_out)])
+            self.assertEqual(ver_single.returncode, 0, ver_single.stderr)
+            self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", ver_single.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

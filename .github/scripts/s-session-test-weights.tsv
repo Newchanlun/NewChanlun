@@ -10,29 +10,30 @@
 # 校准（PR #2717 后 tb02c + parser_fractal）：s_session Python/Q3 优化将 tb02c 墙钟由 44.57 s 降至 27.54 s（-38.2%），
 #   同步将权重由 115.00 下调为 65.00；后续 GHA 48357991108 实测 parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 #   单测耗时 36.85 s（此前 24.00 权重导致 shard 2 积压至 69 s vs shard 3 47 s），校准为 37.00。
+# 校准（PR #2733 后 8 条 parity/closure 重尾）：Belay 4 vCPU -O1 实测 parser_fractal 23.22->4.49s、fractal_history_suffix 16.49->5.28s、parity_lock_804 16.10->6.76s、parity_tb1405 9.22->3.08s、bounded_layout_cc007 12.60->9.72s、three_real_generations 12.23->8.25s、history_public_coverage 11.38->7.70s、delta_full_bi_prior_tail 3.12->1.89s，按实测倍率重校并支持托管 s-session 压至 3 片。
 65.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-37.00	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 35.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 21.39	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
-19.80	v3::generation::tests::bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold
-19.69	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
-16.69	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
-16.50	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
+15.30	v3::generation::tests::bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold
 13.64	tests::tb02b_persisted_identity_lifecycle_revision_and_old_cuts
 11.96	v3::generation::tests::bounded_layout_cc007_entries_window_order_on_mid_birth
-9.84	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior
-9.31	v3::object_index::tests::history_public_coverage_complete_load_real_generations
+8.30	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
 7.43	tests::issue1394_incremental_matches_oracle_on_revision_return
-7.41	v3::generation::tests::delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full
 7.33	tests::tb1405_old_rule_store_with_hot_rollback_journal_is_refused_unchanged
+7.20	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
+6.60	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior
 6.51	tests::tb02b_batched_history_revision_and_tail_keep_distinct_fact_generation
+6.30	v3::object_index::tests::history_public_coverage_complete_load_real_generations
 6.07	tests::storage_format_registry_corruption_is_rejected_before_any_write
+5.60	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
 5.49	v3::generation::tests::bounded_layout_cc007_batches_survive_revision_swap_insertion_incremental_equals_cold
 5.45	v3::generation::tests::bounded_layout_cc007_batches_crosswalk_layout1_and_fractals_born_once
 5.44	tests::evidence_graph_downgrade_is_strict
+5.30	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
 4.69	v3::history::tests::history_layout_multicut_publish_equals_audit_rebuild
 4.61	tests::evidence_graph_damage_blocks_every_write_before_it_happens
 4.61	tests::evidence_graph_is_lossless_public_identical_and_shared
+4.50	v3::generation::tests::delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full
 4.27	staged_graph_audit_regressions::graph3_delta_and_fact_damage_blocks_every_write_before_it_happens
 4.26	tests::changes_only_delta_omits_unchanged_objects_and_keeps_first_metadata
 3.67	v3::financial_reader::tests::real_s3_basis_and_independently_verifiable_pages
