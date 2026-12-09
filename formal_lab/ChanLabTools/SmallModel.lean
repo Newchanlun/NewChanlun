@@ -167,4 +167,101 @@ def writeLocalRows (n expected : Nat) (cells : Array (Nat × (Segs → Nat → B
   unless (← count.get) == expected do
     throw (IO.userError "实际对象表的序型数与独立计数不符")
 
+/-- 仅枚举首价位落在 `[firstLo, firstHi)` 的稠密序型，顺序与 `visitZigzag` 的外层循环一致。 -/
+def visitZigzagRange (n firstLo firstHi : Nat) (emit : Array Nat → Bool → IO Unit) : IO Unit := do
+  for a in [firstLo : min (n + 1) firstHi] do
+    for b in [:n+1] do
+      if a != b then
+        visit (n-1) #[a, b] b (1 <<< a ||| 1 <<< b) (max a b) 2 (b < a) (a < b)
+where
+  visit (remaining : Nat) (key : Array Nat) (prev used top seen : Nat)
+      (up dir0 : Bool) : IO Unit := do
+    if top + 1 - seen > remaining then return
+    match remaining with
+    | 0 => emit key dir0
+    | k+1 =>
+      let low := if up then prev+1 else 0
+      let high := if up then min (n+1) (seen+k+1) else prev
+      for x in [low:high] do
+        let bit := 1 <<< x
+        let fresh := used &&& bit == 0
+        if fresh || top + 1 - seen ≤ k then
+          visit k (key.push x) x (used ||| bit) (max top x)
+            (if fresh then seen+1 else seen) (!up) dir0
+
+/-- 按位图函数写出首价位在 `[firstLo, firstHi)` 的局部对象行，不检查总计数（由合流端核验）。 -/
+def writeLocalMaskRange (n firstLo firstHi : Nat) (maskAt : Nat → Segs → Nat → Nat) : IO Unit := do
+  let out ← IO.getStdout
+  visitZigzagRange n firstLo firstHi fun key _ => do
+    let some z := zigzag? key.toList
+      | throw (IO.userError "序型无法构造为主线 Zigzag")
+    let xs := z.toAltSeq.items
+    let values := (List.range n).map fun i => toString (maskAt n xs i)
+    out.putStrLn (toString n ++ "\t" ++ (toJson key).compress ++ "\t" ++ String.intercalate " " values)
+
+/-- 按位图函数写出整长度的局部对象行，并核对序型计数。 -/
+def writeLocalMaskRows (n expected : Nat) (maskAt : Nat → Segs → Nat → Nat) : IO Unit := do
+  let out ← IO.getStdout
+  let count ← IO.mkRef 0
+  zigzagSpace.visit n fun key _ xs => do
+    let values := (List.range n).map fun i => toString (maskAt n xs i)
+    out.putStrLn (toString n ++ "\t" ++ (toJson key).compress ++ "\t" ++ String.intercalate " " values)
+    count.modify (·+1)
+  unless (← count.get) == expected do
+    throw (IO.userError "实际对象表的序型数与独立计数不符")
+
+/-- 将 `key[i .. i + w]`（共 `w + 1` 个价位）的稠密排名编码为单个自然数（每价位占 4 位，要求 `w ≤ 14`）。 -/
+def denseSliceCode (key : Array Nat) (i w : Nat) : Nat := Id.run do
+  let mut used : Nat := 0
+  for k in [0 : w + 1] do
+    used := used ||| (1 <<< key[i + k]!)
+  let mut code : Nat := 0
+  for k in [0 : w + 1] do
+    let v := key[i + k]!
+    let mut rank : Nat := 0
+    let mut m := used &&& ((1 <<< v) - 1)
+    while m != 0 do
+      rank := rank + (m &&& 1)
+      m := m >>> 1
+    code := (code <<< 4) ||| rank
+  return code
+
+/-- 按（位置，窗口稠密序型）键缓存塔窗口首元。同一位置上两段窗口序型相同时，段的 `source` 也相同，
+两者只差一个严格保序嵌入，依据 `ChanLab.Tower` 的保序不变定理取值相同。 -/
+def memoTower (cache : IO.Ref (Std.HashMap (Nat × Nat) (Option Nat))) (code : Nat × Nat)
+    (compute : Unit → Option Nat) : IO (Option Nat) := do
+  match (← cache.get).get? code with
+  | some v => return v
+  | none =>
+    let v := compute ()
+    cache.modify (·.insert code v)
+    return v
+
+/-- 按 `IO` 位图函数写出首价位在 `[firstLo, firstHi)` 的局部对象行。 -/
+def writeLocalMaskRangeIO (n firstLo firstHi : Nat)
+    (maskAt : Array Nat → Nat → Segs → Nat → IO Nat) : IO Unit := do
+  let out ← IO.getStdout
+  visitZigzagRange n firstLo firstHi fun key _ => do
+    let some z := zigzag? key.toList
+      | throw (IO.userError "序型无法构造为主线 Zigzag")
+    let xs := z.toAltSeq.items
+    let mut parts : Array String := Array.mkEmpty n
+    for i in [0 : n] do
+      parts := parts.push (toString (← maskAt key n xs i))
+    out.putStrLn (toString n ++ "\t" ++ (toJson key).compress ++ "\t" ++ String.intercalate " " parts.toList)
+
+/-- 按 `IO` 位图函数写出整长度的局部对象行，并核对序型计数。 -/
+def writeLocalMaskRowsIO (n expected : Nat)
+    (maskAt : Array Nat → Nat → Segs → Nat → IO Nat) : IO Unit := do
+  let out ← IO.getStdout
+  let count ← IO.mkRef 0
+  zigzagSpace.visit n fun key _ xs => do
+    let mut parts : Array String := Array.mkEmpty n
+    for i in [0 : n] do
+      parts := parts.push (toString (← maskAt key n xs i))
+    out.putStrLn (toString n ++ "\t" ++ (toJson key).compress ++ "\t" ++ String.intercalate " " parts.toList)
+    count.modify (·+1)
+  unless (← count.get) == expected do
+    throw (IO.userError "实际对象表的序型数与独立计数不符")
+
 end ChanLabTools.SmallModel
