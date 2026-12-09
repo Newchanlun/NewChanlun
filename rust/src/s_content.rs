@@ -574,6 +574,16 @@ pub trait NodeSource {
         false
     }
 
+    /// 仅由只读快照来源在无外部回调的单次 `s_content` 遍历内批固定已核快照纪元；
+    /// 进入时必须完整核验全部快照门，批内遇任何 SQL 回退必须立即退回逐次核门。默认关闭。
+    #[doc(hidden)]
+    fn enter_read_batch(&mut self) -> bool {
+        false
+    }
+
+    #[doc(hidden)]
+    fn leave_read_batch(&mut self) {}
+
     /// 同次读取的已核帧。旧 NodeSource 无须覆写：默认先读取原 Vec，再核一次 F。
     /// 包装器可沿同一调用栈传递证明；作用域内也可先实际重读全部原件，在请求摘要、tag
     /// 与完整 body 逐字相同后仅复用纯 F 证明。只读快照作用域外不得按摘要跳过真实读取；
@@ -6751,9 +6761,23 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         &mut self,
         reference: RefView<'_>,
     ) -> Result<(NodeDigest, Kind, Option<u64>), CodecError> {
-        let header = self.verify_refview_header(reference)?;
-        self.run(&header.0)?;
-        Ok(header)
+        #[cfg(feature = "s_incremental")]
+        let allow_batch = self.closure_frontier.is_none();
+        #[cfg(not(feature = "s_incremental"))]
+        let allow_batch = true;
+        let entered = allow_batch && self.source.enter_read_batch();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let header = self.verify_refview_header(reference)?;
+            self.run(&header.0)?;
+            Ok(header)
+        }));
+        if entered {
+            self.source.leave_read_batch();
+        }
+        match result {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
     }
     fn verify_refview_header(
         &mut self,

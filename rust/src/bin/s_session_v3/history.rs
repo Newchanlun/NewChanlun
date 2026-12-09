@@ -4114,6 +4114,20 @@ impl NodeSource for HashReader<'_> {
     fn preserve_sequence_read_trace(&self) -> bool {
         matches!(&self.source, ReadOwner::Dynamic(s) if s.preserve_sequence_read_trace())
     }
+    fn enter_read_batch(&mut self) -> bool {
+        if self.owned.is_some() || self.budget.is_some() || self.preserve_sequence_read_trace() {
+            return false;
+        }
+        match &mut self.source {
+            ReadOwner::Dynamic(s) => s.enter_read_batch(),
+            ReadOwner::Captured(_) => false,
+        }
+    }
+    fn leave_read_batch(&mut self) {
+        if let ReadOwner::Dynamic(s) = &mut self.source {
+            s.leave_read_batch();
+        }
+    }
     fn allow_verified_read_dedupe(&self) -> bool {
         self.ordinary_unmetered_fast_qualified()
             && matches!(
