@@ -658,6 +658,103 @@ theorem no_firstPoint_without_independent_exit (d : Decomposition ℚ)
   have hle := hno b hb hbstop hct' z hgl
   omega
 
+private theorem extract_getLast?_eq_getElem? {α : Type _} {xs ys : List α} {a b : Nat}
+    (hex : xs.extract a b = ys) (hab : a < b) (hblen : b ≤ xs.length) :
+    ys.getLast? = xs[b - 1]? := by
+  have hlen : ys.length = b - a := by
+    rw [← hex, List.extract_eq_take_drop, List.length_take, List.length_drop]
+    omega
+  have hne : ys ≠ [] := by
+    intro hnil
+    rw [hnil] at hlen
+    simp at hlen
+    omega
+  rw [List.getLast?_eq_some_getLast hne, List.getLast_eq_getElem]
+  have hidx_lt : b - 1 < xs.length := by omega
+  rw [List.getElem?_eq_getElem hidx_lt]
+  congr 1
+  have hy_get : ys[ys.length - 1]'(by omega) = (xs.extract a b)[b - a - 1]'(by
+      rw [hex]; omega) := by
+    subst hex
+    simp [hlen]
+  rw [hy_get]
+  simp only [List.extract_eq_take_drop, List.getElem_take, List.getElem_drop]
+  congr 1
+  omega
+
+/-- 若 `confirmedCase?` 给出情形一标签 `some .divergentExit`，则在线趋势背驰 `TrendDiv` 与事后确认 `DivConfirmed` 均成立，且存在延拓帧 `g`、同向趋势完成块 `finished` 与其末枢 `z'` 满足 `z'.stop < finished.stop`（即存在位于末枢之后的独立离开段）。 -/
+theorem confirmedCase_divergentExit_has_independent_exit
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (hcase : confirmedCase? rule analyse depth since h tail side spec mode = some .divergentExit) :
+    TrendDiv rule analyse depth since h side spec mode = true ∧
+    DivConfirmed rule analyse depth since h tail side spec mode = true ∧
+    ∃ (g : DivFrame rule depth (h ++ tail)) (finished : Finished g.stage.steps) (z' : Center ℚ),
+      analyse depth (h ++ tail) = some g ∧
+      finished ∈ g.stage.ledger.completed ∧
+      finished.first = since ∧
+      classifyTrend finished = some (trendKind side) ∧
+      finished.centers.getLast? = some z' ∧
+      z'.stop < finished.stop := by
+  unfold confirmedCase? at hcase
+  cases hf : analyse depth h with
+  | none => simp [hf] at hcase
+  | some f =>
+    rw [hf] at hcase; dsimp only at hcase
+    cases hg : analyse depth (h ++ tail) with
+    | none => simp [hg] at hcase
+    | some g =>
+      rw [hg] at hcase; dsimp only at hcase
+      simp only [bind, Option.bind_eq_some_iff] at hcase
+      obtain ⟨_, _, z, _, z', _, finished, hfin, endZ, hend, hbody⟩ := hcase
+      by_cases h1 :
+          (decide (endZ ≤ spec.window.later.first) &&
+            g.stage.steps[finished.stop - 1]?.any (fun s => s.source.last == spec.window.later.last) &&
+            TrendDiv rule analyse depth since h side spec mode &&
+            DivConfirmed rule analyse depth since h tail side spec mode) = true
+      · simp only [Bool.and_eq_true, decide_eq_true_eq] at h1
+        obtain ⟨⟨⟨hend_le, hlast_any⟩, htrend⟩, hconf⟩ := h1
+        have hfin_mem : finished ∈ g.stage.ledger.completed :=
+          List.mem_of_find?_eq_some hfin
+        have hfin_pred := List.find?_some hfin
+        simp only [decide_eq_true_eq] at hfin_pred
+        obtain ⟨hfin_first, hfin_ct, hfin_last⟩ := hfin_pred
+        have hfin_ct' : classifyTrend finished = some (trendKind side) := by
+          cases side <;> simpa [trendKind] using hfin_ct
+        have hz'_mem : z' ∈ finished.centers := by
+          obtain ⟨pre, hpre⟩ := List.getLast?_eq_some_iff.mp hfin_last
+          rw [hpre]
+          exact List.mem_append_right _ List.mem_cons_self
+        have hins := finished.inside z' hz'_mem
+        have hz'_lt : z'.stop < finished.stop := by
+          by_contra hnot
+          have hzeq : z'.stop = finished.stop := by omega
+          have hz'_start_lt : z'.start < z'.stop := by
+            simp [Center.stop, Center.cover]
+          have hcov_last : z'.cover.getLast? = g.stage.steps[finished.stop - 1]? := by
+            rw [← hzeq]
+            exact extract_getLast?_eq_getElem? hins.2.2 hz'_start_lt
+              (le_trans hins.2.1 finished.bounded.2)
+          unfold lastRaw? at hend
+          rw [hcov_last] at hend
+          cases hs : g.stage.steps[finished.stop - 1]? with
+          | none => simp [hs] at hend
+          | some s =>
+            rw [hs] at hend hlast_any
+            simp only [Option.map_some, Option.some.injEq] at hend
+            simp only [Option.any_some, beq_iff_eq] at hlast_any
+            have hlt := trendDiv_later_first_lt_last rule analyse depth since h side spec mode htrend
+            omega
+        exact ⟨htrend, hconf, g, finished, z', rfl, hfin_mem, hfin_first, hfin_ct', hfin_last, hz'_lt⟩
+      · split at hbody
+        · exact absurd ‹_› h1
+        · split at hbody
+          · simp [pure] at hbody
+          · simp only [Option.bind_eq_some_iff] at hbody
+            obtain ⟨_, _, _, _, _, _, hret⟩ := hbody
+            simp [pure] at hret
+
 end
 
 end Chan.Proofs.DivergenceBasics
