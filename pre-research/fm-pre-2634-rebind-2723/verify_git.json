@@ -1,0 +1,148 @@
+{
+  "checks": {
+    "1_lineage": {
+      "pass": true,
+      "details": {
+        "verified_base_anc_verified_head": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo merge-base --is-ancestor 6fd8e944a2048893c5fcc6058b3117702352b7b1 f7bc66285fad46a1ba6d31d5fb56449ed2c084f4",
+          "rc": 0
+        },
+        "verified_head_anc_new_head": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo merge-base --is-ancestor f7bc66285fad46a1ba6d31d5fb56449ed2c084f4 424c8be18cb40e472d97c055ff43427ba0881c70",
+          "rc": 0
+        },
+        "new_base_anc_new_head": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo merge-base --is-ancestor 091ae68fa907c77d3bdc802e00765bd58bfc0bfb 424c8be18cb40e472d97c055ff43427ba0881c70",
+          "rc": 0
+        },
+        "verified_base_anc_new_base": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo merge-base --is-ancestor 6fd8e944a2048893c5fcc6058b3117702352b7b1 091ae68fa907c77d3bdc802e00765bd58bfc0bfb",
+          "rc": 0
+        },
+        "ls_remote_main": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo ls-remote origin refs/heads/main",
+          "rc": 0,
+          "remote_main": "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+        },
+        "new_base_anc_remote_main": {
+          "cmd": "git --no-pager -C /var/tmp/fm-pre-2634-rebind-2723/repo merge-base --is-ancestor 091ae68fa907c77d3bdc802e00765bd58bfc0bfb 091ae68fa907c77d3bdc802e00765bd58bfc0bfb",
+          "rc": 0
+        },
+        "pr_head_sha": "424c8be18cb40e472d97c055ff43427ba0881c70"
+      }
+    },
+    "2_pr_bytes": {
+      "pass": true,
+      "details": {
+        "name_only_eq": true,
+        "name_only_files": [
+          "formal_lab/ChanLab/Proved/Tower/TrendFormingCases.lean",
+          "formal_lab/ChanLab/Proved/Tower/TrendFormingReliability.lean",
+          "formal_lab/ChanLab/Refuted/Tower/TrendFormingAtCutAboveGG.lean",
+          "formal_lab/ChanLab/Refuted/Tower/TrendFormingGuardGeGG.lean",
+          "formal_lab/ChanLabTools/TrendFormingCheck.lean",
+          "formal_lab/ledger.jsonl"
+        ],
+        "name_only_rc": [
+          0,
+          0
+        ],
+        "raw_excl_ledger_eq": true,
+        "raw_excl_ledger_rc": [
+          0,
+          0
+        ],
+        "ledger_new_removed_count": 0,
+        "ledger_new_added_count": 33,
+        "ledger_ver_removed_count": 0,
+        "ledger_ver_added_count": 33,
+        "ledger_added_sorted_eq": true,
+        "new_patch_id": "ff9b544c1deeb35d96ec7b351754ece95730ea10",
+        "expected_new_patch_id": "ff9b544c1deeb35d96ec7b351754ece95730ea10",
+        "ver_patch_id": "b9a205bd63ebbf0db37648e1338872c1d0cdaab3",
+        "expected_ver_patch_id": "b9a205bd63ebbf0db37648e1338872c1d0cdaab3"
+      }
+    },
+    "3_formal_advance": {
+      "pass": true,
+      "details": {
+        "diff_rc": 0,
+        "diff_files": [],
+        "log_rc": 0,
+        "log_commits": [
+          "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+        ],
+        "fm_new_rc": 0,
+        "fm_ver_rc": 0,
+        "fm_new_tree": "1b16837747033fa8a0829fee40eb63dd5c1c08ec",
+        "fm_ver_tree": "1b16837747033fa8a0829fee40eb63dd5c1c08ec",
+        "fm_tree_eq": true
+      }
+    },
+    "4_ledger_merge": {
+      "pass": true,
+      "details": {
+        "base_ledger_rc": 0,
+        "head_ledger_rc": 0,
+        "base_line_count": 527,
+        "head_line_count": 560,
+        "line_count_ok": true,
+        "json_valid": true,
+        "json_errors": [],
+        "strictly_sorted": true,
+        "no_dups": true,
+        "base_preserved_in_order": true,
+        "remainder_count": 33,
+        "remainder_matches_ver_added": true
+      }
+    },
+    "6_human_confirm_paths": {
+      "pass": true,
+      "details": {
+        "advance_rc": 0,
+        "pr_rc": 0,
+        "advance_path_count": 25,
+        "pr_path_count": 6,
+        "hits_live": [],
+        "hits_secret": [],
+        "advance_paths_sample": [
+          ".github/scripts/s-session-test-weights.tsv",
+          ".github/scripts/test-shard.py",
+          ".github/scripts/test_test_shard.py",
+          ".github/workflows/ci.yml",
+          "formal_lab/ChanLab/Proved/Tower/AdjacentCenterRelPos.lean",
+          "formal_lab/ChanLab/Proved/Tower/RewriteJumpBounds.lean",
+          "formal_lab/ChanLab/Proved/Tower/StopLossCases.lean",
+          "formal_lab/ChanLab/Proved/Tower/StructuralStopLoss.lean",
+          "formal_lab/ChanLab/Proved/Tower/ThirdDeparturePersist.lean",
+          "formal_lab/ChanLab/Refuted/Tower/AdjacentSettledNoExpansion.lean",
+          "formal_lab/ChanLab/Refuted/Tower/CoreReturnInvalidatesThirdBuy.lean",
+          "formal_lab/ChanLab/Refuted/Tower/RewriteJumpLeNine.lean",
+          "formal_lab/ChanLab/Refuted/Tower/StopLossWeakGG.lean",
+          "formal_lab/ChanLabTools/TowerStopLoss.lean",
+          "formal_lab/ledger.jsonl",
+          "rust/src/bin/s_session_v3/writer_cli.rs",
+          "s_session/browser/q3-consumer.js",
+          "s_session/browser/q3-typed.js",
+          "s_session/browser/q3-values.js",
+          "s_session/browser/tb01c-client.js",
+          "s_session/s_query_integrity.py",
+          "s_session/s_readonly_server.py",
+          "s_session/s_tb02_contract.py",
+          "s_session/tests/test_tb01c_query_integrity_layout.py",
+          "s_session/tests/test_tb02b_contract.cjs"
+        ],
+        "pr_paths": [
+          "formal_lab/ChanLab/Proved/Tower/TrendFormingCases.lean",
+          "formal_lab/ChanLab/Proved/Tower/TrendFormingReliability.lean",
+          "formal_lab/ChanLab/Refuted/Tower/TrendFormingAtCutAboveGG.lean",
+          "formal_lab/ChanLab/Refuted/Tower/TrendFormingGuardGeGG.lean",
+          "formal_lab/ChanLabTools/TrendFormingCheck.lean",
+          "formal_lab/ledger.jsonl"
+        ]
+      }
+    }
+  },
+  "observations": [],
+  "blockers": []
+}

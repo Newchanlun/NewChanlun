@@ -1,0 +1,35 @@
+{
+  "rc": 0,
+  "all_done": true,
+  "all_pass": true,
+  "required": {
+    "ci-ok": {
+      "present": true,
+      "id": 148572263607,
+      "app_id": 15368,
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48378540861/job/148572263607",
+      "count_same_name_app": 1
+    },
+    "DevSkim": {
+      "present": true,
+      "id": 148569874491,
+      "app_id": 15368,
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48378540447/job/148569874491",
+      "count_same_name_app": 1
+    },
+    "formal-lab": {
+      "present": true,
+      "id": 148569875282,
+      "app_id": 15368,
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48378540615/job/148569875282",
+      "count_same_name_app": 1
+    }
+  },
+  "other_non_completed_count": 0
+}
