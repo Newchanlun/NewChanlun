@@ -1,0 +1,10 @@
+=== Fm24Stmts.lean ===
+SHA-256: 9a623006ce01a82e9e1c336a449df33593799b069044b2f3e8338da8d6006a73
+公开声明数: 30 (其中 theorem 25 条)
+=== Fm24Witnesses.lean ===
+SHA-256: 8667e7da06962026ea25c4029c898526286203cba37ba51782d111ec835582e2
+公开声明数: 84 (其中 theorem 17 条)
+
+Fm24Stmts 短名与主干公开声明重合数: 0
+Fm24Witnesses 定理短名与主干重合数: 0
+全部静态合规检查通过。

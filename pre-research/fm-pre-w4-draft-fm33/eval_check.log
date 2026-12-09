@@ -1,0 +1,19 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+4a pens.length = 24
+4a start=0: [(0,3,noGap), (3,8,noGap), (8,15,noGap), (15,24,none)]
+4a start=6: [(6,9,noGap), (9,14,noGap), (14,21,noGap), (21,24,none)]
+4b pens.length = 16
+4b cuts: [(0,3,noGap), (3,8,noGap), (8,13,noGap), (13,16,none)]
+4b stds: [(45, 20), (20, 60), (55, 5), (10, 40)]
+4b info: [(down,noGap,en=45,ex=20,[20,45]), (up,noGap,en=20,ex=55,[20,60]), (down,noGap,en=55,ex=10,[5,55]), (up,none,en=10,ex=40,[10,40])]
+Item 7 check N=0: prefLen=63 fullLen=66 pPref(old)=6 sPref(old)=[(0,3,noGap), (3,6,none)] pFull(old)=0
+Item 7 check N=1: prefLen=83 fullLen=86 pPref(old)=8 sPref(old)=[(0,3,noGap), (3,8,none)] pFull(old)=0
+Item 7 check N=2: prefLen=103 fullLen=106 pPref(old)=10 sPref(old)=[(0,3,noGap), (3,10,none)] pFull(old)=0
+Item 7 check N=3: prefLen=123 fullLen=126 pPref(old)=12 sPref(old)=[(0,3,noGap), (3,12,none)] pFull(old)=0
+Item 3 Rat N=1: pens=6 brkMain=none brkExt=none secondStackLen=1
+Item 3 Rat N=2: pens=8 brkMain=none brkExt=none secondStackLen=2
+Item 3 Rat N=3: pens=10 brkMain=none brkExt=none secondStackLen=3
+Item 3 Rat N=4: pens=12 brkMain=none brkExt=none secondStackLen=4
+Item 3 Rat N=5: pens=14 brkMain=none brkExt=none secondStackLen=5

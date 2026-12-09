@@ -300,7 +300,7 @@ theorem wit_three_blocks_zigzag_overlap_gives_higher_center :
 
 /-- 9 段阶梯上升无缺口 `Zigzag Nat` 折线，三个紧接盘整块相邻重叠，但第三块与第一块粗化值域不重叠。 -/
 def zzNineDisjoint13 : Zigzag Nat :=
-  ⟨⟨polyNat [0, 3, 1, 3, 2, 5, 4, 6, 5, 8], by decide +kernel⟩, by decide +kernel⟩
+  ⟨⟨polyNat [3, 0, 2, 1, 5, 4, 6, 4, 7, 5], by decide +kernel⟩, by decide +kernel⟩
 
 def zndB1 : Finished zzNineDisjoint13.toAltSeq.items :=
   ⟨0, 3, by decide, [(Center.window? zzNineDisjoint13.toAltSeq.items 0 3).get (by decide +kernel)],
@@ -314,7 +314,7 @@ def zndB3 : Finished zzNineDisjoint13.toAltSeq.items :=
   ⟨6, 9, by decide, [(Center.window? zzNineDisjoint13.toAltSeq.items 6 9).get (by decide +kernel)],
     by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-/-- 去掉「第三块与第一块重叠」前提的反例：三个紧接盘整块在 `Zigzag` 上相邻重叠，但第一块 `[0, 3]` 与第三块 `[4, 8]` 分离，不构成高一级中枢。 -/
+/-- 去掉「第三块与第一块重叠」前提的反例：三个紧接盘整块在 `Zigzag` 上相邻重叠，但第一块 `[0, 3]` 与第三块 `[4, 7]` 分离，不构成高一级中枢。 -/
 theorem wit_three_blocks_zigzag_disjoint_no_higher_center :
     zndB1.stop = zndB2.first ∧ zndB2.stop = zndB3.first ∧
     (match BlockRule.coarsen zzNineDisjoint13.toAltSeq.items zndB1.first zndB1.stop .firstSegment,
@@ -385,7 +385,6 @@ theorem wit_alternation_no_successor_counterexample :
     obtain ⟨h1, h2, _⟩ := b'.inside z hzin
     have hzlen : z.start + 3 ≤ z.stop := by
       simp [Center.stop, Center.cover]
-      omega
     have hfirst3 : b'.first = 3 := hfirst
     omega
 
