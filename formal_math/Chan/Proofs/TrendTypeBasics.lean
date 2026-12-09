@@ -210,6 +210,30 @@ theorem classifyTrend_isSome_iff {xs : List (Seg P)} (b : Finished xs) :
     · exact ⟨.uptrend, (classifyTrend_eq_uptrend_iff b).mpr h⟩
     · exact ⟨.downtrend, (classifyTrend_eq_downtrend_iff b).mpr h⟩
 
+/-- `classifyTrend b = none`，当且仅当 `b` 不含中枢，或者至少含两个中枢但相邻教义外缘既不全满足 `gapUp` 也不全满足 `gapDown`。 -/
+theorem classifyTrend_eq_none_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = none ↔
+      b.centers = [] ∨
+        (2 ≤ b.centers.length ∧
+          ¬ b.centers.IsChain (fun a c => gapUp a.zZone.hull c.zZone.hull) ∧
+          ¬ b.centers.IsChain (fun a c => gapDown a.zZone.hull c.zZone.hull)) := by
+  unfold classifyTrend
+  cases h : b.centers with
+  | nil => simp
+  | cons c1 rest =>
+    cases rest with
+    | nil => simp
+    | cons c2 rest2 =>
+      dsimp only
+      have hlen : 2 ≤ (c1 :: c2 :: rest2).length := by simp
+      simp only [reduceCtorEq, false_or, hlen, true_and]
+      rw [← zip_tail_all_eq_true_iff_isChain (fun a c : Center P => gapUp a.zZone.hull c.zZone.hull),
+        ← zip_tail_all_eq_true_iff_isChain (fun a c : Center P => gapDown a.zZone.hull c.zZone.hull)]
+      split_ifs with hu hd
+      · exact iff_of_false (by simp) (fun h => h.1 hu)
+      · exact iff_of_false (by simp) (fun h => h.2 hd)
+      · exact iff_of_true rfl ⟨hu, hd⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
