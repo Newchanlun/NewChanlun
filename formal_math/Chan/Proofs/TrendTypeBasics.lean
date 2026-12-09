@@ -550,6 +550,66 @@ theorem classifyTrend_finishedDual_downtrend_iff {xs : List (Seg P)} (b : Finish
   | none => simp
   | some k => cases k <;> simp [TrendKind.dual]
 
+/-- `TrendFormingProspect` 在段列、中枢与方向同时取对偶后取值不变。 -/
+theorem trendFormingProspect_dual (xs : List (Seg P)) (centers : List (Center P))
+    (d : Dir) (atCut : Nat) :
+    TrendFormingProspect (xs.map dualSeg) (centers.map Center.dual) d.flip atCut =
+      TrendFormingProspect xs centers d atCut := by
+  unfold TrendFormingProspect
+  cases centers with
+  | nil => rfl
+  | cons z rest =>
+    cases rest with
+    | cons _ _ => rfl
+    | nil =>
+      simp only [List.map_cons, List.map_nil]
+      have hdep : z.dual.departureIndex? d.flip ((xs.map dualSeg).take atCut) =
+          z.departureIndex? d (xs.take atCut) := by
+        rw [Chan.Proofs.InterfaceLaws.take_map, Chan.Proofs.InterfaceLaws.departureIndex?_dual]
+        cases d <;> rfl
+      rw [hdep]
+      clear hdep
+      cases z.departureIndex? d (xs.take atCut) with
+      | none => rfl
+      | some k =>
+        dsimp only
+        rw [extract_map_eq, List.length_map, List.all_map, List.getElem?_map]
+        cases d with
+        | up =>
+          simp only [Dir.flip]
+          have hall : (xs.extract (k + 2) atCut).all
+              ((fun x => decide (z.dual.leavesDown x)) ∘ dualSeg) =
+              (xs.extract (k + 2) atCut).all (fun x => decide (z.leavesUp x)) :=
+            congrArg _ (funext fun x =>
+              decide_eq_decide.mpr (Chan.Proofs.CenterBasics.leavesDown_dual z x))
+          rw [hall]
+          cases xs[k]? with
+          | none => simp
+          | some leave =>
+            simp only [Option.map_some, List.any_map]
+            congr 1
+            congr 1
+            funext x
+            cases hx : x.dir <;>
+              simp [Function.comp_apply, dualSeg, dualBar, hx, Dir.flip, OrderDual.toDual_lt_toDual]
+        | down =>
+          simp only [Dir.flip]
+          have hall : (xs.extract (k + 2) atCut).all
+              ((fun x => decide (z.dual.leavesUp x)) ∘ dualSeg) =
+              (xs.extract (k + 2) atCut).all (fun x => decide (z.leavesDown x)) :=
+            congrArg _ (funext fun x =>
+              decide_eq_decide.mpr (Chan.Proofs.CenterBasics.leavesUp_dual z x))
+          rw [hall]
+          cases xs[k]? with
+          | none => simp
+          | some leave =>
+            simp only [Option.map_some, List.any_map]
+            congr 1
+            congr 1
+            funext x
+            cases hx : x.dir <;>
+              simp [Function.comp_apply, dualSeg, dualBar, hx, Dir.flip, OrderDual.toDual_lt_toDual]
+
 end
 
 end Chan.Proofs.TrendTypeBasics
