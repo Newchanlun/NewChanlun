@@ -910,6 +910,40 @@ theorem nestedDivChain_pairwise_nested (rule : BlockRule.{0}) (analyse : DivAnal
         exact of_decide_eq_true (hadj ((k, u), (j, v)) hp)
     exact ⟨k₀, s₀, tl, rfl, hhead, hpw, pairwise_strict_fst_length_le hpw⟩
 
+/-- 若 `StrictNestedDivChain` 在 `chain` 上成立，则链上任意前后两项均层深严格下降且跨度真包含（`SpanWithin y.2 x.2 ∧ x.2 ≠ y.2`）。 -/
+theorem strictNestedDivChain_pairwise_strict (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+    (mode : ForceCompareMode) (chain : List (Nat × Span))
+    (hstrict : StrictNestedDivChain rule analyse since h side spec mode chain = true) :
+    chain.Pairwise (fun x y => y.1 < x.1 ∧ SpanWithin y.2 x.2 ∧ x.2 ≠ y.2) := by
+  unfold StrictNestedDivChain at hstrict
+  simp only [Bool.and_eq_true, List.all_eq_true] at hstrict
+  obtain ⟨_, hadj⟩ := hstrict
+  apply adjacent_implies_pairwise
+  · intro a b c hab hbc
+    refine ⟨lt_trans hbc.1 hab.1, ⟨le_trans hab.2.1.1 hbc.2.1.1, le_trans hbc.2.1.2 hab.2.1.2⟩, ?_⟩
+    intro heq
+    apply hab.2.2
+    have h1 : a.2.first = b.2.first := by
+      have ha1 := hab.2.1.1
+      have hb1 := hbc.2.1.1
+      rw [← heq] at hb1
+      omega
+    have h2 : a.2.last = b.2.last := by
+      have ha2 := hab.2.1.2
+      have hb2 := hbc.2.1.2
+      rw [← heq] at hb2
+      omega
+    rcases a with ⟨_, ⟨af, al, _⟩⟩
+    rcases b with ⟨_, ⟨bf, bl, _⟩⟩
+    simp only at h1 h2 ⊢
+    subst h1 h2
+    rfl
+  · intro p hp
+    rcases p with ⟨⟨k, u⟩, ⟨j, v⟩⟩
+    obtain ⟨hk, hsub, hne⟩ := of_decide_eq_true (hadj ((k, u), (j, v)) hp)
+    exact ⟨Nat.lt_of_lt_of_eq (Nat.lt_succ_self j) hk.symm, hsub, hne⟩
+
 end
 
 end Chan.Proofs.DivergenceBasics
