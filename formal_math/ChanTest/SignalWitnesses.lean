@@ -244,7 +244,7 @@ def nonDivTrendStage0 : Decomposition ℚ := (nonDivTrendStage.reorigin? 0).get 
 `nonDivTrendJudge` 对中枢 `nonDivTrendC2` 及段下标 3 与 7 返回 `false`，切点 8 处 `anySignalAt` 为 `false`；
 但改用 `constTrueJudge` 时同一切点满足 `isFirstSell`，
 且换观察起点 0 的 `nonDivTrendStage0` 在同一切点满足不依赖力度判定的在线震荡卖点 `isOscillationSell`。
-因此该实例仅在同时固定观察起点 8 与 `nonDivTrendJudge` 时无信号，
+因此该实例在切点 8 无信号依赖于观察起点与力度判定的取法（力度判定改用 `constTrueJudge`，或观察起点改为 0，都在切点 8 读出信号），
 不构成 `StructuralCompletenessR1` 或 `StructuralCompletenessR2` 的反例。 -/
 theorem nondiv_trend_end_reading_sensitive :
     classifyTrend nonDivTrendFinished = some .uptrend ∧
