@@ -95,6 +95,46 @@ theorem priceDir_chain_of_strictPriceDir (s : AltSeq P) (h : HasStrictPriceDir s
         exact hab (Option.some.inj heq)
   exact hgo s.items s.alternating h
 
+/-- 对任意局部分型列 `fs`，`directPivots fs` 中相邻分型的顶底类型严格交替。 -/
+theorem directPivots_kind_alternating (fs : List (LocalFractal P)) :
+    (directPivots fs).IsChain (fun a b => a.kind ≠ b.kind) := by
+  unfold directPivots
+  have hfold : ∀ (ys stack : List (LocalFractal P)),
+      stack.IsChain (fun a b => a.kind ≠ b.kind) →
+      (ys.foldl (fun stack f => match stack with
+        | [] => [f]
+        | a :: rest =>
+          if a.kind ≠ f.kind then f :: stack
+          else if (if a.kind = .top then a.extreme < f.extreme else f.extreme < a.extreme)
+            then f :: rest else stack) stack).IsChain (fun a b => a.kind ≠ b.kind) := by
+    intro ys
+    induction ys with
+    | nil => intro stack hs; exact hs
+    | cons f rest ih =>
+      intro stack hs
+      simp only [List.foldl_cons]
+      apply ih
+      cases stack with
+      | nil => exact List.isChain_singleton f
+      | cons a tl =>
+        dsimp only
+        by_cases hne : a.kind ≠ f.kind
+        · rw [ite_eq_left hne]
+          exact List.isChain_cons_cons.mpr ⟨hne.symm, hs⟩
+        · rw [ite_eq_right hne]
+          have heq : f.kind = a.kind := (Classical.not_not.mp hne).symm
+          by_cases hcmp : (if a.kind = .top then a.extreme < f.extreme else f.extreme < a.extreme)
+          · rw [ite_eq_left hcmp]
+            cases tl with
+            | nil => exact List.isChain_singleton f
+            | cons b bs =>
+              obtain ⟨hab, hbt⟩ := List.isChain_cons_cons.mp hs
+              exact List.isChain_cons_cons.mpr ⟨heq.symm ▸ hab, hbt⟩
+          · rw [ite_eq_right hcmp]
+            exact hs
+  have hrev := List.isChain_reverse.mpr (hfold fs [] .nil)
+  exact hrev.imp fun _ _ h => h.symm
+
 end Item1Alternating
 
 end
