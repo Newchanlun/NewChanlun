@@ -1266,6 +1266,22 @@ theorem tickBase_localCanonical_carry_eq (p : CarryNineParams) (dir : CoarseDirP
 
 end Item3CoreBridgeAndInstances
 
+/-! ## 第 5 项：主干 `Chan.Proxy.macdSeq` 上的跨周期同粗收盘分离陈述 -/
+
+section Item5ProxyMacdSeparation
+
+/-- 对任意周期倍数 `k ≥ 2` 与任意粗周期下标 `m`，`fineZero` 与 `fineLeadPulse k`
+按 `coarseClose k` 采样得到的粗周期收盘序列逐点相等。 -/
+theorem coarseClose_fineZero_eq_fineLeadPulse (k : Nat) (hk : 2 ≤ k) (m : Nat) :
+    coarseClose k fineZero m = coarseClose k (fineLeadPulse k) m := by
+  have hnot : ¬ k * m + (k - 1) < k - 1 := by
+    have _ : 0 < k := Nat.lt_of_lt_of_le (by decide) hk
+    omega
+  simp only [coarseClose, fineZero, fineLeadPulse]
+  rw [ite_eq_right hnot]
+
+end Item5ProxyMacdSeparation
+
 end
 
 end Chan.Proofs.BaseInstanceBasics
