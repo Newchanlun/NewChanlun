@@ -328,6 +328,36 @@ theorem classifyTrend_trichotomy_of_isSome {xs : List (Seg P)} (b : Finished xs)
   | none => simp [hct] at h
   | some k => cases k <;> simp
 
+/-! ## 三、趋势的段数下界（待证清单第 3 项） -/
+
+private theorem center_stop_ge_start_add_three (z : Center P) : z.start + 3 ≤ z.stop := by
+  simp only [Center.stop, Center.cover, List.length_cons]
+  omega
+
+/-- 任意段列上被判为上涨或下跌的完成块，其跨度 `b.stop - b.first` 至少包含 6 个本层输入段（从而也至少 5 段）。 -/
+theorem trend_len_ge_six {xs : List (Seg P)} (b : Finished xs)
+    (h : classifyTrend b = some .uptrend ∨ classifyTrend b = some .downtrend) :
+    6 ≤ b.stop - b.first := by
+  have hlen : 2 ≤ b.centers.length := by
+    rcases h with hu | hd
+    · exact ((classifyTrend_eq_uptrend_iff b).mp hu).1
+    · exact ((classifyTrend_eq_downtrend_iff b).mp hd).1
+  cases hcs : b.centers with
+  | nil => simp [hcs] at hlen
+  | cons z1 rest =>
+    cases rest with
+    | nil => simp [hcs] at hlen
+    | cons z2 rest2 =>
+      have hord : z1.stop ≤ z2.start := by
+        have hp := b.ordered
+        rw [hcs, List.pairwise_cons] at hp
+        exact hp.1 z2 List.mem_cons_self
+      have h1 := b.inside z1 (by rw [hcs]; exact List.mem_cons_self)
+      have h2 := b.inside z2 (by rw [hcs]; exact List.mem_cons_of_mem z1 List.mem_cons_self)
+      have hs1 := center_stop_ge_start_add_three z1
+      have hs2 := center_stop_ge_start_add_three z2
+      omega
+
 end
 
 end Chan.Proofs.TrendTypeBasics
