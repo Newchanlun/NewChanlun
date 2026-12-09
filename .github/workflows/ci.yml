@@ -1277,7 +1277,7 @@ jobs:
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
   # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
-  #   只编译一次并打包上传，由 rust-test-s-economic 2 片并行复跑，覆盖门 rust-test-s-economic-coverage
+  #   只编译一次并打包上传，由 rust-test-s-economic（托管 3 片 / Boat 2 片）并行复跑，覆盖门 rust-test-s-economic-coverage
   #   机械断言并集 == 完整过滤集且 4 个模块均非空；取代原 rust-test-s-session-extras (economic) 单机 161s 编译 + 118s 串行执行。
   rust-build-s-economic-bin:
     needs: changes
@@ -1327,11 +1327,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # #1875：托管与 Boat 统一分 2 片（最大单测仅 15.6 s、单作业 ~68 s 于 ~+147 s 收尾远低于关键路径），
-        #   在 Wave-2/Wave-3 峰值窗口释放 1 个并发槽位并省去 1 片固定 checkout/download/verify 开销。
-        shard: [0, 1]
+        # #1875：Boat 上分 2 片、托管机分 3 片（两者用与 runs-on 相同的判断式）：
+        #   PR #2699 稀疏检出后全量墙钟已压至 177 s，托管 2 片（71 s / 61 s，coverage +168 s）重回关键路径前三；
+        #   在 Wave-2/Wave-3（t=+89..+135 s 并发 16-19 <= 20）恢复托管 3 片可将单片耗时由 59 s 压至 ~39 s（coverage ~+145 s）并更早释放槽位，Boat 仍维持 2 片控启动次数。
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
     env:
-      S_ECONOMIC_SHARDS: "2"
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1408,8 +1409,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-economic 同步：托管与 Boat 统一 2 片。
-      S_ECONOMIC_SHARDS: "2"
+      # 与 rust-test-s-economic 同一判断式：Boat 上 2 片，托管机上 3 片。
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
     steps:
       - uses: actions/checkout@v4
         with:

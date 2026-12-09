@@ -2,10 +2,11 @@
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay Linux EPYC 7552，PR #2697 后，CARGO_PROFILE_DEV_DEBUG=0）：按实际 CI 双二进制路径（259 条重尾 -O1 + 651 条轻尾 -O0）
 #   全量 910 条实测定权（259 条重尾按 Belay -O1 同机实测缩放到同基线），配合 ci.yml --light-weight-scale 1.0 直接做 LPT 均齐；执行项最低记 0.01 s。
-# 校准（tb02c）：Belay 独跑 ~48–58 s，托管 4 vCPU 实测 ~43–55 s（含 node 子进程与 WAL fsync）；标定 110.00 s 使 4 分片下 shard 0
-#   配 ~48.5 s 并行伴随测（3 核 ~16 s 先于 tb02c 收尾、无末尾核争用），shard 1–3 均齐至 158.5 s/片（4 核 ~39.6 s，总权重 647.74 -> 634.17 s）。
-110.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-34.67	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+# 校准（tb02c / tb02w）：PR #2699 托管 4 vCPU 实测 tb02c=41.37 s、tb02w_killed_case_two=39.20 s；旧值 110.00 s 令 shard 0 伴随测仅 18 s
+#   （3 核空转 23 s）而 shard 1 超载至 48.0 s。校准为 48.00 s / 39.50 s 后总权重 634.17 -> 577.00 s，4 片均齐至 144.25 s/片
+#   （shard 0 伴随测 96.25 s ~32 s 仍早于 tb02c 收尾，shard 1 伴随测由 123.87 -> 104.75 s 消除末尾溢出）。
+48.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+39.50	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 30.55	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 23.61	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
 21.39	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
