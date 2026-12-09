@@ -31,7 +31,13 @@ mod frozen_oracle;
 #[cfg(feature = "s_incremental")]
 #[path = "source_contributions.rs"]
 mod source_contributions;
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 #[path = "source_delta.rs"]
 mod source_delta;
 #[cfg(all(test, feature = "s_incremental"))]
@@ -3119,6 +3125,7 @@ fn audit_generated_in_store_with_raw_cache(
     test,
     any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -3190,7 +3197,13 @@ mod tests {
     pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;

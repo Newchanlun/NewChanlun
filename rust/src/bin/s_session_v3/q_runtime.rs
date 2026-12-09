@@ -1077,7 +1077,10 @@ fn send_http<W: q_watch::TimedWrite>(
 
 #[cfg(all(
     test,
-    not(feature = "s_lock_subset_testonly"),
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    ),
     not(feature = "s_native_delta_subset_testonly")
 ))]
 mod tests {
