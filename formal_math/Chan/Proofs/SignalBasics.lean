@@ -699,6 +699,15 @@ theorem isThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P
   rw [h.depthEq]
   exact ⟨congrArg _ (thirdPoint_mirror h .up cut), congrArg _ (thirdPoint_mirror h .down cut)⟩
 
+/-- 在成对镜像分解 `IsDualDecomp d d'` 下，类第三类买点与类第三类卖点互为镜像。 -/
+theorem isPseudoThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (cut : Nat) :
+    isPseudoThirdSell d' cut = isPseudoThirdBuy d cut ∧
+    isPseudoThirdBuy d' cut = isPseudoThirdSell d cut := by
+  unfold isPseudoThirdBuy isPseudoThirdSell
+  rw [h.depthEq]
+  exact ⟨congrArg _ (thirdPoint_mirror h .up cut), congrArg _ (thirdPoint_mirror h .down cut)⟩
+
 end MirrorSymmetry
 
 end
