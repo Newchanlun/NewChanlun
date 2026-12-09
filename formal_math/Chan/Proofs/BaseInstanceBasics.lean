@@ -7,6 +7,7 @@ public import Chan.Proofs.AltBasics
 public import Chan.Proofs.CanonicalTowerExistence
 public import Chan.Proofs.LivenessBasics
 public import Chan.Proxy.Macd
+import Chan.Proofs.KlineBasics
 import Chan.Proofs.PenBridge
 import Chan.Proofs.SegLandPipeline
 
@@ -380,6 +381,227 @@ private theorem isChain_of_rawSlice_links (pens : List (Pen P))
         simpa [hnext] using hch_get
       exact congrArg LocalFractal.extreme hlink
 
+private def fractalStep (x y : LocalFractal P) : Prop :=
+  (x.kind = .bottom ∧ y.kind = .top ∧ x.extreme < y.extreme) ∨
+    (x.kind = .top ∧ y.kind = .bottom ∧ y.extreme < x.extreme)
+
+private theorem classifyTriple_up_up {a b c : Bar P} (h1 : a.strictUp b) (h2 : b.strictUp c) :
+    classifyTriple a b c = some .rising := by
+  unfold classifyTriple; rw [ite_eq_left h1, ite_eq_left h2]
+
+private theorem classifyTriple_up_down {a b c : Bar P} (h1 : a.strictUp b) (h2 : b.strictDown c) :
+    classifyTriple a b c = some .top := by
+  have hnot : ¬ b.strictUp c := fun h => lt_asymm h.1 h2.1
+  unfold classifyTriple; rw [ite_eq_left h1, ite_eq_right hnot, ite_eq_left h2]
+
+private theorem classifyTriple_down_up {a b c : Bar P} (h1 : a.strictDown b) (h2 : b.strictUp c) :
+    classifyTriple a b c = some .bottom := by
+  have hnot1 : ¬ a.strictUp b := fun h => lt_asymm h.1 h1.1
+  have hnot2 : ¬ b.strictDown c := fun h => lt_asymm h2.1 h.1
+  unfold classifyTriple; rw [ite_eq_right hnot1, ite_eq_left h1, ite_eq_right hnot2, ite_eq_left h2]
+
+private theorem classifyTriple_down_down {a b c : Bar P} (h1 : a.strictDown b) (h2 : b.strictDown c) :
+    classifyTriple a b c = some .falling := by
+  have hnot1 : ¬ a.strictUp b := fun h => lt_asymm h.1 h1.1
+  unfold classifyTriple; rw [ite_eq_right hnot1, ite_eq_left h1, ite_eq_left h2]
+
+private theorem scanFractalsFrom_head_spec :
+    ∀ (rest : List (MergedBar P)) (i : Nat) (a b : MergedBar P),
+      (a :: b :: rest).IsChain (fun u v => u.range.strictUp v.range ∨ u.range.strictDown v.range) →
+      ∀ f ∈ (scanFractalsFrom i (a :: b :: rest)).head?,
+        (a.range.strictUp b.range → f.kind = .top ∧ b.range.hi ≤ f.extreme) ∧
+        (a.range.strictDown b.range → f.kind = .bottom ∧ f.extreme ≤ b.range.lo)
+  | [], _, _, _, _, _, hf => by simp [scanFractalsFrom] at hf
+  | c :: tl, i, a, b, hch, f, hf => by
+    obtain ⟨hab, htail⟩ := List.isChain_cons_cons.mp hch
+    obtain ⟨hbc, _⟩ := List.isChain_cons_cons.mp htail
+    have hrec := scanFractalsFrom_head_spec tl (i + 1) b c htail
+    simp only [scanFractalsFrom] at hf
+    split at hf
+    · rename_i hcl
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hf
+      subst hf
+      rcases hab with habU | habD
+      · exact ⟨fun _ => ⟨rfl, le_rfl⟩, fun hd => absurd hd (fun h => lt_asymm habU.1 h.1)⟩
+      · rcases hbc with hbcU | hbcD
+        · rw [classifyTriple_down_up habD hbcU] at hcl; cases hcl
+        · rw [classifyTriple_down_down habD hbcD] at hcl; cases hcl
+    · rename_i hcl
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hf
+      subst hf
+      rcases hab with habU | habD
+      · rcases hbc with hbcU | hbcD
+        · rw [classifyTriple_up_up habU hbcU] at hcl; cases hcl
+        · rw [classifyTriple_up_down habU hbcD] at hcl; cases hcl
+      · exact ⟨fun hu => absurd hu (fun h => lt_asymm h.1 habD.1), fun _ => ⟨rfl, le_rfl⟩⟩
+    · rename_i hcl1 hcl2
+      rcases hab with habU | habD
+      · rcases hbc with hbcU | hbcD
+        · have ⟨hk, hle⟩ := (hrec f hf).1 hbcU
+          exact ⟨fun _ => ⟨hk, le_trans hbcU.2.le hle⟩, fun hd => absurd hd (fun h => lt_asymm habU.1 h.1)⟩
+        · exact absurd (classifyTriple_up_down habU hbcD) hcl1
+      · rcases hbc with hbcU | hbcD
+        · exact absurd (classifyTriple_down_up habD hbcU) hcl2
+        · have ⟨hk, hle⟩ := (hrec f hf).2 hbcD
+          exact ⟨fun hu => absurd hu (fun h => lt_asymm h.1 habD.1), fun _ => ⟨hk, le_trans hle hbcD.1.le⟩⟩
+
+private theorem scanFractalsFrom_isChain_fractalStep :
+    ∀ (bars : List (MergedBar P)) (i : Nat),
+      bars.IsChain (fun u v => u.range.strictUp v.range ∨ u.range.strictDown v.range) →
+      (scanFractalsFrom i bars).IsChain fractalStep
+  | [], _, _ => .nil
+  | [_], _, _ => .nil
+  | [_, _], _, _ => .nil
+  | a :: b :: c :: tl, i, hch => by
+    obtain ⟨hab, htail⟩ := List.isChain_cons_cons.mp hch
+    obtain ⟨hbc, _⟩ := List.isChain_cons_cons.mp htail
+    have hrec := scanFractalsFrom_isChain_fractalStep (b :: c :: tl) (i + 1) htail
+    simp only [scanFractalsFrom]
+    split
+    · rename_i hcl
+      have hbcD : b.range.strictDown c.range := by
+        rcases hbc with hbcU | hbcD
+        · rcases hab with habU | habD
+          · rw [classifyTriple_up_up habU hbcU] at hcl; cases hcl
+          · rw [classifyTriple_down_up habD hbcU] at hcl; cases hcl
+        · exact hbcD
+      cases hl : scanFractalsFrom (i + 1) (b :: c :: tl) with
+      | nil => exact List.isChain_singleton _
+      | cons g gs =>
+        rw [hl] at hrec
+        have hhead := scanFractalsFrom_head_spec tl (i + 1) b c htail g (by simp [hl])
+        have ⟨hgk, hgle⟩ := hhead.2 hbcD
+        refine List.isChain_cons_cons.mpr ⟨Or.inr ⟨rfl, hgk, ?_⟩, hrec⟩
+        exact lt_of_le_of_lt hgle (lt_of_le_of_lt c.range.ordered hbcD.2)
+    · rename_i hcl
+      have hbcU : b.range.strictUp c.range := by
+        rcases hbc with hbcU | hbcD
+        · exact hbcU
+        · rcases hab with habU | habD
+          · rw [classifyTriple_up_down habU hbcD] at hcl; cases hcl
+          · rw [classifyTriple_down_down habD hbcD] at hcl; cases hcl
+      cases hl : scanFractalsFrom (i + 1) (b :: c :: tl) with
+      | nil => exact List.isChain_singleton _
+      | cons g gs =>
+        rw [hl] at hrec
+        have hhead := scanFractalsFrom_head_spec tl (i + 1) b c htail g (by simp [hl])
+        have ⟨hgk, hgle⟩ := hhead.1 hbcU
+        refine List.isChain_cons_cons.mpr ⟨Or.inl ⟨rfl, hgk, ?_⟩, hrec⟩
+        exact lt_of_le_of_lt b.range.ordered (lt_of_lt_of_le hbcU.2 hgle)
+    · exact hrec
+
+private theorem directPivots_eq_of_alternating (fs : List (LocalFractal P))
+    (h : fs.IsChain (fun a b => a.kind ≠ b.kind)) :
+    directPivots fs = fs := by
+  unfold directPivots
+  have hfold : ∀ (ys stack : List (LocalFractal P)),
+      ys.IsChain (fun a b => a.kind ≠ b.kind) →
+      (∀ s ∈ stack.head?, ∀ y ∈ ys.head?, s.kind ≠ y.kind) →
+      ys.foldl (fun stack f => match stack with
+        | [] => [f]
+        | a :: rest =>
+          if a.kind ≠ f.kind then f :: stack
+          else if (if a.kind = .top then a.extreme < f.extreme else f.extreme < a.extreme)
+            then f :: rest else stack) stack = ys.reverse ++ stack := by
+    intro ys
+    induction ys with
+    | nil => intro stack _ _; simp
+    | cons f rest ih =>
+      intro stack hch hsep
+      simp only [List.foldl_cons]
+      have htail : rest.IsChain (fun a b => a.kind ≠ b.kind) := by
+        cases rest with
+        | nil => exact .nil
+        | cons g gs => exact (List.isChain_cons_cons.mp hch).2
+      have hsep' : ∀ s ∈ (f :: stack).head?, ∀ y ∈ rest.head?, s.kind ≠ y.kind := by
+        intro s hs y hy
+        simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hs
+        subst hs
+        cases rest with
+        | nil => simp at hy
+        | cons g gs =>
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+          subst hy
+          exact (List.isChain_cons_cons.mp hch).1
+      cases stack with
+      | nil =>
+        dsimp only
+        rw [ih [f] htail hsep']
+        simp
+      | cons a tl =>
+        have hne : a.kind ≠ f.kind := hsep a (by simp) f (by simp)
+        dsimp only
+        rw [ite_eq_left hne, ih (f :: a :: tl) htail hsep']
+        simp [List.append_assoc]
+  have h1 := congrArg List.reverse (hfold fs [] h (by simp))
+  rw [List.append_nil, List.reverse_reverse] at h1
+  exact h1
+
+private def mkFractalRun (xy : LocalFractal P × LocalFractal P) : Bar P × Span :=
+  (⟨min xy.1.extreme xy.2.extreme, max xy.1.extreme xy.2.extreme,
+    (min_le_left _ _).trans (le_max_left _ _)⟩,
+   ⟨min xy.1.extremeAt xy.2.extremeAt, max xy.1.extremeAt xy.2.extremeAt,
+    (Nat.min_le_left _ _).trans (Nat.le_max_left _ _)⟩)
+
+private theorem fractal_runs_zigzag_and_head :
+    ∀ (rest : List (LocalFractal P)) (a : LocalFractal P),
+      (a :: rest).IsChain fractalStep →
+      let d := if a.kind = .bottom then Dir.up else Dir.down
+      let runs := ((a :: rest).zip rest).map mkFractalRun
+      let seq := (alternateRanges d runs).1
+      IsZigzagAlt seq ∧ (∀ s ∈ seq.items.head?, s.zigStart = a.extreme)
+  | [], a, _ => ⟨fun _ hp => by simp [alternateRanges] at hp, fun _ hs => by simp [alternateRanges] at hs⟩
+  | b :: tl, a, hch => by
+    obtain ⟨hab, htail⟩ := List.isChain_cons_cons.mp hch
+    have hrec := fractal_runs_zigzag_and_head tl b htail
+    dsimp only at hrec ⊢
+    have hruns : ((a :: b :: tl).zip (b :: tl)).map mkFractalRun =
+        mkFractalRun (a, b) :: ((b :: tl).zip tl).map mkFractalRun := by
+      simp [List.zip_cons_cons]
+    have hd_flip : (if a.kind = .bottom then Dir.up else Dir.down).flip =
+        if b.kind = .bottom then Dir.up else Dir.down := by
+      rcases hab with ⟨ha, hb, _⟩ | ⟨ha, hb, _⟩ <;> simp [ha, hb, Dir.flip]
+    have hfirst_ends :
+        let d := if a.kind = .bottom then Dir.up else Dir.down
+        let r := (mkFractalRun (a, b)).1
+        (match d with | .up => r.lo | .down => r.hi) = a.extreme ∧
+        (match d with | .up => r.hi | .down => r.lo) = b.extreme := by
+      rcases hab with ⟨ha, hb, hlt⟩ | ⟨ha, hb, hlt⟩
+      · simp [ha, mkFractalRun, min_eq_left hlt.le, max_eq_right hlt.le]
+      · simp [ha, mkFractalRun, max_eq_left hlt.le, min_eq_right hlt.le]
+    rw [hruns]
+    simp only [alternateRanges]
+    set s0 : Seg P :=
+      ⟨if a.kind = .bottom then .up else .down, (mkFractalRun (a, b)).1, (mkFractalRun (a, b)).2,
+        if (if a.kind = .bottom then Dir.up else Dir.down) = .up then (mkFractalRun (a, b)).1.lo
+          else (mkFractalRun (a, b)).1.hi,
+        if (if a.kind = .bottom then Dir.up else Dir.down) = .up then (mkFractalRun (a, b)).1.hi
+          else (mkFractalRun (a, b)).1.lo,
+        (alternateRanges_ends_inside _ _).1, (alternateRanges_ends_inside _ _).2⟩
+    have hs0_start : s0.zigStart = a.extreme := hfirst_ends.1
+    have hs0_end : s0.zigEnd = b.extreme := hfirst_ends.2
+    refine ⟨?_, ?_⟩
+    · intro p hp
+      dsimp only [IsZigzagAlt] at hrec
+      dsimp only at hp
+      rw [hd_flip] at hp
+      cases htail_items : (alternateRanges (if b.kind = .bottom then .up else .down)
+          (((b :: tl).zip tl).map mkFractalRun)).1.items with
+      | nil =>
+        rw [htail_items] at hp
+        simp at hp
+      | cons t ts =>
+        rw [htail_items] at hp
+        simp only [List.tail_cons, List.zip_cons_cons, List.mem_cons] at hp
+        rcases hp with rfl | hmem
+        · rw [hs0_end]
+          exact (hrec.2 t (by simp [htail_items])).symm
+        · exact hrec.1 p (by simpa [htail_items] using hmem)
+    · intro s hs
+      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hs
+      subst hs
+      exact hs0_start
+
 end PrivateHelpers
 
 public section
@@ -522,6 +744,43 @@ theorem segmentBase_strictPriceDir_and_joined (policy : InitIncludePolicy)
       have hdrop : ((parsePens r (klineNormalize policy xs)).drop start).IsChain
           Chan.Proofs.PenBridge.penLinks := hlinks.drop start
       exact (walk_nonmain_joined cfg hmain _ start _ hdrop).1
+
+/-- 对任意初始包含策略与原始 K 线列，`fractalDirectBase` 的输出同时满足
+`HasStrictPriceDir`、`IsZigzagAlt` 与 `HasJoinedEndpoints`。 -/
+theorem fractalDirectBase_strictPriceDir_zigzag_joined (policy : InitIncludePolicy)
+    (xs : List (Bar P)) :
+    let s := ((fractalDirectBase policy).build xs).seq
+    HasStrictPriceDir s ∧ IsZigzagAlt s ∧ HasJoinedEndpoints s := by
+  dsimp only [fractalDirectBase]
+  have hbars := Chan.Proofs.KlineBasics.klineNormalize_adjacent_strict policy xs
+  have hfs : (scanLocalFractals (klineNormalize policy xs)).IsChain fractalStep :=
+    scanFractalsFrom_isChain_fractalStep (klineNormalize policy xs) 0 hbars
+  have halt : (scanLocalFractals (klineNormalize policy xs)).IsChain (fun a b => a.kind ≠ b.kind) :=
+    hfs.imp fun _ _ h => by rcases h with ⟨ha, hb, _⟩ | ⟨ha, hb, _⟩ <;> simp [ha, hb]
+  have hpiv : directPivots (scanLocalFractals (klineNormalize policy xs)) =
+      scanLocalFractals (klineNormalize policy xs) :=
+    directPivots_eq_of_alternating _ halt
+  rw [hpiv]
+  cases hscan : scanLocalFractals (klineNormalize policy xs) with
+  | nil =>
+    dsimp only
+    exact ⟨(fun _ hx => by cases hx), (fun _ hp => by simp at hp), (fun _ hp => by simp at hp)⟩
+  | cons a rest =>
+    dsimp only
+    rw [hscan] at hfs
+    have hzig : IsZigzagAlt (alternateRanges (if a.kind = .bottom then .up else .down)
+        (((a :: rest).zip rest).map mkFractalRun)).1 :=
+      (fractal_runs_zigzag_and_head rest a hfs).1
+    have hstrict : HasStrictPriceDir (alternateRanges (if a.kind = .bottom then .up else .down)
+        (((a :: rest).zip rest).map mkFractalRun)).1 := by
+      apply alternateRanges_strictPriceDir
+      intro r hr
+      obtain ⟨xy, hxy, rfl⟩ := List.mem_map.mp hr
+      have hstep := zip_tail_of_isChain hfs xy (by simpa using hxy)
+      rcases hstep with ⟨_, _, hlt⟩ | ⟨_, _, hlt⟩
+      · simp [mkFractalRun, min_eq_left hlt.le, max_eq_right hlt.le, hlt]
+      · simp [mkFractalRun, min_eq_right hlt.le, max_eq_left hlt.le, hlt]
+    exact ⟨hstrict, hzig, alternateRanges_joined_of_zigzag _ _ hzig⟩
 
 end Item1Alternating
 
