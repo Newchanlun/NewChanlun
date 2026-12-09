@@ -108,6 +108,32 @@ class V2ProjectStateOrderTests(unittest.TestCase):
         self.assertEqual(_ids(snapshot["objects"]), ["o-a", "o-c", "t-z"])
         self.assertEqual(_ids(snapshot["withdrawn_objects"]), ["o-b"])
 
+    def test_parse_json_rejects_bytes_surrogates_and_preserves_float_error_order(self):
+        import s_tb02_contract as tb02
+        for payload in (
+            b'{"a":"\xed\xa0\x80"}',
+            b'{"a":"\xed\xb0\x80"}',
+            '{"a":"\\ud800"}'.encode("utf-16-le"),
+            '{"a":"\\ud800"}'.encode("utf-16-be"),
+            '{"a":"\\ud800"}'.encode("utf-16"),
+            '{"a":"\\ud800"}'.encode("utf-32-le"),
+            '{"a":"\\ud800"}'.encode("utf-32-be"),
+            '{"a":"\\ud800"}'.encode("utf-32"),
+            '{"a":"\ud800"}'.encode("utf-16-le", "surrogatepass"),
+        ):
+            with self.assertRaises(UnicodeEncodeError):
+                graph.parse_json(payload)
+        with self.assertRaisesRegex(ValueError, r"Out of range float values are not JSON compliant: inf"):
+            graph.parse_json('{"a":1e999}')
+        with self.assertRaisesRegex(ValueError, r"持久 JSON 形状损坏"):
+            graph.parse_json('[1e999]', dict)
+        with self.assertRaisesRegex(ValueError, r"持久 JSON 含重复键"):
+            graph.parse_json('{"a":1e999,"a":1}')
+        cyc = []
+        cyc.append(cyc)
+        with self.assertRaises(RecursionError):
+            tb02.wire_tree(cyc)
+
 
 if __name__ == "__main__":
     unittest.main()

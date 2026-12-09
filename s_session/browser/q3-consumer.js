@@ -432,16 +432,16 @@
               await s(ref, "revision"),
             ]),
           );
-          const m1 = r ? V.rawRefMatches(ref, r, RAWREF) : false;
-          need(m1 === null ? await equal(ref, await rawReference(r)) : m1, "对象八键来源未绑定独立完整原始历史");
+          const m1 = r ? await V.rawRefMatches(ref, r, RAWREF) : false;
+          need(m1, "对象八键来源未绑定独立完整原始历史");
           if (active) {
             const eff = raw.effective.get(await s(ref, "source_coord")) || {};
-            const m2 = V.rawRefMatches(ref, eff, RAWREF);
-            need(m2 === null ? await equal(ref, await rawReference(eff)) : m2, "活动对象使用旧修订");
+            const m2 = await V.rawRefMatches(ref, eff, RAWREF);
+            need(m2, "活动对象使用旧修订");
           }
         }
         if (typed.TB02_KINDS.includes(kind)) {
-          if (!refs.reader && Array.isArray(refs.plain)) { const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await checkRef(ra[idx]); } }
+          if (!refs.reader && Array.isArray(refs.plain)) { await undefined; const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await checkRef(ra[idx]); } }
           else for await (const ref of refs.items()) await checkRef(ref);
         } else
 

@@ -108,18 +108,20 @@ def _nonfinite(value):
     raise ValueError("持久 JSON 含非有限数")
 
 
-def _finite_float(text):
-    value = float(text)
-    if not math.isfinite(value):
-        raise ValueError("Out of range float values are not JSON compliant")
-    return value
-
-
 def parse_json(raw, expected=dict, *, require_canonical=False):
     tr = type(raw)
     if tr is not str and tr is not bytes:
         raise ValueError("持久 JSON 类型损坏")
-    result = json.loads(raw, object_pairs_hook=_pairs_unique, parse_constant=_nonfinite, parse_float=_finite_float)
+    need_canonical = False
+
+    def _check_float(token):
+        nonlocal need_canonical
+        value = float(token)
+        if not math.isfinite(value):
+            need_canonical = True
+        return value
+
+    result = json.loads(raw, object_pairs_hook=_pairs_unique, parse_constant=_nonfinite, parse_float=_check_float)
     if type(result) not in (expected if type(expected) is tuple else (expected,)):
         raise ValueError("持久 JSON 形状损坏")
     if require_canonical:
@@ -129,13 +131,20 @@ def parse_json(raw, expected=dict, *, require_canonical=False):
         if raw != encoded:
             raise ValueError("事实 JSON 列不是封存规范字节")
         return result
-    if tr is str:
+    if need_canonical:
+        canonical(result)
+    elif tr is str:
         if not raw.isascii():
             raw.encode("utf-8")
         if "\\u" in raw:
             canonical(result)
-    elif b"\\u" in raw:
+    elif b"\x00" in raw or b"\\u" in raw:
         canonical(result)
+    elif not raw.isascii():
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError:
+            canonical(result)
     return result
 
 

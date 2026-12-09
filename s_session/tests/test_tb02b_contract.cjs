@@ -232,4 +232,76 @@ test('异步图值保留根集合/区间合同与期限检查，原件不改写'
       birthOrder(WITHDRAWN, "first_known_generation"),
     );
   });
+  test("Q3 普通值快路径对抗回归：图值 kind、原型/代理键/混合回退、稀疏数组与微任务篡改均 fail-closed", async () => {
+    const V = API.Q3.V;
+    const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "tb03b-changes-only-browser.json"), "utf8"));
+    let cc004, cc005;
+    (function walk(o) {
+      if (!o || typeof o !== "object") return;
+      if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+      if (o.kind === "CC-004.inclusion_step" && !cc004) cc004 = o;
+      if (o.kind === "CC-005.inclusion_group" && !cc005) cc005 = o;
+      for (const v of Object.values(o)) walk(v);
+    })(fx);
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    for (const kind of ["array", "string", "null", "bool", "number"]) {
+      const v = new V.Value(null, { check() { throw new Error("budget-exceeded"); }, async *entries() {} }, { kind, extent: 0 });
+      await assert.rejects(() => V.keys(v, ["a"], "测试名"), /测试名 完整对象不符/);
+    }
+    // J2b: 原型链继承 + 第 3 次读 payload_hash 删除自有 revision
+    {
+      const rec = clone(cc004);
+      const ref = Object.assign(Object.create({ revision: rec.input_refs[0].revision }), rec.input_refs[0]);
+      rec.input_refs[0] = ref;
+      let phReads = 0; const origPh = ref.payload_hash;
+      Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete ref.revision; return origPh; } });
+      await assert.rejects(() => API.validateTyped(rec), /缺完整字段：revision/);
+    }
+    // J2c3: 第 3 次读 payload_hash 注入孤立代理键，第 3 次读 source_coord 删除
+    {
+      const rec = clone(cc004); const ref = rec.input_refs[0];
+      let phReads = 0, scReads = 0; const origPh = ref.payload_hash, origSc = ref.source_coord;
+      Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) ref["bad\ud800"] = "x"; return origPh; } });
+      Object.defineProperty(ref, "source_coord", { enumerable: true, configurable: true, get() { scReads++; if (scReads === 3) delete ref["bad\ud800"]; return origSc; } });
+      await assert.rejects(() => API.validateTyped(rec), /孤立 Unicode 代理项/);
+    }
+    // J2d + J2k: 混合图值接受且不双读前置 getter
+    {
+      const rec = clone(cc004); const ref = rec.input_refs[0];
+      let evtReads = 0; const origEvt = ref.event_id, origId = ref.identity_key;
+      Object.defineProperty(ref, "event_id", { enumerable: true, configurable: true, get() { evtReads++; return origEvt; } });
+      ref.identity_key = new V.Value(null, { check() {}, async scalar() { return origId; } }, { kind: "string", extent: origId.length });
+      await API.validateTyped(rec);
+      assert.equal(evtReads, 2);
+    }
+    // J2e / J2f / J2i + coordinateSet 稀疏数组
+    {
+      const rec = clone(cc005); const origM0 = rec.payload.members[0]; let m0Reads = 0;
+      Object.defineProperty(rec.payload.members, "0", { enumerable: true, configurable: true, get() { m0Reads++; if (m0Reads === 2) queueMicrotask(() => delete rec.payload.members[0]); return origM0; } });
+      await assert.rejects(() => API.validateTyped(rec), /稀疏数组/);
+    }
+    {
+      const rec = clone(cc004); const ref = rec.input_refs[0]; let phReads = 0; const origPh = ref.payload_hash;
+      Object.defineProperty(ref, "payload_hash", { enumerable: true, configurable: true, get() { phReads++; if (phReads === 3) delete rec.source_coords[0]; return origPh; } });
+      await assert.rejects(() => API.validateTyped(rec), /稀疏数组/);
+    }
+    {
+      const rec = clone(cc004); const ref = rec.input_refs[0]; let scReads = 0; const origSc = ref.source_coord;
+      Object.defineProperty(ref, "source_coord", { enumerable: true, configurable: true, get() { scReads++; return scReads === 4 ? null : origSc; } });
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+    }
+    {
+      const rec = clone(cc004); const ref2 = clone(rec.input_refs[0]); let sc2Reads = 0; const origSc2 = ref2.source_coord;
+      Object.defineProperty(ref2, "source_coord", { enumerable: true, configurable: true, get() { sc2Reads++; return origSc2; } });
+      rec.input_refs.push(ref2);
+      await assert.rejects(() => API.validateTyped(rec), /typed 源引用\/坐标不一一对应/);
+      assert.equal(sc2Reads, 3);
+    }
+    // E2E bindSources 微任务篡改
+    {
+      const snap = clone(fx.states[5].snapshot); const r0 = snap.raw_history[0]; const origId = r0.identity_key; let reads = 0;
+      Object.defineProperty(r0, "identity_key", { enumerable: true, configurable: true, get() { reads++; if (reads === 62) queueMicrotask(() => { r0.receipt_id = "rcpt-microtask-bypass"; }); return origId; } });
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /对象八键来源未绑定独立完整原始历史/);
+    }
+  });
 }

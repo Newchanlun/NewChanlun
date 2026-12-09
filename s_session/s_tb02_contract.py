@@ -186,39 +186,34 @@ def wire_tree(value, _dict=dict, _list=list, _str=str, _bool=bool, _type=type):
         if not value.isascii():
             value.encode("utf-8")
         return
-    if tv is not _dict and tv is not _list:
-        if value is not None and tv is not _bool:
-            raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+    if tv is _dict:
+        for key, item in value.items():
+            if _type(key) is not _str or not key:
+                raise ValueError("payload.key 必须是非空文本")
+            if not key.isascii():
+                key.encode("utf-8")
+            ti = _type(item)
+            if ti is _str:
+                if not item.isascii():
+                    item.encode("utf-8")
+            elif ti is _dict or ti is _list:
+                wire_tree(item)
+            elif item is not None and ti is not _bool:
+                raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
         return
-    stack = [value]
-    pop = stack.pop
-    append = stack.append
-    while stack:
-        cur = pop()
-        if _type(cur) is _dict:
-            for key, item in cur.items():
-                if _type(key) is not _str or not key:
-                    raise ValueError("payload.key 必须是非空文本")
-                if not key.isascii():
-                    key.encode("utf-8")
-                ti = _type(item)
-                if ti is _str:
-                    if not item.isascii():
-                        item.encode("utf-8")
-                elif ti is _dict or ti is _list:
-                    append(item)
-                elif item is not None and ti is not _bool:
-                    raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
-        else:
-            for item in cur:
-                ti = _type(item)
-                if ti is _str:
-                    if not item.isascii():
-                        item.encode("utf-8")
-                elif ti is _dict or ti is _list:
-                    append(item)
-                elif item is not None and ti is not _bool:
-                    raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+    if tv is _list:
+        for item in value:
+            ti = _type(item)
+            if ti is _str:
+                if not item.isascii():
+                    item.encode("utf-8")
+            elif ti is _dict or ti is _list:
+                wire_tree(item)
+            elif item is not None and ti is not _bool:
+                raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
+        return
+    if value is not None and tv is not _bool:
+        raise ValueError("TB02 wire 不允许 JSON number 或未知类型")
 
 
 def bar(value, name):

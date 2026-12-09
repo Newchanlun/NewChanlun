@@ -171,7 +171,7 @@
       let ok = actual.length === expected.length; for (let i = 0; ok && i < expected.length; i++) if (!actual.includes(expected[i])) ok = false;
       need(ok, name + " 完整字段不符"); return isVal ? v : of(v);
     }
-    const actual = []; for await (const e of v.entries()) actual.push(e.key);
+    need(v.kind === "object", name + " 完整对象不符"); const actual = []; for await (const e of v.entries()) actual.push(e.key);
     need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符"); return v;
   }
   function plainScalar(v) {
@@ -204,16 +204,16 @@
     if (v instanceof Value && v.reader) return N(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) return N(fv); const s = plainScalar(fv); wellFormed(s);
     need(s.length <= 20 && NUM_RE.test(s), "价格须为规范整数文本"); const n = BigInt(s); need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64"); return n;
   }
-  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); const r = equalPlain(fv, exp); return r !== null ? r : equal(fv, exp); }
-  async function fEqF(a, ka, b, kb) { const va = a instanceof Value && a.reader ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? await b.field(kb) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; const r = equalPlain(va, vb); return r !== null ? r : equal(va, vb); }
-  function rawRefMatches(ref, r, refKeys) {
-    if ((ref instanceof Value && ref.reader) || (r instanceof Value && r.reader)) return null;
-    const rp = r instanceof Value ? r.plain : r; if (rp === null || typeof rp !== "object" || Array.isArray(rp) || rp[NUMBER]) throw new Error("要求对象");
-    const fp = ref instanceof Value ? ref.plain : ref; checkKeysWF(Object.keys(rp));
-    if (fp === null || typeof fp !== "object" || Array.isArray(fp) || fp[NUMBER]) { for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; if (!Object.hasOwn(rp, k)) throw new Error("缺完整字段：" + k); rp[k]; } checkKeysWF(Object.keys(rp)); return false; }
-    const fks = Object.keys(fp); checkKeysWF(fks); let ok = fks.length === refKeys.length;
-    for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; if (!Object.hasOwn(rp, k)) throw new Error("缺完整字段：" + k); const rv = rp[k]; if (ok) { if (!Object.hasOwn(fp, k)) ok = false; else { const fv = fp[k]; if (typeof fv === "string" && typeof rv === "string") { if (fv !== rv) ok = false; } else { const eq = equalPlain(fv, rv); if (eq === null) return null; if (!eq) ok = false; } } } }
-    checkKeysWF(Object.keys(rp)); return ok;
+  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; return equal(fv, exp); }
+  async function fEqF(a, ka, b, kb) { const va = a instanceof Value && a.reader ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? await b.field(kb) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; return equal(va, vb); }
+  async function rawRefMatches(ref, r, refKeys) {
+    const out = {};
+    if (r instanceof Value && r.reader) {
+      for (let j = 0; j < refKeys.length; j++) out[refKeys[j]] = await r.field(refKeys[j]);
+    } else {
+      for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; wellFormed(k); await undefined; out[k] = plainFieldRead(r, k); }
+    }
+    return equal(ref, of(out));
   }
   async function list(v) {
     const a = [];
@@ -680,7 +680,7 @@
     S, fS,
     T, fT,
     I, fI,
-    N, fN, fEq, fEqF, rawRefMatches, checkKeysWF, plainScalar, wellFormed,
+    N, fN, fEq, fEqF, rawRefMatches, checkKeysWF, plainScalar, wellFormed, cmpFast,
     list,
     equal,
     cmp,
