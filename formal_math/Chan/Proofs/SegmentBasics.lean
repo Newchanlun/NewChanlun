@@ -7,6 +7,11 @@ public import Chan.Proofs.PenBridge
 public import Chan.Proofs.SegLandMain
 public import Chan.Proofs.SegLandPipeline
 public import Mathlib.Data.Rat.Init
+import Chan.Proofs.FractalBasics
+import Chan.Proofs.KlineBasics
+import Chan.Proofs.PenInvariantsBase
+import Chan.Proofs.PenInvariantsDecomp
+import Chan.Proofs.PenInvariantsUniqueness
 
 /-!
 # M13 线段基础性质（FM-33，#2696）
@@ -2349,6 +2354,1063 @@ theorem fm33_pen_triple_overlaps_of_no_break_start (a b c : Pen P)
     have hord : c.stop.pivot.extreme ≤ c.start.pivot.extreme := by
       rw [← hfc.1, ← hfc.2]; exact c.range.ordered
     exact le_trans (hbc_pt ▸ hord) hnb
+
+end
+
+/-! ## 第 7 项：累积确认时钟与有限延迟读数 -/
+
+private theorem segmentOfPens_endedBy_eq (firstPen : Nat) (endedBy : Option SegTermKind)
+    (ps : List (Pen P)) (s : Segment P)
+    (h : segmentOfPens firstPen endedBy ps = some s) :
+    s.endedBy = endedBy := by
+  cases ps with
+  | nil => simp [segmentOfPens] at h
+  | cons a r1 =>
+    cases r1 with
+    | nil => simp [segmentOfPens] at h
+    | cons b r2 =>
+      cases r2 with
+      | nil => simp [segmentOfPens] at h
+      | cons c more =>
+        simp only [segmentOfPens] at h
+        split_ifs at h with hc
+        simp only [Option.some.injEq] at h
+        rw [← h]
+
+private theorem fm33ConfirmedWithClock_go_map_fst_eq (orig : List (Pen P)) :
+    ∀ (fuel : Nat) (pos : Nat → Nat) (rest : List (Pen P)) (prevCum : Nat),
+      (fm33ConfirmedWithClock.go orig pos rest fuel prevCum).map Prod.fst =
+        (segmentTrace.walkMain orig pos rest fuel).filter fun s => s.endedBy.isSome
+  | 0, _, _, _ => rfl
+  | fuel + 1, pos, rest, prevCum => by
+    unfold fm33ConfirmedWithClock.go segmentTrace.walkMain
+    cases hw : rest.inits.findSome? atTimeMain with
+    | none =>
+      dsimp only
+      cases (List.map (fun n => 3 + 2 * n) (List.range ((rest.length - 1) / 2))).reverse.findSome? (fun n =>
+          match segmentOfPens 0 none (rest.take n) with
+          | some _ => some n
+          | none => none) with
+      | none => rfl
+      | some n =>
+        dsimp only
+        cases hs : segmentOfPens (pos 0) none ((orig.drop (pos 0)).take (pos n - pos 0)) with
+        | none => rfl
+        | some s =>
+          have hend := segmentOfPens_endedBy_eq _ none _ s hs
+          simp [hend]
+    | some tup =>
+      rcases tup with ⟨n, r, k, head, extra⟩
+      dsimp only
+      set tail := head :: (rest.drop (n + 1)).drop extra
+      set res := if r = .noGap then editConfirmOnce (k - extra) tail else (tail, 0)
+      set pos' := fun v =>
+        pos (n + v + (if 0 < v then extra else 0) + (if k - extra < v then res.2 else 0))
+      have hih := fm33ConfirmedWithClock_go_map_fst_eq orig fuel pos' res.1 (max prevCum (pos (n + k)))
+      cases hs : segmentOfPens (pos 0) (some r) ((orig.drop (pos 0)).take (pos n - pos 0)) with
+      | none => exact hih
+      | some s =>
+        have hend := segmentOfPens_endedBy_eq _ (some r) _ s hs
+        simp only [List.map_cons, List.filter_cons, hend, Option.isSome_some, ite_true]
+        exact congrArg (s :: ·) hih
+
+private def fm33WinKey (w : WorkWin P) : Nat × SegTermKind × Nat × Pen P × Nat :=
+  (w.size, w.row.seg.endedBy.getD .noGap, w.row.confirmIdx.getD 0, w.cut.head, w.cut.extra)
+
+private theorem findSome?_map_comm' {α β γ : Type _} (f : α → Option β) (g : β → γ) (l : List α) :
+    l.findSome? (fun x => (f x).map g) = (l.findSome? f).map g := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [List.findSome?_cons]
+    cases f a with
+    | none => exact ih
+    | some b => rfl
+
+private theorem atTimeMain_eq_map_modelAtTime' (ps : List (Pen P)) :
+    atTimeMain ps = (modelAtTime 0 0 ps).map fm33WinKey := by
+  unfold atTimeMain modelAtTime
+  cases ps with
+  | nil => rfl
+  | cons a rest =>
+    dsimp only
+    rw [← findSome?_map_comm']
+    congr 1
+    funext n
+    cases segmentBreak .main a.dir ((a :: rest).take n) ((a :: rest).drop n) with
+    | none => rfl
+    | some r =>
+      dsimp only
+      cases hs : segmentOfPens 0 (some r) ((a :: rest).take n) with
+      | none => rfl
+      | some s =>
+        have hend : s.endedBy = some r := segmentOfPens_endedBy_eq 0 (some r) _ s hs
+        cases (a :: rest).drop n with
+        | nil => rfl
+        | cons f tl =>
+          dsimp only
+          by_cases hr : r = .noGap
+          · rw [ite_eq_left hr, ite_eq_left hr]
+            unfold modelCutAt
+            dsimp only
+            by_cases hj : markFirstAbsorb a.dir f.start.pivot.extreme f.stop.pivot.extreme
+                f.stop.pivot.extreme 1 0 (tl.take tl.length) = 0
+            · rw [ite_eq_left hj, ite_eq_left hj]
+              dsimp only [Option.map, fm33WinKey]; rw [hend]; rfl
+            · rw [ite_eq_right hj, ite_eq_right hj]
+              cases (f :: tl)[markFirstAbsorb a.dir f.start.pivot.extreme f.stop.pivot.extreme
+                  f.stop.pivot.extreme 1 0 (tl.take tl.length)]? with
+              | none => rfl
+              | some p =>
+                dsimp only
+                cases splicePen? f p with
+                | none => rfl
+                | some g => dsimp only [Option.map, fm33WinKey]; rw [hend]; rfl
+          · rw [ite_eq_right hr, ite_eq_right hr]
+            dsimp only [Option.map, fm33WinKey]; rw [hend]; rfl
+
+private theorem winnerMain_eq_map_modelWinner' (ps : List (Pen P)) :
+    ps.inits.findSome? atTimeMain = (modelWinner 0 0 ps).map fm33WinKey := by
+  unfold modelWinner
+  have hfun : (atTimeMain : List (Pen P) → _) = fun x => (modelAtTime 0 0 x).map fm33WinKey :=
+    funext atTimeMain_eq_map_modelAtTime'
+  rw [hfun]
+  exact findSome?_map_comm' _ _ _
+
+private theorem go_clock_ge (orig : List (Pen P)) :
+    ∀ (fuel : Nat) (pos : Nat → Nat) (rest : List (Pen P)) (prevCum : Nat),
+      ∀ p ∈ fm33ConfirmedWithClock.go orig pos rest fuel prevCum, prevCum ≤ p.2
+  | 0, _, _, _, _, hp => by simp [fm33ConfirmedWithClock.go] at hp
+  | fuel + 1, pos, rest, prevCum, p, hp => by
+    unfold fm33ConfirmedWithClock.go at hp
+    cases hw : rest.inits.findSome? atTimeMain with
+    | none => rw [hw] at hp; simp at hp
+    | some tup =>
+      rcases tup with ⟨n, r, k, head, extra⟩
+      rw [hw] at hp
+      dsimp only at hp
+      set cIdx := max prevCum (pos (n + k))
+      set tail := head :: (rest.drop (n + 1)).drop extra
+      set res := if r = .noGap then editConfirmOnce (k - extra) tail else (tail, 0)
+      set pos' := fun v =>
+        pos (n + v + (if 0 < v then extra else 0) + (if k - extra < v then res.2 else 0))
+      have hge : prevCum ≤ cIdx := Nat.le_max_left _ _
+      cases hs : segmentOfPens (pos 0) (some r) ((orig.drop (pos 0)).take (pos n - pos 0)) with
+      | none =>
+        rw [hs] at hp
+        exact Nat.le_trans hge (go_clock_ge orig fuel pos' res.1 cIdx p hp)
+      | some s =>
+        rw [hs] at hp
+        rcases List.mem_cons.mp hp with rfl | hp'
+        · exact hge
+        · exact Nat.le_trans hge (go_clock_ge orig fuel pos' res.1 cIdx p hp')
+
+private theorem go_filter_eq_nil_of_gt (orig : List (Pen P)) (pos : Nat → Nat) (rest : List (Pen P))
+    (fuel prevCum i : Nat) (hgt : i < prevCum) :
+    (fm33ConfirmedWithClock.go orig pos rest fuel prevCum).filter (fun p => decide (p.2 ≤ i)) = [] := by
+  rw [List.filter_eq_nil_iff]
+  intro p hp hle
+  have hge := go_clock_ge orig fuel pos rest prevCum p hp
+  have hle' : p.2 ≤ i := of_decide_eq_true hle
+  omega
+
+private theorem go_filter_eq_nil_of_pos_gt (orig : List (Pen P)) (pos : Nat → Nat) (rest : List (Pen P))
+    (fuel prevCum i : Nat)
+    (hwin : ∀ w, modelWinner 0 0 rest = some w → i < pos (w.size + w.row.confirmIdx.getD 0)) :
+    (fm33ConfirmedWithClock.go orig pos rest fuel prevCum).filter (fun p => decide (p.2 ≤ i)) = [] := by
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+    unfold fm33ConfirmedWithClock.go
+    rw [winnerMain_eq_map_modelWinner']
+    cases hw : modelWinner 0 0 rest with
+    | none => rfl
+    | some w =>
+      dsimp only [Option.map_some, fm33WinKey]
+      have hgt_pos : i < pos (w.size + w.row.confirmIdx.getD 0) := hwin w hw
+      have hgt_c : i < max prevCum (pos (w.size + w.row.confirmIdx.getD 0)) :=
+        Nat.lt_of_lt_of_le hgt_pos (Nat.le_max_right _ _)
+      cases segmentOfPens (pos 0) (some (w.row.seg.endedBy.getD .noGap))
+          ((orig.drop (pos 0)).take (pos w.size - pos 0)) with
+      | none => exact go_filter_eq_nil_of_gt orig _ _ fuel _ i hgt_c
+      | some s =>
+        simp only [List.filter_cons, decide_eq_false_iff_not.mpr (Nat.not_le_of_lt hgt_c),
+          Bool.false_eq_true, ite_false]
+        exact go_filter_eq_nil_of_gt orig _ _ fuel _ i hgt_c
+
+private theorem modelWinner_size_add_k_ge_of_prefix_none {xs ys : List (Pen P)} {w : WorkWin P}
+    (hp : xs <+: ys) (hnone : modelWinner 0 0 xs = none) (hy : modelWinner 0 0 ys = some w) :
+    xs.length ≤ w.size + w.row.confirmIdx.getD 0 := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, r, k, t, ht_le, ht_eq, hat, _, _, _, _, hci, _⟩ :=
+    modelWinner_base_props ys w hy
+  rw [hci, Option.getD_some]
+  by_contra hlt
+  push Not at hlt
+  have ht_le_xs : t ≤ xs.length := by omega
+  obtain ⟨z, rfl⟩ := hp
+  have htake : (xs ++ z).take t = xs.take t := List.take_append_of_le_length ht_le_xs
+  rw [htake] at hat
+  have hmem : xs.take t ∈ xs.inits := (List.mem_inits _ _).mpr (List.take_prefix t xs)
+  have hnone' := (List.findSome?_eq_none_iff.mp hnone) (xs.take t) hmem
+  rw [hat] at hnone'
+  contradiction
+
+private theorem sweep1_dichotomy_exact (a : Pen P) (xs z : List (Pen P)) :
+    modelSweep1 a (xs ++ z) = modelSweep1 a xs ∨
+      xs = [] ∨
+      ∃ x y z' g, xs = [x] ∧ z = y :: z' ∧
+        a.range.contains y.range ∧ splicePen? a y = some g ∧
+        modelSweep1 a (xs ++ z) = ⟨g, 2⟩ := by
+  cases xs with
+  | nil => exact Or.inr (Or.inl rfl)
+  | cons x rs =>
+    cases rs with
+    | cons b bs => exact Or.inl rfl
+    | nil =>
+      cases z with
+      | nil => exact Or.inl rfl
+      | cons y zs =>
+        simp only [List.cons_append, List.nil_append, modelSweep1]
+        by_cases hinc : a.range.contains y.range
+        · rw [ite_eq_left hinc]
+          cases hsp : splicePen? a y with
+          | none => exact Or.inl rfl
+          | some g => exact Or.inr (Or.inr ⟨x, y, zs, g, rfl, rfl, hinc, hsp, by simp⟩)
+        · rw [ite_eq_right hinc]; exact Or.inl rfl
+
+private theorem go_take_eq_filter (origX origY : List (Pen P)) (i : Nat)
+    (horig : ∀ s0 e0, e0 ≤ i → (origX.drop s0).take (e0 - s0) = (origY.drop s0).take (e0 - s0)) :
+    ∀ (fuelX fuelY : Nat) (pos : Nat → Nat) (xs ys : List (Pen P)) (prevCum : Nat),
+      xs <+: ys →
+      fuelX ≤ fuelY →
+      xs.length ≤ fuelX →
+      prevCum ≤ i →
+      ys.IsChain penLinks →
+      (∀ d', penGeometry d' ys) →
+      (∀ v < xs.length, pos v ≤ i) →
+      (∀ v, xs.length ≤ v → i < pos v) →
+      fm33ConfirmedWithClock.go origX pos xs fuelX prevCum =
+        (fm33ConfirmedWithClock.go origY pos ys fuelY prevCum).filter (fun p => decide (p.2 ≤ i))
+  | 0, fuelY, pos, xs, ys, prevCum, _, _, hlenX, _, _, _, _, hpos_gt => by
+    have hxs_nil : xs = [] := List.eq_nil_of_length_eq_zero (Nat.eq_zero_of_le_zero hlenX)
+    subst hxs_nil
+    symm
+    exact go_filter_eq_nil_of_pos_gt origY pos ys fuelY prevCum i fun w _ => hpos_gt _ (Nat.zero_le _)
+  | fuelX + 1, fuelY, pos, xs, ys, prevCum, hp, hf, hlenX, hprev, chY, hgY, hpos_le, hpos_gt => by
+    cases fuelY with
+    | zero => omega
+    | succ fuelY =>
+      cases hwx : modelWinner 0 0 xs with
+      | none =>
+        have hlhs : fm33ConfirmedWithClock.go origX pos xs (fuelX + 1) prevCum = [] := by
+          unfold fm33ConfirmedWithClock.go
+          rw [winnerMain_eq_map_modelWinner', hwx]; rfl
+        rw [hlhs]
+        symm
+        exact go_filter_eq_nil_of_pos_gt origY pos ys (fuelY + 1) prevCum i fun w hwy =>
+          hpos_gt _ (modelWinner_size_add_k_ge_of_prefix_none hp hwx hwy)
+      | some w =>
+        unfold fm33ConfirmedWithClock.go
+        rw [winnerMain_eq_map_modelWinner', winnerMain_eq_map_modelWinner', hwx]
+        have hip : xs.inits <+: ys.inits := by obtain ⟨z, rfl⟩ := hp; simp
+        have hwy : modelWinner 0 0 ys = some w := hip.findSome?_eq_some hwx
+        rw [hwy]
+        dsimp only [Option.map_some, fm33WinKey]
+        have chX : xs.IsChain penLinks := by obtain ⟨z, rfl⟩ := hp; exact (List.isChain_append.mp chY).1
+        have hgX : ∀ d', penGeometry d' xs := fun d' q hq => hgY d' q (hp.mem hq)
+        obtain ⟨h3, _, hn3, _, _, _, a, f, s0, t0, rest, r, k, t,
+          ht_le, ht_eq, _, _, _, _, hend, hci, hdrop_ps, hf_dir, _, hk_ge, hkle, hcase⟩ :=
+          modelWinner_extract xs w chX hgX hwx
+        have hex_le_k : w.cut.extra ≤ k := by
+          obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, k', _, _, _, _, _, _, _, _, hci', _, _, _, _, _, hex, _⟩ :=
+            modelWinner_base_props xs w hwx
+          rw [hci] at hci'
+          have : k = k' := Option.some.inj hci'
+          omega
+        simp only [hend, hci, Option.getD_some]
+        have hnk_lt : w.size + k < xs.length := by omega
+        have hn_lt : w.size < xs.length := by omega
+        have hpos_nk : pos (w.size + k) ≤ i := hpos_le _ hnk_lt
+        have hpos_n : pos w.size ≤ i := hpos_le _ hn_lt
+        have hc_le : max prevCum (pos (w.size + k)) ≤ i := Nat.max_le.mpr ⟨hprev, hpos_nk⟩
+        have hslice_eq : (origX.drop (pos 0)).take (pos w.size - pos 0) =
+            (origY.drop (pos 0)).take (pos w.size - pos 0) := horig (pos 0) (pos w.size) hpos_n
+        have htail_eq :
+            fm33ConfirmedWithClock.go origX
+              (fun v => pos (w.size + v + (if 0 < v then w.cut.extra else 0) +
+                (if k - w.cut.extra < v then
+                  (if r = .noGap then editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)
+                   else (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra, 0)).2
+                else 0)))
+              (if r = .noGap then editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)
+               else (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra, 0)).1
+              fuelX (max prevCum (pos (w.size + k))) =
+            (fm33ConfirmedWithClock.go origY
+              (fun v => pos (w.size + v + (if 0 < v then w.cut.extra else 0) +
+                (if k - w.cut.extra < v then
+                  (if r = .noGap then editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)
+                   else (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra, 0)).2
+                else 0)))
+              (if r = .noGap then editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)
+               else (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra, 0)).1
+              fuelY (max prevCum (pos (w.size + k)))).filter (fun p => decide (p.2 ≤ i)) := by
+          obtain ⟨zY, hzY⟩ := hp
+          have hdrop_nX : xs.drop w.size = f :: xs.drop (w.size + 1) := by
+            have htl := congrArg List.tail hdrop_ps
+            simp only [List.tail_drop, List.tail_cons] at htl
+            rw [hdrop_ps, htl]
+          have hrawY_eq : ys.drop (w.size + 1) = xs.drop (w.size + 1) ++ zY := by
+            rw [← hzY]; exact List.drop_append_of_le_length (by omega)
+          have hdrop_nY : ys.drop w.size = f :: ys.drop (w.size + 1) := by
+            have h1 : ys.drop w.size = xs.drop w.size ++ zY := by
+              rw [← hzY, List.drop_append_of_le_length (by omega)]
+            rw [h1, hdrop_nX, List.cons_append, hrawY_eq]
+          have ch_fullY : (f :: ys.drop (w.size + 1)).IsChain penLinks := hdrop_nY ▸ chY.drop w.size
+          have hg_fullY : ∀ d', penGeometry d' (f :: ys.drop (w.size + 1)) := fun d' q hq =>
+            hgY d' q (List.mem_of_mem_drop (hdrop_nY.symm ▸ hq))
+          rcases hcase with ⟨rfl, hcek, hcut_X, hland_X, mid', sL, tL, tailX, happly_X, hj_eq, _,
+              hskL, hs_not, hs_dir, ht_dir, hs_stop, hch_redX, hhg_redX⟩ | ⟨hne, hceq⟩
+          · simp only [ite_true]
+            have hland_Y : landIdx a.dir f.start.pivot.extreme f.stop.pivot.extreme f.stop.pivot.extreme 1
+                (ys.drop (w.size + 1)) = some k := by
+              rw [hrawY_eq]; exact landIdx_append a.dir _ _ _ 1 k _ _ hland_X
+            have hcut_Y : modelCutAt a.dir f (ys.drop (w.size + 1)) k = some w.cut := by
+              have htake_eq : (ys.drop (w.size + 1)).take k = (xs.drop (w.size + 1)).take k := by
+                rw [hrawY_eq, List.take_append_of_le_length (by simp [List.length_drop]; omega)]
+              have hcut_tk : modelCutAt a.dir f ((xs.drop (w.size + 1)).take k) k = some w.cut := by
+                have hdrop_t : modelCutAt a.dir f (xs.drop (w.size + 1)) k = some w.cut := hcut_X
+                have hlen_x : (xs.drop (w.size + 1)).length ≥ k := by simp [List.length_drop]; omega
+                unfold modelCutAt at hdrop_t ⊢
+                simp only [List.take_take, Nat.min_self]
+                set j := markFirstAbsorb a.dir f.start.pivot.extreme f.stop.pivot.extreme f.stop.pivot.extreme 1 0
+                    ((xs.drop (w.size + 1)).take k)
+                by_cases hj0 : j = 0
+                · rw [ite_eq_left hj0] at hdrop_t ⊢; exact hdrop_t
+                · rw [ite_eq_right hj0] at hdrop_t ⊢
+                  have hj_le : j ≤ k := by
+                    have := markFirstAbsorb_le a.dir f.start.pivot.extreme f.stop.pivot.extreme f.stop.pivot.extreme 1 0
+                      ((xs.drop (w.size + 1)).take k) (by omega) (by omega)
+                    simp only [List.length_take] at this; omega
+                  have hget_eq : (f :: (xs.drop (w.size + 1)).take k)[j]? = (f :: xs.drop (w.size + 1))[j]? := by
+                    cases hj' : j with
+                    | zero => exact absurd hj' hj0
+                    | succ j' =>
+                      simp only [List.getElem?_cons_succ, List.getElem?_take]
+                      rw [ite_eq_left (by omega)]
+                  rw [hget_eq]; exact hdrop_t
+              exact modelCutAt_take_eq a.dir f (ys.drop (w.size + 1)) k w.cut (htake_eq ▸ hcut_tk)
+            obtain ⟨hch_redY, hhg_redY⟩ := modelCutAt_apply_good a.dir f (ys.drop (w.size + 1)) k w.cut
+              ch_fullY hg_fullY hf_dir hland_Y hcut_Y
+            have hex_le_X : w.cut.extra ≤ (xs.drop (w.size + 1)).length :=
+              (modelCutAt_bounds a.dir f (xs.drop (w.size + 1)) k w.cut hcut_X).2.1
+            have happ_X : w.cut.apply (xs.drop (w.size + 1)) = (w.cut.head :: mid' ++ [sL]) ++ tL :: tailX := by
+              simpa [List.cons_append, List.append_assoc] using happly_X
+            have happ_Y : w.cut.apply (ys.drop (w.size + 1)) = (w.cut.head :: mid' ++ [sL]) ++ tL :: (tailX ++ zY) := by
+              have h1 : w.cut.apply (ys.drop (w.size + 1)) = w.cut.apply (xs.drop (w.size + 1)) ++ zY := by
+                simp only [WorkCut.apply, hrawY_eq, List.drop_append_of_le_length hex_le_X, List.cons_append]
+              rw [h1, happ_X]; simp [List.append_assoc]
+            have hpref_len : (w.cut.head :: mid' ++ [sL]).length = k - w.cut.extra := by simp; omega
+            have hxs_len_eq : xs.length = w.size + k + 1 + tailX.length := by
+              have hlen1 := congrArg List.length happ_X
+              simp only [WorkCut.apply, List.length_cons, List.length_drop, List.length_append, hpref_len] at hlen1
+              omega
+            have hed_X : editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra) =
+                ((w.cut.head :: mid' ++ [sL]) ++ (modelSweep1 tL tailX).apply tailX, (modelSweep1 tL tailX).extra) := by
+              change editConfirmOnce (k - w.cut.extra) (w.cut.apply (xs.drop (w.size + 1))) = _
+              rw [happ_X, ← hpref_len]; exact editConfirmOnce_append (w.cut.head :: mid' ++ [sL]) tL tailX
+            have hed_Y : editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra) =
+                ((w.cut.head :: mid' ++ [sL]) ++ (modelSweep1 tL (tailX ++ zY)).apply (tailX ++ zY), (modelSweep1 tL (tailX ++ zY)).extra) := by
+              change editConfirmOnce (k - w.cut.extra) (w.cut.apply (ys.drop (w.size + 1))) = _
+              rw [happ_Y, ← hpref_len]; exact editConfirmOnce_append (w.cut.head :: mid' ++ [sL]) tL (tailX ++ zY)
+            have hqsY_ch : (editConfirmOnce (k - w.cut.extra) (w.cut.apply (ys.drop (w.size + 1)))).1.IsChain penLinks :=
+              (editConfirmOnce_good .up (k - w.cut.extra) _ hch_redY (hhg_redY .up)).1
+            have hqsY_hg : ∀ d', penGeometry d' (editConfirmOnce (k - w.cut.extra) (w.cut.apply (ys.drop (w.size + 1)))).1 := fun d' =>
+              (editConfirmOnce_good d' (k - w.cut.extra) _ hch_redY (hhg_redY d')).2.1
+            have hswX_bd : (modelSweep1 tL tailX).extra ≤ tailX.length := by
+              rcases modelSweep1_cases tL tailX with h0 | ⟨_, _, _, _, htl_eq, _, _, h2⟩
+              · rw [h0]; exact Nat.zero_le _
+              · rw [h2, htl_eq]; simp
+            rcases sweep1_dichotomy_exact tL tailX zY with hsame | hnil | ⟨x, y, z', g, htx_eq, hz_eq, hinc, hsp, hswY_eq⟩
+            · have hqs_pref : (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1 <+:
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)).1 := by
+                rw [hed_X, hed_Y, hsame]
+                dsimp only [WorkCut.apply]
+                rw [List.drop_append_of_le_length hswX_bd]
+                exact ⟨zY, by simp [List.append_assoc]⟩
+              have hh_eq : (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).2 =
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)).2 := by
+                rw [hed_X, hed_Y, hsame]
+              have hqsX_len : (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1.length =
+                  k - w.cut.extra + 1 + (tailX.length - (modelSweep1 tL tailX).extra) := by
+                rw [hed_X]
+                have hpl : mid'.length + 2 = k - w.cut.extra := by
+                  simp only [List.length_cons, List.length_append, List.length_nil] at hpref_len
+                  omega
+                simp [WorkCut.apply]
+                omega
+              have hX_eq : (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).2 =
+                  (modelSweep1 tL tailX).extra := by rw [hed_X]
+              rw [← hh_eq]
+              refine go_take_eq_filter origX origY i horig fuelX fuelY _ _ _ _
+                hqs_pref (by omega) (by omega) hc_le hqsY_ch hqsY_hg ?_ ?_
+              · intro v hv
+                rw [hX_eq]
+                apply hpos_le
+                split_ifs <;> omega
+              · intro v hv
+                rw [hX_eq]
+                apply hpos_gt
+                split_ifs <;> omega
+            · -- tailX = []
+              have hc_dir : w.cut.head.dir ≠ a.dir := by
+                have := (modelCutAt_bounds a.dir f (xs.drop (w.size + 1)) k w.cut hcut_X).2.2.2
+                rwa [this]
+              have hqsX_none : modelWinner 0 0
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1 = none := by
+                rw [hed_X, hnil]
+                have hqsX_eq : (w.cut.head :: mid' ++ [sL]) ++ (modelSweep1 tL []).apply [] =
+                    w.cut.head :: (mid' ++ sL :: tL :: []) := by simp [modelSweep1, WorkCut.apply, List.append_assoc]
+                rw [hqsX_eq]
+                have hch_q : (w.cut.head :: (mid' ++ sL :: tL :: [])).IsChain penLinks := by
+                  have := (editConfirmOnce_good .up (k - w.cut.extra) _ hch_redX (hhg_redX .up)).1
+                  dsimp only [WorkCut.apply] at this
+                  rw [hed_X, hnil] at this
+                  simpa [modelSweep1, WorkCut.apply, List.append_assoc] using this
+                have hhg_q : ∀ d', penGeometry d' (w.cut.head :: (mid' ++ sL :: tL :: [])) := fun d' => by
+                  have := (editConfirmOnce_good d' (k - w.cut.extra) _ hch_redX (hhg_redX d')).2.1
+                  dsimp only [WorkCut.apply] at this
+                  rw [hed_X, hnil] at this
+                  simpa [modelSweep1, WorkCut.apply, List.append_assoc] using this
+                exact rewrite_tail_no_winner a.dir f.start.pivot.extreme w.cut.head mid' sL tL []
+                  hc_dir hs_dir ht_dir hs_stop hs_not hskL (Or.inl rfl) hch_q hhg_q
+              have hlhs_nil : fm33ConfirmedWithClock.go origX
+                  (fun v => pos (w.size + v + (if 0 < v then w.cut.extra else 0) +
+                    (if k - w.cut.extra < v then (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).2 else 0)))
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1
+                  fuelX (max prevCum (pos (w.size + k))) = [] := by
+                cases fuelX with
+                | zero => rfl
+                | succ fuelX =>
+                  unfold fm33ConfirmedWithClock.go
+                  rw [winnerMain_eq_map_modelWinner', hqsX_none]; rfl
+              rw [hlhs_nil]
+              symm
+              set swY := modelSweep1 tL (tailX ++ zY)
+              set prefY := w.cut.head :: (mid' ++ sL :: swY.head :: [])
+              have hprefY_pref : prefY <+:
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)).1 := by
+                rw [hed_Y]
+                refine ⟨(tailX ++ zY).drop swY.extra, ?_⟩
+                simp [prefY, WorkCut.apply, List.append_assoc]
+              have hprefY_ch : prefY.IsChain penLinks := by
+                obtain ⟨z', hz'⟩ := hprefY_pref
+                dsimp only [WorkCut.apply] at hqsY_ch
+                rw [← hz'] at hqsY_ch
+                exact (List.isChain_append.mp hqsY_ch).1
+              have hprefY_hg : ∀ d', penGeometry d' prefY := fun d' q hq => hqsY_hg d' q (hprefY_pref.mem hq)
+              have hswY_start : swY.head.start = tL.start := modelSweep1_start tL (tailX ++ zY)
+              have hswY_dir : swY.head.dir ≠ a.dir := by simpa only [Pen.dir, hswY_start] using ht_dir
+              have hs_swY_stop : sL.stop.pivot = swY.head.start.pivot := by rw [hswY_start]; exact hs_stop
+              have hprefY_none : modelWinner 0 0 prefY = none :=
+                rewrite_tail_no_winner a.dir f.start.pivot.extreme w.cut.head mid' sL swY.head []
+                  hc_dir hs_dir hswY_dir hs_swY_stop hs_not hskL (Or.inl rfl) hprefY_ch hprefY_hg
+              have hprefY_len : prefY.length = k - w.cut.extra + 1 := by
+                simp only [prefY, List.length_cons, List.length_append, List.length_nil]
+                simp only [List.length_cons, List.length_append, List.length_nil] at hpref_len
+                omega
+              exact go_filter_eq_nil_of_pos_gt origY _ _ fuelY _ i fun w' hw' => by
+                have hge := modelWinner_size_add_k_ge_of_prefix_none hprefY_pref hprefY_none hw'
+                rw [hprefY_len] at hge
+                apply hpos_gt
+                rw [hxs_len_eq, hnil]
+                simp only [List.length_nil]
+                split_ifs <;> omega
+            · -- tailX = [x], zY = y :: z', swY = ⟨g, 2⟩
+              have hc_dir : w.cut.head.dir ≠ a.dir := by
+                have := (modelCutAt_bounds a.dir f (xs.drop (w.size + 1)) k w.cut hcut_X).2.2.2
+                rwa [this]
+              have hch_tY : (tL :: (tailX ++ zY)).IsChain penLinks := by
+                rw [happ_Y] at hch_redY
+                exact (List.isChain_append.mp hch_redY).2.1
+              have hhg_tY : penGeometry a.dir (tL :: (tailX ++ zY)) := by
+                intro q hq rev
+                rw [happ_Y] at hhg_redY
+                exact hhg_redY a.dir q (List.mem_append_right _ hq) rev
+              have hch_xyz : (tL :: x :: y :: z').IsChain penLinks := by
+                simpa [htx_eq, hz_eq] using hch_tY
+              have hhg_xyz : penGeometry a.dir (tL :: x :: y :: z') := by
+                simpa [htx_eq, hz_eq] using hhg_tY
+              obtain ⟨htx_l, hxy_z⟩ := List.isChain_cons_cons.mp hch_xyz
+              obtain ⟨hxy_l, _⟩ := List.isChain_cons_cons.mp hxy_z
+              have hx_dir : x.dir = a.dir := by
+                have hne := pen_dir_ne_of_link htx_l
+                cases hxd : x.dir <;> cases had : a.dir <;> cases htd : tL.dir <;> simp_all
+              have hy_opp : y.dir ≠ a.dir := by
+                have hne := pen_dir_ne_of_link hxy_l
+                rw [hx_dir] at hne; exact hne.symm
+              have hx_not : advances a.dir tL.start.pivot.extreme x.stop.pivot.extreme = false := by
+                have hfit_t := hhg_xyz tL List.mem_cons_self ht_dir
+                have hfit_y := hhg_xyz y (by simp) hy_opp
+                change x.stop.pivot = y.start.pivot at hxy_l
+                have hnt := hfit_t.1
+                have hny := hfit_y.1
+                rw [← hxy_l] at hny
+                cases hd : a.dir <;>
+                  (simp only [hd, penNear, advances, Bar.contains, ite_true, ite_false, reduceCtorEq] at hnt hny hinc ⊢; grind)
+              have hqsX_none : modelWinner 0 0
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1 = none := by
+                rw [hed_X, htx_eq]
+                have hqsX_eq : (w.cut.head :: mid' ++ [sL]) ++ (modelSweep1 tL [x]).apply [x] =
+                    w.cut.head :: (mid' ++ sL :: tL :: [x]) := by simp [modelSweep1, WorkCut.apply, List.append_assoc]
+                rw [hqsX_eq]
+                have hch_q : (w.cut.head :: (mid' ++ sL :: tL :: [x])).IsChain penLinks := by
+                  have := (editConfirmOnce_good .up (k - w.cut.extra) _ hch_redX (hhg_redX .up)).1
+                  dsimp only [WorkCut.apply] at this
+                  rw [hed_X, htx_eq] at this
+                  simpa [modelSweep1, WorkCut.apply, List.append_assoc] using this
+                have hhg_q : ∀ d', penGeometry d' (w.cut.head :: (mid' ++ sL :: tL :: [x])) := fun d' => by
+                  have := (editConfirmOnce_good d' (k - w.cut.extra) _ hch_redX (hhg_redX d')).2.1
+                  dsimp only [WorkCut.apply] at this
+                  rw [hed_X, htx_eq] at this
+                  simpa [modelSweep1, WorkCut.apply, List.append_assoc] using this
+                exact rewrite_tail_no_winner a.dir f.start.pivot.extreme w.cut.head mid' sL tL [x]
+                  hc_dir hs_dir ht_dir hs_stop hs_not hskL (Or.inr ⟨x, rfl, hx_dir, hx_not⟩) hch_q hhg_q
+              have hlhs_nil : fm33ConfirmedWithClock.go origX
+                  (fun v => pos (w.size + v + (if 0 < v then w.cut.extra else 0) +
+                    (if k - w.cut.extra < v then (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).2 else 0)))
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (xs.drop (w.size + 1)).drop w.cut.extra)).1
+                  fuelX (max prevCum (pos (w.size + k))) = [] := by
+                cases fuelX with
+                | zero => rfl
+                | succ fuelX =>
+                  unfold fm33ConfirmedWithClock.go
+                  rw [winnerMain_eq_map_modelWinner', hqsX_none]; rfl
+              rw [hlhs_nil]
+              symm
+              set swY := modelSweep1 tL (tailX ++ zY)
+              set prefY := w.cut.head :: (mid' ++ sL :: swY.head :: [])
+              have hprefY_pref : prefY <+:
+                  (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)).1 := by
+                rw [hed_Y]
+                refine ⟨(tailX ++ zY).drop swY.extra, ?_⟩
+                simp [prefY, WorkCut.apply, List.append_assoc]
+              have hprefY_ch : prefY.IsChain penLinks := by
+                obtain ⟨z'', hz''⟩ := hprefY_pref
+                dsimp only [WorkCut.apply] at hqsY_ch
+                rw [← hz''] at hqsY_ch
+                exact (List.isChain_append.mp hqsY_ch).1
+              have hprefY_hg : ∀ d', penGeometry d' prefY := fun d' q hq => hqsY_hg d' q (hprefY_pref.mem hq)
+              have hswY_start : swY.head.start = tL.start := modelSweep1_start tL (tailX ++ zY)
+              have hswY_dir : swY.head.dir ≠ a.dir := by simpa only [Pen.dir, hswY_start] using ht_dir
+              have hs_swY_stop : sL.stop.pivot = swY.head.start.pivot := by rw [hswY_start]; exact hs_stop
+              have hprefY_none : modelWinner 0 0 prefY = none :=
+                rewrite_tail_no_winner a.dir f.start.pivot.extreme w.cut.head mid' sL swY.head []
+                  hc_dir hs_dir hswY_dir hs_swY_stop hs_not hskL (Or.inl rfl) hprefY_ch hprefY_hg
+              have hprefY_len : prefY.length = k - w.cut.extra + 1 := by
+                simp only [prefY, List.length_cons, List.length_append, List.length_nil]
+                simp only [List.length_cons, List.length_append, List.length_nil] at hpref_len
+                omega
+              have hhY_eq : (editConfirmOnce (k - w.cut.extra) (w.cut.head :: (ys.drop (w.size + 1)).drop w.cut.extra)).2 = 2 := by
+                rw [hed_Y, hswY_eq]
+              exact go_filter_eq_nil_of_pos_gt origY _ _ fuelY _ i fun w' hw' => by
+                have hge := modelWinner_size_add_k_ge_of_prefix_none hprefY_pref hprefY_none hw'
+                rw [hprefY_len] at hge
+                rw [hhY_eq]
+                apply hpos_gt
+                rw [hxs_len_eq, htx_eq]
+                simp only [List.length_singleton]
+                split_ifs <;> omega
+          · -- r ≠ .noGap
+            rw [ite_eq_right hne, ite_eq_right hne]
+            have hex0 : w.cut.extra = 0 := by rw [hceq]
+            have hhead_eq : w.cut.head = f := by rw [hceq]
+            simp only [hex0, hhead_eq, List.drop_zero, Nat.sub_zero]
+            have hqs_pref : f :: xs.drop (w.size + 1) <+: f :: ys.drop (w.size + 1) :=
+              ⟨zY, by simp [hrawY_eq]⟩
+            refine go_take_eq_filter origX origY i horig fuelX fuelY _ _ _ _
+              hqs_pref (by omega) (by simp; omega) hc_le ch_fullY hg_fullY ?_ ?_
+            · intro v hv
+              simp only [List.length_cons, List.length_drop] at hv
+              apply hpos_le
+              split_ifs <;> omega
+            · intro v hv
+              simp only [List.length_cons, List.length_drop] at hv
+              apply hpos_gt
+              split_ifs <;> omega
+        rw [hslice_eq]
+        cases segmentOfPens (pos 0) (some r) ((origY.drop (pos 0)).take (pos w.size - pos 0)) with
+        | none => exact htail_eq
+        | some s =>
+          simp only [List.filter_cons, decide_eq_true hc_le, ite_true]
+          exact congrArg ((s, max prevCum (pos (w.size + k))) :: ·) htail_eq
+
+private theorem fm33ConfirmedWithClock_take_eq_filter (h : List (Pen P)) (start i : Nat)
+    (ch : h.IsChain penLinks) (hg : ∀ d', penGeometry d' h) (hi : i < h.length) :
+    fm33ConfirmedWithClock (h.take (i + 1)) start =
+      (fm33ConfirmedWithClock h start).filter (fun p => decide (p.2 ≤ i)) := by
+  unfold fm33ConfirmedWithClock
+  have hxs_pref : (h.take (i + 1)).drop start <+: h.drop start := by
+    refine ⟨h.drop (max start (i + 1)), ?_⟩
+    by_cases hs : start ≤ i + 1
+    · have hm : max start (i + 1) = i + 1 := Nat.max_eq_right hs
+      rw [hm, List.drop_take]
+      have h1 : (h.drop start).take (i + 1 - start) ++ (h.drop start).drop (i + 1 - start) = h.drop start :=
+        List.take_append_drop _ _
+      rw [List.drop_drop, Nat.add_sub_of_le hs] at h1
+      exact h1
+    · have hm : max start (i + 1) = start := Nat.max_eq_left (by omega)
+      have hnil : (h.take (i + 1)).drop start = [] := by
+        rw [List.drop_eq_nil_iff, List.length_take]; omega
+      rw [hm, hnil, List.nil_append]
+  have hlen_le : ((h.take (i + 1)).drop start).length ≤ (h.drop start).length :=
+    hxs_pref.length_le
+  have horig : ∀ s0 e0, e0 ≤ i → ((h.take (i + 1)).drop s0).take (e0 - s0) = (h.drop s0).take (e0 - s0) := by
+    intro s0 e0 he0
+    rw [List.drop_take, List.take_take]
+    congr 1
+    omega
+  exact go_take_eq_filter (h.take (i + 1)) h i horig _ _ (start + ·) _ _ 0
+    hxs_pref hlen_le (Nat.le_refl _) (Nat.zero_le _) (ch.drop start)
+    (fun d' q hq => hg d' q (List.mem_of_mem_drop hq))
+    (by
+      intro v hv
+      simp only [List.length_drop, List.length_take] at hv
+      omega)
+    (by
+      intro v hv
+      simp only [List.length_drop, List.length_take] at hv
+      omega)
+
+private theorem fm33_confirmed_causal_of_pen_decomp
+    (metric : Pen P → Nat) (pens_pre pens_full pTail : List (Pen P)) (start i : Nat)
+    (hfull : pens_full = pens_pre ++ pTail)
+    (ch : pens_full.IsChain penLinks) (hg : ∀ d', penGeometry d' pens_full)
+    (htail : ∀ q ∈ pTail, i < metric q) :
+    ((fm33ConfirmedWithClock pens_pre start).filter fun (_, cIdx) =>
+      match pens_pre[cIdx]? with | some q => metric q == i | none => false) =
+    ((fm33ConfirmedWithClock pens_full start).filter fun (_, cIdx) =>
+      match pens_full[cIdx]? with | some q => metric q == i | none => false) ∧
+    ((fm33ConfirmedWithClock pens_pre start).filter fun (_, cIdx) =>
+      match pens_pre[cIdx]? with | some q => decide (metric q ≤ i) | none => false) =
+    ((fm33ConfirmedWithClock pens_full start).filter fun (_, cIdx) =>
+      match pens_full[cIdx]? with | some q => decide (metric q ≤ i) | none => false) := by
+  cases hm : pens_pre.length with
+  | zero =>
+    have hpre_nil : pens_pre = [] := List.eq_nil_of_length_eq_zero hm
+    subst hpre_nil
+    simp only [List.nil_append] at hfull
+    subst hfull
+    have hclk_nil : fm33ConfirmedWithClock ([] : List (Pen P)) start = [] := by
+      simp [fm33ConfirmedWithClock, fm33ConfirmedWithClock.go]
+    rw [hclk_nil]
+    constructor
+    · simp only [List.filter_nil]
+      symm; rw [List.filter_eq_nil_iff]
+      intro p _ hpred
+      cases hget : pens_full[p.2]? with
+      | none => simp [hget] at hpred
+      | some q =>
+        have hgt := htail q (List.mem_of_getElem? hget)
+        simp only [hget, beq_iff_eq] at hpred
+        omega
+    · simp only [List.filter_nil]
+      symm; rw [List.filter_eq_nil_iff]
+      intro p _ hpred
+      cases hget : pens_full[p.2]? with
+      | none => simp [hget] at hpred
+      | some q =>
+        have hgt := htail q (List.mem_of_getElem? hget)
+        simp only [hget, decide_eq_true_eq] at hpred
+        omega
+  | succ m =>
+    have hm_lt : m < pens_full.length := by rw [hfull, List.length_append, hm]; omega
+    have htake_eq : pens_full.take (m + 1) = pens_pre := by
+      rw [hfull, ← hm, List.take_left]
+    have hclk := fm33ConfirmedWithClock_take_eq_filter pens_full start m ch hg hm_lt
+    rw [htake_eq] at hclk
+    rw [hclk, List.filter_filter, List.filter_filter]
+    constructor
+    · apply List.filter_congr
+      intro p _
+      by_cases hle : p.2 ≤ m
+      · have hlt : p.2 < pens_pre.length := by omega
+        have hget : pens_full[p.2]? = pens_pre[p.2]? := by
+          rw [hfull, List.getElem?_append_left hlt]
+        simp [hle, hget]
+      · have hge : pens_pre.length ≤ p.2 := by omega
+        have hget : pens_full[p.2]? = pTail[p.2 - pens_pre.length]? := by
+          rw [hfull, List.getElem?_append_right hge]
+        simp only [decide_eq_false_iff_not.mpr hle, Bool.and_false, hget]
+        cases hq : pTail[p.2 - pens_pre.length]? with
+        | none => rfl
+        | some q =>
+          have hgt := htail q (List.mem_of_getElem? hq)
+          symm
+          exact beq_eq_false_iff_ne.mpr (by omega)
+    · apply List.filter_congr
+      intro p _
+      by_cases hle : p.2 ≤ m
+      · have hlt : p.2 < pens_pre.length := by omega
+        have hget : pens_full[p.2]? = pens_pre[p.2]? := by
+          rw [hfull, List.getElem?_append_left hlt]
+        simp [hle, hget]
+      · have hge : pens_pre.length ≤ p.2 := by omega
+        have hget : pens_full[p.2]? = pTail[p.2 - pens_pre.length]? := by
+          rw [hfull, List.getElem?_append_right hge]
+        simp only [decide_eq_false_iff_not.mpr hle, Bool.and_false, hget]
+        cases hq : pTail[p.2 - pens_pre.length]? with
+        | none => rfl
+        | some q =>
+          have hgt := htail q (List.mem_of_getElem? hq)
+          symm
+          exact decide_eq_false_iff_not.mpr (by omega)
+
+private theorem source_last_strict_of_chain {ms : List (MergedBar P)}
+    (hch : ms.IsChain fun a b => a.source.last + 1 = b.source.first)
+    {j₁ j₂ : Nat} (hlt : j₁ < j₂) {m₁ m₂ : MergedBar P}
+    (h1 : ms[j₁]? = some m₁) (h2 : ms[j₂]? = some m₂) :
+    m₁.source.last < m₂.source.last := by
+  have hstrict : ms.IsChain fun a b => a.source.last < b.source.last := by
+    refine hch.imp ?_
+    intro a b hab
+    have hord := b.source.ordered
+    omega
+  have h1' : j₁ < ms.length := (List.getElem?_eq_some_iff.mp h1).1
+  have h2' : j₂ < ms.length := (List.getElem?_eq_some_iff.mp h2).1
+  have hm1 : ms[j₁] = m₁ := (List.getElem?_eq_some_iff.mp h1).2
+  have hm2 : ms[j₂] = m₂ := (List.getElem?_eq_some_iff.mp h2).2
+  rw [← hm1, ← hm2]
+  have hrel : ∀ k (hk : j₁ + k + 1 < ms.length), ms[j₁].source.last < ms[j₁ + k + 1].source.last := by
+    intro k
+    induction k with
+    | zero =>
+      intro hk
+      exact (List.isChain_iff_getElem.mp hstrict) j₁ hk
+    | succ k ih =>
+      intro hk
+      have hprev := ih (by omega)
+      have hstep := (List.isChain_iff_getElem.mp hstrict) (j₁ + k + 1) hk
+      exact Nat.lt_trans hprev hstep
+  obtain ⟨k, hk⟩ : ∃ k, j₂ = j₁ + k + 1 := ⟨j₂ - j₁ - 1, by omega⟩
+  subst hk
+  exact hrel k h2'
+
+private theorem pen_stop_first_strict_of_chain {ps : List (Pen P)}
+    (hch : ps.IsChain penLinks)
+    {j₁ j₂ : Nat} (hlt : j₁ < j₂) {p₁ p₂ : Pen P}
+    (h1 : ps[j₁]? = some p₁) (h2 : ps[j₂]? = some p₂) :
+    p₁.stop.pivot.first < p₂.stop.pivot.first := by
+  have hstrict : ps.IsChain fun a b => a.stop.pivot.first < b.stop.pivot.first := by
+    refine hch.imp ?_
+    intro a b hab
+    have hsep := b.stop.separated
+    simp only [b.linked] at hsep
+    change a.stop.pivot = b.start.pivot at hab
+    rw [hab]
+    have hsep2 := (hsep b.start.pivot rfl).2
+    omega
+  have h2' : j₂ < ps.length := (List.getElem?_eq_some_iff.mp h2).1
+  have hm1 : ps[j₁] = p₁ := (List.getElem?_eq_some_iff.mp h1).2
+  have hm2 : ps[j₂] = p₂ := (List.getElem?_eq_some_iff.mp h2).2
+  rw [← hm1, ← hm2]
+  have hrel : ∀ k (hk : j₁ + k + 1 < ps.length), ps[j₁].stop.pivot.first < ps[j₁ + k + 1].stop.pivot.first := by
+    intro k
+    induction k with
+    | zero =>
+      intro hk
+      exact (List.isChain_iff_getElem.mp hstrict) j₁ hk
+    | succ k ih =>
+      intro hk
+      exact Nat.lt_trans (ih (by omega)) ((List.isChain_iff_getElem.mp hstrict) (j₁ + k + 1) hk)
+  obtain ⟨k, hk⟩ : ∃ k, j₂ = j₁ + k + 1 := ⟨j₂ - j₁ - 1, by omega⟩
+  subst hk
+  exact hrel k h2'
+
+private theorem connectPivots_stop_mem_scan (r : PenRule) (bars : List (MergedBar P)) (tie : PenTiePolicy)
+    {q : Pen P} (hq : q ∈ parsePens r bars tie) :
+    q.stop.pivot ∈ scanLocalFractals bars := by
+  have hmap : ∀ (prev : RetainedFractal P) (fs : List (LocalFractal P)),
+      ∀ p ∈ connectPivots prev fs, p.stop.pivot ∈ fs := by
+    intro prev fs
+    induction fs generalizing prev with
+    | nil => intro p hp; simp [connectPivots] at hp
+    | cons f rest ih =>
+      intro p hp
+      unfold connectPivots at hp
+      split_ifs at hp with hsep
+      · rcases List.mem_cons.mp hp with rfl | hp'
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem f (ih _ p hp')
+      · simp at hp
+  unfold parsePens at hq
+  cases hpp : penPivots r bars tie with
+  | nil => rw [hpp] at hq; simp at hq
+  | cons f fs =>
+    rw [hpp] at hq
+    have hmem_fs : q.stop.pivot ∈ fs := hmap _ fs q hq
+    have hsub := (Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp r bars tie).1
+    rw [hpp] at hsub
+    exact hsub.subset (List.mem_cons_of_mem f hmem_fs)
+
+private theorem raw_settled_allAdj_decomp_gt (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    ∃ pTail,
+      parsePens r (klineNormalize policy h).dropLast tie =
+        parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie ++ pTail ∧
+      ∀ q ∈ pTail, i < q.stop.pivot.right.source.last := by
+  have hpref := fm32_raw_settled_allAdj_append_prefix policy r tie
+    (h.take (i + 1 + 1)) (h.drop (i + 1 + 1)) (by rwa [List.take_append_drop])
+  rw [List.take_append_drop] at hpref
+  obtain ⟨pTail, hpTail⟩ := hpref
+  refine ⟨pTail, hpTail.symm, ?_⟩
+  intro q hq
+  by_contra hle
+  push Not at hle
+  set j := q.stop.pivot.right.source.last
+  have hj_lt : j + 1 < h.length := by omega
+  have hc := fm32_raw_allAdj_settledPenAtRightEnd_causal_one policy r tie h j hvalid hj_lt
+  unfold fm32RawSettledPenAtRightEnd at hc
+  have hfull_some : ∃ q', (parsePens r (klineNormalize policy h).dropLast tie).find?
+      (fun p => p.stop.pivot.right.source.last == j) = some q' := by
+    have hq_mem : q ∈ parsePens r (klineNormalize policy h).dropLast tie := by
+      rw [← hpTail]; exact List.mem_append_right _ hq
+    cases hf : (parsePens r (klineNormalize policy h).dropLast tie).find?
+        (fun p => p.stop.pivot.right.source.last == j) with
+    | some q' => exact ⟨q', rfl⟩
+    | none =>
+      have := (List.find?_eq_none.mp hf) q hq_mem
+      simp [j] at this
+  obtain ⟨q', hq'_full⟩ := hfull_some
+  rw [hq'_full] at hc
+  have hq'_in_j : q' ∈ parsePens r (klineNormalize policy (h.take (j + 1 + 1))).dropLast tie :=
+    List.mem_of_find?_eq_some hc
+  have hq'_eq_j : q'.stop.pivot.right.source.last = j := by
+    have := List.find?_some hc
+    simpa only [beq_iff_eq] using this
+  have htake_j_pref : h.take (j + 1 + 1) <+: h.take (i + 1 + 1) := by
+    refine ⟨(h.take (i + 1 + 1)).drop (j + 1 + 1), ?_⟩
+    have h1 : (h.take (i + 1 + 1)).take (j + 1 + 1) ++ (h.take (i + 1 + 1)).drop (j + 1 + 1) = h.take (i + 1 + 1) :=
+      List.take_append_drop _ _
+    rw [List.take_take, Nat.min_eq_left (by omega)] at h1
+    exact h1
+  have hvalid_i : fm32RawSettledAllAdjValid policy r (h.take (i + 1 + 1)) := by
+    set L1 := (klineNormalize policy (h.take (i + 1 + 1))).dropLast
+    set L2 := (klineNormalize policy h).dropLast
+    have hLpref : L1 <+: L2 := by
+      have hpref_full := Chan.Proofs.KlineBasics.klineNormalize_dropLast_prefix policy (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+      rw [List.take_append_drop] at hpref_full
+      obtain ⟨s, hs⟩ := hpref_full
+      have hne_take : h.take (i + 1 + 1) ≠ [] := by
+        intro h0
+        have := congrArg List.length h0
+        simp only [List.length_take, List.length_nil] at this
+        omega
+      have hkn_ne : klineNormalize policy (h.take (i + 1 + 1)) ≠ [] := by
+        intro h0; exact hne_take ((Chan.Proofs.KlineBasics.klineNormalize_eq_nil_iff policy _).mp h0)
+      have hlt_len : L1.length < (klineNormalize policy (h.take (i + 1 + 1))).length := by
+        simp only [L1, List.length_dropLast]
+        have : 0 < (klineNormalize policy (h.take (i + 1 + 1))).length := List.length_pos_iff.mpr hkn_ne
+        omega
+      have hmono := Chan.Proofs.KlineBasics.klineNormalize_length_mono policy (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+      rw [List.take_append_drop] at hmono
+      have hs_ne : s ≠ [] := by
+        intro hsn
+        rw [hsn, List.append_nil] at hs
+        have hlen_eq : L1.length = (klineNormalize policy h).length := congrArg List.length hs
+        omega
+      refine ⟨s.dropLast, ?_⟩
+      have hdl := congrArg List.dropLast hs
+      rw [List.dropLast_append_of_ne_nil hs_ne] at hdl
+      exact hdl
+    obtain ⟨mTail, hmTail⟩ := hLpref
+    have hsp := Chan.Proofs.FractalBasics.fm31_merged_scan_append_prefix L1 mTail
+    rw [hmTail] at hsp
+    obtain ⟨fTail, hfTail⟩ := hsp
+    have hvalid_scan : (scanLocalFractals L1 ++ fTail).IsChain (ValidPenPair r L2) := by
+      rw [hfTail]; exact hvalid
+    have hch1 : (scanLocalFractals L1).IsChain (ValidPenPair r L2) := (List.isChain_append.mp hvalid_scan).1
+    refine List.isChain_iff_getElem.mpr fun k hk => ?_
+    have hv := (List.isChain_iff_getElem.mp hch1) k hk
+    have hb_mem : (scanLocalFractals L1)[k + 1] ∈ scanLocalFractals L1 := List.getElem_mem _
+    have hb_get := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? L1 hb_mem).2.1
+    have hb_lt : (scanLocalFractals L1)[k + 1].center < L1.length := (List.getElem?_eq_some_iff.mp hb_get).1
+    rcases hv with ⟨h1, h2, h3, h4, h5, h6, h7⟩
+    refine ⟨h1, h2, h3, h4, h5, h6, ?_⟩
+    have hwin_eq : (L1.drop (scanLocalFractals L1)[k].center).take
+          ((scanLocalFractals L1)[k + 1].center - (scanLocalFractals L1)[k].center + 1) =
+        (L2.drop (scanLocalFractals L1)[k].center).take
+          ((scanLocalFractals L1)[k + 1].center - (scanLocalFractals L1)[k].center + 1) := by
+      have hcle : (scanLocalFractals L1)[k].center ≤ L1.length := by
+        simp only [LocalFractal.center] at hb_lt h2 ⊢; omega
+      have hlen_le : (scanLocalFractals L1)[k + 1].center - (scanLocalFractals L1)[k].center + 1 ≤
+          (L1.drop (scanLocalFractals L1)[k].center).length := by
+        simp only [List.length_drop, LocalFractal.center] at hb_lt h2 ⊢; omega
+      rw [← hmTail, List.drop_append_of_le_length hcle, List.take_append_of_le_length hlen_le]
+    rwa [hwin_eq]
+  obtain ⟨zji, hzji⟩ := htake_j_pref
+  have hpref_ji := fm32_raw_settled_allAdj_append_prefix policy r tie
+    (h.take (j + 1 + 1)) zji (by rwa [hzji])
+  rw [hzji] at hpref_ji
+  have hq'_in_pre : q' ∈ parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie :=
+    hpref_ji.mem hq'_in_j
+  obtain ⟨idx1, hidx1_lt, hidx1_eq⟩ := List.getElem_of_mem hq'_in_pre
+  obtain ⟨idx2, hidx2_lt, hidx2_eq⟩ := List.getElem_of_mem hq
+  set pens_pre := parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie
+  set pens_full := parsePens r (klineNormalize policy h).dropLast tie
+  have hget1 : pens_full[idx1]? = some q' := by
+    rw [← hpTail, List.getElem?_append_left hidx1_lt, List.getElem?_eq_getElem hidx1_lt, hidx1_eq]
+  have hget2 : pens_full[pens_pre.length + idx2]? = some q := by
+    rw [← hpTail, List.getElem?_append_right (Nat.le_add_right _ _)]
+    simp only [Nat.add_sub_cancel_left, List.getElem?_eq_getElem hidx2_lt, hidx2_eq]
+  have hfirst_lt : q'.stop.pivot.first < q.stop.pivot.first :=
+    pen_stop_first_strict_of_chain (parsePens_isChain_links r _ tie) (by omega) hget1 hget2
+  have hq'_scan : q'.stop.pivot ∈ scanLocalFractals (klineNormalize policy h).dropLast :=
+    connectPivots_stop_mem_scan r _ tie (by change q' ∈ pens_full; rw [← hpTail]; exact List.mem_append_left _ hq'_in_pre)
+  have hq_scan : q.stop.pivot ∈ scanLocalFractals (klineNormalize policy h).dropLast :=
+    connectPivots_stop_mem_scan r _ tie (by change q ∈ pens_full; rw [← hpTail]; exact List.mem_append_right _ hq)
+  have hr1 := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hq'_scan).2.2
+  have hr2 := (Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem? _ hq_scan).2.2
+  have hsrc_ch : (klineNormalize policy h).dropLast.IsChain fun a b => a.source.last + 1 = b.source.first := by
+    obtain ⟨t, ht⟩ := List.dropLast_prefix (klineNormalize policy h)
+    have hfull_ch := Chan.Proofs.KlineBasics.klineNormalize_source_chain policy h
+    rw [← ht] at hfull_ch
+    exact (List.isChain_append.mp hfull_ch).1
+  have hlast_lt : q'.stop.pivot.right.source.last < q.stop.pivot.right.source.last :=
+    source_last_strict_of_chain hsrc_ch (by omega) hr1 hr2
+  omega
+
+public section
+
+/-- 辅助桥陈述：在共端链与双向几何前提下，`fm33ConfirmedWithClock pens start` 去掉确认时钟下标后，
+逐项等于 `(segmentTrace .main pens start).filter (fun s => s.endedBy.isSome)`。 -/
+theorem fm33_confirmedWithClock_map_fst_eq (pens : List (Pen P)) (start : Nat)
+    (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
+    (fm33ConfirmedWithClock pens start).map Prod.fst =
+      (segmentTrace .main pens start).filter fun s => s.endedBy.isSome := by
+  let _ := ch; let _ := hg
+  unfold fm33ConfirmedWithClock segmentTrace
+  simp only [ite_true]
+  exact fm33ConfirmedWithClock_go_map_fst_eq pens _ _ _ 0
+
+/-- 笔列级有限延迟 0（合法笔链子类，主配置按累积确认时钟读已确认段）：
+若笔列 `h` 满足共端链与双向几何，则对任意起点 `start` 与下标 `i < h.length`，
+按累积确认笔全局下标 `i` 读取已确认段的 `fm33PenConfirmedAtClock start` 在前缀 `h.take (i + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_pen_confirmedAtClock_causal_zero (start : Nat) (h : History (Pen P)) (i : Nat)
+    (ch : h.IsChain penLinks) (hg : ∀ d', penGeometry d' h) (hi : i < h.length) :
+    fm33PenConfirmedAtClock start (h.take (i + 1)) i = fm33PenConfirmedAtClock start h i := by
+  unfold fm33PenConfirmedAtClock
+  rw [fm33ConfirmedWithClock_take_eq_filter h start i ch hg hi, List.filter_filter]
+  congr 1
+  apply List.filter_congr
+  intro p _
+  by_cases hEq : p.2 = i
+  · simp [hEq]
+  · simp [hEq]
+
+/-- 笔列级有限延迟 0（合法笔链子类，主配置按累积确认时钟统计已确认段数）：
+若笔列 `h` 满足共端链与双向几何，则对任意起点 `start` 与下标 `i < h.length`，
+`fm33PenConfirmedCountUpToClock start` 在前缀 `h.take (i + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_pen_confirmedCountUpToClock_causal_zero (start : Nat) (h : History (Pen P)) (i : Nat)
+    (ch : h.IsChain penLinks) (hg : ∀ d', penGeometry d' h) (hi : i < h.length) :
+    fm33PenConfirmedCountUpToClock start (h.take (i + 1)) i =
+      fm33PenConfirmedCountUpToClock start h i := by
+  unfold fm33PenConfirmedCountUpToClock
+  rw [fm33ConfirmedWithClock_take_eq_filter h start i ch hg hi, List.filter_filter]
+  congr 1
+  apply List.filter_congr
+  intro p _
+  simp
+
+/-- 合并 K 线级有限延迟 1（全相邻成笔子类，主配置按确认笔终点中心合并下标读已确认段）：
+对任意笔规则 `r`、破平策略 `tie` 与起点 `start`，若合并 K 线历史 `h` 满足 `fm32AllAdjValid r h` 且 `i + 1 < h.length`，
+则 `fm33MergedConfirmedAtClock r tie start` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_merged_allAdj_confirmedAtClock_causal_one (r : PenRule) (tie : PenTiePolicy)
+    (start : Nat) (h : History (MergedBar P)) (i : Nat)
+    (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
+    fm33MergedConfirmedAtClock r tie start (h.take (i + 1 + 1)) i =
+      fm33MergedConfirmedAtClock r tie start h i := by
+  have hpref := (fm32_merged_allAdj_append_prefix r tie (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+    (by rwa [List.take_append_drop])).2
+  rw [List.take_append_drop] at hpref
+  obtain ⟨pTail, hpTail⟩ := hpref
+  have hcnt := fm32_merged_allAdj_penCountUpTo_causal_one r tie h i hvalid hi
+  unfold fm32MergedPenCountUpTo at hcnt
+  rw [← hpTail, List.filter_append, List.length_append] at hcnt
+  have htail_nil : pTail.filter (fun q => decide (q.stop.pivot.center ≤ i)) = [] :=
+    List.eq_nil_of_length_eq_zero (by omega)
+  have htail_gt : ∀ q ∈ pTail, i < q.stop.pivot.center := by
+    intro q hq
+    have hnot := (List.filter_eq_nil_iff.mp htail_nil) q hq
+    simp only [decide_eq_true_eq] at hnot
+    omega
+  have hres := (fm33_confirmed_causal_of_pen_decomp (fun q => q.stop.pivot.center)
+    (parsePens r (h.take (i + 1 + 1)) tie) (parsePens r h tie) pTail start i hpTail.symm
+    (parsePens_isChain_links r h tie) (fun d' => parsePens_penGeometry r h tie d') htail_gt).1
+  unfold fm33MergedConfirmedAtClock
+  exact congrArg (List.map Prod.fst) hres
+
+/-- 合并 K 线级有限延迟 1（全相邻成笔子类，主配置按确认笔终点中心合并下标统计已确认段数）：
+对任意笔规则 `r`、破平策略 `tie` 与起点 `start`，若 `h` 满足 `fm32AllAdjValid r h` 且 `i + 1 < h.length`，
+则 `fm33MergedConfirmedCountUpToClock r tie start` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_merged_allAdj_confirmedCountUpToClock_causal_one (r : PenRule) (tie : PenTiePolicy)
+    (start : Nat) (h : History (MergedBar P)) (i : Nat)
+    (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) :
+    fm33MergedConfirmedCountUpToClock r tie start (h.take (i + 1 + 1)) i =
+      fm33MergedConfirmedCountUpToClock r tie start h i := by
+  have hpref := (fm32_merged_allAdj_append_prefix r tie (h.take (i + 1 + 1)) (h.drop (i + 1 + 1))
+    (by rwa [List.take_append_drop])).2
+  rw [List.take_append_drop] at hpref
+  obtain ⟨pTail, hpTail⟩ := hpref
+  have hcnt := fm32_merged_allAdj_penCountUpTo_causal_one r tie h i hvalid hi
+  unfold fm32MergedPenCountUpTo at hcnt
+  rw [← hpTail, List.filter_append, List.length_append] at hcnt
+  have htail_nil : pTail.filter (fun q => decide (q.stop.pivot.center ≤ i)) = [] :=
+    List.eq_nil_of_length_eq_zero (by omega)
+  have htail_gt : ∀ q ∈ pTail, i < q.stop.pivot.center := by
+    intro q hq
+    have hnot := (List.filter_eq_nil_iff.mp htail_nil) q hq
+    simp only [decide_eq_true_eq] at hnot
+    omega
+  have hres := (fm33_confirmed_causal_of_pen_decomp (fun q => q.stop.pivot.center)
+    (parsePens r (h.take (i + 1 + 1)) tie) (parsePens r h tie) pTail start i hpTail.symm
+    (parsePens_isChain_links r h tie) (fun d' => parsePens_penGeometry r h tie d') htail_gt).2
+  unfold fm33MergedConfirmedCountUpToClock
+  exact congrArg List.length hres
+
+/-- 原始 K 线级有限延迟 1（归并去末项全相邻成笔子类，主配置按确认笔终点右翼原始来源末端读已确认段）：
+对任意 `policy`、`r`、`tie` 与 `start`，若原始 K 线历史 `h` 满足 `fm32RawSettledAllAdjValid policy r h` 且 `i + 1 < h.length`，
+则 `fm33RawSettledConfirmedAtRightEnd policy r tie start` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_raw_allAdj_settledConfirmedAtRightEnd_causal_one (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    fm33RawSettledConfirmedAtRightEnd policy r tie start (h.take (i + 1 + 1)) i =
+      fm33RawSettledConfirmedAtRightEnd policy r tie start h i := by
+  obtain ⟨pTail, hpTail, htail_gt⟩ := raw_settled_allAdj_decomp_gt policy r tie h i hvalid hi
+  have hres := (fm33_confirmed_causal_of_pen_decomp (fun q => q.stop.pivot.right.source.last)
+    (parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie)
+    (parsePens r (klineNormalize policy h).dropLast tie)
+    pTail start i hpTail
+    (parsePens_isChain_links r _ tie) (fun d' => parsePens_penGeometry r _ tie d') htail_gt).1
+  unfold fm33RawSettledConfirmedAtRightEnd
+  exact congrArg (List.map Prod.fst) hres
+
+/-- 原始 K 线级有限延迟 1（归并去末项全相邻成笔子类，主配置按确认笔终点右翼原始来源末端统计已确认段数）：
+对任意 `policy`、`r`、`tie` 与 `start`，若 `h` 满足 `fm32RawSettledAllAdjValid policy r h` 且 `i + 1 < h.length`，
+则 `fm33RawSettledConfirmedCountUpToRightEnd policy r tie start` 在前缀 `h.take (i + 1 + 1)` 与整列 `h` 上相等。 -/
+theorem fm33_raw_allAdj_settledConfirmedCountUpToRightEnd_causal_one (policy : InitIncludePolicy)
+    (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat)
+    (hvalid : fm32RawSettledAllAdjValid policy r h) (hi : i + 1 < h.length) :
+    fm33RawSettledConfirmedCountUpToRightEnd policy r tie start (h.take (i + 1 + 1)) i =
+      fm33RawSettledConfirmedCountUpToRightEnd policy r tie start h i := by
+  obtain ⟨pTail, hpTail, htail_gt⟩ := raw_settled_allAdj_decomp_gt policy r tie h i hvalid hi
+  have hres := (fm33_confirmed_causal_of_pen_decomp (fun q => q.stop.pivot.right.source.last)
+    (parsePens r (klineNormalize policy (h.take (i + 1 + 1))).dropLast tie)
+    (parsePens r (klineNormalize policy h).dropLast tie)
+    pTail start i hpTail
+    (parsePens_isChain_links r _ tie) (fun d' => parsePens_penGeometry r _ tie d') htail_gt).2
+  unfold fm33RawSettledConfirmedCountUpToRightEnd
+  exact congrArg List.length hres
 
 end
 
