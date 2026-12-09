@@ -371,10 +371,36 @@ def cmd_run(args: argparse.Namespace) -> int:
         rc_head = [0]
         rc_rest = [0]
         thread_errors: list[BaseException] = []
+        # #1875：双二进制模式下若 rest_light 存在高权长尾单测（>=5.0 s），在 head 结束后若 rest_heavy
+        # 仍在推进，则由 t_head 动态认领该条 light_head 提前并行（1 核），避免其落入字母序末尾单核拖尾；
+        # 若 head 慢于 rest_heavy，则由 t_rest 认领随 rest_light 正常执行。互斥标志保证精确执行一次。
+        light_head: str | None = None
+        if heavy_prebuilt_bin is not None and rest_heavy and len(rest_light) >= 2:
+            cand = min(rest_light, key=lambda n: (-eff_weights.get(n, 0.0), n))
+            if eff_weights.get(cand, 0.0) >= 5.0:
+                light_head = cand
+        light_head_claimed = False
 
         def _run_head() -> None:
+            nonlocal light_head_claimed
             try:
-                rc_head[0] = _run_prebuilt_batch(head_bin, [head], head_env)
+                rc1 = _run_prebuilt_batch(head_bin, [head], head_env)
+                rc2 = 0
+                claimed: str | None = None
+                if light_head is not None:
+                    with io_lock:
+                        if not light_head_claimed:
+                            light_head_claimed = True
+                            claimed = light_head
+                if claimed is not None:
+                    with io_lock:
+                        print(
+                            f"shard_light_head_start index={args.index} head={claimed} "
+                            f"weight={eff_weights.get(claimed, 0.0):.2f} threads=1",
+                            flush=True,
+                        )
+                    rc2 = _run_prebuilt_batch(prebuilt_bin, [claimed], head_env)
+                rc_head[0] = rc1 if rc1 != 0 else rc2
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
                     thread_errors.append(exc)
@@ -384,23 +410,45 @@ def cmd_run(args: argparse.Namespace) -> int:
         min_items = max(threads - 1, 1)
         head_weight = eff_weights.get(head, 0.0)
 
-        def _run_adaptive_batches(binary: Path, items: list[str]) -> int:
+        def _run_full_ordered(binary: Path, items: list[str]) -> int:
+            # head 已结束后切回满核：若剩余项中存在 >=threads 条 >=2.0 s 慢测与快测混排，
+            # 先跑慢测波再跑快测波，避免 libtest 字母序将慢测排在最后拖尾。
+            if len(items) > threads:
+                wave1 = [n for n in items if eff_weights.get(n, 0.0) >= 2.0]
+                if threads <= len(wave1) < len(items):
+                    wave2 = [n for n in items if eff_weights.get(n, 0.0) < 2.0]
+                    rc1 = _run_prebuilt_batch(binary, wave1, full_env)
+                    rc2 = _run_prebuilt_batch(binary, wave2, full_env)
+                    return rc1 if rc1 != 0 else rc2
+            return _run_prebuilt_batch(binary, items, full_env)
+
+        def _run_adaptive_batches(
+            binary: Path,
+            items: list[str],
+            *,
+            budget_head_weight: float = head_weight,
+            chunk_cap: int = 24,
+        ) -> int:
             # 按有效权重降序排列，避免慢测集中在字母序末尾造成单批长尾。
             ordered = sorted(items, key=lambda n: (-eff_weights.get(n, 0.0), n))
             if head_done.is_set():
                 # head 已先结束，回收全部核心运行该批次避免空核。
-                return _run_prebuilt_batch(binary, ordered, full_env)
+                return _run_full_ordered(binary, ordered)
             if len(ordered) < max(min_items * 2, 4):
                 return _run_prebuilt_batch(binary, ordered, rest_env)
-            # head 仍在运行时按小块（约 1/3、上限 24 条，并按首测并行核与 head 权重控批大小）以 threads-1 推进；
-            # 每次小块结束后若 head 已完成，立即将全部剩余测试合并为单批切回满线程。
-            max_chunk = min(max(len(ordered) // 3, min_items), 24)
-            target_budget = max(head_weight * 0.35, 3.0) * min_items if head_weight > 0.0 else 0.0
+            # head 仍在运行时按小块（约 1/3、上限 chunk_cap，并按首测并行核与当前 head 权重控批大小）以 threads-1 推进；
+            # 每次小块结束后若 head 已完成，立即将全部剩余测试合并切回满线程。
+            max_chunk = min(max(len(ordered) // 3, min_items), chunk_cap)
+            target_budget = (
+                max(budget_head_weight * 0.35, 3.0) * min_items
+                if budget_head_weight > 0.0
+                else 0.0
+            )
             rc_group = 0
             pos = 0
             while pos < len(ordered):
                 if head_done.is_set():
-                    rc_step = _run_prebuilt_batch(binary, ordered[pos:], full_env)
+                    rc_step = _run_full_ordered(binary, ordered[pos:])
                     if rc_group == 0 and rc_step != 0:
                         rc_group = rc_step
                     break
@@ -427,6 +475,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             return rc_group
 
         def _run_rest() -> None:
+            nonlocal light_head_claimed
             try:
                 rc_h = 0
                 rc_l = 0
@@ -434,7 +483,26 @@ def cmd_run(args: argparse.Namespace) -> int:
                     assert heavy_prebuilt_bin is not None
                     rc_h = _run_adaptive_batches(heavy_prebuilt_bin, rest_heavy)
                 if rest_light:
-                    rc_l = _run_adaptive_batches(prebuilt_bin, rest_light)
+                    run_light = rest_light
+                    if light_head is not None:
+                        with io_lock:
+                            already_claimed = light_head_claimed
+                            if not already_claimed:
+                                light_head_claimed = True
+                        if already_claimed:
+                            run_light = [name for name in rest_light if name != light_head]
+                    if run_light:
+                        light_budget_w = (
+                            eff_weights.get(light_head, 0.0)
+                            if (light_head is not None and run_light is not rest_light)
+                            else head_weight
+                        )
+                        rc_l = _run_adaptive_batches(
+                            prebuilt_bin,
+                            run_light,
+                            budget_head_weight=light_budget_w,
+                            chunk_cap=max(min_items * 2, 6),
+                        )
                 rc_rest[0] = rc_h if rc_h != 0 else rc_l
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
