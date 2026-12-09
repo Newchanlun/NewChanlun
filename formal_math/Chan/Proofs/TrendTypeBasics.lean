@@ -277,6 +277,36 @@ theorem classifyTrend_eq_none_of_mixed_direction {xs : List (Seg P)} (b : Finish
       (isChain_iff_forall_zip_tail _ _).mp hallDn (u1, u2) huMem
     exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown hup huDn
 
+/-! ## 二、有值时三类互斥（待证清单第 2 项） -/
+
+/-- 盘整、上涨与下跌三条几何刻画条件在任意完成块上两两互斥。 -/
+theorem trendKind_clauses_pairwise_disjoint {xs : List (Seg P)} (b : Finished xs) :
+    ¬ (IsConsolidation b ∧ IsUptrend b) ∧
+    ¬ (IsConsolidation b ∧ IsDowntrend b) ∧
+    ¬ (IsUptrend b ∧ IsDowntrend b) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro ⟨hc, hu⟩
+    unfold IsConsolidation at hc
+    unfold IsUptrend at hu
+    omega
+  · rintro ⟨hc, hd⟩
+    unfold IsConsolidation at hc
+    unfold IsDowntrend at hd
+    omega
+  · rintro ⟨hu, hd⟩
+    unfold IsUptrend at hu
+    unfold IsDowntrend at hd
+    cases h : b.centers with
+    | nil => simp [h] at hu
+    | cons c1 rest =>
+      cases rest with
+      | nil => simp [h] at hu
+      | cons c2 rest2 =>
+        rw [h] at hu hd
+        have h1 : gapUp c1.zZone.hull c2.zZone.hull := (List.isChain_cons_cons.mp hu.2).1
+        have h2 : gapDown c1.zZone.hull c2.zZone.hull := (List.isChain_cons_cons.mp hd.2).1
+        exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown h1 h2
+
 end
 
 end Chan.Proofs.TrendTypeBasics
