@@ -1090,24 +1090,15 @@ jobs:
           --require 1:tb02c::tests::tb02c_member_relations_bind_only_the_member_sources
           "$RUNNER_TEMP"/s-session-shards/s-session-shard-*
 
-  # #1875：s_capture_native_testonly --bin 拆为 part a / part b 两路并行 -O1 半集构建并打包上传（各 zstd ~14 MB）：
-  #   part a 承载全部 85 条 #1488 Native bin 锁所在模块，供 s-fields-native-1488 与 rust-test-s-native (a:0/2, a:1/2) 复用；
-  #   part b 承载其余全部增量测试模块，供 rust-test-s-native (b:0/2, b:1/2) 复用；
-  #   rust-test-s-native-coverage 现场解包并实时 --list 四方二进制，机械断言两半不交且并集逐条等于全集增量。
+  # #1875：s_capture_native_testonly --bin 两档双二进制构建（全量 -O0 + 单份瘦身 -O1 重尾）：
+  #   1) rust-build-s-native-list（Wave-1）以 -O0 编译全量 s_capture_native_testonly 并上传 s-native-full-bin-test；
+  #   2) rust-build-s-native-bin（Wave-1，单作业）以 -O1 编译 s_native_heavy_subset_testonly（含全部 85 条 #1488 Native bin 锁
+  #      与 7 个重尾模块），上传 s-native-heavy-bin-test，供 s-fields-native-1488 与 rust-test-s-native 4 片复用；
+  #   3) rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言 base <= full、heavy <= full 且全量增量覆盖不变。
   rust-build-s-native-bin:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    name: rust-build-s-native-bin (${{ matrix.part }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: a
-            subset_feature: s_native_delta_part_a_testonly
-            profile: native-part-a
-          - part: b
-            subset_feature: s_native_delta_part_b_testonly
-            profile: native-part-b
+    name: rust-build-s-native-bin
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -1119,32 +1110,30 @@ jobs:
     steps:
       - *rust-checkout
       - uses: ./.github/actions/rust-job-setup
-      - name: Compile and package s_capture_native_testonly bin part ${{ matrix.part }} (#1875)
+      - name: Compile and package s_capture_native_testonly heavy subset bin (-O1) (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,${{ matrix.subset_feature }},s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,${{ matrix.subset_feature }},s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_heavy_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_heavy_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-heavy-build.json"
           python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
-            --profile ${{ matrix.profile }} \
-            --build-log "$RUNNER_TEMP/native-bin-build.json" \
+            --profile native-heavy \
+            --build-log "$RUNNER_TEMP/native-heavy-build.json" \
             --rust-dir . \
-            --out-dir "$RUNNER_TEMP/s-native-bin-artifact"
-      - name: Upload prebuilt Native test binary part ${{ matrix.part }} (#1875)
+            --out-dir "$RUNNER_TEMP/s-native-heavy-bin-artifact"
+      - name: Upload prebuilt Native heavy test binary (#1875)
         uses: actions/upload-artifact@v4
         with:
-          name: s-native-bin-test-${{ matrix.part }}
-          path: ${{ runner.temp }}/s-native-bin-artifact
+          name: s-native-heavy-bin-test
+          path: ${{ runner.temp }}/s-native-heavy-bin-artifact
           overwrite: true
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包实二进制，
-  #   供下方 rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言「base <= full（未删任何基线测试）」
-  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。与无下游的 s-fields-native-1488-lib 互换 Wave-2 触发，
-  #   排在 s-observer（~49 s）之后提前完成，消除 rust-test-s-native-coverage 末尾等待（PR #2587 曾拖至 +236s）。
+  # #1875：完整 s_capture_native_testonly --bin（-O0 全量）提至 Wave-1（原 part b 释放一台 Wave-1 槽位），
+  #   同时承担 rust-test-s-native 轻尾增量用例执行与 rust-test-s-native-coverage 三方全集对拍基准。
   rust-build-s-native-list:
-    needs: [changes, s-observer]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     name: rust-build-s-native-list
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -1175,8 +1164,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
-  #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
+  # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / native-heavy / native-full 三份实二进制（含 archive/binary SHA-256、
+  #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、heavy <= full 且增量集非空。
   #   无下游作业且仅 ~10–21s：错峰排在 rust-test-production-session 之后，避免在 Wave-3 峰值与 rust-test-s-session 抢占槽位。
   rust-test-s-native-coverage:
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -1204,61 +1193,38 @@ jobs:
           path: ${{ runner.temp }}/s-session-base-bin
       - uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test-a
-          path: ${{ runner.temp }}/s-native-part-a-bin
-      - uses: actions/download-artifact@v4
-        with:
-          name: s-native-bin-test-b
-          path: ${{ runner.temp }}/s-native-part-b-bin
+          name: s-native-heavy-bin-test
+          path: ${{ runner.temp }}/s-native-heavy-bin
       - uses: actions/download-artifact@v4
         with:
           name: s-native-full-bin-test
           path: ${{ runner.temp }}/s-native-full-bin
-      - name: Unpack all 4 binaries, live-list, and verify base <= full and disjoint 2-way union == full delta (#1875)
+      - name: Unpack all 3 binaries, live-list, and verify base <= full and heavy <= full (#1875)
         run: >-
           python3 ../.github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
           --base-artifact "$RUNNER_TEMP/s-session-base-bin"
-          --subset-part-a-artifact "$RUNNER_TEMP/s-native-part-a-bin"
-          --subset-part-b-artifact "$RUNNER_TEMP/s-native-part-b-bin"
+          --heavy-artifact "$RUNNER_TEMP/s-native-heavy-bin"
           --full-artifact "$RUNNER_TEMP/s-native-full-bin"
           --rust-dir .
           --unpack-root "$HOME/s-native-coverage-verify"
 
-  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片并行执行，直接复跑 rust-build-s-native-bin 产物。
-  #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
-  #   （80 条 A/B/C 具名锁 + s-fields-native-1488 已用同一预构建二进制逐名核验的 5 条 native-fields/native-union 锁）去重执行；
-  #   增量测试均不调用 node（调用 node 的 tb02b/tb02c 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
-  #   产物保留 30 天覆盖失败分片单独重跑窗口；解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）；
-  #   跨 runner 类型（Boat vs 托管）重跑由 unpack-and-verify 显式拒绝，需全量重跑以在目标 runner 重建。
+  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片双二进制并行执行（重尾走 -O1、轻尾走 -O0）：
+  #   每片现场校验 base / native-full / native-heavy 三份预构建二进制的 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list，
+  #   断言 base <= full、heavy <= full，按同一 native-1488-locks.txt（80 条 A/B/C 具名锁 + 5 条 native-fields/native-union 锁）去重后，
+  #   经 test-shard.py run 统一做 4 片 LPT 均衡与自适应 head_done 满核回收，覆盖集合逐条不变。
   #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
   rust-test-s-native:
-    needs: [changes, rust-build-s-native-bin, rust-build-s-session-bin]
+    needs: [changes, rust-build-s-native-list, rust-build-s-native-bin, rust-build-s-session-bin]
     if: needs.changes.outputs.rust == 'true'
-    name: rust-test-s-native (${{ matrix.label }})
+    name: rust-test-s-native (shard ${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - label: "a:0/2"
-            bin_part: a
-            profile: native-part-a
-            part: "0/2"
-          - label: "a:1/2"
-            bin_part: a
-            profile: native-part-a
-            part: "1/2"
-          - label: "b:0/2"
-            bin_part: b
-            profile: native-part-b
-            part: "0/2"
-          - label: "b:1/2"
-            bin_part: b
-            profile: native-part-b
-            part: "1/2"
+        shard: [0, 1, 2, 3]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
-      CI_TEST_PART: ${{ matrix.part }}
+      S_NATIVE_SHARDS: "4"
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1269,30 +1235,51 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Download prebuilt Native test binary part ${{ matrix.bin_part }} (#1875)
+      - name: Download full Native test binary (-O0) (#1875)
         uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test-${{ matrix.bin_part }}
-          path: ${{ runner.temp }}/s-native-bin
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin
+      - name: Download heavy Native test binary (-O1) (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-native-heavy-bin-test
+          path: ${{ runner.temp }}/s-native-heavy-bin
       - name: Download s_session base bin artifact for base test list (#1875)
         uses: actions/download-artifact@v4
         with:
           name: s-session-bin-test
           path: ${{ runner.temp }}/s-session-base-list
-      - name: Verify prebuilt binary and run s_capture_native_testonly delta shard (#1394/#1875)
+      - name: Verify dual prebuilt binaries and run s_capture_native_testonly delta shard (#1394/#1875)
         run: |
           set -euo pipefail
-          prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
+          full_bin="$HOME/s-native-prebuilt/s_structure_session"
+          heavy_bin="$HOME/s-native-prebuilt/s_structure_session_heavy"
           verified_base_list="$RUNNER_TEMP/verified.bin.base"
-          verified_feature_list="$RUNNER_TEMP/verified.bin.feature"
+          verified_full_list="$RUNNER_TEMP/verified.bin.full"
+          : > "$RUNNER_TEMP/native-full.env"
+          : > "$RUNNER_TEMP/native-heavy.env"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-and-verify \
-            --profile ${{ matrix.profile }} \
-            --bin-artifact "$RUNNER_TEMP/s-native-bin" \
+            --profile native-full \
+            --bin-artifact "$RUNNER_TEMP/s-native-full-bin" \
             --base-artifact "$RUNNER_TEMP/s-session-base-list" \
             --rust-dir . \
-            --out-bin "$prebuilt_bin" \
+            --out-bin "$full_bin" \
             --out-base-list "$verified_base_list" \
-            --out-feature-list "$verified_feature_list"
+            --out-feature-list "$verified_full_list" \
+            --write-env "$RUNNER_TEMP/native-full.env"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile native-heavy \
+            --bin-artifact "$RUNNER_TEMP/s-native-heavy-bin" \
+            --rust-dir . \
+            --out-bin "$heavy_bin" \
+            --write-env "$RUNNER_TEMP/native-heavy.env"
+          set -a
+          # shellcheck disable=SC1090
+          source "$RUNNER_TEMP/native-full.env"
+          # shellcheck disable=SC1090
+          source "$RUNNER_TEMP/native-heavy.env"
+          set +a
           python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
@@ -1304,14 +1291,31 @@ jobs:
           bin v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
           EOF
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
-          CI_DELTA_TARGETS=bin \
-          CI_DELTA_ALLOW_SUBSET_BASE=1 \
-          CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
-          CI_DELTA_WEIGHTS_FILE="../.github/scripts/s-native-delta-weights.tsv" \
-          CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
-          CI_DELTA_BASE_LIST="$verified_base_list" \
-          CI_DELTA_FEATURE_LIST="$verified_feature_list" \
-            ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+          LC_ALL=C comm -23 "$verified_base_list" "$verified_full_list" > "$RUNNER_TEMP/native-removed.txt"
+          if [ -s "$RUNNER_TEMP/native-removed.txt" ]; then
+            echo "::error title=Native build removed base tests::removed $(wc -l < "$RUNNER_TEMP/native-removed.txt") tests" >&2
+            head -n 10 "$RUNNER_TEMP/native-removed.txt" >&2
+            exit 1
+          fi
+          LC_ALL=C comm -13 "$verified_base_list" "$verified_full_list" > "$RUNNER_TEMP/native-delta-all.txt"
+          if [ ! -s "$RUNNER_TEMP/native-delta-all.txt" ]; then
+            echo "::error title=Empty native delta::no tests added by s_capture_native_testonly" >&2
+            exit 1
+          fi
+          awk '$1 == "bin" { print $2 }' "$RUNNER_TEMP/native-1488-locks.txt" | LC_ALL=C sort -u > "$RUNNER_TEMP/native-skip-bin.txt"
+          LC_ALL=C comm -23 "$RUNNER_TEMP/native-delta-all.txt" "$RUNNER_TEMP/native-skip-bin.txt" > "$RUNNER_TEMP/native-delta-run.txt"
+          echo "native_delta total=$(wc -l < "$RUNNER_TEMP/native-delta-all.txt") skip_1488=$(LC_ALL=C comm -12 "$RUNNER_TEMP/native-delta-all.txt" "$RUNNER_TEMP/native-skip-bin.txt" | wc -l) run=$(wc -l < "$RUNNER_TEMP/native-delta-run.txt")"
+          python3 ../.github/scripts/test-shard.py run \
+            --index "${{ matrix.shard }}" \
+            --count "$S_NATIVE_SHARDS" \
+            --weights ../.github/scripts/s-native-delta-weights.tsv \
+            --out "$RUNNER_TEMP/s-native-shard" \
+            --tests-file "$RUNNER_TEMP/native-delta-run.txt" \
+            --prebuilt-bin "$PREBUILT_NATIVE_FULL_BIN" \
+            --expected-binary-sha256 "$PREBUILT_NATIVE_FULL_SHA256" \
+            --heavy-prebuilt-bin "$PREBUILT_NATIVE_HEAVY_BIN" \
+            --expected-heavy-binary-sha256 "$PREBUILT_NATIVE_HEAVY_SHA256" \
+            --light-weight-scale 2.5
 
   # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
   #   只编译一次并打包上传，由 rust-test-s-economic（托管 3 片 / Boat 2 片）并行复跑，覆盖门 rust-test-s-economic-coverage
@@ -2321,10 +2325,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Download prebuilt Native test binary part a (#1488/#1875)
+      - name: Download prebuilt Native heavy test binary (#1488/#1875)
         uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test-a
+          name: s-native-heavy-bin-test
           path: ${{ runner.temp }}/s-native-bin
       - name: Record source identity and unpack prebuilt Native bin (#1488/#1875)
         run: |
@@ -2332,10 +2336,10 @@ jobs:
           git rev-parse HEAD 'HEAD^{tree}'
           sha256sum src/s_content/path.rs src/bin/s_session_v3/object_index.rs src/bin/s_session_v3/prepared.rs src/bin/s_session_v3/generation.rs
           # #1875：解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制），由解包器直接写出
-          #   同一份已核验的 PREBUILT_NATIVE_BIN / PREBUILT_NATIVE_SHA256 / PREBUILT_NATIVE_METADATA_SHA256。
+          #   同一份已核验的 PREBUILT_NATIVE_HEAVY_BIN / PREBUILT_NATIVE_HEAVY_SHA256 / PREBUILT_NATIVE_HEAVY_METADATA_SHA256。
           prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
-            --profile native-part-a \
+            --profile native-heavy \
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --rust-dir . \
             --out-bin "$prebuilt_bin" \
@@ -2356,18 +2360,18 @@ jobs:
             return "$cmd_rc"
           }
           run_suite() {
-            local suite=$1 filter=$2 binary=$PREBUILT_NATIVE_BIN
+            local suite=$1 filter=$2 binary=$PREBUILT_NATIVE_HEAVY_BIN
             local exit_file="$RUNNER_TEMP/1488-exit-codes-$suite.log"
             : > "$exit_file"
             if [[ ! -x "$binary" ]]; then
               echo "::error::Prebuilt Native test binary missing or not executable: $binary"
               return 1
             fi
-            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
-            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
+            printf '%s  %s\n' "$PREBUILT_NATIVE_HEAVY_SHA256" "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
+            printf '%s  %s\n' "$PREBUILT_NATIVE_HEAVY_SHA256" "$binary" | sha256sum --check -
             run_logged "$suite-list" "$exit_file" "$binary" "$filter" --list --format pretty
             run_logged "$suite" "$exit_file" "$binary" "$filter" --format pretty --color never --show-output
-            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
+            printf '%s  %s\n' "$PREBUILT_NATIVE_HEAVY_SHA256" "$binary" | sha256sum --check -
           }
           require_passed() {
             local suite=$1 test_name
@@ -2396,10 +2400,10 @@ jobs:
           python3 ../.github/scripts/run-1488-delta-ci.py \
             --mode Native \
             --target bin \
-            --prebuilt-bin "$PREBUILT_NATIVE_BIN" \
+            --prebuilt-bin "$PREBUILT_NATIVE_HEAVY_BIN" \
             --prebuilt-artifact "$RUNNER_TEMP/s-native-bin" \
-            --expected-binary-sha256 "$PREBUILT_NATIVE_SHA256" \
-            --expected-metadata-sha256 "$PREBUILT_NATIVE_METADATA_SHA256" \
+            --expected-binary-sha256 "$PREBUILT_NATIVE_HEAVY_SHA256" \
+            --expected-metadata-sha256 "$PREBUILT_NATIVE_HEAVY_METADATA_SHA256" \
             --output "$RUNNER_TEMP/1488-abc-Native" || rc_abc=$?
           rc_fields=0
           wait "$pid_fields" || rc_fields=$?

@@ -977,7 +977,8 @@ impl VerifiedObjectOriginals<'_, '_> {
         test,
         any(
             not(feature = "s_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         )
     ))]
     fn verify_public(
@@ -5133,7 +5134,8 @@ fn report_owned_overlay_peak((x, y): (usize, usize)) {
     test,
     any(
         not(feature = "s_s4_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 pub(super) mod tests {

@@ -909,7 +909,13 @@ impl<'a> Trial<'a> {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 #[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::{prepared::tests::Fixture, state};

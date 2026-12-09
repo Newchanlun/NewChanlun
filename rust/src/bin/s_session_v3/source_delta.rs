@@ -749,7 +749,8 @@ impl FixtureCut {
     test,
     any(
         not(feature = "s_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
