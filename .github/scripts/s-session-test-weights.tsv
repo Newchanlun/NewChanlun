@@ -2,17 +2,22 @@
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay Linux EPYC 7552，PR #2697 后，CARGO_PROFILE_DEV_DEBUG=0）：按实际 CI 双二进制路径（259 条重尾 -O1 + 651 条轻尾 -O0）
 #   全量 910 条实测定权（259 条重尾按 Belay -O1 同机实测缩放到同基线），配合 ci.yml --light-weight-scale 1.0 直接做 LPT 均齐；执行项最低记 0.01 s。
-# 校准（tb02c / tb02w）：PR #2701 S4/审计提速后 PR #2702 托管 4 vCPU 实测 tb02c=32.41 s（伴随测 17.92+8.4 s 提前 6 s 空转），
-#   tb02w_killed_case_two=35.81 s 但伴随测溢出至 36.12+6.64=42.76 s；校准为 34.00 s / 46.00 s 后 4 片均齐至 142.38 s/片，
-#   把 ~10 s 伴随重尾由 shard 1 匀入 shard 0/2/3，令四片同时收尾。
-46.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
-34.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-30.55	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
-23.61	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
+# 校准（tb02c / tb02w / parser_fractal / fractal_history_suffix）：Belay 4 vCPU（taskset -c 0-3，-O1 heavy-bin）
+#   实测 tb02c 单跑 44.57 s 墙钟 / 100.60 s 总 CPU（双线程+8 Node 子进程吃满 4 核），此前 34.00 权重导致 LPT
+#   向同片堆入 108 s 重尾竞争，将 tb02c 拖至 58.76 s（GHA 63.8–82 s）；tb02w 实测 24.71 s / 34.90 s CPU，
+#   parser_fractal 23.70 s，fractal_history_suffix 16.25 s。按真实 CPU 权重校准为 115.00 / 35.00 / 24.00 / 16.50 后，
+#   Belay 4 分片实测最慢片由 58.76 s 降至 45.82 s（-12.94 s / -22.0%，四片 45.82/39.29/44.14/38.06 s），Boat 2 片均齐 312.92/312.92 s。
+# 校准（PR #2717 后 tb02c）：s_session Python/Q3 优化将 tb02c 墙钟由 44.57 s 降至 27.54 s（-38.2%），
+#   同步将权重由 115.00 下调为 65.00；4 片均齐 143.96 s（跨片差 0.00）、Boat 2 片均齐 287.92 s（跨片差 0.00），
+#   减少 shard 0 空核并分流 shard 1–3 重尾（各减 ~12.5 s 权重）。
+65.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+35.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+24.00	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 21.39	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
 19.80	v3::generation::tests::bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold
 19.69	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
 16.69	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
+16.50	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
 13.64	tests::tb02b_persisted_identity_lifecycle_revision_and_old_cuts
 11.96	v3::generation::tests::bounded_layout_cc007_entries_window_order_on_mid_birth
 9.84	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior

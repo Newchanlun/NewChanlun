@@ -922,7 +922,8 @@ impl VerifiedObjectOriginals<'_, '_> {
         }
         if store.overlay.is_empty() {
             if let Some(mut memo) = store.audit_public_memo.take() {
-                let res = memo.verify_template_refs(store, roots.iter().map(RefValue::view));
+                let res =
+                    memo.verify_template_refs_in_place(store, roots.iter().map(RefValue::view));
                 if res.is_ok() {
                     store.audit_public_memo = Some(memo);
                 }
@@ -1533,9 +1534,8 @@ fn audit_one_published_cut<'capture>(
     }
     let members_result = if verified_templates.is_some() && store.ordinary_verified_fast_qualified()
     {
-        object_index::verify_generated_members_swept_with_records_verified(
+        objects.verify_generated_members_verified(
             store,
-            objects.entries(),
             roots.generated_state.view(),
             generation,
             object_sweep.as_ref(),
@@ -3263,6 +3263,67 @@ impl NodeSource for ReadOwner<'_> {
             Self::Captured(c) => c.reader().checked_read(d),
         }
     }
+    fn checked_read_scoped(
+        &mut self,
+        d: &NodeDigest,
+    ) -> Result<Option<sc::job::ScopedFrame>, sc::CodecError> {
+        match self {
+            Self::Dynamic(s) => s.checked_read_scoped(d),
+            Self::Captured(c) => c
+                .reader()
+                .checked_read(d)
+                .map(|f| f.map(|f| sc::job::ScopedFrame::new(f, None))),
+        }
+    }
+    fn with_checked_read_slice(
+        &mut self,
+        d: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        match self {
+            Self::Dynamic(s) => s.with_checked_read_slice(d, visit),
+            Self::Captured(c) => match c.reader().checked_read(d)? {
+                None => Ok(false),
+                Some(frame) => {
+                    if frame.digest() != d {
+                        return Err(sc::CodecError::new(
+                            sc::code::NODE_DIGEST,
+                            "本次已核帧不属于请求摘要",
+                        ));
+                    }
+                    visit(frame.tag(), frame.body())?;
+                    Ok(true)
+                }
+            },
+        }
+    }
+    fn with_checked_read_observed_slice(
+        &mut self,
+        d: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), sc::CodecError>,
+        visit: &mut dyn FnMut(u8, &[u8], &sc::job::CheckedNodeUsage) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        match self {
+            Self::Dynamic(s) => s.with_checked_read_observed_slice(d, prepare, visit),
+            Self::Captured(c) => {
+                prepare(false)?;
+                match c.reader().checked_read(d)? {
+                    None => Ok(false),
+                    Some(frame) => {
+                        if frame.digest() != d {
+                            return Err(sc::CodecError::new(
+                                sc::code::NODE_DIGEST,
+                                "本次已核帧不属于请求摘要",
+                            ));
+                        }
+                        let usage = frame.usage();
+                        visit(frame.tag(), frame.body(), &usage)?;
+                        Ok(true)
+                    }
+                }
+            }
+        }
+    }
     fn max_render_bytes(&self) -> Option<u64> {
         match self {
             Self::Dynamic(s) => s.max_render_bytes(),
@@ -4371,6 +4432,129 @@ impl NodeSource for HashReader<'_> {
             frame
         };
         Ok(checked)
+    }
+
+    fn with_checked_read_slice(
+        &mut self,
+        d: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        if self.work.is_some()
+            || self.native_measured()
+            || self.budget.is_some_and(|b| !b.accepts_usage_only())
+            || matches!(&self.source, ReadOwner::Captured(_))
+        {
+            return match self.checked_read_scoped(d)? {
+                None => Ok(false),
+                Some(frame) => {
+                    if frame.digest() != d {
+                        return Err(sc::CodecError::new(
+                            sc::code::NODE_DIGEST,
+                            "本次已核帧不属于请求摘要",
+                        ));
+                    }
+                    visit(frame.tag(), frame.body())?;
+                    Ok(true)
+                }
+            };
+        }
+        #[cfg(all(test, feature = "s_incremental", unix))]
+        {
+            let marker = 0_u8;
+            super::audit_owner::h1_stack_probe::sample_codec(&marker);
+        }
+        if self.owned.is_some() {
+            return Err(sc::CodecError::new(
+                sc::capture_allocation::INCOMPLETE,
+                "closed codec不能擦除为动态NodeSource",
+            ));
+        }
+        let pre_now = check_deadline_now(self.deadline)
+            .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+        if let Some(b) = self.budget {
+            match pre_now {
+                Some(now) => b.precheck_at(now)?,
+                None => b.precheck()?,
+            }
+        }
+        if !self.overlay.is_empty() {
+            if let Some((tag, body)) = self.overlay.get_shared(d) {
+                #[cfg(test)]
+                super::state::trace_read(true);
+                if let Some(b) = self.budget {
+                    match pre_now {
+                        Some(now) => b.prepare_node_at(now)?,
+                        None => b.prepare_node()?,
+                    }
+                }
+                let slice = body.as_slice();
+                let usage = sc::job::CheckedNodeUsage::checked(d, tag, slice)?;
+                if let Some(b) = self.budget {
+                    b.accept_prepared_usage_and_precheck(&usage, slice.len())?;
+                }
+                visit(tag, slice)?;
+                return Ok(true);
+            }
+            if let Some((tag, body)) = self.overlay.get(d) {
+                #[cfg(test)]
+                super::state::trace_read(true);
+                if let Some(b) = self.budget {
+                    match pre_now {
+                        Some(now) => b.prepare_node_at(now)?,
+                        None => b.prepare_node()?,
+                    }
+                }
+                let usage = sc::job::CheckedNodeUsage::checked(d, tag, body)?;
+                if let Some(b) = self.budget {
+                    b.accept_prepared_usage_and_precheck(&usage, body.len())?;
+                }
+                visit(tag, body)?;
+                return Ok(true);
+            }
+        }
+        let ReadOwner::Dynamic(source) = &mut self.source else {
+            unreachable!("Captured 分支已在上方处理")
+        };
+        if self.budget.is_none() {
+            #[cfg(test)]
+            super::state::trace_read(false);
+            let deadline = self.deadline;
+            if deadline.is_none() {
+                return source.with_checked_read_slice(d, visit);
+            }
+            let found = source.with_checked_read_slice(d, &mut |tag, body| {
+                check_deadline(deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+                visit(tag, body)
+            })?;
+            if !found {
+                check_deadline(deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+            }
+            return Ok(found);
+        }
+        let budget = self.budget.expect("budget.is_some()");
+        #[cfg(test)]
+        super::state::trace_read(false);
+        let mut prepare = |in_memory_hit: bool| -> Result<(), sc::CodecError> {
+            match (in_memory_hit, pre_now) {
+                (true, Some(now)) => budget.prepare_node_at(now),
+                _ => budget.prepare_node(),
+            }
+        };
+        let found =
+            source.with_checked_read_observed_slice(d, &mut prepare, &mut |tag, body, usage| {
+                if usage.digest() != d {
+                    return Err(sc::CodecError::new(
+                        sc::code::NODE_DIGEST,
+                        "本次已核帧不属于请求摘要",
+                    ));
+                }
+                budget.accept_prepared_usage_and_precheck(usage, body.len())?;
+                visit(tag, body)
+            })?;
+        if !found {
+            budget.precheck()?;
+        }
+        Ok(found)
     }
 }
 impl NodeSink for HashReader<'_> {

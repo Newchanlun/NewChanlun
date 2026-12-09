@@ -76,6 +76,9 @@ fn fields_bytes(fields: &SourceFields<'_>, _names: &[&str]) -> usize {
         super::super::audit_store::RefFields::Plain(values) => {
             values.plain_retained_bytes().unwrap_or(usize::MAX)
         }
+        super::super::audit_store::RefFields::Shared(values) => {
+            values.plain_retained_bytes().unwrap_or(usize::MAX)
+        }
         super::super::audit_store::RefFields::Owned(_) => usize::MAX,
     }
 }

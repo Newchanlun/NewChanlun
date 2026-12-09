@@ -637,6 +637,61 @@ pub trait NodeSource {
             .map(|frame| frame.map(|f| job::ScopedFrame::new(f, None)))
     }
 
+    /// 零分配只读切片消费端口：核验当次 `F` 后在回调内借出 `(tag, body)`，返回是否命中节点；
+    /// 回调不得触碰可变存储或逃逸切片引用，默认实现委托既有 `checked_read_scoped`。
+    #[doc(hidden)]
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        match self.checked_read_scoped(digest)? {
+            None => Ok(false),
+            Some(frame) => {
+                if frame.digest() != digest {
+                    return Err(CodecError::new(
+                        code::NODE_DIGEST,
+                        format!(
+                            "已核节点摘要与本次请求不符：请求 {}，实算 {}",
+                            root_string(digest),
+                            root_string(frame.digest())
+                        ),
+                    ));
+                }
+                visit(frame.tag(), frame.body())?;
+                Ok(true)
+            }
+        }
+    }
+
+    /// 计费观测读的零分配切片端口：Found 后先调 `prepare(in_memory_hit)` 再核 `F`，
+    /// 随后借出 `(tag, body, usage)` 给调用方；默认委托既有 `checked_read_observed_scoped_hint`。
+    #[doc(hidden)]
+    fn with_checked_read_observed_slice(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+        visit: &mut dyn FnMut(u8, &[u8], &job::CheckedNodeUsage) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        match self.checked_read_observed_scoped_hint(digest, prepare)? {
+            None => Ok(false),
+            Some(frame) => {
+                if frame.digest() != digest {
+                    return Err(CodecError::new(
+                        code::NODE_DIGEST,
+                        format!(
+                            "已核节点摘要与本次请求不符：请求 {}，实算 {}",
+                            root_string(digest),
+                            root_string(frame.digest())
+                        ),
+                    ));
+                }
+                visit(frame.tag(), frame.body(), frame.usage())?;
+                Ok(true)
+            }
+        }
+    }
+
     /// 审计源可显式限制单次渲染物化；普通流式源不擅自填默认上限。
     fn max_render_bytes(&self) -> Option<u64> {
         None
@@ -5762,11 +5817,70 @@ impl TemplatePrior {
     }
 }
 
+/// 无 `WorkScope` 普通审计记忆：合并 `seen`/`pushed` 为单张标准 `RandomState` 状态表，
+/// 并用单调 `epoch` 区分「先前已提交的 Public 节点（`1..epoch`）」与「本轮新核节点（`epoch`）」，
+/// 使原地模板核验完成后只需移除极少数污点节点并 O(1) 递增 `epoch`。
+struct PlainPublicMemo {
+    epoch: u32,
+    /// `0` = 已入 `todo` 未核完；`1..epoch` = 已提交先验 Public；`epoch` = 本轮新核。
+    /// 保持标准 `RandomState` 以防未核摘要碰撞攻击。
+    nodes: std::collections::HashMap<(NodeDigest, Flavor), u32>,
+    bytes_memo: hashbrown::HashMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
+    elem_memo: hashbrown::HashMap<(NodeDigest, Flavor), (u64, u32), WorkBuildHasher>,
+    field_memo: hashbrown::HashMap<(NodeDigest, Flavor), (FieldAgg, u32), WorkBuildHasher>,
+    key_cmp: hashbrown::HashMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
+    verified_strings: hashbrown::HashSet<NodeDigest, WorkBuildHasher>,
+}
+
+impl PlainPublicMemo {
+    fn new() -> Self {
+        Self {
+            epoch: 1,
+            nodes: std::collections::HashMap::new(),
+            bytes_memo: hashbrown::HashMap::with_hasher(WorkBuildHasher::default()),
+            elem_memo: hashbrown::HashMap::with_hasher(WorkBuildHasher::default()),
+            field_memo: hashbrown::HashMap::with_hasher(WorkBuildHasher::default()),
+            key_cmp: hashbrown::HashMap::with_hasher(WorkBuildHasher::default()),
+            verified_strings: hashbrown::HashSet::with_hasher(WorkBuildHasher::default()),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+            && self.bytes_memo.is_empty()
+            && self.elem_memo.is_empty()
+            && self.field_memo.is_empty()
+            && self.key_cmp.is_empty()
+            && self.verified_strings.is_empty()
+    }
+
+    fn advance_epoch(&mut self) {
+        if let Some(next) = self.epoch.checked_add(1) {
+            self.epoch = next;
+        } else {
+            for v in self.nodes.values_mut() {
+                if *v != 0 {
+                    *v = 1;
+                }
+            }
+            for (_, e) in self.elem_memo.values_mut() {
+                *e = 1;
+            }
+            for (_, e) in self.field_memo.values_mut() {
+                *e = 1;
+            }
+            self.epoch = 2;
+        }
+    }
+}
+
 struct Verifier<'a, 'capture> {
     source: CodecContext<'a, 'capture>,
     #[cfg(feature = "s_incremental")]
     owner_codec: Option<&'a NativeOwnerCodecMemo>,
     public_prior: Option<&'a AuditMemo>,
+    plain_prior: Option<&'a PlainPublicMemo>,
+    in_place_memo: Option<&'a mut PlainPublicMemo>,
     template_prior: Option<&'a TemplatePrior>,
     template_taint: Option<TemplateTaint>,
     #[cfg(feature = "s_incremental")]
@@ -5825,6 +5939,8 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             #[cfg(feature = "s_incremental")]
             owner_codec: None,
             public_prior: None,
+            plain_prior: None,
+            in_place_memo: None,
             template_prior: None,
             template_taint: None,
             #[cfg(feature = "s_incremental")]
@@ -5885,16 +6001,294 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         Ok(())
     }
 
-    /// 读节点 + 核摘要 + 记唯一节点。
-    fn read_node(
+    #[inline]
+    fn with_node<R>(
         &mut self,
         digest: &NodeDigest,
-    ) -> Result<(u8, VerifierBody<'capture>), CodecError> {
-        let got = self.source.read(digest)?;
-        if self.track_read_digests {
-            self.read_digests.insert(*digest)?;
+        visit: impl FnOnce(u8, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<R, CodecError> {
+        let track = self.track_read_digests;
+        let read_digests = &mut self.read_digests;
+        self.source.with_read_slice(digest, |t, body| {
+            if track {
+                read_digests.insert(*digest)?;
+            }
+            visit(t, body)
+        })
+    }
+
+    #[inline]
+    fn has_verified_string(&self, digest: &NodeDigest) -> bool {
+        if let Some(pm) = &self.in_place_memo {
+            return pm.verified_strings.contains(digest);
         }
-        Ok(got)
+        self.plain_prior
+            .is_some_and(|p| p.verified_strings.contains(digest))
+            || self
+                .public_prior
+                .is_some_and(|p| p.verified_strings.contains(digest))
+            || self.verified_strings.contains(digest)
+    }
+
+    #[inline]
+    fn record_verified_string(&mut self, digest: NodeDigest) {
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            pm.verified_strings.insert(digest);
+        } else {
+            self.verified_strings.insert(digest);
+        }
+    }
+
+    #[inline]
+    fn lookup_bytes(
+        &self,
+        key: &(NodeDigest, Utf8State, NumState),
+    ) -> Result<Option<ByteAgg>, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(agg) = self.owner_codec.and_then(|p| p.bytes.get(key)) {
+            return Ok(Some(*agg));
+        }
+        if let Some(pm) = &self.in_place_memo {
+            if let Some(agg) = pm.bytes_memo.get(key) {
+                self.check_verify_gate()?;
+                return Ok(Some(*agg));
+            }
+            return Ok(None);
+        }
+        if let Some(agg) = self.plain_prior.and_then(|p| p.bytes_memo.get(key)) {
+            self.check_verify_gate()?;
+            return Ok(Some(*agg));
+        }
+        if let Some(agg) = self.public_prior.and_then(|p| p.bytes_memo.get(key)) {
+            self.check_verify_gate()?;
+            return Ok(Some(*agg));
+        }
+        if let Some(agg) = self.bytes_memo.get(key) {
+            self.check_verify_gate()?;
+            return Ok(Some(*agg));
+        }
+        Ok(None)
+    }
+
+    #[inline]
+    fn insert_bytes(
+        &mut self,
+        key: (NodeDigest, Utf8State, NumState),
+        agg: ByteAgg,
+    ) -> Result<(), CodecError> {
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            pm.bytes_memo.insert(key, agg);
+            Ok(())
+        } else {
+            self.bytes_memo.insert(key, agg)?;
+            Ok(())
+        }
+    }
+
+    #[inline]
+    fn lookup_elem(
+        &mut self,
+        digest: &NodeDigest,
+        flavor: Flavor,
+    ) -> Result<Option<(u64, bool)>, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(count) = self
+            .owner_codec
+            .and_then(|p| p.elems.get(&(*digest, flavor)))
+        {
+            return Ok(Some((*count, true)));
+        }
+        if let Some(pm) = &self.in_place_memo {
+            if let Some(&(count, epoch)) = pm.elem_memo.get(&(*digest, flavor)) {
+                let is_prior = epoch < pm.epoch;
+                self.check_verify_gate()?;
+                return Ok(Some((count, is_prior)));
+            }
+            if flavor == Flavor::Value {
+                if let Some(count) = self.template_prior.and_then(|p| p.elem_memo.get(digest)) {
+                    if let Some(taint) = self.template_taint.as_mut() {
+                        taint.seeds.push(*digest);
+                    }
+                    self.check_verify_gate()?;
+                    return Ok(Some((*count, false)));
+                }
+            }
+            return Ok(None);
+        }
+        if let Some(&(count, _)) = self
+            .plain_prior
+            .and_then(|p| p.elem_memo.get(&(*digest, flavor)))
+        {
+            self.check_verify_gate()?;
+            return Ok(Some((count, true)));
+        }
+        if let Some(count) = self
+            .public_prior
+            .and_then(|p| p.elem_memo.get(&(*digest, flavor)))
+        {
+            self.check_verify_gate()?;
+            return Ok(Some((*count, true)));
+        }
+        if flavor == Flavor::Value {
+            if let Some(count) = self.template_prior.and_then(|p| p.elem_memo.get(digest)) {
+                if let Some(taint) = self.template_taint.as_mut() {
+                    taint.seeds.push(*digest);
+                }
+                self.check_verify_gate()?;
+                return Ok(Some((*count, false)));
+            }
+        }
+        if let Some(count) = self.elem_memo.get(&(*digest, flavor)) {
+            self.check_verify_gate()?;
+            return Ok(Some((*count, false)));
+        }
+        Ok(None)
+    }
+
+    #[inline]
+    fn insert_elem(
+        &mut self,
+        digest: NodeDigest,
+        flavor: Flavor,
+        count: u64,
+    ) -> Result<(), CodecError> {
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            let epoch = pm.epoch;
+            pm.elem_memo.insert((digest, flavor), (count, epoch));
+            Ok(())
+        } else {
+            self.elem_memo.insert((digest, flavor), count)?;
+            Ok(())
+        }
+    }
+
+    #[inline]
+    fn is_prior_elem(&self, digest: &NodeDigest) -> bool {
+        if let Some(pm) = &self.in_place_memo {
+            return pm
+                .elem_memo
+                .get(&(*digest, Flavor::Value))
+                .is_some_and(|&(_, e)| e < pm.epoch);
+        }
+        self.plain_prior
+            .is_some_and(|p| p.elem_memo.contains_key(&(*digest, Flavor::Value)))
+            || self
+                .public_prior
+                .is_some_and(|p| p.elem_memo.get(&(*digest, Flavor::Value)).is_some())
+    }
+
+    #[inline]
+    fn lookup_field(
+        &mut self,
+        digest: &NodeDigest,
+        flavor: Flavor,
+    ) -> Result<Option<(FieldAgg, bool)>, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(agg) = self
+            .owner_codec
+            .and_then(|p| p.fields.get(&(*digest, flavor)))
+        {
+            return Ok(Some((*agg, true)));
+        }
+        if let Some(pm) = &self.in_place_memo {
+            if let Some(&(agg, epoch)) = pm.field_memo.get(&(*digest, flavor)) {
+                let is_prior = epoch < pm.epoch;
+                self.check_verify_gate()?;
+                return Ok(Some((agg, is_prior)));
+            }
+            if flavor == Flavor::Value {
+                if let Some(agg) = self.template_prior.and_then(|p| p.field_memo.get(digest)) {
+                    if let Some(taint) = self.template_taint.as_mut() {
+                        taint.seeds.push(*digest);
+                    }
+                    self.check_verify_gate()?;
+                    return Ok(Some((*agg, false)));
+                }
+            }
+            return Ok(None);
+        }
+        if let Some(&(agg, _)) = self
+            .plain_prior
+            .and_then(|p| p.field_memo.get(&(*digest, flavor)))
+        {
+            self.check_verify_gate()?;
+            return Ok(Some((agg, true)));
+        }
+        if let Some(agg) = self
+            .public_prior
+            .and_then(|p| p.field_memo.get(&(*digest, flavor)))
+        {
+            self.check_verify_gate()?;
+            return Ok(Some((*agg, true)));
+        }
+        if flavor == Flavor::Value {
+            if let Some(agg) = self.template_prior.and_then(|p| p.field_memo.get(digest)) {
+                if let Some(taint) = self.template_taint.as_mut() {
+                    taint.seeds.push(*digest);
+                }
+                self.check_verify_gate()?;
+                return Ok(Some((*agg, false)));
+            }
+        }
+        if let Some(agg) = self.field_memo.get(&(*digest, flavor)) {
+            self.check_verify_gate()?;
+            return Ok(Some((*agg, false)));
+        }
+        Ok(None)
+    }
+
+    #[inline]
+    fn insert_field(
+        &mut self,
+        digest: NodeDigest,
+        flavor: Flavor,
+        agg: FieldAgg,
+    ) -> Result<(), CodecError> {
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            let epoch = pm.epoch;
+            pm.field_memo.insert((digest, flavor), (agg, epoch));
+            Ok(())
+        } else {
+            self.field_memo.insert((digest, flavor), agg)?;
+            Ok(())
+        }
+    }
+
+    #[inline]
+    fn is_prior_field(&self, digest: &NodeDigest) -> bool {
+        if let Some(pm) = &self.in_place_memo {
+            return pm
+                .field_memo
+                .get(&(*digest, Flavor::Value))
+                .is_some_and(|&(_, e)| e < pm.epoch);
+        }
+        self.plain_prior
+            .is_some_and(|p| p.field_memo.contains_key(&(*digest, Flavor::Value)))
+            || self
+                .public_prior
+                .is_some_and(|p| p.field_memo.get(&(*digest, Flavor::Value)).is_some())
+    }
+
+    #[inline]
+    fn mark_seen(&mut self, digest: NodeDigest, flavor: Flavor) -> Result<bool, CodecError> {
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            let cur_epoch = pm.epoch;
+            return Ok(match pm.nodes.entry((digest, flavor)) {
+                std::collections::hash_map::Entry::Occupied(mut e) => {
+                    if *e.get() != 0 {
+                        false
+                    } else {
+                        *e.get_mut() = cur_epoch;
+                        true
+                    }
+                }
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(cur_epoch);
+                    true
+                }
+            });
+        }
+        self.seen.insert((digest, flavor))
     }
 
     fn remember_verified(&mut self, digest: NodeDigest, flavor: Flavor) -> Result<(), CodecError> {
@@ -5904,15 +6298,28 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 return Ok(());
             }
         }
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            let cur_epoch = pm.epoch;
+            pm.nodes
+                .entry((digest, flavor))
+                .and_modify(|st| {
+                    if *st == 0 {
+                        *st = cur_epoch;
+                    }
+                })
+                .or_insert(cur_epoch);
+            return Ok(());
+        }
         self.seen.insert((digest, flavor))?;
         Ok(())
     }
 
-    fn push_work(&mut self, digest: NodeDigest, flavor: Flavor) -> Result<(), CodecError> {
+    /// 将 `(digest, flavor)` 入待核队列；返回是否命中「已提交先验 Public 记忆」。
+    fn push_work(&mut self, digest: NodeDigest, flavor: Flavor) -> Result<bool, CodecError> {
         #[cfg(feature = "s_incremental")]
         if let Some(frontier) = self.closure_frontier {
             if frontier.contains(closure_delta::Unit::new(digest, flavor, self.mode))? {
-                return Ok(());
+                return Ok(false);
             }
         }
         #[cfg(feature = "s_incremental")]
@@ -5920,13 +6327,45 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             .owner_codec
             .is_some_and(|prior| prior.seen.contains_key(&(digest, flavor)))
         {
-            return Ok(());
+            return Ok(true);
         }
-        if self.public_prior.is_some_and(
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            let cur_epoch = pm.epoch;
+            match pm.nodes.entry((digest, flavor)) {
+                std::collections::hash_map::Entry::Occupied(e) => {
+                    let st = *e.get();
+                    let is_prior = st != 0 && st < cur_epoch;
+                    self.check_verify_gate()?;
+                    return Ok(is_prior);
+                }
+                std::collections::hash_map::Entry::Vacant(slot) => {
+                    if flavor == Flavor::Value
+                        && self
+                            .template_prior
+                            .is_some_and(|prior| prior.seen.contains(&digest))
+                    {
+                        if let Some(taint) = self.template_taint.as_mut() {
+                            taint.seeds.push(digest);
+                        }
+                        self.check_verify_gate()?;
+                        return Ok(false);
+                    }
+                    slot.insert(0);
+                    self.todo.push((digest, flavor))?;
+                    return Ok(false);
+                }
+            }
+        }
+        if self.plain_prior.is_some_and(|prior| {
+            prior
+                .nodes
+                .get(&(digest, flavor))
+                .is_some_and(|&st| st != 0)
+        }) || self.public_prior.is_some_and(
             |prior| matches!(&prior.seen, WorkSet::Plain(set) if set.contains(&(digest, flavor))),
         ) {
             self.check_verify_gate()?;
-            return Ok(());
+            return Ok(true);
         }
         if flavor == Flavor::Value
             && self
@@ -5937,14 +6376,14 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 taint.seeds.push(digest);
             }
             self.check_verify_gate()?;
-            return Ok(());
+            return Ok(false);
         }
         if self.pushed.insert((digest, flavor))? {
             self.todo.push((digest, flavor))?;
         } else {
             self.check_verify_gate()?;
         }
-        Ok(())
+        Ok(false)
     }
 
     /// 字节序列 B 的折叠摘要。按 (摘要, UTF-8 进态, 数字进态) 记忆化：
@@ -5952,26 +6391,8 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     fn byte_agg(&mut self, root: &NodeDigest) -> Result<ByteAgg, CodecError> {
         // 仅无工作预算路径跳过临时栈分配；OwnedBudget/Scratch 仍按原序计费与失败。
         if self.work.is_none() {
-            #[cfg(feature = "s_incremental")]
-            if let Some(agg) = self
-                .owner_codec
-                .and_then(|p| p.bytes.get(&(*root, Utf8State::Empty, NumState::Start)))
-            {
-                return Ok(*agg);
-            }
-            if let Some(agg) = self.public_prior.and_then(|p| {
-                p.bytes_memo
-                    .get(&(*root, Utf8State::Empty, NumState::Start))
-            }) {
-                self.check_verify_gate()?;
-                return Ok(*agg);
-            }
-            if let Some(agg) = self
-                .bytes_memo
-                .get(&(*root, Utf8State::Empty, NumState::Start))
-            {
-                self.check_verify_gate()?;
-                return Ok(*agg);
+            if let Some(agg) = self.lookup_bytes(&(*root, Utf8State::Empty, NumState::Start))? {
+                return Ok(agg);
             }
         }
         let (mut steps, mut aggs) = if self.work.is_none() {
@@ -5995,43 +6416,25 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         while let Some(step) = steps.pop() {
             match step {
                 ByteStep::Enter { digest, utf8, num } => {
-                    #[cfg(feature = "s_incremental")]
-                    if let Some(agg) = self
-                        .owner_codec
-                        .and_then(|p| p.bytes.get(&(digest, utf8, num)))
-                    {
-                        aggs.push(*agg)?;
+                    if let Some(agg) = self.lookup_bytes(&(digest, utf8, num))? {
+                        aggs.push(agg)?;
                         continue;
                     }
-                    if let Some(agg) = self
-                        .public_prior
-                        .and_then(|p| p.bytes_memo.get(&(digest, utf8, num)))
-                    {
-                        self.check_verify_gate()?;
-                        aggs.push(*agg)?;
-                        continue;
+                    enum ByteNode {
+                        Empty,
+                        Leaf(NodeDigest),
+                        Branch {
+                            n: u64,
+                            left: NodeDigest,
+                            right: NodeDigest,
+                        },
                     }
-                    if let Some(agg) = self.bytes_memo.get(&(digest, utf8, num)) {
-                        self.check_verify_gate()?;
-                        aggs.push(*agg)?;
-                        continue;
-                    }
-                    let (t, body) = self.read_node(&digest)?;
-                    match t {
+                    let node = self.with_node(&digest, |t, body| match t {
                         tag::SEQ_EMPTY => {
                             if !body.is_empty() {
-                                return Err(body_shape_error(t, &body, "空序列 body 必须为空"));
+                                return Err(body_shape_error(t, body, "空序列 body 必须为空"));
                             }
-                            let agg = ByteAgg {
-                                leaves: 0,
-                                total_bytes: 0,
-                                last_len: 0,
-                                all_but_last_ok: true,
-                                utf8,
-                                num,
-                            };
-                            self.bytes_memo.insert((digest, utf8, num), agg)?;
-                            aggs.push(agg)?;
+                            Ok(ByteNode::Empty)
                         }
                         tag::SEQ_LEAF => {
                             if body.len() != 32 {
@@ -6039,30 +6442,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "单叶序列 body 必须是 32 字节叶摘要",
                                 ));
                             }
-                            let leaf = digest_at(&body, 0);
-                            let (lt, lbody) = self.read_node(&leaf)?;
-                            if lt != tag::BYTES_CHUNK {
-                                return Err(byte_chunk_shape_error(format!(
-                                    "字节序列的叶必须是 0x10 块节点，读到 tag={lt:02x}"
-                                )));
-                            }
-                            if lbody.is_empty() || lbody.len() > CHUNK_BYTES {
-                                return Err(byte_chunk_shape_error(format!(
-                                    "块长度 {} 必须落在 1..=4096",
-                                    lbody.len()
-                                )));
-                            }
-                            let utf8_out = utf8_feed(utf8, &lbody).ok_or_else(utf8_error)?;
-                            let agg = ByteAgg {
-                                leaves: 1,
-                                total_bytes: lbody.len() as u64,
-                                last_len: lbody.len(),
-                                all_but_last_ok: true,
-                                utf8: utf8_out,
-                                num: num_feed(num, &lbody),
-                            };
-                            self.bytes_memo.insert((digest, utf8, num), agg)?;
-                            aggs.push(agg)?;
+                            Ok(ByteNode::Leaf(digest_at(body, 0)))
                         }
                         tag::SEQ_BRANCH => {
                             if body.len() != 72 {
@@ -6070,7 +6450,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节）",
                                 ));
                             }
-                            let n = be_u64(&body);
+                            let n = be_u64(body);
                             if n > MAX_FRAME_LEN {
                                 return Err(length_overflow_error(format!(
                                     "分支序列声明 n={n} 超过 2^63-1"
@@ -6081,8 +6461,56 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 n={n} 必须 ≥ 2"
                                 )));
                             }
-                            let left = digest_at(&body, 8);
-                            let right = digest_at(&body, 40);
+                            Ok(ByteNode::Branch {
+                                n,
+                                left: digest_at(body, 8),
+                                right: digest_at(body, 40),
+                            })
+                        }
+                        other => Err(sequence_shape_error(format!(
+                            "序列位置读到非序列节点 tag={other:02x}"
+                        ))),
+                    })?;
+                    match node {
+                        ByteNode::Empty => {
+                            let agg = ByteAgg {
+                                leaves: 0,
+                                total_bytes: 0,
+                                last_len: 0,
+                                all_but_last_ok: true,
+                                utf8,
+                                num,
+                            };
+                            self.insert_bytes((digest, utf8, num), agg)?;
+                            aggs.push(agg)?;
+                        }
+                        ByteNode::Leaf(leaf) => {
+                            let agg = self.with_node(&leaf, |lt, lbody| {
+                                if lt != tag::BYTES_CHUNK {
+                                    return Err(byte_chunk_shape_error(format!(
+                                        "字节序列的叶必须是 0x10 块节点，读到 tag={lt:02x}"
+                                    )));
+                                }
+                                if lbody.is_empty() || lbody.len() > CHUNK_BYTES {
+                                    return Err(byte_chunk_shape_error(format!(
+                                        "块长度 {} 必须落在 1..=4096",
+                                        lbody.len()
+                                    )));
+                                }
+                                let utf8_out = utf8_feed(utf8, lbody).ok_or_else(utf8_error)?;
+                                Ok(ByteAgg {
+                                    leaves: 1,
+                                    total_bytes: lbody.len() as u64,
+                                    last_len: lbody.len(),
+                                    all_but_last_ok: true,
+                                    utf8: utf8_out,
+                                    num: num_feed(num, lbody),
+                                })
+                            })?;
+                            self.insert_bytes((digest, utf8, num), agg)?;
+                            aggs.push(agg)?;
+                        }
+                        ByteNode::Branch { n, left, right } => {
                             steps.push(ByteStep::Combine {
                                 digest,
                                 n,
@@ -6095,11 +6523,6 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                 utf8,
                                 num,
                             })?;
-                        }
-                        other => {
-                            return Err(sequence_shape_error(format!(
-                                "序列位置读到非序列节点 tag={other:02x}"
-                            )))
                         }
                     }
                 }
@@ -6145,7 +6568,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         utf8: right.utf8,
                         num: right.num,
                     };
-                    self.bytes_memo.insert((digest, utf8, num), agg)?;
+                    self.insert_bytes((digest, utf8, num), agg)?;
                     aggs.push(agg)?;
                 }
             }
@@ -6163,31 +6586,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     }
 
     /// 数组元素序列：逻辑叶数折叠；叶必须是值节点，值根按 (摘要, 上下文) 入待核集合。
-    fn elem_count(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<u64, CodecError> {
+    /// 返回 `(元素数, 是否命中先验 Public 记忆)`。
+    fn elem_count(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<(u64, bool), CodecError> {
         if self.work.is_none() {
-            #[cfg(feature = "s_incremental")]
-            if let Some(count) = self.owner_codec.and_then(|p| p.elems.get(&(*root, flavor))) {
-                return Ok(*count);
-            }
-            if let Some(count) = self
-                .public_prior
-                .and_then(|p| p.elem_memo.get(&(*root, flavor)))
-            {
-                self.check_verify_gate()?;
-                return Ok(*count);
-            }
-            if flavor == Flavor::Value {
-                if let Some(count) = self.template_prior.and_then(|p| p.elem_memo.get(root)) {
-                    if let Some(taint) = self.template_taint.as_mut() {
-                        taint.seeds.push(*root);
-                    }
-                    self.check_verify_gate()?;
-                    return Ok(*count);
-                }
-            }
-            if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
-                self.check_verify_gate()?;
-                return Ok(*count);
+            if let Some(hit) = self.lookup_elem(root, flavor)? {
+                return Ok(hit);
             }
         }
         let (mut steps, mut counts) = if self.work.is_none() {
@@ -6203,51 +6606,33 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 WorkVec::new_work(budget.as_ref()),
             )
         };
+        let mut root_in_prior = false;
         steps.push(ElemStep::Enter(*root))?;
         while let Some(step) = steps.pop() {
             match step {
                 ElemStep::Enter(digest) => {
-                    #[cfg(feature = "s_incremental")]
-                    if let Some(count) = self
-                        .owner_codec
-                        .and_then(|p| p.elems.get(&(digest, flavor)))
-                    {
-                        counts.push(*count)?;
-                        continue;
-                    }
-                    if let Some(count) = self
-                        .public_prior
-                        .and_then(|p| p.elem_memo.get(&(digest, flavor)))
-                    {
-                        self.check_verify_gate()?;
-                        counts.push(*count)?;
-                        continue;
-                    }
-                    if flavor == Flavor::Value {
-                        if let Some(count) =
-                            self.template_prior.and_then(|p| p.elem_memo.get(&digest))
-                        {
-                            if let Some(taint) = self.template_taint.as_mut() {
-                                taint.seeds.push(digest);
-                            }
-                            self.check_verify_gate()?;
-                            counts.push(*count)?;
-                            continue;
+                    if let Some((count, is_prior)) = self.lookup_elem(&digest, flavor)? {
+                        if digest == *root && steps.is_empty() && counts.is_empty() {
+                            root_in_prior = is_prior;
                         }
-                    }
-                    if let Some(count) = self.elem_memo.get(&(digest, flavor)) {
-                        self.check_verify_gate()?;
-                        counts.push(*count)?;
+                        counts.push(count)?;
                         continue;
                     }
-                    let (t, body) = self.read_node(&digest)?;
-                    match t {
+                    enum SeqEntry {
+                        Empty,
+                        Leaf(NodeDigest),
+                        Branch {
+                            n: u64,
+                            left: NodeDigest,
+                            right: NodeDigest,
+                        },
+                    }
+                    let entry = self.with_node(&digest, |t, body| match t {
                         tag::SEQ_EMPTY => {
                             if !body.is_empty() {
-                                return Err(body_shape_error(t, &body, "空序列 body 必须为空"));
+                                return Err(body_shape_error(t, body, "空序列 body 必须为空"));
                             }
-                            self.elem_memo.insert((digest, flavor), 0)?;
-                            counts.push(0)?;
+                            Ok(SeqEntry::Empty)
                         }
                         tag::SEQ_LEAF => {
                             if body.len() != 32 {
@@ -6255,40 +6640,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "单叶序列 body 必须是 32 字节叶摘要",
                                 ));
                             }
-                            let leaf = digest_at(&body, 0);
-                            let can_skip_leaf = self.allow_plain_read_dedupe();
-                            let in_prior = self.public_prior.is_some_and(|p| {
-                                matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)))
-                            });
-                            let in_tprior = flavor == Flavor::Value
-                                && self.template_prior.is_some_and(|p| p.seen.contains(&leaf));
-                            let in_self = can_skip_leaf
-                                && matches!(&self.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)));
-                            if can_skip_leaf && in_tprior {
-                                if let Some(taint) = self.template_taint.as_mut() {
-                                    taint.seeds.push(leaf);
-                                }
-                                self.check_verify_gate()?;
-                            }
-                            if !(can_skip_leaf && (in_prior || in_tprior || in_self)) {
-                                let (lt, _lbody) = self.read_node(&leaf)?;
-                                if is_sequence_tag(lt) {
-                                    return Err(sequence_shape_error(format!(
-                                        "单叶序列的叶不能又是序列节点（tag={lt:02x}）"
-                                    )));
-                                }
-                                if Kind::from_tag(lt).is_none() {
-                                    return Err(unsupported_value_tag_error(lt));
-                                }
-                                self.push_work(leaf, flavor)?;
-                            }
-                            if flavor == Flavor::Value && !in_prior {
-                                if let Some(taint) = self.template_taint.as_mut() {
-                                    taint.edge(leaf, digest);
-                                }
-                            }
-                            self.elem_memo.insert((digest, flavor), 1)?;
-                            counts.push(1)?;
+                            Ok(SeqEntry::Leaf(digest_at(body, 0)))
                         }
                         tag::SEQ_BRANCH => {
                             if body.len() != 72 {
@@ -6296,7 +6648,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节）",
                                 ));
                             }
-                            let n = be_u64(&body);
+                            let n = be_u64(body);
                             if n > MAX_FRAME_LEN {
                                 return Err(length_overflow_error(format!(
                                     "分支序列声明 n={n} 超过 2^63-1"
@@ -6307,19 +6659,86 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 n={n} 必须 ≥ 2"
                                 )));
                             }
-                            let left = digest_at(&body, 8);
-                            let right = digest_at(&body, 40);
-                            if flavor == Flavor::Value {
+                            Ok(SeqEntry::Branch {
+                                n,
+                                left: digest_at(body, 8),
+                                right: digest_at(body, 40),
+                            })
+                        }
+                        other => Err(sequence_shape_error(format!(
+                            "序列位置读到非序列节点 tag={other:02x}"
+                        ))),
+                    })?;
+                    match entry {
+                        SeqEntry::Empty => {
+                            self.insert_elem(digest, flavor, 0)?;
+                            counts.push(0)?;
+                        }
+                        SeqEntry::Leaf(leaf) => {
+                            let can_skip_leaf = self.allow_plain_read_dedupe();
+                            let (in_prior, in_self) = if let Some(pm) = &self.in_place_memo {
+                                match pm.nodes.get(&(leaf, flavor)).copied() {
+                                    Some(st) if st != 0 => (st < pm.epoch, st == pm.epoch),
+                                    _ => (false, false),
+                                }
+                            } else {
+                                let in_prior = self.plain_prior.is_some_and(|p| {
+                                    p.nodes.get(&(leaf, flavor)).is_some_and(|&st| st != 0)
+                                }) || self.public_prior.is_some_and(|p| {
+                                    matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)))
+                                });
+                                let in_self = can_skip_leaf
+                                    && matches!(&self.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)));
+                                (in_prior, in_self)
+                            };
+                            let in_tprior = !in_prior
+                                && !in_self
+                                && flavor == Flavor::Value
+                                && self.template_prior.is_some_and(|p| p.seen.contains(&leaf));
+                            if can_skip_leaf && in_tprior {
                                 if let Some(taint) = self.template_taint.as_mut() {
-                                    let lp = self.public_prior.is_some_and(|p| {
-                                        p.elem_memo.get(&(left, Flavor::Value)).is_some()
-                                    });
+                                    taint.seeds.push(leaf);
+                                    taint.seeds.push(digest);
+                                }
+                                self.check_verify_gate()?;
+                            }
+                            let mut leaf_can_taint = true;
+                            if !(can_skip_leaf && (in_prior || in_tprior || in_self)) {
+                                let lt = self.with_node(&leaf, |lt, _lbody| {
+                                    if is_sequence_tag(lt) {
+                                        return Err(sequence_shape_error(format!(
+                                            "单叶序列的叶不能又是序列节点（tag={lt:02x}）"
+                                        )));
+                                    }
+                                    if Kind::from_tag(lt).is_none() {
+                                        return Err(unsupported_value_tag_error(lt));
+                                    }
+                                    Ok(lt)
+                                })?;
+                                leaf_can_taint =
+                                    matches!(lt, tag::ARRAY | tag::OBJECT | tag::BATCH_SELF);
+                                if self.push_work(leaf, flavor)? {
+                                    leaf_can_taint = false;
+                                }
+                            } else if in_prior || in_tprior || self.has_verified_string(&leaf) {
+                                leaf_can_taint = false;
+                            }
+                            if flavor == Flavor::Value && leaf_can_taint {
+                                if let Some(taint) = self.template_taint.as_mut() {
+                                    taint.edge(leaf, digest);
+                                }
+                            }
+                            self.insert_elem(digest, flavor, 1)?;
+                            counts.push(1)?;
+                        }
+                        SeqEntry::Branch { n, left, right } => {
+                            if flavor == Flavor::Value && self.template_taint.is_some() {
+                                let lp = self.is_prior_elem(&left);
+                                let rp = self.is_prior_elem(&right);
+                                if let Some(taint) = self.template_taint.as_mut() {
                                     if !lp {
                                         taint.edge(left, digest);
                                     }
-                                    let rp = self.public_prior.is_some_and(|p| {
-                                        p.elem_memo.get(&(right, Flavor::Value)).is_some()
-                                    });
                                     if !rp {
                                         taint.edge(right, digest);
                                     }
@@ -6328,11 +6747,6 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             steps.push(ElemStep::Combine { digest, n })?;
                             steps.push(ElemStep::Enter(right))?;
                             steps.push(ElemStep::Enter(left))?;
-                        }
-                        other => {
-                            return Err(sequence_shape_error(format!(
-                                "序列位置读到非序列节点 tag={other:02x}"
-                            )))
                         }
                     }
                 }
@@ -6350,7 +6764,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             n - k
                         )));
                     }
-                    self.elem_memo.insert((digest, flavor), n)?;
+                    self.insert_elem(digest, flavor, n)?;
                     counts.push(n)?;
                 }
             }
@@ -6364,39 +6778,20 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             self.elem_steps = steps;
             self.elem_counts = counts;
         }
-        out
+        out.map(|count| (count, root_in_prior))
     }
 
     /// 对象字段序列：折叠 (计数, 首键, 末键)，组合处判「严格升序 + 唯一」；
     /// 键节点逐摘要核验一次，字段值按 (摘要, 上下文) 入待核集合。
-    fn field_agg(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<FieldAgg, CodecError> {
+    /// 返回 `(聚合, 是否命中先验 Public 记忆)`。
+    fn field_agg(
+        &mut self,
+        root: &NodeDigest,
+        flavor: Flavor,
+    ) -> Result<(FieldAgg, bool), CodecError> {
         if self.work.is_none() {
-            #[cfg(feature = "s_incremental")]
-            if let Some(agg) = self
-                .owner_codec
-                .and_then(|p| p.fields.get(&(*root, flavor)))
-            {
-                return Ok(*agg);
-            }
-            if let Some(agg) = self
-                .public_prior
-                .and_then(|p| p.field_memo.get(&(*root, flavor)))
-            {
-                self.check_verify_gate()?;
-                return Ok(*agg);
-            }
-            if flavor == Flavor::Value {
-                if let Some(agg) = self.template_prior.and_then(|p| p.field_memo.get(root)) {
-                    if let Some(taint) = self.template_taint.as_mut() {
-                        taint.seeds.push(*root);
-                    }
-                    self.check_verify_gate()?;
-                    return Ok(*agg);
-                }
-            }
-            if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
-                self.check_verify_gate()?;
-                return Ok(*agg);
+            if let Some(hit) = self.lookup_field(root, flavor)? {
+                return Ok(hit);
             }
         }
         let (mut steps, mut aggs) = if self.work.is_none() {
@@ -6412,56 +6807,33 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 WorkVec::new_work(budget.as_ref()),
             )
         };
+        let mut root_in_prior = false;
         steps.push(FieldStep::Enter(*root))?;
         while let Some(step) = steps.pop() {
             match step {
                 FieldStep::Enter(digest) => {
-                    #[cfg(feature = "s_incremental")]
-                    if let Some(agg) = self
-                        .owner_codec
-                        .and_then(|p| p.fields.get(&(digest, flavor)))
-                    {
-                        aggs.push(*agg)?;
-                        continue;
-                    }
-                    if let Some(agg) = self
-                        .public_prior
-                        .and_then(|p| p.field_memo.get(&(digest, flavor)))
-                    {
-                        self.check_verify_gate()?;
-                        aggs.push(*agg)?;
-                        continue;
-                    }
-                    if flavor == Flavor::Value {
-                        if let Some(agg) =
-                            self.template_prior.and_then(|p| p.field_memo.get(&digest))
-                        {
-                            if let Some(taint) = self.template_taint.as_mut() {
-                                taint.seeds.push(digest);
-                            }
-                            self.check_verify_gate()?;
-                            aggs.push(*agg)?;
-                            continue;
+                    if let Some((agg, is_prior)) = self.lookup_field(&digest, flavor)? {
+                        if digest == *root && steps.is_empty() && aggs.is_empty() {
+                            root_in_prior = is_prior;
                         }
-                    }
-                    if let Some(agg) = self.field_memo.get(&(digest, flavor)) {
-                        self.check_verify_gate()?;
-                        aggs.push(*agg)?;
+                        aggs.push(agg)?;
                         continue;
                     }
-                    let (t, body) = self.read_node(&digest)?;
-                    match t {
+                    enum SeqEntry {
+                        Empty,
+                        Leaf(NodeDigest),
+                        Branch {
+                            n: u64,
+                            left: NodeDigest,
+                            right: NodeDigest,
+                        },
+                    }
+                    let entry = self.with_node(&digest, |t, body| match t {
                         tag::SEQ_EMPTY => {
                             if !body.is_empty() {
-                                return Err(body_shape_error(t, &body, "空序列 body 必须为空"));
+                                return Err(body_shape_error(t, body, "空序列 body 必须为空"));
                             }
-                            let agg = FieldAgg {
-                                count: 0,
-                                first: None,
-                                last: None,
-                            };
-                            self.field_memo.insert((digest, flavor), agg)?;
-                            aggs.push(agg)?;
+                            Ok(SeqEntry::Empty)
                         }
                         tag::SEQ_LEAF => {
                             if body.len() != 32 {
@@ -6469,40 +6841,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "单叶序列 body 必须是 32 字节叶摘要",
                                 ));
                             }
-                            let field = digest_at(&body, 0);
-                            let (ft, fbody) = self.read_node(&field)?;
-                            if ft != tag::OBJECT_FIELD {
-                                return Err(sequence_shape_error(format!(
-                                    "对象字段序列的叶必须是 0x14 字段节点，读到 tag={ft:02x}"
-                                )));
-                            }
-                            if fbody.len() != 64 {
-                                return Err(sequence_shape_error(
-                                    "字段节点 body 必须是键摘要 + 值摘要（64 字节）",
-                                ));
-                            }
-                            let key = digest_at(&fbody, 0);
-                            let value = digest_at(&fbody, 32);
-                            self.validate_string_node(&key)?;
-                            self.remember_verified(key, Flavor::Value)?;
-                            self.push_work(value, flavor)?;
-                            if flavor == Flavor::Value {
-                                let in_prior = self.public_prior.is_some_and(|p| {
-                                    matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(value, Flavor::Value)))
-                                });
-                                if !in_prior {
-                                    if let Some(taint) = self.template_taint.as_mut() {
-                                        taint.edge(value, digest);
-                                    }
-                                }
-                            }
-                            let agg = FieldAgg {
-                                count: 1,
-                                first: Some(key),
-                                last: Some(key),
-                            };
-                            self.field_memo.insert((digest, flavor), agg)?;
-                            aggs.push(agg)?;
+                            Ok(SeqEntry::Leaf(digest_at(body, 0)))
                         }
                         tag::SEQ_BRANCH => {
                             if body.len() != 72 {
@@ -6510,7 +6849,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节）",
                                 ));
                             }
-                            let n = be_u64(&body);
+                            let n = be_u64(body);
                             if n > MAX_FRAME_LEN {
                                 return Err(length_overflow_error(format!(
                                     "分支序列声明 n={n} 超过 2^63-1"
@@ -6521,19 +6860,74 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     "分支序列 n={n} 必须 ≥ 2"
                                 )));
                             }
-                            let left = digest_at(&body, 8);
-                            let right = digest_at(&body, 40);
-                            if flavor == Flavor::Value {
+                            Ok(SeqEntry::Branch {
+                                n,
+                                left: digest_at(body, 8),
+                                right: digest_at(body, 40),
+                            })
+                        }
+                        other => Err(sequence_shape_error(format!(
+                            "序列位置读到非序列节点 tag={other:02x}"
+                        ))),
+                    })?;
+                    match entry {
+                        SeqEntry::Empty => {
+                            let agg = FieldAgg {
+                                count: 0,
+                                first: None,
+                                last: None,
+                            };
+                            self.insert_field(digest, flavor, agg)?;
+                            aggs.push(agg)?;
+                        }
+                        SeqEntry::Leaf(field) => {
+                            let (key, value) = self.with_node(&field, |ft, fbody| {
+                                if ft != tag::OBJECT_FIELD {
+                                    return Err(sequence_shape_error(format!(
+                                        "对象字段序列的叶必须是 0x14 字段节点，读到 tag={ft:02x}"
+                                    )));
+                                }
+                                if fbody.len() != 64 {
+                                    return Err(sequence_shape_error(
+                                        "字段节点 body 必须是键摘要 + 值摘要（64 字节）",
+                                    ));
+                                }
+                                Ok((digest_at(fbody, 0), digest_at(fbody, 32)))
+                            })?;
+                            let key_already_verified = self.validate_string_node(&key)?;
+                            #[cfg(feature = "s_incremental")]
+                            let has_frontier = self.closure_frontier.is_some();
+                            #[cfg(not(feature = "s_incremental"))]
+                            let has_frontier = false;
+                            if !key_already_verified || has_frontier {
+                                self.remember_verified(key, Flavor::Value)?;
+                            }
+                            let value_in_prior = self.push_work(value, flavor)?;
+                            if flavor == Flavor::Value
+                                && !value_in_prior
+                                && self.template_taint.is_some()
+                                && !self.has_verified_string(&value)
+                            {
                                 if let Some(taint) = self.template_taint.as_mut() {
-                                    let lp = self.public_prior.is_some_and(|p| {
-                                        p.field_memo.get(&(left, Flavor::Value)).is_some()
-                                    });
+                                    taint.edge(value, digest);
+                                }
+                            }
+                            let agg = FieldAgg {
+                                count: 1,
+                                first: Some(key),
+                                last: Some(key),
+                            };
+                            self.insert_field(digest, flavor, agg)?;
+                            aggs.push(agg)?;
+                        }
+                        SeqEntry::Branch { n, left, right } => {
+                            if flavor == Flavor::Value && self.template_taint.is_some() {
+                                let lp = self.is_prior_field(&left);
+                                let rp = self.is_prior_field(&right);
+                                if let Some(taint) = self.template_taint.as_mut() {
                                     if !lp {
                                         taint.edge(left, digest);
                                     }
-                                    let rp = self.public_prior.is_some_and(|p| {
-                                        p.field_memo.get(&(right, Flavor::Value)).is_some()
-                                    });
                                     if !rp {
                                         taint.edge(right, digest);
                                     }
@@ -6542,11 +6936,6 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             steps.push(FieldStep::Combine { digest, n })?;
                             steps.push(FieldStep::Enter(right))?;
                             steps.push(FieldStep::Enter(left))?;
-                        }
-                        other => {
-                            return Err(sequence_shape_error(format!(
-                                "序列位置读到非序列节点 tag={other:02x}"
-                            )))
                         }
                     }
                 }
@@ -6594,7 +6983,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         first: left.first,
                         last: right.last,
                     };
-                    self.field_memo.insert((digest, flavor), agg)?;
+                    self.insert_field(digest, flavor, agg)?;
                     aggs.push(agg)?;
                 }
             }
@@ -6608,29 +6997,26 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             self.field_steps = steps;
             self.field_aggs = aggs;
         }
-        out
+        out.map(|agg| (agg, root_in_prior))
     }
 
-    /// 核字符串节点自身（不收集内容、不因声明长度预分配）。
-    fn validate_string_node(&mut self, digest: &NodeDigest) -> Result<(), CodecError> {
+    /// 核字符串节点自身（不收集内容、不因声明长度预分配）；返回是否直接命中已核字符串记忆。
+    fn validate_string_node(&mut self, digest: &NodeDigest) -> Result<bool, CodecError> {
         let can_memo = self.allow_plain_read_dedupe();
-        if can_memo
-            && (self
-                .public_prior
-                .is_some_and(|p| p.verified_strings.contains(digest))
-                || self.verified_strings.contains(digest))
-        {
-            return Ok(());
+        if can_memo && self.has_verified_string(digest) {
+            return Ok(true);
         }
-        let (t, body) = self.read_node(digest)?;
-        if t != tag::STRING {
-            return Err(CodecError::new(
-                code::VALUE_KIND,
-                format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
-            ));
-        }
-        let declared = framed_len(&body, "字符串")?;
-        let agg = self.byte_agg(&digest_at(&body, 8))?;
+        let (declared, bytes_root) = self.with_node(digest, |t, body| {
+            if t != tag::STRING {
+                return Err(CodecError::new(
+                    code::VALUE_KIND,
+                    format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
+                ));
+            }
+            let declared = framed_len(body, "字符串")?;
+            Ok((declared, digest_at(body, 8)))
+        })?;
+        let agg = self.byte_agg(&bytes_root)?;
         if agg.utf8 != Utf8State::Empty {
             return Err(utf8_error());
         }
@@ -6643,22 +7029,23 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             return Err(byte_extent_error(agg.total_bytes, declared));
         }
         if can_memo {
-            self.verified_strings.insert(*digest);
+            self.record_verified_string(*digest);
         }
-        Ok(())
+        Ok(false)
     }
 
     /// 字符串节点的字节序列根（键比较用，只核该节点 framing）。
     fn string_bytes_root(&mut self, digest: &NodeDigest) -> Result<NodeDigest, CodecError> {
-        let (t, body) = self.read_node(digest)?;
-        if t != tag::STRING {
-            return Err(CodecError::new(
-                code::VALUE_KIND,
-                format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
-            ));
-        }
-        framed_len(&body, "字符串")?;
-        Ok(digest_at(&body, 8))
+        self.with_node(digest, |t, body| {
+            if t != tag::STRING {
+                return Err(CodecError::new(
+                    code::VALUE_KIND,
+                    format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
+                ));
+            }
+            framed_len(body, "字符串")?;
+            Ok(digest_at(body, 8))
+        })
     }
 
     /// 键字节流的字典序比较：同摘要即同串（O(1)），否则惰性逐块比到首个差异。
@@ -6675,17 +7062,33 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         if let Some(ord) = self.owner_codec.and_then(|p| p.key_cmp.get(&(*a, *b))) {
             return Ok(*ord);
         }
-        if let Some(ord) = self.public_prior.and_then(|p| p.key_cmp.get(&(*a, *b))) {
-            self.check_verify_gate()?;
-            return Ok(*ord);
-        }
-        if let Some(ord) = self.key_cmp.get(&(*a, *b)) {
-            self.check_verify_gate()?;
-            return Ok(*ord);
+        if let Some(pm) = &self.in_place_memo {
+            if let Some(ord) = pm.key_cmp.get(&(*a, *b)) {
+                self.check_verify_gate()?;
+                return Ok(*ord);
+            }
+        } else {
+            if let Some(ord) = self.plain_prior.and_then(|p| p.key_cmp.get(&(*a, *b))) {
+                self.check_verify_gate()?;
+                return Ok(*ord);
+            }
+            if let Some(ord) = self.public_prior.and_then(|p| p.key_cmp.get(&(*a, *b))) {
+                self.check_verify_gate()?;
+                return Ok(*ord);
+            }
+            if let Some(ord) = self.key_cmp.get(&(*a, *b)) {
+                self.check_verify_gate()?;
+                return Ok(*ord);
+            }
         }
         let ord = self.compare_key_streams(a, b)?;
-        self.key_cmp.insert((*a, *b), ord)?;
-        self.key_cmp.insert((*b, *a), ord.reverse())?;
+        if let Some(pm) = self.in_place_memo.as_mut() {
+            pm.key_cmp.insert((*a, *b), ord);
+            pm.key_cmp.insert((*b, *a), ord.reverse());
+        } else {
+            self.key_cmp.insert((*a, *b), ord)?;
+            self.key_cmp.insert((*b, *a), ord.reverse())?;
+        }
         Ok(ord)
     }
 
@@ -6819,29 +7222,31 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         reference: RefView<'_>,
     ) -> Result<(NodeDigest, Kind, Option<u64>), CodecError> {
         let digest = reference.digest()?;
-        let (t, body) = self.read_node(&digest)?;
-        let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
-        if kind != reference.kind() {
-            return Err(CodecError::new(
-                code::KIND,
-                format!(
-                    "ContentRef.kind={} 与真实节点 tag={t:02x}（{}）不符",
-                    reference.kind().name(),
-                    kind.name()
-                ),
-            ));
-        }
-        let extent = header_extent(t, &body)?;
-        if extent != reference.extent() {
-            return Err(CodecError::new(
-                code::EXTENT,
-                format!(
-                    "ContentRef.extent={:?} 与真实节点 header {:?} 不符",
-                    reference.extent(),
-                    extent
-                ),
-            ));
-        }
+        let (kind, extent) = self.with_node(&digest, |t, body| {
+            let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+            if kind != reference.kind() {
+                return Err(CodecError::new(
+                    code::KIND,
+                    format!(
+                        "ContentRef.kind={} 与真实节点 tag={t:02x}（{}）不符",
+                        reference.kind().name(),
+                        kind.name()
+                    ),
+                ));
+            }
+            let extent = header_extent(t, body)?;
+            if extent != reference.extent() {
+                return Err(CodecError::new(
+                    code::EXTENT,
+                    format!(
+                        "ContentRef.extent={:?} 与真实节点 header {:?} 不符",
+                        reference.extent(),
+                        extent
+                    ),
+                ));
+            }
+            Ok((kind, extent))
+        })?;
         Ok((digest, kind, extent))
     }
 
@@ -6849,19 +7254,78 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     fn run(&mut self, root: &NodeDigest) -> Result<(), CodecError> {
         self.push_work(*root, Flavor::Value)?;
         while let Some((digest, flavor)) = self.todo.pop() {
-            if !self.seen.insert((digest, flavor))? {
+            if !self.mark_seen(digest, flavor)? {
                 continue;
             }
-            let (t, body) = self.read_node(&digest)?;
-            match t {
+            enum ValueNode {
+                Scalar,
+                String { declared: u64, seq_root: NodeDigest },
+                Number { declared: u64, seq_root: NodeDigest },
+                Array { declared: u64, seq_root: NodeDigest },
+                Object { declared: u64, seq_root: NodeDigest },
+                JsonText(NodeDigest),
+                BatchSelf,
+            }
+            let mode = self.mode;
+            let node = self.with_node(&digest, |t, body| match t {
                 tag::NULL | tag::BOOL_FALSE | tag::BOOL_TRUE => {
                     if !body.is_empty() {
-                        return Err(body_shape_error(t, &body, "该标签 body 必须为空"));
+                        return Err(body_shape_error(t, body, "该标签 body 必须为空"));
                     }
+                    Ok(ValueNode::Scalar)
                 }
-                tag::STRING => {
-                    let declared = framed_len(&body, "字符串")?;
-                    let agg = self.byte_agg(&digest_at(&body, 8))?;
+                tag::STRING => Ok(ValueNode::String {
+                    declared: framed_len(body, "字符串")?,
+                    seq_root: digest_at(body, 8),
+                }),
+                tag::NUMBER => Ok(ValueNode::Number {
+                    declared: framed_len(body, "数字 token")?,
+                    seq_root: digest_at(body, 8),
+                }),
+                tag::ARRAY => Ok(ValueNode::Array {
+                    declared: framed_len(body, "数组")?,
+                    seq_root: digest_at(body, 8),
+                }),
+                tag::OBJECT => Ok(ValueNode::Object {
+                    declared: framed_len(body, "对象")?,
+                    seq_root: digest_at(body, 8),
+                }),
+                tag::JSON_TEXT => {
+                    if flavor == Flavor::JsonInner {
+                        return Err(CodecError::new(
+                            code::JSON_TEXT_INTERNAL_KIND,
+                            "json_text 内部不允许再出现文本视图（0x07）".to_string(),
+                        ));
+                    }
+                    if body.len() != 32 {
+                        return Err(body_shape_error(t, body, "body 必须是内部值的 32 字节摘要"));
+                    }
+                    Ok(ValueNode::JsonText(digest_at(body, 0)))
+                }
+                tag::BATCH_SELF => {
+                    if !body.is_empty() {
+                        return Err(body_shape_error(t, body, "占位 body 必须为空"));
+                    }
+                    if flavor == Flavor::JsonInner {
+                        return Err(CodecError::new(
+                            code::JSON_TEXT_INTERNAL_KIND,
+                            "json_text 内部不允许批次占位（0x08）".to_string(),
+                        ));
+                    }
+                    if mode != Mode::Template {
+                        return Err(CodecError::new(
+                            code::TEMPLATE_PLACEHOLDER,
+                            "模板占位（0x08）只在显式模板上下文里允许".to_string(),
+                        ));
+                    }
+                    Ok(ValueNode::BatchSelf)
+                }
+                other => Err(unsupported_value_tag_error(other)),
+            })?;
+            match node {
+                ValueNode::Scalar => {}
+                ValueNode::String { declared, seq_root } => {
+                    let agg = self.byte_agg(&seq_root)?;
                     if agg.utf8 != Utf8State::Empty {
                         return Err(utf8_error());
                     }
@@ -6873,13 +7337,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     if agg.total_bytes != declared {
                         return Err(byte_extent_error(agg.total_bytes, declared));
                     }
-                    if self.allow_plain_read_dedupe() {
-                        self.verified_strings.insert(digest);
+                    if flavor == Flavor::Value && self.allow_plain_read_dedupe() {
+                        self.record_verified_string(digest);
                     }
                 }
-                tag::NUMBER => {
-                    let declared = framed_len(&body, "数字 token")?;
-                    let agg = self.byte_agg(&digest_at(&body, 8))?;
+                ValueNode::Number { declared, seq_root } => {
+                    let agg = self.byte_agg(&seq_root)?;
                     if !num_accepts(agg.num) {
                         return Err(CodecError::new(
                             code::NUMBER_TOKEN,
@@ -6895,85 +7358,40 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         return Err(byte_extent_error(agg.total_bytes, declared));
                     }
                 }
-                tag::ARRAY => {
-                    let declared = framed_len(&body, "数组")?;
-                    let seq_root = digest_at(&body, 8);
-                    let count = self.elem_count(&seq_root, flavor)?;
+                ValueNode::Array { declared, seq_root } => {
+                    let (count, in_prior) = self.elem_count(&seq_root, flavor)?;
                     if count != declared {
                         return Err(sequence_shape_error(format!(
                             "数组声明 {declared} 个元素，元素序列实得 {count} 叶"
                         )));
                     }
-                    if flavor == Flavor::Value {
-                        let in_prior = self
-                            .public_prior
-                            .is_some_and(|p| p.elem_memo.get(&(seq_root, Flavor::Value)).is_some());
-                        if !in_prior {
-                            if let Some(taint) = self.template_taint.as_mut() {
-                                taint.edge(seq_root, digest);
-                            }
+                    if flavor == Flavor::Value && !in_prior {
+                        if let Some(taint) = self.template_taint.as_mut() {
+                            taint.edge(seq_root, digest);
                         }
                     }
                 }
-                tag::OBJECT => {
-                    let declared = framed_len(&body, "对象")?;
-                    let seq_root = digest_at(&body, 8);
-                    let agg = self.field_agg(&seq_root, flavor)?;
+                ValueNode::Object { declared, seq_root } => {
+                    let (agg, in_prior) = self.field_agg(&seq_root, flavor)?;
                     if agg.count != declared {
                         return Err(sequence_shape_error(format!(
                             "对象声明 {declared} 个字段，字段序列实得 {} 叶",
                             agg.count
                         )));
                     }
-                    if flavor == Flavor::Value {
-                        let in_prior = self.public_prior.is_some_and(|p| {
-                            p.field_memo.get(&(seq_root, Flavor::Value)).is_some()
-                        });
-                        if !in_prior {
-                            if let Some(taint) = self.template_taint.as_mut() {
-                                taint.edge(seq_root, digest);
-                            }
+                    if flavor == Flavor::Value && !in_prior {
+                        if let Some(taint) = self.template_taint.as_mut() {
+                            taint.edge(seq_root, digest);
                         }
                     }
                 }
-                tag::JSON_TEXT => {
-                    if flavor == Flavor::JsonInner {
-                        return Err(CodecError::new(
-                            code::JSON_TEXT_INTERNAL_KIND,
-                            "json_text 内部不允许再出现文本视图（0x07）".to_string(),
-                        ));
-                    }
-                    if body.len() != 32 {
-                        return Err(body_shape_error(
-                            t,
-                            &body,
-                            "body 必须是内部值的 32 字节摘要",
-                        ));
-                    }
-                    self.push_work(digest_at(&body, 0), Flavor::JsonInner)?;
+                ValueNode::JsonText(inner) => {
+                    self.push_work(inner, Flavor::JsonInner)?;
                 }
-                tag::BATCH_SELF => {
-                    if !body.is_empty() {
-                        return Err(body_shape_error(t, &body, "占位 body 必须为空"));
+                ValueNode::BatchSelf => {
+                    if let Some(taint) = self.template_taint.as_mut() {
+                        taint.seeds.push(digest);
                     }
-                    if flavor == Flavor::JsonInner {
-                        return Err(CodecError::new(
-                            code::JSON_TEXT_INTERNAL_KIND,
-                            "json_text 内部不允许批次占位（0x08）".to_string(),
-                        ));
-                    }
-                    if self.mode != Mode::Template {
-                        return Err(CodecError::new(
-                            code::TEMPLATE_PLACEHOLDER,
-                            "模板占位（0x08）只在显式模板上下文里允许".to_string(),
-                        ));
-                    }
-                }
-                other => return Err(unsupported_value_tag_error(other)),
-            }
-            if t == tag::BATCH_SELF {
-                if let Some(taint) = self.template_taint.as_mut() {
-                    taint.seeds.push(digest);
                 }
             }
         }
@@ -7363,51 +7781,36 @@ impl Renderer<'_, '_> {
                     }
                 }
                 RTask::Value(digest, flavor) => {
-                    let (t, body) = self.source.read(&digest)?;
-                    match t {
-                        tag::NULL => tasks.push(RTask::Emit(b"null"))?,
-                        tag::BOOL_FALSE => tasks.push(RTask::Emit(b"false"))?,
-                        tag::BOOL_TRUE => tasks.push(RTask::Emit(b"true"))?,
-                        tag::STRING => {
-                            let declared = framed_len(&body, "字符串")?;
-                            let seq_root = digest_at(&body, 8);
-                            tasks.push(RTask::Emit(b"\""))?;
-                            tasks.push(RTask::StringBody {
-                                digest,
-                                seq_root,
-                                declared,
-                            })?;
-                            tasks.push(RTask::Emit(b"\""))?;
-                        }
-                        tag::NUMBER => {
-                            let declared = framed_len(&body, "数字 token")?;
-                            let seq_root = digest_at(&body, 8);
-                            tasks.push(RTask::TokenBody {
-                                digest,
-                                seq_root,
-                                declared,
-                            })?;
-                        }
-                        tag::ARRAY => {
-                            let declared = framed_len(&body, "数组")?;
-                            tasks.push(RTask::Elements {
-                                iter: LeafIter::new(digest_at(&body, 8), budget.as_ref())?,
-                                index: 0,
-                                total: declared,
-                                flavor,
-                            })?;
-                            tasks.push(RTask::Emit(b"["))?;
-                        }
-                        tag::OBJECT => {
-                            let declared = framed_len(&body, "对象")?;
-                            tasks.push(RTask::Fields {
-                                iter: LeafIter::new(digest_at(&body, 8), budget.as_ref())?,
-                                index: 0,
-                                total: declared,
-                                flavor,
-                            })?;
-                            tasks.push(RTask::Emit(b"{"))?;
-                        }
+                    enum RenderNode {
+                        Null,
+                        BoolFalse,
+                        BoolTrue,
+                        String { declared: u64, seq_root: NodeDigest },
+                        Number { declared: u64, seq_root: NodeDigest },
+                        Array { declared: u64, seq_root: NodeDigest },
+                        Object { declared: u64, seq_root: NodeDigest },
+                        JsonText(NodeDigest),
+                    }
+                    let node = self.source.with_read_slice(&digest, |t, body| match t {
+                        tag::NULL => Ok(RenderNode::Null),
+                        tag::BOOL_FALSE => Ok(RenderNode::BoolFalse),
+                        tag::BOOL_TRUE => Ok(RenderNode::BoolTrue),
+                        tag::STRING => Ok(RenderNode::String {
+                            declared: framed_len(body, "字符串")?,
+                            seq_root: digest_at(body, 8),
+                        }),
+                        tag::NUMBER => Ok(RenderNode::Number {
+                            declared: framed_len(body, "数字 token")?,
+                            seq_root: digest_at(body, 8),
+                        }),
+                        tag::ARRAY => Ok(RenderNode::Array {
+                            declared: framed_len(body, "数组")?,
+                            seq_root: digest_at(body, 8),
+                        }),
+                        tag::OBJECT => Ok(RenderNode::Object {
+                            declared: framed_len(body, "对象")?,
+                            seq_root: digest_at(body, 8),
+                        }),
                         tag::JSON_TEXT => {
                             if flavor == Flavor::JsonInner {
                                 return Err(CodecError::new(
@@ -7418,23 +7821,63 @@ impl Renderer<'_, '_> {
                             if body.len() != 32 {
                                 return Err(body_shape_error(
                                     t,
-                                    &body,
+                                    body,
                                     "body 必须是内部值的 32 字节摘要",
                                 ));
                             }
+                            Ok(RenderNode::JsonText(digest_at(body, 0)))
+                        }
+                        tag::BATCH_SELF => Err(CodecError::new(
+                            code::TEMPLATE_PLACEHOLDER,
+                            "未解析的批次占位（0x08）不渲染".to_string(),
+                        )),
+                        other => Err(unsupported_value_tag_error(other)),
+                    })?;
+                    match node {
+                        RenderNode::Null => tasks.push(RTask::Emit(b"null"))?,
+                        RenderNode::BoolFalse => tasks.push(RTask::Emit(b"false"))?,
+                        RenderNode::BoolTrue => tasks.push(RTask::Emit(b"true"))?,
+                        RenderNode::String { declared, seq_root } => {
+                            tasks.push(RTask::Emit(b"\""))?;
+                            tasks.push(RTask::StringBody {
+                                digest,
+                                seq_root,
+                                declared,
+                            })?;
+                            tasks.push(RTask::Emit(b"\""))?;
+                        }
+                        RenderNode::Number { declared, seq_root } => {
+                            tasks.push(RTask::TokenBody {
+                                digest,
+                                seq_root,
+                                declared,
+                            })?;
+                        }
+                        RenderNode::Array { declared, seq_root } => {
+                            tasks.push(RTask::Elements {
+                                iter: LeafIter::new(seq_root, budget.as_ref())?,
+                                index: 0,
+                                total: declared,
+                                flavor,
+                            })?;
+                            tasks.push(RTask::Emit(b"["))?;
+                        }
+                        RenderNode::Object { declared, seq_root } => {
+                            tasks.push(RTask::Fields {
+                                iter: LeafIter::new(seq_root, budget.as_ref())?,
+                                index: 0,
+                                total: declared,
+                                flavor,
+                            })?;
+                            tasks.push(RTask::Emit(b"{"))?;
+                        }
+                        RenderNode::JsonText(inner) => {
                             tasks.push(RTask::Emit(b"\""))?;
                             tasks.push(RTask::ExitEscape)?;
-                            tasks.push(RTask::Value(digest_at(&body, 0), Flavor::JsonInner))?;
+                            tasks.push(RTask::Value(inner, Flavor::JsonInner))?;
                             tasks.push(RTask::EnterEscape)?;
                             tasks.push(RTask::Emit(b"\""))?;
                         }
-                        tag::BATCH_SELF => {
-                            return Err(CodecError::new(
-                                code::TEMPLATE_PLACEHOLDER,
-                                "未解析的批次占位（0x08）不渲染".to_string(),
-                            ))
-                        }
-                        other => return Err(unsupported_value_tag_error(other)),
                     }
                 }
             }
@@ -7637,58 +8080,152 @@ fn try_render_scalar_single_pass(
     let Ok(digest) = reference.digest() else {
         return Ok(false);
     };
-    let (t, body) = source.read(&digest)?;
-    if Kind::from_tag(t) != Some(kind) {
-        return Ok(false);
+    enum ScalarHead {
+        Null,
+        BoolFalse,
+        BoolTrue,
+        Bytes {
+            is_number: bool,
+            declared: u64,
+            seq_root: NodeDigest,
+        },
+        Mismatch,
     }
-    let Ok(extent) = header_extent(t, &body) else {
-        return Ok(false);
-    };
-    if extent != reference.extent() {
-        return Ok(false);
-    }
-    match t {
-        tag::NULL => {
-            if !body.is_empty() {
-                return Ok(false);
-            }
+    let head = source.with_read_slice(&digest, |t, body| {
+        if Kind::from_tag(t) != Some(kind) {
+            return Ok(ScalarHead::Mismatch);
+        }
+        let Ok(extent) = header_extent(t, body) else {
+            return Ok(ScalarHead::Mismatch);
+        };
+        if extent != reference.extent() {
+            return Ok(ScalarHead::Mismatch);
+        }
+        match t {
+            tag::NULL => Ok(if body.is_empty() {
+                ScalarHead::Null
+            } else {
+                ScalarHead::Mismatch
+            }),
+            tag::BOOL_FALSE => Ok(if body.is_empty() {
+                ScalarHead::BoolFalse
+            } else {
+                ScalarHead::Mismatch
+            }),
+            tag::BOOL_TRUE => Ok(if body.is_empty() {
+                ScalarHead::BoolTrue
+            } else {
+                ScalarHead::Mismatch
+            }),
+            tag::STRING | tag::NUMBER => Ok(ScalarHead::Bytes {
+                is_number: t == tag::NUMBER,
+                declared: extent.unwrap_or(0),
+                seq_root: digest_at(body, 8),
+            }),
+            _ => Ok(ScalarHead::Mismatch),
+        }
+    })?;
+    match head {
+        ScalarHead::Mismatch => Ok(false),
+        ScalarHead::Null => {
             out.write_all(b"null").map_err(io_error)?;
             Ok(true)
         }
-        tag::BOOL_FALSE => {
-            if !body.is_empty() {
-                return Ok(false);
-            }
+        ScalarHead::BoolFalse => {
             out.write_all(b"false").map_err(io_error)?;
             Ok(true)
         }
-        tag::BOOL_TRUE => {
-            if !body.is_empty() {
-                return Ok(false);
-            }
+        ScalarHead::BoolTrue => {
             out.write_all(b"true").map_err(io_error)?;
             Ok(true)
         }
-        tag::STRING | tag::NUMBER => {
-            let declared = extent.unwrap_or(0);
-            let seq_root = digest_at(&body, 8);
-            let (st, sbody) = source.read(&seq_root)?;
-            if declared == 0 {
-                if t == tag::STRING && st == tag::SEQ_EMPTY && sbody.is_empty() {
+        ScalarHead::Bytes {
+            is_number,
+            declared,
+            seq_root,
+        } => {
+            enum ScalarSeq {
+                EmptyString,
+                Chunk(NodeDigest),
+                Mismatch,
+            }
+            let seq = source.with_read_slice(&seq_root, |st, sbody| {
+                if declared == 0 {
+                    if !is_number && st == tag::SEQ_EMPTY && sbody.is_empty() {
+                        return Ok(ScalarSeq::EmptyString);
+                    }
+                    return Ok(ScalarSeq::Mismatch);
+                }
+                if st != tag::SEQ_LEAF || sbody.len() != 32 {
+                    return Ok(ScalarSeq::Mismatch);
+                }
+                Ok(ScalarSeq::Chunk(digest_at(sbody, 0)))
+            })?;
+            let chunk_digest = match seq {
+                ScalarSeq::Mismatch => return Ok(false),
+                ScalarSeq::EmptyString => {
                     out.write_all(b"\"\"").map_err(io_error)?;
                     return Ok(true);
                 }
-                return Ok(false);
+                ScalarSeq::Chunk(d) => d,
+            };
+            const INLINE_SCALAR_MAX: usize = 254;
+            if declared <= INLINE_SCALAR_MAX as u64 {
+                enum InlineScalarKind {
+                    Mismatch,
+                    Raw(usize),
+                    QuotedPlain(usize),
+                }
+                let mut buf = [0u8; INLINE_SCALAR_MAX + 2];
+                let prepared = source.with_read_slice(&chunk_digest, |ct, cbody| {
+                    if ct != tag::BYTES_CHUNK || cbody.len() as u64 != declared {
+                        return Ok(InlineScalarKind::Mismatch);
+                    }
+                    if is_number {
+                        if !num_accepts(num_feed(NumState::Start, cbody)) {
+                            return Ok(InlineScalarKind::Mismatch);
+                        }
+                        buf[..cbody.len()].copy_from_slice(cbody);
+                        return Ok(InlineScalarKind::Raw(cbody.len()));
+                    }
+                    if std::str::from_utf8(cbody).is_err() {
+                        return Ok(InlineScalarKind::Mismatch);
+                    }
+                    if is_plain_json_ascii(cbody) {
+                        buf[0] = b'"';
+                        buf[1..1 + cbody.len()].copy_from_slice(cbody);
+                        buf[1 + cbody.len()] = b'"';
+                        return Ok(InlineScalarKind::QuotedPlain(cbody.len() + 2));
+                    }
+                    buf[..cbody.len()].copy_from_slice(cbody);
+                    Ok(InlineScalarKind::Raw(cbody.len()))
+                })?;
+                return match prepared {
+                    InlineScalarKind::Mismatch => Ok(false),
+                    InlineScalarKind::QuotedPlain(len) => {
+                        out.write_all(&buf[..len]).map_err(io_error)?;
+                        Ok(true)
+                    }
+                    InlineScalarKind::Raw(len) if is_number => {
+                        out.write_all(&buf[..len]).map_err(io_error)?;
+                        Ok(true)
+                    }
+                    InlineScalarKind::Raw(len) => {
+                        let text = std::str::from_utf8(&buf[..len]).expect("已校验 UTF-8");
+                        out.write_all(b"\"").map_err(io_error)?;
+                        for ch in text.chars() {
+                            write_escaped_char(ch, out)?;
+                        }
+                        out.write_all(b"\"").map_err(io_error)?;
+                        Ok(true)
+                    }
+                };
             }
-            if st != tag::SEQ_LEAF || sbody.len() != 32 {
-                return Ok(false);
-            }
-            let chunk_digest = digest_at(&sbody, 0);
             let (ct, cbody) = source.read(&chunk_digest)?;
             if ct != tag::BYTES_CHUNK || cbody.len() as u64 != declared {
                 return Ok(false);
             }
-            if t == tag::NUMBER {
+            if is_number {
                 if !num_accepts(num_feed(NumState::Start, &cbody)) {
                     return Ok(false);
                 }
@@ -7699,17 +8236,9 @@ fn try_render_scalar_single_pass(
                 return Ok(false);
             };
             if is_plain_json_ascii(&cbody) {
-                if cbody.len() <= 254 {
-                    let mut tmp = [0u8; 256];
-                    tmp[0] = b'"';
-                    tmp[1..1 + cbody.len()].copy_from_slice(&cbody);
-                    tmp[1 + cbody.len()] = b'"';
-                    out.write_all(&tmp[..cbody.len() + 2]).map_err(io_error)?;
-                } else {
-                    out.write_all(b"\"").map_err(io_error)?;
-                    out.write_all(&cbody).map_err(io_error)?;
-                    out.write_all(b"\"").map_err(io_error)?;
-                }
+                out.write_all(b"\"").map_err(io_error)?;
+                out.write_all(&cbody).map_err(io_error)?;
+                out.write_all(b"\"").map_err(io_error)?;
                 return Ok(true);
             }
             out.write_all(b"\"").map_err(io_error)?;
@@ -7719,7 +8248,6 @@ fn try_render_scalar_single_pass(
             out.write_all(b"\"").map_err(io_error)?;
             Ok(true)
         }
-        _ => Ok(false),
     }
 }
 
@@ -9060,6 +9588,7 @@ pub fn audit_verify_many_refview<'a>(
 #[derive(Default)]
 pub struct AuditPublicMemo {
     public: AuditMemo,
+    plain: Option<PlainPublicMemo>,
     template: TemplatePrior,
 }
 
@@ -9068,7 +9597,7 @@ impl AuditPublicMemo {
         Self::default()
     }
 
-    pub fn is_empty(&self) -> bool {
+    fn public_is_empty(&self) -> bool {
         let set_empty = |s: &WorkSet<(NodeDigest, Flavor)>| match s {
             WorkSet::Plain(m) => m.is_empty(),
             _ => false,
@@ -9096,6 +9625,11 @@ impl AuditPublicMemo {
             && field_empty
             && key_empty
             && self.public.verified_strings.is_empty()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.public_is_empty()
+            && self.plain.as_ref().is_none_or(PlainPublicMemo::is_empty)
             && self.template.is_empty()
     }
 
@@ -9108,6 +9642,20 @@ impl AuditPublicMemo {
         source: &mut dyn NodeSource,
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
+        if source.codec_work().is_none() && self.public_is_empty() {
+            let mut plain = self.plain.take().unwrap_or_else(PlainPublicMemo::new);
+            let mut verifier = Verifier::new(source, Mode::Public);
+            verifier.track_read_digests = false;
+            verifier.gate_on_memo_hit = true;
+            verifier.in_place_memo = Some(&mut plain);
+            for reference in refs {
+                verifier.verify_refview(reference)?;
+            }
+            drop(verifier);
+            plain.advance_epoch();
+            self.plain = Some(plain);
+            return Ok(());
+        }
         let memo = std::mem::take(&mut self.public);
         let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
         verifier.track_read_digests = verifier.work.is_some();
@@ -9119,15 +9667,88 @@ impl AuditPublicMemo {
         Ok(())
     }
 
+    /// 原地模板核验（供在出错时本就丢弃 `AuditPublicMemo` 的内部审计路径）：
+    /// 直接在 `self.plain` 上按当前 `epoch` 原地核验，成功后只将极少数污点条目迁出至 `self.template`
+    /// 并 O(1) 推进 `epoch`；任意错误或 unwind 立即清空本记忆，绝不留存半成功或污点状态。
+    #[doc(hidden)]
+    pub fn verify_template_refs_in_place<'a>(
+        &mut self,
+        source: &mut dyn NodeSource,
+        refs: impl IntoIterator<Item = RefView<'a>>,
+    ) -> Result<(), CodecError> {
+        if source.codec_work().is_some() || !self.public_is_empty() {
+            return self.verify_template_refs(source, refs);
+        }
+        let mut plain = self.plain.take().unwrap_or_else(PlainPublicMemo::new);
+        let cur_epoch = plain.epoch;
+        let mut verifier = Verifier::new(source, Mode::Template);
+        verifier.track_read_digests = false;
+        verifier.gate_on_memo_hit = true;
+        verifier.in_place_memo = Some(&mut plain);
+        verifier.template_prior = Some(&self.template);
+        verifier.template_taint = Some(TemplateTaint::default());
+        for reference in refs {
+            if let Err(err) = verifier.verify_refview(reference) {
+                drop(verifier);
+                self.template = TemplatePrior::default();
+                return Err(err);
+            }
+        }
+        let tainted = verifier
+            .template_taint
+            .take()
+            .unwrap_or_default()
+            .compute_tainted();
+        drop(verifier);
+        if !tainted.is_empty() {
+            for digest in tainted {
+                if plain
+                    .nodes
+                    .get(&(digest, Flavor::Value))
+                    .is_some_and(|&e| e == cur_epoch)
+                {
+                    plain.nodes.remove(&(digest, Flavor::Value));
+                    self.template.seen.insert(digest);
+                }
+                if plain
+                    .elem_memo
+                    .get(&(digest, Flavor::Value))
+                    .is_some_and(|&(_, e)| e == cur_epoch)
+                {
+                    if let Some((count, _)) = plain.elem_memo.remove(&(digest, Flavor::Value)) {
+                        self.template.elem_memo.insert(digest, count);
+                    }
+                }
+                if plain
+                    .field_memo
+                    .get(&(digest, Flavor::Value))
+                    .is_some_and(|&(_, e)| e == cur_epoch)
+                {
+                    if let Some((agg, _)) = plain.field_memo.remove(&(digest, Flavor::Value)) {
+                        self.template.field_memo.insert(digest, agg);
+                    }
+                }
+            }
+        }
+        plain.advance_epoch();
+        self.plain = Some(plain);
+        Ok(())
+    }
+
     pub fn verify_template_refs<'a>(
         &mut self,
         source: &mut dyn NodeSource,
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
+        let use_plain = source.codec_work().is_none() && self.public_is_empty();
         let mut verifier = Verifier::new(source, Mode::Template);
         verifier.track_read_digests = verifier.work.is_some();
         verifier.gate_on_memo_hit = true;
-        verifier.public_prior = Some(&self.public);
+        if use_plain {
+            verifier.plain_prior = self.plain.as_ref();
+        } else {
+            verifier.public_prior = Some(&self.public);
+        }
         verifier.template_prior = Some(&self.template);
         verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
@@ -9139,6 +9760,102 @@ impl AuditPublicMemo {
             .unwrap_or_default()
             .compute_tainted();
         let template_memo = verifier.into_memo();
+        let no_taint = tainted.is_empty();
+        if use_plain {
+            let plain = self.plain.get_or_insert_with(PlainPublicMemo::new);
+            let cur_epoch = plain.epoch;
+            if let WorkMap::Plain(src) = template_memo.bytes_memo {
+                if !src.is_empty() {
+                    if plain.bytes_memo.is_empty() {
+                        plain.bytes_memo = src;
+                    } else {
+                        plain.bytes_memo.reserve(src.len());
+                        plain.bytes_memo.extend(src);
+                    }
+                }
+            }
+            if let WorkMap::Plain(src) = template_memo.key_cmp {
+                if !src.is_empty() {
+                    if plain.key_cmp.is_empty() {
+                        plain.key_cmp = src;
+                    } else {
+                        plain.key_cmp.reserve(src.len());
+                        plain.key_cmp.extend(src);
+                    }
+                }
+            }
+            if !template_memo.verified_strings.is_empty() {
+                if plain.verified_strings.is_empty() {
+                    plain.verified_strings = template_memo.verified_strings;
+                } else {
+                    plain
+                        .verified_strings
+                        .reserve(template_memo.verified_strings.len());
+                    plain
+                        .verified_strings
+                        .extend(template_memo.verified_strings);
+                }
+            }
+            if let WorkSet::Plain(src_seen) = template_memo.seen {
+                if no_taint {
+                    plain.nodes.reserve(src_seen.len());
+                    for pair in src_seen {
+                        plain.nodes.entry(pair).or_insert(cur_epoch);
+                    }
+                } else {
+                    plain.nodes.reserve(src_seen.len());
+                    for (digest, flavor) in src_seen {
+                        if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                            plain.nodes.entry((digest, flavor)).or_insert(cur_epoch);
+                        } else {
+                            self.template.seen.insert(digest);
+                        }
+                    }
+                }
+            }
+            if let WorkMap::Plain(src) = template_memo.elem_memo {
+                if no_taint {
+                    plain.elem_memo.reserve(src.len());
+                    for (k, count) in src {
+                        plain.elem_memo.entry(k).or_insert((count, cur_epoch));
+                    }
+                } else {
+                    plain.elem_memo.reserve(src.len());
+                    for ((digest, flavor), count) in src {
+                        if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                            plain
+                                .elem_memo
+                                .entry((digest, flavor))
+                                .or_insert((count, cur_epoch));
+                        } else {
+                            self.template.elem_memo.insert(digest, count);
+                        }
+                    }
+                }
+            }
+            if let WorkMap::Plain(src) = template_memo.field_memo {
+                if no_taint {
+                    plain.field_memo.reserve(src.len());
+                    for (k, agg) in src {
+                        plain.field_memo.entry(k).or_insert((agg, cur_epoch));
+                    }
+                } else {
+                    plain.field_memo.reserve(src.len());
+                    for ((digest, flavor), agg) in src {
+                        if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                            plain
+                                .field_memo
+                                .entry((digest, flavor))
+                                .or_insert((agg, cur_epoch));
+                        } else {
+                            self.template.field_memo.insert(digest, agg);
+                        }
+                    }
+                }
+            }
+            plain.advance_epoch();
+            return Ok(());
+        }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.bytes_memo, template_memo.bytes_memo)
         {
@@ -9175,7 +9892,6 @@ impl AuditPublicMemo {
                     .extend(template_memo.verified_strings);
             }
         }
-        let no_taint = tainted.is_empty();
         if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed), WorkSet::Plain(src_seen)) = (
             &mut self.public.seen,
             &mut self.public.pushed,
@@ -11404,5 +12120,158 @@ mod verified_public_subroots_tests {
         // 4) clear() 必须同时清空 template_prior。
         memo.clear();
         assert!(memo.is_empty());
+    }
+
+    #[test]
+    fn audit_public_memo_in_place_matches_isolated_and_clears_on_error() {
+        struct TrackedNodes {
+            nodes: MemoryNodes,
+            reads: std::cell::Cell<usize>,
+            gate_checks: std::cell::Cell<usize>,
+            fail_gate: bool,
+            allow_dedupe: bool,
+        }
+        impl NodeSource for TrackedNodes {
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
+            }
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.reads.set(self.reads.get() + 1);
+                self.nodes.read(digest)
+            }
+            fn check_verify_gate(&self) -> Result<(), CodecError> {
+                self.gate_checks.set(self.gate_checks.get() + 1);
+                if self.fail_gate {
+                    Err(CodecError::new("verify_deadline", "in-place gate"))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+        for allow_dedupe in [false, true] {
+            let mut src = TrackedNodes {
+                nodes: MemoryNodes::new(),
+                reads: std::cell::Cell::new(0),
+                gate_checks: std::cell::Cell::new(0),
+                fail_gate: false,
+                allow_dedupe,
+            };
+            let shared_pub = write_value(
+                &mut src.nodes,
+                &Value::Object(vec![
+                    ("k1".into(), Value::String("shared".into())),
+                    (
+                        "k2".into(),
+                        Value::Array(vec![Value::String("elem".into())]),
+                    ),
+                ]),
+            )
+            .unwrap()
+            .content_ref();
+            let clean_tmpl = write_template(
+                &mut src.nodes,
+                &Value::Object(vec![
+                    ("k1".into(), Value::String("shared".into())),
+                    (
+                        "nested".into(),
+                        Value::JsonText(Box::new(JsonValue::String("json-inner".into()))),
+                    ),
+                ]),
+            )
+            .unwrap()
+            .content_ref();
+            let child_tmpl = write_template(
+                &mut src.nodes,
+                &Value::Object(vec![
+                    ("a".into(), Value::String("alpha".into())),
+                    ("p".into(), Value::BatchSelf),
+                ]),
+            )
+            .unwrap()
+            .content_ref();
+            let wrapper_obj = write_template(
+                &mut src.nodes,
+                &Value::Object(vec![
+                    ("child".into(), Value::edge_of_ref(&child_tmpl).unwrap()),
+                    ("pub".into(), Value::edge_of_ref(&shared_pub).unwrap()),
+                ]),
+            )
+            .unwrap()
+            .content_ref();
+            let wrapper_arr = write_template(
+                &mut src.nodes,
+                &Value::Array(vec![
+                    Value::edge_of_ref(&child_tmpl).unwrap(),
+                    Value::edge_of_ref(&shared_pub).unwrap(),
+                ]),
+            )
+            .unwrap()
+            .content_ref();
+
+            let mut memo = AuditPublicMemo::new();
+            memo.verify_public_refs(&mut src, [(&shared_pub).into()])
+                .unwrap();
+            memo.verify_template_refs_in_place(
+                &mut src,
+                [(&clean_tmpl).into(), (&child_tmpl).into()],
+            )
+            .unwrap();
+            // 无污点模板 clean_tmpl 与先验 public 合并进 plain，二次 verify_public_refs 命中（仅读根头）。
+            src.reads.set(0);
+            src.gate_checks.set(0);
+            memo.verify_public_refs(&mut src, [(&clean_tmpl).into()])
+                .unwrap();
+            assert_eq!(src.reads.get(), 1);
+            assert!(src.gate_checks.get() >= 1);
+
+            // 污点经 template_prior 向上传播至新容器，且绝不泄漏进 public。
+            memo.verify_template_refs_in_place(
+                &mut src,
+                [(&wrapper_obj).into(), (&wrapper_arr).into()],
+            )
+            .unwrap();
+            src.reads.set(0);
+            src.gate_checks.set(0);
+            memo.verify_template_refs_in_place(&mut src, [(&wrapper_obj).into()])
+                .unwrap();
+            assert_eq!(src.reads.get(), 1);
+            assert!(src.gate_checks.get() >= 1);
+
+            for tainted_ref in [&child_tmpl, &wrapper_obj, &wrapper_arr] {
+                let mut check_memo = AuditPublicMemo::new();
+                check_memo
+                    .verify_public_refs(&mut src, [(&shared_pub).into()])
+                    .unwrap();
+                check_memo
+                    .verify_template_refs_in_place(
+                        &mut src,
+                        [
+                            (&clean_tmpl).into(),
+                            (&child_tmpl).into(),
+                            (&wrapper_obj).into(),
+                            (&wrapper_arr).into(),
+                        ],
+                    )
+                    .unwrap();
+                assert_eq!(
+                    check_memo
+                        .verify_public_refs(&mut src, [tainted_ref.into()])
+                        .unwrap_err()
+                        .code(),
+                    code::TEMPLATE_PLACEHOLDER
+                );
+            }
+
+            // 原地模板核验遇门控错误立即清空整个 memo（含 plain 与 template），绝不残留半成功状态。
+            src.fail_gate = true;
+            assert_eq!(
+                memo.verify_template_refs_in_place(&mut src, [(&wrapper_obj).into()])
+                    .unwrap_err()
+                    .code(),
+                "verify_deadline"
+            );
+            assert!(memo.is_empty());
+            src.fail_gate = false;
+        }
     }
 }

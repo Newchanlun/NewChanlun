@@ -541,3 +541,127 @@ fn observed_spills_to_snapshot_frames_only_after_pool_overflow() {
     assert_eq!(p.stats.saved_entries, 1);
     assert_eq!(p.stats.save_rejected_entries, 1);
 }
+
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
+#[test]
+fn with_checked_read_observed_slice_matches_scoped_and_usage_only_budget_parity() {
+    use crate::v3::audit_budget::AuditJob;
+    use sc::job::{Existing, Job, JobLimits};
+    use serde_json::json;
+    use std::time::Instant;
+
+    let make_job = || {
+        let limits = JobLimits::from_canonical_json(&json!({
+            "max_total_wire_bytes": "1048576",
+            "max_total_node_bytes": "1048576",
+            "max_total_nodes": "4096",
+            "max_total_records": "4096",
+            "max_total_requests": "64",
+            "max_elapsed_ms": "60000",
+            "max_staged_bytes": "1048576",
+            "max_store_bytes": "33554432"
+        }))
+        .unwrap();
+        Job::new(
+            limits,
+            Existing {
+                store_bytes: 0,
+                staged_bytes: 0,
+            },
+            Box::new(Instant::now),
+        )
+        .unwrap()
+    };
+
+    let mut f = commit::tests::fixture();
+    let reference = {
+        let tx = f.conn.transaction().unwrap();
+        let mut sink = content_store::TxStore::new(&tx).unwrap();
+        let built = sc::write_value(
+            &mut sink,
+            &sc::Value::Object(vec![
+                ("alpha".into(), sc::Value::String("payload".repeat(40))),
+                (
+                    "beta".into(),
+                    sc::Value::Array(vec![
+                        sc::Value::String("short".into()),
+                        sc::Value::Bool(true),
+                        sc::Value::Null,
+                    ]),
+                ),
+            ]),
+        )
+        .unwrap();
+        drop(sink);
+        tx.commit().unwrap();
+        built.content_ref()
+    };
+    let mut conn = rusqlite::Connection::open_with_flags(
+        f.conn.path().unwrap(),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let tx = conn.transaction().unwrap();
+    let snap = ReadSnapshot::new(&tx);
+
+    // Direct ReadStore preserves the legacy 2x F contract (source F + HashReader F),
+    // while AuditMaterialSource (both cold 0-cap and small-cap + SnapshotFrames spill) runs 1x F
+    // with identical AuditJob node/byte accounting.
+    let mut base_job = make_job();
+    let base_f0 = sc::frame_calls_on_thread();
+    {
+        let audit = AuditJob::new(&mut base_job);
+        let mut raw = content_store::ReadStore::new(&tx).unwrap();
+        let mut reader = history::HashReader::metered(&mut raw, None, None, Some(&audit));
+        sc::verify(&mut reader, &reference).unwrap();
+        sc::verify(&mut reader, &reference).unwrap();
+    }
+    let base_f = sc::frame_calls_on_thread() - base_f0;
+
+    let mut cold_pool_job = make_job();
+    let mut cold_p = OrdinaryAuditMaterials::allocate(0, Layout::checked(1, 2, 8).unwrap());
+    let cold_pool_f0 = sc::frame_calls_on_thread();
+    {
+        let audit = AuditJob::new(&mut cold_pool_job);
+        let mut src = cold_p.source(content_store::ReadStore::new(&tx).unwrap());
+        let mut reader = history::HashReader::metered(&mut src, None, None, Some(&audit));
+        sc::verify(&mut reader, &reference).unwrap();
+        sc::verify(&mut reader, &reference).unwrap();
+    }
+    let cold_pool_f = sc::frame_calls_on_thread() - cold_pool_f0;
+
+    let mut pool_job = make_job();
+    let mut p = pool(2, 512);
+    let pool_f0 = sc::frame_calls_on_thread();
+    {
+        let audit = AuditJob::new(&mut pool_job);
+        let mut src = p.source(snap.store().unwrap());
+        let mut reader = history::HashReader::metered(&mut src, None, None, Some(&audit));
+        sc::verify(&mut reader, &reference).unwrap();
+        let sql_warm = content_store::sql_reads_on_thread();
+        sc::verify(&mut reader, &reference).unwrap();
+        assert_eq!(
+            content_store::sql_reads_on_thread(),
+            sql_warm,
+            "warm second pass should not issue SQL"
+        );
+    }
+    let pool_f = sc::frame_calls_on_thread() - pool_f0;
+
+    assert_eq!(pool_f, cold_pool_f, "usage-only slice F parity");
+    assert_eq!(base_f, pool_f * 2, "direct ReadStore keeps 2x F");
+    assert_eq!(pool_job.snapshot().nodes, base_job.snapshot().nodes);
+    assert_eq!(
+        pool_job.snapshot().node_bytes,
+        base_job.snapshot().node_bytes
+    );
+    assert_eq!(cold_pool_job.snapshot().nodes, base_job.snapshot().nodes);
+    assert_eq!(
+        cold_pool_job.snapshot().node_bytes,
+        base_job.snapshot().node_bytes
+    );
+    assert_eq!(p.stats.saved_entries, 2);
+    assert!(p.stats.save_rejected_entries > 0);
+    assert!(p.stats.material_hits > 0);
+    assert!(snap.cached_frame_count() > 0);
+}

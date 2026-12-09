@@ -516,6 +516,19 @@ impl NodeSource for ArrayAuditSource<'_, '_, '_, '_> {
     ) -> Result<Option<sc::job::ScopedFrame>, sc::CodecError> {
         self.source.checked_read_scoped(d)
     }
+    fn with_checked_read_slice(
+        &mut self,
+        d: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        self.source.with_checked_read_slice(d, visit)
+    }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        !self.preserve_sequence_read_trace() && self.source.allow_verified_read_dedupe()
+    }
+    fn check_verify_gate(&self) -> Result<(), sc::CodecError> {
+        self.source.check_verify_gate()
+    }
 
     fn codec_work(&self) -> Option<&sc::capture_allocation::scratch::WorkScope> {
         self.source.codec_work()

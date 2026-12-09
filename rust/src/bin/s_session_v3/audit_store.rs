@@ -289,6 +289,14 @@ pub(crate) trait CodecRead: NodeSource {
                 }
                 self.native_plain_ref(r.into()).map(RefValue::Plain)
             }
+            RefValue::Shared(r) => {
+                if self.codec_work().is_none() && self.allocation_budget().is_none() {
+                    Ok(RefValue::Shared(std::rc::Rc::clone(r)))
+                } else {
+                    self.native_plain_ref(r.as_ref().into())
+                        .map(RefValue::Plain)
+                }
+            }
             RefValue::Owned(r) => Ok(RefValue::Owned(*r)),
         }
     }
@@ -1227,6 +1235,16 @@ impl NodeSource for StoreView<'_, '_> {
             Backend::Audit(s) => s.checked_read_scoped(d),
         }
     }
+    fn with_checked_read_slice(
+        &mut self,
+        d: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.with_checked_read_slice(d, visit),
+            Backend::Audit(s) => s.with_checked_read_slice(d, visit),
+        }
+    }
 
     fn codec_work(&self) -> Option<&sc::capture_allocation::scratch::WorkScope> {
         self.source().codec_work()
@@ -1248,6 +1266,12 @@ impl NodeSource for StoreView<'_, '_> {
     }
     fn leave_read_batch(&mut self) {
         self.store().leave_read_batch()
+    }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.source().allow_verified_read_dedupe()
+    }
+    fn check_verify_gate(&self) -> Result<(), CodecError> {
+        self.source().check_verify_gate()
     }
     fn audit_full_array_scan(&self) -> bool {
         self.source().audit_full_array_scan()
@@ -1285,12 +1309,15 @@ mod compile_refusal {
 /// 内部引用所有者；Owned只有固定inline字段，不补造ContentRef/String。
 pub(crate) enum RefValue {
     Plain(NativeValue<ContentRef>),
+    #[cfg_attr(not(feature = "s_incremental"), allow(dead_code))]
+    Shared(std::rc::Rc<ContentRef>),
     Owned(sc::RefOwner),
 }
 impl RefValue {
     pub fn view(&self) -> sc::RefView<'_> {
         match self {
             Self::Plain(r) => r.into(),
+            Self::Shared(r) => r.as_ref().into(),
             Self::Owned(r) => r.view(),
         }
     }
@@ -1303,6 +1330,7 @@ impl RefValue {
     pub fn root(&self) -> &str {
         match self {
             Self::Plain(r) => &r.root,
+            Self::Shared(r) => &r.root,
             Self::Owned(r) => r.root(),
         }
     }
@@ -1581,6 +1609,8 @@ mod ref_value_tests {
 }
 pub(crate) enum RefFields<'a> {
     Plain(NativeRefFields),
+    #[cfg_attr(not(feature = "s_incremental"), allow(dead_code))]
+    Shared(std::rc::Rc<NativeRefFields>),
     Owned(sc::OwnedRefFields<'a>),
 }
 impl RefFields<'_> {
@@ -1602,12 +1632,25 @@ impl RefFields<'_> {
                     s.native_plain_ref(r.into()).map(RefValue::Plain)
                 })
                 .transpose(),
+            Self::Shared(f) => f
+                .get(key)
+                .map(|r| {
+                    if r.is_native_admitted() && s.codec_work().is_none() {
+                        return Err(CodecError::new(
+                            sc::capture_allocation::INCOMPLETE,
+                            "Native字段复制需要当前WorkScope",
+                        ));
+                    }
+                    s.native_plain_ref(r.into()).map(RefValue::Plain)
+                })
+                .transpose(),
             Self::Owned(f) => Ok(f.get(key).copied().map(RefValue::Owned)),
         }
     }
     pub fn get(&self, key: &str) -> Option<sc::RefView<'_>> {
         match self {
             Self::Plain(f) => f.get(key).map(Into::into),
+            Self::Shared(f) => f.get(key).map(Into::into),
             Self::Owned(f) => f.get(key).map(sc::RefOwner::view),
         }
     }
@@ -1618,6 +1661,7 @@ impl RefFields<'_> {
     pub fn len(&self) -> usize {
         match self {
             Self::Plain(f) => f.len(),
+            Self::Shared(f) => f.len(),
             Self::Owned(f) => f.len(),
         }
     }

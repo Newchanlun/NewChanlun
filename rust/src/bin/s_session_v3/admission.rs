@@ -285,6 +285,16 @@ impl super::audit_budget::Budget for WriterScope {
                 .map(|_| ())
         })
     }
+    fn accepts_usage_only(&self) -> bool {
+        true
+    }
+    fn accept_prepared_usage_and_precheck(
+        &self,
+        usage: &newchan_rust::s_content::job::CheckedNodeUsage,
+        _body_len: usize,
+    ) -> Result<(), newchan_rust::s_content::CodecError> {
+        self.with_cold_account(|a| a.accept_checked_usage_and_pre_io_check(usage).map(|_| ()))
+    }
     fn node(
         &self,
         digest: &newchan_rust::s_content::NodeDigest,

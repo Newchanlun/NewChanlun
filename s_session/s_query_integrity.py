@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 from pathlib import Path
 import json
+import math
 import sqlite3
 import struct
 import sys
@@ -81,9 +82,17 @@ CREATE TABLE catalog (
 """
 
 
+_CANONICAL_ENCODE = json.JSONEncoder(
+    sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+).encode
+_UNPACK_U32 = struct.Struct(">I").unpack_from
+_UNPACK_U16 = struct.Struct(">H").unpack_from
+_PACK_U64 = struct.Struct(">Q").pack
+_SIMPLE_JSON_STR = re.compile(r"[\x20\x21\x23-\x5b\x5d-\x7e]*", re.ASCII).fullmatch
+
+
 def canonical(value):
-    return json.dumps(value, sort_keys=True, ensure_ascii=False,
-                      separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return _CANONICAL_ENCODE(value).encode("utf-8")
 
 
 def _pairs_unique(pairs):
@@ -100,15 +109,42 @@ def _nonfinite(value):
 
 
 def parse_json(raw, expected=dict, *, require_canonical=False):
-    if type(raw) not in (str, bytes):
+    tr = type(raw)
+    if tr is not str and tr is not bytes:
         raise ValueError("持久 JSON 类型损坏")
-    result = json.loads(raw, object_pairs_hook=_pairs_unique, parse_constant=_nonfinite)
+    need_canonical = False
+
+    def _check_float(token):
+        nonlocal need_canonical
+        value = float(token)
+        if not math.isfinite(value):
+            need_canonical = True
+        return value
+
+    result = json.loads(raw, object_pairs_hook=_pairs_unique, parse_constant=_nonfinite, parse_float=_check_float)
     if type(result) not in (expected if type(expected) is tuple else (expected,)):
         raise ValueError("持久 JSON 形状损坏")
-    # 同时拒绝转义孤立代理码点；规范字节必须可表示为 UTF-8。
-    encoded = canonical(result)
-    if require_canonical and raw != encoded.decode("utf-8"):
-        raise ValueError("事实 JSON 列不是封存规范字节")
+    if require_canonical:
+        encoded = _CANONICAL_ENCODE(result)
+        if not encoded.isascii():
+            encoded.encode("utf-8")
+        if raw != encoded:
+            raise ValueError("事实 JSON 列不是封存规范字节")
+        return result
+    if need_canonical:
+        canonical(result)
+    elif tr is str:
+        if not raw.isascii():
+            raw.encode("utf-8")
+        if "\\u" in raw:
+            canonical(result)
+    elif b"\x00" in raw or b"\\u" in raw:
+        canonical(result)
+    elif not raw.isascii():
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError:
+            canonical(result)
     return result
 
 
@@ -494,7 +530,9 @@ def evidence_sources(tables, mode, deadline=None):
             raise ValueError("证据图节点长度必须是非负整数")
         if kind == EVIDENCE_NODE_LEAF and row["expanded_length"] != len(payload):
             raise ValueError("证据图叶声明长度与实际不符")
-        if hashlib.sha256(bytes([kind]) + payload).digest() != node_id:
+        h_node = hashlib.sha256(b"\x00" if kind == 0 else b"\x01")
+        h_node.update(payload)
+        if h_node.digest() != node_id:
             raise ValueError("证据图节点同 ID 异内容（内容寻址不符）")
         nodes[node_id] = (kind, payload, row["expanded_length"])
     by_key, seen, touched = {}, set(), set()
@@ -604,6 +642,14 @@ def materialize_graph_originals(tables, mode, sources, delimiter=""):
 _EVIDENCE_FRAMES_MAX_BYTES = 8 * 1024 * 1024
 
 
+_FRAME_DICT_CHARGE = sys.getsizeof({None: None})
+_FRAME_EMPTY_LIST_CHARGE = sys.getsizeof([])
+_FRAME_LIT_FIXED = sys.getsizeof(("lit", b"")) + sys.getsizeof("lit")
+_FRAME_NODE_FIXED = sys.getsizeof(("node", b"")) + sys.getsizeof("node") + sys.getsizeof(b"0" * 32)
+_FRAME_SLOT_FIXED = sys.getsizeof(("slot", 0)) + sys.getsizeof("slot")
+_FRAME_MIN_ENTRY_CHARGE = _FRAME_DICT_CHARGE + sys.getsizeof(b"0" * 32) + _FRAME_EMPTY_LIST_CHARGE
+
+
 class _EvidenceFrames:
     """已逐行验证节点原件后，复用不依赖槽值的 SEQ 分量。
 
@@ -624,9 +670,14 @@ class _EvidenceFrames:
         if cached is not None:
             return cached
         frames, index = [], 0
-        charge = sys.getsizeof({None: None}) + sys.getsizeof(node_id)
+        rem = self.remaining
+        can_cache = rem >= _FRAME_MIN_ENTRY_CHARGE
+        charge = _FRAME_DICT_CHARGE + sys.getsizeof(node_id) if can_cache else 0
         has_deadline = deadline is not None
         payload_len = len(payload)
+        from_bytes = int.from_bytes
+        getsizeof = sys.getsizeof
+        append = frames.append
         while index < payload_len:
             if has_deadline:
                 _deadline(deadline)
@@ -634,30 +685,45 @@ class _EvidenceFrames:
             if marker == 0:
                 if index + 5 > payload_len:
                     raise ValueError("证据图字面分量长度字段截断")
-                size = int.from_bytes(payload[index + 1:index + 5], "big")
-                if index + 5 + size > payload_len:
+                size = from_bytes(payload[index + 1:index + 5], "big")
+                end = index + 5 + size
+                if end > payload_len:
                     raise ValueError("证据图字面分量内容截断")
-                frame = ("lit", payload[index + 5:index + 5 + size])
-                index += 5 + size
+                val = payload[index + 5:end]
+                append(("lit", val))
+                if can_cache:
+                    charge += _FRAME_LIT_FIXED + getsizeof(val)
+                    if charge > rem:
+                        can_cache = False
+                index = end
             elif marker == 1:
-                if index + 33 > payload_len:
+                end = index + 33
+                if end > payload_len:
                     raise ValueError("证据图引用分量截断")
-                frame = ("node", payload[index + 1:index + 33])
-                index += 33
+                append(("node", payload[index + 1:end]))
+                if can_cache:
+                    charge += _FRAME_NODE_FIXED
+                    if charge > rem:
+                        can_cache = False
+                index = end
             elif marker == 2:
-                if index + 3 > payload_len:
+                end = index + 3
+                if end > payload_len:
                     raise ValueError("证据图参数槽分量截断")
-                frame = ("slot", int.from_bytes(payload[index + 1:index + 3], "big"))
-                index += 3
+                val = from_bytes(payload[index + 1:end], "big")
+                append(("slot", val))
+                if can_cache:
+                    charge += _FRAME_SLOT_FIXED + getsizeof(val)
+                    if charge > rem:
+                        can_cache = False
+                index = end
             else:
                 raise ValueError("证据图分量标签未声明")
-            frames.append(frame)
-            if charge <= self.remaining:
-                charge += sys.getsizeof(frame) + sys.getsizeof(frame[0]) + sys.getsizeof(frame[1])
-        charge += sys.getsizeof(frames)
-        if charge <= self.remaining:
-            self.frames[node_id] = frames
-            self.remaining -= charge
+        if can_cache:
+            charge += getsizeof(frames)
+            if charge <= rem:
+                self.frames[node_id] = frames
+                self.remaining = rem - charge
         return frames
 
 
@@ -669,11 +735,17 @@ def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=Non
     has_deadline = deadline is not None
     const_dict, const_used, const_cap = const_cache if const_cache is not None else (None, None, 0)
     slots_len = len(slots)
+    frame_dict = frame_cache.frames
+    unpack_u32 = _UNPACK_U32
+    unpack_u16 = _UNPACK_U16
     stack = [("node", root)]
+    pop = stack.pop
+    append = stack.append
+    extend = stack.extend
     while stack:
         if has_deadline:
             _deadline(deadline)
-        tag, value = stack.pop()
+        tag, value = pop()
         if tag == "lit":
             out += value
         elif tag == "slot":
@@ -684,11 +756,11 @@ def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=Non
             slot_bytes += len(slot_val)
             slot_uses += 1
         elif tag == "close":
-            node_id, start, slots_at_open, uses_at_open = value
+            node_id, start, slots_at_open, uses_at_open, admit_const = value
             without_slots = len(out) - start - (slot_bytes - slots_at_open)
             if without_slots != nodes[node_id][2]:
                 raise ValueError("证据图节点声明长度与不含参数槽的实际展开不符")
-            if (const_dict is not None and slot_uses == uses_at_open
+            if (admit_const and const_dict is not None and slot_uses == uses_at_open
                     and node_id not in const_dict and without_slots <= 65536
                     and const_used[0] + without_slots <= const_cap):
                 const_dict[node_id] = bytes(out[start:])
@@ -702,14 +774,50 @@ def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=Non
             node = nodes.get(value)
             if node is None:
                 raise ValueError("证据图节点缺失")
-            touched.add(value)
+            was_touched = value in touched
+            if not was_touched:
+                touched.add(value)
             kind, payload, _length = node
             if kind == EVIDENCE_NODE_LEAF:
                 out += payload
                 continue
-            frames = frame_cache.decode(value, payload, deadline)
-            stack.append(("close", (value, len(out), slot_bytes, slot_uses)))
-            stack.extend(reversed(frames))
+            frames = frame_dict.get(value)
+            if frames is None:
+                if frame_cache.remaining >= _FRAME_MIN_ENTRY_CHARGE:
+                    frames = frame_cache.decode(value, payload, deadline)
+                else:
+                    frames, index = [], 0
+                    payload_len = len(payload)
+                    f_append = frames.append
+                    while index < payload_len:
+                        if has_deadline:
+                            _deadline(deadline)
+                        marker = payload[index]
+                        if marker == 0:
+                            if index + 5 > payload_len:
+                                raise ValueError("证据图字面分量长度字段截断")
+                            size = unpack_u32(payload, index + 1)[0]
+                            end = index + 5 + size
+                            if end > payload_len:
+                                raise ValueError("证据图字面分量内容截断")
+                            f_append(("lit", payload[index + 5:end]))
+                            index = end
+                        elif marker == 1:
+                            end = index + 33
+                            if end > payload_len:
+                                raise ValueError("证据图引用分量截断")
+                            f_append(("node", payload[index + 1:end]))
+                            index = end
+                        elif marker == 2:
+                            end = index + 3
+                            if end > payload_len:
+                                raise ValueError("证据图参数槽分量截断")
+                            f_append(("slot", unpack_u16(payload, index + 1)[0]))
+                            index = end
+                        else:
+                            raise ValueError("证据图分量标签未声明")
+            append(("close", (value, len(out), slot_bytes, slot_uses, was_touched)))
+            extend(reversed(frames))
     return bytes(out)
 
 
@@ -772,11 +880,23 @@ def capture_digest(image, *, verified_delta_entries=None):
                 if verified_delta_entries is not None and table == "structure_deltas" and index == delta_column:
                     certificate = verified_delta_entries[row[generation_column]-1]
                     data, tag = zlib.decompress(certificate["delta_digest_json"]), b"str"
-                elif type(value) is bytes:
-                    data, tag = value, b"b"
                 else:
-                    data, tag = canonical(value), type(value).__name__.encode("ascii")
-                digest.update(tag + struct.pack(">Q", len(data)) + data)
+                    tv = type(value)
+                    if tv is bytes:
+                        data, tag = value, b"b"
+                    elif tv is str:
+                        tag = b"str"
+                        if _SIMPLE_JSON_STR(value) is not None:
+                            data = b'"' + value.encode("ascii") + b'"'
+                        else:
+                            data = canonical(value)
+                    elif tv is int:
+                        data, tag = str(value).encode("ascii"), b"int"
+                    elif value is None:
+                        data, tag = b"null", b"NoneType"
+                    else:
+                        data, tag = canonical(value), tv.__name__.encode("ascii")
+                digest.update(tag + _PACK_U64(len(data)) + data)
             digest.update(b"]")
     return digest.hexdigest()
 

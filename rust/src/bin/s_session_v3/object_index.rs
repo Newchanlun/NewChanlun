@@ -492,6 +492,8 @@ fn candidate_with_memo(
     match (&root, memo) {
         (RefValue::Plain(reference), Some(memo)) => s.verify_public_with_memo(memo, reference),
         (RefValue::Plain(reference), None) => s.verify_audit_fresh(reference, sc::Mode::Public),
+        (RefValue::Shared(reference), Some(memo)) => s.verify_public_with_memo(memo, reference),
+        (RefValue::Shared(reference), None) => s.verify_audit_fresh(reference, sc::Mode::Public),
         (RefValue::Owned(_), _) => s.verify_many_ref_fresh([root.view()], sc::Mode::Public),
     }
     .map_err(err)?;
@@ -872,12 +874,38 @@ fn effective_life(e: &Entry, g: i64) -> Result<LifeView<'_>, String> {
     Ok(life)
 }
 
+#[derive(Default)]
+struct ObjDigestHasher(u64);
+impl std::hash::Hasher for ObjDigestHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        if bytes.len() >= 8 {
+            self.0 = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+        } else {
+            let mut buf = [0u8; 8];
+            buf[..bytes.len()].copy_from_slice(bytes);
+            self.0 = u64::from_ne_bytes(buf);
+        }
+    }
+}
+type ObjDigestBuildHasher = std::hash::BuildHasherDefault<ObjDigestHasher>;
+
+struct OrdinaryMemberCache {
+    by_id_digest: hashbrown::HashMap<NodeDigest, usize, ObjDigestBuildHasher>,
+    active_order: Vec<usize>,
+}
+
 /// 只能由本次 load 成功构造；私有索引只读，memo 随本轮历史审计销毁，不进入返回状态。
 pub(super) struct HistoryObjects<'capture> {
     entries: sc::CodecVec<Entry>,
     native: Option<NativeProjection<'capture>>,
     loaded_withdrawn_wires: Option<Vec<Option<RefValue>>>,
     loaded_withdrawn_budget: Option<usize>,
+    ordinary_member_cache: Option<OrdinaryMemberCache>,
     /// 库内 meta `rule_revision` 的布局（[`Layout::of_library`]）；投影与审计次序同源。
     layout: Layout,
 }
@@ -1032,6 +1060,49 @@ impl HistoryObjects<'_> {
 
     pub(super) fn has_native(&self) -> bool {
         self.native.is_some()
+    }
+    pub(super) fn verify_generated_members_verified<'a>(
+        &mut self,
+        s: &mut (impl CodecStore + ?Sized),
+        state: impl Into<sc::RefView<'a>>,
+        g: i64,
+        sweep: Option<&HistorySweep>,
+        records: Option<&mut super::history::NativeRecordFields<'_>>,
+    ) -> Result<(), String> {
+        let use_cache =
+            sweep.is_none() && records.is_none() && s.ordinary_unmetered_fast_qualified();
+        let cache = if use_cache {
+            let entries = &self.entries;
+            Some(&*self.ordinary_member_cache.get_or_insert_with(|| {
+                let mut by_id_digest = hashbrown::HashMap::with_capacity_and_hasher(
+                    entries.len(),
+                    ObjDigestBuildHasher::default(),
+                );
+                for (i, e) in entries.iter().enumerate() {
+                    by_id_digest.insert(str_node_digest(e.id.as_str()), i);
+                }
+                let mut active_order: Vec<usize> = (0..entries.len()).collect();
+                active_order.sort_unstable_by(|&a, &b| {
+                    ordering(&entries[a], &entries[b], false).then(a.cmp(&b))
+                });
+                OrdinaryMemberCache {
+                    by_id_digest,
+                    active_order,
+                }
+            }))
+        } else {
+            None
+        };
+        verify_generated_members_swept_with_records_mode(
+            s,
+            &self.entries,
+            state.into(),
+            g,
+            sweep,
+            records,
+            true,
+            cache,
+        )
     }
 
     pub(super) fn at_cut_loaded_births(
@@ -3017,6 +3088,7 @@ pub(super) fn load_for_history<'capture>(
         native,
         loaded_withdrawn_wires: preloaded_withdrawn,
         loaded_withdrawn_budget: None,
+        ordinary_member_cache: None,
         layout,
     })
 }
@@ -3377,6 +3449,7 @@ pub(super) fn restore_for_owner<'a>(
         native,
         loaded_withdrawn_wires: None,
         loaded_withdrawn_budget: None,
+        ordinary_member_cache: None,
         layout,
     })
 }
@@ -4165,25 +4238,7 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
         sweep,
         records,
         false,
-    )
-}
-
-pub(super) fn verify_generated_members_swept_with_records_verified<'a>(
-    s: &mut (impl CodecStore + ?Sized),
-    index: &[Entry],
-    state: impl Into<sc::RefView<'a>>,
-    g: i64,
-    sweep: Option<&HistorySweep>,
-    records: Option<&mut super::history::NativeRecordFields<'_>>,
-) -> Result<(), String> {
-    verify_generated_members_swept_with_records_mode(
-        s,
-        index,
-        state.into(),
-        g,
-        sweep,
-        records,
-        true,
+        None,
     )
 }
 
@@ -4195,49 +4250,52 @@ fn verify_generated_members_swept_with_records_mode(
     sweep: Option<&HistorySweep>,
     mut records: Option<&mut super::history::NativeRecordFields<'_>>,
     verified_state: bool,
+    member_cache: Option<&OrdinaryMemberCache>,
 ) -> Result<(), String> {
     let allocation = s.allocation_budget();
     let cut_number = bj::Decimal::new(g);
+    let fast_member_scan = sweep.is_none() && s.ordinary_verified_fast_qualified();
+    let verified_fast = fast_member_scan && verified_state;
+    let pure_digest_fast =
+        verified_fast && s.ordinary_unmetered_fast_qualified() && records.is_none();
     let mut by_id = bj::new_map(allocation.as_ref());
-    if sweep.is_none() {
+    let mut by_id_built = false;
+    if sweep.is_none() && !(pure_digest_fast && member_cache.is_some()) {
         for e in index.iter().filter(|e| e.life.first_known_generation <= g) {
             s.native_map_room(&mut by_id).map_err(err)?;
             by_id.insert(e.id.as_str(), e).map_err(err)?;
         }
+        by_id_built = true;
     }
     let objects = field_ref(s, state, "objects")?;
     if objects.kind() != Kind::Array {
         return Err(err("生成对象集不是数组"));
     }
+    let total_objects = objects.extent().ok_or_else(|| err("生成集缺长度"))?;
     let mut seen = bj::new_map(allocation.as_ref());
     let mut new = bj::new_work(allocation.as_ref());
-    let mut cursor = s.array_cursor(objects.view()).map_err(err)?;
-    let items = if cursor.is_none() && s.audit_full_array_scan() {
+    let pre_digests = if pure_digest_fast {
+        let digests =
+            sc::path::NativeArrayCursor::collect_leaf_digests(s.generic_source(), objects.view())
+                .map_err(err)?;
+        (digests.len() as u64 == total_objects).then_some(digests)
+    } else {
+        None
+    };
+    let mut cursor = if pre_digests.is_none() {
+        s.array_cursor(objects.view()).map_err(err)?
+    } else {
+        None
+    };
+    let items = if pre_digests.is_none() && cursor.is_none() && s.audit_full_array_scan() {
         Some(s.lookup_array_ref(objects.view()).map_err(err)?)
     } else {
         None
     };
-    let fast_member_scan = sweep.is_none() && s.ordinary_verified_fast_qualified();
-    let verified_fast = fast_member_scan && verified_state;
-    let pure_digest_fast =
-        verified_fast && s.ordinary_unmetered_fast_qualified() && records.is_none();
-    let mut pre_digests = if pure_digest_fast {
-        let digests =
-            sc::path::NativeArrayCursor::collect_leaf_digests(s.generic_source(), objects.view())
-                .map_err(err)?;
-        Some(digests)
-    } else {
-        None
-    };
-    let mut by_id_digest: Option<std::collections::HashMap<NodeDigest, &Entry>> = None;
-    let mut seen_digests: Option<std::collections::HashSet<NodeDigest>> = None;
+    let mut by_id_digest: Option<hashbrown::HashMap<NodeDigest, usize, ObjDigestBuildHasher>> =
+        None;
+    let mut seen_digests: Option<hashbrown::HashSet<NodeDigest, ObjDigestBuildHasher>> = None;
     let mut expected_meta: Option<(NodeDigest, NodeDigest)> = None;
-    let total_objects = objects.extent().ok_or_else(|| err("生成集缺长度"))?;
-    if let Some(digests) = &pre_digests {
-        if digests.len() as u64 != total_objects {
-            pre_digests = None;
-        }
-    }
     for n in 0..total_objects {
         if let Some(digests) = &pre_digests {
             let obj_digest = digests[n as usize];
@@ -4256,18 +4314,41 @@ fn verify_generated_members_swept_with_records_mode(
                             str_node_digest(&format!("cut-{}", cut_number.text())),
                         )
                     });
-                let map = by_id_digest.get_or_insert_with(|| {
-                    let mut m = std::collections::HashMap::with_capacity(by_id.len());
-                    for (k, v) in by_id.iter() {
-                        m.insert(str_node_digest(k), *v);
+                let lookup_ordinal = |id_d: &NodeDigest,
+                                      by_id_digest: &mut Option<
+                    hashbrown::HashMap<NodeDigest, usize, ObjDigestBuildHasher>,
+                >|
+                 -> Option<usize> {
+                    if let Some(cache) = member_cache {
+                        cache
+                            .by_id_digest
+                            .get(id_d)
+                            .copied()
+                            .filter(|&i| index[i].life.first_known_generation <= g)
+                    } else {
+                        let map = by_id_digest.get_or_insert_with(|| {
+                            let mut m = hashbrown::HashMap::with_capacity_and_hasher(
+                                by_id.len(),
+                                ObjDigestBuildHasher::default(),
+                            );
+                            for (i, e) in index.iter().enumerate() {
+                                if e.life.first_known_generation <= g {
+                                    m.insert(str_node_digest(e.id.as_str()), i);
+                                }
+                            }
+                            m
+                        });
+                        map.get(id_d).copied()
                     }
-                    m
-                });
+                };
                 let fast_ok = match &sealed {
                     Ok(r) => {
                         let idx = shape_bind_idx();
                         let id_d = r[idx.r_object_id];
-                        if let Some(&e) = map.get(&id_d).filter(|e| e.slot.is_shape()) {
+                        if let Some(e) = lookup_ordinal(&id_d, &mut by_id_digest)
+                            .map(|i| &index[i])
+                            .filter(|e| e.slot.is_shape())
+                        {
                             if r[idx.r_first_known_generation] == expected_gen_num
                                 && r[idx.r_published_generation] == expected_gen_num
                                 && r[idx.r_first_known_cut] == expected_cut_str
@@ -4289,7 +4370,10 @@ fn verify_generated_members_swept_with_records_mode(
                     Err(r) => {
                         let idx = typed_bind_idx();
                         let id_d = r[idx.r_object_id];
-                        if let Some(&e) = map.get(&id_d).filter(|e| !e.slot.is_shape()) {
+                        if let Some(e) = lookup_ordinal(&id_d, &mut by_id_digest)
+                            .map(|i| &index[i])
+                            .filter(|e| !e.slot.is_shape())
+                        {
                             if r[idx.r_first_known_generation] == expected_gen_num
                                 && r[idx.r_published_generation] == expected_gen_num
                                 && r[idx.r_first_known_cut] == expected_cut_str
@@ -4312,7 +4396,10 @@ fn verify_generated_members_swept_with_records_mode(
                 if let Some((id_d, e)) = fast_ok {
                     s.precheck_audit_gate().map_err(err)?;
                     let set = seen_digests.get_or_insert_with(|| {
-                        std::collections::HashSet::with_capacity(by_id.len())
+                        hashbrown::HashSet::with_capacity_and_hasher(
+                            digests.len().min(index.len()),
+                            ObjDigestBuildHasher::default(),
+                        )
                     });
                     if !set.insert(id_d) {
                         return Err(err("生成集重复对象身份"));
@@ -4328,6 +4415,13 @@ fn verify_generated_members_swept_with_records_mode(
                     continue;
                 }
             }
+        }
+        if sweep.is_none() && !by_id_built {
+            for e in index.iter().filter(|e| e.life.first_known_generation <= g) {
+                s.native_map_room(&mut by_id).map_err(err)?;
+                by_id.insert(e.id.as_str(), e).map_err(err)?;
+            }
+            by_id_built = true;
         }
         let object = if let Some(digests) = &pre_digests {
             RefValue::from(
@@ -4369,13 +4463,18 @@ fn verify_generated_members_swept_with_records_mode(
                     if id_ref.format() == sc::CONTENT_FORMAT && id_ref.kind() == Kind::String {
                         if let Ok(d) = id_ref.digest() {
                             let map = by_id_digest.get_or_insert_with(|| {
-                                let mut m = std::collections::HashMap::with_capacity(by_id.len());
-                                for (k, v) in by_id.iter() {
-                                    m.insert(str_node_digest(k), *v);
+                                let mut m = hashbrown::HashMap::with_capacity_and_hasher(
+                                    by_id.len(),
+                                    ObjDigestBuildHasher::default(),
+                                );
+                                for (i, e) in index.iter().enumerate() {
+                                    if e.life.first_known_generation <= g {
+                                        m.insert(str_node_digest(e.id.as_str()), i);
+                                    }
                                 }
                                 m
                             });
-                            map.get(&d).copied().map(|e| (d, e))
+                            map.get(&d).copied().map(|i| (d, &index[i]))
                         } else {
                             None
                         }
@@ -4393,8 +4492,12 @@ fn verify_generated_members_swept_with_records_mode(
         };
         let (id, e) = if let Some((id_digest, entry)) = fast_entry {
             s.precheck_audit_gate().map_err(err)?;
-            let set = seen_digests
-                .get_or_insert_with(|| std::collections::HashSet::with_capacity(by_id.len()));
+            let set = seen_digests.get_or_insert_with(|| {
+                hashbrown::HashSet::with_capacity_and_hasher(
+                    by_id.len(),
+                    ObjDigestBuildHasher::default(),
+                )
+            });
             if !set.insert(id_digest) {
                 return Err(err("生成集重复对象身份"));
             }
@@ -4405,8 +4508,12 @@ fn verify_generated_members_swept_with_records_mode(
                 None => text_ref(s, object.view(), "object_id")?,
             };
             if verified_fast {
-                let set = seen_digests
-                    .get_or_insert_with(|| std::collections::HashSet::with_capacity(by_id.len()));
+                let set = seen_digests.get_or_insert_with(|| {
+                    hashbrown::HashSet::with_capacity_and_hasher(
+                        by_id.len(),
+                        ObjDigestBuildHasher::default(),
+                    )
+                });
                 if !set.insert(str_node_digest(id.as_str())) {
                     return Err(err("生成集重复对象身份"));
                 }
@@ -4512,16 +4619,27 @@ fn verify_generated_members_swept_with_records_mode(
         .map_err(err)?;
     }
     let mut before = bj::new_work(allocation.as_ref());
-    for (ordinal, e) in index
-        .iter()
-        .take(if sweep.is_none() { index.len() } else { 0 })
-        .enumerate()
-        .filter(|(_, e)| e.life.first_known_generation < g)
-    {
-        s.native_codec_room(&mut before, 1).map_err(err)?;
-        before.try_push((ordinal, e)).map_err(err)?;
+    if sweep.is_none() {
+        if let Some(cache) = member_cache {
+            for &ordinal in &cache.active_order {
+                let e = &index[ordinal];
+                if e.life.first_known_generation < g {
+                    s.native_codec_room(&mut before, 1).map_err(err)?;
+                    before.try_push((ordinal, e)).map_err(err)?;
+                }
+            }
+        } else {
+            for (ordinal, e) in index
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.life.first_known_generation < g)
+            {
+                s.native_codec_room(&mut before, 1).map_err(err)?;
+                before.try_push((ordinal, e)).map_err(err)?;
+            }
+            before.sort_unstable_by(|a, b| ordering(a.1, b.1, false).then(a.0.cmp(&b.0)));
+        }
     }
-    before.sort_unstable_by(|a, b| ordering(a.1, b.1, false).then(a.0.cmp(&b.0)));
     let mut old = bj::new_work(allocation.as_ref());
     for (_, e) in &before {
         s.native_codec_room(&mut old, 1).map_err(err)?;

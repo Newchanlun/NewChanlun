@@ -389,6 +389,38 @@ impl sc::NodeSource for DeadlineSource<'_> {
         self.check()?;
         Ok(frame)
     }
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        self.check()?;
+        let deadline = self.deadline;
+        let found = self
+            .source
+            .with_checked_read_slice(digest, &mut |tag, body| {
+                super::super::history::check_deadline(deadline)
+                    .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+                visit(tag, body)
+            })?;
+        if !found {
+            self.check()?;
+        }
+        Ok(found)
+    }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.deadline.is_none() && self.source.allow_verified_read_dedupe()
+    }
+    fn enter_read_batch(&mut self) -> bool {
+        self.source.enter_read_batch()
+    }
+    fn leave_read_batch(&mut self) {
+        self.source.leave_read_batch()
+    }
+    fn check_verify_gate(&self) -> Result<(), sc::CodecError> {
+        self.check()?;
+        self.source.check_verify_gate()
+    }
 }
 
 impl sc::NodeSink for DeadlineSource<'_> {
