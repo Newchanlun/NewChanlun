@@ -233,6 +233,16 @@ theorem isThirdSell_implies_thirdAt (d : Decomposition P) (cut : Nat)
   obtain ⟨hcut, _, _, hz⟩ := thirdPoint_implies_thirdAt d .down cut h.2
   exact ⟨h.1, hcut, hz⟩
 
+/-- 类第三类买点为真蕴含零深度、`2 ≤ cut`，且最近中枢在 `cut - 2` 处满足向上 `thirdAt`。 -/
+theorem isPseudoThirdBuy_implies_thirdAt (d : Decomposition P) (cut : Nat)
+    (h : isPseudoThirdBuy d cut = true) :
+    d.depth = 0 ∧ 2 ≤ cut ∧
+    ∃ z, d.recent d.origin cut = some z ∧ z.thirdAt .up d.steps (cut - 2) = true := by
+  unfold isPseudoThirdBuy at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hcut, _, _, hz⟩ := thirdPoint_implies_thirdAt d .up cut h.2
+  exact ⟨h.1, hcut, hz⟩
+
 end ThirdPointImplications
 
 end
