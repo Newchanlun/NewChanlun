@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 57ef2ed5883bfaca6e44a2563d192c04416f9c01b4d8f82dd0fe9d5fa9abed6d */
+/* exact source q3-values.js SHA256 c2a20d4a9f606833547a2ae195111b014ca677def3f357b0f9d0c7c0d5a00f01 */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2104,14 +2104,14 @@ if (typeof module !== 'object' || !module.exports) {
     if (v instanceof Value && v.reader) return N(await v.field(k)); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (fv instanceof Value && fv.reader) { await undefined; return N(fv); } const s = plainScalar(fv); wellFormed(s);
     need(s.length <= 20 && NUM_RE.test(s), "价格须为规范整数文本"); const n = BigInt(s); need(n >= -9223372036854775808n && n <= 9223372036854775807n, "价格超出 i64"); return n;
   }
-  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; if ((fv instanceof Value && fv.reader) || (exp instanceof Value && exp.reader)) await undefined; return equal(fv, exp); }
-  async function fEqF(a, ka, b, kb) { const aR = a instanceof Value && a.reader, va = aR ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? (aR ? await b.field(kb) : (await undefined, await b.field(kb))) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; if ((va instanceof Value && va.reader) || (vb instanceof Value && vb.reader)) await undefined; return equal(va, vb); }
+  async function fEq(v, k, exp) { if (v instanceof Value && v.reader) return equal(await v.field(k), exp); wellFormed(k); await undefined; const fv = plainFieldRead(v, k); if (typeof fv === "string" && typeof exp === "string") return fv === exp; await undefined; return equal(fv, exp); }
+  async function fEqF(a, ka, b, kb) { const aR = a instanceof Value && a.reader, va = aR ? await a.field(ka) : (wellFormed(ka), await undefined, plainFieldRead(a, ka)); const vb = b instanceof Value && b.reader ? (aR ? await b.field(kb) : (await undefined, await b.field(kb))) : (wellFormed(kb), await undefined, plainFieldRead(b, kb)); if (typeof va === "string" && typeof vb === "string") return va === vb; await undefined; return equal(va, vb); }
   async function rawRefMatches(ref, r, refKeys) {
     const out = {};
     if (r instanceof Value && r.reader) {
       for (let j = 0; j < refKeys.length; j++) out[refKeys[j]] = await r.field(refKeys[j]);
     } else {
-      for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; wellFormed(k); await undefined; out[k] = plainFieldRead(r, k); } if (ref instanceof Value && ref.reader) await undefined;
+      for (let j = 0; j < refKeys.length; j++) { const k = refKeys[j]; wellFormed(k); await undefined; out[k] = plainFieldRead(r, k); } await undefined;
     }
     return equal(ref, of(out));
   }
@@ -2600,7 +2600,7 @@ if (typeof module !== 'object' || !module.exports) {
   });
 });
 
-/* exact source q3-typed.js SHA256 b00e5bf784082e792d7d769253cf8b6bd685694663a05ec09032c08abcd5ec96 */
+/* exact source q3-typed.js SHA256 64a1aea9154a38678ffc734b4d42a483ee3ec926f4c7fb2861709ab59b568def */
 /* #1394：typed 与形态来源的同一判据；只把访问迁为完整异步 Value 遍历。 */
 (function (root, factory) {
   const api = factory(typeof module === "object" && module.exports ? require("./q3-values.js") : root.Q3Values);
@@ -2659,16 +2659,16 @@ if (typeof module !== 'object' || !module.exports) {
   }
   async function array(v, message) { v = V.of(v); need((v.kind) === "array", message); return v; }
   async function texts(v) {
-    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求文本数组"); await undefined; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); await T(a[i]); } return V.of(v); }
+    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求文本数组"); await undefined; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; await T(x); } return V.of(v); }
     v = await array(v, "要求文本数组"); for await (const item of v.items()) await T(item); return v;
   }
   async function coordinates(v) {
-    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求完整坐标数组"); await undefined; let last = -1n; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const n = await I(a[i]); need(n > last, "来源坐标未严格递增/重复"); last = n; } return V.of(v); }
+    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求完整坐标数组"); await undefined; let last = -1n; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; const n = await I(x); need(n > last, "来源坐标未严格递增/重复"); last = n; } return V.of(v); }
     v = await array(v, "要求完整坐标数组"); let last = -1n;
     for await (const item of v.items()) { const n = await I(item); need(n > last, "来源坐标未严格递增/重复"); last = n; } return v;
   }
   async function coordinateSet(v) {
-    const c = await coordinates(v), result = new Set(); if (!c.reader) { await undefined; const a = c.plain; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); result.add(await S(a[i])); } return result; }
+    const c = await coordinates(v), result = new Set(); if (!c.reader) { await undefined; const a = c.plain; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; result.add(await S(x)); } return result; }
     for await (const item of c.items()) result.add(await S(item)); return result;
   }
   async function digest(v) { const value = await S(v); need(HEX64_RE.test(value), "SHA-256 文本不规范"); }
@@ -2721,7 +2721,7 @@ if (typeof module !== 'object' || !module.exports) {
     const refs = await array(await field(record, "input_refs"), "typed input_refs 不是数组"), coords = await coordinates(await field(record, "source_coords"));
     if (!refs.reader && !coords.reader) {
       await undefined; const ra = refs.plain, ca = coords.plain; let ci = 0;
-      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
+      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; if (ref instanceof Value && ref.reader) await undefined; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
       if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; need(false, "typed 源引用/坐标不一一对应"); }
     } else { const coordIterator = coords.items()[Symbol.asyncIterator](); for await (const ref of refs.items()) { await reference(ref, "typed input_ref", "输入修订引用不同"); const next = await coordIterator.next(); need(!next.done && await equal(next.value, await field(ref, "source_coord")), "typed 源引用/坐标不一一对应"); }
       need((await coordIterator.next()).done, "typed 源引用/坐标不一一对应"); }
@@ -3380,7 +3380,7 @@ if (typeof module !== 'object' || !module.exports) {
     TB02_KINDS: Object.freeze(TB02_KINDS), BI_KINDS, SEGMENT_KINDS: Object.freeze(SEGMENT_KINDS)});
 });
 
-/* exact source q3-consumer.js SHA256 768c3f21679affd5338b7206be646ef3eebe483bb7142bf754087cbff8df27df */
+/* exact source q3-consumer.js SHA256 36c23a8b45b77c6f5557cc537dcee4cb5607cf2a0cbde2e739bcc4cd43f88011 */
 /* #1394：Q3完整消费者；只供既有tb01c页面调用，没有产品路由或默认资源。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -3824,7 +3824,7 @@ if (typeof module !== 'object' || !module.exports) {
           }
         }
         if (typed.TB02_KINDS.includes(kind)) {
-          if (!refs.reader && Array.isArray(refs.plain)) { await undefined; const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await checkRef(ra[idx]); } }
+          if (!refs.reader && Array.isArray(refs.plain)) { await undefined; const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; if (ref instanceof V.Value && ref.reader) await undefined; await checkRef(ref); } }
           else for await (const ref of refs.items()) await checkRef(ref);
         } else
 

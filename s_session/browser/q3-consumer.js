@@ -441,7 +441,7 @@
           }
         }
         if (typed.TB02_KINDS.includes(kind)) {
-          if (!refs.reader && Array.isArray(refs.plain)) { await undefined; const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); await checkRef(ra[idx]); } }
+          if (!refs.reader && Array.isArray(refs.plain)) { await undefined; const ra = refs.plain; for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; if (ref instanceof V.Value && ref.reader) await undefined; await checkRef(ref); } }
           else for await (const ref of refs.items()) await checkRef(ref);
         } else
 

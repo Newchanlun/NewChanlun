@@ -367,5 +367,50 @@ test('异步图值保留根集合/区间合同与期限检查，原件不改写'
       obj.input_refs[0] = badRef;
       await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /typed 源引用\/坐标不一一对应/);
     }
+    // R4-B1: rawRefMatches 末键 source_coord 微任务篡改 ref.receipt_id（直接调用 + state 5 活动 m2 & 撤回 m1）
+    {
+      const snap = clone(fx.states[5].snapshot);
+      const r4 = snap.raw_history[4]; const targetRef = snap.objects[14].input_refs[snap.objects[14].input_refs.length - 1];
+      const origCoord = r4.source_coord; let reads = 0;
+      Object.defineProperty(r4, "source_coord", { enumerable: true, configurable: true, get() { reads++; if (reads === 19) queueMicrotask(() => { targetRef.receipt_id = "TAMPERED-IN-MICROTASK"; }); return origCoord; } });
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /活动对象使用旧修订/);
+    }
+    {
+      const snap = clone(fx.states[5].snapshot);
+      const r0 = snap.raw_history[0]; const targetRef = snap.withdrawn_objects[1].input_refs[snap.withdrawn_objects[1].input_refs.length - 1];
+      const origCoord = r0.source_coord; let reads = 0;
+      Object.defineProperty(r0, "source_coord", { enumerable: true, configurable: true, get() { reads++; if (reads === 47) queueMicrotask(() => { targetRef.receipt_id = "TAMPERED-WITHDRAWN"; }); return origCoord; } });
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /对象八键来源未绑定独立完整原始历史/);
+    }
+    // R4-B2: fEq / fEqF 非纯字符串（可变数组）微任务篡改（CC-054 known_facts、CC-008 evidence、CC-009 retained_anchors 及 fEqF）
+    {
+      const cc054 = fx.states[5].snapshot.objects.find((o) => o.kind === "CC-054.knowledge_state");
+      const rec = clone(cc054); const arr = clone(rec.payload.known_facts); let reads = 0;
+      Object.defineProperty(rec.payload, "known_facts", { enumerable: true, configurable: true, get() { reads++; if (reads === 2) queueMicrotask(() => { arr[0] = "TAMPERED_FACT"; }); return arr; } });
+      await assert.rejects(() => API.validateTyped(rec), /知识域\/已知事实不符/);
+    }
+    {
+      const snap = clone(fx.states[5].snapshot);
+      const obj = snap.objects.find((o) => o.kind === "CC-054.knowledge_state");
+      const arr = clone(obj.payload.known_facts); let reads = 0;
+      Object.defineProperty(obj.payload, "known_facts", { enumerable: true, configurable: true, get() { reads++; if (reads === 2) queueMicrotask(() => { arr[0] = "TAMPERED_FACT"; }); return arr; } });
+      await assert.rejects(() => API.Q3.bindSources(snap, () => {}, "layout/1"), /知识域\/已知事实不符/);
+    }
+    {
+      const p = structuredClone(pair()); const arr = []; let reads = 0;
+      Object.defineProperty(p.data, "evidence", { enumerable: true, configurable: true, get() { reads++; if (reads === 2) queueMicrotask(() => { arr.push("ILLEGAL"); }); return arr; } });
+      await assert.rejects(() => API.validateBiPayload("CC-008.new_bi_pair", p), /异型域混入同型选择/);
+    }
+    {
+      const p = structuredClone(same()); const arr = ["5"]; let reads = 0;
+      Object.defineProperty(p.data, "retained_anchors", { enumerable: true, configurable: true, get() { reads++; if (reads === 2) queueMicrotask(() => { arr[0] = "9"; }); return arr; } });
+      await assert.rejects(() => API.validateBiPayload("CC-009.same_kind", p), /同型保留锚不符取舍/);
+    }
+    {
+      const QV = require("../browser/q3-values.js");
+      const va = ["a"], vb = ["a"]; const oa = { x: va }, ob = {};
+      Object.defineProperty(ob, "y", { enumerable: true, configurable: true, get() { queueMicrotask(() => { vb[0] = "TAMPERED"; }); return vb; } });
+      assert.equal(await QV.fEqF(oa, "x", ob, "y"), false);
+    }
   });
 }

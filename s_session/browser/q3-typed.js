@@ -56,16 +56,16 @@
   }
   async function array(v, message) { v = V.of(v); need((v.kind) === "array", message); return v; }
   async function texts(v) {
-    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求文本数组"); await undefined; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); await T(a[i]); } return V.of(v); }
+    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求文本数组"); await undefined; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; await T(x); } return V.of(v); }
     v = await array(v, "要求文本数组"); for await (const item of v.items()) await T(item); return v;
   }
   async function coordinates(v) {
-    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求完整坐标数组"); await undefined; let last = -1n; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const n = await I(a[i]); need(n > last, "来源坐标未严格递增/重复"); last = n; } return V.of(v); }
+    if (!(v instanceof Value && v.reader)) { const a = v instanceof Value ? v.plain : v; need(Array.isArray(a), "要求完整坐标数组"); await undefined; let last = -1n; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; const n = await I(x); need(n > last, "来源坐标未严格递增/重复"); last = n; } return V.of(v); }
     v = await array(v, "要求完整坐标数组"); let last = -1n;
     for await (const item of v.items()) { const n = await I(item); need(n > last, "来源坐标未严格递增/重复"); last = n; } return v;
   }
   async function coordinateSet(v) {
-    const c = await coordinates(v), result = new Set(); if (!c.reader) { await undefined; const a = c.plain; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); result.add(await S(a[i])); } return result; }
+    const c = await coordinates(v), result = new Set(); if (!c.reader) { await undefined; const a = c.plain; for (let i = 0; i < a.length; i++) { need(Object.hasOwn(a, i), "稀疏数组"); const x = a[i]; if (x instanceof Value && x.reader) await undefined; result.add(await S(x)); } return result; }
     for await (const item of c.items()) result.add(await S(item)); return result;
   }
   async function digest(v) { const value = await S(v); need(HEX64_RE.test(value), "SHA-256 文本不规范"); }
@@ -118,7 +118,7 @@
     const refs = await array(await field(record, "input_refs"), "typed input_refs 不是数组"), coords = await coordinates(await field(record, "source_coords"));
     if (!refs.reader && !coords.reader) {
       await undefined; const ra = refs.plain, ca = coords.plain; let ci = 0;
-      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
+      for (let idx = 0; idx < ra.length; idx++) { need(Object.hasOwn(ra, idx), "稀疏数组"); const ref = ra[idx]; if (ref instanceof Value && ref.reader) await undefined; await reference(ref, "typed input_ref", "输入修订引用不同"); if (ci === 0) await undefined; const done = ci >= ca.length; let cv; if (!done) { need(Object.hasOwn(ca, ci), "稀疏数组"); cv = ca[ci++]; } need(!done && await fEq(ref, "source_coord", cv), "typed 源引用/坐标不一一对应"); }
       if (ci === 0) await undefined; if (ci < ca.length) { need(Object.hasOwn(ca, ci), "稀疏数组"); ca[ci]; need(false, "typed 源引用/坐标不一一对应"); }
     } else { const coordIterator = coords.items()[Symbol.asyncIterator](); for await (const ref of refs.items()) { await reference(ref, "typed input_ref", "输入修订引用不同"); const next = await coordIterator.next(); need(!next.done && await equal(next.value, await field(ref, "source_coord")), "typed 源引用/坐标不一一对应"); }
       need((await coordIterator.next()).done, "typed 源引用/坐标不一一对应"); }
