@@ -1186,6 +1186,51 @@ theorem divOnline_two_way_extension (rule : BlockRule.{0}) (analyse : DivAnalysi
       rw [hp'.2, hahead]
       simp
 
+/-! ### 六、事后确认回拉结论的投影抽取（对应第 9 项循环性机检呈现） -/
+
+private theorem confirmedBy_return_projection
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (returned : Center ℚ → ℚ → Bool)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (hconf : DivGeometry.confirmedBy rule analyse returned depth since h tail side spec mode = true) :
+    DivOnline rule analyse depth since h side spec mode = true ∧
+    ∃ (f : DivFrame rule depth h) (z : Center ℚ),
+      analyse depth h = some f ∧
+      (sameScope f.stage since h.length).getLast? = some z ∧
+      tail.any (returned z) = true := by
+  unfold DivGeometry.confirmedBy at hconf
+  simp only [Bool.and_eq_true] at hconf
+  obtain ⟨hon, hmatch⟩ := hconf
+  refine ⟨hon, ?_⟩
+  cases hf : analyse depth h with
+  | none => simp [hf] at hmatch
+  | some f =>
+    cases hb : bounds? h spec.window.later with
+    | none => simp [hf, hb] at hmatch
+    | some limits =>
+      rw [hf, hb] at hmatch; dsimp only at hmatch
+      simp only [Bool.and_eq_true] at hmatch
+      cases hz : (sameScope f.stage since h.length).getLast? with
+      | none => simp [hz] at hmatch
+      | some z =>
+        rw [hz] at hmatch
+        simp only [Option.any_some] at hmatch
+        exact ⟨f, z, rfl, hz, hmatch.1⟩
+
+/-- 对任意输入，`DivConfirmed = true` 经定义投影即可直接得到在线背驰成立以及延拓 `tail` 存在样本不再严格越过末枢离开侧核沿。 -/
+theorem divConfirmed_return_by_projection (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (hconf : DivConfirmed rule analyse depth since h tail side spec mode = true) :
+    DivOnline rule analyse depth since h side spec mode = true ∧
+    ∃ (f : DivFrame rule depth h) (z : Center ℚ),
+      analyse depth h = some f ∧
+      (sameScope f.stage since h.length).getLast? = some z ∧
+      tail.any (fun p => !ahead side p (edge side z.core)) = true :=
+  confirmedBy_return_projection rule analyse
+    (fun z p => !ahead side p (edge side z.core)) depth since h tail side spec mode hconf
+
 end
 
 end Chan.Proofs.DivergenceBasics
