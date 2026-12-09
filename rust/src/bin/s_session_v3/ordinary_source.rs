@@ -2,10 +2,30 @@
 use super::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq)]
 enum Key {
     Canonical(NodeDigest, &'static str, Option<u64>),
     Raw(String, String, &'static str, Option<u64>),
+}
+impl std::hash::Hash for Key {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Canonical(d, kind, extent) => {
+                state.write_u8(0);
+                state.write_u64(u64::from_ne_bytes(d[..8].try_into().unwrap()));
+                kind.hash(state);
+                extent.hash(state);
+            }
+            Self::Raw(f, r, kind, extent) => {
+                state.write_u8(1);
+                f.hash(state);
+                r.hash(state);
+                kind.hash(state);
+                extent.hash(state);
+            }
+        }
+    }
 }
 impl Key {
     #[inline]
@@ -59,6 +79,27 @@ fn ref_matches(expected: &ContentRef, actual: sc::RefView<'_>) -> bool {
         && expected.root == actual.root()
         && expected.kind == actual.kind()
         && expected.extent == actual.extent()
+}
+#[inline]
+fn ref_matches_val(expected: &Rc<ContentRef>, actual: &RefValue) -> bool {
+    if let RefValue::Shared(other) = actual {
+        if Rc::ptr_eq(expected, other) {
+            return true;
+        }
+    }
+    ref_matches(expected, actual.view())
+}
+#[inline]
+fn coords_match(
+    expected: &super::super::native_shared::NativeRc<[i64]>,
+    actual: &SourceCoords,
+) -> bool {
+    if let SourceCoords::Shared(other) = actual {
+        if super::super::native_shared::NativeRc::ptr_eq(expected, other) {
+            return true;
+        }
+    }
+    expected[..] == **actual
 }
 fn ref_bytes(r: &ContentRef) -> usize {
     r.format.capacity() + r.root.capacity()
@@ -176,8 +217,8 @@ impl ObjectData {
         self.id.as_ref() == object.id.as_str()
             && self.kind.as_ref() == object.kind.as_str()
             && fields_match(&self.fields, &object.fields)
-            && ref_matches(&self.refs, object.refs.view())
-            && self.sources[..] == *object.sources
+            && ref_matches_val(&self.refs, &object.refs)
+            && coords_match(&self.sources, &object.sources)
     }
     fn restore(&self, s: &(impl CodecRead + ?Sized)) -> Result<Object, String> {
         Ok(Object {
@@ -213,10 +254,10 @@ impl GroupData {
         }
     }
     fn matches(&self, g: &Group) -> bool {
-        ref_matches(&self.payload, g.payload.view())
-            && self.members[..] == *g.members
-            && self.sources[..] == *g.sources
-            && self.anchor == g.anchor
+        self.anchor == g.anchor
+            && ref_matches_val(&self.payload, &g.payload)
+            && coords_match(&self.members, &g.members)
+            && coords_match(&self.sources, &g.sources)
     }
     fn restore(&self, s: &(impl CodecRead + ?Sized)) -> Result<Group, String> {
         Ok(Group {
@@ -371,10 +412,29 @@ fn typed_sorted() -> &'static [(&'static str, NodeDigest); 7] {
     TYPED_SORTED.get_or_init(|| sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum SemanticKey {
     Shape([NodeDigest; 12]),
     Typed([NodeDigest; 7]),
+}
+impl std::hash::Hash for SemanticKey {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Shape(ds) => {
+                state.write_u8(0);
+                for d in ds {
+                    state.write_u64(u64::from_ne_bytes(d[..8].try_into().unwrap()));
+                }
+            }
+            Self::Typed(ds) => {
+                state.write_u8(1);
+                for d in ds {
+                    state.write_u64(u64::from_ne_bytes(d[..8].try_into().unwrap()));
+                }
+            }
+        }
+    }
 }
 impl SemanticKey {
     fn from_source_fields(extent: u64, f: &SourceFields<'_>) -> Option<Self> {
@@ -1139,14 +1199,14 @@ impl StepState {
         }
     }
     fn matches(&self, coord: i64, step: &dyn source_pending::StepView) -> bool {
-        self.object.matches(step.object())
-            && self.data.coord == coord
-            && fields_match(&self.data.fields, step.fields())
-            && self.data.key.as_ref() == step.key().as_str()
-            && ref_matches(&self.data.reasons, step.reasons().view())
+        self.data.coord == coord
             && self.data.waiting_count == step.waiting_count()
             && self.data.insufficient == step.insufficient()
             && self.data.incomplete == step.incomplete()
+            && self.data.key.as_ref() == step.key().as_str()
+            && ref_matches_val(&self.data.reasons, step.reasons())
+            && fields_match(&self.data.fields, step.fields())
+            && self.object.matches(step.object())
     }
     fn bytes(&self) -> usize {
         self.object.bytes() + self.data.bytes()
@@ -2239,5 +2299,59 @@ mod tests {
             })
             .unwrap();
         assert_eq!(budget.live(), before);
+    }
+
+    #[test]
+    fn ordinary_ptr_eq_matches_and_compact_digest_hash_parity() {
+        use std::hash::BuildHasher as _;
+        let mut nodes = sc::MemoryNodes::new();
+        let p1 = sc::write_value(&mut nodes, &V::String("g1".into()))
+            .unwrap()
+            .content_ref();
+        let p2 = sc::write_value(&mut nodes, &V::String("g2".into()))
+            .unwrap()
+            .content_ref();
+        let group = Group {
+            payload: RefValue::from(p1.clone()),
+            members: SourceCoords::Original(sc::CodecVec::from_plain(vec![1, 2])),
+            sources: SourceCoords::Original(sc::CodecVec::from_plain(vec![3, 4])),
+            anchor: 42,
+        };
+        let gd = GroupData::read(&group);
+        let unscoped = crate::v3::audit_store::NativeAdmission(None);
+        let restored = gd.restore(&unscoped).unwrap();
+        assert!(gd.matches(&restored));
+        assert!(gd.matches(&group));
+
+        let mut wrong_anchor = gd.restore(&unscoped).unwrap();
+        wrong_anchor.anchor = 43;
+        assert!(!gd.matches(&wrong_anchor));
+
+        let mut wrong_payload = gd.restore(&unscoped).unwrap();
+        wrong_payload.payload = RefValue::from(p2);
+        assert!(!gd.matches(&wrong_payload));
+
+        let mut wrong_members = gd.restore(&unscoped).unwrap();
+        wrong_members.members = SourceCoords::Original(sc::CodecVec::from_plain(vec![1, 9]));
+        assert!(!gd.matches(&wrong_members));
+
+        let mut wrong_sources = gd.restore(&unscoped).unwrap();
+        wrong_sources.sources = SourceCoords::Original(sc::CodecVec::from_plain(vec![3, 5]));
+        assert!(!gd.matches(&wrong_sources));
+
+        let bh = FastProofBuildHasher::default();
+        let d_a = [0x11u8; 32];
+        let d_b = [0x22u8; 32];
+        let k1 = Key::Canonical(d_a, Kind::Object.name(), Some(10));
+        let k2 = Key::Canonical(d_a, Kind::Object.name(), Some(10));
+        assert!(k1 == k2);
+        assert_eq!(bh.hash_one(&k1), bh.hash_one(&k2));
+
+        let sk1 = SemanticKey::Typed([d_a; 7]);
+        let sk2 = SemanticKey::Typed([d_a; 7]);
+        let sk3 = SemanticKey::Shape([d_b; 12]);
+        assert!(sk1 == sk2);
+        assert_eq!(bh.hash_one(sk1), bh.hash_one(sk2));
+        assert!(sk1 != sk3);
     }
 }

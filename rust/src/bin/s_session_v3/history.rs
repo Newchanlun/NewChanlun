@@ -1534,9 +1534,8 @@ fn audit_one_published_cut<'capture>(
     }
     let members_result = if verified_templates.is_some() && store.ordinary_verified_fast_qualified()
     {
-        object_index::verify_generated_members_swept_with_records_verified(
+        objects.verify_generated_members_verified(
             store,
-            objects.entries(),
             roots.generated_state.view(),
             generation,
             object_sweep.as_ref(),
