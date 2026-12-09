@@ -3148,10 +3148,16 @@ fn audit_generated_in_store_with_raw_cache(
 mod pending_fixture_shared {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
+    ))]
+    use crate::tests::tb02b_oracle_rows;
     use crate::{
         content_bi::PriorState,
         meta_get_opt, open_db, read_raw_events,
-        tests::{accept_ohlc, init_test_db, located_ohlc_input, tb02b_oracle_rows, TestFiles},
+        tests::{accept_ohlc, init_test_db, located_ohlc_input, TestFiles},
     };
     use sc::MemoryNodes;
 
@@ -3323,7 +3329,6 @@ mod tests {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     #[cfg(feature = "s_incremental")]
     use super::super::generation::{GenerationInput, GenerationRuntime};

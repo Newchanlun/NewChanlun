@@ -21,7 +21,6 @@ pub(crate) enum Failure {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod r6_codec_work_tests {
     use super::*;
     use newchan_rust::s_content::{self as sc, capture_allocation::scratch::WorkError};
@@ -1798,7 +1797,6 @@ pub(crate) fn tree_growth<K, V>(len: usize) -> usize {
 pub(crate) use crate::v3::business_json::json_layout::JsonShape;
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
     #[test]
@@ -1875,7 +1873,6 @@ mod tests {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod r8_native_admission_tests {
     use super::*;
     use crate::v3::{audit_store::CodecRead, history::HashReader};
@@ -2053,7 +2050,6 @@ mod r8_native_admission_tests {
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 // NOT_RUN：本轮禁止编译及执行Rust测试；以下均为待运行回归锁。
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod cross_request_budget_tests {
     use super::*;
     use newchan_rust::s_content::CodecVec;
@@ -2293,7 +2289,6 @@ mod cross_request_budget_tests {
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 // #1488 v2反例锁。NOT_RUN：本轮未获准编译或执行Rust。
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod lifecycle_repair_v2_tests {
     use super::*;
     use newchan_rust::s_content::{
@@ -2523,7 +2518,6 @@ mod lifecycle_repair_v2_tests {
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 // #1488 v4 统一所有权反例锁（B/D/E的账本层与MoveIn/grant）。
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod unified_ownership_v4_tests {
     use super::*;
 
@@ -2655,7 +2649,6 @@ mod unified_ownership_v4_tests {
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 // #1488 U2：五处追认点退出生产路径的正/负锁。负锁统一用“遗留 moved_in 足以追认、真实余额不足”的父：
 // 若仍走 adopt 会成功；新路径必须拒绝且不改容器与账。
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod u2_exit_adopt_tests {
     use super::*;
     use newchan_rust::s_content::{capture_allocation::scratch::WorkScope, CodecVec};

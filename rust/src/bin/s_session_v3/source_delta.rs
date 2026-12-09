@@ -753,7 +753,6 @@ impl FixtureCut {
         feature = "s_native_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::super::super::object_records::TYPED_SEALED_FIELDS;
     use super::*;

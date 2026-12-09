@@ -279,7 +279,6 @@ fn log(line: Value) {
         )
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
 

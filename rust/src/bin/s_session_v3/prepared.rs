@@ -2419,7 +2419,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn native_manifest_roots_keep_three_permits_after_scope_until_owner_drop() {
         use super::super::audit_store::NativeAdmission;
         use content_manifest::ManifestRootSource;
@@ -2657,7 +2656,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_source_partitions_real_owner_matches_originals_and_withdrawals() {
         run_scoped_8m(vec![false, true], 2, source_partitions_real_owner);
     }
@@ -2919,7 +2917,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_source_partitions_fees_release_after_refusal_commit_and_binding_failure() {
         #[derive(Clone, Copy, PartialEq, Eq)]
         enum Failure {
@@ -3068,7 +3065,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_raw_partition_real_owner_keeps_revisions_without_full_certificate() {
         let mut f = Fixture::new();
         let rule = meta_get_opt(&f.conn, "rule_revision").unwrap().unwrap();
@@ -3181,7 +3177,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_raw_partition_sidecar_commit_failure_keeps_content_and_stales() {
         partial_sidecar_failure(false);
     }
@@ -3192,7 +3187,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_source_partitions_sidecar_commit_failure_keeps_content_and_stales() {
         partial_sidecar_failure(true);
     }
@@ -3268,7 +3262,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_queued_units_real_owner_commits_only_verified_complete_keys() {
         let baseline_calls = {
             let mut baseline = Fixture::new();
@@ -3472,7 +3465,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_complete_ledger_real_owner_cover_tracks_revisions_and_rebuild() {
         let events = [
             ("a", 0, 6, 12, 3, 7, 1),
@@ -3567,7 +3559,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_complete_ledger_real_owner_records_pending_without_group() {
         let mut f = Fixture::new();
         let rule = meta_get_opt(&f.conn, "rule_revision").unwrap().unwrap();
@@ -3622,7 +3613,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_complete_ledger_rejects_partial_and_wrong_rule_without_commit() {
         let mut f = Fixture::new();
         let (envelope, token) = f.accept_begin(1, ("p6", 0, 6, 12, 3, 7), 1);
@@ -3664,7 +3654,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_queued_units_prepare_failure_discards_facts_and_stales() {
         let mut f = Fixture::new();
         let (envelope, token) = f.accept_begin(1, ("p6", 0, 6, 12, 3, 7), 1);
@@ -3714,7 +3703,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_queued_units_ledger_commit_failure_keeps_content_and_never_retries() {
         let mut f = Fixture::new();
         let (envelope, token) = f.accept_begin(1, ("p6", 0, 6, 12, 3, 7), 1);
@@ -3764,7 +3752,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_production_manifest_source_receipt_consumed_without_third_assembly() {
         source_audit::source_receipt::take_publication_consumed_for_test();
         // 同一既有四代workspace/cold/Ordinary逐字对拍，包含真实workspace重绑。
@@ -3783,7 +3770,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_production_manifest_source_receipt_rejects_request_substitution() {
         for changed in 0..11 {
             let mut f = Fixture::new();
@@ -3855,7 +3841,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_real_prepare_raw_receipt_keeps_old_revision_and_binds_request() {
         use content_manifest::ManifestRootSource;
         use source_audit::source_receipt::audit_raw_receipt;
@@ -3941,7 +3926,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_real_prepare_closure_probe_stages_and_rolls_back_without_certification() {
         use content_manifest::ManifestRootSource;
         let mut f = Fixture::new();
@@ -4048,7 +4032,6 @@ pub(crate) mod tests {
     ))]
     #[test]
     #[ignore]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn staged_new_nodes_complete_commit_observation() {
         let out = PathBuf::from(std::env::var("STAGED_NODES_OUTPUT").unwrap());
         assert!(!out.exists());
@@ -4165,7 +4148,6 @@ pub(crate) mod tests {
     ))]
     #[test]
     #[ignore]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn runtime_roots_append_revision_error_observation() {
         let out = PathBuf::from(std::env::var("RUNTIME_ROOTS_OUTPUT").unwrap());
         assert!(!out.exists());
@@ -4632,7 +4614,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision() {
         let ordinary = ordinary_four_commit_baseline();
         let mut arms = run_scoped_8m(vec![true, false], 2, |lease| {
@@ -4733,7 +4714,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn assemble_manifest_reads_beyond_closure_verify_stay_constant() {
         let mut f = Fixture::new();
         let mut rest = Vec::new();
@@ -4777,7 +4757,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn native_manifest_workspace_four_normal_commits_match_cold_and_ordinary_full_rows() {
         manifest_workspace_normal_commits(false);
     }
@@ -4787,7 +4766,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn r10_native_manifest_workspace_shared_scope_normal_commits_match_full_rows() {
         manifest_workspace_normal_commits(true);
     }
@@ -5022,7 +5000,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_native_read_lease_boundary_cold_publish_fault_matrix_discards_runtime() {
         for fault in 0..3 {
             let mut f = Fixture::new();
@@ -5064,7 +5041,6 @@ pub(crate) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn native_local_material_memo_cannot_publish_trigger_damaged_deep_key() {
         for delete in [true, false] {
             let mut f = Fixture::new();
@@ -5239,7 +5215,6 @@ pub(crate) mod tests {
     #[cfg(feature = "s_incremental")]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
-    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn native_capture_sqlite_commit_failure_retries_with_new_current_capture() {
         s_allocation::probe::start(None);
         check_sqlite_commit_failure_with_mode(s_allocation::Mode::CapturedNative);

@@ -561,7 +561,6 @@ fn heap_sample() -> usize {
 
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_nodes_capacity_counts_unique_owned_vecs_without_per_put_heap_sampling() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     let tx = conn.transaction().unwrap();
@@ -597,7 +596,6 @@ fn staged_nodes_capacity_counts_unique_owned_vecs_without_per_put_heap_sampling(
 
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_nodes_flush_counts_rows_and_traverses_old_parent_to_new_child() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch(
@@ -651,7 +649,6 @@ fn staged_nodes_flush_counts_rows_and_traverses_old_parent_to_new_child() {
 
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_nodes_preserve_frame_and_current_sql_error_gates() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE s_protocol_meta(singleton INTEGER PRIMARY KEY,protocol_revision TEXT NOT NULL);INSERT INTO s_protocol_meta VALUES(1,'s-session/3');").unwrap();
@@ -689,7 +686,6 @@ fn staged_nodes_preserve_frame_and_current_sql_error_gates() {
 // 只锁S存储层费用，不冒充PublicationScope/owner资格测试。
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_scoped_copies_hold_distinct_permits_until_payload_drop() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     let tx = conn.transaction().unwrap();
@@ -726,7 +722,6 @@ fn staged_scoped_copies_hold_distinct_permits_until_payload_drop() {
 
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_selective_cut_follows_sql_parent_and_keeps_unselected_payload_charged() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE s_protocol_meta(singleton INTEGER PRIMARY KEY,protocol_revision TEXT NOT NULL);INSERT INTO s_protocol_meta VALUES(1,'s-session/3');").unwrap();
@@ -778,7 +773,6 @@ fn staged_selective_cut_follows_sql_parent_and_keeps_unselected_payload_charged(
 
 #[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn staged_native_lease_uses_overlay_without_sql_material_cache_and_poison_cannot_retry() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch("CREATE TABLE s_protocol_meta(singleton INTEGER PRIMARY KEY,protocol_revision TEXT NOT NULL);INSERT INTO s_protocol_meta VALUES(1,'s-session/3');").unwrap();
