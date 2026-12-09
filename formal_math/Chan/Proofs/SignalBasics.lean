@@ -185,6 +185,36 @@ theorem cut_zero_no_signal {P : Type} [LinearOrder P]
 
 end Invariants
 
+section ThirdPointImplications
+
+variable {P : Type u} [LinearOrder P]
+
+/-- `thirdPoint d side cut = true` 蕴含 `2 ≤ cut`、切点处于离开阶段、前两段处于震荡阶段，且最近中枢在 `cut - 2` 处满足 `thirdAt`。 -/
+theorem thirdPoint_implies_thirdAt (d : Decomposition P) (side : Dir) (cut : Nat)
+    (h : thirdPoint d side cut = true) :
+    2 ≤ cut ∧
+    phaseAt d cut = some .departure ∧
+    phaseAt d (cut - 2) = some .oscillation ∧
+    ∃ z, d.recent d.origin cut = some z ∧ z.thirdAt side d.steps (cut - 2) = true := by
+  unfold thirdPoint at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hgeom, hdep⟩, hosc⟩ := h
+  unfold thirdGeometry at hgeom
+  by_cases hlt : cut < 2
+  · simp [hlt] at hgeom
+  · simp only [hlt, ↓reduceIte] at hgeom
+    cases hr : d.recent d.origin cut with
+    | none => simp [hr] at hgeom
+    | some z =>
+      cases hp : d.prices? (cut - 2) with
+      | none => simp [hr, hp] at hgeom
+      | some pr =>
+        rcases pr with ⟨entry, _⟩
+        simp only [hr, hp, Bool.and_eq_true] at hgeom
+        exact ⟨by omega, hdep, hosc, z, rfl, hgeom.1⟩
+
+end ThirdPointImplications
+
 end
 
 end Chan.Proofs.SignalBasics
