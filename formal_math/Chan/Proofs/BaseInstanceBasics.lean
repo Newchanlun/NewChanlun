@@ -60,6 +60,119 @@ end Helpers
 
 end
 
+section PrivateHelpers
+
+variable {P : Type u} [LinearOrder P]
+
+private theorem alternateRanges_strictPriceDir (d : Dir) (ys : List (Bar P × Span))
+    (h : ∀ x ∈ ys, x.1.lo < x.1.hi) :
+    HasStrictPriceDir (alternateRanges d ys).1 := by
+  induction ys generalizing d with
+  | nil =>
+    intro x hx
+    simp [alternateRanges] at hx
+  | cons a rest ih =>
+    intro x hx
+    have ha : a.1.lo < a.1.hi := h a List.mem_cons_self
+    have htail := ih d.flip (fun y hy => h y (List.mem_cons_of_mem a hy))
+    simp only [alternateRanges, List.mem_cons] at hx
+    rcases hx with rfl | hmem
+    · cases d with
+      | up => simp [Seg.priceDir?, ha]
+      | down =>
+        have hnot : ¬ a.1.hi < a.1.lo := not_lt_of_gt ha
+        simp [Seg.priceDir?, hnot, ha]
+    · exact htail x hmem
+
+private theorem alternateRanges_entry_exit_eq_zig (d : Dir) (ys : List (Bar P × Span)) :
+    ∀ x ∈ (alternateRanges d ys).1.items, x.entry = x.zigStart ∧ x.exit = x.zigEnd := by
+  induction ys generalizing d with
+  | nil =>
+    intro x hx
+    simp [alternateRanges] at hx
+  | cons a rest ih =>
+    intro x hx
+    simp only [alternateRanges, List.mem_cons] at hx
+    rcases hx with rfl | hmem
+    · cases d <;> simp [Seg.zigStart, Seg.zigEnd]
+    · exact ih d.flip x hmem
+
+private theorem alternateRanges_joined_of_zigzag (d : Dir) (ys : List (Bar P × Span))
+    (hzig : IsZigzagAlt (alternateRanges d ys).1) :
+    HasJoinedEndpoints (alternateRanges d ys).1 := by
+  intro p hp
+  have h1 : p.1 ∈ (alternateRanges d ys).1.items := List.of_mem_zip hp |>.1
+  have h2 : p.2 ∈ (alternateRanges d ys).1.items :=
+    List.mem_of_mem_tail (List.of_mem_zip hp |>.2)
+  have he1 := (alternateRanges_entry_exit_eq_zig d ys p.1 h1).2
+  have he2 := (alternateRanges_entry_exit_eq_zig d ys p.2 h2).1
+  rw [he1, he2]
+  exact hzig p hp
+
+private theorem strict_of_rangeStep_some {a b : Bar P} {d : Dir}
+    (h : rangeStep a b = some d) :
+    min a.lo b.lo < max a.hi b.hi := by
+  unfold rangeStep at h
+  by_cases hu : a.strictUp b
+  · exact lt_of_le_of_lt (min_le_left _ _) (lt_of_le_of_lt a.ordered (lt_of_lt_of_le hu.2 (le_max_right _ _)))
+  · rw [ite_eq_right hu] at h
+    by_cases hd : a.strictDown b
+    · exact lt_of_le_of_lt (min_le_right _ _) (lt_of_le_of_lt b.ordered (lt_of_lt_of_le hd.2 (le_max_left _ _)))
+    · rw [ite_eq_right hd] at h
+      cases h
+
+private theorem priceRuns_walk_strict (prev current : Bar P × Span) (first dir : Option Dir)
+    (doneRev rest : List (Bar P × Span))
+    (hprev : current.1.lo ≤ prev.1.lo ∧ prev.1.hi ≤ current.1.hi)
+    (hdone : ∀ x ∈ doneRev, x.1.lo < x.1.hi)
+    (hfd : first.isSome = true → dir.isSome = true)
+    (hcur : dir.isSome = true → current.1.lo < current.1.hi) :
+    (priceRuns.walk prev current first dir doneRev rest).1.isSome = true →
+      ∀ x ∈ (priceRuns.walk prev current first dir doneRev rest).2, x.1.lo < x.1.hi := by
+  induction rest generalizing prev current first dir doneRev with
+  | nil =>
+    intro hfirst x hx
+    simp only [priceRuns.walk, List.mem_cons] at hx ⊢
+    rcases hx with rfl | hmem
+    · exact hcur (hfd hfirst)
+    · exact hdone x hmem
+  | cons y ys ih =>
+    simp only [priceRuns.walk]
+    cases hs : rangeStep prev.1 y.1 with
+    | none =>
+      apply ih y (hullInterval current.1 [y.1], current.2.join y.2) first dir doneRev
+      · exact ⟨min_le_right _ _, le_max_right _ _⟩
+      · exact hdone
+      · exact hfd
+      · intro hdir
+        exact lt_of_le_of_lt (min_le_left _ _) (lt_of_lt_of_le (hcur hdir) (le_max_left _ _))
+    | some d =>
+      dsimp only
+      have hpy : min prev.1.lo y.1.lo < max prev.1.hi y.1.hi := strict_of_rangeStep_some hs
+      have hcy : min current.1.lo y.1.lo < max current.1.hi y.1.hi :=
+        lt_of_le_of_lt (min_le_min_right _ hprev.1)
+          (lt_of_lt_of_le hpy (max_le_max_right _ hprev.2))
+      by_cases hturn : (dir.isSome && decide (dir ≠ some d)) = true
+      · rw [ite_eq_left hturn]
+        have hdir : dir.isSome = true := (Bool.and_eq_true _ _ |>.mp hturn).1
+        apply ih y (hullInterval prev.1 [y.1], prev.2.join y.2) first (some d) (current :: doneRev)
+        · exact ⟨min_le_right _ _, le_max_right _ _⟩
+        · intro z hz
+          rcases List.mem_cons.mp hz with rfl | hmem
+          · exact hcur hdir
+          · exact hdone z hmem
+        · intro _; rfl
+        · intro _; exact hpy
+      · rw [ite_eq_right hturn]
+        apply ih y (hullInterval current.1 [y.1], current.2.join y.2)
+          (first.orElse fun _ => some d) (some d) doneRev
+        · exact ⟨min_le_right _ _, le_max_right _ _⟩
+        · exact hdone
+        · intro _; rfl
+        · intro _; exact hcy
+
+end PrivateHelpers
+
 public section
 
 /-! ## 第 1 项：四种基底产出方向交替区间序列及各自强性质 -/
@@ -134,6 +247,31 @@ theorem directPivots_kind_alternating (fs : List (LocalFractal P)) :
             exact hs
   have hrev := List.isChain_reverse.mpr (hfold fs [] .nil)
   exact hrev.imp fun _ _ h => h.symm
+
+/-- 对任意带来源跨度的区间列 `xs`，`priceRuns xs` 的每一段均满足真实端价方向严格等于所标方向。 -/
+theorem priceRuns_strictPriceDir (xs : List (Bar P × Span)) :
+    HasStrictPriceDir (priceRuns xs) := by
+  cases xs with
+  | nil =>
+    intro x hx
+    simp [priceRuns] at hx
+  | cons a rest =>
+    unfold priceRuns
+    dsimp only
+    generalize hw : priceRuns.walk a a none none [] rest = res
+    cases hf : res.1 with
+    | none =>
+      intro x hx
+      simp at hx
+    | some d =>
+      dsimp only
+      apply alternateRanges_strictPriceDir d res.2.reverse
+      intro x hx
+      have hmem : x ∈ res.2 := List.mem_reverse.mp hx
+      have hst := priceRuns_walk_strict a a none none [] rest
+        ⟨le_rfl, le_rfl⟩ (fun _ hz => by cases hz) (by simp) (by simp)
+      rw [hw] at hst
+      exact hst (by simp [hf]) x hmem
 
 end Item1Alternating
 
