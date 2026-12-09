@@ -7,7 +7,10 @@
 #   向同片堆入 108 s 重尾竞争，将 tb02c 拖至 58.76 s（GHA 63.8–82 s）；tb02w 实测 24.71 s / 34.90 s CPU，
 #   parser_fractal 23.70 s，fractal_history_suffix 16.25 s。按真实 CPU 权重校准为 115.00 / 35.00 / 24.00 / 16.50 后，
 #   Belay 4 分片实测最慢片由 58.76 s 降至 45.82 s（-12.94 s / -22.0%，四片 45.82/39.29/44.14/38.06 s），Boat 2 片均齐 312.92/312.92 s。
-115.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+# 校准（PR #2717 后 tb02c）：s_session Python/Q3 优化将 tb02c 墙钟由 44.57 s 降至 27.54 s（-38.2%），
+#   同步将权重由 115.00 下调为 65.00；4 片均齐 143.96 s（跨片差 0.00）、Boat 2 片均齐 287.92 s（跨片差 0.00），
+#   减少 shard 0 空核并分流 shard 1–3 重尾（各减 ~12.5 s 权重）。
+65.00	tests::tb02c_persistent_first_kind_and_normal_recovery
 35.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 24.00	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 21.39	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta

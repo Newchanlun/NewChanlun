@@ -577,6 +577,7 @@ fn verify_control_resource_digest(
 /// `production_session_testonly` 构建中生效，其余构建或取值一律拒绝启动（不静默忽略）。
 const THETA_DIAGNOSTIC_MARKER: &str = "S_THETA_DIAGNOSTIC_TESTONLY";
 
+#[inline(always)]
 fn theta_diagnostic_testonly() -> Result<bool, String> {
     let value = match std::env::var(THETA_DIAGNOSTIC_MARKER) {
         Ok(value) => Some(value),
