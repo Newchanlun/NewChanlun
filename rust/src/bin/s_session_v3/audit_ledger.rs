@@ -1662,6 +1662,7 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
+    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_raw_partition_cannot_reopen_or_append_to_complete_certified_ledger() {
         let (f, _, token, metadata, roots) = prepared::tests::p6_candidate();
         let db = f.db_path();
@@ -1745,6 +1746,7 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
+    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_verified_units_difference_keeps_mode_and_first_generation() {
         let (f, _, token, mut metadata, mut roots) = prepared::tests::p6_candidate();
         let mut ledger = ledger(
@@ -1915,6 +1917,7 @@ pub(super) mod tests {
         not(feature = "s_owned_lock_subset_testonly")
     ))]
     #[test]
+    #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
     fn p6_two_object_generations_commit_disjoint_closure_deltas() {
         use newchan_rust::s_content::{self as sc, closure_delta as cd};
         fn unit(u: cd::Unit) -> Unit {

@@ -910,6 +910,7 @@ impl<'a> Trial<'a> {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::{prepared::tests::Fixture, state};
     use super::*;
@@ -2175,6 +2176,7 @@ mod tests {
     unix,
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod counts_footprint_tests {
     use super::super::{request_audit::RequestAuditContext, state};
     use super::*;

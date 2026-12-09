@@ -5800,7 +5800,7 @@ struct Verifier<'a, 'capture> {
 
 impl<'a, 'capture> Verifier<'a, 'capture> {
     // #1394 Root 内部实施裁定：具体capture与私有context闭合，不接受dyn成功token。
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     fn with_memo_capture(
         source: &'a mut CaptureReader<'capture>,
         mode: Mode,
@@ -5808,7 +5808,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     ) -> Self {
         Self::with_context(CodecContext::Capture(source.0, None), mode, memo)
     }
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     fn with_memo(source: &'a mut dyn NodeSource, mode: Mode, memo: AuditMemo) -> Self {
         Self::with_context(CodecContext::Source(source), mode, memo)
     }
