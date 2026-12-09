@@ -136,6 +136,14 @@ theorem evalForce_causal (spec : ForceSpec) (h₁ h₂ : List ℚ) (side : Dir) 
   | earlier => exact Nat.succ_le_succ (le_trans spec.window.ordered spec.window.later.ordered)
   | later => exact le_refl _
 
+/-- 若两条价格历史在后比较窗终点及之前逐项相同，则同一比较档、力度配置和方向上的 `forceWeaker` 结果相同。 -/
+theorem forceWeaker_causal (mode : ForceCompareMode) (spec : ForceSpec)
+    (h₁ h₂ : List ℚ) (side : Dir)
+    (hpre : h₁.take (spec.window.later.last + 1) = h₂.take (spec.window.later.last + 1)) :
+    forceWeaker mode spec h₁ side = forceWeaker mode spec h₂ side := by
+  unfold forceWeaker
+  rw [evalForce_causal spec h₁ h₂ side .earlier hpre, evalForce_causal spec h₁ h₂ side .later hpre]
+
 end
 
 end Chan.Proofs.DivergenceBasics
