@@ -708,6 +708,29 @@ theorem isPseudoThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (Order
   rw [h.depthEq]
   exact ⟨congrArg _ (thirdPoint_mirror h .up cut), congrArg _ (thirdPoint_mirror h .down cut)⟩
 
+/-- 在成对镜像分解 `IsDualDecomp d d'` 下，确认版震荡买点与确认版震荡卖点互为镜像。 -/
+theorem isConfirmedOscillation_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (cut : Nat) :
+    isConfirmedOscillationSell d' cut = isConfirmedOscillationBuy d cut ∧
+    isConfirmedOscillationBuy d' cut = isConfirmedOscillationSell d cut := by
+  have hosc : ∀ side, oscillationPoint d' side.flip cut = oscillationPoint d side cut := by
+    intro side
+    rw [← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq,
+      ← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq]
+    exact oscillationPointWith_mirror readOpen_mirror h side cut
+  have hstep : ∀ side, (d'.steps[cut]?).any (fun s => s.dir == side.flip) =
+      (d.steps[cut]?).any (fun s => s.dir == side) := by
+    intro side
+    rw [h.stepsEq, List.getElem?_map]
+    cases d.steps[cut]? with
+    | none => rfl
+    | some s =>
+      simp only [Option.map_some, Option.any_some, dualSeg]
+      cases s.dir <;> cases side <;> rfl
+  unfold isConfirmedOscillationSell isConfirmedOscillationBuy isOscillationSell isOscillationBuy
+  exact ⟨by simpa [Dir.flip] using congrArg₂ (· && ·) (hosc .up) (hstep .up),
+    by simpa [Dir.flip] using congrArg₂ (· && ·) (hosc .down) (hstep .down)⟩
+
 end MirrorSymmetry
 
 end
