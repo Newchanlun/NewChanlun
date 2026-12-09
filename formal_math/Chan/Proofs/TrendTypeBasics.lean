@@ -148,6 +148,26 @@ theorem classifyTrend_eq_consolidation_iff {xs : List (Seg P)} (b : Finished xs)
       dsimp only
       split_ifs <;> simp
 
+/-- 完成块被 `classifyTrend` 判为上涨，当且仅当它至少含两个中枢且相邻中枢教义外缘 `zZone.hull` 逐对满足 `gapUp`。
+本条件只读 `zZone.hull`，不约束成核三段方向。 -/
+theorem classifyTrend_eq_uptrend_iff {xs : List (Seg P)} (b : Finished xs) :
+    classifyTrend b = some .uptrend ↔ IsUptrend b := by
+  unfold classifyTrend IsUptrend
+  cases h : b.centers with
+  | nil => simp
+  | cons c1 rest =>
+    cases rest with
+    | nil => simp
+    | cons c2 rest2 =>
+      dsimp only
+      have hlen : 2 ≤ (c1 :: c2 :: rest2).length := by simp
+      simp only [hlen, true_and]
+      rw [← zip_tail_all_eq_true_iff_isChain (fun a c : Center P => gapUp a.zZone.hull c.zZone.hull)]
+      split_ifs with hu hd
+      · simp only [hu]
+      · simp only [hu, reduceCtorEq, Option.some.injEq]
+      · simp only [hu, reduceCtorEq]
+
 end
 
 end Chan.Proofs.TrendTypeBasics
