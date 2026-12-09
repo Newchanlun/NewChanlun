@@ -1,0 +1,82 @@
+'Chan.Proofs.DivergenceBasics.evalForce_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.forceWeaker_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.passes_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.divJudge_indepOfIndex' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.divJudge_mirrorEquiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.divOnline_delayedCausal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendWindow_consolWindows_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendDiv_consolDiv_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendEndClassify_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendDiv_later_first_lt_last' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.divergentExit_internalReversal_gates_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendSide_eq_classifyTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.trendSide_sameScope_eq_classifyTrend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.no_firstPoint_without_independent_exit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.confirmedCase_divergentExit_has_independent_exit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.oldTrend?_implies_post_turn_classification' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.smallDivTriggersBigTurn_implies_sublevel_third' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.nestedDivChain_singleton_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.strictNestedDivChain_singleton_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.nestedDivChain_pairwise_nested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.strictNestedDivChain_pairwise_strict' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.divOnline_two_way_extension' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceBasics.divConfirmed_return_by_projection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceBasics.divTouchedCore_return_by_projection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_divConfirmed_not_prefix_determined' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_sellTrend_divergentExit_and_firstSell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_fixture_multibar_nondegenerate_and_nested' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_trendEndClassify_nonexhaustive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_firstPoint_and_confirmedCase_boundaries' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_sameHistory_firstSell_not_divergentExit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_trendSide_classifyTrend_alignment_and_counterexamples' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_smallToBig_separation_and_premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_extreme_force_four_combinations' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_double_divergence_and_third_center_case' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_extremeRef_1101_c4_true_c3_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.DivergenceWitnesses.wit_prefix_and_mirror_premises_satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

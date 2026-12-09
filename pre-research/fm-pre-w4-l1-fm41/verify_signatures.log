@@ -1,0 +1,29 @@
+WITNESS_EXACT_MATCH: sha256=3f165baddd2f808128e15edd2de6ae768891251318208ed05ea404508aa90033, lines=1086
+FORBIDDEN_CHECK: PASS (0 hits)
+FROZEN_PUBLIC_COUNT=24, IMPL_PUBLIC_COUNT=24
+ 1. evalForce_causal | lines 129-137 | proof_lines=6
+ 2. forceWeaker_causal | lines 140-145 | proof_lines=2
+ 3. passes_causal | lines 148-163 | proof_lines=12
+ 4. divJudge_indepOfIndex | lines 166-168 | proof_lines=1
+ 5. divJudge_mirrorEquiv | lines 231-387 | proof_lines=155
+ 6. divOnline_delayedCausal | lines 392-398 | proof_lines=2
+ 7. trendWindow_consolWindows_disjoint | lines 403-416 | proof_lines=10
+ 8. trendDiv_consolDiv_disjoint | lines 419-435 | proof_lines=12
+ 9. trendEndClassify_disjoint | lines 440-448 | proof_lines=3
+10. trendDiv_later_first_lt_last | lines 547-565 | proof_lines=15
+11. divergentExit_internalReversal_gates_disjoint | lines 569-575 | proof_lines=2
+12. trendSide_eq_classifyTrend | lines 588-630 | proof_lines=41
+13. trendSide_sameScope_eq_classifyTrend | lines 633-638 | proof_lines=2
+14. no_firstPoint_without_independent_exit | lines 643-659 | proof_lines=11
+15. confirmedCase_divergentExit_has_independent_exit | lines 686-756 | proof_lines=57
+16. oldTrend?_implies_post_turn_classification | lines 759-781 | proof_lines=15
+17. smallDivTriggersBigTurn_implies_sublevel_third | lines 784-839 | proof_lines=36
+18. nestedDivChain_singleton_iff | lines 842-847 | proof_lines=1
+19. strictNestedDivChain_singleton_iff | lines 850-855 | proof_lines=1
+20. nestedDivChain_pairwise_nested | lines 887-911 | proof_lines=16
+21. strictNestedDivChain_pairwise_strict | lines 914-945 | proof_lines=27
+22. divOnline_two_way_extension | lines 1143-1187 | proof_lines=33
+23. divConfirmed_return_by_projection | lines 1222-1232 | proof_lines=2
+24. divTouchedCore_return_by_projection | lines 1235-1244 | proof_lines=1
+IMPL_TOTAL_LINES=1248
+ALL_24_EXACT_MATCH: PASS

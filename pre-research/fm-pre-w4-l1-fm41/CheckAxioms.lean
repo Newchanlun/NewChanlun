@@ -1,0 +1,40 @@
+import Chan.Proofs.DivergenceBasics
+import ChanTest.DivergenceWitnesses
+
+#print axioms Chan.Proofs.DivergenceBasics.evalForce_causal
+#print axioms Chan.Proofs.DivergenceBasics.forceWeaker_causal
+#print axioms Chan.Proofs.DivergenceBasics.passes_causal
+#print axioms Chan.Proofs.DivergenceBasics.divJudge_indepOfIndex
+#print axioms Chan.Proofs.DivergenceBasics.divJudge_mirrorEquiv
+#print axioms Chan.Proofs.DivergenceBasics.divOnline_delayedCausal
+#print axioms Chan.Proofs.DivergenceBasics.trendWindow_consolWindows_disjoint
+#print axioms Chan.Proofs.DivergenceBasics.trendDiv_consolDiv_disjoint
+#print axioms Chan.Proofs.DivergenceBasics.trendEndClassify_disjoint
+#print axioms Chan.Proofs.DivergenceBasics.trendDiv_later_first_lt_last
+#print axioms Chan.Proofs.DivergenceBasics.divergentExit_internalReversal_gates_disjoint
+#print axioms Chan.Proofs.DivergenceBasics.trendSide_eq_classifyTrend
+#print axioms Chan.Proofs.DivergenceBasics.trendSide_sameScope_eq_classifyTrend
+#print axioms Chan.Proofs.DivergenceBasics.no_firstPoint_without_independent_exit
+#print axioms Chan.Proofs.DivergenceBasics.confirmedCase_divergentExit_has_independent_exit
+#print axioms Chan.Proofs.DivergenceBasics.oldTrend?_implies_post_turn_classification
+#print axioms Chan.Proofs.DivergenceBasics.smallDivTriggersBigTurn_implies_sublevel_third
+#print axioms Chan.Proofs.DivergenceBasics.nestedDivChain_singleton_iff
+#print axioms Chan.Proofs.DivergenceBasics.strictNestedDivChain_singleton_iff
+#print axioms Chan.Proofs.DivergenceBasics.nestedDivChain_pairwise_nested
+#print axioms Chan.Proofs.DivergenceBasics.strictNestedDivChain_pairwise_strict
+#print axioms Chan.Proofs.DivergenceBasics.divOnline_two_way_extension
+#print axioms Chan.Proofs.DivergenceBasics.divConfirmed_return_by_projection
+#print axioms Chan.Proofs.DivergenceBasics.divTouchedCore_return_by_projection
+
+#print axioms ChanTest.DivergenceWitnesses.wit_divConfirmed_not_prefix_determined
+#print axioms ChanTest.DivergenceWitnesses.wit_sellTrend_divergentExit_and_firstSell
+#print axioms ChanTest.DivergenceWitnesses.wit_fixture_multibar_nondegenerate_and_nested
+#print axioms ChanTest.DivergenceWitnesses.wit_trendEndClassify_nonexhaustive
+#print axioms ChanTest.DivergenceWitnesses.wit_firstPoint_and_confirmedCase_boundaries
+#print axioms ChanTest.DivergenceWitnesses.wit_sameHistory_firstSell_not_divergentExit
+#print axioms ChanTest.DivergenceWitnesses.wit_trendSide_classifyTrend_alignment_and_counterexamples
+#print axioms ChanTest.DivergenceWitnesses.wit_smallToBig_separation_and_premise
+#print axioms ChanTest.DivergenceWitnesses.wit_extreme_force_four_combinations
+#print axioms ChanTest.DivergenceWitnesses.wit_double_divergence_and_third_center_case
+#print axioms ChanTest.DivergenceWitnesses.wit_extremeRef_1101_c4_true_c3_false
+#print axioms ChanTest.DivergenceWitnesses.wit_prefix_and_mirror_premises_satisfiable
