@@ -6996,4 +6996,1173 @@ theorem fm33_pen_confirmedEndingAt_unbounded (hinf : fm33HasInfiniteAsc P) (k : 
 
 end
 
+
+section ZigzagPipeline
+
+variable {P : Type u} [LinearOrder P]
+
+private def zzPtBar (x : P) : Bar P := ⟨x, x, le_rfl⟩
+
+private def zzPtMerged (x : P) (i : Nat) : MergedBar P :=
+  MergedBar.singleton (zzPtBar x) i
+
+private def zzPtMergedFrom (i : Nat) : List P → List (MergedBar P)
+  | [] => []
+  | x :: xs => zzPtMerged x i :: zzPtMergedFrom (i + 1) xs
+
+private theorem zzPtMergedFrom_length (i : Nat) (xs : List P) :
+    (zzPtMergedFrom i xs).length = xs.length := by
+  induction xs generalizing i with
+  | nil => rfl
+  | cons _ _ ih => simp [zzPtMergedFrom, ih]
+
+private theorem zzPtMergedFrom_append (i : Nat) (u v : List P) :
+    zzPtMergedFrom i (u ++ v) = zzPtMergedFrom i u ++ zzPtMergedFrom (i + u.length) v := by
+  induction u generalizing i with
+  | nil => simp [zzPtMergedFrom]
+  | cons a tl ih =>
+    simp only [List.cons_append, zzPtMergedFrom, List.length_cons, ih (i + 1)]
+    rw [show i + 1 + tl.length = i + (tl.length + 1) by omega]
+
+private theorem zzPtMergedFrom_drop (i n : Nat) (xs : List P) :
+    (zzPtMergedFrom i xs).drop n = zzPtMergedFrom (i + n) (xs.drop n) := by
+  induction xs generalizing i n with
+  | nil => simp [zzPtMergedFrom]
+  | cons a tl ih =>
+    cases n with
+    | zero => simp [zzPtMergedFrom]
+    | succ m =>
+      simp only [zzPtMergedFrom, List.drop_succ_cons, ih (i + 1) m]
+      rw [show i + 1 + m = i + (m + 1) by omega]
+
+private theorem zzPtMergedFrom_take (i n : Nat) (xs : List P) :
+    (zzPtMergedFrom i xs).take n = zzPtMergedFrom i (xs.take n) := by
+  induction xs generalizing i n with
+  | nil => simp [zzPtMergedFrom]
+  | cons a tl ih =>
+    cases n with
+    | zero => simp [zzPtMergedFrom]
+    | succ m => simp [zzPtMergedFrom, ih (i + 1) m]
+
+private theorem zzPtMergedFrom_zipIdx (i : Nat) (xs : List P) :
+    ((xs.map zzPtBar).zipIdx i).map (fun p => MergedBar.singleton p.1 p.2) = zzPtMergedFrom i xs := by
+  induction xs generalizing i with
+  | nil => rfl
+  | cons a tl ih => simp [zzPtMergedFrom, zzPtMerged, ih (i + 1)]
+
+private theorem zz_not_hasInclusion_of_ne {a b : P} (hne : a ≠ b) :
+    ¬ hasInclusion (zzPtBar a) (zzPtBar b) := by
+  simp only [hasInclusion, Bar.contains, zzPtBar, not_or, not_and, not_le]
+  constructor
+  · intro h1; exact lt_of_le_of_ne h1 hne
+  · intro h1; exact lt_of_le_of_ne h1 hne.symm
+
+private theorem zzPtMergedFrom_isInclusionFree (i : Nat) (xs : List P) (h : xs.IsChain (· ≠ ·)) :
+    IsInclusionFree (zzPtMergedFrom i xs) := by
+  induction xs generalizing i with
+  | nil => simp [zzPtMergedFrom, IsInclusionFree]
+  | cons a tl ih =>
+    cases tl with
+    | nil => simp [zzPtMergedFrom, IsInclusionFree]
+    | cons b rest =>
+      simp only [List.isChain_cons_cons] at h
+      simp only [zzPtMergedFrom, IsInclusionFree, List.isChain_cons_cons]
+      exact ⟨zz_not_hasInclusion_of_ne h.1, ih (i + 1) h.2⟩
+
+private theorem zz_klineNormalize_eq (policy : InitIncludePolicy) (xs : List P)
+    (h : xs.IsChain (· ≠ ·)) :
+    klineNormalize policy (xs.map zzPtBar) = zzPtMergedFrom 0 xs := by
+  have hfree : (xs.map zzPtBar).IsChain (fun a b => ¬ hasInclusion a b) := by
+    rw [List.isChain_map]
+    exact h.imp fun _ _ hne => zz_not_hasInclusion_of_ne hne
+  rw [Chan.Proofs.KlineBasics.klineNormalize_of_inclusionFree policy _ hfree]
+  exact zzPtMergedFrom_zipIdx 0 xs
+
+private theorem zz_classify_top {a b c : P} (hab : a < b) (hcb : c < b) :
+    classifyTriple (zzPtBar a) (zzPtBar b) (zzPtBar c) = some .top := by
+  simp [classifyTriple, Bar.strictUp, Bar.strictDown, zzPtBar, hab, hcb, le_of_lt hcb]
+
+private theorem zz_classify_bottom {a b c : P} (hba : b < a) (hbc : b < c) :
+    classifyTriple (zzPtBar a) (zzPtBar b) (zzPtBar c) = some .bottom := by
+  have h1 : ¬ (a < b) := not_lt_of_gt hba
+  simp [classifyTriple, Bar.strictUp, Bar.strictDown, zzPtBar, h1, hba, hbc, le_of_lt hbc]
+
+private theorem zz_classify_rising {a b c : P} (hab : a < b) (hbc : b < c) :
+    classifyTriple (zzPtBar a) (zzPtBar b) (zzPtBar c) = some .rising := by
+  simp [classifyTriple, Bar.strictUp, zzPtBar, hab, hbc]
+
+private theorem zz_classify_falling {a b c : P} (hba : b < a) (hcb : c < b) :
+    classifyTriple (zzPtBar a) (zzPtBar b) (zzPtBar c) = some .falling := by
+  have h1 : ¬ (a < b) := not_lt_of_gt hba
+  simp [classifyTriple, Bar.strictUp, Bar.strictDown, zzPtBar, h1, hba, hcb]
+
+private theorem zz_scan_step_top (i : Nat) (a b c : P) (rest : List P)
+    (hab : a < b) (hcb : c < b) :
+    scanFractalsFrom i (zzPtMergedFrom i (a :: b :: c :: rest)) =
+      ⟨i, zzPtMerged a i, zzPtMerged b (i + 1), zzPtMerged c (i + 2),
+        .top, zz_classify_top hab hcb⟩ ::
+      scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: c :: rest)) := by
+  simp only [zzPtMergedFrom]
+  rw [scanFractalsFrom]
+  have hcl : classifyTriple (zzPtMerged a i).range (zzPtMerged b (i + 1)).range
+      (zzPtMerged c (i + 1 + 1)).range = some .top := zz_classify_top hab hcb
+  split <;> simp_all [Nat.add_assoc]
+
+private theorem zz_scan_step_bottom (i : Nat) (a b c : P) (rest : List P)
+    (hba : b < a) (hbc : b < c) :
+    scanFractalsFrom i (zzPtMergedFrom i (a :: b :: c :: rest)) =
+      ⟨i, zzPtMerged a i, zzPtMerged b (i + 1), zzPtMerged c (i + 2),
+        .bottom, zz_classify_bottom hba hbc⟩ ::
+      scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: c :: rest)) := by
+  simp only [zzPtMergedFrom]
+  rw [scanFractalsFrom]
+  have hcl : classifyTriple (zzPtMerged a i).range (zzPtMerged b (i + 1)).range
+      (zzPtMerged c (i + 1 + 1)).range = some .bottom := zz_classify_bottom hba hbc
+  split <;> simp_all [Nat.add_assoc]
+
+private theorem zz_scan_step_skip_up (i : Nat) (a b c : P) (rest : List P)
+    (hab : a < b) (hbc : b < c) :
+    scanFractalsFrom i (zzPtMergedFrom i (a :: b :: c :: rest)) =
+      scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: c :: rest)) := by
+  simp only [zzPtMergedFrom]
+  rw [scanFractalsFrom]
+  have hcl : classifyTriple (zzPtMerged a i).range (zzPtMerged b (i + 1)).range
+      (zzPtMerged c (i + 1 + 1)).range = some .rising := zz_classify_rising hab hbc
+  split <;> simp_all
+
+private theorem zz_scan_step_skip_down (i : Nat) (a b c : P) (rest : List P)
+    (hba : b < a) (hcb : c < b) :
+    scanFractalsFrom i (zzPtMergedFrom i (a :: b :: c :: rest)) =
+      scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: c :: rest)) := by
+  simp only [zzPtMergedFrom]
+  rw [scanFractalsFrom]
+  have hcl : classifyTriple (zzPtMerged a i).range (zzPtMerged b (i + 1)).range
+      (zzPtMerged c (i + 1 + 1)).range = some .falling := zz_classify_falling hba hcb
+  split <;> simp_all
+
+omit [LinearOrder P] in
+private theorem zz_getLast_rel_of_chain {R : P → P → Prop} {l : List P} {x : P}
+    (hl : l ≠ []) (hc : (l ++ [x]).IsChain R) : R (l.getLast hl) x := by
+  induction l with
+  | nil => exact absurd rfl hl
+  | cons a tl ih =>
+    cases tl with
+    | nil => simpa using hc
+    | cons b tl2 =>
+      simp only [List.cons_append, List.isChain_cons_cons] at hc
+      simpa [List.getLast_cons (List.cons_ne_nil _ _)] using ih (List.cons_ne_nil _ _) hc.2
+
+private theorem zz_scan_strictUp_turn (i : Nat) (u : List P) (hu : u ≠ []) (x y : P) (rest : List P)
+    (hinc : (u ++ [x]).IsChain (· < ·)) (hdown : y < x) :
+    scanFractalsFrom i (zzPtMergedFrom i (u ++ x :: y :: rest)) =
+      ⟨i + u.length - 1,
+        zzPtMerged (u.getLast hu) (i + u.length - 1),
+        zzPtMerged x (i + u.length),
+        zzPtMerged y (i + u.length + 1),
+        .top, zz_classify_top (zz_getLast_rel_of_chain hu hinc) hdown⟩ ::
+      scanFractalsFrom (i + u.length) (zzPtMergedFrom (i + u.length) (x :: y :: rest)) := by
+  induction u generalizing i with
+  | nil => exact absurd rfl hu
+  | cons a tl ih =>
+    cases tl with
+    | nil =>
+      simp only [List.singleton_append, List.length_singleton, Nat.add_sub_cancel,
+        List.getLast_singleton]
+      simp only [List.singleton_append, List.isChain_cons_cons] at hinc
+      exact zz_scan_step_top i a x y rest hinc.1 hdown
+    | cons b tl2 =>
+      simp only [List.cons_append, List.isChain_cons_cons] at hinc
+      have hstep :
+          scanFractalsFrom i (zzPtMergedFrom i (a :: b :: (tl2 ++ x :: y :: rest))) =
+            scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: (tl2 ++ x :: y :: rest))) := by
+        cases tl2 with
+        | nil =>
+          simp only [List.nil_append, List.isChain_cons_cons] at hinc ⊢
+          exact zz_scan_step_skip_up i a b x (y :: rest) hinc.1 hinc.2.1
+        | cons c tl3 =>
+          simp only [List.cons_append, List.isChain_cons_cons] at hinc
+          exact zz_scan_step_skip_up i a b c (tl3 ++ x :: y :: rest) hinc.1 hinc.2.1
+      rw [List.cons_append, List.cons_append, hstep]
+      have hrec := ih (i + 1) (List.cons_ne_nil _ _) hinc.2
+      rw [List.cons_append] at hrec
+      rw [hrec]
+      have h2 : i + 1 + (b :: tl2).length = i + (a :: b :: tl2).length := by simp; omega
+      have hlast : (b :: tl2).getLast (List.cons_ne_nil _ _) = (a :: b :: tl2).getLast hu := by simp
+      simp only [h2, hlast]
+
+private theorem zz_scan_strictDown_turn (i : Nat) (u : List P) (hu : u ≠ []) (x y : P) (rest : List P)
+    (hdec : (u ++ [x]).IsChain (fun a b => b < a)) (hup : x < y) :
+    scanFractalsFrom i (zzPtMergedFrom i (u ++ x :: y :: rest)) =
+      ⟨i + u.length - 1,
+        zzPtMerged (u.getLast hu) (i + u.length - 1),
+        zzPtMerged x (i + u.length),
+        zzPtMerged y (i + u.length + 1),
+        .bottom, zz_classify_bottom (zz_getLast_rel_of_chain hu hdec) hup⟩ ::
+      scanFractalsFrom (i + u.length) (zzPtMergedFrom (i + u.length) (x :: y :: rest)) := by
+  induction u generalizing i with
+  | nil => exact absurd rfl hu
+  | cons a tl ih =>
+    cases tl with
+    | nil =>
+      simp only [List.singleton_append, List.length_singleton, Nat.add_sub_cancel,
+        List.getLast_singleton]
+      simp only [List.singleton_append, List.isChain_cons_cons] at hdec
+      exact zz_scan_step_bottom i a x y rest hdec.1 hup
+    | cons b tl2 =>
+      simp only [List.cons_append, List.isChain_cons_cons] at hdec
+      have hstep :
+          scanFractalsFrom i (zzPtMergedFrom i (a :: b :: (tl2 ++ x :: y :: rest))) =
+            scanFractalsFrom (i + 1) (zzPtMergedFrom (i + 1) (b :: (tl2 ++ x :: y :: rest))) := by
+        cases tl2 with
+        | nil =>
+          simp only [List.nil_append, List.isChain_cons_cons] at hdec ⊢
+          exact zz_scan_step_skip_down i a b x (y :: rest) hdec.1 hdec.2.1
+        | cons c tl3 =>
+          simp only [List.cons_append, List.isChain_cons_cons] at hdec
+          exact zz_scan_step_skip_down i a b c (tl3 ++ x :: y :: rest) hdec.1 hdec.2.1
+      rw [List.cons_append, List.cons_append, hstep]
+      have hrec := ih (i + 1) (List.cons_ne_nil _ _) hdec.2
+      rw [List.cons_append] at hrec
+      rw [hrec]
+      have h2 : i + 1 + (b :: tl2).length = i + (a :: b :: tl2).length := by simp; omega
+      have hlast : (b :: tl2).getLast (List.cons_ne_nil _ _) = (a :: b :: tl2).getLast hu := by simp
+      simp only [h2, hlast]
+
+private theorem zz_scan_strictUp_nil (i : Nat) (u : List P) (hinc : u.IsChain (· < ·)) :
+    scanFractalsFrom i (zzPtMergedFrom i u) = [] := by
+  induction u generalizing i with
+  | nil => rfl
+  | cons a tl ih =>
+    cases tl with
+    | nil => rfl
+    | cons b tl2 =>
+      cases tl2 with
+      | nil => rfl
+      | cons c tl3 =>
+        have h1 : a < b := (List.isChain_cons_cons.mp hinc).1
+        have htail : (b :: c :: tl3).IsChain (· < ·) := (List.isChain_cons_cons.mp hinc).2
+        have h2 : b < c := (List.isChain_cons_cons.mp htail).1
+        rw [zz_scan_step_skip_up i a b c tl3 h1 h2]
+        exact ih (i + 1) htail
+
+private def zzLegUp (S a b : Nat) : List Nat :=
+  ((List.range (S - 1)).map fun t => a * S + t) ++ [b * S - 1]
+
+private def zzLegDown (S a b : Nat) : List Nat :=
+  ((List.range (S - 1)).map fun t => a * S - t) ++ [b * S + 1]
+
+private def zzBodyEnd (S : Nat) : Dir → List Nat → List Nat
+  | _, [] => []
+  | _, [v] => [v * S]
+  | .up, [a, b] => zzLegUp S a b ++ [b * S, b * S - 1]
+  | .down, [a, b] => zzLegDown S a b ++ [b * S, b * S + 1]
+  | .up, a :: b :: c :: rest => zzLegUp S a b ++ zzBodyEnd S .down (b :: c :: rest)
+  | .down, a :: b :: c :: rest => zzLegDown S a b ++ zzBodyEnd S .up (b :: c :: rest)
+
+private def zzVals (S : Nat) (d : Dir) : List Nat → List Nat
+  | a :: b :: rest => (if d = .up then a * S + 1 else a * S - 1) :: zzBodyEnd S d (a :: b :: rest)
+  | _ => []
+
+private def ValidZZ : Dir → List Nat → Prop
+  | _, [] => False
+  | _, [_] => False
+  | .up, [a, b] => 1 ≤ a ∧ a < b
+  | .down, [a, b] => 1 ≤ b ∧ b < a
+  | .up, a :: b :: c :: rest => 1 ≤ a ∧ a < b ∧ ValidZZ .down (b :: c :: rest)
+  | .down, a :: b :: c :: rest => 1 ≤ b ∧ b < a ∧ ValidZZ .up (b :: c :: rest)
+
+private theorem zzLegUp_length (S a b : Nat) (hS : 4 ≤ S) : (zzLegUp S a b).length = S := by
+  simp [zzLegUp]; omega
+
+private theorem zzLegDown_length (S a b : Nat) (hS : 4 ≤ S) : (zzLegDown S a b).length = S := by
+  simp [zzLegDown]; omega
+
+private theorem zzLegUp_getLast (S a b : Nat) :
+    (zzLegUp S a b).getLast (by simp [zzLegUp]) = b * S - 1 := by
+  simp [zzLegUp]
+
+private theorem zzLegDown_getLast (S a b : Nat) :
+    (zzLegDown S a b).getLast (by simp [zzLegDown]) = b * S + 1 := by
+  simp [zzLegDown]
+
+private theorem zzLegUp_head2 (S a b : Nat) (hS : 4 ≤ S) :
+    ∃ tl, zzLegUp S a b = a * S :: (a * S + 1) :: tl := by
+  obtain ⟨k, hk⟩ : ∃ k, S - 1 = k + 2 := ⟨S - 3, by omega⟩
+  unfold zzLegUp
+  rw [hk]
+  have hr : List.range (k + 2) = 0 :: 1 :: (List.range k).map (· + 2) := by
+    rw [List.range_succ_eq_map, List.range_succ_eq_map]
+    simp [List.map_map, Function.comp_def]
+  rw [hr]
+  refine ⟨(((List.range k).map (· + 2)).map fun t => a * S + t) ++ [b * S - 1], ?_⟩
+  simp
+
+private theorem zzLegDown_head2 (S a b : Nat) (hS : 4 ≤ S) :
+    ∃ tl, zzLegDown S a b = a * S :: (a * S - 1) :: tl := by
+  obtain ⟨k, hk⟩ : ∃ k, S - 1 = k + 2 := ⟨S - 3, by omega⟩
+  unfold zzLegDown
+  rw [hk]
+  have hr : List.range (k + 2) = 0 :: 1 :: (List.range k).map (· + 2) := by
+    rw [List.range_succ_eq_map, List.range_succ_eq_map]
+    simp [List.map_map, Function.comp_def]
+  rw [hr]
+  refine ⟨(((List.range k).map (· + 2)).map fun t => a * S - t) ++ [b * S + 1], ?_⟩
+  simp
+
+private theorem zzBodyEnd_head2 (S : Nat) (hS : 4 ≤ S) (d : Dir) (a b : Nat) (rest : List Nat) :
+    ∃ tl, zzBodyEnd S d (a :: b :: rest) =
+      a * S :: (if d = .up then a * S + 1 else a * S - 1) :: tl := by
+  cases rest with
+  | nil =>
+    cases d with
+    | up =>
+      obtain ⟨tl, htl⟩ := zzLegUp_head2 S a b hS
+      exact ⟨tl ++ [b * S, b * S - 1], by simp [zzBodyEnd, htl]⟩
+    | down =>
+      obtain ⟨tl, htl⟩ := zzLegDown_head2 S a b hS
+      exact ⟨tl ++ [b * S, b * S + 1], by simp [zzBodyEnd, htl]⟩
+  | cons c rest' =>
+    cases d with
+    | up =>
+      obtain ⟨tl, htl⟩ := zzLegUp_head2 S a b hS
+      exact ⟨tl ++ zzBodyEnd S .down (b :: c :: rest'), by simp [zzBodyEnd, htl]⟩
+    | down =>
+      obtain ⟨tl, htl⟩ := zzLegDown_head2 S a b hS
+      exact ⟨tl ++ zzBodyEnd S .up (b :: c :: rest'), by simp [zzBodyEnd, htl]⟩
+
+private theorem isChain_range_add (m c hi : Nat) (hhi : c + m ≤ hi) :
+    (((List.range m).map fun t => c + t) ++ [hi]).IsChain (· < ·) := by
+  induction m generalizing c with
+  | zero => simp
+  | succ k ih =>
+    rw [List.range_succ_eq_map]
+    simp only [List.map_cons, List.map_map, List.cons_append]
+    have h1 : (((List.range k).map fun t => c + (t + 1)) ++ [hi]) =
+        (((List.range k).map fun t => (c + 1) + t) ++ [hi]) := by
+      congr 1; apply List.map_congr_left; intro t _; omega
+    rw [show (fun x => c + x) ∘ Nat.succ = (fun t => c + (t + 1)) from rfl, h1]
+    have hrec := ih (c + 1) (by omega)
+    cases k with
+    | zero =>
+      simp only [List.range_zero, List.map_nil, List.nil_append, List.isChain_cons_cons,
+        List.isChain_singleton, and_true]
+      omega
+    | succ k' =>
+      rw [List.range_succ_eq_map] at hrec ⊢
+      simp only [List.map_cons, List.cons_append, List.isChain_cons_cons] at hrec ⊢
+      exact ⟨by omega, hrec⟩
+
+private theorem isChain_range_sub (m c lo : Nat) (hlo : lo + m ≤ c) :
+    (((List.range m).map fun t => c - t) ++ [lo]).IsChain (fun x y => y < x) := by
+  induction m generalizing c with
+  | zero => simp
+  | succ k ih =>
+    rw [List.range_succ_eq_map]
+    simp only [List.map_cons, List.map_map, List.cons_append]
+    have h1 : (((List.range k).map fun t => c - (t + 1)) ++ [lo]) =
+        (((List.range k).map fun t => (c - 1) - t) ++ [lo]) := by
+      congr 1; apply List.map_congr_left; intro t _; omega
+    rw [show (fun x => c - x) ∘ Nat.succ = (fun t => c - (t + 1)) from rfl, h1]
+    have hrec := ih (c - 1) (by omega)
+    cases k with
+    | zero =>
+      simp only [List.range_zero, List.map_nil, List.nil_append, List.isChain_cons_cons,
+        List.isChain_singleton, and_true]
+      omega
+    | succ k' =>
+      rw [List.range_succ_eq_map] at hrec ⊢
+      simp only [List.map_cons, List.cons_append, List.isChain_cons_cons] at hrec ⊢
+      exact ⟨by omega, hrec⟩
+
+private theorem zzLegUp_chain_lt (S a b : Nat) (hS : 4 ≤ S) (hab : a < b) :
+    (zzLegUp S a b ++ [b * S]).IsChain (· < ·) := by
+  have h1 := isChain_range_add (S - 1) (a * S) (b * S - 1) (by
+    have hmul : (a + 1) * S ≤ b * S := Nat.mul_le_mul_right S hab
+    rw [Nat.add_mul, Nat.one_mul] at hmul
+    omega)
+  have h2 : b * S - 1 < b * S := by
+    have hmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+    omega
+  unfold zzLegUp
+  rw [List.append_assoc]
+  have hsnoc : ∀ {l : List Nat} {x y : Nat}, (l ++ [x]).IsChain (· < ·) → x < y →
+      (l ++ [x, y]).IsChain (· < ·) := by
+    intro l x y hc hxy
+    induction l with
+    | nil => simpa using hxy
+    | cons u tl ih =>
+      cases tl with
+      | nil =>
+        simp only [List.singleton_append, List.isChain_cons_cons, List.isChain_singleton, and_true] at hc ⊢
+        exact ⟨hc, hxy⟩
+      | cons v tl2 =>
+        simp only [List.cons_append, List.isChain_cons_cons] at hc ⊢
+        exact ⟨hc.1, ih hc.2⟩
+  exact hsnoc h1 h2
+
+private theorem zzLegDown_chain_gt (S a b : Nat) (hS : 4 ≤ S) (hba : b < a) :
+    (zzLegDown S a b ++ [b * S]).IsChain (fun x y => y < x) := by
+  have h1 := isChain_range_sub (S - 1) (a * S) (b * S + 1) (by
+    have hmul : (b + 1) * S ≤ a * S := Nat.mul_le_mul_right S hba
+    rw [Nat.add_mul, Nat.one_mul] at hmul
+    omega)
+  have h2 : b * S < b * S + 1 := by omega
+  unfold zzLegDown
+  rw [List.append_assoc]
+  have hsnoc : ∀ {l : List Nat} {x y : Nat}, (l ++ [x]).IsChain (fun u v => v < u) → y < x →
+      (l ++ [x, y]).IsChain (fun u v => v < u) := by
+    intro l x y hc hxy
+    induction l with
+    | nil => simpa using hxy
+    | cons u tl ih =>
+      cases tl with
+      | nil =>
+        simp only [List.singleton_append, List.isChain_cons_cons, List.isChain_singleton, and_true] at hc ⊢
+        exact ⟨hc, hxy⟩
+      | cons v tl2 =>
+        simp only [List.cons_append, List.isChain_cons_cons] at hc ⊢
+        exact ⟨hc.1, ih hc.2⟩
+  exact hsnoc h1 h2
+
+private theorem zzLegUp_bounds (S a b : Nat) (hS : 4 ≤ S) (hab : a < b) :
+    ∀ x ∈ zzLegUp S a b, a * S ≤ x ∧ x ≤ b * S := by
+  intro x hx
+  have hmul : (a + 1) * S ≤ b * S := Nat.mul_le_mul_right S hab
+  rw [Nat.add_mul, Nat.one_mul] at hmul
+  simp only [zzLegUp, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hx
+  rcases hx with ⟨t, ht, rfl⟩ | rfl <;> omega
+
+private theorem zzLegDown_bounds (S a b : Nat) (hS : 4 ≤ S) (hba : b < a) :
+    ∀ x ∈ zzLegDown S a b, b * S ≤ x ∧ x ≤ a * S := by
+  intro x hx
+  have hmul : (b + 1) * S ≤ a * S := Nat.mul_le_mul_right S hba
+  rw [Nat.add_mul, Nat.one_mul] at hmul
+  simp only [zzLegDown, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hx
+  rcases hx with ⟨t, ht, rfl⟩ | rfl <;> omega
+
+private theorem zz_isChain_append_overlap {α : Type*} {R : α → α → Prop}
+    {u v : List α} {x : α} (hu : (u ++ [x]).IsChain R) (hv : (x :: v).IsChain R) :
+    (u ++ x :: v).IsChain R := by
+  induction u with
+  | nil => simpa using hv
+  | cons a tl ih =>
+    cases tl with
+    | nil =>
+      simp only [List.singleton_append, List.isChain_cons_cons] at hu ⊢
+      exact ⟨hu.1, hv⟩
+    | cons b tl2 =>
+      simp only [List.cons_append, List.isChain_cons_cons] at hu ⊢
+      exact ⟨hu.1, ih hu.2⟩
+
+private theorem zzBodyEnd_adj_ne (S : Nat) (hS : 4 ≤ S) (d : Dir) (vs : List Nat)
+    (hv : ValidZZ d vs) : (zzBodyEnd S d vs).IsChain (· ≠ ·) := by
+  match d, vs with
+  | _, [] => exact False.elim hv
+  | _, [_] => exact False.elim hv
+  | .up, [a, b] =>
+    obtain ⟨ha, hab⟩ := hv
+    have hc := (zzLegUp_chain_lt S a b hS hab).imp (fun _ _ h => Nat.ne_of_lt h)
+    have hmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+    have htail : ([b * S, b * S - 1] : List Nat).IsChain (· ≠ ·) := by
+      simp only [List.isChain_cons_cons, List.isChain_singleton, and_true]; omega
+    exact zz_isChain_append_overlap hc htail
+  | .down, [a, b] =>
+    obtain ⟨hb, hba⟩ := hv
+    have hc := (zzLegDown_chain_gt S a b hS hba).imp (fun _ _ h => Nat.ne_of_gt h)
+    have htail : ([b * S, b * S + 1] : List Nat).IsChain (· ≠ ·) := by
+      simp only [List.isChain_cons_cons, List.isChain_singleton, and_true]; omega
+    exact zz_isChain_append_overlap hc htail
+  | .up, a :: b :: c :: rest =>
+    obtain ⟨_, hab, hrest⟩ := hv
+    have hc := (zzLegUp_chain_lt S a b hS hab).imp (fun _ _ h => Nat.ne_of_lt h)
+    have hrec := zzBodyEnd_adj_ne S hS .down (b :: c :: rest) hrest
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .down b c rest
+    simp only [zzBodyEnd, htl, reduceCtorEq, ↓reduceIte] at hrec ⊢
+    exact zz_isChain_append_overlap hc hrec
+  | .down, a :: b :: c :: rest =>
+    obtain ⟨_, hba, hrest⟩ := hv
+    have hc := (zzLegDown_chain_gt S a b hS hba).imp (fun _ _ h => Nat.ne_of_gt h)
+    have hrec := zzBodyEnd_adj_ne S hS .up (b :: c :: rest) hrest
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .up b c rest
+    simp only [zzBodyEnd, htl, ↓reduceIte] at hrec ⊢
+    exact zz_isChain_append_overlap hc hrec
+
+private theorem zzHeadGe1 (d : Dir) (a b : Nat) (rest : List Nat)
+    (hv : ValidZZ d (a :: b :: rest)) : 1 ≤ a := by
+  cases d with
+  | up =>
+    cases rest with
+    | nil => exact hv.1
+    | cons _ _ => exact hv.1
+  | down =>
+    cases rest with
+    | nil => exact Nat.le_trans hv.1 (Nat.le_of_lt hv.2)
+    | cons _ _ => exact Nat.le_trans hv.1 (Nat.le_of_lt hv.2.1)
+
+private theorem zzVals_adj_ne (S : Nat) (hS : 4 ≤ S) (d : Dir) (vs : List Nat)
+    (hv : ValidZZ d vs) : (zzVals S d vs).IsChain (· ≠ ·) := by
+  match d, vs with
+  | _, [] => exact False.elim hv
+  | _, [_] => exact False.elim hv
+  | .up, a :: b :: rest =>
+    have hrec := zzBodyEnd_adj_ne S hS .up (a :: b :: rest) hv
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .up a b rest
+    simp only [zzVals, ↓reduceIte, htl] at hrec ⊢
+    exact List.isChain_cons_cons.mpr ⟨by omega, hrec⟩
+  | .down, a :: b :: rest =>
+    have ha1 : 1 ≤ a := zzHeadGe1 .down a b rest hv
+    have hmul : 1 * S ≤ a * S := Nat.mul_le_mul_right S ha1
+    have hrec := zzBodyEnd_adj_ne S hS .down (a :: b :: rest) hv
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .down a b rest
+    simp only [zzVals, reduceCtorEq, ↓reduceIte, htl] at hrec ⊢
+    exact List.isChain_cons_cons.mpr ⟨by omega, hrec⟩
+
+private def zzMkFrac (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (i : Nat) (d : Dir) (v : Nat) (hv : 1 ≤ v) : LocalFractal P :=
+  match d with
+  | .up =>
+    ⟨i, zzPtMerged (g (v * S + 1)) i, zzPtMerged (g (v * S)) (i + 1),
+      zzPtMerged (g (v * S + 1)) (i + 2), .bottom,
+      zz_classify_bottom (hg (by omega)) (hg (by omega))⟩
+  | .down =>
+    ⟨i, zzPtMerged (g (v * S - 1)) i, zzPtMerged (g (v * S)) (i + 1),
+      zzPtMerged (g (v * S - 1)) (i + 2), .top,
+      zz_classify_top (hg (by have : 1 * S ≤ v * S := Nat.mul_le_mul_right S hv; omega))
+        (hg (by have : 1 * S ≤ v * S := Nat.mul_le_mul_right S hv; omega))⟩
+
+private def zzExpectedTail (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S) :
+    Nat → (d : Dir) → (vs : List Nat) → ValidZZ d vs → List (LocalFractal P)
+  | _, _, [], hv => False.elim hv
+  | _, _, [_], hv => False.elim hv
+  | i, .up, [_, b], hv =>
+    [zzMkFrac g hg S hS (i + S - 1) .down b (Nat.le_trans hv.1 (Nat.le_of_lt hv.2))]
+  | i, .down, [_, b], hv =>
+    [zzMkFrac g hg S hS (i + S - 1) .up b hv.1]
+  | i, .up, _ :: b :: c :: rest, hv =>
+    zzMkFrac g hg S hS (i + S - 1) .down b (Nat.le_trans hv.1 (Nat.le_of_lt hv.2.1)) ::
+      zzExpectedTail g hg S hS (i + S) .down (b :: c :: rest) hv.2.2
+  | i, .down, _ :: b :: c :: rest, hv =>
+    zzMkFrac g hg S hS (i + S - 1) .up b hv.1 ::
+      zzExpectedTail g hg S hS (i + S) .up (b :: c :: rest) hv.2.2
+
+private def zzExpectedFracs (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) : List (LocalFractal P) :=
+  match vs, hv with
+  | a :: b :: rest, hv =>
+    zzMkFrac g hg S hS 0 d a (zzHeadGe1 d a b rest hv) ::
+      zzExpectedTail g hg S hS 1 d (a :: b :: rest) hv
+
+private theorem zz_scan_bodyEnd (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (i : Nat) (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) :
+    scanFractalsFrom i (zzPtMergedFrom i ((zzBodyEnd S d vs).map g)) =
+      zzExpectedTail g hg S hS i d vs hv := by
+  have hsub1 : i + S - 1 + 1 = i + S := by omega
+  have hsub2 : i + S - 1 + 2 = i + S + 1 := by omega
+  match d, vs with
+  | _, [] => exact False.elim hv
+  | _, [_] => exact False.elim hv
+  | .up, [a, b] =>
+    obtain ⟨ha, hab⟩ := hv
+    have hmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+    simp only [zzBodyEnd, List.map_append, List.map_cons, List.map_nil]
+    have hinc : ((zzLegUp S a b).map g ++ [g (b * S)]).IsChain (· < ·) := by
+      have hc := zzLegUp_chain_lt S a b hS hab
+      rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+      exact hc.imp fun _ _ h => hg h
+    have hsc := zz_scan_strictUp_turn i ((zzLegUp S a b).map g) (by simp [zzLegUp])
+      (g (b * S)) (g (b * S - 1)) [] hinc (hg (by omega))
+    rw [hsc]
+    have hlen : ((zzLegUp S a b).map g).length = S := by simp [zzLegUp_length S a b hS]
+    have hlast : ((zzLegUp S a b).map g).getLast (by simp [zzLegUp]) = g (b * S - 1) := by
+      rw [List.getLast_map (by simp [zzLegUp]), zzLegUp_getLast]
+    simp only [hlen, hlast, zzExpectedTail, zzMkFrac, zzPtMergedFrom, scanFractalsFrom, hsub1, hsub2]
+  | .down, [a, b] =>
+    obtain ⟨hb, hba⟩ := hv
+    simp only [zzBodyEnd, List.map_append, List.map_cons, List.map_nil]
+    have hdec : ((zzLegDown S a b).map g ++ [g (b * S)]).IsChain (fun x y => y < x) := by
+      have hc := zzLegDown_chain_gt S a b hS hba
+      rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+      exact hc.imp fun _ _ h => hg h
+    have hsc := zz_scan_strictDown_turn i ((zzLegDown S a b).map g) (by simp [zzLegDown])
+      (g (b * S)) (g (b * S + 1)) [] hdec (hg (by omega))
+    rw [hsc]
+    have hlen : ((zzLegDown S a b).map g).length = S := by simp [zzLegDown_length S a b hS]
+    have hlast : ((zzLegDown S a b).map g).getLast (by simp [zzLegDown]) = g (b * S + 1) := by
+      rw [List.getLast_map (by simp [zzLegDown]), zzLegDown_getLast]
+    simp only [hlen, hlast, zzExpectedTail, zzMkFrac, zzPtMergedFrom, scanFractalsFrom, hsub1, hsub2]
+  | .up, a :: b :: c :: rest =>
+    obtain ⟨ha, hab, hrest⟩ := hv
+    have hmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .down b c rest
+    simp only [zzBodyEnd, htl, reduceCtorEq, ↓reduceIte, List.map_append, List.map_cons]
+    have hinc : ((zzLegUp S a b).map g ++ [g (b * S)]).IsChain (· < ·) := by
+      have hc := zzLegUp_chain_lt S a b hS hab
+      rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+      exact hc.imp fun _ _ h => hg h
+    have hsc := zz_scan_strictUp_turn i ((zzLegUp S a b).map g) (by simp [zzLegUp])
+      (g (b * S)) (g (b * S - 1)) (tl.map g) hinc (hg (by omega))
+    rw [hsc]
+    have hlen : ((zzLegUp S a b).map g).length = S := by simp [zzLegUp_length S a b hS]
+    have hlast : ((zzLegUp S a b).map g).getLast (by simp [zzLegUp]) = g (b * S - 1) := by
+      rw [List.getLast_map (by simp [zzLegUp]), zzLegUp_getLast]
+    have hih := zz_scan_bodyEnd g hg S hS (i + S) .down (b :: c :: rest) hrest
+    simp only [htl, reduceCtorEq, ↓reduceIte, List.map_cons] at hih
+    simp only [hlen, hlast, hih, zzExpectedTail, zzMkFrac, hsub1, hsub2]
+  | .down, a :: b :: c :: rest =>
+    obtain ⟨hb, hba, hrest⟩ := hv
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .up b c rest
+    simp only [zzBodyEnd, htl, ↓reduceIte, List.map_append, List.map_cons]
+    have hdec : ((zzLegDown S a b).map g ++ [g (b * S)]).IsChain (fun x y => y < x) := by
+      have hc := zzLegDown_chain_gt S a b hS hba
+      rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+      exact hc.imp fun _ _ h => hg h
+    have hsc := zz_scan_strictDown_turn i ((zzLegDown S a b).map g) (by simp [zzLegDown])
+      (g (b * S)) (g (b * S + 1)) (tl.map g) hdec (hg (by omega))
+    rw [hsc]
+    have hlen : ((zzLegDown S a b).map g).length = S := by simp [zzLegDown_length S a b hS]
+    have hlast : ((zzLegDown S a b).map g).getLast (by simp [zzLegDown]) = g (b * S + 1) := by
+      rw [List.getLast_map (by simp [zzLegDown]), zzLegDown_getLast]
+    have hih := zz_scan_bodyEnd g hg S hS (i + S) .up (b :: c :: rest) hrest
+    simp only [htl, ↓reduceIte, List.map_cons] at hih
+    simp only [hlen, hlast, hih, zzExpectedTail, zzMkFrac, hsub1, hsub2]
+
+private theorem zz_scanLocalFractals_eq (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) :
+    scanLocalFractals (zzPtMergedFrom 0 ((zzVals S d vs).map g)) =
+      zzExpectedFracs g hg S hS d vs hv := by
+  match d, vs with
+  | _, [] => exact False.elim hv
+  | _, [_] => exact False.elim hv
+  | .up, a :: b :: rest =>
+    have hscan := zz_scan_bodyEnd g hg S hS 1 .up (a :: b :: rest) hv
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .up a b rest
+    unfold scanLocalFractals
+    simp only [zzVals, ↓reduceIte, htl, List.map_cons] at hscan ⊢
+    rw [zz_scan_step_bottom 0 (g (a * S + 1)) (g (a * S)) (g (a * S + 1)) (tl.map g)
+      (hg (by omega)) (hg (by omega))]
+    rw [hscan]
+    rfl
+  | .down, a :: b :: rest =>
+    have ha1 : 1 ≤ a := zzHeadGe1 .down a b rest hv
+    have hmul : 1 * S ≤ a * S := Nat.mul_le_mul_right S ha1
+    have hscan := zz_scan_bodyEnd g hg S hS 1 .down (a :: b :: rest) hv
+    obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS .down a b rest
+    unfold scanLocalFractals
+    simp only [zzVals, reduceCtorEq, ↓reduceIte, htl, List.map_cons] at hscan ⊢
+    rw [zz_scan_step_top 0 (g (a * S - 1)) (g (a * S)) (g (a * S - 1)) (tl.map g)
+      (hg (by omega)) (hg (by omega))]
+    rw [hscan]
+    rfl
+
+private theorem zz_hull_three_lo_hi {a b c : P} :
+    (hullInterval (zzPtBar a) [zzPtBar b, zzPtBar c]).lo = min (min a b) c ∧
+    (hullInterval (zzPtBar a) [zzPtBar b, zzPtBar c]).hi = max (max a b) c := by
+  simp [hullInterval, zzPtBar]
+
+private theorem zz_validPenPair_up_step (g : Nat → P) (hg : StrictMono g) (r : PenRule)
+    (S : Nat) (hS : r.minMergedSpan + r.minRawSpan + 4 ≤ S)
+    (k a b : Nat) (ha : 1 ≤ a) (hab : a < b) (vals : List Nat)
+    (hslice : (vals.drop (k + 1)).take (S + 1) = zzLegUp S a b ++ [b * S]) :
+    ValidPenPair r (zzPtMergedFrom 0 (vals.map g))
+      (zzMkFrac g hg S (by omega) k .up a ha)
+      (zzMkFrac g hg S (by omega) (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))) := by
+  have hS4 : 4 ≤ S := by omega
+  have hmul : (a + 1) * S ≤ b * S := Nat.mul_le_mul_right S hab
+  rw [Nat.add_mul, Nat.one_mul] at hmul
+  have hbmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+  refine ⟨by simp [zzMkFrac], by simp [zzMkFrac]; omega,
+    by simp [zzMkFrac, LocalFractal.center]; omega,
+    by simp [zzMkFrac, LocalFractal.extremeAt, zzPtMerged, MergedBar.singleton]; omega,
+    ?_, ?_, ?_⟩
+  · have hlt : g (a * S) < g (b * S) := hg (by omega)
+    simp [zzMkFrac, zzPtMerged, MergedBar.singleton, zzPtBar, Bar.strictUp, hlt]
+  · intro _
+    have hlt1 : g (a * S) ≤ g (a * S + 1) := le_of_lt (hg (by omega))
+    have hlt2 : g (b * S - 1) ≤ g (b * S) := le_of_lt (hg (by omega))
+    have hrA : (zzMkFrac g hg S hS4 k .up a ha).range.lo = g (a * S) ∧
+        (zzMkFrac g hg S hS4 k .up a ha).range.hi = g (a * S + 1) := by
+      unfold zzMkFrac LocalFractal.range
+      simp only [zzPtMerged, MergedBar.singleton, zz_hull_three_lo_hi,
+        min_eq_left hlt1, max_eq_right hlt1, max_self, and_self]
+    have hrB : (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).range.lo = g (b * S - 1) ∧
+        (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).range.hi = g (b * S) := by
+      unfold zzMkFrac LocalFractal.range
+      simp only [zzPtMerged, MergedBar.singleton, zz_hull_three_lo_hi,
+        min_eq_right hlt2, max_eq_left hlt2, min_self, and_self]
+    simp only [zzMkFrac, ↓reduceIte, Bar.strictUp]
+    change (zzMkFrac g hg S hS4 k .up a ha).range.lo <
+      (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).range.lo ∧
+      (zzMkFrac g hg S hS4 k .up a ha).range.hi <
+      (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).range.hi
+    rw [hrA.1, hrA.2, hrB.1, hrB.2]
+    exact ⟨hg (by omega), hg (by omega)⟩
+  · have hcenterA : (zzMkFrac g hg S hS4 k .up a ha).center = k + 1 := rfl
+    have hcenterB : (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).center = k + S + 1 := rfl
+    have hsub : k + S + 1 - (k + 1) + 1 = S + 1 := by omega
+    rw [hcenterA, hcenterB, hsub, zzPtMergedFrom_drop, zzPtMergedFrom_take,
+      ← List.map_drop, ← List.map_take, hslice]
+    rw [List.all_eq_true]
+    intro m hm
+    have hmem : ∀ {i : Nat} {ys : List Nat} {m : MergedBar P},
+        m ∈ zzPtMergedFrom i (ys.map g) → ∃ x ∈ ys, m.range = zzPtBar (g x) := by
+      intro i ys
+      induction ys generalizing i with
+      | nil => intro m hm; simp [zzPtMergedFrom] at hm
+      | cons y yt ih =>
+        intro m hm
+        simp only [List.map_cons, zzPtMergedFrom, List.mem_cons] at hm
+        rcases hm with rfl | hm'
+        · exact ⟨y, List.mem_cons_self, rfl⟩
+        · obtain ⟨x, hx, hrx⟩ := ih hm'
+          exact ⟨x, List.mem_cons_of_mem _ hx, hrx⟩
+    obtain ⟨x, hx, hrx⟩ := hmem hm
+    have hbounds : a * S ≤ x ∧ x ≤ b * S := by
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx1 | rfl
+      · exact zzLegUp_bounds S a b hS4 hab x hx1
+      · omega
+    have heA : (zzMkFrac g hg S hS4 k .up a ha).extreme = g (a * S) := rfl
+    have heB : (zzMkFrac g hg S hS4 (k + S) .down b (Nat.le_trans ha (Nat.le_of_lt hab))).extreme = g (b * S) := rfl
+    rw [heA, heB, hrx, min_eq_left (hg.monotone (by omega)), max_eq_right (hg.monotone (by omega))]
+    simp [zzPtBar, hg.monotone hbounds.1, hg.monotone hbounds.2]
+
+private theorem zz_validPenPair_down_step (g : Nat → P) (hg : StrictMono g) (r : PenRule)
+    (S : Nat) (hS : r.minMergedSpan + r.minRawSpan + 4 ≤ S)
+    (k a b : Nat) (hb : 1 ≤ b) (hba : b < a) (vals : List Nat)
+    (hslice : (vals.drop (k + 1)).take (S + 1) = zzLegDown S a b ++ [b * S]) :
+    ValidPenPair r (zzPtMergedFrom 0 (vals.map g))
+      (zzMkFrac g hg S (by omega) k .down a (Nat.le_trans hb (Nat.le_of_lt hba)))
+      (zzMkFrac g hg S (by omega) (k + S) .up b hb) := by
+  have hS4 : 4 ≤ S := by omega
+  have ha : 1 ≤ a := Nat.le_trans hb (Nat.le_of_lt hba)
+  have hmul : (b + 1) * S ≤ a * S := Nat.mul_le_mul_right S hba
+  rw [Nat.add_mul, Nat.one_mul] at hmul
+  have hamul : 1 * S ≤ a * S := Nat.mul_le_mul_right S ha
+  refine ⟨by simp [zzMkFrac], by simp [zzMkFrac]; omega,
+    by simp [zzMkFrac, LocalFractal.center]; omega,
+    by simp [zzMkFrac, LocalFractal.extremeAt, zzPtMerged, MergedBar.singleton]; omega,
+    ?_, ?_, ?_⟩
+  · have hlt : g (b * S) < g (a * S) := hg (by omega)
+    simp [zzMkFrac, zzPtMerged, MergedBar.singleton, zzPtBar, Bar.strictUp, hlt]
+  · intro _
+    have hlt1 : g (a * S - 1) ≤ g (a * S) := le_of_lt (hg (by omega))
+    have hlt2 : g (b * S) ≤ g (b * S + 1) := le_of_lt (hg (by omega))
+    have hrA : (zzMkFrac g hg S hS4 k .down a ha).range.lo = g (a * S - 1) ∧
+        (zzMkFrac g hg S hS4 k .down a ha).range.hi = g (a * S) := by
+      unfold zzMkFrac LocalFractal.range
+      simp only [zzPtMerged, MergedBar.singleton, zz_hull_three_lo_hi,
+        min_eq_right hlt1, max_eq_left hlt1, min_self, and_self]
+    have hrB : (zzMkFrac g hg S hS4 (k + S) .up b hb).range.lo = g (b * S) ∧
+        (zzMkFrac g hg S hS4 (k + S) .up b hb).range.hi = g (b * S + 1) := by
+      unfold zzMkFrac LocalFractal.range
+      simp only [zzPtMerged, MergedBar.singleton, zz_hull_three_lo_hi,
+        min_eq_left hlt2, max_eq_right hlt2, max_self, and_self]
+    simp only [zzMkFrac, reduceCtorEq, ↓reduceIte, Bar.strictUp]
+    change (zzMkFrac g hg S hS4 (k + S) .up b hb).range.lo <
+      (zzMkFrac g hg S hS4 k .down a ha).range.lo ∧
+      (zzMkFrac g hg S hS4 (k + S) .up b hb).range.hi <
+      (zzMkFrac g hg S hS4 k .down a ha).range.hi
+    rw [hrA.1, hrA.2, hrB.1, hrB.2]
+    exact ⟨hg (by omega), hg (by omega)⟩
+  · have hcenterA : (zzMkFrac g hg S hS4 k .down a ha).center = k + 1 := rfl
+    have hcenterB : (zzMkFrac g hg S hS4 (k + S) .up b hb).center = k + S + 1 := rfl
+    have hsub : k + S + 1 - (k + 1) + 1 = S + 1 := by omega
+    rw [hcenterA, hcenterB, hsub, zzPtMergedFrom_drop, zzPtMergedFrom_take,
+      ← List.map_drop, ← List.map_take, hslice]
+    rw [List.all_eq_true]
+    intro m hm
+    have hmem : ∀ {i : Nat} {ys : List Nat} {m : MergedBar P},
+        m ∈ zzPtMergedFrom i (ys.map g) → ∃ x ∈ ys, m.range = zzPtBar (g x) := by
+      intro i ys
+      induction ys generalizing i with
+      | nil => intro m hm; simp [zzPtMergedFrom] at hm
+      | cons y yt ih =>
+        intro m hm
+        simp only [List.map_cons, zzPtMergedFrom, List.mem_cons] at hm
+        rcases hm with rfl | hm'
+        · exact ⟨y, List.mem_cons_self, rfl⟩
+        · obtain ⟨x, hx, hrx⟩ := ih hm'
+          exact ⟨x, List.mem_cons_of_mem _ hx, hrx⟩
+    obtain ⟨x, hx, hrx⟩ := hmem hm
+    have hbounds : b * S ≤ x ∧ x ≤ a * S := by
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx1 | rfl
+      · exact zzLegDown_bounds S a b hS4 hba x hx1
+      · omega
+    have heA : (zzMkFrac g hg S hS4 k .down a ha).extreme = g (a * S) := rfl
+    have heB : (zzMkFrac g hg S hS4 (k + S) .up b hb).extreme = g (b * S) := rfl
+    rw [heA, heB, hrx, min_eq_right (hg.monotone (by omega)), max_eq_left (hg.monotone (by omega))]
+    simp [zzPtBar, hg.monotone hbounds.1, hg.monotone hbounds.2]
+
+private theorem zz_validPenPair_bodyEnd
+    (g : Nat → P) (hg : StrictMono g) (r : PenRule) (S : Nat)
+    (hS : r.minMergedSpan + r.minRawSpan + 4 ≤ S)
+    (pref tail : List Nat) (hpref : 1 ≤ pref.length)
+    (d : Dir) (a b : Nat) (rest : List Nat) (hv : ValidZZ d (a :: b :: rest)) :
+    (zzMkFrac g hg S (by omega) (pref.length - 1) d a (zzHeadGe1 d a b rest hv) ::
+      zzExpectedTail g hg S (by omega) pref.length d (a :: b :: rest) hv).IsChain
+      (ValidPenPair r (zzPtMergedFrom 0 ((pref ++ zzBodyEnd S d (a :: b :: rest) ++ tail).map g))) := by
+  have hS4 : 4 ≤ S := by omega
+  have hsub : pref.length - 1 + S = pref.length + S - 1 := by omega
+  have hadd1 : pref.length - 1 + 1 = pref.length := by omega
+  cases rest with
+  | nil =>
+    cases d with
+    | up =>
+      have hslice : ((pref ++ zzBodyEnd S .up [a, b] ++ tail).drop (pref.length - 1 + 1)).take (S + 1) =
+          zzLegUp S a b ++ [b * S] := by
+        rw [hadd1, List.append_assoc, List.drop_left]
+        simp only [zzBodyEnd, List.append_assoc, List.cons_append, List.nil_append]
+        rw [List.take_append, zzLegUp_length S a b hS4,
+          List.take_of_length_le (by rw [zzLegUp_length S a b hS4]; omega)]
+        simp
+      have hstep := zz_validPenPair_up_step g hg r S hS (pref.length - 1) a b hv.1 hv.2
+        (pref ++ zzBodyEnd S .up [a, b] ++ tail) hslice
+      simp only [zzExpectedTail, List.isChain_cons_cons, List.isChain_singleton, and_true]
+      simpa only [hsub] using hstep
+    | down =>
+      have hslice : ((pref ++ zzBodyEnd S .down [a, b] ++ tail).drop (pref.length - 1 + 1)).take (S + 1) =
+          zzLegDown S a b ++ [b * S] := by
+        rw [hadd1, List.append_assoc, List.drop_left]
+        simp only [zzBodyEnd, List.append_assoc, List.cons_append, List.nil_append]
+        rw [List.take_append, zzLegDown_length S a b hS4,
+          List.take_of_length_le (by rw [zzLegDown_length S a b hS4]; omega)]
+        simp
+      have hstep := zz_validPenPair_down_step g hg r S hS (pref.length - 1) a b hv.1 hv.2
+        (pref ++ zzBodyEnd S .down [a, b] ++ tail) hslice
+      simp only [zzExpectedTail, List.isChain_cons_cons, List.isChain_singleton, and_true]
+      simpa only [hsub] using hstep
+  | cons c rest' =>
+    cases d with
+    | up =>
+      have hslice : ((pref ++ zzBodyEnd S .up (a :: b :: c :: rest') ++ tail).drop (pref.length - 1 + 1)).take (S + 1) =
+          zzLegUp S a b ++ [b * S] := by
+        obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS4 .down b c rest'
+        rw [hadd1, List.append_assoc, List.drop_left]
+        simp only [zzBodyEnd, htl, List.append_assoc, List.cons_append]
+        rw [List.take_append, zzLegUp_length S a b hS4,
+          List.take_of_length_le (by rw [zzLegUp_length S a b hS4]; omega)]
+        simp
+      have hstep := zz_validPenPair_up_step g hg r S hS (pref.length - 1) a b hv.1 hv.2.1
+        (pref ++ zzBodyEnd S .up (a :: b :: c :: rest') ++ tail) hslice
+      have hrec := zz_validPenPair_bodyEnd g hg r S hS (pref ++ zzLegUp S a b) tail
+        (by simp [zzLegUp_length S a b hS4]; omega) .down b c rest' hv.2.2
+      have hlen_p : (pref ++ zzLegUp S a b).length = pref.length + S := by
+        simp [zzLegUp_length S a b hS4]
+      have hval_eq : (pref ++ zzLegUp S a b) ++ zzBodyEnd S .down (b :: c :: rest') ++ tail =
+          pref ++ zzBodyEnd S .up (a :: b :: c :: rest') ++ tail := by
+        simp [zzBodyEnd, List.append_assoc]
+      rw [hlen_p, hval_eq] at hrec
+      simp only [zzExpectedTail, List.isChain_cons_cons]
+      exact ⟨by simpa only [hsub] using hstep, hrec⟩
+    | down =>
+      have hslice : ((pref ++ zzBodyEnd S .down (a :: b :: c :: rest') ++ tail).drop (pref.length - 1 + 1)).take (S + 1) =
+          zzLegDown S a b ++ [b * S] := by
+        obtain ⟨tl, htl⟩ := zzBodyEnd_head2 S hS4 .up b c rest'
+        rw [hadd1, List.append_assoc, List.drop_left]
+        simp only [zzBodyEnd, htl, List.append_assoc, List.cons_append]
+        rw [List.take_append, zzLegDown_length S a b hS4,
+          List.take_of_length_le (by rw [zzLegDown_length S a b hS4]; omega)]
+        simp
+      have hstep := zz_validPenPair_down_step g hg r S hS (pref.length - 1) a b hv.1 hv.2.1
+        (pref ++ zzBodyEnd S .down (a :: b :: c :: rest') ++ tail) hslice
+      have hrec := zz_validPenPair_bodyEnd g hg r S hS (pref ++ zzLegDown S a b) tail
+        (by simp [zzLegDown_length S a b hS4]; omega) .up b c rest' hv.2.2
+      have hlen_p : (pref ++ zzLegDown S a b).length = pref.length + S := by
+        simp [zzLegDown_length S a b hS4]
+      have hval_eq : (pref ++ zzLegDown S a b) ++ zzBodyEnd S .up (b :: c :: rest') ++ tail =
+          pref ++ zzBodyEnd S .down (a :: b :: c :: rest') ++ tail := by
+        simp [zzBodyEnd, List.append_assoc]
+      rw [hlen_p, hval_eq] at hrec
+      simp only [zzExpectedTail, List.isChain_cons_cons]
+      exact ⟨by simpa only [hsub] using hstep, hrec⟩
+
+private theorem zz_connectPivots_orderRel {A B : Type*} [LinearOrder A] [LinearOrder B]
+    (f : OrderEmb A B) (a₁ : RetainedFractal A) (a₂ : RetainedFractal B)
+    (l₁ : List (LocalFractal A)) (l₂ : List (LocalFractal B))
+    (ha : a₁.pivot.kind = a₂.pivot.kind ∧ f.apply a₁.pivot.extreme = a₂.pivot.extreme)
+    (hl : List.Forall₂ (fun x y => x.kind = y.kind ∧ f.apply x.extreme = y.extreme) l₁ l₂)
+    (hs₁ : (a₁.pivot :: l₁).IsChain fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first)
+    (hs₂ : (a₂.pivot :: l₂).IsChain fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first) :
+    List.Forall₂ (PenOrderRel f) (connectPivots a₁ l₁) (connectPivots a₂ l₂) := by
+  induction hl generalizing a₁ a₂ with
+  | nil => simp [connectPivots]
+  | @cons x₁ x₂ t₁ t₂ hx ht ih =>
+    simp only [List.isChain_cons_cons] at hs₁ hs₂
+    unfold connectPivots
+    have hd₁ : a₁.pivot.kind ≠ x₁.kind ∧ a₁.pivot.first + 3 ≤ x₁.first := hs₁.1
+    have hd₂ : a₂.pivot.kind ≠ x₂.kind ∧ a₂.pivot.first + 3 ≤ x₂.first := hs₂.1
+    rw [dite_eq_left hd₁, dite_eq_left hd₂]
+    refine .cons ?_ (ih ⟨x₁, some a₁.pivot, _⟩ ⟨x₂, some a₂.pivot, _⟩ hx hs₁.2 hs₂.2)
+    refine ⟨?_, ha.2, hx.2⟩
+    simp [Pen.dir, ha.1]
+
+private def zzNatFrac (i : Nat) (d : Dir) (v : Nat) (hv : 1 ≤ v) : LocalFractal Nat :=
+  match d with
+  | .up =>
+    ⟨i, zzPtMerged (v + 1) i, zzPtMerged v (i + 1), zzPtMerged (v + 1) (i + 2),
+      .bottom, zz_classify_bottom (by omega) (by omega)⟩
+  | .down =>
+    ⟨i, zzPtMerged (v - 1) i, zzPtMerged v (i + 1), zzPtMerged (v - 1) (i + 2),
+      .top, zz_classify_top (by omega) (by omega)⟩
+
+private def zzNatTail : Nat → (d : Dir) → (vs : List Nat) → ValidZZ d vs → List (LocalFractal Nat)
+  | _, _, [], hv => False.elim hv
+  | _, _, [_], hv => False.elim hv
+  | i, .up, [_, b], hv => [zzNatFrac (i + 4) .down b (Nat.le_trans hv.1 (Nat.le_of_lt hv.2))]
+  | i, .down, [_, b], hv => [zzNatFrac (i + 4) .up b hv.1]
+  | i, .up, _ :: b :: c :: rest, hv =>
+    zzNatFrac (i + 4) .down b (Nat.le_trans hv.1 (Nat.le_of_lt hv.2.1)) ::
+      zzNatTail (i + 4) .down (b :: c :: rest) hv.2.2
+  | i, .down, _ :: b :: c :: rest, hv =>
+    zzNatFrac (i + 4) .up b hv.1 ::
+      zzNatTail (i + 4) .up (b :: c :: rest) hv.2.2
+
+private def zzNatFracs (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) : List (LocalFractal Nat) :=
+  match vs, hv with
+  | a :: b :: rest, hv =>
+    zzNatFrac 0 d a (zzHeadGe1 d a b rest hv) :: zzNatTail 0 d (a :: b :: rest) hv
+
+private def zzNatPens (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) : List (Pen Nat) :=
+  match zzNatFracs d vs hv with
+  | [] => []
+  | a :: as => connectPivots ⟨a, none, by simp⟩ as
+
+private theorem zzNatTail_sep (i : Nat) (d : Dir) (a b : Nat) (rest : List Nat)
+    (hv : ValidZZ d (a :: b :: rest)) :
+    (zzNatFrac i d a (zzHeadGe1 d a b rest hv) :: zzNatTail i d (a :: b :: rest) hv).IsChain
+      (fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first) := by
+  cases rest with
+  | nil =>
+    cases d <;> simp [zzNatTail, zzNatFrac]
+  | cons c rest' =>
+    cases d with
+    | up =>
+      simp only [zzNatTail, List.isChain_cons_cons]
+      exact ⟨by simp [zzNatFrac], zzNatTail_sep (i + 4) .down b c rest' hv.2.2⟩
+    | down =>
+      simp only [zzNatTail, List.isChain_cons_cons]
+      exact ⟨by simp [zzNatFrac], zzNatTail_sep (i + 4) .up b c rest' hv.2.2⟩
+
+private theorem zzExpectedTail_rel (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (i j : Nat) (d : Dir) (vs : List Nat) (hv : ValidZZ d vs) :
+    let f : OrderEmb Nat P := embNat (fun n => g (n * S))
+      (fun x y hxy => hg (Nat.mul_lt_mul_of_pos_right hxy (by omega)))
+    List.Forall₂ (fun x y => x.kind = y.kind ∧ f.apply x.extreme = y.extreme)
+      (zzNatTail i d vs hv) (zzExpectedTail g hg S hS j d vs hv) := by
+  match d, vs with
+  | _, [] => exact False.elim hv
+  | _, [_] => exact False.elim hv
+  | .up, [_, _] =>
+    simp [zzNatTail, zzExpectedTail, zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged,
+      MergedBar.singleton, zzPtBar, embNat, OrderEmb.strict]
+  | .down, [_, _] =>
+    simp [zzNatTail, zzExpectedTail, zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged,
+      MergedBar.singleton, zzPtBar, embNat, OrderEmb.strict]
+  | .up, _ :: b :: c :: rest =>
+    refine .cons ?_ (zzExpectedTail_rel g hg S hS (i + 4) (j + S) .down (b :: c :: rest) hv.2.2)
+    simp [zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged, MergedBar.singleton, zzPtBar,
+      embNat, OrderEmb.strict]
+  | .down, _ :: b :: c :: rest =>
+    refine .cons ?_ (zzExpectedTail_rel g hg S hS (i + 4) (j + S) .up (b :: c :: rest) hv.2.2)
+    simp [zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged, MergedBar.singleton, zzPtBar,
+      embNat, OrderEmb.strict]
+
+private theorem zz_parsePens_orderRel
+    (g : Nat → P) (hg : StrictMono g) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy)
+    (d : Dir) (a b : Nat) (rest : List Nat) (hv : ValidZZ d (a :: b :: rest)) :
+    let S := r.minMergedSpan + r.minRawSpan + 4
+    let f : OrderEmb Nat P := embNat (fun n => g (n * S))
+      (fun x y hxy => hg (Nat.mul_lt_mul_of_pos_right hxy (by omega)))
+    let xs : List (Bar P) := ((zzVals S d (a :: b :: rest)).map g).map zzPtBar
+    List.Forall₂ (PenOrderRel f)
+      (zzNatPens d (a :: b :: rest) hv)
+      (parsePens r (klineNormalize policy xs) tie) := by
+  intro S f xs
+  have hS : r.minMergedSpan + r.minRawSpan + 4 ≤ S := le_rfl
+  have hS4 : 4 ≤ S := by omega
+  have hne : ((zzVals S d (a :: b :: rest)).map g).IsChain (· ≠ ·) := by
+    rw [List.isChain_map]
+    exact (zzVals_adj_ne S hS4 d (a :: b :: rest) hv).imp fun _ _ h => hg.injective.ne h
+  have hkn : klineNormalize policy xs = zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g) :=
+    zz_klineNormalize_eq policy _ hne
+  have hfree : IsInclusionFree (zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g)) :=
+    zzPtMergedFrom_isInclusionFree 0 _ hne
+  have hscan := zz_scanLocalFractals_eq g hg S hS4 d (a :: b :: rest) hv
+  have hvp_chain : (zzExpectedFracs g hg S hS4 d (a :: b :: rest) hv).IsChain
+      (ValidPenPair r (zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g))) := by
+    have h0 := zz_validPenPair_bodyEnd g hg r S hS
+      [if d = .up then a * S + 1 else a * S - 1] [] (by simp) d a b rest hv
+    simpa [zzExpectedFracs, zzVals] using h0
+  have hscan_chain : (scanLocalFractals (zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g))).IsChain
+      (ValidPenPair r (zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g))) := by
+    rw [hscan]; exact hvp_chain
+  have hpiv : penPivots r (zzPtMergedFrom 0 ((zzVals S d (a :: b :: rest)).map g)) tie =
+      zzExpectedFracs g hg S hS4 d (a :: b :: rest) hv := by
+    rw [← hscan]
+    exact (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _ hfree hscan_chain).2.2.2 tie
+  rw [hkn]
+  unfold parsePens
+  rw [hpiv]
+  unfold zzNatPens zzNatFracs zzExpectedFracs
+  dsimp only
+  have hsep1 := zzNatTail_sep 0 d a b rest hv
+  have hsep2 : (zzMkFrac g hg S hS4 0 d a (zzHeadGe1 d a b rest hv) ::
+      zzExpectedTail g hg S hS4 1 d (a :: b :: rest) hv).IsChain
+      (fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first) :=
+    hvp_chain.imp fun _ _ h => ⟨h.1, h.2.1⟩
+  have ha_rel : (zzNatFrac 0 d a (zzHeadGe1 d a b rest hv)).kind =
+      (zzMkFrac g hg S hS4 0 d a (zzHeadGe1 d a b rest hv)).kind ∧
+      f.apply (zzNatFrac 0 d a (zzHeadGe1 d a b rest hv)).extreme =
+      (zzMkFrac g hg S hS4 0 d a (zzHeadGe1 d a b rest hv)).extreme := by
+    cases d <;> simp [zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged, MergedBar.singleton,
+      zzPtBar, f, embNat, OrderEmb.strict]
+  exact zz_connectPivots_orderRel f _ _ _ _ ha_rel
+    (zzExpectedTail_rel g hg S hS4 0 1 d (a :: b :: rest) hv) hsep1 hsep2
+
+private def vs4b6 : List Nat :=
+  [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 5, 2, 7, 3, 8]
+
+private theorem vs4b6_valid : ValidZZ .down vs4b6 := by
+  simp only [vs4b6, ValidZZ]
+  omega
+
+private theorem zzNatPens_isChain (d : Dir) (a b : Nat) (rest : List Nat)
+    (hv : ValidZZ d (a :: b :: rest)) :
+    (zzNatPens d (a :: b :: rest) hv).IsChain penLinks := by
+  unfold zzNatPens zzNatFracs
+  exact connectPivots_isChain_links _ _
+
+private theorem vs4b6_nat_eval :
+    let ss := segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0
+    (match ss[1]?, ss[2]? with
+     | some s₁, some s₂ =>
+       s₁.endedBy.isSome && s₂.endedBy.isSome &&
+       (s₁.a.dir == .up) && (s₂.a.dir == .down) &&
+       (s₁.toSeg.exit == s₂.toSeg.entry) &&
+       ((standardizeSegment s₁).2 != (standardizeSegment s₂).1) &&
+       decide (s₁.toSeg.entry < s₁.toSeg.range.hi) &&
+       decide (s₁.toSeg.exit < s₁.toSeg.range.hi) &&
+       decide (s₂.toSeg.range.lo < s₂.toSeg.entry) &&
+       decide (s₂.toSeg.range.lo < s₂.toSeg.exit)
+     | _, _ => false) = true := by
+  decide +kernel
+
+private theorem forall₂_getElem?_some {α β : Type*} {R : α → β → Prop}
+    {l₁ : List α} {l₂ : List β} (h : List.Forall₂ R l₁ l₂) {i : Nat} {a : α}
+    (ha : l₁[i]? = some a) : ∃ b, l₂[i]? = some b ∧ R a b := by
+  induction h generalizing i with
+  | nil => simp at ha
+  | cons hr _ ih =>
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at ha
+      subst ha
+      exact ⟨_, rfl, hr⟩
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at ha ⊢
+      exact ih ha
+
+end ZigzagPipeline
+
+public section
+
+/-- 第 4b 项否证（端点标准化之后不恒为首尾相连折线）：
+若价格类型存在严格递增的无穷序列，则对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+存在原始 K 线列 `xs`，经 `klineNormalize policy xs` 与 `parsePens r _ tie` 后，
+`segmentTrace .main` 输出中存在两条相邻且均已确认的线段 `s₁`、`s₂`，
+二者真实端价相接（`s₁.toSeg.exit = s₂.toSeg.entry`），
+而经 `standardizeSegment` 标准化后前段末值不等于后段初值（`(standardizeSegment s₁).2 ≠ (standardizeSegment s₂).1`）。 -/
+theorem fm33_standardizeSegment_not_polyline (hinf : fm33HasInfiniteAsc P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :
+    ∃ (xs : List (Bar P)) (i : Nat) (s₁ s₂ : Segment P),
+      let ss := segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0
+      ss[i]? = some s₁ ∧ ss[i + 1]? = some s₂ ∧
+      s₁.endedBy.isSome = true ∧ s₂.endedBy.isSome = true ∧
+      s₁.toSeg.exit = s₂.toSeg.entry ∧
+      (standardizeSegment s₁).2 ≠ (standardizeSegment s₂).1 := by
+  obtain ⟨g, hg⟩ := hinf
+  let S := r.minMergedSpan + r.minRawSpan + 4
+  let f : OrderEmb Nat P := embNat (fun n => g (n * S))
+    (fun x y hxy => hg (Nat.mul_lt_mul_of_pos_right hxy (by omega)))
+  let xs : List (Bar P) := ((zzVals S .down vs4b6).map g).map zzPtBar
+  have hrel := zz_parsePens_orderRel g hg policy r tie .down 9 5
+    [8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 5, 2, 7, 3, 8] vs4b6_valid
+  have hch1 := zzNatPens_isChain .down 9 5
+    [8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 5, 2, 7, 3, 8] vs4b6_valid
+  have hch2 := parsePens_klineNormalize_isChain_links policy r xs tie
+  have htr : List.Forall₂ (SegOrderRel f)
+      (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)
+      (segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0) :=
+    segmentTrace_orderRel f .main 0 hch1 hch2 hrel
+  have hev := vs4b6_nat_eval
+  dsimp only at hev
+  cases h1 : (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)[1]? with
+  | none => simp [h1] at hev
+  | some t₁ =>
+    cases h2 : (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)[2]? with
+    | none => simp [h1, h2] at hev
+    | some t₂ =>
+      simp only [h1, h2, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, decide_eq_true_eq] at hev
+      obtain ⟨s₁, hs₁, hr₁⟩ := forall₂_getElem?_some htr h1
+      obtain ⟨s₂, hs₂, hr₂⟩ := forall₂_getElem?_some htr h2
+      refine ⟨xs, 1, s₁, s₂, hs₁, hs₂, ?_, ?_, ?_, ?_⟩
+      · rw [← hr₁.2.1]; exact hev.1.1.1.1.1.1.1.1.1
+      · rw [← hr₂.2.1]; exact hev.1.1.1.1.1.1.1.1.2
+      · rw [← hr₁.exit, ← hr₂.entry, hev.1.1.1.1.1.2]
+      · rw [← hr₁.standardize.2, ← hr₂.standardize.1]
+        intro heq
+        exact hev.1.1.1.1.2 ((emb_eq_iff' f _ _).mp heq)
+
+/-- 第 6 项（最高点或最低点严格不在端点的已确认线段）：
+若价格类型存在严格递增的无穷序列，则对任意初始包含策略 `policy`、笔规则 `r` 与破平策略 `tie`，
+存在原始 K 线列 `xs`，经 `klineNormalize policy xs` 与 `parsePens r _ tie` 后，
+`segmentTrace .main` 输出中同时存在已确认向上段 `sUp`（实际高点严格大于首尾两端点）
+与已确认向下段 `sDn`（实际低点严格小于首尾两端点）。 -/
+theorem fm33_exists_confirmed_segment_strict_internal_extreme (hinf : fm33HasInfiniteAsc P)
+    (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :
+    ∃ (xs : List (Bar P)) (sUp sDn : Segment P),
+      let ss := segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0
+      sUp ∈ ss ∧ sUp.a.dir = .up ∧ sUp.endedBy.isSome = true ∧
+      sUp.toSeg.entry < sUp.toSeg.range.hi ∧ sUp.toSeg.exit < sUp.toSeg.range.hi ∧
+      sDn ∈ ss ∧ sDn.a.dir = .down ∧ sDn.endedBy.isSome = true ∧
+      sDn.toSeg.range.lo < sDn.toSeg.entry ∧ sDn.toSeg.range.lo < sDn.toSeg.exit := by
+  obtain ⟨g, hg⟩ := hinf
+  let S := r.minMergedSpan + r.minRawSpan + 4
+  let f : OrderEmb Nat P := embNat (fun n => g (n * S))
+    (fun x y hxy => hg (Nat.mul_lt_mul_of_pos_right hxy (by omega)))
+  let xs : List (Bar P) := ((zzVals S .down vs4b6).map g).map zzPtBar
+  have hrel := zz_parsePens_orderRel g hg policy r tie .down 9 5
+    [8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 5, 2, 7, 3, 8] vs4b6_valid
+  have hch1 := zzNatPens_isChain .down 9 5
+    [8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 5, 2, 7, 3, 8] vs4b6_valid
+  have hch2 := parsePens_klineNormalize_isChain_links policy r xs tie
+  have htr : List.Forall₂ (SegOrderRel f)
+      (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)
+      (segmentTrace .main (parsePens r (klineNormalize policy xs) tie) 0) :=
+    segmentTrace_orderRel f .main 0 hch1 hch2 hrel
+  have hev := vs4b6_nat_eval
+  dsimp only at hev
+  cases h1 : (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)[1]? with
+  | none => simp [h1] at hev
+  | some t₁ =>
+    cases h2 : (segmentTrace .main (zzNatPens .down vs4b6 vs4b6_valid) 0)[2]? with
+    | none => simp [h1, h2] at hev
+    | some t₂ =>
+      simp only [h1, h2, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, decide_eq_true_eq] at hev
+      obtain ⟨s₁, hs₁, hr₁⟩ := forall₂_getElem?_some htr h1
+      obtain ⟨s₂, hs₂, hr₂⟩ := forall₂_getElem?_some htr h2
+      refine ⟨xs, s₁, s₂, List.mem_of_getElem? hs₁, ?_, ?_, ?_, ?_,
+        List.mem_of_getElem? hs₂, ?_, ?_, ?_, ?_⟩
+      · rw [← hr₁.2.2.1]; exact hev.1.1.1.1.1.1.1.2
+      · rw [← hr₁.2.1]; exact hev.1.1.1.1.1.1.1.1.1
+      · rw [← hr₁.entry, hr₁.range]; exact (emb_lt_iff' f _ _).mpr hev.1.1.1.2
+      · rw [← hr₁.exit, hr₁.range]; exact (emb_lt_iff' f _ _).mpr hev.1.1.2
+      · rw [← hr₂.2.2.1]; exact hev.1.1.1.1.1.1.2
+      · rw [← hr₂.2.1]; exact hev.1.1.1.1.1.1.1.1.2
+      · rw [← hr₂.entry, hr₂.range]; exact (emb_lt_iff' f _ _).mpr hev.1.2
+      · rw [← hr₂.exit, hr₂.range]; exact (emb_lt_iff' f _ _).mpr hev.2
+
+end
+
 end Chan.Proofs.SegmentBasics
