@@ -12296,7 +12296,6 @@ mod staged_graph_audit_regressions {
     };
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_preverified_reuse_respects_transient_byte_cap() {
         let mut used = 0usize;
@@ -12468,7 +12467,6 @@ mod staged_graph_audit_regressions {
     /// 完整原始 bytes 必须逐字节一致；单一 source-byte 预算（保留量 + 本次捕获瞬时读集）在每一处
     /// 都实际满足。暖读必须真的命中已核句柄——原件逐字节比较通过才复用，不是摘要相等。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_cold_warm_and_budgeted_reads_are_byte_identical_and_budget_bounded() {
         let files = TestFiles::new();
@@ -12553,7 +12551,6 @@ mod staged_graph_audit_regressions {
     /// #1394 第三段：单一 source-byte 预算在**捕获进行中**（节点加入 / 句柄加入）、捕获结束、
     /// 以及 root 替换（前缀变长）之后都实际满足；超限只失去复用。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_source_byte_budget_holds_inside_and_after_captures() {
         let files = TestFiles::new();
@@ -12606,7 +12603,6 @@ mod staged_graph_audit_regressions {
     /// #1394 第三段：审计前缀复用必须是「同一份已核 Delta 原件」——末列摘要逐字节相同也不够。
     /// 丢掉原件证书后（同一个摘要、另一份证书对象）不得复用前缀，而查询结果必须完全一致。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_audit_prefix_reuse_requires_same_originals_and_keeps_results_identical() {
         let files = TestFiles::new();
@@ -12712,21 +12708,18 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_batch_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("batch", false);
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_fact_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("fact", false);
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph2_batch_original_wrapper_rechecks_prefix() {
         assert_wrapped_root_rechecks_prefix("batch", true);
@@ -12735,7 +12728,6 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：`evidence-graph/2`（只有 batch 走私有图）继续**只读**兼容；本 writer 明确
     /// 拒绝在 v2 域写入（不原地迁移、不降级猜测），且混代根（v2 名下出现 delta/fact 根）一律拒绝。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph2_domain_stays_read_only_and_mixed_roots_are_rejected() {
         // ① 真正的 v2 库：读全部通过，写一律 SchemaUnsupported。
@@ -12800,7 +12792,6 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：Delta 原件与结构事实三列原件的根/节点/行任一变化，都在**任何写入之前**拒绝，
     /// 且拒绝前后库摘要逐字节不变（热缓存与冷缓存都执行）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_delta_and_fact_damage_blocks_every_write_before_it_happens() {
         for (sql, warm) in [
@@ -12894,7 +12885,6 @@ mod staged_graph_audit_regressions {
     /// #1394 第二段：结构事实的同 ID 重复写只有**不可变内容逐字节一致**才幂等；异内容直接
     /// `IdentityConflict`（不得 `ON CONFLICT DO NOTHING` 吞掉、留待将来的读审计发现）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph3_fact_same_id_different_content_is_refused_at_publish() {
         let files = TestFiles::new();
@@ -12941,7 +12931,6 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph_cold_audit_reads_each_published_batch_once() {
         let files = TestFiles::new();
@@ -12982,7 +12971,6 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_header_preserves_legacy_fields_and_strict_full_parse() {
         cache::configure(0);
@@ -13034,7 +13022,6 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn batch_header_never_promotes_before_public_identity_validation() {
         cache::configure(1 << 20);
@@ -13065,7 +13052,6 @@ mod staged_graph_audit_regressions {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
-    #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
     #[test]
     fn graph_unpublished_batch_still_requires_its_full_public_hash() {
         let conn = Connection::open_in_memory().unwrap();
