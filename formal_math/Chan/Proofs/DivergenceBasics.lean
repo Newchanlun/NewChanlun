@@ -637,6 +637,27 @@ theorem trendSide_sameScope_eq_classifyTrend (d : Decomposition ℚ) (since n : 
   rw [halign]
   exact trendSide_eq_classifyTrend d.steps b side
 
+/-! ### 五、一类点与终结三分、转折后继分类、小转大必要条件、区间套嵌套与两可延拓（对应第 8 项） -/
+
+/-- 若分解 `d` 中每个结束于切点 `cut` 且分类为 `trendKind side` 的完成块均没有位于末枢之后的独立离开段（即 `b.stop ≤ z.stop`），则反向一类点 `firstPoint d judge side.flip cut` 必为 `false`。 -/
+theorem no_firstPoint_without_independent_exit (d : Decomposition ℚ)
+    (judge : StrengthJudge ℚ) (side : Dir) (cut : Nat)
+    (hno : ∀ b ∈ d.ledger.completed,
+      b.stop = cut → classifyTrend b = some (trendKind side) →
+      ∀ z, b.centers.getLast? = some z → b.stop ≤ z.stop) :
+    firstPoint d judge side.flip cut = false := by
+  apply Bool.eq_false_iff.mpr
+  intro hfp
+  obtain ⟨_, _, _, b, hb, hbstop, hct, z, _, _, _, _, hrev, _, _, hzlt, _⟩ :=
+    Chan.Proofs.SignalBasics.firstPoint_implies_structure_and_judge d judge side.flip cut hfp
+  have hct' : classifyTrend b = some (trendKind side) := by
+    cases side <;> simpa [Dir.flip, trendKind] using hct
+  have hgl : b.centers.getLast? = some z := by
+    rw [← List.head?_reverse, hrev]
+    rfl
+  have hle := hno b hb hbstop hct' z hgl
+  omega
+
 end
 
 end Chan.Proofs.DivergenceBasics
