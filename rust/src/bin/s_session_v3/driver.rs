@@ -1447,7 +1447,6 @@ mod tests {
         feature = "s_native_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::s4_shared::*;
     use super::*;

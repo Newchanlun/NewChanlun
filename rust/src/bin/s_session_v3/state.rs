@@ -2728,7 +2728,6 @@ pub(super) mod cold_audit_probe {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
     use crate::v3::prepared::tests::Fixture;
@@ -3016,7 +3015,6 @@ mod tests {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod scoped_prototype_probe {
     use super::*;
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
@@ -3235,7 +3233,6 @@ mod shared_sqlite_probe {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod audit_capture_gate_tests {
     use super::*;
     use sha2::{Digest, Sha256};
@@ -4160,7 +4157,6 @@ pub(super) fn overlay_ab_signature(s: &AuditedState) -> serde_json::Value {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod transaction_material_qualification {
     use super::*;
     struct Meter;
@@ -4313,7 +4309,6 @@ impl ImmutableHistoricalAudit {
     not(feature = "s_s4_lock_subset_testonly"),
     not(feature = "s_owned_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod h1_certificate_tests {
     use super::*;
 

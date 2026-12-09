@@ -4257,7 +4257,6 @@ impl NodeSource for ReadStore<'_> {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
 
@@ -8569,7 +8568,6 @@ pub(crate) fn capture_slab_for_prototype(
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod capture_allocation_tests {
     use super::*;
     use s_content::capture_allocation::{CaptureSlab, OwnedBudget, INCOMPLETE, LIMIT};

@@ -2537,7 +2537,6 @@ impl Journal {
 
 #[cfg(test)]
 #[test]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn native_journal_only_reserves_the_container_that_grows() {
     let inline = std::mem::size_of::<Journal>() + 128;
     let mut j = Journal {
@@ -2597,7 +2596,6 @@ fn native_journal_only_reserves_the_container_that_grows() {
         feature = "s_native_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod construction_coverage_tests {
     use super::*;
     use newchan_rust::s_content::{self as sc, NodeSink};
@@ -3644,7 +3642,6 @@ mod construction_coverage_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod e_owner_move_tests {
     use super::*;
     #[test]
@@ -3839,7 +3836,6 @@ mod e_owner_move_tests {
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 // #1488 U2：原 adopt_row（原 1750）改为只核本父出生身份；正/负锁。
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod u2_row_owned_tests {
     use super::*;
     #[test]

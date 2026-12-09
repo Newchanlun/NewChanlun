@@ -28,9 +28,6 @@ PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {
     "s_bin_slim_lib_testonly",
     "s_native_delta_subset_testonly",
 }
-PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
-    "s_native_delta_part_a_testonly",
-}
 PREBUILT_NATIVE_HEAVY_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
     "s_lock_subset_testonly",
     "s_s4_lock_subset_testonly",
@@ -38,7 +35,6 @@ PREBUILT_NATIVE_HEAVY_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
 }
 PREBUILT_NATIVE_PROFILES = {
     "native": ("s-native-prebuilt-bin/1", PREBUILT_NATIVE_FEATURE_CLOSURE, "bin.feature"),
-    "native-part-a": ("s-native-part-a-prebuilt-bin/1", PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE, "bin.feature"),
     "native-heavy": ("s-native-heavy-prebuilt-bin/1", PREBUILT_NATIVE_HEAVY_FEATURE_CLOSURE, "bin.heavy"),
 }
 
