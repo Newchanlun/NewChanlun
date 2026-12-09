@@ -5494,10 +5494,7 @@ mod tests {
         }
     }
 
-    #[cfg(all(
-        feature = "s_incremental",
-        not(feature = "s_native_delta_subset_testonly")
-    ))]
+    #[cfg(feature = "s_incremental")]
     #[test]
     fn read_snapshot_read_batch_disabled_for_closure_frontier_ddl_callback() {
         use rusqlite::config::DbConfig;
