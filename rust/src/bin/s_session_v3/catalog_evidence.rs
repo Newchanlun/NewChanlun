@@ -1688,6 +1688,7 @@ mod tests {
                 assert!(!reference.is_native_admitted());
                 reference.as_ref().clone()
             }
+            RefValue::Shared(reference) => reference.as_ref().clone(),
             RefValue::Owned(_) => panic!("MemoryNodes fixture must remain unscoped"),
         };
         let (manifest, delta) = manifest_and_delta(

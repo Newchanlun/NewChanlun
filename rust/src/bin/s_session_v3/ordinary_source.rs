@@ -63,53 +63,118 @@ fn ref_matches(expected: &ContentRef, actual: sc::RefView<'_>) -> bool {
 fn ref_bytes(r: &ContentRef) -> usize {
     r.format.capacity() + r.root.capacity()
 }
-type Fields = Vec<(&'static str, ContentRef)>;
+type Fields = Rc<NativeRefFields>;
 fn fields(f: &SourceFields<'static>, names: &[&'static str]) -> Fields {
-    names
-        .iter()
-        .filter_map(|&n| f.0.get(n).map(|r| (n, reference(r))))
-        .collect()
+    if let super::super::audit_store::RefFields::Shared(rc) = &f.0 {
+        if rc.len() <= names.len()
+            && names.iter().filter(|n| rc.get(n).is_some()).count() == rc.len()
+        {
+            return Rc::clone(rc);
+        }
+    }
+    Rc::new(
+        NativeRefFields::try_from_views(
+            names.iter().filter_map(|&n| f.0.get(n).map(|r| (n, r))),
+            None,
+        )
+        .expect("unscoped native ref fields"),
+    )
 }
-fn restore_fields(f: &Fields) -> Result<SourceFields<'static>, String> {
-    NativeRefFields::try_from_views(f.iter().map(|(n, r)| (*n, r.into())), None)
+fn restore_fields(
+    s: &(impl CodecRead + ?Sized),
+    f: &Fields,
+) -> Result<SourceFields<'static>, String> {
+    if s.codec_work().is_none() && s.allocation_budget().is_none() {
+        Ok(SourceFields(super::super::audit_store::RefFields::Shared(
+            Rc::clone(f),
+        )))
+    } else {
+        NativeRefFields::try_from_views(
+            f.iter().map(|(n, r)| (n, sc::RefView::from(r))),
+            s.codec_work(),
+        )
         .map(|f| SourceFields(super::super::audit_store::RefFields::Plain(f)))
         .map_err(err)
+    }
 }
 fn fields_match(expected: &Fields, actual: &SourceFields<'_>) -> bool {
+    if let super::super::audit_store::RefFields::Shared(other) = &actual.0 {
+        if Rc::ptr_eq(expected, other) {
+            return true;
+        }
+    }
     expected
         .iter()
         .all(|(name, value)| actual.0.get(name).is_some_and(|r| ref_matches(value, r)))
 }
 fn fields_bytes(f: &Fields) -> usize {
-    f.capacity() * std::mem::size_of::<(&str, ContentRef)>()
-        + f.iter().map(|(_, r)| ref_bytes(r)).sum::<usize>()
+    f.plain_retained_bytes().unwrap_or(0)
 }
-#[derive(Clone, PartialEq, Eq)]
+fn shared_ref(r: &RefValue) -> Rc<ContentRef> {
+    match r {
+        RefValue::Shared(rc) => Rc::clone(rc),
+        _ => Rc::new(reference(r.view())),
+    }
+}
+fn restore_ref(s: &(impl CodecRead + ?Sized), r: &Rc<ContentRef>) -> Result<RefValue, String> {
+    if s.codec_work().is_none() && s.allocation_budget().is_none() {
+        Ok(RefValue::Shared(Rc::clone(r)))
+    } else {
+        s.native_plain_ref(r.as_ref().into())
+            .map(RefValue::Plain)
+            .map_err(err)
+    }
+}
+fn shared_coords(c: &SourceCoords) -> super::super::native_shared::NativeRc<[i64]> {
+    match c {
+        SourceCoords::Shared(rc) => rc.clone(),
+        SourceCoords::Original(v) => {
+            super::super::native_shared::NativeRc::<[i64]>::try_copy_slice(v, None)
+                .expect("unscoped shared coords")
+        }
+    }
+}
+fn restore_coords(
+    s: &(impl CodecRead + ?Sized),
+    c: &super::super::native_shared::NativeRc<[i64]>,
+) -> Result<SourceCoords, String> {
+    if s.codec_work().is_none() && s.allocation_budget().is_none() {
+        Ok(SourceCoords::Shared(c.clone()))
+    } else {
+        copy_coords(s, c).map(SourceCoords::Original)
+    }
+}
+#[derive(Clone)]
 pub(super) struct ObjectData {
-    id: String,
-    kind: String,
+    id: Rc<str>,
+    kind: Rc<str>,
     fields: Fields,
-    refs: ContentRef,
-    sources: Vec<i64>,
+    refs: Rc<ContentRef>,
+    sources: super::super::native_shared::NativeRc<[i64]>,
+    semantic: Option<(u64, SemanticKey)>,
 }
 impl ObjectData {
     pub(super) fn read(o: &Object) -> Self {
-        let names: &[&'static str] = if o.kind == CC006_SHAPE_KIND {
+        let is_shape = o.kind == CC006_SHAPE_KIND;
+        let names: &[&'static str] = if is_shape {
             &SHAPE_SOURCE_FIELDS
         } else {
             &TYPED_SOURCE_FIELDS
         };
+        let ext = if is_shape { 15 } else { 10 };
+        let semantic = SemanticKey::from_source_fields(ext, &o.fields).map(|sk| (ext, sk));
         Self {
-            id: o.id.as_str().into(),
-            kind: o.kind.as_str().into(),
+            id: Rc::from(o.id.as_str()),
+            kind: Rc::from(o.kind.as_str()),
             fields: fields(&o.fields, names),
-            refs: reference(o.refs.view()),
-            sources: o.sources.to_vec(),
+            refs: shared_ref(&o.refs),
+            sources: shared_coords(&o.sources),
+            semantic,
         }
     }
     fn matches(&self, object: &Object) -> bool {
-        self.id == object.id.as_str()
-            && self.kind == object.kind.as_str()
+        self.id.as_ref() == object.id.as_str()
+            && self.kind.as_ref() == object.kind.as_str()
             && fields_match(&self.fields, &object.fields)
             && ref_matches(&self.refs, object.refs.view())
             && self.sources[..] == *object.sources
@@ -118,32 +183,32 @@ impl ObjectData {
         Ok(Object {
             id: s.native_text(&self.id)?,
             kind: s.native_text(&self.kind)?,
-            fields: restore_fields(&self.fields)?,
-            refs: self.refs.clone().into(),
-            sources: SourceCoords::Original(copy_coords(s, &self.sources)?),
+            fields: restore_fields(s, &self.fields)?,
+            refs: restore_ref(s, &self.refs)?,
+            sources: restore_coords(s, &self.sources)?,
         })
     }
     fn bytes(&self) -> usize {
-        self.id.capacity()
-            + self.kind.capacity()
+        self.id.len()
+            + self.kind.len()
             + fields_bytes(&self.fields)
             + ref_bytes(&self.refs)
-            + self.sources.capacity() * 8
+            + self.sources.allocation_bytes()
     }
 }
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 struct GroupData {
-    payload: ContentRef,
-    members: Vec<i64>,
-    sources: Vec<i64>,
+    payload: Rc<ContentRef>,
+    members: super::super::native_shared::NativeRc<[i64]>,
+    sources: super::super::native_shared::NativeRc<[i64]>,
     anchor: i64,
 }
 impl GroupData {
     fn read(g: &Group) -> Self {
         Self {
-            payload: reference(g.payload.view()),
-            members: g.members.to_vec(),
-            sources: g.sources.to_vec(),
+            payload: shared_ref(&g.payload),
+            members: shared_coords(&g.members),
+            sources: shared_coords(&g.sources),
             anchor: g.anchor,
         }
     }
@@ -155,14 +220,14 @@ impl GroupData {
     }
     fn restore(&self, s: &(impl CodecRead + ?Sized)) -> Result<Group, String> {
         Ok(Group {
-            payload: self.payload.clone().into(),
-            members: SourceCoords::Original(copy_coords(s, &self.members)?),
-            sources: SourceCoords::Original(copy_coords(s, &self.sources)?),
+            payload: restore_ref(s, &self.payload)?,
+            members: restore_coords(s, &self.members)?,
+            sources: restore_coords(s, &self.sources)?,
             anchor: self.anchor,
         })
     }
     fn bytes(&self) -> usize {
-        ref_bytes(&self.payload) + (self.members.capacity() + self.sources.capacity()) * 8
+        ref_bytes(&self.payload) + self.members.allocation_bytes() + self.sources.allocation_bytes()
     }
 }
 #[derive(Default)]
@@ -432,8 +497,8 @@ pub(in crate::v3) struct OrdinaryProofs {
     profile: String,
     rule: String,
     budget_id: Option<usize>,
-    object_records: HashMap<String, Key, FastProofBuildHasher>,
-    object_semantic: HashMap<String, SemanticKey, FastProofBuildHasher>,
+    object_records: HashMap<Rc<str>, Key, FastProofBuildHasher>,
+    object_semantic: HashMap<Rc<str>, SemanticKey, FastProofBuildHasher>,
     stats: ProofStats,
 }
 impl OrdinaryProofs {
@@ -480,17 +545,17 @@ impl OrdinaryProofs {
         let mut unique = std::collections::HashSet::new();
         let mut bytes = self.profile.capacity()
             + self.rule.capacity()
-            + self.object_records.capacity() * (std::mem::size_of::<(String, Key)>() + 1)
+            + self.object_records.capacity() * (std::mem::size_of::<(Rc<str>, Key)>() + 1)
             + self
                 .object_records
                 .iter()
-                .map(|(id, k)| id.capacity() + k.heap_bytes())
+                .map(|(id, k)| id.len() + k.heap_bytes())
                 .sum::<usize>()
-            + self.object_semantic.capacity() * (std::mem::size_of::<(String, SemanticKey)>() + 1)
+            + self.object_semantic.capacity() * (std::mem::size_of::<(Rc<str>, SemanticKey)>() + 1)
             + self
                 .object_semantic
                 .iter()
-                .map(|(id, k)| id.capacity() + k.bytes())
+                .map(|(id, k)| id.len() + k.bytes())
                 .sum::<usize>();
         for map in [&self.previous, &self.current] {
             bytes += map.capacity() * (std::mem::size_of::<(ProofKey, Rc<Proof>)>() + 1);
@@ -644,11 +709,16 @@ impl OrdinaryProofs {
                 }
             }
             let output = o.restore(s)?;
-            self.object_records.insert(o.id.clone(), k.clone());
+            self.object_records.insert(Rc::clone(&o.id), k.clone());
             if fast_sem {
                 let ext = record.extent().unwrap();
-                if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
-                    self.object_semantic.insert(o.id.clone(), sk);
+                let sk = o
+                    .semantic
+                    .filter(|&(saved_ext, _)| saved_ext == ext)
+                    .map(|(_, sk)| sk)
+                    .or_else(|| SemanticKey::from_source_fields(ext, &output.fields));
+                if let Some(sk) = sk {
+                    self.object_semantic.insert(Rc::clone(&o.id), sk);
                     self.semantic_current.insert((0, sk), Rc::clone(&p));
                 }
             }
@@ -698,11 +768,11 @@ impl OrdinaryProofs {
                                 id: s.native_text(&o.id)?,
                                 kind: s.native_text(&o.kind)?,
                                 fields: sub,
-                                refs: o.refs.clone().into(),
-                                sources: SourceCoords::Original(copy_coords(s, &o.sources)?),
+                                refs: restore_ref(s, &o.refs)?,
+                                sources: restore_coords(s, &o.sources)?,
                             };
-                            self.object_records.insert(o.id.clone(), k.clone());
-                            self.object_semantic.insert(o.id.clone(), sk);
+                            self.object_records.insert(Rc::clone(&o.id), k.clone());
+                            self.object_semantic.insert(Rc::clone(&o.id), sk);
                             self.semantic_current.insert((0, sk), Rc::clone(&p));
                             self.retain(0, k, p);
                             return Ok(output);
@@ -730,18 +800,19 @@ impl OrdinaryProofs {
             budget,
         )?;
         semantic_sources(&deps, &output.sources, raw);
-        self.object_records
-            .insert(output.id.as_str().into(), k.clone());
-        let proof = self.save(
-            0,
-            k,
-            deps.into_inner(),
-            Output::Object(ObjectData::read(&output), writes.group),
-        );
+        let data = ObjectData::read(&output);
+        let id_rc = Rc::clone(&data.id);
+        let saved_sem = data.semantic;
+        self.object_records.insert(Rc::clone(&id_rc), k.clone());
+        let proof = self.save(0, k, deps.into_inner(), Output::Object(data, writes.group));
         if fast_sem {
             let ext = record.extent().unwrap();
-            if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
-                self.object_semantic.insert(output.id.as_str().into(), sk);
+            let sk = saved_sem
+                .filter(|&(saved_ext, _)| saved_ext == ext)
+                .map(|(_, sk)| sk)
+                .or_else(|| SemanticKey::from_source_fields(ext, &output.fields));
+            if let Some(sk) = sk {
+                self.object_semantic.insert(id_rc, sk);
                 self.semantic_current.insert((0, sk), proof);
             }
         }
@@ -792,9 +863,14 @@ impl OrdinaryProofs {
                 }
             }
             let output = o.restore(s)?;
-            self.object_records.insert(o.id.clone(), k.clone());
-            if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
-                self.object_semantic.insert(o.id.clone(), sk);
+            self.object_records.insert(Rc::clone(&o.id), k.clone());
+            let sk = o
+                .semantic
+                .filter(|&(saved_ext, _)| saved_ext == ext)
+                .map(|(_, sk)| sk)
+                .or_else(|| SemanticKey::from_source_fields(ext, &output.fields));
+            if let Some(sk) = sk {
+                self.object_semantic.insert(Rc::clone(&o.id), sk);
                 self.semantic_current.insert((0, sk), Rc::clone(&p));
             }
             self.retain(0, k, p);
@@ -842,8 +918,8 @@ impl OrdinaryProofs {
             }
         }
         let output = o.restore(s)?;
-        self.object_records.insert(o.id.clone(), k.clone());
-        self.object_semantic.insert(o.id.clone(), sk);
+        self.object_records.insert(Rc::clone(&o.id), k.clone());
+        self.object_semantic.insert(Rc::clone(&o.id), sk);
         self.semantic_current.insert((0, sk), Rc::clone(&p));
         self.retain(0, k, p);
         Ok(Some(output))
@@ -1001,12 +1077,12 @@ impl OrdinaryProofs {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 struct StepData {
     coord: i64,
     fields: Fields,
-    key: String,
-    reasons: ContentRef,
+    key: Rc<str>,
+    reasons: Rc<ContentRef>,
     waiting_count: usize,
     insufficient: bool,
     incomplete: bool,
@@ -1016,8 +1092,8 @@ impl StepData {
         Self {
             coord,
             fields: fields(step.fields(), &source_pending::STEP),
-            key: step.key().as_str().into(),
-            reasons: reference(step.reasons().view()),
+            key: Rc::from(step.key().as_str()),
+            reasons: shared_ref(step.reasons()),
             waiting_count: step.waiting_count(),
             insufficient: step.insufficient(),
             incomplete: step.incomplete(),
@@ -1030,19 +1106,19 @@ impl StepData {
     ) -> Result<source_pending::Step<'a>, String> {
         Ok(source_pending::Step {
             object,
-            fields: restore_fields(&self.fields)?,
+            fields: restore_fields(s, &self.fields)?,
             key: s.native_text(&self.key)?,
-            reasons: self.reasons.clone().into(),
+            reasons: restore_ref(s, &self.reasons)?,
             waiting_count: self.waiting_count,
             insufficient: self.insufficient,
             incomplete: self.incomplete,
         })
     }
     fn bytes(&self) -> usize {
-        fields_bytes(&self.fields) + self.key.capacity() + ref_bytes(&self.reasons)
+        fields_bytes(&self.fields) + self.key.len() + ref_bytes(&self.reasons)
     }
 }
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 struct StepState {
     object: ObjectData,
     data: StepData,
@@ -1054,8 +1130,8 @@ impl StepState {
             data: StepData {
                 coord,
                 fields: fields(step.fields(), &source_pending::STEP),
-                key: step.key().as_str().into(),
-                reasons: reference(step.reasons().view()),
+                key: Rc::from(step.key().as_str()),
+                reasons: shared_ref(step.reasons()),
                 waiting_count: step.waiting_count(),
                 insufficient: step.insufficient(),
                 incomplete: step.incomplete(),
@@ -1066,7 +1142,7 @@ impl StepState {
         self.object.matches(step.object())
             && self.data.coord == coord
             && fields_match(&self.data.fields, step.fields())
-            && self.data.key == step.key().as_str()
+            && self.data.key.as_ref() == step.key().as_str()
             && ref_matches(&self.data.reasons, step.reasons().view())
             && self.data.waiting_count == step.waiting_count()
             && self.data.insufficient == step.insufficient()
@@ -2074,5 +2150,94 @@ mod tests {
         assert_eq!(typed.len(), TYPED_SOURCE_FIELDS.len());
         assert_eq!(observed["allocated_bytes"], 0);
         assert_eq!(observed["live_before"], observed["live_after"]);
+    }
+
+    #[test]
+    fn ordinary_shared_ref_fields_and_cached_semantic_preserve_parity_and_scoped_fallback() {
+        let mut nodes = sc::MemoryNodes::new();
+        let make_ref = |nodes: &mut sc::MemoryNodes, label: &str| {
+            sc::write_value(nodes, &sc::Value::String(label.into()))
+                .unwrap()
+                .content_ref()
+        };
+        let typed_refs: Vec<(&'static str, ContentRef)> = TYPED_SOURCE_FIELDS
+            .iter()
+            .map(|&name| (name, make_ref(&mut nodes, name)))
+            .collect();
+        let native_fields = NativeRefFields::try_from_views(
+            typed_refs.iter().map(|(n, r)| (*n, sc::RefView::from(r))),
+            None,
+        )
+        .unwrap();
+        let plain_root = make_ref(&mut nodes, "input_refs");
+        let object = Object {
+            id: bj::TextValue::from("obj-1".to_owned()),
+            kind: bj::TextValue::from("bi".to_owned()),
+            fields: SourceFields(crate::v3::audit_store::RefFields::Plain(native_fields)),
+            refs: RefValue::from(plain_root.clone()),
+            sources: SourceCoords::Original(sc::CodecVec::from_plain(vec![10, 20])),
+        };
+        let data = ObjectData::read(&object);
+        assert!(data.semantic.is_some());
+        assert!(
+            data.semantic.map(|(_, sk)| sk) == SemanticKey::from_source_fields(10, &object.fields)
+        );
+        assert!(data.matches(&object));
+
+        // Unscoped restore shares Rc/NativeRc payloads and preserves transport/field parity.
+        let unscoped = crate::v3::audit_store::NativeAdmission(None);
+        let restored = data.restore(&unscoped).unwrap();
+        assert!(matches!(
+            restored.fields.0,
+            crate::v3::audit_store::RefFields::Shared(_)
+        ));
+        assert!(matches!(restored.refs, RefValue::Shared(_)));
+        assert!(matches!(restored.sources, SourceCoords::Shared(_)));
+        assert_eq!(restored.fields.0.len(), TYPED_SOURCE_FIELDS.len());
+        assert_eq!(restored.refs, RefValue::from(plain_root.clone()));
+        assert_eq!(restored.refs.root(), plain_root.root.as_str());
+        assert_eq!(
+            serde_json::to_value(&restored.refs).unwrap(),
+            plain_root.to_transport_json()
+        );
+        assert!(data.matches(&restored));
+        let re_read = ObjectData::read(&restored);
+        assert!(Rc::ptr_eq(&data.fields, &re_read.fields));
+        assert!(Rc::ptr_eq(&data.refs, &re_read.refs));
+        assert!(matches!(
+            unscoped.native_ref_clone(&restored.refs).unwrap(),
+            RefValue::Shared(_)
+        ));
+
+        // Under an active WorkScope, restore/get_admitted/native_ref_clone fall back to admitted Plain/Original.
+        let budget = crate::v3::audit_owner::native::Budget::new(1024 * 1024, 0).unwrap();
+        let before = budget.live();
+        budget
+            .codec_work()
+            .unwrap()
+            .run(|scope| {
+                let scoped = crate::v3::audit_store::NativeAdmission(Some(scope));
+                let scoped_obj = data.restore(&scoped).unwrap();
+                assert!(matches!(
+                    scoped_obj.fields.0,
+                    crate::v3::audit_store::RefFields::Plain(_)
+                ));
+                assert!(matches!(scoped_obj.refs, RefValue::Plain(_)));
+                assert!(matches!(scoped_obj.sources, SourceCoords::Original(_)));
+                let admitted_field = restored
+                    .fields
+                    .0
+                    .get_admitted(&scoped, TYPED_SOURCE_FIELDS[0])
+                    .unwrap()
+                    .unwrap();
+                assert!(matches!(admitted_field, RefValue::Plain(_)));
+                let cloned_ref = scoped.native_ref_clone(&restored.refs).unwrap();
+                assert!(matches!(cloned_ref, RefValue::Plain(_)));
+                assert!(budget.live() > before);
+                drop((scoped_obj, admitted_field, cloned_ref));
+                Ok::<_, sc::CodecError>(())
+            })
+            .unwrap();
+        assert_eq!(budget.live(), before);
     }
 }

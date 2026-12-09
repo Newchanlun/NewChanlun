@@ -267,6 +267,7 @@ impl Retained for super::audit_store::RefValue {
     fn heap_bytes(&self) -> usize {
         match self {
             Self::Plain(r) => sum([r.format.capacity(), r.root.capacity()]),
+            Self::Shared(r) => sum([r.format.capacity(), r.root.capacity()]),
             Self::Owned(_) => 0,
         }
     }
