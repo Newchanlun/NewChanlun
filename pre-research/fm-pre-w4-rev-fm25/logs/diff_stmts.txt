@@ -1,0 +1,63 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm25/inputs/Fm25Stmts.orig.lean	2026-12-09 01:35:10
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm25/inputs/Fm25Stmts.revised.lean	2026-12-09 01:34:54
+@@ -320,5 +320,60 @@
+   sorry
+ 
+ end MirrorSymmetry
++
++
++section ReviewAdditions
+ 
++/-- 第 7 项读法 R1（核验工位建议，最贴近票面的读法）：「走势类型」取同一分解 `d` 的完成块中
++`classifyTrend` 有值者（盘整或趋势）；「起点和终点」取块的 `first` 与 `stop`，去掉分解首切点
++（那是数据或分解的起点，不是前一走势类型的终点）；「落在谓词族之一」读成：在同一账本的某个观察起点下、
++对某个力度判定（结构版不看力度），该切点是某侧的一类点、二类点、三类点（正式或类三类）或中枢震荡点。 -/
++def StructuralCompletenessR1 {P : Type} [LinearOrder P] (d : Decomposition P) : Prop :=
++  ∀ b ∈ d.ledger.completed, classifyTrend b ≠ none →
++    ∀ e, (e = b.first ∨ e = b.stop) → d.marks.head? ≠ some e →
++      ∃ o d', d.reorigin? o = some d' ∧ ∃ (judge : StrengthJudge P) (side : Dir),
++        firstPoint d' judge side e = true ∨ (secondStrength? d' judge side e).isSome = true ∨
++        thirdPoint d' side e = true ∨ oscillationPoint d' side e = true
++
++/-- 第 7 项在读法 R1 下为假：存在合法分解，其某个有类型完成块的非首切点端点在任何观察起点与力度判定下
++都不落在谓词族之一（实例：四段单枢盘整 `[10, 15, 11, 16, 13]` 的终点 4，末段收在核内）。 -/
++theorem structuralCompletenessR1_false :
++    ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR1 d := by
++  sorry
++
++/-- 第 7 项读法 R2（放宽到多义分解）：同 R1，但「落在」允许换成同段表上的任一合法分解 `d'`
++（任取账本、深度、块规则、收笔与观察起点）读，只看完成块终点 `b.stop`。 -/
++def StructuralCompletenessR2 {P : Type} [LinearOrder P] (d : Decomposition P) : Prop :=
++  ∀ b ∈ d.ledger.completed, classifyTrend b ≠ none →
++    ∃ d' : Decomposition P, d'.steps = d.steps ∧ ∃ (judge : StrengthJudge P) (side : Dir),
++      firstPoint d' judge side b.stop = true ∨ (secondStrength? d' judge side b.stop).isSome = true ∨
++      thirdPoint d' side b.stop = true ∨ oscillationPoint d' side b.stop = true
++
++/-- 第 7 项在读法 R2 下仍为假（实例：严格交替折线 `[0, 1, 0, 3, 2]` 上以 `[0, 3)` 为唯一中枢的盘整块 `[0, 4)`；
++终点 4 处段 2 向上离开、段 3 回试不回核，但离开段是成核第三段，过不了 `thirdAt` 的时序门，
++段表上也没有别的可成核窗口）。 -/
++theorem structuralCompletenessR2_false :
++    ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR2 d := by
++  sorry
++
++/-- 第 5b 项一般形（二三合一，101:28「第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点」）：
++新视角 `d` 在切点 `cut` 报最强档二类点、原末枢为 `z`；同段表的旧枢延伸视角 `d'` 在切点 `cut` 的最近中枢 `z'`
++与 `z` 同起点、延伸到反弹段为止（`z'.stop + 1 = cut`），且末段、反弹段、回试段首尾相接，
++则 `d'` 在切点 `cut` 报同侧三类点。 -/
++theorem strongest_thirdPoint_on_extended_view {P : Type} [LinearOrder P]
++    (d d' : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
++    (z z' : Center P) (c rebound test : Seg P)
++    (h : secondStrength? d judge side cut = some .strongest)
++    (hz : d.recent 0 (cut - 2) = some z)
++    (hsteps : d'.steps = d.steps)
++    (hz' : d'.recent d'.origin cut = some z')
++    (hstart : z'.start = z.start) (hstop : z'.stop + 1 = cut)
++    (hc : d.steps[cut - 3]? = some c) (hr : d.steps[cut - 2]? = some rebound)
++    (ht : d.steps[cut - 1]? = some test)
++    (hcr : c.exit = rebound.entry) (hrt : rebound.exit = test.entry) :
++    thirdPoint d' side cut = true := by
++  sorry
++
++end ReviewAdditions
++
+ end Chan.Proofs.SignalBasics

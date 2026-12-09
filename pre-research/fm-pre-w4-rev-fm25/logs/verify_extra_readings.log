@@ -1,0 +1,36 @@
+=== 1. Test R2 even if thirdShapeAt (without timing/phase gates) is added ===
+Candidate 7-seg prices: [0, 10, 0, 10, 6, 9, 1, 4]
+  z0=[0,7): Bar(lo=0, hi=10)
+  all valid centers: [(0, 3, Bar(lo=0, hi=10)), (0, 4, Bar(lo=0, hi=10)), (0, 5, Bar(lo=0, hi=10)), (0, 6, Bar(lo=0, hi=10)), (0, 7, Bar(lo=0, hi=10)), (1, 4, Bar(lo=6, hi=10)), (1, 5, Bar(lo=6, hi=10)), (1, 6, Bar(lo=6, hi=10)), (2, 5, Bar(lo=6, hi=9)), (2, 6, Bar(lo=6, hi=9)), (3, 6, Bar(lo=6, hi=9))]
+  has_r2_signal_with_shape at cut=7: True
+  HIT any_four: [(1, 6, Bar(lo=6, hi=10))] origin= 0
+  HIT any_four: [(2, 6, Bar(lo=6, hi=9))] origin= 0
+Random search (honest alt len 4..7) for R2+thirdShapeAt counterexample: None
+3-seg interior-exit general Seg [0..10, exit=5] has_r2_signal_with_shape at cut=3: False
+
+=== 2. Test R2t (Trend completed blocks ONLY, arbitrary d' on same steps) ===
+Candidate R2t prices: [20, 21, 20, 21, 15, 16, 13, 14, 10, 11]
+  All valid centers: [(0, 3, Bar(lo=20, hi=21)), (0, 4, Bar(lo=20, hi=21)), (1, 4, Bar(lo=20, hi=21)), (3, 6, Bar(lo=15, hi=16)), (5, 8, Bar(lo=13, hi=14))]
+  check_finished(0, 9, [z1, z2]): True
+  classify_trend: downtrend
+
+Candidate R2t v2 prices: [20, 21, 20, 21, 15, 16, 13, 14, 10, 11]
+  All valid centers: [(0, 3, Bar(lo=20, hi=21)), (0, 4, Bar(lo=20, hi=21)), (1, 4, Bar(lo=20, hi=21)), (3, 6, Bar(lo=15, hi=16)), (5, 8, Bar(lo=13, hi=14))]
+  check_finished(0, 9, [z1, z2]): True
+  classify_trend: downtrend
+  HIT at cut=9: [(0, 3, Bar(lo=20, hi=21)), (5, 8, Bar(lo=13, hi=14))] origin= 9 comp= True cd= down
+
+=== 3. Test carryNineRule.default under R1 & R2 ===
+carry9 9-seg example: [2, 7, 3, 7, 2, 6, 4, 5, 2, 3] carry_class_default(0,9)= 1
+  z=[0,9): Bar(lo=3, hi=7)
+  R1 ok at cut=9: False
+  R2 hit on this 9-seg example: ([(3, 8, Bar(lo=4, hi=6))], 0)
+
+=== 4. Wider Item 7 Exhaustive Check (alt len=7, vals 0..3; non-alt len 3..5, vals 0..2) ===
+Generated 1586 strictly alternating polylines of len=7 (vals 0..3).
+Alt len=7 done in 0.30s: r1_tot=13724, r1_fail=3570; r2_tot=13724, r2_fail=0
+
+=== 5. strongest_thirdPoint_on_extended_view on Wild Legal Segs & Dropping hstart/hstop ===
+  Wild legal Segs: hits=22661, fails=0
+  Dropping hstop yields counterexample: True
+  Dropping hstart yields counterexample: True

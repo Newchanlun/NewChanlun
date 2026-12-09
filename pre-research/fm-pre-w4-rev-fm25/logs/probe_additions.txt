@@ -1,0 +1,19 @@
+theorem	tactic	status	first_error
+structuralCompletenessR1_false	rfl	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_rfl.lean:26:2: error: Tactic `rfl` failed: The left-hand side
+structuralCompletenessR1_false	decide	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_decide.lean:26:2: error: failed to synthesize
+structuralCompletenessR1_false	simp	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_simp.lean:26:2: error: `simp` made no progress
+structuralCompletenessR1_false	omega	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_omega.lean:26:2: error: omega could not prove the goal:
+structuralCompletenessR1_false	grind	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_grind.lean:26:2: error: `grind` failed
+structuralCompletenessR1_false	aesop	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR1_false_aesop.lean:26:2: error: Tactic `aesop` failed, made no progress
+structuralCompletenessR2_false	rfl	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_rfl.lean:26:2: error: Tactic `rfl` failed: The left-hand side
+structuralCompletenessR2_false	decide	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_decide.lean:26:2: error: failed to synthesize
+structuralCompletenessR2_false	simp	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_simp.lean:26:2: error: `simp` made no progress
+structuralCompletenessR2_false	omega	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_omega.lean:26:2: error: omega could not prove the goal:
+structuralCompletenessR2_false	grind	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_grind.lean:26:2: error: `grind` failed
+structuralCompletenessR2_false	aesop	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_structuralCompletenessR2_false_aesop.lean:26:2: error: Tactic `aesop` failed, made no progress
+strongest_thirdPoint_on_extended_view	rfl	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_rfl.lean:36:2: error: Tactic `rfl` failed: The left-hand side
+strongest_thirdPoint_on_extended_view	decide	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_decide.lean:36:2: error: Expected type must not contain free variables
+strongest_thirdPoint_on_extended_view	simp	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_simp.lean:36:2: error: `simp` made no progress
+strongest_thirdPoint_on_extended_view	omega	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_omega.lean:36:2: error: omega could not prove the goal:
+strongest_thirdPoint_on_extended_view	grind	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_grind.lean:36:2: error: `grind` failed
+strongest_thirdPoint_on_extended_view	aesop	FAILED	/var/tmp/fm-pre-w4-rev-fm25/formal_math/ScratchRev/Probe_strongest_thirdPoint_on_extended_view_aesop.lean:35:37: error: unsolved goals

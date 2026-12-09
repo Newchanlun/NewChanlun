@@ -1,0 +1,79 @@
+=== 1. Calibration against Fm25Witnesses.revised.lean ===
+Calibration PASSED (all assertions matched Lean kernel).
+
+=== 2. Exhaustive Check of R2 Minimal Example [0, 1, 0, 3, 2] ===
+Steps: [Seg(dir='up', range=Bar(lo=0, hi=1), entry=0, exit=1), Seg(dir='down', range=Bar(lo=0, hi=1), entry=1, exit=0), Seg(dir='up', range=Bar(lo=0, hi=3), entry=0, exit=3), Seg(dir='down', range=Bar(lo=2, hi=3), entry=3, exit=2)]
+All valid centers on [0,1,0,3,2]: [(0, 3, Bar(lo=0, hi=1))]
+z.third_shape_at('up', xs, 2): True
+z.first_shape_index('up', xs): 2
+z.third_at('up', xs, 2): False
+z.departure_index('up', xs): None
+z.departure_index('down', xs): None
+Verified 820 legal decompositions on [0,1,0,3,2]: ALL have ZERO signal at cut=4.
+
+=== 3. Item 7 Exhaustive Search & Alternative Readings ===
+Generated 1222 strictly alternating polylines (len 3..6, vals 0..3).
+Alt polylines (len 3..6) done in 0.58s.
+  r1_total: 16096
+  r1_fail: 2590
+  r2_total: 0
+  r2_fail: 0
+  r2_alt_total: 16096
+  r2_alt_fail: 10
+  r2_shape_total: 16096
+  r2_shape_fail: 10
+  nocap_total: 198
+  nocap_fail: 0
+  nocap_same_total: 198
+  nocap_same_fail: 0
+  carry9_total: 208
+  carry9_fail: 0
+  carry9_r2_fail: 0
+  samelevel_total: 1200
+  samelevel_fail: 0
+  samelevel_r2_fail: 0
+Sample counterexamples:
+  r1: ([0, 1, 0, 2, 1], 4, [(0, 3, Bar(lo=0, hi=1))])
+  r2_alt: ([0, 1, 0, 3, 2], 4, [(0, 3, Bar(lo=0, hi=1))])
+  r2_shape: ([0, 1, 0, 3, 2], 4, [(0, 3, Bar(lo=0, hi=1))])
+
+--- 3B. Deeper test of noCapRule & carryNineRule.default (len 5..12, honest + general Segs) ---
+  noCapRule (honest alt): total=5536, r1_fail=0, cex=None
+  noCapRule (general Seg): total=2968, r1_fail=1255, cex_found=True
+    nocap_gen_cex stop=4, z=(0, 4, Bar(lo=4, hi=5)), last_seg=Seg(dir='down', range=Bar(lo=2, hi=6), entry=4, exit=6)
+  carryNine.default (honest alt): total=9365, r1_fail=698, cex=([2, 7, 3, 7, 2, 6, 4, 5, 2, 3], 9, (0, 9, Bar(lo=3, hi=7)))
+
+=== 4. strongest_thirdPoint_on_extended_view Exhaustive & Premise Tightness ===
+  hits=20696 (up=10400, down=10296), fails=0
+  dropping hrt yields counterexample: True
+    no_hrt: c=Seg(dir='down', range=Bar(lo=22, hi=24), entry=24, exit=22), reb=Seg(dir='up', range=Bar(lo=22, hi=24), entry=22, exit=24), test=Seg(dir='down', range=Bar(lo=29, hi=33), entry=33, exit=29), core=Bar(lo=24, hi=24)
+  dropping hcr yields counterexample: True
+    no_hcr: prior_hull_lo=21, reb=Seg(dir='up', range=Bar(lo=16, hi=33), entry=16, exit=33), test=Seg(dir='down', range=Bar(lo=29, hi=33), entry=33, exit=29), core=Bar(lo=24, hi=24)
+
+=== 5. Two Trunk Gaps Concrete Computations ===
+Gap 1 (report example): prices=[30, 34, 26, 33, 20, 21, 19, 21, 16, 17, 14]
+  z1=[0,4): core=Bar(lo=30, hi=33), zZone=Bar(lo=26, hi=34)
+  z2=[4,8): core=Bar(lo=20, hi=21), zZone=Bar(lo=19, hi=21)
+  gapDown(z1.zZone, z2.zZone) = True
+  check_finished(0, 10, [z1, z2]) = True
+  classify_trend = downtrend
+  first_point(constTrue, 'up', 10) = False
+  first_point(constTrue, 'down', 10) = False
+Gap 1 (minimal 8-seg alt example): prices=[20, 24, 21, 23, 15, 18, 16, 19, 12]
+  zm1=[0,4): core=Bar(lo=21, hi=23), zZone=Bar(lo=20, hi=24)
+  zm2=[4,7): core=Bar(lo=16, hi=18), zZone=Bar(lo=15, hi=19)
+  check_finished(0, 8, [zm1, zm2]) = True
+  classify_trend = downtrend
+  first_point(constTrue, 'up', 8) = False
+  any_four_signal(origin=8, constTrue, 8) = False
+  any_four_signal(origin=0, constTrue, 8) = True
+  phase_at(origin=0, 8) = oscillation
+
+Gap 2 (minimal 4-seg example): prices=[0, 1, 0, 3, 2]
+  z=[0,3): core=Bar(lo=0, hi=1)
+  z.third_shape_at('up', xs, 2) = True
+  z.first_shape_index('up', xs) = 2
+  z.third_at('up', xs, 2) = False
+  third_geometry(d, 'up', 4) = False
+  third_point(d, 'up', 4) = False
+  phase_at(d, 2) = transition, phase_at(d, 3) = oscillation, phase_at(d, 4) = departure

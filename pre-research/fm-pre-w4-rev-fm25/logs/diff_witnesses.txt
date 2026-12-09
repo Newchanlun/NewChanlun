@@ -1,0 +1,123 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm25/inputs/Fm25Witnesses.orig.lean	2026-12-09 01:35:11
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm25/inputs/Fm25Witnesses.revised.lean	2026-12-09 01:35:02
+@@ -233,17 +233,74 @@
+ 
+ def nonDivTrendJudge : StrengthJudge ℚ := divJudge amplitude .strict nonDivTrendPrices
+ 
+-/-- 项 7 反例二（非背驰上涨趋势完成块）：`nonDivTrendFinished` 分类为上涨趋势，
+-在真实端点差力度下不背驰；在该分解下，起点 0 与终点 8 均不落入主干十个买卖点谓词之一。 -/
+-theorem completeness_structural_nondiv_trend_counterexample :
++/-- 非背驰上涨趋势块换观察起点 0 的同段表同账本分解。 -/
++def nonDivTrendStage0 : Decomposition ℚ := (nonDivTrendStage.reorigin? 0).get (by decide +kernel)
++
++/-- 项 7 读法敏感性（替换原 `completeness_structural_nondiv_trend_counterexample`）：
++非背驰上涨趋势完成块的终点 8，在观察起点 8 与真实端点差力度下十谓词全假；
++但力度判定取常真（结构版只看结构，不看力度）时同一切点是一卖，
++同一账本换观察起点 0 时即使不看力度同一切点也是震荡卖点。
++故该块只在「固定观察起点 8 且固定真实力度」的读法下无信号，不构成结构版完备性的反例。 -/
++theorem nondiv_trend_end_reading_sensitive :
+     classifyTrend nonDivTrendFinished = some .uptrend ∧
+-    nonDivTrendFinished.first = 0 ∧
+     nonDivTrendFinished.stop = 8 ∧
+     nonDivTrendJudge nonDivTrendStage nonDivTrendC2 3 7 = false ∧
+-    anySignalAt nonDivTrendStage nonDivTrendJudge 0 = false ∧
+-    anySignalAt nonDivTrendStage nonDivTrendJudge 8 = false := by
++    anySignalAt nonDivTrendStage nonDivTrendJudge 8 = false ∧
++    isFirstSell nonDivTrendStage constTrueJudge 8 = true ∧
++    isOscillationSell nonDivTrendStage0 8 = true := by
+   decide +kernel
+ 
++/-- 同一盘整段表的另一账本：中枢取段 1 至 3（核 `[13, 15]`），完成块跨度仍为 `[0, 4)`。 -/
++def consolAltCenter : Center ℚ := (Center.window? consolCompleteSteps 1 4).get (by decide +kernel)
++
++def consolAltFinished : Finished consolCompleteSteps where
++  first := 0
++  stop := 4
++  bounded := by decide +kernel
++  centers := [consolAltCenter]
++  inside := by decide +kernel
++  ordered := by decide +kernel
++  accounted := by decide +kernel
++
++def consolAltStage : Decomposition ℚ where
++  depth := 1
++  rule := consolCompleteRule
++  steps := consolCompleteSteps
++  marks := [0, 4]
++  ledger :=
++    { validMarks := by decide +kernel
++      price := fun i => DirectedEndpoints.fromSeg consolCompleteSteps[i.val]
++      legal := by decide +kernel
++      completed := [consolAltFinished]
++      aligned := rfl
++      centers := [consolAltCenter]
++      chronological := consolAltFinished.ordered
++      actual := by decide +kernel
++      respectsCuts := by decide +kernel
++      accounts := by
++        intro b hb
++        have he := List.mem_singleton.mp hb
++        subst b
++        decide +kernel
++      origin := 0
++      originBounded := by decide +kernel }
++  closingDir? := fun i => consolCompleteSteps[i]?.map Seg.dir
++  closingAtBase := fun h => by cases h
++
++/-- 项 7 读法敏感性（追加）：反例一的盘整块终点 4 只在「固定账本」读法下无信号。
++同段表、同规则、同深度、同块跨度 `[0, 4)` 的另一合法账本（中枢取段 1 至 3，仍分类为盘整）
++在终点 4 报震荡买点。 -/
++theorem consolidation_end_signal_in_alt_ledger :
++    consolAltStage.steps = consolCompleteStage.steps ∧
++    consolAltStage.rule = consolCompleteStage.rule ∧
++    consolAltStage.depth = consolCompleteStage.depth ∧
++    consolAltStage.marks = consolCompleteStage.marks ∧
++    classifyTrend consolAltFinished = some .consolidation ∧
++    consolAltCenter.core.lo = 13 ∧ consolAltCenter.core.hi = 15 ∧
++    isOscillationBuy consolAltStage 4 = true := by
++  refine ⟨rfl, rfl, rfl, rfl, ?_⟩
++  decide +kernel
++
+ /-! ### 四、项 10：同规则双分解三卖结论相反、底部双视角补证与 B-10 最小段数 -/
+ 
+ /-- 7 段折线，支持同一规则 `noCapRule`、同一深度 1 与同一观察起点 0 下的两套合法中枢账本。 -/
+@@ -254,8 +311,10 @@
+ def oppThirdSellD1 : Decomposition ℚ := oneStage oppThirdSellSteps oppThirdSellZ1 1 (by decide +kernel)
+ def oppThirdSellD2 : Decomposition ℚ := oneStage oppThirdSellSteps oppThirdSellZ2 1 (by decide +kernel)
+ 
+-/-- 项 10a 见证：同段表、同规则 `noCapRule`、同深度 1、同观察起点 0 的两份合法分解，
+-在切点 7 上分别报正式三卖为真与为假。 -/
++/-- 项 10a 见证：同段表、同深度 1、同观察起点 0 的两份 `StageLedger` 合法分解，
++在切点 7 上分别报正式三卖为真与为假。两份都经 `openStage` 构造，切点表为 `[0]`、无完成块，
++块规则 `noCapRule` 不参与合法性判定；第二份只记中枢 `[3, 6)`，漏记可成核的段 0 至 2，
++不漏记的加强版见 `same_rule_two_decomps_opposite_thirdSell_full`。 -/
+ theorem same_rule_two_decomps_opposite_thirdSell :
+     oppThirdSellD1.steps = oppThirdSellD2.steps ∧
+     oppThirdSellD1.depth = 1 ∧ oppThirdSellD2.depth = 1 ∧
+@@ -268,6 +327,26 @@
+     phaseAt oppThirdSellD2 7 = some .oscillation := by
+   decide +kernel
+ 
++/-- 第二账本的完整版：同时记入段 0 至 2 成的中枢，使段表上全部可成核三段都被中枢覆盖。 -/
++def oppThirdSellZ0 : Center ℚ := (Center.window? oppThirdSellSteps 0 3).get (by decide +kernel)
++def oppThirdSellD2Full : Decomposition ℚ :=
++  openStage oppThirdSellSteps 1 0 (by decide) [oppThirdSellZ0, oppThirdSellZ2]
++    (by decide +kernel) (by decide +kernel)
++
++/-- 项 10a 见证加强版（替换原 `same_rule_two_decomps_opposite_thirdSell`）：原第二账本只记中枢 `[3, 6)`，
++漏掉可成核的段 0 至 2；本版第二账本同时记 `[0, 3)` 与 `[3, 6)`。两份分解同段表、同深度 1、同观察起点 0，
++都无完成块（切点表 `[0]`，故块规则不参与合法性判定），在切点 7 上正式三卖一真一假。 -/
++theorem same_rule_two_decomps_opposite_thirdSell_full :
++    oppThirdSellD1.steps = oppThirdSellD2Full.steps ∧
++    oppThirdSellD1.depth = 1 ∧ oppThirdSellD2Full.depth = 1 ∧
++    oppThirdSellD1.origin = 0 ∧ oppThirdSellD2Full.origin = 0 ∧
++    oppThirdSellD1.marks = [0] ∧ oppThirdSellD2Full.marks = [0] ∧
++    CanSeedCenter oppThirdSellSteps 0 = true ∧
++    isThirdSell oppThirdSellD1 7 = true ∧
++    isThirdSell oppThirdSellD2Full 7 = false ∧
++    phaseAt oppThirdSellD2Full 7 = some .oscillation := by
++  decide +kernel
++
+ /-- 项 10a / 10c 补证：在 `Fm82BottomThirdSell` 的同一段表上显式断言切点 9 双视角三卖相反。 -/
+ theorem fm82_bottom_views_opposite_thirdSell_at_9 :
+     oldView.steps = newView.steps ∧

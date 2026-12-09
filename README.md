@@ -318,7 +318,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-l1-fm50` | 27 | 6 | 254939 |
 | `fm-pre-w4-l1-supp-20-40a` | 10 | 3 | 44515 |
 | `fm-pre-w4-rev-fm21` | 28 | 4 | 96538 |
-| `fm-pre-w4-rev-fm25` | 19 | 4 | 206803 |
+| `fm-pre-w4-rev-fm25` | 30 | 2 | 288465 |
 | `fm-pre-w4-rev-fm31` | 27 | 3 | 92828 |
 | `fm-pre-w4-rev-fm32` | 18 | 3 | 169634 |
 | `fm-pre-w4-rev-fm33` | 31 | 10 | 185629 |
@@ -361,4 +361,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **31414** | **17502** | **263948252** |
+| **TOTAL** | **31425** | **17500** | **264029914** |
