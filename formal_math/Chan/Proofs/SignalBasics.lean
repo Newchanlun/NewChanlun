@@ -355,6 +355,15 @@ theorem secondStrength_some_implies_firstPoint {P : Type} [LinearOrder P]
     ((phaseAt_isSome_iff d cut).mp (by simp [hphase])).2
   exact ⟨hcut3, by omega, by omega, by omega, hfp, hphase⟩
 
+/-- 现行第二类买点为真蕴含 `3 ≤ cut` 且前两段处第一类买点为真。 -/
+theorem isSecondBuy_implies_isFirstBuy {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
+    (h : isSecondBuy d judge cut = true) :
+    3 ≤ cut ∧ isFirstBuy d judge (cut - 2) = true := by
+  obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp h
+  obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .up cut st hst
+  exact ⟨h3, hfp⟩
+
 end FirstAndSecondImplications
 
 end
