@@ -372,22 +372,21 @@ jobs:
         working-directory: rust
 
     steps:
-      # #1875：Rust 作业用 sparse checkout，不拉 Rust 构建与测试从不读取的大目录（topological-computation 约 620 MB
-      #   的词典语料与运行日志、根目录与 docs 下的 PDF、p7_inputs）。核对过 rust/、s_session/、.github/scripts 与本作业步骤
-      #   均不引用这些路径（formal/ 里只在注释中提到 PDF 文件名）；只拉需要的 blob（filter: blob:none）。
+      # #1875：Rust 构建/检查作业改为正向 sparse-checkout（仅拉取 rust/、s_session/ 与 .github/，排除 6.6 MB DevSkim 基线），
+      #   将每作业检出由 ~6,625 文件 / ~168 MB 压降至 ~1,003 文件 / ~45 MB（-85% 文件、-73% 字节），
+      #   且未来新增非 Rust 顶层目录不再自动拖慢 Rust 检出；需外部夹具的 rust-test-default / rust-test-default-bins
+      #   另用 *rust-default-checkout，仅跑预编译二进制的分片作业另用 *rust-prebuilt-s-checkout。
       - &rust-checkout
         uses: actions/checkout@v4
         with:
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /*
-            !/topological-computation*/
-            !/p7_inputs/
-            !/docs/chanlun/
-            !/docs/pdfs/
-            !/docs/formal-chain/
-            !/*.pdf
+            /rust/
+            /s_session/
+            /.github/
+            !/.github/devskim-baseline.json
+            !/.github/devskim-reviewed-1488.json
 
       - uses: ./.github/actions/rust-job-setup
         id: setup
@@ -709,7 +708,22 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      # #1875：仅 rust-test-default（lav_seal / funding_record）与 rust-test-default-bins（certificate_chain_single_source）
+      #   需要额外只读夹具目录，单独追加 formal/Origin、chanlun/review-results 与 ADR 0040。
+      - &rust-default-checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            /s_session/
+            /.github/
+            !/.github/devskim-baseline.json
+            !/.github/devskim-reviewed-1488.json
+            /formal/Origin/
+            /chanlun/review-results/
+            /docs/adr/0040-funding-signature-and-chong-derivation.md
 
       - uses: ./.github/actions/rust-job-setup
 
@@ -797,6 +811,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4
@@ -831,7 +846,7 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      - *rust-default-checkout
 
       - uses: ./.github/actions/rust-job-setup
 
@@ -953,7 +968,17 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      # #1875：仅运行预编译 s_structure_session 二进制的分片作业无需 rust/src（~36 MB），
+      #   只需 s_session/ 夹具、.github/scripts/ 与 rust/Cargo.toml（保留 working-directory: rust 与 manifest_dir）。
+      - &rust-prebuilt-s-checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /s_session/
+            /.github/scripts/
+            /rust/Cargo.toml
 
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
@@ -1037,6 +1062,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4
@@ -1145,7 +1171,13 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/
+            /rust/Cargo.toml
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
         with:
@@ -1195,7 +1227,7 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      - *rust-prebuilt-s-checkout
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
         with:
@@ -1304,7 +1336,16 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      # #1875：预编译 economic lib 分片作业无需 rust/src，仅需 s_session/、.github/scripts/、rust/tests/（history_simulation_entry.py）与 rust/Cargo.toml。
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /s_session/
+            /.github/scripts/
+            /rust/tests/
+            /rust/Cargo.toml
 
       - name: Set up Python 3.13 (#1323)
         id: setup-python
@@ -1371,6 +1412,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4
