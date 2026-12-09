@@ -9,18 +9,8 @@ import Chan.Proofs.SignalBasics
 
 /-! # 背驰与区间套基础性质
 
-本文件收录 `Chan/Defs/Dynamics/Divergence` 及其上游力度配置的基础性质，涵盖：
-1. 力度读数的前缀因果性、在线背驰按 `Chan.Defs.Path.DelayedCausal` 延迟 0 的前缀决定性（按类型成立），以及 `divJudge` 的合窗与镜像规格；
-2. 趋势背驰与盘整背驰的作用域互斥，趋势背驰后比较段不退化；
-3. 趋势终结三标签（`TrendEndCase`）互斥（按定义成立），情形一与情形二的位置门两两矛盾；
-4. `DivGeometry.trendSide` 与 `classifyTrend` 的对齐关系；
-5. 一类买卖点与独立离开段及终结三分情形一的关系、趋势转折后继分类、小转大必要条件抽取、区间套逐级嵌套与长度上界、两可延拓定理；
-6. `DivConfirmed` 与 `DivTouchedCore` 回拉结论的投影抽取。
-
-注：基线已有同题已证定理的项（如 `divTouchedCore_imp_crossedCore`、`nestedDivChain_of_strict`、
-`nestedDivChain_erase`、`divJudge` 因果规格（基线 `Chan.Proofs.SecondPointCandidatesCausality.divJudge_prefix_causal`）、
-在线背驰后比较段右端即当下（基线 `Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now`）
-与参照集四读法单调性等）不在此重写。各条的前提与结论以签名为准。 -/
+本文件收录 `Chan/Defs/Dynamics/Divergence.lean` 背驰谓词族的定理，主题包括力度读数与在线背驰的前缀性、趋势背驰与盘整背驰的作用域互斥、终结三标签的互斥与位置门、`trendSide` 与 `classifyTrend` 的对齐、一类点与离开段、区间套链与价格层两可延拓，以及事后确认的投影。
+各条的前提以签名为准。 -/
 
 namespace Chan.Proofs.DivergenceBasics
 
@@ -29,7 +19,7 @@ open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry Chan.Def
 
 @[expose] public section
 
-/-! ### 一、在线背驰与力度读数的前缀决定性（对应第 1 项） -/
+/-! ### 一、力度读数与 `DivOnline` 的前缀因果及 `divJudge` 合窗与镜像规格 -/
 
 private theorem take_eq_of_le {α : Type _} {h₁ h₂ : List α} {m n : Nat}
     (hmn : m ≤ n) (hpre : h₁.take n = h₂.take n) :
@@ -162,7 +152,7 @@ theorem passes_causal (mode : ForceCompareMode) (spec : ForceSpec)
           (by intro h; cases h) (hlat ▸ hpre)
     simp only [Bool.true_and, hme, forceWeaker_causal mode spec h₁ h₂ side hpre]
 
-/-- 对任意力度配方与比较档，`divJudge` 满足合窗规格 `DivJudgeIndepOfIndex`：改变连接段下标参数不改变判定结果。 -/
+/-- 对任意力度配方与比较档，`divJudge` 按定义满足 `DivJudgeIndepOfIndex`：`divJudge` 定义体忽略连接段下标参数，改变该参数不改变返回值。 -/
 theorem divJudge_indepOfIndex (recipe : ForceRecipe) (mode : ForceCompareMode) :
     DivJudgeIndepOfIndex recipe mode :=
   fun _ _ _ _ _ _ => rfl
@@ -386,9 +376,9 @@ theorem divJudge_mirrorEquiv (recipe : ForceRecipe) (mode : ForceCompareMode) :
                               · simp [hbc]
                   · simp [guard, hgap]
 
-/-- 在线背驰由前缀决定：把整条历史 `H` 截到下标 `i`（含）后交给 `DivOnline`，所得读数满足
-`Chan.Defs.Path.DelayedCausal` 延迟 0。自由 `DivAnalysis` 下 `DivOnline` 的输入本来就是有限前缀，
-本条按类型成立，不含动力学内容；「读到当下」见基线 `divSegment_last_eq_now`。 -/
+/-- 把整条历史 `H` 截到零基下标 `i`（含）再交给 `DivOnline`，所得函数满足 `Chan.Defs.Path.DelayedCausal` 延迟 0；
+在自由 `DivAnalysis` 下 `DivOnline` 只接收有限前缀，本条仅按类型与截断幂等成立，
+不含动力学内容（后比较段右端落在当下见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now`）。 -/
 theorem divOnline_delayedCausal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) :
     Chan.Defs.Path.DelayedCausal
@@ -397,7 +387,7 @@ theorem divOnline_delayedCausal (rule : BlockRule.{0}) (analyse : DivAnalysis ru
   intro h i _
   simp [List.take_take]
 
-/-! ### 二、趋势背驰与盘整背驰的作用域互斥（对应第 5 项） -/
+/-! ### 二、趋势背驰与盘整背驰的作用域互斥 -/
 
 /-- 在同一帧 `f` 与同一走势起点 `since` 上，若 `trendWindow?` 返回非空比较窗（作用域至少两枢），则对任意方向 `side₂`，盘整比较窗列表 `consolWindows` 必为空。 -/
 theorem trendWindow_consolWindows_disjoint {rule : BlockRule.{0}} {depth : Nat} {h : List ℚ}
@@ -434,9 +424,11 @@ theorem trendDiv_consolDiv_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysi
       rw [trendWindow_consolWindows_disjoint f since side₁ side₂ w htw]
       rfl
 
-/-! ### 三、趋势终结三标签互斥（对应第 6 项） -/
+/-! ### 三、趋势终结三标签互斥与情形一、二位置门排斥 -/
 
-/-- 在同一组参数下，`trendEndClassify` 对两个不同的终结标签 `l₁ ≠ l₂` 不能同时返回 `true`。 -/
+/-- 在同一组参数下，`trendEndClassify` 对两个不同标签 `l₁ ≠ l₂` 不能同时返回 `true`；
+本条由 `trendEndClassify` 将单值 `Option TrendEndCase`（`confirmedCase?`）与 `some label` 判等而按定义成立，
+不证明三种终结条件的动力学条件本身互斥。 -/
 theorem trendEndClassify_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (h tail : List ℚ) (side : Dir)
     (spec : ForceSpec) (mode : ForceCompareMode) (l₁ l₂ : TrendEndCase)
@@ -564,8 +556,9 @@ theorem trendDiv_later_first_lt_last (rule : BlockRule.{0}) (analyse : DivAnalys
       rw [hlat]
       exact progresses_implies_first_lt_last h w.later side hprog
 
-/-- 趋势终结情形一的位置门 `endZ ≤ w.first` 与情形二的位置门 `w.last ≤ endZ` 在趋势背驰成立时不能同时成立，
-不依赖 `confirmedCase?` 的分派次序；情形三与前两者的条件重叠在 #2556 登记为未决，不在此陈述。 -/
+/-- 当 `TrendDiv` 成立时，对任意自然数 `endZ`，
+`endZ ≤ spec.window.later.first`（`confirmedCase?` 情形一的位置门）与 `spec.window.later.last ≤ endZ`（情形二的位置门）不能同时成立；
+该排斥不依赖 `confirmedCase?` 的分支次序，本条不涉及情形三与前两者的关系。 -/
 theorem divergentExit_internalReversal_gates_disjoint (rule : BlockRule.{0})
     (analyse : DivAnalysis rule) (depth since : Nat) (h : List ℚ) (side : Dir)
     (spec : ForceSpec) (mode : ForceCompareMode) (endZ : Nat)
@@ -574,7 +567,7 @@ theorem divergentExit_internalReversal_gates_disjoint (rule : BlockRule.{0})
   have hlt := trendDiv_later_first_lt_last rule analyse depth since h side spec mode ht
   omega
 
-/-! ### 四、`trendSide` 与 `classifyTrend` 对齐（对应第 7 项） -/
+/-! ### 四、`trendSide` 与 `classifyTrend` 对齐 -/
 
 private theorem not_gapUp_and_gapDown {a b : Bar ℚ}
     (hu : gapUp a b) (hd : gapDown a b) : False := by
@@ -629,7 +622,8 @@ theorem trendSide_eq_classifyTrend (xs : List (Seg ℚ)) (b : Finished xs) (side
         | false =>
           cases (pairs.all fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) <;> simp
 
-/-- 当分解 `d` 在 `(since, n)` 上的作用域中枢列表 `sameScope d since n` 与完成块 `b` 的中枢列表 `b.centers` 相等时，`trendSide` 与 `classifyTrend` 同输出。 -/
+/-- 当分解 `d` 的作用域中枢列表 `sameScope d since n` 与完成块 `b` 的中枢列表 `b.centers` 相等时，
+`trendSide side (sameScope d since n)` 与 `decide (classifyTrend b = some (trendKind side))` 相等。 -/
 theorem trendSide_sameScope_eq_classifyTrend (d : Decomposition ℚ) (since n : Nat)
     (b : Finished d.steps) (side : Dir)
     (halign : sameScope d since n = b.centers) :
@@ -637,7 +631,7 @@ theorem trendSide_sameScope_eq_classifyTrend (d : Decomposition ℚ) (since n : 
   rw [halign]
   exact trendSide_eq_classifyTrend d.steps b side
 
-/-! ### 五、一类点与终结三分、转折后继分类、小转大必要条件、区间套嵌套与两可延拓（对应第 8 项） -/
+/-! ### 五、一类点与终结情形一、转折后继分类、小转大条件抽取、区间套嵌套与价格层两可延拓 -/
 
 /-- 若分解 `d` 中每个结束于切点 `cut` 且分类为 `trendKind side` 的完成块均没有位于末枢之后的独立离开段（即 `b.stop ≤ z.stop`），则反向一类点 `firstPoint d judge side.flip cut` 必为 `false`。 -/
 theorem no_firstPoint_without_independent_exit (d : Decomposition ℚ)
@@ -780,7 +774,10 @@ theorem oldTrend?_implies_post_turn_classification (d : Decomposition ℚ)
     simp only [Option.any_some, bne_iff_ne, ne_eq] at hcb
     cases side <;> cases k <;> simp [Dir.flip, trendKind] at hcb ⊢
 
-/-- 若 `SmallDivTriggersBigTurn` 返回 `true`，则可由定义抽取出 `small < big`、小级事后确认背驰、大级 `oldTrend?` 转折跨度，以及该跨度内最后一个次级中枢上在转折起点之后的反向第三类事件（对应 `subBreak ... thirdOnly := true` 门）。 -/
+/-- 若 `SmallDivTriggersBigTurn` 返回 `true`，则按定义可展开得到 `small < big`、`h.length - 1 ≤ turn`、
+存在 `n < tail.length` 使 `tail.take (n + 1)` 满足小级 `DivConfirmed`，以及大级与次级延拓帧 `g`、`sub`、
+大级 `oldTrend? g.stage side turn = some span`（满足 `span.first ≤ spec.window.later.first`）和该跨度内最后一个次级中枢 `z` 上的反向离开下标 `i` 与回试段 `retest`（满足 `h.length - 1 ≤ retest.source.last`，
+对应 `subBreak` 在 `thirdOnly := true` 下的条件）。 -/
 theorem smallDivTriggersBigTurn_implies_sublevel_third
     (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (small big since turn : Nat) (h tail : List ℚ) (side : Dir)
@@ -838,7 +835,7 @@ theorem smallDivTriggersBigTurn_implies_sublevel_third
               · exact ⟨g, sub, span, z, i, retest, rfl, rfl, hold, hspan_le, hz, hdep, hret, hre⟩
               · simp [hre] at hsb
 
-/-- 单元素链满足主口径区间套 `NestedDivChain`，当且仅当该项满足 `DivSegment`。 -/
+/-- 对单元素链 `[(k, s)]`，`NestedDivChain` 按定义与 `DivSegment` 的布尔返回值相等（无相邻对与尾项约束）。 -/
 theorem nestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
     (mode : ForceCompareMode) (k : Nat) (s : Span) :
@@ -846,7 +843,7 @@ theorem nestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalys
       DivSegment rule analyse k since h side spec mode s := by
   simp [NestedDivChain, DivGeometry.checkedChain]
 
-/-- 单元素链满足严格口径区间套 `StrictNestedDivChain`，当且仅当该项满足 `DivSegment`。 -/
+/-- 对单元素链 `[(k, s)]`，`StrictNestedDivChain` 按定义与 `DivSegment` 的布尔返回值相等（无相邻对与尾项约束）。 -/
 theorem strictNestedDivChain_singleton_iff (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
     (mode : ForceCompareMode) (k : Nat) (s : Span) :
@@ -1137,9 +1134,10 @@ private theorem divOnline_extract_frame_last_center
                   · rw [ite_eq_right_iff.mpr (fun hc => False.elim (hcond hc))] at hwmem
                     simp at hwmem
 
-/-- 两可延拓（自由 `DivAnalysis` 下可陈述的价格层版本）：在线背驰成立时，同一分析帧的末枢 `z` 上，
-既有全部样本落入闭核且使落核确认成立的非空延拓 `tail₁`；也对任意长度 `m` 有全部样本严格越过
-离开侧核沿的延拓 `tail₂`，其每个前缀都不获事后确认。「延拓出下一个中枢」须固定分析器，此处不陈述。 -/
+/-- 同一分析帧末枢上的价格层两可延拓：当 `DivOnline` 成立时，存在 `analyse depth h = some f` 与其作用域末枢 `z`，
+使得既有非空尾段 `tail₁` 其全部样本满足 `touches z` 且 `DivTouchedCore` 为 `true`，
+又对任意长度 `m` 存在长度为 `m` 的尾段 `tail₂` 其全部样本严格越过离开侧核沿 `edge side z.core` 且对任意 `n` 有 `DivConfirmed` 在 `tail₂.take n` 上为 `false`；
+本条在自由 `DivAnalysis` 上只陈述价格层延拓，不陈述延拓出下一个中枢。 -/
 theorem divOnline_two_way_extension (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (h : List ℚ) (side : Dir)
     (spec : ForceSpec) (mode : ForceCompareMode)
@@ -1186,7 +1184,7 @@ theorem divOnline_two_way_extension (rule : BlockRule.{0}) (analyse : DivAnalysi
       rw [hp'.2, hahead]
       simp
 
-/-! ### 六、事后确认回拉结论的投影抽取（对应第 9 项循环性机检呈现） -/
+/-! ### 六、事后确认定义的合取分量投影 -/
 
 private theorem confirmedBy_return_projection
     (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
@@ -1218,7 +1216,9 @@ private theorem confirmedBy_return_projection
         simp only [Option.any_some] at hmatch
         exact ⟨f, z, rfl, hz, hmatch.1⟩
 
-/-- 对任意输入，`DivConfirmed = true` 经定义投影即可直接得到在线背驰成立以及延拓 `tail` 存在样本不再严格越过末枢离开侧核沿。 -/
+/-- 按 `DivConfirmed`（经 `DivGeometry.confirmedBy`）定义直接展开合取分量可得：若 `DivConfirmed = true`，
+则 `DivOnline = true` 且存在分析帧 `f` 与其作用域末枢 `z`，使得 `tail` 存在样本不再严格越过离开侧核沿 `edge side z.core`；
+本条仅为定义分量投影，不是动力学推导。 -/
 theorem divConfirmed_return_by_projection (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (h tail : List ℚ) (side : Dir)
     (spec : ForceSpec) (mode : ForceCompareMode)
@@ -1231,7 +1231,9 @@ theorem divConfirmed_return_by_projection (rule : BlockRule.{0}) (analyse : DivA
   confirmedBy_return_projection rule analyse
     (fun z p => !ahead side p (edge side z.core)) depth since h tail side spec mode hconf
 
-/-- 对任意输入，`DivTouchedCore = true` 经定义投影即可直接得到在线背驰成立以及延拓 `tail` 存在样本落入末枢闭核。 -/
+/-- 按 `DivTouchedCore`（经 `DivGeometry.confirmedBy`）定义直接展开合取分量可得：若 `DivTouchedCore = true`，
+则 `DivOnline = true` 且存在分析帧 `f` 与其作用域末枢 `z`，使得 `tail` 存在样本满足 `touches z`（落入末枢闭核）；
+本条仅为定义分量投影，不是动力学推导。 -/
 theorem divTouchedCore_return_by_projection (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (h tail : List ℚ) (side : Dir)
     (spec : ForceSpec) (mode : ForceCompareMode)

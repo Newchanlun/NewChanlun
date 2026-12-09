@@ -10,21 +10,9 @@ public import Chan.Audit.Separation.Fm82ThirdPoints
 public import Chan.Audit.Separation.Fm83Turn
 public import ChanTest.SignalWitnesses
 
-/-! # 背驰与区间套见证、反例与账本夹具
+/-! # 背驰与区间套的见证
 
-本文件收录 FM-41 对应的具体见证、边界反例、前提可满足实例与补充夹具，涵盖：
-1. 卖侧（上涨趋势背驰）的 `DivFrame` 夹具、同前缀双延拓 `DivConfirmed` 分离见证与情形一终结见证（对应第 2、5、6、8a、11 项）；
-2. 原始价格序列不等于段端点、正变差与速度斜率类力度均不退化的多点 `DivFrame` 夹具及跨级别区间套双层夹具（对应第 8d、11 项）；
-3. 趋势终结三标签均不成立的非平凡不穷尽见证（对应第 6 项）；
-4. `trendSide` 与 `classifyTrend` 在作用域未对齐时的两类反例见证（对应第 7 项）；
-5. 无独立离开段排除一类点、以及一类点成立但不自动推出情形一的边界见证（对应第 8a 项）；
-6. 小转大次级三类点非充分性见证，以及自由 `DivAnalysis` 下小级背驰加转折不自动蕴含次级三类点的见证（对应第 8c 项）；
-7. 创新极值与力度减弱独立的全部四种布尔组合见证（对应第 8e 项）；
-8. 下跌两枢在线趋势底背驰后未回拉第二中枢、在下方形成第三下跌中枢并续跌触发二次在线底背驰的判例见证（对应第 9a、9e 项）；
-9. 创新极值四参照集读法补齐真值向量 `1101` 的分离见证（对应第 10 项）；
-10. 目标陈述文件各带前提定理的前提可满足见证。
-
-所有证明体均在内核中闭合，无未完证明或禁用构造。 -/
+本文件收录 `Chan.Proofs.DivergenceBasics` 各主题在具体输入上的见证、反例与前提可满足实例，以及背驰夹具，输入多为手给。 -/
 
 @[expose] public section
 
@@ -36,7 +24,7 @@ open Chan.Proofs.DivergenceLimitsExtremeRef Chan.Proofs.ForceSpecBasics
 open Chan.Audit.Separation.Fm82ThirdPoints
 open ChanTest.SignalWitnesses
 
-/-- 辅助构造：在规则 `rule` 下按精确价格序列匹配返回单个 `DivFrame`。 -/
+/-- 手给分析器辅助构造：在规则 `rule` 下，仅当查询层深 `k = depth` 且价格序列 `h = h₀` 时返回 `some f`（经类型传递），其余输入均返回 `none`。 -/
 def singleFrameAnalysis {rule : BlockRule.{0}} (depth : Nat) (h₀ : List ℚ)
     (f : DivFrame rule depth h₀) : DivAnalysis rule :=
   fun k h =>
@@ -44,7 +32,8 @@ def singleFrameAnalysis {rule : BlockRule.{0}} (depth : Nat) (h₀ : List ℚ)
       if hh : h = h₀ then some (hk ▸ hh ▸ f) else none
     else none
 
-/-- 辅助构造：在规则 `rule` 下按两个不同价格序列返回对应 `DivFrame`。 -/
+/-- 手给分析器辅助构造：在规则 `rule` 下，仅当 `k = depth` 时依次匹配 `h = h₁`（返回 `some f₁`）与 `h = h₂`（返回 `some f₂`，
+若 `h₁ = h₂` 则优先返回 `f₁`），其余输入均返回 `none`。 -/
 def pairFrameAnalysis {rule : BlockRule.{0}} (depth : Nat)
     (h₁ : List ℚ) (f₁ : DivFrame rule depth h₁)
     (h₂ : List ℚ) (f₂ : DivFrame rule depth h₂) : DivAnalysis rule :=
@@ -55,7 +44,8 @@ def pairFrameAnalysis {rule : BlockRule.{0}} (depth : Nat)
       else none
     else none
 
-/-- 辅助构造：在同一历史前缀上按两个不同层深返回对应 `DivFrame`。 -/
+/-- 手给分析器辅助构造：仅当价格序列 `h = h₀` 时依次匹配层深 `k = d₁`（返回 `some f₁`）与 `k = d₂`（返回 `some f₂`，
+若 `d₁ = d₂` 则优先返回 `f₁`），其余输入均返回 `none`。 -/
 def twoDepthAnalysis {rule : BlockRule.{0}} (h₀ : List ℚ)
     (d₁ : Nat) (f₁ : DivFrame rule d₁ h₀)
     (d₂ : Nat) (f₂ : DivFrame rule d₂ h₀) : DivAnalysis rule :=
@@ -66,20 +56,23 @@ def twoDepthAnalysis {rule : BlockRule.{0}} (h₀ : List ℚ)
       else none
     else none
 
-/-- 辅助构造：构造跨多格的原始有理数价格段。 -/
+/-- 手给段辅助构造：经 `Seg.ofBounds` 按给定的方向 `d`、闭来源跨度 `[i, j]`（`i ≤ j`）、价格包络 `[lo, hi]` 与出入口端价 `en`、
+`ex` 构造 `Seg ℚ`。 -/
 def mkMultiSeg (d : Dir) (i j : Nat) (hij : i ≤ j) (lo hi : ℚ) (hlh : lo ≤ hi)
     (en ex : ℚ) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
   Seg.ofBounds d ⟨lo, hi, hlh⟩ ⟨i, j, hij⟩ en ex hen hex
 
-/-- 通用手给规则：任意合法非空窗口 `[i, j)` 均返回级别 0 且已确认。 -/
+/-- 手给块规则：当且仅当 `i < j ∧ j ≤ xs.length` 时 `rank` 返回 `some 0`、`confirmed` 返回 `true`；
+否则 `rank` 返回 `none`、`confirmed` 返回 `false`。 -/
 def fm41AnyBlockRule : BlockRule.{0} where
   rank _ xs _ i j := if decide (i < j ∧ j ≤ xs.length) then some 0 else none
   confirmed _ xs _ i j := decide (i < j ∧ j ≤ xs.length)
 
-/-! ### 一、卖侧（上涨趋势背驰）夹具、同前缀双延拓与情形一见证（第 2、5、6、8a、11 项） -/
+/-! ### 一、手给卖侧上涨趋势夹具、同前缀双延拓与情形一见证 -/
 
-/-- 卖侧（上涨趋势背驰）前缀价格序列（9 点）：段 0 至 2 成核 `[2, 4]`（外缘 `[1, 5]`），段 3 连接段 `2 → 12`（幅度 10），
-段 4 至 6 成核 `[10, 12]`（外缘 `[9, 13]`），开放离开段 `[7, 8]` 为 `10 → 16`（幅度 6，创新高 16 且越过核上沿 12）。 -/
+/-- 手给 9 点价格序列 `[4, 1, 5, 2, 12, 9, 13, 10, 16]`（零基下标 0 至 8）：前 8 点经 `legs` 生成的零基段 0 至 2 成核 `[2, 4]`（外缘 `[1, 5]`）、
+段 3 为 `2 → 12`（端点差 10）、段 4 至 6 成核 `[10, 12]`（外缘 `[9, 13]`），末两采样（零基下标 7 至 8）为 `10 → 16`（端点差 6，
+高点 16 高于 12）。 -/
 def sellTrendH : List ℚ := [4, 1, 5, 2, 12, 9, 13, 10, 16]
 def sellTrendSteps : List (Seg ℚ) := legs [4, 1, 5, 2, 12, 9, 13, 10]
 def sellTrendC1 : Center ℚ := (Center.window? sellTrendSteps 0 3).get (by decide +kernel)
@@ -89,7 +82,8 @@ def sellTrendStage : Decomposition ℚ :=
   openStage sellTrendSteps 1 0 (by decide +kernel) [sellTrendC1, sellTrendC2]
     (by decide +kernel) (by decide +kernel)
 
-/-- 卖侧（上涨趋势背驰）`DivFrame` 夹具（深度 1、规则 `noCapRule`、`opened := some 7`）。 -/
+/-- 手给 `DivFrame` 夹具（规则 `noCapRule`、深度 1、价格列 `sellTrendH`、`opened := some 7`，
+底层分解 `sellTrendStage` 由 `openStage` 手工构造）。 -/
 def sellTrendDivFrame : DivFrame noCapRule 1 sellTrendH where
   stage := sellTrendStage
   atRule := rfl
@@ -120,10 +114,11 @@ def sellTrendSpec : ForceSpec :=
 def sellTrendAnalysis : DivAnalysis noCapRule :=
   singleFrameAnalysis 1 sellTrendH sellTrendDivFrame
 
-/-- 第 2 项具体见证（卖侧上涨趋势场景）：在同一前缀 `sellTrendH` 上在线背驰为真；
-延拓 `[12]` 使落核确认 `DivTouchedCore` 与越沿确认 `DivConfirmed` 均为真；
-延拓 `[17, 12]`（先刷新高点）与 `[14]`（未回核沿）均使 `DivConfirmed` 为假。
-同时核验固定 `since = 0` 上 `TrendDiv = true` 而 `ConsolDiv = false`（满足第 5 项前提）。 -/
+/-- 手给输入见证（手给价格前缀 `sellTrendH`、手给单帧分析器 `sellTrendAnalysis`、手给端点差配置 `sellTrendSpec`，规则 `noCapRule`、
+深度 1、`since = 0`、方向 `.up`、严格档 `.strict`）：两手给中枢核为 `[2, 4]` 与 `[10, 12]`，`trendWindow?` 为 `some`，
+`TrendDiv = true`、`ConsolDiv = false`、`DivOnline = true`；
+同一前缀接尾段 `[12]` 时 `DivTouchedCore` 与 `DivConfirmed` 均为 `true`，
+接 `[17, 12]` 或 `[14]` 时 `DivConfirmed` 均为 `false`。 -/
 theorem wit_divConfirmed_not_prefix_determined :
     sellTrendC1.core.lo = 2 ∧ sellTrendC1.core.hi = 4 ∧
     sellTrendC2.core.lo = 10 ∧ sellTrendC2.core.hi = 12 ∧
@@ -137,7 +132,7 @@ theorem wit_divConfirmed_not_prefix_determined :
     DivConfirmed noCapRule sellTrendAnalysis 1 0 sellTrendH [14] .up sellTrendSpec .strict = false := by
   decide +kernel
 
-/-- 卖侧上涨趋势加上回拉尾段 `[12]` 后的延拓价格列与完成块帧（用于情形一终结与一卖对齐核验）。 -/
+/-- 手给 10 点延拓价格序列 `sellTrendH ++ [12]`（供下方手给延拓分解 `sellTrendExtStage` 与帧 `sellTrendExtFrameAny` 使用）。 -/
 def sellTrendExtH : List ℚ := sellTrendH ++ [12]
 def sellTrendExtSteps : List (Seg ℚ) := legs sellTrendExtH
 def sellTrendExtC1 : Center ℚ := (Center.window? sellTrendExtSteps 0 3).get (by decide +kernel)
@@ -229,8 +224,12 @@ def sellTrendExtFrameAny : DivFrame fm41AnyBlockRule 1 sellTrendExtH where
 def sellTrendPairAnalysis : DivAnalysis fm41AnyBlockRule :=
   pairFrameAnalysis 1 sellTrendH sellTrendPreFrameAny sellTrendExtH sellTrendExtFrameAny
 
-/-- 卖侧情形一终结与一卖同位见证，同时满足 `confirmedCase_divergentExit_has_independent_exit`
-与 `trendEndClassify_disjoint` 的全部前提。 -/
+/-- 手给输入见证（规则 `fm41AnyBlockRule`、手给双帧分析器 `sellTrendPairAnalysis`、深度 1、`since = 0`、手给前缀 `sellTrendH`、
+尾段 `[12]`、方向 `.up`、手给配置 `sellTrendSpec`、
+严格档 `.strict`）：`confirmedCase?` 返回 `some .divergentExit`，
+`trendEndClassify` 对 `.divergentExit` 为 `true` 且对 `.internalReversal` 与 `.reverseThird` 均为 `false`，
+手给完成块满足 `sellTrendExtC2.stop < sellTrendExtFinished.stop`，
+且手给延拓分解 `sellTrendExtStage` 在切点 8 处配端点差严格档 `divJudge` 满足 `isFirstSell = true`。 -/
 theorem wit_sellTrend_divergentExit_and_firstSell :
     confirmedCase? fm41AnyBlockRule sellTrendPairAnalysis 1 0 sellTrendH [12] .up sellTrendSpec .strict =
       some .divergentExit ∧
@@ -245,12 +244,12 @@ theorem wit_sellTrend_divergentExit_and_firstSell :
       true := by
   decide +kernel
 
-/-! ### 二、非退化多点原始价格 `DivFrame` 与跨级别区间套夹具（第 8d、11 项） -/
+/-! ### 二、手给多点价格 `DivFrame` 与双层区间套夹具 -/
 
-/-- 21 点多格原始价格序列：每段跨 2 至 4 格，内部含折返采样点，段端点不等于全部原始价格采样。
-段 0 至 2（下标 0 至 6）成核 `[2, 4]`（外缘 `[1, 5]`）；段 3（下标 6 至 10：`2, 7, 5, 10, 14`）为连接段 `b`；
-段 4 至 6（下标 10 至 16）成核 `[12, 14]`（外缘 `[11, 16]`）；
-开放离开段 `c`（下标 16 至 20：`12, 15, 13, 17, 18`）创新高 18 且力度弱于 `b`。 -/
+/-- 手给 21 点价格序列（零基下标 0 至 20）：供下方手给段表 `multiBarSteps` 使用，
+其中零基段 0 至 2（下标 0 至 6）成核 `[2, 4]`（外缘 `[1, 5]`），段 3（下标 6 至 10，采样 `2, 7, 5, 10, 14`）为前比较段，
+段 4 至 6（下标 10 至 16）成核 `[12, 14]`（外缘 `[11, 16]`），开放段（下标 16 至 20，
+采样 `12, 15, 13, 17, 18`）在下方三组手给力度配置下读数均严格小于前段。 -/
 def multiBarH : List ℚ :=
   [4, 3, 1, 2, 5, 4, 2, 7, 5, 10, 14, 13, 11, 13, 16, 14, 12, 15, 13, 17, 18]
 
@@ -270,7 +269,8 @@ def multiBarStage : Decomposition ℚ :=
   openStage multiBarSteps 1 0 (by decide +kernel) [multiBarC1, multiBarC2]
     (by decide +kernel) (by decide +kernel)
 
-/-- 非退化多点原始价格序列 `DivFrame` 夹具（深度 1、`opened := some 16`）。 -/
+/-- 手给 `DivFrame` 夹具（规则 `noCapRule`、深度 1、价格列 `multiBarH`、`opened := some 16`，
+底层分解 `multiBarStage` 由 `openStage` 手工构造）。 -/
 def multiBarDivFrame : DivFrame noCapRule 1 multiBarH where
   stage := multiBarStage
   atRule := rfl
@@ -304,14 +304,15 @@ def multiBarSpecPv : ForceSpec :=
 def multiBarSpecSpd : ForceSpec :=
   ⟨multiBarWin, unitSpeedPotential, .posVar, .interiorOnly⟩
 
-/-- 用于测斜率的完成离开段 `c`（下标 16 至 20，由 12 到 18，历时 4 格，斜率 `3 / 2`）。 -/
+/-- 手给向上段 `Seg ℚ`（零基跨度 `[16, 20]`，端价由 12 至 18，历时 4 格，`segSlope` 读数为 `3 / 2`）。 -/
 def multiBarSegC : Seg ℚ :=
   mkMultiSeg .up 16 20 (by decide) 12 18 (by decide) 12 18 (by decide) (by decide)
 
 def multiBarSegB : Seg ℚ :=
   mkMultiSeg .up 6 10 (by decide) 2 14 (by decide) 2 14 (by decide) (by decide)
 
-/-- 在 `multiBarH` 上的底层（深度 0）细粒度分解帧：包含真子跨度 `[18, 20]`（位于顶层背驰段 `[16, 20]` 内部且右端钉在当下 20）。 -/
+/-- 手给 3 段底层段表 `List (Seg ℚ)`（零基跨度依次为 `[16, 17]`、`[17, 18]`、`[18, 20]`，
+供下方手给深度 0 帧 `multiBarLowFrame` 在 `multiBarH` 上构造真子跨度 `[18, 20]`）。 -/
 def multiBarLowSteps : List (Seg ℚ) :=
   [ mkMultiSeg .up   16 17 (by decide) 12 15 (by decide) 12 15 (by decide) (by decide)
   , mkMultiSeg .down 17 18 (by decide) 13 15 (by decide) 15 13 (by decide) (by decide)
@@ -333,13 +334,19 @@ def multiBarLowFrame : DivFrame noCapRule 0 multiBarH where
   opened := none
   boundary := by intro j hj; simp at hj
 
-/-- 跨级别双层分析器：深度 1 为 `multiBarDivFrame`，深度 0 为 `multiBarLowFrame`。 -/
+/-- 手给双层分析器（规则 `noCapRule`）：仅在价格列为 `multiBarH` 时于深度 1 返回 `some multiBarDivFrame`、
+于深度 0 返回 `some multiBarLowFrame`，其余输入返回 `none`。 -/
 def multiBarNestAnalysis : DivAnalysis noCapRule :=
   twoDepthAnalysis multiBarH 1 multiBarDivFrame 0 multiBarLowFrame
 
-/-- 非退化多点夹具与跨级别区间套夹具见证：
-端点差与正变差读数互不退化（`(12, 6)` 对 `(14, 8)`），单位速度正变差 `(14, 11)` 与段斜率 `(3, 3 / 2)` 均非退化，
-三种配方均使 `TrendDiv` 为真；且深度 1 与深度 0 构成满足 `StrictNestedDivChain` 与 `NestedDivChain` 的双层区间套链。 -/
+/-- 手给多点夹具与双层区间套见证（手给价格列 `multiBarH`、手给双层分析器 `multiBarNestAnalysis`、规则 `noCapRule`、方向 `.up`、
+严格档 `.strict`）：`evalForce` 在端点差 `multiBarSpecEp` 上读得 `(some 12, some 6)`、
+在价格正变差 `multiBarSpecPv` 上读得 `(some 14, some 8)`、
+在单位速度正变差 `multiBarSpecSpd` 上读得 `(some 14, some 11)`，
+手给段 `multiBarSegB` 与 `multiBarSegC` 的 `segSlope` 为 `3` 与 `3 / 2`；三组配置在深度 1、
+`since = 0` 上均使 `TrendDiv = true`，
+且 `multiBarSpecPv` 在链 `[(1, [16, 20]), (0, [18, 20])]` 上使 `DivSegment`（深度 1 跨度 `[16, 20]`）、
+`NestedDivChain` 与 `StrictNestedDivChain` 均为 `true`。 -/
 theorem wit_fixture_multibar_nondegenerate_and_nested :
     evalForce multiBarSpecEp multiBarH .up .earlier = some 12 ∧
     evalForce multiBarSpecEp multiBarH .up .later = some 6 ∧
@@ -359,11 +366,11 @@ theorem wit_fixture_multibar_nondegenerate_and_nested :
       [(1, ⟨16, 20, by decide⟩), (0, ⟨18, 20, by decide⟩)] = true := by
   decide +kernel
 
-/-! ### 三、趋势终结三标签不穷尽见证（第 6 项）与无独立 c 段一类点边界见证（第 8a 项） -/
+/-! ### 三、趋势终结三标签不穷尽与一类点边界手给见证 -/
 
-/-- 非背驰上涨趋势接盘整完成块的价格序列（12 点）：
-段 0 至 2 成核 `[2, 4]`；段 3 连接段 `2 → 10`（幅度 8）；段 4 至 6 成核 `[8, 10]`；
-段 7 离开段 `8 → 19`（幅度 11 > 8，不背驰）；随后段 8 至 10（`19 → 13 → 16 → 14`）构成新盘整块（核 `[14, 16]`，位于 C2 之上故无向下三类点）。 -/
+/-- 手给 9 点前缀价格序列 `[4, 1, 5, 2, 10, 7, 11, 8, 19]`（零基下标 0 至 8）：前 8 点经 `legs` 生成的零基段 0 至 2 成核 `[2, 4]`、
+段 3 为 `2 → 10`（端点差 8）、段 4 至 6 成核 `[8, 10]`，末两采样（零基下标 7 至 8）为 `8 → 19`（端点差 11）；
+接手给尾段 `nonExhTail = [13, 16, 14]` 构成 12 点序列 `nonExhFullH`，其中零基段 8 至 10 成核 `[14, 16]`。 -/
 def nonExhPreH : List ℚ := [4, 1, 5, 2, 10, 7, 11, 8, 19]
 def nonExhTail : List ℚ := [13, 16, 14]
 def nonExhFullH : List ℚ := nonExhPreH ++ nonExhTail
@@ -487,8 +494,11 @@ def nonExhAnalysis : DivAnalysis fm41AnyBlockRule :=
 def nonExhSpec : ForceSpec :=
   ⟨⟨⟨3, 4, by decide⟩, ⟨7, 8, by decide⟩, none, by decide⟩, pricePotential, .endpointDiff, .interiorOnly⟩
 
-/-- 第 6 项不穷尽见证（并满足第 8b 项 `oldTrend?` 前提）：延拓后已形成相邻上涨完成块与盘整完成块、
-`oldTrend?` 在转折点 8 非空，但 `trendEndClassify` 对三个终结标签均返回 `false`（`confirmedCase? = none`）。 -/
+/-- 手给输入不穷尽见证（规则 `fm41AnyBlockRule`、手给双帧分析器 `nonExhAnalysis`、手给前缀 `nonExhPreH` 与尾段 `nonExhTail`、
+手给配置 `nonExhSpec`，深度 1、`since = 0`、方向 `.up`、
+严格档 `.strict`）：手给延拓分解 `nonExhFullStage` 中相邻完成块 `nonExhFinA` 与 `nonExhFinB` 分别由 `classifyTrend` 判为 `some .uptrend` 与 `some .consolidation` 且 `nonExhFinA.stop = nonExhFinB.first`，
+`oldTrend? nonExhFullStage .up 8 = some [0, 8]`，
+而 `confirmedCase? = none` 且 `trendEndClassify` 对三个 `TrendEndCase` 标签均返回 `false`。 -/
 theorem wit_trendEndClassify_nonexhaustive :
     classifyTrend nonExhFinA = some .uptrend ∧
     classifyTrend nonExhFinB = some .consolidation ∧
@@ -503,7 +513,7 @@ theorem wit_trendEndClassify_nonexhaustive :
       .reverseThird = false := by
   decide +kernel
 
-/-- 无独立离开段 `c` 的两枢上涨完成块（`stop = sellTrendC2.stop = 7`）。 -/
+/-- 手给两枢上涨完成块 `Finished sellTrendSteps`（`first = 0`、`stop = sellTrendC2.stop = 7`，末枢之后无独立离开段）。 -/
 def noExitFin : Finished sellTrendSteps where
   first := 0
   stop := 7
@@ -536,8 +546,11 @@ def noExitStage : Decomposition ℚ where
   closingDir? := fun i => sellTrendSteps[i]?.map Seg.dir
   closingAtBase := fun h => by cases h
 
-/-- 第 8a 项边界见证（手给输入）：在无独立离开段（`noExitFin.stop = sellTrendC2.stop = 7`）的上涨趋势完成块上，
-即使使用常真力度判定 `constTrueJudge`，`isFirstSell noExitStage constTrueJudge 7` 仍为 `false`。 -/
+/-- 手给输入边界见证（手给完成块 `noExitFin` 与分解 `noExitStage`、
+手给常真力度判定 `constTrueJudge`）：`classifyTrend noExitFin = some .uptrend`、
+末枢为 `sellTrendC2` 且 `noExitFin.stop ≤ sellTrendC2.stop`（二者皆为 7，无独立离开段），
+在切点 7 处 `isFirstSell noExitStage constTrueJudge 7 = false`；本条仅核验 `isFirstSell` 边界，
+不含 `confirmedCase?` 断言（同历史一卖与 `confirmedCase?` 边界见下方 `wit_sameHistory_firstSell_not_divergentExit`）。 -/
 theorem wit_firstPoint_and_confirmedCase_boundaries :
     classifyTrend noExitFin = some .uptrend ∧
     noExitFin.centers.getLast? = some sellTrendC2 ∧
@@ -608,9 +621,10 @@ def sellTrendBreakFrame : DivFrame fm41AnyBlockRule 1 sellTrendBreakH where
 def sellTrendBreakAnalysis : DivAnalysis fm41AnyBlockRule :=
   pairFrameAnalysis 1 sellTrendH sellTrendPreFrameAny sellTrendBreakH sellTrendBreakFrame
 
-/-- 同历史边界见证（手给输入）：在同一完整历史 `sellTrendH ++ [12, 17]`、同一延拓帧与同一端点差配方 `sellTrendSpec` 上，
-切点 8 的 `isFirstSell` 为 `true`（前缀 `sellTrendH` 的 `TrendDiv` 亦为 `true`），
-但因尾段刷新高点 17 破坏 `DivConfirmed`，`confirmedCase?` 为 `none`（不是情形一）。 -/
+/-- 手给输入同历史边界见证（规则 `fm41AnyBlockRule`、手给双帧分析器 `sellTrendBreakAnalysis`、
+手给前缀 `sellTrendH` 与尾段 `sellTrendBreakTail = [12, 17]`、深度 1、`since = 0`、方向 `.up`、
+严格档 `.strict`）：在延拓帧上以与 `sellTrendSpec` 同一端点差配方的 `divJudge` 判得切点 8 处 `isFirstSell`（经 `Option.map`）为 `some true`，
+前缀上 `TrendDiv = true`，但尾段含高于前高 16 的 17 使 `DivConfirmed = false` 且 `confirmedCase? = none`。 -/
 theorem wit_sameHistory_firstSell_not_divergentExit :
     (sellTrendBreakAnalysis 1 (sellTrendH ++ sellTrendBreakTail)).map (fun f =>
       isFirstSell f.stage
@@ -623,9 +637,10 @@ theorem wit_sameHistory_firstSell_not_divergentExit :
       none := by
   decide +kernel
 
-/-! ### 四、`trendSide` 与 `classifyTrend` 对齐失败的反例见证（第 7 项） -/
+/-! ### 四、`trendSide` 与 `classifyTrend` 对齐及未对齐手给反例 -/
 
-/-- 单枢完成块（段 0 至 3 覆盖 `sellTrendC1`），用于构造「块为盘整但同作用域账本含两枢」的不对齐反例。 -/
+/-- 手给单枢完成块 `Finished sellTrendSteps`（`first = 0`、`stop = 4`，覆盖零基段 0 至 3，中枢表为 `[sellTrendC1]`），
+用于构造块为盘整而同作用域账本含两枢的未对齐反例。 -/
 def singleCenterFin : Finished sellTrendSteps where
   first := 0
   stop := 4
@@ -635,12 +650,15 @@ def singleCenterFin : Finished sellTrendSteps where
   ordered := by decide +kernel
   accounted := by decide +kernel
 
-/-- 第 7 项对齐条件不成立时的两类反例：
-1. `noExitStage` 在 `marks = [0, 7]` 下，当查询长度 `n = 9` 时（末段下标 6 的 `source.last = 7`，满足 `7 + 1 < 9`），
-   `sameScope noExitStage 0 9 = []` 被切点清空，此时 `classifyTrend noExitFin = some .uptrend` 而 `trendSide .up (sameScope noExitStage 0 9) = false`；
-2. `sellTrendStage` 在无切点作用域下含两枢 `[sellTrendC1, sellTrendC2]`，而子块 `singleCenterFin` 仅含单枢，
-   此时 `classifyTrend singleCenterFin = some .consolidation` 而 `trendSide .up (sameScope sellTrendStage 0 9) = true`；
-3. 对齐成立时（`sameScope sellTrendStage 0 9 = noExitFin.centers`）二者同输出为 `true`。 -/
+/-- 手给输入对齐与未对齐反例见证（手给分解 `noExitStage`、`sellTrendStage` 与手给完成块 `noExitFin`、
+`singleCenterFin`）：在 `noExitStage`（切点 `[0, 7]`）上取 `since = 0`、`n = 9`，
+因零基段 6 的 `source.last = 7` 满足 `7 + 1 < 9`，
+`sameScope noExitStage 0 9 = []` 且 `trendSide .up [] = false`，
+而 `classifyTrend noExitFin = some .uptrend`；
+在 `sellTrendStage`（切点 `[0]`）上 `sameScope sellTrendStage 0 9 = [sellTrendC1, sellTrendC2]` 且 `trendSide .up` 为 `true`，
+而单枢完成块 `singleCenterFin` 的 `classifyTrend = some .consolidation`；
+当 `sameScope sellTrendStage 0 9 = noExitFin.centers` 时，
+`trendSide .up (sameScope sellTrendStage 0 9) = decide (classifyTrend noExitFin = some (trendKind .up))`（二者皆为 `true`）。 -/
 theorem wit_trendSide_classifyTrend_alignment_and_counterexamples :
     classifyTrend noExitFin = some .uptrend ∧
     sameScope noExitStage 0 9 = [] ∧
@@ -652,9 +670,10 @@ theorem wit_trendSide_classifyTrend_alignment_and_counterexamples :
     trendSide .up (sameScope sellTrendStage 0 9) = decide (classifyTrend noExitFin = some (trendKind .up)) := by
   decide +kernel
 
-/-! ### 五、小转大非充分性与自由 `DivAnalysis` 强版分离见证（第 8c 项） -/
+/-! ### 五、小转大条件分离与前提可满足手给见证 -/
 
-/-- 把卖侧背驰帧放到深度 0（仅改层深字段）以充当小级别背驰帧。 -/
+/-- 手给深度 0 分解 `Decomposition ℚ`（规则 `fm41AnyBlockRule`、段表 `sellTrendSteps`、切点 `[0]`、
+两枢 `[sellTrendC1, sellTrendC2]`），供下方手给深度 0 帧 `sellTrendPreFrame0` 使用。 -/
 def sellTrendPreStage0 : Decomposition ℚ where
   depth := 0
   rule := fm41AnyBlockRule
@@ -697,7 +716,8 @@ def sellTrendPreFrame0 : DivFrame fm41AnyBlockRule 0 sellTrendH where
     subst j
     exact ⟨by decide, Or.inl (by decide +kernel)⟩
 
-/-- 复用 `sellTrendH` 配延拓 `[12, 16, 14]`：长度 12，前 9 点在线背驰并在第 1 步延拓 `[12]` 获 `DivConfirmed`。 -/
+/-- 手给 3 点延拓尾段 `[12, 16, 14]`：接在手给 9 点前缀 `sellTrendH` 后构成 12 点序列 `smallTurnFullH`，
+其首元素前缀 `smallTurnTail.take 1 = [12]` 供下方手给小转大分离见证使用。 -/
 def smallTurnTail : List ℚ := [12, 16, 14]
 def smallTurnFullH : List ℚ := sellTrendH ++ smallTurnTail
 def smallTurnFullSteps : List (Seg ℚ) := legs smallTurnFullH
@@ -822,19 +842,21 @@ def smallTurnNoSubThirdAnalysis : DivAnalysis fm41AnyBlockRule :=
       else none
     else none
 
-/-- 在 `Fm83Turn.analyseW3` 的大级延拓帧位置去掉大级转折（返回 `none`），保持小级确认背驰与次级反向三类点不变，
-用于见证次级反向三类点加小级背驰不是大级转折的充分条件。 -/
+/-- 手给分析器（规则 `Chan.Audit.Separation.Fm83Turn.anySeededRule`）：当层深 `k = 1` 时恒返回 `none`，
+其余层深直接返回 `Chan.Audit.Separation.Fm83Turn.analyseW3 k h`。 -/
 def noBigTurnW3Analysis : DivAnalysis Chan.Audit.Separation.Fm83Turn.anySeededRule :=
   fun k h =>
     if k = 1 then none
     else Chan.Audit.Separation.Fm83Turn.analyseW3 k h
 
-/-- 第 8c 项自由 `DivAnalysis` 强版分离见证、非充分性见证与前提可满足见证：
-1. 在 `smallTurnNoSubThirdAnalysis` 上，深度 0 出现 `DivConfirmed = true` 且深度 1 出现 `oldTrend? = some [0, 8]`，
-   但次级延拓帧无满足条件的反向三类点，`SmallDivTriggersBigTurn = false`；
-2. 在 `noBigTurnW3Analysis` 上，小级 `DivConfirmed = true` 且次级最后中枢出现反向三类点（同 `analyseW3`），
-   但大级无转折认证，`SmallDivTriggersBigTurn = false`；
-3. 复用基线 `Chan.Audit.Separation.Fm83Turn.analyseW3` 确认 `SmallDivTriggersBigTurn = true` 的前提可满足实例。 -/
+/-- 手给输入小转大分离与前提可满足见证：其一，在手给分析器 `smallTurnNoSubThirdAnalysis`（规则 `fm41AnyBlockRule`、
+手给前缀 `sellTrendH`、尾段 `smallTurnTail`、配置 `sellTrendSpec`，方向 `.up`、严格档 `.strict`）上，
+深度 0 对 `smallTurnTail.take 1` 满足 `DivConfirmed = true` 且深度 1 的 `oldTrend? smallTurnBigFrame.stage .up 8 = some [0, 8]`，
+但深度 0 延拓帧 `smallTurnSubNoCenterFrame` 上 `subBreak ... [0, 8] 8 .down true = false` 且 `SmallDivTriggersBigTurn`（`small = 0, big = 1, since = 0, turn = 8`）为 `false`；
+其二，在手给分析器 `noBigTurnW3Analysis`（对深度 1 返回 `none`、
+其余层深沿用 `Chan.Audit.Separation.Fm83Turn.analyseW3`）上，深度 0 存在前缀延拓满足 `DivConfirmed = true`，
+但 `SmallDivTriggersBigTurn`（`small = 0, big = 1, since = 0, turn = 13`）为 `false`；
+其三，同一输入换用 `Chan.Audit.Separation.Fm83Turn.analyseW3` 时 `SmallDivTriggersBigTurn = true`。 -/
 theorem wit_smallToBig_separation_and_premise :
     DivConfirmed fm41AnyBlockRule smallTurnNoSubThirdAnalysis 0 0 sellTrendH (smallTurnTail.take 1)
       .up sellTrendSpec .strict = true ∧
@@ -855,7 +877,7 @@ theorem wit_smallToBig_separation_and_premise :
       .up Chan.Audit.Separation.Fm83Turn.specW1 .strict = true := by
   decide +kernel
 
-/-! ### 六、创新极值与力度减弱独立的四种组合见证（第 8e 项） -/
+/-! ### 六、创新极值与力度减弱四种布尔组合手给见证 -/
 
 def indepWin : ForceWindow :=
   ⟨⟨0, 1, by decide⟩, ⟨2, 3, by decide⟩, none, by decide⟩
@@ -868,9 +890,10 @@ def indepHTF : List ℚ := [0, 5, 4, 12]
 def indepHFT : List ℚ := [0, 10, 5, 9]
 def indepHFF : List ℚ := [0, 10, -2, 10]
 
-/-- 第 8e 项见证：在同一比较窗 `[0, 1]` 与 `[2, 3]` 及同一端点差力度配置 `indepSpec` 上，
-`(MakesNewExtreme, forceWeaker)` 的全部四种布尔组合 `(T, T)`、`(T, F)`、`(F, T)`、`(F, F)` 均各有具体价格序列实现，
-且严格档与非严格档的结果一致。 -/
+/-- 手给输入见证（手给窗口 `indepWin` 含零基跨度 `[0, 1]` 与 `[2, 3]`、手给端点差配置 `indepSpec`、
+方向 `.up`）：四条手给价格序列 `indepHTT`、`indepHTF`、`indepHFT`、
+`indepHFF` 依次使 `(MakesNewExtreme, forceWeaker)` 取遍 `(true, true)`、`(true, false)`、
+`(false, true)`、`(false, false)`，且 `.strict` 与 `.nonStrict` 两档结果一致。 -/
 theorem wit_extreme_force_four_combinations :
     (MakesNewExtreme indepHTT .up indepWin.earlier indepWin.later = true ∧
      forceWeaker .strict indepSpec indepHTT .up = true ∧
@@ -886,17 +909,16 @@ theorem wit_extreme_force_four_combinations :
      forceWeaker .nonStrict indepSpec indepHFF .up = false) := by
   decide +kernel
 
-/-! ### 七、背了又背与两枢底背驰不回拉而形成第三下跌中枢判例（第 9a、9e 项） -/
+/-! ### 七、下跌两枢在线底背驰后未确认并继以第三下跌中枢与二次底背驰的手给见证 -/
 
-/-- 下跌两枢在线底背驰前缀 `backH1`（9 点）：
-段 0 至 2 成核 `[26, 28]`（外缘 `[25, 29]`）；段 3 连接段 `28 → 18`（幅度 10）；
-段 4 至 6 成核 `[18, 20]`（外缘 `[17, 21]`，与第一枢严格下移分离）；
-开放离开段 `[7, 8]` 为 `20 → 14`（幅度 6 < 10，创新低 14 且低于第二枢核下沿 18）。 -/
+/-- 手给 9 点下跌前缀价格序列 `[26, 29, 25, 28, 18, 21, 17, 20, 14]`（零基下标 0 至 8）：前 8 点经 `legs` 生成的零基段 0 至 2 成核 `[26, 28]`（外缘 `[25, 29]`）、
+段 3 为 `28 → 18`（向下端点差 10）、段 4 至 6 成核 `[18, 20]`（外缘 `[17, 21]`），
+末两采样（零基下标 7 至 8）为 `20 → 14`（向下端点差 6，低于 18）。 -/
 def backH1 : List ℚ := [26, 29, 25, 28, 18, 21, 17, 20, 14]
 
-/-- 延拓尾段 `backTail = [16, 13, 15, 11]`：全程最高点 16 < 18（第二枢核下沿），
-从未回拉第二枢，反而在下方形成第三下跌中枢（核 `[14, 15]`、外缘 `[13, 16]`，与第二枢外缘 `[17, 21]` 严格分离），
-并在开放段 `[11, 12]`（`15 → 11`，幅度 4 < 6）上再次触发在线趋势底背驰。 -/
+/-- 手给 4 点延拓尾段 `[16, 13, 15, 11]`：所有样本均严格小于 18（`back1C2.core.lo`）；拼在 `backH1` 后构成 13 点序列 `backH2`，
+供下方手给帧 `backFrame2` 构造核 `[14, 15]`（外缘 `[13, 16]`）的第三中枢 `back2C3` 与零基开放跨度 `[11, 12]`（`15 → 11`，
+向下端点差 4）。 -/
 def backTail : List ℚ := [16, 13, 15, 11]
 def backH2 : List ℚ := backH1 ++ backTail
 
@@ -972,9 +994,12 @@ def backSpec1 : ForceSpec :=
 def backSpec2 : ForceSpec :=
   ⟨⟨⟨7, 8, by decide⟩, ⟨11, 12, by decide⟩, none, by decide⟩, pricePotential, .endpointDiff, .interiorOnly⟩
 
-/-- 第 9a、9e 项判例见证：同一条下跌路径在两枢前缀 `backH1` 上触发在线趋势底背驰，
-延拓 `backTail` 未回拉第二中枢核下沿 18（`DivConfirmed = false`），反而在下方走出严格下移的第三下跌中枢，
-并在延拓前缀 `backH2` 上再次触发在线趋势底背驰（背了又背）。 -/
+/-- 手给输入见证（规则 `noCapRule`、手给双帧分析器 `backAnalysis`、手给前缀 `backH1` 与尾段 `backTail`、
+手给配置 `backSpec1` 与 `backSpec2`，深度 1、`since = 0`、方向 `.down`、
+严格档 `.strict`）：`back1C2.core.lo = 18`、`back2C3.core = [14, 15]`，
+前缀两枢满足 `trendSide .down = true` 且 `TrendDiv` 与 `DivOnline` 均为 `true`；
+`backTail` 全部样本小于 18 且 `DivConfirmed = false`；延拓序列 `backH2` 上三枢满足 `trendSide .down = true`，
+且配 `backSpec2` 时 `TrendDiv` 与 `DivOnline` 再次均为 `true`。 -/
 theorem wit_double_divergence_and_third_center_case :
     back1C2.core.lo = 18 ∧ back2C3.core.lo = 14 ∧ back2C3.core.hi = 15 ∧
     trendSide .down [back1C1, back1C2] = true ∧
@@ -987,17 +1012,19 @@ theorem wit_double_divergence_and_third_center_case :
     DivOnline noCapRule backAnalysis 1 0 backH2 .down backSpec2 .strict = true := by
   decide +kernel
 
-/-! ### 八、创新极值参照集四读法补齐真值向量 `1101`（第 10 项） -/
+/-! ### 八、创新极值参照集四读法真值向量 `1101` 手给见证 -/
 
-/-- 与 `ChanTest.Fm2556ExtremeRefWitnesses` 互补的真值向量 `1101` 价格序列与窗口：
-锚覆盖 `[0, 3]` 早于走势起点 `trendStart = 2` 且含高点 25，使 C1、C2、C4 为真而 C3 为假。 -/
+/-- 手给 6 点价格序列 `[18, 25, 18, 22, 19, 24]`（零基下标 0 至 5）：配下方手给抽象窗口 `extRef1101W`（锚覆盖 `[0, 3]` 含高点 25、
+前段 `[2, 3]`、后段 `[4, 5]`）与 `trendStart = 2`，用于见证真值向量 `1101`。 -/
 def extRef1101H : List ℚ := [18, 25, 18, 22, 19, 24]
 def extRef1101W : ForceWindow :=
   ⟨⟨2, 3, by decide⟩, ⟨4, 5, by decide⟩, some (⟨0, 3, by decide⟩, ⟨18, 20, by decide⟩), by decide⟩
 
-/-- 第 10 项补缺见证（真值向量 `1101`，分离 `C4 = true` 与 `C3 = false`）：窗口 `extRef1101W` 是手给的抽象窗，
-锚覆盖早于前比较段起点。由分解生成的趋势窗上锚覆盖落在两比较段之间，`c2_imp_c3_of_cover_within` 给出 C2 蕴含 C3，
-这一向量在那里不可达。 -/
+/-- 手给输入分离见证（手给价格列 `extRef1101H`、手给抽象窗口 `extRef1101W`、`trendStart = 2`、
+方向 `.up`）：`makesNewExtremeWith` 在 `.earlierOnly`（C1）、`.betweenSegments`（C2）、
+`.earlierAndCover`（C3）、`.sinceTrendStart`（C4）上依次返回 `true`、`true`、`false`、`true`（真值向量 `1101`）；
+`extRef1101W` 的锚覆盖 `[0, 3]` 早于前比较段起点 2，在锚覆盖落于 `[w.earlier.first, w.later.first]` 的窗口上，
+由 `c2_imp_c3_of_cover_within` 有 C2 蕴含 C3，该向量不可达。 -/
 theorem wit_extremeRef_1101_c4_true_c3_false :
     makesNewExtremeWith .earlierOnly     2 extRef1101H .up extRef1101W = true ∧
     makesNewExtremeWith .betweenSegments 2 extRef1101H .up extRef1101W = true ∧
@@ -1005,13 +1032,14 @@ theorem wit_extremeRef_1101_c4_true_c3_false :
     makesNewExtremeWith .sinceTrendStart 2 extRef1101H .up extRef1101W = true := by
   decide +kernel
 
-/-! ### 九、第 1 项与各带前提目标陈述的前提可满足见证 -/
+/-! ### 九、前缀因果与镜像规格的前提可满足手给见证 -/
 
-/-- 两条在下标 8 及之前逐项相同、下标 9 不同的无限路径（用于第 1 项前提满足验证）。 -/
+/-- 手给无限路径 `Nat → ℚ`：取手给前缀 `sellTrendH` 在零基下标 `t` 处的值，越界（`t ≥ 9`）时返回 `0`；
+与下方手给路径 `pathB` 在下标 0 至 8 逐项相同、在下标 9 不同（`0` 对 `99`）。 -/
 def pathA (t : Nat) : ℚ := sellTrendH.getD t 0
 def pathB (t : Nat) : ℚ := (sellTrendH ++ [99]).getD t 0
 
-/-- 卖侧趋势完成帧 `sellTrendExtStage` 逐点取负构造的镜像分解（用于验证 `DivJudgeMirrorEquiv` 内层前提可满足）。 -/
+/-- 手给镜像价格序列 `sellTrendExtH.map Neg.neg`（供下方手给镜像分解 `mirrorExtStage` 与 `DivJudgeMirrorEquiv` 前提核验使用）。 -/
 def mirrorExtH : List ℚ := sellTrendExtH.map Neg.neg
 def mirrorExtSteps : List (Seg ℚ) := legs mirrorExtH
 def mirrorExtC1 : Center ℚ := (Center.window? mirrorExtSteps 0 3).get (by decide +kernel)
@@ -1049,9 +1077,13 @@ def mirrorExtStage : Decomposition ℚ where
   closingDir? := fun i => mirrorExtSteps[i]?.map Seg.dir
   closingAtBase := fun h => by cases h
 
-/-- 验证 `Fm41Stmts.lean` 第 1 项各带前提陈述的前提可满足性（含 `evalForce_causal`、`forceWeaker_causal`、
-`passes_causal`、`divJudge_causal`、`divJudge_mirrorEquiv` 与 `divOnline_prefix_determined`），
-并通过公开定理沿用 FM-25 夹具 `fixtureDivFrameConsol` 与 `fixtureDivFrameTrend`。 -/
+/-- 手给输入前提与读数核验见证：在手给价格列 `sellTrendH ++ [12]` 与 `sellTrendH ++ [99, 100]` 及手给配置 `sellTrendSpec` 上满足 `evalForce_causal`、
+`forceWeaker_causal` 与 `passes_causal` 的前缀相等前提，且 `evalForce ... .up .later = some 6`、
+`forceWeaker = true`、`passes = true`；
+手给路径 `pathA` 与 `pathB` 满足 `prefixOf pathA 9 = prefixOf pathB 9` 且 `DivOnline = true`；
+手给镜像分解 `mirrorExtStage` 与 `sellTrendExtStage` 满足段跨度与起笔方向镜像、`List.range 10` 上 `closingDir?` 镜像、
+中枢起止一致、`mirrorExtC2` 核取负换沿，且两侧在 `(3, 7)` 处 `divJudge = true`；
+另核验 `ChanTest.SignalWitnesses` 手给夹具 `fixtureDivFrameConsol` 的 `(consolWindowPair ... 0 .down).2 = none` 与 `fixtureDivFrameTrend` 在切点 8 的 `isFirstBuy = true`。 -/
 theorem wit_prefix_and_mirror_premises_satisfiable :
     (sellTrendH ++ [12]).take (sellTrendSpec.window.later.last + 1) =
       (sellTrendH ++ [99, 100]).take (sellTrendSpec.window.later.last + 1) ∧
