@@ -1,0 +1,36 @@
+'ChanTest.SignalWitnesses.phase_non_monotone_osc_dep_osc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.strongest_dual_view_third_buy_coincide' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.completeness_structural_consolidation_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.nondiv_trend_end_reading_sensitive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.consolidation_end_signal_in_alt_ledger' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.same_rule_two_decomps_opposite_thirdSell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.same_rule_two_decomps_opposite_thirdSell_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.fm82_bottom_views_opposite_thirdSell_at_9' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.v4_vs_v1_min_length_ten' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.premise_witness_first_and_second_sell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.premise_witness_third_and_pseudo_both_sides' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.premise_witness_dual_decomp_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.fixture_transition_only_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.fixture_oscillation_both_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.fixture_second_strength_three_tiers_ok' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SignalWitnesses.fixture_divframe_trend_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.fixture_divframe_consol_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.SignalWitnesses.premise_witness_recent_and_rhythm' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,23 @@
+=== 1. Verify boundary cases k = 0 and k = 1 for proxy_fine_macd_ne_coarse_macd ===
+  k=0: taking q=p, lhs==rhs on sample price for m=0..5 -> True (counterexample to negation!)
+  k=1: taking q=p, lhs==rhs on sample price for m=0..5 -> True (counterexample to negation!)
+
+=== 2. Small-model check of proxy_fine_macd_ne_coarse_macd (firstValue seeding) ===
+  firstValue grid (k=2..10, 1<=fast<slow<=15, sig=1..6): total=5670, fails=0, dif_formula_fails=0
+
+=== 3. Verify E7: seeding sensitivity on (fineZero, fineLeadPulse k) at t = k - 1 ===
+  atZero(0): total=900, MacdPoint non-sep=226 (k>2: [(3, 2, 5, 1)]), dif non-sep=230 (k>2: [(3, 2, 5, 1), (3, 2, 5, 2), (3, 2, 5, 3), (3, 2, 5, 4), (3, 2, 5, 5)])
+  atZero(1): total=900, MacdPoint non-sep=226 (k>2: [(3, 2, 5, 1)]), dif non-sep=230 (k>2: [(3, 2, 5, 1), (3, 2, 5, 2), (3, 2, 5, 3), (3, 2, 5, 4), (3, 2, 5, 5)])
+  atZero(5): total=900, MacdPoint non-sep=226 (k>2: [(3, 2, 5, 1)]), dif non-sep=230 (k>2: [(3, 2, 5, 1), (3, 2, 5, 2), (3, 2, 5, 3), (3, 2, 5, 4), (3, 2, 5, 5)])
+  priorState(0): total=900, MacdPoint non-sep=1 (k>2: []), dif non-sep=5 (k>2: [])
+  priorState(1): total=900, MacdPoint non-sep=1 (k>2: []), dif non-sep=5 (k>2: [])
+  priorState(5): total=900, MacdPoint non-sep=1 (k>2: []), dif non-sep=5 (k>2: [])
+
+=== 4. Check what happens at m=1 (t = 2*k - 1) with fine_second_bar_pulse(k) for ALL seeds ===
+  second_bar_pulse firstValue(7): total=2730, MacdPoint non-sep=1 [(2, 2, 5, 1)], dif non-sep=5 [(2, 2, 5, 1), (2, 2, 5, 2), (2, 2, 5, 3), (2, 2, 5, 4), (2, 2, 5, 5)]
+  second_bar_pulse atZero(7): total=2730, MacdPoint non-sep=1 [(2, 2, 5, 1)], dif non-sep=5 [(2, 2, 5, 1), (2, 2, 5, 2), (2, 2, 5, 3), (2, 2, 5, 4), (2, 2, 5, 5)]
+  second_bar_pulse priorState(7): total=2730, MacdPoint non-sep=1 [(2, 2, 5, 1)], dif non-sep=5 [(2, 2, 5, 1), (2, 2, 5, 2), (2, 2, 5, 3), (2, 2, 5, 4), (2, 2, 5, 5)]
+
+=== 5. Check single-step pulse at t = 2*k - 2 (just before 2nd coarse close, t >= 2) ===
+  Checking delta_f = (1-af)*(1-(1-af)^(k-1)) vs delta_s on k=2..10, fast<slow<=30:
+  Exact dif cancellations for second_bar_pulse: [(2, 2, 5)]

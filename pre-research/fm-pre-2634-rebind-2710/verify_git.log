@@ -1,0 +1,64 @@
+remote: Enumerating objects: 4, done.        
+remote: Counting objects:  25% (1/4)        remote: Counting objects:  50% (2/4)        remote: Counting objects:  75% (3/4)        remote: Counting objects: 100% (4/4)        remote: Counting objects: 100% (4/4), done.        
+remote: Compressing objects:  25% (1/4)        remote: Compressing objects:  50% (2/4)        remote: Compressing objects:  75% (3/4)        remote: Compressing objects: 100% (4/4)        remote: Compressing objects: 100% (4/4), done.        
+Receiving objects:  25% (1/4)Receiving objects:  50% (2/4)remote: Total 4 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)        
+Receiving objects:  75% (3/4)Receiving objects: 100% (4/4)Receiving objects: 100% (4/4), 78.69 KiB | 265.00 KiB/s, done.
+=== ITEM 1: ANCESTRY & REMOTE MAIN ===
+merge-base --is-ancestor verified_base(481c72f77b) verified_head(3aff91fe09): rc=0
+merge-base --is-ancestor verified_head(3aff91fe09) new_head(2f26b0333e): rc=0
+merge-base --is-ancestor new_base(b32c089cc3) new_head(2f26b0333e): rc=0
+merge-base --is-ancestor verified_base(481c72f77b) new_base(b32c089cc3): rc=0
+ls-remote origin refs/heads/main: rc=0 sha=b32c089cc3566ec211e2c2eed4fa625200be49d8 match=True
+ITEM 1 RESULT: PASS
+
+=== PATCH ID ===
+git diff b32c089cc3 2f26b0333e | git patch-id --stable: rc=0 patch_id=8a918aad2430f95ec8eb6f0cb55c2ed1ef02475a
+
+=== ITEM 2: DIFF SURFACE & NON-LEDGER BLOBS ===
+diff --name-only rc=0 count=6
+  - formal_lab/ChanLab/Proved/Tower/WiderInvariance.lean
+  - formal_lab/README.md
+  - formal_lab/ledger.jsonl
+  - formal_lab/tools/sm.py
+  - formal_lab/tools/sm_mine.py
+  - formal_lab/tools/smallmodel/tower_wider.json
+paths exact match: True
+blob formal_lab/ChanLab/Proved/Tower/WiderInvariance.lean: verified_head=0fc1e622b7f6447d4689864d3bc2c4bd9e8cbb40 new_head=0fc1e622b7f6447d4689864d3bc2c4bd9e8cbb40 same=True
+blob formal_lab/README.md: verified_head=cf4191b67f583d21f2fb919a36312fdc29b6449b new_head=cf4191b67f583d21f2fb919a36312fdc29b6449b same=True
+blob formal_lab/tools/sm.py: verified_head=878a7d47007cd4e26b8f5b43600dad5b4ee9479b new_head=878a7d47007cd4e26b8f5b43600dad5b4ee9479b same=True
+blob formal_lab/tools/sm_mine.py: verified_head=55974c00811a86c78aa1cfa1eba8bb4b503f13f9 new_head=55974c00811a86c78aa1cfa1eba8bb4b503f13f9 same=True
+blob formal_lab/tools/smallmodel/tower_wider.json: verified_head=8901fc3ddc7ae09b72e419230980462dcb88bc97 new_head=8901fc3ddc7ae09b72e419230980462dcb88bc97 same=True
+ITEM 2 RESULT: PASS
+
+=== ITEM 3: LEDGER MERGE VERIFICATION ===
+verified_base lines: 324 (unique 324)
+verified_head lines: 329 (unique 329)
+PR added lines: 5, PR removed lines: 0
+  + ChanLab.Tower.isShortThreeBreak_mapEmb
+  + ChanLab.Tower.widerConfirmedRow_and_confirmedRow_mapEmb
+  + ChanLab.Tower.widerConfirmedRow_mapEmb
+  + ChanLab.Tower.widerConfirmedWalk_mapEmb
+  + ChanLab.Tower.widerConfirmed_mapEmb
+new_base lines: 363 (unique 363)
+new_head lines: 368 (unique 368)
+new_head ends with single newline: True
+set exact match (new_base U pr_added): True
+no duplicate names: True
+sorted by name: True
+ITEM 3 RESULT: PASS
+
+=== ITEM 6: HUMAN CONFIRMATION PATHS ===
+range verified_base..new_base (481c72f77b..b32c089cc3): rc=0 files=5 hits=0
+  path: formal_lab/ChanLab/Proved/Tower/SettledConfirm.lean
+  path: formal_lab/ChanLab/Proved/Tower/SettledConfirmCases.lean
+  path: formal_lab/ChanLabTools/TowerSettled.lean
+  path: formal_lab/ledger.jsonl
+  path: formal_math/README.md
+range new_base..new_head (b32c089cc3..2f26b0333e): rc=0 files=6 hits=0
+  path: formal_lab/ChanLab/Proved/Tower/WiderInvariance.lean
+  path: formal_lab/README.md
+  path: formal_lab/ledger.jsonl
+  path: formal_lab/tools/sm.py
+  path: formal_lab/tools/sm_mine.py
+  path: formal_lab/tools/smallmodel/tower_wider.json
+ITEM 6 RESULT: PASS

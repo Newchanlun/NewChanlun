@@ -1,0 +1,44 @@
+'Chan.Proofs.SignalBasics.recent_spec' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.recent_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.prices?_isSome_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.prices?_eq_some_spec' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.phaseAt_isSome_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.phaseAt_origin' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.cut_zero_no_signal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.thirdPoint_implies_thirdAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isThirdBuy_implies_thirdAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isThirdSell_implies_thirdAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isPseudoThirdBuy_implies_thirdAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isPseudoThirdSell_implies_thirdAt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.thirdPoint_depth_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.firstPoint_implies_structure_and_judge' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.secondStrength_some_implies_firstPoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SignalBasics.isSecondBuy_implies_isFirstBuy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.isSecondSell_implies_isFirstSell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.secondStrength_strongest_implies_departure_ge_seed_add_three' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SignalBasics.firstPoint_secondStrength_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.firstPoint_thirdPoint_disjoint' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.secondStrength_thirdPoint_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.secondStrength_oscillationPoint_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.SignalBasics.thirdPoint_oscillationPoint_disjoint' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.secondStrength_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.thirdPoint_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.strongest_not_same_center_thirdAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.thirdGeometry_mirror' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.thirdPoint_mirror' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isThirdBuy_mirror' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isPseudoThirdBuy_mirror' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.isConfirmedOscillation_mirror' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.SignalBasics.constructionOutcome?_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.rhythmAt?_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.structuralCompletenessR1_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.structuralCompletenessR2_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.SignalBasics.strongest_thirdPoint_on_extended_view' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

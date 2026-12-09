@@ -1,0 +1,19 @@
+'ChanTest.BaseInstanceWitnesses.segmentBase_not_zigzag_all_configs' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.raw_priceRuns_without_normalize_not_zigzag' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.klineOverlapBase_adjacent_spans_overlap' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.fourBases_empty_on_flat_inputs' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.fourBases_nonempty_alternating_witnesses' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.same_bars_nonempty_segment_vs_fractal_kline_levels' depends on axioms: [propext,
+ Quot.sound]
+'ChanTest.BaseInstanceWitnesses.same_ticks_three_bases_three_levels' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.baseLevel_atMost_witness' does not depend on any axioms
+'ChanTest.BaseInstanceWitnesses.fourBases_core_instantiation_witnesses' depends on axioms: [propext, Quot.sound]
+'ChanTest.BaseInstanceWitnesses.proxy_macdSeq_leadPulse_separates_k2_k5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.BaseInstanceWitnesses.proxy_macdSeq_sig1_hist_zero_boundary' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.BaseInstanceWitnesses.proxy_macdSeq_single_impulse_cancels_dif_at_2_5' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

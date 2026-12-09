@@ -1,0 +1,38 @@
+total_count=51 fetched=51
+check ci-ok: count=1 entries=[{"id": 148198960635, "status": "completed", "conclusion": "success", "app_id": 15368, "app_slug": "github-actions", "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48273310480/job/148198960635"}]
+check DevSkim: count=1 entries=[{"id": 148196469170, "status": "completed", "conclusion": "success", "app_id": 15368, "app_slug": "github-actions", "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48273310164/job/148196469170"}]
+check formal-lab: count=1 entries=[{"id": 148196469041, "status": "completed", "conclusion": "success", "app_id": 15368, "app_slug": "github-actions", "html_url": "https://github.com/Newchanlun/NewChanlun/actions/runs/48273310166/job/148196469041"}]
+fetch formal-lab job 148196469041 logs: rc=0 bytes=216433
+needle 'LAB GREEN OK 368': count=1
+  formal-lab	Lab admission check (strict build, ledger, axioms)	2026-12-09T09:43:11.7984741Z LAB GREEN OK 368
+needle 'LAB SELFTEST GREEN 45/45': count=1
+  formal-lab	Ledger tool selftest	2026-12-09T09:46:21.0023993Z LAB SELFTEST GREEN 45/45
+needle '{"selftest":"通过"}': count=1
+  formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2920304Z {"selftest":"通过"}
+sm.py selftest context around line 1196:
+  L1196: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0121126Z ^[[36;1mpython3 -I formal_lab/tools/sm.py selftest^[[0m
+  L1197: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0150477Z shell: /usr/bin/bash -e {0}
+  L1198: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0150707Z env:
+  L1199: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0150888Z   ELAN_VERSION: v4.4.0
+  L1200: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0151193Z   ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+  L1201: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0151525Z   FM_TMPDIR: /home/runner/work/_temp/fm-tmp
+  L1202: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.0151752Z ##[endgroup]
+  L1203: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.1543598Z TMPDIR=/home/runner/work/_temp/fm-tmp
+  L1204: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.1544063Z .lake=/home/runner/work/NewChanlun/NewChanlun/formal_math/.lake
+  L1205: formal-lab	Small-model tool selftest	2026-12-09T09:46:21.1544854Z Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+  L1206: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2875515Z 小模型自测通过：#2318 全长度计数
+  L1207: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2878683Z 小模型自测通过：allTriplesOverlap 找到反例
+  L1208: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2880451Z 小模型自测通过：coreAlwaysStrict 找到反例
+  L1209: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2880949Z 小模型自测通过：firstSeedAlwaysZero 找到反例
+  L1210: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2881383Z 小模型自测通过：三段反例为字典序最小
+  L1211: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2881856Z 小模型自测通过：tripleCriterion 在 3 至 7 段无反例
+  L1212: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2884084Z 小模型自测通过：windowSeeds 在 3 至 7 段无反例
+  L1213: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2884941Z 小模型自测通过：overlapNotGap 在 3 至 7 段无反例
+  L1214: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2885466Z 小模型自测通过：异函数可分离，恒等函数不分离
+  L1215: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2885887Z 小模型自测通过：有背书列的有限穷举标记
+  L1216: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2886231Z 小模型自测通过：同一输入的整表逐字节一致
+  L1217: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2886650Z 小模型自测通过：拼错背书声明标为启发式
+  L1218: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2887003Z 小模型自测通过：三段整表的序型、顺序、首段方向逐行对照
+  L1219: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2887421Z 小模型自测通过：默认词汇表全部有主线定理背书
+  L1220: formal-lab	Small-model tool selftest	2026-12-09T09:51:43.2887776Z 小模型自测通过：约简三成员等价类只出两条等价式
+ITEM 5 RESULT: PASS

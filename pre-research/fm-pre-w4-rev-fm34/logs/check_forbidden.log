@@ -1,0 +1,14 @@
+FILE: Fm34Stmts.lean
+  SHA-256: 29aa99d565cabe20ccffa657cfd495197d509a55eb4e85573b1bf2029770d9e9
+  Lines: 232
+  Defs (6): ['IsZigzagAlt', 'HasStrictPriceDir', 'HasJoinedEndpoints', 'coarseClose', 'fineZero', 'fineLeadPulse']
+  Theorems (18): ['baseInterface_output_alternating', 'priceDir_chain_of_strictPriceDir', 'directPivots_kind_alternating', 'priceRuns_strictPriceDir', 'segmentBase_strictPriceDir_and_joined', 'fractalDirectBase_strictPriceDir_zigzag_joined', 'klineOverlapBase_strictPriceDir_zigzag_joined', 'tickBase_strictPriceDir_zigzag_joined_spans', 'fourBases_empty_input_nil', 'baseLevel_atMost_preorder', 'segmentBase_localCanonical_carry_eq', 'fractalDirectBase_localCanonical_carry_eq', 'klineOverlapBase_localCanonical_carry_eq', 'tickBase_localCanonical_carry_eq', 'coarseClose_fineZero_eq_fineLeadPulse', 'proxy_macdSeq_dif_separates_on_same_coarseClose', 'proxy_macdSeq_hist_separates_on_same_coarseClose', 'proxy_fine_macd_ne_coarse_macd']
+  sorry count (in code): 18
+  Forbidden hits: []
+FILE: Fm34Witnesses.lean
+  SHA-256: 27af09e04ac5ba48106ef32a4b612c66c64961387918a1e5a9cfd9bdf8d339a4
+  Lines: 371
+  Defs (35): ['pointBars', 'interpStep', 'zigPointBars', 'ticksFromPackets', 'barsFromPackets', 'fm34CarryDefault', 'levelOfTower', 'coarseCloseSample', 'zeroFinePath', 'leadPulseFinePath', 'checkStrictJoinedZig', 'segNotZigzagBars', 'rawPriceRunsNoNormInput', 'klineOverlapSpanOverlapBars', 'segTwoSegBars', 'tickFlatTurnInput', 'sharedBarsFeed', 'sharedBarsSegOut', 'sharedBarsFdOut', 'sharedBarsKoOut', 'sharedBarsSegTower', 'mkOneRow', 'sharedBarsFdTower', 'sharedBarsKoTower', 'sharedTickPackets', 'sharedTicksInput', 'sharedAggBars', 'sharedAggFdOut', 'sharedAggKoOut', 'sharedTicksOut', 'sharedAggFdTower', 'sharedAggKoTower', 'sharedTicksTower', 'singleImpulseAt2', 'macd25']
+  Theorems (12): ['segmentBase_not_zigzag_all_configs', 'raw_priceRuns_without_normalize_not_zigzag', 'klineOverlapBase_adjacent_spans_overlap', 'fourBases_empty_on_flat_inputs', 'fourBases_nonempty_alternating_witnesses', 'same_bars_nonempty_segment_vs_fractal_kline_levels', 'same_ticks_three_bases_three_levels', 'baseLevel_atMost_witness', 'fourBases_core_instantiation_witnesses', 'proxy_macdSeq_leadPulse_separates_k2_k5', 'proxy_macdSeq_sig1_hist_zero_boundary', 'proxy_macdSeq_single_impulse_cancels_dif_at_2_5']
+  sorry count (in code): 0
+  Forbidden hits: []

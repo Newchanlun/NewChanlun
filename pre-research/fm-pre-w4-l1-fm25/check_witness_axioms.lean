@@ -1,0 +1,20 @@
+import ChanTest.SignalWitnesses
+
+#print axioms ChanTest.SignalWitnesses.phase_non_monotone_osc_dep_osc
+#print axioms ChanTest.SignalWitnesses.strongest_dual_view_third_buy_coincide
+#print axioms ChanTest.SignalWitnesses.completeness_structural_consolidation_counterexample
+#print axioms ChanTest.SignalWitnesses.nondiv_trend_end_reading_sensitive
+#print axioms ChanTest.SignalWitnesses.consolidation_end_signal_in_alt_ledger
+#print axioms ChanTest.SignalWitnesses.same_rule_two_decomps_opposite_thirdSell
+#print axioms ChanTest.SignalWitnesses.same_rule_two_decomps_opposite_thirdSell_full
+#print axioms ChanTest.SignalWitnesses.fm82_bottom_views_opposite_thirdSell_at_9
+#print axioms ChanTest.SignalWitnesses.v4_vs_v1_min_length_ten
+#print axioms ChanTest.SignalWitnesses.premise_witness_first_and_second_sell
+#print axioms ChanTest.SignalWitnesses.premise_witness_third_and_pseudo_both_sides
+#print axioms ChanTest.SignalWitnesses.premise_witness_dual_decomp_mirror
+#print axioms ChanTest.SignalWitnesses.fixture_transition_only_ok
+#print axioms ChanTest.SignalWitnesses.fixture_oscillation_both_ok
+#print axioms ChanTest.SignalWitnesses.fixture_second_strength_three_tiers_ok
+#print axioms ChanTest.SignalWitnesses.fixture_divframe_trend_ok
+#print axioms ChanTest.SignalWitnesses.fixture_divframe_consol_ok
+#print axioms ChanTest.SignalWitnesses.premise_witness_recent_and_rhythm

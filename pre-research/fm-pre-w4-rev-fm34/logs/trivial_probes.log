@@ -1,0 +1,81 @@
+--- tactic: rfl ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_rfl.lean:14:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+k : ℕ
+hk : 2 ≤ k
+fast slow sig : ℕ+
+hOrder : fast < slow
+q : MacdParams
+⊢ ¬∀ (price : ℕ → ℚ) (m : ℕ),
+      macdSeq (MacdParams.firstValue fast slow sig hOrder) price (k * m + (k - 1)) = macdSeq q (coarseClose k price) m
+RESULT rfl: FAILED (expected)
+--- tactic: decide ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_decide.lean:14:2: error: Expected type must not contain free variables
+  ¬∀ (price : ℕ → ℚ) (m : ℕ),
+      macdSeq (MacdParams.firstValue fast slow sig hOrder) price (k * m + (k - 1)) = macdSeq q (coarseClose k price) m
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+RESULT decide: FAILED (expected)
+--- tactic: simp ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_simp.lean:13:45: error: unsolved goals
+k : ℕ
+hk : 2 ≤ k
+fast slow sig : ℕ+
+hOrder : fast < slow
+q : MacdParams
+⊢ ∃ x x_1, ¬macdSeq (MacdParams.firstValue fast slow sig hOrder) x (k * x_1 + (k - 1)) = macdSeq q (coarseClose k x) x_1
+RESULT simp: FAILED (expected)
+--- tactic: omega ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_omega.lean:14:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  a ≥ 2
+where
+ a := ↑k
+RESULT omega: FAILED (expected)
+--- tactic: grind ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_grind.lean:14:2: error: `grind` failed
+case grind
+k : ℕ
+hk : 2 ≤ k
+fast slow sig : ℕ+
+hOrder : fast < slow
+q : MacdParams
+h :
+  ∀ (a : ℕ → ℚ) (a_1 : ℕ),
+    macdSeq (MacdParams.firstValue fast slow sig ⋯) a (k * a_1 + (k - 1)) = macdSeq q (coarseClose k a) a_1
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] 2 ≤ k
+    [prop] fast < slow
+    [prop] ∀ (a : ℕ → ℚ) (a_1 : ℕ),
+          macdSeq (MacdParams.firstValue fast slow sig ⋯) a (k * a_1 + (k - 1)) = macdSeq q (coarseClose k a) a_1
+    [prop] ↑(k - 1) = if -1 * ↑k + 1 ≤ 0 then ↑k + -1 else 0
+  [eqc] True propositions
+    [prop] -1 * ↑k + 1 ≤ 0
+    [prop] 2 ≤ k
+    [prop] fast < slow
+    [prop] ∀ (a : ℕ → ℚ) (a_1 : ℕ),
+          macdSeq (MacdParams.firstValue fast slow sig ⋯) a (k * a_1 + (k - 1)) = macdSeq q (coarseClose k a) a_1
+  [eqc] Equivalence classes
+    [eqc] others
+      [eqc] {↑(k - 1), if -1 * ↑k + 1 ≤ 0 then ↑k + -1 else 0, ↑k + -1}
+  [ematch] E-matching patterns
+    [thm] h: [macdSeq `[MacdParams.firstValue fast slow sig
+           ⋯] #1 (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] (@HMul.hMul `[ℕ] `[ℕ] `[ℕ] `[instHMul] `[k] #0) `[k - 1])]
+    [thm] h: [macdSeq `[q] (coarseClose `[k] #1) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] k := 2
+RESULT grind: FAILED (expected)
+--- tactic: aesop ---
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_aesop.lean:14:2: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm34/scratch_checks/Probe_aesop.lean:13:45: error: unsolved goals
+k : ℕ
+hk : 2 ≤ k
+fast slow sig : ℕ+
+hOrder : fast < slow
+q : MacdParams
+⊢ ∃ x x_1, ¬macdSeq (MacdParams.firstValue fast slow sig hOrder) x (k * x_1 + (k - 1)) = macdSeq q (coarseClose k x) x_1
+RESULT aesop: FAILED (expected)
