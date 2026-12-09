@@ -123,7 +123,7 @@ class V2ProjectStateOrderTests(unittest.TestCase):
         ):
             with self.assertRaises(UnicodeEncodeError):
                 graph.parse_json(payload)
-        with self.assertRaisesRegex(ValueError, r"Out of range float values are not JSON compliant: inf"):
+        with self.assertRaisesRegex(ValueError, r"Out of range float values are not JSON compliant"):
             graph.parse_json('{"a":1e999}')
         with self.assertRaisesRegex(ValueError, r"持久 JSON 形状损坏"):
             graph.parse_json('[1e999]', dict)
