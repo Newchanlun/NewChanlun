@@ -1,0 +1,111 @@
+=== ITEM 1: LINEAGE ===
+is-ancestor verified_base -> verified_head: rc=0
+is-ancestor verified_head -> new_head: rc=0
+is-ancestor new_base -> new_head: rc=0
+is-ancestor verified_base -> new_base: rc=0
+ls-remote origin refs/heads/main: rc=0, sha=9e22483bcd9ee74b3d92558fb7123bb9df6b9727
+is-ancestor new_base -> remote_main: rc=0
+
+=== ITEM 2: PR BYTE IDENTITY ===
+diff --name-only equal: True (rc_old=0, rc_new=0)
+changed files:
+formal_lab/ChanLab/Proved/Tower/RuleComparison.lean
+formal_lab/ChanLab/Proved/Tower/RuleComparisonCases.lean
+formal_lab/ChanLab/Refuted/Tower/CarryEqNoCapNaive.lean
+formal_lab/ChanLab/Refuted/Tower/CarryFirstDiffLeNoCap.lean
+formal_lab/ChanLab/Refuted/Tower/CleanSplitDelayBoundNine.lean
+formal_lab/ChanLab/Refuted/Tower/ConsensusDepartedTerminal.lean
+formal_lab/ChanLab/Refuted/Tower/NoCapBlockWaitBound.lean
+formal_lab/ChanLabTools/TowerRuleComparison.lean
+formal_lab/ledger.jsonl
+diff --raw (excl ledger) byte-equal: True (rc_old=0, rc_new=0)
+verified ledger diff: +60 / -0
+new ledger diff:      +60 / -0
+new ledger diff has 0 deletions: True
+sorted added lines byte-equal: True
+verified patch-id: 86e1fb79aaab946849556a00952c5101947956c3 (expected 86e1fb79aaab946849556a00952c5101947956c3)
+new patch-id:      186b699c3438c963a8c00deb55bb527b217fc012 (expected 186b699c3438c963a8c00deb55bb527b217fc012)
+
+=== ITEM 3: FORMAL CHANGES IN CATCHUP ===
+scripts/workflows changed: rc=0, count=0, files=[]
+formal_math MDRT changed: rc=0, count=0, files=[]
+formal_math all changes:
+A	formal_math/Chan/Proofs/BaseInstanceBasics.lean
+A	formal_math/Chan/Proofs/SignalBasics.lean
+A	formal_math/ChanTest/BaseInstanceWitnesses.lean
+A	formal_math/ChanTest/SignalWitnesses.lean
+formal_lab commits: rc=0, commits=['332aad854eddfc4e79bf2f9fc4427e20de81840d', 'a39ce54c533a148bcb4d9bf4053afd927cc5fbc3', '091ae68fa907c77d3bdc802e00765bd58bfc0bfb'], exact_match=True
+
+=== ITEM 4: LEDGER MERGE CORRECTNESS ===
+new_base ledger lines: 631
+new_head ledger lines: 691 (expected 691, and 691)
+valid JSON: True, strictly ascending by name: True, no duplicate names: True
+new_base lines preserved verbatim in relative order: True (631/631)
+remaining lines (60) exactly equal verified added lines (60): True
+
+=== ITEM 6: HIGH-RISK PATHS ===
+catchup path count: 100, pr path count: 9
+high-risk hits: 0
+
+=== SUMMARY JSON ===
+{
+  "items": {
+    "1": {
+      "pass": true,
+      "pairs": {
+        "verified_base -> verified_head": 0,
+        "verified_head -> new_head": 0,
+        "new_base -> new_head": 0,
+        "verified_base -> new_base": 0
+      },
+      "remote_main": "9e22483bcd9ee74b3d92558fb7123bb9df6b9727",
+      "new_base_is_ancestor_of_remote_main_rc": 0
+    },
+    "2": {
+      "pass": true,
+      "names_match": true,
+      "raw_excl_ledger_match": true,
+      "new_ledger_deleted_count": 0,
+      "new_ledger_added_count": 60,
+      "old_ledger_added_count": 60,
+      "sorted_added_equal": true,
+      "verified_patch_id": "86e1fb79aaab946849556a00952c5101947956c3",
+      "new_patch_id": "186b699c3438c963a8c00deb55bb527b217fc012"
+    },
+    "3": {
+      "pass": true,
+      "guard_files": [],
+      "fm_mdrt_files": [],
+      "fm_all_changes": [
+        "A\tformal_math/Chan/Proofs/BaseInstanceBasics.lean",
+        "A\tformal_math/Chan/Proofs/SignalBasics.lean",
+        "A\tformal_math/ChanTest/BaseInstanceWitnesses.lean",
+        "A\tformal_math/ChanTest/SignalWitnesses.lean"
+      ],
+      "fl_commits": [
+        "332aad854eddfc4e79bf2f9fc4427e20de81840d",
+        "a39ce54c533a148bcb4d9bf4053afd927cc5fbc3",
+        "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+      ],
+      "fl_commits_match": true
+    },
+    "4": {
+      "pass": true,
+      "base_line_count": 631,
+      "head_line_count": 691,
+      "count_ok": true,
+      "json_ok": true,
+      "strictly_sorted": true,
+      "no_dups": true,
+      "base_subseq_ok": true,
+      "remaining_matches_verified": true
+    },
+    "6": {
+      "pass": true,
+      "catchup_path_count": 100,
+      "pr_path_count": 9,
+      "hits": []
+    }
+  },
+  "observations": []
+}

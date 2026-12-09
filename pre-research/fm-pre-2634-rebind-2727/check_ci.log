@@ -1,0 +1,41 @@
+{
+  "head": "f3f4335d354c33be2bd18d054143282b58dabc6b",
+  "required": {
+    "ci-ok": [
+      {
+        "id": 148744514366,
+        "name": "ci-ok",
+        "app_id": 15368,
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-09T23:07:53Z",
+        "completed_at": "2026-12-09T23:07:57Z"
+      }
+    ],
+    "DevSkim": [
+      {
+        "id": 148742410320,
+        "name": "DevSkim",
+        "app_id": 15368,
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-09T23:04:23Z",
+        "completed_at": "2026-12-09T23:05:04Z"
+      }
+    ],
+    "formal-lab": [
+      {
+        "id": 148742410140,
+        "name": "formal-lab",
+        "app_id": 15368,
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-09T23:04:24Z",
+        "completed_at": "2026-12-09T23:16:11Z"
+      }
+    ]
+  },
+  "all_present": true,
+  "all_completed": true,
+  "all_passed": true
+}
