@@ -804,6 +804,78 @@ theorem three_segs_canSeed_iff_of_adjacent_overlaps (s1 s2 s3 : Seg P)
     · exact (Chan.Proofs.OrderIntervals.overlaps_comm _ _).mp h23
     · exact Chan.Proofs.OrderIntervals.overlaps_refl _
 
+private theorem coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy}
+    {s x : Seg P} (h : BlockRule.coarsen xs i j dir = some s) (hx : x ∈ xs.extract i j) :
+    s.range.contains x.range := by
+  unfold BlockRule.coarsen at h
+  split_ifs at h with hbd
+  · cases hex : xs.extract i j with
+    | nil => simp [hex] at h
+    | cons a tail =>
+      simp only [hex, Option.some.injEq] at h
+      subst h
+      rw [hex] at hx
+      rcases List.mem_cons.mp hx with hxa | hxt
+      · rw [hxa]
+        exact Chan.Proofs.OrderIntervals.hullInterval_contains_head a.range (tail.map Seg.range)
+      · exact Chan.Proofs.OrderIntervals.hullInterval_contains_mem a.range (tail.map Seg.range)
+          (List.mem_map_of_mem hxt)
+
+private theorem coarsen_adjacent_overlaps_of_zigzag (z : Zigzag P) (dir : CoarseDirPolicy)
+    {b1 b2 : Finished z.toAltSeq.items} (h12 : b1.stop = b2.first)
+    {s1 s2 : Seg P}
+    (hs1 : BlockRule.coarsen z.toAltSeq.items b1.first b1.stop dir = some s1)
+    (hs2 : BlockRule.coarsen z.toAltSeq.items b2.first b2.stop dir = some s2) :
+    overlaps s1.range s2.range := by
+  have hb1 := b1.bounded
+  have hb2 := b2.bounded
+  have h1lt : b1.stop - 1 < z.toAltSeq.items.length := by omega
+  have h2lt : b2.first < z.toAltSeq.items.length := by omega
+  let u := z.toAltSeq.items[b1.stop - 1]
+  let v := z.toAltSeq.items[b2.first]
+  have huGet : z.toAltSeq.items[b1.stop - 1]? = some u := List.getElem?_eq_getElem h1lt
+  have hvGet : z.toAltSeq.items[(b1.stop - 1) + 1]? = some v := by
+    have heq : (b1.stop - 1) + 1 = b2.first := by omega
+    rw [heq]
+    exact List.getElem?_eq_getElem h2lt
+  have huMem : u ∈ z.toAltSeq.items.extract b1.first b1.stop := by
+    have hk : b1.stop - 1 - b1.first < (z.toAltSeq.items.extract b1.first b1.stop).length := by
+      simp [List.extract]
+      omega
+    have hget : (z.toAltSeq.items.extract b1.first b1.stop)[b1.stop - 1 - b1.first]? = some u := by
+      rw [← getElem?_of_extract_eq rfl hk]
+      have : b1.first + (b1.stop - 1 - b1.first) = b1.stop - 1 := by omega
+      rw [this]
+      exact huGet
+    exact List.mem_of_getElem? hget
+  have hvMem : v ∈ z.toAltSeq.items.extract b2.first b2.stop := by
+    have hk : 0 < (z.toAltSeq.items.extract b2.first b2.stop).length := by
+      simp [List.extract]
+      omega
+    have hget : (z.toAltSeq.items.extract b2.first b2.stop)[0]? = some v := by
+      rw [← getElem?_of_extract_eq rfl hk, Nat.add_zero]
+      exact List.getElem?_eq_getElem h2lt
+    exact List.mem_of_getElem? hget
+  have hcov1 := coarsen_contains_mem hs1 huMem
+  have hcov2 := coarsen_contains_mem hs2 hvMem
+  have hadj := Chan.Proofs.AltBasics.zigzag_adjacent_overlaps z huGet hvGet
+  exact overlaps_of_contains_overlaps hcov1 hcov2 hadj
+
+/-- 在 `Zigzag` 共端折线上，三个首尾相接的完成块粗化为上层三段 `s1, s2, s3` 后，三段构成高一级中枢窗口当且仅当第三块粗化值域与第一块重叠。 -/
+theorem three_consecutive_blocks_higher_center_iff_of_zigzag
+    (z : Zigzag P) (dir : CoarseDirPolicy)
+    (b1 b2 b3 : Finished z.toAltSeq.items)
+    (h12 : b1.stop = b2.first) (h23 : b2.stop = b3.first)
+    {s1 s2 s3 : Seg P}
+    (hs1 : BlockRule.coarsen z.toAltSeq.items b1.first b1.stop dir = some s1)
+    (hs2 : BlockRule.coarsen z.toAltSeq.items b2.first b2.stop dir = some s2)
+    (hs3 : BlockRule.coarsen z.toAltSeq.items b3.first b3.stop dir = some s3) :
+    (Center.window? [s1, s2, s3] 0 3).isSome = true ↔ overlaps s1.range s3.range := by
+  rw [← Chan.Proofs.CenterBasics.canSeedCenter_iff_window3]
+  have hov12 := coarsen_adjacent_overlaps_of_zigzag z dir h12 hs1 hs2
+  have hov23 := coarsen_adjacent_overlaps_of_zigzag z dir h23 hs2 hs3
+  exact three_segs_canSeed_iff_of_adjacent_overlaps s1 s2 s3 hov12 hov23
+
 end
 
 end Chan.Proofs.TrendTypeBasics
