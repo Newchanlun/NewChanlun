@@ -23,6 +23,8 @@ LAB = Path(__file__).resolve().parents[1]
 LOCAL = LAB / "tools" / "smallmodel" / "local.json"
 TOWER = LAB / "tools" / "smallmodel" / "tower.json"
 TOWER_BACKING = "ChanLab.Proved.Tower.RowInvariance"
+TOWER_WIDER = LAB / "tools" / "smallmodel" / "tower_wider.json"
+TOWER_WIDER_BACKING = "ChanLab.Proved.Tower.WiderInvariance"
 VOCAB = LAB / "tools" / "smallmodel" / "vocab.json"
 ENGINE = "ChanLabTools.SmallModel"
 SAMPLES = "ChanLabTools.SmallModelSamples"
@@ -869,7 +871,7 @@ def mining_module():
 
 def _local_mask_source(columns, *, use_memo=False):
     """生成对象表位图求值代码。只对声明 `memo` 的属性：同位置重复的塔首元经 let 共享；
-    大长度按（位置，窗口稠密序型）缓存，所依据的是三条规则 `walkRow`、`confirmedRow` 的保序不变。"""
+    大长度按（位置，窗口稠密序型）缓存，所依据的是三条规则 `walkRow`、`confirmedRow` 与默认九段 `widerConfirmedRow` 的保序不变。"""
     # memo 属性已在 load_local 按白名单校验：塔首元之外没有任何绑定，窗口不超过 14。
     tower_head = mining_module().TOWER_HEAD
     hits = Counter()
@@ -994,7 +996,7 @@ def object_table(lean, modules, columns, counts, path):
                 tag, emit_back, body = item
                 shard_path = sroot / f"{tag}.tsv"
                 src = header + eval_src + (backing_cmd if emit_back else "") + f"def main : IO Unit := do\n{body}"
-                with shard_path.open("wb") as sink:
+                with shard_path.open("w+b") as sink:
                     lean.lean(src, execute=True, output=sink)
                 return shard_path, emit_back
 
@@ -1539,6 +1541,99 @@ def tower_selftest(lean, mod, d):
         found_bits == {"[0,2,1,4,3,5]": True, "[0,1,0,1,0,1]": False}
         and "L1: [0, 3]" in eval_out and "（空塔，0 层）" in eval_out,
         "手算折线上 CarryHasW4+0 的对象表取值与 ChanLabTools.TowerEval 打印一致",
+    )
+
+    # 新首元 widerConfirmedRow：memo 与非 memo 副本在长度 6、7 上对象表逐字节相同。
+    wider_raw = json.loads(TOWER_WIDER.read_bytes())
+    wider_memo_file = d / "wider-memo.json"
+    wider_plain_file = d / "wider-plain.json"
+    wider_subset = [r for r in wider_raw if r["id"] in ("WiderConfW4+0", "WiderConfW7+0", "WiderOnlyW7+0")]
+    wider_memo_file.write_text(packed(wider_subset), encoding="utf-8")
+    wider_plain_file.write_text(
+        packed([{**r, "memo": False} for r in wider_subset]), encoding="utf-8"
+    )
+    wider_memo_cols = mod.load_local(wider_memo_file)
+    wider_plain_cols = mod.load_local(wider_plain_file)
+    wider_mods = lean.imports((*BACKING_IMPORTS, TOWER_BACKING, TOWER_WIDER_BACKING))
+    for n_check in (6, 7):
+        t_memo = d / f"wider-memo-n{n_check}.tsv"
+        t_plain = d / f"wider-plain-n{n_check}.tsv"
+        object_table(lean, wider_mods, wider_memo_cols, {n_check: order_type_count(n_check)}, t_memo)
+        object_table(lean, wider_mods, wider_plain_cols, {n_check: order_type_count(n_check)}, t_plain)
+        require(
+            t_memo.read_bytes() == t_plain.read_bytes()
+            and all(c["backed"] for c in wider_memo_cols),
+            f"widerConfirmedRow 新首元在长度 {n_check} 上 memo 与非 memo 对象表逐字节相同且背书全绿",
+        )
+    # 新首元白名单同样拦截绑定绕过与超 span 窗口。
+    wider_head = "(ChanLab.Tower.widerConfirmedRow 0 ((xs.drop i).take 5)).head?.isSome = true"
+    for idx_b, (bad_lean, bad_span, want_msg) in enumerate((
+        (f"fun xs i => decide (letI i : Nat := i + 1; {wider_head})", [0, 6], "只允许比较"),
+        (f"fun xs i => decide ({wider_head})", [0, 4], "超出 span"),
+    )):
+        bf = d / f"bad-wider-memo-{idx_b}.json"
+        bf.write_text(packed([{
+            "id": "BadWiderMemo+0", "lean": bad_lean, "span": bad_span,
+            "backed_by": TOWER_WIDER_BACKING + ".widerConfirmedRow_mapEmb",
+            "dual": "BadWiderMemo+0", "memo": True, "note": "新首元 memo 校验反例。",
+        }]), encoding="utf-8")
+        bad_err = ""
+        try:
+            mod.load_local(bf)
+        except ValueError as err:
+            bad_err = str(err)
+        require(want_msg in bad_err, f"widerConfirmedRow memo 校验拦截违规写法（{want_msg}）")
+
+    # 新首元手算折线核对：WiderConfW4+0 在 4 段手算折线上的对象表取值与 #eval 打印一致。
+    all_wider_cols = mod.load_local(TOWER_WIDER)
+    wider_t4 = d / "wider-n4.tsv"
+    object_table(lean, wider_mods, all_wider_cols, {4: order_type_count(4)}, wider_t4)
+    w4_idx = next(i for i, c in enumerate(all_wider_cols) if c["id"] == "WiderConfW4+0")
+    w4_bit = len(all_wider_cols) - 1 - w4_idx
+    w4_found = {}
+    w4_targets = {"[0,2,1,4,3]", "[0,1,0,1,0]"}
+    with wider_t4.open(encoding="utf-8") as src:
+        next(src)
+        for line in src:
+            size, key, masks = line.rstrip("\n").split("\t")
+            if size == "4" and key in w4_targets:
+                m0 = int(masks.split()[0])
+                w4_found[key] = bool(m0 & (1 << w4_bit))
+    wider_eval_src = (
+        f"import {TOWER_WIDER_BACKING}\n"
+        "import Chan.Proofs.CanonicalTowerExistence\n"
+        "open ChanLab.Tower Chan.Proofs.CanonicalTower\n"
+        "#eval widerConfirmedRow 0 (prices [0, 2, 1, 4, 3])\n"
+        "#eval widerConfirmedRow 0 (prices [0, 1, 0, 1, 0])\n"
+    )
+    wider_eval_out = lean.lean(wider_eval_src)
+    require(
+        w4_found == {"[0,2,1,4,3]": True, "[0,1,0,1,0]": False}
+        and all(c["backed"] for c in all_wider_cols)
+        and "[3]" in wider_eval_out and "[]" in wider_eval_out,
+        "手算折线上 WiderConfW4+0 的对象表取值与 #eval 打印一致",
+    )
+
+    # 分片失败诊断：长度 7 分片编译报错时，报出该分片的 Lean 原始诊断（不被读取错误覆盖）。
+    shard_fail_file = d / "shard-fail-7.json"
+    shard_fail_file.write_text(packed([{
+        "id": "ShardFail7+0",
+        "lean": "fun xs i => decide (smShardDiagSentinel7 xs i = true)",
+        "span": [0, 7],
+        "backed_by": "",
+        "dual": "ShardFail7+0",
+        "note": "仅在长度 7 分片自测触发 Lean 原始编译诊断。",
+    }]), encoding="utf-8")
+    shard_fail_cols = mod.load_local(shard_fail_file)
+    shard_fail_err = ""
+    try:
+        object_table(lean, lean.imports(BACKING_IMPORTS), shard_fail_cols,
+                     {7: order_type_count(7)}, d / "shard-fail-7.tsv")
+    except ValueError as err:
+        shard_fail_err = str(err)
+    require(
+        "smShardDiagSentinel7" in shard_fail_err and "Unknown identifier" in shard_fail_err,
+        "长度 7 分片失败时报错包含 Lean 原始诊断",
     )
 
 
