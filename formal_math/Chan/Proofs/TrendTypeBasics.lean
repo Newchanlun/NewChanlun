@@ -610,6 +610,148 @@ theorem trendFormingProspect_dual (xs : List (Seg P)) (centers : List (Center P)
             cases hx : x.dir <;>
               simp [Function.comp_apply, dualSeg, dualBar, hx, Dir.flip, OrderDual.toDual_lt_toDual]
 
+/-! ## 五、分解定理一、二、有限后继与高一级中枢（待证清单第 6 项） -/
+
+private theorem window3_of_canSeed {xs : List (Seg P)} {i : Nat}
+    (h : CanSeedCenter xs i = true) :
+    ∃ z : Center P, z.start = i ∧ z.stop = i + 3 ∧ i + 3 ≤ xs.length ∧
+      xs.extract z.start z.stop = z.cover := by
+  have hwin := (Chan.Proofs.CenterBasics.canSeedCenter_iff_window3 xs i).mp h
+  obtain ⟨z, hz⟩ := Option.isSome_iff_exists.mp hwin
+  unfold Center.window? at hz
+  by_cases hgt : i + 3 > xs.length
+  · simp [hgt] at hz
+  · simp only [hgt, ↓reduceIte] at hz
+    cases hex : xs.extract i (i + 3) with
+    | nil => simp [hex] at hz
+    | cons a rest1 =>
+      cases rest1 with
+      | nil => simp [hex] at hz
+      | cons b rest2 =>
+        cases rest2 with
+        | nil => simp [hex] at hz
+        | cons c tail =>
+          simp only [hex] at hz
+          split_ifs at hz with hk he
+          injection hz with hz'
+          subst hz'
+          have hlen : (a :: b :: c :: tail).length = 3 := by
+            rw [← hex]
+            simp [List.extract]
+            omega
+          have hstop : (⟨i, a, b, c, tail, hk, he⟩ : Center P).stop = i + 3 := by
+            simp only [Center.stop, Center.cover]
+            omega
+          refine ⟨⟨i, a, b, c, tail, hk, he⟩, rfl, hstop, by omega, ?_⟩
+          rw [hstop]
+          exact hex
+
+private theorem canSeed_of_extract_cover {xs : List (Seg P)} {z : Center P}
+    (hex : xs.extract z.start z.stop = z.cover) :
+    CanSeedCenter xs z.start = true := by
+  have ha : xs[z.start]? = some z.a := by
+    have := getElem?_of_extract_eq hex (k := 0) (by simp [Center.cover])
+    simpa [Center.cover] using this
+  have hb : xs[z.start + 1]? = some z.b := by
+    have := getElem?_of_extract_eq hex (k := 1) (by simp [Center.cover])
+    simpa [Center.cover] using this
+  have hc : xs[z.start + 2]? = some z.c := by
+    have := getElem?_of_extract_eq hex (k := 2) (by simp [Center.cover])
+    simpa [Center.cover] using this
+  unfold CanSeedCenter
+  rw [ha, hb, hc]
+  exact decide_eq_true z.seed
+
+private theorem mk_single_center_finished {xs : List (Seg P)} (start stop : Nat)
+    (z : Center P) (hstart : start ≤ z.start) (hstop : z.stop ≤ stop) (hlen : stop ≤ xs.length)
+    (hex : xs.extract z.start z.stop = z.cover)
+    (hacc : ∀ i, start ≤ i → i + 3 ≤ stop → CanSeedCenter xs i = true →
+      i < z.stop ∧ z.start < i + 3) :
+    ∃ b : Finished xs, b.first = start ∧ b.stop = stop ∧ (classifyTrend b).isSome = true := by
+  have hlt : start < stop := by
+    have := center_stop_ge_start_add_three z
+    omega
+  refine ⟨⟨start, stop, ⟨hlt, hlen⟩, [z], ?_, ?_, ?_⟩, rfl, rfl, ?_⟩
+  · intro z' hz'
+    rw [List.mem_singleton.mp hz']
+    exact ⟨hstart, hstop, hex⟩
+  · simp
+  · intro i _ hfi hi3 hseed
+    simp only [List.any_cons, List.any_nil, Bool.or_false, decide_eq_true_eq]
+    exact hacc i hfi hi3 hseed
+  · rw [classifyTrend_isSome_iff]
+    exact Or.inl rfl
+
+private theorem exists_classified_chain_from (xs : List (Seg P)) (start : Nat)
+    (hseed : ∃ i, start ≤ i ∧ CanSeedCenter xs i = true) :
+    ∃ blocks : List (Finished xs),
+      blocks ≠ [] ∧
+      blocks.head?.map Finished.first = some start ∧
+      blocks.getLast?.map Finished.stop = some xs.length ∧
+      blocks.IsChain (fun a b => a.stop = b.first) ∧
+      ∀ b ∈ blocks, (classifyTrend b).isSome = true := by
+  let i0 := Nat.find hseed
+  have hi0 : start ≤ i0 ∧ CanSeedCenter xs i0 = true := Nat.find_spec hseed
+  have hmin : ∀ m, start ≤ m → CanSeedCenter xs m = true → i0 ≤ m :=
+    fun m hm1 hm2 => Nat.find_min' hseed ⟨hm1, hm2⟩
+  obtain ⟨z0, hz0s, hz0e, hle, hex0⟩ := window3_of_canSeed hi0.2
+  by_cases hmore : ∃ j, i0 + 3 ≤ j ∧ CanSeedCenter xs j = true
+  · obtain ⟨b, hbf, hbs, hbc⟩ := mk_single_center_finished start (i0 + 3) z0
+      (by omega) (by omega) hle hex0 (fun i hfi hi3 hs => by
+        have hge := hmin i hfi hs
+        omega)
+    have hdec : xs.length - (i0 + 3) < xs.length - start := by omega
+    obtain ⟨rest, hne, hhead, hlast, hchain, hall⟩ :=
+      exists_classified_chain_from xs (i0 + 3) hmore
+    cases rest with
+    | nil => exact absurd rfl hne
+    | cons r1 rrest =>
+      have hr1f : r1.first = i0 + 3 := by
+        simpa using hhead
+      refine ⟨b :: r1 :: rrest, List.cons_ne_nil _ _, ?_, ?_, ?_, ?_⟩
+      · simp [hbf]
+      · simpa using hlast
+      · exact List.isChain_cons_cons.mpr ⟨by omega, hchain⟩
+      · intro x hx
+        rcases List.mem_cons.mp hx with rfl | hx'
+        · exact hbc
+        · exact hall x hx'
+  · obtain ⟨b, hbf, hbs, hbc⟩ := mk_single_center_finished start xs.length z0
+      (by omega) (by omega) (le_refl _) hex0 (fun i hfi _ hs => by
+        have hge := hmin i hfi hs
+        have hlt : i < i0 + 3 := by
+          by_contra hnot
+          exact hmore ⟨i, by omega, hs⟩
+        omega)
+    refine ⟨[b], List.cons_ne_nil _ _, ?_, ?_, ?_, ?_⟩
+    · simp [hbf]
+    · simp [hbs]
+    · simp
+    · intro x hx
+      rw [List.mem_singleton.mp hx]
+      exact hbc
+termination_by xs.length - start
+
+/-- 有限段列上的分解定理一（存在性充要条件）：存在覆盖整条段列 `[0, xs.length)` 且每块 `classifyTrend` 有值的相邻完成块列，当且仅当 `xs` 中至少存在一处可成核三段窗口。 -/
+theorem finished_decomp_exists_iff (xs : List (Seg P)) :
+    (∃ blocks : List (Finished xs), IsClassifiedChain xs blocks) ↔
+      ∃ i, CanSeedCenter xs i = true := by
+  constructor
+  · rintro ⟨blocks, hne, _, _, _, hall⟩
+    cases blocks with
+    | nil => exact absurd rfl hne
+    | cons b _ =>
+      have hsome := hall b List.mem_cons_self
+      cases hcs : b.centers with
+      | nil =>
+        have hnone : classifyTrend b = none := by unfold classifyTrend; simp [hcs]
+        simp [hnone] at hsome
+      | cons z _ =>
+        have hzIn := b.inside z (by rw [hcs]; exact List.mem_cons_self)
+        exact ⟨z.start, canSeed_of_extract_cover hzIn.2.2⟩
+  · rintro ⟨i, hi⟩
+    exact exists_classified_chain_from xs 0 ⟨i, Nat.zero_le i, hi⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
