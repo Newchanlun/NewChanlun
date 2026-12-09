@@ -731,6 +731,81 @@ theorem isConfirmedOscillation_mirror {d : Decomposition P} {d' : Decomposition 
   exact ⟨by simpa [Dir.flip] using congrArg₂ (· && ·) (hosc .up) (hstep .up),
     by simpa [Dir.flip] using congrArg₂ (· && ·) (hosc .down) (hstep .down)⟩
 
+private theorem dualSeg_inj : Function.Injective (dualSeg (P := P)) := by
+  intro s₁ s₂ h
+  cases s₁ with
+  | mk d₁ r₁ sp₁ en₁ ex₁ he₁ hx₁ =>
+    cases s₂ with
+    | mk d₂ r₂ sp₂ en₂ ex₂ he₂ hx₂ =>
+      cases r₁; cases r₂
+      simp only [dualSeg, Chan.Defs.Path.dualBar, Seg.mk.injEq] at h
+      obtain ⟨hd, hbar, hsp, hen, hex⟩ := h
+      have hd' := dir_flip_inj hd
+      have hhi' := OrderDual.toDual.injective (congrArg Bar.lo hbar)
+      have hlo' := OrderDual.toDual.injective (congrArg Bar.hi hbar)
+      have hen' := OrderDual.toDual.injective hen
+      have hex' := OrderDual.toDual.injective hex
+      subst hd'; subst hhi'; subst hlo'; subst hsp; subst hen'; subst hex'
+      rfl
+
+private theorem center_dual_inj : Function.Injective (Center.dual (P := P)) := by
+  intro z₁ z₂ h
+  cases z₁ with
+  | mk st₁ a₁ b₁ c₁ m₁ sd₁ ex₁ =>
+    cases z₂ with
+    | mk st₂ a₂ b₂ c₂ m₂ sd₂ ex₂ =>
+      simp only [Center.dual, Center.mk.injEq] at h
+      obtain ⟨hst, ha, hb, hc, hm⟩ := h
+      have ha' := dualSeg_inj ha
+      have hb' := dualSeg_inj hb
+      have hc' := dualSeg_inj hc
+      have hm' := List.map_injective_iff.mpr dualSeg_inj hm
+      subst hst; subst ha'; subst hb'; subst hc'; subst hm'
+      rfl
+
+/-- 在成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`constructionOutcome?` 满足买卖侧镜像等变。 -/
+theorem constructionOutcome?_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (side : Dir) (cut : Nat) :
+    constructionOutcome? d' jD side.flip cut = constructionOutcome? d jP side cut := by
+  unfold constructionOutcome?
+  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
+  rw [h.originEq, hlen, Chan.Proofs.SecondPointCandidatesMirror.firstPoint_mirror h hj]
+  split
+  · rfl
+  · have hhead : (d'.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head? =
+        ((d.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head?).map Center.dual := by
+      rw [h.centersEq, List.filter_map]
+      have hcomp : (fun z : Center (OrderDual P) => decide (d.origin ≤ z.start)) ∘ Center.dual =
+          (fun z : Center P => decide (d.origin ≤ z.start)) := by
+        funext z; rfl
+      rw [hcomp, List.head?_map]
+    rw [hhead]
+    cases (d.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head? with
+    | none => rfl
+    | some z =>
+      simp only [Option.map_some, Option.some.injEq]
+      congr 1
+      apply Chan.Proofs.InterfaceLaws.findSome?_congr
+      intro offset _
+      have hrec : (d'.recent d.origin (d.origin + offset) = some z.dual) ↔
+          (d.recent d.origin (d.origin + offset) = some z) := by
+        rw [dualDecomp_recent h]
+        cases d.recent d.origin (d.origin + offset) with
+        | none => simp
+        | some w =>
+          simp only [Option.map_some, Option.some.injEq]
+          exact ⟨fun heq => center_dual_inj heq, congrArg Center.dual⟩
+      have hdec : decide (d'.recent d.origin (d.origin + offset) = some z.dual) =
+          decide (d.recent d.origin (d.origin + offset) = some z) := by
+        by_cases hr : d.recent d.origin (d.origin + offset) = some z
+        · simp [hr, hrec.mpr hr]
+        · simp [hr, mt hrec.mp hr]
+      rw [hdec]
+      cases side <;>
+        simp only [h.depthEq, Dir.flip, (isThirdBuy_mirror h _).1, (isThirdBuy_mirror h _).2,
+          (isPseudoThirdBuy_mirror h _).1, (isPseudoThirdBuy_mirror h _).2]
+
 end MirrorSymmetry
 
 end
