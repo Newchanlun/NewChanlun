@@ -9,7 +9,7 @@ import Chan.Proofs.SignalBasics
 
 /-! # 背驰与区间套基础性质
 
-本文件收录 `Chan/Defs/Dynamics/Divergence.lean` 背驰谓词族的定理，主题包括力度读数与在线背驰的前缀性、趋势背驰与盘整背驰的作用域互斥、终结三标签的互斥与位置门、`trendSide` 与 `classifyTrend` 的对齐、一类点与离开段、区间套链与价格层两可延拓，以及事后确认的投影。
+本文件收录 `Chan/Defs/Dynamics/Divergence.lean` 背驰谓词族及其上游力度读数（`Chan/Defs/Dynamics/ForceSpec.lean` 的 `evalForce`、`forceWeaker`）的定理，主题包括力度读数与在线背驰的前缀性、趋势背驰与盘整背驰的作用域互斥、终结三标签的互斥与位置门、`trendSide` 与 `classifyTrend` 的对齐、一类点与离开段、区间套链与价格层两可延拓，以及事后确认的投影。
 各条的前提以签名为准。 -/
 
 namespace Chan.Proofs.DivergenceBasics
