@@ -13,13 +13,10 @@ import Chan.Proofs.SegLandPipeline
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
-/-!
-# M14 四种基底实例的交替输出、接口套用与跨周期 MACD 分离陈述（FM-34，#2709；反例先行修订 r1）
+/-! # 四种基底实例的基础性质
 
-本文件列出 `#2709` 待证清单中主干尚缺的一般陈述（均以 `sorry` 占位）及所需辅助定义，
-覆盖四种基底的交替谓词刻画、基底接口字段与级别序、以 `BaseInterface` 为前提的核心定理桥接与四实例套用、
-跨基底级别名读数定义，以及主干 `Chan.Proxy.macdSeq` 上的跨周期分离陈述。
--/
+本文件收录 `Chan/Defs/Base/Instance.lean` 四种基底实例的定理，主题包括输出的交替、折线与端价性质，空输入行为与同标签级别序，四种基底输出代入局部规范分解塔定理的特例，以及 `Chan.Proxy.macdSeq` 在粗周期收盘采样下的跨周期分离。
+各条的前提以签名为准。 -/
 
 namespace Chan.Proofs.BaseInstanceBasics
 
@@ -39,8 +36,9 @@ variable {P : Type u} [LinearOrder P]
 def IsZigzagAlt (s : AltSeq P) : Prop :=
   ∀ p ∈ s.items.zip s.items.tail, p.1.zigEnd = p.2.zigStart
 
-/-- 交替序列的每一段由 `entry`、`exit` 派生的净价格方向等于所标方向。仅当段来自 `Segment` 时两价是真实首尾价；
-`alternateRanges` 产出的段两价是按方向代填的包络两端（见 `Chan.Defs.Alt.Seg` 文档串）。 -/
+/-- 交替序列的每一段由 `entry`、`exit` 派生的净价格方向 `priceDir?` 等于所标方向 `dir`。
+在四种基底中，仅 `segmentBase` 经 `Segment.toSeg` 保留真实首尾价；
+经 `alternateRanges` 产出的段两价是按方向代填的包络两端（见 `Chan.Defs.Alt.Seg` 文档串）。 -/
 def HasStrictPriceDir (s : AltSeq P) : Prop :=
   ∀ x ∈ s.items, x.priceDir? = some x.dir
 
@@ -49,7 +47,8 @@ def HasStrictPriceDir (s : AltSeq P) : Prop :=
 def HasJoinedEndpoints (s : AltSeq P) : Prop :=
   ∀ p ∈ s.items.zip s.items.tail, p.1.exit = p.2.entry
 
-/-- 以周期倍数 `k` 取每根粗周期 K 线收盘价（第 `k * m + (k - 1)` 个细周期采样点）的粗周期序列。 -/
+/-- 按周期倍数 `k` 对细周期价格序列 `price` 做粗周期收盘采样：对零基粗周期下标 `m` 返回 `price (k * m + (k - 1))`（自然数减法，
+当 `k = 0` 时恒返回 `price 0`）。 -/
 def coarseClose (k : Nat) (price : Nat → ℚ) : Nat → ℚ :=
   fun m => price (k * m + (k - 1))
 
@@ -57,7 +56,7 @@ def coarseClose (k : Nat) (price : Nat → ℚ) : Nat → ℚ :=
 def fineZero : Nat → ℚ :=
   fun _ => 0
 
-/-- 在首根粗周期的前 `k - 1` 个细周期取 `1`、其余时刻取 `0` 的细周期价格序列。 -/
+/-- 细周期价格序列：零基时刻 `t < k - 1` 时取 `1`，其余时刻取 `0`（自然数减法，当 `k ≤ 1` 时恒为 `0`）。 -/
 def fineLeadPulse (k : Nat) : Nat → ℚ :=
   fun t => if t < k - 1 then 1 else 0
 
@@ -1033,18 +1032,20 @@ end PrivateHelpers
 
 public section
 
-/-! ## 第 1 项：四种基底产出方向交替区间序列及各自强性质 -/
+/-! ## 四种基底产出方向交替区间序列及各自强性质 -/
 
 section Item1Alternating
 
 variable {P : Type u} [LinearOrder P]
 
-/-- 对任意基底实例 `b` 与任意合法输入 `x`，输出序列满足 `AltSeq.alternating`，即相邻段方向相反。 -/
+/-- 对任意基底实例 `b : BaseInterface tag P` 与输入 `x : b.Input`，
+由输出类型 `BaseOutput` 所含 `AltSeq` 的 `alternating` 字段直接得其相邻段方向 `dir` 相反（类型层投影，不依赖额外接口律）。 -/
 theorem baseInterface_output_alternating {tag : BaseTag} (b : BaseInterface tag P) (x : b.Input) :
     ((b.build x).seq.items).IsChain (fun a c => a.dir ≠ c.dir) :=
   (b.build x).seq.alternating
 
-/-- 若交替序列满足 `HasStrictPriceDir`，则其相邻段的真实端价方向 `priceDir?` 也严格交替。 -/
+/-- 若交替序列满足 `HasStrictPriceDir`，则其相邻段由 `entry`、
+`exit` 派生的净价格方向 `priceDir?` 互不相等（两价是否为真实端价取决于该 `AltSeq` 的构造来源）。 -/
 theorem priceDir_chain_of_strictPriceDir (s : AltSeq P) (h : HasStrictPriceDir s) :
     s.items.IsChain (fun a b => a.priceDir? ≠ b.priceDir?) := by
   have hgo : ∀ (l : List (Seg P)), l.IsChain (fun a b => a.dir ≠ b.dir) →
@@ -1106,7 +1107,9 @@ theorem directPivots_kind_alternating (fs : List (LocalFractal P)) :
   have hrev := List.isChain_reverse.mpr (hfold fs [] .nil)
   exact hrev.imp fun _ _ h => h.symm
 
-/-- 对任意带来源跨度的区间列 `xs`，`priceRuns xs` 的每一段均满足真实端价方向严格等于所标方向。 -/
+/-- 对任意带来源跨度的区间列 `xs`，`priceRuns xs` 满足 `HasStrictPriceDir`，即每一段由 `entry`、
+`exit` 派生的 `priceDir?` 等于所标方向 `dir`（`priceRuns` 经 `alternateRanges` 以包络两端代填 `entry` 与 `exit`，
+非观测真实端价）。 -/
 theorem priceRuns_strictPriceDir (xs : List (Bar P × Span)) :
     HasStrictPriceDir (priceRuns xs) := by
   cases xs with
@@ -1282,13 +1285,13 @@ theorem tickBase_strictPriceDir_zigzag_joined_spans
 
 end Item1Alternating
 
-/-! ## 第 2 项：四种基底的 `BaseInterface` 字段核对与同标签级别序 -/
+/-! ## 四种基底的空输入行为与同标签级别序 -/
 
 section Item2BaseInterface
 
 variable {P : Type u} [LinearOrder P]
 
-/-- 四种基底在空输入上的 `build` 字段均返回空交替序列。 -/
+/-- 对任意参数 `policy`、`r`、`start`、`cfg`，四种基底在空输入上调用 `build` 得到的输出段列均为空（`seq.items = []`）。 -/
 theorem fourBases_empty_input_nil (policy : InitIncludePolicy) (r : PenRule)
     (start : Nat) (cfg : SegRuleConfig) :
     ((segmentBase (P := P) policy r start cfg).build []).seq.items = [] ∧
@@ -1313,14 +1316,15 @@ theorem baseLevel_atMost_preorder {tag : BaseTag} (a b c : BaseLevel tag) :
 
 end Item2BaseInterface
 
-/-! ## 第 3 项：四实例直接套用主干核心定理（核心定理改写为以 `BaseInterface` 为前提的版本不在本票） -/
+/-! ## 四种基底输出代入局部规范分解塔定理的特例 -/
 
 section Item3CoreBridgeAndInstances
 
 variable {P : Type u} [LinearOrder P]
 
-/-- 四实例套用一：`segmentBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
-在任意合法参数与原始 K 线列上得到对象唯一的局部规范分解塔。 -/
+/-- 将对任意 `AltSeq` 成立的 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq` 直接代入 `segmentBase` 的输出段列：对任意 `policy`、
+`r`、`start`、`cfg`、`p : CarryNineParams`、`dir : CoarseDirPolicy` 与 K 线列 `xs`，
+`LocalCanonicalDecomp (carryNineRule p) dir ((segmentBase policy r start cfg).build xs).seq` 存在且对象唯一。 -/
 theorem segmentBase_localCanonical_carry_eq (policy : InitIncludePolicy) (r : PenRule)
     (start : Nat) (cfg : SegRuleConfig) (p : CarryNineParams) (dir : CoarseDirPolicy)
     (xs : List (Bar P)) :
@@ -1329,8 +1333,9 @@ theorem segmentBase_localCanonical_carry_eq (policy : InitIncludePolicy) (r : Pe
         a = c :=
   localCanonical_carry_param_eq p
 
-/-- 四实例套用二：`fractalDirectBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
-在任意初始包含策略与原始 K 线列上得到对象唯一的局部规范分解塔。 -/
+/-- 将对任意 `AltSeq` 成立的 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq` 直接代入 `fractalDirectBase` 的输出段列：对任意 `policy`、
+`p : CarryNineParams`、`dir : CoarseDirPolicy` 与 K 线列 `xs`，
+`LocalCanonicalDecomp (carryNineRule p) dir ((fractalDirectBase policy).build xs).seq` 存在且对象唯一。 -/
 theorem fractalDirectBase_localCanonical_carry_eq (policy : InitIncludePolicy)
     (p : CarryNineParams) (dir : CoarseDirPolicy) (xs : List (Bar P)) :
     ∃ a : LocalCanonicalDecomp (carryNineRule p) dir ((fractalDirectBase policy).build xs).seq,
@@ -1338,8 +1343,9 @@ theorem fractalDirectBase_localCanonical_carry_eq (policy : InitIncludePolicy)
         a = c :=
   localCanonical_carry_param_eq p
 
-/-- 四实例套用三：`klineOverlapBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
-在任意初始包含策略与原始 K 线列上得到对象唯一的局部规范分解塔。 -/
+/-- 将对任意 `AltSeq` 成立的 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq` 直接代入 `klineOverlapBase` 的输出段列：对任意 `policy`、
+`p : CarryNineParams`、`dir : CoarseDirPolicy` 与 K 线列 `xs`，
+`LocalCanonicalDecomp (carryNineRule p) dir ((klineOverlapBase policy).build xs).seq` 存在且对象唯一。 -/
 theorem klineOverlapBase_localCanonical_carry_eq (policy : InitIncludePolicy)
     (p : CarryNineParams) (dir : CoarseDirPolicy) (xs : List (Bar P)) :
     ∃ a : LocalCanonicalDecomp (carryNineRule p) dir ((klineOverlapBase policy).build xs).seq,
@@ -1347,8 +1353,9 @@ theorem klineOverlapBase_localCanonical_carry_eq (policy : InitIncludePolicy)
         a = c :=
   localCanonical_carry_param_eq p
 
-/-- 四实例套用四：`tickBase` 直接套用主干 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq`（该定理对任意 `AltSeq` 成立，基底输出 `(b.build x).seq` 是其特例），
-在任意严格增时逐笔序列上得到对象唯一的局部规范分解塔。 -/
+/-- 将对任意 `AltSeq` 成立的 `Chan.Proofs.CanonicalTower.localCanonical_carry_param_eq` 直接代入 `tickBase` 的输出段列：对任意 `p : CarryNineParams`、
+`dir : CoarseDirPolicy` 与时间戳严格递增的逐笔成交序列 `ts`，
+`LocalCanonicalDecomp (carryNineRule p) dir (tickBase.build ts).seq` 存在且对象唯一。 -/
 theorem tickBase_localCanonical_carry_eq (p : CarryNineParams) (dir : CoarseDirPolicy)
     (ts : (tickBase (P := P)).Input) :
     ∃ a : LocalCanonicalDecomp (carryNineRule p) dir (tickBase.build ts).seq,
@@ -1358,12 +1365,12 @@ theorem tickBase_localCanonical_carry_eq (p : CarryNineParams) (dir : CoarseDirP
 
 end Item3CoreBridgeAndInstances
 
-/-! ## 第 5 项：主干 `Chan.Proxy.macdSeq` 上的跨周期同粗收盘分离陈述 -/
+/-! ## `Chan.Proxy.macdSeq` 上的跨周期同粗收盘分离 -/
 
 section Item5ProxyMacdSeparation
 
-/-- 对任意周期倍数 `k ≥ 2` 与任意粗周期下标 `m`，`fineZero` 与 `fineLeadPulse k`
-按 `coarseClose k` 采样得到的粗周期收盘序列逐点相等。 -/
+/-- 对任意周期倍数 `k ≥ 2` 与零基粗周期下标 `m`，
+本文件定义的细周期价格序列 `fineZero` 与 `fineLeadPulse k` 按 `coarseClose k` 采样的值相等。 -/
 theorem coarseClose_fineZero_eq_fineLeadPulse (k : Nat) (hk : 2 ≤ k) (m : Nat) :
     coarseClose k fineZero m = coarseClose k (fineLeadPulse k) m := by
   have hnot : ¬ k * m + (k - 1) < k - 1 := by
@@ -1372,9 +1379,9 @@ theorem coarseClose_fineZero_eq_fineLeadPulse (k : Nat) (hk : 2 ≤ k) (m : Nat)
   simp only [coarseClose, fineZero, fineLeadPulse]
   rw [ite_eq_right hnot]
 
-/-- 对任意周期倍数 `k ≥ 2` 与任意首值播种参数 `MacdParams.firstValue fast slow sig hOrder`，
-在首根粗周期收盘时刻 `k - 1`，主干 `macdSeq` 对 `fineZero` 给出零 `dif`，对 `fineLeadPulse k`
-给出严格为负的 `dif`，因而二者虽具相同粗周期收盘序列却在细周期 `dif` 上分离。 -/
+/-- 对任意 `k ≥ 2` 与满足 `fast < slow` 的正周期首值播种参数 `p := MacdParams.firstValue fast slow sig hOrder`（不覆盖非首值播种），
+在零基时刻 `k - 1`（即 `coarseClose k` 下首根粗周期收盘时刻），`Chan.Proxy.macdSeq` 对 `fineZero` 的 `dif` 为 `0`，
+对 `fineLeadPulse k` 的 `dif` 严格小于 `0`。 -/
 theorem proxy_macdSeq_dif_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
     (fast slow sig : ℕ+) (hOrder : fast < slow) :
     let p := MacdParams.firstValue fast slow sig hOrder
@@ -1385,8 +1392,9 @@ theorem proxy_macdSeq_dif_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
     macdSeq_fineLeadPulse_closed k hk fast slow sig hOrder]
   exact ⟨rfl, sub_neg.mpr (ofPeriod_alpha_lt_of_lt hOrder)⟩
 
-/-- 在上条陈述的条件下若进一步满足 `1 < sig`，则在首根粗周期收盘时刻 `k - 1`，
-主干 `macdSeq` 对 `fineZero` 给出零 `hist`，对 `fineLeadPulse k` 给出严格为负的 `hist`。 -/
+/-- 对任意 `k ≥ 2` 与满足 `fast < slow` 且 `1 < sig` 的正周期首值播种参数 `p := MacdParams.firstValue fast slow sig hOrder`（不覆盖非首值播种），
+在零基时刻 `k - 1`（即 `coarseClose k` 下首根粗周期收盘时刻），`Chan.Proxy.macdSeq` 对 `fineZero` 的 `hist` 为 `0`，
+对 `fineLeadPulse k` 的 `hist` 严格小于 `0`。 -/
 theorem proxy_macdSeq_hist_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
     (fast slow sig : ℕ+) (hOrder : fast < slow) (hsig : 1 < sig) :
     let p := MacdParams.firstValue fast slow sig hOrder
@@ -1408,9 +1416,11 @@ theorem proxy_macdSeq_hist_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k
   have hpos : (0 : ℚ) < 2 * (1 - (EmaParams.ofPeriod sig .firstValue).alpha) := by linarith
   exact mul_neg_of_pos_of_neg hpos hdif
 
-/-- 对任意周期倍数 `k ≥ 2`、任意首值播种的细周期参数 `(fast, slow, sig)` 与任意粗周期参数 `q`（周期与播种方式均不限），
-细周期 `macdSeq` 在各粗周期收盘时刻 `k * m + (k - 1)` 的读数不能对所有细周期价格序列都等于粗周期收盘序列
-`coarseClose k price` 上的 `macdSeq q` 读数；即「把细周期 MACD 参数调大等于大周期图」在主干代理实现上不成立。 -/
+/-- 对任意周期倍数 `k ≥ 2`、
+满足 `fast < slow` 的首值播种细周期参数 `MacdParams.firstValue fast slow sig hOrder`（不覆盖细周期非首值播种）与任意粗周期参数 `q : MacdParams`（周期与播种方式均不限），
+不存在如下恒等关系：对所有细周期价格序列 `price` 与零基粗周期下标 `m`，
+`Chan.Proxy.macdSeq` 在细周期时刻 `k * m + (k - 1)` 的读数等于在粗周期收盘序列 `coarseClose k price` 上以 `q` 计算于零基下标 `m` 处的读数。
+本条仅在 `coarseClose` 粗周期读数、首值播种细周期参数与逐点相等口径下给出否定。 -/
 theorem proxy_fine_macd_ne_coarse_macd (k : Nat) (hk : 2 ≤ k)
     (fast slow sig : ℕ+) (hOrder : fast < slow) (q : MacdParams) :
     ¬ ∀ price : ℕ → ℚ, ∀ m : ℕ,

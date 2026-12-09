@@ -6,15 +6,9 @@ public import Chan.Defs.Level.CarryNine
 public import Chan.Proofs.CanonicalTowerHistory
 public import Chan.Proxy.Macd
 
-/-!
-# M14 四种基底实例的反例、边界见证与跨基底级别分离（FM-34，#2709）
+/-! # 四种基底实例的见证
 
-本文件给出 `#2709` 待证清单五项对应的具体内核见证（全部证明写完），
-包括：`segmentBase` 不满足共端折线 `Zigzag` 的反例、未规范化 `priceRuns` 不满足共端折线的反例、
-`klineOverlapBase` 相邻来源跨度重叠的反例、四种基底的空输出与非空交替见证、
-四种基底各自套用局部规范塔与奇偶方向读数的具体实例、同源走势跨基底不同 `BaseLevel` 深度见证，
-以及主干 `Chan.Proxy.macdSeq` 上的跨周期分离与 `sig = 1` 边界见证。
--/
+本文件收录 `Chan.Proofs.BaseInstanceBasics` 各主题在具体输入上的见证、反例与边界实例，输入多为手给。 -/
 
 @[expose] public section
 
@@ -29,13 +23,13 @@ open Chan.Proofs.CanonicalTower Chan.Proofs.CanonicalTower.History
 def pointBars (ps : List Int) : List (Bar Int) :=
   ps.map fun p => ⟨p, p, le_rfl⟩
 
-/-- 在两个整数价位之间线性插值生成 `steps` 根中间点价。 -/
+/-- 在整数 `a` 到 `b` 之间按整数除法线性插值生成长度为 `steps` 的价格表（不含起点 `a`、末项为 `b`；当 `steps = 0` 时返回空表）。 -/
 def interpStep (a b : Int) (steps : Nat) : List Int :=
   if steps == 0 then []
   else (List.range steps).map fun i =>
     a + ((b - a) * (i + 1 : Int)) / (steps : Int)
 
-/-- 由折点列表线性插值生成单点区间 K 线列。 -/
+/-- 由折点列表按 `interpStep`（默认 `steps := 4`）逐段线性插值并转为单点区间 K 线列；输入为空表时返回空表。 -/
 def zigPointBars (pts : List Int) (steps : Nat := 4) : List (Bar Int) :=
   match pts with
   | [] => []
@@ -45,11 +39,11 @@ def zigPointBars (pts : List Int) (steps : Nat := 4) : List (Bar Int) :=
       | nxt :: tl => interpStep cur nxt steps ++ go nxt tl
     pointBars (p0 :: go p0 rest)
 
-/-- 将按组切分的成交价列表展平为严格增时的 `Tick Int` 列表。 -/
+/-- 将按组切分的成交价列表展平，并按零基连续下标 `0, 1, ...` 赋予时间戳得到 `Tick Int` 列表（空输入返回空表）。 -/
 def ticksFromPackets (pkts : List (List Int)) : List (Tick Int) :=
   pkts.flatten.zipIdx.map fun (p, t) => ⟨t, p⟩
 
-/-- 将每组成交价聚合成一根高低区间 K 线。 -/
+/-- 将每组非空成交价聚合成一根取最小包络的高低区间 K 线；空分组会被 `filterMap` 丢弃。 -/
 def barsFromPackets (pkts : List (List Int)) : List (Bar Int) :=
   pkts.filterMap fun
     | [] => none
@@ -59,39 +53,43 @@ def barsFromPackets (pkts : List (List Int)) : List (Bar Int) :=
 def fm34CarryDefault : BlockRule.{0} :=
   carryNineRule CarryNineParams.default
 
-/-- 由给定基底与分解塔读出带标签的递归深度级别名。 -/
+/-- 本文件定义的级别名读数：对给定基底 `b`、输入 `x` 与任意分解塔 `t : LevelTower r dir (b.build x).seq`，
+直接将塔的切点行数 `t.cuts.length` 包装为 `BaseLevel tag`（不自动校验 `ValidDecomp` 或 `IsLocalCanonical`）。 -/
 def levelOfTower {tag : BaseTag} {P : Type} [LinearOrder P]
     {r : BlockRule.{0}} {dir : CoarseDirPolicy}
     (b : BaseInterface tag P) (x : b.Input)
     (t : LevelTower r dir (b.build x).seq) : BaseLevel tag :=
   ⟨t.cuts.length⟩
 
-/-- 粗周期收盘采样（第 `k * m + (k - 1)` 个细周期时刻）。 -/
+/-- 本文件定义的粗周期收盘采样读数：按周期倍数 `k` 对零基粗周期下标 `m` 取 `price (k * m + (k - 1))`（自然数减法，
+当 `k = 0` 时恒返回 `price 0`）。 -/
 def coarseCloseSample (k : Nat) (price : Nat → ℚ) : Nat → ℚ :=
   fun m => price (k * m + (k - 1))
 
-/-- 恒零细周期价格路径。 -/
+/-- 手给的恒零细周期价格路径。 -/
 def zeroFinePath : Nat → ℚ := fun _ => 0
 
-/-- 在首根粗周期的前 `k - 1` 个细周期取 `1`、其余取 `0` 的细周期价格路径。 -/
+/-- 手给的细周期价格路径：零基时刻 `t < k - 1` 时取 `1`，其余时刻取 `0`（自然数减法，当 `k ≤ 1` 时恒为 `0`）。 -/
 def leadPulseFinePath (k : Nat) : Nat → ℚ :=
   fun t => if t < k - 1 then 1 else 0
 
-/-- 检验段列满足每段 `priceDir? = some dir`、相邻 `exit = entry`、以及是否满足相邻 `zigEnd = zigStart`。 -/
+/-- 返回三元布尔元组，依次检验段列是否满足每段 `priceDir? = some dir`、相邻 `exit = entry`、
+相邻 `zigEnd = zigStart`（空表首分量为 `true`，长度小于 2 时后两分量均为 `true`）。 -/
 def checkStrictJoinedZig (xs : List (Seg Int)) : Bool × Bool × Bool :=
   (xs.all fun s => decide (s.priceDir? = some s.dir),
    (xs.zip xs.tail).all fun p => decide (p.1.exit = p.2.entry),
    (xs.zip xs.tail).all fun p => decide (p.1.zigEnd = p.2.zigStart))
 
-/-! ## 第 1 项：反例、边界与四种基底非空交替见证 -/
+/-! ## 反例、边界与四种基底非空交替见证 -/
 
-/-- 用于构造 `segmentBase` 违反共端折线 `Zigzag` 的点价折线输入（73 根 K 线）。 -/
+/-- 手给的 73 根单点区间 K 线输入（由 19 个折点按 `steps = 4` 插值生成），用于构造 `segmentBase` 违反共端折线 `Zigzag` 的反例。 -/
 def segNotZigzagBars : List (Bar Int) :=
   zigPointBars [10, 0, 50, 20, 100, 40, 80, 30, 110, 20, 60, 10, 40, 0, 30, 10, 50, 20, 70] 4
 
-/-- 反例（第 1 项）：在 `segNotZigzagBars` 上，全部四种 `SegRuleConfig` 配置下的 `segmentBase`
-均产出 3 段且满足 `priceDir? = some dir` 与相邻 `exit = entry`，但首两段满足 `zigEnd = 100 ≠ 110 = zigStart`，
-证明 `segmentBase` 输出不一般满足共端折线条件 `Zigzag`。 -/
+/-- 反例：在手给输入 `segNotZigzagBars` 上，固定 `policy := ⟨.up⟩`、`r := oldPenRule`、`start := 0`，
+全部四种 `SegRuleConfig` 配置下的 `segmentBase` 均产出 3 段且 `checkStrictJoinedZig = (true, true, false)`，
+即满足每段 `priceDir? = some dir` 与相邻真实端价相接 `exit = entry`，但按包络极值取出的标准化端点不满足相邻 `zigEnd = zigStart`，
+表明在该固定参数下不存在使 `segmentBase` 输出普遍满足 `Zigzag` 的 `SegRuleConfig`。 -/
 theorem segmentBase_not_zigzag_all_configs :
     let cfgs : List SegRuleConfig :=
       [.main, ⟨.anyThreePens, .eachTurningPoint⟩,
@@ -102,27 +100,30 @@ theorem segmentBase_not_zigzag_all_configs :
       decide (checkStrictJoinedZig xs = (true, true, false))) = true := by
   decide +kernel
 
-/-- 未经包含处理的 4 根宽 K 线输入，带原始跨度。 -/
+/-- 手给的 4 根带原始单点跨度的 K 线输入（前 3 根为单点区间，第 4 根 `[0, 2]` 包含第 3 根 `[0, 0]`，未经包含处理）。 -/
 def rawPriceRunsNoNormInput : List (Bar Int × Span) :=
   [(⟨0, 0, by decide⟩, ⟨0, 0, by decide⟩),
    (⟨1, 1, by decide⟩, ⟨1, 1, by decide⟩),
    (⟨0, 0, by decide⟩, ⟨2, 2, by decide⟩),
    (⟨0, 2, by decide⟩, ⟨3, 3, by decide⟩)]
 
-/-- 反例（第 1 项）：若跳过 `klineNormalize` 直接把含包含关系的 4 根 K 线喂给 `priceRuns`，
-输出两段的 `zigEnd = 1 ≠ 2 = zigStart`，违反共端折线条件；说明无包含前提对 `klineOverlapBase` 满足 `Zigzag` 不可省略。 -/
+/-- 反例：将手给含包含关系的 4 根输入 `rawPriceRunsNoNormInput` 直接喂给 `priceRuns`（跳过 `klineNormalize`），
+输出长度为 2 且 `checkStrictJoinedZig = (true, false, false)`，
+即满足每段 `priceDir? = some dir` 但相邻 `exit = entry` 与 `zigEnd = zigStart` 均不成立，
+表明裸 `priceRuns` 不普遍满足共端折线条件。 -/
 theorem raw_priceRuns_without_normalize_not_zigzag :
     let xs := (priceRuns rawPriceRunsNoNormInput).items
     xs.length = 2 ∧ checkStrictJoinedZig xs = (true, false, false) := by
   decide +kernel
 
-/-- 使 `klineOverlapBase` 产生相邻来源跨度重叠的 4 根 K 线输入。 -/
+/-- 手给的 4 根 K 线输入，用于在 `klineOverlapBase` 上构造相邻来源跨度重叠的反例。 -/
 def klineOverlapSpanOverlapBars : List (Bar Int) :=
   [⟨0, 0, by decide⟩, ⟨1, 1, by decide⟩, ⟨0, 1, by decide⟩, ⟨0, 0, by decide⟩]
 
-/-- 反例（第 1 项）：`klineOverlapBase` 在 `klineOverlapSpanOverlapBars` 上产出 2 段，
-满足 `Zigzag` 与 `exit = entry`，但前段 `source.last = 2` 严格大于后段 `source.first = 1`，
-证明 `klineOverlapBase` 不满足 `tickBase` 的相邻来源跨度首尾相接性质。 -/
+/-- 反例：在手给输入 `klineOverlapSpanOverlapBars` 与 `policy := ⟨.up⟩` 下，
+`klineOverlapBase` 产出 2 段且 `checkStrictJoinedZig = (true, true, true)`，
+但相邻两段满足前段 `source.last = 2`、后段 `source.first = 1`，
+表明该配置下 `klineOverlapBase` 不普遍满足相邻来源跨度首尾相接 `source.last = source.first`。 -/
 theorem klineOverlapBase_adjacent_spans_overlap :
     let xs := ((klineOverlapBase (P := Int) ⟨.up⟩).build klineOverlapSpanOverlapBars).seq.items
     xs.length = 2 ∧
@@ -130,7 +131,8 @@ theorem klineOverlapBase_adjacent_spans_overlap :
     (xs.zip xs.tail).all (fun p => decide (p.1.source.last = 2 ∧ p.2.source.first = 1)) = true := by
   decide +kernel
 
-/-- 边界见证（第 1、2 项）：在空输入或全等持平输入上，四种基底输出均为空列表（方向交替条件空真）。 -/
+/-- 边界见证：在空输入与手给持平输入（4 根单点 K 线 `pointBars [5, 5, 5, 5]` 与 3 笔成交 `[(0, 5), (1, 5), (2, 5)]`）上，
+取 `policy := ⟨.up⟩`（`segmentBase` 其余用默认参数）时，四种基底的输出段列 `seq.items` 均为空列表 `[]`。 -/
 theorem fourBases_empty_on_flat_inputs :
     let flatBars := pointBars [5, 5, 5, 5]
     let flatTicks : (tickBase (P := Int)).Input :=
@@ -145,16 +147,18 @@ theorem fourBases_empty_on_flat_inputs :
     ((tickBase (P := Int)).build flatTicks).seq.items = [] := by
   decide +kernel
 
-/-- 41 根点价 K 线输入，使 `segmentBase` 产生 2 段交替线段。 -/
+/-- 手给的 41 根单点区间 K 线输入（由 11 个折点按 `steps = 4` 插值生成），用于下文 `segmentBase` 见证。 -/
 def segTwoSegBars : List (Bar Int) :=
   zigPointBars [10, 0, 60, 20, 100, 30, 120, 10, 40, -10, 20] 4
 
-/-- 含拐点持平价位的 4 笔成交输入（时间戳严格递增，拐点重复成交价 `10`）。 -/
+/-- 手给的 4 笔时间戳严格递增（`0, 2, 5, 9`）的成交输入，拐点处两笔成交价均为 `10`。 -/
 def tickFlatTurnInput : (tickBase (P := Int)).Input :=
   ⟨[⟨0, 0⟩, ⟨2, 10⟩, ⟨5, 10⟩, ⟨9, 4⟩], by decide⟩
 
-/-- 正例见证（第 1 项，满足一般陈述前提）：四种基底在非空多段输入上各自满足对应强交替性质；
-其中 `tickBase` 在含拐点持平且非连续时间戳的输入上仍满足相邻来源跨度 `last = first`。 -/
+/-- 正例见证：在四个手给输入（`segTwoSegBars`、`pointBars [0, 2, 0, 3, 1]`、
+`pointBars [0, 2, 0, 3]` 与 `tickFlatTurnInput`）及 `policy := ⟨.up⟩`（`segmentBase` 其余用默认参数）下，
+四种基底分别产出 2、2、3、2 段，四者均满足 `checkStrictJoinedZig = (true, true, true)`，
+且 `tickBase` 输出满足相邻来源跨度 `source.last = source.first`。 -/
 theorem fourBases_nonempty_alternating_witnesses :
     let segXs := ((segmentBase (P := Int) ⟨.up⟩).build segTwoSegBars).seq.items
     let fdXs := ((fractalDirectBase (P := Int) ⟨.up⟩).build (pointBars [0, 2, 0, 3, 1])).seq.items
@@ -171,10 +175,9 @@ theorem fourBases_nonempty_alternating_witnesses :
     (tkXs.zip tkXs.tail).all (fun p => decide (p.1.source.last = p.2.source.first)) = true := by
   decide +kernel
 
-/-! ## 第 2、3、4 项：四种基底套用局部规范塔与同源跨基底级别名不同见证 -/
+/-! ## 同源跨基底局部规范塔深度、同标签级别序与具体分解塔见证 -/
 
-/-- 45 根点价 K 线输入（同一段走势的 K 线流）：`segmentBase` 得 1 段非空输出，
-`fractalDirectBase` 得 9 段，`klineOverlapBase` 得 11 段。 -/
+/-- 手给的 45 根单点区间 K 线输入（由 12 个折点按 `steps = 4` 插值生成），用于同一 K 线流上比较三种 K 线基底的输出与局部规范塔深度。 -/
 def sharedBarsFeed : List (Bar Int) :=
   zigPointBars [0, 20, 4, 20, 4, 20, 4, 20, 4, 20, 4, 20] 4
 
@@ -190,11 +193,12 @@ def sharedBarsFdOut : BaseOutput .directFractals Int :=
 def sharedBarsKoOut : BaseOutput .klineOverlap Int :=
   (klineOverlapBase (P := Int) ⟨.up⟩).build sharedBarsFeed
 
-/-- `sharedBarsFeed` 上 `segmentBase` 的 0 层局部规范塔。 -/
+/-- 在 `sharedBarsSegOut.seq` 上手给的 0 层分解塔（`emptyTower`，规则取 `fm34CarryDefault`、方向策略取 `.firstSegment`；
+其合法性与局部规范性由下文定理检验）。 -/
 def sharedBarsSegTower : LevelTower fm34CarryDefault .firstSegment sharedBarsSegOut.seq :=
   emptyTower fm34CarryDefault .firstSegment sharedBarsSegOut.seq
 
-/-- 由单行切点直接构造 1 层分解塔（适用于任意线序价格类型）。 -/
+/-- 由单行零点锚定切点 `row` 及其可还原证据构造 `Type 0` 线序价格类型上的 1 层 `LevelTower`（不校验 `ValidDecomp` 与 `IsLocalCanonical`）。 -/
 def mkOneRow {P : Type} [LinearOrder P] {r : BlockRule.{0}} {dir : CoarseDirPolicy}
     {base : AltSeq P} (row : CutChain base.items.length)
     (hAnchor : row.anchoredZero)
@@ -202,19 +206,22 @@ def mkOneRow {P : Type} [LinearOrder P] {r : BlockRule.{0}} {dir : CoarseDirPoli
     LevelTower r dir base :=
   ⟨⟨[row], by simp⟩, fun c hc => by simp at hc; rw [hc]; exact hAnchor, hReal⟩
 
-/-- `sharedBarsFeed` 上 `fractalDirectBase` 的 1 层局部规范塔（切点 `[0, 9]`）。 -/
+/-- 在 `sharedBarsFdOut.seq` 上由手给切点 `[0, 9]` 构造的 1 层分解塔（规则取 `fm34CarryDefault`、方向策略取 `.firstSegment`；
+其合法性与局部规范性由下文定理检验）。 -/
 def sharedBarsFdTower : LevelTower fm34CarryDefault .firstSegment sharedBarsFdOut.seq :=
   mkOneRow ⟨[0, 9], by decide +kernel, by decide +kernel, by decide +kernel⟩
     (by decide +kernel) (by decide +kernel)
 
-/-- `sharedBarsFeed` 上 `klineOverlapBase` 的 1 层局部规范塔（切点 `[0, 9]`）。 -/
+/-- 在 `sharedBarsKoOut.seq` 上由手给切点 `[0, 9]` 构造的 1 层分解塔（规则取 `fm34CarryDefault`、方向策略取 `.firstSegment`；
+其合法性与局部规范性由下文定理检验）。 -/
 def sharedBarsKoTower : LevelTower fm34CarryDefault .firstSegment sharedBarsKoOut.seq :=
   mkOneRow ⟨[0, 9], by decide +kernel, by decide +kernel, by decide +kernel⟩
     (by decide +kernel) (by decide +kernel)
 
-/-- 第 4 项见证一（非空对照，补足 `Fm84BasesAndRules.differentBasesDifferentDepth` 中 `segmentBase` 为空的缺口）：
-同一串 45 根 K 线 `sharedBarsFeed` 在默认九段规则下，`segmentBase` 产出 1 段非空段列并得局部规范深度
-`BaseLevel .segments = ⟨0⟩`，而 `fractalDirectBase`（9 段）与 `klineOverlapBase`（11 段）均得深度 `⟨1⟩`。 -/
+/-- 同源 K 线跨基底深度见证：在手给的 45 根 K 线 `sharedBarsFeed` 上，取 `policy := ⟨.up⟩`（`segmentBase` 其余用默认参数）、
+`fm34CarryDefault` 与 `.firstSegment`，`segmentBase`、
+`fractalDirectBase` 与 `klineOverlapBase` 分别产出 1、9、11 段，
+三座手给分解塔均通过 `ValidDecomp` 与 `IsLocalCanonical` 检验，且经本文件定义的 `levelOfTower` 读出的 `.depth` 分别为 0、1、1。 -/
 theorem same_bars_nonempty_segment_vs_fractal_kline_levels :
     sharedBarsSegOut.seq.items.length = 1 ∧
     sharedBarsFdOut.seq.items.length = 9 ∧
@@ -230,7 +237,7 @@ theorem same_bars_nonempty_segment_vs_fractal_kline_levels :
     (levelOfTower (klineOverlapBase (P := Int) ⟨.up⟩) sharedBarsFeed sharedBarsKoTower).depth = 1 := by
   decide +kernel
 
-/-- 同源逐笔分组（10 组、每组 4 笔，共 40 笔成交），用于同时喂给逐笔基底与聚合 K 线基底。 -/
+/-- 手给的同源逐笔分组（10 组、每组 4 笔，共 40 笔成交），用于同时构造逐笔基底与聚合 K 线基底的输入。 -/
 def sharedTickPackets : List (List Int) :=
   ([0, 10, 2, 10, 2, 10, 2, 10, 2, 10] : List Int).map fun p => [p, p + 1, p, p + 1]
 
@@ -242,28 +249,31 @@ def sharedTicksInput : (tickBase (P := Int)).Input :=
 def sharedAggBars : List (Bar Int) :=
   barsFromPackets sharedTickPackets
 
-/-- `sharedAggBars` 上 `fractalDirectBase` 的输出（7 段）。 -/
+/-- 在 `sharedAggBars` 上取 `policy := ⟨.up⟩` 调用 `fractalDirectBase` 得到的输出（段数见下文定理）。 -/
 def sharedAggFdOut : BaseOutput .directFractals Int :=
   (fractalDirectBase (P := Int) ⟨.up⟩).build sharedAggBars
 
-/-- `sharedAggBars` 上 `klineOverlapBase` 的输出（9 段）。 -/
+/-- 在 `sharedAggBars` 上取 `policy := ⟨.up⟩` 调用 `klineOverlapBase` 得到的输出（段数见下文定理）。 -/
 def sharedAggKoOut : BaseOutput .klineOverlap Int :=
   (klineOverlapBase (P := Int) ⟨.up⟩).build sharedAggBars
 
-/-- `sharedTicksInput` 上 `tickBase` 的输出（29 段）。 -/
+/-- 在 `sharedTicksInput` 上调用 `tickBase` 得到的输出（段数见下文定理）。 -/
 def sharedTicksOut : BaseOutput .ticks Int :=
   (tickBase (P := Int)).build sharedTicksInput
 
-/-- `sharedAggBars` 上 `fractalDirectBase` 的 0 层局部规范塔。 -/
+/-- 在 `sharedAggFdOut.seq` 上手给的 0 层分解塔（`emptyTower`，规则取 `fm34CarryDefault`、方向策略取 `.firstSegment`；
+其合法性与局部规范性由下文定理检验）。 -/
 def sharedAggFdTower : LevelTower fm34CarryDefault .firstSegment sharedAggFdOut.seq :=
   emptyTower fm34CarryDefault .firstSegment sharedAggFdOut.seq
 
-/-- `sharedAggBars` 上 `klineOverlapBase` 的 1 层局部规范塔（切点 `[0, 9]`）。 -/
+/-- 在 `sharedAggKoOut.seq` 上由手给切点 `[0, 9]` 构造的 1 层分解塔（规则取 `fm34CarryDefault`、方向策略取 `.firstSegment`；
+其合法性与局部规范性由下文定理检验）。 -/
 def sharedAggKoTower : LevelTower fm34CarryDefault .firstSegment sharedAggKoOut.seq :=
   mkOneRow ⟨[0, 9], by decide +kernel, by decide +kernel, by decide +kernel⟩
     (by decide +kernel) (by decide +kernel)
 
-/-- `sharedTicksInput` 上 `tickBase` 的 2 层局部规范塔（两行切点分别为 `[0,3,...,27]` 与 `[0,27]`）。 -/
+/-- 在 `sharedTicksOut.seq` 上由手给两行切点 `[0, 3, 6, 9, 12, 15, 18, 21, 24, 27]` 与 `[0, 27]` 构造的 2 层分解塔（规则取 `fm34CarryDefault`、
+方向策略取 `.firstSegment`；其合法性与局部规范性由下文定理检验）。 -/
 def sharedTicksTower : LevelTower fm34CarryDefault .firstSegment sharedTicksOut.seq :=
   let r0 : CutChain sharedTicksOut.seq.items.length :=
     ⟨[0, 3, 6, 9, 12, 15, 18, 21, 24, 27], by decide +kernel, by decide +kernel, by decide +kernel⟩
@@ -271,9 +281,10 @@ def sharedTicksTower : LevelTower fm34CarryDefault .firstSegment sharedTicksOut.
     ⟨[0, 27], by decide +kernel, by decide +kernel, by decide +kernel⟩
   ⟨⟨[r0, r1], by decide +kernel⟩, by decide +kernel, by decide +kernel⟩
 
-/-- 第 4 项见证二（同源逐笔到 K 线三基底三深度分离）：同一份 40 笔成交与按 4 笔聚合的 10 根 K 线，
-在默认九段规则下，`fractalDirectBase`（7 段）、`klineOverlapBase`（9 段）与 `tickBase`（29 段）
-均为非空输出且各自局部规范塔的 `BaseLevel` 深度分别为 0、1、2，两两不同。 -/
+/-- 同源逐笔与聚合 K 线三基底深度见证：由手给的 10 组共 40 笔成交 `sharedTickPackets` 派生的逐笔输入 `sharedTicksInput` 与 10 根聚合 K 线 `sharedAggBars`，
+在 `policy := ⟨.up⟩`、`fm34CarryDefault` 与 `.firstSegment` 下，`fractalDirectBase`、
+`klineOverlapBase` 与 `tickBase` 分别产出 7、9、29 段，三座手给分解塔均通过 `ValidDecomp` 与 `IsLocalCanonical` 检验，
+且经本文件定义的 `levelOfTower` 读出的 `.depth` 分别为 0、1、2。 -/
 theorem same_ticks_three_bases_three_levels :
     sharedAggFdOut.seq.items.length = 7 ∧
     sharedAggKoOut.seq.items.length = 9 ∧
@@ -289,7 +300,8 @@ theorem same_ticks_three_bases_three_levels :
     (levelOfTower (tickBase (P := Int)) sharedTicksInput sharedTicksTower).depth = 2 := by
   decide +kernel
 
-/-- 第 2 项前提满足见证：同一基底标签下 `BaseLevel.atMost` 满足自反、传递与反对称的具体数值实例。 -/
+/-- 同标签级别序数值实例：在基底标签 `.ticks` 下，`BaseLevel.atMost` 对 `(⟨0⟩, ⟨0⟩)`、`(⟨0⟩, ⟨1⟩)`、`(⟨1⟩, ⟨2⟩)`、
+`(⟨0⟩, ⟨2⟩)` 返回 `true`，对 `(⟨2⟩, ⟨1⟩)` 返回 `false`。 -/
 theorem baseLevel_atMost_witness :
     BaseLevel.atMost (tag := .ticks) ⟨0⟩ ⟨0⟩ = true ∧
     BaseLevel.atMost (tag := .ticks) ⟨0⟩ ⟨1⟩ = true ∧
@@ -298,8 +310,11 @@ theorem baseLevel_atMost_witness :
     BaseLevel.atMost (tag := .ticks) ⟨2⟩ ⟨1⟩ = false := by
   decide
 
-/-- 第 3 项四实例套用见证：对全部四种基底给出具体 `LevelTower` 与指数界 / 奇偶方向读数核验，
-其中非零层深塔均满足 `3 ^ rows.length ≤ items.length`（满足 `baseInterface_three_pow_rows_le` 全部前提）。 -/
+/-- 四种基底的具体分解塔数值见证（不直接调用局部规范塔唯一性定理）：对手给输入 `segTwoSegBars` 上 `segmentBase`（`policy := ⟨.up⟩` 与默认参数）的手给 0 层塔检验 `ValidDecomp`、
+`IsLocalCanonical`、长度为 2 及零基下标 0 与 1 的方向不同；对 `fractalDirectBase`、
+`klineOverlapBase` 与 `tickBase` 的三座手给非零层塔 `sharedBarsFdTower`、`sharedBarsKoTower`、
+`sharedTicksTower` 分别检验 `ValidDecomp`、
+`0 < partition.rows.length` 与 `3 ^ partition.rows.length ≤ seq.items.length`。 -/
 theorem fourBases_core_instantiation_witnesses :
     let seg2Out := (segmentBase (P := Int) ⟨.up⟩).build segTwoSegBars
     let seg2Tower := emptyTower fm34CarryDefault .firstSegment seg2Out.seq
@@ -318,11 +333,12 @@ theorem fourBases_core_instantiation_witnesses :
     3 ^ sharedTicksTower.partition.rows.length ≤ sharedTicksOut.seq.items.length := by
   decide +kernel
 
-/-! ## 第 5 项：主干 `Chan.Proxy.macdSeq` 跨周期分离与边界见证 -/
+/-! ## `Chan.Proxy.macdSeq` 跨周期分离与边界见证 -/
 
-/-- 第 5 项见证一：在周期倍数 `k = 2` 与 `k = 5` 下，`zeroFinePath` 与 `leadPulseFinePath k`
-在前 3 个粗周期收盘采样点逐点相等（均为 `0`），但主干 `macdSeq` 在 `(1, 2, 2)` 与 `(12, 26, 9)` 下
-于首根粗周期收盘时刻 `k - 1` 的 `dif` 与 `hist` 均严格分离（零对严格负）。 -/
+/-- 跨周期分离数值见证：对手给细周期路径 `zeroFinePath` 与 `leadPulseFinePath k`，
+在 `k = 2` 与 `k = 5` 下按本文件 `coarseCloseSample` 读取零基前 3 个粗周期下标 `m ∈ {0, 1, 2}` 的值均相等；但在首值播种参数下，
+`Chan.Proxy.macdSeq` 于 `k = 2` 零基时刻 `1` 取 `MacdParams.firstValue 1 2 2` 得两路 `(dif, hist)` 为 `(0, 0)` 与 `(-1 / 3, -2 / 9)`，
+取 `MacdParams.firstValue 12 26 9` 于 `k = 2` 零基时刻 `1` 及 `k = 5` 零基时刻 `4` 均得两路 `(dif, hist)` 为 `(0, 0)` 与 `(-28 / 351, -224 / 1755)`。 -/
 theorem proxy_macdSeq_leadPulse_separates_k2_k5 :
     let pSmall := MacdParams.firstValue 1 2 2 (by decide)
     let pStd := MacdParams.firstValue 12 26 9 (by decide)
@@ -343,24 +359,25 @@ theorem proxy_macdSeq_leadPulse_separates_k2_k5 :
     (macdSeq pStd (leadPulseFinePath 5) 4).hist = -224 / 1755 := by
   decide +kernel
 
-/-- 第 5 项边界见证二（证明 `1 < sig` 前提不可省略）：当 `sig = 1` 时，`leadPulseFinePath 2`
-在首根粗收盘时刻 `1` 的 `dif = -1 / 3 < 0`，但信号线系数为 `1` 使 `dea = dif`，因而 `hist = 0`。 -/
+/-- 边界见证：对手给路径 `leadPulseFinePath 2` 与首值播种参数 `MacdParams.firstValue 1 2 1`，
+在零基时刻 `1`（`k = 2` 时 `coarseCloseSample 2` 下首根粗周期收盘时刻），
+`Chan.Proxy.macdSeq` 给出 `dif = -1 / 3` 而 `hist = 0`，表明若去掉 `1 < sig` 条件，
+首值播种下在首根粗周期收盘时刻 `hist < 0` 不普遍成立。 -/
 theorem proxy_macdSeq_sig1_hist_zero_boundary :
     let pSig1 := MacdParams.firstValue 1 2 1 (by decide)
     (macdSeq pSig1 (leadPulseFinePath 2) 1).dif = -1 / 3 ∧
     (macdSeq pSig1 (leadPulseFinePath 2) 1).hist = 0 := by
   decide +kernel
 
-/-- 时刻 2 单点脉冲细周期价格路径（用于与 `zeroFinePath` 对照 `macdSeq` 参数抵消现象）。 -/
+/-- 手给的细周期价格路径：仅在零基时刻 `2` 取 `1`，其余时刻取 `0`。 -/
 def singleImpulseAt2 : Nat → ℚ := fun t => if t = 2 then 1 else 0
 
-/-- 参数 `(2, 5, 2)` 的首值播种 MACD 配置。 -/
+/-- 手给的参数 `(2, 5, 2)` 首值播种 `MacdParams` 配置。 -/
 def macd25 : MacdParams := MacdParams.firstValue 2 5 2 (by decide)
 
-/-- 第 5 项对比见证三：FM-40a 单均线分离所用的两路细价（时刻 2 单点脉冲对恒零）
-在 `macdSeq (firstValue 2 5 2)` 于时刻 3 因 `α_f(1 - α_f) = α_s(1 - α_s) = 2/9` 发生抵消，
-导致两路的 `dif` 均为 `0`（仅 `hist` 因前步 `dea` 记忆而得 `-4 / 27`），
-说明全参数 `dif` 与 `hist` 统一分离须改用 `leadPulseFinePath`。 -/
+/-- 对照见证：在手给首值播种参数 `macd25`（`MacdParams.firstValue 2 5 2`）下，
+手给细周期路径 `zeroFinePath` 与 `singleImpulseAt2` 在零基时刻 `3` 的 `Chan.Proxy.macdSeq` 读数中两路 `dif` 均为 `0`，
+而 `hist` 分别为 `0` 与 `-4 / 27`；这表明该对路径在零基时刻 `3` 不能对所有首值播种参数分离 `dif`。 -/
 theorem proxy_macdSeq_single_impulse_cancels_dif_at_2_5 :
     (macdSeq macd25 zeroFinePath 3).dif = 0 ∧
     (macdSeq macd25 singleImpulseAt2 3).dif = 0 ∧
