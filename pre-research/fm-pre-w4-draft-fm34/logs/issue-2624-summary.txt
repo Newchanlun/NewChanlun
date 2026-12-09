@@ -1,0 +1,534 @@
+=== ISSUE #2624: [task] FM-40a M16a 证明：指数均线与 MACD 的精确核恒等式、零轴回拉界 (state=closed) ===
+Comments count: 9
+
+--- Comment #1 id=7501481584 created=2026-12-08T01:07:19Z len=12058 ---
+## 立项：陈述草稿（62 条）
+
+主控起草，基线主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`，本机断网沙箱里 `lake env lean` 过类型检查（证明体是 `sorry` 占位）。文件名 `Fm40aStmts.lean`，SHA-256 `811566176cfe6fca7b1d73b04f1bdb6c18ea05c806bc63cc7ccbebf4966ed793`（对下面代码块的内容，结尾一个换行）。这是草稿，等反例先行之后才冻结。
+
+对应票面待证清单：第一节对第 1 项与第 5 项的核表示、匀速路径暂态；第二节与第三节对第 2 项（柱取 `macdSeq` 的 `hist`，变差取 `dea`，系数是信号周期减一；窗口是柱从 `s + 1` 到 `e`、DEA 从 `s` 到 `e`）与第 5 项的同色柱组；第四节对第 5 项的常数 56（写成匀加速路径上定态播种时的精确读数，另给匀速路径上 DIF 的定态读数）；第五节对第 3 项；第六节是均线面积的几条补充（票面第 4 项的两条引理主干已有，不重列）；第七节对第 6 项的跨周期说法。
+
+基线上 `Chan/Proxy/` 三个文件的 SHA-256（这个模块不在声明锁里，见票面）：`Ema.lean` `2b7a742c10651504540ed9a5230c26c6c9d914a94aa5a597deeaeed0a09bc1fd`，`Macd.lean` `b60ddb55cc8137b770580a564622eb34c6c4dfc57fdd1ed8932efb914c5d10ec`，`MaArea.lean` `e4ed632a080a6b0cd51f8423a8df3c9d359c9ca692fde7ee5faeaef1f3d8e23f`。
+
+起草时用有理数脚本抽查过的几项（玩具读数，不是证明）：匀速路径暂态式、核表示、匀速与匀加速定态读数（三组周期）、柱高与 DEA 增量的关系（50 组随机参数与播种）、零轴界（3000 组随机输入，三种播种，无违反）、DIF 核在滞后 0 至 8 非负、9 至 199 非正。
+
+```lean
+module
+
+public import Chan.Proxy.Ema
+public import Chan.Proxy.Macd
+public import Chan.Proxy.MaArea
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+
+@[expose] public section
+
+namespace Chan.Proofs.ProxyKernel
+
+open Chan.Proxy
+
+/-! ## 辅助定义 -/
+
+/-- 周期 `N` 的指数均线的滞后系数 `(N - 1) / 2`。 -/
+def lag (N : ℕ+) : ℚ := ((N.val : ℚ) - 1) / 2
+
+/-- 标准 DIF 的价格核在滞后 `j` 处的系数。 -/
+def difKernel (j : ℕ) : ℚ :=
+  (1 - ZeroAxisBoundData.q12) * ZeroAxisBoundData.q12 ^ j -
+    (1 - ZeroAxisBoundData.q26) * ZeroAxisBoundData.q26 ^ j
+
+/-- 细周期上的两条价格路径：只在时刻 2 不同，奇数时刻（粗周期的收盘采样点）处处相同。 -/
+def fineA : ℕ → ℚ := fun _ => 0
+
+/-- 见 `fineA`。 -/
+def fineB : ℕ → ℚ := fun t => if t = 2 then 1 else 0
+
+/-! ## 一、指数均线：残差等于系数乘增量 -/
+
+theorem ofPeriod_alpha (N : ℕ+) (seed : EmaSeed) :
+    (EmaParams.ofPeriod N seed).alpha = 2 / ((N.val : ℚ) + 1) := by sorry
+
+theorem one_sub_ofPeriod_alpha (N : ℕ+) (seed : EmaSeed) :
+    1 - (EmaParams.ofPeriod N seed).alpha = emaDecay N := by sorry
+
+theorem ema_residual_succ (p : EmaParams) (price : ℕ → ℚ) (t : ℕ) :
+    p.alpha * (price (t + 1) - emaSeq p price (t + 1)) =
+      (1 - p.alpha) * (emaSeq p price (t + 1) - emaSeq p price t) := by sorry
+
+theorem ema_residual_succ_period (N : ℕ+) (seed : EmaSeed) (price : ℕ → ℚ) (t : ℕ) :
+    price (t + 1) - emaSeq (EmaParams.ofPeriod N seed) price (t + 1) =
+      lag N * (emaSeq (EmaParams.ofPeriod N seed) price (t + 1) -
+        emaSeq (EmaParams.ofPeriod N seed) price t) := by sorry
+
+theorem ema_residual_zero_firstValue (p : EmaParams) (price : ℕ → ℚ)
+    (h : p.seed = .firstValue) : price 0 - emaSeq p price 0 = 0 := by sorry
+
+theorem ema_residual_zero_priorState (p : EmaParams) (price : ℕ → ℚ) (pre : ℚ)
+    (h : p.seed = .priorState pre) :
+    p.alpha * (price 0 - emaSeq p price 0) = (1 - p.alpha) * (emaSeq p price 0 - pre) := by sorry
+
+theorem emaSeq_kernel (p : EmaParams) (price : ℕ → ℚ) (t : ℕ) :
+    emaSeq p price t = (1 - p.alpha) ^ t * p.init (price 0) +
+      p.alpha * ∑ i ∈ Finset.range t, (1 - p.alpha) ^ i * price (t - i) := by sorry
+
+theorem emaSeq_mem_band (p : EmaParams) (price : ℕ → ℚ) (t : ℕ) (lo hi : ℚ)
+    (h0 : lo ≤ p.init (price 0) ∧ p.init (price 0) ≤ hi)
+    (h : ∀ k, 1 ≤ k → k ≤ t → lo ≤ price k ∧ price k ≤ hi) :
+    lo ≤ emaSeq p price t ∧ emaSeq p price t ≤ hi := by sorry
+
+theorem emaSeq_const (p : EmaParams) (c : ℚ) (t : ℕ) (h : p.seed = .firstValue) :
+    emaSeq p (fun _ => c) t = c := by sorry
+
+theorem emaSeq_add_const (p : EmaParams) (price : ℕ → ℚ) (c : ℚ) (t : ℕ)
+    (h : p.seed = .firstValue) :
+    emaSeq p (fun k => price k + c) t = emaSeq p price t + c := by sorry
+
+theorem emaSeq_mul_const (p : EmaParams) (price : ℕ → ℚ) (c : ℚ) (t : ℕ)
+    (h : p.seed = .firstValue) :
+    emaSeq p (fun k => c * price k) t = c * emaSeq p price t := by sorry
+
+theorem emaSeq_linear_firstValue (p : EmaParams) (a v : ℚ) (t : ℕ) (h : p.seed = .firstValue) :
+    p.alpha * emaSeq p (fun k : ℕ => a + v * (k : ℚ)) t =
+      p.alpha * (a + v * (t : ℚ)) - v * (1 - p.alpha) * (1 - (1 - p.alpha) ^ t) := by sorry
+
+theorem emaSeq_linear_steady (p : EmaParams) (a v : ℚ) (t : ℕ)
+    (h : p.seed = .priorState (a - v / p.alpha)) :
+    p.alpha * emaSeq p (fun k : ℕ => a + v * (k : ℚ)) t =
+      p.alpha * (a + v * (t : ℚ)) - v * (1 - p.alpha) := by sorry
+
+/-! ## 二、柱和与变差 -/
+
+theorem posSum_nonneg (bars : ℕ → ℚ) (s e : ℕ) : 0 ≤ posSum bars s e := by sorry
+
+theorem negSum_nonneg (bars : ℕ → ℚ) (s e : ℕ) : 0 ≤ negSum bars s e := by sorry
+
+theorem posSum_sub_negSum (bars : ℕ → ℚ) (s e : ℕ) :
+    posSum bars s e - negSum bars s e = signedSum bars s e := by sorry
+
+theorem posSum_add_negSum (bars : ℕ → ℚ) (s e : ℕ) :
+    posSum bars s e + negSum bars s e = absSum bars s e := by sorry
+
+theorem signedSum_append (bars : ℕ → ℚ) (s m e : ℕ) (hs : s ≤ m + 1) (he : m ≤ e) :
+    signedSum bars s m + signedSum bars (m + 1) e = signedSum bars s e := by sorry
+
+theorem posVar_nonneg (x : ℕ → ℚ) (s e : ℕ) : 0 ≤ posVar x s e := by sorry
+
+theorem negVar_nonneg (x : ℕ → ℚ) (s e : ℕ) : 0 ≤ negVar x s e := by sorry
+
+theorem posVar_append (x : ℕ → ℚ) (s m e : ℕ) (hs : s ≤ m) (he : m ≤ e) :
+    posVar x s m + posVar x m e = posVar x s e := by sorry
+
+theorem posVar_sub_negVar (x : ℕ → ℚ) (s e : ℕ) :
+    posVar x s e - negVar x s e = endpointDiff x s e := by sorry
+
+theorem abs_endpointDiff_le_totalVar (x : ℕ → ℚ) (s e : ℕ) :
+    |endpointDiff x s e| ≤ totalVar x s e := by sorry
+
+theorem endpointDiff_le_posVar (x : ℕ → ℚ) (s e : ℕ) : endpointDiff x s e ≤ posVar x s e := by
+  sorry
+
+theorem posVar_eq_endpointDiff_of_monotone (x : ℕ → ℚ) (s e : ℕ)
+    (h : ∀ t, s ≤ t → t < e → x t ≤ x (t + 1)) :
+    posVar x s e = endpointDiff x s e ∧ negVar x s e = 0 := by sorry
+
+theorem posVar_eq_posSum_diff (x : ℕ → ℚ) (s e : ℕ) :
+    posVar x s e = posSum (fun t => x t - x (t - 1)) (s + 1) e := by sorry
+
+theorem negVar_eq_negSum_diff (x : ℕ → ℚ) (s e : ℕ) :
+    negVar x s e = negSum (fun t => x t - x (t - 1)) (s + 1) e := by sorry
+
+theorem totalVar_eq_absSum_diff (x : ℕ → ℚ) (s e : ℕ) :
+    totalVar x s e = absSum (fun t => x t - x (t - 1)) (s + 1) e := by sorry
+
+theorem endpointDiff_eq_signedSum_diff (x : ℕ → ℚ) (s e : ℕ) :
+    endpointDiff x s e = signedSum (fun t => x t - x (t - 1)) (s + 1) e := by sorry
+
+/-! ## 三、MACD：柱高等于系数乘 DEA 的增量 -/
+
+theorem macdSeq_dif (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq p price t).dif =
+      emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t -
+        emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t := by sorry
+
+theorem macdSeq_dea (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq p price t).dea =
+      emaSeq (EmaParams.ofPeriod p.signal p.sigSeed) (fun k => (macdSeq p price k).dif) t := by
+  sorry
+
+theorem macdSeq_hist (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq p price t).hist = 2 * ((macdSeq p price t).dif - (macdSeq p price t).dea) := by sorry
+
+theorem macdSeq_dif_succ (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq p price (t + 1)).dif =
+      lag p.slow * (emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.slow p.slowSeed) price t) -
+        lag p.fast * (emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price (t + 1) -
+          emaSeq (EmaParams.ofPeriod p.fast p.fastSeed) price t) := by sorry
+
+theorem macdSeq_hist_succ (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq p price (t + 1)).hist =
+      ((p.signal.val : ℚ) - 1) * ((macdSeq p price (t + 1)).dea - (macdSeq p price t).dea) := by
+  sorry
+
+theorem macdSeq_hist_zero_firstValue (p : MacdParams) (price : ℕ → ℚ)
+    (h : p.sigSeed = .firstValue) : (macdSeq p price 0).hist = 0 := by sorry
+
+theorem macdSeq_hist_pos_iff (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) (h : 1 < p.signal) :
+    0 < (macdSeq p price (t + 1)).hist ↔
+      (macdSeq p price t).dea < (macdSeq p price (t + 1)).dea := by sorry
+
+theorem macdSeq_hist_neg_iff (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) (h : 1 < p.signal) :
+    (macdSeq p price (t + 1)).hist < 0 ↔
+      (macdSeq p price (t + 1)).dea < (macdSeq p price t).dea := by sorry
+
+theorem macdSeq_hist_eq_zero_of_signal_one (p : MacdParams) (price : ℕ → ℚ) (t : ℕ)
+    (h : p.signal = 1) : (macdSeq p price (t + 1)).hist = 0 := by sorry
+
+theorem macd_posSum_eq (p : MacdParams) (price : ℕ → ℚ) (s e : ℕ) :
+    posSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      ((p.signal.val : ℚ) - 1) * posVar (fun t => (macdSeq p price t).dea) s e := by sorry
+
+theorem macd_negSum_eq (p : MacdParams) (price : ℕ → ℚ) (s e : ℕ) :
+    negSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      ((p.signal.val : ℚ) - 1) * negVar (fun t => (macdSeq p price t).dea) s e := by sorry
+
+theorem macd_absSum_eq (p : MacdParams) (price : ℕ → ℚ) (s e : ℕ) :
+    absSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      ((p.signal.val : ℚ) - 1) * totalVar (fun t => (macdSeq p price t).dea) s e := by sorry
+
+theorem macd_signedSum_eq (p : MacdParams) (price : ℕ → ℚ) (s e : ℕ) :
+    signedSum (fun t => (macdSeq p price t).hist) (s + 1) e =
+      ((p.signal.val : ℚ) - 1) * endpointDiff (fun t => (macdSeq p price t).dea) s e := by sorry
+
+/-! ## 四、匀速与匀加速路径上的定态读数 -/
+
+theorem macd_dif_linear_steady (fast slow signal : ℕ+) (h : fast < slow) (sig : EmaSeed)
+    (v : ℚ) (t : ℕ) :
+    (macdSeq ⟨fast, slow, signal, h, .priorState (-v - v * lag fast),
+        .priorState (-v - v * lag slow), sig⟩ (fun k : ℕ => v * (k : ℚ)) t).dif =
+      v * (lag slow - lag fast) := by sorry
+
+theorem macd_hist_quadratic_steady (fast slow signal : ℕ+) (h : fast < slow) (c : ℚ) (t : ℕ) :
+    let st : ℕ+ → ℚ := fun N => c + 2 * c * lag N + c * lag N * (1 + 2 * lag N)
+    let g : ℚ := 2 * c * (lag slow - lag fast)
+    (macdSeq ⟨fast, slow, signal, h, .priorState (st fast), .priorState (st slow),
+        .priorState (st fast - st slow - lag signal * g)⟩ (fun k : ℕ => c * (k : ℚ) ^ 2) t).hist =
+      ((signal.val : ℚ) - 1) * ((slow.val : ℚ) - (fast.val : ℚ)) * c := by sorry
+
+theorem macd_standard_gain :
+    2 * lag 9 * (lag 26 - lag 12) = 56 ∧ lag 9 * (lag 26 - lag 12) = 28 ∧
+      lag 26 - lag 12 = 7 := by sorry
+
+/-! ## 五、零轴回拉界 -/
+
+theorem difKernel_nonneg_of_lt_nine (j : ℕ) (h : j < 9) : 0 ≤ difKernel j := by sorry
+
+theorem difKernel_nonpos_of_nine_le (j : ℕ) (h : 9 ≤ j) : difKernel j ≤ 0 := by sorry
+
+theorem coefA_eq_kernel_sum :
+    ZeroAxisBoundData.coefA = ∑ j ∈ Finset.range 9, difKernel j := by sorry
+
+theorem coefA_pos : 0 < ZeroAxisBoundData.coefA := by sorry
+
+theorem delta_nonneg (d : ZeroAxisBoundData) : 0 ≤ d.delta := by sorry
+
+theorem seedWithinDelta_firstValue_delta (d : ZeroAxisBoundData) :
+    d.SeedWithinDelta .firstValue d.delta := by sorry
+
+theorem delta_le_of_seedWithinDelta (d : ZeroAxisBoundData) (δ : ℚ)
+    (h : d.SeedWithinDelta .firstValue δ) : d.delta ≤ δ := by sorry
+
+theorem bound_mono (d : ZeroAxisBoundData) (δ δ' : ℚ) (h : δ ≤ δ') : d.bound δ ≤ d.bound δ' := by
+  sorry
+
+theorem abs_dif_le_bound (d : ZeroAxisBoundData) (seed : EmaSeed) (δ : ℚ)
+    (h : d.SeedWithinDelta seed δ) : |d.dif seed| ≤ d.bound δ := by sorry
+
+theorem difWithinSeedBound_iff (d : ZeroAxisBoundData) (seed : EmaSeed) (δ : ℚ) :
+    d.difWithinSeedBound seed δ ↔ d.SeedWithinDelta seed δ := by sorry
+
+theorem difWithinBound_holds (d : ZeroAxisBoundData) : d.difWithinBound := by sorry
+
+/-! ## 六、均线面积 -/
+
+theorem maSignedArea_eq_signedSum (fast slow : ℕ → ℚ) (s e : ℕ) :
+    maSignedArea fast slow s e = signedSum (fun t => fast t - slow t) s e := by sorry
+
+theorem maPosArea_sub_maNegArea (fast slow : ℕ → ℚ) (s e : ℕ) :
+    maPosArea fast slow s e - maNegArea fast slow s e = maSignedArea fast slow s e := by sorry
+
+theorem maAvgForce_nonneg (fast slow : ℕ → ℚ) (s e : ℕ) (h : s ≤ e) :
+    0 ≤ maAvgForce fast slow s e h := by sorry
+
+theorem abs_maSignedAvgForce_le_maAvgForce (fast slow : ℕ → ℚ) (s e : ℕ) (h : s ≤ e) :
+    |maSignedAvgForce fast slow s e h| ≤ maAvgForce fast slow s e h := by sorry
+
+/-! ## 七、细周期上调参数读不出粗周期的图 -/
+
+theorem fine_paths_agree_on_coarse_samples : ∀ t : ℕ, fineA (2 * t + 1) = fineB (2 * t + 1) := by
+  sorry
+
+theorem fine_ema_separates (p : EmaParams) (h : p.alpha < 1) :
+    emaSeq p fineA 3 ≠ emaSeq p fineB 3 := by sorry
+
+end Chan.Proofs.ProxyKernel
+```
+
+
+--- Comment #2 id=7501482471 created=2026-12-08T01:07:22Z len=1346 ---
+## 立项：判例草稿（3 条）
+
+主控起草，同一基线。文件名 `Fm40aWitnesses.lean`，SHA-256 `36bc37b403b2ab9525690e36704ce0ef8ea7a303328fbc2c1b8152ee54ce8bad`（对下面代码块的内容，结尾一个换行）。3 条在本机把 `sorry` 换成 `decide +kernel` 后都编过。数字是构造的。
+
+```lean
+module
+
+public import Chan.Proxy.Macd
+
+@[expose] public section
+
+namespace ChanTest.ProxyKernelWitnesses
+
+open Chan.Proxy
+
+/-- 把有限表读成序列，表外取零。 -/
+def seqOf (l : List ℚ) : ℕ → ℚ := fun t => l.getD t 0
+
+/-! ## 红柱和与带号和给出相反的强弱次序 -/
+
+def barsA : ℕ → ℚ := seqOf [3, -5, 3]
+
+def barsB : ℕ → ℚ := seqOf [2, 0, 2]
+
+theorem red_sum_vs_signed_sum_opposite :
+    [posSum barsA 0 2, posSum barsB 0 2, signedSum barsA 0 2, signedSum barsB 0 2] =
+      [6, 4, 1, 4] := by sorry
+
+/-! ## 四种柱和与四种变差在一条具体路径上的读数 -/
+
+def pathX : ℕ → ℚ := seqOf [0, 3, 1, 4, 4, 2]
+
+theorem variations_on_pathX :
+    [posVar pathX 0 5, negVar pathX 0 5, totalVar pathX 0 5, endpointDiff pathX 0 5] =
+      [6, 4, 10, 2] := by sorry
+
+/-! ## 小参数 MACD：柱高等于信号周期减一乘以 DEA 的增量 -/
+
+def smallMacd : MacdParams := MacdParams.firstValue 1 3 3 (by decide)
+
+def pathY : ℕ → ℚ := seqOf [10, 14, 12, 18]
+
+theorem small_macd_hist_is_scaled_dea_step :
+    (List.range 3).map (fun t => (macdSeq smallMacd pathY (t + 1)).hist) =
+      (List.range 3).map (fun t =>
+        2 * ((macdSeq smallMacd pathY (t + 1)).dea - (macdSeq smallMacd pathY t).dea)) := by sorry
+
+end ChanTest.ProxyKernelWitnesses
+```
+
+
+--- Comment #3 id=7501483343 created=2026-12-08T01:07:25Z len=4194 ---
+## 反例先行任务书（派 Mac，`gpt-6.2-astra`，`reasoningEffort` 取 `xhigh`）
+
+以下是任务书原文，贴在这里备查。
+
+你是 #2624（FM-40a）的非作者核验工位。本任务只做「反例先行」（缠论形式化总计划第 3.5 节）：对主控写的 Lean 陈述草稿逐条找反例、查是否空洞。不写入库证明。
+
+## 对象
+
+- 仓库 `Newchanlun/NewChanlun`，票 https://github.com/Newchanlun/NewChanlun/issues/2624 （先读票面的「待证清单」与「主干现状」）。
+- 陈述草稿在该票评论 https://github.com/Newchanlun/NewChanlun/issues/2624#issuecomment-7501481584 的 Lean 代码块里，62 条 `theorem`，证明体是 `sorry` 占位。取法：`gh api repos/Newchanlun/NewChanlun/issues/comments/7501481584 -q .body`，截出 ```lean 与结尾 ``` 之间的内容存成 `Fm40aStmts.lean`。它的 SHA-256 应为 `811566176cfe6fca7b1d73b04f1bdb6c18ea05c806bc63cc7ccbebf4966ed793`；对不上先检查行尾换行，仍对不上就停下报告。
+- 判例草稿在评论 https://github.com/Newchanlun/NewChanlun/issues/2624#issuecomment-7501482471 的 Lean 代码块里，3 条，文件名 `Fm40aWitnesses.lean`，SHA-256 `36bc37b403b2ab9525690e36704ce0ef8ea7a303328fbc2c1b8152ee54ce8bad`，取法同上（评论号 7501482471）。对判例只做两件事：把 `sorry` 换成 `decide +kernel` 看能否编过；读它是否说明了注释所称的现象。
+- 基线：主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b` 的 `formal_math/`。草稿在这个基线上已过类型检查（`lake env lean`）。
+
+## 对每条 theorem 做三件事
+
+1. **有界穷举找反例。** 这个模块的对象是 `ℕ → ℚ` 上的序列与有理参数，穷举改为有界枚举加随机抽查：序列取长度至少到 6、取值在小整数格上的有限表（表外取零或取常数两种延拓都试），窗口端点 `s`、`e` 取 0 到 7 的全部组合（含 `s > e` 的倒窗与 `s = e`），周期取 1 到 5 的全部组合，三种播种都要跑；可以用任务目录里的有理数脚本做大批量检查，但每条陈述至少有一组读数是在 Lean 里用 `decide +kernel` 或 `norm_num` 核出来的， 在界内枚举全部输入，检查陈述的可判定版本（`decide`，或任务目录里的 `#eval` 枚举器）。带函数参数或类型类实例参数的陈述，手工构造至少两个实例检验。枚举界与检查过的输入个数写进报告。穷举域必须包含「字段乱填但仍合法」的输入：周期等于 1（平滑系数为 1）；`atZero`、`priorState` 播种取离群值；倒窗与空窗；`ZeroAxisBoundData` 里 `oldCount = 0`、`R = 0`、`n` 恰为 9、旧价远离价带、`atZero` 播种且 `oldCount = 0`（此时 `SeedWithinDelta` 应为假）；对带「播种为首值」这类前提的陈述，另外检查换成其余两种播种时是否仍成立（仍成立的记为观察「前提可去」，不成立的给出分离例）。
+2. **平凡战术探针。** 依次单独试 `rfl`、`decide`、`simp`、`omega`、`grind`、`aesop`，记录哪一个一步证完。被一步证完不等于陈述有问题；你要判断它是否空洞（前提不可满足、结论恒真、量词次序使其平凡）。
+3. **读陈述本身。** 前提是否可满足（给一个满足全部前提的具体实例）；是否漏前提；方向是否写反；与票面待证清单第几项对应；与主干已有定理是否同题（同题的给出主干定理的全限定名，并用 `#check` 核过）。
+
+另外核四件事，结论写进「观察」：(1) 第五节 `abs_dif_le_bound` 是本票最难的一条，请给出纸面证明思路或指出它在哪类输入上可能失败（`atZero` 播种时零时刻价格不进均线、`oldCount = 0` 时首价既是播种又在价带内，这两处要专门算）；(2) 第四节两条定态读数的播种值是否算对（手算或脚本核对三组周期）；(3) 票面待证清单第 5 项的四个小项，草稿各自覆盖到什么程度，还缺什么；(4) 草稿与主干 `Chan.Proofs.DivergenceCloseout` 里已有的定理有没有同题的。
+
+## 环境与纪律（照做）
+
+- 你在 Mac（Apple Silicon）上。Mac 主检出 `/Users/silencehan/Projects/NewChanlun` 与 `/Users/silencehan/.sandcastle-host/acceptance-2104.0P7t5f/worker-env-fix` 只读，不得修改、不得在其中 `git fetch` 或建工作树。共享依赖缓存 `/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages` 与只读金源 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0` 不得写入、不得改权限。严禁从源码编译 Mathlib；看到 Lake 开始编译 Mathlib 立刻中止并报告。严禁触碰仓库里的旧目录 `formal/`。
+- 先 `df -h` 看空间并写进报告。任务目录：`/Volumes/AgentStorage/fm/tmp/fm-pre-w4-cex-fm40a`（目录名必须以 `fm-pre-` 开头），只放报告、脚本、日志与陈述文件；外置盘空间紧，源码解包目录与构建产物放 OrbStack 原生文件系统（Linux 里的 `/var/tmp` 之类），用完删除。源码取法：`gh api repos/Newchanlun/NewChanlun/tarball/37cb70ab3d02c490e6c244e5d694de530c5bad6b > src.tar.gz` 后解包，只用其中的 `formal_math/` 与 `scripts/fm_env.sh`。
+- 编译在 OrbStack 的 Linux 里用 Lean 4.36.0。依赖用只读金源 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0`，以只读方式挂给本任务的 `formal_math/.lake/packages`（只读绑定或只读链接），不拷独占副本；Lake 若因此要写依赖目录，停止并报告，不改金源权限。做法细节见该提交 `formal_math/verification/runner/README.md` 里讲 Mac 依赖副本的一节。本任务不跑七步闸门。
+- 每完成一条陈述的检查就把结论追加进任务目录的 `REPORT.md`，不要攒到最后。
+- 每条 shell 命令保持短、单一用途；多行脚本先写成文件再运行；命令里不写 `rm -rf` 指向本任务目录以外的路径。后台任务没有结束之前不结束回合。
+- 禁用 `native_decide`、`axiom`、`unsafe`、`implemented_by`。探索用的 `#eval` 与 `sorry` 只出现在任务目录的草稿里。
+- 不要向主控提问后等待；拿不准的地方照你的判断做，在报告的「观察」一节写明。
+- 只做核验：不推任何业务分支，不开 PR，不评论或改动任何 issue 与 PR。唯一允许的推送是收尾时运行 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-w4-cex-fm40a"`，把任务目录同步到 `wip/fm-pre-research-mirror` 分支，并回报新提交的 SHA。
+- 所有输出用简体中文，不用破折号，不用装饰性表情符号，不打印任何凭据。
+
+## 交付
+
+任务目录里的 `REPORT.md`，结构固定：
+
+1. 环境一节：Lean 版本、依赖用的哪种方式、陈述文件的 SHA-256 核对结果、磁盘读数。
+2. 逐条表：`名字 | 穷举（无反例 / 有反例 / 未检，附枚举界与输入个数）| 探针（被哪个战术一步证完，或都不行）| 判断（可冻结 / 须改 / 须删）| 一句说明`。
+3. 须改与须删各条的细节：反例给可直接编译的 Lean 片段（用 `decide`）；须改的给改后的完整签名，并自己过类型检查。
+4. 遗漏：票面「待证清单」里有、草稿没有覆盖的项。
+5. 观察：阻断清单之外的发现（含与主干同题的定理名）。
+
+阻断清单是封闭的，只有这四种情形把一条陈述判为不能冻结：(a) 有反例；(b) 前提不可满足；(c) 与票面对应项的意思不符；(d) 类型检查不过。其余一律记为观察。
+
+回复正文里直接写出：逐条表的统计（可冻结、须改、须删各几条）、每条须改或须删陈述的名字与完整的替换签名、与主干同题的定理清单、遗漏项、镜像提交 SHA。不要只写「见报告」，主控跨机读不到 Mac 的路径。最后一行写 `RESULT: <可冻结数>/<总数>，镜像 <SHA>`。
+
+
+--- Comment #4 id=7501873518 created=2026-12-08T01:25:12Z len=1184 ---
+反例先行结论与冻结（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 非作者核验（Mac `gpt-6.2-astra` `xhigh`）：62 条全部可冻结，须改 0、须删 0；3 条判例过 `decide +kernel`。零轴界 `abs_dif_le_bound` 保留现签名，在 494,595 组输入上无反例；`atZero` 分支的 `0 < oldCount` 不能删，有内核反例。报告在 `wip/fm-pre-research-mirror` 提交 `3467efa24f37c5776632586142e5e44d770cdb84` 的 `pre-research/fm-pre-w4-cex-fm40a/REPORT.md`。
+- 冻结件在孤立分支 `pack/w4-stmts` 提交 `2128f2267a8d7f89f070e3595f865651ce8cd38b`：`Fm40aFrozen.lean` SHA-256 `811566176cfe6fca7b1d73b04f1bdb6c18ea05c806bc63cc7ccbebf4966ed793`（与原草稿逐字节相同），`Fm40aWitnesses.lean` SHA-256 `ad8f1cb616fd8a70e04f0be3cd3402cc8c6ccad11121ca7bd2114bd8bccb3337`（只改了一处节标题：原写「四种柱和与四种变差」，判例实际只核四种变差）。此后证不出不改陈述，交不可证报告。
+- `Chan/Proxy/` 三文件不在声明锁（已记 #2598），本票照受锁模块对待。冻结时主干 `37cb70ab3d` 上的 SHA-256：`Ema.lean` `2b7a742c10651504540ed9a5230c26c6c9d914a94aa5a597deeaeed0a09bc1fd`，`MaArea.lean` `e4ed632a080a6b0cd51f8423a8df3c9d359c9ca692fde7ee5faeaef1f3d8e23f`，`Macd.lean` `b60ddb55cc8137b770580a564622eb34c6c4dfc57fdd1ed8932efb914c5d10ec`。
+- 核验方列的覆盖差额，不在本次冻结，另起一轮补充陈述（起草外派，再过反例先行）：同色柱组的整组陈述与平柱是否切组；一般价格路径上倍柱作用于二阶差分的复合核与播种边界项（56 那条）；首播 DIF、DEA 与柱的完整匀速暂态；跨周期分离与强弱反转判例改用价格路径见证（核验方已给两组）。均线面积两条恒等式由主干 `Chan.Proofs.DivergenceCloseout` 的同题定理覆盖，不另证。
+
+
+--- Comment #5 id=7502532111 created=2026-12-08T01:53:19Z len=930 ---
+证明阶梯第一级读数与证明后审计（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 第一级（Mac `gemini-4-neon`，`thought_level` 取 `high`）：62 条证出 62 条（54 条第一轮，8 条第二轮），3 条判例全过 `decide +kernel`；第二、三级不需要。零轴界 `abs_dif_le_bound` 证明 127 行。工位回报全包 `lake build --wfail` 退出 0。报告在 `wip/fm-pre-research-mirror` 提交 `1298817b8ccafd7e3ec5ab4c6e73590f6fefebb1` 的 `pre-research/fm-pre-w4-l1-fm40a/`。
+- 分支 `proof/fm-w4-fm40a-proxy-kernel`，头 `745259cd300ec6a11c1107604278fb275f2c00fb`（三个提交），基线 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`；只新增 `formal_math/Chan/Proofs/ProxyKernel.lean`（1100 行）与 `formal_math/ChanTest/ProxyKernelWitnesses.lean`（46 行）。未开 PR，等批 1 其余票合批送审。
+- 主控的证明后审计（本机）：签名比对脚本对冻结件 66 个声明与判例文件 9 个声明零差异、零多余公开声明；两个模块本机 `lake build --wfail` 通过；65 条定理与判例的 `#print axioms` 只有 `propext`、`Quot.sound`、`Classical.choice`；两文件里检索不到 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`extern`、`partial`、`#eval`、`set_option`。分支头上 `Chan/Proxy/` 三文件的 SHA-256 与冻结时记录一致。
+
+
+--- Comment #6 id=7503162738 created=2026-12-08T02:17:30Z len=997 ---
+补充陈述冻结（2026-12-08，W4 主控 Claude Fable 5.2）。
+
+- 承担上次记的覆盖差额，5 条陈述加 2 条判例：极大同色柱组与 DEA 单调腿等价（平柱切组与不切组各一条，两种口径并列，不选其一）；一般价格路径上倍柱等于二阶差分核加播种边界项；标准参数下该核的和为 56；首值播种下匀速价格的 DIF、DEA 与柱的暂态闭式；两条由价格路径经 `macdSeq` 算出的判例（跨周期不一致、红柱和与带号和次序相反）。
+- 非作者反例先行结论：7 条（含 #2622 的 2 条）可冻结、须改 0、须删 0。`1 < p.signal` 不能删（首值播种、周期 `(1,3,1)`、价格 `[0,2,2]` 时倍柱全为零而 DEA 腿仍成立）；二阶差分核的下标在时刻 0、1、2 对齐；边界项只读初态与首两价，没有把等式变空洞。报告在 `wip/fm-pre-research-mirror` 提交 `ff64cf77b97a53c8d5b5e72a820caea863be4b15` 的 `pre-research/fm-pre-w4-cex-supp-20-40a/REPORT.md`。
+- 冻结件在 `pack/w4-stmts` 提交 `32f51f687f5b6de6646996296cf0defd99c5e0f3`：`Fm40aSuppFrozen.lean` SHA-256 `3b8784b85feaca80ce399436e47da61e8fb2b4cfd826abdfbf8de6474c9d0a79`（入库路径 `formal_math/Chan/Proofs/ProxyKernelMacd.lean`），`Fm40aSuppWitnesses.lean` SHA-256 `db50b4c61433e663518bfb65a5d439ec067f2c23da9322dc3c5232eae4fdc144`（入库路径 `formal_math/ChanTest/ProxyKernelMacdWitnesses.lean`）。
+- 已派第一级（Mac `gemini-4-neon`，`thought_level` 取 `high`），分支 `proof/fm-w4-supp-20-40a`。这是批 1 之后的第二张 PR，不拖批 1。
+
+
+--- Comment #7 id=7507553357 created=2026-12-08T05:54:18Z len=592 ---
+入库（2026-12-08，W4 主控 Claude Fable 5.2）：本票第一批证明随 PR #2635 合入主干，squash 提交 `f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d`。非作者独立核验（`gpt-6.2-astra`）五轮，最后一轮 `PASS` 在 https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7506975931 ，绑定头 `12a914d75c67193517c708c9422aee786c8379d6`、基线 `ce46b9dbd552095e368e2dd0253bb966b048b5d2`、`patch-id` `1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11`；此后追平到 `7506cfb45214bad9f934ad536ef555303d2ba845` 的一段按机械重绑定条款方向 A 处理，记录在 https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7507508432 。五轮里证明、类型一致与闸门没有被打回过，返修的都是源码节标题、文档串与 PR 正文的措辞。本票不因此关闭，关票前另发结论对账评论。
+
+
+--- Comment #8 id=7510668562 created=2026-12-08T08:16:40Z len=630 ---
+入库（2026-12-08，W4 主控 Claude Fable 5.2）：本票的补充陈述随 PR #2643 合入主干，squash 提交 `285b25acc9be0e057989f286ebf264c93dfa3ba5`。非作者独立核验（`gpt-6.2-astra`）两轮：第一轮核过七步闸门、公开定理与定义同冻结件在 Lean 里的一致性与公理，阻断在两处文档串与两句 PR 正文；第二轮 `PASS`，绑定头 `782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b`、基线 `dbb91e0dbb40e51c31210d7258e54891cb4b56ec`、`patch-id` `de00ba7c92fce194df63c8a190759d0ba57fa90b`，记录在 https://github.com/Newchanlun/NewChanlun/pull/2643#issuecomment-7509883246 ；此后追平到 `58fc938d3b64fa594bfb9ec24610e4efcb6a9f79` 的一段按机械重绑定条款方向 A 处理，记录在 https://github.com/Newchanlun/NewChanlun/pull/2643#issuecomment-7510632725 。读结论时带上 PR 正文「读结论时要带上的限定」一节。本票不因此关闭，关票前另发结论对账评论。
+
+
+--- Comment #9 id=7511564716 created=2026-12-08T08:55:27Z len=8727 ---
+## 结论对账（FM-40a，#2624）
+
+### 待证清单
+
+1. **定理：EMA 残差。** `Chan.Proofs.ProxyKernel.ema_residual_succ` 对任意合法 EMA 参数和自然数 t，在 t+1 给出残差乘 α 等于均线增量乘 (1−α)；`Chan.Proofs.ProxyKernel.ema_residual_succ_period` 对正整数周期展开为残差等于 `Chan.Proofs.ProxyKernel.lag` 给出的 (N−1)/2 乘均线增量，播种任取。时刻 0 分开处理：`Chan.Proofs.ProxyKernel.ema_residual_zero_firstValue` 在首值播种下给出零残差，`Chan.Proofs.ProxyKernel.ema_residual_zero_priorState` 在前态播种下用播种前态作为增量的起点。本项未把时刻 0 的同一增量式推广到任意直接指定时刻零状态的播种，那里未走递推更新。
+
+2. **定理：四种柱和与四种变差。** `Chan.Proofs.ProxyKernel.macdSeq_hist_succ` 将 t+1 的倍柱写成信号周期减 1 乘 DEA 相邻增量。`Chan.Proofs.ProxyKernel.macd_posSum_eq`、`Chan.Proofs.ProxyKernel.macd_negSum_eq`、`Chan.Proofs.ProxyKernel.macd_absSum_eq`、`Chan.Proofs.ProxyKernel.macd_signedSum_eq` 分别将闭柱窗 [s+1,e] 的红柱正和、绿柱负部取正的和、绝对值和与带号和，写为同一系数乘 DEA 点窗 [s,e] 的正变差、负变差、全变差与端点差。签名不限制三线播种，也不要求信号周期大于 1；柱窗不含时刻 0。`Chan.Proofs.ProxyKernel.macdSeq_hist_zero_firstValue` 只在信号线首值播种时补出时刻 0 的倍柱为零。
+
+3. **定理：零轴回拉界。** 对 `Chan.Proxy.ZeroAxisBoundData` 所述的窗口（最近 n 根至少 9 根，均落在指定闭价带内）及共享播种，`Chan.Proofs.ProxyKernel.abs_dif_le_bound` 在 `Chan.Proxy.ZeroAxisBoundData.SeedWithinDelta` 下给出标准快慢线 DIF 的绝对值界。外给带距非负，须覆盖所有旧价；首值播种无附加状态，前态播种须覆盖前态，直接指定时刻零的播种须覆盖该值且旧价根数为正。`Chan.Proofs.ProxyKernel.difWithinSeedBound_iff` 把带播种的界条件等价为上述带距条件；`Chan.Proofs.ProxyKernel.difWithinBound_holds` 是合法数据上、首值播种及自动计算带距的特例。未承担快慢线独立播种下套用同一尾核系数。
+
+4. **定理：引用原主干的两条均线面积引理。** `Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide` 在有序闭窗 s≤e 上、两条均线之差在该窗保持同侧时，无向力度等于带号力度的绝对值；`Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff` 对同一价格的两条 EMA，在 1≤s≤e 时把带号面积写成两线按各自残差系数加权作差后的端点差，端点为 e 和 s−1。不另证；倒窗不能套用后一式，见 `ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample`。
+
+5. **定理：卡片另列命题。** 极大同色柱组、二阶差分核与标准核和、首值播种的匀速暂态分别由下列补充陈述承担；均线面积恒等式引用第 4 项。第一批的 `Chan.Proofs.ProxyKernel.macd_dif_linear_steady` 是快慢线取指定前态时的匀速 DIF 定态式，`Chan.Proofs.ProxyKernel.macd_standard_gain` 给出标准参数的标量增益，它们不替代补充陈述的暂态式与核的级数求和。
+
+6. **反例（定理与内核见证）：读数分离。** `ChanTest.ProxyKernelWitnesses.red_sum_vs_signed_sum_opposite` 对两条给定柱列见证红柱正和和带号和比较反向；`ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite` 把分离落实在通过 MACD 计算的两条价格路径上。`Chan.Proofs.ProxyKernel.fine_paths_agree_on_coarse_samples`、`Chan.Proofs.ProxyKernel.fine_ema_separates` 为针对两条指定细价路径的定理：奇数时刻采样相同，但对任意 α<1 的同一 EMA 参数，细读数在时刻 3 不同。`ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates` 给出这两条路径的小参数 MACD 倍柱对照。未承担任意调参、任意指标或整张粗周期图的结论，063:24 一类说法的登记仍归票面所述审计线 B 组。
+
+### 补充陈述
+
+* **定理：平柱切组。** `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_strictDeaLeg` 在 1 < p.signal 下，将 [s+1,e] 的极大同色倍柱组与 [s,e] 的同向严格单调 DEA 腿对应。
+* **定理：平柱不切组。** `Chan.Proofs.ProxyKernel.maximalMacdColorRun_iff_weakDeaLeg` 同样要求 1 < p.signal，允许平柱接入，但组内至少有一根严格同色柱；DEA 按方向换号后非递减，末值严格大于首值。两条并列，没有选定其一。两式按 `Chan.Proofs.ProxyKernel.IsMaximalMacdColorRun`、`Chan.Proofs.ProxyKernel.IsMaximalMacdDeaLeg` 定义极大性：要求 s<e，左侧检查在 s=0 时免除，右侧不免除。
+* **定理：二阶差分与播种边界项。** `Chan.Proofs.ProxyKernel.macdSeq_hist_eq_secondDiffKernel_add_boundary` 对任意合法 MACD 参数及有理价格路径，把时刻 t 的倍柱写成 `Chan.Proofs.ProxyKernel.macdSecondDiffKernel` 与二阶价差的有限卷积加 `Chan.Proofs.ProxyKernel.macdSeedBoundary`。时刻 0、1 的卷积和为空；时刻 0 的边界项由首价、周期及各自播种计算，从时刻 1 起用首价与首步价差定仿射基线，不需要后续价格。
+* **定理：标准核的和。** `Chan.Proofs.ProxyKernel.macdSecondDiffKernel_hasSum_standard` 在周期 12、26、9 下，对任意三线播种，所定义二阶差分核转为实数后 HasSum 为 56；这不是任意一条柱列的和。
+* **定理：匀速价格的首播暂态。** `Chan.Proofs.ProxyKernel.macdSeq_linear_firstValue_transient` 要求正整数快、慢、信号周期，快周期小于慢周期，三线都取首值播种。对任意仿射价格 a+vt，给出每个自然数时刻的 DIF、DEA 的几何暂态闭式及倍柱等于二者之差乘 2。没有把它外推给其他播种。
+* **内核反例：以价格路径作见证。** `ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates`、`ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite` 分别承担跨采样尺度分离与强弱比较反向；具体读数如下。
+
+### 判例与反例
+
+本票新增公开判例共 5 条（`formal_math/ChanTest/ProxyKernelWitnesses.lean`：3 条；`formal_math/ChanTest/ProxyKernelMacdWitnesses.lean`：2 条）。
+
+* `ChanTest.ProxyKernelWitnesses.red_sum_vs_signed_sum_opposite`：同一闭窗内两列红柱正和依次为 6、4，带号和为 1、4。`ChanTest.ProxyKernelWitnesses.variations_on_pathX`：所列路径的正、负、全变差与端点差依次为 6、4、10、2。`ChanTest.ProxyKernelWitnesses.small_macd_hist_is_scaled_dea_step`：小参数路径样本的三个倍柱与 DEA 相邻增量乘 2 逐项相等。
+* `ChanTest.ProxyKernelWitnesses.fine_macd_hist_separates`：对文件所用两条价格路径，细尺度时刻 3 的倍柱分别为 0 和负 1/2；奇数时刻取价形成的两条粗路径在时刻 1 都读 0。`ChanTest.ProxyKernelWitnesses.price_red_sum_vs_signed_sum_opposite`：价格 [0,2,0,−2] 与 [0,0,0,1] 经同一小参数 MACD 计算，在闭窗 [1,3] 的红柱正和分别为 1、1/2，带号和分别为负 5/4、1/2。
+
+### 未决与转出
+
+* formal_math/Chan/Proxy/ 三个文件按显式顶层声明计有 35 项，均不在声明锁；此事已登记在 #2598 补记评论，见 https://github.com/Newchanlun/NewChanlun/issues/2598#issuecomment-7501665518 。本票和两张证明 PR 未改这三个文件，见 https://github.com/Newchanlun/NewChanlun/issues/2624#issuecomment-7501873518 与 PR #2635 正文。
+* 063:24 一类跨周期说法的口径登记按票面第 6 项归审计线 B 组；本票给代数判例，票面未给该审计票的编号。若需修改 formalization.yaml 或 HISTORY.md，按票面交同批 decl 收尾。
+
+### 入库与核验记录
+
+#### [PR #2635](https://github.com/Newchanlun/NewChanlun/pull/2635)
+
+Squash 提交：`f8464b477934dfe3de2b5b5d4fd56793dfbf9d1d`。独审各轮原评及结论首段：
+
+* https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505009624
+  > **结论：BLOCK。** 阻断第 4、5 项，即源码说明与 PR 正文。265 条定理与冻结类型一致，未发现需要改定理或重写证明的阻断。
+* https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505800463
+  > **结论：BLOCK。** 第二轮仅阻断第 5、6 项，共三句 PR 正文。第一轮要求的十一处源码和七处正文均已替换。新头七步闸门全绿，不需要改 Lean 文件。
+* https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7505982674
+  > **结论：PASS+NOTES。第二轮的三句阻断均已按原建议订正，六项核验没有阻断。** 第 4 项的声明结论已独立复现；主控在本机实际执行了哪些命令，和本轮复现的结果分开记录。
+* https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7506877486
+  > **结论：BLOCK。仅第 4 项有一处正文阻断。** 追平未改变本 PR 的八个文件；新头七步全绿，两组模块没有重名或交叉导入。需要改的是第 118 行对本轮核验范围的说明，不需要改 Lean 文件。
+* https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7506975931
+  > **第五轮结论：PASS。** 第四轮指出的唯一阻断已消除。第 118 行采用了第四轮原评给出的替换文字，正文其余部分逐字节未变。
+
+最终独审绑定，照录末轮原评：
+
+```text
+head_sha     12a914d75c67193517c708c9422aee786c8379d6
+base_sha     ce46b9dbd552095e368e2dd0253bb966b048b5d2
+base_branch  main
+patch-id     1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11
+```
+
+机械重绑定原评：https://github.com/Newchanlun/NewChanlun/pull/2635#issuecomment-7507508432。照录头、基线和补丁标识：
+
+| 项 | 值 |
+|---|---|
+| `verified_head` → `new_head` | `12a914d75c67193517c708c9422aee786c8379d6` → `185d85fe01f41d4213bb3652d56b32d09840b69e` |
+| `verified_base` → `new_base` | `ce46b9dbd552095e368e2dd0253bb966b048b5d2` → `7506cfb45214bad9f934ad536ef555303d2ba845` |
+| `base_branch` | `main` |
+| `patch_id` | `1b4ebbaa8eeb5c9d70eaab7a8422e3dfa186cb11` |
+
+#### [PR #2643](https://github.com/Newchanlun/NewChanlun/pull/2643)
+
+Squash 提交：`285b25acc9be0e057989f286ebf264c93dfa3ba5`。独审各轮原评及结论首段：
+
+* https://github.com/Newchanlun/NewChanlun/pull/2643#issuecomment-7508701453
+  > 核验者：gpt-6.2-astra，xhigh，非作者独立进程。结论：**BLOCK**。第 4 项有两处定义说明，第 5 项有两处正文表述须改。四项替换均在本评论内。
+* https://github.com/Newchanlun/NewChanlun/pull/2643#issuecomment-7509883246
+  > **结论：PASS。** 第一轮的四处文字阻断均已消除。返修未改 Lean 声明或证明，合并追平未改 PR 差分，新头上的七步闸门全绿。
+
+最终独审绑定，照录末轮原评：
+
+```text
+head_sha=782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b
+base_sha=dbb91e0dbb40e51c31210d7258e54891cb4b56ec
+base_branch=main
+patch-id=de00ba7c92fce194df63c8a190759d0ba57fa90b
+```
+
+机械重绑定原评：https://github.com/Newchanlun/NewChanlun/pull/2643#issuecomment-7510632725。照录头、基线和补丁标识：
+
+| 项 | 值 |
+|---|---|
+| `verified_head` → `new_head` | `782315a98fd0f90b1c6ae56d833aaf51a6d9dc4b` → `94593fe0c19fd18727c28a22fe9026c25f48fff7` |
+| `verified_base` → `new_base` | `dbb91e0dbb40e51c31210d7258e54891cb4b56ec` → `58fc938d3b64fa594bfb9ec24610e4efcb6a9f79` |
+| `base_branch` | `main` |
+| `patch_id` | `de00ba7c92fce194df63c8a190759d0ba57fa90b` |
+
+### 证明阶梯读数
+
+第一批按冻结陈述计条，同一级重试不重复计。第一级 Mac 请求模型 `gemini-4-neon`，`thought_level` 为 `high`，提供方回报实际运行 `gemini-4-neon-high`。尝试 62 条，证出 62 条，其中第一轮 54 条，第二轮才证出 8 条。第二级与第三级各尝试 0 条、通过 0 条；没有不可证报告。来源：[PR #2635 正文](https://github.com/Newchanlun/NewChanlun/pull/2635)「证明的作者与阶梯读数」与[本票的阶梯读数评论](https://github.com/Newchanlun/NewChanlun/issues/2624#issuecomment-7502532111)。
+
+补充陈述，另计：[PR #2643 正文](https://github.com/Newchanlun/NewChanlun/pull/2643)「来源」记本批全部在第一级证出，第二轮才证出的都是 MACD 文件的 5 条。
+
+* 柱组、核与匀速暂态：第一级尝试 5 条、证出 5 条，其中第一轮 0 条、第二轮才证出 5 条。本组 2 条判例随冻结件入库，不计入阶梯。
+
+由第一级读数，补充陈述第二级、第三级各尝试 0 条、通过 0 条；正文记录没有不可证报告。
+
+### 数字一览
+
+源码基线：`285b25acc9be0e057989f286ebf264c93dfa3ba5`。逐文件按行首 `^theorem[[:space:]]` 计，只有公开定理或判例，不计私有引理、辅助定义及引用的旧定理。
+
+| 入库路径 | 公开 theorem 数 |
+|---|---:|
+| `formal_math/Chan/Proofs/ProxyKernel.lean` | 62 |
+| `formal_math/ChanTest/ProxyKernelWitnesses.lean` | 3 |
+| `formal_math/Chan/Proofs/ProxyKernelMacd.lean` | 5 |
+| `formal_math/ChanTest/ProxyKernelMacdWitnesses.lean` | 2 |
+
+起草：Mac 子工位（`gpt-6.2-sol`），草稿在分支 `wip/fm-pre-research-mirror` 提交 `995839052a0711d3fb8fad3e12aaec2898848517` 的 `pre-research/fm-pre-w4-closeout-proof/`。非作者核对：Mac 子工位（`gemini-4-neon`），报告在同分支提交 `c785408602e48b563a0700c746b7be0389ffff73` 的 `pre-research/fm-pre-w4-closeout-proof-check/REPORT.md`。发布：W4 主控（Claude Fable 5.2），照核对报告对发布部分的两处订正改后发出。
+
