@@ -19,7 +19,7 @@ PR 的差分（只应有 `formal_math/README.md` 一个文件）与 PR 正文（
 
 1. 七步闸门在上面的 `base_sha`、`head_sha` 上没有全绿。取托管 CI 的证据，不要自己启动闸门（做法见下一节）。设施原因的失败不算，结论写 `INFRA`。
 2. 差分里有 `formal_math/README.md` 以外的路径。
-3. README 新增或改写的句子里有与仓库实际不符的事实陈述。逐句核，至少包括：`ChanDyn/`、`ChanChallenge/`、`ChanExplore/` 在 `base_sha` 上是否确有内容，「动力学模型、陈述镜像和可运行小模型」的归类是否与这些目录里的文件相符；`formal_lab/` 依赖本包、本包不导入它（核 `formal_lab/lakefile.toml` 与 `formal_math/` 下有无对 `ChanLab` 或 `formal_lab` 的导入）；「升格照旧走 `decl` 与 `proof` 角色 PR 和非作者独审」与 `formal_math/verification/precheck/precheck.py` 的角色表、`AGENTS.md` 的合入规则是否相符；三处接点（分离路径与反例以已否证形态落研究库、不可证报告标为研究项的陈述落未决区、预研 Lean 件落研究库且票上只留台账行与 SHA-256）是否与 `formal_lab/README.md`「入库」一节的表及 #2633 票面验收项相符；相对链接 `../formal_lab/README.md` 从 `formal_math/README.md` 出发是否指向存在的文件。
+3. README 新增或改写的句子里有与仓库实际不符的事实陈述。逐句核，至少包括：`ChanDyn/`、`ChanChallenge/`、`ChanExplore/` 在 `base_sha` 上是否确有内容，「动力学模型、陈述镜像和可运行小模型」的归类是否与这些目录里的文件相符；`formal_lab/` 依赖本包、本包不导入它（核 `formal_lab/lakefile.toml` 与 `formal_math/` 下有无对 `ChanLab` 或 `formal_lab` 的导入）；「升格照旧走 `decl` 与 `proof` 角色 PR 和非作者独审」与 `formal_math/verification/precheck/precheck.py` 的角色表、`AGENTS.md` 的合入规则是否相符；三处接点（对撞的分离路径与反例先行的反例中，证明两条路径不同的定理落已证区、对具名陈述的否定证明落已否证区；不可证报告标为研究项的陈述落未决区；暂不升格的预研 Lean 件按这三类落研究库、票上留台账条目与陈述摘要）是否与 `formal_lab/README.md`「入库」一节的表及 #2633 票面验收项相符；相对链接 `../formal_lab/README.md` 从 `formal_math/README.md` 出发是否指向存在的文件。
 4. PR 正文里有一句可核对的事实陈述与实际不符（提交号、路径、文件名列表、对改动的描述、对预检规则的描述）。
 
 阻断清单之外的发现（措辞建议等）一律记为观察。必需检查 `ci-ok` 与 `DevSkim` 的状态由主控在合入时核对。
