@@ -2735,6 +2735,7 @@ fn resolve_observations(
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::{canonical_json, json, meta_set, sha256_hex, tb02a, SCHEMA};
     use super::*;

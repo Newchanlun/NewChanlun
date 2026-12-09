@@ -191,7 +191,7 @@ pub(crate) struct LedgerAllocator {
     kind: &'static str,
 }
 impl LedgerAllocator {
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     pub(crate) fn new(budget: &OwnedBudget) -> Self {
         Self::new_tag(budget, "codec Layout")
     }
@@ -567,7 +567,7 @@ impl<T> CodecVec<T> {
             native_permit: None,
         }
     }
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     pub(crate) fn with_capacity(n: usize, b: Option<&OwnedBudget>) -> Result<Self, CodecError> {
         Self::with_work_capacity(n, b.map(|b| WorkBudget::Owned(b.clone())).as_ref())
     }
@@ -926,7 +926,7 @@ impl<T> AsRef<[T]> for CodecVec<T> {
 /// （`uint8x8_t`）；其余走 generic（`GroupWord` = 指针宽）。字节数照 `raw.rs` `TableLayout::calculate_layout_for`：
 /// `round_up(size·buckets, max(align, 组宽)) + buckets + 组宽`。只供测试由同一公式推出期望值；hashbrown 升级
 /// 改了布局时 `memo_tables_match_hashbrown_layout_formula` 先红，依赖本模块的期望值须随之复核。
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 pub(crate) mod hashbrown_layout {
     pub(crate) const GROUP_WIDTH: usize = if cfg!(all(
         target_feature = "sse2",
@@ -1074,7 +1074,7 @@ impl<K: Eq + Hash, V, S: BuildHasher + Default> WorkMap<K, V, S> {
         }
     }
     /// 测试：已分配表的（实际 allocation_size，hashbrown 公式值）；未分配返回 None。
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     pub(crate) fn layout_vs_formula(&self) -> Option<(usize, usize)> {
         use hashbrown_layout::{buckets_for_capacity, table_bytes_of};
         let actual = self.retained_layout_bytes();
@@ -1125,7 +1125,7 @@ impl<T: Eq + Hash, S: BuildHasher + Default> WorkSet<T, S> {
         }
     }
     /// 测试：已分配表的（实际 allocation_size，hashbrown 公式值）；Plain 或未分配返回 None。
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
     pub(crate) fn layout_vs_formula(&self) -> Option<(usize, usize)> {
         use hashbrown_layout::{buckets_for_capacity, table_bytes_of};
         let actual = self.retained_layout_bytes()?;

@@ -1890,6 +1890,7 @@ fn check_fact_key_kind(
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
     use crate::content_producer::{Cc004Producer, RawRefSpec};

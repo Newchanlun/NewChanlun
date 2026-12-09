@@ -1673,6 +1673,7 @@ fn catalog_axes_oracle<'a, 'objects, 'changes>(
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod catalog_axis_owner_tests {
     use super::*;
     #[cfg_attr(
@@ -1738,6 +1739,7 @@ mod catalog_axis_owner_tests {
             ("CC-056.segment_version",json!({"data":{"waiting_reasons":["segment-wait"]}})),
         ].into_iter().enumerate().map(|(i,(kind,payload))|json!({"kind":kind,"object_id":format!("obj-{i}"),"payload_json":canonical_json(&payload)})).collect()
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn catalog_owner_matches_frozen_oracle_for_full_and_empty_axis_tables() {
         let objects = objects();
@@ -1750,6 +1752,7 @@ mod catalog_axis_owner_tests {
             }
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn revision_withdrawal_replacement_and_ohlc_paths_match_frozen_oracle() {
         let objects = objects();

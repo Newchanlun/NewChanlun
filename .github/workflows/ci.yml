@@ -1088,12 +1088,24 @@ jobs:
           --require 1:tb02c::tests::tb02c_member_relations_bind_only_the_member_sources
           "$RUNNER_TEMP"/s-session-shards/s-session-shard-*
 
-  # #1875：s_capture_native_testonly --bin 只编译一次并打包上传（zstd ~14 MB），由 rust-test-s-native 4 片并行复跑；
-  #   取代原 native-a/native-b 各自重复编译 base（~54s）+ feature（~204s）两遍的路径。
+  # #1875：s_capture_native_testonly --bin 拆为 part a / part b 两路并行 -O1 半集构建并打包上传（各 zstd ~14 MB）：
+  #   part a 承载全部 85 条 #1488 Native bin 锁所在模块，供 s-fields-native-1488 与 rust-test-s-native (a:0/2, a:1/2) 复用；
+  #   part b 承载其余全部增量测试模块，供 rust-test-s-native (b:0/2, b:1/2) 复用；
+  #   rust-test-s-native-coverage 现场解包并实时 --list 四方二进制，机械断言两半不交且并集逐条等于全集增量。
   rust-build-s-native-bin:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    name: rust-build-s-native-bin
+    name: rust-build-s-native-bin (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: a
+            subset_feature: s_native_delta_part_a_testonly
+            profile: native-part-a
+          - part: b
+            subset_feature: s_native_delta_part_b_testonly
+            profile: native-part-b
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -1105,19 +1117,20 @@ jobs:
     steps:
       - *rust-checkout
       - uses: ./.github/actions/rust-job-setup
-      - name: Compile and package s_capture_native_testonly bin (#1875)
+      - name: Compile and package s_capture_native_testonly bin part ${{ matrix.part }} (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,${{ matrix.subset_feature }},s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,${{ matrix.subset_feature }},s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
           python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile ${{ matrix.profile }} \
             --build-log "$RUNNER_TEMP/native-bin-build.json" \
             --rust-dir . \
             --out-dir "$RUNNER_TEMP/s-native-bin-artifact"
-      - name: Upload prebuilt Native test binary (#1875)
+      - name: Upload prebuilt Native test binary part ${{ matrix.part }} (#1875)
         uses: actions/upload-artifact@v4
         with:
-          name: s-native-bin-test
+          name: s-native-bin-test-${{ matrix.part }}
           path: ${{ runner.temp }}/s-native-bin-artifact
           overwrite: true
           if-no-files-found: error
@@ -1189,17 +1202,22 @@ jobs:
           path: ${{ runner.temp }}/s-session-base-bin
       - uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test
-          path: ${{ runner.temp }}/s-native-subset-bin
+          name: s-native-bin-test-a
+          path: ${{ runner.temp }}/s-native-part-a-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-native-bin-test-b
+          path: ${{ runner.temp }}/s-native-part-b-bin
       - uses: actions/download-artifact@v4
         with:
           name: s-native-full-bin-test
           path: ${{ runner.temp }}/s-native-full-bin
-      - name: Unpack all 3 binaries, live-list, and verify base <= full and subset delta == full delta (#1875)
+      - name: Unpack all 4 binaries, live-list, and verify base <= full and disjoint 2-way union == full delta (#1875)
         run: >-
           python3 ../.github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
           --base-artifact "$RUNNER_TEMP/s-session-base-bin"
-          --subset-artifact "$RUNNER_TEMP/s-native-subset-bin"
+          --subset-part-a-artifact "$RUNNER_TEMP/s-native-part-a-bin"
+          --subset-part-b-artifact "$RUNNER_TEMP/s-native-part-b-bin"
           --full-artifact "$RUNNER_TEMP/s-native-full-bin"
           --rust-dir .
           --unpack-root "$HOME/s-native-coverage-verify"
@@ -1214,11 +1232,27 @@ jobs:
   rust-test-s-native:
     needs: [changes, rust-build-s-native-bin, rust-build-s-session-bin]
     if: needs.changes.outputs.rust == 'true'
-    name: rust-test-s-native (${{ matrix.part }})
+    name: rust-test-s-native (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
-        part: ["0/4", "1/4", "2/4", "3/4"]
+        include:
+          - label: "a:0/2"
+            bin_part: a
+            profile: native-part-a
+            part: "0/2"
+          - label: "a:1/2"
+            bin_part: a
+            profile: native-part-a
+            part: "1/2"
+          - label: "b:0/2"
+            bin_part: b
+            profile: native-part-b
+            part: "0/2"
+          - label: "b:1/2"
+            bin_part: b
+            profile: native-part-b
+            part: "1/2"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -1233,10 +1267,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Download prebuilt Native test binary (#1875)
+      - name: Download prebuilt Native test binary part ${{ matrix.bin_part }} (#1875)
         uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test
+          name: s-native-bin-test-${{ matrix.bin_part }}
           path: ${{ runner.temp }}/s-native-bin
       - name: Download s_session base bin artifact for base test list (#1875)
         uses: actions/download-artifact@v4
@@ -1250,6 +1284,7 @@ jobs:
           verified_base_list="$RUNNER_TEMP/verified.bin.base"
           verified_feature_list="$RUNNER_TEMP/verified.bin.feature"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-and-verify \
+            --profile ${{ matrix.profile }} \
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --base-artifact "$RUNNER_TEMP/s-session-base-list" \
             --rust-dir . \
@@ -2282,10 +2317,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Download prebuilt Native test binary (#1488/#1875)
+      - name: Download prebuilt Native test binary part a (#1488/#1875)
         uses: actions/download-artifact@v4
         with:
-          name: s-native-bin-test
+          name: s-native-bin-test-a
           path: ${{ runner.temp }}/s-native-bin
       - name: Record source identity and unpack prebuilt Native bin (#1488/#1875)
         run: |
@@ -2296,6 +2331,7 @@ jobs:
           #   同一份已核验的 PREBUILT_NATIVE_BIN / PREBUILT_NATIVE_SHA256 / PREBUILT_NATIVE_METADATA_SHA256。
           prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile native-part-a \
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --rust-dir . \
             --out-bin "$prebuilt_bin" \
@@ -2864,9 +2900,10 @@ jobs:
           [ "$rc_tc" -eq 0 ] && [ "$rc_wf" -eq 0 ] && [ "$rc_sch" -eq 0 ] && [ "$rc_scr" -eq 0 ]
 
   deepagents-pilot:
-    # #1875：与较长的 sandcastle-ts（~135-141 s）互换槽位，排在 s-observer（~57 s）之后的 Wave-2；
-    #   无下游（仅汇入 ci-ok），即使 s-observer 失败仍照常执行，约 +162 s 收尾不入关键路径。
-    needs: [changes, s-observer]
+    # #1875：错峰排在 rust-build-s-economic-bin（~59 s，PR #2702 后）之后，释放 s-observer（~53 s）后仅有的 4 个
+    #   Wave-2 空槽位给 rust-check / rust-check-s-incremental / rust-build-s-native-list / rust-test-default-theta-o1
+    #   （消除 rust-check 排队 16 s；rust=false 时 rust-build-s-economic-bin 立即 skipped 不阻塞本作业）。
+    needs: [changes, rust-build-s-economic-bin]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
