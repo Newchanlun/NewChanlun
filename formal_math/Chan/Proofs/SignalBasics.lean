@@ -364,6 +364,15 @@ theorem isSecondBuy_implies_isFirstBuy {P : Type} [LinearOrder P]
   obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .up cut st hst
   exact ⟨h3, hfp⟩
 
+/-- 现行第二类卖点为真蕴含 `3 ≤ cut` 且前两段处第一类卖点为真。 -/
+theorem isSecondSell_implies_isFirstSell {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
+    (h : isSecondSell d judge cut = true) :
+    3 ≤ cut ∧ isFirstSell d judge (cut - 2) = true := by
+  obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp h
+  obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .down cut st hst
+  exact ⟨h3, hfp⟩
+
 end FirstAndSecondImplications
 
 end
