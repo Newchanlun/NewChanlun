@@ -1896,10 +1896,11 @@ jobs:
 
   # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
   #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-  # #1875：保持 Cargo.toml 默认 release opt-level=3 产物，只读复用 rust-test-s-session-extra-groups 在 main 预热的
-  #   release 第三方依赖缓存，同入 ci-ok / rust-green；本作业 ~126 s 且在 s-observer 下游时实测排队至 +106 s 启动、
-  #   +232 s 收尾成为总墙钟首瓶颈，与较短的 sandcastle-ts（~97 s）互换槽位回到 Wave-1（保持 Wave-1 并发 16 不变），
-  #   提前至 ~+138 s 释放槽位供 rust-test-s-native 及时启动。
+  # #1875：仅将本仓 newchan_rust 的编译优化设为 opt-level=0 + codegen-units=64（第三方依赖保持默认 release opt-level=3，
+  #   release 的 debug_assertions=false / overflow-checks=false 与全部 cfg(feature) 条件不变；-O0 减少内联/DCE 后
+  #   符号表更全，Belay 4 核实测 97,125 符号 vs -O3 36,744 符号，未改动的 check-prod-artifact-hooks.sh 零命中，
+  #   编译耗时由 154.45 s 降至 54.05 s，-100.40 s）；同时去掉 cache-release-key-job 复用，由 main 预热本作业独立
+  #   release 第三方依赖缓存，消除跨作业 dev-dep 特性差异导致的重编，Wave-1 槽位提前 ~80–100 s 释放给下游分片。
   rust-prod-artifact-hooks-1640:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -1918,13 +1919,12 @@ jobs:
         id: setup
         with:
           cache-release: "true"
-          cache-release-key-job: "rust-test-s-session-extra-groups"
 
       - name: 生产增量 release 产物无测试钩子（#1640）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         timeout-minutes: 30
         run: |
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=64 --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
           ../.github/scripts/check-prod-artifact-hooks.sh target/release/s_structure_session
 
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
