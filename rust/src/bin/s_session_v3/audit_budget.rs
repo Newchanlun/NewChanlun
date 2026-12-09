@@ -42,6 +42,22 @@ pub(crate) trait Budget {
     ) -> Result<(), sc::CodecError> {
         frame.with_checked_frame(|checked| self.accept_prepared_frame_and_precheck(checked))
     }
+    /// 是否仅消费 `CheckedNodeUsage` 与正文长度（无需为记账复制独立 `CheckedFrame`）。
+    /// 默认 `false`（覆写了 `accept_prepared_frame` 的测试桩保留既有帧回调）。
+    fn accepts_usage_only(&self) -> bool {
+        false
+    }
+    /// 零拷贝切片读路径接纳当次已核 `CheckedNodeUsage` 并后置 precheck。
+    fn accept_prepared_usage_and_precheck(
+        &self,
+        _usage: &CheckedNodeUsage,
+        _body_len: usize,
+    ) -> Result<(), sc::CodecError> {
+        Err(sc::CodecError::new(
+            "audit_budget",
+            "该 Budget 实现要求完整 CheckedFrame 回调",
+        ))
+    }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError>;
     fn record(&self) -> Result<(), sc::CodecError>;
     /// #1527×#1602：只有写前准入门面给出，供 S3 schema 核记录所见 structure_deltas 形状。
@@ -194,6 +210,17 @@ impl Budget for AuditJob<'_> {
         frame: &sc::job::ScopedFrame,
     ) -> Result<(), sc::CodecError> {
         self.record_usage(*frame.usage(), frame.body().len())?;
+        self.precheck()
+    }
+    fn accepts_usage_only(&self) -> bool {
+        true
+    }
+    fn accept_prepared_usage_and_precheck(
+        &self,
+        usage: &CheckedNodeUsage,
+        body_len: usize,
+    ) -> Result<(), sc::CodecError> {
+        self.record_usage(*usage, body_len)?;
         self.precheck()
     }
 

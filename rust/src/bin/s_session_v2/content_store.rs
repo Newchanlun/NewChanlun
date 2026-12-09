@@ -1857,6 +1857,92 @@ impl NodeSource for TxMaterialStore<'_, '_> {
         }
     }
 
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        if self.batch_depth > 0 {
+            if !self.bypass_read_cache {
+                if let Some((tag, body)) = self.frames.get(digest) {
+                    let tag = *tag;
+                    let slice = body.as_slice();
+                    s_content::job::CheckedNodeUsage::checked(digest, tag, slice)?;
+                    visit(tag, slice)?;
+                    return Ok(true);
+                }
+            }
+            self.batch_depth = 0;
+        }
+        if !self.bypass_read_cache && !self.frames.is_empty() && self.gate_ok() {
+            if let Some((tag, body)) = self.frames.get(digest) {
+                let tag = *tag;
+                let slice = body.as_slice();
+                s_content::job::CheckedNodeUsage::checked(digest, tag, slice)?;
+                visit(tag, slice)?;
+                return Ok(true);
+            }
+        }
+        // 在可能重编 read_stmt 之前先核门，避免 DDL/temp 遮蔽导致旧语句过期被静默重编掩盖。
+        if self.gate.enabled {
+            let _ = self.gate_ok();
+        }
+        let want_cache = self.gate.enabled
+            && self.frames.len() < TX_MATERIAL_ENTRIES
+            && self.bytes < TX_MATERIAL_BYTES
+            && !self.frames.contains_key(digest);
+        let bytes_room = TX_MATERIAL_BYTES.saturating_sub(self.bytes);
+        enum TxSliceMiss {
+            Shared {
+                tag: u8,
+                bytes: s_content::job::SharedBytes,
+            },
+            Inline {
+                tag: u8,
+                bytes: InlineBytes,
+            },
+        }
+        let res = OwnedReadStmt::query_or_reprepare(
+            &mut self.read_stmt,
+            self.tx,
+            digest,
+            |tag, bytes| {
+                s_content::job::CheckedNodeUsage::checked(digest, tag, bytes)?;
+                if want_cache && bytes.len().saturating_add(TX_MATERIAL_OVERHEAD) <= bytes_room {
+                    if let Some(shared) = s_content::job::SharedBytes::try_from_slice(bytes) {
+                        return Ok(TxSliceMiss::Shared { tag, bytes: shared });
+                    }
+                }
+                Ok(TxSliceMiss::Inline {
+                    tag,
+                    bytes: InlineBytes::from_slice(bytes),
+                })
+            },
+        );
+        match res {
+            Ok(Some(miss)) => {
+                match miss {
+                    TxSliceMiss::Shared { tag, bytes } => {
+                        if want_cache && self.gate_ok() {
+                            self.keep_shared_bytes(digest, tag, bytes.clone());
+                        }
+                        visit(tag, bytes.as_slice())?;
+                    }
+                    TxSliceMiss::Inline { tag, bytes } => {
+                        visit(tag, bytes.as_slice())?;
+                    }
+                }
+                Ok(true)
+            }
+            Ok(None) => Ok(false),
+            Err(e) => {
+                self.clear_cache();
+                self.gate.disable();
+                Err(e)
+            }
+        }
+    }
+
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
         self.checked_read(digest).map(|frame| match frame {
             None => NodeRead::Missing,
@@ -2669,16 +2755,27 @@ impl<'s> ReadSnapshot<'s> {
                 let off = staging.slab.len() as u32;
                 let len = body.len() as u32;
                 staging.slab.extend_from_slice(body);
-                staging
-                    .index
-                    .insert(digest, RawSlot::Valid { tag, off, len });
+                staging.index.insert(
+                    digest,
+                    RawSlot::Valid {
+                        tag,
+                        off,
+                        len,
+                        verified: false,
+                    },
+                );
                 staging.valid_count += 1;
                 continue;
             }
             let off = staging.slab.len() as u32;
             let len = body.len() as u32;
             staging.slab.extend_from_slice(body);
-            slot.insert(RawSlot::Valid { tag, off, len });
+            slot.insert(RawSlot::Valid {
+                tag,
+                off,
+                len,
+                verified: false,
+            });
             staging.valid_count += 1;
         }
         if scan.finalize().is_err() || !scan_ok || staging.valid_count == 0 {
@@ -2902,9 +2999,56 @@ impl std::hash::Hasher for DigestPrefixHasher {
 }
 type DigestBuildHasher = std::hash::BuildHasherDefault<DigestPrefixHasher>;
 
+const SLICE_INLINE_MAX: usize = 96;
+
+enum InlineBytes {
+    Inline {
+        buf: std::mem::MaybeUninit<[u8; SLICE_INLINE_MAX]>,
+        len: u8,
+    },
+    Heap(Vec<u8>),
+}
+impl InlineBytes {
+    #[inline]
+    fn from_slice(bytes: &[u8]) -> Self {
+        if bytes.len() <= SLICE_INLINE_MAX {
+            let mut buf = std::mem::MaybeUninit::<[u8; SLICE_INLINE_MAX]>::uninit();
+            // SAFETY: bytes.len() <= SLICE_INLINE_MAX，目标与源不重叠且已验证长度。
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    buf.as_mut_ptr().cast::<u8>(),
+                    bytes.len(),
+                );
+            }
+            Self::Inline {
+                buf,
+                len: bytes.len() as u8,
+            }
+        } else {
+            Self::Heap(bytes.to_vec())
+        }
+    }
+    #[inline]
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Inline { buf, len } => {
+                // SAFETY: from_slice 已精确初始化前 *len 字节。
+                unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), *len as usize) }
+            }
+            Self::Heap(v) => v.as_slice(),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum RawSlot {
-    Valid { tag: u8, off: u32, len: u32 },
+    Valid {
+        tag: u8,
+        off: u32,
+        len: u32,
+        verified: bool,
+    },
     FallbackToSql,
 }
 
@@ -2925,7 +3069,7 @@ impl RawNodeStaging {
     #[inline]
     fn get_valid(&self, digest: &NodeDigest) -> Option<(u8, u32, u32)> {
         match self.index.get(digest).copied() {
-            Some(RawSlot::Valid { tag, off, len }) => Some((tag, off, len)),
+            Some(RawSlot::Valid { tag, off, len, .. }) => Some((tag, off, len)),
             _ => None,
         }
     }
@@ -3297,6 +3441,99 @@ impl<'a> ReadStore<'a> {
         Ok(Some((s_content::job::ScopedFrame::new(frame, None), false)))
     }
 
+    pub(crate) fn with_checked_read_observed_slice_with_frames(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+        pool_has_room: &dyn Fn(usize) -> bool,
+        try_save_pool: &mut dyn FnMut(u8, &[u8]) -> bool,
+        visit: &mut dyn FnMut(
+            u8,
+            &[u8],
+            &s_content::job::CheckedNodeUsage,
+        ) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        if let Some(cell) = self.frames {
+            let mut batch_checked_stmt = false;
+            if self.batch_depth > 0 {
+                let hit = {
+                    let frames = cell.borrow();
+                    if frames.read_stmt.is_some() {
+                        batch_checked_stmt = true;
+                        frames.frames.get(digest).cloned()
+                    } else {
+                        None
+                    }
+                };
+                if let Some(frame) = hit {
+                    prepare(true)?;
+                    frame.recheck(digest)?;
+                    visit(frame.tag(), frame.body(), frame.usage())?;
+                    return Ok(true);
+                }
+                self.batch_depth = 0;
+            }
+            if !batch_checked_stmt && !cell.borrow().frames.is_empty() {
+                let hit = self.frames().as_ref().and_then(|f| f.get_shared(digest));
+                if let Some(frame) = hit {
+                    prepare(true)?;
+                    frame.recheck(digest)?;
+                    visit(frame.tag(), frame.body(), frame.usage())?;
+                    return Ok(true);
+                }
+            }
+            let mut frames = cell.borrow_mut();
+            if frames.read_stmt.is_none() {
+                frames.invalidate();
+            }
+            let res = OwnedReadStmt::query_or_reprepare(
+                &mut frames.read_stmt,
+                self.conn,
+                digest,
+                |tag, bytes| Ok((tag, InlineBytes::from_slice(bytes))),
+            );
+            if res.is_err() && frames.read_stmt.is_none() {
+                frames.invalidate();
+            }
+            drop(frames);
+            let Some((tag, body_holder)) = res? else {
+                return Ok(false);
+            };
+            let body = body_holder.as_slice();
+            prepare(false)?;
+            if pool_has_room(body.len()) {
+                let usage = s_content::job::CheckedNodeUsage::checked(digest, tag, body)?;
+                let _ = try_save_pool(tag, body);
+                visit(tag, body, &usage)?;
+                return Ok(true);
+            }
+            let read = s_content::job::SharedCheckedFrame::try_checked_or_owned(digest, tag, body)?;
+            let saved = try_save_pool(tag, body);
+            match read {
+                Ok(shared) => {
+                    if !saved {
+                        if let Some(mut frames) = self.frames() {
+                            frames.keep_shared(digest, &shared);
+                        }
+                    }
+                    visit(shared.tag(), shared.body(), shared.usage())?;
+                }
+                Err(frame) => {
+                    visit(frame.tag(), frame.body(), frame.usage())?;
+                }
+            }
+            return Ok(true);
+        }
+        let Some((tag, body)) = read_material(self.conn, digest)? else {
+            return Ok(false);
+        };
+        prepare(false)?;
+        let usage = s_content::job::CheckedNodeUsage::checked(digest, tag, &body)?;
+        let _ = try_save_pool(tag, &body);
+        visit(tag, &body, &usage)?;
+        Ok(true)
+    }
+
     /// 仅由 AuditMaterialSource 在主原件池溢出时调用，按同快照纪元门溢出回填 SnapshotFrames。
     pub(crate) fn keep_snapshot_frame(
         &mut self,
@@ -3433,6 +3670,242 @@ impl NodeSource for ReadStore<'_> {
 
     fn leave_read_batch(&mut self) {
         self.batch_depth = self.batch_depth.saturating_sub(1);
+    }
+
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        let same_material = self.same_material.is_some();
+        if let Some(cell) = self.frames {
+            let mut inline_buf = std::mem::MaybeUninit::<[u8; SLICE_INLINE_MAX]>::uninit();
+            enum CacheHit {
+                Inline { tag: u8, len: usize },
+                Shared(s_content::job::SharedCheckedFrame),
+                Owned(s_content::job::CheckedFrame),
+                LargeVerified { tag: u8, body: Vec<u8> },
+            }
+            #[inline]
+            fn lookup_in_frames(
+                frames: &mut SnapshotFrames,
+                digest: &NodeDigest,
+                same_material: bool,
+                inline_buf: &mut std::mem::MaybeUninit<[u8; SLICE_INLINE_MAX]>,
+            ) -> Result<Option<CacheHit>, CodecError> {
+                if !frames.raw_staging.index.is_empty() {
+                    if let Some(RawSlot::Valid {
+                        tag,
+                        off,
+                        len,
+                        verified,
+                    }) = frames.raw_staging.index.get_mut(digest)
+                    {
+                        let (tag, off_u, len_u) = (*tag, *off as usize, *len as usize);
+                        let bytes = &frames.raw_staging.slab[off_u..off_u + len_u];
+                        if len_u <= SLICE_INLINE_MAX {
+                            if !same_material || !*verified {
+                                s_content::job::CheckedNodeUsage::checked(digest, tag, bytes)?;
+                                *verified = true;
+                            }
+                            // SAFETY: len_u <= SLICE_INLINE_MAX，目标与源不重叠。
+                            unsafe {
+                                std::ptr::copy_nonoverlapping(
+                                    bytes.as_ptr(),
+                                    inline_buf.as_mut_ptr().cast::<u8>(),
+                                    len_u,
+                                );
+                            }
+                            return Ok(Some(CacheHit::Inline { tag, len: len_u }));
+                        }
+                        if !same_material || !*verified {
+                            let read = s_content::job::SharedCheckedFrame::try_checked_or_owned(
+                                digest, tag, bytes,
+                            )?;
+                            return match read {
+                                Ok(shared) => {
+                                    if frames.keep_shared(digest, &shared) {
+                                        frames.raw_staging.remove_promoted(digest);
+                                    } else {
+                                        if let Some(RawSlot::Valid { verified, .. }) =
+                                            frames.raw_staging.index.get_mut(digest)
+                                        {
+                                            *verified = true;
+                                        }
+                                    }
+                                    Ok(Some(CacheHit::Shared(shared)))
+                                }
+                                Err(frame) => Ok(Some(CacheHit::Owned(frame))),
+                            };
+                        }
+                        return Ok(Some(CacheHit::LargeVerified {
+                            tag,
+                            body: bytes.to_vec(),
+                        }));
+                    }
+                }
+                if !frames.frames.is_empty() {
+                    if let Some(frame) = frames.frames.get(digest) {
+                        if !same_material {
+                            frame.recheck(digest)?;
+                        }
+                        return Ok(Some(CacheHit::Shared(frame.clone())));
+                    }
+                }
+                Ok(None)
+            }
+            let mut batch_checked_maps = false;
+            if self.batch_depth > 0 {
+                let mut frames = cell.borrow_mut();
+                let hit = if frames.read_stmt.is_some() {
+                    batch_checked_maps = true;
+                    lookup_in_frames(&mut frames, digest, same_material, &mut inline_buf)?
+                } else {
+                    None
+                };
+                drop(frames);
+                if let Some(hit) = hit {
+                    match hit {
+                        CacheHit::Inline { tag, len } => {
+                            // SAFETY: lookup_in_frames 已初始化前 len 字节。
+                            let slice = unsafe {
+                                std::slice::from_raw_parts(inline_buf.as_ptr().cast::<u8>(), len)
+                            };
+                            visit(tag, slice)?;
+                        }
+                        CacheHit::Shared(shared) => visit(shared.tag(), shared.body())?,
+                        CacheHit::Owned(frame) => visit(frame.tag(), frame.body())?,
+                        CacheHit::LargeVerified { tag, body } => visit(tag, &body)?,
+                    }
+                    return Ok(true);
+                }
+                self.batch_depth = 0;
+            }
+            if let Some(mut frames) = self.frames() {
+                if !batch_checked_maps {
+                    let hit =
+                        lookup_in_frames(&mut frames, digest, same_material, &mut inline_buf)?;
+                    if let Some(hit) = hit {
+                        drop(frames);
+                        match hit {
+                            CacheHit::Inline { tag, len } => {
+                                // SAFETY: lookup_in_frames 已初始化前 len 字节。
+                                let slice = unsafe {
+                                    std::slice::from_raw_parts(
+                                        inline_buf.as_ptr().cast::<u8>(),
+                                        len,
+                                    )
+                                };
+                                visit(tag, slice)?;
+                            }
+                            CacheHit::Shared(shared) => visit(shared.tag(), shared.body())?,
+                            CacheHit::Owned(frame) => visit(frame.tag(), frame.body())?,
+                            CacheHit::LargeVerified { tag, body } => visit(tag, &body)?,
+                        }
+                        return Ok(true);
+                    }
+                }
+                if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+                    && frames.projected_peak_bytes_for_insert(SAME_MATERIAL_BYTES)
+                        <= SNAPSHOT_FRAME_BYTES
+                {
+                    let res = OwnedReadStmt::query_or_reprepare(
+                        &mut frames.read_stmt,
+                        self.conn,
+                        digest,
+                        |tag, bytes| {
+                            s_content::job::SharedCheckedFrame::try_checked_or_owned(
+                                digest, tag, bytes,
+                            )
+                        },
+                    );
+                    let Some(read) = (match res {
+                        Ok(read) => read,
+                        Err(e) => {
+                            if frames.read_stmt.is_none() {
+                                frames.invalidate();
+                            }
+                            return Err(e);
+                        }
+                    }) else {
+                        return Ok(false);
+                    };
+                    match read {
+                        Ok(shared) => {
+                            if frames.read_stmt.as_ref().is_some_and(|s| {
+                                self.snapshot_epoch_checked(
+                                    frames.epoch,
+                                    s,
+                                    frames.main_schema_sentinel.as_ref(),
+                                )
+                                .is_some()
+                            }) {
+                                frames.keep_shared(digest, &shared);
+                            }
+                            drop(frames);
+                            visit(shared.tag(), shared.body())?;
+                        }
+                        Err(frame) => {
+                            drop(frames);
+                            visit(frame.tag(), frame.body())?;
+                        }
+                    }
+                    return Ok(true);
+                }
+                drop(frames);
+                return match self.checked_read_sql(digest)? {
+                    None => Ok(false),
+                    Some(frame) => {
+                        visit(frame.tag(), frame.body())?;
+                        Ok(true)
+                    }
+                };
+            }
+        }
+        match self.checked_read_scoped(digest)? {
+            None => Ok(false),
+            Some(frame) => {
+                visit(frame.tag(), frame.body())?;
+                Ok(true)
+            }
+        }
+    }
+
+    fn checked_read_observed(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
+    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
+        self.checked_read_observed_with_frames(digest, prepare)
+            .map(|got| got.map(|(frame, _)| frame))
+    }
+
+    fn checked_read_observed_scoped_hint(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+    ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
+        self.checked_read_observed_scoped_with_frames(digest, prepare)
+            .map(|got| got.map(|(frame, _)| frame))
+    }
+
+    fn with_checked_read_observed_slice(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+        visit: &mut dyn FnMut(
+            u8,
+            &[u8],
+            &s_content::job::CheckedNodeUsage,
+        ) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        self.with_checked_read_observed_slice_with_frames(
+            digest,
+            prepare,
+            &|_| true,
+            &mut |_, _| true,
+            visit,
+        )
     }
 
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
@@ -5481,6 +5954,133 @@ mod tests {
                 s_content::verify_refview(&mut reader, (&cref).into(), s_content::Mode::Public)
                     .unwrap_err();
             assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+            tx.rollback().unwrap();
+        }
+        drop(conn);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn read_snapshot_with_checked_read_slice_preserves_f_ddl_and_reentrancy() {
+        use rusqlite::config::DbConfig;
+        use rusqlite::TransactionBehavior;
+        let (path, mut conn, short_digest) = snapshot_fixture();
+        assert!(conn
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap());
+        let large_body = vec![b'x'; 256];
+        let large_digest = s_content::frame(s_content::tag::BYTES_CHUNK, &large_body);
+        let corrupt_digest = s_content::frame(s_content::tag::BYTES_CHUNK, b"good");
+        conn.execute_batch("PRAGMA ignore_check_constraints=ON")
+            .unwrap();
+        conn.execute(
+            "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
+            params![
+                &large_digest[..],
+                i64::from(s_content::tag::BYTES_CHUNK),
+                &large_body[..]
+            ],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
+            params![
+                &corrupt_digest[..],
+                i64::from(s_content::tag::BYTES_CHUNK),
+                &b"evil"[..]
+            ],
+        )
+        .unwrap();
+        {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let entry = tx.total_changes();
+            let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+            snap.preload_unmetered_raw_nodes();
+            let mut reader = snap.store().unwrap();
+            reader.enable_audit_same_material();
+
+            // 1. 短节点（<= 128B）原地核 F 后不晋升至 frames，二次 same_material 命中零 F、零 SQL。
+            let sql0 = sql_reads_on_thread();
+            let f0 = s_content::frame_calls_on_thread();
+            let mut seen_tag = 0u8;
+            let mut seen_len = usize::MAX;
+            assert!(reader
+                .with_checked_read_slice(&short_digest, &mut |t, b| {
+                    seen_tag = t;
+                    seen_len = b.len();
+                    Ok(())
+                })
+                .unwrap());
+            assert_eq!((seen_tag, seen_len), (s_content::tag::BOOL_TRUE, 0));
+            assert_eq!(sql_reads_on_thread() - sql0, 0);
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 1);
+            assert_eq!(snap.cached_frame_count(), 0);
+            assert!(reader
+                .with_checked_read_slice(&short_digest, &mut |_, _| Ok(()))
+                .unwrap());
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 1);
+
+            // 2. 非 same_material 的 reader 读取已核短节点仍必须逐次重核 F。
+            let mut strict_reader = snap.store().unwrap();
+            assert!(strict_reader
+                .with_checked_read_slice(&short_digest, &mut |_, _| Ok(()))
+                .unwrap());
+            assert_eq!(s_content::frame_calls_on_thread() - f0, 2);
+
+            // 3. 大节点（> 128B）首次核 F 后晋升共享帧，二次 same_material 零 F、零 SQL。
+            let f1 = s_content::frame_calls_on_thread();
+            let mut got_large = Vec::new();
+            assert!(reader
+                .with_checked_read_slice(&large_digest, &mut |_, b| {
+                    got_large.extend_from_slice(b);
+                    Ok(())
+                })
+                .unwrap());
+            assert_eq!(got_large, large_body);
+            assert_eq!(s_content::frame_calls_on_thread() - f1, 1);
+            assert_eq!(snap.cached_frame_count(), 1);
+            assert!(reader
+                .with_checked_read_slice(&large_digest, &mut |_, b| {
+                    assert_eq!(b, large_body.as_slice());
+                    Ok(())
+                })
+                .unwrap());
+            assert_eq!(s_content::frame_calls_on_thread() - f1, 1);
+
+            // 4. 损坏节点绝不置 verified=true，每次重读都按 NODE_DIGEST 拒绝且重算 F。
+            let f2 = s_content::frame_calls_on_thread();
+            for i in 1..=2 {
+                let err = reader
+                    .with_checked_read_slice(&corrupt_digest, &mut |_, _| Ok(()))
+                    .unwrap_err();
+                assert_eq!(err.code(), code::NODE_DIGEST);
+                assert_eq!(s_content::frame_calls_on_thread() - f2, i);
+            }
+
+            // 5. visit 回调内重入同一 ReadSnapshot 的第二个 ReadStore 不得触发 RefCell 借用冲突。
+            let mut other = snap.store().unwrap();
+            assert!(reader
+                .with_checked_read_slice(&short_digest, &mut |_, _| {
+                    let frame = other.checked_read_scoped(&large_digest)?.unwrap();
+                    assert_eq!(frame.body(), large_body.as_slice());
+                    Ok(())
+                })
+                .unwrap());
+
+            // 6. main DDL 立即令已核 raw_staging 与 frames 同时失效并报 NODE_DIGEST。
+            tx.execute_batch(
+                "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_slice_1875;
+                 CREATE VIEW main.s_content_nodes AS
+                   SELECT digest, tag, x'01' AS body FROM old_nodes_slice_1875;",
+            )
+            .unwrap();
+            let err = reader
+                .with_checked_read_slice(&short_digest, &mut |_, _| Ok(()))
+                .unwrap_err();
+            assert_eq!(err.code(), code::NODE_DIGEST);
             tx.rollback().unwrap();
         }
         drop(conn);

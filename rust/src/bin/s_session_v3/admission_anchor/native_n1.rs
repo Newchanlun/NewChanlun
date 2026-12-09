@@ -240,6 +240,16 @@ impl super::super::audit_budget::Budget for NativeAuditBudget {
     ) -> Result<(), AccountingError> {
         self.job(|job| job.accept_checked_usage(frame.usage()).map(|_| ()))
     }
+    fn accepts_usage_only(&self) -> bool {
+        true
+    }
+    fn accept_prepared_usage_and_precheck(
+        &self,
+        usage: &admission_job::CheckedNodeUsage,
+        _body_len: usize,
+    ) -> Result<(), AccountingError> {
+        self.job(|job| job.accept_checked_usage_and_pre_io_check(usage).map(|_| ()))
+    }
     fn node(
         &self,
         digest: &newchan_rust::s_content::NodeDigest,

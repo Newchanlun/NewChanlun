@@ -82,6 +82,13 @@ impl<T: NodeStore> sc::NodeSource for BusinessTxStore<T> {
     ) -> Result<Option<sc::job::ScopedFrame>, sc::CodecError> {
         self.inner.checked_read_scoped(d)
     }
+    fn with_checked_read_slice(
+        &mut self,
+        d: &sc::NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        self.inner.with_checked_read_slice(d, visit)
+    }
     fn codec_work(&self) -> Option<&WorkScope> {
         self.inner.codec_work()
     }

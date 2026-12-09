@@ -1227,6 +1227,16 @@ impl NodeSource for StoreView<'_, '_> {
             Backend::Audit(s) => s.checked_read_scoped(d),
         }
     }
+    fn with_checked_read_slice(
+        &mut self,
+        d: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.with_checked_read_slice(d, visit),
+            Backend::Audit(s) => s.with_checked_read_slice(d, visit),
+        }
+    }
 
     fn codec_work(&self) -> Option<&sc::capture_allocation::scratch::WorkScope> {
         self.source().codec_work()
@@ -1248,6 +1258,12 @@ impl NodeSource for StoreView<'_, '_> {
     }
     fn leave_read_batch(&mut self) {
         self.store().leave_read_batch()
+    }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.source().allow_verified_read_dedupe()
+    }
+    fn check_verify_gate(&self) -> Result<(), CodecError> {
+        self.source().check_verify_gate()
     }
     fn audit_full_array_scan(&self) -> bool {
         self.source().audit_full_array_scan()

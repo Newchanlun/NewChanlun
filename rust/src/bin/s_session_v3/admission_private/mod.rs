@@ -367,6 +367,22 @@ impl Budget for SharedAccounting<'_, '_> {
                 .map(|_| ())
         })
     }
+    #[inline]
+    fn accepts_usage_only(&self) -> bool {
+        true
+    }
+    #[inline]
+    fn accept_prepared_usage_and_precheck(
+        &self,
+        usage: &sc::job::CheckedNodeUsage,
+        _body_len: usize,
+    ) -> Result<(), sc::CodecError> {
+        self.with_account(|account| {
+            account
+                .accept_checked_usage_and_pre_io_check(usage)
+                .map(|_| ())
+        })
+    }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError> {
         self.prepare_node()?;
         let usage = self.observed(sc::job::CheckedNodeUsage::checked(digest, tag, body))?;

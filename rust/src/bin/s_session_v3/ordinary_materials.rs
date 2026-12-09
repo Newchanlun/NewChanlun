@@ -231,6 +231,16 @@ impl OrdinaryAuditMaterials {
         self.stats.copied_for_return = self.stats.copied_for_return.saturating_add(len as u64);
         Ok((self.slab[at + 32], body))
     }
+    fn hit_raw_slice_or_slot(&mut self, digest: &NodeDigest) -> Result<(u8, usize, usize), usize> {
+        if self.slab.is_empty() {
+            return Err(usize::MAX);
+        }
+        let at = self.slot(digest)?;
+        let offset = self.u32_at(at + 33) as usize;
+        let len = self.u32_at(at + 37) as usize;
+        self.stats.material_hits = self.stats.material_hits.saturating_add(1);
+        Ok((self.slab[at + 32], offset, len))
+    }
     #[cfg(test)]
     fn hit(&mut self, digest: &NodeDigest) -> Result<Option<CheckedFrame>, CodecError> {
         let Ok((tag, body)) = self.hit_raw_or_slot(digest) else {
@@ -397,6 +407,56 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
     ) -> Result<Option<sc::job::ScopedFrame>, CodecError> {
         self.checked_read(digest)
             .map(|f| f.map(|f| sc::job::ScopedFrame::new(f, None)))
+    }
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        self.with_checked_read_observed_slice(digest, &mut |_| Ok(()), &mut |tag, body, _| {
+            visit(tag, body)
+        })
+    }
+    fn with_checked_read_observed_slice(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+        visit: &mut dyn FnMut(u8, &[u8], &sc::job::CheckedNodeUsage) -> Result<(), CodecError>,
+    ) -> Result<bool, CodecError> {
+        self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
+        let miss_slot = match self.pool.hit_raw_slice_or_slot(digest) {
+            Ok((tag, offset, len)) => {
+                prepare(true)?;
+                let body = &self.pool.slab[offset..offset + len];
+                let usage = sc::job::CheckedNodeUsage::checked(digest, tag, body)?;
+                visit(tag, body, &usage)?;
+                return Ok(true);
+            }
+            Err(slot) => slot,
+        };
+        self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
+        let pool = &mut *self.pool;
+        let can_save_slab = !pool.slab.is_empty()
+            && miss_slot != usize::MAX
+            && pool.stats.saved_entries < pool.layout.entries;
+        let base_offset = pool
+            .layout
+            .body_start
+            .checked_add(pool.stats.saved_body_bytes);
+        let slab_len = pool.slab.len();
+        let pool_has_room = |body_len: usize| -> bool {
+            can_save_slab
+                && base_offset
+                    .and_then(|off| off.checked_add(body_len))
+                    .is_some_and(|end| end <= slab_len)
+        };
+        self.reader.with_checked_read_observed_slice_with_frames(
+            digest,
+            prepare,
+            &pool_has_room,
+            &mut |tag, body| pool.save_raw_at_slot(digest, tag, body, miss_slot),
+            visit,
+        )
     }
 }
 #[cfg(test)]
