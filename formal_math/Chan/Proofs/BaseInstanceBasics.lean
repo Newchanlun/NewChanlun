@@ -1,0 +1,80 @@
+module
+
+public import Chan.Defs.Base.Instance
+public import Chan.Defs.Alt.Zigzag
+public import Chan.Defs.Level.CarryNine
+public import Chan.Proofs.AltBasics
+public import Chan.Proofs.CanonicalTowerExistence
+public import Chan.Proofs.LivenessBasics
+public import Chan.Proxy.Macd
+
+/-!
+# M14 四种基底实例的交替输出、接口套用与跨周期 MACD 分离陈述（FM-34，#2709；反例先行修订 r1）
+
+本文件列出 `#2709` 待证清单中主干尚缺的一般陈述（均以 `sorry` 占位）及所需辅助定义，
+覆盖四种基底的交替谓词刻画、基底接口字段与级别序、以 `BaseInterface` 为前提的核心定理桥接与四实例套用、
+跨基底级别名读数定义，以及主干 `Chan.Proxy.macdSeq` 上的跨周期分离陈述。
+-/
+
+namespace Chan.Proofs.BaseInstanceBasics
+
+open Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Base Chan.Defs.Level Chan.Defs.Limits
+open Chan.Proofs.AltBasics Chan.Proofs.CanonicalTower Chan.Proofs.LivenessBasics
+open Chan.Proxy
+
+universe u
+
+@[expose] public section
+
+section Helpers
+
+variable {P : Type u} [LinearOrder P]
+
+/-- 交替序列满足共端折线条件：任意相邻两段的前段折线终点等于后段折线起点。 -/
+def IsZigzagAlt (s : AltSeq P) : Prop :=
+  ∀ p ∈ s.items.zip s.items.tail, p.1.zigEnd = p.2.zigStart
+
+/-- 交替序列的每一段由 `entry`、`exit` 派生的净价格方向等于所标方向。仅当段来自 `Segment` 时两价是真实首尾价；
+`alternateRanges` 产出的段两价是按方向代填的包络两端（见 `Chan.Defs.Alt.Seg` 文档串）。 -/
+def HasStrictPriceDir (s : AltSeq P) : Prop :=
+  ∀ x ∈ s.items, x.priceDir? = some x.dir
+
+/-- 交替序列的任意相邻两段前段出口价等于后段入口价。对 `alternateRanges` 产出的段，两价是代填的包络两端，
+此谓词与 `IsZigzagAlt` 逐项同义。 -/
+def HasJoinedEndpoints (s : AltSeq P) : Prop :=
+  ∀ p ∈ s.items.zip s.items.tail, p.1.exit = p.2.entry
+
+/-- 以周期倍数 `k` 取每根粗周期 K 线收盘价（第 `k * m + (k - 1)` 个细周期采样点）的粗周期序列。 -/
+def coarseClose (k : Nat) (price : Nat → ℚ) : Nat → ℚ :=
+  fun m => price (k * m + (k - 1))
+
+/-- 恒为零的细周期价格序列。 -/
+def fineZero : Nat → ℚ :=
+  fun _ => 0
+
+/-- 在首根粗周期的前 `k - 1` 个细周期取 `1`、其余时刻取 `0` 的细周期价格序列。 -/
+def fineLeadPulse (k : Nat) : Nat → ℚ :=
+  fun t => if t < k - 1 then 1 else 0
+
+end Helpers
+
+end
+
+public section
+
+/-! ## 第 1 项：四种基底产出方向交替区间序列及各自强性质 -/
+
+section Item1Alternating
+
+variable {P : Type u} [LinearOrder P]
+
+/-- 对任意基底实例 `b` 与任意合法输入 `x`，输出序列满足 `AltSeq.alternating`，即相邻段方向相反。 -/
+theorem baseInterface_output_alternating {tag : BaseTag} (b : BaseInterface tag P) (x : b.Input) :
+    ((b.build x).seq.items).IsChain (fun a c => a.dir ≠ c.dir) :=
+  (b.build x).seq.alternating
+
+end Item1Alternating
+
+end
+
+end Chan.Proofs.BaseInstanceBasics
