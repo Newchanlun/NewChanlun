@@ -1072,8 +1072,12 @@ fn navigate_path_view_mode<'capture>(
                 }
                 let declared = framed_len(&cur_body, "对象")?;
                 let fields_root = digest_at(&cur_body, 8);
-                let (branches, key, value) =
-                    find_field_mode(source, &fields_root, declared, name, keep_ancestors)?;
+                let (branches, key, value, t, body) = source.with_read_batch(|source| {
+                    let (branches, key, value) =
+                        find_field_mode(source, &fields_root, declared, name, keep_ancestors)?;
+                    let (t, body) = read_value_node(source, &value, json_inner)?;
+                    Ok::<_, CodecError>((branches, key, value, t, body))
+                })?;
                 if keep_ancestors {
                     ancestors.push(Ancestor::Object {
                         declared,
@@ -1081,7 +1085,6 @@ fn navigate_path_view_mode<'capture>(
                         key,
                     })?;
                 }
-                let (t, body) = read_value_node(source, &value, json_inner)?;
                 (cur_tag, cur_body, cur_digest) = (t, body, value);
             }
             PathStepView::Index(index) => {
@@ -1094,12 +1097,15 @@ fn navigate_path_view_mode<'capture>(
                 }
                 source.before_path_view_index(path, step_position, index)?;
                 let elements_root = digest_at(&cur_body, 8);
-                let (branches, leaf) =
-                    descend_seq_mode(source, &elements_root, declared, index, keep_ancestors)?;
+                let (branches, leaf, t, body) = source.with_read_batch(|source| {
+                    let (branches, leaf) =
+                        descend_seq_mode(source, &elements_root, declared, index, keep_ancestors)?;
+                    let (t, body) = read_value_node(source, &leaf, json_inner)?;
+                    Ok::<_, CodecError>((branches, leaf, t, body))
+                })?;
                 if keep_ancestors {
                     ancestors.push(Ancestor::Array { declared, branches })?;
                 }
-                let (t, body) = read_value_node(source, &leaf, json_inner)?;
                 (cur_tag, cur_body, cur_digest) = (t, body, leaf);
             }
             PathStepView::JsonText => {
@@ -2508,15 +2514,14 @@ pub fn lookup_path_native(
     reference: RefView<'_>,
     path: &[PathStep],
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    CodecContext::Source(source).with_read_batch(|ctx| lookup_path_output(ctx, reference, path))
+    lookup_path_output(&mut CodecContext::Source(source), reference, path)
 }
 pub fn lookup_path_view_native(
     source: &mut dyn NodeSource,
     reference: RefView<'_>,
     path: &dyn PathView,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    CodecContext::Source(source)
-        .with_read_batch(|ctx| lookup_path_view_output(ctx, reference, path, false))
+    lookup_path_view_output(&mut CodecContext::Source(source), reference, path, false)
 }
 pub fn lookup_optional_field_native(
     source: &mut dyn NodeSource,
@@ -2533,7 +2538,7 @@ pub fn lookup_array_items_native(
     super::CodecVec<super::capture_allocation::native_owned::NativeValue<ContentRef>>,
     CodecError,
 > {
-    CodecContext::Source(source).with_read_batch(|ctx| lookup_array_output(ctx, reference))
+    lookup_array_output(&mut CodecContext::Source(source), reference)
 }
 pub fn replace_batch_placeholder_native(
     store: &mut dyn NodeStore,
@@ -2541,7 +2546,7 @@ pub fn replace_batch_placeholder_native(
     path: &[PathStep],
     batch: &str,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
-    CodecContext::Store(store).with_read_batch(|ctx| replace_output(ctx, reference, path, batch))
+    replace_output(&mut CodecContext::Store(store), reference, path, batch)
 }
 
 /// 仅接受同 store 刚构建的 `&Built` 边替换顶层对象字段。定位与形状核验先于任何写入。

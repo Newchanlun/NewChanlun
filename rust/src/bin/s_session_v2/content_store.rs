@@ -3235,8 +3235,11 @@ impl NodeSource for ReadStore<'_> {
 
     fn enter_read_batch(&mut self) -> bool {
         if self.batch_depth > 0 {
-            self.batch_depth += 1;
-            return true;
+            if let Some(next) = self.batch_depth.checked_add(1) {
+                self.batch_depth = next;
+                return true;
+            }
+            return false;
         }
         if self.frames().is_some() {
             self.batch_depth = 1;
@@ -5297,6 +5300,198 @@ mod tests {
         }
         drop(conn);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn read_snapshot_read_batch_fails_closed_on_iterator_and_pathview_ddl_callbacks_and_unwind() {
+        use rusqlite::config::DbConfig;
+        use rusqlite::TransactionBehavior;
+
+        // 1. Iterator::next() 在多根验证两根之间执行 main DDL，第二根不得沿陈旧内存缓存静默放行。
+        {
+            let (path, mut conn, digest) = snapshot_fixture();
+            assert!(conn
+                .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap());
+            {
+                let tx = conn
+                    .transaction_with_behavior(TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                snap.preload_unmetered_raw_nodes();
+                let mut reader = snap.store().unwrap();
+                reader.enable_audit_same_material();
+                let cref = s_content::ContentRef {
+                    format: s_content::CONTENT_FORMAT.into(),
+                    root: s_content::root_string(&digest),
+                    kind: s_content::Kind::Bool,
+                    extent: None,
+                };
+                let mut memo = s_content::AuditPublicMemo::new();
+                let refs = [0usize, 1usize].into_iter().map(|idx| {
+                    if idx == 1 {
+                        tx.execute_batch(
+                            "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_iter_1875;
+                             CREATE VIEW main.s_content_nodes AS
+                               SELECT digest, tag, x'01' AS body FROM old_nodes_iter_1875;",
+                        )
+                        .unwrap();
+                    }
+                    (&cref).into()
+                });
+                let err = memo.verify_public_refs(&mut reader, refs).unwrap_err();
+                assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+                assert_eq!(reader.batch_depth, 0);
+                tx.rollback().unwrap();
+            }
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
+
+        // 2. PathView::step(1) 回调执行 main DDL，lookup_path_view_native 不得绕过四道门。
+        {
+            let (path, mut conn, _) = snapshot_fixture();
+            let obj_ref = {
+                let tx = conn.transaction().unwrap();
+                let mut store = TxStore::new(&tx).unwrap();
+                let inner = vec![("b".to_string(), s_content::Value::Bool(true))];
+                let outer = vec![("a".to_string(), s_content::Value::Object(inner))];
+                let built =
+                    s_content::write_value(&mut store, &s_content::Value::Object(outer)).unwrap();
+                tx.commit().unwrap();
+                built.content_ref()
+            };
+            assert!(conn
+                .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap());
+            {
+                let tx = conn
+                    .transaction_with_behavior(TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                snap.preload_unmetered_raw_nodes();
+                let mut reader = snap.store().unwrap();
+                reader.enable_audit_same_material();
+
+                struct DdlPathView<'a> {
+                    tx: &'a Transaction<'a>,
+                    fired: std::cell::Cell<bool>,
+                }
+                impl s_content::path::PathView for DdlPathView<'_> {
+                    fn len(&self) -> usize {
+                        2
+                    }
+                    fn step(&self, index: usize) -> Option<s_content::path::PathStepView<'_>> {
+                        match index {
+                            0 => Some(s_content::path::PathStepView::Field("a")),
+                            1 => {
+                                if !self.fired.replace(true) {
+                                    self.tx
+                                        .execute_batch(
+                                            "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_pv_1875;
+                                             CREATE VIEW main.s_content_nodes AS
+                                               SELECT digest, tag, x'01' AS body FROM old_nodes_pv_1875;",
+                                        )
+                                        .unwrap();
+                                }
+                                Some(s_content::path::PathStepView::Field("b"))
+                            }
+                            _ => None,
+                        }
+                    }
+                }
+                let pv = DdlPathView {
+                    tx: &tx,
+                    fired: std::cell::Cell::new(false),
+                };
+                let err =
+                    s_content::path::lookup_path_view_native(&mut reader, (&obj_ref).into(), &pv)
+                        .unwrap_err();
+                assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+                assert_eq!(reader.batch_depth, 0);
+                tx.rollback().unwrap();
+            }
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
+
+        // 3. 批内 panic / unwind 必须归零 batch_depth，后续 main DDL 仍被拒绝。
+        {
+            let (path, mut conn, digest) = snapshot_fixture();
+            assert!(conn
+                .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+                .unwrap());
+            {
+                let tx = conn
+                    .transaction_with_behavior(TransactionBehavior::Immediate)
+                    .unwrap();
+                let entry = tx.total_changes();
+                let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+                snap.preload_unmetered_raw_nodes();
+                let mut reader = snap.store().unwrap();
+                reader.enable_audit_same_material();
+
+                struct PanickingSource<'a, 't> {
+                    inner: &'a mut ReadStore<'t>,
+                    reads: usize,
+                }
+                impl s_content::NodeSource for PanickingSource<'_, '_> {
+                    fn read(
+                        &mut self,
+                        digest: &NodeDigest,
+                    ) -> Result<s_content::NodeRead, s_content::CodecError> {
+                        self.reads += 1;
+                        if self.reads == 1 {
+                            panic!("synthetic unwind inside read batch");
+                        }
+                        self.inner.read(digest)
+                    }
+                    fn enter_read_batch(&mut self) -> bool {
+                        self.inner.enter_read_batch()
+                    }
+                    fn leave_read_batch(&mut self) {
+                        self.inner.leave_read_batch()
+                    }
+                }
+
+                let cref = s_content::ContentRef {
+                    format: s_content::CONTENT_FORMAT.into(),
+                    root: s_content::root_string(&digest),
+                    kind: s_content::Kind::Bool,
+                    extent: None,
+                };
+                let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let mut src = PanickingSource {
+                        inner: &mut reader,
+                        reads: 0,
+                    };
+                    let _ = s_content::verify_refview(
+                        &mut src,
+                        (&cref).into(),
+                        s_content::Mode::Public,
+                    );
+                }));
+                assert!(panicked.is_err());
+                assert_eq!(reader.batch_depth, 0);
+
+                tx.execute_batch(
+                    "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_unwind_1875;
+                     CREATE VIEW main.s_content_nodes AS
+                       SELECT digest, tag, x'01' AS body FROM old_nodes_unwind_1875;",
+                )
+                .unwrap();
+                let err =
+                    s_content::verify_refview(&mut reader, (&cref).into(), s_content::Mode::Public)
+                        .unwrap_err();
+                assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+                tx.rollback().unwrap();
+            }
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
     }
 
     // 使用 S 的实际协议元数据表形状；本夹具只证明节点存储，不证明完整 clock/session 初始化。
