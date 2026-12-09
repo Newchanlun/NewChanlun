@@ -833,6 +833,7 @@ pub(super) fn audit_with_proofs<'a>(
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::*;
 

@@ -3821,6 +3821,7 @@ impl NodeSource for ReadStore<'_> {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
 
@@ -5040,6 +5041,7 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_clean_immediate_reuses_after_temp_initialized_and_invalidates_on_temp_dml_ddl()
     {
@@ -5121,6 +5123,7 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_clean_immediate_invalidates_on_main_ddl_rename_view_table_and_drop() {
         use rusqlite::config::DbConfig;
@@ -8003,6 +8006,7 @@ pub(crate) fn capture_slab_for_prototype(
     not(feature = "s_lock_subset_testonly"),
     not(feature = "s_native_delta_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod capture_allocation_tests {
     use super::*;
     use s_content::capture_allocation::{CaptureSlab, OwnedBudget, INCOMPLETE, LIMIT};

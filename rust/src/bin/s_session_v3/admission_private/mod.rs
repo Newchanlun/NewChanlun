@@ -86,6 +86,7 @@ pub(crate) mod s4_read_trace {
             (rc, current, highwater)
         })
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_diagnostics_count_sql_without_probe_and_do_not_reset_pager() {
         use crate::content_store::{init_schema, sql_reads_on_thread, ReadStore};

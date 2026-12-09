@@ -484,6 +484,7 @@ impl MeasuredDomain {
 
 #[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
 #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod control_lock_tests {
     // #1527 H-01：仅普通文件/真实 loader 的源码测试；本轮 NOT_RUN。
     use super::*;

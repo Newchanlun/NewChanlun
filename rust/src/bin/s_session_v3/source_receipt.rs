@@ -615,6 +615,7 @@ pub(crate) fn take_publication_consumed_for_test() -> Vec<usize> {
         )
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::*;
     use sc::capture_allocation::scratch::{

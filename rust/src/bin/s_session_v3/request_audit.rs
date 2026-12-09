@@ -1114,6 +1114,7 @@ impl HistoricalDependencyBinding {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::{prepared::tests::Fixture, s_allocation, state};
     use super::*;
@@ -2943,6 +2944,7 @@ impl ExactRows {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod r_owner_move_tests {
     use super::super::audit_owner::native::Budget;
     use super::super::audit_retention::Retained;
@@ -3150,6 +3152,7 @@ mod r_owner_move_tests {
     not(feature = "s_lock_subset_testonly")
 ))]
 // NOT_RUN：本轮只静态检查。
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod handoff_domain_tests {
     use super::super::audit_owner::native::Budget;
     use super::*;
