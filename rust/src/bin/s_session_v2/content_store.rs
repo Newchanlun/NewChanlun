@@ -5494,6 +5494,94 @@ mod tests {
         }
     }
 
+    #[cfg(all(
+        feature = "s_incremental",
+        not(feature = "s_native_delta_subset_testonly")
+    ))]
+    #[test]
+    fn read_snapshot_read_batch_disabled_for_closure_frontier_ddl_callback() {
+        use rusqlite::config::DbConfig;
+        use rusqlite::TransactionBehavior;
+
+        let (path, mut conn, leaf_digest) = snapshot_fixture();
+        let obj_ref = {
+            let tx = conn.transaction().unwrap();
+            let mut store = TxStore::new(&tx).unwrap();
+            let built = s_content::write_value(
+                &mut store,
+                &s_content::Value::Object(vec![("a".to_string(), s_content::Value::Bool(true))]),
+            )
+            .unwrap();
+            tx.commit().unwrap();
+            built.content_ref()
+        };
+        let leaf_ref = s_content::ContentRef {
+            format: s_content::CONTENT_FORMAT.into(),
+            root: s_content::root_string(&leaf_digest),
+            kind: s_content::Kind::Bool,
+            extent: None,
+        };
+        assert!(conn
+            .set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+            .unwrap());
+        {
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .unwrap();
+            let entry = tx.total_changes();
+            let snap = ReadSnapshot::new_clean_immediate(&tx, entry);
+            snap.preload_unmetered_raw_nodes();
+            let mut reader = snap.store().unwrap();
+            reader.enable_audit_same_material();
+
+            struct DdlFrontier<'a> {
+                tx: &'a Transaction<'a>,
+                target: NodeDigest,
+                fired: std::cell::Cell<bool>,
+            }
+            impl s_content::closure_delta::Frontier for DdlFrontier<'_> {
+                fn contains(
+                    &self,
+                    unit: s_content::closure_delta::Unit,
+                ) -> Result<bool, s_content::CodecError> {
+                    if unit.digest == self.target && !self.fired.replace(true) {
+                        self.tx
+                            .execute_batch(
+                                "ALTER TABLE main.s_content_nodes RENAME TO old_nodes_fr_1875;
+                                 CREATE VIEW main.s_content_nodes AS
+                                   SELECT digest, tag, x'01' AS body FROM old_nodes_fr_1875;",
+                            )
+                            .unwrap();
+                    }
+                    Ok(false)
+                }
+            }
+
+            let obj_digest = obj_ref.digest().unwrap();
+            let frontier = DdlFrontier {
+                tx: &tx,
+                target: obj_digest,
+                fired: std::cell::Cell::new(false),
+            };
+            let roots = [
+                (&leaf_ref).into(),
+                (&leaf_ref).into(),
+                (&leaf_ref).into(),
+                (&obj_ref).into(),
+            ];
+            let err =
+                match s_content::closure_delta::probe_four_roots(&mut reader, roots, &frontier) {
+                    Ok(_) => panic!("expected NODE_DIGEST after Frontier::contains main DDL"),
+                    Err(err) => err,
+                };
+            assert_eq!(err.code(), s_content::code::NODE_DIGEST);
+            assert_eq!(reader.batch_depth, 0);
+            tx.rollback().unwrap();
+        }
+        drop(conn);
+        std::fs::remove_file(path).unwrap();
+    }
+
     // 使用 S 的实际协议元数据表形状；本夹具只证明节点存储，不证明完整 clock/session 初始化。
     fn database(protocol: &str) -> Connection {
         let conn = Connection::open_in_memory().unwrap();

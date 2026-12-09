@@ -6761,7 +6761,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         &mut self,
         reference: RefView<'_>,
     ) -> Result<(NodeDigest, Kind, Option<u64>), CodecError> {
-        let entered = self.source.enter_read_batch();
+        #[cfg(feature = "s_incremental")]
+        let allow_batch = self.closure_frontier.is_none();
+        #[cfg(not(feature = "s_incremental"))]
+        let allow_batch = true;
+        let entered = allow_batch && self.source.enter_read_batch();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let header = self.verify_refview_header(reference)?;
             self.run(&header.0)?;

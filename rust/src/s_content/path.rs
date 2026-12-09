@@ -1072,19 +1072,19 @@ fn navigate_path_view_mode<'capture>(
                 }
                 let declared = framed_len(&cur_body, "对象")?;
                 let fields_root = digest_at(&cur_body, 8);
-                let (branches, key, value, t, body) = source.with_read_batch(|source| {
+                let (t, body, value) = source.with_read_batch(|source| {
                     let (branches, key, value) =
                         find_field_mode(source, &fields_root, declared, name, keep_ancestors)?;
+                    if keep_ancestors {
+                        ancestors.push(Ancestor::Object {
+                            declared,
+                            branches,
+                            key,
+                        })?;
+                    }
                     let (t, body) = read_value_node(source, &value, json_inner)?;
-                    Ok::<_, CodecError>((branches, key, value, t, body))
+                    Ok::<_, CodecError>((t, body, value))
                 })?;
-                if keep_ancestors {
-                    ancestors.push(Ancestor::Object {
-                        declared,
-                        branches,
-                        key,
-                    })?;
-                }
                 (cur_tag, cur_body, cur_digest) = (t, body, value);
             }
             PathStepView::Index(index) => {
@@ -1097,15 +1097,15 @@ fn navigate_path_view_mode<'capture>(
                 }
                 source.before_path_view_index(path, step_position, index)?;
                 let elements_root = digest_at(&cur_body, 8);
-                let (branches, leaf, t, body) = source.with_read_batch(|source| {
+                let (t, body, leaf) = source.with_read_batch(|source| {
                     let (branches, leaf) =
                         descend_seq_mode(source, &elements_root, declared, index, keep_ancestors)?;
+                    if keep_ancestors {
+                        ancestors.push(Ancestor::Array { declared, branches })?;
+                    }
                     let (t, body) = read_value_node(source, &leaf, json_inner)?;
-                    Ok::<_, CodecError>((branches, leaf, t, body))
+                    Ok::<_, CodecError>((t, body, leaf))
                 })?;
-                if keep_ancestors {
-                    ancestors.push(Ancestor::Array { declared, branches })?;
-                }
                 (cur_tag, cur_body, cur_digest) = (t, body, leaf);
             }
             PathStepView::JsonText => {
