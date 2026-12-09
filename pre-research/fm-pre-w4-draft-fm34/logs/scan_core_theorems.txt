@@ -1,0 +1,342 @@
+
+=== Chan/Proofs/CanonicalTowerBase.lean (44 public theorems) ===
+  L412: run_of_localCanonical
+    theorem run_of_localCanonical (t : LevelTower r dir base) (hc : IsLocalCanonical t = true) : Run r dir 0 (Stage.bottom base) t.cuts
+  L423: sameCuts_of_localCanonical
+    theorem sameCuts_of_localCanonical (a b : LevelTower r dir base) (ha : IsLocalCanonical a = true) (hb : IsLocalCanonical b = true) : a.sameCuts b
+  L429: sameCuts_of_localCanonicalDecomp
+    theorem sameCuts_of_localCanonicalDecomp (a b : LocalCanonicalDecomp r dir base) : a.val.sameCuts b.val
+  L487: canonicalUniqueSpec_of_det_minThree
+    theorem canonicalUniqueSpec_of_det_minThree (extract : History P → AltSeq P) (hd : DeterministicRule r) (hm : MinThree r) : CanonicalUniqueSpec r dir extract
+  L522: levelTower_eq_of_sameCuts
+    theorem levelTower_eq_of_sameCuts {a b : LevelTower r dir base} (h : a.sameCuts b) : a = b
+  L529: localCanonicalDecomp_eq_of_sameCuts
+    theorem localCanonicalDecomp_eq_of_sameCuts {a b : LocalCanonicalDecomp r dir base} (h : a.val.sameCuts b.val) : a = b
+  L534: validDecomp_of_localCanonical
+    theorem validDecomp_of_localCanonical (t : LevelTower r dir base) (h : IsLocalCanonical t = true) : ValidDecomp t = true
+  L555: validDecomp_emptyTower
+    theorem validDecomp_emptyTower (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) : ValidDecomp (emptyTower r dir base) = true
+  L566: emptyTower_unique
+    theorem emptyTower_unique (h : r.ends 0 base.items [] 0 = []) : ∃ a : LocalCanonicalDecomp r dir base, a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp r dir base, b.val.cuts = []
+  L640: win_fields
+    theorem win_fields {xs : List (Seg P)} {s j} {z : Center P} (h : Center.window? xs s j = some z) : xs.extract s j = z.cover ∧ s + 3 ≤ j ∧ j ≤ xs.length
+
+=== Chan/Proofs/CanonicalTowerExistence.lean (49 public theorems) ===
+  L216: localCanonical_exists_eq_of_unique
+    theorem localCanonical_exists_eq_of_unique (h : LocalCanonicalUnique r dir base) : ∃ a : LocalCanonicalDecomp r dir base, ∀ b : LocalCanonicalDecomp r dir base, a = b
+  L232: localCanonical_nocap_unique
+    theorem localCanonical_nocap_unique {A : Type} [LinearOrder A] {b : AltSeq A} : LocalCanonicalUnique noCapRule dir b
+  L258: localCanonical_sameLevel_nocap_unique
+    theorem localCanonical_sameLevel_nocap_unique {A : Type} [LinearOrder A] {b : AltSeq A} (d : Nat) : LocalCanonicalUnique (sameLevelRule d noCapRule) dir b
+  L263: localCanonical_carry_param_eq
+    theorem localCanonical_carry_param_eq (p : CarryNineParams) : ∃ a : LocalCanonicalDecomp (carryNineRule p) dir base, ∀ b : LocalCanonicalDecomp (carryNineRule p) dir base, a = b
+  L269: localCanonical_nocap_eq
+    theorem localCanonical_nocap_eq {A : Type} [LinearOrder A] {b : AltSeq A} : ∃ a : LocalCanonicalDecomp noCapRule dir b, ∀ c : LocalCanonicalDecomp noCapRule dir b, a = c
+  L275: localCanonical_sameLevel_zero_eq
+    theorem localCanonical_sameLevel_zero_eq (sub : BlockRule.{u}) : ∃ a : LocalCanonicalDecomp (sameLevelRule 0 sub) dir base, ∀ b : LocalCanonicalDecomp (sameLevelRule 0 sub) dir base, a = b
+  L281: localCanonical_sameLevel_carry_param_eq
+    theorem localCanonical_sameLevel_carry_param_eq (d : Nat) (p : CarryNineParams) : ∃ a : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir base, ∀ b : LocalCanonicalDecomp (sameLevelRule d (
+  L287: localCanonical_sameLevel_nocap_eq
+    theorem localCanonical_sameLevel_nocap_eq {A : Type} [LinearOrder A] {b : AltSeq A} (d : Nat) : ∃ a : LocalCanonicalDecomp (sameLevelRule d noCapRule) dir b, ∀ c : LocalCanonicalDecomp (sameLevelRule 
+  L293: canonicalUniqueSpec_carry_param
+    theorem canonicalUniqueSpec_carry_param (p : CarryNineParams) (extract : History P → AltSeq P) : CanonicalUniqueSpec (carryNineRule p) dir extract
+  L298: canonicalUniqueSpec_carry_default
+    theorem canonicalUniqueSpec_carry_default (extract : History P → AltSeq P) : CanonicalUniqueSpec (carryNineRule CarryNineParams.default) dir extract
+  L303: canonicalUniqueSpec_nocap
+    theorem canonicalUniqueSpec_nocap {A : Type} [LinearOrder A] (extract : History A → AltSeq A) : CanonicalUniqueSpec noCapRule dir extract
+  L308: canonicalUniqueSpec_sameLevel
+    theorem canonicalUniqueSpec_sameLevel (extract : History P → AltSeq P) (d : Nat) (sub : BlockRule.{u}) (hd : DeterministicRule sub) (hm : MinThree sub) : CanonicalUniqueSpec (sameLevelRule d sub) dir 
+  L314: canonicalUniqueSpec_sameLevel_zero
+    theorem canonicalUniqueSpec_sameLevel_zero (extract : History P → AltSeq P) (sub : BlockRule.{u}) : CanonicalUniqueSpec (sameLevelRule 0 sub) dir extract
+  L320: canonicalUniqueSpec_sameLevel_carry_param
+    theorem canonicalUniqueSpec_sameLevel_carry_param (d : Nat) (p : CarryNineParams) (extract : History P → AltSeq P) : CanonicalUniqueSpec (sameLevelRule d (carryNineRule p)) dir extract
+  L326: canonicalUniqueSpec_sameLevel_carry_default
+    theorem canonicalUniqueSpec_sameLevel_carry_default (extract : History P → AltSeq P) (d : Nat) : CanonicalUniqueSpec (sameLevelRule d (carryNineRule CarryNineParams.default)) dir extract
+  L331: canonicalUniqueSpec_sameLevel_nocap
+    theorem canonicalUniqueSpec_sameLevel_nocap {A : Type} [LinearOrder A] (extract : History A → AltSeq A) (d : Nat) : CanonicalUniqueSpec (sameLevelRule d noCapRule) dir extract
+  L338: closed_unique_from_spec
+    theorem closed_unique_from_spec {rule : BlockRule.{u}} {extract : History P → AltSeq P} (hspec : CanonicalUniqueSpec rule dir extract) (hlaws : InterfaceLaws rule) (h : History P) : ∃ a : LocalCanonic
+  L346: closed_unique_carry
+    theorem closed_unique_carry (p : CarryNineParams) (extract : History P → AltSeq P) (h : History P) : ∃ a : LocalCanonicalDecomp (carryNineRule p) dir (extract h), ∀ b : LocalCanonicalDecomp (carryNine
+  L353: closed_unique_nocap
+    theorem closed_unique_nocap {A : Type} [LinearOrder A] (extract : History A → AltSeq A) (h : History A) : ∃ a : LocalCanonicalDecomp noCapRule dir (extract h), ∀ b : LocalCanonicalDecomp noCapRule dir
+  L360: closed_unique_sameLevel_carry
+    theorem closed_unique_sameLevel_carry (d : Nat) (p : CarryNineParams) (extract : History P → AltSeq P) (h : History P) : ∃ a : LocalCanonicalDecomp (sameLevelRule d (carryNineRule p)) dir (extract h),
+  L368: closed_unique_sameLevel_nocap
+    theorem closed_unique_sameLevel_nocap {A : Type} [LinearOrder A] (d : Nat) (extract : History A → AltSeq A) (h : History A) : ∃ a : LocalCanonicalDecomp (sameLevelRule d noCapRule) dir (extract h), ∀ 
+  L376: closed_unique_sameLevel_zero
+    theorem closed_unique_sameLevel_zero (sub : BlockRule.{u}) (extract : History P → AltSeq P) (h : History P) : ∃ a : LocalCanonicalDecomp (sameLevelRule 0 sub) dir (extract h), ∀ b : LocalCanonicalDeco
+  L431: layerExhaustive_of_localCanonical
+    theorem layerExhaustive_of_localCanonical (t : LevelTower r dir base) (h : IsLocalCanonical t = true) : LayerExhaustive t
+  L447: topZeroExhaust_of_layerExhaustive
+    theorem topZeroExhaust_of_layerExhaustive (t : LevelTower r dir base) (h : LayerExhaustive t) : TopZeroExhaust t
+  L458: topZeroExhaust_of_localCanonical
+    theorem topZeroExhaust_of_localCanonical (t : LevelTower r dir base) (h : IsLocalCanonical t = true) : TopZeroExhaust t
+  L464: localCanonical_unique_nonempty_of_ends
+    theorem localCanonical_unique_nonempty_of_ends {rule : BlockRule.{u}} {dir : CoarseDirPolicy} {extract : History P → AltSeq P} (hspec : CanonicalUniqueSpec rule dir extract) (hlaws : InterfaceLaws rul
+  L488: emptyCuts_iff_localCanonical_on_emptyBase
+    theorem emptyCuts_iff_localCanonical_on_emptyBase (r : BlockRule.{0}) (dir : CoarseDirPolicy) (t : LevelTower r dir emptyBase) : t.cuts = [] ↔ IsLocalCanonical t = true
+  L599: canonicalUniqueSpec_vacuous_on_badRule
+    theorem canonicalUniqueSpec_vacuous_on_badRule (dir : CoarseDirPolicy) (extract : History Nat → AltSeq Nat) : CanonicalUniqueSpec badNoLawsRule dir extract
+  L616: silentRule_unique_empty_tower
+    theorem silentRule_unique_empty_tower {A : Type u} [LinearOrder A] (dir : CoarseDirPolicy) (b : AltSeq A) : ∃ a : LocalCanonicalDecomp (silentRule.{u}) dir b, a.val.cuts = [] ∧ ∀ z : LocalCanonicalDec
+  L628: silentRule_canonicalUniqueSpec
+    theorem silentRule_canonicalUniqueSpec {A : Type u} [LinearOrder A] (dir : CoarseDirPolicy) (extract : History A → AltSeq A) : CanonicalUniqueSpec (silentRule.{u}) dir extract
+
+=== Chan/Proofs/CanonicalTowerHistory.lean (39 public theorems) ===
+  L53: Chan.Proofs.CanonicalTower.History.isLegacyAllStartsCanonical_eq_of_sameCuts
+    theorem isLegacyAllStartsCanonical_eq_of_sameCuts (a b : LevelTower r dir base) (h : a.sameCuts b) : IsLegacyAllStartsCanonical a = IsLegacyAllStartsCanonical b
+  L61: Chan.Proofs.CanonicalTower.History.localCanonical_of_legacy
+    theorem localCanonical_of_legacy (t : LevelTower r dir base) (h : IsLegacyAllStartsCanonical t = true) : IsLocalCanonical t = true
+  L83: Chan.Proofs.CanonicalTower.History.sameCuts_legacy_and_localCanonical
+    theorem sameCuts_legacy_and_localCanonical (old new : LevelTower r dir base) (ho : IsLegacyAllStartsCanonical old = true) (hn : IsLocalCanonical new = true) : old.sameCuts new
+  L89: Chan.Proofs.CanonicalTower.History.legacy_tower_eq_of_localCanonical
+    theorem legacy_tower_eq_of_localCanonical (old new : LevelTower r dir base) (ho : IsLegacyAllStartsCanonical old = true) (hn : IsLocalCanonical new = true) : old = new
+  L141: legacy_exists_unique
+    theorem legacy_exists_unique {base : AltSeq P} (hd : DeterministicRule r) (ht : ∀ (k : Nat) (xs : List (Seg P)), r.ends k xs [] 0 = [] → ∀ i, r.ends k xs [] i = []) (hmin : ∀ (k : Nat) (xs : List (Seg
+  L222: legacy_iff_trace
+    theorem legacy_iff_trace {base : AltSeq P} (cuts : List (List Nat)) : (∃ t : LegacyAllStartsDecomp r dir base, t.val.cuts = cuts) ↔ LegacyTrace r dir 0 (Stage.bottom base) cuts
+  L251: badTop_no_legacy
+    theorem badTop_no_legacy {r : BlockRule.{u}} {b : AltSeq P} {i : Nat} (h : BadTop r b i) (dir : CoarseDirPolicy) : ¬ Nonempty (LegacyAllStartsDecomp r dir b)
+  L321: empty_localCanonical_carry_bC
+    theorem empty_localCanonical_carry_bC (dir : CoarseDirPolicy) : ∃ a : LocalCanonicalDecomp defaultCarryRule dir bC, a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp defaultCarryRule dir bC, b.val.cuts = [
+  L329: empty_localCanonical_nocap_bN
+    theorem empty_localCanonical_nocap_bN (dir : CoarseDirPolicy) : ∃ a : LocalCanonicalDecomp noCapRule dir bN, a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp noCapRule dir bN, b.val.cuts = []
+  L335: empty_localCanonical_sameLevel0_bS
+    theorem empty_localCanonical_sameLevel0_bS (dir : CoarseDirPolicy) (sub : BlockRule.{0}) : ∃ a : LocalCanonicalDecomp (sameLevelRule 0 sub) dir bS, a.val.cuts = [] ∧ ∀ b : LocalCanonicalDecomp (sameLe
+  L346: legacy_sameLevel_succ_empty_carry
+    theorem legacy_sameLevel_succ_empty_carry (d : Nat) (dir : CoarseDirPolicy) : ¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule (d + 1) defaultCarryRule) dir bC) ∧ ∃ a : LocalCanonicalDecomp (sameLevel
+  L365: legacy_sameLevel_succ_empty_nocap
+    theorem legacy_sameLevel_succ_empty_nocap (d : Nat) (dir : CoarseDirPolicy) : ¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule (d + 1) noCapRule) dir bN) ∧ ∃ a : LocalCanonicalDecomp (sameLevelRule (d
+  L413: legacy_exists_carry_seeded_searchLead
+    theorem legacy_exists_carry_seeded_searchLead {P : Type u} [LinearOrder P] {dir : CoarseDirPolicy} {base : AltSeq P} (p : CarryNineParams) (htim : p.timing = .seeded) (hlead : p.searchLead = true) : ∃
+  L485: legacy_carry_universal_iff
+    theorem legacy_carry_universal_iff (p : CarryNineParams) (dir : CoarseDirPolicy) : (∀ b : AltSeq Nat, Nonempty (LegacyAllStartsDecomp (carryNineRule p) dir b)) ↔ p.timing = .seeded ∧ p.searchLead = tr
+  L512: sameLevel0_nonempty_is_legacy
+    theorem sameLevel0_nonempty_is_legacy (sub : BlockRule.{u}) (t : LevelTower (sameLevelRule 0 sub) dir base) (hnew : IsLocalCanonical t = true) (hne : t.cuts ≠ []) : IsLegacyAllStartsCanonical t = true
+  L555: sameLevel0_no_nonempty_recovered
+    theorem sameLevel0_no_nonempty_recovered (sub : BlockRule.{u}) (hnoOld : ¬ Nonempty (LegacyAllStartsDecomp (sameLevelRule 0 sub) dir base)) (t : LocalCanonicalDecomp (sameLevelRule 0 sub) dir base) : 
+  L562: no_legacy_of_local_not_legacy
+    theorem no_legacy_of_local_not_legacy (t : LevelTower r dir base) (hnew : IsLocalCanonical t = true) (hnotold : IsLegacyAllStartsCanonical t = false) : ¬ Nonempty (LegacyAllStartsDecomp r dir base)
+  L707: pos_checks_carry
+    theorem pos_checks_carry : IsLocalCanonical (emptyTower defaultCarryRule .firstSegment bPos) = false ∧ ValidDecomp tPosC = true ∧ IsLegacyAllStartsCanonical tPosC = true ∧ IsLocalCanonical tPosC = tru
+  L720: pos_checks_nocap
+    theorem pos_checks_nocap : IsLocalCanonical (emptyTower noCapRule .firstSegment bPos) = false ∧ ValidDecomp tPosN = true ∧ IsLegacyAllStartsCanonical tPosN = true ∧ IsLocalCanonical tPosN = true ∧ ∀ a
+  L731: pos_checks_sameLevel
+    theorem pos_checks_sameLevel : IsLocalCanonical (emptyTower (sameLevelRule 0 noCapRule) .firstSegment bPos) = false ∧ ValidDecomp tPosS = true ∧ IsLegacyAllStartsCanonical tPosS = true ∧ IsLocalCanoni
+
+=== Chan/Proofs/LevelTowerBasics.lean (8 public theorems) ===
+  L808: Chan.Proofs.LevelTowerBasics.realized_stage_alternates_iff_odd_nonlast
+    theorem realized_stage_alternates_iff_odd_nonlast {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top upper : Stage P} {k : Nat} {row 
+  L868: Chan.Proofs.LevelTowerBasics.valid_tower_threefold_and_base_width
+    theorem valid_tower_threefold_and_base_width {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P} (t : LevelTower r dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree r) : ThreeFold t
+  L949: Chan.Proofs.LevelTowerBasics.stage_segment_eq_direct_coarsen
+    theorem stage_segment_eq_direct_coarsen {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top st : Stage P} (hreal : t.stages? = some (l
+  L980: Chan.Proofs.LevelTowerBasics.local_canonical_restart_cuts_iff
+    theorem local_canonical_restart_cuts_iff {r restart : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P} (t : LevelTower r dir base) (hc : IsLocalCanonical t = true) {k : Nat} {lower : List (Sta
+  L1002: Chan.Proofs.LevelTowerBasics.realized_stage_seam
+    theorem realized_stage_seam {r : BlockRule.{u}} {base : AltSeq P} (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top upper : Stage P} {k i : Nat} (hr : t.stages? = some (l
+  L1050: Chan.Proofs.LevelTowerBasics.confirmed_present_cut_descends
+    theorem confirmed_present_cut_descends {r : BlockRule.{u}} {dir : CoarseDirPolicy} {baseOf : List P → AltSeq P} (snap : (h : List P) → LevelTower r dir (baseOf h)) {lo hi j : Nat} (hle : lo ≤ hi) (h :
+  L1098: Chan.Proofs.LevelTowerBasics.empty_canonical_iff_all_valid_empty
+    theorem empty_canonical_iff_all_valid_empty (r : BlockRule.{u}) (dir : CoarseDirPolicy) (base : AltSeq P) : IsLocalCanonical (emptyTower r dir base) = true ↔ ∀ t : LevelTower r dir base, ValidDecomp t
+
+=== Chan/Proofs/TrendTypeBasics.lean (25 public theorems) ===
+  L371: Chan.Proofs.TrendTypeBasics.trend_len_ge_seven_of_zigzag
+    theorem trend_len_ge_seven_of_zigzag (z : Zigzag P) (b : Finished z.toAltSeq.items) (h : classifyTrend b = some .uptrend ∨ classifyTrend b = some .downtrend) : 7 ≤ b.stop - b.first
+  L864: Chan.Proofs.TrendTypeBasics.three_consecutive_blocks_higher_center_iff_of_zigzag
+    theorem three_consecutive_blocks_higher_center_iff_of_zigzag (z : Zigzag P) (dir : CoarseDirPolicy) (b1 b2 b3 : Finished z.toAltSeq.items) (h12 : b1.stop = b2.first) (h23 : b2.stop = b3.first) {s1 s2 
+
+=== Chan/Proofs/CenterBasics.lean (73 public theorems) ===
+  L263: Chan.Proofs.CenterBasics.window?_cover
+    theorem window?_cover {xs : List (Seg P)} {i j : Nat} {z : Center P} (h : window? xs i j = some z) : z.start = i ∧ z.cover = xs.extract i j
+  L279: Chan.Proofs.CenterBasics.window?_cover_alternating
+    theorem window?_cover_alternating (s : AltSeq P) {i j : Nat} {z : Center P} (h : window? s.items i j = some z) : z.cover.IsChain (fun a b => a.dir ≠ b.dir)
+  L285: Chan.Proofs.CenterBasics.window?_zSegs_eq_evens
+    theorem window?_zSegs_eq_evens (s : AltSeq P) {i j : Nat} {z : Center P} (h : window? s.items i j = some z) : z.zSegs = evens (s.items.extract i j)
+  L291: Chan.Proofs.CenterBasics.thirdShapeAt_up_iff
+    theorem thirdShapeAt_up_iff (z : Center P) (xs : List (Seg P)) (k : Nat) : z.thirdShapeAt .up xs k = true ↔ xs.extract z.start z.stop = z.cover ∧ ∃ leave back, xs[k]? = some leave ∧ xs[k+1]? = some ba
+  L305: Chan.Proofs.CenterBasics.thirdShapeAt_down_iff
+    theorem thirdShapeAt_down_iff (z : Center P) (xs : List (Seg P)) (k : Nat) : z.thirdShapeAt .down xs k = true ↔ xs.extract z.start z.stop = z.cover ∧ ∃ leave back, xs[k]? = some leave ∧ xs[k+1]? = som
+  L391: Chan.Proofs.CenterBasics.thirdShapeAt_unique_of_alternating
+    theorem thirdShapeAt_unique_of_alternating (s : AltSeq P) {z : Center P} {d : Dir} {k k' : Nat} (h : z.thirdShapeAt d s.items k = true) (h' : z.thirdShapeAt d s.items k' = true) : k = k'
+  L427: Chan.Proofs.CenterBasics.thirdAt_iff_of_alternating
+    theorem thirdAt_iff_of_alternating (s : AltSeq P) (z : Center P) (d : Dir) (k : Nat) : z.thirdAt d s.items k = true ↔ z.start + 3 ≤ k ∧ z.thirdShapeAt d s.items k = true
+
+=== Chan/Proofs/SegLandPipeline.lean (11 public theorems) ===
+  L41: Chan.Proofs.SegLand.segmentBase_eq_nil_of_le
+    theorem segmentBase_eq_nil_of_le (policy : InitIncludePolicy) (r : PenRule) (start : Nat) (cfg : SegRuleConfig) (xs : List (Bar P)) (hle : (parsePens r (klineNormalize policy xs)).length ≤ start) : (s
+
+=== Chan/Proofs/SegmentBasics.lean (35 public theorems) ===
+  L3305: Chan.Proofs.SegmentBasics.fm33_pen_confirmedAtClock_causal_zero
+    theorem fm33_pen_confirmedAtClock_causal_zero (start : Nat) (h : History (Pen P)) (i : Nat) (ch : h.IsChain penLinks) (hg : ∀ d', penGeometry d' h) (hi : i < h.length) : fm33PenConfirmedAtClock start 
+  L3320: Chan.Proofs.SegmentBasics.fm33_pen_confirmedCountUpToClock_causal_zero
+    theorem fm33_pen_confirmedCountUpToClock_causal_zero (start : Nat) (h : History (Pen P)) (i : Nat) (ch : h.IsChain penLinks) (hg : ∀ d', penGeometry d' h) (hi : i < h.length) : fm33PenConfirmedCountUp
+  L3334: Chan.Proofs.SegmentBasics.fm33_merged_allAdj_confirmedAtClock_causal_one
+    theorem fm33_merged_allAdj_confirmedAtClock_causal_one (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (MergedBar P)) (i : Nat) (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) : f
+  L3362: Chan.Proofs.SegmentBasics.fm33_merged_allAdj_confirmedCountUpToClock_causal_one
+    theorem fm33_merged_allAdj_confirmedCountUpToClock_causal_one (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (MergedBar P)) (i : Nat) (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.leng
+  L3390: Chan.Proofs.SegmentBasics.fm33_raw_allAdj_settledConfirmedAtRightEnd_causal_one
+    theorem fm33_raw_allAdj_settledConfirmedAtRightEnd_causal_one (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat) (hvalid : fm32RawSettledAllA
+  L3407: Chan.Proofs.SegmentBasics.fm33_raw_allAdj_settledConfirmedCountUpToRightEnd_causal_one
+    theorem fm33_raw_allAdj_settledConfirmedCountUpToRightEnd_causal_one (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (start : Nat) (h : History (Bar P)) (i : Nat) (hvalid : fm32RawSett
+  L6960: fm33_pen_confirmedEndingAt_latency_unbounded
+    theorem fm33_pen_confirmedEndingAt_latency_unbounded (hinf : fm33HasInfiniteAsc P) (k : Nat) : ∃ h : History (Pen P), h.IsChain penLinks ∧ (∀ d', penGeometry d' h) ∧ (∀ p ∈ h, p.range.lo < p.range.hi)
+  L9178: fm33_merged_confirmed_seg_erased_after_delay
+    theorem fm33_merged_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P) (cfg : SegRuleConfig) (r : PenRule) (tie : PenTiePolicy) (k : Nat) : ∃ (h : History (MergedBar P)) (i d : Nat), IsInc
+  L9252: fm33_raw_confirmed_seg_erased_after_delay
+    theorem fm33_raw_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P) (cfg : SegRuleConfig) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) : ∃ (h : History (Bar P)
+
+=== Chan/Proofs/SegmentBasicsMain.lean (1 public theorems) ===
+
+=== Chan/Proofs/PenBasics.lean (38 public theorems) ===
+  L819: Chan.Proofs.PenBasics.fm32_no_single_merged_bar_pivot_decider
+    theorem fm32_no_single_merged_bar_pivot_decider [Nontrivial P] (r : PenRule) (tie : PenTiePolicy) : ¬ ∃ g : MergedBar P → Bool, ∀ (h : History (MergedBar P)) (i : Nat) (hi : i < h.length), IsInclusion
+  L873: Chan.Proofs.PenBasics.fm32_no_single_raw_bar_pivot_decider
+    theorem fm32_no_single_raw_bar_pivot_decider [Nontrivial P] (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) : ¬ ∃ g : Bar P → Bool, ∀ (h : History (Bar P)) (i : Nat) (hi : i < h.length
+  L937: Chan.Proofs.PenBasics.fm32_no_single_merged_bar_pen_endpoint_decider
+    theorem fm32_no_single_merged_bar_pen_endpoint_decider (h4 : fm32HasFourOrdered P) (r : PenRule) (tie : PenTiePolicy) : ¬ ∃ g : MergedBar P → Bool, ∀ (h : History (MergedBar P)) (i : Nat) (hi : i < h.
+  L2040: Chan.Proofs.PenBasics.fm32_merged_allAdj_append_prefix
+    theorem fm32_merged_allAdj_append_prefix (r : PenRule) (tie : PenTiePolicy) (xs ys : History (MergedBar P)) (hvalid : fm32AllAdjValid r (xs ++ ys)) : penPivots r xs tie <+: penPivots r (xs ++ ys) tie 
+  L2061: Chan.Proofs.PenBasics.fm32_raw_allAdj_dropLast_append_prefix
+    theorem fm32_raw_allAdj_dropLast_append_prefix (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P)) (hvalid : fm32RawAllAdjValid policy r (xs ++ ys)) : (parsePens 
+  L2117: Chan.Proofs.PenBasics.fm32_raw_settled_allAdj_append_prefix
+    theorem fm32_raw_settled_allAdj_append_prefix (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (xs ys : History (Bar P)) (hvalid : fm32RawSettledAllAdjValid policy r (xs ++ ys)) : parse
+  L2138: Chan.Proofs.PenBasics.fm32_merged_allAdj_penEndingAt_causal_one
+    theorem fm32_merged_allAdj_penEndingAt_causal_one (r : PenRule) (tie : PenTiePolicy) (h : History (MergedBar P)) (i : Nat) (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) : fm32MergedPenEndingA
+  L2159: Chan.Proofs.PenBasics.fm32_merged_allAdj_penCountUpTo_causal_one
+    theorem fm32_merged_allAdj_penCountUpTo_causal_one (r : PenRule) (tie : PenTiePolicy) (h : History (MergedBar P)) (i : Nat) (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) : fm32MergedPenCountU
+  L2181: Chan.Proofs.PenBasics.fm32_merged_allAdj_hasPivotAt_causal_one
+    theorem fm32_merged_allAdj_hasPivotAt_causal_one (r : PenRule) (tie : PenTiePolicy) (h : History (MergedBar P)) (i : Nat) (hvalid : fm32AllAdjValid r h) (hi : i + 1 < h.length) : fm32MergedHasPivotAt 
+  L2203: Chan.Proofs.PenBasics.fm32_raw_allAdj_settledPenAtRightEnd_causal_one
+    theorem fm32_raw_allAdj_settledPenAtRightEnd_causal_one (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat) (hvalid : fm32RawSettledAllAdjValid policy r h) 
+  L2221: Chan.Proofs.PenBasics.fm32_raw_allAdj_penCountUpToEnd_causal_one
+    theorem fm32_raw_allAdj_penCountUpToEnd_causal_one (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat) (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 
+  L2319: Chan.Proofs.PenBasics.fm32_raw_allAdj_hasPivotAtEnd_causal_one
+    theorem fm32_raw_allAdj_hasPivotAtEnd_causal_one (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (i : Nat) (hvalid : fm32RawAllAdjValid policy r h) (hi : i + 1 < 
+  L2344: Chan.Proofs.PenBasics.fm32_merged_allAdj_penAt_end_window
+    theorem fm32_merged_allAdj_penAt_end_window (r : PenRule) (tie : PenTiePolicy) (h : History (MergedBar P)) (j : Nat) (q : Pen P) (hvalid : fm32AllAdjValid r h) (hq : fm32MergedPenAt r tie h j = some q
+  L2410: Chan.Proofs.PenBasics.fm32_raw_settled_allAdj_penAt_end_window
+    theorem fm32_raw_settled_allAdj_penAt_end_window (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (h : History (Bar P)) (j : Nat) (q : Pen P) (hvalid : fm32RawSettledAllAdjValid policy 
+  L3647: Chan.Proofs.PenBasics.fm32_merged_settled_pen_erased_after_delay
+    theorem fm32_merged_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P) (r : PenRule) (tie : PenTiePolicy) (k : Nat) : ∃ (h : History (MergedBar P)) (i d : Nat), IsInclusionFree h ∧ k ≤ d ∧ i + 
+  L3664: Chan.Proofs.PenBasics.fm32_raw_settled_pen_erased_after_delay
+    theorem fm32_raw_settled_pen_erased_after_delay (h6 : fm32HasSixOrdered P) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) : ∃ (h : History (Bar P)) (i d : Nat), k ≤ d ∧ i + 
+  L3762: Chan.Proofs.PenBasics.fm32_merged_dropLast_not_prefix_stable
+    theorem fm32_merged_dropLast_not_prefix_stable (h6 : fm32HasSixOrdered P) (r : PenRule) (tie : PenTiePolicy) : ∃ h tail : History (MergedBar P), IsInclusionFree (h ++ tail) ∧ (parsePens r h tie).dropL
+  L3782: Chan.Proofs.PenBasics.fm32_raw_dropLast_not_prefix_stable
+    theorem fm32_raw_dropLast_not_prefix_stable (h6 : fm32HasSixOrdered P) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) : ∃ h tail : History (Bar P), (parsePens r (klineNormalize policy
+
+=== Chan/Proofs/FractalBasics.lean (18 public theorems) ===
+  L602: Chan.Proofs.FractalBasics.fm31_merged_scan_append_prefix
+    theorem fm31_merged_scan_append_prefix (xs ys : History (MergedBar P)) : scanLocalFractals xs <+: scanLocalFractals (xs ++ ys)
+  L609: Chan.Proofs.FractalBasics.fm31_merged_output_append
+    theorem fm31_merged_output_append (xs ys : History (MergedBar P)) (j : Nat) (f : LocalFractal P) (_hf : (scanLocalFractals xs)[j]? = some f) : (scanLocalFractals (xs ++ ys))[j]? = some f
+  L680: Chan.Proofs.FractalBasics.fm31_raw_settled_scan_append_prefix
+    theorem fm31_raw_settled_scan_append_prefix (p : InitIncludePolicy) (xs ys : History (Bar P)) : scanLocalFractals (klineNormalize p xs).dropLast <+: scanLocalFractals (klineNormalize p (xs ++ ys)).dro
+
+=== Chan/Proofs/KlineBasics.lean (27 public theorems) ===
+
+=== Chan/Proofs/AltBasics.lean (39 public theorems) ===
+  L127: Chan.Proofs.AltBasics.altSeq_ext
+    theorem altSeq_ext {a b : AltSeq P} (h : a.items = b.items) : a = b
+  L134: Chan.Proofs.AltBasics.dualAltSeq_length
+    theorem dualAltSeq_length (s : AltSeq P) : (dualAltSeq s).items.length = s.items.length
+  L139: Chan.Proofs.AltBasics.altSeq_mapEmb_length
+    theorem altSeq_mapEmb_length (f : OrderEmb P Q) (s : AltSeq P) : (AltSeq.mapEmb f s).items.length = s.items.length
+  L144: Chan.Proofs.AltBasics.dualAltSeq_dualAltSeq
+    theorem dualAltSeq_dualAltSeq (s : AltSeq P) : AltSeq.mapEmb embUndual (dualAltSeq (dualAltSeq s)) = s
+  L151: Chan.Proofs.AltBasics.altSeq_mapEmb_dualAltSeq
+    theorem altSeq_mapEmb_dualAltSeq (f : OrderEmb P Q) (s : AltSeq P) : dualAltSeq (AltSeq.mapEmb f s) = AltSeq.mapEmb (embDual f) (dualAltSeq s)
+  L157: Chan.Proofs.AltBasics.altSeq_adjacent_dir
+    theorem altSeq_adjacent_dir (s : AltSeq P) {i : Nat} {a b : Seg P} (ha : s.items[i]? = some a) (hb : s.items[i + 1]? = some b) : b.dir = a.dir.flip
+  L182: Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity
+    theorem altSeq_dir_eq_iff_parity (s : AltSeq P) {i j : Nat} {a b : Seg P} (ha : s.items[i]? = some a) (hb : s.items[j]? = some b) : a.dir = b.dir ↔ i % 2 = j % 2
+  L348: Chan.Proofs.AltBasics.nonzigzag_endpoint_criterion_fails
+    theorem nonzigzag_endpoint_criterion_fails : ∃ (s : AltSeq Nat) (a b c : Seg Nat), s.items = [a,b,c] ∧ a.dir = .up ∧ a.exit = b.entry ∧ b.exit = c.entry ∧ a.entry < a.exit ∧ b.exit < b.entry ∧ c.entry
+  L365: Chan.Proofs.AltBasics.zigzag_canSeed_iff
+    theorem zigzag_canSeed_iff (z : Zigzag P) (i : Nat) : Chan.Defs.Center.CanSeedCenter z.toAltSeq.items i = true ↔ ∃ a c : Seg P, z.val.items[i]? = some a ∧ z.val.items[i+2]? = some c ∧ (if a.dir = .up 
+  L417: Chan.Proofs.AltBasics.zigzag_thirdEvent_iff
+    theorem zigzag_thirdEvent_iff (z : Zigzag P) (w : Chan.Defs.Center P) {i : Nat} {a b : Seg P} (ha : z.toAltSeq.items[i]? = some a) (hb : z.toAltSeq.items[i+1]? = some b) : (w.thirdBuyEvent a b ↔ b.dir
+
+=== Chan/Proofs/HistoryBasics.lean (27 public theorems) ===
+  L37: Chan.Proofs.HistoryBasics.confirmed_append
+    theorem confirmed_append {f : History A → B} {h : History A} (hc : Confirmed f h) (t : History A) : Confirmed f (h ++ t)
+  L43: Chan.Proofs.HistoryBasics.confirmed_of_isPrefix
+    theorem confirmed_of_isPrefix {f : History A → B} {h t : History A} (hc : Confirmed f h) (hp : IsPrefix h t) : Confirmed f t ∧ f t = f h
+  L49: Chan.Proofs.HistoryBasics.confirmed_iff_forall_extension
+    theorem confirmed_iff_forall_extension (f : History A → B) (h : History A) : Confirmed f h ↔ ∀ t, IsPrefix h t → f t = f h
+  L58: Chan.Proofs.HistoryBasics.confirmedOn_of_confirmed
+    theorem confirmedOn_of_confirmed {f : History A → B} {h : History A} (hc : Confirmed f h) (samples : List (History A)) : ConfirmedOn samples f h
+  L64: Chan.Proofs.HistoryBasics.confirmed_iff_forall_confirmedOn
+    theorem confirmed_iff_forall_confirmedOn (f : History A → B) (h : History A) : Confirmed f h ↔ ∀ samples : List (History A), ConfirmedOn samples f h
+  L75: Chan.Proofs.HistoryBasics.pendingCandidates_mem
+    theorem pendingCandidates_mem {f : History A → B} {h : History A} {legal : History A → Prop} [inst : PendingCandidates f h legal] (tail : History A) (hl : legal (h ++ tail)) : f (h ++ tail) ∈ inst.val
+  L81: Chan.Proofs.HistoryBasics.pendingCandidates_witness
+    theorem pendingCandidates_witness {f : History A → B} {h : History A} {legal : History A → Prop} [inst : PendingCandidates f h legal] {b : B} (hb : b ∈ inst.values) : ∃ tail, legal (h ++ tail) ∧ f (h 
+  L94: Chan.Proofs.HistoryBasics.confirmed_iff_values_eq_singleton
+    theorem confirmed_iff_values_eq_singleton (f : History A → B) (h : History A) [inst : PendingCandidates f h (fun _ => True)] : Confirmed f h ↔ inst.values = [f h]
+  L111: Chan.Proofs.HistoryBasics.sampleCandidatesOn_subset
+    theorem sampleCandidatesOn_subset [DecidableEq B] (legal : History A → Bool) (f : History A → B) (h : History A) (samples : List (History A)) [inst : PendingCandidates f h (fun x => legal x = true)] :
+  L123: Chan.Proofs.HistoryBasics.sampleCandidatesOn_nodup
+    theorem sampleCandidatesOn_nodup [DecidableEq B] (legal : History A → Bool) (f : History A → B) (h : History A) (samples : List (History A)) : (sampleCandidatesOn legal f h samples).Nodup
+  L131: Chan.Proofs.HistoryBasics.revision_rewritten_eq_zero_iff
+    theorem revision_rewritten_eq_zero_iff {Key : Type*} [DecidableEq B] (h : History A) (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key →
+  L146: Chan.Proofs.HistoryBasics.revision_deepest_eq_none_iff
+    theorem revision_deepest_eq_none_iff {Key : Type*} [DecidableEq B] (h : History A) (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key → O
+  L155: Chan.Proofs.HistoryBasics.revision_zero_of_confirmed
+    theorem revision_zero_of_confirmed {Key : Type*} [DecidableEq B] (h : History A) (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key → Opt
+  L169: Chan.Proofs.HistoryBasics.revision_nil_tail
+    theorem revision_nil_tail {Key : Type*} [DecidableEq B] (h : History A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key → Option B) : RevisionCount.me
+  L182: Chan.Proofs.HistoryBasics.revision_rewritten_le
+    theorem revision_rewritten_le {Key : Type*} [DecidableEq B] (h : History A) (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key → Option B
+  L191: Chan.Proofs.HistoryBasics.revision_deepest_spec
+    theorem revision_deepest_spec {Key : Type*} [DecidableEq B] (h : History A) (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat) (readAt : History A → Key → Option B
+  L214: Chan.Proofs.HistoryBasics.revision_unbounded
+    theorem revision_unbounded (n : Nat) : ∃ (h : History Unit) (addresses : List Nat) (distinct : addresses.Nodup), (RevisionCount.measure h [()] addresses distinct (fun k => k) (fun x k => if k < x.leng
+  L236: Chan.Proofs.HistoryBasics.delayedCausal_succ
+    theorem delayedCausal_succ {f : History A → Nat → B} {k : Nat} (hk : DelayedCausal f k) : DelayedCausal f (k + 1)
+  L251: Chan.Proofs.HistoryBasics.delayedCausal_of_le
+    theorem delayedCausal_of_le {f : History A → Nat → B} {k k' : Nat} (hk : DelayedCausal f k) (hle : k ≤ k') : DelayedCausal f k'
+  L258: Chan.Proofs.HistoryBasics.delayedCausal_iff_confirmed
+    theorem delayedCausal_iff_confirmed (f : History A → Nat → B) (k : Nat) : DelayedCausal f k ↔ ∀ (h : History A) (i : Nat), i + k < h.length → Confirmed (fun x => f x i) h
+  L280: Chan.Proofs.HistoryBasics.delayedCausalOn_of_delayedCausal
+    theorem delayedCausalOn_of_delayedCausal {f : History A → Nat → B} {k : Nat} (hk : DelayedCausal f k) (samples : List (History A)) : DelayedCausalOn samples f k
+  L288: Chan.Proofs.HistoryBasics.not_delayedCausal_length
+    theorem not_delayedCausal_length (k : Nat) : ¬ DelayedCausal (fun (h : History Unit) (_ : Nat) => h.length) k
+  L297: Chan.Proofs.HistoryBasics.limitStableTo_unique
+    theorem limitStableTo_unique {f : History A → B} {stream : Nat → A} {v w : B} (hv : LimitStableTo f stream v) (hw : LimitStableTo f stream w) : v = w
+  L305: Chan.Proofs.HistoryBasics.limitStableTo_of_confirmed_prefix
+    theorem limitStableTo_of_confirmed_prefix {f : History A → B} {stream : Nat → A} {n : Nat} (hc : Confirmed f (List.ofFn (fun i : Fin n => stream i.val))) : LimitStableTo f stream (f (List.ofFn (fun i 
+  L329: Chan.Proofs.HistoryBasics.limitStableTo_iff_stableBetween
+    theorem limitStableTo_iff_stableBetween (f : History A → B) (stream : Nat → A) (v : B) : LimitStableTo f stream v ↔ ∃ n, f (List.ofFn (fun i : Fin n => stream i.val)) = v ∧ ∀ m, StableBetween f stream
+  L343: Chan.Proofs.HistoryBasics.limitStableTo_iff_spectrum_singleton
+    theorem limitStableTo_iff_spectrum_singleton (f : History A → B) (stream : Nat → A) (v : B) [s : TailSpectrum (fun n => f (List.ofFn (fun i : Fin n => stream i.val)))] : LimitStableTo f stream v ↔ s.r
+
+=== Chan/Proofs/LivenessBasics.lean (27 public theorems) ===
+  L113: Chan.Proofs.LivenessBasics.prefixObservable_exists_prefixPred
+    theorem prefixObservable_exists_prefixPred {P : Type*} (pred : History P → Prop) : PrefixObservable (fun x => ∃ n, pred (prefixOf x n))
+  L121: Chan.Proofs.LivenessBasics.prefixObservable_iff_exists_prefixPred
+    theorem prefixObservable_iff_exists_prefixPred {P : Type*} (Q : InfPath P → Prop) : PrefixObservable Q ↔ ∃ pred : History P → Prop, ∀ x, Q x ↔ ∃ n, pred (prefixOf x n)
+  L140: Chan.Proofs.LivenessBasics.prefixObservable_confirmed_value
+    theorem prefixObservable_confirmed_value {P V : Type*} (readout : History P → V) (v : V) : PrefixObservable (fun x => ∃ n, Confirmed readout (prefixOf x n) ∧ readout (prefixOf x n) = v)
+  L147: Chan.Proofs.LivenessBasics.eventuallyStable_iff_exists_tail
+    theorem eventuallyStable_iff_exists_tail {P V : Type*} (readout : History P → V) (x : InfPath P) : EventuallyStable readout x ↔ ∃ n, ∀ m, n ≤ m → readout (prefixOf x m) = readout (prefixOf x n)
+  L155: Chan.Proofs.LivenessBasics.eventuallyStable_iff_limitStable
+    theorem eventuallyStable_iff_limitStable {P V : Type*} (readout : History P → V) (x : InfPath P) : EventuallyStable readout x ↔ LimitStable readout x
+  L166: Chan.Proofs.LivenessBasics.eventuallyStable_of_confirmed_prefix
+    theorem eventuallyStable_of_confirmed_prefix {P V : Type*} {readout : History P → V} {x : InfPath P} {n : Nat} (hc : Confirmed readout (prefixOf x n)) : EventuallyStable readout x
+  L181: Chan.Proofs.LivenessBasics.eventuallyStable_of_delayedCausal
+    theorem eventuallyStable_of_delayedCausal {P V : Type*} {f : History P → Nat → V} {k : Nat} (hd : DelayedCausal f k) (x : InfPath P) (i : Nat) : EventuallyStable (fun h => f h i) x
+  L194: Chan.Proofs.LivenessBasics.eventuallyStable_comp
+    theorem eventuallyStable_comp {P V W : Type*} {readout : History P → V} (g : V → W) {x : InfPath P} (hs : EventuallyStable readout x) : EventuallyStable (fun h => g (readout h)) x
+  L202: Chan.Proofs.LivenessBasics.eventuallyStable_const
+    theorem eventuallyStable_const {P V : Type*} (v : V) (x : InfPath P) : EventuallyStable (fun _ : History P => v) x
+  L230: Chan.Proofs.LivenessBasics.decompExistsSpec_all_rules
+    theorem decompExistsSpec_all_rules {P : Type u} [LinearOrder P] (rule : BlockRule.{u}) (dir : CoarseDirPolicy) (extractBase : History P → AltSeq P) : DecompExistsSpec rule dir extractBase
+  L492: Chan.Proofs.LivenessBasics.not_uniform_boundedTermination_of_minThree_tower
+    theorem not_uniform_boundedTermination_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*} (rule : BlockRule.{u}) (dir : CoarseDirPolicy) (extractBase : History P → AltSeq P) (towerOf : (h : H
+  L527: Chan.Proofs.LivenessBasics.three_pow_le_add_perLayer_of_minThree_tower
+    theorem three_pow_le_add_perLayer_of_minThree_tower {P : Type u} [LinearOrder P] {Id : Type*} (rule : BlockRule.{u}) (dir : CoarseDirPolicy) (extractBase : History P → AltSeq P) (towerOf : (h : Histor
+  L553: Chan.Proofs.LivenessBasics.three_pow_rows_le
+    theorem three_pow_rows_le {P : Type u} [LinearOrder P] {rule : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P} (t : LevelTower rule dir base) (hvalid : ValidDecomp t = true) (hmin : MinThree 

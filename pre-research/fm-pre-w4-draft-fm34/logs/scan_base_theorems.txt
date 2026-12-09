@@ -1,0 +1,38 @@
+=== 1. Theorems mentioning BaseInterface/BaseOutput/BaseLevel/BaseTag/4-bases ===
+Chan/Proofs/SegLandPipeline.lean:41: theorem Chan.Proofs.SegLand.segmentBase_eq_nil_of_le | hits=['segmentBase']
+    theorem segmentBase_eq_nil_of_le (policy : InitIncludePolicy) (r : PenRule) (start : Nat) (cfg : SegRuleConfig) (xs : List (Bar P)) (hle : (parsePens r (klineNormalize policy xs)).length ≤ start) : (segmentBase policy r 
+Chan/Proofs/SegmentBasics.lean:9252: theorem .fm33_raw_confirmed_seg_erased_after_delay | hits=['segmentBase']
+    theorem fm33_raw_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P) (cfg : SegRuleConfig) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) : ∃ (h : History (Bar P)) (i d : Nat), k ≤ d
+Chan/Audit/Separation/Fm80Base.lean:32: theorem Chan.Audit.Separation.Fm80Base.firstCentersFromOneFeed | hits=['segmentBase']
+    theorem firstCentersFromOneFeed : firstCore ((segmentBase (P := Int) ⟨.up⟩).build bars).seq.items = none ∧
+ChanTest/Closeout2321Regressions.lean:220: theorem ChanTest.Closeout2321Regressions.w13_segmentBase_end_to_end | hits=['segmentBase']
+    theorem w13_segmentBase_end_to_end : ((segmentBase (P := Int) ⟨.up⟩).build w13).seq.items.map segView = [(.up, 5, 20, 1, 13)] := by
+ChanTest/Closeout2321Regressions.lean:227: theorem ChanTest.Closeout2321Regressions.w14_15_fractalDirect_and_klineOverlap | hits=['fractalDirectBase']
+    theorem w14_15_fractalDirect_and_klineOverlap : ((fractalDirectBase (P := Int) ⟨.up⟩).build w14).seq.items.length = 2 ∧
+ChanTest/Closeout2321Regressions.lean:236: theorem ChanTest.Closeout2321Regressions.w16_tickBase_flat_span | hits=['tickBase']
+    theorem w16_tickBase_flat_span : ((tickBase (P := Int)).build ⟨w16aa, by decide⟩).seq.items.map segView = [(.up, 10, 15, 0, 2)] ∧
+ChanTest/Fm10dBaseRegressions.lean:295: theorem ChanTest.Fm10dBaseRegressions.w13_segmentBase_w9_end_to_end | hits=['segmentBase']
+    theorem w13_segmentBase_w9_end_to_end : segCases (((segmentBase up).build w13).seq) = [(.up,0,80)] ∧ segCases (segBase up relaxed w13) = [(.up,0,80),(.down,40,80)] ∧ (segBase down relaxed (w13.map mirrorBar)).items = (se
+ChanTest/Fm10dBaseRegressions.lean:302: theorem ChanTest.Fm10dBaseRegressions.w13_segmentBase_w12a_end_to_end | hits=['segmentBase']
+    theorem w13_segmentBase_w12a_end_to_end : segCases (segBase up strict w13BreakStart) = [(.up,5,20)] ∧ (segBase down strict (w13BreakStart.map mirrorBar)).items = (segBase up strict w13BreakStart).items.map dualSeg := by 
+ChanTest/Fm10dBaseRegressions.lean:307: theorem ChanTest.Fm10dBaseRegressions.baseLevel_atMost_segments | hits=['BaseLevel']
+    theorem baseLevel_atMost_segments : BaseLevel.atMost (tag := .segments) ⟨1⟩ ⟨2⟩ = true := by decide +kernel
+ChanTest/Fm10dBaseRegressions.lean:316: theorem ChanTest.Fm10dBaseRegressions.w14_fractalDirectBase_policies_and_dual | hits=['fractalDirectBase']
+    theorem w14_fractalDirectBase_policies_and_dual : segCases (direct up w14) = [(.up,11,20),(.down,11,20)] ∧ segCases (direct down w14) = [(.down,11,20)] ∧ (direct down (w14.map mirrorBar)).items = (direct up w14).items.ma
+ChanTest/Fm10dBaseRegressions.lean:320: theorem ChanTest.Fm10dBaseRegressions.w15_klineOverlapBase_empty_and_w14_dual | hits=['klineOverlapBase']
+    theorem w15_klineOverlapBase_empty_and_w14_dual : (overlapK up w15).items.isEmpty = true ∧ (overlapK down w15).items.isEmpty = true ∧ (overlapK down (w14.map mirrorBar)).items = (overlapK up w14).items.map dualSeg := by 
+ChanTest/Fm10dBaseRegressions.lean:332: theorem ChanTest.Fm10dBaseRegressions.w16_tickBase_spans_and_dual | hits=['tickBase']
+    theorem w16_tickBase_spans_and_dual : spanKeys (tickRuns ⟨w16a,by decide⟩) = [(0,2)] ∧ spanKeys (tickRuns ⟨w16b,by decide⟩) = [(0,2),(2,3)] ∧ tickRuns ⟨w16dual,by decide⟩ = (tickRuns ⟨w16b,by decide⟩).map dualSeg := by d
+ChanTest/Fm10dBaseRegressions.lean:368: theorem ChanTest.Fm10dBaseRegressions.badRewind_segmentBase_all_rules | hits=['segmentBase']
+    theorem badRewind_segmentBase_all_rules : [oldPenRule,newPenRule].all (fun r => baseDownOK r (badRewind.take 15) && baseDownOK r badRewind && baseDownOK r (badRewindWithB0.take 20) 1 && baseDownOK r badRewindWithB0 1) = 
+ChanTest/Fm10dBaseRegressionsB.lean:69: theorem ChanTest.Fm10dBaseRegressionsB.badRewind_segmentBase_eq_take15 | hits=['segmentBase']
+    theorem badRewind_segmentBase_eq_take15 : (segmentBase up).build badRewind = (segmentBase up).build (badRewind.take 15) ∧ (segmentBase up).build badRewind ≠ (segmentBase up).build [] := by decide +kernel
+ChanTest/Fm10dBaseRegressionsB.lean:277: theorem ChanTest.Fm10dBaseRegressionsB.fable_rangeStep | hits=['rangeStep']
+    theorem fable_rangeStep : rangeStep (bar 10 20) (bar 10 25) = none := by decide +kernel
+ChanTest/Fm10dBaseRegressionsB.lean:279: theorem ChanTest.Fm10dBaseRegressionsB.rangeStep_all_orientations | hits=['rangeStep']
+    theorem rangeStep_all_orientations : rangeStep (bar 10 25) (bar 10 20) = none ∧ rangeStep (bar 10 20) (bar 10 20) = none ∧ rangeStep (bar 10 20) (bar 9 25) = none ∧ rangeStep (bar 10 20) (bar 11 21) = some .up ∧ rangeSte
+ChanTest/Fm10dBaseRegressionsB.lean:287: theorem ChanTest.Fm10dBaseRegressionsB.w15_w15x_klineOverlapBase_empty_all | hits=['klineOverlapBase']
+    theorem w15_w15x_klineOverlapBase_empty_all : [w15,w15x].all (fun xs => (overlapK up xs).items.isEmpty && (overlapK down xs).items.isEmpty && (overlapK down (xs.map mirrorBar)).items.isEmpty && (overlapK up (xs.map mirro
+
+=== 2. Check all files in Chan/Defs/Level and Chan/Proofs mentioning BaseInterface or extractor ===
+FILE WITH Base*: Chan/Defs/Base/Instance.lean
