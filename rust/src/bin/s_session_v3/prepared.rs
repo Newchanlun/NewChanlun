@@ -2264,7 +2264,8 @@ pub(crate) mod s4_snapshot_helpers {
     test,
     any(
         not(feature = "s_s4_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 pub(crate) mod tests {

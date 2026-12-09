@@ -1340,7 +1340,10 @@ impl AuditConnection {
                         #[cfg(all(
                             test,
                             feature = "s_incremental",
-                            not(feature = "s_s4_lock_subset_testonly"),
+                            any(
+                                not(feature = "s_s4_lock_subset_testonly"),
+                                feature = "s_native_heavy_subset_testonly"
+                            ),
                             not(feature = "s_native_delta_part_b_testonly")
                         ))]
                         construction_tests::select_for_formal_accept(&active, context)?;
@@ -5863,18 +5866,27 @@ pub(super) mod s4_audit_helpers {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
 ))]
 #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 pub(super) mod construction_tests {
     pub(in crate::v3) use super::s4_audit_helpers::assert_complete_and_b2_counts;
     use super::*;
 
-    #[cfg(not(feature = "s_lock_subset_testonly"))]
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    ))]
     include!("audit_owner/b2_source_fault_tests.rs");
     #[cfg(all(
         unix,
-        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_native_heavy_subset_testonly"
+        ),
         any(
             feature = "s_h1_lock_subset_testonly",
             not(feature = "s_owned_lock_subset_testonly")
@@ -5883,7 +5895,10 @@ pub(super) mod construction_tests {
     include!("audit_owner/history_clamp_tests.rs");
     #[cfg(all(
         unix,
-        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_native_heavy_subset_testonly"
+        ),
         any(
             feature = "s_h1_lock_subset_testonly",
             not(feature = "s_owned_lock_subset_testonly")
@@ -5892,7 +5907,10 @@ pub(super) mod construction_tests {
     include!("audit_owner/admission_tests.rs");
     #[cfg(all(
         unix,
-        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_native_heavy_subset_testonly"
+        ),
         any(
             feature = "s_h1_lock_subset_testonly",
             not(feature = "s_owned_lock_subset_testonly")

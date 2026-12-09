@@ -2096,7 +2096,13 @@ pub(crate) fn audit_source_step(
     Ok((state.counts(), state, exports))
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod component_tests {
     use super::*;

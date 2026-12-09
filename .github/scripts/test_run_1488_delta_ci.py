@@ -689,6 +689,41 @@ class PrebuiltBinaryTest(unittest.TestCase):
                         expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_feat_mix,
                     )
 
+                # Valid native-heavy profile (with bin.heavy list_file) passes
+                heavy_feats = sorted(
+                    PREBUILT_NATIVE
+                    + [
+                        "s_lock_subset_testonly",
+                        "s_s4_lock_subset_testonly",
+                        "s_native_heavy_subset_testonly",
+                    ]
+                )
+                heavy_list = artifact_dir / "bin.heavy"
+                heavy_list.write_bytes((artifact_dir / "bin.feature").read_bytes())
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta["schema"] = "s-native-heavy-prebuilt-bin/1"
+                meta["profile"] = "native-heavy"
+                meta["features"] = heavy_feats
+                meta["list_file"] = "bin.heavy"
+                meta["list_sha256"] = MODULE.sha256(heavy_list)
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                sha_heavy = MODULE.sha256(meta_path)
+                info_h = MODULE.select_prebuilt_binary(
+                    bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                    expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_heavy,
+                )
+                self.assertEqual(info_h["sha256"], bin_sha)
+
+                # native-heavy with mismatched list_file rejected
+                meta["list_file"] = "bin.feature"
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                sha_heavy_bad_list = MODULE.sha256(meta_path)
+                with self.assertRaisesRegex(ValueError, "list_file 非法"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_heavy_bad_list,
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

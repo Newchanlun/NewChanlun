@@ -2590,7 +2590,13 @@ fn native_journal_only_reserves_the_container_that_grows() {
     assert!(j.bytes <= j.cap);
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly"
+    )
+))]
 #[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod construction_coverage_tests {
     use super::*;

@@ -994,7 +994,8 @@ mod s4_shared {
         /// #1769：带结构源声明建库（默认三输入时钟）。
         #[cfg(any(
             not(feature = "s_s4_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         ))]
         pub(super) fn declared(namespace: &str) -> Self {
             let source = newchan_rust::structure_source::Declaration::parse(
@@ -1049,7 +1050,8 @@ mod s4_shared {
         /// #1769：真实 System 时钟描述（固定三键）；读数由 `v2::system_clock_test` 注入。
         #[cfg(any(
             not(feature = "s_s4_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         ))]
         pub(super) fn system() -> Self {
             Self::with_clock(
@@ -1067,7 +1069,8 @@ mod s4_shared {
         }
         #[cfg(any(
             not(feature = "s_s4_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         ))]
         pub(super) fn open_with_config(
             &self,
@@ -1089,7 +1092,8 @@ mod s4_shared {
         }
         #[cfg(any(
             not(feature = "s_s4_lock_subset_testonly"),
-            feature = "s_session_heavy_subset_testonly"
+            feature = "s_session_heavy_subset_testonly",
+            feature = "s_native_heavy_subset_testonly"
         ))]
         pub(super) fn ingest(n: i64) -> Value {
             let row = match n {
@@ -1419,7 +1423,8 @@ mod s4_shared {
     test,
     feature = "s_s4_lock_subset_testonly",
     not(feature = "s_h1_lock_subset_testonly"),
-    not(feature = "s_session_heavy_subset_testonly")
+    not(feature = "s_session_heavy_subset_testonly"),
+    not(feature = "s_native_heavy_subset_testonly")
 ))]
 mod tests {
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
@@ -1438,7 +1443,8 @@ mod tests {
     not(feature = "s_h1_lock_subset_testonly"),
     any(
         not(feature = "s_s4_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 #[cfg(not(feature = "s_native_delta_part_a_testonly"))]

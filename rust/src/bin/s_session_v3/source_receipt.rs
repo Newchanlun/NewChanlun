@@ -640,6 +640,7 @@ pub(crate) fn take_publication_consumed_for_test() -> Vec<usize> {
     test,
     any(
         not(feature = "s_lock_subset_testonly"),
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),

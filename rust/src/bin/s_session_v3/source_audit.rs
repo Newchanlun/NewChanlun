@@ -35,7 +35,8 @@ mod source_contributions;
     test,
     any(
         not(feature = "s_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
     )
 ))]
 #[path = "source_delta.rs"]
@@ -3136,6 +3137,7 @@ fn audit_generated_in_store_with_raw_cache(
     any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -3149,7 +3151,7 @@ mod pending_fixture_shared {
     use crate::{
         content_bi::PriorState,
         meta_get_opt, open_db, read_raw_events,
-        tests::{accept_ohlc, init_test_db, located_ohlc_input, TestFiles},
+        tests::{accept_ohlc, init_test_db, located_ohlc_input, tb02b_oracle_rows, TestFiles},
     };
     use sc::MemoryNodes;
 
@@ -3195,36 +3197,12 @@ mod pending_fixture_shared {
         let state = generated.generated_state.clone();
         (store, state, raw, rule)
     }
-}
 
-#[cfg(all(
-    test,
-    feature = "s_owned_lock_subset_testonly",
-    not(feature = "s_s4_lock_subset_testonly"),
-    not(feature = "s_h1_lock_subset_testonly")
-))]
-mod tests {
-    pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
-}
-
-#[cfg(all(
-    test,
-    any(
+    #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
-        feature = "s_session_heavy_subset_testonly"
-    )
-))]
-#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
-mod tests {
-    use super::super::generation::{GenerationInput, GenerationRuntime};
-    pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
-    use super::*;
-    use crate::{
-        content_bi::PriorState,
-        meta_get_opt, open_db, read_raw_events,
-        tests::{accept_ohlc, init_test_db, located_ohlc_input, tb02b_oracle_rows, TestFiles},
-    };
-    use sc::MemoryNodes;
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
+    ))]
     pub(super) const STATE: &[&str] = &[
         "generation",
         "structure_cut",
@@ -3241,46 +3219,43 @@ mod tests {
         "observations",
         "scope",
     ];
-    const TYPED: &[&str] = &[
-        "object_id",
-        "object_revision",
-        "kind",
-        "fact_key",
-        "payload_json",
-        "input_refs_json",
-        "source_coords_json",
-        "first_known_generation",
-        "first_known_cut",
-        "published_generation",
-    ];
-    const SHAPE_FIELDS: &[&str] = &[
-        "object_id",
-        "object_revision",
-        "kind",
-        "branch",
-        "window_start",
-        "window_mid",
-        "window_end",
-        "dir_ab",
-        "dir_bc",
-        "comparisons_json",
-        "input_refs_json",
-        "source_coords_json",
-        "first_known_generation",
-        "first_known_cut",
-        "published_generation",
-    ];
-    const WITNESS: &[&str] = &[
-        "witness_id",
-        "object_id",
-        "slot",
-        "merged_source_index",
-        "merged_high",
-        "merged_low",
-        "merged_open",
-        "merged_close",
-        "raw_bars",
-    ];
+
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
+    ))]
+    pub(super) fn replace_field<'a>(
+        s: &mut dyn NodeStore,
+        r: impl Into<sc::RefView<'a>>,
+        names: &[&str],
+        key: &str,
+        replacement: V,
+    ) -> ContentRef {
+        let r = r.into();
+        let fields = names
+            .iter()
+            .map(|name| {
+                (
+                    (*name).into(),
+                    if *name == key {
+                        replacement.clone()
+                    } else {
+                        V::Edge(field(s, r, name).unwrap().digest().unwrap())
+                    },
+                )
+            })
+            .collect();
+        sc::write_value(s, &V::Object(fields))
+            .unwrap()
+            .content_ref()
+    }
+
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly"
+    ))]
     pub(super) fn fixture() -> (MemoryNodes, ContentRef, Vec<Value>, String) {
         let files = TestFiles::new();
         init_test_db(&files);
@@ -3322,6 +3297,87 @@ mod tests {
         let root = generated.generated_state.clone();
         (store, root, raw, rule)
     }
+}
+
+#[cfg(all(
+    test,
+    any(
+        feature = "s_native_heavy_subset_testonly",
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
+mod tests {
+    pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
+    #[cfg(feature = "s_native_heavy_subset_testonly")]
+    pub(super) use super::pending_fixture_shared::{fixture, replace_field, STATE};
+}
+
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
+mod tests {
+    #[cfg(feature = "s_incremental")]
+    use super::super::generation::{GenerationInput, GenerationRuntime};
+    pub(super) use super::pending_fixture_shared::{
+        fixture, replace_field, tb1405_pending_fixture, STATE,
+    };
+    use super::*;
+    #[cfg(feature = "s_incremental")]
+    use crate::{
+        content_bi::PriorState,
+        meta_get_opt, open_db, read_raw_events,
+        tests::{accept_ohlc, init_test_db, located_ohlc_input, tb02b_oracle_rows, TestFiles},
+    };
+    use sc::MemoryNodes;
+    const TYPED: &[&str] = &[
+        "object_id",
+        "object_revision",
+        "kind",
+        "fact_key",
+        "payload_json",
+        "input_refs_json",
+        "source_coords_json",
+        "first_known_generation",
+        "first_known_cut",
+        "published_generation",
+    ];
+    const SHAPE_FIELDS: &[&str] = &[
+        "object_id",
+        "object_revision",
+        "kind",
+        "branch",
+        "window_start",
+        "window_mid",
+        "window_end",
+        "dir_ab",
+        "dir_bc",
+        "comparisons_json",
+        "input_refs_json",
+        "source_coords_json",
+        "first_known_generation",
+        "first_known_cut",
+        "published_generation",
+    ];
+    const WITNESS: &[&str] = &[
+        "witness_id",
+        "object_id",
+        "slot",
+        "merged_source_index",
+        "merged_high",
+        "merged_low",
+        "merged_open",
+        "merged_close",
+        "raw_bars",
+    ];
 
     const TB1405_EQUAL_STEP_ROWS: &[(&str, i64, i64, i64, i64, i64)] = &[
         ("e0", 0, 0, 1, 0, 1),
@@ -4652,31 +4708,6 @@ mod tests {
                 .unwrap(),
         );
         assert!(NativeSourceAudit::new(&owned, RawEventsView::plain(&[])).is_err());
-    }
-    pub(super) fn replace_field<'a>(
-        s: &mut dyn NodeStore,
-        r: impl Into<sc::RefView<'a>>,
-        names: &[&str],
-        key: &str,
-        replacement: V,
-    ) -> ContentRef {
-        let r = r.into();
-        let fields = names
-            .iter()
-            .map(|name| {
-                (
-                    (*name).into(),
-                    if *name == key {
-                        replacement.clone()
-                    } else {
-                        V::Edge(field(s, r, name).unwrap().digest().unwrap())
-                    },
-                )
-            })
-            .collect();
-        sc::write_value(s, &V::Object(fields))
-            .unwrap()
-            .content_ref()
     }
     fn replace_member(
         s: &mut dyn NodeStore,

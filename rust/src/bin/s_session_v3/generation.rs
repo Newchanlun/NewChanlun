@@ -2615,6 +2615,7 @@ fn codec_error(error: sc::CodecError) -> String {
     any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),

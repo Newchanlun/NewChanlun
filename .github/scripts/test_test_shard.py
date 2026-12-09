@@ -1536,6 +1536,155 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertEqual(sorted(n for r in f_heavy for n in r[2].split(",")), sorted(rest_heavy))
         self.assertEqual(sorted(n for r in f_base for n in r[2].split(",")), sorted(light_names))
 
+    def test_tests_file_dual_bin_routing_and_fail_closed_guards(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            log_path = os.environ.get("STUB_TF_LOG")
+            if log_path:
+                with open(log_path, "a", encoding="utf-8") as f:
+                    for n in rest[1:]:
+                        f.write(f"{role}\t{n}\\n")
+            for n in rest[1:]:
+                print(f"test {n} ... ok")
+            sys.exit(0)
+            """
+        )
+        full_bin = self.root / "tf_full_bin"
+        heavy_bin = self.root / "tf_heavy_bin"
+        for p in (full_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        full_sha = shard.sha256_file(full_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        full_names = ["a::base_1", "n::heavy_1", "n::heavy_2", "n::light_1", "n::skip_1488"]
+        heavy_names = ["a::base_1", "n::heavy_1", "n::heavy_2", "n::skip_1488"]
+        run_names = ["n::heavy_1", "n::heavy_2", "n::light_1"]
+        tf = self.root / "delta-run.txt"
+        tf.write_text("\n".join(run_names) + "\n", encoding="utf-8")
+        weights = self.root / "tf-weights.tsv"
+        weights.write_text("15.0\tn::heavy_1\n12.0\tn::heavy_2\n0.2\tn::light_1\n", encoding="utf-8")
+        tf_log = self.root / "tf-route.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_tf_full_bin="FULL",
+            STUB_ROLE_tf_heavy_bin="HEAVY",
+            STUB_NAMES_FULL=",".join(full_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_TF_LOG=str(tf_log),
+            RUST_TEST_THREADS="4",
+        )
+        dirs: list[str] = []
+        for idx in range(2):
+            out_dir = self.root / f"tf-shard-{idx}"
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--out",
+                    str(out_dir),
+                    "--tests-file",
+                    str(tf),
+                    "--prebuilt-bin",
+                    str(full_bin),
+                    "--expected-binary-sha256",
+                    full_sha,
+                    "--heavy-prebuilt-bin",
+                    str(heavy_bin),
+                    "--expected-heavy-binary-sha256",
+                    heavy_sha,
+                    "--light-weight-scale",
+                    "2.5",
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            dirs.append(str(out_dir))
+        verified = self.verify(2, dirs)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=3 ok=3 ignored=0 failed=0", verified.stdout)
+        routed = dict(line.split("\t")[::-1] for line in tf_log.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(routed, {"n::heavy_1": "HEAVY", "n::heavy_2": "HEAVY", "n::light_1": "FULL"})
+
+        # Missing test in prebuilt binary fails closed
+        bad_tf = self.root / "bad-missing.txt"
+        bad_tf.write_text("n::heavy_1\nn::missing_test\n", encoding="utf-8")
+        res_miss = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-miss"),
+                "--tests-file", str(bad_tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_miss.returncode, 0)
+        self.assertIn("Tests file entries missing from prebuilt binary", res_miss.stderr)
+
+        # Unsorted tests file fails closed
+        unsorted_tf = self.root / "bad-unsorted.txt"
+        unsorted_tf.write_text("n::light_1\nn::heavy_1\n", encoding="utf-8")
+        res_unsort = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-unsort"),
+                "--tests-file", str(unsorted_tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_unsort.returncode, 0)
+        self.assertIn("Unsorted or duplicate tests file", res_unsort.stderr)
+
+        # Combining --tests-file with --skip fails closed
+        res_skip = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-skip"),
+                "--tests-file", str(tf), "--skip", "foo",
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_skip.returncode, 0)
+        self.assertIn("Invalid tests file configuration", res_skip.stderr)
+
+        # Phantom test in heavy binary fails closed even if absent from tests-file
+        res_phantom = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-phantom"),
+                "--tests-file", str(tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin), "--expected-heavy-binary-sha256", heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_NAMES_HEAVY="n::heavy_1,n::phantom_only_heavy"),
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_phantom.returncode, 0)
+        self.assertIn("Heavy binary tests not subset of base", res_phantom.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -223,29 +223,54 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    names = list_tests(
-        args.cargo_args,
-        args.skip,
-        prebuilt_bin=prebuilt_bin,
-        prebuilt_env=prebuilt_env,
-        filters=args.filter,
-    )
+    tests_file = Path(args.tests_file).resolve() if getattr(args, "tests_file", None) is not None else None
+    if tests_file is not None:
+        if prebuilt_bin is None:
+            fail("Invalid tests file configuration", "--tests-file requires --prebuilt-bin")
+        if args.skip or args.filter:
+            fail("Invalid tests file configuration", "--tests-file cannot be combined with --skip or --filter")
+        if not tests_file.is_file():
+            fail("Missing tests file", f"--tests-file not found: {tests_file}")
+        raw_lines = [line for line in tests_file.read_text(encoding="utf-8").splitlines() if line]
+        if not raw_lines:
+            fail("Empty tests file", f"--tests-file contains no test names: {tests_file}")
+        if sorted(set(raw_lines)) != raw_lines:
+            fail("Unsorted or duplicate tests file", f"--tests-file must be strictly sorted and unique: {tests_file}")
+        live_full = list_tests([], [], prebuilt_bin=prebuilt_bin, prebuilt_env=prebuilt_env)
+        live_full_set = set(live_full)
+        missing_in_bin = sorted(set(raw_lines) - live_full_set)
+        if missing_in_bin:
+            fail(
+                "Tests file entries missing from prebuilt binary",
+                f"missing={len(missing_in_bin)} {missing_in_bin[:5]}",
+            )
+        names = raw_lines
+    else:
+        names = list_tests(
+            args.cargo_args,
+            args.skip,
+            prebuilt_bin=prebuilt_bin,
+            prebuilt_env=prebuilt_env,
+            filters=args.filter,
+        )
+        live_full_set = set(names)
     heavy_set: set[str] = set()
     if heavy_prebuilt_bin is not None:
         heavy_names = list_tests(
             [],
-            args.skip,
+            args.skip if tests_file is None else [],
             prebuilt_bin=heavy_prebuilt_bin,
             prebuilt_env=prebuilt_env,
-            filters=args.filter,
+            filters=args.filter if tests_file is None else None,
         )
-        heavy_set = set(heavy_names)
-        extra_heavy = sorted(heavy_set - set(names))
+        heavy_live_set = set(heavy_names)
+        extra_heavy = sorted(heavy_live_set - live_full_set)
         if extra_heavy:
             fail(
                 "Heavy binary tests not subset of base",
                 f"extra={len(extra_heavy)} {extra_heavy[:5]}",
             )
+        heavy_set = heavy_live_set & set(names)
 
     weights = load_weights(Path(args.weights))
     if heavy_prebuilt_bin is not None and args.light_weight_scale != 1.0:
@@ -579,6 +604,7 @@ def main(argv: list[str]) -> int:
     run.add_argument("--out", required=True)
     run.add_argument("--skip", action="append", default=[])
     run.add_argument("--filter", action="append", default=[])
+    run.add_argument("--tests-file", default=None)
     run.add_argument("--prebuilt-bin", default=None)
     run.add_argument("--expected-binary-sha256", default=None)
     run.add_argument("--heavy-prebuilt-bin", default=None)
