@@ -73,6 +73,28 @@ theorem baseInterface_output_alternating {tag : BaseTag} (b : BaseInterface tag 
     ((b.build x).seq.items).IsChain (fun a c => a.dir ≠ c.dir) :=
   (b.build x).seq.alternating
 
+/-- 若交替序列满足 `HasStrictPriceDir`，则其相邻段的真实端价方向 `priceDir?` 也严格交替。 -/
+theorem priceDir_chain_of_strictPriceDir (s : AltSeq P) (h : HasStrictPriceDir s) :
+    s.items.IsChain (fun a b => a.priceDir? ≠ b.priceDir?) := by
+  have hgo : ∀ (l : List (Seg P)), l.IsChain (fun a b => a.dir ≠ b.dir) →
+      (∀ x ∈ l, x.priceDir? = some x.dir) →
+      l.IsChain (fun a b => a.priceDir? ≠ b.priceDir?) := by
+    intro l
+    induction l with
+    | nil => intro _ _; exact .nil
+    | cons a l ih =>
+      cases l with
+      | nil => intro _ _; exact List.isChain_singleton a
+      | cons b rest =>
+        intro hch hmem
+        obtain ⟨hab, htail⟩ := List.isChain_cons_cons.mp hch
+        refine List.isChain_cons_cons.mpr
+          ⟨?_, ih htail (fun x hx => hmem x (List.mem_cons_of_mem a hx))⟩
+        rw [hmem a List.mem_cons_self, hmem b (List.mem_cons_of_mem a List.mem_cons_self)]
+        intro heq
+        exact hab (Option.some.inj heq)
+  exact hgo s.items s.alternating h
+
 end Item1Alternating
 
 end
