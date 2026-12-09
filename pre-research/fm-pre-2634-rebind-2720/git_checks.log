@@ -1,0 +1,89 @@
+=== [1] 谱系核验 ===
+rc_vb_vh=0
+rc_vh_nh=0
+rc_nb_nh=0
+rc_vb_nb=0
+rc_ls_remote=0
+remote_main_line=756a98e5e25f353bee28e1c98a4d694d57d88a51	refs/heads/main
+rc_nb_rm=0
+
+=== [2] 改动面与 patch-id 核验 ===
+rc_new_names=0
+rc_ver_names=0
+rc_names_cmp=0
+--- PR changed files ---
+formal_lab/ChanLab/Proved/Tower/AdjacentCenterRelPos.lean
+formal_lab/ChanLab/Proved/Tower/RewriteJumpBounds.lean
+formal_lab/ChanLab/Proved/Tower/StopLossCases.lean
+formal_lab/ChanLab/Proved/Tower/StructuralStopLoss.lean
+formal_lab/ChanLab/Proved/Tower/ThirdDeparturePersist.lean
+formal_lab/ChanLab/Refuted/Tower/AdjacentSettledNoExpansion.lean
+formal_lab/ChanLab/Refuted/Tower/CoreReturnInvalidatesThirdBuy.lean
+formal_lab/ChanLab/Refuted/Tower/RewriteJumpLeNine.lean
+formal_lab/ChanLab/Refuted/Tower/StopLossWeakGG.lean
+formal_lab/ChanLabTools/TowerStopLoss.lean
+formal_lab/ledger.jsonl
+rc_new_raw=0
+rc_ver_raw=0
+rc_raw_cmp=0
+remote: Enumerating objects: 12, done.        
+remote: Counting objects:   8% (1/12)        remote: Counting objects:  16% (2/12)        remote: Counting objects:  25% (3/12)        remote: Counting objects:  33% (4/12)        remote: Counting objects:  41% (5/12)        remote: Counting objects:  50% (6/12)        remote: Counting objects:  58% (7/12)        remote: Counting objects:  66% (8/12)        remote: Counting objects:  75% (9/12)        remote: Counting objects:  83% (10/12)        remote: Counting objects:  91% (11/12)        remote: Counting objects: 100% (12/12)        remote: Counting objects: 100% (12/12), done.        
+remote: Compressing objects:   8% (1/12)        remote: Compressing objects:  16% (2/12)        remote: Compressing objects:  25% (3/12)        remote: Compressing objects:  33% (4/12)        remote: Compressing objects:  41% (5/12)        remote: Compressing objects:  50% (6/12)        remote: Compressing objects:  58% (7/12)        remote: Compressing objects:  66% (8/12)        remote: Compressing objects:  75% (9/12)        remote: Compressing objects:  83% (10/12)        remote: Compressing objects:  91% (11/12)        remote: Compressing objects: 100% (12/12)        remote: Compressing objects: 100% (12/12), done.        
+Receiving objects:   8% (1/12)Receiving objects:  16% (2/12)Receiving objects:  25% (3/12)Receiving objects:  33% (4/12)Receiving objects:  41% (5/12)Receiving objects:  50% (6/12)Receiving objects:  58% (7/12)Receiving objects:  66% (8/12)Receiving objects:  75% (9/12)Receiving objects:  83% (10/12)remote: Total 12 (delta 1), reused 10 (delta 0), pack-reused 0 (from 0)        
+Receiving objects:  91% (11/12)Receiving objects: 100% (12/12)Receiving objects: 100% (12/12), 85.48 KiB | 363.00 KiB/s, done.
+Resolving deltas:   0% (0/1)Resolving deltas: 100% (1/1)Resolving deltas: 100% (1/1), done.
+rc_patch_id=0
+new_patch_line=fafc12951f56a699fa177f125c85ad0ae37acc5d 0000000000000000000000000000000000000000
+patch_id_match=0
+
+=== [3] 研究库、主线形式化及其工作流核验 ===
+rc_sync_touched=0
+sync_touched_count=0
+
+rc_nh_fl=0 tree=6c335b8b25ded02eee9c93d8236c547684bcfd5e
+rc_vh_fl=0 tree=6c335b8b25ded02eee9c93d8236c547684bcfd5e
+fl_tree_match=0
+rc_nh_fm=0 tree=1b16837747033fa8a0829fee40eb63dd5c1c08ec
+rc_vh_fm=0 tree=1b16837747033fa8a0829fee40eb63dd5c1c08ec
+fm_tree_match=0
+
+=== [5] 台账核验 ===
+rc_show_new_ledger=0
+rc_show_ver_ledger=0
+new_ledger_lines=527
+rc_ledger_cmp=0
+
+=== [6] 人工确认路径核验 ===
+rc_sync_paths=0
+rc_pr_paths=0
+sync_paths_count=14
+pr_paths_count=11
+--- sync paths (verified_base..new_base) ---
+.github/scripts/s-session-test-weights.tsv
+.github/scripts/test-shard.py
+.github/scripts/test_test_shard.py
+.github/workflows/ci.yml
+rust/src/bin/s_session_v3/writer_cli.rs
+s_session/browser/q3-consumer.js
+s_session/browser/q3-typed.js
+s_session/browser/q3-values.js
+s_session/browser/tb01c-client.js
+s_session/s_query_integrity.py
+s_session/s_readonly_server.py
+s_session/s_tb02_contract.py
+s_session/tests/test_tb01c_query_integrity_layout.py
+s_session/tests/test_tb02b_contract.cjs
+trade_hits_count=0
+secret_hits_count=0
+
+=== [附加观察] 追平提交详情 ===
+*   6cedb9b0 a1f3b033 756a98e5 Merge origin/main into lab/conj2-stop
+|\  
+| * 756a98e5 dd1b35ed perf(ci): promote rust-test-default-theta-o1 to Wave-1 and stagger 1640/default/check-s-incremental (#2722)
+| * dd1b35ed 5aa2445f perf(ci): adaptive rest_heavy thread upgrade and post-#2717 tb02c weight rebalance (#2721)
+| * 5aa2445f 148fce1b perf(ci): speed up rust-prod-artifact-hooks-1640 with own-crate opt-level=0 + cgu=64 (#2719)
+| * 148fce1b 6fd8e944 perf(s_session): optimize Python audit/evidence/projection and Q3 JS plain verification (#2717)
+756a98e5 perf(ci): promote rust-test-default-theta-o1 to Wave-1 and stagger 1640/default/check-s-incremental (#2722)
+dd1b35ed perf(ci): adaptive rest_heavy thread upgrade and post-#2717 tb02c weight rebalance (#2721)
+5aa2445f perf(ci): speed up rust-prod-artifact-hooks-1640 with own-crate opt-level=0 + cgu=64 (#2719)
+148fce1b perf(s_session): optimize Python audit/evidence/projection and Q3 JS plain verification (#2717)
