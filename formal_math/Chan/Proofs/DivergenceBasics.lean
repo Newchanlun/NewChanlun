@@ -162,6 +162,11 @@ theorem passes_causal (mode : ForceCompareMode) (spec : ForceSpec)
           (by intro h; cases h) (hlat ▸ hpre)
     simp only [Bool.true_and, hme, forceWeaker_causal mode spec h₁ h₂ side hpre]
 
+/-- 对任意力度配方与比较档，`divJudge` 满足合窗规格 `DivJudgeIndepOfIndex`：改变连接段下标参数不改变判定结果。 -/
+theorem divJudge_indepOfIndex (recipe : ForceRecipe) (mode : ForceCompareMode) :
+    DivJudgeIndepOfIndex recipe mode :=
+  fun _ _ _ _ _ _ => rfl
+
 end
 
 end Chan.Proofs.DivergenceBasics
