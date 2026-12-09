@@ -373,6 +373,97 @@ theorem isSecondSell_implies_isFirstSell {P : Type} [LinearOrder P]
   obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .down cut st hst
   exact ⟨h3, hfp⟩
 
+/-- 最强档二类点为真蕴含存在先导中枢 `z` 及反弹与回试两段，回试全段严格越过 `z.core` 边界，且离开段下标 `cut - 2` 满足 `z.start + 3 ≤ cut - 2` 与 `z.stop < cut - 2`。 -/
+theorem secondStrength_strongest_implies_departure_ge_seed_add_three {P : Type} [LinearOrder P]
+    (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (h : secondStrength? d judge side cut = some .strongest) :
+    ∃ z rebound test,
+      d.recent 0 (cut - 2) = some z ∧
+      d.steps[cut - 2]? = some rebound ∧
+      d.steps[cut - 1]? = some test ∧
+      rebound.dir = side ∧
+      test.dir = side.flip ∧
+      ahead side (edge side.flip test.range) (edge side z.core) = true ∧
+      z.start + 3 ≤ cut - 2 ∧
+      z.stop < cut - 2 := by
+  have h1 := secondStrength_some_implies_firstPoint d judge side cut .strongest h
+  obtain ⟨hcut3, _, _, _, hfp, hphase⟩ := h1
+  unfold secondStrength? at h
+  have hguard : (decide (cut < 3) || !firstPoint d judge side (cut - 2) ||
+      (phaseAt d cut != some .transition)) = false := by
+    simp [hfp, hphase]; omega
+  simp only [hguard, Bool.false_eq_true, ↓reduceIte] at h
+  cases hr : d.steps[cut - 2]? with
+  | none => simp [hr] at h
+  | some rebound =>
+    cases ht : d.steps[cut - 1]? with
+    | none => simp [hr, ht] at h
+    | some test =>
+      cases hp1 : d.prices? (cut - 3) with
+      | none => simp [hr, ht, hp1] at h
+      | some pr1 =>
+        cases hp2 : d.prices? (cut - 1) with
+        | none => simp [hr, ht, hp1, hp2] at h
+        | some pr2 =>
+          cases hz : d.recent 0 (cut - 2) with
+          | none => simp [hr, ht, hp1, hp2, hz] at h
+          | some z =>
+            simp [hr, ht, hp1, hp2, hz] at h
+            obtain ⟨hdirs, ha⟩ := h
+            have hahead : ahead side (edge side.flip test.range) (edge side z.core) = true := by
+              cases h0 : ahead side (edge side.flip test.range) (edge side z.core) with
+              | true => rfl
+              | false =>
+                have hbad := ha h0
+                split at hbad <;> cases hbad
+            obtain ⟨hzMem, _, hzStart3, _, _⟩ := recent_spec d 0 (cut - 2) z hz
+            obtain ⟨_, _, _, b, hb, hbstop, _, z₀, prev, rest, _, _, hrev, _, _, hz₀stop, _⟩ :=
+              firstPoint_implies_structure_and_judge d judge side (cut - 2) hfp
+            have hpairMem : (b.first, b.stop) ∈ d.marks.zip d.marks.tail := by
+              rw [← d.ledger.aligned]
+              exact List.mem_map.mpr ⟨b, hb, rfl⟩
+            have hbfirstMem : b.first ∈ d.marks := (List.of_mem_zip hpairMem).1
+            have hbstopMem : b.stop ∈ d.marks := List.mem_of_mem_tail (List.of_mem_zip hpairMem).2
+            have hzStopLe : z.stop ≤ b.stop := by
+              rcases d.ledger.respectsCuts z hzMem b.stop hbstopMem with hle | hle
+              · omega
+              · exact hle
+            have hz₀InB : z₀ ∈ b.centers := by
+              have : z₀ ∈ b.centers.reverse := by rw [hrev]; exact List.mem_cons_self
+              exact List.mem_reverse.mp this
+            have hz₀Inside := b.inside z₀ hz₀InB
+            have hz₀Mem : z₀ ∈ d.ledger.centers := by
+              have hacc := d.ledger.accounts b hb
+              rw [← hacc] at hz₀InB
+              exact (List.mem_filter.mp hz₀InB).1
+            have hz₀3 := center_stop_ge_start_add_three z₀
+            have hz3 := center_stop_ge_start_add_three z
+            have hzStartGe : b.first ≤ z.start := by
+              rcases d.ledger.respectsCuts z hzMem b.first hbfirstMem with hle | hle
+              · exact hle
+              · exfalso
+                have hpw : (d.ledger.centers.filter fun w =>
+                    decide (0 ≤ w.start ∧ w.start + 3 ≤ cut - 2)).Pairwise
+                    (fun u v => u.stop ≤ v.start) :=
+                  d.ledger.chronological.sublist List.filter_sublist
+                have hz₀F : z₀ ∈ d.ledger.centers.filter fun w =>
+                    decide (0 ≤ w.start ∧ w.start + 3 ≤ cut - 2) := by
+                  rw [List.mem_filter]
+                  exact ⟨hz₀Mem, by simp only [decide_eq_true_eq]; omega⟩
+                rcases pairwise_getLast?_eq_or_rel hpw hz₀F hz with rfl | hrel
+                · omega
+                · omega
+            have hzInB : z ∈ b.centers := by
+              rw [← d.ledger.accounts b hb, List.mem_filter]
+              exact ⟨hzMem, by simp only [decide_eq_true_eq]; exact ⟨hzStartGe, hzStopLe⟩⟩
+            have hlast : b.centers.getLast? = some z₀ := by
+              rw [← List.head?_reverse, hrev]; rfl
+            have hzStopLt : z.stop < cut - 2 := by
+              rcases pairwise_getLast?_eq_or_rel b.ordered hzInB hlast with rfl | hrel
+              · exact hz₀stop
+              · omega
+            exact ⟨z, rebound, test, rfl, rfl, rfl, hdirs.1, hdirs.2, hahead, hzStart3, hzStopLt⟩
+
 end FirstAndSecondImplications
 
 end
