@@ -1326,7 +1326,7 @@ impl PartialEq for CodecFields {
     }
 }
 impl Eq for CodecFields {}
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod allocator_tests {
     use super::*;
     #[test]
@@ -1426,7 +1426,7 @@ mod allocator_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod native_vec_scope_tests {
     use super::super::scratch::{
         CodecWork, ScratchCharge, ScratchFailure, ScratchParent, WorkError,

@@ -405,7 +405,7 @@ impl NativeValue<serde_json::Value> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
     use crate::s_content::capture_allocation::{

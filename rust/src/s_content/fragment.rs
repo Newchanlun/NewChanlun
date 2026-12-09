@@ -1104,7 +1104,7 @@ impl<'capture> NodeSource for Recorder<'_, 'capture> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod checked_frame_tests {
     use super::*;
     use crate::s_content::{

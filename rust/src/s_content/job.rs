@@ -2205,7 +2205,7 @@ impl NodeSource for JobNodeSource<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod same_material_tests {
     use super::*;
 
@@ -2309,7 +2309,7 @@ impl super::NodeSource for MixedAllocation<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod mixed_domain_tests {
     use super::super::capture_allocation::scratch::{
         CodecWork, ScratchCharge, ScratchFailure, ScratchParent,

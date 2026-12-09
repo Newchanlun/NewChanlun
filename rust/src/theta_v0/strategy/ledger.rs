@@ -791,7 +791,7 @@ pub fn forget_stage_to_ledger_view(s: &TwState) -> StageFreeTwLedgerView {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     //! ★★模块级诚实标注（codex §9.2，照实 161/no-workaround）：本模块的机制单元测试
     //! （`eta_star_barrier` / `enter_ready_strict_conjunction` / `buy_core_legality` / `stage_rank_monotone`

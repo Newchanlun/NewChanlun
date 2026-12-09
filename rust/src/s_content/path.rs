@@ -2024,7 +2024,7 @@ pub(super) fn reference_header(
     Ok((kind, extent))
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod owned_error_order_tests {
     use super::super::{write_value, MemoryNodes, NodeRead, Value};
     use super::*;
@@ -2152,7 +2152,7 @@ pub fn lookup_array_items_refview(
     lookup_array_output(&mut CodecContext::Source(source), reference)?.into_plain()
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod fixed_fields_tests {
     use super::*;
     use crate::s_content::{write_value, MemoryNodes, Value};
@@ -3217,7 +3217,7 @@ pub fn verified_member_ref_from_digest(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod s4_local_descent_tests {
     use super::super::{write_value, MemoryNodes, NodeRead, NodeSink, Value};
     use super::*;

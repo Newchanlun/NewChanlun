@@ -7773,7 +7773,7 @@ fn render_refview_ctx_inner(
     renderer.run(digest)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
 
@@ -8275,7 +8275,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod metered_key_body_tests {
     use super::*;
     /// 键比较的读集合：一张 4 桶 hashbrown 表（公式见 work::hashbrown_layout；aarch64 140，x86_64 sse2 148）。
@@ -8541,7 +8541,7 @@ mod metered_key_body_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod metered_verifier_body_tests {
     use super::*;
     fn captured_string(
@@ -8836,7 +8836,7 @@ mod metered_verifier_body_tests {
 
 /// #1394 hashbrown 0.17.1 布局公式锁：逐张 memo 表断言公式值 == 实际 allocation_size。aarch64（组宽 8）
 /// 与 x86_64 sse2（组宽 16）都须通过；上面几处由公式推出的期望值以此为前提。hashbrown 升级改了布局时本锁先红。
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod hashbrown_layout_formula_lock {
     use super::*;
     #[test]
@@ -8909,7 +8909,7 @@ mod hashbrown_layout_formula_lock {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod codec_workset_budget_probe {
     use super::*;
     #[test]
@@ -9279,7 +9279,7 @@ impl FixedRoot {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod sha256_backend_tests {
     use sha2::{Digest, Sha256};
 
@@ -9386,7 +9386,7 @@ mod request_original_tuple_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod r6_codec_memo_tests {
     use super::*;
     use capture_allocation::scratch::{
@@ -10572,7 +10572,7 @@ impl CodecError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod verified_public_subroots_tests {
     use super::*;
     struct Counted {

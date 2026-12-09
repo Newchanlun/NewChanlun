@@ -166,7 +166,7 @@ fn verify_roots(
     Ok(Probe { public, template })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
