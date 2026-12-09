@@ -1102,6 +1102,21 @@ impl<'a> AdmissionAccounting<'a> {
         }
     }
 
+    #[inline]
+    pub(crate) fn accept_checked_usage_and_pre_io_check(
+        &mut self,
+        usage: &admission_job::CheckedNodeUsage,
+    ) -> Result<admission_job::NodeAcceptance, AccountingError> {
+        match self.work {
+            Some(work) => {
+                let acc = self.job.accept_checked_usage_mixed(usage, work)?;
+                self.job.pre_io_check()?;
+                Ok(acc)
+            }
+            None => self.job.accept_checked_usage_and_pre_io_check(usage),
+        }
+    }
+
     pub(crate) fn reserve_staged(
         &mut self,
         requested: u64,

@@ -88,6 +88,14 @@ impl<T: NodeStore> sc::NodeSource for BusinessTxStore<T> {
     fn allow_verified_read_dedupe(&self) -> bool {
         self.budget.is_none() && self.inner.allow_verified_read_dedupe()
     }
+    fn enter_read_batch(&mut self) -> bool {
+        self.budget.is_none() && self.inner.enter_read_batch()
+    }
+    fn leave_read_batch(&mut self) {
+        if self.budget.is_none() {
+            self.inner.leave_read_batch();
+        }
+    }
     fn read(&mut self, digest: &sc::NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
         sc::NodeSource::read(&mut self.inner, digest)
     }

@@ -392,7 +392,8 @@ struct SharedBytesHeader {
 }
 
 /// 不可变单线程引用计数切片：分配失败返回 `None` 而非中止进程，供可选快照缓存安全回退。
-struct SharedBytes {
+#[doc(hidden)]
+pub struct SharedBytes {
     ptr: std::ptr::NonNull<SharedBytesHeader>,
     _not_send_sync: std::marker::PhantomData<std::rc::Rc<[u8]>>,
 }
@@ -405,7 +406,7 @@ impl SharedBytes {
         Some((combined.pad_to_align(), offset))
     }
 
-    fn try_from_slice(bytes: &[u8]) -> Option<Self> {
+    pub fn try_from_slice(bytes: &[u8]) -> Option<Self> {
         let (layout, offset) = Self::layout(bytes.len())?;
         debug_assert_eq!(offset, std::mem::size_of::<SharedBytesHeader>());
         // SAFETY: `layout.size() >= size_of::<SharedBytesHeader>() > 0`，`alloc` 失败返回空指针而不中止。
@@ -428,7 +429,7 @@ impl SharedBytes {
     }
 
     #[inline]
-    fn as_slice(&self) -> &[u8] {
+    pub fn as_slice(&self) -> &[u8] {
         // SAFETY: 只要 `self` 存活，`rc >= 1`，header 与紧随其后的 `len` 字节保持不可变且有效。
         unsafe {
             let header = self.ptr.as_ref();
@@ -506,6 +507,32 @@ impl SharedCheckedFrame {
             })),
         }
     }
+    #[inline]
+    pub fn checked_from_shared(
+        digest: &NodeDigest,
+        tag: u8,
+        body: SharedBytes,
+    ) -> Result<Self, CodecError> {
+        let usage = CheckedNodeUsage::checked(digest, tag, body.as_slice())?;
+        Ok(Self { tag, body, usage })
+    }
+
+    pub fn try_from_scoped(frame: &ScopedFrame) -> Option<Self> {
+        match &frame.inner {
+            ScopedFrameInner::Shared(s) => Some(s.clone()),
+            ScopedFrameInner::Owned(f) => Some(Self {
+                tag: f.tag(),
+                body: SharedBytes::try_from_slice(f.body())?,
+                usage: *f.usage(),
+            }),
+        }
+    }
+
+    #[inline]
+    pub fn shared_bytes(&self) -> SharedBytes {
+        self.body.clone()
+    }
+
     /// 重新核对当前共享帧与请求摘要的 `F(tag, body)`，不复制正文缓冲区。
     #[inline]
     pub fn recheck(&self, digest: &NodeDigest) -> Result<(), CodecError> {
@@ -727,6 +754,18 @@ impl ScopedFrame {
             ScopedFrameInner::Shared(f) => f.usage(),
         }
     }
+    #[doc(hidden)]
+    #[inline]
+    pub fn with_checked_frame<R>(&self, f: impl FnOnce(&CheckedFrame) -> R) -> R {
+        match &self.inner {
+            ScopedFrameInner::Owned(frame) => f(frame),
+            ScopedFrameInner::Shared(shared) => {
+                let checked = shared.to_checked_frame();
+                f(&checked)
+            }
+        }
+    }
+
     pub fn into_frame(self) -> Result<CheckedFrame, CodecError> {
         if self.permit.is_some() {
             return Err(CodecError::scratch(
@@ -1372,6 +1411,27 @@ impl Job {
     ) -> Result<NodeAcceptance, CodecError> {
         self.begin_first_read()?;
         self.accept_checked_usage_inner(usage)
+    }
+
+    /// 合并单调时钟稳态路径上的 `accept_checked_usage` 与后置 `pre_io_check`：
+    /// 首读（`started.is_none()`）与手动时钟仍完整走 `begin_first_read` + `accept` + `gate`，
+    /// 保持 `max_elapsed_ms == 0` 及起钟溢出的精确拒绝语义。
+    #[doc(hidden)]
+    #[inline]
+    pub fn accept_checked_usage_and_pre_io_check(
+        &mut self,
+        usage: &CheckedNodeUsage,
+    ) -> Result<NodeAcceptance, CodecError> {
+        if self.started.is_some() && matches!(self.clock, JobClock::Monotonic) {
+            let now = Instant::now();
+            self.begin_first_read_at(Some(now))?;
+            self.accept_checked_usage_inner(usage)
+        } else {
+            self.begin_first_read()?;
+            let accepted = self.accept_checked_usage_inner(usage)?;
+            self.gate()?;
+            Ok(accepted)
+        }
     }
 
     #[inline]
@@ -2465,5 +2525,83 @@ mod mixed_domain_tests {
             );
         }
         assert_eq!(job.snapshot().nodes, usages.len() as u64);
+    }
+
+    #[test]
+    fn accept_checked_usage_and_pre_io_check_preserves_first_read_and_manual_clock() {
+        use super::super::tag;
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        let body = b"first-read";
+        let digest = frame(tag::BYTES_CHUNK, body);
+        let usage = CheckedNodeUsage::checked(&digest, tag::BYTES_CHUNK, body).unwrap();
+        let existing = Existing {
+            store_bytes: 0,
+            staged_bytes: 0,
+        };
+        let limits = JobLimits::from_canonical_json(&serde_json::json!({
+            "max_total_wire_bytes": "1024",
+            "max_total_node_bytes": "1048576",
+            "max_total_nodes": "1",
+            "max_total_records": "100",
+            "max_total_requests": "10",
+            "max_elapsed_ms": "60000",
+            "max_staged_bytes": "1024",
+            "max_store_bytes": "4096"
+        }))
+        .unwrap();
+        let mut job_mono = Job::new_with_clock(limits, existing, JobClock::Monotonic).unwrap();
+        assert!(!job_mono.snapshot().started);
+        assert_eq!(
+            job_mono
+                .accept_checked_usage_and_pre_io_check(&usage)
+                .unwrap(),
+            NodeAcceptance::FirstAccept
+        );
+        assert!(job_mono.snapshot().started);
+        assert_eq!(
+            job_mono
+                .accept_checked_usage_and_pre_io_check(&usage)
+                .unwrap(),
+            NodeAcceptance::AlreadyAccepted
+        );
+        let body2 = b"second-node";
+        let digest2 = frame(tag::BYTES_CHUNK, body2);
+        let usage2 = CheckedNodeUsage::checked(&digest2, tag::BYTES_CHUNK, body2).unwrap();
+        let err = job_mono
+            .accept_checked_usage_and_pre_io_check(&usage2)
+            .unwrap_err();
+        assert_eq!(err.code(), LIMIT_EXCEEDED);
+        assert!(job_mono.stopped.is_some());
+
+        let base = Instant::now();
+        let ticks = Rc::new(Cell::new(0u64));
+        let ticks_clock = Rc::clone(&ticks);
+        let clock = move || {
+            let n = ticks_clock.get();
+            ticks_clock.set(n + 1);
+            if n == 0 {
+                base
+            } else {
+                base + Duration::from_millis(50)
+            }
+        };
+        let manual_limits = JobLimits::from_canonical_json(&serde_json::json!({
+            "max_total_wire_bytes": "1024",
+            "max_total_node_bytes": "1048576",
+            "max_total_nodes": "100",
+            "max_total_records": "100",
+            "max_total_requests": "10",
+            "max_elapsed_ms": "10",
+            "max_staged_bytes": "1024",
+            "max_store_bytes": "4096"
+        }))
+        .unwrap();
+        let mut job_manual = Job::new(manual_limits, existing, Box::new(clock)).unwrap();
+        let err = job_manual
+            .accept_checked_usage_and_pre_io_check(&usage)
+            .unwrap_err();
+        assert_eq!(err.code(), DEADLINE);
     }
 }

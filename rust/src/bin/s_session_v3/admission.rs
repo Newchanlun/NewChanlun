@@ -267,6 +267,24 @@ impl super::audit_budget::Budget for WriterScope {
     ) -> Result<(), newchan_rust::s_content::CodecError> {
         self.with_cold_account(|a| a.accept_checked_usage(frame.usage()).map(|_| ()))
     }
+    fn accept_prepared_frame_and_precheck(
+        &self,
+        frame: &newchan_rust::s_content::job::CheckedFrame,
+    ) -> Result<(), newchan_rust::s_content::CodecError> {
+        self.with_cold_account(|a| {
+            a.accept_checked_usage_and_pre_io_check(frame.usage())
+                .map(|_| ())
+        })
+    }
+    fn accept_prepared_scoped_and_precheck(
+        &self,
+        frame: &newchan_rust::s_content::job::ScopedFrame,
+    ) -> Result<(), newchan_rust::s_content::CodecError> {
+        self.with_cold_account(|a| {
+            a.accept_checked_usage_and_pre_io_check(frame.usage())
+                .map(|_| ())
+        })
+    }
     fn node(
         &self,
         digest: &newchan_rust::s_content::NodeDigest,

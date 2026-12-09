@@ -350,8 +350,20 @@ impl Budget for SharedAccounting<'_, '_> {
         frame: &CheckedFrame,
     ) -> Result<(), sc::CodecError> {
         self.with_account(|account| {
-            account.accept_checked_usage(frame.usage())?;
-            account.pre_io_check()
+            account
+                .accept_checked_usage_and_pre_io_check(frame.usage())
+                .map(|_| ())
+        })
+    }
+    #[inline]
+    fn accept_prepared_scoped_and_precheck(
+        &self,
+        frame: &sc::job::ScopedFrame,
+    ) -> Result<(), sc::CodecError> {
+        self.with_account(|account| {
+            account
+                .accept_checked_usage_and_pre_io_check(frame.usage())
+                .map(|_| ())
         })
     }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError> {
