@@ -1685,6 +1685,145 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(res_phantom.returncode, 0)
         self.assertIn("Heavy binary tests not subset of base", res_phantom.stderr)
 
+    def test_two_wave_threshold_runs_heavy_then_light_at_full_threads_and_rejects_bad_args(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys
+            names = os.environ["STUB_TW_NAMES"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            log_path = os.environ["STUB_TW_LOG"]
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write(f"{os.environ.get('RUST_TEST_THREADS', '')}\\t{','.join(rest[1:])}\\n")
+            fail_name = os.environ.get("STUB_TW_FAIL", "")
+            rc = 0
+            for n in rest[1:]:
+                if n == fail_name:
+                    print(f"test {n} ... FAILED")
+                    rc = 101
+                else:
+                    print(f"test {n} ... ok")
+            sys.exit(rc)
+            """
+        )
+        prebuilt = self.root / "tw_bin"
+        prebuilt.write_text(stub_script, encoding="utf-8")
+        prebuilt.chmod(0o755)
+        sha = shard.sha256_file(prebuilt)
+
+        all_names = [
+            "e::heavy_a",
+            "e::heavy_b",
+            "e::heavy_c",
+            "e::light_1",
+            "e::light_2",
+        ]
+        weights = self.root / "tw-weights.tsv"
+        weights.write_text(
+            "15.0\te::heavy_a\n13.0\te::heavy_b\n12.5\te::heavy_c\n0.2\te::light_1\n0.1\te::light_2\n",
+            encoding="utf-8",
+        )
+        tw_log = self.root / "tw.log"
+        env = dict(
+            self.env,
+            STUB_TW_NAMES=",".join(all_names),
+            STUB_TW_LOG=str(tw_log),
+            RUST_TEST_THREADS="4",
+        )
+        out_dir = self.root / "tw-ok"
+        res = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out_dir),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("shard_two_wave index=0 threshold=2.00 heavy=3 light=2 threads=4", res.stdout)
+        self.assertNotIn("shard_head_start", res.stdout)
+        waves = [line.split("\t") for line in tw_log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(waves), 2)
+        self.assertEqual(waves[0][0], "4")
+        self.assertEqual(waves[1][0], "4")
+        self.assertEqual(waves[0][1].split(","), ["e::heavy_a", "e::heavy_b", "e::heavy_c"])
+        self.assertEqual(waves[1][1].split(","), ["e::light_1", "e::light_2"])
+        verified = self.verify(1, [str(out_dir)])
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", verified.stdout)
+
+        # Wave 1 failure still propagates non-zero exit code
+        res_fail = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-fail"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=dict(env, STUB_TW_FAIL="e::heavy_b"), capture_output=True, text=True,
+        )
+        self.assertEqual(res_fail.returncode, 101)
+
+        # Bad threshold <= 0 fails closed
+        res_zero = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-zero"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_zero.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_zero.stderr)
+
+        # --two-wave-threshold without --prebuilt-bin fails closed
+        res_nopre = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-nopre"),
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_nopre.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_nopre.stderr)
+
+        # Combining --two-wave-threshold with --heavy-prebuilt-bin fails closed
+        res_combo = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-combo"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--heavy-prebuilt-bin", str(prebuilt),
+                "--expected-heavy-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_combo.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_combo.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
