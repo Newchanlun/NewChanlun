@@ -386,6 +386,17 @@ theorem divJudge_mirrorEquiv (recipe : ForceRecipe) (mode : ForceCompareMode) :
                               · simp [hbc]
                   · simp [guard, hgap]
 
+/-- 在线背驰由前缀决定：把整条历史 `H` 截到下标 `i`（含）后交给 `DivOnline`，所得读数满足
+`Chan.Defs.Path.DelayedCausal` 延迟 0。自由 `DivAnalysis` 下 `DivOnline` 的输入本来就是有限前缀，
+本条按类型成立，不含动力学内容；「读到当下」见基线 `divSegment_last_eq_now`。 -/
+theorem divOnline_delayedCausal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) :
+    Chan.Defs.Path.DelayedCausal
+      (fun (H : List ℚ) (i : Nat) =>
+        DivOnline rule analyse depth since (H.take (i + 1)) side spec mode) 0 := by
+  intro h i _
+  simp [List.take_take]
+
 end
 
 end Chan.Proofs.DivergenceBasics
