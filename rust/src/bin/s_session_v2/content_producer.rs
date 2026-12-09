@@ -2258,7 +2258,6 @@ impl Cc004Producer {
             let relations = {
                 #[cfg(all(
                     test,
-                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2279,7 +2278,6 @@ impl Cc004Producer {
             let leaf = {
                 #[cfg(all(
                     test,
-                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2318,7 +2316,6 @@ impl Cc004Producer {
             _ => {
                 #[cfg(all(
                     test,
-                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2340,7 +2337,6 @@ impl Cc004Producer {
                 digest: {
                     #[cfg(all(
                         test,
-                        not(feature = "s_native_delta_part_a_testonly"),
                         any(
                             not(feature = "s_lock_subset_testonly"),
                             feature = "s_session_heavy_subset_testonly"
@@ -3242,7 +3238,6 @@ fn array_from_node(
 ) -> Result<ArrayEntry, ProducerError> {
     #[cfg(all(
         test,
-        not(feature = "s_native_delta_part_a_testonly"),
         any(
             not(feature = "s_lock_subset_testonly"),
             feature = "s_session_heavy_subset_testonly"
@@ -3881,7 +3876,6 @@ pub(super) fn object_id_display(identity: &NodeDigest) -> impl fmt::Display {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::content_store::{init_schema, ReadStore, TxStore};
     use super::*;
@@ -5929,6 +5923,28 @@ mod tests {
         (objects, builds)
     }
 
+    fn verified_closure_digests(
+        nodes: &mut MemoryNodes,
+        refs: &[sc::ContentRef],
+    ) -> std::collections::BTreeSet<NodeDigest> {
+        struct Reads<'a> {
+            nodes: &'a mut MemoryNodes,
+            seen: std::collections::BTreeSet<NodeDigest>,
+        }
+        impl NodeSource for Reads<'_> {
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.seen.insert(*digest);
+                self.nodes.read(digest)
+            }
+        }
+        let mut reads = Reads {
+            nodes,
+            seen: std::collections::BTreeSet::new(),
+        };
+        sc::verify_many(&mut reads, refs.iter().cloned()).expect("产出全闭包可核");
+        reads.seen
+    }
+
     fn assert_parser_fractals_equal(
         old: &mut Fixture,
         shared: &mut Fixture,
@@ -5936,12 +5952,14 @@ mod tests {
         actual: &[Cc007Object],
     ) {
         assert_eq!(expected.len(), actual.len());
+        let mut refs = Vec::with_capacity(expected.len() * 10);
         for (expected, actual) in expected.iter().zip(actual) {
             assert_eq!(expected.object_id, actual.object_id);
             assert_eq!(expected.identity, actual.identity);
             assert_eq!(expected.fact_key, actual.fact_key);
             assert_eq!(expected.request_reasons, actual.request_reasons);
             assert_eq!(expected.knowledge_reasons, actual.knowledge_reasons);
+            assert_eq!(expected.requests.len(), actual.requests.len());
             for (expected, actual) in [
                 (&expected.record, &actual.record),
                 (&expected.payload, &actual.payload),
@@ -5957,11 +5975,29 @@ mod tests {
                 assert_eq!(expected.digest, actual.digest);
                 assert_eq!(expected.kind, actual.kind);
                 assert_eq!(expected.extent, actual.extent);
-                assert_eq!(
-                    render(&mut old.store, expected),
-                    render(&mut shared.store, actual)
-                );
+                refs.push(expected.content_ref());
             }
+        }
+        let old_nodes = verified_closure_digests(&mut old.store.nodes, &refs);
+        let shared_nodes = verified_closure_digests(&mut shared.store.nodes, &refs);
+        assert_eq!(old_nodes, shared_nodes);
+        for digest in &old_nodes {
+            let lhs = old.store.nodes.get(digest).unwrap();
+            let rhs = shared.store.nodes.get(digest).unwrap();
+            assert_eq!(lhs, rhs, "节点 {digest:?}");
+        }
+        if let (Some(e0), Some(a0)) = (expected.first(), actual.first()) {
+            assert_eq!(
+                render(&mut old.store, &e0.record),
+                render(&mut shared.store, &a0.record)
+            );
+        }
+        if expected.len() > 1 {
+            let (el, al) = (expected.last().unwrap(), actual.last().unwrap());
+            assert_eq!(
+                render(&mut old.store, &el.record),
+                render(&mut shared.store, &al.record)
+            );
         }
     }
 

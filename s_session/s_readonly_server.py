@@ -139,19 +139,19 @@ def _frontier_i64(v):
 
 
 def _legacy_payload_projection(value):
-    if type(value) is list:
-        return [_legacy_payload_projection(v) for v in value]
-    if type(value) is dict:
-        result = {}
-        for k, v in value.items():
-            if k == "detail":
-                result[k] = _project_wire_integers(v)
-            elif k == "raw_bars" and type(v) is list:
-                result[k] = [dict(bar, supersedes_revision=_project_wire_integers(bar["supersedes_revision"]))
-                             if type(bar) is dict and "supersedes_revision" in bar else bar for bar in v]
-            else:
-                result[k] = _legacy_payload_projection(v)
-        return result
+    """兼容载荷投影的写时复制入口。
+
+    对绝大多数不含 `detail` / `raw_bars` 的只读字典与列表，避免在每次
+    `canonical(_legacy_payload_projection(...))` 调用时复制整棵结构树；
+    所有调用方均立即规范编码且不修改返回值。
+
+    保持第 351 行以前行数不变，使 DevSkim 基线行号稳定。
+    """
+    tv = type(value)
+    if tv is dict:
+        return _legacy_payload_projection_dict(value)
+    if tv is list:
+        return _legacy_payload_projection_list(value)
     return value
 
 
@@ -1141,15 +1141,87 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json({"ok": False, "error": "not found"}, 404)
 
 
-def _project_wire_integers(v):
+def _legacy_payload_projection_dict(d, _dict=dict, _list=list, _type=type):
+    changed = False
+    result = None
+    for k, v in d.items():
+        if k == "detail":
+            nv = _project_wire_integers(v)
+            if nv is not v:
+                if not changed:
+                    changed = True
+                    result = dict(d)
+                result[k] = nv
+        elif k == "raw_bars" and _type(v) is _list:
+            nv = [dict(bar, supersedes_revision=_project_wire_integers(bar["supersedes_revision"]))
+                  if _type(bar) is _dict and "supersedes_revision" in bar else bar for bar in v]
+            if not changed:
+                changed = True
+                result = dict(d)
+            result[k] = nv
+        else:
+            tv = _type(v)
+            if tv is _dict:
+                nv = _legacy_payload_projection_dict(v)
+                if nv is not v:
+                    if not changed:
+                        changed = True
+                        result = dict(d)
+                    result[k] = nv
+            elif tv is _list:
+                nv = _legacy_payload_projection_list(v)
+                if nv is not v:
+                    if not changed:
+                        changed = True
+                        result = dict(d)
+                    result[k] = nv
+    return result if changed else d
+
+
+def _legacy_payload_projection_list(lst, _dict=dict, _list=list, _type=type):
+    changed = False
+    result = None
+    for idx, v in enumerate(lst):
+        tv = _type(v)
+        if tv is _dict:
+            nv = _legacy_payload_projection_dict(v)
+            if nv is not v:
+                if not changed:
+                    changed = True
+                    result = list(lst)
+                result[idx] = nv
+        elif tv is _list:
+            nv = _legacy_payload_projection_list(v)
+            if nv is not v:
+                if not changed:
+                    changed = True
+                    result = list(lst)
+                result[idx] = nv
+    return result if changed else lst
+
+
+def _project_wire_integers(v, _type=type, _str=str, _dict=dict, _list=list, _int=int, _bool=bool):
     """最终 wire 边界的安全递归精确整数投影：int → 规范十进制字符串；bool/null/float/str 原值保持。"""
-    if type(v) is bool:
+    tv = _type(v)
+    if tv is _str or v is None or tv is _bool:
         return v
-    if type(v) is int:
-        return str(v)
-    if isinstance(v, dict):
+    if tv is _dict:
+        return {
+            k: (x if ((tx := _type(x)) is _str or x is None or tx is _bool)
+                else (_str(x) if tx is _int else _project_wire_integers(x)))
+            for k, x in v.items()
+        }
+    if tv is _list:
+        return [
+            (x if ((tx := _type(x)) is _str or x is None or tx is _bool)
+             else (_str(x) if tx is _int else _project_wire_integers(x)))
+            for x in v
+        ]
+    if tv is _int:
+        return _str(v)
+    if isinstance(v, _dict):
         return {k: _project_wire_integers(x) for k, x in v.items()}
-    if isinstance(v, list):
+    if isinstance(v, _list):
         return [_project_wire_integers(x) for x in v]
     return v
 

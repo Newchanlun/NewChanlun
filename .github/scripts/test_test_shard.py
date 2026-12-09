@@ -1393,6 +1393,494 @@ class RunAndVerifyTests(unittest.TestCase):
             ],
         )
 
+    def test_dual_prebuilt_adaptive_chunks_rest_heavy_and_upgrades_to_full_threads(self) -> None:
+        # 24 rest_heavy items with top heavy tests exceeding chunk weight budget, plus 4 rest_light items.
+        # Chunk 1 takes only the top items meeting chunk_budget at threads=3; while chunk 1 runs, head finishes,
+        # so the remaining rest_heavy items immediately merge into a single threads=4 batch, followed by rest_light at threads=4.
+        heavy_top = [f"tests::heavy_top_{i:02d}" for i in range(4)]
+        heavy_tail = [f"tests::heavy_tail_{i:02d}" for i in range(20)]
+        rest_heavy = heavy_top + heavy_tail
+        light_names = [f"tests::light_{i:02d}" for i in range(4)]
+        heavy_names = ["tests::heavy_head"] + rest_heavy
+        base_names = heavy_names + light_names
+
+        weights = self.root / "heavy-adaptive-weights.tsv"
+        lines = ["25.00\ttests::heavy_head"]
+        lines += [f"12.00\t{n}" for n in heavy_top]
+        lines += [f"1.00\t{n}" for n in heavy_tail]
+        lines += [f"0.20\t{n}" for n in light_names]
+        weights.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys, time
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            fail_target = os.environ.get("STUB_FAIL_TARGET", "")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            thr = os.environ.get("RUST_TEST_THREADS", "")
+            if rest[1:] == ["tests::heavy_head"]:
+                time.sleep(0.05)
+            elif role == "HEAVY" and thr == "3":
+                time.sleep(0.18)
+            with open(os.environ["STUB_ADAPTIVE_LOG"], "a", encoding="utf-8") as f:
+                f.write(f"{role}\t{thr}\t{','.join(rest[1:])}\\n")
+            failed = False
+            for n in rest[1:]:
+                if fail_target and n == fail_target:
+                    print(f"test {n} ... FAILED")
+                    failed = True
+                else:
+                    print(f"test {n} ... ok")
+            sys.exit(101 if failed else 0)
+            """
+        )
+        base_bin = self.root / "base_adapt_bin"
+        heavy_bin = self.root / "heavy_adapt_bin"
+        for p in (base_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        base_sha = shard.sha256_file(base_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        alog = self.root / "adaptive-heavy.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_base_adapt_bin="BASE",
+            STUB_ROLE_heavy_adapt_bin="HEAVY",
+            STUB_NAMES_BASE=",".join(base_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_ADAPTIVE_LOG=str(alog),
+            RUST_TEST_THREADS="4",
+        )
+        res = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "adaptive-heavy-out"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        rows = [line.split("\t") for line in alog.read_text(encoding="utf-8").splitlines()]
+        heavy_rest_rows = [r for r in rows if r[0] == "HEAVY" and r[2] != "tests::heavy_head"]
+        base_rows = [r for r in rows if r[0] == "BASE"]
+        # first_w=12.0 * 3 = 36.0 -> first 3 items (36.0 >= 36.0) run at threads=3, then remaining 21 run at threads=4
+        self.assertEqual([r[1] for r in heavy_rest_rows], ["3", "4"])
+        self.assertEqual(heavy_rest_rows[0][2].split(","), heavy_top[:3])
+        self.assertEqual(len(heavy_rest_rows[1][2].split(",")), 21)
+        self.assertEqual(sorted(n for r in heavy_rest_rows for n in r[2].split(",")), sorted(rest_heavy))
+        self.assertEqual(len(base_rows), 1)
+        self.assertEqual(base_rows[0][1], "4")
+        self.assertEqual(sorted(base_rows[0][2].split(",")), sorted(light_names))
+
+        # Failure in first rest_heavy chunk still runs remaining rest_heavy + rest_light and propagates rc=101
+        flog = self.root / "adaptive-heavy-fail.log"
+        res_fail = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "adaptive-heavy-fail-out"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_ADAPTIVE_LOG=str(flog), STUB_FAIL_TARGET=heavy_top[0]),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_fail.returncode, 101, res_fail.stderr)
+        frows = [line.split("\t") for line in flog.read_text(encoding="utf-8").splitlines()]
+        f_heavy = [r for r in frows if r[0] == "HEAVY" and r[2] != "tests::heavy_head"]
+        f_base = [r for r in frows if r[0] == "BASE"]
+        self.assertEqual([r[1] for r in f_heavy], ["3", "4"])
+        self.assertEqual(sorted(n for r in f_heavy for n in r[2].split(",")), sorted(rest_heavy))
+        self.assertEqual(sorted(n for r in f_base for n in r[2].split(",")), sorted(light_names))
+
+    def test_tests_file_dual_bin_routing_and_fail_closed_guards(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            log_path = os.environ.get("STUB_TF_LOG")
+            if log_path:
+                with open(log_path, "a", encoding="utf-8") as f:
+                    for n in rest[1:]:
+                        f.write(f"{role}\t{n}\\n")
+            for n in rest[1:]:
+                print(f"test {n} ... ok")
+            sys.exit(0)
+            """
+        )
+        full_bin = self.root / "tf_full_bin"
+        heavy_bin = self.root / "tf_heavy_bin"
+        for p in (full_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        full_sha = shard.sha256_file(full_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        full_names = ["a::base_1", "n::heavy_1", "n::heavy_2", "n::light_1", "n::skip_1488"]
+        heavy_names = ["a::base_1", "n::heavy_1", "n::heavy_2", "n::skip_1488"]
+        run_names = ["n::heavy_1", "n::heavy_2", "n::light_1"]
+        tf = self.root / "delta-run.txt"
+        tf.write_text("\n".join(run_names) + "\n", encoding="utf-8")
+        weights = self.root / "tf-weights.tsv"
+        weights.write_text("15.0\tn::heavy_1\n12.0\tn::heavy_2\n0.2\tn::light_1\n", encoding="utf-8")
+        tf_log = self.root / "tf-route.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_tf_full_bin="FULL",
+            STUB_ROLE_tf_heavy_bin="HEAVY",
+            STUB_NAMES_FULL=",".join(full_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_TF_LOG=str(tf_log),
+            RUST_TEST_THREADS="4",
+        )
+        dirs: list[str] = []
+        for idx in range(2):
+            out_dir = self.root / f"tf-shard-{idx}"
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--out",
+                    str(out_dir),
+                    "--tests-file",
+                    str(tf),
+                    "--prebuilt-bin",
+                    str(full_bin),
+                    "--expected-binary-sha256",
+                    full_sha,
+                    "--heavy-prebuilt-bin",
+                    str(heavy_bin),
+                    "--expected-heavy-binary-sha256",
+                    heavy_sha,
+                    "--light-weight-scale",
+                    "2.5",
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            dirs.append(str(out_dir))
+        verified = self.verify(2, dirs)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=3 ok=3 ignored=0 failed=0", verified.stdout)
+        routed = dict(line.split("\t")[::-1] for line in tf_log.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(routed, {"n::heavy_1": "HEAVY", "n::heavy_2": "HEAVY", "n::light_1": "FULL"})
+
+        # Missing test in prebuilt binary fails closed
+        bad_tf = self.root / "bad-missing.txt"
+        bad_tf.write_text("n::heavy_1\nn::missing_test\n", encoding="utf-8")
+        res_miss = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-miss"),
+                "--tests-file", str(bad_tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_miss.returncode, 0)
+        self.assertIn("Tests file entries missing from prebuilt binary", res_miss.stderr)
+
+        # Unsorted tests file fails closed
+        unsorted_tf = self.root / "bad-unsorted.txt"
+        unsorted_tf.write_text("n::light_1\nn::heavy_1\n", encoding="utf-8")
+        res_unsort = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-unsort"),
+                "--tests-file", str(unsorted_tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_unsort.returncode, 0)
+        self.assertIn("Unsorted or duplicate tests file", res_unsort.stderr)
+
+        # Combining --tests-file with --skip fails closed
+        res_skip = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-skip"),
+                "--tests-file", str(tf), "--skip", "foo",
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_skip.returncode, 0)
+        self.assertIn("Invalid tests file configuration", res_skip.stderr)
+
+        # Phantom test in heavy binary fails closed even if absent from tests-file
+        res_phantom = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run", "--index", "0", "--count", "1",
+                "--weights", str(weights), "--out", str(self.root / "tf-phantom"),
+                "--tests-file", str(tf),
+                "--prebuilt-bin", str(full_bin), "--expected-binary-sha256", full_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin), "--expected-heavy-binary-sha256", heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_NAMES_HEAVY="n::heavy_1,n::phantom_only_heavy"),
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_phantom.returncode, 0)
+        self.assertIn("Heavy binary tests not subset of base", res_phantom.stderr)
+
+    def test_two_wave_threshold_runs_heavy_then_light_at_full_threads_and_rejects_bad_args(self) -> None:
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys
+            names = os.environ["STUB_TW_NAMES"].split(",")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            log_path = os.environ["STUB_TW_LOG"]
+            with open(log_path, "a", encoding="utf-8") as f:
+                f.write(f"{os.environ.get('RUST_TEST_THREADS', '')}\\t{','.join(rest[1:])}\\n")
+            fail_name = os.environ.get("STUB_TW_FAIL", "")
+            rc = 0
+            for n in rest[1:]:
+                if n == fail_name:
+                    print(f"test {n} ... FAILED")
+                    rc = 101
+                else:
+                    print(f"test {n} ... ok")
+            sys.exit(rc)
+            """
+        )
+        prebuilt = self.root / "tw_bin"
+        prebuilt.write_text(stub_script, encoding="utf-8")
+        prebuilt.chmod(0o755)
+        sha = shard.sha256_file(prebuilt)
+
+        all_names = [
+            "e::heavy_a",
+            "e::heavy_b",
+            "e::heavy_c",
+            "e::light_1",
+            "e::light_2",
+        ]
+        weights = self.root / "tw-weights.tsv"
+        weights.write_text(
+            "15.0\te::heavy_a\n13.0\te::heavy_b\n12.5\te::heavy_c\n0.2\te::light_1\n0.1\te::light_2\n",
+            encoding="utf-8",
+        )
+        tw_log = self.root / "tw.log"
+        env = dict(
+            self.env,
+            STUB_TW_NAMES=",".join(all_names),
+            STUB_TW_LOG=str(tw_log),
+            RUST_TEST_THREADS="4",
+        )
+        out_dir = self.root / "tw-ok"
+        res = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out_dir),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("shard_two_wave index=0 threshold=2.00 heavy=3 light=2 threads=4", res.stdout)
+        self.assertNotIn("shard_head_start", res.stdout)
+        waves = [line.split("\t") for line in tw_log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(waves), 2)
+        self.assertEqual(waves[0][0], "4")
+        self.assertEqual(waves[1][0], "4")
+        self.assertEqual(waves[0][1].split(","), ["e::heavy_a", "e::heavy_b", "e::heavy_c"])
+        self.assertEqual(waves[1][1].split(","), ["e::light_1", "e::light_2"])
+        verified = self.verify(1, [str(out_dir)])
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", verified.stdout)
+
+        # Wave 1 failure still propagates non-zero exit code
+        res_fail = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-fail"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=dict(env, STUB_TW_FAIL="e::heavy_b"), capture_output=True, text=True,
+        )
+        self.assertEqual(res_fail.returncode, 101)
+
+        # Bad threshold <= 0 fails closed
+        res_zero = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-zero"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_zero.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_zero.stderr)
+
+        # --two-wave-threshold without --prebuilt-bin fails closed
+        res_nopre = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-nopre"),
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_nopre.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_nopre.stderr)
+
+        # Combining --two-wave-threshold with --heavy-prebuilt-bin fails closed
+        res_combo = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-combo"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--heavy-prebuilt-bin", str(prebuilt),
+                "--expected-heavy-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(res_combo.returncode, 0)
+        self.assertIn("Invalid two-wave threshold", res_combo.stderr)
+
+        # Wave 2 failure also propagates non-zero exit code
+        res_fail2 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(self.root / "tw-fail-w2"),
+                "--prebuilt-bin", str(prebuilt),
+                "--expected-binary-sha256", sha,
+                "--two-wave-threshold", "2.0",
+            ],
+            cwd=self.root, env=dict(env, STUB_TW_FAIL="e::light_2"), capture_output=True, text=True,
+        )
+        self.assertEqual(res_fail2.returncode, 101)
+
+        # Negative / NaN / Inf thresholds fail closed
+        for bad_val in ("-1.0", "nan", "inf", "-inf"):
+            res_bad = subprocess.run(
+                [
+                    sys.executable, str(SCRIPT), "run",
+                    "--index", "0", "--count", "1",
+                    "--weights", str(weights),
+                    "--out", str(self.root / f"tw-bad-{bad_val}"),
+                    "--prebuilt-bin", str(prebuilt),
+                    "--expected-binary-sha256", sha,
+                    f"--two-wave-threshold={bad_val}",
+                ],
+                cwd=self.root, env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(res_bad.returncode, 0, bad_val)
+            self.assertIn("Invalid two-wave threshold", res_bad.stderr)
+
+        # Single-empty-wave boundaries (all light or all heavy) still execute full set once
+        for label, thresh, want_h, want_l in (("all-light", "99.0", 0, 5), ("all-heavy", "0.05", 5, 0)):
+            single_log = self.root / f"tw-{label}.log"
+            single_out = self.root / f"tw-{label}"
+            res_single = subprocess.run(
+                [
+                    sys.executable, str(SCRIPT), "run",
+                    "--index", "0", "--count", "1",
+                    "--weights", str(weights),
+                    "--out", str(single_out),
+                    "--prebuilt-bin", str(prebuilt),
+                    "--expected-binary-sha256", sha,
+                    "--two-wave-threshold", thresh,
+                ],
+                cwd=self.root, env=dict(env, STUB_TW_LOG=str(single_log)), capture_output=True, text=True,
+            )
+            self.assertEqual(res_single.returncode, 0, res_single.stderr)
+            self.assertIn(f"heavy={want_h} light={want_l}", res_single.stdout)
+            lines = single_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(len(lines[0].split("\t")[1].split(",")), 5)
+            ver_single = self.verify(1, [str(single_out)])
+            self.assertEqual(ver_single.returncode, 0, ver_single.stderr)
+            self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", ver_single.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

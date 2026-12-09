@@ -472,5 +472,4 @@ impl Drop for OrdinaryAuditMaterials {
 }
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 #[path = "ordinary_materials_tests.rs"]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests;

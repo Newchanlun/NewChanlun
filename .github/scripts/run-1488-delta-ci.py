@@ -28,12 +28,14 @@ PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {
     "s_bin_slim_lib_testonly",
     "s_native_delta_subset_testonly",
 }
-PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
-    "s_native_delta_part_a_testonly",
+PREBUILT_NATIVE_HEAVY_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
+    "s_lock_subset_testonly",
+    "s_s4_lock_subset_testonly",
+    "s_native_heavy_subset_testonly",
 }
 PREBUILT_NATIVE_PROFILES = {
-    "native": ("s-native-prebuilt-bin/1", PREBUILT_NATIVE_FEATURE_CLOSURE),
-    "native-part-a": ("s-native-part-a-prebuilt-bin/1", PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE),
+    "native": ("s-native-prebuilt-bin/1", PREBUILT_NATIVE_FEATURE_CLOSURE, "bin.feature"),
+    "native-heavy": ("s-native-heavy-prebuilt-bin/1", PREBUILT_NATIVE_HEAVY_FEATURE_CLOSURE, "bin.heavy"),
 }
 
 SLIM_LIB_EXTRA_FEATURES = frozenset({
@@ -1336,20 +1338,21 @@ def select_prebuilt_binary(
         raise ValueError(f"预构建 metadata features 非列表：{features!r}")
     check_feature_closure(mode, features, prebuilt_bin=True, prebuilt_profile=profile)
 
-    list_name = meta.get("list_file", "bin.feature")
-    if list_name != "bin.feature":
-        raise ValueError(f"预构建 metadata list_file 非法：{list_name!r}")
+    expected_list_name = expected_spec[2]
+    list_name = meta.get("list_file", expected_list_name)
+    if list_name != expected_list_name:
+        raise ValueError(f"预构建 metadata list_file 非法：{list_name!r}（预期 {expected_list_name!r}）")
     feature_list_path = artifact_dir / list_name
     if not feature_list_path.is_file():
-        raise ValueError("预构建产物 bin.feature 缺失")
+        raise ValueError(f"预构建产物 {list_name} 缺失")
     list_bytes = feature_list_path.read_bytes()
     actual_list_sha = hashlib.sha256(list_bytes).hexdigest()
     if actual_list_sha != meta.get("list_sha256"):
-        raise ValueError("预构建产物 bin.feature 缺失或 sha256 不符")
+        raise ValueError(f"预构建产物 {list_name} 缺失或 sha256 不符")
     expected_names = [line for line in list_bytes.decode("utf-8").splitlines() if line]
     if not expected_names or meta.get("test_count") != len(expected_names):
         raise ValueError(
-            f"预构建产物 test_count 与 bin.feature 不符：metadata={meta.get('test_count')} vs list={len(expected_names)}"
+            f"预构建产物 test_count 与 {list_name} 不符：metadata={meta.get('test_count')} vs list={len(expected_names)}"
         )
 
     archive_name = meta.get("archive_name")
@@ -1484,6 +1487,12 @@ ESTIMATED_SECONDS = {
     "v3::audit_owner::construction_tests::b2_native_source_phase_errors_precede_later_bad_material": 261,
     "v3::audit_owner::construction_tests::b2_native_source_future_duplicates_preserve_earlier_actual_fault": 141,
     "v3::generation::tests::delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full": 100,
+    "v3::source_audit::source_delta::tests::four_cuts_add_replace_remove_observations_keep_multiset_counts": 18,
+    "v3::source_audit::source_delta::tests::missing_and_duplicate_witness_slots_match_frozen_rejection": 16,
+    "v3::source_audit::source_delta::tests::first_occurrence_payload_identity_precedes_later_duplicate_id": 14,
+    "v3::source_audit::source_delta::tests::nonempty_root_and_unchanged_cut_match_independent_oracle": 12,
+    "v3::source_audit::source_delta::tests::first_occurrence_witness_payload_precedes_later_duplicate_slot": 10,
+    "v3::generation::tests::delta_full_six_roots_revision_swap_insertion_and_metadata_match_full": 8,
 }
 
 

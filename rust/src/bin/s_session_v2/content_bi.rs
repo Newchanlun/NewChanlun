@@ -2396,12 +2396,61 @@ mod tests {
         String::from_utf8(out).expect("规范渲染是 UTF-8")
     }
 
-    fn render_value(value: &CValue) -> Value {
+    fn render_value_via_codec(value: &CValue) -> Value {
         let mut scratch = MemoryNodes::default();
         let built = sc::write_value(&mut scratch, value).expect("写值");
         let mut out: Vec<u8> = Vec::new();
         sc::render_canonical(&mut scratch, &built.content_ref(), &mut out).expect("渲染");
         serde_json::from_slice(&out).expect("合法 JSON")
+    }
+
+    fn render_value(value: &CValue) -> Value {
+        match value {
+            CValue::Null => Value::Null,
+            CValue::Bool(b) => Value::Bool(*b),
+            CValue::String(s) => Value::String(s.clone()),
+            CValue::Number(token) => {
+                let raw = token.as_str();
+                let digits = raw.strip_prefix('-').unwrap_or(raw);
+                let canonical_int = raw == "0"
+                    || (!digits.is_empty()
+                        && digits.as_bytes()[0] != b'0'
+                        && digits.bytes().all(|b| b.is_ascii_digit()));
+                if canonical_int {
+                    serde_json::from_str(raw).expect("合法 JSON")
+                } else {
+                    render_value_via_codec(value)
+                }
+            }
+            CValue::Array(items) => Value::Array(items.iter().map(render_value).collect()),
+            CValue::Object(fields) => {
+                let mut map = serde_json::Map::new();
+                for (k, v) in fields {
+                    assert!(
+                        map.insert(k.clone(), render_value(v)).is_none(),
+                        "对象键重复：{k}"
+                    );
+                }
+                Value::Object(map)
+            }
+            CValue::JsonText(_) | CValue::BatchSelf | CValue::Edge(_) => {
+                render_value_via_codec(value)
+            }
+        }
+    }
+
+    type RenderCache = std::collections::HashMap<(NodeDigest, sc::Kind, Option<u64>), String>;
+
+    fn render_built_cached<'a>(
+        store: &mut CountingStore,
+        cache: &'a mut RenderCache,
+        built: &Built,
+    ) -> &'a str {
+        let key = (built.digest, built.kind, built.extent);
+        cache
+            .entry(key)
+            .or_insert_with(|| render_built(&mut *store, built))
+            .as_str()
     }
 
     /// 旧对象 id → 新 `obj3` id 的身份映射（按 kind + 事实键一一对应）。
@@ -2440,7 +2489,8 @@ mod tests {
     /// 新旧**全部逻辑字段**对拍：三条公开边的规范渲染字节、载荷（只规范 obj3 身份及其内嵌
     /// 关联：`witness_object_id` / `change_event.object_id`）、记录（旧十项 + 三条内容边）。
     fn assert_parity(
-        store: &mut dyn NodeStore,
+        store: &mut CountingStore,
+        cache: &mut RenderCache,
         build: &BiBuild,
         oracle: &[Value],
         oracle_relations: &[Value],
@@ -2460,7 +2510,7 @@ mod tests {
                 (&object.source_coords, "source_coords_json"),
             ] {
                 assert_eq!(
-                    render_built(&mut *store, built),
+                    render_built_cached(store, cache, built),
                     want[field].as_str().expect("oracle 文本"),
                     "{label} #{index} {kind} {field}"
                 );
@@ -2493,16 +2543,16 @@ mod tests {
                 }
                 _ => {}
             }
+            let payload_text = render_built_cached(store, cache, &object.payload);
             if !normalized_identity {
                 // 载荷里没有 obj3 内嵌关联时保留逐字节对拍（不放宽）。
                 assert_eq!(
-                    render_built(&mut *store, &object.payload),
+                    payload_text,
                     want["payload_json"].as_str().expect("oracle 文本"),
                     "{label} #{index} {kind} payload_json"
                 );
             }
-            let rendered: Value = serde_json::from_str(&render_built(&mut *store, &object.payload))
-                .expect("新载荷是合法 JSON");
+            let rendered: Value = serde_json::from_str(payload_text).expect("新载荷是合法 JSON");
             assert_eq!(rendered, expected, "{label} #{index} {kind} 载荷");
 
             let mut record_expected = want.clone();
@@ -2519,7 +2569,7 @@ mod tests {
                         .expect("oracle 文本是合法 JSON");
             }
             let rendered_record: Value =
-                serde_json::from_str(&render_built(&mut *store, &object.record))
+                serde_json::from_str(render_built_cached(store, cache, &object.record))
                     .expect("记录是合法 JSON");
             assert_eq!(
                 rendered_record, record_expected,
@@ -2575,6 +2625,7 @@ mod tests {
         store: CountingStore,
         producer: Cc004Producer,
         bi: ContentBi,
+        render_cache: RenderCache,
     }
 
     impl Harness {
@@ -2583,6 +2634,7 @@ mod tests {
                 store: CountingStore::default(),
                 producer: Cc004Producer::new(tb02a::PROFILE, RULE_REVISION),
                 bi: ContentBi::new(),
+                render_cache: RenderCache::new(),
             }
         }
 
@@ -2666,6 +2718,7 @@ mod tests {
             .expect("内容构造");
         assert_parity(
             &mut harness.store,
+            &mut harness.render_cache,
             &build,
             &oracle,
             &oracle_relations,

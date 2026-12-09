@@ -590,22 +590,22 @@ class NativePrebuiltBinTest(unittest.TestCase):
         self.assertIn("rust-build-s-native-bin", delta_job)
         self.assertIn("rust-build-s-native-bin", fields_job)
 
-        # Shard matrix must provide a complete contiguous 0/N..(N-1)/N partition per binary half
-        # (2-way native split: bin_part a and bin_part b, each with N >= 2 shards, >= 4 shards total).
-        entries = re.findall(
-            r'bin_part:\s*(\w+)\s+profile:\s*([a-z0-9-]+)\s+part:\s*"(\d+/\d+)"',
-            delta_job,
-        )
-        self.assertGreaterEqual(len(entries), 4, f"expected >= 4 shard entries, got {entries!r}")
-        by_half: dict[str, list[str]] = {}
-        for bin_part, profile, part in entries:
-            self.assertEqual(profile, f"native-part-{bin_part}")
-            by_half.setdefault(bin_part, []).append(part)
-        self.assertEqual(sorted(by_half.keys()), ["a", "b"])
-        for half, parts in by_half.items():
-            n = len(parts)
-            self.assertGreaterEqual(n, 2, f"half {half} needs >= 2 shards")
-            self.assertEqual(parts, [f"{i}/{n}" for i in range(n)])
+        # Shard matrix must provide a complete contiguous 0..(N-1) dual-bin partition
+        # matching S_NATIVE_SHARDS (N >= 3) and use both native-full and native-heavy artifacts.
+        m_shards = re.search(r"shard:\s*\[([0-9,\s]+)\]", delta_job)
+        self.assertIsNotNone(m_shards, "missing shard matrix in rust-test-s-native")
+        shards = [int(tok.strip()) for tok in m_shards.group(1).split(",") if tok.strip()]
+        self.assertGreaterEqual(len(shards), 3, f"expected >= 3 shards, got {shards!r}")
+        self.assertEqual(shards, list(range(len(shards))))
+        m_env_shards = re.search(r'S_NATIVE_SHARDS:\s*"(\d+)"', delta_job)
+        self.assertIsNotNone(m_env_shards, "missing S_NATIVE_SHARDS in rust-test-s-native")
+        self.assertEqual(int(m_env_shards.group(1)), len(shards))
+        self.assertIn("rust-build-s-native-list", delta_job)
+        self.assertIn("--profile native-full", delta_job)
+        self.assertIn("--profile native-heavy", delta_job)
+        self.assertIn("--heavy-prebuilt-bin", delta_job)
+        self.assertIn("--tests-file", delta_job)
+        self.assertIn("--profile native-heavy", fields_job)
 
         # Every extra skipped lock appended to native-1488-locks.txt must be explicitly
         # required to pass by s-fields-native-1488.
@@ -1571,191 +1571,15 @@ class NativePrebuiltBinTest(unittest.TestCase):
 
         # Verify ci.yml and rust-job-setup wiring
         ci_text = (SCRIPTS_DIR.parent / "workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertIn("s_native_delta_part_a_testonly", ci_text)
-        self.assertIn("s_native_delta_part_b_testonly", ci_text)
+        self.assertIn("s_native_heavy_subset_testonly", ci_text)
         self.assertIn("rust-build-s-native-list:", ci_text)
         self.assertIn("rust-test-s-native-coverage:", ci_text)
         self.assertIn("verify-native-delta-coverage", ci_text)
-        self.assertIn("--subset-part-a-artifact", ci_text)
-        self.assertIn("--subset-part-b-artifact", ci_text)
-        self.assertIn("CI_DELTA_ALLOW_SUBSET_BASE=1", ci_text)
+        self.assertIn("--heavy-artifact", ci_text)
+        self.assertIn("s-native-heavy-bin-test", ci_text)
         setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
         self.assertIn("rust-build-s-native-bin", setup_text)
         self.assertIn("rust-build-s-native-list", setup_text)
-
-    def test_verify_native_delta_coverage_two_way_disjoint_union_and_fail_closed(self):
-        part_a_features = sorted(MODULE.FEATURE_CLOSURES["native-part-a"])
-        part_b_features = sorted(MODULE.FEATURE_CLOSURES["native-part-b"])
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            base_tests = ["a::base_1", "a::base_2"]
-            full_tests = base_tests + ["n::delta_a1", "n::delta_b1", "n::delta_b2"]
-            rust, base_log, _ = _make_fake_repo(root, base_tests=base_tests, native_tests=full_tests)
-            unpack_root = root / "unpack"
-
-            def make_bin_and_log(bin_name: str, listed: list[str], features: list[str]) -> pathlib.Path:
-                b = rust / "target/debug/deps" / bin_name
-                body = "".join(f"{t}: test\\n" for t in listed)
-                b.write_text(
-                    "#!/usr/bin/env bash\n"
-                    "set -euo pipefail\n"
-                    "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
-                    f"  printf '{body}'\n"
-                    "  exit 0\n"
-                    "fi\n"
-                    "exit 0\n",
-                    encoding="utf-8",
-                )
-                b.chmod(0o755)
-                log = root / f"{bin_name}.json"
-                log.write_text(
-                    json.dumps({
-                        "reason": "compiler-artifact",
-                        "profile": {"test": True},
-                        "executable": str(b),
-                        "features": features,
-                        "target": {
-                            "name": "s_structure_session",
-                            "kind": ["bin"],
-                            "src_path": str(rust / "src/bin/s_structure_session.rs"),
-                        },
-                        "manifest_path": str(rust / "Cargo.toml"),
-                    })
-                    + "\n"
-                    + json.dumps({"reason": "build-finished", "success": True})
-                    + "\n",
-                    encoding="utf-8",
-                )
-                return log
-
-            full_log = make_bin_and_log("s_structure_session-full2", full_tests, NATIVE_FULL_FEATURES)
-            part_a_log = make_bin_and_log("s_structure_session-pa", ["a::base_2", "n::delta_a1"], part_a_features)
-            part_b_log = make_bin_and_log("s_structure_session-pb", ["n::delta_b1", "n::delta_b2"], part_b_features)
-            part_b_overlap_log = make_bin_and_log("s_structure_session-pb-ov", ["n::delta_a1", "n::delta_b1", "n::delta_b2"], part_b_features)
-            part_b_miss_log = make_bin_and_log("s_structure_session-pb-miss", ["n::delta_b1"], part_b_features)
-            part_b_extra_log = make_bin_and_log("s_structure_session-pb-ext", ["n::delta_b1", "n::delta_b2", "n::phantom"], part_b_features)
-
-            base_art = root / "art-base2"
-            full_art = root / "art-full2"
-            pa_art = root / "art-pa"
-            pb_art = root / "art-pb"
-            pb_ov_art = root / "art-pb-ov"
-            pb_miss_art = root / "art-pb-miss"
-            pb_ext_art = root / "art-pb-ext"
-            fake_git = ("a" * 40, "b" * 40)
-
-            with (
-                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
-                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
-            ):
-                for prof, log, out in [
-                    ("base", base_log, base_art),
-                    ("native-full", full_log, full_art),
-                    ("native-part-a", part_a_log, pa_art),
-                    ("native-part-b", part_b_log, pb_art),
-                    ("native-part-b", part_b_overlap_log, pb_ov_art),
-                    ("native-part-b", part_b_miss_log, pb_miss_art),
-                    ("native-part-b", part_b_extra_log, pb_ext_art),
-                ]:
-                    self.assertEqual(
-                        MODULE.main(["package-bin", "--profile", prof, "--build-log", str(log), "--rust-dir", str(rust), "--out-dir", str(out), "--codec", "gzip"]),
-                        0,
-                    )
-
-                # Happy 4-binary verification
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-part-a-artifact", str(pa_art),
-                        "--subset-part-b-artifact", str(pb_art),
-                        "--full-artifact", str(full_art),
-                        "--rust-dir", str(rust),
-                        "--unpack-root", str(unpack_root),
-                    ]),
-                    0,
-                )
-
-                # unpack-and-verify accepts matching profile and rejects swapped part a/b profiles
-                out_a = root / "unpacked-a"
-                self.assertEqual(
-                    MODULE.main([
-                        "unpack-and-verify",
-                        "--profile", "native-part-a",
-                        "--bin-artifact", str(pa_art),
-                        "--base-artifact", str(base_art),
-                        "--rust-dir", str(rust),
-                        "--out-bin", str(out_a),
-                    ]),
-                    0,
-                )
-                self.assertEqual(
-                    MODULE.main([
-                        "unpack-and-verify",
-                        "--profile", "native-part-b",
-                        "--bin-artifact", str(pa_art),
-                        "--base-artifact", str(base_art),
-                        "--rust-dir", str(rust),
-                        "--out-bin", str(root / "unpacked-wrong"),
-                    ]),
-                    1,
-                )
-
-                # Overlap between part a and part b fails closed
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-part-a-artifact", str(pa_art),
-                        "--subset-part-b-artifact", str(pb_ov_art),
-                        "--full-artifact", str(full_art),
-                        "--rust-dir", str(rust),
-                        "--unpack-root", str(unpack_root),
-                    ]),
-                    1,
-                )
-
-                # Missing delta test fails closed
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-part-a-artifact", str(pa_art),
-                        "--subset-part-b-artifact", str(pb_miss_art),
-                        "--full-artifact", str(full_art),
-                        "--rust-dir", str(rust),
-                        "--unpack-root", str(unpack_root),
-                    ]),
-                    1,
-                )
-
-                # Extra test not in full fails closed
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-part-a-artifact", str(pa_art),
-                        "--subset-part-b-artifact", str(pb_ext_art),
-                        "--full-artifact", str(full_art),
-                        "--rust-dir", str(rust),
-                        "--unpack-root", str(unpack_root),
-                    ]),
-                    1,
-                )
-
-                # Swapping part_a and part_b artifacts fails closed on profile/schema check
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-part-a-artifact", str(pb_art),
-                        "--subset-part-b-artifact", str(pa_art),
-                        "--full-artifact", str(full_art),
-                        "--rust-dir", str(rust),
-                        "--unpack-root", str(unpack_root),
-                    ]),
-                    1,
-                )
 
     def test_base_heavy_profile_package_unpack_and_cross_profile_rejection(self):
         heavy_features = [
@@ -1962,6 +1786,156 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(pfail.returncode, 101)
+
+    def test_verify_native_delta_coverage_heavy_dual_bin_and_fail_closed(self):
+        heavy_features = sorted(MODULE.FEATURE_CLOSURES["native-heavy"])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            base_tests = ["a::base_1", "a::base_2"]
+            full_tests = base_tests + ["n::heavy_1", "n::light_1", "n::light_2"]
+            rust, base_log, _ = _make_fake_repo(root, base_tests=base_tests, native_tests=full_tests)
+            unpack_root = root / "unpack"
+
+            def make_bin_and_log(bin_name: str, listed: list[str], features: list[str]) -> pathlib.Path:
+                b = rust / "target/debug/deps" / bin_name
+                body = "".join(f"{t}: test\\n" for t in listed)
+                b.write_text(
+                    "#!/usr/bin/env bash\n"
+                    "set -euo pipefail\n"
+                    "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                    f"  printf '{body}'\n"
+                    "  exit 0\n"
+                    "fi\n"
+                    "exit 0\n",
+                    encoding="utf-8",
+                )
+                b.chmod(0o755)
+                log = root / f"{bin_name}.json"
+                log.write_text(
+                    json.dumps({
+                        "reason": "compiler-artifact",
+                        "profile": {"test": True},
+                        "executable": str(b),
+                        "features": features,
+                        "target": {
+                            "name": "s_structure_session",
+                            "kind": ["bin"],
+                            "src_path": str(rust / "src/bin/s_structure_session.rs"),
+                        },
+                        "manifest_path": str(rust / "Cargo.toml"),
+                    })
+                    + "\n"
+                    + json.dumps({"reason": "build-finished", "success": True})
+                    + "\n",
+                    encoding="utf-8",
+                )
+                return log
+
+            full_log = make_bin_and_log("s_structure_session-full-h", full_tests, NATIVE_FULL_FEATURES)
+            heavy_ok_log = make_bin_and_log("s_structure_session-heavy-ok", ["a::base_2", "n::heavy_1"], heavy_features)
+            heavy_extra_log = make_bin_and_log("s_structure_session-heavy-ext", ["n::heavy_1", "n::phantom"], heavy_features)
+            heavy_empty_delta_log = make_bin_and_log("s_structure_session-heavy-empty", ["a::base_2"], heavy_features)
+
+            base_art = root / "art-base-h"
+            full_art = root / "art-full-h"
+            heavy_art = root / "art-heavy-ok"
+            heavy_extra_art = root / "art-heavy-ext"
+            heavy_empty_art = root / "art-heavy-empty"
+            fake_git = ("c" * 40, "d" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                for prof, log, out in [
+                    ("base", base_log, base_art),
+                    ("native-full", full_log, full_art),
+                    ("native-heavy", heavy_ok_log, heavy_art),
+                    ("native-heavy", heavy_extra_log, heavy_extra_art),
+                    ("native-heavy", heavy_empty_delta_log, heavy_empty_art),
+                ]:
+                    self.assertEqual(
+                        MODULE.main(["package-bin", "--profile", prof, "--build-log", str(log), "--rust-dir", str(rust), "--out-dir", str(out), "--codec", "gzip"]),
+                        0,
+                    )
+
+                # Valid dual-bin coverage passes
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--heavy-artifact", str(heavy_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    0,
+                )
+
+                # unpack-and-verify with --profile native-full --write-env writes verified PREBUILT_NATIVE_FULL_* vars
+                env_out = root / "native-full.env"
+                unpacked_full = root / "unpacked-full/s_structure_session"
+                base_list_out = root / "out.base"
+                full_list_out = root / "out.full"
+                self.assertEqual(
+                    MODULE.main([
+                        "unpack-and-verify",
+                        "--profile", "native-full",
+                        "--bin-artifact", str(full_art),
+                        "--base-artifact", str(base_art),
+                        "--rust-dir", str(rust),
+                        "--out-bin", str(unpacked_full),
+                        "--out-base-list", str(base_list_out),
+                        "--out-feature-list", str(full_list_out),
+                        "--write-env", str(env_out),
+                    ]),
+                    0,
+                )
+                env_text = env_out.read_text(encoding="utf-8")
+                self.assertIn("PREBUILT_NATIVE_FULL_BIN=", env_text)
+                self.assertIn("PREBUILT_NATIVE_FULL_SHA256=", env_text)
+                self.assertEqual(base_list_out.read_text(encoding="utf-8").splitlines(), base_tests)
+                self.assertEqual(full_list_out.read_text(encoding="utf-8").splitlines(), full_tests)
+
+                # Phantom test in heavy fails closed
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--heavy-artifact", str(heavy_extra_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # Heavy with empty delta fails closed
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--heavy-artifact", str(heavy_empty_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # Combining --heavy-artifact with --subset-artifact fails closed
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--heavy-artifact", str(heavy_art),
+                        "--subset-artifact", str(heavy_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
 
 if __name__ == "__main__":
     unittest.main()
