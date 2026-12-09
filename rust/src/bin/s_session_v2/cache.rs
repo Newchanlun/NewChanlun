@@ -2240,6 +2240,7 @@ fn root_cost(
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
     use crate::v3::business_json::TextValue;

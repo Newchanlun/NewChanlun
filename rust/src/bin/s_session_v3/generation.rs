@@ -2622,6 +2622,7 @@ fn codec_error(error: sc::CodecError) -> String {
         )
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
@@ -4135,6 +4136,7 @@ mod tests {
     #[cfg(not(feature = "s_allocation_json_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn sequence_keys_some_without_owned_build_refuses_plain_fallback() {
         let mut memo = SequenceMemo::default();
@@ -4284,6 +4286,7 @@ mod tests {
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_matches_full_oracle_and_writes_only_reachable() {
         sequence_memo_full_oracle_transitions(None);
@@ -4354,6 +4357,7 @@ mod tests {
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback() {
         sequence_memo_failure_preserves_state(None);
@@ -5122,6 +5126,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn oracle_prefix_parity_two_prefixes() {
         let rows = tb02b_oracle_rows();
@@ -5165,6 +5170,7 @@ mod tests {
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[cfg(not(feature = "s_session_heavy_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn oracle_historical_revision_parity() {
         let rows = tb02b_oracle_rows();
@@ -5232,6 +5238,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn oracle_incremental_second_generation_parity() {
         let rows = tb02b_oracle_rows();
@@ -5835,6 +5842,7 @@ mod tests {
     /// ② 每根 bar 的 entries 按 `window[0]` 严格递增，且至少一根同含新旧分型；
     /// ③ 每代增量 ≡ 冷算逐字节（`bounded_layout_runs` 内核）。
     /// 不读 `first_known_generation`：生成层恒写本代（`content_producer.rs` typed 记录）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn bounded_layout_cc007_entries_window_order_on_mid_birth() {
         let base_events = delta_long_fixture();

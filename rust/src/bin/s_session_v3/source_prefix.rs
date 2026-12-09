@@ -28,6 +28,7 @@ pub(super) enum SourceCoords {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::*;
     fn event(identity: &str, coord: &str, revision: i64, seq: i64) -> Value {

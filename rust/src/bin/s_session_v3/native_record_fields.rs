@@ -17,6 +17,7 @@ struct RecordKey {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::super::audit_store::CodecRead;
     use super::super::HashReader;
@@ -174,6 +175,7 @@ mod tests {
         assert_eq!(budget.live(), baseline);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn record_sidecar_full_ref_capture_and_clear_isolation() {
         let mut nodes = sc::MemoryNodes::default();

@@ -2258,6 +2258,7 @@ impl Cc004Producer {
             let relations = {
                 #[cfg(all(
                     test,
+                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2278,6 +2279,7 @@ impl Cc004Producer {
             let leaf = {
                 #[cfg(all(
                     test,
+                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2316,6 +2318,7 @@ impl Cc004Producer {
             _ => {
                 #[cfg(all(
                     test,
+                    not(feature = "s_native_delta_part_a_testonly"),
                     any(
                         not(feature = "s_lock_subset_testonly"),
                         feature = "s_session_heavy_subset_testonly"
@@ -2337,6 +2340,7 @@ impl Cc004Producer {
                 digest: {
                     #[cfg(all(
                         test,
+                        not(feature = "s_native_delta_part_a_testonly"),
                         any(
                             not(feature = "s_lock_subset_testonly"),
                             feature = "s_session_heavy_subset_testonly"
@@ -3238,6 +3242,7 @@ fn array_from_node(
 ) -> Result<ArrayEntry, ProducerError> {
     #[cfg(all(
         test,
+        not(feature = "s_native_delta_part_a_testonly"),
         any(
             not(feature = "s_lock_subset_testonly"),
             feature = "s_session_heavy_subset_testonly"
@@ -3876,6 +3881,7 @@ pub(super) fn object_id_display(identity: &NodeDigest) -> impl fmt::Display {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::super::content_store::{init_schema, ReadStore, TxStore};
     use super::*;

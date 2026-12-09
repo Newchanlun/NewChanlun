@@ -246,7 +246,10 @@ fn parse_selection_environment(
 mod tests {
     use super::*;
 
-    #[cfg(any(not(feature = "s_incremental"), feature = "s_capture_native_testonly"))]
+    #[cfg(all(
+        not(feature = "s_native_delta_subset_testonly"),
+        any(not(feature = "s_incremental"), feature = "s_capture_native_testonly")
+    ))]
     #[test]
     fn explicit_testonly_activation_has_no_defaults_and_rejects_partial_or_bad_inputs() {
         assert!(matches!(
@@ -298,7 +301,10 @@ mod tests {
             .unwrap()
             .contains("prototype_audit_allocation_incomplete"));
     }
-    #[cfg(any(not(feature = "s_incremental"), feature = "s_capture_native_testonly"))]
+    #[cfg(all(
+        not(feature = "s_native_delta_subset_testonly"),
+        any(not(feature = "s_incremental"), feature = "s_capture_native_testonly")
+    ))]
     #[test]
     fn native_selection_is_explicit_mutually_exclusive_and_feature_gated() {
         for old in INPUTS {

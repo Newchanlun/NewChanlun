@@ -3201,6 +3201,7 @@ mod tests {
         feature = "s_session_heavy_subset_testonly"
     )
 ))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;

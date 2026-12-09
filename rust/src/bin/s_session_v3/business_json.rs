@@ -3295,6 +3295,7 @@ mod owner_retention {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod native_consumer_tests {
     use super::*;
 
@@ -3445,6 +3446,7 @@ mod native_consumer_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod plain_raii_tests {
     use super::*;
 
@@ -3556,6 +3558,7 @@ mod plain_raii_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod scoped_json_array_tests {
     use super::super::audit_retention::Retained;
     use super::*;
@@ -3724,6 +3727,7 @@ mod scoped_json_array_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod raw_events_native_append_tests {
     use super::super::audit_owner::native::Budget;
     use super::*;
@@ -3831,6 +3835,7 @@ mod raw_events_native_append_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod raw_events_layout_tests {
     use super::super::audit_owner::native::Budget;
     use super::*;

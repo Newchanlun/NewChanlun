@@ -796,6 +796,7 @@ fn min_source(previous: Option<i64>, coord: i64) -> Option<i64> {
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_b_testonly"))]
 mod delta_tests {
     use super::*;
     use crate::v3::audit_owner::{RawAdvanceFixture, RawWinner, RawWinnerEdit};

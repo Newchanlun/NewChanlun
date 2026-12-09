@@ -1372,6 +1372,7 @@ impl serde::Serialize for RefValue {
     }
 }
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod ref_value_tests {
     use super::*;
 
@@ -1548,6 +1549,7 @@ mod ref_value_tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn ref_value_transport_matches_public_ref_for_all_kinds_and_extents() {
         for kind in sc::Kind::ALL {

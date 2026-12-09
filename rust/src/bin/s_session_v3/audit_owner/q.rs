@@ -936,6 +936,7 @@ fn remove_pending(pending: &mut native::Tree<(i64, i64)>, event: &str, _budget: 
     not(feature = "s_lock_subset_testonly")
 ))]
 #[test]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn pending_normal_last_remove_releases_root_before_charge() {
     let budget = Budget::new(1_048_576, 0).unwrap();
     let initial_charge = budget.live();
@@ -966,6 +967,7 @@ fn pending_normal_last_remove_releases_root_before_charge() {
     not(feature = "s_lock_subset_testonly")
 ))]
 #[test]
+#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 fn actual_nonempty_native_q_accept_preserves_full_raw_without_manual_double_charge() {
     let mut fixture = prepared::tests::Fixture::new();
     let (event, token) = fixture.accept_begin(1, ("q-native-first", 0, 6, 12, 3, 7), 1);

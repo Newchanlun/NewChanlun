@@ -28,6 +28,13 @@ PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {
     "s_bin_slim_lib_testonly",
     "s_native_delta_subset_testonly",
 }
+PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE = PREBUILT_NATIVE_FEATURE_CLOSURE | {
+    "s_native_delta_part_a_testonly",
+}
+PREBUILT_NATIVE_PROFILES = {
+    "native": ("s-native-prebuilt-bin/1", PREBUILT_NATIVE_FEATURE_CLOSURE),
+    "native-part-a": ("s-native-part-a-prebuilt-bin/1", PREBUILT_NATIVE_PART_A_FEATURE_CLOSURE),
+}
 
 SLIM_LIB_EXTRA_FEATURES = frozenset({
     "s_bin_slim_lib_testonly",
@@ -35,11 +42,20 @@ SLIM_LIB_EXTRA_FEATURES = frozenset({
 })
 
 
-def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False, slim_lib: bool = False) -> None:
+def check_feature_closure(
+    mode: str,
+    features,
+    *,
+    prebuilt_bin: bool = False,
+    prebuilt_profile: str = "native",
+    slim_lib: bool = False,
+) -> None:
     if prebuilt_bin and slim_lib:
         raise ValueError("prebuilt_bin 与 slim_lib 不得同时启用")
     if prebuilt_bin and mode == "Native":
-        expected = PREBUILT_NATIVE_FEATURE_CLOSURE
+        if prebuilt_profile not in PREBUILT_NATIVE_PROFILES:
+            raise ValueError(f"不支持的预构建 Native profile：{prebuilt_profile!r}")
+        expected = PREBUILT_NATIVE_PROFILES[prebuilt_profile][1]
     elif slim_lib:
         expected = (FEATURE_CLOSURES[mode] - {"default"}) | SLIM_LIB_EXTRA_FEATURES
     else:
@@ -1289,9 +1305,11 @@ def select_prebuilt_binary(
             f"{actual_meta_sha} vs {expected_metadata_sha256}"
         )
     meta = json.loads(meta_bytes.decode("utf-8"))
-    if meta.get("schema") != "s-native-prebuilt-bin/1" or meta.get("profile") != "native":
+    profile = meta.get("profile")
+    expected_spec = PREBUILT_NATIVE_PROFILES.get(profile)
+    if expected_spec is None or meta.get("schema") != expected_spec[0]:
         raise ValueError(
-            f"预构建 metadata schema/profile 不符：{meta.get('schema')}/{meta.get('profile')}"
+            f"预构建 metadata schema/profile 不符：{meta.get('schema')}/{profile}"
         )
     if meta.get("binary_sha256") != expected_binary_sha256:
         raise ValueError(
@@ -1316,7 +1334,7 @@ def select_prebuilt_binary(
     features = meta.get("features")
     if not isinstance(features, list):
         raise ValueError(f"预构建 metadata features 非列表：{features!r}")
-    check_feature_closure(mode, features, prebuilt_bin=True)
+    check_feature_closure(mode, features, prebuilt_bin=True, prebuilt_profile=profile)
 
     list_name = meta.get("list_file", "bin.feature")
     if list_name != "bin.feature":
