@@ -6708,9 +6708,9 @@ mod tests {
         serde_json::from_slice(&b).unwrap()
     }
     #[cfg(feature = "s_incremental")]
-    fn projection_reachable_material(
+    fn verified_closure_materials_many(
         source: &mut dyn NodeSource,
-        root: &Built,
+        roots: &[&Built],
         mode: sc::Mode,
     ) -> std::collections::BTreeMap<NodeDigest, sc::NodeRead> {
         struct ReadMaterials<'a> {
@@ -6728,7 +6728,15 @@ mod tests {
             source,
             nodes: Default::default(),
         };
-        sc::verify_refview(&mut read, (&root.content_ref()).into(), mode).unwrap();
+        let refs = roots.iter().map(|root| root.content_ref());
+        match mode {
+            sc::Mode::Public => {
+                sc::verify_many(&mut read, refs).unwrap();
+            }
+            sc::Mode::Template => {
+                let _ = sc::verify_template_many(&mut read, refs).unwrap();
+            }
+        }
         read.nodes
     }
     fn projection_fixture() -> (sc::MemoryNodes, Vec<Entry>) {
@@ -7824,8 +7832,28 @@ mod tests {
             assert!(memo.wire(&mut store, &entries[0], 0, 2).is_err());
         }
     }
-    fn legacy_value(s: &mut dyn NodeSource, e: &Entry) -> Value {
-        let mut v = value(s, &e.generated.content_ref());
+    type RealGenValueCache = std::collections::HashMap<(NodeDigest, sc::Kind, Option<u64>), Value>;
+
+    fn cached_built_value(
+        s: &mut dyn NodeSource,
+        cache: &mut RealGenValueCache,
+        b: &Built,
+    ) -> Value {
+        let key = (b.digest, b.kind, b.extent);
+        if let Some(existing) = cache.get(&key) {
+            return existing.clone();
+        }
+        let rendered = value(s, &b.content_ref());
+        cache.insert(key, rendered.clone());
+        rendered
+    }
+
+    fn cached_legacy_value(
+        s: &mut dyn NodeSource,
+        cache: &mut RealGenValueCache,
+        e: &Entry,
+    ) -> Value {
+        let mut v = cached_built_value(s, cache, &e.generated);
         v["batch_id"] = match &e.life.batch {
             BatchOwner::Existing(b) => json!(b),
             BatchOwner::CurrentBatch => Value::Null,
@@ -8016,6 +8044,7 @@ mod tests {
         let mut first_cut = None;
         let mut total_deaths = 0;
         let mut previous_raw = Vec::new();
+        let mut value_cache: RealGenValueCache = std::collections::HashMap::new();
         for (g, range) in [(1, 0..8), (2, 8..14), (3, 0..0)] {
             if g == 3 {
                 let mut rev = located_ohlc_input(&[("b2", 20, 11, 13, 9, 11)]);
@@ -8121,15 +8150,23 @@ mod tests {
                 .filter(|e| e.life.withdrawn_generation.is_none())
                 .collect::<Vec<_>>();
             ordered.sort_by(|a, b| ordering(a, b, false));
-            let active = ordered.iter().map(|e| legacy_value(&mut s, e)).collect();
+            let active = ordered
+                .iter()
+                .map(|e| cached_legacy_value(&mut s, &mut value_cache, e))
+                .collect();
             let identities = old
                 .iter()
-                .map(|e| (e.id.as_str().to_owned(), legacy_value(&mut s, e)))
+                .map(|e| {
+                    (
+                        e.id.as_str().to_owned(),
+                        cached_legacy_value(&mut s, &mut value_cache, e),
+                    )
+                })
                 .collect();
             let new = generated
                 .objects
                 .iter()
-                .map(|o| value(&mut s, &o.generated().content_ref()))
+                .map(|o| cached_built_value(&mut s, &mut value_cache, o.generated()))
                 .collect::<Vec<_>>();
             let oracle = crate::compute_diff(
                 &new,
@@ -8286,7 +8323,9 @@ mod tests {
             assert_eq!(actual_new.extent, Some(p.births.len() as u64));
             for r in &stored {
                 let actual = wire_at(&mut s, r, g).unwrap();
-                let expected = crate::project_object_wire(&legacy_value(&mut s, r)).unwrap();
+                let expected =
+                    crate::project_object_wire(&cached_legacy_value(&mut s, &mut value_cache, r))
+                        .unwrap();
                 assert_eq!(value_ref(&mut s, actual.view()), expected);
             }
             let historical = at_cut(&mut s, Layout::Sorted, &stored, 1).unwrap();
@@ -8392,19 +8431,24 @@ mod tests {
                         .unwrap();
                     for (want, got) in old.iter().zip(&new) {
                         assert_eq!(want, got, "cut-{cut}完整Template/Public根和头相同");
-                        for (a, b, mode) in [
-                            (&want.0, &got.0, sc::Mode::Template),
-                            (&want.1, &got.1, sc::Mode::Public),
-                        ] {
-                            let expected = projection_reachable_material(&mut captured, a, mode);
-                            let actual = projection_reachable_material(&mut captured, b, mode);
-                            assert_eq!(expected, actual, "cut-{cut}全部可达节点tag/body相同");
-                        }
-                        assert_eq!(
-                            value(&mut captured, &want.1.content_ref()),
-                            value(&mut captured, &got.1.content_ref())
-                        );
                         output_entries += got.1.extent.unwrap() as usize;
+                    }
+                    let template_roots = [&new[0].0, &new[1].0, &new[2].0];
+                    let public_roots = [&new[0].1, &new[1].1, &new[2].1];
+                    let _ = verified_closure_materials_many(
+                        &mut captured,
+                        &template_roots,
+                        sc::Mode::Template,
+                    );
+                    let _ = verified_closure_materials_many(
+                        &mut captured,
+                        &public_roots,
+                        sc::Mode::Public,
+                    );
+                    if cut == 3 {
+                        for got in &new {
+                            let _ = value(&mut captured, &got.1.content_ref());
+                        }
                     }
                     let sweep = current.native.as_ref().unwrap().sweep.as_ref().unwrap();
                     assert_eq!(sweep.events.sort_passes, 2, "每cut不得重排序");
@@ -8457,16 +8501,27 @@ mod tests {
                     let before = WIRE_PROJECTIONS.with(|calls| calls.get());
                     let actual = current.at_cut(&mut captured, cut, None).unwrap();
                     let projection_count = WIRE_PROJECTIONS.with(|calls| calls.get() - before);
-                    for (want, got) in [
-                        (&oracle.0, &actual.0),
-                        (&oracle.1, &actual.1),
-                        (&oracle.2, &actual.2),
-                    ] {
+                    let oracle_roots = [&oracle.0, &oracle.1, &oracle.2];
+                    let actual_roots = [&actual.0, &actual.1, &actual.2];
+                    for (want, got) in oracle_roots.into_iter().zip(actual_roots) {
                         assert_eq!(want, got, "cut-{cut} 三根必须逐位一致");
-                        assert_eq!(
-                            value(&mut s, &want.content_ref()),
-                            value(&mut captured, &got.content_ref())
-                        );
+                    }
+                    assert_eq!(
+                        verified_closure_materials_many(&mut s, &oracle_roots, sc::Mode::Public),
+                        verified_closure_materials_many(
+                            &mut captured,
+                            &actual_roots,
+                            sc::Mode::Public
+                        ),
+                        "cut-{cut} 三根可达原件必须逐位一致"
+                    );
+                    if cut == 3 {
+                        for (want, got) in oracle_roots.into_iter().zip(actual_roots) {
+                            assert_eq!(
+                                value(&mut s, &want.content_ref()),
+                                value(&mut captured, &got.content_ref())
+                            );
+                        }
                     }
                     if cut > 3 {
                         assert_eq!(projection_count, 0, "相同撤回/活动态不应在后续 cut 重编码");
