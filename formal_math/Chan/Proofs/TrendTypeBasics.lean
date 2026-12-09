@@ -194,6 +194,22 @@ theorem classifyTrend_eq_downtrend_iff {xs : List (Seg P)} (b : Finished xs) :
       · simp only [hd]
       · simp only [hd, reduceCtorEq]
 
+/-- `classifyTrend b` 有值，当且仅当 `b` 满足盘整、上涨或下跌三条几何刻画条件之一。 -/
+theorem classifyTrend_isSome_iff {xs : List (Seg P)} (b : Finished xs) :
+    (classifyTrend b).isSome = true ↔
+      IsConsolidation b ∨ IsUptrend b ∨ IsDowntrend b := by
+  rw [Option.isSome_iff_exists]
+  constructor
+  · rintro ⟨k, hk⟩
+    cases k with
+    | consolidation => exact Or.inl ((classifyTrend_eq_consolidation_iff b).mp hk)
+    | uptrend => exact Or.inr (Or.inl ((classifyTrend_eq_uptrend_iff b).mp hk))
+    | downtrend => exact Or.inr (Or.inr ((classifyTrend_eq_downtrend_iff b).mp hk))
+  · rintro (h | h | h)
+    · exact ⟨.consolidation, (classifyTrend_eq_consolidation_iff b).mpr h⟩
+    · exact ⟨.uptrend, (classifyTrend_eq_uptrend_iff b).mpr h⟩
+    · exact ⟨.downtrend, (classifyTrend_eq_downtrend_iff b).mpr h⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
