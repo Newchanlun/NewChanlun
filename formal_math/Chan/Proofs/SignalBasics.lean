@@ -147,6 +147,21 @@ theorem phaseAt_isSome_iff (d : Decomposition P) (cut : Nat) :
         simp only [hcz, ↓reduceIte, List.getElem?_eq_getElem hlt]
         by_cases he : z.extendsWith (d.steps[cut - 1]'hlt) <;> simp [he, hle]
 
+/-- 在分解的观察起点 `d.origin` 处，`phaseAt` 恒返回 `some .transition`。 -/
+theorem phaseAt_origin (d : Decomposition P) :
+    phaseAt d d.origin = some .transition := by
+  have hrec : d.recent d.origin d.origin = none := by
+    unfold Decomposition.recent
+    have hnil : (d.ledger.centers.filter fun z =>
+        decide (d.origin ≤ z.start ∧ z.start + 3 ≤ d.origin)) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro z _
+      simp only [decide_eq_true_eq]
+      omega
+    rw [hnil]
+    rfl
+  simp [phaseAt, hrec, d.ledger.originBounded]
+
 end Invariants
 
 end
