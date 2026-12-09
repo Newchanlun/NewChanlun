@@ -9,15 +9,10 @@ import Chan.Proofs.SecondPointCandidatesMirror
 import Chan.Proofs.OrderIntervals
 import Chan.Proofs.InterfaceLaws
 
-/-!
-# FM-25 买卖点谓词族基础陈述草案（#2708）
+/-! # 买卖点谓词族基础性质
 
-本文件汇集主干 `Chan/Defs/Signal/` 谓词族在现有证明之外尚缺的一般性陈述，
-涵盖分解与阶段不变量、三类点与 `Center.thirdAt` 蕴含及深度分界、
-一类点与二类点的结构蕴含与下界、最强档离开段下标界线、
-同分解同切点互斥与同枢二三合一界线，以及三类点、确认震荡点与三阶段节奏的镜像等变性。
-主干已有同题定理不在此重写。
--/
+本文件收录 `Chan/Defs/Signal/` 买卖点谓词族的定理，主题包括分解与阶段不变量、各类买卖点之间的蕴含与互斥、单层买卖镜像，以及结构完备性的两种读法与二类点最强档在另一视角上的三类点条件。
+各条的前提以签名为准。 -/
 
 namespace Chan.Proofs.SignalBasics
 
@@ -35,10 +30,10 @@ def rhythmDual : Rhythm → Rhythm
   | .middle => .middle
   | .top => .bottom
 
-/-- 第 7 项读法 R1（核验工位建议，最贴近票面的读法）：「走势类型」取同一分解 `d` 的完成块中
-`classifyTrend` 有值者（盘整或趋势）；「起点和终点」取块的 `first` 与 `stop`，去掉分解首切点
-（那是数据或分解的起点，不是前一走势类型的终点）；「落在谓词族之一」读成：在同一账本的某个观察起点下、
-对某个力度判定（结构版不看力度），该切点是某侧的一类点、二类点、三类点（正式或类三类）或中枢震荡点。 -/
+/-- 结构完备性读法 R1（价格类型 `P : Type`）：对分解 `d` 中每个 `classifyTrend b ≠ none` 的完成块 `b` 及其每个端点 `e ∈ {b.first, b.stop}`，
+只要 `d.marks.head? ≠ some e`，便存在某个观察起点 `o` 使 `d.reorigin? o = some d'`，
+以及某个力度判定 `judge` 与方向 `side`，使 `d'` 在切点 `e` 处满足 `firstPoint`、`secondStrength?` 有值、
+`thirdPoint` 或在线震荡点 `oscillationPoint` 之一。 -/
 def StructuralCompletenessR1 {P : Type} [LinearOrder P] (d : Decomposition P) : Prop :=
   ∀ b ∈ d.ledger.completed, classifyTrend b ≠ none →
     ∀ e, (e = b.first ∨ e = b.stop) → d.marks.head? ≠ some e →
@@ -46,8 +41,10 @@ def StructuralCompletenessR1 {P : Type} [LinearOrder P] (d : Decomposition P) : 
         firstPoint d' judge side e = true ∨ (secondStrength? d' judge side e).isSome = true ∨
         thirdPoint d' side e = true ∨ oscillationPoint d' side e = true
 
-/-- 第 7 项读法 R2（放宽到多义分解）：同 R1，但「落在」允许换成同段表上的任一合法分解 `d'`
-（任取账本、深度、块规则、收笔与观察起点）读，只看完成块终点 `b.stop`。 -/
+/-- 结构完备性读法 R2（价格类型 `P : Type`）：对分解 `d` 中每个 `classifyTrend b ≠ none` 的完成块 `b`，
+存在与 `d` 同段表（`d'.steps = d.steps`）的分解 `d'`、力度判定 `judge` 与方向 `side`，
+使 `d'` 在完成块终点 `b.stop` 处满足 `firstPoint`、`secondStrength?` 有值、
+`thirdPoint` 或在线震荡点 `oscillationPoint` 之一。 -/
 def StructuralCompletenessR2 {P : Type} [LinearOrder P] (d : Decomposition P) : Prop :=
   ∀ b ∈ d.ledger.completed, classifyTrend b ≠ none →
     ∃ d' : Decomposition P, d'.steps = d.steps ∧ ∃ (judge : StrengthJudge P) (side : Dir),
@@ -88,7 +85,8 @@ private theorem pairwise_getLast?_eq_or_rel {α : Type _} {R : α → α → Pro
     exact (List.pairwise_append.mp hp).2.2 x hinit y List.mem_cons_self
   · exact Or.inl rfl
 
-/-- 固定观察起点 `since`，切点增大时 `d.recent` 所选中的中枢保持不变或在时间上不早于前者。 -/
+/-- 固定观察起点 `since`，当 `cut₁ ≤ cut₂` 且 `d.recent since cut₁ = some z₁`、
+`d.recent since cut₂ = some z₂` 时，必有 `z₁ = z₂` 或 `z₁.stop ≤ z₂.start`。 -/
 theorem recent_mono (d : Decomposition P) (since cut₁ cut₂ : Nat) (z₁ z₂ : Center P)
     (hle : cut₁ ≤ cut₂)
     (h₁ : d.recent since cut₁ = some z₁)
@@ -162,7 +160,8 @@ theorem phaseAt_origin (d : Decomposition P) :
     rfl
   simp [phaseAt, hrec, d.ledger.originBounded]
 
-/-- 在切点 `0` 处，一类点、二类点、三类点与震荡点对任意分解、力度判定与方向均不成立。 -/
+/-- 对价格类型 `P : Type` 上的任意分解 `d`、力度判定 `judge` 与方向 `side`，在切点 `0` 处 `firstPoint`、
+`thirdPoint` 与在线震荡点 `oscillationPoint` 均为 `false`，且 `secondStrength?` 为 `none`。 -/
 theorem cut_zero_no_signal {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) :
     firstPoint d judge side 0 = false ∧
@@ -189,7 +188,9 @@ section ThirdPointImplications
 
 variable {P : Type u} [LinearOrder P]
 
-/-- `thirdPoint d side cut = true` 蕴含 `2 ≤ cut`、切点处于离开阶段、前两段处于震荡阶段，且最近中枢在 `cut - 2` 处满足 `thirdAt`。 -/
+/-- `thirdPoint d side cut = true` 蕴含 `2 ≤ cut`、切点 `cut` 处于离开阶段（`some .departure`）、
+切点 `cut - 2` 处于震荡阶段（`some .oscillation`），
+且存在中枢 `z` 使 `d.recent d.origin cut = some z` 且 `z.thirdAt side d.steps (cut - 2) = true`。 -/
 theorem thirdPoint_implies_thirdAt (d : Decomposition P) (side : Dir) (cut : Nat)
     (h : thirdPoint d side cut = true) :
     2 ≤ cut ∧
@@ -323,7 +324,8 @@ theorem firstPoint_implies_structure_and_judge (d : Decomposition P) (judge : St
               z, prev, rest, entry, lastPrice, hrev, rfl, rfl, hzstop, hprevstop, hexit,
               prev.stop + n, connector, by omega, by omega, hget, hconn.1, hconn.2⟩
 
-/-- `secondStrength?` 有值蕴含切点满足 `3 ≤ cut`、`10 ≤ cut`、`10 ≤ d.steps.length`、`cut = d.origin + 2`、处于中阴，且前两段处同侧一类点为真。 -/
+/-- 对价格类型 `P : Type`，`secondStrength? d judge side cut = some st` 蕴含 `3 ≤ cut`、`10 ≤ cut`、
+`10 ≤ d.steps.length`、`cut = d.origin + 2`、切点 `cut` 处于中阴，且切点 `cut - 2` 处同侧 `firstPoint` 为真。 -/
 theorem secondStrength_some_implies_firstPoint {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) (cut : Nat) (st : SecondStrength)
@@ -354,7 +356,7 @@ theorem secondStrength_some_implies_firstPoint {P : Type} [LinearOrder P]
     ((phaseAt_isSome_iff d cut).mp (by simp [hphase])).2
   exact ⟨hcut3, by omega, by omega, by omega, hfp, hphase⟩
 
-/-- 现行第二类买点为真蕴含 `3 ≤ cut` 且前两段处第一类买点为真。 -/
+/-- 对价格类型 `P : Type`，`isSecondBuy d judge cut = true` 蕴含 `3 ≤ cut` 且切点 `cut - 2` 处 `isFirstBuy` 为真。 -/
 theorem isSecondBuy_implies_isFirstBuy {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
     (h : isSecondBuy d judge cut = true) :
@@ -363,7 +365,8 @@ theorem isSecondBuy_implies_isFirstBuy {P : Type} [LinearOrder P]
   obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .up cut st hst
   exact ⟨h3, hfp⟩
 
-/-- 现行第二类卖点为真蕴含 `3 ≤ cut` 且前两段处第一类卖点为真。 -/
+/-- 对价格类型 `P : Type`，
+`isSecondSell d judge cut = true` 蕴含 `3 ≤ cut` 且切点 `cut - 2` 处 `isFirstSell` 为真。 -/
 theorem isSecondSell_implies_isFirstSell {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
     (h : isSecondSell d judge cut = true) :
@@ -372,7 +375,11 @@ theorem isSecondSell_implies_isFirstSell {P : Type} [LinearOrder P]
   obtain ⟨h3, _, _, _, hfp, _⟩ := secondStrength_some_implies_firstPoint d judge .down cut st hst
   exact ⟨h3, hfp⟩
 
-/-- 最强档二类点为真蕴含存在先导中枢 `z` 及反弹与回试两段，回试全段严格越过 `z.core` 边界，且离开段下标 `cut - 2` 满足 `z.start + 3 ≤ cut - 2` 与 `z.stop < cut - 2`。 -/
+/-- 对价格类型 `P : Type`，
+`secondStrength? d judge side cut = some .strongest` 蕴含存在中枢 `z`（`d.recent 0 (cut - 2) = some z`）与段 `rebound`（下标 `cut - 2`，
+方向 `side`）、`test`（下标 `cut - 1`，方向 `side.flip`），
+满足 `ahead side (edge side.flip test.range) (edge side z.core) = true`（回试全段严格越过 `z.core` 对应边界），
+且 `z.start + 3 ≤ cut - 2` 与 `z.stop < cut - 2`。 -/
 theorem secondStrength_strongest_implies_departure_ge_seed_add_three {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
     (h : secondStrength? d judge side cut = some .strongest) :
@@ -469,7 +476,8 @@ section OverlapAndDisjointness
 
 variable {P : Type u} [LinearOrder P]
 
-/-- 同一分解同一切点上，一类点与二类点互斥，不依赖两侧方向或力度判定相同。 -/
+/-- 对价格类型 `P : Type`，同一分解 `d` 同一切点 `cut` 上，若 `firstPoint d judge₁ s₁ cut = true`，
+则对任意力度判定 `judge₂` 与方向 `s₂` 有 `secondStrength? d judge₂ s₂ cut = none`。 -/
 theorem firstPoint_secondStrength_disjoint {P : Type} [LinearOrder P] (d : Decomposition P)
     (judge₁ judge₂ : StrengthJudge P) (s₁ s₂ : Dir) (cut : Nat)
     (h : firstPoint d judge₁ s₁ cut = true) :
@@ -489,7 +497,8 @@ theorem firstPoint_thirdPoint_disjoint (d : Decomposition P) (judge : StrengthJu
   have hphase := (firstPoint_implies_structure_and_judge d judge s₁ cut h).2.1
   simp [thirdPoint, hphase]
 
-/-- 同一分解同一切点上，二类点与三类点互斥。 -/
+/-- 对价格类型 `P : Type`，同一分解 `d` 同一切点 `cut` 上，若 `secondStrength? d judge s₁ cut = some st`，
+则对任意方向 `s₂` 有 `thirdPoint d s₂ cut = false`。 -/
 theorem secondStrength_thirdPoint_disjoint {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P)
     (s₁ s₂ : Dir) (cut : Nat) (st : SecondStrength)
@@ -498,7 +507,8 @@ theorem secondStrength_thirdPoint_disjoint {P : Type} [LinearOrder P]
   have hphase := (secondStrength_some_implies_firstPoint d judge s₁ cut st h).2.2.2.2.2
   simp [thirdPoint, hphase]
 
-/-- 同一分解同一切点上，二类点与震荡点互斥。 -/
+/-- 对价格类型 `P : Type`，同一分解 `d` 同一切点 `cut` 上，若 `secondStrength? d judge s₁ cut = some st`，
+则对任意方向 `s₂` 有在线震荡点 `oscillationPoint d s₂ cut = false`。 -/
 theorem secondStrength_oscillationPoint_disjoint {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P)
     (s₁ s₂ : Dir) (cut : Nat) (st : SecondStrength)
@@ -507,14 +517,15 @@ theorem secondStrength_oscillationPoint_disjoint {P : Type} [LinearOrder P]
   have hphase := (secondStrength_some_implies_firstPoint d judge s₁ cut st h).2.2.2.2.2
   simp [oscillationPoint, hphase]
 
-/-- 同一分解同一切点上，三类点与震荡点互斥。 -/
+/-- 同一分解 `d` 同一切点 `cut` 上，三类点 `thirdPoint` 与在线震荡点 `oscillationPoint` 互斥（不要求两侧方向相同）。 -/
 theorem thirdPoint_oscillationPoint_disjoint (d : Decomposition P)
     (s₁ s₂ : Dir) (cut : Nat) (h : thirdPoint d s₁ cut = true) :
     oscillationPoint d s₂ cut = false := by
   have hphase := (thirdPoint_implies_thirdAt d s₁ cut h).2.1
   simp [oscillationPoint, hphase]
 
-/-- 同一分解同一切点上，买侧二类点与卖侧二类点互斥，不依赖两个力度判定相同。 -/
+/-- 对价格类型 `P : Type`，同一分解 `d` 同一切点 `cut` 上，若买侧 `secondStrength? d judge₁ .up cut = some st`，
+则对任意力度判定 `judge₂` 有卖侧 `secondStrength? d judge₂ .down cut = none`。 -/
 theorem secondStrength_buy_sell_disjoint {P : Type} [LinearOrder P] (d : Decomposition P)
     (judge₁ judge₂ : StrengthJudge P) (cut : Nat) (st : SecondStrength)
     (h : secondStrength? d judge₁ .up cut = some st) :
@@ -562,7 +573,8 @@ theorem thirdPoint_buy_sell_disjoint (d : Decomposition P) (cut : Nat)
     cases hz₂
     exact Chan.Proofs.CenterBasics.thirdAt_up_down_exclusive z₁ d.steps (cut - 2) (cut - 2) ⟨ht₁, ht₂⟩
 
-/-- 最强档二类点成立时，针对同一分解账本中的原先导中枢 `z`，`z.thirdAt side d.steps (cut - 2)` 恒为 `false`。 -/
+/-- 对价格类型 `P : Type`，当 `secondStrength? d judge side cut = some .strongest` 时，
+对满足 `d.recent 0 (cut - 2) = some z` 的中枢 `z`，必有 `z.thirdAt side d.steps (cut - 2) = false`。 -/
 theorem strongest_not_same_center_thirdAt {P : Type} [LinearOrder P]
     (d : Decomposition P) (judge : StrengthJudge P)
     (side : Dir) (cut : Nat)
@@ -641,7 +653,7 @@ private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (Or
               fun hc => he ((Chan.Proofs.CenterBasics.extendsWith_dual z s).mp hc)
             simp [he, he']
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 下，`thirdGeometry` 满足买卖侧镜像等变。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 下，`thirdGeometry` 满足买卖侧镜像等变。 -/
 theorem thirdGeometry_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
     thirdGeometry d' side.flip cut = thirdGeometry d side cut := by
@@ -683,14 +695,14 @@ theorem thirdGeometry_mirror {d : Decomposition P} {d' : Decomposition (OrderDua
               by_cases h2 : entry ≤ (hullInterval a.range (prior.map Seg.range)).hi <;>
               simp [h1, h2]
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 下，`thirdPoint` 满足买卖侧镜像等变。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 下，`thirdPoint` 满足买卖侧镜像等变。 -/
 theorem thirdPoint_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
     thirdPoint d' side.flip cut = thirdPoint d side cut := by
   unfold thirdPoint
   rw [thirdGeometry_mirror h side cut, dualDecomp_phaseAt h cut, dualDecomp_phaseAt h (cut - 2)]
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 下，正式第三类买点与正式第三类卖点互为镜像。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 下，正式第三类买点 `isThirdBuy` 与正式第三类卖点 `isThirdSell` 互为镜像。 -/
 theorem isThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (cut : Nat) :
     isThirdSell d' cut = isThirdBuy d cut ∧ isThirdBuy d' cut = isThirdSell d cut := by
@@ -698,7 +710,7 @@ theorem isThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P
   rw [h.depthEq]
   exact ⟨congrArg _ (thirdPoint_mirror h .up cut), congrArg _ (thirdPoint_mirror h .down cut)⟩
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 下，类第三类买点与类第三类卖点互为镜像。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 下，类第三类买点 `isPseudoThirdBuy` 与类第三类卖点 `isPseudoThirdSell` 互为镜像。 -/
 theorem isPseudoThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (cut : Nat) :
     isPseudoThirdSell d' cut = isPseudoThirdBuy d cut ∧
@@ -707,7 +719,8 @@ theorem isPseudoThirdBuy_mirror {d : Decomposition P} {d' : Decomposition (Order
   rw [h.depthEq]
   exact ⟨congrArg _ (thirdPoint_mirror h .up cut), congrArg _ (thirdPoint_mirror h .down cut)⟩
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 下，确认版震荡买点与确认版震荡卖点互为镜像。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 下，
+确认版震荡买点 `isConfirmedOscillationBuy` 与确认版震荡卖点 `isConfirmedOscillationSell` 互为镜像。 -/
 theorem isConfirmedOscillation_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (cut : Nat) :
     isConfirmedOscillationSell d' cut = isConfirmedOscillationBuy d cut ∧
@@ -762,7 +775,7 @@ private theorem center_dual_inj : Function.Injective (Center.dual (P := P)) := b
       subst hst; subst ha'; subst hb'; subst hc'; subst hm'
       rfl
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`constructionOutcome?` 满足买卖侧镜像等变。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`constructionOutcome?` 满足买卖侧镜像等变。 -/
 theorem constructionOutcome?_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (side : Dir) (cut : Nat) :
@@ -805,7 +818,8 @@ theorem constructionOutcome?_mirror {d : Decomposition P} {d' : Decomposition (O
         simp only [h.depthEq, Dir.flip, (isThirdBuy_mirror h _).1, (isThirdBuy_mirror h _).2,
           (isPseudoThirdBuy_mirror h _).1, (isPseudoThirdBuy_mirror h _).2]
 
-/-- 在成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`rhythmAt?` 经 `rhythmDual` 互换底与顶并保持中间阶段。 -/
+/-- 在单层成对镜像分解 `IsDualDecomp d d'` 与对应力度回调 `hj` 下，`rhythmAt?` 经 `Option.map rhythmDual` 映射（互换底与顶，
+保持中间阶段与 `none`）。 -/
 theorem rhythmAt?_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k) (cut : Nat) :
@@ -942,8 +956,9 @@ private theorem r2_no_signal_at_4 (d' : Decomposition ℤ) (hd' : d'.steps = r2S
             rw [← ha', ← hb', ← hc'] at hseed
             exact absurd hseed (by decide +kernel)
 
-/-- 第 7 项在读法 R1 下为假：存在合法分解，其某个有类型完成块的非首切点端点在任何观察起点与力度判定下
-都不落在谓词族之一（实例：四段单枢盘整 `[10, 15, 11, 16, 13]` 的终点 4，末段收在核内）。 -/
+/-- 存在整数价格分解 `d : Decomposition ℤ` 使结构完备性读法 `StructuralCompletenessR1 d` 不成立（即在 `StructuralCompletenessR1` 所规定的「同账本任取观察起点、
+任取力度判定与方向，检查完成块非首切点端点是否落在 `firstPoint`、`secondStrength?`、
+`thirdPoint` 或在线震荡点 `oscillationPoint` 之一」读法下，并非对所有合法分解成立）。 -/
 theorem structuralCompletenessR1_false :
     ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR1 d := by
   refine ⟨r2Stage, fun hR1 => ?_⟩
@@ -957,9 +972,9 @@ theorem structuralCompletenessR1_false :
     rfl
   exact r2_no_signal_at_4 d' hsteps judge side hsig
 
-/-- 第 7 项在读法 R2 下仍为假（实例：严格交替折线 `[0, 1, 0, 3, 2]` 上以 `[0, 3)` 为唯一中枢的盘整块 `[0, 4)`；
-终点 4 处段 2 向上离开、段 3 回试不回核，但离开段是成核第三段，过不了 `thirdAt` 的时序门，
-段表上也没有别的可成核窗口）。 -/
+/-- 存在整数价格分解 `d : Decomposition ℤ` 使结构完备性读法 `StructuralCompletenessR2 d` 不成立（即在 `StructuralCompletenessR2` 所规定的「允许换成同段表的任一合法分解 `d'`、
+任取力度判定与方向，检查有类型完成块终点 `b.stop` 是否落在 `firstPoint`、`secondStrength?`、
+`thirdPoint` 或在线震荡点 `oscillationPoint` 之一」读法下，并非对所有合法分解成立）。 -/
 theorem structuralCompletenessR2_false :
     ∃ d : Decomposition ℤ, ¬ StructuralCompletenessR2 d := by
   refine ⟨r2Stage, fun hR2 => ?_⟩
@@ -973,10 +988,12 @@ private theorem getElem?_extract_of_lt {α : Type _} (xs : List α) (s e j : Nat
   have hj' : j < e - s := by omega
   simp [hj']
 
-/-- 第 5b 项一般形（二三合一，101:28「第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点」）：
-新视角 `d` 在切点 `cut` 报最强档二类点、原末枢为 `z`；同段表的旧枢延伸视角 `d'` 在切点 `cut` 的最近中枢 `z'`
-与 `z` 同起点、延伸到反弹段为止（`z'.stop + 1 = cut`），且末段、反弹段、回试段首尾相接，
-则 `d'` 在切点 `cut` 报同侧三类点。 -/
+/-- 对价格类型 `P : Type`，
+若分解 `d` 在切点 `cut` 处满足 `secondStrength? d judge side cut = some .strongest` 且 `d.recent 0 (cut - 2) = some z`，
+同段表分解 `d'`（`d'.steps = d.steps`）满足 `d'.recent d'.origin cut = some z'`、`z'.start = z.start`、
+`z'.stop + 1 = cut`，且 `d.steps` 下标 `cut - 3`、`cut - 2`、`cut - 1` 的段 `c`、`rebound`、
+`test` 满足 `c.exit = rebound.entry` 与 `rebound.exit = test.entry`，
+则 `thirdPoint d' side cut = true`。 -/
 theorem strongest_thirdPoint_on_extended_view {P : Type} [LinearOrder P]
     (d d' : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
     (z z' : Center P) (c rebound test : Seg P)
