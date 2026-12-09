@@ -315,15 +315,17 @@ fn lookup_array_output_inner<R: RefOutput>(
             }
             SeqNode::Leaf(value) => {
                 source.before_path_index(&[], base_index)?;
-                let (t, body) = source.read(&value)?;
-                // 保留 descend_seq 的 M 叶拒绝码；其它内部节点沿旧 Value 角色拒绝。
-                if is_sequence_tag(t) {
-                    return Err(sequence_shape_error(format!(
-                        "元素序列的叶不能又是序列节点（tag={t:02x}）"
-                    )));
-                }
-                let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
-                let extent = header_extent(t, &body)?;
+                let (kind, extent) = source.with_read_slice(&value, |t, body| {
+                    // 保留 descend_seq 的 M 叶拒绝码；其它内部节点沿旧 Value 角色拒绝。
+                    if is_sequence_tag(t) {
+                        return Err(sequence_shape_error(format!(
+                            "元素序列的叶不能又是序列节点（tag={t:02x}）"
+                        )));
+                    }
+                    let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+                    let extent = header_extent(t, body)?;
+                    Ok((kind, extent))
+                })?;
                 if R::RETAINS_NATIVE {
                     source.native_vec_room(&mut result, 1)?;
                 } else {
@@ -601,7 +603,7 @@ fn object_fields_output_inner<'names, O: FieldOutput<'names>>(
     // #1394 C §5：仅完整审计 None 的 Subset，在本次 DFS 中保留前/当前两短键。
     // 字节来自本位置实际读取且完整核验；不按摘要复用，也不携带值/闭包证明。
     let short_keys = !exact && source.audit_full_array_scan();
-    let mut previous_bytes: Option<VerifierBody<'_>> = None;
+    let mut previous_bytes: Option<ShortKeyBytes<'_>> = None;
     while let Some((digest, count)) = if !heap_stack.is_empty() {
         heap_stack.pop()
     } else if inline_sp > 0 {
@@ -719,29 +721,73 @@ fn object_fields_output_inner<'names, O: FieldOutput<'names>>(
     Ok(result)
 }
 
+const INLINE_KEY_MAX: usize = 64;
+
+enum ShortKeyBytes<'capture> {
+    Inline { len: u8, buf: [u8; INLINE_KEY_MAX] },
+    Owned(Vec<u8>),
+    Scoped(VerifierBody<'capture>),
+}
+impl std::ops::Deref for ShortKeyBytes<'_> {
+    type Target = [u8];
+    #[inline]
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Inline { len, buf } => &buf[..usize::from(*len)],
+            Self::Owned(bytes) => bytes.as_slice(),
+            Self::Scoped(body) => &body[..],
+        }
+    }
+}
+
 /// 长键不具资格，仍交给既有流式比较；短键必须核唯一空/单叶分解、
 /// 实际块角色、精确声明长度和全部 UTF-8。每个逻辑位置重新读当次 F。
 fn read_short_key<'capture>(
     source: &mut CodecContext<'_, 'capture>,
     key: &NodeDigest,
-) -> Result<Option<VerifierBody<'capture>>, CodecError> {
+) -> Result<Option<ShortKeyBytes<'capture>>, CodecError> {
     let (root, declared) = read_string_header(source, key)?;
     if declared > CHUNK_BYTES as u64 {
         return Ok(None);
     }
     let bytes = match read_seq_node(source, &root, u64::from(declared != 0))? {
-        SeqNode::Empty => VerifierBody::empty(),
+        SeqNode::Empty => ShortKeyBytes::Inline {
+            len: 0,
+            buf: [0u8; INLINE_KEY_MAX],
+        },
         SeqNode::Leaf(leaf) => {
-            let (t, bytes) = source.read(&leaf)?;
-            check_chunk(t, &bytes)?;
-            if bytes.len() as u64 != declared {
-                return Err(byte_extent_error(bytes.len() as u64, declared));
+            if declared <= INLINE_KEY_MAX as u64
+                || (source.work_budget().is_none() && source.budget().is_none())
+            {
+                source.with_read_slice(&leaf, |t, bytes| {
+                    check_chunk(t, bytes)?;
+                    if bytes.len() as u64 != declared {
+                        return Err(byte_extent_error(bytes.len() as u64, declared));
+                    }
+                    std::str::from_utf8(bytes).map_err(|_| super::utf8_error())?;
+                    if bytes.len() <= INLINE_KEY_MAX {
+                        let mut buf = [0u8; INLINE_KEY_MAX];
+                        buf[..bytes.len()].copy_from_slice(bytes);
+                        Ok(ShortKeyBytes::Inline {
+                            len: bytes.len() as u8,
+                            buf,
+                        })
+                    } else {
+                        Ok(ShortKeyBytes::Owned(bytes.to_vec()))
+                    }
+                })?
+            } else {
+                let (t, bytes) = source.read(&leaf)?;
+                check_chunk(t, &bytes)?;
+                if bytes.len() as u64 != declared {
+                    return Err(byte_extent_error(bytes.len() as u64, declared));
+                }
+                std::str::from_utf8(&bytes).map_err(|_| super::utf8_error())?;
+                ShortKeyBytes::Scoped(bytes)
             }
-            bytes
         }
         SeqNode::Branch { .. } => unreachable!("短键期望块数只能是 0 或 1"),
     };
-    std::str::from_utf8(&bytes).map_err(|_| super::utf8_error())?;
     Ok(Some(bytes))
 }
 
@@ -847,19 +893,31 @@ pub(super) fn bytes_between_view_ctx(
     if offset == end {
         return Ok(output);
     }
+    let has_work = source.work_budget().is_some();
     for index in offset / CHUNK_BYTES as u64..=(end - 1) / CHUNK_BYTES as u64 {
         let (_, leaf) = descend_seq(source, &root, count, index)?;
-        let (tag, body) = source.read(&leaf)?;
-        check_chunk(tag, &body)?;
         let start = index * CHUNK_BYTES as u64;
         let expected = (total - start).min(CHUNK_BYTES as u64);
-        if body.len() as u64 != expected {
-            return Err(byte_extent_error(body.len() as u64, expected));
-        }
         let lo = offset.saturating_sub(start) as usize;
         let hi = (end - start).min(expected) as usize;
-        source.plain_vec_room(&mut output, hi - lo)?;
-        output.extend_from_slice(&body[lo..hi])?;
+        if has_work {
+            let (tag, body) = source.read(&leaf)?;
+            check_chunk(tag, &body)?;
+            if body.len() as u64 != expected {
+                return Err(byte_extent_error(body.len() as u64, expected));
+            }
+            source.plain_vec_room(&mut output, hi - lo)?;
+            output.extend_from_slice(&body[lo..hi])?;
+        } else {
+            source.with_read_slice(&leaf, |tag, body| {
+                check_chunk(tag, body)?;
+                if body.len() as u64 != expected {
+                    return Err(byte_extent_error(body.len() as u64, expected));
+                }
+                output.extend_from_slice(&body[lo..hi])?;
+                Ok(())
+            })?;
+        }
     }
     Ok(output)
 }
@@ -994,10 +1052,57 @@ struct BranchFrame {
 }
 
 /// 定位结果：目标节点的真实 (tag, body, 摘要) 与祖先重建帧。
+const INLINE_VALUE_BODY_MAX: usize = 40;
+
+enum ValueNodeBody<'capture> {
+    Inline {
+        len: u8,
+        buf: [u8; INLINE_VALUE_BODY_MAX],
+    },
+    Owned(Vec<u8>),
+    Scoped(VerifierBody<'capture>),
+}
+impl std::ops::Deref for ValueNodeBody<'_> {
+    type Target = [u8];
+    #[inline]
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Inline { len, buf } => &buf[..usize::from(*len)],
+            Self::Owned(bytes) => bytes.as_slice(),
+            Self::Scoped(body) => &body[..],
+        }
+    }
+}
+
+fn read_inline_value_body<'capture>(
+    source: &mut CodecContext<'_, 'capture>,
+    digest: &NodeDigest,
+) -> Result<(u8, ValueNodeBody<'capture>), CodecError> {
+    if source.work_budget().is_some() || source.budget().is_some() {
+        let (t, body) = source.read(digest)?;
+        return Ok((t, ValueNodeBody::Scoped(body)));
+    }
+    source.with_read_slice(digest, |t, body| {
+        if body.len() <= INLINE_VALUE_BODY_MAX {
+            let mut buf = [0u8; INLINE_VALUE_BODY_MAX];
+            buf[..body.len()].copy_from_slice(body);
+            Ok((
+                t,
+                ValueNodeBody::Inline {
+                    len: body.len() as u8,
+                    buf,
+                },
+            ))
+        } else {
+            Ok((t, ValueNodeBody::Owned(body.to_vec())))
+        }
+    })
+}
+
 struct Descent<'capture> {
     digest: NodeDigest,
     tag: u8,
-    body: VerifierBody<'capture>,
+    body: ValueNodeBody<'capture>,
     ancestors: WorkVec<Ancestor>,
 }
 
@@ -1027,7 +1132,7 @@ fn navigate_path_view_mode<'capture>(
     record_ancestors: bool,
 ) -> Result<Descent<'capture>, CodecError> {
     let root = reference.digest()?;
-    let (mut cur_tag, mut cur_body) = source.read(&root)?;
+    let (mut cur_tag, mut cur_body) = read_inline_value_body(source, &root)?;
     let root_kind = Kind::from_tag(cur_tag).ok_or_else(|| unsupported_value_tag_error(cur_tag))?;
     if root_kind != reference.kind() {
         return Err(CodecError::new(
@@ -1152,8 +1257,8 @@ fn read_value_node<'capture>(
     source: &mut CodecContext<'_, 'capture>,
     digest: &NodeDigest,
     json_inner: bool,
-) -> Result<(u8, VerifierBody<'capture>), CodecError> {
-    let (t, body) = source.read(digest)?;
+) -> Result<(u8, ValueNodeBody<'capture>), CodecError> {
+    let (t, body) = read_inline_value_body(source, digest)?;
     if Kind::from_tag(t).is_none() {
         return Err(unsupported_value_tag_error(t));
     }
@@ -1289,67 +1394,69 @@ fn read_seq_node(
         // 空节点由规范唯一确定，但**不能拿摘要代原件**：已触碰的位置仍须读出实际节点，
         // 逐项核 (tag, body) 与摘要——缺原件一律拒绝（同 read_checked 口径）。
         let empty = frame(tag::SEQ_EMPTY, &[]);
-        let (t, body) = source.read(digest)?;
-        if t != tag::SEQ_EMPTY || *digest != empty {
-            return Err(sequence_shape_error(format!(
-                "叶数为 0 的序列根必须是空序列节点 {}，实得 tag=0x{t:02x}（{}）",
-                root_string(&empty),
-                root_string(digest)
-            )));
-        }
-        if !body.is_empty() {
-            return Err(body_shape_error(t, &body, "空序列 body 必须为空"));
-        }
-        return Ok(SeqNode::Empty);
+        return source.with_read_slice(digest, |t, body| {
+            if t != tag::SEQ_EMPTY || *digest != empty {
+                return Err(sequence_shape_error(format!(
+                    "叶数为 0 的序列根必须是空序列节点 {}，实得 tag=0x{t:02x}（{}）",
+                    root_string(&empty),
+                    root_string(digest)
+                )));
+            }
+            if !body.is_empty() {
+                return Err(body_shape_error(t, body, "空序列 body 必须为空"));
+            }
+            Ok(SeqNode::Empty)
+        });
     }
-    let (t, body) = source.read(digest)?;
-    if count == 1 {
-        if t != tag::SEQ_LEAF {
+    source.with_read_slice(digest, |t, body| {
+        if count == 1 {
+            if t != tag::SEQ_LEAF {
+                return Err(sequence_shape_error(format!(
+                    "叶数为 1 的序列根必须是单叶序列节点 0x12，实得 tag=0x{t:02x}（{}）",
+                    root_string(digest)
+                )));
+            }
+            if body.len() != 32 {
+                return Err(sequence_shape_error(format!(
+                    "单叶序列 body 必须是 32 字节叶摘要，实得 {} 字节（{}）",
+                    body.len(),
+                    root_string(digest)
+                )));
+            }
+            return Ok(SeqNode::Leaf(digest_at(body, 0)));
+        }
+        if t != tag::SEQ_BRANCH {
             return Err(sequence_shape_error(format!(
-                "叶数为 1 的序列根必须是单叶序列节点 0x12，实得 tag=0x{t:02x}（{}）",
+                "叶数 {count} ≥ 2 的序列根必须是分支序列节点 0x13，实得 tag=0x{t:02x}（{}）",
                 root_string(digest)
             )));
         }
-        if body.len() != 32 {
+        if body.len() != 72 {
             return Err(sequence_shape_error(format!(
-                "单叶序列 body 必须是 32 字节叶摘要，实得 {} 字节（{}）",
+                "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节），实得 {} 字节（{}）",
                 body.len(),
                 root_string(digest)
             )));
         }
-        return Ok(SeqNode::Leaf(digest_at(&body, 0)));
-    }
-    if t != tag::SEQ_BRANCH {
-        return Err(sequence_shape_error(format!(
-            "叶数 {count} ≥ 2 的序列根必须是分支序列节点 0x13，实得 tag=0x{t:02x}（{}）",
-            root_string(digest)
-        )));
-    }
-    if body.len() != 72 {
-        return Err(sequence_shape_error(format!(
-            "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节），实得 {} 字节（{}）",
-            body.len(),
-            root_string(digest)
-        )));
-    }
-    let declared = be_u64(&body);
-    if declared > MAX_FRAME_LEN {
-        return Err(length_overflow_error(format!(
-            "分支序列声明 n={declared} 超过 2^63-1（{}）",
-            root_string(digest)
-        )));
-    }
-    if declared != count {
-        return Err(sequence_shape_error(format!(
-            "分支序列声明 n={declared} 与期望叶数 {count} 不符（{}）",
-            root_string(digest)
-        )));
-    }
-    let k = split_index(count).expect("count ≥ 2 时 k 必然存在");
-    Ok(SeqNode::Branch {
-        k,
-        left: digest_at(&body, 8),
-        right: digest_at(&body, 40),
+        let declared = be_u64(body);
+        if declared > MAX_FRAME_LEN {
+            return Err(length_overflow_error(format!(
+                "分支序列声明 n={declared} 超过 2^63-1（{}）",
+                root_string(digest)
+            )));
+        }
+        if declared != count {
+            return Err(sequence_shape_error(format!(
+                "分支序列声明 n={declared} 与期望叶数 {count} 不符（{}）",
+                root_string(digest)
+            )));
+        }
+        let k = split_index(count).expect("count ≥ 2 时 k 必然存在");
+        Ok(SeqNode::Branch {
+            k,
+            left: digest_at(body, 8),
+            right: digest_at(body, 40),
+        })
     })
 }
 
@@ -1396,12 +1503,14 @@ fn descend_seq_mode(
             SeqNode::Empty => return Err(index_range_error(index, count)),
             SeqNode::Leaf(leaf) => {
                 // 叶本身若是序列节点，规范分解就已被破坏（与 verify 同口径）。
-                let (t, _body) = source.read(&leaf)?;
-                if is_sequence_tag(t) {
-                    return Err(sequence_shape_error(format!(
-                        "元素序列的叶不能又是序列节点（tag={t:02x}）"
-                    )));
-                }
+                source.with_read_slice(&leaf, |t, _body| {
+                    if is_sequence_tag(t) {
+                        return Err(sequence_shape_error(format!(
+                            "元素序列的叶不能又是序列节点（tag={t:02x}）"
+                        )));
+                    }
+                    Ok(())
+                })?;
                 return Ok((branches, leaf));
             }
             SeqNode::Branch { k, left, right } => {
@@ -1502,14 +1611,15 @@ fn read_field(
     source: &mut CodecContext<'_, '_>,
     digest: &NodeDigest,
 ) -> Result<(NodeDigest, NodeDigest), CodecError> {
-    let (t, body) = source.read(digest)?;
-    if t != tag::OBJECT_FIELD || body.len() != 64 {
-        return Err(sequence_shape_error(format!(
-            "对象字段序列的叶必须是 0x14 字段节点（64 字节 body），读到 tag={t:02x}（{} 字节）",
-            body.len()
-        )));
-    }
-    Ok((digest_at(&body, 0), digest_at(&body, 32)))
+    source.with_read_slice(digest, |t, body| {
+        if t != tag::OBJECT_FIELD || body.len() != 64 {
+            return Err(sequence_shape_error(format!(
+                "对象字段序列的叶必须是 0x14 字段节点（64 字节 body），读到 tag={t:02x}（{} 字节）",
+                body.len()
+            )));
+        }
+        Ok((digest_at(body, 0), digest_at(body, 32)))
+    })
 }
 
 /// 按 UTF-8 键序在下行路径上查找字段；只读字段节点与键字节块，不展开字段值。
@@ -1531,24 +1641,56 @@ fn read_single_chunk_key_bytes<'capture>(
     source: &mut CodecContext<'_, 'capture>,
     bytes_root: &NodeDigest,
     declared: u64,
-) -> Result<Option<VerifierBody<'capture>>, CodecError> {
+) -> Result<Option<ShortKeyBytes<'capture>>, CodecError> {
     if declared > CHUNK_BYTES as u64 {
         return Ok(None);
     }
-    let (st, sbody) = source.read(bytes_root)?;
-    if declared == 0 {
-        if st == tag::SEQ_EMPTY && sbody.is_empty() {
-            return Ok(Some(VerifierBody::empty()));
+    enum RootSeq {
+        Empty,
+        Leaf(NodeDigest),
+        Other,
+    }
+    let seq = source.with_read_slice(bytes_root, |st, sbody| {
+        if declared == 0 {
+            if st == tag::SEQ_EMPTY && sbody.is_empty() {
+                return Ok(RootSeq::Empty);
+            }
+            return Ok(RootSeq::Other);
         }
-        return Ok(None);
+        if st != tag::SEQ_LEAF || sbody.len() != 32 {
+            return Ok(RootSeq::Other);
+        }
+        Ok(RootSeq::Leaf(digest_at(sbody, 0)))
+    })?;
+    let leaf = match seq {
+        RootSeq::Empty => {
+            return Ok(Some(ShortKeyBytes::Inline {
+                len: 0,
+                buf: [0u8; INLINE_KEY_MAX],
+            }));
+        }
+        RootSeq::Other => return Ok(None),
+        RootSeq::Leaf(leaf) => leaf,
+    };
+    if source.work_budget().is_none() && source.budget().is_none() {
+        let out = source.with_read_slice(&leaf, |lt, chunk| {
+            check_chunk(lt, chunk)?;
+            if chunk.len() <= INLINE_KEY_MAX {
+                let mut buf = [0u8; INLINE_KEY_MAX];
+                buf[..chunk.len()].copy_from_slice(chunk);
+                Ok(ShortKeyBytes::Inline {
+                    len: chunk.len() as u8,
+                    buf,
+                })
+            } else {
+                Ok(ShortKeyBytes::Owned(chunk.to_vec()))
+            }
+        })?;
+        return Ok(Some(out));
     }
-    if st != tag::SEQ_LEAF || sbody.len() != 32 {
-        return Ok(None);
-    }
-    let leaf = digest_at(&sbody, 0);
     let (lt, chunk) = source.read(&leaf)?;
     check_chunk(lt, &chunk)?;
-    Ok(Some(chunk))
+    Ok(Some(ShortKeyBytes::Scoped(chunk)))
 }
 
 fn cmp_single_chunk_vs_wanted(
@@ -1764,15 +1906,16 @@ fn read_string_header(
     source: &mut CodecContext<'_, '_>,
     digest: &NodeDigest,
 ) -> Result<(NodeDigest, u64), CodecError> {
-    let (t, body) = source.read(digest)?;
-    if t != tag::STRING {
-        return Err(CodecError::new(
-            code::VALUE_KIND,
-            format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
-        ));
-    }
-    let declared = framed_len(&body, "字符串")?;
-    Ok((digest_at(&body, 8), declared))
+    source.with_read_slice(digest, |t, body| {
+        if t != tag::STRING {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                format!("对象键必须是字符串节点（0x03），读到 tag={t:02x}"),
+            ));
+        }
+        let declared = framed_len(body, "字符串")?;
+        Ok((digest_at(body, 8), declared))
+    })
 }
 
 /// 键与目标字段名的字节序比较：首个差异即定序，不收集整串。
@@ -1787,25 +1930,41 @@ fn cmp_key_bytes(
         && source.work_budget().is_none()
         && !source.preserve_sequence_read_trace()
     {
-        let (st, sbody) = source.read(&bytes_root)?;
-        if st == tag::SEQ_EMPTY {
-            if !sbody.is_empty() {
-                return Err(body_shape_error(st, &sbody, "空序列 body 必须为空"));
-            }
-            if declared != 0 {
-                return Err(byte_extent_error(0, declared));
-            }
-            return Ok(if wanted.is_empty() {
-                Ordering::Equal
-            } else {
-                Ordering::Less
-            });
+        enum FastKeySeq {
+            Empty,
+            Leaf(NodeDigest),
+            Other,
         }
-        if st == tag::SEQ_LEAF && sbody.len() == 32 {
-            let leaf = digest_at(&sbody, 0);
-            let (lt, chunk) = source.read(&leaf)?;
-            check_chunk(lt, &chunk)?;
-            return cmp_single_chunk_vs_wanted(&chunk, declared, wanted);
+        let seq = source.with_read_slice(&bytes_root, |st, sbody| {
+            if st == tag::SEQ_EMPTY {
+                if !sbody.is_empty() {
+                    return Err(body_shape_error(st, sbody, "空序列 body 必须为空"));
+                }
+                if declared != 0 {
+                    return Err(byte_extent_error(0, declared));
+                }
+                return Ok(FastKeySeq::Empty);
+            }
+            if st == tag::SEQ_LEAF && sbody.len() == 32 {
+                return Ok(FastKeySeq::Leaf(digest_at(sbody, 0)));
+            }
+            Ok(FastKeySeq::Other)
+        })?;
+        match seq {
+            FastKeySeq::Empty => {
+                return Ok(if wanted.is_empty() {
+                    Ordering::Equal
+                } else {
+                    Ordering::Less
+                });
+            }
+            FastKeySeq::Leaf(leaf) => {
+                return source.with_read_slice(&leaf, |lt, chunk| {
+                    check_chunk(lt, chunk)?;
+                    cmp_single_chunk_vs_wanted(chunk, declared, wanted)
+                });
+            }
+            FastKeySeq::Other => {}
         }
     }
     let mut iter = LeafIter::new(bytes_root, source.work_budget().as_ref())?;
@@ -2018,10 +2177,11 @@ pub(super) fn reference_header(
     source: &mut CodecContext<'_, '_>,
     digest: &NodeDigest,
 ) -> Result<(Kind, Option<u64>), CodecError> {
-    let (t, body) = source.read(digest)?;
-    let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
-    let extent = header_extent(t, &body)?;
-    Ok((kind, extent))
+    source.with_read_slice(digest, |t, body| {
+        let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+        let extent = header_extent(t, body)?;
+        Ok((kind, extent))
+    })
 }
 
 #[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
@@ -2810,15 +2970,19 @@ pub fn lookup_exact_field_digests_verified<const N: usize>(
         return Ok(None);
     }
     ctx.with_read_batch(|ctx| {
-        let (node_tag, body) = ctx.read(object_digest)?;
-        if node_tag != tag::OBJECT {
+        let Some((count, root)) = ctx.with_read_slice(object_digest, |node_tag, body| {
+            if node_tag != tag::OBJECT {
+                return Ok(None);
+            }
+            let count = framed_len(body, "对象")?;
+            if count != N as u64 {
+                return Ok(None);
+            }
+            Ok(Some((count, digest_at(body, 8))))
+        })?
+        else {
             return Ok(None);
-        }
-        let count = framed_len(&body, "对象")?;
-        if count != N as u64 {
-            return Ok(None);
-        }
-        let root = digest_at(&body, 8);
+        };
         let mut out = [NodeDigest::default(); N];
         let mut stack = [(NodeDigest::default(), 0u64); 64];
         let mut sp = 1usize;
@@ -2871,12 +3035,16 @@ pub fn lookup_object_semantic_digests_verified(
         return Ok(None);
     }
     ctx.with_read_batch(|ctx| {
-        let (node_tag, body) = ctx.read(object_digest)?;
-        if node_tag != tag::OBJECT {
+        let Some((count, root)) = ctx.with_read_slice(object_digest, |node_tag, body| {
+            if node_tag != tag::OBJECT {
+                return Ok(None);
+            }
+            let count = framed_len(body, "对象")?;
+            Ok(Some((count, digest_at(body, 8))))
+        })?
+        else {
             return Ok(None);
-        }
-        let count = framed_len(&body, "对象")?;
-        let root = digest_at(&body, 8);
+        };
         match count {
             15 => Ok(
                 read_object_field_digests_sorted(ctx, root, count, shape_keys)?
@@ -2982,14 +3150,17 @@ impl NativeArrayCursor {
                     self.stack.push((left, k))?;
                 }
                 SeqNode::Leaf(value) => {
-                    let (t, body) = source.read(&value)?;
-                    if is_sequence_tag(t) {
-                        return Err(sequence_shape_error(format!(
-                            "元素序列的叶不能又是序列节点（tag={t:02x}）"
-                        )));
-                    }
-                    let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
-                    let extent = header_extent(t, &body)?;
+                    let (kind, extent) = source.with_read_slice(&value, |t, body| {
+                        if is_sequence_tag(t) {
+                            return Err(sequence_shape_error(format!(
+                                "元素序列的叶不能又是序列节点（tag={t:02x}）"
+                            )));
+                        }
+                        let kind =
+                            Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+                        let extent = header_extent(t, body)?;
+                        Ok((kind, extent))
+                    })?;
                     let member = native_reference(source, kind, value, extent)?;
                     self.index += 1;
                     return Ok(Some(member));
@@ -3013,12 +3184,15 @@ impl NativeArrayCursor {
         {
             return Ok(None);
         }
-        let (node_tag, body) = ctx.read(array_digest)?;
-        if node_tag != tag::ARRAY {
+        let Some((count, root)) = ctx.with_read_slice(array_digest, |node_tag, body| {
+            if node_tag != tag::ARRAY {
+                return Ok(None);
+            }
+            Ok(Some((framed_len(body, "数组")?, digest_at(body, 8))))
+        })?
+        else {
             return Ok(None);
-        }
-        let count = framed_len(&body, "数组")?;
-        let root = digest_at(&body, 8);
+        };
         Ok(Some(Self {
             stack: WorkVec::new_work(None),
             root: Some((root, count)),
@@ -3146,14 +3320,20 @@ fn read_exact_fields<const N: usize>(
                 if at >= N {
                     return Ok(None);
                 }
-                let (ft, fbody) = ctx.read(&field_digest)?;
-                if ft != tag::OBJECT_FIELD || fbody.len() != 64 {
+                let expected_key = keys[at].1;
+                let Some(val_digest) = ctx.with_read_slice(&field_digest, |ft, fbody| {
+                    if ft != tag::OBJECT_FIELD || fbody.len() != 64 {
+                        return Ok(None);
+                    }
+                    if digest_at(fbody, 0) != expected_key {
+                        return Ok(None);
+                    }
+                    Ok(Some(digest_at(fbody, 32)))
+                })?
+                else {
                     return Ok(None);
-                }
-                if digest_at(&fbody, 0) != keys[at].1 {
-                    return Ok(None);
-                }
-                out[at] = digest_at(&fbody, 32);
+                };
+                out[at] = val_digest;
                 at += 1;
             }
         }
@@ -3174,12 +3354,16 @@ pub fn lookup_exact_field_digests_either_verified<const A: usize, const B: usize
         return Ok(None);
     }
     ctx.with_read_batch(|ctx| {
-        let (node_tag, body) = ctx.read(object_digest)?;
-        if node_tag != tag::OBJECT {
+        let Some((count, root)) = ctx.with_read_slice(object_digest, |node_tag, body| {
+            if node_tag != tag::OBJECT {
+                return Ok(None);
+            }
+            let count = framed_len(body, "对象")?;
+            Ok(Some((count, digest_at(body, 8))))
+        })?
+        else {
             return Ok(None);
-        }
-        let count = framed_len(&body, "对象")?;
-        let root = digest_at(&body, 8);
+        };
         if count == A as u64 {
             if let Some(out) = read_exact_fields(ctx, root, count, keys_a)? {
                 return Ok(Some(Ok(out)));
@@ -3201,14 +3385,16 @@ pub fn verified_member_ref_from_digest(
     value: NodeDigest,
 ) -> Result<ContentRef, CodecError> {
     let mut source = CodecContext::Source(source);
-    let (t, body) = source.read(&value)?;
-    if is_sequence_tag(t) {
-        return Err(sequence_shape_error(format!(
-            "元素序列的叶不能又是序列节点（tag={t:02x}）"
-        )));
-    }
-    let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
-    let extent = header_extent(t, &body)?;
+    let (kind, extent) = source.with_read_slice(&value, |t, body| {
+        if is_sequence_tag(t) {
+            return Err(sequence_shape_error(format!(
+                "元素序列的叶不能又是序列节点（tag={t:02x}）"
+            )));
+        }
+        let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+        let extent = header_extent(t, body)?;
+        Ok((kind, extent))
+    })?;
     Ok(ContentRef {
         format: super::CONTENT_FORMAT.into(),
         root: super::root_string(&value),

@@ -69,6 +69,25 @@ impl sc::NodeSource for ColdSource<'_, '_> {
     ) -> Result<Option<sc::job::ScopedFrame>, sc::CodecError> {
         sc::NodeSource::checked_read_scoped(self.reader, digest)
     }
+    fn with_checked_read_slice(
+        &mut self,
+        digest: &sc::NodeDigest,
+        visit: &mut dyn FnMut(u8, &[u8]) -> Result<(), sc::CodecError>,
+    ) -> Result<bool, sc::CodecError> {
+        sc::NodeSource::with_checked_read_slice(self.reader, digest, visit)
+    }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        sc::NodeSource::allow_verified_read_dedupe(self.reader)
+    }
+    fn enter_read_batch(&mut self) -> bool {
+        sc::NodeSource::enter_read_batch(self.reader)
+    }
+    fn leave_read_batch(&mut self) {
+        sc::NodeSource::leave_read_batch(self.reader)
+    }
+    fn check_verify_gate(&self) -> Result<(), sc::CodecError> {
+        sc::NodeSource::check_verify_gate(self.reader)
+    }
 }
 impl CodecRead for ColdSource<'_, '_> {
     fn native_measure(&self) -> Option<super::super::audit_budget::NativeMeasure<'_>> {

@@ -822,6 +822,74 @@ impl<'read, 'capture> CodecContext<'read, 'capture> {
             Self::NativeLocal { .. } => Err(CodecError::new(code::SOURCE, "只写context不可读节点")),
         }
     }
+
+    #[inline]
+    pub(super) fn with_read_slice<R>(
+        &mut self,
+        d: &NodeDigest,
+        visit: impl FnOnce(u8, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<R, CodecError> {
+        match self {
+            Self::Source(s) => {
+                let mut visit = Some(visit);
+                let mut out = None;
+                let found = s.with_checked_read_slice(d, &mut |t, body| {
+                    let f = visit.take().expect("with_checked_read_slice 单次调用");
+                    out = Some(f(t, body)?);
+                    Ok(())
+                })?;
+                if !found {
+                    return Err(CodecError::new(
+                        code::NODE_MISSING,
+                        format!("节点缺失：{}", root_string(d)),
+                    ));
+                }
+                Ok(out.expect("found 必产出结果"))
+            }
+            Self::Store(s) => {
+                let mut visit = Some(visit);
+                let mut out = None;
+                let found = s.with_checked_read_slice(d, &mut |t, body| {
+                    let f = visit.take().expect("with_checked_read_slice 单次调用");
+                    out = Some(f(t, body)?);
+                    Ok(())
+                })?;
+                if !found {
+                    return Err(CodecError::new(
+                        code::NODE_MISSING,
+                        format!("节点缺失：{}", root_string(d)),
+                    ));
+                }
+                Ok(out.expect("found 必产出结果"))
+            }
+            #[cfg(feature = "s_incremental")]
+            Self::OwnerCapture { capture, work } => {
+                let _health = work.reserve_native(0)?;
+                #[cfg(test)]
+                trace_capture_body_read(d);
+                capture.reads.set(capture.reads.get().saturating_add(1));
+                let (tag, body) = capture.original(d).ok_or_else(|| {
+                    CodecError::new(code::NODE_MISSING, format!("节点缺失：{}", root_string(d)))
+                })?;
+                let actual = frame(tag, body);
+                if actual != *d {
+                    return Err(CodecError::new(
+                        code::NODE_DIGEST,
+                        format!(
+                            "节点 (tag, body) 与摘要不符：声称 {}，实算 {}；未核摘要不成帧",
+                            root_string(d),
+                            root_string(&actual)
+                        ),
+                    ));
+                }
+                visit(tag, body)
+            }
+            _ => {
+                let (t, body) = self.read(d)?;
+                visit(t, &body)
+            }
+        }
+    }
     pub(super) fn emit(&mut self, tag: u8, body: &[u8]) -> Result<NodeDigest, CodecError> {
         #[cfg(feature = "s_incremental")]
         if let Self::NativeLocal { sink, memo } = self {

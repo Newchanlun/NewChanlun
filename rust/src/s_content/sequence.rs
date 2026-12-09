@@ -39,9 +39,9 @@
 use super::capture_allocation::work::WorkMap;
 use super::capture_allocation::OwnedBudget;
 use super::{
-    be_u64, checked_frame_len, digest_at, frame, length_overflow_error, parse_root,
-    read_scoped_checked, root_string, sequence_shape_error, split_index, tag, CodecError,
-    NodeDigest, NodeSink, NodeSource, MAX_FRAME_LEN,
+    be_u64, checked_frame_len, digest_at, frame, length_overflow_error, parse_root, root_string,
+    sequence_shape_error, split_index, tag, CodecError, NodeDigest, NodeSink, NodeSource,
+    MAX_FRAME_LEN,
 };
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -147,55 +147,56 @@ fn read_header(
         }
         return Ok(SeqNode::Empty);
     }
-    // 活动工作域下读取签发的原正文许可随 body 持有，核完形状随 body 释放。
-    let (t, body) = read_scoped_checked(&mut *store, digest)?;
-    if count == 1 {
-        if t != tag::SEQ_LEAF {
+    // 活动工作域下读取签发的原正文许可随读切片持有，核完形状即释放。
+    super::closed::CodecContext::Store(store).with_read_slice(digest, |t, body| {
+        if count == 1 {
+            if t != tag::SEQ_LEAF {
+                return Err(sequence_shape_error(format!(
+                    "叶数为 1 的序列根必须是单叶序列节点 0x12，实得 tag=0x{t:02x}（{}）",
+                    root_string(digest)
+                )));
+            }
+            if body.len() != 32 {
+                return Err(sequence_shape_error(format!(
+                    "单叶序列 body 必须是 32 字节叶摘要，实得 {} 字节（{}）",
+                    body.len(),
+                    root_string(digest)
+                )));
+            }
+            return Ok(SeqNode::Leaf(digest_at(body, 0)));
+        }
+        if t != tag::SEQ_BRANCH {
             return Err(sequence_shape_error(format!(
-                "叶数为 1 的序列根必须是单叶序列节点 0x12，实得 tag=0x{t:02x}（{}）",
+                "叶数 {count} ≥ 2 的序列根必须是分支序列节点 0x13，实得 tag=0x{t:02x}（{}）",
                 root_string(digest)
             )));
         }
-        if body.len() != 32 {
+        if body.len() != 72 {
             return Err(sequence_shape_error(format!(
-                "单叶序列 body 必须是 32 字节叶摘要，实得 {} 字节（{}）",
+                "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节），实得 {} 字节（{}）",
                 body.len(),
                 root_string(digest)
             )));
         }
-        return Ok(SeqNode::Leaf(digest_at(&body, 0)));
-    }
-    if t != tag::SEQ_BRANCH {
-        return Err(sequence_shape_error(format!(
-            "叶数 {count} ≥ 2 的序列根必须是分支序列节点 0x13，实得 tag=0x{t:02x}（{}）",
-            root_string(digest)
-        )));
-    }
-    if body.len() != 72 {
-        return Err(sequence_shape_error(format!(
-            "分支序列 body 必须是 U64(n) + 左右子摘要（72 字节），实得 {} 字节（{}）",
-            body.len(),
-            root_string(digest)
-        )));
-    }
-    let declared = be_u64(&body);
-    if declared > MAX_FRAME_LEN {
-        return Err(length_overflow_error(format!(
-            "分支序列声明 n={declared} 超过 2^63-1（{}）",
-            root_string(digest)
-        )));
-    }
-    if declared != count {
-        return Err(sequence_shape_error(format!(
-            "分支序列声明 n={declared} 与期望叶数 {count} 不符（{}）",
-            root_string(digest)
-        )));
-    }
-    let k = split_index(count).expect("count ≥ 2 时 k 必然存在");
-    Ok(SeqNode::Branch {
-        k,
-        left: digest_at(&body, 8),
-        right: digest_at(&body, 40),
+        let declared = be_u64(body);
+        if declared > MAX_FRAME_LEN {
+            return Err(length_overflow_error(format!(
+                "分支序列声明 n={declared} 超过 2^63-1（{}）",
+                root_string(digest)
+            )));
+        }
+        if declared != count {
+            return Err(sequence_shape_error(format!(
+                "分支序列声明 n={declared} 与期望叶数 {count} 不符（{}）",
+                root_string(digest)
+            )));
+        }
+        let k = split_index(count).expect("count ≥ 2 时 k 必然存在");
+        Ok(SeqNode::Branch {
+            k,
+            left: digest_at(body, 8),
+            right: digest_at(body, 40),
+        })
     })
 }
 
