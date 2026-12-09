@@ -1,0 +1,28 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm34/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== pts1: bars=41, pens=8 ===
+  main (n=2, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,120],en=0,ex=120,zS=0,zE=120,sp=4..24), (D,r=[-10,120],en=120,ex=-10,zS=120,zE=-10,sp=24..36)]
+  any3+each (n=2, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,120],en=0,ex=120,zS=0,zE=120,sp=4..24), (D,r=[-10,120],en=120,ex=-10,zS=120,zE=-10,sp=24..36)]
+  third+ext (n=2, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,120],en=0,ex=120,zS=0,zE=120,sp=4..24), (D,r=[-10,120],en=120,ex=-10,zS=120,zE=-10,sp=24..36)]
+  any3+ext (n=2, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,120],en=0,ex=120,zS=0,zE=120,sp=4..24), (D,r=[-10,120],en=120,ex=-10,zS=120,zE=-10,sp=24..36)]
+=== pts2: bars=65, pens=14 ===
+  main (n=3, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=16..36), (U,r=[0,80],en=0,ex=80,zS=0,zE=80,sp=36..56)]
+  any3+each (n=3, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=16..36), (U,r=[0,80],en=0,ex=80,zS=0,zE=80,sp=36..56)]
+  third+ext (n=3, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=16..36), (U,r=[0,80],en=0,ex=80,zS=0,zE=80,sp=36..56)]
+  any3+ext (n=3, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=16..36), (U,r=[0,80],en=0,ex=80,zS=0,zE=80,sp=36..56)]
+=== pts3: bars=61, pens=13 ===
+  main (n=1, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,110],en=0,ex=110,zS=0,zE=110,sp=4..56)]
+  any3+each (n=1, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,110],en=0,ex=110,zS=0,zE=110,sp=4..56)]
+  third+ext (n=1, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,110],en=0,ex=110,zS=0,zE=110,sp=4..56)]
+  any3+ext (n=1, priceOk=true, endOk=true, zigOk=true): [(U,r=[0,110],en=0,ex=110,zS=0,zE=110,sp=4..56)]
+=== pts4: bars=73, pens=16 ===
+  main (n=3, priceOk=true, endOk=true, zigOk=false): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,110],en=100,ex=0,zS=110,zE=0,sp=16..52), (U,r=[0,50],en=0,ex=50,zS=0,zE=50,sp=52..64)]
+  any3+each (n=3, priceOk=true, endOk=true, zigOk=false): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,110],en=100,ex=0,zS=110,zE=0,sp=16..52), (U,r=[0,50],en=0,ex=50,zS=0,zE=50,sp=52..64)]
+  third+ext (n=3, priceOk=true, endOk=true, zigOk=false): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,110],en=100,ex=0,zS=110,zE=0,sp=16..52), (U,r=[0,50],en=0,ex=50,zS=0,zE=50,sp=52..64)]
+  any3+ext (n=3, priceOk=true, endOk=true, zigOk=false): [(U,r=[0,100],en=0,ex=100,zS=0,zE=100,sp=4..16), (D,r=[0,110],en=100,ex=0,zS=110,zE=0,sp=16..52), (U,r=[0,50],en=0,ex=50,zS=0,zE=50,sp=52..64)]
+=== pts5: bars=69, pens=15 ===
+  main (n=3, priceOk=true, endOk=true, zigOk=false): [(D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=4..24), (U,r=[-10,90],en=0,ex=90,zS=-10,zE=90,sp=24..44), (D,r=[0,90],en=90,ex=0,zS=90,zE=0,sp=44..64)]
+  any3+each (n=3, priceOk=true, endOk=true, zigOk=false): [(D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=4..24), (U,r=[-10,90],en=0,ex=90,zS=-10,zE=90,sp=24..44), (D,r=[0,90],en=90,ex=0,zS=90,zE=0,sp=44..64)]
+  third+ext (n=3, priceOk=true, endOk=true, zigOk=false): [(D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=4..24), (U,r=[-10,90],en=0,ex=90,zS=-10,zE=90,sp=24..44), (D,r=[0,90],en=90,ex=0,zS=90,zE=0,sp=44..64)]
+  any3+ext (n=3, priceOk=true, endOk=true, zigOk=false): [(D,r=[0,100],en=100,ex=0,zS=100,zE=0,sp=4..24), (U,r=[-10,90],en=0,ex=90,zS=-10,zE=90,sp=24..44), (D,r=[0,90],en=90,ex=0,zS=90,zE=0,sp=44..64)]

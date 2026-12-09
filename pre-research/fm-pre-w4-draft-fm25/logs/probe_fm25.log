@@ -1,0 +1,22 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm25/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+[(0, "transition"), (1, "transition"), (2, "transition"), (3, "oscillation"), (4, "departure"), (5, "departure"),
+  (6, "oscillation"), (7, "none")]
+("p5_strongest", true)
+("p5_isThirdBuy_old", true)
+("p5_isThirdBuy_new", false)
+("p5_thirdPoint_new_origin0", false)
+("p5_lastCenter_thirdAt_8", false)
+("p5_oldCenter_thirdAt_8", true)
+("p5_recent0_8_start", some 4)
+("p10_same_rule_d1_thirdSell", true)
+("p10_same_rule_d2_thirdSell", false)
+("p10_fm82_newView_thirdSell_9", false)
+("p7_classify", true)
+("p7_any_at_0_and_4_all_origins",
+  [(0, false, false), (1, false, false), (2, false, false), (3, false, false), (4, false, false)])
+("p7T_classify", true)
+("p7T_any_at_0_and_8_all_origins",
+  [(0, false, true), (1, false, true), (2, false, true), (3, false, true), (4, false, true), (5, false, false),
+    (6, false, false), (7, false, false), (8, false, false)])

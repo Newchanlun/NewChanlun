@@ -1,0 +1,16 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm34/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+WideBars maxVal=3 maxLen=4 total=1555
+  fractalDirect: nonEmpty=62, len>=2=0, priceFail=false, zigFail=false, endFail=false, srcFail=false, mirrorFail=false, embFail=false
+  klineOverlap:  nonEmpty=1014, len>=2=408, priceFail=false, zigFail=false, endFail=false, srcFail=true, mirrorFail=false, embFail=false
+    koSrcFail xs=[[0,0], [1,1], [0,1], [0,0]] => [(U,0..1,en=0,ex=1,sp=0..2), (D,0..1,en=1,ex=0,sp=1..3)]
+  rawPriceRuns:  priceFail=false, zigFail=true
+    rawZigFail xs=[[0,0], [1,1], [0,0], [0,2]] => [(U,0..1,en=0,ex=1,sp=0..1), (D,0..2,en=2,ex=0,sp=1..3)]
+WideBars5 (6 bars, len=5) total=7776, fdLen>=2=140
+  fd: priceFail=false, zigFail=false, srcFail=false, mirrorFail=false, embFail=false
+  ko: priceFail=false, zigFail=false, srcFail=true, mirrorFail=false, embFail=false
+    koSrcFail xs=[[0,1], [0,1], [1,2], [0,3], [0,1]] => [(U,0..3,en=0,ex=3,sp=0..3), (D,0..3,en=3,ex=0,sp=2..4)]
+PointAndTicks maxVal=3 maxLen=7 total=3280
+  fractalDirect(point): nonEmpty=2390, len>=2=1338, priceFail=false, zigFail=false
+  tickBase: nonEmpty=3258, len>=2=3062, priceFail=false, zigFail=false, endFail=false, srcFail=false, mirrorFail=false, embFail=false

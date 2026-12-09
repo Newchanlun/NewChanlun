@@ -1,0 +1,24 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm34/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:72:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:77:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:82:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:87:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:93:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:101:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:109:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:117:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:133:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:142:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:158:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:166:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:174:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:184:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:193:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:203:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:212:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:221:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:236:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:243:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm34/Fm34Stmts.lean:252:8: warning: declaration uses `sorry`

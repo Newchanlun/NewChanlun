@@ -1,0 +1,330 @@
+=== Fm25Stmts.lean ===
+  lines: 324, bytes: 15039, sha256: 68e8ea8cb7d64a3663727a159097da3ca9da312228ca4ea5579f744ff7e3ef75
+  sorry_lines: 33 (allow_sorry=True)
+  theorems: 33, defs/other: 1
+    L31: theorem recent_spec
+    L41: theorem recent_mono
+    L49: theorem prices?_isSome_iff
+    L54: theorem prices?_eq_some_spec
+    L63: theorem phaseAt_isSome_iff
+    L68: theorem phaseAt_origin
+    L73: theorem cut_zero_no_signal
+    L88: theorem thirdPoint_implies_thirdAt
+    L97: theorem isThirdBuy_implies_thirdAt
+    L104: theorem isThirdSell_implies_thirdAt
+    L111: theorem isPseudoThirdBuy_implies_thirdAt
+    L118: theorem isPseudoThirdSell_implies_thirdAt
+    L125: theorem thirdPoint_depth_partition
+    L139: theorem firstPoint_implies_structure_and_judge
+    L161: theorem secondStrength_some_implies_firstPoint
+    L174: theorem isSecondBuy_implies_isFirstBuy
+    L181: theorem isSecondSell_implies_isFirstSell
+    L188: theorem secondStrength_strongest_implies_departure_ge_seed_add_three
+    L209: theorem firstPoint_secondStrength_disjoint
+    L216: theorem firstPoint_thirdPoint_disjoint
+    L222: theorem secondStrength_thirdPoint_disjoint
+    L230: theorem secondStrength_oscillationPoint_disjoint
+    L238: theorem thirdPoint_oscillationPoint_disjoint
+    L244: theorem secondStrength_buy_sell_disjoint
+    L251: theorem thirdPoint_buy_sell_disjoint
+    L257: theorem strongest_not_same_center_thirdAt
+    L271: def rhythmDual
+    L277: theorem thirdGeometry_mirror
+    L283: theorem thirdPoint_mirror
+    L289: theorem isThirdBuy_mirror
+    L295: theorem isPseudoThirdBuy_mirror
+    L302: theorem isConfirmedOscillation_mirror
+    L309: theorem constructionOutcome?_mirror
+    L316: theorem rhythmAt?_mirror
+=== Fm25Witnesses.lean ===
+  lines: 531, bytes: 25202, sha256: c3624b9f67bcfe9072529a49a346c9873b137b1280a3ea459d41ab9b29a8816d
+  sorry_lines: 0 (allow_sorry=False)
+  theorems: 16, defs/other: 60
+    L34: def anySignalAt
+    L42: def constTrueJudge
+    L47: def phaseReturnPrices
+    L48: def phaseReturnSteps
+    L49: def phaseReturnCenter
+    L50: def phaseReturnStage
+    L54: theorem phase_non_monotone_osc_dep_osc
+    L69: def strongestPrices
+    L70: def strongestSteps
+    L71: def strongestFirstCenter
+    L72: def strongestLastCenter
+    L74: def strongestFinished
+    L84: def strongestNewView
+    L109: def strongestJudge
+    L112: def strongestOldCenter
+    L113: def strongestOldView
+    L114: def strongestNewOrigin0
+    L119: theorem strongest_dual_view_third_buy_coincide
+    L140: def consolCompletePrices
+    L141: def consolCompleteSteps
+    L142: def consolCompleteCenter
+    L144: def consolCompleteRule
+    L148: def consolCompleteFinished
+    L157: def consolCompleteStage
+    L184: theorem completeness_structural_consolidation_counterexample
+    L195: def nonDivTrendPrices
+    L196: def nonDivTrendSteps
+    L197: def nonDivTrendC1
+    L198: def nonDivTrendC2
+    L200: def nonDivTrendFinished
+    L209: def nonDivTrendStage
+    L234: def nonDivTrendJudge
+    L238: theorem completeness_structural_nondiv_trend_counterexample
+    L250: def oppThirdSellPrices
+    L251: def oppThirdSellSteps
+    L252: def oppThirdSellZ1
+    L253: def oppThirdSellZ2
+    L254: def oppThirdSellD1
+    L255: def oppThirdSellD2
+    L259: theorem same_rule_two_decomps_opposite_thirdSell
+    L272: theorem fm82_bottom_views_opposite_thirdSell_at_9
+    L280: theorem v4_vs_v1_min_length_ten
+    L290: def sellStrongestPrices
+    L291: def sellStrongestSteps
+    L292: def sellFirstCenter
+    L293: def sellLastCenter
+    L295: def sellFinished
+    L304: def sellStrongestView
+    L329: def sellStrongestJudge
+    L332: theorem premise_witness_first_and_second_sell
+    L342: def thirdBuyBaseStage
+    L343: def thirdSellBaseStage
+    L345: theorem premise_witness_third_and_pseudo_both_sides
+    L355: def dualOldSteps
+    L356: def dualOldCenter
+    L358: def dualOldView
+    L397: theorem premise_witness_dual_decomp_mirror
+    L407: def fixtureTransitionPrices
+    L408: def fixtureTransitionSteps
+    L409: def fixtureTransitionOnly
+    L412: theorem fixture_transition_only_ok
+    L422: def fixtureOscPrices
+    L423: def fixtureOscSteps
+    L424: def fixtureOscCenter
+    L425: def fixtureOscillationBoth
+    L428: theorem fixture_oscillation_both_ok
+    L440: theorem fixture_second_strength_three_tiers_ok
+    L448: def fixtureDivFrameTrend
+    L468: theorem fixture_divframe_trend_ok
+    L479: def fixtureConsolDivPrices
+    L480: def fixtureConsolDivSteps
+    L481: def fixtureConsolDivCenter
+    L482: def fixtureConsolDivStage
+    L485: def fixtureDivFrameConsol
+    L509: theorem fixture_divframe_consol_ok
+    L520: theorem premise_witness_recent_and_rhythm
+
+=== Extra main files theorem listing ===
+  Chan/Proofs/TrendTypeBasics.lean: 25 theorems
+    L130: classifyTrend_eq_consolidation_iff
+    L144: classifyTrend_eq_uptrend_iff
+    L164: classifyTrend_eq_downtrend_iff
+    L189: classifyTrend_isSome_iff
+    L205: classifyTrend_eq_none_iff
+    L238: classifyTrend_eq_none_of_adjacent_overlaps
+    L252: classifyTrend_eq_none_of_mixed_direction
+    L274: trendKind_clauses_pairwise_disjoint
+    L302: classifyTrend_existsUnique_of_isSome
+    L310: classifyTrend_trichotomy_of_isSome
+    L329: trend_len_ge_six
+    L371: trend_len_ge_seven_of_zigzag
+    L426: trendFormingProspect_atCut_ge_six
+    L455: trendKind_dual_dual
+    L472: classifyTrend_dual_of_centers
+    L526: classifyTrend_finishedDual
+    L532: classifyTrend_finishedDual_uptrend_iff
+    L541: classifyTrend_finishedDual_downtrend_iff
+    L550: trendFormingProspect_dual
+    L733: finished_decomp_exists_iff
+    L753: classifyTrend_isSome_imp_len_ge_three
+    L767: next_classified_block_exists_of_canSeed
+    L783: three_segs_canSeed_iff_of_adjacent_overlaps
+    L864: three_consecutive_blocks_higher_center_iff_of_zigzag
+    L881: classifyTrend_eq_none_of_adjacent_expandsWith
+  Chan/Proofs/RealEndpoints.lean: 24 theorems
+    L55: parseSegments_go_preserves_fields
+    L65: parseSegments_go_eq_of_alternating
+    L96: priceDir?_eq_none_iff
+    L106: priceDir?_mapEmb
+    L114: priceDir?_dualSeg
+    L189: coarsen_first_endpoints
+    L306: stage_ascend_aligned
+    L407: tower_allStages_base_endpoints
+    L420: tower_allStages_directedEndpoints
+    L444: tower_allStages_trueJoined
+    L467: frame_iff
+    L544: bounds_eq_some_iff
+    L701: coarsen_preserves_historyBound
+    L743: stage_ascend_historyBoundContig
+    L861: divFrame_exists_of_historyBoundContig
+    L871: tower_allStages_divFrame_exists
+    L969: canSeedCenter_eq_of_sameDirRange
+    L1133: window?_zZone_eq_of_sameDirRange
+    L1342: coarsen_sameDirRange
+    L1588: carryNineRule_dirRangeRule
+    L1653: noCapRule_dirRangeRule
+    L1673: sameLevelRule_dirRangeRule
+    L1766: tower_valid_canonical_eq_of_sameDirRange
+    L1857: localCanonical_cuts_eq_of_sameDirRange
+  Chan/Proofs/TowerCloseout.lean: 3 theorems
+    L34: ofTowerStage_closingDir_eq
+    L52: carryNine_ordinary_unconfirmed
+    L65: carryNine_beforeCap_unconfirmed
+  Chan/Proofs/SecondPointCandidatesCausality.lean: 8 theorems
+    L34: realConsolRetestJudge_causal
+    L52: divJudge_prefix_causal
+    L66: secondStrengthWith_core_causal
+    L131: c2b_prefix_causal
+    L181: smallDivTriggersBigTurn_false_of_oldTrend_none
+    L197: turnWithoutSameLevelDiv_false_of_oldTrend_none
+    L217: c1a_empty_tail_at_turn_none
+    L235: c1a_c1b_no_post_turn_block_none
+  Chan/Proofs/SecondPointCandidatesRules.lean: 8 theorems
+    L124: completedTurnNoDiv_implies_firstPointWith_true
+    L428: noCap_no_trend
+    L660: sameLevel0_d1_c0_c3_c1_none
+    L693: sameLevelSearchLead0_d1_c0_c3_c1_none
+    L727: sameLevelSearchLead1_d1_c0_c3_c1_none
+    L753: noCap_c0_c3_c1_none
+    L782: sameRule_c2a_none_on_three_rules
+    L826: cannotExtract
+  ChanTest/Closeout2320Witnesses.lean: 4 theorems
+    L63: oscillationTower_canonical_valid
+    L104: oscillationBuy_flip_reachable
+    L190: trendTower_canonical_valid
+    L199: trendFirstBuy_flip_reachable
+  ChanTest/Closeout2320Regressions.lean: 44 theorems
+    L139: w1_revision_count
+    L145: w4_empty_direction
+    L150: w4_empty_unique
+    L157: w5a_non_extremal_joint
+    L166: w5b_unique_lift
+    L173: w7_empty_and_reversed_blocks
+    L179: w8a_continuous_buy
+    L187: w8b_continuous_sell
+    L195: w9b_seeded_prefix_stability
+    L204: w9c_extension_count_not_block_length
+    L212: w9d_deterministic_blocks
+    L217: w9d_tail_nonmonotonic
+    L228: w10a_even_block_before_another
+    L234: w10b_legal_nonpreferred_seed_split
+    L244: w11a_nine_with_disjoint_hulls
+    L252: w11b_non_seed_lead
+    L258: w11c_core_break_without_retest
+    L263: w11d_gap_pullback_upgrades
+    L268: w14a_continuous_leave
+    L275: w14b_gap_leave_requires_progress
+    L301: w17a_core_vs_hull_buy
+    L328: w17a_core_vs_hull_sell
+    L355: w18_touch_zg_is_not_merged
+    L381: w17b_fabricated_prev_and_underflow
+    L408: w17b_prior_before_first_center
+    L450: w19a_third_segment_is_leave_current
+    L493: w19b_third_segment_leaves_up_current
+    L536: w19c_depth_zero_routes_to_pseudo
+    L614: w20a_oscillation_waits_for_reversal
+    L622: w20b_gap_reversal_confirmed
+    L628: w20c_sell_touch_unconfirmed
+    L635: w2_sample_candidates
+    L643: w2_exact_image_contains_two
+    L650: w3_small_model_compress
+    L660: w6_non_zero_anchored_nested
+    L665: w6_cutchain_nonempty
+    L669: w9a_coarsen_out_of_bounds
+    L680: w12_same_level_depth_dispatch
+    L688: w13_nocap_continuous_vs_unretested
+    L712: w15_phase_at_boundaries
+    L730: w16_breakout_retest_switches
+    L742: w5b_opus_two_lifts_reverse_contrast
+    L748: w8_seed_only_not_destroyed
+    L755: w10a_nocap_rule_ranks
+
+=== Checking namespace/name collisions across formal_math/ ===
+
+=== Short-name collision check against formal_math/ ===
+  [Fm25Stmts] 0 short-name collisions across entire formal_math/
+  [Fm25Witnesses] 0 short-name collisions across entire formal_math/
+
+=== Grep phaseAt / 0, 1, 0, 3, 2, 3, 0 in formal_math/ ===
+  Chan/Audit/Cases/Fm82Lesson54.lean:46: phaseAt touchStage 4 = some .oscillation := by
+  Chan/Audit/Separation/Fm80UpperScan.lean:15: def outerPrices : List Int := [0, 1, 0, 3, 2, 0, 1, 3, 2, 3, 2]
+  Chan/Audit/Separation/Fm82Oscillation.lean:58: phaseAt stage 4 = some .oscillation ∧
+  Chan/Audit/Separation/Fm82SecondBuy.lean:140: phaseAt d 10 = some .transition ∧
+  Chan/Audit/Separation/Fm82ThirdPoints.lean:108: def goodSteps : List (Seg Nat) := legs [2, 0, 1, 0, 3, 2]
+  Chan/Proofs/CanonicalTowerExistence.lean:549: def bPos : AltSeq Nat := ⟨prices [0, 2, 0, 1, 0, 3, 2], by decide +kernel⟩
+  Chan/Proofs/CanonicalTowerHistory.lean:276: /-- 7 段反例 `bN`（价位 `[0, 1, 0, 3, 2, 3, 0, 1]`）：无上限规则的旧无塔输入。 -/
+  Chan/Proofs/CanonicalTowerHistory.lean:277: def bN : AltSeq Nat := ⟨prices [0, 1, 0, 3, 2, 3, 0, 1], by decide +kernel⟩
+  Chan/Proofs/CanonicalTowerHistory.lean:282: /-- 5 段反例 `shiftedS`（价位 `[0, 1, 0, 3, 2, 3]`）：九段 `seeded / requireEntry / false` 的旧无塔输入。 -/
+  Chan/Proofs/CanonicalTowerHistory.lean:283: def shiftedS : AltSeq Nat := ⟨prices [0, 1, 0, 3, 2, 3], by decide +kernel⟩
+  Chan/Proofs/DirectionReadersDefs.lean:128: decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/DirectionReadersDefs.lean:147: decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/DirectionReadersDefs.lean:201: decide (0 < cut ∧ phaseAt d cut = some .oscillation) &&
+  Chan/Proofs/DirectionReadersDefs.lean:346: decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/DirectionReadersReachability.lean:139: change (decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/DirectionReadersReachability.lean:544: change (decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/DirectionReadersStructure.lean:234: private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+  Chan/Proofs/DirectionReadersStructure.lean:236: phaseAt d' cut = phaseAt d cut := by
+  Chan/Proofs/DirectionReadersStructure.lean:237: unfold phaseAt
+  Chan/Proofs/DirectionReadersStructure.lean:268: rw [dualDecomp_phaseAt h, h.originEq, dualDecomp_recent h, h.stepsEq, List.getElem?_map,
+  Chan/Proofs/DirectionReadersStructure.lean:393: rw [h.originEq, dualDecomp_phaseAt h]
+  Chan/Proofs/DirectionReadersStructure.lean:464: rw [h.originEq, dualDecomp_phaseAt h]
+  Chan/Proofs/DirectionReadersStructure.lean:555: rw [h.originEq, dualDecomp_phaseAt h]
+  Chan/Proofs/DirectionReadersStructure.lean:1182: unfold phaseAt at hphase
+  Chan/Proofs/Fm10bExpandBranch.lean:1007: def ceS0_P1P2 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 0, 1, 3, 2, 3, 2]
+  Chan/Proofs/Fm10bExpandBranch.lean:1019: def ceV39 : List (Seg Int) := polyI [0, 1, 0, 3, 2, 3, 0, 3, 2]
+  Chan/Proofs/RhythmTimelineBasics.lean:461: have phase (k : Nat) : phaseAt a k = phaseAt b k := by simp only [phaseAt, t, recent, o]
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:167: cases hph : (phaseAt d cut == some .transition) with
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:205: by_cases htop : (decide (cut < 3) || !localTurnAnchor d side cut || !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:246: by_cases htop : (decide (cut < 3) || !true || !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:286: by_cases htop : (decide (cut < 3) || !true || !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:324: by_cases htop : (decide (cut < 3) || !true || !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:363: (hb : k ≤ d.steps.length) (ho : k - 2 = d.origin) : phaseAt d k = some .transition := by
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:375: simp [phaseAt, fr, h0, h1]
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:490: 带 `PhasePolicy.requireTransition` 的纯序核候选在切点 `cut` 返回 `true`，蕴含 `phaseAt d cut = some .transition`。 -/
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:496: phaseAt d cut = some .transition := by
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:501: !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:508: 带 `PhasePolicy.requireTransition` 的完整族候选在切点 `cut` 返回 `true`，蕴含 `phaseAt d cut = some .transition`。 -/
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:515: phaseAt d cut = some .transition := by
+  Chan/Proofs/SecondPointCandidatesAgreement.lean:520: !(phaseAt d cut == some .transition)) = true
+  Chan/Proofs/SecondPointCandidatesDefs.lean:110: /-- 要求 `phaseAt d cut = some .transition`。 -/
+  Chan/Proofs/SecondPointCandidatesDefs.lean:152: decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  Chan/Proofs/SecondPointCandidatesDefs.lean:214: | .requireTransition => phaseAt d cut == some .transition
+  Chan/Proofs/SecondPointCandidatesDefs.lean:425: · by_cases hph : phaseAt d cut = some .transition
+  Chan/Proofs/SecondPointCandidatesMirror.lean:88: private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+  Chan/Proofs/SecondPointCandidatesMirror.lean:90: phaseAt d' cut = phaseAt d cut := by
+  Chan/Proofs/SecondPointCandidatesMirror.lean:91: unfold phaseAt
+  Chan/Proofs/SecondPointCandidatesMirror.lean:222: rw [h.originEq, dualDecomp_phaseAt h]
+  Chan/Proofs/SecondPointCandidatesMirror.lean:264: rw [h.originEq, dualDecomp_phaseAt h]
+  Chan/Proofs/SecondPointCandidatesMirror.lean:403: | requireTransition => simp [evalPhase, dualDecomp_phaseAt h]
+  Chan/Proofs/SecondPointCandidatesMirror.lean:486: (hphase : phaseAt d' cut = phaseAt d cut)
+  ChanTest/Closeout2320Regressions.lean:713: phaseAt phaseDecomp 7 = some .oscillation ∧
+  ChanTest/Closeout2320Regressions.lean:714: phaseAt phaseDecomp 8 = none ∧
+  ChanTest/Closeout2320Regressions.lean:715: phaseAt phaseDecomp 0 = none := by
+  ChanTest/Closeout2320Witnesses.lean:94: decide (0 < cut ∧ phaseAt d cut = some .oscillation) &&
+  ChanTest/Closeout2320Witnesses.lean:176: decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+  ChanTest/Fm10bChoiceCases.lean:129: /-- 折线 `[2, 0, 1, 0, 3, 2]` 对应的五段共端输入。 -/
+  ChanTest/Fm10bChoiceSignal.lean:44: geometryWith event d side cut && decide (phaseAt d cut = some .departure) &&
+  ChanTest/Fm10bChoiceSignal.lean:45: decide (phaseAt d (cut-2) = some .oscillation)
+  ChanTest/Fm10bChoiceSignal.lean:210: have hp0 : phaseAt d (cut-2) = some .oscillation := by
+  ChanTest/Fm10bChoiceSignal.lean:213: simp [phaseAt,hno1,hno2,hri,hstop.1]
+  ChanTest/Fm10bChoiceSignal.lean:214: have hp1 : phaseAt d cut = some .departure := by
+  ChanTest/Fm10bChoiceSignal.lean:219: simp [phaseAt,hno1,hno2,hr,hno3,hback,hn]
+  ChanTest/Fm10bPerfect.lean:171: /-- 判例：`perfectKind (path [0, 1, 0, 3, 2, 4, 3, 5, 4, 6]) 0 9 = 1`（仅宽松版完美块）。 -/
+  ChanTest/Fm2597AuditCandidatesWitnesses.lean:82: if d.depth != level || cut != d.origin + 2 || phaseAt d cut != some .transition then false
+  ChanTest/Fm2597AuditCandidatesWitnesses.lean:242: decide (phaseAt d k = some .transition) &&
+  ChanTest/Fm2597AuditCandidatesWitnesses.lean:283: phaseAt dT4 2 = some .transition ∧ phaseAt dT4 3 = some .oscillation ∧
+  ChanTest/Fm2597AuditCandidatesWitnesses.lean:284: phaseAt dT4 6 = some .oscillation := by
+  ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean:73: phaseAt d 2 == some .transition && phaseAt d 3 == some .oscillation &&
+  ChanTest/Fm2597CasesAndReachWitnesses.lean:18: 3. `eval_T4_101_oscillation_eliminates_noPhase`：构造满足 `phaseAt dT4 6 = some .oscillation` 与
+  ChanTest/Fm2597CasesAndReachWitnesses.lean:156: 在处于 `.oscillation` 阶段的构造输入 T4（非原图行情）上：`phaseAt dT4 6 = some .oscillation` 且
+  ChanTest/Fm2597CasesAndReachWitnesses.lean:161: phaseAt dT4 6 = some .oscillation ∧
+  ChanTest/RhythmWitnesses.lean:108: /-- 在价格列 `[12, 14, 12, 14, 6, 8, 6, 8, 1, 3, 2, 4, 2, 5, 3]` 的深度 0 分解 `touchDec` 上，切点 14 处 `phaseAt` 为 `some .oscillation`、`isPseudoThirdBuy` 为 `false` 且买侧 `constructionOutcome?` 为 `some .forming`。 -/
+  ChanTest/RhythmWitnesses.lean:110: phaseAt touchDec 14 = some .oscillation ∧ isPseudoThirdBuy touchDec 14 = false ∧
+  ChanTest/SameLevelNoCapWitnesses.lean:133: /-- 手给 6 段自然数价位交替段列（由 `prices [0, 1, 0, 3, 2, 3, 0]` 构造的 `AltSeq Nat`，用于共端折线允许空塔口径；共端证明见 `sep6Zig`）。 -/
+  ChanTest/SameLevelNoCapWitnesses.lean:135: ⟨prices [0, 1, 0, 3, 2, 3, 0], by decide +kernel⟩
+  ChanTest/SegmentBasicsWitnesses.lean:203: /-- 手给的 `Fin 4` 笔列定义，由 10 个交替分型顶点 `[0, 1, 0, 3, 2, 3, 1, 2, 0, 1]` 经 `pensFromFinVerts` 构造（共 9 笔）。 -/
+  ChanTest/SegmentBasicsWitnesses.lean:249: 实际仅在 `k = 2, 4, 6` 三个具体值上核验）：在手给整数顶点表 `[0, 1, 0, 3, 2] ++ (List.replicate k [3, 2]).flatten`（向上起笔、
+  ChanTest/SegmentBasicsWitnesses.lean:254: let mk (k : Nat) := pensFromVertsInt .up ([0, 1, 0, 3, 2] ++ (List.replicate k [3, 2]).flatten)
