@@ -1385,6 +1385,29 @@ theorem proxy_macdSeq_dif_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
     macdSeq_fineLeadPulse_closed k hk fast slow sig hOrder]
   exact ⟨rfl, sub_neg.mpr (ofPeriod_alpha_lt_of_lt hOrder)⟩
 
+/-- 在上条陈述的条件下若进一步满足 `1 < sig`，则在首根粗周期收盘时刻 `k - 1`，
+主干 `macdSeq` 对 `fineZero` 给出零 `hist`，对 `fineLeadPulse k` 给出严格为负的 `hist`。 -/
+theorem proxy_macdSeq_hist_separates_on_same_coarseClose (k : Nat) (hk : 2 ≤ k)
+    (fast slow sig : ℕ+) (hOrder : fast < slow) (hsig : 1 < sig) :
+    let p := MacdParams.firstValue fast slow sig hOrder
+    (macdSeq p fineZero (k - 1)).hist = 0 ∧
+      (macdSeq p (fineLeadPulse k) (k - 1)).hist < 0 := by
+  dsimp only
+  rw [macdSeq_fineZero_eq_zero fast slow sig hOrder (k - 1),
+    macdSeq_fineLeadPulse_closed k hk fast slow sig hOrder]
+  refine ⟨rfl, ?_⟩
+  have hdif : (EmaParams.ofPeriod slow .firstValue).alpha -
+      (EmaParams.ofPeriod fast .firstValue).alpha < 0 :=
+    sub_neg.mpr (ofPeriod_alpha_lt_of_lt hOrder)
+  have hαd : (EmaParams.ofPeriod sig .firstValue).alpha < 1 := by
+    rw [ofPeriod_alpha]
+    have hs1 : (1 : ℚ) < (sig.val : ℚ) := by exact_mod_cast hsig
+    have hpos : (0 : ℚ) < (sig.val : ℚ) + 1 := by linarith
+    rw [div_lt_iff₀ hpos]
+    linarith
+  have hpos : (0 : ℚ) < 2 * (1 - (EmaParams.ofPeriod sig .firstValue).alpha) := by linarith
+  exact mul_neg_of_pos_of_neg hpos hdif
+
 end Item5ProxyMacdSeparation
 
 end
