@@ -234,6 +234,29 @@ theorem classifyTrend_eq_none_iff {xs : List (Seg P)} (b : Finished xs) :
       · exact iff_of_false (by simp) (fun h => h.2 hd)
       · exact iff_of_true rfl ⟨hu, hd⟩
 
+private theorem len_ge_two_of_mem_zip_tail {α : Type _} {l : List α} {a b : α}
+    (h : (a, b) ∈ l.zip l.tail) : 2 ≤ l.length := by
+  cases l with
+  | nil => simp at h
+  | cons _ t =>
+    cases t with
+    | nil => simp at h
+    | cons _ _ => simp
+
+/-- 若完成块中存在相邻两枢的教义外缘 `zZone.hull` 重叠（含端点相触），则 `classifyTrend b = none`。 -/
+theorem classifyTrend_eq_none_of_adjacent_overlaps {xs : List (Seg P)} (b : Finished xs)
+    {z1 z2 : Center P} (hmem : (z1, z2) ∈ b.centers.zip b.centers.tail)
+    (hov : overlaps z1.zZone.hull z2.zZone.hull) :
+    classifyTrend b = none := by
+  rw [classifyTrend_eq_none_iff]
+  right
+  obtain ⟨hnu, hnd⟩ := (Chan.Proofs.OrderIntervals.overlaps_iff_not_gap _ _).mp hov
+  refine ⟨len_ge_two_of_mem_zip_tail hmem, ?_, ?_⟩
+  · intro hup
+    exact hnu ((isChain_iff_forall_zip_tail _ _).mp hup (z1, z2) hmem)
+  · intro hdn
+    exact hnd ((isChain_iff_forall_zip_tail _ _).mp hdn (z1, z2) hmem)
+
 end
 
 end Chan.Proofs.TrendTypeBasics
