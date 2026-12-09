@@ -1,0 +1,49 @@
+=== 1. TEST ITEM 3: Can nested case-2 pending chain repeat indefinitely on 0..3? ===
+verts_cycle len=39, pens=38
+segment_trace_main(pens_cycle, 0) = [(0, 3, 'secondFractal'), (3, 6, 'secondFractal'), (6, 9, 'secondFractal'), (9, 12, 'secondFractal'), (12, 15, 'secondFractal'), (15, 18, 'secondFractal'), (18, 21, 'secondFractal'), (21, 24, 'secondFractal'), (24, 27, 'secondFractal'), (27, 30, 'secondFractal'), (30, 37, None)]
+  split (0->3, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (3->6, d=down, tip=0): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (6->9, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (9->12, d=down, tip=0): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (12->15, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (15->18, d=down, tip=0): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (18->21, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (21->24, d=down, tip=0): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (24->27, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (27->30, d=down, tip=0): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=secondFractal
+  split (30->33, d=up  , tip=3): valid=True, gap=True, ov=True, advL=True, revoked=False, brk=None
+ALL 11 splits simultaneously pending case-2 on grid 0..3? False
+
+=== 2. TEST ITEM 3: What if adjacent tips MUST be strictly contracting (strictly inside previous tips, i.e. no tie)? ===
+
+=== 2b. Check strictly nested case-2 chain in Q (high-precision integer grid 0..10000) ===
+Let's verify this algebra with a targeted search for STRICT (no tie) nested case-2 chains!
+  strict_no_tie=True: max_depth=2, ex=([25, 35, -2, 93, 76, 86, 66, 74, -5, 50, 27, 29], [3, 8])
+  strict_no_tie=False: max_depth=2, ex=([25, 35, -2, 93, 76, 86, 66, 74, -5, 50, 27, 29], [3, 8])
+
+=== 3. TEST ITEM 3 ALTERNATIVE: Pending chain in Chanlun's RECURSIVE case-2 vs observeBreakMain ===
+Analyzing grid 0..4 depth=3 example: [0, 3, 0, 3, 1, 4, 0, 1, 0, 4, 3, 4, 0, 1, 0, 3, 2]
+  (0->9, d=up): std_last=Bar(lo=0, hi=1), after[0]=Bar(lo=3, hi=4), tip=4, len(after)=7
+    after pens: [(4, 3), (3, 4), (4, 0), (0, 1), (1, 0), (0, 3), (3, 2)]
+  (9->12, d=down): std_last=Bar(lo=3, hi=4), after[0]=Bar(lo=0, hi=1), tip=0, len(after)=4
+    after pens: [(0, 1), (1, 0), (0, 3), (3, 2)]
+  (12->15, d=up): std_last=Bar(lo=0, hi=1), after[0]=Bar(lo=2, hi=3), tip=3, len(after)=1
+    after pens: [(3, 2)]
+
+=== 4. TEST ITEM 4a: Same-direction start (start=0 vs start=6) on pat=[3,7,3,4,0,5,3] ===
+  pat (period 6): [3, 7, 3, 4, 0, 5, 3]
+  start=0: [(0, 7, 'noGap'), (7, 10, 'noGap'), (10, 19, 'noGap'), (19, 22, 'noGap'), (22, 31, 'noGap'), (31, 36, None)]
+  start=6: [(6, 13, 'noGap'), (13, 16, 'noGap'), (16, 25, 'noGap'), (25, 28, 'noGap'), (28, 35, None)]
+  start=1: [(1, 4, 'noGap'), (4, 13, 'noGap'), (13, 16, 'noGap'), (16, 25, 'noGap'), (25, 28, 'noGap'), (28, 35, None)]
+  SMALLEST period-6 disjoint same-dir starts: maxp=3, pat=[0, 1, 0, 2, 1, 2, 0]
+    c0=[(0, 3, 'noGap'), (3, 8, 'noGap'), (8, 15, 'noGap'), (15, 20, 'noGap'), (20, 27, 'noGap')]
+    c6=[(6, 9, 'noGap'), (9, 14, 'noGap'), (14, 21, 'noGap'), (21, 26, 'noGap'), (26, 33, 'noGap')]
+
+=== 5. TEST ITEM 4b & 6: Two CONFIRMED segments not connected after standardizeSegment, and confirmed seg with internal strict extreme ===
+  v79_ext trace: [(0, 3, 'noGap'), (3, 8, 'noGap'), (8, 13, None)]
+    seg [0,3) d=down endedBy=noGap entry=9 exit=4 range=[4,9] std=(9, 4)
+    seg [3,8) d=up   endedBy=noGap entry=4 exit=11 range=[4,12] std=(4, 12)
+    seg [8,13) d=down endedBy=None entry=11 exit=2 range=[1,11] std=(11, 1)
+  v_std_ext trace: [(0, 3, 'noGap'), (3, 10, None)]
+    seg [0,3) d=up   endedBy=noGap entry=0 exit=16 range=[0,16] std=(0, 16)
+    seg [3,10) d=down endedBy=None entry=16 exit=7 range=[6,20] std=(20, 6)

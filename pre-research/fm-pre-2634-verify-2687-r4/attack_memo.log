@@ -1,0 +1,105 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r4/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+[STATIC] P1_dep_arrow: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"}
+[STATIC] P1_letI_i: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"}
+[STATIC] P1_letI_xs: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"}
+[STATIC] P1_fun_shadow: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"}
+[STATIC] P1_unbalanced_paren: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_glue_some_nospace: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_unicode_digit_w: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_walkRow_missing_past: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_confirmedRow_extra_past: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_nbsp_ws: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P1_nul_literal: {"load_ok": true, "plain_n6": "ERR: lake 退出 1：", "memo_mask_n6": "ERR: lake 退出 1：", "memo_io_n7": "ERR: read"}
+[STATIC] P2_w_gt_span: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元窗口 5 超出 span 上界 4"}
+[STATIC] P2_multi_second_gt_span: {"load_ok": false, "load_err": "ValueError: A+0 声明 memo，但塔首元窗口 6 超出 span 上界 5"}
+[STATIC] P2_w_15_gt_14: {"load_ok": false, "load_err": "ValueError: A+0 的塔窗口超出稠密编码的 4 位排名"}
+[MODES] memo_n6=mask memo_n7=io plain_n6=cells plain_n7=cells
+[EQUIV len 6..6 mask vs cells] exact_equal=True bytes=124102
+[EQUIV len 4..7 io+shared_small+shards vs cells] exact_equal=True bytes=1264374
+[SHARD INDEPENDENCE n=7 4-shards vs 1-proc IO] exact_equal=True bytes=1123112
+[DENSE_SLICE_CODE w=14] c1=5124095576030430 c2=5124095576030430 eq12=true ne13=true ne14=true
+[SAME_PROC_CACHE n=6+7 vs plain] exact_equal=True
+[DIRECT_EVAL] direct_eval_i0=true direct_eval_i1=true table_i0=True table_i1=True
+=== SUMMARY ===
+{
+  "static": {
+    "P1_dep_arrow": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"
+    },
+    "P1_letI_i": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"
+    },
+    "P1_letI_xs": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"
+    },
+    "P1_fun_shadow": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接"
+    },
+    "P1_unbalanced_paren": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_glue_some_nospace": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_unicode_digit_w": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_walkRow_missing_past": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_confirmedRow_extra_past": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_nbsp_ws": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P1_nul_literal": {
+      "load_ok": true,
+      "plain_n6": "ERR: lake 退出 1：",
+      "memo_mask_n6": "ERR: lake 退出 1：",
+      "memo_io_n7": "ERR: read"
+    },
+    "P2_w_gt_span": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元窗口 5 超出 span 上界 4"
+    },
+    "P2_multi_second_gt_span": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 声明 memo，但塔首元窗口 6 超出 span 上界 5"
+    },
+    "P2_w_15_gt_14": {
+      "load_ok": false,
+      "load_err": "ValueError: A+0 的塔窗口超出稠密编码的 4 位排名"
+    }
+  },
+  "equiv_n6_mask": true,
+  "equiv_n4_7_io": true,
+  "shard_independence_n7": true,
+  "dense_slice_w14": "c1=5124095576030430 c2=5124095576030430 eq12=true ne13=true ne14=true",
+  "same_proc_cache_n6_n7": true,
+  "direct_eval": "direct_eval_i0=true direct_eval_i1=true table_i0=True table_i1=True"
+}

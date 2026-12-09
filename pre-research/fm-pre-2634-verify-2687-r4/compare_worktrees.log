@@ -1,0 +1,24 @@
+=== Setup wt-31054 ===
+Preparing worktree (detached HEAD 31054bfa)
+HEAD is now at 31054bfa Merge remote-tracking branch 'origin/main' into lab/tower-mine
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r4/wt-31054/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{"main_commit":"325822d1db1b5ade6a91a78a498bcf6a606b3195","objects_by_length":{"7":186102},"shapes_by_length":{"7":26586},"attributes":24,"literals":48,"backed_attributes":24,"candidate_counts":{},"candidates":0,"trivial":0,"exact_mainline":0,"backed":0,"always":2,"table_bytes":1270294,"object_seconds":23.045,"mining_seconds":0.009,"probe_seconds":1.798,"equivalence_classes":0,"canonical_implications":0,"canonical_rules":0,"basis":0,"basis_counts":{"equivalence":0,"implication_1":0,"implication_2":0},"probe_counts":{},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+=== Compare objects.tsv (head_sha vs 31054bfa06, len 7..7) ===
+84d83e64bd7ca3369c6d8261eff43fb389f4fe8ae918b69a285572b19283d2f9  /var/tmp/fm-pre-2634-verify-2687-r4/out-head-7/objects.tsv
+84d83e64bd7ca3369c6d8261eff43fb389f4fe8ae918b69a285572b19283d2f9  /var/tmp/fm-pre-2634-verify-2687-r4/out-31054-7/objects.tsv
+=== Setup wt-base ===
+Preparing worktree (detached HEAD e5cc437a)
+HEAD is now at e5cc437a perf(ci): restore 4-worker abc_jobs for #1488 Plain and tighten s-economic to 2 shards (#1875) (#2692)
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-verify-2687-r4/wt-base/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{"main_commit":"e5cc437a8884bdab33d85c76bb1093618b98c27f","objects_by_length":{"3":66,"4":408,"5":2810,"6":21708},"shapes_by_length":{"3":22,"4":102,"5":562,"6":3618},"attributes":86,"literals":172,"backed_attributes":58,"candidate_counts":{"implication":1530,"equivalence":42},"candidates":1572,"trivial":3,"exact_mainline":3,"backed":564,"always":12,"table_bytes":663800,"object_seconds":3.142,"mining_seconds":0.829,"probe_seconds":23.047,"equivalence_classes":20,"canonical_implications":147,"canonical_rules":165,"basis":43,"basis_counts":{"equivalence":18,"implication_1":15,"implication_2":10},"probe_counts":{"exact?":3},"probe_budgets_ms":{"decide":20000,"simp":20000,"intro_simp_all":20000,"exact?":60000}}
+=== Compare default mine --len 3..6 (head_sha vs base_sha) ===
+BYTE_EQUAL objects.tsv
+BYTE_EQUAL always.json
+BYTE_EQUAL classes.json
+BYTE_EQUAL Candidates.lean
+BYTE_EQUAL candidates.jsonl
+BASIS_EQUAL lines=43

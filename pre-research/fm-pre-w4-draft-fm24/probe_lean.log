@@ -1,0 +1,11 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm24/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral : ¬Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral
+'Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+downSeedUp6 gapUp=true
+touchHull6 z1.hi=2 z2.lo=2 gapUp=false
+coreDisjointHullOverlap6 isExpUp=true expands=true
+prospect6 at5=false at6=true

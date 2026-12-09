@@ -1,0 +1,28 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm24/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:117:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:123:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:129:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:134:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:140:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:149:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:156:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:168:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:175:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:181:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:194:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:200:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:206:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:214:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:218:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:225:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:230:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:235:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:240:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:249:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:255:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:261:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:267:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:273:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm24/Fm24Stmts.lean:287:8: warning: declaration uses `sorry`
