@@ -684,6 +684,13 @@ theorem thirdGeometry_mirror {d : Decomposition P} {d' : Decomposition (OrderDua
               by_cases h2 : entry ≤ (hullInterval a.range (prior.map Seg.range)).hi <;>
               simp [h1, h2]
 
+/-- 在成对镜像分解 `IsDualDecomp d d'` 下，`thirdPoint` 满足买卖侧镜像等变。 -/
+theorem thirdPoint_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
+    thirdPoint d' side.flip cut = thirdPoint d side cut := by
+  unfold thirdPoint
+  rw [thirdGeometry_mirror h side cut, dualDecomp_phaseAt h cut, dualDecomp_phaseAt h (cut - 2)]
+
 end MirrorSymmetry
 
 end
