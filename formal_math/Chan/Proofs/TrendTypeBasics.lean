@@ -315,6 +315,19 @@ theorem classifyTrend_existsUnique_of_isSome {xs : List (Seg P)} (b : Finished x
   | none => simp [hct] at h
   | some k => exact ⟨k, rfl, fun k' hk' => Option.some.inj hk'.symm⟩
 
+/-- 当 `classifyTrend b` 有值时，`classifyTrend b` 恰落入盘整、上涨、下跌三类之一且与其余两类不等。 -/
+theorem classifyTrend_trichotomy_of_isSome {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    (classifyTrend b = some .consolidation ∧
+      classifyTrend b ≠ some .uptrend ∧ classifyTrend b ≠ some .downtrend) ∨
+    (classifyTrend b = some .uptrend ∧
+      classifyTrend b ≠ some .consolidation ∧ classifyTrend b ≠ some .downtrend) ∨
+    (classifyTrend b = some .downtrend ∧
+      classifyTrend b ≠ some .consolidation ∧ classifyTrend b ≠ some .uptrend) := by
+  cases hct : classifyTrend b with
+  | none => simp [hct] at h
+  | some k => cases k <;> simp
+
 end
 
 end Chan.Proofs.TrendTypeBasics
