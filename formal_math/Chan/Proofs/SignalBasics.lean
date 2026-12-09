@@ -213,6 +213,16 @@ theorem thirdPoint_implies_thirdAt (d : Decomposition P) (side : Dir) (cut : Nat
         simp only [hr, hp, Bool.and_eq_true] at hgeom
         exact ⟨by omega, hdep, hosc, z, rfl, hgeom.1⟩
 
+/-- 正式第三类买点为真蕴含正深度、`2 ≤ cut`，且最近中枢在 `cut - 2` 处满足向上 `thirdAt`。 -/
+theorem isThirdBuy_implies_thirdAt (d : Decomposition P) (cut : Nat)
+    (h : isThirdBuy d cut = true) :
+    0 < d.depth ∧ 2 ≤ cut ∧
+    ∃ z, d.recent d.origin cut = some z ∧ z.thirdAt .up d.steps (cut - 2) = true := by
+  unfold isThirdBuy at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hcut, _, _, hz⟩ := thirdPoint_implies_thirdAt d .up cut h.2
+  exact ⟨h.1, hcut, hz⟩
+
 end ThirdPointImplications
 
 end
