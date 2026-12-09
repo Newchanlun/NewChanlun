@@ -6,31 +6,69 @@ import json
 import re
 
 
-def load_local(path):
-    rows = json.loads(path.read_bytes())
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("局部词汇须为非空 JSON 数组")
+# 可共享的塔首元：三条规则在窗口 (xs.drop i).take w 上的 walkRow 或 confirmedRow 首元。
+TOWER_HEAD = re.compile(
+    r"\(ChanLab\.Tower\.(?:walkRow|confirmedRow)\s+"
+    r"(?:\(carryNineRule CarryNineParams\.default\)|noCapRule|\(sameLevelRule 0 \(carryNineRule CarryNineParams\.default\)\))"
+    r"\s+0\s+\(\(xs\.drop i\)\.take (\d+)\)(?:\s+\[\]\s+0)?\)\.head\?"
+)
+# memo 属性按文本共享塔首元，与逐对象直接求值取值相同，靠三条：
+# 一、命题去掉塔首元后只剩比较、字面量与逻辑连接（白名单），这些记号不能绑定变量，也不提 xs、i，
+#     于是共享的塔首元里的 xs 与 i 必是外层的对象与位置；
+# 二、塔首元窗口不超过 span 上界，外层守卫 i + span 上界 ≤ n 成立时共享变量的守卫 i + w ≤ n 也成立，
+#     共享值就是塔首元本身；
+# 三、缓存键是（位置，窗口稠密序型）：同键的两段窗口每段 source 相同、价位只差一个严格保序映射，
+#     由 ChanLab.Tower.walkRow_mapEmb 一族定理取值相同。
+MEMO_REST = re.compile(r"(?:\s*(?:\x00|\.isSome|\.isNone|some|none|true|false|\d+|=|≠|∧|∨|¬|&&|\|\||!|\(|\)))*\s*")
+
+
+def load_local(paths):
+    if not isinstance(paths, (list, tuple)):
+        paths = (paths,)
+    if not paths:
+        raise ValueError("局部词汇须至少提供一个文件")
+    rows = []
     seen = set()
-    for row in rows:
-        if (not isinstance(row, dict) or not {"id", "lean", "span", "backed_by", "note"} <= set(row)
-                or set(row) - {"id", "lean", "span", "backed_by", "note", "priority", "dual"}):
-            raise ValueError("局部属性字段错误")
-        span = row["span"]
-        if (not isinstance(span, list) or len(span) != 2
-                or not all(type(x) is int for x in span) or not 0 <= span[0] < span[1]):
-            raise ValueError("局部属性须使用非负的左闭右开窗口")
-        if not all(isinstance(row[k], str) for k in ("id", "lean", "backed_by", "note")):
-            raise ValueError("局部属性名称、Lean 项、背书和注释须为字符串")
-        name = row["id"]
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+]*", name) or name in seen:
-            raise ValueError(f"局部属性名称无效或重复：{name}")
-        match = re.fullmatch(r"\s*fun\s+xs\s+i\s*=>\s*decide\s*\((.+)\)\s*", row["lean"], re.S)
-        if not match:
-            raise ValueError(f"{name} 的 Lean 项须写作 fun xs i => decide (命题)")
-        row["prop"] = match[1]
-        if type(row.setdefault("priority", 0)) is not int or not isinstance(row.setdefault("dual", name), str):
-            raise ValueError(f"{name} 的优先级须为整数，对偶须为文字名")
-        seen.add(name)
+    for path in paths:
+        part = json.loads(path.read_bytes())
+        if not isinstance(part, list) or not part:
+            raise ValueError("局部词汇须为非空 JSON 数组")
+        for row in part:
+            if (not isinstance(row, dict) or not {"id", "lean", "span", "backed_by", "note"} <= set(row)
+                    or set(row) - {"id", "lean", "span", "backed_by", "note", "priority", "dual", "universe", "memo"}):
+                raise ValueError("局部属性字段错误")
+            span = row["span"]
+            if (not isinstance(span, list) or len(span) != 2
+                    or not all(type(x) is int for x in span) or not 0 <= span[0] < span[1]):
+                raise ValueError("局部属性须使用非负的左闭右开窗口")
+            if not all(isinstance(row[k], str) for k in ("id", "lean", "backed_by", "note")):
+                raise ValueError("局部属性名称、Lean 项、背书和注释须为字符串")
+            name = row["id"]
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+]*", name) or name in seen:
+                raise ValueError(f"局部属性名称无效或重复：{name}")
+            match = re.fullmatch(r"\s*fun\s+xs\s+i\s*=>\s*decide\s*\((.+)\)\s*", row["lean"], re.S)
+            if not match:
+                raise ValueError(f"{name} 的 Lean 项须写作 fun xs i => decide (命题)")
+            row["prop"] = match[1]
+            if type(row.setdefault("priority", 0)) is not int or not isinstance(row.setdefault("dual", name), str):
+                raise ValueError(f"{name} 的优先级须为整数，对偶须为文字名")
+            uni = row.setdefault("universe", "u")
+            if type(uni) is bool or uni not in ("u", 0):
+                raise ValueError(f"{name} 的 universe 须为 \"u\" 或 0")
+            if type(row.setdefault("memo", False)) is not bool:
+                raise ValueError(f"{name} 的 memo 须为布尔值")
+            if row["memo"]:
+                heads = [int(m[1]) for m in TOWER_HEAD.finditer(row["prop"])]
+                if not heads:
+                    raise ValueError(f"{name} 声明 memo，但命题里没有可共享的塔首元")
+                if max(heads) > 14:
+                    raise ValueError(f"{name} 的塔窗口超出稠密编码的 4 位排名")
+                if max(heads) > span[1]:
+                    raise ValueError(f"{name} 声明 memo，但塔首元窗口 {max(heads)} 超出 span 上界 {span[1]}")
+                if not MEMO_REST.fullmatch(TOWER_HEAD.sub("\x00", row["prop"])):
+                    raise ValueError(f"{name} 声明 memo，但塔首元之外只允许比较、字面量与逻辑连接")
+            seen.add(name)
+            rows.append(row)
     dual = {c["id"]: c["dual"] for c in rows}
     for name, other in dual.items():
         inverse = dual.get(other.lstrip("!"))
@@ -123,8 +161,9 @@ class Mining:
         lhs = " ∧ ".join(self._prop(x) for x in premises)
         rhs = self._prop(name)
         body = f"{lhs} → {rhs}" if kind == "implication" else f"({lhs} ↔ {rhs})"
+        ptype = "Type" if any(c.get("universe") == 0 for c in cols) else "Type u"
         lean = (f"def {ident} : Prop :=\n"
-                "  ∀ {P : Type u} [LinearOrder P] (z : Zigzag P) (i : Nat),\n"
+                f"  ∀ {{P : {ptype}}} [LinearOrder P] (z : Zigzag P) (i : Nat),\n"
                 f"    i + {span[1]} ≤ z.val.items.length →\n"
                 f"    let xs := z.val.items\n    {body}")
         return dict(id=ident, premises=premises, conclusion=name, type=kind, support=sum(supports.values()),
