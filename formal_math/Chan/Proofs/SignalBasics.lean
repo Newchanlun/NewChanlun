@@ -466,6 +466,25 @@ theorem secondStrength_strongest_implies_departure_ge_seed_add_three {P : Type} 
 
 end FirstAndSecondImplications
 
+section OverlapAndDisjointness
+
+variable {P : Type u} [LinearOrder P]
+
+/-- 同一分解同一切点上，一类点与二类点互斥，不依赖两侧方向或力度判定相同。 -/
+theorem firstPoint_secondStrength_disjoint {P : Type} [LinearOrder P] (d : Decomposition P)
+    (judge₁ judge₂ : StrengthJudge P) (s₁ s₂ : Dir) (cut : Nat)
+    (h : firstPoint d judge₁ s₁ cut = true) :
+    secondStrength? d judge₂ s₂ cut = none := by
+  cases hs : secondStrength? d judge₂ s₂ cut with
+  | none => rfl
+  | some st =>
+    exfalso
+    have h1 := (firstPoint_implies_structure_and_judge d judge₁ s₁ cut h).1
+    have h2 := (secondStrength_some_implies_firstPoint d judge₂ s₂ cut st hs).2.2.2.1
+    omega
+
+end OverlapAndDisjointness
+
 end
 
 end Chan.Proofs.SignalBasics
