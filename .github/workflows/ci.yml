@@ -372,22 +372,21 @@ jobs:
         working-directory: rust
 
     steps:
-      # #1875：Rust 作业用 sparse checkout，不拉 Rust 构建与测试从不读取的大目录（topological-computation 约 620 MB
-      #   的词典语料与运行日志、根目录与 docs 下的 PDF、p7_inputs）。核对过 rust/、s_session/、.github/scripts 与本作业步骤
-      #   均不引用这些路径（formal/ 里只在注释中提到 PDF 文件名）；只拉需要的 blob（filter: blob:none）。
+      # #1875：Rust 构建/检查作业改为正向 sparse-checkout（仅拉取 rust/、s_session/ 与 .github/，排除 6.6 MB DevSkim 基线），
+      #   将每作业检出由 ~6,625 文件 / ~168 MB 压降至 ~1,003 文件 / ~45 MB（-85% 文件、-73% 字节），
+      #   且未来新增非 Rust 顶层目录不再自动拖慢 Rust 检出；需外部夹具的 rust-test-default / rust-test-default-bins
+      #   另用 *rust-default-checkout，仅跑预编译二进制的分片作业另用 *rust-prebuilt-s-checkout。
       - &rust-checkout
         uses: actions/checkout@v4
         with:
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /*
-            !/topological-computation*/
-            !/p7_inputs/
-            !/docs/chanlun/
-            !/docs/pdfs/
-            !/docs/formal-chain/
-            !/*.pdf
+            /rust/
+            /s_session/
+            /.github/
+            !/.github/devskim-baseline.json
+            !/.github/devskim-reviewed-1488.json
 
       - uses: ./.github/actions/rust-job-setup
         id: setup
@@ -709,7 +708,23 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      # #1875：仅 rust-test-default（lav_seal / funding_record / venue_fee）与 rust-test-default-bins（certificate_chain_single_source）
+      #   需要额外只读夹具目录，单独追加 formal/Origin、chanlun/review-results、ADR 0040 与 analysis/data_cache（6 KB venue_fee datum）。
+      - &rust-default-checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            /s_session/
+            /.github/
+            !/.github/devskim-baseline.json
+            !/.github/devskim-reviewed-1488.json
+            /formal/Origin/
+            /chanlun/review-results/
+            /docs/adr/0040-funding-signature-and-chong-derivation.md
+            /analysis/data_cache/
 
       - uses: ./.github/actions/rust-job-setup
 
@@ -797,6 +812,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4
@@ -831,7 +847,7 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      - *rust-default-checkout
 
       - uses: ./.github/actions/rust-job-setup
 
@@ -853,14 +869,14 @@ jobs:
   # #1588：按测试名分片。全集每片现场 `--list` 动态生成（不维护静态清单），按
   #   .github/scripts/s-session-test-weights.tsv 的实测耗时做 LPT 分配；权重只管均衡、不管覆盖，
   #   表外新测试取中位数权重照常入片。改片数须同时改 matrix.shard 与本作业及 coverage 作业的 S_SESSION_SHARDS。
-  # #1875：Boat 上分 2 片、托管机分 4 片（两者用与 runs-on 相同的判断式）；重尾 245 条走 -O1、其余 665 条走 -O0，
+  # #1875：Boat 上分 2 片、托管机分 4 片（两者用与 runs-on 相同的判断式）；重尾 259 条走 -O1、其余 651 条走 -O0，
   #   s-session-test-weights.tsv 已直接按真实双二进制（-O1 重尾 / -O0 轻尾）全量 910 条实测定权（--light-weight-scale 1.0），
   #   并在 head 结束后自适应按块回收 4 核跑轻尾（按权重降序消除字母序尾部慢测长尾）。
   #   Boat 每轮少起 2 台机器（每小时 210 次启动上限下，一轮 CI 约 19 次）。
-  # #1875：s_session --bin 两档编译（全集 -O0 + 245 条重尾测试 -O1）：
+  # #1875：s_session --bin 两档编译（全集 -O0 + 259 条重尾测试 -O1）：
   #   1) rust-build-s-session-bin 以 -O0 编译全部测试（Belay ~49.8 s，较 -O1 ~128 s 降 ~78 s）并上传
   #      s-session-bin-test（兼作 rust-test-s-native 增量集合基准对拍）；
-  #   2) rust-build-s-session-heavy-bin 并发以 -O1 编译 245 条重尾测试（涵盖既有重尾模块 >=2.5s 用例与
+  #   2) rust-build-s-session-heavy-bin 并发以 -O1 编译 259 条重尾测试（涵盖既有重尾模块 >=2.5s 用例与
   #      prepared/q_watch/q_content/q_snapshot/projection/capture/q_resources 及 driver/history/source_audit/
   #      source_delta/q_runtime/reader/catalog_evidence/state/commit/staged_graph_audit_regressions）
   #      并上传 s-session-heavy-bin-test；
@@ -953,7 +969,17 @@ jobs:
         working-directory: rust
 
     steps:
-      - *rust-checkout
+      # #1875：仅运行预编译 s_structure_session 二进制的分片作业无需 rust/src（~36 MB），
+      #   只需 s_session/ 夹具、.github/scripts/ 与 rust/Cargo.toml（保留 working-directory: rust 与 manifest_dir）。
+      - &rust-prebuilt-s-checkout
+        uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /s_session/
+            /.github/scripts/
+            /rust/Cargo.toml
 
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
@@ -1037,6 +1063,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4
@@ -1145,7 +1172,13 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/
+            /rust/Cargo.toml
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
         with:
@@ -1195,7 +1228,7 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      - *rust-prebuilt-s-checkout
       - name: Set up Python 3.13 (#1323)
         uses: actions/setup-python@v5
         with:
@@ -1244,7 +1277,7 @@ jobs:
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
   # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
-  #   只编译一次并打包上传，由 rust-test-s-economic 2 片并行复跑，覆盖门 rust-test-s-economic-coverage
+  #   只编译一次并打包上传，由 rust-test-s-economic（托管 3 片 / Boat 2 片）并行复跑，覆盖门 rust-test-s-economic-coverage
   #   机械断言并集 == 完整过滤集且 4 个模块均非空；取代原 rust-test-s-session-extras (economic) 单机 161s 编译 + 118s 串行执行。
   rust-build-s-economic-bin:
     needs: changes
@@ -1294,17 +1327,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # #1875：托管与 Boat 统一分 2 片（最大单测仅 15.6 s、单作业 ~68 s 于 ~+147 s 收尾远低于关键路径），
-        #   在 Wave-2/Wave-3 峰值窗口释放 1 个并发槽位并省去 1 片固定 checkout/download/verify 开销。
-        shard: [0, 1]
+        # #1875：Boat 上分 2 片、托管机分 3 片（两者用与 runs-on 相同的判断式）：
+        #   PR #2699 稀疏检出后全量墙钟已压至 177 s，托管 2 片（71 s / 61 s，coverage +168 s）重回关键路径前三；
+        #   在 Wave-2/Wave-3（t=+89..+135 s 并发 16-19 <= 20）恢复托管 3 片可将单片耗时由 59 s 压至 ~39 s（coverage ~+145 s）并更早释放槽位，Boat 仍维持 2 片控启动次数。
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
     env:
-      S_ECONOMIC_SHARDS: "2"
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
         working-directory: rust
     steps:
-      - *rust-checkout
+      # #1875：预编译 economic lib 分片作业无需 rust/src，仅需 s_session/、.github/scripts/、rust/tests/（history_simulation_entry.py）与 rust/Cargo.toml。
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /s_session/
+            /.github/scripts/
+            /rust/tests/
+            /rust/Cargo.toml
 
       - name: Set up Python 3.13 (#1323)
         id: setup-python
@@ -1366,11 +1409,12 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-economic 同步：托管与 Boat 统一 2 片。
-      S_ECONOMIC_SHARDS: "2"
+      # 与 rust-test-s-economic 同一判断式：Boat 上 2 片，托管机上 3 片。
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
     steps:
       - uses: actions/checkout@v4
         with:
+          filter: blob:none
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4

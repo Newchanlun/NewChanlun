@@ -250,7 +250,7 @@ impl OrdinaryAuditMaterials {
         };
         self.save_at_slot(digest, frame, slot)
     }
-    fn save_at_slot(&mut self, digest: &NodeDigest, frame: &CheckedFrame, slot: usize) -> bool {
+    fn save_raw_at_slot(&mut self, digest: &NodeDigest, tag: u8, body: &[u8], slot: usize) -> bool {
         if self.slab.is_empty() {
             return false;
         }
@@ -267,7 +267,7 @@ impl OrdinaryAuditMaterials {
             return false;
         };
         let Some(end) = offset
-            .checked_add(frame.body().len())
+            .checked_add(body.len())
             .filter(|n| *n <= self.slab.len())
         else {
             self.stats.save_rejected_bytes = self.stats.save_rejected_bytes.saturating_add(1);
@@ -275,28 +275,34 @@ impl OrdinaryAuditMaterials {
         };
         // 全部容量和偏移检查在写入之前；桶最后登记，不会暴露半条原件。
         let at = self.stats.saved_entries * ENTRY_BYTES;
-        self.slab[offset..end].copy_from_slice(frame.body());
+        self.slab[offset..end].copy_from_slice(body);
         self.slab[at..at + 32].copy_from_slice(digest);
-        self.slab[at + 32] = frame.tag();
+        self.slab[at + 32] = tag;
         self.put_u32(at + 33, offset as u32);
-        self.put_u32(at + 37, frame.body().len() as u32);
+        self.put_u32(at + 37, body.len() as u32);
         self.slab[at + 41] = 1;
         self.put_u32(
             self.layout.entries * ENTRY_BYTES + slot * 4,
             self.stats.saved_entries as u32 + 1,
         );
         self.stats.saved_entries += 1;
-        self.stats.saved_body_bytes += frame.body().len();
-        self.stats.copied_for_save = self
-            .stats
-            .copied_for_save
-            .saturating_add(frame.body().len() as u64);
+        self.stats.saved_body_bytes += body.len();
+        self.stats.copied_for_save = self.stats.copied_for_save.saturating_add(body.len() as u64);
         true
+    }
+    fn save_at_slot(&mut self, digest: &NodeDigest, frame: &CheckedFrame, slot: usize) -> bool {
+        self.save_raw_at_slot(digest, frame.tag(), frame.body(), slot)
     }
 }
 impl NodeSource for AuditMaterialSource<'_, '_> {
     fn allow_verified_read_dedupe(&self) -> bool {
         self.reader.allow_verified_read_dedupe()
+    }
+    fn enter_read_batch(&mut self) -> bool {
+        self.reader.enter_read_batch()
+    }
+    fn leave_read_batch(&mut self) {
+        self.reader.leave_read_batch()
     }
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
         Ok(match self.checked_read(digest)? {
@@ -352,6 +358,36 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         };
         if !from_snapshot_frames && !self.pool.save_at_slot(digest, &frame, miss_slot) {
             self.reader.keep_snapshot_frame(digest, &frame);
+        }
+        Ok(Some(frame))
+    }
+    fn checked_read_observed_scoped_hint(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+    ) -> Result<Option<sc::job::ScopedFrame>, CodecError> {
+        self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
+        let miss_slot = match self.pool.hit_raw_or_slot(digest) {
+            Ok((tag, body)) => {
+                prepare(true)?;
+                return CheckedFrame::checked(digest, tag, body)
+                    .map(|f| Some(sc::job::ScopedFrame::new(f, None)));
+            }
+            Err(slot) => slot,
+        };
+        self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
+        let Some((frame, from_snapshot_frames)) = self
+            .reader
+            .checked_read_observed_scoped_with_frames(digest, prepare)?
+        else {
+            return Ok(None);
+        };
+        if !from_snapshot_frames
+            && !self
+                .pool
+                .save_raw_at_slot(digest, frame.tag(), frame.body(), miss_slot)
+        {
+            self.reader.keep_snapshot_scoped_frame(digest, &frame);
         }
         Ok(Some(frame))
     }

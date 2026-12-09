@@ -370,17 +370,70 @@ pub(in crate::v3) fn reset_stats() {
     STATS.with(|s| s.set(ProofStats::default()));
 }
 
+#[derive(Clone, Copy)]
+struct FastProofBuildHasher(u64);
+impl Default for FastProofBuildHasher {
+    fn default() -> Self {
+        use std::hash::BuildHasher as _;
+        Self(std::collections::hash_map::RandomState::new().hash_one(0x517cc1b727220a95u64))
+    }
+}
+struct FastProofHasher(u64);
+impl std::hash::Hasher for FastProofHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        let mut x = self.0;
+        x ^= x >> 33;
+        x = x.wrapping_mul(0xff51afd7ed558ccd);
+        x ^= x >> 33;
+        x
+    }
+    #[inline]
+    fn write(&mut self, mut bytes: &[u8]) {
+        const K: u64 = 0x517cc1b727220a95;
+        let mut h = self.0;
+        while bytes.len() >= 8 {
+            let v = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+            h = (h.rotate_left(5) ^ v).wrapping_mul(K);
+            bytes = &bytes[8..];
+        }
+        for &b in bytes {
+            h = (h.rotate_left(5) ^ (b as u64)).wrapping_mul(K);
+        }
+        self.0 = h;
+    }
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.0 = (self.0.rotate_left(5) ^ (i as u64)).wrapping_mul(0x517cc1b727220a95);
+    }
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517cc1b727220a95);
+    }
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.0 = (self.0.rotate_left(5) ^ (i as u64)).wrapping_mul(0x517cc1b727220a95);
+    }
+}
+impl std::hash::BuildHasher for FastProofBuildHasher {
+    type Hasher = FastProofHasher;
+    #[inline]
+    fn build_hasher(&self) -> Self::Hasher {
+        FastProofHasher(self.0)
+    }
+}
+
 #[derive(Default)]
 pub(in crate::v3) struct OrdinaryProofs {
-    previous: HashMap<ProofKey, Rc<Proof>>,
-    current: HashMap<ProofKey, Rc<Proof>>,
-    semantic_previous: HashMap<(u8, SemanticKey), Rc<Proof>>,
-    semantic_current: HashMap<(u8, SemanticKey), Rc<Proof>>,
+    previous: HashMap<ProofKey, Rc<Proof>, FastProofBuildHasher>,
+    current: HashMap<ProofKey, Rc<Proof>, FastProofBuildHasher>,
+    semantic_previous: HashMap<(u8, SemanticKey), Rc<Proof>, FastProofBuildHasher>,
+    semantic_current: HashMap<(u8, SemanticKey), Rc<Proof>, FastProofBuildHasher>,
     profile: String,
     rule: String,
     budget_id: Option<usize>,
-    object_records: HashMap<String, Key>,
-    object_semantic: HashMap<String, SemanticKey>,
+    object_records: HashMap<String, Key, FastProofBuildHasher>,
+    object_semantic: HashMap<String, SemanticKey, FastProofBuildHasher>,
     stats: ProofStats,
 }
 impl OrdinaryProofs {
@@ -706,6 +759,50 @@ impl OrdinaryProofs {
         if self.previous.is_empty() && self.semantic_previous.is_empty() {
             return Ok(None);
         }
+        let exact = if !self.previous.is_empty() {
+            let k10 = Key::Canonical(digest, Kind::Object.name(), Some(10));
+            if let Some(p) = self.previous.get(&(0, k10.clone())) {
+                Some((10u64, k10, Rc::clone(p)))
+            } else {
+                let k15 = Key::Canonical(digest, Kind::Object.name(), Some(15));
+                self.previous
+                    .get(&(0, k15.clone()))
+                    .map(|p| (15u64, k15, Rc::clone(p)))
+            }
+        } else {
+            None
+        };
+        if let Some((ext, k, p)) = exact {
+            if !p.deps.valid(raw, &EmptyGroups, &EmptyShapes) {
+                return Ok(None);
+            }
+            self.stats.hits += 1;
+            self.publish();
+            s.precheck_audit_gate().map_err(err)?;
+            let Output::Object(o, g) = &p.output else {
+                unreachable!()
+            };
+            if slots.insert_id(s, &o.id)? {
+                return Err(err("对象身份重复或修订不符"));
+            }
+            if let Some((i, g)) = g {
+                slots.reserve_group(s)?;
+                if slots.insert_group(s, &o.id, *i, g.restore(s)?)? {
+                    return Err(err("同cut组合并序号重复"));
+                }
+            }
+            let output = o.restore(s)?;
+            self.object_records.insert(o.id.clone(), k.clone());
+            if let Some(sk) = SemanticKey::from_source_fields(ext, &output.fields) {
+                self.object_semantic.insert(o.id.clone(), sk);
+                self.semantic_current.insert((0, sk), Rc::clone(&p));
+            }
+            self.retain(0, k, p);
+            return Ok(Some(output));
+        }
+        if self.semantic_previous.is_empty() {
+            return Ok(None);
+        }
         let Some(sem) = sc::path::lookup_object_semantic_digests_verified(
             s.generic_source(),
             &digest,
@@ -721,28 +818,16 @@ impl OrdinaryProofs {
             sc::path::VerifiedObjectSemantic::Typed(d) => (10u64, SemanticKey::Typed(d)),
         };
         let k = Key::Canonical(digest, Kind::Object.name(), Some(ext));
-        let hit = match self.previous.get(&(0, k.clone())) {
-            Some(p) if p.deps.valid(raw, &EmptyGroups, &EmptyShapes) => {
-                self.stats.hits += 1;
-                self.publish();
-                Some(Rc::clone(p))
-            }
-            Some(_) => None,
-            None if !self.semantic_previous.is_empty() => {
-                match self.semantic_previous.get(&(0, sk)) {
-                    Some(p) if p.deps.valid(raw, &EmptyGroups, &EmptyShapes) => {
-                        self.stats.hits += 1;
-                        self.publish();
-                        Some(Rc::clone(p))
-                    }
-                    _ => None,
-                }
-            }
-            None => None,
-        };
-        let Some(p) = hit else {
+        let Some(p) = self
+            .semantic_previous
+            .get(&(0, sk))
+            .filter(|p| p.deps.valid(raw, &EmptyGroups, &EmptyShapes))
+            .cloned()
+        else {
             return Ok(None);
         };
+        self.stats.hits += 1;
+        self.publish();
         s.precheck_audit_gate().map_err(err)?;
         let Output::Object(o, g) = &p.output else {
             unreachable!()

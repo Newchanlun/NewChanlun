@@ -624,7 +624,7 @@ pub mod sqlite;
 #[doc(hidden)]
 pub mod audit_json;
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod capture_index_tests {
     use super::*;
 
@@ -873,7 +873,7 @@ mod capture_index_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod shared_core_tests {
     use super::*;
     #[test]

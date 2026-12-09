@@ -2024,7 +2024,7 @@ pub(super) fn reference_header(
     Ok((kind, extent))
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod owned_error_order_tests {
     use super::super::{write_value, MemoryNodes, NodeRead, Value};
     use super::*;
@@ -2152,7 +2152,7 @@ pub fn lookup_array_items_refview(
     lookup_array_output(&mut CodecContext::Source(source), reference)?.into_plain()
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod fixed_fields_tests {
     use super::*;
     use crate::s_content::{write_value, MemoryNodes, Value};
@@ -3062,6 +3062,136 @@ impl NativeArrayCursor {
             Err(index_range_error(self.index, self.count))
         })
     }
+
+    /// 仅用于无预算/无期限/无 `before_path_index` 回调的已核数组：单次只读批内顺序收集全部叶摘要。
+    #[doc(hidden)]
+    pub fn collect_leaf_digests(
+        source: &mut dyn NodeSource,
+        array: RefView<'_>,
+    ) -> Result<Vec<NodeDigest>, CodecError> {
+        {
+            let ctx = CodecContext::Source(source);
+            if ctx.work_budget().is_some()
+                || ctx.budget().is_some()
+                || ctx.preserve_sequence_read_trace()
+            {
+                return Err(CodecError::new(
+                    code::SOURCE,
+                    "collect_leaf_digests 仅支持无预算无追踪只读源",
+                ));
+            }
+        }
+        let mut cursor = Self::new(source, array)?;
+        let cap = usize::try_from(cursor.count).unwrap_or(0).min(4096);
+        let mut out = Vec::with_capacity(cap);
+        if cursor.count == 0 {
+            return Ok(out);
+        }
+        let mut ctx = CodecContext::Source(source);
+        ctx.with_read_batch(|source| {
+            if let Some((root, count)) = cursor.root.take() {
+                cursor
+                    .stack
+                    .push((read_seq_node(source, &root, count)?, count))?;
+            }
+            while cursor.index < cursor.count {
+                let Some((node, count)) = cursor.stack.pop() else {
+                    return Err(index_range_error(cursor.index, cursor.count));
+                };
+                match node {
+                    SeqNode::Empty => return Err(index_range_error(cursor.index, cursor.count)),
+                    SeqNode::Branch { k, left, right } => {
+                        let left = read_seq_node(source, &left, k)?;
+                        let right = read_seq_node(source, &right, count - k)?;
+                        cursor.stack.push((right, count - k))?;
+                        cursor.stack.push((left, k))?;
+                    }
+                    SeqNode::Leaf(value) => {
+                        cursor.index += 1;
+                        out.push(value);
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        Ok(out)
+    }
+}
+
+fn read_exact_fields<const N: usize>(
+    ctx: &mut CodecContext<'_, '_>,
+    root: NodeDigest,
+    count: u64,
+    keys: &[(&str, NodeDigest); N],
+) -> Result<Option<[NodeDigest; N]>, CodecError> {
+    let mut out = [NodeDigest::default(); N];
+    let mut stack = [(NodeDigest::default(), 0u64); 64];
+    let mut sp = 1usize;
+    stack[0] = (root, count);
+    let mut at = 0usize;
+    while sp > 0 {
+        sp -= 1;
+        let (digest, cnt) = stack[sp];
+        match read_seq_node(ctx, &digest, cnt)? {
+            SeqNode::Empty => {}
+            SeqNode::Branch { k, left, right } => {
+                if sp + 2 > stack.len() {
+                    return Ok(None);
+                }
+                stack[sp] = (right, cnt - k);
+                stack[sp + 1] = (left, k);
+                sp += 2;
+            }
+            SeqNode::Leaf(field_digest) => {
+                if at >= N {
+                    return Ok(None);
+                }
+                let (ft, fbody) = ctx.read(&field_digest)?;
+                if ft != tag::OBJECT_FIELD || fbody.len() != 64 {
+                    return Ok(None);
+                }
+                if digest_at(&fbody, 0) != keys[at].1 {
+                    return Ok(None);
+                }
+                out[at] = digest_at(&fbody, 32);
+                at += 1;
+            }
+        }
+    }
+    Ok((at == N).then_some(out))
+}
+
+/// 仅用于已通过 Public 闭包核验的形态/类型对象：单次只读批内按 15/10 字段精确读取全部值摘要。
+#[doc(hidden)]
+pub fn lookup_exact_field_digests_either_verified<const A: usize, const B: usize>(
+    source: &mut dyn NodeSource,
+    object_digest: &NodeDigest,
+    keys_a: &[(&str, NodeDigest); A],
+    keys_b: &[(&str, NodeDigest); B],
+) -> Result<Option<Result<[NodeDigest; A], [NodeDigest; B]>>, CodecError> {
+    let mut ctx = CodecContext::Source(source);
+    if ctx.work_budget().is_some() || ctx.budget().is_some() || ctx.preserve_sequence_read_trace() {
+        return Ok(None);
+    }
+    ctx.with_read_batch(|ctx| {
+        let (node_tag, body) = ctx.read(object_digest)?;
+        if node_tag != tag::OBJECT {
+            return Ok(None);
+        }
+        let count = framed_len(&body, "对象")?;
+        let root = digest_at(&body, 8);
+        if count == A as u64 {
+            if let Some(out) = read_exact_fields(ctx, root, count, keys_a)? {
+                return Ok(Some(Ok(out)));
+            }
+        }
+        if count == B as u64 {
+            if let Some(out) = read_exact_fields(ctx, root, count, keys_b)? {
+                return Ok(Some(Err(out)));
+            }
+        }
+        Ok(None)
+    })
 }
 
 /// 仅用于配合 `NativeArrayCursor::next_leaf_digest` 在缓存未命中时补读已核叶值头并构造规范引用。
@@ -3087,7 +3217,7 @@ pub fn verified_member_ref_from_digest(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod s4_local_descent_tests {
     use super::super::{write_value, MemoryNodes, NodeRead, NodeSink, Value};
     use super::*;
@@ -3432,6 +3562,90 @@ mod s4_local_descent_tests {
             NativeArrayCursor::new_from_digest_verified(&mut src, &arr.digest)
                 .unwrap()
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn collect_leaf_digests_and_either_verified_fields_match_and_fail_closed() {
+        let mut nodes = MemoryNodes::new();
+        let v0 = write_value(&mut nodes, &Value::string("x")).unwrap();
+        let v1 = write_value(&mut nodes, &Value::string("y")).unwrap();
+        let v2 = write_value(&mut nodes, &Value::string("z")).unwrap();
+        let empty = write_value(&mut nodes, &Value::Array(vec![])).unwrap();
+        let multi = write_value(
+            &mut nodes,
+            &Value::Array(vec![
+                Value::Edge(v0.digest),
+                Value::Edge(v1.digest),
+                Value::Edge(v2.digest),
+            ]),
+        )
+        .unwrap();
+        let obj_a = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("a".into(), Value::Edge(v0.digest)),
+                ("b".into(), Value::Edge(v1.digest)),
+                ("c".into(), Value::Edge(v2.digest)),
+            ]),
+        )
+        .unwrap();
+        let obj_b = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("k1".into(), Value::Edge(v1.digest)),
+                ("k2".into(), Value::Edge(v2.digest)),
+            ]),
+        )
+        .unwrap();
+        let mut src = TraceFlagSource {
+            nodes,
+            preserve_trace: false,
+            reads: Vec::new(),
+        };
+        let empty_ref = empty.content_ref();
+        assert_eq!(
+            NativeArrayCursor::collect_leaf_digests(&mut src, (&empty_ref).into()).unwrap(),
+            Vec::<NodeDigest>::new()
+        );
+        let multi_ref = multi.content_ref();
+        assert_eq!(
+            NativeArrayCursor::collect_leaf_digests(&mut src, (&multi_ref).into()).unwrap(),
+            vec![v0.digest, v1.digest, v2.digest]
+        );
+        assert!(
+            !src.reads.contains(&v0.digest)
+                && !src.reads.contains(&v1.digest)
+                && !src.reads.contains(&v2.digest)
+        );
+        let keys_a = sorted_verified_field_keys(&["a", "b", "c"]);
+        let keys_b = sorted_verified_field_keys(&["k1", "k2"]);
+        assert_eq!(
+            lookup_exact_field_digests_either_verified(&mut src, &obj_a.digest, &keys_a, &keys_b)
+                .unwrap(),
+            Some(Ok([v0.digest, v1.digest, v2.digest]))
+        );
+        assert_eq!(
+            lookup_exact_field_digests_either_verified(&mut src, &obj_b.digest, &keys_a, &keys_b)
+                .unwrap(),
+            Some(Err([v1.digest, v2.digest]))
+        );
+        assert_eq!(
+            lookup_exact_field_digests_either_verified(&mut src, &multi.digest, &keys_a, &keys_b)
+                .unwrap(),
+            None
+        );
+        src.preserve_trace = true;
+        assert_eq!(
+            NativeArrayCursor::collect_leaf_digests(&mut src, (&multi_ref).into())
+                .unwrap_err()
+                .code(),
+            code::SOURCE
+        );
+        assert_eq!(
+            lookup_exact_field_digests_either_verified(&mut src, &obj_a.digest, &keys_a, &keys_b)
+                .unwrap(),
+            None
         );
     }
 }

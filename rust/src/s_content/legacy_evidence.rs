@@ -98,7 +98,7 @@ impl CheckedLegacyEvidenceRow {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
 

@@ -93,7 +93,8 @@ s_capture_native_testonly = ["s_incremental"]
 s_bin_slim_lib_testonly = []
 # CI rust-build-s-economic-bin 窄库开关（无依赖、生产构型不启用）：仅保留
 #   economic_session / history_simulation / session_protocol / session_transport /
-#   s_content / sqlite_checked / theta_v0::strategy::ledger，跳过 PyO3、trading、classifier 等未引用子树。
+#   s_content / sqlite_checked / theta_v0::strategy::ledger，跳过 PyO3、trading、classifier、lav_seal
+#   及本作业未运行的 s_content/sqlite_checked/theta_v0::strategy::ledger 叶级测试模块（566 -> 393）。
 s_economic_slim_lib_testonly = []
 # CI content 组 --lib 测试窄库开关（无依赖、生产构型不启用）：仅保留 s_content /
 #   session_protocol / session_transport / sqlite_checked / structure_source，跳过 PyO3、
@@ -125,7 +126,7 @@ s_lock_subset_testonly = []
 #   s_s4_lock_subset_testonly 跳过非重尾测试模块，保留既有重尾模块内 >=2.5s 测试及
 #   prepared/q_watch/q_content/q_snapshot/projection/capture/q_resources 与
 #   driver/history/source_audit/source_delta/q_runtime/reader/catalog_evidence/state/commit/staged_graph_audit_regressions
-#   共 245 条测试以 -O1 编译，其余全部测试由 rust-build-s-session-bin（-O0 全量）承担；
+#   共 259 条测试以 -O1 编译，其余全部测试由 rust-build-s-session-bin（-O0 全量）承担；
 #   test-shard.py 机械断言 heavy ⊆ full 且并集 == 全集。
 s_session_heavy_subset_testonly = ["s_s4_lock_subset_testonly"]
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。

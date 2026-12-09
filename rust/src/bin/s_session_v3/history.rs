@@ -3359,7 +3359,7 @@ enum OverlayOwner {
     Dynamic(super::audit_store::NativeTree<NodeDigest, (u8, sc::CodecVec<u8>)>),
     // 无 WorkScope 路径使用按表随机种子的 128 位折叠乘 HashMap（O(1) 查找），不改变有界/计费路径的 tree_slots 账本。
     Unmetered(
-        std::collections::HashMap<NodeDigest, (u8, sc::CodecVec<u8>), OverlayDigestBuildHasher>,
+        std::collections::HashMap<NodeDigest, (u8, sc::job::SharedBytes), OverlayDigestBuildHasher>,
     ),
     #[cfg(test)]
     Bounded(sc::capture_allocation::overlay::OverlaySlab),
@@ -3368,9 +3368,16 @@ impl OverlayOwner {
     fn get(&self, digest: &NodeDigest) -> Option<(u8, &[u8])> {
         match self {
             Self::Dynamic(m) => m.get(digest).map(|(t, b)| (*t, b.as_ref())),
-            Self::Unmetered(m) => m.get(digest).map(|(t, b)| (*t, b.as_ref())),
+            Self::Unmetered(m) => m.get(digest).map(|(t, b)| (*t, b.as_slice())),
             #[cfg(test)]
             Self::Bounded(s) => s.original(digest),
+        }
+    }
+    #[inline]
+    fn get_shared(&self, digest: &NodeDigest) -> Option<(u8, sc::job::SharedBytes)> {
+        match self {
+            Self::Unmetered(m) => m.get(digest).map(|(t, b)| (*t, b.clone())),
+            _ => None,
         }
     }
     #[cfg(feature = "s_incremental")]
@@ -3403,10 +3410,9 @@ impl OverlayOwner {
                 Ok(())
             }
             Self::Unmetered(m) => {
-                let admission = super::audit_store::NativeAdmission(work);
-                let mut body = sc::CodecVec::default();
-                admission.native_codec_room(&mut body, b.len())?;
-                body.try_extend_bytes(b)?;
+                let body = sc::job::SharedBytes::try_from_slice(b).ok_or_else(|| {
+                    sc::CodecError::new(sc::code::SOURCE, "overlay 共享节点内存分配失败")
+                })?;
                 m.insert(d, (t, body));
                 Ok(())
             }
@@ -4225,12 +4231,18 @@ impl NodeSource for HashReader<'_> {
                 None => b.precheck()?,
             }
         }
-        let overlay_hit = if self.overlay.is_empty() {
+        let overlay_shared = if self.overlay.is_empty() {
+            None
+        } else {
+            self.overlay.get_shared(d)
+        };
+        let overlay_hit = if overlay_shared.is_some() || self.overlay.is_empty() {
             None
         } else {
             self.overlay.get(d)
         };
-        if self.native_measured() && overlay_hit.is_none() {
+        let has_overlay_hit = overlay_shared.is_some() || overlay_hit.is_some();
+        if self.native_measured() && !has_overlay_hit {
             if let ReadOwner::Captured(capture) = &self.source {
                 let measure = self.native_measure().expect("NativeMeasured 同次观察器");
                 let work = self.work;
@@ -4244,7 +4256,7 @@ impl NodeSource for HashReader<'_> {
                 return Ok(frame.map(|frame| sc::job::ScopedFrame::new(frame, permit)));
             }
         }
-        if self.budget.is_none() && overlay_hit.is_none() {
+        if self.budget.is_none() && !has_overlay_hit {
             let work = self.work;
             let (permit, frame) = match &mut self.source {
                 ReadOwner::Dynamic(source) => {
@@ -4279,19 +4291,38 @@ impl NodeSource for HashReader<'_> {
             check_deadline(self.deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
             return Ok(frame.map(|frame| sc::job::ScopedFrame::new(frame, permit)));
         }
-        let (permit, checked) = if let Some((tag, body)) = overlay_hit {
+        let checked = if let Some((tag, body)) = overlay_shared {
+            let permit = self.reserve_copy(body.as_slice().len())?;
+            #[cfg(test)]
+            super::state::trace_read(true);
+            if let Some(b) = self.budget {
+                match pre_now {
+                    Some(now) => b.prepare_node_at(now)?,
+                    None => b.prepare_node()?,
+                }
+            }
+            let shared = sc::job::SharedCheckedFrame::checked_from_shared(d, tag, body)?;
+            let frame = sc::job::ScopedFrame::from_shared(shared, permit);
+            if let Some(b) = self.budget {
+                b.accept_prepared_scoped_and_precheck(&frame)?;
+            }
+            Some(frame)
+        } else if let Some((tag, body)) = overlay_hit {
             let permit = self.reserve_copy(body.len())?;
             #[cfg(test)]
             super::state::trace_read(true);
             let body = body.to_vec();
             if let Some(b) = self.budget {
-                b.prepare_node()?;
+                match pre_now {
+                    Some(now) => b.prepare_node_at(now)?,
+                    None => b.prepare_node()?,
+                }
             }
             let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
             if let Some(b) = self.budget {
                 b.accept_prepared_frame_and_precheck(&frame)?;
             }
-            (permit, Some(frame))
+            Some(sc::job::ScopedFrame::new(frame, permit))
         } else {
             let budget = self.budget;
             let work = self.work;
@@ -4304,22 +4335,25 @@ impl NodeSource for HashReader<'_> {
                 }
                 Ok(())
             };
-            let (permit, frame) = match &mut self.source {
+            let frame = match &mut self.source {
                 ReadOwner::Dynamic(source) => {
                     #[cfg(test)]
                     super::state::trace_read(false);
-                    (None, source.checked_read_observed_hint(d, &mut prepare)?)
+                    source.checked_read_observed_scoped_hint(d, &mut prepare)?
                 }
-                ReadOwner::Captured(capture) => capture.checked_read_with_prepare_reserved(
-                    d,
-                    |bytes| {
-                        let permit = work.map(|w| w.reserve_native(bytes)).transpose()?;
-                        #[cfg(test)]
-                        super::state::trace_read(false);
-                        Ok(permit)
-                    },
-                    || prepare(false),
-                )?,
+                ReadOwner::Captured(capture) => {
+                    let (permit, frame) = capture.checked_read_with_prepare_reserved(
+                        d,
+                        |bytes| {
+                            let permit = work.map(|w| w.reserve_native(bytes)).transpose()?;
+                            #[cfg(test)]
+                            super::state::trace_read(false);
+                            Ok(permit)
+                        },
+                        || prepare(false),
+                    )?;
+                    frame.map(|f| sc::job::ScopedFrame::new(f, permit))
+                }
             };
             if frame.as_ref().is_some_and(|f| f.digest() != d) {
                 return Err(sc::CodecError::new(
@@ -4329,14 +4363,14 @@ impl NodeSource for HashReader<'_> {
             }
             if let Some(b) = self.budget {
                 if let Some(frame) = &frame {
-                    b.accept_prepared_frame_and_precheck(frame)?;
+                    b.accept_prepared_scoped_and_precheck(frame)?;
                 } else {
                     b.precheck()?;
                 }
             }
-            (permit, frame)
+            frame
         };
-        Ok(checked.map(|frame| sc::job::ScopedFrame::new(frame, permit)))
+        Ok(checked)
     }
 }
 impl NodeSink for HashReader<'_> {

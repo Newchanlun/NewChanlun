@@ -627,6 +627,16 @@ pub trait NodeSource {
         self.checked_read_observed(digest, &mut || prepare(false))
     }
 
+    #[doc(hidden)]
+    fn checked_read_observed_scoped_hint(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+    ) -> Result<Option<job::ScopedFrame>, CodecError> {
+        self.checked_read_observed_hint(digest, prepare)
+            .map(|frame| frame.map(|f| job::ScopedFrame::new(f, None)))
+    }
+
     /// 审计源可显式限制单次渲染物化；普通流式源不擅自填默认上限。
     fn max_render_bytes(&self) -> Option<u64> {
         None
@@ -5678,10 +5688,15 @@ struct TemplateTaint {
 impl TemplateTaint {
     #[inline]
     fn edge(&mut self, child: NodeDigest, parent: NodeDigest) {
-        let next = self.head.get(&child).copied().unwrap_or(0);
         let idx = self.edges.len() + 1;
+        let next = match self.head.entry(child) {
+            hashbrown::hash_map::Entry::Occupied(mut e) => e.insert(idx),
+            hashbrown::hash_map::Entry::Vacant(e) => {
+                e.insert(idx);
+                0
+            }
+        };
         self.edges.push((parent, next));
-        self.head.insert(child, idx);
     }
 
     fn compute_tainted(self) -> hashbrown::HashSet<NodeDigest, WorkBuildHasher> {
@@ -6296,8 +6311,18 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             let right = digest_at(&body, 40);
                             if flavor == Flavor::Value {
                                 if let Some(taint) = self.template_taint.as_mut() {
-                                    taint.edge(left, digest);
-                                    taint.edge(right, digest);
+                                    let lp = self.public_prior.is_some_and(|p| {
+                                        p.elem_memo.get(&(left, Flavor::Value)).is_some()
+                                    });
+                                    if !lp {
+                                        taint.edge(left, digest);
+                                    }
+                                    let rp = self.public_prior.is_some_and(|p| {
+                                        p.elem_memo.get(&(right, Flavor::Value)).is_some()
+                                    });
+                                    if !rp {
+                                        taint.edge(right, digest);
+                                    }
                                 }
                             }
                             steps.push(ElemStep::Combine { digest, n })?;
@@ -6500,8 +6525,18 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             let right = digest_at(&body, 40);
                             if flavor == Flavor::Value {
                                 if let Some(taint) = self.template_taint.as_mut() {
-                                    taint.edge(left, digest);
-                                    taint.edge(right, digest);
+                                    let lp = self.public_prior.is_some_and(|p| {
+                                        p.field_memo.get(&(left, Flavor::Value)).is_some()
+                                    });
+                                    if !lp {
+                                        taint.edge(left, digest);
+                                    }
+                                    let rp = self.public_prior.is_some_and(|p| {
+                                        p.field_memo.get(&(right, Flavor::Value)).is_some()
+                                    });
+                                    if !rp {
+                                        taint.edge(right, digest);
+                                    }
                                 }
                             }
                             steps.push(FieldStep::Combine { digest, n })?;
@@ -7738,7 +7773,7 @@ fn render_refview_ctx_inner(
     renderer.run(digest)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::*;
 
@@ -8240,7 +8275,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod metered_key_body_tests {
     use super::*;
     /// 键比较的读集合：一张 4 桶 hashbrown 表（公式见 work::hashbrown_layout；aarch64 140，x86_64 sse2 148）。
@@ -8506,7 +8541,7 @@ mod metered_key_body_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod metered_verifier_body_tests {
     use super::*;
     fn captured_string(
@@ -8801,7 +8836,7 @@ mod metered_verifier_body_tests {
 
 /// #1394 hashbrown 0.17.1 布局公式锁：逐张 memo 表断言公式值 == 实际 allocation_size。aarch64（组宽 8）
 /// 与 x86_64 sse2（组宽 16）都须通过；上面几处由公式推出的期望值以此为前提。hashbrown 升级改了布局时本锁先红。
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod hashbrown_layout_formula_lock {
     use super::*;
     #[test]
@@ -8874,7 +8909,7 @@ mod hashbrown_layout_formula_lock {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod codec_workset_budget_probe {
     use super::*;
     #[test]
@@ -9107,49 +9142,104 @@ impl AuditPublicMemo {
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.bytes_memo, template_memo.bytes_memo)
         {
-            dst.extend(src);
+            if !src.is_empty() {
+                if dst.is_empty() {
+                    *dst = src;
+                } else {
+                    dst.reserve(src.len());
+                    dst.extend(src);
+                }
+            }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.key_cmp, template_memo.key_cmp)
         {
-            dst.extend(src);
+            if !src.is_empty() {
+                if dst.is_empty() {
+                    *dst = src;
+                } else {
+                    dst.reserve(src.len());
+                    dst.extend(src);
+                }
+            }
         }
-        self.public
-            .verified_strings
-            .extend(template_memo.verified_strings);
+        if !template_memo.verified_strings.is_empty() {
+            if self.public.verified_strings.is_empty() {
+                self.public.verified_strings = template_memo.verified_strings;
+            } else {
+                self.public
+                    .verified_strings
+                    .reserve(template_memo.verified_strings.len());
+                self.public
+                    .verified_strings
+                    .extend(template_memo.verified_strings);
+            }
+        }
+        let no_taint = tainted.is_empty();
         if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed), WorkSet::Plain(src_seen)) = (
             &mut self.public.seen,
             &mut self.public.pushed,
             template_memo.seen,
         ) {
-            for (digest, flavor) in src_seen {
-                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
-                    dst_seen.insert((digest, flavor));
-                    dst_pushed.insert((digest, flavor));
-                } else {
-                    self.template.seen.insert(digest);
+            if no_taint {
+                dst_seen.reserve(src_seen.len());
+                dst_pushed.reserve(src_seen.len());
+                for pair in src_seen {
+                    dst_seen.insert(pair);
+                    dst_pushed.insert(pair);
+                }
+            } else {
+                dst_seen.reserve(src_seen.len());
+                dst_pushed.reserve(src_seen.len());
+                for (digest, flavor) in src_seen {
+                    if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                        dst_seen.insert((digest, flavor));
+                        dst_pushed.insert((digest, flavor));
+                    } else {
+                        self.template.seen.insert(digest);
+                    }
                 }
             }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.elem_memo, template_memo.elem_memo)
         {
-            for ((digest, flavor), count) in src {
-                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
-                    dst.insert((digest, flavor), count);
+            if no_taint {
+                if dst.is_empty() {
+                    *dst = src;
                 } else {
-                    self.template.elem_memo.insert(digest, count);
+                    dst.reserve(src.len());
+                    dst.extend(src);
+                }
+            } else {
+                dst.reserve(src.len());
+                for ((digest, flavor), count) in src {
+                    if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                        dst.insert((digest, flavor), count);
+                    } else {
+                        self.template.elem_memo.insert(digest, count);
+                    }
                 }
             }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.public.field_memo, template_memo.field_memo)
         {
-            for ((digest, flavor), agg) in src {
-                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
-                    dst.insert((digest, flavor), agg);
+            if no_taint {
+                if dst.is_empty() {
+                    *dst = src;
                 } else {
-                    self.template.field_memo.insert(digest, agg);
+                    dst.reserve(src.len());
+                    dst.extend(src);
+                }
+            } else {
+                dst.reserve(src.len());
+                for ((digest, flavor), agg) in src {
+                    if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                        dst.insert((digest, flavor), agg);
+                    } else {
+                        self.template.field_memo.insert(digest, agg);
+                    }
                 }
             }
         }
@@ -9189,7 +9279,7 @@ impl FixedRoot {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod sha256_backend_tests {
     use sha2::{Digest, Sha256};
 
@@ -9296,7 +9386,7 @@ mod request_original_tuple_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod r6_codec_memo_tests {
     use super::*;
     use capture_allocation::scratch::{
@@ -10482,7 +10572,7 @@ impl CodecError {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod verified_public_subroots_tests {
     use super::*;
     struct Counted {

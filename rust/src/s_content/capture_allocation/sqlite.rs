@@ -300,7 +300,7 @@ impl RefusalControl {
 /// #1394：旧 TestOnly 调用口只转导始终 s_session 可用的同一 checked TEXT 核。
 pub use crate::sqlite_checked::checked_column_text;
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_economic_slim_lib_testonly")))]
 mod tests {
     use super::super::{overlay::OverlaySlab, CaptureSlab};
     use super::*;

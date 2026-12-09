@@ -1,11 +1,12 @@
 # #1588/#1875 ci-time：s_structure_session bin 测试（--skip v3::financial_session）的真实双二进制耗时权重，秒<TAB>测试名。
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
-# 来源（Belay Linux EPYC 7552，PR #2694 后，CARGO_PROFILE_DEV_DEBUG=0）：按实际 CI 双二进制路径（245 条重尾 -O1 + 665 条轻尾 -O0）
-#   全量 910 条实测定权（245 条重尾按 Belay -O1 同机实测缩放到同基线），配合 ci.yml --light-weight-scale 1.0 直接做 LPT 均齐；执行项最低记 0.01 s。
-# 校准（tb02c）：Belay 独跑 ~48–58 s，托管 4 vCPU 实测 ~45–55 s（含 node 子进程与 WAL fsync）；标定 110.00 s 使 4 分片下 shard 0
-#   配 ~52 s 并行伴随测（3 核 ~17 s 先于 tb02c 收尾、无末尾核争用），shard 1–3 均齐至 161.9 s/片（4 核 ~40.5 s，总权重 864.43 -> 647.74 s）。
-110.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-34.67	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+# 来源（Belay Linux EPYC 7552，PR #2697 后，CARGO_PROFILE_DEV_DEBUG=0）：按实际 CI 双二进制路径（259 条重尾 -O1 + 651 条轻尾 -O0）
+#   全量 910 条实测定权（259 条重尾按 Belay -O1 同机实测缩放到同基线），配合 ci.yml --light-weight-scale 1.0 直接做 LPT 均齐；执行项最低记 0.01 s。
+# 校准（tb02c / tb02w）：PR #2699 托管 4 vCPU 实测 tb02c=41.37 s、tb02w_killed_case_two=39.20 s；旧值 110.00 s 令 shard 0 伴随测仅 18 s
+#   （3 核空转 23 s）而 shard 1 超载至 48.0 s。校准为 48.00 s / 39.50 s 后总权重 634.17 -> 577.00 s，4 片均齐至 144.25 s/片
+#   （shard 0 伴随测 96.25 s ~32 s 仍早于 tb02c 收尾，shard 1 伴随测由 123.87 -> 104.75 s 消除末尾溢出）。
+48.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+39.50	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 30.55	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 23.61	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold
 21.39	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
@@ -13,7 +14,6 @@
 19.69	content_bi::tests::parity_lock_804_on_frozen_tb02bcd_raw_ledgers
 16.69	content_bi::tests::parity_tb1405_formed_multi_root_tail_members_every_prefix
 13.64	tests::tb02b_persisted_identity_lifecycle_revision_and_old_cuts
-13.45	staged_graph_audit_regressions::graph3_delta_and_fact_damage_blocks_every_write_before_it_happens
 11.96	v3::generation::tests::bounded_layout_cc007_entries_window_order_on_mid_birth
 9.84	v3::object_index::tests::three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior
 9.31	v3::object_index::tests::history_public_coverage_complete_load_real_generations
@@ -28,6 +28,7 @@
 4.69	v3::history::tests::history_layout_multicut_publish_equals_audit_rebuild
 4.61	tests::evidence_graph_damage_blocks_every_write_before_it_happens
 4.61	tests::evidence_graph_is_lossless_public_identical_and_shared
+4.27	staged_graph_audit_regressions::graph3_delta_and_fact_damage_blocks_every_write_before_it_happens
 4.26	tests::changes_only_delta_omits_unchanged_objects_and_keeps_first_metadata
 3.67	v3::financial_reader::tests::real_s3_basis_and_independently_verifiable_pages
 3.47	v3::atomic_init_tests::killed_mid_write_leaves_only_identifiable_staging_and_retry_succeeds
@@ -63,7 +64,6 @@
 1.52	v3::driver::tests::legacy_policy_records_migration_recovers_pending_with_current_records
 1.52	v3::state::audit_capture_gate_tests::audit_capture_budget_deadline_original_trace_and_outputs
 1.47	v3::transaction_view_multiple_bad_fixture::two_bad_roots_preserve_first_error
-1.44	staged_graph_audit_regressions::graph2_domain_stays_read_only_and_mixed_roots_are_rejected
 1.39	v2::tests::v2_two_fresh_directories_have_identical_authoritative_rows
 1.38	content_bi::tests::prior_version_record_must_be_cc056_version
 1.34	content_bi::tests::relations_share_their_bi_dependency_roots
@@ -76,8 +76,6 @@
 1.21	v3::q_watch::tests::forged_cursor_and_outer_identity_are_rejected_before_offer
 1.20	tests::tb02b_same_input_extension_emits_all_changes
 1.20	v3::capture::tests::worker_cache_reuses_only_same_connection_current_image_and_keeps_full_content
-1.15	staged_graph_audit_regressions::graph2_batch_original_wrapper_rechecks_prefix
-1.14	staged_graph_audit_regressions::graph3_source_byte_budget_holds_inside_and_after_captures
 1.14	v3::capture::tests::worker_pool_runs_actual_cached_projection_on_one_owned_reader
 1.11	v3::admission_anchor::native_n1::tests::native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate
 1.11	v3::q_content::tests::delta_token_rechecks_target_root_session_and_atomic_limits
@@ -94,7 +92,6 @@
 1.03	v3::prepared::tests::fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots
 1.02	tests::tb02b_successor_extension_preserves_confirmation_and_relation
 1.02	v3::driver::tests::recovered_writer_finishes_old_pending_bytes_and_preserves_earlier_cut
-0.99	staged_graph_audit_regressions::graph3_cold_warm_and_budgeted_reads_are_byte_identical_and_budget_bounded
 0.99	v3::capture::tests::real_capture_digest_matches_python_and_survives_source_commit_without_lock
 0.99	v3::generation::tests::layout1_generation_roots_frozen_from_base_main
 0.99	v3::generation::tests::oracle_prefix_parity_two_prefixes
@@ -132,16 +129,14 @@
 0.80	v3::capture::tests::configured_capture_binds_projection_and_full_delta_to_immutable_actual_snapshot
 0.79	tests::tb02b_same_generation_tail_append_keeps_first_confirmation
 0.78	content_bi::tests::raw_coords_recover_after_refused_write_with_same_roots
-0.78	staged_graph_audit_regressions::graph3_audit_prefix_reuse_requires_same_originals_and_keeps_results_identical
+0.78	staged_graph_audit_regressions::graph2_domain_stays_read_only_and_mixed_roots_are_rejected
 0.78	v3::driver::tests::recovered_epoch_two_uses_frozen_profile_volume_unit_for_new_ingest
 0.78	v3::projection::tests::zero_and_historical_catalog_use_their_own_axes_after_later_commit
 0.76	tests::source_coord_stored_corruption_rejects_before_new_begin
 0.76	v3::projection::tests::real_projection_matches_original_q_order_and_hashes_complete_logical_values
 0.75	tests::inner_delta_payload_mismatch_blocks_writes_and_reads
 0.75	tests::tb02a_restored_numeric_shape_has_new_boundary_identity_without_reviving_history
-0.74	staged_graph_audit_regressions::graph3_fact_original_wrapper_rechecks_prefix
 0.74	v3::admission_anchor::ram::tests::mixed_complete_root_matches_original_real_history
-0.73	staged_graph_audit_regressions::graph3_batch_original_wrapper_rechecks_prefix
 0.72	v3::driver::tests::audit_owner_normal_idle_recover_and_reopen_preserve_old_receipt
 0.72	v3::object_index::tests::fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses
 0.72	v3::ordinary_materials::tests::ordinary_material_readonly_owner_and_some_gates_match_uncached_source
@@ -150,12 +145,12 @@
 0.70	v3::object_index::tests::collect_candidates_public_memo_invalidates_when_insert_trigger_corrupts_shared_descendant
 0.69	content_bi::tests::withdrawal_on_empty_ledger_keeps_null_event_at
 0.69	content_producer::tests::cc007_fractal_matches_full_oracle_bytes
-0.69	staged_graph_audit_regressions::graph_cold_audit_reads_each_published_batch_once
 0.69	v2::tests::v2_response_wait_has_its_own_bounded_deadline
 0.69	v3::q_watch::tests::partial_write_flush_failure_and_expired_job_preserve_lease_and_actual_wire_ledger
 0.67	tests::wrong_root_tuple_blocks_writes_and_reads
 0.65	v2::tests::v2_serve_stale_prefix_preserves_profile_order_and_adapter_gate
 0.65	v3::source_audit::tests::local_subset_budget_and_deadline_opt_in_keep_legacy_sql_f_and_gate_order
+0.64	staged_graph_audit_regressions::graph2_batch_original_wrapper_rechecks_prefix
 0.64	v3::audit_ledger::tests::p6_ledger_duplicate_unit_rolls_back_every_partition_and_discards
 0.64	v3::driver::tests::history_public_coverage_cold_open_rejects_current_node_damage
 0.64	v3::driver::tests::message_driver_publishes_and_returns_original_receipt_on_duplicate
@@ -223,6 +218,7 @@
 0.42	v3::q_runtime::tests::actual_socket_read_timeout_sends_503_and_releases_worker
 0.42	v3::source_audit::tests::valid_merkle_shape_dependency_forgery_is_rejected_after_none_subset
 0.41	content_publication::tests::content_publication_refuses_missing_or_changed_independent_authority
+0.41	staged_graph_audit_regressions::graph3_cold_warm_and_budgeted_reads_are_byte_identical_and_budget_bounded
 0.41	tests::tb02a_sealed_revision_history_and_independent_fact_index
 0.41	v3::object_index::tests::fixed_candidate_multiple_fault_first_error_matches_legacy_before_wire
 0.41	v3::source_audit::source_delta::tests::nonempty_root_and_unchanged_cut_match_independent_oracle
@@ -241,6 +237,7 @@
 0.38	v3::admission_anchor::ram::tests::mixed_real_root_capture_matches_original_and_meta_errors
 0.38	v3::driver::tests::s_system_clock_cold_audit_rejects_alias_before_its_raw_publication
 0.38	v3::driver::tests::s_system_clock_regression_rejected_through_driver
+0.37	staged_graph_audit_regressions::graph3_source_byte_budget_holds_inside_and_after_captures
 0.37	v3::object_index::tests::layout_object_index_incremental_sweep_equals_full_rebuild_under_both_layouts
 0.36	tests::r10_as_known_zero_is_stable_through_accept_publish_and_revision
 0.36	v3::capture::tests::byte_limit_bad_schema_bad_state_and_file_replacement_are_not_verified
@@ -252,6 +249,7 @@
 0.33	v3::capture::tests::cold_audit_limits_stop_before_verified_capture_and_failed_retries_do_not_clear_ledger
 0.33	v3::driver::tests::restart_after_accept_resumes_the_stored_original_without_reaccepting
 0.32	content_producer::tests::cc006_shape_matches_generation_path_bytes
+0.32	staged_graph_audit_regressions::graph3_fact_original_wrapper_rechecks_prefix
 0.32	v2::tests::v2_epoch_history_and_recover_phase_are_one_complete_chain
 0.32	v2::tests::v2_serve_stale_begin_on_historical_rule_points_to_walkable_paths
 0.31	v3::q_snapshot::tests::zero_cut_and_original_mode_generation_combinations_are_preserved
@@ -261,7 +259,7 @@
 0.30	v3::source_audit::source_delta::tests::duplicate_object_identity_matches_frozen_rejection
 0.29	v3::admission::tests::failed_finish_keeps_stopped_first_error_actual_wire_and_reservation_until_stderr
 0.29	v3::control_audit::tests::s3_audit_rejects_tampered_delivery_epoch_profile_and_publications
-0.28	staged_graph_audit_regressions::graph3_fact_same_id_different_content_is_refused_at_publish
+0.28	staged_graph_audit_regressions::graph3_batch_original_wrapper_rechecks_prefix
 0.28	tests::bigint_source_coords_and_revisions_roundtrip_wire
 0.28	v3::aux_index::tests::observation_detail_remains_a_shared_edge_and_identity_matches_both_old_recipes
 0.28	v3::capture::tests::capture_verify_and_content_traversal_honor_expired_deadlines
@@ -270,9 +268,11 @@
 0.27	v3::admission::tests::failed_finish_keeps_pending_original_deadline_and_rejects_guard_even_after_cleanup
 0.27	v3::admission::tests::successful_finish_clears_startup_account_once_and_keeps_runtime_qualification
 0.26	content_producer::tests::sqlite_transaction_rollback_requires_discarding_runtime_state
+0.26	staged_graph_audit_regressions::graph3_audit_prefix_reuse_requires_same_originals_and_keeps_results_identical
 0.26	v3::capture::tests::native_sqlite_oversized_row_reports_incomplete_capture_budget
 0.26	v3::source_audit::source_delta::tests::mismatched_previous_root_does_not_produce_pending_state
 0.26	v3::source_audit::tests::valid_merkle_graph_with_changed_typed_id_or_shape_recipe_is_rejected
+0.24	staged_graph_audit_regressions::graph_cold_audit_reads_each_published_batch_once
 0.24	tests::interior_delta_missing_blocks_writes_and_reads
 0.24	tests::tb02a_three_groups_with_equal_roots_publish_shape_with_root_set
 0.24	tests::writer_epoch_invalid_persistence_rejects_all_writes
@@ -292,6 +292,7 @@
 0.22	v3::source_audit::tests::real_ohlc_objects_and_witnesses_bind_to_sources_without_reclassification
 0.21	content_store::tests::read_snapshot_frames_do_not_survive_temp_shadow
 0.21	content_store::tests::read_snapshot_preload_raw_staging_handles_interrupt_pkless_duplicates_and_slab_release
+0.21	staged_graph_audit_regressions::graph3_fact_same_id_different_content_is_refused_at_publish
 0.21	tests::tb1405_current_rule_store_reopen_reads_identical
 0.21	v3::driver::tests::invalid_one_shot_input_does_not_resume_existing_pending
 0.21	v3::driver::tests::one_shot_conflicting_ingest_does_not_publish_prior_pending
@@ -532,6 +533,10 @@
 0.02	content_manifest::tests::content_manifest_binds_complete_template_edges_without_descriptor_hashing
 0.02	content_store::capture_allocation_tests::slab_owner_preserves_bytes_digest_errors_and_cold_binding
 0.02	content_store::tests::tx_public_memo_store_invalidates_on_trigger_effects_authorizer_temp_shadow_and_put_error
+0.02	staged_graph_audit_regressions::batch_header_never_promotes_before_public_identity_validation
+0.02	staged_graph_audit_regressions::batch_header_preserves_legacy_fields_and_strict_full_parse
+0.02	staged_graph_audit_regressions::graph3_preverified_reuse_respects_transient_byte_cap
+0.02	staged_graph_audit_regressions::graph_unpublished_batch_still_requires_its_full_public_hash
 0.02	tb02c::tests::tb02c_member_relations_bind_only_the_member_sources
 0.02	v3::admission_anchor::issuance::tests::admission_prepare_rejects_existing_published_anchor
 0.02	v3::admission_anchor::issuance::tests::admission_prepare_revoke_resumes_archived_anchor_before_owner_commit
@@ -647,10 +652,6 @@
 0.01	s_fact_cache::delta_tests::delta_owner_rejects_generic_history_on_later_no_edit_generation_without_intermediate_view
 0.01	s_fact_cache::delta_tests::delta_owner_rejects_intervening_generic_revision_before_other_winner_append
 0.01	s_fact_cache::delta_tests::delta_prepared_rejects_equal_but_foreign_parser_and_untracked_source_epoch
-0.01	staged_graph_audit_regressions::batch_header_never_promotes_before_public_identity_validation
-0.01	staged_graph_audit_regressions::batch_header_preserves_legacy_fields_and_strict_full_parse
-0.01	staged_graph_audit_regressions::graph3_preverified_reuse_respects_transient_byte_cap
-0.01	staged_graph_audit_regressions::graph_unpublished_batch_still_requires_its_full_public_hash
 0.01	tb02a::input_view_tests::borrowed_raw_input_checks_bad_later_event_before_single_event_consumer_gate
 0.01	tb02a::input_view_tests::borrowed_raw_input_matches_normal_dto_all_fields_without_tightening_tick
 0.01	tb02a_facts::catalog_axis_owner_tests::catalog_owner_matches_frozen_oracle_for_full_and_empty_axis_tables

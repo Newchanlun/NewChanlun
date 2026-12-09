@@ -35,6 +35,13 @@ pub(crate) trait Budget {
         self.accept_prepared_frame(frame)?;
         self.precheck()
     }
+    /// 接纳已核 `ScopedFrame`（含零拷贝 `SharedCheckedFrame`）并后置 precheck。
+    fn accept_prepared_scoped_and_precheck(
+        &self,
+        frame: &sc::job::ScopedFrame,
+    ) -> Result<(), sc::CodecError> {
+        frame.with_checked_frame(|checked| self.accept_prepared_frame_and_precheck(checked))
+    }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError>;
     fn record(&self) -> Result<(), sc::CodecError>;
     /// #1527×#1602：只有写前准入门面给出，供 S3 schema 核记录所见 structure_deltas 形状。
@@ -181,6 +188,13 @@ impl Budget for AuditJob<'_> {
 
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError> {
         self.record_usage(*frame.usage(), frame.body().len())
+    }
+    fn accept_prepared_scoped_and_precheck(
+        &self,
+        frame: &sc::job::ScopedFrame,
+    ) -> Result<(), sc::CodecError> {
+        self.record_usage(*frame.usage(), frame.body().len())?;
+        self.precheck()
     }
 
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError> {

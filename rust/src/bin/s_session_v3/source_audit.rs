@@ -2801,15 +2801,13 @@ fn audit_generated_in_store_with_raw_cache(
         && s.ordinary_unmetered_fast_qualified()
         && s.has_verified_history_public_root();
     if digest_fast {
-        let count = object_array.extent().ok_or_else(|| err("数组缺长度"))?;
-        let mut digest_cursor =
-            sc::path::NativeArrayCursor::new(s.generic_source(), object_array.view())
-                .map_err(err)?;
-        for _ in 0..count {
-            let item_digest = digest_cursor
-                .next_leaf_digest(s.generic_source())
-                .map_err(err)?
-                .ok_or_else(|| err("数组游标提前耗尽"))?;
+        let _count = object_array.extent().ok_or_else(|| err("数组缺长度"))?;
+        let item_digests = sc::path::NativeArrayCursor::collect_leaf_digests(
+            s.generic_source(),
+            object_array.view(),
+        )
+        .map_err(err)?;
+        for item_digest in item_digests {
             super::history::check_deadline(deadline)?;
             let proofs = ordinary.as_deref_mut().unwrap();
             let object = if let Some(hit) = proofs.object_hit_by_digest(
@@ -3017,13 +3015,12 @@ fn audit_generated_in_store_with_raw_cache(
         && s.has_verified_history_public_root()
         && witness_array.kind() == Kind::Array;
     if witness_digest_fast {
-        let mut digest_cursor =
-            sc::path::NativeArrayCursor::new(s.generic_source(), witness_array.view())
-                .map_err(err)?;
-        while let Some(item_digest) = digest_cursor
-            .next_leaf_digest(s.generic_source())
-            .map_err(err)?
-        {
+        let witness_digests = sc::path::NativeArrayCursor::collect_leaf_digests(
+            s.generic_source(),
+            witness_array.view(),
+        )
+        .map_err(err)?;
+        for item_digest in witness_digests {
             super::history::check_deadline(deadline)?;
             let proofs = ordinary.as_deref_mut().unwrap();
             if !proofs.witness_hit_by_digest(
