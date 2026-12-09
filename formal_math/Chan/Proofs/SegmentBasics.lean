@@ -8165,4 +8165,1074 @@ theorem fm33_exists_confirmed_segment_strict_internal_extreme (hinf : fm33HasInf
 
 end
 
+
+section ErasurePipeline
+
+variable {P : Type u} [LinearOrder P]
+
+private def zz_stackInv (S : List (LocalFractal P)) (botKind : FractalKind)
+    (st : List (PenPivotCluster P)) : Prop :=
+  st ≠ [] ∧
+  (∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ S ∧ m.1.kind = c.first.1.kind) ∧
+  st.IsChain (fun a b => a.first.1.kind ≠ b.first.1.kind) ∧
+  (∃ b, st.getLast? = some b ∧ b.first.1.kind = botKind)
+
+private theorem zz_linkPivot_mem {edge : LocalFractal P → LocalFractal P → Bool}
+    {prior : Option (PenPivotCluster P)} {x : LocalFractal P} {m : LocalFractal P × List (LocalFractal P)}
+    (h : penPivots.linkPivot edge prior x = some m) :
+    m.1 = x := by
+  cases prior with
+  | none =>
+    simp [penPivots.linkPivot] at h
+    rw [← h]
+  | some a =>
+    simp only [penPivots.linkPivot] at h
+    cases hhead : ((a.first :: a.laterRev).filter fun p => edge p.1 x).head? with
+    | none => rw [hhead] at h; simp at h
+    | some p =>
+      rw [hhead] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      rw [← h]
+
+private theorem rewindPivots_preserves_zz_stackInv {edge : LocalFractal P → LocalFractal P → Bool}
+    {S : List (LocalFractal P)} {botKind : FractalKind} {x : LocalFractal P}
+    (hx : x ∈ S) :
+    ∀ {st st' : List (PenPivotCluster P)},
+      zz_stackInv S botKind st →
+      (∀ c, st.head? = some c → x.kind = c.first.1.kind) →
+      penPivots.rewindPivots edge x st = some st' →
+      zz_stackInv S botKind st'
+  | [], _, _, _, h => by simp [penPivots.rewindPivots] at h
+  | p :: rest, st', hinv, hhead, hrew => by
+    unfold penPivots.rewindPivots at hrew
+    split_ifs at hrew with hbet
+    · cases hlink : penPivots.linkPivot edge rest.head? x with
+      | some m =>
+        rw [hlink] at hrew
+        simp only [Option.some.injEq] at hrew
+        subst hrew
+        have hm1 : m.1 = x := zz_linkPivot_mem hlink
+        have hxkind : x.kind = p.first.1.kind := hhead p rfl
+        refine ⟨List.cons_ne_nil _ _, ?_, ?_, ?_⟩
+        · intro c hc mem hmem
+          rcases List.mem_cons.mp hc with rfl | hc'
+          · simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+            subst hmem
+            exact ⟨by rw [hm1]; exact hx, rfl⟩
+          · exact hinv.2.1 c (List.mem_cons_of_mem _ hc') mem hmem
+        · cases rest with
+          | nil => exact List.isChain_singleton _
+          | cons q rest' =>
+            obtain ⟨hpq, hrest_ch⟩ := List.isChain_cons_cons.mp hinv.2.2.1
+            exact List.isChain_cons_cons.mpr ⟨by rw [hm1, hxkind]; exact hpq, hrest_ch⟩
+        · obtain ⟨b, hb, hbk⟩ := hinv.2.2.2
+          cases rest with
+          | nil =>
+            simp only [List.getLast?_singleton, Option.some.injEq] at hb
+            subst hb
+            exact ⟨⟨m, []⟩, rfl, by rw [hm1, hxkind, hbk]⟩
+          | cons q rest' =>
+            simp only [List.getLast?_cons_cons] at hb ⊢
+            exact ⟨b, hb, hbk⟩
+      | none =>
+        rw [hlink] at hrew
+        cases rest with
+        | nil => simp at hrew
+        | cons q earlier =>
+          cases earlier with
+          | nil =>
+            simp [penPivots.rewindPivots] at hrew
+          | cons r0 earlier' =>
+            obtain ⟨hpq, hqch⟩ := List.isChain_cons_cons.mp hinv.2.2.1
+            obtain ⟨hqr, hrch⟩ := List.isChain_cons_cons.mp hqch
+            have hinv_e : zz_stackInv S botKind (r0 :: earlier') := by
+              refine ⟨List.cons_ne_nil _ _, ?_, hrch, ?_⟩
+              · intro c hc mem hmem
+                exact hinv.2.1 c (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc)) mem hmem
+              · obtain ⟨b, hb, hbk⟩ := hinv.2.2.2
+                simp only [List.getLast?_cons_cons] at hb
+                exact ⟨b, hb, hbk⟩
+            have hkind_r0 : x.kind = r0.first.1.kind := by
+              have hxp := hhead p rfl
+              cases h1 : p.first.1.kind <;> cases h2 : q.first.1.kind <;> cases h3 : r0.first.1.kind <;>
+                simp_all
+            exact rewindPivots_preserves_zz_stackInv hx hinv_e
+              (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hkind_r0) hrew
+termination_by st => st.length
+
+private theorem stepPivots_preserves_zz_stackInv {edge : LocalFractal P → LocalFractal P → Bool}
+    {S : List (LocalFractal P)} {botKind : FractalKind} {x : LocalFractal P}
+    (hx : x ∈ S) {st : List (PenPivotCluster P)} (hinv : zz_stackInv S botKind st) :
+    zz_stackInv S botKind (penPivots.stepPivots edge st x) := by
+  cases st with
+  | nil => exact absurd rfl hinv.1
+  | cons a rest =>
+    simp only [penPivots.stepPivots]
+    split_ifs with heq hkind
+    · cases hlink : penPivots.linkPivot edge rest.head? x with
+      | none => exact hinv
+      | some m =>
+        dsimp only
+        have hm1 : m.1 = x := zz_linkPivot_mem hlink
+        have hxkind : x.kind = a.first.1.kind := by
+          simp only [penPivots.equalExtreme, Bool.and_eq_true, decide_eq_true_eq] at heq
+          exact heq.1
+        refine ⟨List.cons_ne_nil _ _, ?_, ?_, ?_⟩
+        · intro c hc mem hmem
+          rcases List.mem_cons.mp hc with rfl | hc'
+          · rcases List.mem_cons.mp hmem with rfl | hmem'
+            · exact hinv.2.1 a List.mem_cons_self a.first List.mem_cons_self
+            · rcases List.mem_cons.mp hmem' with rfl | hmem''
+              · exact ⟨by rw [hm1]; exact hx, by rw [hm1]; exact hxkind⟩
+              · exact hinv.2.1 a List.mem_cons_self mem (List.mem_cons_of_mem _ hmem'')
+          · exact hinv.2.1 c (List.mem_cons_of_mem _ hc') mem hmem
+        · cases rest with
+          | nil => exact List.isChain_singleton _
+          | cons q rest' => exact List.isChain_cons_cons.mpr (List.isChain_cons_cons.mp hinv.2.2.1)
+        · obtain ⟨b, hb, hbk⟩ := hinv.2.2.2
+          cases rest with
+          | nil =>
+            simp only [List.getLast?_singleton, Option.some.injEq] at hb
+            subst hb
+            exact ⟨{ a with laterRev := m :: a.laterRev }, rfl, hbk⟩
+          | cons q rest' =>
+            simp only [List.getLast?_cons_cons] at hb ⊢
+            exact ⟨b, hb, hbk⟩
+    · cases hrew : penPivots.rewindPivots edge x (a :: rest) with
+      | none => exact hinv
+      | some st' =>
+        exact rewindPivots_preserves_zz_stackInv hx hinv
+          (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hkind) hrew
+    · cases hlink : penPivots.linkPivot edge (some a) x with
+      | some m =>
+        dsimp only
+        have hm1 : m.1 = x := zz_linkPivot_mem hlink
+        refine ⟨List.cons_ne_nil _ _, ?_, ?_, ?_⟩
+        · intro c hc mem hmem
+          rcases List.mem_cons.mp hc with rfl | hc'
+          · simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+            subst hmem
+            exact ⟨by rw [hm1]; exact hx, rfl⟩
+          · exact hinv.2.1 c hc' mem hmem
+        · exact List.isChain_cons_cons.mpr ⟨by rw [hm1]; exact hkind, hinv.2.2.1⟩
+        · obtain ⟨b, hb, hbk⟩ := hinv.2.2.2
+          simp only [List.getLast?_cons_cons]
+          exact ⟨b, hb, hbk⟩
+      | none =>
+        cases hrew : penPivots.rewindPivots edge x rest with
+        | none => exact hinv
+        | some st' =>
+          cases rest with
+          | nil => simp [penPivots.rewindPivots] at hrew
+          | cons q rest' =>
+            obtain ⟨haq, hqch⟩ := List.isChain_cons_cons.mp hinv.2.2.1
+            have hinv_r : zz_stackInv S botKind (q :: rest') := by
+              refine ⟨List.cons_ne_nil _ _, ?_, hqch, ?_⟩
+              · intro c hc mem hmem
+                exact hinv.2.1 c (List.mem_cons_of_mem _ hc) mem hmem
+              · obtain ⟨b, hb, hbk⟩ := hinv.2.2.2
+                simp only [List.getLast?_cons_cons] at hb
+                exact ⟨b, hb, hbk⟩
+            have hkind_q : x.kind = q.first.1.kind := by
+              cases h1 : x.kind <;> cases h2 : a.first.1.kind <;> cases h3 : q.first.1.kind <;> simp_all
+            exact rewindPivots_preserves_zz_stackInv hx hinv_r
+              (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hkind_q) hrew
+
+private theorem foldl_stepPivots_zz_stackInv {edge : LocalFractal P → LocalFractal P → Bool}
+    {S : List (LocalFractal P)} {botKind : FractalKind}
+    (xs : List (LocalFractal P)) (hsub : ∀ x ∈ xs, x ∈ S)
+    (st : List (PenPivotCluster P)) (hinv : zz_stackInv S botKind st) :
+    zz_stackInv S botKind (xs.foldl (penPivots.stepPivots edge) st) := by
+  induction xs generalizing st with
+  | nil => exact hinv
+  | cons x rest ih =>
+    exact ih (fun y hy => hsub y (List.mem_cons_of_mem _ hy)) _
+      (stepPivots_preserves_zz_stackInv (hsub x List.mem_cons_self) hinv)
+
+private theorem zz_rewindPivots_collapses_to_singleton {edge : LocalFractal P → LocalFractal P → Bool}
+    {S : List (LocalFractal P)} {bstar : LocalFractal P}
+    (hbk : bstar.kind = .bottom)
+    (hno_in : ∀ m ∈ S, edge m bstar = false)
+    (hbetter : ∀ m ∈ S, m.kind = .bottom → bstar.extreme < m.extreme) :
+    ∀ (st : List (PenPivotCluster P)),
+      zz_stackInv S .bottom st →
+      (∀ c, st.head? = some c → c.first.1.kind = .bottom) →
+      penPivots.rewindPivots edge bstar st = some [⟨(bstar, []), []⟩]
+  | [], hinv, _ => absurd rfl hinv.1
+  | p :: rest, hinv, hhead => by
+    have hpk : p.first.1.kind = .bottom := hhead p rfl
+    have hpmem : p.first.1 ∈ S := (hinv.2.1 p List.mem_cons_self p.first List.mem_cons_self).1
+    have hbet : penPivots.betterExtreme bstar p.first.1 = true := by
+      simp [penPivots.betterExtreme, hbk, hpk, hbetter p.first.1 hpmem hpk]
+    unfold penPivots.rewindPivots
+    simp only [hbet, ↓reduceIte]
+    cases rest with
+    | nil =>
+      simp [penPivots.linkPivot]
+    | cons q earlier =>
+      have hlink_none : penPivots.linkPivot edge (some q) bstar = none := by
+        have hfilt : ((q.first :: q.laterRev).filter fun m => edge m.1 bstar) = [] := by
+          rw [List.filter_eq_nil_iff]
+          intro m hm
+          have hmemS := (hinv.2.1 q (List.mem_cons_of_mem _ List.mem_cons_self) m hm).1
+          simp [hno_in m.1 hmemS]
+        simp [penPivots.linkPivot, hfilt]
+      simp only [List.head?_cons, hlink_none]
+      cases earlier with
+      | nil =>
+        exfalso
+        obtain ⟨b, hb, hbot⟩ := hinv.2.2.2
+        simp only [List.getLast?_cons_cons, List.getLast?_singleton, Option.some.injEq] at hb
+        subst hb
+        have hpq := (List.isChain_cons_cons.mp hinv.2.2.1).1
+        exact hpq (hpk.trans hbot.symm)
+      | cons r0 earlier' =>
+        obtain ⟨hpq, hqch⟩ := List.isChain_cons_cons.mp hinv.2.2.1
+        obtain ⟨hqr, hrch⟩ := List.isChain_cons_cons.mp hqch
+        have hinv_e : zz_stackInv S .bottom (r0 :: earlier') := by
+          refine ⟨List.cons_ne_nil _ _, ?_, hrch, ?_⟩
+          · intro c hc mem hmem
+            exact hinv.2.1 c (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc)) mem hmem
+          · obtain ⟨b, hb, hbot⟩ := hinv.2.2.2
+            simp only [List.getLast?_cons_cons] at hb
+            exact ⟨b, hb, hbot⟩
+        have hr0k : r0.first.1.kind = .bottom := by
+          cases h2 : q.first.1.kind <;> cases h3 : r0.first.1.kind <;> simp_all
+        exact zz_rewindPivots_collapses_to_singleton hbk hno_in hbetter (r0 :: earlier') hinv_e
+          (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hr0k)
+termination_by st => st.length
+
+private theorem zz_penPivots_eq_singleton_of_last_erases (r : PenRule) (bars : List (MergedBar P))
+    (tie : PenTiePolicy) (before : List (LocalFractal P)) (b0 bstar : LocalFractal P)
+    (hscan : scanLocalFractals bars = b0 :: before ++ [bstar])
+    (hb0k : b0.kind = .bottom) (hbk : bstar.kind = .bottom)
+    (hbetter : ∀ m ∈ b0 :: before, m.kind = .bottom → bstar.extreme < m.extreme)
+    (hno_in : ∀ m ∈ scanLocalFractals bars, ¬ ValidPenPair r bars m bstar)
+    (hno_out : ∀ m ∈ scanLocalFractals bars, ¬ ValidPenPair r bars bstar m) :
+    penPivots r bars tie = [bstar] := by
+  set edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+  set S := b0 :: before
+  have hno_in_b : ∀ m ∈ S, edge m bstar = false := by
+    intro m hm
+    have hmem : m ∈ scanLocalFractals bars := by rw [hscan]; exact List.mem_append_left _ hm
+    exact decide_eq_false (hno_in m hmem)
+  have hinit : zz_stackInv S .bottom [⟨(b0, []), []⟩] := by
+    refine ⟨List.cons_ne_nil _ _, ?_, List.isChain_singleton _, ⟨⟨(b0, []), []⟩, rfl, hb0k⟩⟩
+    intro c hc mem hmem
+    simp only [List.mem_singleton] at hc; subst hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem; subst hmem
+    exact ⟨List.mem_cons_self, rfl⟩
+  have hst_before : zz_stackInv S .bottom (S.foldl (penPivots.stepPivots edge) []) := by
+    have hstep0 : S.foldl (penPivots.stepPivots edge) [] =
+        before.foldl (penPivots.stepPivots edge) [⟨(b0, []), []⟩] := by
+      simp [S, penPivots.stepPivots]
+    rw [hstep0]
+    exact foldl_stepPivots_zz_stackInv before (fun x hx => List.mem_cons_of_mem _ hx) _ hinit
+  have hfold_eq : (scanLocalFractals bars).foldl (penPivots.stepPivots edge) [] = [⟨(bstar, []), []⟩] := by
+    rw [hscan, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    set st := S.foldl (penPivots.stepPivots edge) []
+    cases hst : st with
+    | nil => exact absurd hst hst_before.1
+    | cons a rest =>
+      rw [hst] at hst_before
+      have ha_mem : a.first.1 ∈ S := (hst_before.2.1 a List.mem_cons_self a.first List.mem_cons_self).1
+      have heq_false : penPivots.equalExtreme bstar a.first.1 = false := by
+        simp only [penPivots.equalExtreme, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+        cases hak : a.first.1.kind with
+        | top => left; simp [hbk]
+        | bottom => right; exact ne_of_lt (hbetter a.first.1 ha_mem hak)
+      simp only [penPivots.stepPivots, heq_false, Bool.false_eq_true, ↓reduceIte]
+      by_cases hkind : bstar.kind = a.first.1.kind
+      · simp only [hkind, ↓reduceIte]
+        have hak : a.first.1.kind = .bottom := hkind.symm.trans hbk
+        have hrew := zz_rewindPivots_collapses_to_singleton hbk hno_in_b hbetter (a :: rest) hst_before
+          (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hak)
+        simp [hrew]
+      · simp only [hkind, ↓reduceIte]
+        have hlink_none : penPivots.linkPivot edge (some a) bstar = none := by
+          have hfilt : ((a.first :: a.laterRev).filter fun m => edge m.1 bstar) = [] := by
+            rw [List.filter_eq_nil_iff]
+            intro m hm
+            have hmemS := (hst_before.2.1 a List.mem_cons_self m hm).1
+            simp [hno_in_b m.1 hmemS]
+          simp [penPivots.linkPivot, hfilt]
+        simp only [hlink_none]
+        cases rest with
+        | nil =>
+          exfalso
+          obtain ⟨b, hb, hbot⟩ := hst_before.2.2.2
+          simp only [List.getLast?_singleton, Option.some.injEq] at hb
+          subst hb
+          exact hkind (hbk.trans hbot.symm)
+        | cons q rest' =>
+          obtain ⟨haq, hqch⟩ := List.isChain_cons_cons.mp hst_before.2.2.1
+          have hinv_r : zz_stackInv S .bottom (q :: rest') := by
+            refine ⟨List.cons_ne_nil _ _, ?_, hqch, ?_⟩
+            · intro c hc mem hmem
+              exact hst_before.2.1 c (List.mem_cons_of_mem _ hc) mem hmem
+            · obtain ⟨b, hb, hbot⟩ := hst_before.2.2.2
+              simp only [List.getLast?_cons_cons] at hb
+              exact ⟨b, hb, hbot⟩
+          have hqk : q.first.1.kind = .bottom := by
+            cases h1 : a.first.1.kind <;> cases h2 : q.first.1.kind <;> simp_all
+          have hrew := zz_rewindPivots_collapses_to_singleton hbk hno_in_b hbetter (q :: rest') hinv_r
+            (fun c hc => by simp only [List.head?_cons, Option.some.injEq] at hc; subst hc; exact hqk)
+          simp [hrew]
+  -- 现在证明 penRepair tie edge allPivots none [bstar] = none
+  have hrep_none : penPivots.penRepair tie edge (scanLocalFractals bars) none [bstar] = none := by
+    have huniq_eq : ∀ x ∈ bstar :: scanLocalFractals bars,
+        penPivots.equalExtreme x bstar = true → x = bstar := by
+      intro x hx heq
+      simp only [penPivots.equalExtreme, Bool.and_eq_true, decide_eq_true_eq] at heq
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · rfl
+      · rw [hscan] at hx'
+        rcases List.mem_append.mp hx' with hxS | hxB
+        · exact absurd heq.2 (ne_of_gt (hbetter x hxS (heq.1.trans hbk)))
+        · simpa using hxB
+    have hprep : ((bstar :: scanLocalFractals bars).findSome? fun x =>
+        if penPivots.equalExtreme x bstar = true then
+          ((scanLocalFractals bars).find? (edge · x)).map (·, x)
+        else none) = none := by
+      rw [List.findSome?_eq_none_iff]
+      intro x hx
+      split_ifs with hc
+      · have hxb : x = bstar := huniq_eq x hx hc
+        rw [hxb]
+        have hf : (scanLocalFractals bars).find? (edge · bstar) = none := by
+          rw [List.find?_eq_none]
+          intro y hy
+          simp only [edge, decide_eq_true_eq]
+          exact hno_in y hy
+        simp [hf]
+      · rfl
+    have happ : ((bstar :: scanLocalFractals bars).findSome? fun x =>
+        if penPivots.equalExtreme x bstar = true then
+          ((scanLocalFractals bars).find? (edge x ·)).map (x, ·)
+        else none) = none := by
+      rw [List.findSome?_eq_none_iff]
+      intro x hx
+      split_ifs with hc
+      · have hxb : x = bstar := huniq_eq x hx hc
+        rw [hxb]
+        have hf : (scanLocalFractals bars).find? (edge bstar ·) = none := by
+          rw [List.find?_eq_none]
+          intro y hy
+          simp only [edge, decide_eq_true_eq]
+          exact hno_out y hy
+        simp [hf]
+      · rfl
+    have hpref : (scanLocalFractals bars).find? (fun x =>
+        penPivots.preferPivot tie x bstar) = none := by
+      rw [List.find?_eq_none]
+      intro x hx
+      simp only [Bool.not_eq_true, penPivots.preferPivot, Bool.or_eq_false_iff]
+      constructor
+      · simp only [penPivots.betterExtreme, Bool.and_eq_false_iff, decide_eq_false_iff_not, hbk,
+          reduceCtorEq, ↓reduceIte]
+        rw [hscan] at hx
+        rcases List.mem_append.mp hx with hxS | hxB
+        · by_cases hxk : x.kind = .bottom
+          · right; exact not_lt.mpr (le_of_lt (hbetter x hxS hxk))
+          · left; exact hxk
+        · simp only [List.mem_singleton] at hxB; subst hxB; right; exact lt_irrefl _
+      · simp only [Bool.and_eq_false_iff]
+        by_cases heq : penPivots.equalExtreme x bstar = true
+        · have hxb : x = bstar := huniq_eq x (List.mem_cons_of_mem _ hx) heq
+          rw [hxb]
+          right
+          cases tie <;> simp
+        · left; exact Bool.eq_false_iff.mpr heq
+    unfold penPivots.penRepair
+    simp only [List.head?_nil, Option.isNone_none, Option.all_none, Bool.and_true, ↓reduceIte,
+      hprep, happ, hpref, Option.bind_none, penPivots.penRepair, Option.map_none]
+  unfold penPivots
+  dsimp only
+  change penPivots.saturatePivots tie edge (scanLocalFractals bars)
+    (2 * (scanLocalFractals bars).length ^ 2 + 1)
+    (((scanLocalFractals bars).foldl (penPivots.stepPivots edge) []).head?.map
+      (fun c => (c.first.1 :: c.first.2).reverse) |>.getD []) = [bstar]
+  rw [hfold_eq]
+  simp only [List.head?_cons, Option.map_some, List.reverse_singleton, Option.getD_some,
+    penPivots.saturatePivots, hrep_none]
+
+private def vsErase : List Nat := [2, 4, 3, 5, 3, 4, 2]
+
+private theorem vsErase_valid : ValidZZ .up vsErase := by
+  simp only [vsErase, ValidZZ]
+  omega
+
+private theorem vsErase_nat_nth_eval (cfg : SegRuleConfig) :
+    (((segmentTrace cfg (zzNatPens .up vsErase vsErase_valid) 0).filter
+      fun s => s.endedBy.isSome)[0]?).isSome = true := by
+  cases cfg with
+  | mk bc tp =>
+    cases bc <;> cases tp <;> decide +kernel
+
+private theorem vsErase_nat_clock_eval :
+    (fm33ConfirmedWithClock (zzNatPens .up vsErase vsErase_valid) 0).map Prod.snd = [5] := by
+  decide +kernel
+
+private theorem zz_range_add2 (k c : Nat) :
+    (List.range (k + 2)).map (fun t => c + t) =
+      c :: (c + 1) :: (List.range k).map (fun t => c + 2 + t) := by
+  rw [List.range_succ_eq_map, List.range_succ_eq_map]
+  simp only [List.map_cons, List.map_map, Function.comp_def, Nat.add_zero]
+  congr 2
+  apply List.map_congr_left
+  intro t _
+  omega
+
+private theorem zz_isChain_drop_last {α : Type*} {R : α → α → Prop} {l : List α} {x : α}
+    (h : (l ++ [x]).IsChain R) : l.IsChain R := by
+  induction l with
+  | nil => simp
+  | cons a tl ih =>
+    cases tl with
+    | nil => simp
+    | cons b tl2 =>
+      simp only [List.cons_append, List.isChain_cons_cons] at h ⊢
+      exact ⟨h.1, ih h.2⟩
+
+private theorem zz_scan_legUp (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (i a b : Nat) (ha : 1 ≤ a) (hab : a < b) (rest : List Nat) :
+    scanFractalsFrom i
+      (zzPtMergedFrom i ((zzLegUp S a b ++ b * S :: (b * S - 1) :: rest).map g)) =
+      zzMkFrac g hg S hS (i + S - 1) .down b (Nat.le_trans ha (Nat.le_of_lt hab)) ::
+      scanFractalsFrom (i + S)
+        (zzPtMergedFrom (i + S) ((b * S :: (b * S - 1) :: rest).map g)) := by
+  have hmul : 1 * S ≤ b * S := Nat.mul_le_mul_right S (by omega)
+  have hsub1 : i + S - 1 + 1 = i + S := by omega
+  have hsub2 : i + S - 1 + 2 = i + S + 1 := by omega
+  simp only [List.map_append, List.map_cons]
+  have hinc : ((zzLegUp S a b).map g ++ [g (b * S)]).IsChain (· < ·) := by
+    have hc := zzLegUp_chain_lt S a b hS hab
+    rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+    exact hc.imp fun _ _ h => hg h
+  have hsc := zz_scan_strictUp_turn i ((zzLegUp S a b).map g) (by simp [zzLegUp])
+    (g (b * S)) (g (b * S - 1)) (rest.map g) hinc (hg (by omega))
+  rw [hsc]
+  have hlen : ((zzLegUp S a b).map g).length = S := by simp [zzLegUp_length S a b hS]
+  have hlast : ((zzLegUp S a b).map g).getLast (by simp [zzLegUp]) = g (b * S - 1) := by
+    rw [List.getLast_map (by simp [zzLegUp]), zzLegUp_getLast]
+  simp only [hlen, hlast, zzMkFrac, hsub1, hsub2]
+
+private theorem zz_scan_legDown (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (i a b : Nat) (hb : 1 ≤ b) (hba : b < a) (rest : List Nat) :
+    scanFractalsFrom i
+      (zzPtMergedFrom i ((zzLegDown S a b ++ b * S :: (b * S + 1) :: rest).map g)) =
+      zzMkFrac g hg S hS (i + S - 1) .up b hb ::
+      scanFractalsFrom (i + S)
+        (zzPtMergedFrom (i + S) ((b * S :: (b * S + 1) :: rest).map g)) := by
+  have hsub1 : i + S - 1 + 1 = i + S := by omega
+  have hsub2 : i + S - 1 + 2 = i + S + 1 := by omega
+  simp only [List.map_append, List.map_cons]
+  have hdec : ((zzLegDown S a b).map g ++ [g (b * S)]).IsChain (fun x y => y < x) := by
+    have hc := zzLegDown_chain_gt S a b hS hba
+    rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+    exact hc.imp fun _ _ h => hg h
+  have hsc := zz_scan_strictDown_turn i ((zzLegDown S a b).map g) (by simp [zzLegDown])
+    (g (b * S)) (g (b * S + 1)) (rest.map g) hdec (hg (by omega))
+  rw [hsc]
+  have hlen : ((zzLegDown S a b).map g).length = S := by simp [zzLegDown_length S a b hS]
+  have hlast : ((zzLegDown S a b).map g).getLast (by simp [zzLegDown]) = g (b * S + 1) := by
+    rw [List.getLast_map (by simp [zzLegDown]), zzLegDown_getLast]
+  simp only [hlen, hlast, zzMkFrac, hsub1, hsub2]
+
+private theorem zz_vsErase_vals_eq (S : Nat) :
+    zzVals S .up vsErase =
+      (2 * S + 1) :: (zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+        zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++ [2 * S, 2 * S + 1]) := by
+  simp [vsErase, zzVals, zzBodyEnd, List.append_assoc]
+
+private theorem zz_vsErase_vals_len (S : Nat) (hS : 4 ≤ S) :
+    (zzVals S .up vsErase).length = 6 * S + 3 := by
+  rw [zz_vsErase_vals_eq]
+  simp [zzLegUp_length _ _ _ hS, zzLegDown_length _ _ _ hS]
+  omega
+
+private theorem zz_scan_vsErase_append (g : Nat → P) (hg : StrictMono g) (S : Nat) (hS : 4 ≤ S)
+    (tail : List Nat) :
+    scanLocalFractals (zzPtMergedFrom 0 ((zzVals S .up vsErase ++ tail).map g)) =
+      zzExpectedFracs g hg S hS .up vsErase vsErase_valid ++
+      scanFractalsFrom (6 * S + 1)
+        (zzPtMergedFrom (6 * S + 1) ((2 * S :: (2 * S + 1) :: tail).map g)) := by
+  rw [zz_vsErase_vals_eq]
+  unfold scanLocalFractals
+  obtain ⟨tl0, htl0⟩ := zzLegUp_head2 S 2 4 hS
+  obtain ⟨tl1, htl1⟩ := zzLegDown_head2 S 4 3 hS
+  obtain ⟨tl2, htl2⟩ := zzLegUp_head2 S 3 5 hS
+  obtain ⟨tl3, htl3⟩ := zzLegDown_head2 S 5 3 hS
+  obtain ⟨tl4, htl4⟩ := zzLegUp_head2 S 3 4 hS
+  obtain ⟨tl5, htl5⟩ := zzLegDown_head2 S 4 2 hS
+  have hstep0 :
+      scanFractalsFrom 0 (zzPtMergedFrom 0 (((2 * S + 1) ::
+        (zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+          zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+          [2 * S, 2 * S + 1]) ++ tail).map g)) =
+      zzMkFrac g hg S hS 0 .up 2 (by omega) ::
+      scanFractalsFrom 1 (zzPtMergedFrom 1
+        ((zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+          zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+          2 * S :: (2 * S + 1) :: tail).map g)) := by
+    simp only [List.cons_append, List.append_assoc, List.map_cons, htl0]
+    rw [zz_scan_step_bottom 0 (g (2 * S + 1)) (g (2 * S)) (g (2 * S + 1)) _
+      (hg (by omega)) (hg (by omega))]
+    simp [zzMkFrac]
+  rw [hstep0]
+  have h1 := zz_scan_legUp g hg S hS 1 2 4 (by omega) (by omega)
+    (tl1 ++ zzLegUp S 3 5 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+      2 * S :: (2 * S + 1) :: tail)
+  have h2 := zz_scan_legDown g hg S hS (1 + S) 4 3 (by omega) (by omega)
+    (tl2 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+      2 * S :: (2 * S + 1) :: tail)
+  have h3 := zz_scan_legUp g hg S hS (1 + S + S) 3 5 (by omega) (by omega)
+    (tl3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail)
+  have h4 := zz_scan_legDown g hg S hS (1 + S + S + S) 5 3 (by omega) (by omega)
+    (tl4 ++ zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail)
+  have h5 := zz_scan_legUp g hg S hS (1 + S + S + S + S) 3 4 (by omega) (by omega)
+    (tl5 ++ 2 * S :: (2 * S + 1) :: tail)
+  have h6 := zz_scan_legDown g hg S hS (1 + S + S + S + S + S) 4 2 (by omega) (by omega) tail
+  have hrewrite :
+      zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+        zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+        2 * S :: (2 * S + 1) :: tail =
+      zzLegUp S 2 4 ++ 4 * S :: (4 * S - 1) ::
+        (tl1 ++ zzLegUp S 3 5 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+          2 * S :: (2 * S + 1) :: tail) := by
+    simp [htl1, List.append_assoc]
+  rw [hrewrite, h1]
+  have hr2 :
+      4 * S :: (4 * S - 1) :: (tl1 ++ zzLegUp S 3 5 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++
+        zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail) =
+      zzLegDown S 4 3 ++ 3 * S :: (3 * S + 1) ::
+        (tl2 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+          2 * S :: (2 * S + 1) :: tail) := by
+    simp [htl1, htl2, List.append_assoc]
+  rw [hr2, h2]
+  have hr3 :
+      3 * S :: (3 * S + 1) :: (tl2 ++ zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+        2 * S :: (2 * S + 1) :: tail) =
+      zzLegUp S 3 5 ++ 5 * S :: (5 * S - 1) ::
+        (tl3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail) := by
+    simp [htl2, htl3, List.append_assoc]
+  rw [hr3, h3]
+  have hr4 :
+      5 * S :: (5 * S - 1) :: (tl3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++
+        2 * S :: (2 * S + 1) :: tail) =
+      zzLegDown S 5 3 ++ 3 * S :: (3 * S + 1) ::
+        (tl4 ++ zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail) := by
+    simp [htl3, htl4, List.append_assoc]
+  rw [hr4, h4]
+  have hr5 :
+      3 * S :: (3 * S + 1) :: (tl4 ++ zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail) =
+      zzLegUp S 3 4 ++ 4 * S :: (4 * S - 1) :: (tl5 ++ 2 * S :: (2 * S + 1) :: tail) := by
+    simp [htl4, htl5, List.append_assoc]
+  rw [hr5, h5]
+  have hr6 :
+      4 * S :: (4 * S - 1) :: (tl5 ++ 2 * S :: (2 * S + 1) :: tail) =
+      zzLegDown S 4 2 ++ 2 * S :: (2 * S + 1) :: tail := by
+    simp [htl5]
+  rw [hr6, h6]
+  have h6s : 1 + S + S + S + S + S + S = 6 * S + 1 := by omega
+  simp only [zzExpectedFracs, vsErase, zzExpectedTail, List.cons_append, List.nil_append, h6s]
+
+private theorem zz_vsErase_append_adj_ne (S : Nat) (hS : 4 ≤ S) (tail : List Nat)
+    (htail : (2 * S :: (2 * S + 1) :: tail).IsChain (· ≠ ·)) :
+    (zzVals S .up vsErase ++ tail).IsChain (· ≠ ·) := by
+  have hpre := zzVals_adj_ne S hS .up vsErase vsErase_valid
+  rw [zz_vsErase_vals_eq] at hpre ⊢
+  set u := (2 * S + 1) :: (zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+    zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2)
+  have hpre' : (u ++ [2 * S]).IsChain (· ≠ ·) := by
+    have hsplit : u ++ [2 * S, 2 * S + 1] =
+        (2 * S + 1) :: (zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+          zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++ [2 * S, 2 * S + 1]) := by
+      simp [u, List.append_assoc]
+    rw [← hsplit] at hpre
+    have h2 : ((u ++ [2 * S]) ++ [2 * S + 1]).IsChain (· ≠ ·) := by simpa [List.append_assoc] using hpre
+    exact zz_isChain_drop_last h2
+  have hgoal : (2 * S + 1) :: (zzLegUp S 2 4 ++ zzLegDown S 4 3 ++ zzLegUp S 3 5 ++
+      zzLegDown S 5 3 ++ zzLegUp S 3 4 ++ zzLegDown S 4 2 ++ [2 * S, 2 * S + 1]) ++ tail =
+      u ++ 2 * S :: (2 * S + 1) :: tail := by
+    simp [u, List.append_assoc]
+  rw [hgoal]
+  exact zz_isChain_append_overlap hpre' htail
+
+private theorem zz_mem_drop_take_of_index {α : Type*} (l : List α) (a b idx : Nat)
+    (hlo : a ≤ idx) (hhi : idx ≤ b) (hlt : idx < l.length) :
+    l[idx]'hlt ∈ (l.drop a).take (b - a + 1) := by
+  have h1 : idx - a < ((l.drop a).take (b - a + 1)).length := by
+    simp only [List.length_take, List.length_drop]
+    omega
+  have h2 : ((l.drop a).take (b - a + 1))[idx - a]'h1 = l[idx]'hlt := by
+    rw [List.getElem_take, List.getElem_drop]
+    congr 1; omega
+  rw [← h2]
+  exact List.getElem_mem h1
+
+private theorem zz_ptMergedFrom_getElem (i : Nat) (xs : List P) {idx : Nat}
+    (hidx : idx < xs.length) :
+    (zzPtMergedFrom i xs)[idx]'(by rw [zzPtMergedFrom_length]; exact hidx) =
+      zzPtMerged (xs[idx]'hidx) (i + idx) := by
+  induction xs generalizing i idx with
+  | nil => simp at hidx
+  | cons a tl ih =>
+    cases idx with
+    | zero => simp [zzPtMergedFrom]
+    | succ j =>
+      simp only [zzPtMergedFrom, List.getElem_cons_succ, ih (i + 1) (by simpa using hidx)]
+      congr 1; omega
+
+private theorem zz_connectPivots_length_six (f0 f1 f2 f3 f4 f5 f6 : LocalFractal P)
+    (h01 : f0.kind ≠ f1.kind ∧ f0.first + 3 ≤ f1.first)
+    (h12 : f1.kind ≠ f2.kind ∧ f1.first + 3 ≤ f2.first)
+    (h23 : f2.kind ≠ f3.kind ∧ f2.first + 3 ≤ f3.first)
+    (h34 : f3.kind ≠ f4.kind ∧ f3.first + 3 ≤ f4.first)
+    (h45 : f4.kind ≠ f5.kind ∧ f4.first + 3 ≤ f5.first)
+    (h56 : f5.kind ≠ f6.kind ∧ f5.first + 3 ≤ f6.first) :
+    ∃ q, (connectPivots ⟨f0, none, by simp⟩ [f1, f2, f3, f4, f5, f6])[5]? = some q ∧
+      q.stop.pivot = f6 := by
+  simp only [connectPivots, dite_eq_left h01, dite_eq_left h12, dite_eq_left h23,
+    dite_eq_left h34, dite_eq_left h45, dite_eq_left h56]
+  exact ⟨_, rfl, rfl⟩
+
+private def zzEraseRamp (S k : Nat) : List Nat :=
+  (List.range k).map fun t => 2 * S + 2 + t
+
+private def zzErasePref (S k : Nat) : List Nat :=
+  zzVals S .up vsErase ++ zzEraseRamp S k
+
+private def zzEraseFull (S k : Nat) : List Nat :=
+  zzErasePref S k ++ [5 * S + k + 3, 0, 1]
+
+private theorem zzErasePref_length (S k : Nat) (hS : 4 ≤ S) :
+    (zzErasePref S k).length = 6 * S + 3 + k := by
+  simp [zzErasePref, zzEraseRamp, zz_vsErase_vals_len S hS]
+
+private theorem zzEraseFull_length (S k : Nat) (hS : 4 ≤ S) :
+    (zzEraseFull S k).length = 6 * S + 6 + k := by
+  simp [zzEraseFull, zzErasePref_length S k hS]; omega
+
+private theorem zzEraseFull_getElem_H (S k : Nat) (hS : 4 ≤ S) :
+    (zzEraseFull S k)[6 * S + 3 + k]'(by rw [zzEraseFull_length S k hS]; omega) =
+      5 * S + k + 3 := by
+  have hidx : 6 * S + 3 + k = (zzErasePref S k).length := (zzErasePref_length S k hS).symm
+  simp only [zzEraseFull, List.getElem_append_right (Nat.le_of_eq hidx.symm)]
+  simp [hidx]
+
+private theorem zz_erasure_full_nil (g : Nat → P) (hg : StrictMono g)
+    (r : PenRule) (S k : Nat) (hS4 : 4 ≤ S) (tie' : PenTiePolicy) :
+    parsePens r (zzPtMergedFrom 0 ((zzEraseFull S k).map g)) tie' = [] := by
+  set H : Nat := 5 * S + k + 3
+  set bars := zzPtMergedFrom 0 ((zzEraseFull S k).map g)
+  have hfull_len : (zzEraseFull S k).length = 6 * S + 6 + k := zzEraseFull_length S k hS4
+  have hbars_len : bars.length = 6 * S + 6 + k := by
+    simp [bars, zzPtMergedFrom_length, hfull_len]
+  have hramp_lt_H : ((2 * S :: (2 * S + 1) :: zzEraseRamp S k) ++ [H]).IsChain (· < ·) := by
+    rw [zzEraseRamp, ← zz_range_add2 k (2 * S)]
+    exact isChain_range_add (k + 2) (2 * S) H (by omega)
+  let uRamp : List Nat := 2 * S :: (2 * S + 1) :: zzEraseRamp S k
+  have hu_len : uRamp.length = k + 2 := by simp [uRamp, zzEraseRamp]
+  have hu_ne : (uRamp.map g) ≠ [] := by simp [uRamp]
+  have hinc_u : (uRamp.map g ++ [g H]).IsChain (· < ·) := by
+    rw [← List.map_singleton, ← List.map_append, List.isChain_map]
+    exact hramp_lt_H.imp fun _ _ h => hg h
+  set tstar : LocalFractal P :=
+    ⟨6 * S + 2 + k,
+      zzPtMerged ((uRamp.map g).getLast hu_ne) (6 * S + 2 + k),
+      zzPtMerged (g H) (6 * S + 3 + k),
+      zzPtMerged (g 0) (6 * S + 4 + k),
+      .top, zz_classify_top (zz_getLast_rel_of_chain hu_ne hinc_u) (hg (by omega))⟩
+  set bstar : LocalFractal P :=
+    ⟨6 * S + 3 + k,
+      zzPtMerged (g H) (6 * S + 3 + k),
+      zzPtMerged (g 0) (6 * S + 4 + k),
+      zzPtMerged (g 1) (6 * S + 5 + k),
+      .bottom, zz_classify_bottom (hg (by omega)) (hg (by omega))⟩
+  have hscan_tail :
+      scanFractalsFrom (6 * S + 1)
+        (zzPtMergedFrom (6 * S + 1)
+          ((2 * S :: (2 * S + 1) :: (zzEraseRamp S k ++ [H, 0, 1])).map g)) =
+      [tstar, bstar] := by
+    have hsplit : (2 * S :: (2 * S + 1) :: (zzEraseRamp S k ++ [H, 0, 1])).map g =
+        uRamp.map g ++ g H :: g 0 :: [g 1] := by
+      simp [uRamp, List.map_append]
+    rw [hsplit]
+    rw [zz_scan_strictUp_turn (6 * S + 1) (uRamp.map g) hu_ne (g H) (g 0) [g 1] hinc_u (hg (by omega))]
+    have hlen_m : (uRamp.map g).length = k + 2 := by simp [hu_len]
+    have ha1 : 6 * S + 1 + (k + 2) - 1 = 6 * S + 2 + k := by omega
+    have ha2 : 6 * S + 1 + (k + 2) = 6 * S + 3 + k := by omega
+    have ha3 : 6 * S + 3 + k + 1 = 6 * S + 4 + k := by omega
+    have ha4 : 6 * S + 3 + k + 2 = 6 * S + 5 + k := by omega
+    rw [hlen_m, ha1, ha2]
+    rw [zz_scan_step_bottom (6 * S + 3 + k) (g H) (g 0) (g 1) [] (hg (by omega)) (hg (by omega))]
+    simp only [ha3, ha4, zzPtMergedFrom, scanFractalsFrom, tstar, bstar]
+  have hscan_full : scanLocalFractals bars =
+      zzMkFrac g hg S hS4 0 .up 2 (by omega) ::
+        (zzExpectedTail g hg S hS4 1 .up vsErase vsErase_valid ++ [tstar]) ++ [bstar] := by
+    have heq : zzEraseFull S k = zzVals S .up vsErase ++ (zzEraseRamp S k ++ [H, 0, 1]) := by
+      simp [zzEraseFull, zzErasePref, H, List.append_assoc]
+    show scanLocalFractals (zzPtMergedFrom 0 ((zzEraseFull S k).map g)) = _
+    rw [heq, zz_scan_vsErase_append g hg S hS4 (zzEraseRamp S k ++ [H, 0, 1]), hscan_tail]
+    simp [zzExpectedFracs, vsErase, List.append_assoc]
+  have hbetter : ∀ m ∈ zzMkFrac g hg S hS4 0 .up 2 (by omega) ::
+      (zzExpectedTail g hg S hS4 1 .up vsErase vsErase_valid ++ [tstar]),
+      m.kind = .bottom → bstar.extreme < m.extreme := by
+    intro m hm hmk
+    simp only [vsErase, zzExpectedTail, List.cons_append, List.nil_append, List.mem_cons,
+      List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact hg (by omega)
+    · simp [zzMkFrac] at hmk
+    · exact hg (by omega)
+    · simp [zzMkFrac] at hmk
+    · exact hg (by omega)
+    · simp [zzMkFrac] at hmk
+    · exact hg (by omega)
+    · simp [tstar] at hmk
+  have hidx_lt_v : 6 * S + 3 + k < ((zzEraseFull S k).map g).length := by
+    rw [List.length_map, hfull_len]; omega
+  have hidx_lt_b : 6 * S + 3 + k < bars.length := by rw [hbars_len]; omega
+  have hbars_at_H : bars[6 * S + 3 + k]'hidx_lt_b = zzPtMerged (g H) (6 * S + 3 + k) := by
+    have h1 := zz_ptMergedFrom_getElem 0 ((zzEraseFull S k).map g) hidx_lt_v
+    have h2 : ((zzEraseFull S k).map g)[6 * S + 3 + k]'hidx_lt_v = g H := by
+      rw [List.getElem_map, zzEraseFull_getElem_H S k hS4]
+    simpa [bars, h2] using h1
+  have hno_in_top : ∀ (m : LocalFractal P) (v : Nat),
+      m.extreme = g (v * S) → v ≤ 5 → m.center ≤ 6 * S + 3 + k →
+      ¬ ValidPenPair r bars m bstar := by
+    intro m v hmext hv5 hmcen hvp
+    have hall := List.all_eq_true.mp hvp.2.2.2.2.2.2
+    have hmemH : bars[6 * S + 3 + k]'hidx_lt_b ∈
+        (bars.drop m.center).take (bstar.center - m.center + 1) :=
+      zz_mem_drop_take_of_index bars m.center bstar.center (6 * S + 3 + k) hmcen
+        (by simp [bstar, LocalFractal.center]) hidx_lt_b
+    have hcond := hall _ hmemH
+    rw [hbars_at_H] at hcond
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+    have hhi : g H ≤ max m.extreme bstar.extreme := hcond.2
+    have hbext : bstar.extreme = g 0 := rfl
+    rw [hmext, hbext, max_eq_left (hg.monotone (by omega))] at hhi
+    have hltH : v * S < H := by
+      have hvS : v * S ≤ 5 * S := Nat.mul_le_mul_right S hv5
+      omega
+    exact not_le_of_gt (hg hltH) hhi
+  have hno_in : ∀ m ∈ scanLocalFractals bars, ¬ ValidPenPair r bars m bstar := by
+    intro m hm
+    rw [hscan_full] at hm
+    simp only [vsErase, zzExpectedTail, List.cons_append, List.nil_append, List.mem_cons,
+      List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · intro hvp; exact hvp.1 rfl
+    · exact hno_in_top _ 4 rfl (by omega) (by simp [zzMkFrac, LocalFractal.center]; omega)
+    · intro hvp; exact hvp.1 rfl
+    · exact hno_in_top _ 5 rfl (by omega) (by simp [zzMkFrac, LocalFractal.center]; omega)
+    · intro hvp; exact hvp.1 rfl
+    · exact hno_in_top _ 4 rfl (by omega) (by simp [zzMkFrac, LocalFractal.center]; omega)
+    · intro hvp; exact hvp.1 rfl
+    · intro hvp; have := hvp.2.1; simp [tstar, bstar] at this; omega
+    · intro hvp; exact hvp.1 rfl
+  have hno_out : ∀ m ∈ scanLocalFractals bars, ¬ ValidPenPair r bars bstar m := by
+    intro m hm hvp
+    have hsep := hvp.2.1
+    rw [hscan_full] at hm
+    simp only [vsErase, zzExpectedTail, List.cons_append, List.nil_append, List.mem_cons,
+      List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      (simp only [zzMkFrac, tstar, bstar] at hsep; omega)
+  have hpiv_full := zz_penPivots_eq_singleton_of_last_erases r bars tie'
+    (zzExpectedTail g hg S hS4 1 .up vsErase vsErase_valid ++ [tstar])
+    (zzMkFrac g hg S hS4 0 .up 2 (by omega)) bstar hscan_full rfl rfl hbetter hno_in hno_out
+  unfold parsePens
+  rw [hpiv_full]
+  rfl
+
+private theorem zz_erasure_master (g : Nat → P) (hg : StrictMono g)
+    (cfg : SegRuleConfig) (policy : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ∃ (rawFull : History (Bar P)) (mFull : History (MergedBar P)) (i d : Nat),
+      IsInclusionFree mFull ∧
+      klineNormalize policy rawFull = mFull ∧
+      klineNormalize policy (rawFull.take (i + d + 1)) = mFull.take (i + d + 1) ∧
+      k ≤ d ∧ i + d < mFull.length ∧ rawFull.length = mFull.length ∧
+      (fm33MergedConfirmedNth cfg r tie 0 (mFull.take (i + d + 1)) 0).isSome = true ∧
+      (fm33MergedConfirmedAtClock r tie 0 (mFull.take (i + d + 1)) i ≠ []) ∧
+      (fm33RawConfirmedAtClockEnd policy r tie 0 (rawFull.take (i + d + 1)) i ≠ []) ∧
+      (∀ tie', parsePens r mFull tie' = []) := by
+  let S := r.minMergedSpan + r.minRawSpan + 4
+  have hS : r.minMergedSpan + r.minRawSpan + 4 ≤ S := le_rfl
+  have hS4 : 4 ≤ S := by omega
+  let rawFull : List (Bar P) := ((zzEraseFull S k).map g).map zzPtBar
+  let mFull : List (MergedBar P) := zzPtMergedFrom 0 ((zzEraseFull S k).map g)
+  let i : Nat := 6 * S + 1
+  let d : Nat := k + 1
+  have hpref_len : (zzErasePref S k).length = i + d + 1 := by
+    rw [zzErasePref_length S k hS4]; omega
+  have hfull_len : (zzEraseFull S k).length = i + d + 4 := by
+    rw [zzEraseFull_length S k hS4]; omega
+  have htake_vals : (zzEraseFull S k).take (i + d + 1) = zzErasePref S k := by
+    simp [zzEraseFull, ← hpref_len]
+  have hramp_lt_H : ((2 * S :: (2 * S + 1) :: zzEraseRamp S k) ++ [5 * S + k + 3]).IsChain (· < ·) := by
+    rw [zzEraseRamp, ← zz_range_add2 k (2 * S)]
+    exact isChain_range_add (k + 2) (2 * S) (5 * S + k + 3) (by omega)
+  have hramp_lt : (2 * S :: (2 * S + 1) :: zzEraseRamp S k).IsChain (· < ·) :=
+    zz_isChain_drop_last hramp_lt_H
+  have hpref_ne_nat : (zzErasePref S k).IsChain (· ≠ ·) :=
+    zz_vsErase_append_adj_ne S hS4 (zzEraseRamp S k) (hramp_lt.imp fun _ _ h => Nat.ne_of_lt h)
+  have hfull_ne_nat : (zzEraseFull S k).IsChain (· ≠ ·) := by
+    have htail_ne : (2 * S :: (2 * S + 1) :: (zzEraseRamp S k ++ [5 * S + k + 3, 0, 1])).IsChain (· ≠ ·) := by
+      have h1 : ((2 * S :: (2 * S + 1) :: zzEraseRamp S k) ++ [5 * S + k + 3]).IsChain (· ≠ ·) :=
+        hramp_lt_H.imp fun _ _ h => Nat.ne_of_lt h
+      have h2 : ([5 * S + k + 3, 0, 1] : List Nat).IsChain (· ≠ ·) := by
+        simp only [List.isChain_cons_cons, List.isChain_singleton, and_true]
+        omega
+      simpa [List.append_assoc] using zz_isChain_append_overlap h1 h2
+    have heq : zzEraseFull S k = zzVals S .up vsErase ++ (zzEraseRamp S k ++ [5 * S + k + 3, 0, 1]) := by
+      simp [zzEraseFull, zzErasePref, List.append_assoc]
+    rw [heq]
+    exact zz_vsErase_append_adj_ne S hS4 (zzEraseRamp S k ++ [5 * S + k + 3, 0, 1]) htail_ne
+  have hpref_ne : ((zzErasePref S k).map g).IsChain (· ≠ ·) := by
+    rw [List.isChain_map]; exact hpref_ne_nat.imp fun _ _ h => hg.injective.ne h
+  have hfull_ne : ((zzEraseFull S k).map g).IsChain (· ≠ ·) := by
+    rw [List.isChain_map]; exact hfull_ne_nat.imp fun _ _ h => hg.injective.ne h
+  have hfree_full : IsInclusionFree mFull := zzPtMergedFrom_isInclusionFree 0 _ hfull_ne
+  have hkn_full : klineNormalize policy rawFull = mFull := zz_klineNormalize_eq policy _ hfull_ne
+  have htake_m : mFull.take (i + d + 1) = zzPtMergedFrom 0 ((zzErasePref S k).map g) := by
+    simp only [mFull, zzPtMergedFrom_take, ← List.map_take, htake_vals]
+  have htake_r : rawFull.take (i + d + 1) = ((zzErasePref S k).map g).map zzPtBar := by
+    simp only [rawFull, ← List.map_take, htake_vals]
+  have hkn_pref : klineNormalize policy (rawFull.take (i + d + 1)) = mFull.take (i + d + 1) := by
+    rw [htake_r, htake_m]
+    exact zz_klineNormalize_eq policy _ hpref_ne
+  have hfree_pref : IsInclusionFree (zzPtMergedFrom 0 ((zzErasePref S k).map g)) :=
+    zzPtMergedFrom_isInclusionFree 0 _ hpref_ne
+  have hscan_pref : scanLocalFractals (zzPtMergedFrom 0 ((zzErasePref S k).map g)) =
+      zzExpectedFracs g hg S hS4 .up vsErase vsErase_valid := by
+    change scanLocalFractals (zzPtMergedFrom 0 ((zzVals S .up vsErase ++ zzEraseRamp S k).map g)) = _
+    rw [zz_scan_vsErase_append g hg S hS4 (zzEraseRamp S k)]
+    have hnil : scanFractalsFrom (6 * S + 1)
+        (zzPtMergedFrom (6 * S + 1) ((2 * S :: (2 * S + 1) :: zzEraseRamp S k).map g)) = [] := by
+      apply zz_scan_strictUp_nil
+      rw [List.isChain_map]
+      exact hramp_lt.imp fun _ _ h => hg h
+    rw [hnil, List.append_nil]
+  have hvp_pref : (zzExpectedFracs g hg S hS4 .up vsErase vsErase_valid).IsChain
+      (ValidPenPair r (zzPtMergedFrom 0 ((zzErasePref S k).map g))) := by
+    have h0 := zz_validPenPair_bodyEnd g hg r S hS [2 * S + 1] (zzEraseRamp S k) (by simp)
+      .up 2 4 [3, 5, 3, 4, 2] vsErase_valid
+    simpa [zzExpectedFracs, zzErasePref, zzVals, vsErase, List.append_assoc] using h0
+  have hpiv_pref : penPivots r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie =
+      zzExpectedFracs g hg S hS4 .up vsErase vsErase_valid := by
+    rw [← hscan_pref]
+    exact (Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule r _
+      hfree_pref (by rw [hscan_pref]; exact hvp_pref)).2.2.2 tie
+  let f : OrderEmb Nat P := embNat (fun n => g (n * S))
+    (fun x y hxy => hg (Nat.mul_lt_mul_of_pos_right hxy (by omega)))
+  have hrel_pref : List.Forall₂ (PenOrderRel f)
+      (zzNatPens .up vsErase vsErase_valid)
+      (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie) := by
+    unfold parsePens
+    rw [hpiv_pref]
+    unfold zzNatPens zzNatFracs zzExpectedFracs vsErase
+    dsimp only
+    have hsep1 := zzNatTail_sep 0 .up 2 4 [3, 5, 3, 4, 2] vsErase_valid
+    have hsep2 : (zzExpectedFracs g hg S hS4 .up vsErase vsErase_valid).IsChain
+        (fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first) :=
+      hvp_pref.imp fun _ _ h => ⟨h.1, h.2.1⟩
+    have ha_rel : (zzNatFrac 0 .up 2 (zzHeadGe1 .up 2 4 [3, 5, 3, 4, 2] vsErase_valid)).kind =
+        (zzMkFrac g hg S hS4 0 .up 2 (zzHeadGe1 .up 2 4 [3, 5, 3, 4, 2] vsErase_valid)).kind ∧
+        f.apply (zzNatFrac 0 .up 2 (zzHeadGe1 .up 2 4 [3, 5, 3, 4, 2] vsErase_valid)).extreme =
+        (zzMkFrac g hg S hS4 0 .up 2 (zzHeadGe1 .up 2 4 [3, 5, 3, 4, 2] vsErase_valid)).extreme := by
+      simp [zzNatFrac, zzMkFrac, LocalFractal.extreme, zzPtMerged, MergedBar.singleton,
+        zzPtBar, f, embNat, OrderEmb.strict]
+    exact zz_connectPivots_orderRel f _ _ _ _ ha_rel
+      (zzExpectedTail_rel g hg S hS4 0 1 .up vsErase vsErase_valid) hsep1 hsep2
+  have hch1 : (zzNatPens .up vsErase vsErase_valid).IsChain penLinks :=
+    zzNatPens_isChain .up 2 4 [3, 5, 3, 4, 2] vsErase_valid
+  have hch2 := parsePens_isChain_links r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie
+  have hnth_pref : (fm33MergedConfirmedNth cfg r tie 0 (mFull.take (i + d + 1)) 0).isSome = true := by
+    rw [htake_m]
+    unfold fm33MergedConfirmedNth
+    have htr := segmentTrace_orderRel f cfg 0 hch1 hch2 hrel_pref
+    have hfilt := forall₂_filter_seg_isSome f htr
+    have hev := vsErase_nat_nth_eval cfg
+    cases h0 : ((segmentTrace cfg (zzNatPens .up vsErase vsErase_valid) 0).filter
+        fun s => s.endedBy.isSome)[0]? with
+    | none => simp [h0] at hev
+    | some s0 =>
+      obtain ⟨s1, hs1, _⟩ := forall₂_getElem?_some hfilt h0
+      simp [hs1]
+  have hpen5 : ∃ q, (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie)[5]? = some q ∧
+      q.stop.pivot.center = i ∧ q.stop.pivot.middle.source.last = i := by
+    unfold parsePens
+    rw [hpiv_pref]
+    have hvp_sep : (zzExpectedFracs g hg S hS4 .up vsErase vsErase_valid).IsChain
+        (fun x y => x.kind ≠ y.kind ∧ x.first + 3 ≤ y.first) :=
+      hvp_pref.imp fun _ _ h => ⟨h.1, h.2.1⟩
+    simp only [zzExpectedFracs, vsErase, zzExpectedTail, List.isChain_cons_cons,
+      List.isChain_singleton, and_true] at hvp_sep
+    obtain ⟨h01, h12, h23, h34, h45, h56⟩ := hvp_sep
+    simp only [zzExpectedFracs, vsErase, zzExpectedTail]
+    obtain ⟨q, hq, hqp⟩ := zz_connectPivots_length_six _ _ _ _ _ _ _ h01 h12 h23 h34 h45 h56
+    refine ⟨q, hq, ?_, ?_⟩
+    · rw [hqp]; simp [zzMkFrac, LocalFractal.center, i]; omega
+    · rw [hqp]; simp [zzMkFrac, zzPtMerged, MergedBar.singleton, i]; omega
+  have hclk_pref_m : fm33MergedConfirmedAtClock r tie 0 (mFull.take (i + d + 1)) i ≠ [] := by
+    rw [htake_m]
+    unfold fm33MergedConfirmedAtClock
+    have hclk : List.Forall₂ (fun x y => SegOrderRel f x.1 y.1 ∧ x.2 = y.2)
+        (fm33ConfirmedWithClock (zzNatPens .up vsErase vsErase_valid) 0)
+        (fm33ConfirmedWithClock (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie) 0) :=
+      fm33ConfirmedWithClock_orderRel f 0 hch1 hch2 hrel_pref
+    have hev := vsErase_nat_clock_eval
+    cases hcl : fm33ConfirmedWithClock (zzNatPens .up vsErase vsErase_valid) 0 with
+    | nil => simp [hcl] at hev
+    | cons p0 ps0 =>
+      rw [hcl] at hev hclk
+      simp only [List.map_cons, List.cons.injEq] at hev
+      obtain ⟨p1, ps1, hr1, _, heq1⟩ := List.forall₂_cons_left_iff.mp hclk
+      dsimp only
+      rw [heq1]
+      obtain ⟨q, hq, hqcen, _⟩ := hpen5
+      have hp12 : p1.2 = 5 := by rw [← hr1.2, hev.1]
+      intro hempty
+      have hmem : p1 ∈ (p1 :: ps1).filter (fun (_, cIdx) =>
+          match (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie)[cIdx]? with
+          | some q => q.stop.pivot.center == i
+          | none => false) := by
+        rw [List.mem_filter]
+        exact ⟨List.mem_cons_self, by simp [hp12, hq, hqcen]⟩
+      have hmap_mem : p1.1 ∈ ((p1 :: ps1).filter (fun (_, cIdx) =>
+          match (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie)[cIdx]? with
+          | some q => q.stop.pivot.center == i
+          | none => false)).map Prod.fst := List.mem_map_of_mem hmem
+      rw [hempty] at hmap_mem
+      simp at hmap_mem
+  have hclk_pref_r : fm33RawConfirmedAtClockEnd policy r tie 0 (rawFull.take (i + d + 1)) i ≠ [] := by
+    unfold fm33RawConfirmedAtClockEnd
+    rw [hkn_pref, htake_m]
+    have hclk : List.Forall₂ (fun x y => SegOrderRel f x.1 y.1 ∧ x.2 = y.2)
+        (fm33ConfirmedWithClock (zzNatPens .up vsErase vsErase_valid) 0)
+        (fm33ConfirmedWithClock (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie) 0) :=
+      fm33ConfirmedWithClock_orderRel f 0 hch1 hch2 hrel_pref
+    have hev := vsErase_nat_clock_eval
+    cases hcl : fm33ConfirmedWithClock (zzNatPens .up vsErase vsErase_valid) 0 with
+    | nil => simp [hcl] at hev
+    | cons p0 ps0 =>
+      rw [hcl] at hev hclk
+      simp only [List.map_cons, List.cons.injEq] at hev
+      obtain ⟨p1, ps1, hr1, _, heq1⟩ := List.forall₂_cons_left_iff.mp hclk
+      dsimp only
+      rw [heq1]
+      obtain ⟨q, hq, _, hqsrc⟩ := hpen5
+      have hp12 : p1.2 = 5 := by rw [← hr1.2, hev.1]
+      intro hempty
+      have hmem : p1 ∈ (p1 :: ps1).filter (fun (_, cIdx) =>
+          match (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie)[cIdx]? with
+          | some q => q.stop.pivot.middle.source.last == i
+          | none => false) := by
+        rw [List.mem_filter]
+        exact ⟨List.mem_cons_self, by simp [hp12, hq, hqsrc]⟩
+      have hmap_mem : p1.1 ∈ ((p1 :: ps1).filter (fun (_, cIdx) =>
+          match (parsePens r (zzPtMergedFrom 0 ((zzErasePref S k).map g)) tie)[cIdx]? with
+          | some q => q.stop.pivot.middle.source.last == i
+          | none => false)).map Prod.fst := List.mem_map_of_mem hmem
+      rw [hempty] at hmap_mem
+      simp at hmap_mem
+  have hfull_erased : ∀ tie', parsePens r mFull tie' = [] :=
+    fun tie' => zz_erasure_full_nil g hg r S k hS4 tie'
+  refine ⟨rawFull, mFull, i, d, hfree_full, hkn_full, hkn_pref, by omega, ?_, ?_,
+    hnth_pref, hclk_pref_m, hclk_pref_r, hfull_erased⟩
+  · rw [zzPtMergedFrom_length, List.length_map, hfull_len]; omega
+  · simp [rawFull, mFull, zzPtMergedFrom_length]
+
+private theorem zz_delayedCausal_mono {A B : Type*} {F : History A → Nat → B} {k d : Nat}
+    (hdc : DelayedCausal F k) (hkd : k ≤ d) : DelayedCausal F d := by
+  intro h i hi
+  have h1 := hdc (h.take (i + d + 1)) i (by simp; omega)
+  rw [List.take_take, Nat.min_eq_left (by omega)] at h1
+  exact h1.symm.trans (hdc h i (by omega))
+
+private theorem zz_segmentTrace_nil (cfg : SegRuleConfig) (start : Nat) :
+    segmentTrace (P := P) cfg [] start = [] := by
+  unfold segmentTrace
+  by_cases h : cfg = .main <;> simp [h, segmentTrace.walkMain, segmentTrace.walk]
+
+private theorem zz_confirmedWithClock_nil (start : Nat) :
+    fm33ConfirmedWithClock (P := P) [] start = [] := by
+  simp [fm33ConfirmedWithClock, fm33ConfirmedWithClock.go]
+
+end ErasurePipeline
+
+public section
+
+/-- 合并 K 线级强形式延迟后撤销见证族：若价格类型存在严格递增的无穷序列，
+则对任意笔规则 `r`、破平策略 `tie`、线段配置 `cfg` 与自然数 `k`，
+存在无包含合并 K 线历史 `h`、合并下标 `i` 与满足 `k ≤ d` 且 `i + d < h.length` 的延迟 `d`，
+使前缀 `h.take (i + d + 1)` 上已存在由 `segmentTrace cfg` 产出的已确认线段（在主配置下 `fm33MergedConfirmedAtClock r tie 0 _ i` 亦非空），
+而整列 `h` 上 `parsePens r h tie = []` 且 `segmentTrace cfg (parsePens r h tie) 0 = []`。 -/
+theorem fm33_merged_confirmed_seg_erased_after_delay (hinf : fm33HasInfiniteAsc P)
+    (cfg : SegRuleConfig) (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ∃ (h : History (MergedBar P)) (i d : Nat),
+      IsInclusionFree h ∧ k ≤ d ∧ i + d < h.length ∧
+      (fm33MergedConfirmedNth cfg r tie 0 (h.take (i + d + 1)) 0).isSome = true ∧
+      (fm33MergedConfirmedAtClock r tie 0 (h.take (i + d + 1)) i ≠ []) ∧
+      parsePens r h tie = [] ∧
+      segmentTrace cfg (parsePens r h tie) 0 = [] := by
+  obtain ⟨g, hg⟩ := hinf
+  obtain ⟨_, mFull, i, d, hfree, _, _, hkd, hid, _, hnth, hclk, _, herase⟩ :=
+    zz_erasure_master g hg cfg ⟨.up⟩ r tie k
+  have hp : parsePens r mFull tie = [] := herase tie
+  refine ⟨mFull, i, d, hfree, hkd, hid, hnth, hclk, hp, ?_⟩
+  rw [hp]
+  exact zz_segmentTrace_nil cfg 0
+
+/-- 一般合并 K 线历史上，按确认笔终点中心下标读取已确认段的 `fm33MergedConfirmedAtClock r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm33_merged_confirmedAtClock_unbounded (hinf : fm33HasInfiniteAsc P)
+    (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm33MergedConfirmedAtClock (P := P) r tie 0) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hid, _, hpre, hnil, _⟩ :=
+    fm33_merged_confirmed_seg_erased_after_delay hinf .main r tie k
+  have heq := zz_delayedCausal_mono hdc hkd h i hid
+  have hfull : fm33MergedConfirmedAtClock r tie 0 h i = [] := by
+    simp [fm33MergedConfirmedAtClock, hnil, zz_confirmedWithClock_nil]
+  exact hpre (heq.trans hfull)
+
+/-- 一般合并 K 线历史上，按确认笔终点中心下标统计已确认段数的 `fm33MergedConfirmedCountUpToClock r tie 0` 不满足任意延迟 `k` 的 `DelayedCausal`。 -/
+theorem fm33_merged_confirmedCountUpToClock_unbounded (hinf : fm33HasInfiniteAsc P)
+    (r : PenRule) (tie : PenTiePolicy) (k : Nat) :
+    ¬ DelayedCausal (fm33MergedConfirmedCountUpToClock (P := P) r tie 0) k := by
+  intro hdc
+  obtain ⟨h, i, d, _, hkd, hid, _, hpre, hnil, _⟩ :=
+    fm33_merged_confirmed_seg_erased_after_delay hinf .main r tie k
+  have heq := zz_delayedCausal_mono hdc hkd h i hid
+  have hfull : fm33MergedConfirmedCountUpToClock r tie 0 h i = 0 := by
+    simp [fm33MergedConfirmedCountUpToClock, hnil, zz_confirmedWithClock_nil]
+  have hpos : 0 < fm33MergedConfirmedCountUpToClock r tie 0 (h.take (i + d + 1)) i := by
+    unfold fm33MergedConfirmedAtClock at hpre
+    have hne : ((fm33ConfirmedWithClock (parsePens r (h.take (i + d + 1)) tie) 0).filter
+        fun (_, cIdx) => match (parsePens r (h.take (i + d + 1)) tie)[cIdx]? with
+          | some q => q.stop.pivot.center == i
+          | none => false) ≠ [] := by
+      intro h0; exact hpre (by simp [h0])
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _ hne
+    rw [List.mem_filter] at hx
+    have hmem : x ∈ (fm33ConfirmedWithClock (parsePens r (h.take (i + d + 1)) tie) 0).filter
+        fun (_, cIdx) => match (parsePens r (h.take (i + d + 1)) tie)[cIdx]? with
+          | some q => decide (q.stop.pivot.center ≤ i)
+          | none => false := by
+      rw [List.mem_filter]
+      refine ⟨hx.1, ?_⟩
+      cases hq : (parsePens r (h.take (i + d + 1)) tie)[x.2]? with
+      | none => simp [hq] at hx
+      | some q =>
+        have hqeq := hx.2
+        simp only [hq, beq_iff_eq] at hqeq
+        simp [hq, hqeq]
+    exact List.length_pos_of_mem hmem
+  omega
+
+end
+
 end Chan.Proofs.SegmentBasics
