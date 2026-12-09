@@ -1393,6 +1393,149 @@ class RunAndVerifyTests(unittest.TestCase):
             ],
         )
 
+    def test_dual_prebuilt_adaptive_chunks_rest_heavy_and_upgrades_to_full_threads(self) -> None:
+        # 24 rest_heavy items with top heavy tests exceeding chunk weight budget, plus 4 rest_light items.
+        # Chunk 1 takes only the top items meeting chunk_budget at threads=3; while chunk 1 runs, head finishes,
+        # so the remaining rest_heavy items immediately merge into a single threads=4 batch, followed by rest_light at threads=4.
+        heavy_top = [f"tests::heavy_top_{i:02d}" for i in range(4)]
+        heavy_tail = [f"tests::heavy_tail_{i:02d}" for i in range(20)]
+        rest_heavy = heavy_top + heavy_tail
+        light_names = [f"tests::light_{i:02d}" for i in range(4)]
+        heavy_names = ["tests::heavy_head"] + rest_heavy
+        base_names = heavy_names + light_names
+
+        weights = self.root / "heavy-adaptive-weights.tsv"
+        lines = ["25.00\ttests::heavy_head"]
+        lines += [f"12.00\t{n}" for n in heavy_top]
+        lines += [f"1.00\t{n}" for n in heavy_tail]
+        lines += [f"0.20\t{n}" for n in light_names]
+        weights.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        stub_script = textwrap.dedent(
+            """\
+            #!/usr/bin/env python3
+            import os, sys, time
+            role = os.environ[f"STUB_ROLE_{os.path.basename(__file__)}"]
+            names = os.environ[f"STUB_NAMES_{role}"].split(",")
+            fail_target = os.environ.get("STUB_FAIL_TARGET", "")
+            rest = sys.argv[1:]
+            if "--list" in rest:
+                for n in names:
+                    print(f"{n}: test")
+                sys.exit(0)
+            assert rest[0] == "--exact", rest
+            thr = os.environ.get("RUST_TEST_THREADS", "")
+            if rest[1:] == ["tests::heavy_head"]:
+                time.sleep(0.05)
+            elif role == "HEAVY" and thr == "3":
+                time.sleep(0.18)
+            with open(os.environ["STUB_ADAPTIVE_LOG"], "a", encoding="utf-8") as f:
+                f.write(f"{role}\t{thr}\t{','.join(rest[1:])}\\n")
+            failed = False
+            for n in rest[1:]:
+                if fail_target and n == fail_target:
+                    print(f"test {n} ... FAILED")
+                    failed = True
+                else:
+                    print(f"test {n} ... ok")
+            sys.exit(101 if failed else 0)
+            """
+        )
+        base_bin = self.root / "base_adapt_bin"
+        heavy_bin = self.root / "heavy_adapt_bin"
+        for p in (base_bin, heavy_bin):
+            p.write_text(stub_script, encoding="utf-8")
+            p.chmod(0o755)
+        base_sha = shard.sha256_file(base_bin)
+        heavy_sha = shard.sha256_file(heavy_bin)
+
+        alog = self.root / "adaptive-heavy.log"
+        env = dict(
+            self.env,
+            STUB_ROLE_base_adapt_bin="BASE",
+            STUB_ROLE_heavy_adapt_bin="HEAVY",
+            STUB_NAMES_BASE=",".join(base_names),
+            STUB_NAMES_HEAVY=",".join(heavy_names),
+            STUB_ADAPTIVE_LOG=str(alog),
+            RUST_TEST_THREADS="4",
+        )
+        res = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "adaptive-heavy-out"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        rows = [line.split("\t") for line in alog.read_text(encoding="utf-8").splitlines()]
+        heavy_rest_rows = [r for r in rows if r[0] == "HEAVY" and r[2] != "tests::heavy_head"]
+        base_rows = [r for r in rows if r[0] == "BASE"]
+        # first_w=12.0 * 3 = 36.0 -> first 3 items (36.0 >= 36.0) run at threads=3, then remaining 21 run at threads=4
+        self.assertEqual([r[1] for r in heavy_rest_rows], ["3", "4"])
+        self.assertEqual(heavy_rest_rows[0][2].split(","), heavy_top[:3])
+        self.assertEqual(len(heavy_rest_rows[1][2].split(",")), 21)
+        self.assertEqual(sorted(n for r in heavy_rest_rows for n in r[2].split(",")), sorted(rest_heavy))
+        self.assertEqual(len(base_rows), 1)
+        self.assertEqual(base_rows[0][1], "4")
+        self.assertEqual(sorted(base_rows[0][2].split(",")), sorted(light_names))
+
+        # Failure in first rest_heavy chunk still runs remaining rest_heavy + rest_light and propagates rc=101
+        flog = self.root / "adaptive-heavy-fail.log"
+        res_fail = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "adaptive-heavy-fail-out"),
+                "--prebuilt-bin",
+                str(base_bin),
+                "--expected-binary-sha256",
+                base_sha,
+                "--heavy-prebuilt-bin",
+                str(heavy_bin),
+                "--expected-heavy-binary-sha256",
+                heavy_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_ADAPTIVE_LOG=str(flog), STUB_FAIL_TARGET=heavy_top[0]),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_fail.returncode, 101, res_fail.stderr)
+        frows = [line.split("\t") for line in flog.read_text(encoding="utf-8").splitlines()]
+        f_heavy = [r for r in frows if r[0] == "HEAVY" and r[2] != "tests::heavy_head"]
+        f_base = [r for r in frows if r[0] == "BASE"]
+        self.assertEqual([r[1] for r in f_heavy], ["3", "4"])
+        self.assertEqual(sorted(n for r in f_heavy for n in r[2].split(",")), sorted(rest_heavy))
+        self.assertEqual(sorted(n for r in f_base for n in r[2].split(",")), sorted(light_names))
+
 
 if __name__ == "__main__":
     unittest.main()
