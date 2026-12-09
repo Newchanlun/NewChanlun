@@ -307,6 +307,14 @@ theorem trendKind_clauses_pairwise_disjoint {xs : List (Seg P)} (b : Finished xs
         have h2 : gapDown c1.zZone.hull c2.zZone.hull := (List.isChain_cons_cons.mp hd.2).1
         exact Chan.Proofs.OrderIntervals.gapUp_not_gapDown h1 h2
 
+/-- 当 `classifyTrend b` 有值时，存在唯一的 `TrendKind` 等于其分类值。 -/
+theorem classifyTrend_existsUnique_of_isSome {xs : List (Seg P)} (b : Finished xs)
+    (h : (classifyTrend b).isSome = true) :
+    ∃! k : TrendKind, classifyTrend b = some k := by
+  cases hct : classifyTrend b with
+  | none => simp [hct] at h
+  | some k => exact ⟨k, rfl, fun k' hk' => Option.some.inj hk'.symm⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
