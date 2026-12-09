@@ -1231,6 +1231,18 @@ theorem divConfirmed_return_by_projection (rule : BlockRule.{0}) (analyse : DivA
   confirmedBy_return_projection rule analyse
     (fun z p => !ahead side p (edge side z.core)) depth since h tail side spec mode hconf
 
+/-- 对任意输入，`DivTouchedCore = true` 经定义投影即可直接得到在线背驰成立以及延拓 `tail` 存在样本落入末枢闭核。 -/
+theorem divTouchedCore_return_by_projection (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (htouch : DivTouchedCore rule analyse depth since h tail side spec mode = true) :
+    DivOnline rule analyse depth since h side spec mode = true ∧
+    ∃ (f : DivFrame rule depth h) (z : Center ℚ),
+      analyse depth h = some f ∧
+      (sameScope f.stage since h.length).getLast? = some z ∧
+      tail.any (touches z) = true :=
+  confirmedBy_return_projection rule analyse touches depth since h tail side spec mode htouch
+
 end
 
 end Chan.Proofs.DivergenceBasics
