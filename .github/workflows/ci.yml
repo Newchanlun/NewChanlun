@@ -708,8 +708,8 @@ jobs:
         working-directory: rust
 
     steps:
-      # #1875：仅 rust-test-default（lav_seal / funding_record）与 rust-test-default-bins（certificate_chain_single_source）
-      #   需要额外只读夹具目录，单独追加 formal/Origin、chanlun/review-results 与 ADR 0040。
+      # #1875：仅 rust-test-default（lav_seal / funding_record / venue_fee）与 rust-test-default-bins（certificate_chain_single_source）
+      #   需要额外只读夹具目录，单独追加 formal/Origin、chanlun/review-results、ADR 0040 与 analysis/data_cache（6 KB venue_fee datum）。
       - &rust-default-checkout
         uses: actions/checkout@v4
         with:
@@ -724,6 +724,7 @@ jobs:
             /formal/Origin/
             /chanlun/review-results/
             /docs/adr/0040-funding-signature-and-chong-derivation.md
+            /analysis/data_cache/
 
       - uses: ./.github/actions/rust-job-setup
 
