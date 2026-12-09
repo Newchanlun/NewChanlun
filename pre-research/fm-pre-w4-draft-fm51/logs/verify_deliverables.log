@@ -1,0 +1,82 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm51/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+=== 1. Typecheck Fm51Stmts.lean ===
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:88:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:97:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:106:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:114:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:122:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:131:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:146:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:152:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:161:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:171:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:178:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:186:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:191:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:197:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:205:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:227:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:234:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:244:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:256:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:273:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:284:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:301:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:321:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:337:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean:354:8: warning: declaration uses `sorry`
+=== 2. Typecheck Fm51Witnesses.lean (warningAsError) ===
+=== 3. Forbidden tokens & dash & ChanDyn scan ===
+FORBIDDEN_SCAN_OK
+=== 4. Duplicate declaration name check against mainline ===
+Fm51Stmts decls: 34 (theorems: 25)
+Fm51Witnesses decls: 39 (theorems: 20)
+NO_DUPLICATE_DECLS
+=== 5. Check axioms of all 20 theorems in Fm51Witnesses.lean ===
+'ChanTest.HypothesesWitnesses.wit_nonIdenticalTrading_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_inertiaHyp_violated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_symUnimodalBarGroupHyp_violated_and_odd_sat' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_efficientPriceMarket_violated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_linearPullbackHyp_violated_all_params' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_dynamicsHypBundle_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_exhaustion_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_pullback_zero_field' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_pullback_full_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_linear_pullback_insufficient_for_crossing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_divNow_separates_divReturnsToCenterHyp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_liveness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_stepsMonotone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_carryCapBridge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_quadratic_window_tight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_hypotheses_cross_without_core_hit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_fixed_inertia_needs_outward_velocity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_halfPeakArea_nonsym_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_stmts_premises_part1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_stmts_premises_part2' depends on axioms: [propext, Classical.choice, Quot.sound]
+=== 6. SHA-256 ===
+37d4c5818d03df0207314381a80d858802bed870632326571c26abaed0948e16  /Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Stmts.lean
+b582c9ae8777bcbc0ef5517ed65e4164b4a39d72e37db1f5a7cbfdd11d7548d9  /Volumes/AgentStorage/fm/tmp/fm-pre-w4-draft-fm51/Fm51Witnesses.lean
