@@ -1,0 +1,40 @@
+=== CHECK 1: ANCESTRY & REMOTE MAIN ===
+is-ancestor verified_base(e5cc437a88) -> verified_head(bd166f9656): rc=0
+is-ancestor verified_head(bd166f9656) -> new_head(620aabbacf): rc=0
+is-ancestor new_base(c024774504) -> new_head(620aabbacf): rc=0
+is-ancestor verified_base(e5cc437a88) -> new_base(c024774504): rc=0
+ls-remote origin refs/heads/main: rc=0, out='c0247745046a49115e8cd6aee9ac6279c791eead\trefs/heads/main'
+remote_main == new_base: True (remote=c0247745046a49115e8cd6aee9ac6279c791eead, new_base=c0247745046a49115e8cd6aee9ac6279c791eead)
+
+=== PATCH-ID ===
+diff rc=0, patch-id rc=0, actual=ce5b3bb8a1e2901974ebd8b17e2c4c35aef2cb20, expected=ce5b3bb8a1e2901974ebd8b17e2c4c35aef2cb20, match=True
+
+=== CHECK 2: CHANGED FILES & LEAN BLOBS ===
+diff --name-only rc=0, files=['formal_lab/ChanLab/Proved/Tower/WiderConfirm.lean', 'formal_lab/ChanLab/Proved/Tower/WiderConfirmCases.lean', 'formal_lab/ChanLabTools/TowerWider.lean', 'formal_lab/ledger.jsonl']
+changed_files == expected: True
+blob formal_lab/ChanLab/Proved/Tower/WiderConfirm.lean: verified_head=873f7278f6f4c6d80791570bf9531610965d22d9 new_head=873f7278f6f4c6d80791570bf9531610965d22d9 same=True
+blob formal_lab/ChanLab/Proved/Tower/WiderConfirmCases.lean: verified_head=b57b46685418399e7f969e5bfa7550dadb25ffe9 new_head=b57b46685418399e7f969e5bfa7550dadb25ffe9 same=True
+blob formal_lab/ChanLabTools/TowerWider.lean: verified_head=d6785dd991765ffe579326c29b6179076ad6dcbb new_head=d6785dd991765ffe579326c29b6179076ad6dcbb same=True
+
+=== CHECK 3: LEDGER MERGE ===
+new_head ledger ends with single newline: True
+counts: vb=271 vh=312 nb=283 nh=324
+PR diff vs verified_base: added=41, removed=0
+nb_count==283: True, added_pr==41: True, removed_pr==0: True
+nh_count==324: True, no_dup_lines: True, exact_union: True
+unique_names: True, sorted_by_name: True
+
+=== CHECK 5: FORMAL_MATH MDRT ===
+formal_math MDRT rc=0, count=0, files=[]
+formal_math name-status count=9
+  A	formal_math/Chan/Proofs/CarryNineBasics.lean
+  A	formal_math/Chan/Proofs/LivenessBasics.lean
+  A	formal_math/Chan/Proofs/PenBasics.lean
+  A	formal_math/Chan/Proofs/SameLevelNoCapBasics.lean
+  A	formal_math/ChanTest/CarryNineBoundaryWitnesses.lean
+  A	formal_math/ChanTest/CarryNineWitnesses.lean
+  A	formal_math/ChanTest/LivenessWitnesses.lean
+  A	formal_math/ChanTest/PenBasicsWitnesses.lean
+  A	formal_math/ChanTest/SameLevelNoCapWitnesses.lean
+
+OVERALL_SCRIPT_STATUS: PASS

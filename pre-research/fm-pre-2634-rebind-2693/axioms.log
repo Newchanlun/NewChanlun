@@ -1,0 +1,2 @@
+'ChanLab.Tower.widerConfirmedCuts_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.Tower.short3_stable_of_localJoinAltAt' depends on axioms: [propext, Classical.choice, Quot.sound]
