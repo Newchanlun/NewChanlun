@@ -253,6 +253,15 @@ theorem isPseudoThirdSell_implies_thirdAt (d : Decomposition P) (cut : Nat)
   obtain ⟨hcut, _, _, hz⟩ := thirdPoint_implies_thirdAt d .down cut h.2
   exact ⟨h.1, hcut, hz⟩
 
+/-- 在同侧与同切点上，正式三类点与类三类点按深度互斥，且两者之并恰等于 `thirdPoint`。 -/
+theorem thirdPoint_depth_partition (d : Decomposition P) (cut : Nat) :
+    (isThirdBuy d cut = true ∨ isPseudoThirdBuy d cut = true ↔ thirdPoint d .up cut = true) ∧
+    ¬ (isThirdBuy d cut = true ∧ isPseudoThirdBuy d cut = true) ∧
+    (isThirdSell d cut = true ∨ isPseudoThirdSell d cut = true ↔ thirdPoint d .down cut = true) ∧
+    ¬ (isThirdSell d cut = true ∧ isPseudoThirdSell d cut = true) := by
+  unfold isThirdBuy isPseudoThirdBuy isThirdSell isPseudoThirdSell
+  cases d.depth <;> simp
+
 end ThirdPointImplications
 
 end
