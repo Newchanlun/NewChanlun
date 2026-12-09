@@ -1,0 +1,81 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-w4-draft-fm33/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+⚠ [1900/1903] Replayed Chan.Proofs.SegmentBasics
+warning: Chan/Proofs/SegmentBasics.lean:164:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:172:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:182:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:191:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:201:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:212:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:232:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:250:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:257:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:267:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:279:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:303:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:321:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:336:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:346:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:360:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:376:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:388:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:403:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:417:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:426:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:434:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:443:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:453:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:463:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:473:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:485:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:501:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:513:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:519:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:525:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:531:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:537:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:543:8: declaration uses `sorry`
+warning: Chan/Proofs/SegmentBasics.lean:549:8: declaration uses `sorry`
+✔ [1902/1903] Built ChanTest.SegmentBasicsWitnesses (1.6s)
+Build completed successfully (1903 jobs).
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_order_premises' depends on axioms: [propext]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item1_and_5a_nonvacuous' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item2_noGap_revocation_and_positive_control' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item2_secondFractal_revocation_and_positive_control' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item3_fin4_pending_bounded' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item3_raw_pens_unbounded_with_inclusion' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item3_rat_dense_pending' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item4a_different_starts_disjoint_cuts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item4b_confirmed_standardize_not_polyline' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item5b_local_converse_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item5c_triple_overlap_and_drop_premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item6_confirmed_internal_extrema' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item7_confirmed_seg_erased' depends on axioms: [propext, Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item7_allAdj_delay_zero_counterexample' depends on axioms: [propext,
+ Quot.sound]
+'ChanTest.SegmentBasicsWitnesses.fm33_witness_item7_pen_level_and_nonmain_rewrite' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
