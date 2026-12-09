@@ -780,6 +780,30 @@ theorem next_classified_block_exists_of_canSeed {xs : List (Seg P)} (b : Finishe
       omega)
   exact ⟨b', hbf, hbc⟩
 
+/-- 相邻段重叠前提下的高一级中枢成核充要条件：若 `s1` 与 `s2` 值域重叠且 `s2` 与 `s3` 值域重叠，则 `[s1, s2, s3]` 成核当且仅当 `s3` 与 `s1` 值域重叠。 -/
+theorem three_segs_canSeed_iff_of_adjacent_overlaps (s1 s2 s3 : Seg P)
+    (h12 : overlaps s1.range s2.range) (h23 : overlaps s2.range s3.range) :
+    CanSeedCenter [s1, s2, s3] 0 = true ↔ overlaps s1.range s3.range := by
+  have heq : (CanSeedCenter [s1, s2, s3] 0 = true) ↔
+      overlapsList s1.range [s2.range, s3.range] := by
+    simp [CanSeedCenter, Center.seedBounds, overlapsList]
+  rw [heq, Chan.Proofs.OrderIntervals.overlapsList_iff_pairwise_overlaps]
+  constructor
+  · intro hpair
+    exact hpair s1.range (by simp) s3.range (by simp)
+  · intro h13 x hx y hy
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx hy
+    rcases hx with rfl | rfl | rfl <;> rcases hy with rfl | rfl | rfl
+    · exact Chan.Proofs.OrderIntervals.overlaps_refl _
+    · exact h12
+    · exact h13
+    · exact (Chan.Proofs.OrderIntervals.overlaps_comm _ _).mp h12
+    · exact Chan.Proofs.OrderIntervals.overlaps_refl _
+    · exact h23
+    · exact (Chan.Proofs.OrderIntervals.overlaps_comm _ _).mp h13
+    · exact (Chan.Proofs.OrderIntervals.overlaps_comm _ _).mp h23
+    · exact Chan.Proofs.OrderIntervals.overlaps_refl _
+
 end
 
 end Chan.Proofs.TrendTypeBasics
