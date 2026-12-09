@@ -967,6 +967,168 @@ theorem structuralCompletenessR2_false :
   obtain ⟨d', hsteps, judge, side, hsig⟩ := hR2 r2Finished List.mem_cons_self hct
   exact r2_no_signal_at_4 d' hsteps judge side hsig
 
+private theorem getElem?_extract_of_lt {α : Type _} (xs : List α) (s e j : Nat)
+    (hj : s + j < e) : (xs.extract s e)[j]? = xs[s + j]? := by
+  simp only [List.extract, List.getElem?_take, List.getElem?_drop]
+  have hj' : j < e - s := by omega
+  simp [hj']
+
+/-- 第 5b 项一般形（二三合一，101:28「第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点」）：
+新视角 `d` 在切点 `cut` 报最强档二类点、原末枢为 `z`；同段表的旧枢延伸视角 `d'` 在切点 `cut` 的最近中枢 `z'`
+与 `z` 同起点、延伸到反弹段为止（`z'.stop + 1 = cut`），且末段、反弹段、回试段首尾相接，
+则 `d'` 在切点 `cut` 报同侧三类点。 -/
+theorem strongest_thirdPoint_on_extended_view {P : Type} [LinearOrder P]
+    (d d' : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (z z' : Center P) (c rebound test : Seg P)
+    (h : secondStrength? d judge side cut = some .strongest)
+    (hz : d.recent 0 (cut - 2) = some z)
+    (hsteps : d'.steps = d.steps)
+    (hz' : d'.recent d'.origin cut = some z')
+    (hstart : z'.start = z.start) (hstop : z'.stop + 1 = cut)
+    (hc : d.steps[cut - 3]? = some c) (hr : d.steps[cut - 2]? = some rebound)
+    (ht : d.steps[cut - 1]? = some test)
+    (hcr : c.exit = rebound.entry) (hrt : rebound.exit = test.entry) :
+    thirdPoint d' side cut = true := by
+  have h10 : 10 ≤ cut := (secondStrength_some_implies_firstPoint d judge side cut .strongest h).2.1
+  obtain ⟨z1, r1, t1, hz1, hr1, ht1, _, htdir, hahead, hzge, _⟩ :=
+    secondStrength_strongest_implies_departure_ge_seed_add_three d judge side cut h
+  rw [hz] at hz1; cases hz1
+  rw [hr] at hr1; cases hr1
+  rw [ht] at ht1; cases ht1
+  obtain ⟨_, _, _, _, hexZ⟩ := recent_spec d 0 (cut - 2) z hz
+  obtain ⟨hz'Mem, horigLe, _, _, hexZ'⟩ := recent_spec d' d'.origin cut z' hz'
+  have hz3 := center_stop_ge_start_add_three z
+  have hz'3 := center_stop_ge_start_add_three z'
+  have hcutLeLen : cut ≤ d'.steps.length := by
+    have hlt := (List.getElem?_eq_some_iff.mp ht).1
+    rw [hsteps]; omega
+  have hgetZ : ∀ j, j < 3 → z.cover[j]? = d.steps[z.start + j]? := by
+    intro j hj
+    rw [← hexZ, getElem?_extract_of_lt d.steps z.start z.stop j (by omega)]
+  have hgetZ' : ∀ j, j < 3 → z'.cover[j]? = d.steps[z.start + j]? := by
+    intro j hj
+    rw [← hexZ', hsteps, hstart, getElem?_extract_of_lt d.steps z.start z'.stop j (by omega)]
+  have haEq : z'.a = z.a := by
+    have h0 := (hgetZ' 0 (by omega)).trans (hgetZ 0 (by omega)).symm
+    simpa [Center.cover] using h0
+  have hbEq : z'.b = z.b := by
+    have h1 := (hgetZ' 1 (by omega)).trans (hgetZ 1 (by omega)).symm
+    simpa [Center.cover] using h1
+  have hcEq : z'.c = z.c := by
+    have h2 := (hgetZ' 2 (by omega)).trans (hgetZ 2 (by omega)).symm
+    simpa [Center.cover] using h2
+  have hcore : z'.core = z.core :=
+    Chan.Proofs.InterfaceLaws.bar_ext
+      (by simp [Center.core, haEq, hbEq, hcEq])
+      (by simp [Center.core, haEq, hbEq, hcEq])
+  have hhr' : d'.steps[cut - 2]? = some rebound := by rw [hsteps]; exact hr
+  have hht' : d'.steps[cut - 1]? = some test := by rw [hsteps]; exact ht
+  have hhc' : d'.steps[cut - 3]? = some c := by rw [hsteps]; exact hc
+  have hnotExt : ¬ z'.extendsWith test := by
+    rw [Chan.Proofs.CenterBasics.not_extendsWith_iff]
+    cases side with
+    | up =>
+      left
+      simp only [ahead, edge, Dir.flip] at hahead
+      show z'.core.hi < test.range.lo
+      rw [hcore]; exact of_decide_eq_true hahead
+    | down =>
+      right
+      simp only [ahead, edge, Dir.flip] at hahead
+      show test.range.hi < z'.core.lo
+      rw [hcore]; exact of_decide_eq_true hahead
+  have hthirdAt : z'.thirdAt side d'.steps (cut - 2) = true := by
+    rw [Chan.Proofs.CenterBasics.thirdAt_iff]
+    refine ⟨by omega, ?_, Or.inl (by omega)⟩
+    have hsucc : cut - 2 + 1 = cut - 1 := by omega
+    cases side with
+    | up =>
+      rw [Chan.Proofs.CenterBasics.thirdShapeAt_up_iff]
+      simp only [ahead, edge, Dir.flip] at hahead
+      have hhi : z'.core.hi < test.range.lo := by rw [hcore]; exact of_decide_eq_true hahead
+      have hleave : z'.core.hi < rebound.range.hi :=
+        lt_of_lt_of_le hhi
+          (le_trans test.entryInside.1 (by rw [← hrt]; exact rebound.exitInside.2))
+      exact ⟨hexZ', rebound, test, hhr', by rw [hsucc]; exact hht', Or.inl (by omega),
+        ⟨hleave, htdir, hhi⟩⟩
+    | down =>
+      rw [Chan.Proofs.CenterBasics.thirdShapeAt_down_iff]
+      simp only [ahead, edge, Dir.flip] at hahead
+      have hlo : test.range.hi < z'.core.lo := by rw [hcore]; exact of_decide_eq_true hahead
+      have hleave : rebound.range.lo < z'.core.lo :=
+        lt_of_le_of_lt
+          (le_trans rebound.exitInside.1 (by rw [hrt]; exact test.entryInside.2)) hlo
+      exact ⟨hexZ', rebound, test, hhr', by rw [hsucc]; exact hht', Or.inl (by omega),
+        ⟨hleave, htdir, hlo⟩⟩
+  have hpr' : d'.prices? (cut - 2) = some (rebound.entry, rebound.exit) := by
+    have his : (d'.prices? (cut - 2)).isSome = true :=
+      (prices?_isSome_iff d' (cut - 2)).mpr (by omega)
+    obtain ⟨⟨en, ex⟩, hpeq⟩ := Option.isSome_iff_exists.mp his
+    obtain ⟨s, hs, hen, hex, _⟩ := prices?_eq_some_spec d' (cut - 2) en ex hpeq
+    rw [hhr'] at hs; cases hs
+    rw [hen, hex] at hpeq
+    exact hpeq
+  have hgeom : thirdGeometry d' side cut = true := by
+    unfold thirdGeometry
+    have hnotlt : ¬ cut < 2 := by omega
+    have hne : (cut - 2 == z'.stop) = false := by
+      simp only [beq_eq_false_iff_ne]; omega
+    simp only [hnotlt, ↓reduceIte, hz', hpr', hthirdAt, hne, Bool.true_and, Bool.false_eq_true]
+    have hcAt : (d'.steps.extract z'.start (cut - 2))[cut - 3 - z'.start]? = some c := by
+      rw [getElem?_extract_of_lt d'.steps z'.start (cut - 2) (cut - 3 - z'.start) (by omega)]
+      have hidx : z'.start + (cut - 3 - z'.start) = cut - 3 := by omega
+      rw [hidx]; exact hhc'
+    cases hexp : d'.steps.extract z'.start (cut - 2) with
+    | nil => simp [hexp] at hcAt
+    | cons hd prior =>
+      rw [hexp] at hcAt
+      have hcMem : c ∈ hd :: prior := List.mem_of_getElem? hcAt
+      have hcont : (hullInterval hd.range (prior.map Seg.range)).contains c.range := by
+        rcases List.mem_cons.mp hcMem with hca | hmem
+        · rw [hca]
+          exact Chan.Proofs.OrderIntervals.hullInterval_contains_head hd.range (prior.map Seg.range)
+        · exact Chan.Proofs.OrderIntervals.hullInterval_contains_mem hd.range (prior.map Seg.range)
+            (List.mem_map.mpr ⟨c, hmem, rfl⟩)
+      simp only [decide_eq_true_eq]
+      rw [← hcr]
+      exact ⟨le_trans hcont.1 c.exitInside.1, le_trans c.exitInside.2 hcont.2⟩
+  have hdep : phaseAt d' cut = some .departure := by
+    unfold phaseAt
+    have hcond : (cut < d'.origin || d'.steps.length < cut) = false := by
+      simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]; omega
+    have hnotle : ¬ cut ≤ z'.stop := by omega
+    simp only [hcond, Bool.false_eq_true, ↓reduceIte, hz', hnotle, hht', hnotExt]
+  have hrec2 : d'.recent d'.origin (cut - 2) = some z' := by
+    let L := d'.ledger.centers.filter fun w => decide (d'.origin ≤ w.start ∧ w.start + 3 ≤ cut - 2)
+    have hz'InL : z' ∈ L := by
+      rw [List.mem_filter]
+      exact ⟨hz'Mem, by simp only [decide_eq_true_eq]; omega⟩
+    have hne : L ≠ [] := by
+      intro hem; rw [hem] at hz'InL; cases hz'InL
+    cases hw : L.getLast? with
+    | none => exact False.elim (hne (List.getLast?_eq_none_iff.mp hw))
+    | some w =>
+      have hwRec : d'.recent d'.origin (cut - 2) = some w := hw
+      have hw3 := center_stop_ge_start_add_three w
+      have hpw : L.Pairwise (fun u v => u.stop ≤ v.start) :=
+        d'.ledger.chronological.sublist List.filter_sublist
+      have h1 := pairwise_getLast?_eq_or_rel hpw hz'InL hw
+      have h2 := recent_mono d' d'.origin (cut - 2) cut w z' (by omega) hwRec hz'
+      have hweq : w = z' := by
+        rcases h1 with rfl | h1
+        · rfl
+        · rcases h2 with rfl | h2
+          · rfl
+          · omega
+      rw [hwRec, hweq]
+  have hosc : phaseAt d' (cut - 2) = some .oscillation := by
+    unfold phaseAt
+    have hcond : (cut - 2 < d'.origin || d'.steps.length < cut - 2) = false := by
+      simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]; omega
+    have hle : cut - 2 ≤ z'.stop := by omega
+    simp only [hcond, Bool.false_eq_true, ↓reduceIte, hrec2, hle]
+  simp [thirdPoint, hgeom, hdep, hosc]
+
 end ReviewAdditions
 
 end
