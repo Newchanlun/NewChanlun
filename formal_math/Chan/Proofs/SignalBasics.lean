@@ -584,6 +584,108 @@ theorem strongest_not_same_center_thirdAt {P : Type} [LinearOrder P]
 
 end OverlapAndDisjointness
 
+section MirrorSymmetry
+
+variable {P : Type u} [LinearOrder P]
+
+private theorem dualDecomp_prices? {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (i : Nat) :
+    d'.prices? i = (d.prices? i).map (fun p => (OrderDual.toDual p.1, OrderDual.toDual p.2)) := by
+  unfold Decomposition.prices?
+  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
+  by_cases hi : i < d.steps.length
+  · have hi' : i < d'.steps.length := by omega
+    simp only [hi, hi', ↓reduceDIte, Option.map_some]
+    have hbd := (d.ledger.price ⟨i, hi⟩).bound
+    have hbd' := (d'.ledger.price ⟨i, hi'⟩).bound
+    have hget : d'.steps[i]'hi' = dualSeg (d.steps[i]'hi) := by
+      simp [h.stepsEq]
+    rw [hbd.1, hbd.2, hbd'.1, hbd'.2, hget]
+    rfl
+  · have hi' : ¬ i < d'.steps.length := by omega
+    simp [hi, hi']
+
+private theorem dualDecomp_recent {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (since cut : Nat) :
+    d'.recent since cut = (d.recent since cut).map Center.dual := by
+  unfold Decomposition.recent
+  rw [h.centersEq, List.filter_map]
+  have hcomp : (fun z : Center (OrderDual P) => decide (since ≤ z.start ∧ z.start + 3 ≤ cut)) ∘ Center.dual =
+      (fun z : Center P => decide (since ≤ z.start ∧ z.start + 3 ≤ cut)) := by
+    funext z; rfl
+  rw [hcomp, List.getLast?_map]
+
+private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (cut : Nat) :
+    phaseAt d' cut = phaseAt d cut := by
+  unfold phaseAt
+  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
+  rw [h.originEq, hlen, dualDecomp_recent h]
+  split
+  · rfl
+  · cases d.recent d.origin cut with
+    | none => rfl
+    | some z =>
+      simp only [Option.map_some, Chan.Proofs.InterfaceLaws.dual_stop]
+      split
+      · rfl
+      · rw [h.stepsEq, List.getElem?_map]
+        cases d.steps[cut - 1]? with
+        | none => rfl
+        | some s =>
+          simp only [Option.map_some]
+          by_cases he : z.extendsWith s
+          · have he' : z.dual.extendsWith (dualSeg s) :=
+              (Chan.Proofs.CenterBasics.extendsWith_dual z s).mpr he
+            simp [he, he']
+          · have he' : ¬ z.dual.extendsWith (dualSeg s) :=
+              fun hc => he ((Chan.Proofs.CenterBasics.extendsWith_dual z s).mp hc)
+            simp [he, he']
+
+/-- 在成对镜像分解 `IsDualDecomp d d'` 下，`thirdGeometry` 满足买卖侧镜像等变。 -/
+theorem thirdGeometry_mirror {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
+    thirdGeometry d' side.flip cut = thirdGeometry d side cut := by
+  unfold thirdGeometry
+  by_cases hlt : cut < 2
+  · simp [hlt]
+  · simp only [hlt, ↓reduceIte, h.originEq, dualDecomp_recent h, dualDecomp_prices? h]
+    cases d.recent d.origin cut with
+    | none => rfl
+    | some z =>
+      cases d.prices? (cut - 2) with
+      | none => rfl
+      | some pr =>
+        rcases pr with ⟨entry, ex⟩
+        simp only [Option.map_some, h.stepsEq, Chan.Proofs.InterfaceLaws.dual_stop,
+          Chan.Proofs.InterfaceLaws.thirdAt_dual, dir_flip_flip]
+        congr 1
+        by_cases hstop : (cut - 2 == z.stop) = true
+        · simp [hstop]
+        · simp only [hstop, Bool.false_eq_true, ↓reduceIte]
+          have hex : (d.steps.map dualSeg).extract z.dual.start (cut - 2) =
+              (d.steps.extract z.start (cut - 2)).map dualSeg := by
+            simp [List.extract, Chan.Proofs.InterfaceLaws.dual_start]
+          rw [h.stepsEq, hex]
+          cases d.steps.extract z.start (cut - 2) with
+          | nil => rfl
+          | cons a prior =>
+            simp only [List.map_cons, List.map_map]
+            have hmap : (Seg.range ∘ dualSeg : Seg P → Bar (OrderDual P)) =
+                Chan.Defs.Path.dualBar ∘ Seg.range := by
+              funext s; rfl
+            have hhull : hullInterval (dualSeg a).range (prior.map (Seg.range ∘ dualSeg)) =
+                Chan.Defs.Path.dualBar (hullInterval a.range (prior.map Seg.range)) := by
+              rw [hmap, ← List.map_map]
+              exact Chan.Proofs.InterfaceLaws.dualBar_hullInterval a.range (prior.map Seg.range)
+            rw [hhull]
+            simp only [Chan.Defs.Path.dualBar, OrderDual.toDual_le_toDual]
+            by_cases h1 : (hullInterval a.range (prior.map Seg.range)).lo ≤ entry <;>
+              by_cases h2 : entry ≤ (hullInterval a.range (prior.map Seg.range)).hi <;>
+              simp [h1, h2]
+
+end MirrorSymmetry
+
 end
 
 end Chan.Proofs.SignalBasics
