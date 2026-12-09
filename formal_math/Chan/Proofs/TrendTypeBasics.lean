@@ -765,6 +765,21 @@ theorem classifyTrend_isSome_imp_len_ge_three {xs : List (Seg P)} (b : Finished 
     have hstop := center_stop_ge_start_add_three z
     omega
 
+/-- 有限后继可成核前提下的下一完成块存在性：若在完成块 `b` 之后存在不早于 `b.stop` 的可成核三段窗口，则存在紧接其后的完成块 `b'` 使 `b'.first = b.stop` 且 `classifyTrend b'` 有值。 -/
+theorem next_classified_block_exists_of_canSeed {xs : List (Seg P)} (b : Finished xs)
+    (h : ∃ i, b.stop ≤ i ∧ CanSeedCenter xs i = true) :
+    ∃ b' : Finished xs, b'.first = b.stop ∧ (classifyTrend b').isSome = true := by
+  let i0 := Nat.find h
+  have hi0 : b.stop ≤ i0 ∧ CanSeedCenter xs i0 = true := Nat.find_spec h
+  have hmin : ∀ m, b.stop ≤ m → CanSeedCenter xs m = true → i0 ≤ m :=
+    fun m hm1 hm2 => Nat.find_min' h ⟨hm1, hm2⟩
+  obtain ⟨z0, hz0s, hz0e, hle, hex0⟩ := window3_of_canSeed hi0.2
+  obtain ⟨b', hbf, _, hbc⟩ := mk_single_center_finished b.stop (i0 + 3) z0
+    (by omega) (by omega) hle hex0 (fun i hfi hi3 hs => by
+      have hge := hmin i hfi hs
+      omega)
+  exact ⟨b', hbf, hbc⟩
+
 end
 
 end Chan.Proofs.TrendTypeBasics
