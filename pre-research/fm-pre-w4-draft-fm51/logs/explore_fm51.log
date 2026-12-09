@@ -1,0 +1,25 @@
+=== 1. SymUnimodalBarGroupHyp & halfPeakArea 实算 ===
+对称列表总数=169, sum==2*halfPeakArea 成立=169
+对称但非单峰/非负仍满足等式=131
+非对称使等式失效的最短例=[Fraction(-1, 1), Fraction(0, 1)]
+SymUnimodalBarGroupHyp 成立数=38, 正缩放保持数=38
+
+=== 2. 显式二次截止时刻与闭式上界实算 ===
+闭式上界测试总数=384, 全部满足二次不等式=384
+紧度见证轨道 (hi=0, onset=0, B=0, gamma=1): x[0..4]=[Fraction(0, 1), Fraction(1, 1), Fraction(1, 1), Fraction(0, 1), Fraction(-2, 1)]
+  m=0: quad=1, x(1+m)=1
+  m=1: quad=1, x(1+m)=1
+  m=2: quad=0, x(1+m)=0
+  m=3: quad=-2, x(1+m)=-2
+
+=== 3. 线性回复替代一致回复的反例实算 (x(t)=2^-t) ===
+前 10 项残余推力和=3069/2048 <= 3/2=3/2, x(9)=1/512 > 0
+
+=== 4. 步长不超过核宽时的落核 vs 跳穿反例实算 ===
+核宽=2, x(t-1)>5 且 |x(t)-x(t-1)|<=2 => x(t)>3, 故 x(t)∈(3,5]⊂[3,5]
+
+=== 5. 正仿射等变小模型实算 ===
+  a=1/2, b=7/3: d2=[Fraction(3, 1), Fraction(4, 1)], d2'=[Fraction(3, 2), Fraction(2, 1)], a*d2=[Fraction(3, 2), Fraction(2, 1)]
+  a=3, b=7/3: d2=[Fraction(3, 1), Fraction(4, 1)], d2'=[Fraction(9, 1), Fraction(12, 1)], a*d2=[Fraction(9, 1), Fraction(12, 1)]
+  a=-1, b=7/3: d2=[Fraction(3, 1), Fraction(4, 1)], d2'=[Fraction(3, 1), Fraction(4, 1)], a*d2=[Fraction(-3, 1), Fraction(-4, 1)]
+  a=0, b=7/3: d2=[Fraction(3, 1), Fraction(4, 1)], d2'=[Fraction(0, 1), Fraction(0, 1)], a*d2=[Fraction(0, 1), Fraction(0, 1)]
