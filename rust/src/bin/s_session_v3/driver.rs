@@ -992,7 +992,10 @@ mod s4_shared {
             Self::with_clock_declared(clock_value, None)
         }
         /// #1769：带结构源声明建库（默认三输入时钟）。
-        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        #[cfg(any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_session_heavy_subset_testonly"
+        ))]
         pub(super) fn declared(namespace: &str) -> Self {
             let source = newchan_rust::structure_source::Declaration::parse(
                 &json!({"category":"TestOnlyStructure","namespaces":[namespace]}),
@@ -1044,7 +1047,10 @@ mod s4_shared {
             }
         }
         /// #1769：真实 System 时钟描述（固定三键）；读数由 `v2::system_clock_test` 注入。
-        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        #[cfg(any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_session_heavy_subset_testonly"
+        ))]
         pub(super) fn system() -> Self {
             Self::with_clock(
                 json!({"schema_revision":"s-clock-system/1","clock_id":"s3-driver-system","unit":"ns"}),
@@ -1059,7 +1065,10 @@ mod s4_shared {
                 crate::v3::admission_anchor::test_prepare(&self.db).into(),
             )
         }
-        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        #[cfg(any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_session_heavy_subset_testonly"
+        ))]
         pub(super) fn open_with_config(
             &self,
             epoch: &str,
@@ -1078,7 +1087,10 @@ mod s4_shared {
                 crate::v3::admission_anchor::test_prepare(&self.db).into(),
             )
         }
-        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        #[cfg(any(
+            not(feature = "s_s4_lock_subset_testonly"),
+            feature = "s_session_heavy_subset_testonly"
+        ))]
         pub(super) fn ingest(n: i64) -> Value {
             let row = match n {
                 1 => ("a", 0, 6, 12, 3, 7),
@@ -1406,7 +1418,8 @@ mod s4_shared {
 #[cfg(all(
     test,
     feature = "s_s4_lock_subset_testonly",
-    not(feature = "s_h1_lock_subset_testonly")
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_session_heavy_subset_testonly")
 ))]
 mod tests {
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
@@ -1423,7 +1436,10 @@ mod tests {
 #[cfg(all(
     test,
     not(feature = "s_h1_lock_subset_testonly"),
-    not(feature = "s_s4_lock_subset_testonly")
+    any(
+        not(feature = "s_s4_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
 ))]
 mod tests {
     use super::s4_shared::*;

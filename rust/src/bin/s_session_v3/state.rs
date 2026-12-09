@@ -2721,7 +2721,13 @@ pub(super) mod cold_audit_probe {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        feature = "s_session_heavy_subset_testonly"
+    )
+))]
 mod tests {
     use super::*;
     use crate::v3::prepared::tests::Fixture;
