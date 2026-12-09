@@ -355,8 +355,8 @@ jobs:
   # PR run 39382771454 落在 EPYC 9V45，tb02w 1755s、job 31 分钟；PR run 39386754336 落在 EPYC 7763，tb02w 3877s、job 67 分钟。
   # 拆前 timeout 150（7e914f1e55，容纳单 job 全程）；拆后按各 job 实测分别设上限，仍兼作 #1406 挂死保护。
   rust-check:
-    # #1875：移入 s-observer（~65 s）之后的 Wave-2，使 Wave-1 严守 15 个 CI 作业（含 DevSkim 与 formal-math 合计 17 <= 18），
-    #   消除 release-locks 在 Wave-1 排队 37 s 等待 DevSkim 释放槽位的问题；本作业 ~104 s 于 ~171 s 收尾不入关键路径。
+    # #1875：移入 s-observer（~38–65 s）之后的 Wave-2，不挤占 Wave-1 槽位；
+    #   三车道并发后约 ~65–75 s 收尾（总计 ~+115 s），提前释放 Wave-2 槽位给分片扇出且不入关键路径。
     needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -392,23 +392,23 @@ jobs:
         id: setup
 
       # #1608/#1875：11 项脚本自测/#1640 源码机检/rustfmt 与三档 cargo check（-D warnings）+ backtest_bin 新增库测试：
-      #   命中温缓存且可用核数 >= 2 时，经 clone-cargo-target-deps.py 按 Cargo Layout v2/v1
-      #   克隆第三方依赖（out 硬链接、fingerprint 独立拷贝、排除本仓 newchan_rust），拆为双车道并发：
-      #   - 车道 0（主 target）：default check + s_session check（~83 s）
-      #   - 车道 1（独立 target）：backtest_bin check + backtest_bin nautilus 库测试（~52 s），
-      #     紧接在车道 1 尾部空闲窗口执行 11 项互不依赖且不触碰 rust/target 的脚本/源码机检与 rustfmt（~18 s），
-      #     与车道 0 尾段完全重叠（消除原先 18 s 串行前置等待，总耗时由 ~101 s 压至 ~83 s）。
-      #   两车道各自独立子 shell 且显式 wait 逐一核验退出码，绝不吞错；冷缓存（含首次 push main
-      #   预热第三方缓存）自动回落主 target 串行执行，先跑脚本与格式检查再顺序执行四项 cargo 检查，
-      #   确保全部第三方依赖写入主缓存。
+      #   命中温缓存且可用核数 >= 3 时，经 clone-cargo-target-deps.py 按 Cargo Layout v2/v1
+      #   克隆两份独立第三方依赖（out 硬链接、fingerprint 独立拷贝、排除本仓 newchan_rust），拆为三车道并发：
+      #   - 车道 0（主 target）：s_session check（~57 s，单核前端瓶颈独享一车道）
+      #   - 车道 1（独立 target 1）：backtest_bin check + backtest_bin nautilus 库测试（~53 s）
+      #   - 车道 2（独立 target 2）：default check（~32 s）+ 11 项脚本/源码机检与 rustfmt（~18 s，合计 ~50 s）
+      #   将原先车道 0 串行的 default check（~32 s）从 s_session 关键路径移出；可用核数 == 2 或二次克隆失败时
+      #   退回双车道并发；冷缓存（含首次 push main 预热第三方缓存）自动回落主 target 串行执行，先跑脚本与格式检查
+      #   再顺序执行四项 cargo 检查，确保全部第三方依赖写入主缓存。每条车道独立子 shell 且显式 wait 逐一核验退出码，绝不吞错。
       - name: Parallel script checks, fmt, cargo check (default / backtest_bin / s_session), and backtest_bin lib tests (#1141/#1588/#1608/#1640/#611/#1875)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: |
           set -euo pipefail
           jobs="${CI_CARGO_JOBS:-1}"
-          par_target="$RUNNER_TEMP/rust-check-par-target"
+          par_target_1="$RUNNER_TEMP/rust-check-par-target-1"
+          par_target_2="$RUNNER_TEMP/rust-check-par-target-2"
           scripts_out="$RUNNER_TEMP/rust-check-scripts.log"
-          cleanup() { rm -rf "$par_target"; }
+          cleanup() { rm -rf "$par_target_1" "$par_target_2"; }
           trap cleanup EXIT
 
           run_script_self_tests_and_fmt() {
@@ -536,17 +536,85 @@ jobs:
             CARGO_TARGET_DIR="$target_dir" "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
           }
 
-          clone_rc=2
+          clone1_rc=2
+          clone2_rc=2
           if [ "$jobs" -ge 2 ]; then
-            clone_rc=0
+            clone1_rc=0
             python3 ../.github/scripts/clone-cargo-target-deps.py \
-              --src target --dst "$par_target" --profile debug \
-              --require-crate rusqlite --require-crate nautilus_backtest || clone_rc=$?
+              --src target --dst "$par_target_1" --profile debug \
+              --require-crate rusqlite --require-crate nautilus_backtest || clone1_rc=$?
+          fi
+          if [ "$jobs" -ge 3 ] && [ "$clone1_rc" -eq 0 ]; then
+            clone2_rc=0
+            python3 ../.github/scripts/clone-cargo-target-deps.py \
+              --src target --dst "$par_target_2" --profile debug \
+              --require-crate rusqlite --require-crate nautilus_backtest || clone2_rc=$?
           fi
 
-          if [ "$clone_rc" -eq 0 ]; then
+          if [ "$clone1_rc" -eq 0 ] && [ "$clone2_rc" -eq 0 ]; then
+            lane0_jobs=$(( jobs / 2 ))
+            lane1_jobs=$(( (jobs + 2) / 3 ))
+            lane2_jobs=$(( jobs / 3 ))
+            if (( lane0_jobs < 1 )); then lane0_jobs=1; fi
+            if (( lane1_jobs < 1 )); then lane1_jobs=1; fi
+            if (( lane2_jobs < 1 )); then lane2_jobs=1; fi
+            echo "rust-check mode=parallel-3lane jobs=$jobs lane0_jobs=$lane0_jobs lane1_jobs=$lane1_jobs lane2_jobs=$lane2_jobs"
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_s_session_check "$PWD/target" "$lane0_jobs" ) &
+              rc_ss=0; wait "$!" || rc_ss=$?
+              echo "lane0: rc_s_session=$rc_ss"
+              if (( rc_ss != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane0.log" 2>&1 &
+            pid0=$!
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_backtest_check "$par_target_1" "$lane1_jobs" ) &
+              rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
+              ( set -euo pipefail; run_backtest_lib_test "$par_target_1" "$lane1_jobs" ) &
+              rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
+              echo "lane1: rc_backtest_check=$rc_bt_chk rc_backtest_test=$rc_bt_tst"
+              if (( rc_bt_chk != 0 || rc_bt_tst != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane1.log" 2>&1 &
+            pid1=$!
+            (
+              set -euo pipefail
+              ( set -euo pipefail; run_default_check "$par_target_2" "$lane2_jobs" ) &
+              rc_def=0; wait "$!" || rc_def=$?
+              ( set -euo pipefail; run_script_self_tests_and_fmt "$scripts_out" ) &
+              rc_scripts=0; wait "$!" || rc_scripts=$?
+              echo "lane2: rc_default=$rc_def rc_scripts=$rc_scripts"
+              if (( rc_def != 0 || rc_scripts != 0 )); then exit 1; fi
+            ) > "$RUNNER_TEMP/rust-check-lane2.log" 2>&1 &
+            pid2=$!
+
+            rc0=0
+            wait "$pid0" || rc0=$?
+            rc1=0
+            wait "$pid1" || rc1=$?
+            rc2=0
+            wait "$pid2" || rc2=$?
+
+            if [ -f "$scripts_out" ]; then
+              cat "$scripts_out"
+            fi
+            echo "::group::rust-check lane 0 (s_session check, rc=$rc0)"
+            cat "$RUNNER_TEMP/rust-check-lane0.log"
+            echo "::endgroup::"
+            echo "::group::rust-check lane 1 (backtest_bin check + lib tests, rc=$rc1)"
+            cat "$RUNNER_TEMP/rust-check-lane1.log"
+            echo "::endgroup::"
+            echo "::group::rust-check lane 2 (default check + scripts/fmt, rc=$rc2)"
+            cat "$RUNNER_TEMP/rust-check-lane2.log"
+            echo "::endgroup::"
+            echo "rust-check summary: mode=parallel-3lane rc0=$rc0 rc1=$rc1 rc2=$rc2"
+            if (( rc0 != 0 || rc1 != 0 || rc2 != 0 )); then
+              exit 1
+            fi
+          elif [ "$clone1_rc" -eq 0 ]; then
             lane_jobs=$(( jobs / 2 ))
-            echo "rust-check mode=parallel jobs=$jobs lane_jobs=$lane_jobs"
+            if (( lane_jobs < 1 )); then lane_jobs=1; fi
+            echo "rust-check mode=parallel jobs=$jobs lane_jobs=$lane_jobs clone2_rc=$clone2_rc"
             (
               set -euo pipefail
               ( set -euo pipefail; run_default_check "$PWD/target" "$lane_jobs" ) &
@@ -559,9 +627,9 @@ jobs:
             pid0=$!
             (
               set -euo pipefail
-              ( set -euo pipefail; run_backtest_check "$par_target" "$lane_jobs" ) &
+              ( set -euo pipefail; run_backtest_check "$par_target_1" "$lane_jobs" ) &
               rc_bt_chk=0; wait "$!" || rc_bt_chk=$?
-              ( set -euo pipefail; run_backtest_lib_test "$par_target" "$lane_jobs" ) &
+              ( set -euo pipefail; run_backtest_lib_test "$par_target_1" "$lane_jobs" ) &
               rc_bt_tst=0; wait "$!" || rc_bt_tst=$?
               ( set -euo pipefail; run_script_self_tests_and_fmt "$scripts_out" ) &
               rc_scripts=0; wait "$!" || rc_scripts=$?
@@ -589,7 +657,7 @@ jobs:
               exit 1
             fi
           else
-            echo "rust-check mode=sequential jobs=$jobs clone_rc=$clone_rc"
+            echo "rust-check mode=sequential jobs=$jobs clone_rc=$clone1_rc"
             ( set -euo pipefail; run_script_self_tests_and_fmt "$scripts_out" ) &
             rc_scripts=0; wait "$!" || rc_scripts=$?
             if [ -f "$scripts_out" ]; then
