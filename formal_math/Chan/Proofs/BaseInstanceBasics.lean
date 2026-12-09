@@ -1190,6 +1190,26 @@ theorem tickBase_strictPriceDir_zigzag_joined_spans
 
 end Item1Alternating
 
+/-! ## 第 2 项：四种基底的 `BaseInterface` 字段核对与同标签级别序 -/
+
+section Item2BaseInterface
+
+variable {P : Type u} [LinearOrder P]
+
+/-- 四种基底在空输入上的 `build` 字段均返回空交替序列。 -/
+theorem fourBases_empty_input_nil (policy : InitIncludePolicy) (r : PenRule)
+    (start : Nat) (cfg : SegRuleConfig) :
+    ((segmentBase (P := P) policy r start cfg).build []).seq.items = [] ∧
+    ((fractalDirectBase (P := P) policy).build []).seq.items = [] ∧
+    ((klineOverlapBase (P := P) policy).build []).seq.items = [] ∧
+    ((tickBase (P := P)).build ⟨[], .nil⟩).seq.items = [] := by
+  refine ⟨?_, rfl, rfl, rfl⟩
+  have hseg := Chan.Proofs.SegLand.segmentBase_eq_nil_of_le (P := P) policy r start cfg []
+    (Nat.zero_le start)
+  rw [hseg]
+
+end Item2BaseInterface
+
 end
 
 end Chan.Proofs.BaseInstanceBasics
