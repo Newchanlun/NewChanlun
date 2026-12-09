@@ -1,0 +1,2 @@
+HAS_SCIPY = True
+LP max DIF_s subject to hist_u >= 0 on (s, t]: 68.838508 at t=160, s=155

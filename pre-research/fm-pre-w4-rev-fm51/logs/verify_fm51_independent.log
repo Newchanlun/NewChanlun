@@ -1,0 +1,47 @@
+=== PART 1: INERTIA-MACD BOUNDS ===
+[1a] sum k_j = 7 (expected 7)
+[1a] sum (j+1)k_j = 133 (expected 133)
+[1a] DEA limit = 161 (expected 161)
+[1a] Alt reading (price t <= price (t-1)): DIF sup = 126 (expected 126), DEA sup = 154 (expected 154)
+[1b] Kernel identities for DIF, DEA and hist_u = 8*(DEA_u - DEA_{u-1}) verified on 500 random rational paths (T <= 30): 0 mismatches
+[1c] S_dif(t) strictly increasing & < 133 for t=0..500: S_dif(100)=132.355076, S_dif(500)=133.000000000000
+[1c] S_dea(t) strictly increasing & < 161 for t=0..200: S_dea(100)=160.051654, S_dea(200)=160.999188950
+[1d] Extremal paths verified for a in {0, 1/3, 1, 5/2}, t=0..34: exact attainment of a*S_dif(t), a*S_dea(t); at a=0 equality 0 = 133*0 = 161*0 holds
+[1e-A] Exhaustive integer d2 in {-1,0,1}^10, 5 v1 values: 295245 paths, 1177628 top indices, 0 violations of B1/B2/B3 (per-t B3 instances=0)
+[1e-B] Exhaustive fractional d2 in {-1,-1/2,0,1/2,1}^6, 3 v1 values: 46875 paths, 126919 top indices, 0 violations
+[1f] Long-horizon random (2000 paths, T=160): 44750 tops, 170589 DEA>161 bars (all rose), 310390 B3 (s,t) pairs (all had green bar in (s,t]): 0 violations
+[1g] Max DIF_(t-1) = 140, Max DEA_(t-1) = 168
+[1g] Extremal path t=160, s=159: DEA_s=167.9845 (>161!), DIF_s=139.9895, DEA_t=160.9857, hist_s=-55.9901, hist_t=-55.9908
+[1h] Pure-deceleration search for DIF-peak variant counterexample: None
+[1h] Tent-profile search for DIF-peak variant: best min hist in (s,t] = -26.330329, info=(15, 30, 28, 45, 134.3132494916914, 120.78474188431298, 99.37435865117602, 112.53952319071847, -26.33032907908489)
+
+[1i] Full audit of caseFPath:
+  i= 0: P=   0  d1= 2000  d2=     1  DIF=   0.0000  DEA=   0.0000  hist=    0.0000
+  i= 1: P=2000  d1= 2001  d2=     1  DIF= 159.5442  DEA=  31.9088  hist=  255.2707
+  i= 2: P=4001  d1= 2002  d2= -2010  DIF= 442.3489  DEA= 113.9968  hist=  656.7041
+  i= 3: P=6003  d1=   -8  d2=     0  DIF= 818.5823  DEA= 254.9139  hist= 1127.3367
+  i= 4: P=5995  d1=   -8  d2=     0  DIF=1103.3853  DEA= 424.6082  hist= 1357.5541
+  i= 5: P=5987  d1=   -8  d2=     0  DIF=1313.3091  DEA= 602.3484  hist= 1421.9215
+  i= 6: P=5979  d1=   -8  d2=     0  DIF=1462.1747  DEA= 774.3137  hist= 1375.7222
+  i= 7: P=5971  d1=   -8  d2=     8  DIF=1561.5062  DEA= 931.7522  hist= 1259.5081
+  i= 8: P=5963  d1=    0  d2=     0  DIF=1620.8969  DEA=1069.5811  hist= 1102.6315
+  i= 9: P=5963  d1=    0  d2=     0  DIF=1648.9563  DEA=1185.4561  hist=  927.0003
+  i=10: P=5963  d1=    0  d2=     0  DIF=1652.1486  DEA=1278.7946  hist=  746.7079
+  All indices with |d2(i)| > 1 (checked i=0..10, constant afterwards): [(2, Fraction(-2010, 1)), (7, Fraction(8, 1))]
+  Exact DIF_3 = 35398404272/43243551 (>133? True)
+  Exact DEA_3 = 275584591072/1081088775 (>161? True)
+  Exact DEA_2 = 70222628/616005 (~113.9968, >161? False)
+  hist for u=0..3: [0.0, 255.27065527065528, 656.7041241548364, 1127.3366809825586]
+
+=== PART 2: MARKET PREDICATES ===
+[2] Tested 27 paths for 1-party & 2-party constructions: 0 failures
+[2] Enumerated 1458 small markets (H=3): efficientPriceMarket_exists_value failures=0, zero-path ¬Eff(lastTradeValue) count=0
+
+=== PART 3: core_hit_in_closed_window ===
+[3a] Joint satisfiability witness (side=.up): anchor=[3,5], price=[6,6,5,4,...], res=[Fraction(0, 1), Fraction(0, 1), Fraction(1, 1), Fraction(0, 1), Fraction(0, 1)], budget=1, strength=1, M=2, bound=3, core hits=[2, 3]
+[3b] Exhaustive check of core_hit_in_closed_window (both sides, hi in {0,1,2}, strength in {1,2}): 47162 valid instances, 0 violations
+[3c] Necessity of all 4 premises of core_hit_in_closed_window verified:
+  - Drop he: p(t)=6, anchor=[3,5], restore=-1 -> hp, hout, hstep hold; never hits [3,5]
+  - Drop hp: p(t)=6+t, anchor=[3,5], restore=0 -> he(B=0), hout, hstep(1<=2) hold; never hits [3,5]
+  - Drop hout: p(t)=2, side=.up, anchor=[3,5], restore=+1 -> he(B=0, res=-1), hp(strength=1), hstep(0<=2), M=0, bound=1; p(1)=2 not in [3,5]!
+  - Drop hstep: overshootModel 0,3,0,3,... on anchor=[1,2] (width 1, step 3) / consolActiveAgreement (width 2, step 6): never hits core

@@ -1,0 +1,48 @@
+'ChanTest.HypothesesWitnesses.wit_nonIdenticalTrading_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_inertiaHyp_violated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_symUnimodalBarGroupHyp_violated_and_odd_sat' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_efficientPriceMarket_violated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_linearPullbackHyp_violated_all_params' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_dynamicsHypBundle_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_exhaustion_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_pullback_zero_field' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_pullback_full_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_linear_pullback_insufficient_for_crossing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_drop_divNow_separates_divReturnsToCenterHyp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_liveness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_stepsMonotone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_carryCapBridge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_quadratic_window_tight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_hypotheses_cross_without_core_hit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_fixed_inertia_needs_outward_velocity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_halfPeakArea_nonsym_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_stmts_premises_part1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_stmts_premises_part2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_inertia_constants_closed_form' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.HypothesesWitnesses.wit_inertia_bounds_fail_without_inertia' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

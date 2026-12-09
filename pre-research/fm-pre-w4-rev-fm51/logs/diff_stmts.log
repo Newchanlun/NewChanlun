@@ -1,0 +1,132 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm51/inputs/Fm51Stmts.draft.lean	2026-12-09 13:33:56
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm51/inputs/Fm51Stmts.revised.lean	2026-12-09 13:33:53
+@@ -1,6 +1,7 @@
+ module
+ 
+ public import Chan.Hypotheses.Dynamics
++public import Chan.Proxy.Macd
+ public import Mathlib.Data.Rat.Floor
+ 
+ /-!
+@@ -25,7 +26,7 @@
+ namespace Chan.Proofs.HypothesesBasics
+ 
+ open Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Order Chan.Defs.Path Chan.Defs.Signal
+-open Chan.Hypotheses
++open Chan.Hypotheses Chan.Proxy
+ 
+ /-! ## 辅助定义 -/
+ 
+@@ -92,36 +93,22 @@
+       NonIdenticalTrading m := by
+   sorry
+ 
+-/-- 对任意价格轨迹 `x : InfPath ℚ`，存在带标签市场 `m` 与估值函数 `value`，
+-使 `tradePrice m = x` 且同时违反 `EfficientPriceMarket m value` 与 `NonIdenticalTrading m`。 -/
+-theorem exists_inefficient_identical_market_for_path (x : InfPath ℚ) :
+-    ∃ (m : TaggedMarket) (value : List (List OrderEvent) → ℚ),
++/-- 【核验工位替换第 2 条，FM-51 反例先行】对任意价格轨迹 `x : InfPath ℚ`，存在只有一名参与者的
++带标签市场 `m`，其成交价投影等于 `x`，在统一估值口径 `lastTradeValue` 下满足 `EfficientPriceMarket`，
++而不满足 `NonIdenticalTrading`（完全趋同：一人自我交易）。对应 [072:32]「就算一个庄家自己全买了，
++一个人天天自我交易，也永远逃不出形态学画的圈圈」：两前提不成立时同样不约束轨迹。 -/
++theorem exists_efficient_identical_market_for_path (x : InfPath ℚ) :
++    ∃ m : TaggedMarket,
+       tradePrice m = x ∧
+-      ¬ EfficientPriceMarket m value ∧
++      EfficientPriceMarket m lastTradeValue ∧
+       ¬ NonIdenticalTrading m := by
+-  sorry
+-
+-/-- 对任意轨迹谓词 `P : InfPath ℚ → Prop`，要求所有同时满足 `EfficientPriceMarket`
+-与 `NonIdenticalTrading` 的市场满足 `P (tradePrice m)`，等价于对一切轨迹 `x` 成立 `P x`。 -/
+-theorem path_prop_iff_of_efficient_nonIdentical (P : InfPath ℚ → Prop) :
+-    (∀ (m : TaggedMarket) (value : List (List OrderEvent) → ℚ),
+-      EfficientPriceMarket m value → NonIdenticalTrading m → P (tradePrice m)) ↔
+-    (∀ x : InfPath ℚ, P x) := by
+-  sorry
+-
+-/-- 即使固定估值函数为 `lastTradeValue`，要求所有同时满足 `EfficientPriceMarket m lastTradeValue`
+-与 `NonIdenticalTrading m` 的市场满足 `P (tradePrice m)`，仍等价于对一切轨迹 `x` 成立 `P x`。 -/
+-theorem path_prop_iff_of_fixed_lastTradeValue_nonIdentical (P : InfPath ℚ → Prop) :
+-    (∀ m : TaggedMarket,
+-      EfficientPriceMarket m lastTradeValue → NonIdenticalTrading m → P (tradePrice m)) ↔
+-    (∀ x : InfPath ℚ, P x) := by
+   sorry
+ 
+-/-- 单独施加 `NonIdenticalTrading` 也不对价格轨迹施加任何额外约束：
+-对任意轨迹谓词 `P`，满足 `NonIdenticalTrading` 的市场均满足 `P (tradePrice m)` 当且仅当对一切轨迹成立 `P x`。 -/
+-theorem nonIdenticalTrading_constrains_no_path (P : InfPath ℚ → Prop) :
+-    (∀ m : TaggedMarket, NonIdenticalTrading m → P (tradePrice m)) ↔
+-    (∀ x : InfPath ℚ, P x) := by
++/-- 【核验工位建议追加】带自由估值参数的 `EfficientPriceMarket` 在市场层恒可满足：
++对任意带标签市场 `m`，存在估值函数 `value` 使 `EfficientPriceMarket m value`。
++这条把「估值参数任取时价格有效性没有内容」写成显式陈述。 -/
++theorem efficientPriceMarket_exists_value (m : TaggedMarket) :
++    ∃ value : List (List OrderEvent) → ℚ, EfficientPriceMarket m value := by
+   sorry
+ 
+ /-! ## 二、门禁 14 正仿射等变引理与 `halfPeakArea` 性质（待证清单第 7 项） -/
+@@ -311,8 +298,63 @@
+       |price (k + 1) - price k| ≤ anchor.hi - anchor.lo) :
+     ∃ t' : ℕ, onset < t' ∧ t' ≤ bound ∧
+       anchor.lo ≤ price t' ∧ price t' ≤ anchor.hi := by
++  sorry
++
++/-- 【核验工位建议追加】`crossing_in_closed_window` 的显式窗口长度。 -/
++def closedWindow (s : DynamicsInputs) (budget : ℚ) : ℕ :=
++  crossingWindowBound
++    (directedEdgeDist s.price s.onset s.side s.anchor)
++    (directedOnsetVel s.price s.onset s.side)
++    budget s.minRestoringForce
++
++/-- 【核验工位建议追加】衰竭加回复推出在有时间上界的窗口内落入闭核（第 6 项落核式）：
++在 `ExhaustionHyp` 与 `PullbackHyp` 下，若离开时刻严格位于离开侧核外、且窗口
++`[s.onset, s.onset + 1 + closedWindow s budget)` 内每步价格变化绝对值不超过核宽，
++则在同一窗口 `(s.onset, s.onset + 1 + closedWindow s budget]` 内存在落入闭核的时刻。
++去掉步长前提的反例为 `wit_hypotheses_cross_without_core_hit`。 -/
++theorem core_hit_in_closed_window (s : DynamicsInputs) (budget : ℚ)
++    (he : ExhaustionHyp s.residual s.side s.onset budget)
++    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce)
++    (hout : match s.side with
++      | .up => s.anchor.hi < s.price s.onset
++      | .down => s.price s.onset < s.anchor.lo)
++    (hstep : ∀ k : ℕ, s.onset ≤ k → k < s.onset + 1 + closedWindow s budget →
++      |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo) :
++    ∃ t : ℕ, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧
++      s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi := by
+   sorry
+ 
++/-! ## 三之二、惯性下的三条界（待证清单第 3 项，核验工位补写） -/
++
++/-- 标准参数 `(12, 26, 9)`、三线首值播种的 MACD 参数。 -/
++def stdMacd : MacdParams := MacdParams.firstValue 12 26 9 (by decide)
++
++/-- 【核验工位补写，第 3 项第一条】惯性下见顶那根的 DIF 与 DEA 上界：
++若价格路径满足惯性假设 `InertiaHyp price a`（二阶差分绝对值不超过 `a`），且下标 `t` 是见顶那根
++（下一根不高于它：`price (t + 1) ≤ price t`），则标准 `(12, 26, 9)` 首值播种的 `macdSeq` 在 `t` 处
++`dif ≤ 133 * a` 且 `dea ≤ 161 * a`。常数为上确界：`133 = Σ_{j≥0} (j+1) k_j`，
++`161 = 133 + (4/5)/(1/5) · Σ_{j≥0} k_j`，`k_j = (25/27)^(j+1) - (11/13)^(j+1)`；
++对每个有限 `t` 可达逐 `t` 的部分和，跨 `t` 不可达。 -/
++theorem macd_dif_dea_le_at_top_of_inertia (price : InfPath ℚ) (a : ℚ)
++    (hin : InertiaHyp price a) (t : ℕ) (htop : price (t + 1) ≤ price t) :
++    (macdSeq stdMacd price t).dif ≤ 133 * a ∧ (macdSeq stdMacd price t).dea ≤ 161 * a := by
++  sorry
++
++/-- 【核验工位补写，第 3 项第二条】惯性下 DEA 高于 `161 * a` 时下一根必续涨。 -/
++theorem price_rises_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
++    (hin : InertiaHyp price a) (t : ℕ) (hdea : 161 * a < (macdSeq stdMacd price t).dea) :
++    price t < price (t + 1) := by
++  sorry
++
++/-- 【核验工位补写，第 3 项第三条】惯性下 DEA 峰值超过 `161 * a` 则见顶前柱子必先翻绿：
++若 `s ≤ t`、`t` 是见顶那根、且 `s` 处 DEA 高于 `161 * a`，则存在 `u` 满足 `s < u ≤ t`
++且 `u` 处柱高 `hist < 0`。 -/
++theorem green_bar_before_top_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
++    (hin : InertiaHyp price a) (s t : ℕ) (hst : s ≤ t) (htop : price (t + 1) ≤ price t)
++    (hpeak : 161 * a < (macdSeq stdMacd price s).dea) :
++    ∃ u : ℕ, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0 := by
++  sorry
++
+ /-! ## 四、对抗延拓定理（待证清单第 6 项） -/
+ 
+ /-- 任意有限前缀的对抗延拓定理：对任意长度 `onset + 1` 的有限前缀 `h`、任意锚定区间 `anchor`

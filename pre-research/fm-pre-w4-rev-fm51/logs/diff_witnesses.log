@@ -1,0 +1,57 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm51/inputs/Fm51Witnesses.draft.lean	2026-12-09 13:33:57
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-w4-rev-fm51/inputs/Fm51Witnesses.revised.lean	2026-12-09 13:33:54
+@@ -1,6 +1,7 @@
+ module
+ 
+ public import Chan.Hypotheses.Dynamics
++public import Chan.Proxy.Macd
+ public import Chan.Proofs.DynamicsCrossing
+ public import Chan.Proofs.DivergenceLimitsBoundedTerm
+ public import ChanTest.DynamicsCrossingWitnesses
+@@ -880,5 +881,46 @@
+   · intro t ht; omega
+   · simp [outwardLinePath, anchorC]; norm_num
+   · simp [outwardLinePath]
++
++/-! ## 惯性三条界的常数与去惯性反例 -/
++
++open Chan.Proxy
++
++/-- 见证侧标准参数 `(12, 26, 9)`、三线首值播种的 MACD 参数（与陈述文件的 `stdMacd` 同式，独立定义）。 -/
++def stdMacdLocal : MacdParams := MacdParams.firstValue 12 26 9 (by decide)
++
++/-- 常数闭式：`q26 = 25/27`、`q12 = 11/13`、`q9 = 4/5` 时，
++`Σ_{j≥0} (j+1) k_j = q26/(1-q26)^2 - q12/(1-q12)^2 = 133`，
++`Σ_{j≥0} k_j = q26/(1-q26) - q12/(1-q12) = 7`，
++`133 + (q9/(1-q9)) * 7 = 161`。 -/
++theorem wit_inertia_constants_closed_form :
++    (25 / 27 : ℚ) / (1 - 25 / 27) ^ 2 - (11 / 13) / (1 - 11 / 13) ^ 2 = 133 ∧
++    (25 / 27 : ℚ) / (1 - 25 / 27) - (11 / 13) / (1 - 11 / 13) = 7 ∧
++    (133 : ℚ) + (4 / 5) / (1 - 4 / 5) * 7 = 161 := by
++  norm_num
++
++/-- 手给价格（情形 F 形状）：`0, 2000, 4001, 6003` 逐笔加速上冲，随后 5 根各跌 `8`（共跌 `40`），此后走平于 `5963`。 -/
++def caseFPath : InfPath ℚ := fun i =>
++  [0, 2000, 4001, 6003, 5995, 5987, 5979, 5971, 5963].getD i 5963
+ 
++/-- 去掉惯性假设的反例：取 `a = 1`。见顶那根之前的两个二阶差分绝对值都不超过 `1`，
++只有见顶那一步（下标 `2` 的二阶差分为 `-2010`）违反，因而 `¬ InertiaHyp caseFPath 1`；
++`t = 3` 是见顶那根（`caseFPath 4 ≤ caseFPath 3`），而 `dif > 133`、`dea > 161`，
++且 `u ≤ 3` 的柱子全部非负（取 `s = t = 3` 时第三条界的结论落空）。
++三条界的其余前提全部成立，只缺惯性。 -/
++theorem wit_inertia_bounds_fail_without_inertia :
++    (∀ i : ℕ, i < 2 →
++      |(caseFPath (i + 2) - caseFPath (i + 1)) - (caseFPath (i + 1) - caseFPath i)| ≤ 1) ∧
++    ¬ InertiaHyp caseFPath 1 ∧
++    caseFPath 4 ≤ caseFPath 3 ∧
++    133 * 1 < (macdSeq stdMacdLocal caseFPath 3).dif ∧
++    161 * 1 < (macdSeq stdMacdLocal caseFPath 3).dea ∧
++    (∀ u : ℕ, u ≤ 3 → 0 ≤ (macdSeq stdMacdLocal caseFPath u).hist) := by
++  refine ⟨by decide +kernel, ?_, by decide +kernel, by decide +kernel, by decide +kernel,
++    by decide +kernel⟩
++  intro h
++  have h2 := h.2 2
++  revert h2
++  decide +kernel
++
+ end ChanTest.HypothesesWitnesses

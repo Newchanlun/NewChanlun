@@ -1,0 +1,685 @@
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:41:142: error: Tactic `rfl` failed: The left-hand side
+  TaggedMarket
+is not definitionally equal to the right-hand side
+  fun m => tradePrice m = x ∧ EfficientPriceMarket m lastTradeValue ∧ ¬NonIdenticalTrading m
+
+x : InfPath ℚ
+⊢ ∃ m, tradePrice m = x ∧ EfficientPriceMarket m lastTradeValue ∧ ¬NonIdenticalTrading m
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:42:145: error: Expected type must not contain free variables
+  ∃ m, tradePrice m = x ∧ EfficientPriceMarket m lastTradeValue ∧ ¬NonIdenticalTrading m
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:43:143: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:44:144: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:45:144: error: `grind` failed
+case grind
+x : InfPath ℚ
+h : ∀ (a : TaggedMarket), tradePrice a = x → EfficientPriceMarket a lastTradeValue → NonIdenticalTrading a
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ (a : TaggedMarket), tradePrice a = x → EfficientPriceMarket a lastTradeValue → NonIdenticalTrading a
+  [eqc] True propositions
+    [prop] ∀ (a : TaggedMarket), tradePrice a = x → EfficientPriceMarket a lastTradeValue → NonIdenticalTrading a
+  [ematch] E-matching patterns
+    [thm] h: [tradePrice #2]
+    [thm] h: [EfficientPriceMarket #2 `[lastTradeValue]]
+    [thm] h: [NonIdenticalTrading #2]
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:46:144: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  x : InfPath ℚ
+  ⊢ ∃ m, tradePrice m = x ∧ EfficientPriceMarket m lastTradeValue ∧ ¬NonIdenticalTrading m
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:49:109: error: Tactic `rfl` failed: The left-hand side
+  List (List OrderEvent) → ℚ
+is not definitionally equal to the right-hand side
+  fun value => EfficientPriceMarket m value
+
+m : TaggedMarket
+⊢ ∃ value, EfficientPriceMarket m value
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:50:112: error: Expected type must not contain free variables
+  ∃ value, EfficientPriceMarket m value
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:51:110: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:52:111: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:53:111: error: `grind` failed
+case grind
+m : TaggedMarket
+h : ∀ (a : List (List OrderEvent) → ℚ), ¬EfficientPriceMarket m a
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ (a : List (List OrderEvent) → ℚ), ¬EfficientPriceMarket m a
+  [eqc] True propositions
+    [prop] ∀ (a : List (List OrderEvent) → ℚ), ¬EfficientPriceMarket m a
+  [ematch] E-matching patterns
+    [thm] h: [EfficientPriceMarket `[m] #0]
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:54:111: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  m : TaggedMarket
+  ⊢ ∃ value, EfficientPriceMarket m value
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:57:524: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun t => s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧ s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi
+
+s : DynamicsInputs
+budget : ℚ
+he : ExhaustionHyp s.residual s.side s.onset budget
+hp : PullbackHyp s.anchor s.restore s.minRestoringForce
+hout :
+  match s.side with
+  | Dir.up => s.anchor.hi < s.price s.onset
+  | Dir.down => s.price s.onset < s.anchor.lo
+hstep :
+  ∀ (k : ℕ),
+    s.onset ≤ k → k < s.onset + 1 + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+⊢ ∃ t, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧ s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:58:527: error: Expected type must not contain free variables
+  ∃ t, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧ s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:59:525: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:60:526: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:61:526: error: `grind` failed
+case grind.1.2.1.1.1.2.2.1.2.1.1.2.1.2.1.1.1.1.1
+s : DynamicsInputs
+budget : ℚ
+he : ExhaustionHyp s.residual s.side s.onset budget
+hp : PullbackHyp s.anchor s.restore s.minRestoringForce
+hout :
+  match s.side with
+  | Dir.up => s.anchor.hi < s.price s.onset
+  | Dir.down => s.price s.onset < s.anchor.lo
+hstep :
+  ∀ (k : ℕ),
+    s.onset ≤ k → k < s.onset + 1 + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+h :
+  ∀ (a : ℕ), a ≤ s.onset ∨ s.onset + closedWindow s budget + 2 ≤ a ∨ ¬s.anchor.lo ≤ s.price a ∨ ¬s.price a ≤ s.anchor.hi
+h_1 : s.side = Dir.up
+h_2 : ¬s.price (s.onset + 1) ≤ s.anchor.hi
+h_3 : 1 ≤ closedWindow s budget
+h_4 : 2 ≤ closedWindow s budget
+h_5 : s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset)
+h_7 : ¬s.price (s.onset + 2) ≤ s.anchor.hi
+h_8 : 3 ≤ closedWindow s budget
+h_9 : ¬s.price (s.onset + 3) ≤ s.anchor.hi
+h_10 : s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1))
+h_11 : s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2))
+h_12 : ¬s.price (s.onset + 4) ≤ s.anchor.hi
+h_13 : 4 ≤ closedWindow s budget
+h_14 : ¬s.price (s.onset + 5) ≤ s.anchor.hi
+h_15 : 5 ≤ closedWindow s budget
+h_16 : s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3))
+h_17 : 6 ≤ closedWindow s budget
+h_18 : s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4))
+h_19 : ¬s.anchor.lo ≤ s.price (s.onset + 6)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ExhaustionHyp s.residual s.side s.onset budget
+    [prop] PullbackHyp s.anchor s.restore s.minRestoringForce
+    [prop] match s.side with
+        | Dir.up => s.anchor.hi < s.price s.onset
+        | Dir.down => s.price s.onset < s.anchor.lo
+    [prop] ∀ (k : ℕ),
+          s.onset ≤ k → k ≤ s.onset + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ∀ (a : ℕ),
+          a ≤ s.onset ∨ s.onset + closedWindow s budget + 2 ≤ a ∨ ¬s.anchor.lo ≤ s.price a ∨ ¬s.price a ≤ s.anchor.hi
+    [prop] s.side = Dir.up
+    [prop] (match s.side with
+          | Dir.up => s.anchor.hi < s.price s.onset
+          | Dir.down => s.price s.onset < s.anchor.lo) =
+          (s.anchor.hi < s.price s.onset)
+    [prop] |s.price (s.onset + 1) - s.price s.onset| ≤ s.anchor.hi - s.anchor.lo
+    [prop] |s.price (s.onset + 1) - s.price s.onset| =
+          max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset))
+    [prop] 1 ≤ closedWindow s budget → |s.price (s.onset + 2) - s.price (s.onset + 1)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 1) ∨ ¬s.price (s.onset + 1) ≤ s.anchor.hi
+    [prop] |s.price (s.onset + 2) - s.price (s.onset + 1)| =
+          max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1)))
+    [prop] 2 ≤ closedWindow s budget → |s.price (s.onset + 3) - s.price (s.onset + 2)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] closedWindow s budget = 0 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset)) =
+          if s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset) then
+            -(s.price (s.onset + 1) - s.price s.onset)
+          else s.price (s.onset + 1) - s.price s.onset
+    [prop] max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset)) =
+          if s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset) then
+            -(s.price (s.onset + 1) - s.price s.onset)
+          else s.price (s.onset + 1) - s.price s.onset
+    [prop] |s.price (s.onset + 3) - s.price (s.onset + 2)| =
+          max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2)))
+    [prop] 3 ≤ closedWindow s budget → |s.price (s.onset + 4) - s.price (s.onset + 3)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] closedWindow s budget ≤ 1 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 3) ∨ ¬s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1))) =
+          if s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1)) then
+            -(s.price (s.onset + 2) - s.price (s.onset + 1))
+          else s.price (s.onset + 2) - s.price (s.onset + 1)
+    [prop] max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1))) =
+          if s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1)) then
+            -(s.price (s.onset + 2) - s.price (s.onset + 1))
+          else s.price (s.onset + 2) - s.price (s.onset + 1)
+    [prop] ¬s.price (s.onset + 1) ≤ s.anchor.hi
+    [prop] |s.price (s.onset + 4) - s.price (s.onset + 3)| =
+          max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3)))
+    [prop] 4 ≤ closedWindow s budget → |s.price (s.onset + 5) - s.price (s.onset + 4)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] closedWindow s budget ≤ 2 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 4) ∨ ¬s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2))) =
+          if s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2)) then
+            -(s.price (s.onset + 3) - s.price (s.onset + 2))
+          else s.price (s.onset + 3) - s.price (s.onset + 2)
+    [prop] max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2))) =
+          if s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2)) then
+            -(s.price (s.onset + 3) - s.price (s.onset + 2))
+          else s.price (s.onset + 3) - s.price (s.onset + 2)
+    [prop] |s.price (s.onset + 5) - s.price (s.onset + 4)| =
+          max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4)))
+    [prop] 5 ≤ closedWindow s budget → |s.price (s.onset + 6) - s.price (s.onset + 5)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] closedWindow s budget ≤ 3 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 5) ∨ ¬s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3))) =
+          if s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3)) then
+            -(s.price (s.onset + 4) - s.price (s.onset + 3))
+          else s.price (s.onset + 4) - s.price (s.onset + 3)
+    [prop] max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3))) =
+          if s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3)) then
+            -(s.price (s.onset + 4) - s.price (s.onset + 3))
+          else s.price (s.onset + 4) - s.price (s.onset + 3)
+    [prop] |s.price (s.onset + 6) - s.price (s.onset + 5)| =
+          max (s.price (s.onset + 6) - s.price (s.onset + 5)) (-(s.price (s.onset + 6) - s.price (s.onset + 5)))
+    [prop] 6 ≤ closedWindow s budget → |s.price (s.onset + 7) - s.price (s.onset + 6)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] closedWindow s budget ≤ 4 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 6) ∨ ¬s.price (s.onset + 6) ≤ s.anchor.hi
+    [prop] max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4))) =
+          if s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4)) then
+            -(s.price (s.onset + 5) - s.price (s.onset + 4))
+          else s.price (s.onset + 5) - s.price (s.onset + 4)
+    [prop] max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4))) =
+          if s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4)) then
+            -(s.price (s.onset + 5) - s.price (s.onset + 4))
+          else s.price (s.onset + 5) - s.price (s.onset + 4)
+    [prop] 1 ≤ closedWindow s budget
+    [prop] 2 ≤ closedWindow s budget
+    [prop] s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset)
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] 3 ≤ closedWindow s budget
+    [prop] ¬s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1))
+    [prop] s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2))
+    [prop] ¬s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] 4 ≤ closedWindow s budget
+    [prop] ¬s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] 5 ≤ closedWindow s budget
+    [prop] s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3))
+    [prop] 6 ≤ closedWindow s budget
+    [prop] s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4))
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 6)
+  [eqc] True propositions
+    [prop] PullbackHyp s.anchor s.restore s.minRestoringForce
+    [prop] ExhaustionHyp s.residual s.side s.onset budget
+    [prop] match s.side with
+        | Dir.up => s.anchor.hi < s.price s.onset
+        | Dir.down => s.price s.onset < s.anchor.lo
+    [prop] ∀ (a : ℕ),
+          a ≤ s.onset ∨ s.onset + closedWindow s budget + 2 ≤ a ∨ ¬s.anchor.lo ≤ s.price a ∨ ¬s.price a ≤ s.anchor.hi
+    [prop] ∀ (k : ℕ),
+          s.onset ≤ k → k ≤ s.onset + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+    [prop] (match s.side with
+          | Dir.up => s.anchor.hi < s.price s.onset
+          | Dir.down => s.price s.onset < s.anchor.lo) =
+          (s.anchor.hi < s.price s.onset)
+    [prop] s.anchor.hi < s.price s.onset
+    [prop] |s.price (s.onset + 1) - s.price s.onset| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.price (s.onset + 1) ≤ s.anchor.hi
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 1) ∨ ¬s.price (s.onset + 1) ≤ s.anchor.hi
+    [prop] 1 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 2) - s.price (s.onset + 1)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] 1 ≤ closedWindow s budget → |s.price (s.onset + 2) - s.price (s.onset + 1)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] closedWindow s budget = 0 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] 2 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 3) - s.price (s.onset + 2)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset)
+    [prop] 2 ≤ closedWindow s budget → |s.price (s.onset + 3) - s.price (s.onset + 2)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 3) ∨ ¬s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 1 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 3) ∨ ¬s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] 3 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 4) - s.price (s.onset + 3)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1))
+    [prop] 3 ≤ closedWindow s budget → |s.price (s.onset + 4) - s.price (s.onset + 3)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 4) ∨ ¬s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 2 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 4) ∨ ¬s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] 4 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 5) - s.price (s.onset + 4)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2))
+    [prop] 4 ≤ closedWindow s budget → |s.price (s.onset + 5) - s.price (s.onset + 4)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 5) ∨ ¬s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 3 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 5) ∨ ¬s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] 5 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 6) - s.price (s.onset + 5)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3))
+    [prop] 5 ≤ closedWindow s budget → |s.price (s.onset + 6) - s.price (s.onset + 5)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 6)
+    [prop] ¬s.anchor.lo ≤ s.price (s.onset + 6) ∨ ¬s.price (s.onset + 6) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 4 ∨ ¬s.anchor.lo ≤ s.price (s.onset + 6) ∨ ¬s.price (s.onset + 6) ≤ s.anchor.hi
+    [prop] 6 ≤ closedWindow s budget
+    [prop] |s.price (s.onset + 7) - s.price (s.onset + 6)| ≤ s.anchor.hi - s.anchor.lo
+    [prop] s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4))
+    [prop] 6 ≤ closedWindow s budget → |s.price (s.onset + 7) - s.price (s.onset + 6)| ≤ s.anchor.hi - s.anchor.lo
+  [eqc] False propositions
+    [prop] s.price (s.onset + 1) ≤ s.anchor.hi
+    [prop] s.price (s.onset + 2) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 1
+    [prop] s.price (s.onset + 3) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 2
+    [prop] s.price (s.onset + 4) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 3
+    [prop] s.price (s.onset + 5) ≤ s.anchor.hi
+    [prop] closedWindow s budget ≤ 4
+    [prop] s.anchor.lo ≤ s.price (s.onset + 6)
+  [eqc] Equivalence classes
+    [eqc] {Dir.up, s.side}
+    [eqc] {|s.price (s.onset + 1) - s.price s.onset|,
+        -(s.price (s.onset + 1) - s.price s.onset),
+        max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset))}
+      [eqc] {if s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset) then
+            -(s.price (s.onset + 1) - s.price s.onset)
+          else s.price (s.onset + 1) - s.price s.onset}
+    [eqc] {|s.price (s.onset + 2) - s.price (s.onset + 1)|,
+        -(s.price (s.onset + 2) - s.price (s.onset + 1)),
+        max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1)))}
+      [eqc] {if s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1)) then
+            -(s.price (s.onset + 2) - s.price (s.onset + 1))
+          else s.price (s.onset + 2) - s.price (s.onset + 1)}
+    [eqc] {|s.price (s.onset + 3) - s.price (s.onset + 2)|,
+        -(s.price (s.onset + 3) - s.price (s.onset + 2)),
+        max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2)))}
+      [eqc] {if s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2)) then
+            -(s.price (s.onset + 3) - s.price (s.onset + 2))
+          else s.price (s.onset + 3) - s.price (s.onset + 2)}
+    [eqc] {|s.price (s.onset + 4) - s.price (s.onset + 3)|,
+        -(s.price (s.onset + 4) - s.price (s.onset + 3)),
+        max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3)))}
+      [eqc] {if s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3)) then
+            -(s.price (s.onset + 4) - s.price (s.onset + 3))
+          else s.price (s.onset + 4) - s.price (s.onset + 3)}
+    [eqc] {|s.price (s.onset + 5) - s.price (s.onset + 4)|,
+        -(s.price (s.onset + 5) - s.price (s.onset + 4)),
+        max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4)))}
+      [eqc] {if s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4)) then
+            -(s.price (s.onset + 5) - s.price (s.onset + 4))
+          else s.price (s.onset + 5) - s.price (s.onset + 4)}
+    [eqc] {|s.price (s.onset + 6) - s.price (s.onset + 5)|,
+        max (s.price (s.onset + 6) - s.price (s.onset + 5)) (-(s.price (s.onset + 6) - s.price (s.onset + 5)))}
+  [cases] Case analyses
+    [cases] [1/2]: match s.side with
+        | Dir.up => s.anchor.hi < s.price s.onset
+        | Dir.down => s.price s.onset < s.anchor.lo
+      [cases] source: Initial goal
+    [cases] [2/2]: ¬s.anchor.lo ≤ s.price (s.onset + 1) ∨ ¬s.price (s.onset + 1) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [1/2]: 1 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [1/2]: 2 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [1/2]: if s.price (s.onset + 1) - s.price s.onset ≤ -(s.price (s.onset + 1) - s.price s.onset) then
+          -(s.price (s.onset + 1) - s.price s.onset)
+        else s.price (s.onset + 1) - s.price s.onset
+      [cases] source: E-matching `max_def`
+    [cases] [2/2]: closedWindow s budget = 0 ∨
+          ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [2/2]: ¬s.anchor.lo ≤ s.price (s.onset + 2) ∨ ¬s.price (s.onset + 2) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [1/2]: 3 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [2/2]: ¬s.anchor.lo ≤ s.price (s.onset + 3) ∨ ¬s.price (s.onset + 3) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [1/2]: if
+            s.price (s.onset + 2) - s.price (s.onset + 1) ≤ -(s.price (s.onset + 2) - s.price (s.onset + 1)) then
+          -(s.price (s.onset + 2) - s.price (s.onset + 1))
+        else s.price (s.onset + 2) - s.price (s.onset + 1)
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if
+            s.price (s.onset + 3) - s.price (s.onset + 2) ≤ -(s.price (s.onset + 3) - s.price (s.onset + 2)) then
+          -(s.price (s.onset + 3) - s.price (s.onset + 2))
+        else s.price (s.onset + 3) - s.price (s.onset + 2)
+      [cases] source: E-matching `max_def`
+    [cases] [2/2]: ¬s.anchor.lo ≤ s.price (s.onset + 4) ∨ ¬s.price (s.onset + 4) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [1/2]: 4 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [2/2]: ¬s.anchor.lo ≤ s.price (s.onset + 5) ∨ ¬s.price (s.onset + 5) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+    [cases] [1/2]: 5 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [1/2]: if
+            s.price (s.onset + 4) - s.price (s.onset + 3) ≤ -(s.price (s.onset + 4) - s.price (s.onset + 3)) then
+          -(s.price (s.onset + 4) - s.price (s.onset + 3))
+        else s.price (s.onset + 4) - s.price (s.onset + 3)
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: 6 ≤ closedWindow s budget
+      [cases] source: E-matching `hstep`
+    [cases] [1/2]: if
+            s.price (s.onset + 5) - s.price (s.onset + 4) ≤ -(s.price (s.onset + 5) - s.price (s.onset + 4)) then
+          -(s.price (s.onset + 5) - s.price (s.onset + 4))
+        else s.price (s.onset + 5) - s.price (s.onset + 4)
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: ¬s.anchor.lo ≤ s.price (s.onset + 6) ∨ ¬s.price (s.onset + 6) ≤ s.anchor.hi
+      [cases] source: E-matching `h`
+  [ematch] E-matching patterns
+    [thm] directedEdgeDist.match_1.congr_eq_1: [directedEdgeDist.match_1 #4 (@Lean.Grind.genPattern `[Dir] #0 #3 `[Dir.up]) #2 #1]
+    [thm] directedEdgeDist.match_1.congr_eq_2: [directedEdgeDist.match_1 #4 (@Lean.Grind.genPattern `[Dir] #0 #3 `[Dir.down]) #2 #1]
+    [thm] abs.eq_1: [@abs #3 #2 #1 #0]
+    [thm] hstep: [@LE.le `[ℕ] `[instLENat] `[s.onset] #2]
+    [thm] hstep: [@LE.le `[ℕ] `[instLENat] #2 `[s.onset + closedWindow s budget]]
+    [thm] hstep: [@LE.le `[ℚ] `[Rat.instLE] (@abs `[ℚ] `[Rat.instLattice] `[Rat.addGroup] (@HSub.hSub `[ℚ] `[ℚ] `[ℚ] `[instHSub] (DynamicsInputs.price `[s] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1])) (DynamicsInputs.price `[s] #2))) `[s.anchor.hi -
+           s.anchor.lo]]
+    [thm] hstep: [@abs `[ℚ] `[Rat.instLattice] `[Rat.addGroup] (@HSub.hSub `[ℚ] `[ℚ] `[ℚ] `[instHSub] (DynamicsInputs.price `[s] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1])) (DynamicsInputs.price `[s] #2))]
+    [thm] hstep: [DynamicsInputs.price `[s] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #2 `[1])]
+    [thm] hstep: [DynamicsInputs.price `[s] #2]
+    [thm] hstep: [@abs `[ℚ] `[Rat.instLattice] `[Rat.addGroup] (@HSub.hSub `[ℚ] `[ℚ] `[ℚ] `[instHSub] (DynamicsInputs.price `[s] (#2 + 1)) (DynamicsInputs.price `[s] #2))]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] #0 `[s.onset]]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] `[s.onset + closedWindow s budget + 2] #0]
+    [thm] h: [@LE.le `[ℚ] `[Rat.instLE] `[s.anchor.lo] (DynamicsInputs.price `[s] #0)]
+    [thm] h: [DynamicsInputs.price `[s] #0]
+    [thm] h: [@LE.le `[ℚ] `[Rat.instLE] (DynamicsInputs.price `[s] #0) `[s.anchor.hi]]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[ℚ] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s.onset := 0
+    [assign] closedWindow s budget := 6
+  [linarith] Linarith assignment for `ℚ`
+    [assign] budget := 3
+    [assign] s.minRestoringForce := 4
+    [assign] s.anchor.hi := 0
+    [assign] s.anchor.lo := 0
+    [assign] s.price s.onset := 1
+    [assign] s.price (s.onset + 1) := 1
+    [assign] |s.price (s.onset + 1) - s.price s.onset| := 0
+    [assign] s.price (s.onset + 2) := 1
+    [assign] max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset)) := 0
+    [assign] |s.price (s.onset + 2) - s.price (s.onset + 1)| := 0
+    [assign] s.price (s.onset + 3) := 1
+    [assign] max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1))) := 0
+    [assign] |s.price (s.onset + 3) - s.price (s.onset + 2)| := 0
+    [assign] s.price (s.onset + 4) := 1
+    [assign] max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2))) := 0
+    [assign] |s.price (s.onset + 4) - s.price (s.onset + 3)| := 0
+    [assign] s.price (s.onset + 5) := 1
+    [assign] max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3))) := 0
+    [assign] |s.price (s.onset + 5) - s.price (s.onset + 4)| := 0
+    [assign] s.price (s.onset + 6) := -1
+    [assign] max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4))) := 0
+    [assign] |s.price (s.onset + 6) - s.price (s.onset + 5)| := 21
+    [assign] s.price (s.onset + 7) := 0
+    [assign] max (s.price (s.onset + 6) - s.price (s.onset + 5))
+          (-(s.price (s.onset + 6) - s.price (s.onset + 5))) := 21
+    [assign] |s.price (s.onset + 7) - s.price (s.onset + 6)| := -1
+  [ring] Ring `ℚ`
+    [basis] Basis
+      [_] s.price s.onset + -1 * s.price (s.onset + 1) + -1 * |s.price (s.onset + 1) - s.price s.onset| = 0
+      [_] s.price (s.onset + 1) + -1 * s.price (s.onset + 2) + -1 * |s.price (s.onset + 2) - s.price (s.onset + 1)| = 0
+      [_] s.price (s.onset + 2) + -1 * s.price (s.onset + 3) + -1 * |s.price (s.onset + 3) - s.price (s.onset + 2)| = 0
+      [_] s.price (s.onset + 3) + -1 * s.price (s.onset + 4) + -1 * |s.price (s.onset + 4) - s.price (s.onset + 3)| = 0
+      [_] s.price (s.onset + 4) + -1 * s.price (s.onset + 5) + -1 * |s.price (s.onset + 5) - s.price (s.onset + 4)| = 0
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max (s.price (s.onset + 5) - s.price (s.onset + 4)) (-(s.price (s.onset + 5) - s.price (s.onset + 4))) =
+            -(s.price (s.onset + 5) - s.price (s.onset + 4))
+      [_] max (s.price (s.onset + 4) - s.price (s.onset + 3)) (-(s.price (s.onset + 4) - s.price (s.onset + 3))) =
+            -(s.price (s.onset + 4) - s.price (s.onset + 3))
+      [_] max (s.price (s.onset + 3) - s.price (s.onset + 2)) (-(s.price (s.onset + 3) - s.price (s.onset + 2))) =
+            -(s.price (s.onset + 3) - s.price (s.onset + 2))
+      [_] max (s.price (s.onset + 2) - s.price (s.onset + 1)) (-(s.price (s.onset + 2) - s.price (s.onset + 1))) =
+            -(s.price (s.onset + 2) - s.price (s.onset + 1))
+      [_] max (s.price (s.onset + 1) - s.price s.onset) (-(s.price (s.onset + 1) - s.price s.onset)) =
+            -(s.price (s.onset + 1) - s.price s.onset)
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+  [limits] Thresholds reached
+    [limit] maximum term generation has been reached, threshold: `(gen := 8)`
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h ↦ 10
+      [thm] hstep ↦ 10
+      [thm] abs.eq_1 ↦ 9
+      [thm] max_def ↦ 8
+      [thm] Rat.max_def ↦ 8
+      [thm] directedEdgeDist.match_1.congr_eq_1 ↦ 1
+  [cases] Cases instances
+    [cases] PUnit ↦ 1
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:62:526: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:62:523: error: unsolved goals
+s : DynamicsInputs
+budget : ℚ
+side : Dir
+he : ExhaustionHyp s.residual Dir.up s.onset budget
+hp : PullbackHyp s.anchor s.restore s.minRestoringForce
+hstep :
+  ∀ (k : ℕ),
+    s.onset ≤ k → k < s.onset + 1 + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+heq : s.side = Dir.up
+hout : s.anchor.hi < s.price s.onset
+⊢ ∃ t, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧ s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi
+
+s : DynamicsInputs
+budget : ℚ
+side : Dir
+he : ExhaustionHyp s.residual Dir.down s.onset budget
+hp : PullbackHyp s.anchor s.restore s.minRestoringForce
+hstep :
+  ∀ (k : ℕ),
+    s.onset ≤ k → k < s.onset + 1 + closedWindow s budget → |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo
+heq : s.side = Dir.down
+hout : s.price s.onset < s.anchor.lo
+⊢ ∃ t, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧ s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:65:201: error: Tactic `rfl` failed: The left-hand side
+  (macdSeq stdMacd price t).dif ≤ 133 * a
+is not definitionally equal to the right-hand side
+  (macdSeq stdMacd price t).dea ≤ 161 * a
+
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+htop : price (t + 1) ≤ price t
+⊢ (macdSeq stdMacd price t).dif ≤ 133 * a ∧ (macdSeq stdMacd price t).dea ≤ 161 * a
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:66:204: error: Expected type must not contain free variables
+  (macdSeq stdMacd price t).dif ≤ 133 * a ∧ (macdSeq stdMacd price t).dea ≤ 161 * a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:67:202: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:68:203: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:69:203: error: `grind` failed
+case grind.1
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+htop : price (t + 1) ≤ price t
+h_1 : ¬(macdSeq stdMacd price t).dif ≤ 133 * a
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] InertiaHyp price a
+    [prop] price (t + 1) ≤ price t
+    [prop] ¬(macdSeq stdMacd price t).dif ≤ 133 * a ∨ ¬(macdSeq stdMacd price t).dea ≤ 161 * a
+    [prop] ¬(macdSeq stdMacd price t).dif ≤ 133 * a
+  [eqc] True propositions
+    [prop] ¬(macdSeq stdMacd price t).dif ≤ 133 * a
+    [prop] InertiaHyp price a
+    [prop] ¬(macdSeq stdMacd price t).dif ≤ 133 * a ∨ ¬(macdSeq stdMacd price t).dea ≤ 161 * a
+    [prop] price (t + 1) ≤ price t
+  [eqc] False propositions
+    [prop] (macdSeq stdMacd price t).dif ≤ 133 * a
+  [cases] Case analyses
+    [cases] [1/2]: ¬(macdSeq stdMacd price t).dif ≤ 133 * a ∨ ¬(macdSeq stdMacd price t).dea ≤ 161 * a
+      [cases] source: Initial goal
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 0
+    [assign] price t := 1
+    [assign] price (t + 1) := 0
+    [assign] (macdSeq stdMacd price t).dea := 10
+    [assign] (macdSeq stdMacd price t).dif := 1
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:70:203: warning: aesop: failed to prove the goal after exhaustive search.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:70:200: error: unsolved goals
+case left
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+htop : price (t + 1) ≤ price t
+⊢ (macdSeq stdMacd price t).dif ≤ 133 * a
+
+case right
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+htop : price (t + 1) ≤ price t
+⊢ (macdSeq stdMacd price t).dea ≤ 161 * a
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:73:159: error: Tactic `rfl` failed: The left-hand side
+  price t
+is not definitionally equal to the right-hand side
+  price (t + 1)
+
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+hdea : 161 * a < (macdSeq stdMacd price t).dea
+⊢ price t < price (t + 1)
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:74:162: error: Expected type must not contain free variables
+  price t < price (t + 1)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:75:160: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:76:161: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:77:161: error: `grind` failed
+case grind
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+t : ℕ
+hdea : 161 * a < (macdSeq stdMacd price t).dea
+h : ¬price t < price (t + 1)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] InertiaHyp price a
+    [prop] 161 * a < (macdSeq stdMacd price t).dea
+    [prop] ¬price t < price (t + 1)
+  [eqc] True propositions
+    [prop] InertiaHyp price a
+    [prop] 161 * a < (macdSeq stdMacd price t).dea
+  [eqc] False propositions
+    [prop] price t < price (t + 1)
+  [cutsat] Assignment satisfying linear constraints
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 0
+    [assign] price t := 0
+    [assign] price (t + 1) := -1
+    [assign] (macdSeq stdMacd price t).dea := 1
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:78:161: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  price : InfPath ℚ
+  a : ℚ
+  hin : InertiaHyp price a
+  t : ℕ
+  hdea : 161 * a < (macdSeq stdMacd price t).dea
+  ⊢ price t < price (t + 1)
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:81:245: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun u => s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0
+
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+s t : ℕ
+hst : s ≤ t
+htop : price (t + 1) ≤ price t
+hpeak : 161 * a < (macdSeq stdMacd price s).dea
+⊢ ∃ u, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:82:248: error: Expected type must not contain free variables
+  ∃ u, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:83:246: error: `simp` made no progress
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:84:247: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  c ≥ 0
+  b ≥ 0
+  b - c ≥ 0
+where
+ b := ↑t
+ c := ↑s
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:85:247: error: `grind` failed
+case grind
+price : InfPath ℚ
+a : ℚ
+hin : InertiaHyp price a
+s t : ℕ
+hst : s ≤ t
+htop : price (t + 1) ≤ price t
+hpeak : 161 * a < (macdSeq stdMacd price s).dea
+h : ∀ (a : ℕ), a ≤ s ∨ t + 1 ≤ a ∨ ¬(macdSeq stdMacd price a).hist < 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] InertiaHyp price a
+    [prop] s ≤ t
+    [prop] price (t + 1) ≤ price t
+    [prop] 161 * a < (macdSeq stdMacd price s).dea
+    [prop] ∀ (a : ℕ), a ≤ s ∨ t + 1 ≤ a ∨ ¬(macdSeq stdMacd price a).hist < 0
+  [eqc] True propositions
+    [prop] InertiaHyp price a
+    [prop] s ≤ t
+    [prop] price (t + 1) ≤ price t
+    [prop] 161 * a < (macdSeq stdMacd price s).dea
+    [prop] ∀ (a : ℕ), a ≤ s ∨ t + 1 ≤ a ∨ ¬(macdSeq stdMacd price a).hist < 0
+  [ematch] E-matching patterns
+    [thm] h: [@LE.le `[ℕ] `[instLENat] #0 `[s]]
+    [thm] h: [@LE.le `[ℕ] `[instLENat] `[t + 1] #0]
+    [thm] h: [@LT.lt `[ℚ] `[Rat.instLT] (MacdPoint.hist (macdSeq `[stdMacd] `[price] #0)) `[0]]
+    [thm] h: [MacdPoint.hist (macdSeq `[stdMacd] `[price] #0)]
+    [thm] h: [macdSeq `[stdMacd] `[price] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s := 0
+    [assign] t := 0
+  [linarith] Linarith assignment for `ℚ`
+    [assign] a := 0
+    [assign] price t := 1
+    [assign] price (t + 1) := 0
+    [assign] (macdSeq stdMacd price s).dea := 1
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h ↦ 1
+/var/tmp/fm-pre-w4-rev-fm51/work/Probes6.lean:86:247: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  price : InfPath ℚ
+  a : ℚ
+  hin : InertiaHyp price a
+  s t : ℕ
+  hst : s ≤ t
+  htop : price (t + 1) ≤ price t
+  hpeak : 161 * a < (macdSeq stdMacd price s).dea
+  ⊢ ∃ u, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0
