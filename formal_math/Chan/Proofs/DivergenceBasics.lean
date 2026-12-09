@@ -447,6 +447,123 @@ theorem trendEndClassify_disjoint (rule : BlockRule.{0}) (analyse : DivAnalysis 
   simp only [decide_eq_true_eq] at h₁
   simp [h₁, hne]
 
+private theorem ahead_irrefl (side : Dir) (x : ℚ) : ahead side x x = false := by
+  cases side <;> simp [ahead]
+
+private theorem progresses_implies_first_lt_last (h : List ℚ) (w : Span) (side : Dir)
+    (hp : progresses h w side = true) : w.first < w.last := by
+  unfold progresses at hp
+  cases h1 : h[w.first]? with
+  | none => simp [h1] at hp
+  | some p =>
+    cases h2 : h[w.last]? with
+    | none => simp [h1, h2] at hp
+    | some q =>
+      simp only [h1, h2] at hp
+      have hne : w.first ≠ w.last := by
+        intro heq
+        rw [heq, h2] at h1
+        injection h1 with hpq
+        subst hpq
+        rw [ahead_irrefl] at hp
+        exact Bool.noConfusion hp
+      exact Nat.lt_of_le_of_ne w.ordered hne
+
+private theorem trendWindowOfDecomp_later {d : Decomposition ℚ} {prev z : Center ℚ} {c : Span}
+    {w : ForceWindow} (h : trendWindowOfDecomp? d prev z c = some w) : w.later = c := by
+  unfold trendWindowOfDecomp? DivGeometry.window? at h
+  simp only [bind, Option.bind] at h
+  cases h1 : (guard (prev.stop < z.start) : Option Unit) with
+  | none => simp [h1] at h
+  | some _ =>
+    rw [h1] at h; dsimp only at h
+    cases h2 : d.steps[prev.stop]? with
+    | none => simp [h2] at h
+    | some fb =>
+      rw [h2] at h; dsimp only at h
+      cases h3 : d.steps[z.start - 1]? with
+      | none => simp [h3] at h
+      | some lb =>
+        rw [h3] at h; dsimp only at h
+        cases h4 : span? fb.source.first lb.source.last with
+        | none => simp [h4] at h
+        | some b =>
+          rw [h4] at h; dsimp only at h
+          split at h
+          · injection h with hEq; subst hEq; rfl
+          · simp at h
+
+private theorem trendWindow_extract {r : BlockRule.{0}} {k : Nat} {h : List ℚ}
+    {f : DivFrame r k h} {since : Nat} {side : Dir} {w : ForceWindow}
+    (htw : trendWindow? f since side = some w) :
+    ∃ z now,
+      (sameScope f.stage since h.length).getLast? = some z ∧
+      h.getLast? = some now ∧
+      progresses h w.later side = true ∧
+      ahead side now (edge side z.core) = true := by
+  unfold trendWindow? at htw
+  simp only [bind, Option.bind] at htw
+  cases h0 : (guard (trendSide side (sameScope f.stage since h.length) = true) : Option Unit) with
+  | none => simp [h0] at htw
+  | some _ =>
+    rw [h0] at htw; dsimp only at htw
+    cases hrev : (sameScope f.stage since h.length).reverse with
+    | nil => simp [hrev] at htw
+    | cons z tail1 =>
+      cases tail1 with
+      | nil => simp [hrev] at htw
+      | cons prev rest =>
+        rw [hrev] at htw; dsimp only at htw
+        cases ho : f.opened with
+        | none => simp [ho] at htw
+        | some openAt =>
+          rw [ho] at htw; dsimp only at htw
+          cases hc : span? ((f.stage.steps[z.stop]?.map (·.source.first)).getD openAt) (h.length - 1) with
+          | none => simp [hc] at htw
+          | some c =>
+            rw [hc] at htw; dsimp only at htw
+            cases htd : trendWindowOfDecomp? f.stage prev z c with
+            | none => simp [htd] at htw
+            | some w' =>
+              rw [htd] at htw; dsimp only at htw
+              cases hnow : h.getLast? with
+              | none => simp [hnow] at htw
+              | some now =>
+                rw [hnow] at htw; dsimp only at htw
+                by_cases hcond : (progresses h w'.earlier side && progresses h c side &&
+                    ahead side now (edge side z.core)) = true
+                · simp only [guard, hcond, ↓reduceIte, pure] at htw
+                  injection htw with hwEq
+                  subst hwEq
+                  simp only [Bool.and_eq_true] at hcond
+                  have hgl : (sameScope f.stage since h.length).getLast? = some z := by
+                    rw [← List.head?_reverse, hrev]; rfl
+                  have hwlat : w'.later = c := trendWindowOfDecomp_later htd
+                  exact ⟨z, now, hgl, rfl, hwlat ▸ hcond.1.2, hcond.2⟩
+                · simp only [guard, hcond] at htw
+                  simp at htw
+
+/-- 趋势背驰成立时，`spec` 指名的后比较段不退化：起点严格早于终点（由 `trendWindow?` 的推进门得出）。 -/
+theorem trendDiv_later_first_lt_last (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode)
+    (ht : TrendDiv rule analyse depth since h side spec mode = true) :
+    spec.window.later.first < spec.window.later.last := by
+  unfold TrendDiv at ht
+  cases hf : analyse depth h with
+  | none => simp [hf] at ht
+  | some f =>
+    rw [hf] at ht; simp only [Option.any_some] at ht
+    cases htw : trendWindow? f since side with
+    | none => simp [htw] at ht
+    | some w =>
+      rw [htw] at ht; simp only [Option.any_some] at ht
+      unfold passes matchesWindow at ht
+      simp only [Bool.and_eq_true, beq_iff_eq] at ht
+      have hlat : spec.window.later = w.later := ht.1.1.1.2
+      obtain ⟨_, _, _, _, hprog, _⟩ := trendWindow_extract htw
+      rw [hlat]
+      exact progresses_implies_first_lt_last h w.later side hprog
+
 end
 
 end Chan.Proofs.DivergenceBasics
