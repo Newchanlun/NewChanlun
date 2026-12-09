@@ -103,6 +103,11 @@ theorem recent_mono (d : Decomposition P) (since cut₁ cut₂ : Nat) (z₁ z₂
     exact ⟨hmem₁, by simp only [decide_eq_true_eq]; omega⟩
   exact pairwise_getLast?_eq_or_rel hpw hmem₂ h₂
 
+/-- `d.prices? i` 有值当且仅当下标 `i` 严格小于 `d.steps.length`。 -/
+theorem prices?_isSome_iff (d : Decomposition P) (i : Nat) :
+    (d.prices? i).isSome = true ↔ i < d.steps.length := by
+  by_cases hi : i < d.steps.length <;> simp [Decomposition.prices?, hi]
+
 end Invariants
 
 end
