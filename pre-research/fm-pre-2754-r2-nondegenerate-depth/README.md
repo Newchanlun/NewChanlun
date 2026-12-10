@@ -20,7 +20,9 @@
 
 ## 如何逐笔更新，哪些量仍需批量重算
 
-[逐笔基底的增量证书](incremental-ticks/结果.md)针对任意合法有理数逐笔历史：每一步最多封一段，已封段只追加，活动尾仍可延长或改变时间跨度。每个前缀的完整段表等于主线 `tickBase.build`；去掉活动尾再读指定层，结果逐项等于既有读数器。未封段时直接复用该层缓存，封段后仍批量重算塔行，并未证明塔本身已能局部增量更新。见[基底等价与单步输出](incremental-ticks/Core.lean)、[读数接口](incremental-ticks/Interface.lean)与[逐笔实例](incremental-ticks/final-run.log)。
+[逐笔基底的增量证书](incremental-ticks/结果.md)针对任意合法有理数逐笔历史：每一步最多封一段，已封段只追加，活动尾仍可延长或改变时间跨度。每个前缀的完整段表等于主线 `tickBase.build`；去掉活动尾再读指定层，结果逐项等于既有读数器。未封段时直接复用该层缓存，该包封段后仍批量重算塔行。见[基底等价与单步输出](incremental-ticks/Core.lean)、[读数接口](incremental-ticks/Interface.lean)与[逐笔实例](incremental-ticks/final-run.log)。
+
+[第 0 确认行的增量证书](incremental-row0/结果.md)进一步免去这一行的批量重算。对于任意合法逐笔历史，封段后只试一个新端点，一笔最多追加一个已确认块身份；活动缓冲最多留 18 段，含新段的探测窗口最多 19 段。这是共端逐笔输入上的几何界，非任意跳空段列的期限，也非更高行或分类标签的增量证明。[单笔追加律](incremental-row0/Events.lean#L31) · [逐前缀等价](incremental-row0/Result.lean)。
 
 ## 新母形：固定两层，比较 A、强制 B 与 C 三种取账
 
@@ -52,4 +54,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。复核有限价盘上界用 `bash replay.sh /path/to/NewChanlun grid-depth`，复核有界流及其上游依赖用 `bash replay.sh /path/to/NewChanlun bounded-stream`。只核逐笔增量及其固定流依赖时用 `bash replay.sh /path/to/NewChanlun incremental-ticks`，只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核第 0 行与其依赖用 `bash replay.sh /path/to/NewChanlun incremental-row0`，复核有限价盘上界用 `bash replay.sh /path/to/NewChanlun grid-depth`，复核有界流及其上游依赖用 `bash replay.sh /path/to/NewChanlun bounded-stream`。只核逐笔增量及其固定流依赖时用 `bash replay.sh /path/to/NewChanlun incremental-ticks`，只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。

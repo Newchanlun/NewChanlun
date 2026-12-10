@@ -1,0 +1,54 @@
+工程 3e405c318cab255d489c39f8c11a07b8232dd5b7
+逐笔依赖：<ticks>；流依赖：<fixed>
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+ChanLab.Proved.Tower.DepartureAuto
+Chan.Defs.Level.CleanSplit
+Chan.Proofs.CleanSplitBase
+Chan.Proofs.CleanSplitLaws
+Chan.Proofs.CleanSplitRelations
+Chan.Proofs.SameLevelSearchLead
+ChanLab.Proved.Tower.BlockLengthBounds
+Chan.Hypotheses.Dynamics
+Chan.Proofs.DivergenceLimitsBoundedTerm
+Chan.Proofs.CutChainBasics
+Chan.Proofs.CanonicalTowerHistory
+Chan.Proofs.LevelTowerBasics
+Chan.Proofs.LivenessBasics
+Chan.Proxy.Ema
+Chan.Proxy.Macd
+Chan.Proofs.KlineBasics
+Chan.Proofs.PenBridge
+Chan.Proofs.SegLandModel
+Chan.Proofs.SegLandBase
+Chan.Proofs.SegLandStability
+Chan.Proofs.SegLandMain
+Chan.Proofs.SegLandPipeline
+Chan.Proofs.BaseInstanceBasics
++ zsh check.zsh -o EndLocal.olean EndLocal.lean
+'R2.RowZero.confirm_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.confirm_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Decision.olean Decision.lean
+'R2.RowZero.exactProbe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Engine.olean Engine.lean
+'R2.RowZero.correct' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o TickRow.olean TickRow.lean
+'R2.RowZero.zigzagRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.generalRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.actual' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Envelope.olean Envelope.lean
+'R2.RowZero.roomRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.oneAtMost' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Gaps.olean Gaps.lean
+'R2.RowZero.noGeneralCap' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Tight.olean Tight.lean
+([0, 7, 4, 11, 8, 15, 12, 19, 16, 23, 20, 27, 24, 31, 28, 35, 32, 39, 36, 43, 40], true, none)
+(some 18, some [0, 19])
+'R2.RowZero.tight19' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Result.olean Result.lean
+'R2.RowZero.row0AtEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.realDead' depends on axioms: [propext, Classical.choice, Quot.sound]
+整包复建成功
++ 在同一空目录复建所得依赖上追加核查：zsh check.zsh -o Events.olean Events.lean
+'R2.RowZero.priceEvent' depends on axioms: [propext, Classical.choice, Quot.sound]
+含单笔事件接口在内的九个模块全部通过
