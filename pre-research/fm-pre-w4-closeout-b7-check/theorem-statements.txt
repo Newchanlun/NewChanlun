@@ -1,0 +1,629 @@
+===== Chan.Proofs.DivergenceCloseout.third_leg_of_observed | Chan/Proofs/DivergenceCloseout.lean:217 =====
+theorem third_leg_of_observed (x : ℕ → ℚ) (z : Center ℚ) (buy N : ℕ)
+    (b : x buy = z.a.range.lo) (before : buy < z.c.source.first) (bound : z.c.source.last < N)
+    (obs : bounds? (prefixOf x N) z.c.source = some (z.c.range.lo, z.c.range.hi)) :
+    ∃ t, buy < t ∧ z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x buy ≤ x t :=
+
+===== Chan.Proofs.DivergenceCloseout.weakSafety_exit_in_third_leg | Chan/Proofs/DivergenceCloseout.lean:200 =====
+theorem weakSafety_exit_in_third_leg {P : Type u} [LinearOrder P]
+    (x : ℕ → P) (z : Center P) (buy : Nat)
+    (b : x buy = z.a.range.lo) (before : buy < z.c.source.first)
+    (realized : ∃ t, z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x t = z.c.range.hi) :
+    ∃ t, buy < t ∧ z.c.source.first ≤ t ∧ t ≤ z.c.source.last ∧ x buy ≤ x t :=
+
+===== Chan.Proofs.DivergenceCloseout.weakSafety_imp_unbounded | Chan/Proofs/DivergenceCloseout.lean:187 =====
+theorem weakSafety_imp_unbounded {P : Type u} [LinearOrder P]
+    (r : BlockRule.{u}) (rs : StageReader P r) (b : Decomposition P → Prop) :
+    WeakSafetySpec r rs b → UnboundedWeakSafetySpec r rs b :=
+
+===== Chan.Proofs.DivergenceLimitsBoundedTerm.liveness_accumulates_K_disjoint_steps | Chan/Proofs/DivergenceLimitsBoundedTerm.lean:239 =====
+theorem liveness_accumulates_K_disjoint_steps
+    (rule : BlockRule.{0}) (readStage : StageReader ℚ rule)
+    (d₀ L : Nat) (x : InfPath ℚ)
+    (hlive : LivenessHyp rule readStage d₀ L x)
+    (hmono : StepsMonotone rule readStage d₀ x) :
+    ∀ K n, ∃ m, n ≤ m ∧ m ≤ n + K * (L + 1) ∧
+      HasDisjointStepsFrom (readStage d₀ (prefixOf x m)).val.steps n K :=
+
+===== Chan.Proofs.DivergenceLimitsBoundedTerm.t2_of_all_layer_liveness_and_cap_bridge | Chan/Proofs/DivergenceLimitsBoundedTerm.lean:311 =====
+theorem t2_of_all_layer_liveness_and_cap_bridge {Id : Type*}
+    (rule : BlockRule.{0}) (readStage : StageReader ℚ rule)
+    (L K : Nat → Nat) (hK : ∀ d, 1 ≤ K d)
+    (pending complete promoted : Id → Decomposition ℚ → Prop)
+    (hcap : ∀ d, CarryCapBridge rule readStage d (K d) pending complete promoted) :
+    BoundedTerminationPerLayer rule readStage
+      (fun x => ∀ d, LivenessHyp rule readStage d (L d) x ∧ StepsMonotone rule readStage d x)
+      (fun d => K d * (L d + 1)) pending complete promoted :=
+
+===== Chan.Proofs.DivergenceLimitsBoundedTerm.t3_of_liveness_and_cap_bridge | Chan/Proofs/DivergenceLimitsBoundedTerm.lean:290 =====
+theorem t3_of_liveness_and_cap_bridge {Id : Type*}
+    (rule : BlockRule.{0}) (readStage : StageReader ℚ rule)
+    (d₀ L K : Nat) (hK : 1 ≤ K)
+    (pending complete promoted : Id → Decomposition ℚ → Prop)
+    (hcap : CarryCapBridge rule readStage d₀ K pending complete promoted) :
+    BoundedTerminationAtDepth rule readStage d₀
+      (fun x => LivenessHyp rule readStage d₀ L x ∧ StepsMonotone rule readStage d₀ x)
+      (K * (L + 1)) pending complete promoted :=
+
+===== Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback | Chan/Proofs/DynamicsCrossing.lean:144 =====
+theorem crossing_of_exhaustion_pullback (s : DynamicsInputs) :
+    ExhaustionHyp s.residual s.side s.onset s.thrustBudget →
+    PullbackHyp s.anchor s.restore s.minRestoringForce →
+    ∃ t, s.onset < t ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t :=
+  crossing_of_exhaustion_pullback_budget s s.thrustBudget
+
+/-- B-17 充分条件定理。
+对任意 `s : Chan.Hypotheses.DynamicsInputs` 与任意背驰判据
+`q : Chan.Defs.Path.History Rat → Chan.Defs.Signal.Decomposition Rat → Chan.Defs.Alt.Dir → Prop`，
+若存在某个有理数 `budget : Rat` 使 `Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset budget`
+成立，且 `Chan.Hypotheses.PullbackHyp s.anchor s.restore s.minRestoringForce` 成立，
+则 `Chan.Hypotheses.DivReturnsToCenterHyp s q` 成立。
+这是一组充分条件；证明直接由 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget`
+导出越沿后件，结论是越过或触及离开侧核沿，不是落入中枢。 -/
+theorem divReturnsToCenterHyp_of_exists_exhaustion_pullback (s : DynamicsInputs)
+    (q : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop)
+    (he : ∃ budget : Rat, ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    DivReturnsToCenterHyp s q :=
+
+===== Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget | Chan/Proofs/DynamicsCrossing.lean:127 =====
+theorem crossing_of_exhaustion_pullback_budget (s : DynamicsInputs) (budget : Rat) :
+    ExhaustionHyp s.residual s.side s.onset budget →
+    PullbackHyp s.anchor s.restore s.minRestoringForce →
+    ∃ t, s.onset < t ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t :=
+  fun he hp =>
+    crossing_of_exhaustion_pullback_raw s.price s.onset s.side s.anchor s.restore
+      budget s.minRestoringForce he hp
+
+/-- 固定预算版越沿定理（`Chan.Hypotheses.DynamicsInputs` 接口）。
+对任意 `s : Chan.Hypotheses.DynamicsInputs`，若以 `s.thrustBudget` 为预算的
+`Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset s.thrustBudget` 与
+`Chan.Hypotheses.PullbackHyp s.anchor s.restore s.minRestoringForce` 成立，
+则存在严格晚于 `s.onset` 的时刻 `t`，按 `s.side` 越过或触及离开侧核沿。
+这是一组充分条件；结论是越过或触及离开侧核沿，不是落入中枢。 -/
+theorem crossing_of_exhaustion_pullback (s : DynamicsInputs) :
+    ExhaustionHyp s.residual s.side s.onset s.thrustBudget →
+    PullbackHyp s.anchor s.restore s.minRestoringForce →
+    ∃ t, s.onset < t ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t :=
+  crossing_of_exhaustion_pullback_budget s s.thrustBudget
+
+/-- B-17 充分条件定理。
+对任意 `s : Chan.Hypotheses.DynamicsInputs` 与任意背驰判据
+`q : Chan.Defs.Path.History Rat → Chan.Defs.Signal.Decomposition Rat → Chan.Defs.Alt.Dir → Prop`，
+若存在某个有理数 `budget : Rat` 使 `Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset budget`
+成立，且 `Chan.Hypotheses.PullbackHyp s.anchor s.restore s.minRestoringForce` 成立，
+则 `Chan.Hypotheses.DivReturnsToCenterHyp s q` 成立。
+这是一组充分条件；证明直接由 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget`
+导出越沿后件，结论是越过或触及离开侧核沿，不是落入中枢。 -/
+theorem divReturnsToCenterHyp_of_exists_exhaustion_pullback (s : DynamicsInputs)
+    (q : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop)
+    (he : ∃ budget : Rat, ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    DivReturnsToCenterHyp s q :=
+
+===== Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw | Chan/Proofs/DynamicsCrossing.lean:78 =====
+theorem crossing_of_exhaustion_pullback_raw
+    (price : InfPath Rat) (onset : Nat) (side : Dir) (anchor : Bar Rat)
+    (restore : Rat → Rat) (budget strength : Rat) :
+    ExhaustionHyp
+      (fun t => (price (t + 2) - price (t + 1)) - (price (t + 1) - price t) - restore (price (t + 1)))
+      side onset budget →
+    PullbackHyp anchor restore strength →
+    ∃ t, onset < t ∧
+      match side with
+      | .up => price t ≤ anchor.hi
+      | .down => anchor.lo ≤ price t :=
+
+===== Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback | Chan/Proofs/DynamicsCrossing.lean:161 =====
+theorem divReturnsToCenterHyp_of_exists_exhaustion_pullback (s : DynamicsInputs)
+    (q : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop)
+    (he : ∃ budget : Rat, ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    DivReturnsToCenterHyp s q :=
+
+===== Chan.Proofs.HypothesesBasics.adversarial_extension_avoids_crossing | Chan/Proofs/HypothesesBasics.lean:1091 =====
+theorem adversarial_extension_avoids_crossing
+    (h : History ℚ) (onset : ℕ) (hlen : h.length = onset + 1)
+    (anchor : Bar ℚ) (side : Dir) :
+    ∃ (x : InfPath ℚ) (cap : ℚ),
+      prefixOf x (onset + 1) = h ∧
+      InertiaHyp x cap ∧
+      ∀ t : ℕ, onset < t →
+        match side with
+        | .up => anchor.hi < x t
+        | .down => x t < anchor.lo :=
+
+===== Chan.Proofs.HypothesesBasics.adversarial_extension_fixed_inertia | Chan/Proofs/HypothesesBasics.lean:1161 =====
+theorem adversarial_extension_fixed_inertia
+    (x0 : InfPath ℚ) (onset : ℕ) (honset : 1 ≤ onset)
+    (anchor : Bar ℚ) (side : Dir) (cap : ℚ) (hcap : 0 ≤ cap)
+    (hpre : ∀ t : ℕ, t + 2 ≤ onset →
+      |(x0 (t + 2) - x0 (t + 1)) - (x0 (t + 1) - x0 t)| ≤ cap)
+    (hout : match side with
+      | .up => anchor.hi < x0 onset ∧ 0 ≤ x0 onset - x0 (onset - 1)
+      | .down => x0 onset < anchor.lo ∧ x0 onset - x0 (onset - 1) ≤ 0) :
+    ∃ x : InfPath ℚ,
+      prefixOf x (onset + 1) = prefixOf x0 (onset + 1) ∧
+      InertiaHyp x cap ∧
+      ∀ t : ℕ, onset < t →
+        match side with
+        | .up => anchor.hi < x t
+        | .down => x t < anchor.lo :=
+
+===== Chan.Proofs.HypothesesBasics.adversarial_extension_refutes_divReturnsToCenterHyp | Chan/Proofs/HypothesesBasics.lean:1128 =====
+theorem adversarial_extension_refutes_divReturnsToCenterHyp
+    (s : DynamicsInputs) (divNow : History ℚ → Decomposition ℚ → Dir → Prop)
+    (hdiv : divNow (prefixOf s.price (s.onset + 1))
+      (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val s.side)
+    (hreg : ∃ z, (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.recent 0
+      (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.steps.length = some z ∧
+      z.core = s.anchor) :
+    ∃ (x : InfPath ℚ) (cap : ℚ),
+      prefixOf x (s.onset + 1) = prefixOf s.price (s.onset + 1) ∧
+      InertiaHyp x cap ∧
+      ¬ DivReturnsToCenterHyp { s with price := x, accelerationCap := cap } divNow :=
+
+===== Chan.Proofs.HypothesesBasics.core_hit_in_closed_window | Chan/Proofs/HypothesesBasics.lean:767 =====
+theorem core_hit_in_closed_window (s : DynamicsInputs) (budget : ℚ)
+    (he : ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce)
+    (hout : match s.side with
+      | .up => s.anchor.hi < s.price s.onset
+      | .down => s.price s.onset < s.anchor.lo)
+    (hstep : ∀ k : ℕ, s.onset ≤ k → k < s.onset + 1 + closedWindow s budget →
+      |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo) :
+    ∃ t : ℕ, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧
+      s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi :=
+
+===== Chan.Proofs.HypothesesBasics.core_hit_in_window_of_step_le_width | Chan/Proofs/HypothesesBasics.lean:716 =====
+theorem core_hit_in_window_of_step_le_width
+    (price : InfPath ℚ) (onset bound : ℕ) (side : Dir) (anchor : Bar ℚ)
+    (hout : match side with
+      | .up => anchor.hi < price onset
+      | .down => price onset < anchor.lo)
+    (hcross : ∃ t : ℕ, onset < t ∧ t ≤ bound ∧
+      match side with
+      | .up => price t ≤ anchor.hi
+      | .down => anchor.lo ≤ price t)
+    (hstep : ∀ k : ℕ, onset ≤ k → k < bound →
+      |price (k + 1) - price k| ≤ anchor.hi - anchor.lo) :
+    ∃ t' : ℕ, onset < t' ∧ t' ≤ bound ∧
+      anchor.lo ≤ price t' ∧ price t' ≤ anchor.hi :=
+
+===== Chan.Proofs.HypothesesBasics.crossingWindowBound_satisfies_quadratic | Chan/Proofs/HypothesesBasics.lean:660 =====
+theorem crossingWindowBound_satisfies_quadratic (dist0 vel0 budget strength : ℚ)
+    (hs : 0 < strength) :
+    let M := crossingWindowBound dist0 vel0 budget strength
+    dist0 + (M : ℚ) * (vel0 + budget) - strength * ((M * (M + 1) : ℕ) : ℚ) / 2 ≤ 0 :=
+
+===== Chan.Proofs.HypothesesBasics.crossing_in_closed_window | Chan/Proofs/HypothesesBasics.lean:691 =====
+theorem crossing_in_closed_window (s : DynamicsInputs) (budget : ℚ)
+    (he : ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    let M := crossingWindowBound
+      (directedEdgeDist s.price s.onset s.side s.anchor)
+      (directedOnsetVel s.price s.onset s.side)
+      budget s.minRestoringForce
+    ∃ t : ℕ, s.onset < t ∧ t ≤ s.onset + 1 + M ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t :=
+
+===== Chan.Proofs.HypothesesBasics.crossing_in_quadratic_window | Chan/Proofs/HypothesesBasics.lean:608 =====
+theorem crossing_in_quadratic_window
+    (price : InfPath ℚ) (onset : ℕ) (side : Dir) (anchor : Bar ℚ)
+    (restore : ℚ → ℚ) (budget strength : ℚ) (M : ℕ)
+    (he : ExhaustionHyp (crossingResidual price restore) side onset budget)
+    (hp : PullbackHyp anchor restore strength)
+    (hquad : directedEdgeDist price onset side anchor +
+        (M : ℚ) * (directedOnsetVel price onset side + budget) -
+        strength * ((M * (M + 1) : ℕ) : ℚ) / 2 ≤ 0) :
+    ∃ t : ℕ, onset < t ∧ t ≤ onset + 1 + M ∧
+      match side with
+      | .up => price t ≤ anchor.hi
+      | .down => anchor.lo ≤ price t :=
+
+===== Chan.Proofs.HypothesesBasics.divReturnsToCenterHyp_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:465 =====
+theorem divReturnsToCenterHyp_posAffine_iff (s s' : DynamicsInputs)
+    (q q' : History ℚ → Decomposition ℚ → Dir → Prop)
+    (a b : ℚ) (ha : 0 < a)
+    (hprice : s'.price = fun t => a * s.price t + b)
+    (honset : s'.onset = s.onset)
+    (hside : s'.side = s.side)
+    (hanchor : s'.anchor = mapBarAffine a b ha s.anchor)
+    (hq : q' (prefixOf s'.price (s'.onset + 1))
+          (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val s'.side ↔
+        q (prefixOf s.price (s.onset + 1))
+          (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val s.side)
+    (hreg : (∃ z, (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val.recent 0
+            (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val.steps.length = some z ∧
+            z.core = s'.anchor) ↔
+          (∃ z, (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.recent 0
+            (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.steps.length = some z ∧
+            z.core = s.anchor)) :
+    DivReturnsToCenterHyp s' q' ↔ DivReturnsToCenterHyp s q :=
+
+===== Chan.Proofs.HypothesesBasics.efficientPriceMarket_exists_value | Chan/Proofs/HypothesesBasics.lean:186 =====
+theorem efficientPriceMarket_exists_value (m : TaggedMarket) :
+    ∃ value : List (List OrderEvent) → ℚ, EfficientPriceMarket m value :=
+
+===== Chan.Proofs.HypothesesBasics.efficientPriceMarket_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:527 =====
+theorem efficientPriceMarket_posAffine_iff (m : TaggedMarket)
+    (value value' : List (List OrderEvent) → ℚ) (a b : ℚ) (ha : 0 < a)
+    (hval : ∀ t, value' (prefixOf (mapMarketAffine a b m).tape (t + 1)) =
+      a * value (prefixOf m.tape (t + 1)) + b) :
+    EfficientPriceMarket (mapMarketAffine a b m) value' ↔
+      EfficientPriceMarket m value :=
+
+===== Chan.Proofs.HypothesesBasics.exhaustionHyp_posScale_iff | Chan/Proofs/HypothesesBasics.lean:245 =====
+theorem exhaustionHyp_posScale_iff (thrust : InfPath ℚ) (side : Dir) (onset : ℕ)
+    (budget a : ℚ) (ha : 0 < a) :
+    ExhaustionHyp (fun t => a * thrust t) side onset (a * budget) ↔
+      ExhaustionHyp thrust side onset budget :=
+
+===== Chan.Proofs.HypothesesBasics.exhaustionHyp_residual_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:282 =====
+theorem exhaustionHyp_residual_posAffine_iff (price : InfPath ℚ) (restore : ℚ → ℚ)
+    (side : Dir) (onset : ℕ) (budget a b : ℚ) (ha : 0 < a) :
+    ExhaustionHyp (crossingResidual (fun t => a * price t + b) (mapRestoreAffine a b restore))
+        side onset (a * budget) ↔
+      ExhaustionHyp (crossingResidual price restore) side onset budget :=
+
+===== Chan.Proofs.HypothesesBasics.exists_efficient_identical_market_for_path | Chan/Proofs/HypothesesBasics.lean:155 =====
+theorem exists_efficient_identical_market_for_path (x : InfPath ℚ) :
+    ∃ m : TaggedMarket,
+      tradePrice m = x ∧
+      EfficientPriceMarket m lastTradeValue ∧
+      ¬ NonIdenticalTrading m :=
+
+===== Chan.Proofs.HypothesesBasics.exists_efficient_nonIdentical_market_for_path | Chan/Proofs/HypothesesBasics.lean:115 =====
+theorem exists_efficient_nonIdentical_market_for_path (x : InfPath ℚ) :
+    ∃ m : TaggedMarket,
+      tradePrice m = x ∧
+      EfficientPriceMarket m lastTradeValue ∧
+      NonIdenticalTrading m :=
+
+===== Chan.Proofs.HypothesesBasics.green_bar_before_top_of_dea_gt_of_inertia | Chan/Proofs/HypothesesBasics.lean:1055 =====
+theorem green_bar_before_top_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (s t : ℕ) (hst : s ≤ t) (htop : price (t + 1) ≤ price t)
+    (hpeak : 161 * a < (macdSeq stdMacd price s).dea) :
+    ∃ u : ℕ, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0 :=
+
+===== Chan.Proofs.HypothesesBasics.halfPeakArea_scale | Chan/Proofs/HypothesesBasics.lean:418 =====
+theorem halfPeakArea_scale (heights : List ℚ) (a : ℚ) :
+    halfPeakArea (heights.map (a * ·)) = a * halfPeakArea heights :=
+
+===== Chan.Proofs.HypothesesBasics.inertiaHyp_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:223 =====
+theorem inertiaHyp_posAffine_iff (x : InfPath ℚ) (cap a b : ℚ) (ha : 0 < a) :
+    InertiaHyp (fun t => a * x t + b) (a * cap) ↔ InertiaHyp x cap :=
+
+===== Chan.Proofs.HypothesesBasics.linearPullbackHyp_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:332 =====
+theorem linearPullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ)
+    (κ slack a b : ℚ) (ha : 0 < a) :
+    LinearPullbackHyp (mapBarAffine a b ha zone) (mapRestoreAffine a b restore) κ (a * slack) ↔
+      LinearPullbackHyp zone restore κ slack :=
+
+===== Chan.Proofs.HypothesesBasics.livenessHyp_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:196 =====
+theorem livenessHyp_posAffine_iff
+    (rule rule' : BlockRule.{0})
+    (readStage : StageReader ℚ rule) (readStage' : StageReader ℚ rule')
+    (depth bound : ℕ) (x : InfPath ℚ) (a b : ℚ) (ha : 0 < a)
+    (hsteps : ∀ (t : ℕ) (src : Span) (d : Dir),
+      (∃ s ∈ (readStage' depth (prefixOf (fun i => a * x i + b) (t + 1))).val.steps,
+        s.source = src ∧ s.dir = d) ↔
+      (∃ s ∈ (readStage depth (prefixOf x (t + 1))).val.steps,
+        s.source = src ∧ s.dir = d)) :
+    LivenessHyp rule' readStage' depth bound (fun i => a * x i + b) ↔
+      LivenessHyp rule readStage depth bound x :=
+
+===== Chan.Proofs.HypothesesBasics.macd_dif_dea_le_at_top_of_inertia | Chan/Proofs/HypothesesBasics.lean:1009 =====
+theorem macd_dif_dea_le_at_top_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (htop : price (t + 1) ≤ price t) :
+    (macdSeq stdMacd price t).dif ≤ 133 * a ∧ (macdSeq stdMacd price t).dea ≤ 161 * a :=
+
+===== Chan.Proofs.HypothesesBasics.nonIdenticalTrading_mapMarketAffine_iff | Chan/Proofs/HypothesesBasics.lean:544 =====
+theorem nonIdenticalTrading_mapMarketAffine_iff (m : TaggedMarket) (a b : ℚ) :
+    NonIdenticalTrading (mapMarketAffine a b m) ↔ NonIdenticalTrading m :=
+
+===== Chan.Proofs.HypothesesBasics.price_rises_of_dea_gt_of_inertia | Chan/Proofs/HypothesesBasics.lean:1043 =====
+theorem price_rises_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (hdea : 161 * a < (macdSeq stdMacd price t).dea) :
+    price t < price (t + 1) :=
+
+===== Chan.Proofs.HypothesesBasics.pullbackHyp_posAffine_iff | Chan/Proofs/HypothesesBasics.lean:303 =====
+theorem pullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ) (strength a b : ℚ) (ha : 0 < a) :
+    PullbackHyp (mapBarAffine a b ha zone) (mapRestoreAffine a b restore) (a * strength) ↔
+      PullbackHyp zone restore strength :=
+
+===== Chan.Proofs.HypothesesBasics.symUnimodalBarGroupHyp_posScale_iff | Chan/Proofs/HypothesesBasics.lean:393 =====
+theorem symUnimodalBarGroupHyp_posScale_iff (heights : List ℚ) (a : ℚ) (ha : 0 < a) :
+    SymUnimodalBarGroupHyp (heights.map (a * ·)) ↔ SymUnimodalBarGroupHyp heights :=
+
+===== Chan.Proofs.HypothesesBasics.tradePrice_mapMarketAffine | Chan/Proofs/HypothesesBasics.lean:511 =====
+theorem tradePrice_mapMarketAffine (m : TaggedMarket) (a b : ℚ) (t : ℕ) :
+    tradePrice (mapMarketAffine a b m) t = a * tradePrice m t + b :=
+
+===== Chan.Proofs.LivenessBasics.weakSafety_of_unbounded_of_immediate_registration | Chan/Proofs/LivenessBasics.lean:304 =====
+theorem weakSafety_of_unbounded_of_immediate_registration {P : Type u} [LinearOrder P]
+    (rule : BlockRule.{u}) (readStage : StageReader P rule)
+    (buyNow : Decomposition P → Prop)
+    (hreg : ∀ (x : InfPath P) (depth t : Nat) (z : Center P),
+      z ∈ (readStage depth (prefixOf x (t + 1))).val.ledger.centers →
+      z.c.source.last ≤ t →
+      z ∈ (readStage depth (prefixOf x (z.c.source.last + 1))).val.ledger.centers) :
+    UnboundedWeakSafetySpec rule readStage buyNow →
+    WeakSafetySpec rule readStage buyNow :=
+
+===== ChanTest.Closeout2322Regressions.Paper.PullbackRegression.w26_incomparable_pullbacks | ChanTest/Closeout2322Regressions.lean:1504 =====
+theorem w26_incomparable_pullbacks :
+    LinearPullbackHyp z linear 1 0 ∧ (∀ strength, ¬ PullbackHyp z linear strength) ∧
+    PullbackHyp z constant 2 ∧ ¬ LinearPullbackHyp z constant 1 0 :=
+
+===== ChanTest.Closeout2322Regressions.Paper.w24_no_uniform_bound | ChanTest/Closeout2322Regressions.lean:1485 =====
+theorem w24_no_uniform_bound (readStage : Chan.Defs.Limits.StageReader ℚ rule) (bound : Nat) :
+    ¬ Chan.Hypotheses.LivenessHyp rule readStage 0 bound w24Price :=
+
+===== ChanTest.Closeout2322Regressions.Paper.w28a | ChanTest/Closeout2322Regressions.lean:1613 =====
+theorem w28a : EfficientPriceMarket tape28 (fun _ => 11) ∧ (∀ t, tradePrice empty28 t = 9) :=
+
+===== ChanTest.Closeout2322Regressions.w25 | ChanTest/Closeout2322Regressions.lean:642 =====
+theorem w25 : ExhaustionHyp (fun i => coast (i+2) - 2*coast (i+1) + coast i - (-2)) .up 0 0 :=
+
+===== ChanTest.Closeout2322Regressions.w27 | ChanTest/Closeout2322Regressions.lean:649 =====
+theorem w27 : SymUnimodalBarGroupHyp [1,2,2,1] ∧ 2 * halfPeakArea [1,2,2,1] = 6 :=
+
+===== ChanTest.Closeout2322Regressions.w28b | ChanTest/Closeout2322Regressions.lean:660 =====
+theorem w28b : ¬ NonIdenticalTrading syncA :=
+
+===== ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines | ChanTest/Closeout2322Witnesses.lean:511 =====
+theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) :
+    ¬ ReturnUnderBudgetStmt overshootModel 0 deadline 0 0 :=
+
+===== ChanTest.DynamicsCrossingWitnesses.wit_active_agreement | ChanTest/DynamicsCrossingWitnesses.lean:388 =====
+theorem wit_active_agreement :
+    ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    LivenessHyp consolActiveAgreement.rule consolActiveAgreement.readStage
+      consolActiveAgreement.depth consolActiveAgreement.livenessBound consolActiveAgreement.price ∧
+    InertiaHyp consolActiveAgreement.price consolActiveAgreement.accelerationCap ∧
+    PullbackHyp consolActiveAgreement.anchor consolActiveAgreement.restore
+      consolActiveAgreement.minRestoringForce ∧
+    ExhaustionHyp consolActiveAgreement.residual consolActiveAgreement.side
+      consolActiveAgreement.onset consolActiveAgreement.thrustBudget ∧
+    signalC (prefixOf consolActiveAgreement.price 9)
+      (consolActiveAgreement.readStage 0 (prefixOf consolActiveAgreement.price 9)).val .up ∧
+    (∃ z, (consolActiveAgreement.readStage 0 (prefixOf consolActiveAgreement.price 9)).val.recent 0
+      (consolActiveAgreement.readStage 0 (prefixOf consolActiveAgreement.price 9)).val.steps.length = some z ∧
+      z.core = consolActiveAgreement.anchor) ∧
+    DivReturnsToCenterHyp consolActiveAgreement signalC ∧
+    consolActiveAgreement.onset < 9 ∧
+    consolActiveAgreement.price 9 ≤ consolActiveAgreement.anchor.hi :=
+
+===== ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp | ChanTest/DynamicsCrossingWitnesses.lean:344 =====
+theorem wit_consol_refutes_divReturnsToCenterHyp :
+    ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    LivenessHyp consolNoBudget.rule consolNoBudget.readStage consolNoBudget.depth
+      consolNoBudget.livenessBound consolNoBudget.price ∧
+    InertiaHyp consolNoBudget.price consolNoBudget.accelerationCap ∧
+    PullbackHyp consolNoBudget.anchor consolNoBudget.restore consolNoBudget.minRestoringForce ∧
+    LinearPullbackHyp consolNoBudget.anchor consolNoBudget.restore 1 0 ∧
+    signalC (prefixOf consolNoBudget.price 9)
+      (consolNoBudget.readStage 0 (prefixOf consolNoBudget.price 9)).val .up ∧
+    (∃ z, (consolNoBudget.readStage 0 (prefixOf consolNoBudget.price 9)).val.recent 0
+      (consolNoBudget.readStage 0 (prefixOf consolNoBudget.price 9)).val.steps.length = some z ∧
+      z.core = consolNoBudget.anchor) ∧
+    ¬ DivReturnsToCenterHyp consolNoBudget signalC :=
+
+===== ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget | ChanTest/DynamicsCrossingWitnesses.lean:439 =====
+theorem wit_crossed_without_budget :
+    ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    LivenessHyp consolCrossedNoBudget.rule consolCrossedNoBudget.readStage
+      consolCrossedNoBudget.depth consolCrossedNoBudget.livenessBound consolCrossedNoBudget.price ∧
+    InertiaHyp consolCrossedNoBudget.price consolCrossedNoBudget.accelerationCap ∧
+    PullbackHyp consolCrossedNoBudget.anchor consolCrossedNoBudget.restore
+      consolCrossedNoBudget.minRestoringForce ∧
+    LinearPullbackHyp consolCrossedNoBudget.anchor consolCrossedNoBudget.restore 1 0 ∧
+    signalC (prefixOf consolCrossedNoBudget.price 9)
+      (consolCrossedNoBudget.readStage 0 (prefixOf consolCrossedNoBudget.price 9)).val .up ∧
+    (∃ z, (consolCrossedNoBudget.readStage 0 (prefixOf consolCrossedNoBudget.price 9)).val.recent 0
+      (consolCrossedNoBudget.readStage 0 (prefixOf consolCrossedNoBudget.price 9)).val.steps.length = some z ∧
+      z.core = consolCrossedNoBudget.anchor) ∧
+    DivReturnsToCenterHyp consolCrossedNoBudget signalC ∧
+    consolCrossedNoBudget.onset < 9 ∧
+    consolCrossedNoBudget.price 9 ≤ consolCrossedNoBudget.anchor.hi ∧
+    (∀ b : Rat, ¬ ExhaustionHyp consolCrossedNoBudget.residual
+      consolCrossedNoBudget.side consolCrossedNoBudget.onset b) :=
+
+===== ChanTest.DynamicsCrossingWitnesses.wit_trend_refutes_divReturnsToCenterHyp | ChanTest/DynamicsCrossingWitnesses.lean:589 =====
+theorem wit_trend_refutes_divReturnsToCenterHyp :
+    TrendDiv baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+    DivOnline baseRule analyseT 0 0 obsT .up specT .strict = true ∧
+    LivenessHyp trendNoBudget.rule trendNoBudget.readStage trendNoBudget.depth
+      trendNoBudget.livenessBound trendNoBudget.price ∧
+    InertiaHyp trendNoBudget.price trendNoBudget.accelerationCap ∧
+    PullbackHyp trendNoBudget.anchor trendNoBudget.restore trendNoBudget.minRestoringForce ∧
+    LinearPullbackHyp trendNoBudget.anchor trendNoBudget.restore 1 0 ∧
+    signalT (prefixOf trendNoBudget.price 9)
+      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val .up ∧
+    (∃ z, (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.recent 0
+      (trendNoBudget.readStage 0 (prefixOf trendNoBudget.price 9)).val.steps.length = some z ∧
+      z.core = trendNoBudget.anchor) ∧
+    ¬ DivReturnsToCenterHyp trendNoBudget signalT :=
+
+===== ChanTest.Fm2556NestedAndLimitsWitnesses.altPath_live_at_layer0 | ChanTest/Fm2556NestedAndLimitsWitnesses.lean:363 =====
+theorem altPath_live_at_layer0 :
+    LivenessHyp ruleL layer0OnlyReader 0 2 altPath :=
+
+===== ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_carryCapBridge | ChanTest/HypothesesWitnesses.lean:563 =====
+theorem wit_boundedTerm_drop_carryCapBridge :
+    LivenessHyp ruleL layer0OnlyReader 0 2 altPath ∧
+    StepsMonotone ruleL layer0OnlyReader 0 altPath ∧
+    ¬ CarryCapBridge ruleL layer0OnlyReader 0 1
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False) ∧
+    (∀ bound : ℕ, ¬ BoundedTerminationAtDepth ruleL layer0OnlyReader 0 (fun p => p = altPath) bound
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False)) :=
+
+===== ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_liveness | ChanTest/HypothesesWitnesses.lean:400 =====
+theorem wit_boundedTerm_drop_liveness :
+    let x : InfPath ℚ := fun _ => 0
+    StepsMonotone ruleL emptyAllReader 0 x ∧
+    CarryCapBridge ruleL emptyAllReader 0 1
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False) ∧
+    (∀ L : ℕ, ¬ LivenessHyp ruleL emptyAllReader 0 L x) ∧
+    (∀ m : ℕ, ¬ HasDisjointStepsFrom (emptyAllReader 0 (prefixOf x m)).val.steps 0 1) ∧
+    (∀ bound : ℕ, ¬ BoundedTerminationAtDepth ruleL emptyAllReader 0 (fun p => p = x) bound
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False)) :=
+
+===== ChanTest.HypothesesWitnesses.wit_boundedTerm_drop_stepsMonotone | ChanTest/HypothesesWitnesses.lean:478 =====
+theorem wit_boundedTerm_drop_stepsMonotone :
+    LivenessHyp ruleL latestOnlyReader 0 2 altPath ∧
+    CarryCapBridge ruleL latestOnlyReader 0 2
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False) ∧
+    ¬ StepsMonotone ruleL latestOnlyReader 0 altPath ∧
+    (∀ m : ℕ, ¬ HasDisjointStepsFrom (latestOnlyReader 0 (prefixOf altPath m)).val.steps 0 2) ∧
+    (∀ bound : ℕ, ¬ BoundedTerminationAtDepth ruleL latestOnlyReader 0 (fun p => p = altPath) bound
+      (fun (_ : Unit) _ => True) (fun _ _ => False) (fun _ _ => False)) :=
+
+===== ChanTest.HypothesesWitnesses.wit_drop_divNow_separates_divReturnsToCenterHyp | ChanTest/HypothesesWitnesses.lean:373 =====
+theorem wit_drop_divNow_separates_divReturnsToCenterHyp :
+    DivReturnsToCenterHyp consolNoBudget downOnlySignalC ∧
+    ¬ DivReturnsToCenterHyp consolNoBudget (fun _ _ _ => True) :=
+
+===== ChanTest.HypothesesWitnesses.wit_drop_exhaustion_counterexample | ChanTest/HypothesesWitnesses.lean:161 =====
+theorem wit_drop_exhaustion_counterexample :
+    ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    LivenessHyp consolNoBudget.rule consolNoBudget.readStage consolNoBudget.depth
+      consolNoBudget.livenessBound consolNoBudget.price ∧
+    InertiaHyp consolNoBudget.price consolNoBudget.accelerationCap ∧
+    PullbackHyp consolNoBudget.anchor consolNoBudget.restore consolNoBudget.minRestoringForce ∧
+    LinearPullbackHyp consolNoBudget.anchor consolNoBudget.restore 1 0 ∧
+    SymUnimodalBarGroupHyp [1, 2, 1] ∧
+    (∀ b : ℚ, ¬ ExhaustionHyp consolNoBudget.residual consolNoBudget.side
+      consolNoBudget.onset b) ∧
+    (¬ ∃ t : ℕ, consolNoBudget.onset < t ∧ consolNoBudget.price t ≤ consolNoBudget.anchor.hi) :=
+
+===== ChanTest.HypothesesWitnesses.wit_drop_pullback_full_model | ChanTest/HypothesesWitnesses.lean:251 =====
+theorem wit_drop_pullback_full_model :
+    ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
+    LivenessHyp noPullMarket.rule noPullMarket.readStage noPullMarket.depth
+      noPullMarket.livenessBound noPullMarket.price ∧
+    InertiaHyp noPullMarket.price noPullMarket.accelerationCap ∧
+    ExhaustionHyp noPullMarket.residual noPullMarket.side noPullMarket.onset
+      noPullMarket.thrustBudget ∧
+    SymUnimodalBarGroupHyp [1, 2, 1] ∧
+    (∀ strength : ℚ, ¬ PullbackHyp noPullMarket.anchor noPullMarket.restore strength) ∧
+    (¬ ∃ t : ℕ, noPullMarket.onset < t ∧ noPullMarket.price t ≤ noPullMarket.anchor.hi) ∧
+    ¬ DivReturnsToCenterHyp noPullMarket signalC :=
+
+===== ChanTest.HypothesesWitnesses.wit_drop_pullback_zero_field | ChanTest/HypothesesWitnesses.lean:190 =====
+theorem wit_drop_pullback_zero_field :
+    let anchor : Bar ℚ := ⟨3, 5, by decide⟩
+    let price : InfPath ℚ := fun t => 6 + (t : ℚ)
+    let restore : ℚ → ℚ := fun _ => 0
+    InertiaHyp price 0 ∧
+    ExhaustionHyp
+      (fun t => (price (t + 2) - price (t + 1)) - (price (t + 1) - price t) - restore (price (t + 1)))
+      .up 0 0 ∧
+    (∀ strength : ℚ, ¬ PullbackHyp anchor restore strength) ∧
+    (¬ ∃ t : ℕ, 0 < t ∧ price t ≤ anchor.hi) :=
+
+===== ChanTest.HypothesesWitnesses.wit_dynamicsHypBundle_sat | ChanTest/HypothesesWitnesses.lean:148 =====
+theorem wit_dynamicsHypBundle_sat :
+    DynamicsHypBundle consolActiveAgreement [1, 2, 1] :=
+
+===== ChanTest.HypothesesWitnesses.wit_efficientPriceMarket_violated | ChanTest/HypothesesWitnesses.lean:119 =====
+theorem wit_efficientPriceMarket_violated :
+    ¬ EfficientPriceMarket asyncTwoPartyMarket (fun _ => 0) :=
+
+===== ChanTest.HypothesesWitnesses.wit_fixed_inertia_needs_outward_velocity | ChanTest/HypothesesWitnesses.lean:665 =====
+theorem wit_fixed_inertia_needs_outward_velocity :
+    ∀ x : InfPath ℚ,
+      prefixOf x 2 = [2, 1] →
+      InertiaHyp x 0 →
+      x 2 ≤ 0 :=
+
+===== ChanTest.HypothesesWitnesses.wit_halfPeakArea_nonsym_counterexample | ChanTest/HypothesesWitnesses.lean:683 =====
+theorem wit_halfPeakArea_nonsym_counterexample :
+    ([0, 1] : List ℚ).sum ≠ 2 * halfPeakArea [0, 1] :=
+
+===== ChanTest.HypothesesWitnesses.wit_hypotheses_cross_without_core_hit | ChanTest/HypothesesWitnesses.lean:642 =====
+theorem wit_hypotheses_cross_without_core_hit :
+    DynamicsHypBundle consolActiveAgreement [1, 2, 1] ∧
+    consolActiveAgreement.anchor.hi < consolActiveAgreement.price consolActiveAgreement.onset ∧
+    consolActiveAgreement.price 9 ≤ consolActiveAgreement.anchor.hi ∧
+    (∀ t : ℕ, consolActiveAgreement.onset < t →
+      ¬ (consolActiveAgreement.anchor.lo ≤ consolActiveAgreement.price t ∧
+        consolActiveAgreement.price t ≤ consolActiveAgreement.anchor.hi)) :=
+
+===== ChanTest.HypothesesWitnesses.wit_inertiaHyp_violated | ChanTest/HypothesesWitnesses.lean:70 =====
+theorem wit_inertiaHyp_violated :
+    ¬ InertiaHyp quadPath 1 ∧ ∀ cap : ℚ, ¬ InertiaHyp cubicPath cap :=
+
+===== ChanTest.HypothesesWitnesses.wit_inertia_bounds_fail_without_inertia | ChanTest/HypothesesWitnesses.lean:904 =====
+theorem wit_inertia_bounds_fail_without_inertia :
+    (∀ i : ℕ, i < 2 →
+      |(caseFPath (i + 2) - caseFPath (i + 1)) - (caseFPath (i + 1) - caseFPath i)| ≤ 1) ∧
+    ¬ InertiaHyp caseFPath 1 ∧
+    caseFPath 4 ≤ caseFPath 3 ∧
+    133 * 1 < (macdSeq stdMacdLocal caseFPath 3).dif ∧
+    161 * 1 < (macdSeq stdMacdLocal caseFPath 3).dea ∧
+    (∀ u : ℕ, u ≤ 3 → 0 ≤ (macdSeq stdMacdLocal caseFPath u).hist) :=
+
+===== ChanTest.HypothesesWitnesses.wit_inertia_constants_closed_form | ChanTest/HypothesesWitnesses.lean:887 =====
+theorem wit_inertia_constants_closed_form :
+    (25 / 27 : ℚ) / (1 - 25 / 27) ^ 2 - (11 / 13) / (1 - 11 / 13) ^ 2 = 133 ∧
+    (25 / 27 : ℚ) / (1 - 25 / 27) - (11 / 13) / (1 - 11 / 13) = 7 ∧
+    (133 : ℚ) + (4 / 5) / (1 - 4 / 5) * 7 = 161 :=
+
+===== ChanTest.HypothesesWitnesses.wit_linearPullbackHyp_violated_all_params | ChanTest/HypothesesWitnesses.lean:128 =====
+theorem wit_linearPullbackHyp_violated_all_params (κ slack : ℚ) :
+    ¬ LinearPullbackHyp ⟨0, 1, by decide⟩ (fun _ => 0) κ slack :=
+
+===== ChanTest.HypothesesWitnesses.wit_linear_pullback_insufficient_for_crossing | ChanTest/HypothesesWitnesses.lean:315 =====
+theorem wit_linear_pullback_insufficient_for_crossing :
+    let anchor : Bar ℚ := ⟨-1, 0, by decide⟩
+    let restore : ℚ → ℚ := fun p => -p
+    LinearPullbackHyp anchor restore 1 0 ∧
+    InertiaHyp halfPowPath (1 / 4) ∧
+    ExhaustionHyp
+      (fun t => (halfPowPath (t + 2) - halfPowPath (t + 1)) -
+        (halfPowPath (t + 1) - halfPowPath t) - restore (halfPowPath (t + 1)))
+      .up 0 (3 / 2) ∧
+    (¬ ∃ t : ℕ, 0 < t ∧ halfPowPath t ≤ anchor.hi) :=
+
+===== ChanTest.HypothesesWitnesses.wit_nonIdenticalTrading_sat | ChanTest/HypothesesWitnesses.lean:54 =====
+theorem wit_nonIdenticalTrading_sat : NonIdenticalTrading asyncTwoPartyMarket :=
+
+===== ChanTest.HypothesesWitnesses.wit_quadratic_window_tight | ChanTest/HypothesesWitnesses.lean:598 =====
+theorem wit_quadratic_window_tight :
+    let anchor : Bar ℚ := ⟨-1, 0, by decide⟩
+    let restore : ℚ → ℚ := fun p => if p < -1 then 1 else if 0 < p then -1 else 0
+    ExhaustionHyp
+      (fun t => (tightParabola (t + 2) - tightParabola (t + 1)) -
+        (tightParabola (t + 1) - tightParabola t) - restore (tightParabola (t + 1)))
+      .up 0 0 ∧
+    PullbackHyp anchor restore 1 ∧
+    ((tightParabola 1 - anchor.hi) + (2 : ℚ) * ((tightParabola 1 - tightParabola 0) + 0) -
+      1 * ((2 * (2 + 1) : ℕ) : ℚ) / 2 ≤ 0) ∧
+    (0 < tightParabola 1 ∧ 0 < tightParabola 2 ∧ tightParabola 3 = 0) :=
+
+===== ChanTest.HypothesesWitnesses.wit_symUnimodalBarGroupHyp_violated_and_odd_sat | ChanTest/HypothesesWitnesses.lean:94 =====
+theorem wit_symUnimodalBarGroupHyp_violated_and_odd_sat :
+    ¬ SymUnimodalBarGroupHyp [] ∧
+    ¬ SymUnimodalBarGroupHyp [1, 2] ∧
+    ¬ SymUnimodalBarGroupHyp [-1] ∧
+    ¬ SymUnimodalBarGroupHyp [2, 1, 2] ∧
+    SymUnimodalBarGroupHyp [1, 2, 1] ∧
+    2 * halfPeakArea [1, 2, 1] = 4 :=

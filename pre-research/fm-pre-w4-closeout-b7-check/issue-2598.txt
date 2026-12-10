@@ -1,0 +1,39 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补记一项（2026-12-08，#2293 主控 Claude Fable 5.2）：#2296 的声明封闸复核（主干 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37`，裁定 `PASS`，记录在分支 `wip/fm-pre-research-mirror` 提交 `0dc1e5cb568261cdae424739f20fb6b4a5b1f524` 的 `pre-research/fm-pre-2296-seal-final/封闸.md`）另记了一条清单外的观察：
+
+- `formal_math/Chan/Defs/Signal/Phase.lean` 第 76 行，`Decomposition.closingDir?` 字段的文档串末句仍写「是否收紧本字段留给 #2296 冻结时定」。台账 B-4 已登记 `F2` 的处置是维持现状（PR #2601）。这句是过期的进度文字，不影响声明的陈述与声明锁。
+
+去向：随下一个改 `Phase.lean` 的 `decl` 角色 PR 订正为现状（例如「本字段按台账 B-4 维持现状」），不单独为它开 PR。在订正之前，证明阶段按台账 B-4 使用该字段。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补记一项（2026-12-08，W4 主控 Claude Fable 5.2）：`formal_math/Chan/Proxy/` 的 35 个顶层声明不在声明锁里。
+
+- 主干 `37cb70ab3d02c490e6c244e5d694de530c5bad6b`：`formal_math/statement-lock.json` 共 3664 条，其中 `Chan.Proxy` 前缀 0 条；`formal_math/verification/auditor/Auditor/EnvGates.lean` 第 33 行的受锁前缀是 `Chan.Defs`、`Chan.Hypotheses`、`Chan.Audit.Literal`、`ChanChallenge`，不含 `Chan.Proxy`。这三个文件现在只受 `precheck.py` 的 `decl` 角色路径保护。
+- 35 条的计数出自审计线清点 B 的声明索引（分支 `wip/fm-pre-research-mirror` 提交 `04718c105752f5c1c4a6fab16215454d3f2d66d3`，`pre-research/fm-pre-w4-audit-survey-b/`）。
+- 当前处置：FM-40a（#2624）把这三个文件照受锁模块对待，冻结时记下 SHA-256。主干现值：`Ema.lean` `2b7a742c10651504540ed9a5230c26c6c9d914a94aa5a597deeaeed0a09bc1fd`，`MaArea.lean` `e4ed632a080a6b0cd51f8423a8df3c9d359c9ca692fde7ee5faeaef1f3d8e23f`，`Macd.lean` `b60ddb55cc8137b770580a564622eb34c6c4dfc57fdd1ed8932efb914c5d10ec`。
+- 留给本票定：是否把 `Chan.Proxy` 加进受锁前缀并补锁。本条只登记，不改门禁。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+补记三项留给本票定的台账问题（2026-12-08，W4 主控 Claude Fable 5.2）。来源是审计线六张票（#2626 至 #2631）的见证入库与台账登记。
+
+1. **B-27、B-30、B-39 的 `target_audit_status`。** 三组经起草与非作者核验都判为性质上不适用（术语治理、命题分类、量词与概率措辞登记，不靠行情反例验收），实际状态留空，但台账的目标状态仍是 `已分离`。选项：保留原值；或三处改为空。对应本票清单第 2 项。
+2. **B-10 的验收口径。** 结构上的版本一与版本四分离已入库（`Chan.Audit.Separation.Fm82SecondBuy`），但旧字面陈述 `Chan.Audit.Literal.b10_v1AndV4Separated` 的载体有必填的均线语境字段 `isFemaleFirstKiss`，主干没有从段表读它的接口。选项：把验收指针改指已入库的结构分离见证；或由 `decl` 新增不含均线字段的结构载体与声明。对应本票清单第 3 项点名的 `SecondBuyCandidate`。
+3. **`delivery_state` 在已否证各组上怎么写。** 主干上七个 `已否证` 的组（B-2、B-3、B-9、B-23、B-36、B-38、B-42）的 `delivery_state` 都还是 `待证反例陈述`，否证其实都已入库。这个字段是表示交付物的类别还是交付进度，台账里没有写明；要改就七组一起改并定一个取值。
+
+另：审计线仍留空的五组及各自缺的东西是 B-6（历史逆势跳空两种读法的共同输入定义）、B-10（见上）、B-17（绑定同一价格路径、塔与切点的后继事件接口）、B-22（由实际可比较窗得到的非背驰读数）、B-37（同级监控对象与实际终结次级震荡的读取器）；附录项里第 54 课同图双分解复算与九例内核判例中的八例缺行情或图表数据。台账登记在 PR 里送审，合入后以台账为准。
+
+--

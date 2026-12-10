@@ -1,0 +1,282 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+# PR #2745 非作者独立核验记录（第一轮）
+
+- 核验者：Claude Opus 5.5（`claude-opus-5-5`），本机 SafeCode 会话，独立进程，非作者
+- 结论：**BLOCK**（阻断项 3 处：B1 属第 4 项，B2、B3 属第 5 项；第 1、2、3、6、7 项通过）
+- `head_sha`：`0dfda2e9bcb28a719a48c8d12a59de1071ba61a0`（分支 `proof/fm-w4-batch7`）
+- `base_sha`：`e02dc5471b0c007ff81702f443f86fb82cfa2491`
+- `base_branch`：`main`
+- `git diff "$base_sha" "$head_sha" | git patch-id --stable`（我重算）：`1e76e41e51a6aeba03d3b39a2105f656f97db80a`，与任务书一致
+- 开工与发评前两次读 PR：头均为上面的 `head_sha`，正文 SHA-256 均为 `e6acccbc7e97b1c35c753d6b57360ee111989d997db575eb1228184f606f24f4`（4354 字节）；发评时远端 `main` 为 `e02dc5471b0c007ff81702f443f86fb82cfa2491`，没有前进。
+
+## 七步闸门证据（第 1 项）
+
+来源：托管运行 `48444617963`（事件 `pull_request_target`，结论 `success`），作业 `148804917838`。check-run `formal-math-pr`：id `148804917838`，`app.id` `15368`，`completed/success`，`head_sha` `0dfda2e9bcb28a719a48c8d12a59de1071ba61a0`。我没有自己启动闸门。日志里取到的行（原样）：
+
+```
+FM_CI PREFLIGHT_OK mode=pr base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=0dfda2e9bcb28a719a48c8d12a59de1071ba61a0
+FM MODE baseline trusted=e02dc5471b0c007ff81702f443f86fb82cfa2491 base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=0dfda2e9bcb28a719a48c8d12a59de1071ba61a0 受信代码取自基线
+FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=e02dc5471b0c007ff81702f443f86fb82cfa2491:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.4s role=proof
+FM STEP 2 fetch GREEN 2.4s 受信 840 个文件，内容 232 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM STEP 3 auditor GREEN 7.9s binary=…/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=31cabd2b4d027225877da915ed56dcadc2028ef4f9e4b5c75245220589a026d8
+FM STEP 4 headers GREEN 0.2s 232 个文件头
+FM STEP 5 shape GREEN 454.5s 232 个文件分 54 组库导入，10050 条命令，134 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
+FM STEP 6 build GREEN 403.9s 232 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 15.3s 232 个模块，3664 条锁行
+FM RESULT GREEN 七步全绿
+FM_CI GREEN mode=pr base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=0dfda2e9bcb28a719a48c8d12a59de1071ba61a0
+```
+
+`base`、`head`、`trusted` 与本轮绑定相同；七步都是 `GREEN`；第 1 步 `role=proof`；第 7 步 232 个模块、3664 条锁行。`git rev-parse e02dc547…:formal_math/verification/runner/run.py` 我算得 `ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0`，与 `FM RUNNER blob=` 相同。结果：通过。
+
+## 阻断项核对
+
+### 第 6 项：差分范围
+`git diff --name-status e02dc547 0dfda2e9` 只有 `A formal_math/Chan/Proofs/HypothesesBasics.lean`、`A formal_math/ChanTest/HypothesesWitnesses.lean`，共 2153 行新增，没有删除行，没有改动已有文件。`git merge-base` 等于 `base_sha`，提交为 `99e8b28c8b`、`0dfda2e9bc` 两个。结果：通过。
+
+### 第 2 项：与冻结件一致
+- 冻结提交 `b54e5af080` 下 `Fm51Frozen.lean`、`Fm51Witnesses.lean` 的 SHA-256 分别为 `da0a2797…806e9f`、`9b6e4719…65c12fc`，与同目录 `SHA256SUMS` 及票上评论一致。
+- Lean 核法：草稿 `Scratch/r2745/Cmp.lean` 导入两个入库模块，把两份冻结件原样（只改命名空间为 `R2745FZ`、`R2745FW`，去掉 `module`、`import`，`@[expose] public section` 改为 `section`）在同一环境里重新繁饰，再用元程序把冻结件常量名前缀换成入库命名空间后逐条比较类型、定义值、可约性，并反向列出入库模块里冻结件没有的公开声明。
+- 结果：`HypothesesBasics` 冻结定理 27 条、定义 11 个，全部存在且类型结构相等；`stdMacd` 的定义值只在自动生成的证明常量名（`_proof_n`）上不同，按证明常量打标后结构相等，`isDefEq` 为真。`HypothesesWitnesses` 定理 22 条、定义 21 个全部存在；`asyncTwoPartyMarket`、`scaledSingleCenterStage`、`singleAltStage0`、`stdMacdLocal` 的定义值同上只差自动证明常量；`wit_drop_pullback_zero_field`、`wit_linearPullbackHyp_violated_all_params`、`wit_linear_pullback_insufficient_for_crossing`、`wit_quadratic_window_tight` 四条的类型只在 `Bar` 字面量里 `by decide` 证明项的形态上不同（模块文件抽成 `_proof_` 常量，非模块文件内联），`isDefEq` 为真。冻结件以外的公开声明：只有自动生成的 `Chan.Hypotheses.TaggedMarket.mk.congr_simp`，不是源码声明。
+- 见证文件逐字核对：去掉 `/-- … -/` 与 `/-! … -/` 块后，PR 头上的 `HypothesesWitnesses.lean` 与冻结件 `Fm51Witnesses.lean` 字节相同，文档块数同为 49。证明分支头 `948cc4d5` 上的见证文件与冻结件字节相同（blob `7930d624…`）。
+- 结果：通过。
+
+### 第 3 项：禁用构造与公理
+- 两个文件按词边界检索 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`extern`、`implemented_by`、`partial`、`set_option`、`#eval`：零命中；没有整包 `import Mathlib`。
+- 49 条公开定理逐条 `collectAxioms`：只出现 `propext`、`Classical.choice`、`Quot.sound`。
+- 本机 `lake build --wfail Chan.Proofs.HypothesesBasics ChanTest.HypothesesWitnesses` 退出 0，只重编这两个模块。
+- 结果：通过。
+
+### 第 7 项：与主干同陈述
+- 元程序 `Scratch/r2745/Dup.lean` 导入 `base_sha` 上全部 228 个项目模块（`Chan`、`ChanTest`、`ChanDyn`、`ChanChallenge`、`ChanExplore`），对 49 条公开定理把本 PR 的本地定义展开后，与主干 3024 条公开定理按常量集合筛候选，再做 `isDefEq`。候选两条：`wit_symUnimodalBarGroupHyp_violated_and_odd_sat` 对 `ChanTest.Closeout2322Regressions.w27`（偶长 `[1,2,2,1]`，不同陈述），`crossing_in_quadratic_window` 对 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw`（无时间上界的存在性越沿，不同陈述），均非同陈述。
+- 起草报告（`cb09b3cd` 的 `pre-research/fm-pre-w4-draft-fm51/REPORT.md` 第 2.1、2.3、2.4 节）逐项对照表中列为「已有」的主干定理（`DynamicsCrossing` 五条、`DivergenceCloseout` 与 `LivenessBasics` 的弱安全性、`Closeout2322Regressions` 的 `w27`、`w28a`、`w28b` 等）本 PR 均未重写；另按名字检索 `halfPeak`、`tradePrice`、`affine`、`inertia`、`extension`、`lastTrade` 等，主干没有同陈述的公开定理。
+- 注：工作副本里 `Chan/Proofs/DivergenceBasics`、`ChanTest/DivergenceWitnesses` 两个主干模块原先没有 `.olean`，我为此在 `rev-src` 里构建了它们（源码与 `base_sha` 相同）。
+- 结果：通过。
+
+### 第 4 项：文档逐句核
+两个文件共 94 个文档块（45 + 49）逐句核过，能实算的在 Lean 里实算（`Scratch/r2745/Facts.lean`、`Hout.lean`，退出 0）。已核实的要点：
+- `crossingResidual` 与 `DynamicsInputs.residual` 同式；`crossingWindowBound`、`closedWindow`、`directedEdgeDist`、`directedOnsetVel`、`lastTradeValue`、`mapRestoreAffine`（`a = 0` 时取 `0`）的文档串与定义体一致；`stdMacd` 为 `MacdParams.firstValue 12 26 9`，三线 `.firstValue` 播种。
+- `caseFPath` 二阶差分 `i = 0..9` 实算为 `[1, 1, -2010, 0, 0, 0, 0, 8, 0, 0]`；DEA 在 `t = 0, 1, 2` 依次为 `0`、`11200/351`、`70222628/616005`，都不超过 `161`，`t = 3` 为 `275584591072/1081088775`；所以第三条界只能取 `s = t = 3`。
+- `tightParabola` 前五项 `[0, 1, 1, 0, -2]`；`M = 1` 时二次截止式不成立，`M = 2` 为最小。
+- `consolActiveAgreement` 的 `depth = 0`、`onset = 8`、`side = .up`、`anchor = [3, 5]`，`t = 8..13` 价格 `8, 1, 7, 1, 7, 1`；`t = 8 → 9` 一步为 `7`，大于核宽 `2`。`consolNoBudget.anchor.hi = 5`；`noPullMarket` 的预算为 `1`、回复场恒 `2`、价格为 `priceC 6`。
+- `scaledCenterC.core = scaledAnchorC`（`rfl`），`start = 0`、`more = []`；`mapBarAffine 2 3 _ anchorC = scaledAnchorC`。
+- `wit_stmts_premises_part1`、`part2` 的各合取项直接代入 `livenessHyp_posAffine_iff`、`sum_eq_two_mul_halfPeakArea_of_reverse`、`divReturnsToCenterHyp_posAffine_iff`、`efficientPriceMarket_posAffine_iff`、`core_hit_in_window_of_step_le_width`、`adversarial_extension_avoids_crossing`、`adversarial_extension_refutes_divReturnsToCenterHyp`、`adversarial_extension_fixed_inertia`，全部通过繁饰，前提可满足性的说法属实。
+- 「对应」的主干定理 `crossing_of_exhaustion_pullback`、`crossing_of_exhaustion_pullback_raw`、`divReturnsToCenterHyp_of_exists_exhaustion_pullback`、`liveness_accumulates_K_disjoint_steps`、`t3_of_liveness_and_cap_bridge` 都在主干，前提与各去假设反例对得上；`CarryCapBridge` 参数次序为 `d₀ K pending complete promoted`，与文档串所写一致。
+- 文中没有课行号。
+
+不符的句子见下方阻断项 B1。
+
+### 第 5 项：PR 正文逐句核
+正文摘要 `e6acccbc…f24f4`、4354 字节，与任务书一致。核过属实的：numstat 与行数；表中各计数（行首匹配复算：27/11/16/0、22/21/3/0，1234 与 919 行）；无 `set_option`；冻结文件位置与 `SHA256SUMS`；票上评论所记报告位置、冻结提交、阶梯读数与证明后审计；证明分支 `proof/fm-w4-fm51` 远端头为 `948cc4d5`；文字预审报告在 `wip/fm-pre-research-mirror` 的 `e319a323`（该分支包含此提交）的 `pre-research/fm-pre-w4-text-fm51/REPORT.md`，表头「改 24 处」「改 43 处」；用脚本把预审 67 条替换句逐条（空白规范化）对照 PR 头上的文档块：65 条逐字一致，2 条模块说明不一致，与「之后主控把两个文件的模块说明改为只列主题的短句」相符；证明分支头到 PR 头之间改动的文档块正好 24、43 个；两文件去掉文档块后与证明分支头字节相同；`Closeout2322Witnesses` 的过冲模型轨道 `0, 3, 0, 3, …` 跳穿核 `[1, 2]`，步长 3 大于核宽 1；`Refs #2730`、票面 `Part of #2293` 与批 7。三条惯性界一条（参数、`a`、见顶、峰值读法）属实。
+
+不符或漏限定的句子见阻断项 B2、B3。
+
+### 第 1 项：七步闸门
+见上方「七步闸门证据」一节。
+
+## 阻断项
+
+### B1（第 4 项）`formal_math/ChanTest/HypothesesWitnesses.lean` 第 18 行模块说明把覆盖范围写宽
+原句：
+> 本文件收录 `Chan/Hypotheses/Dynamics.lean` 各命名假设的满足与违反见证、条件定理逐个去假设与去背驰前提的反例、`Chan.Proofs.HypothesesBasics` 各主题的紧度与边界反例和前提可满足实例，以及惯性常数闭式与去惯性反例，输入多为手给。
+
+依据：
+1. 「各命名假设的满足与违反见证」：`Dynamics.lean` 的九个命名假设里，`NonIdenticalTrading` 在本文件只有满足见证 `wit_nonIdenticalTrading_sat`，全文件没有 `¬ NonIdenticalTrading` 的见证（违反见证在另一文件 `HypothesesBasics.exists_efficient_identical_market_for_path`，以及主干 `Closeout2322Regressions.w28b`）。
+2. 「`Chan.Proofs.HypothesesBasics` 各主题的…前提可满足实例」：该文件模块说明列的主题含「惯性假设下标准参数首值播种 MACD 的三条界」，本文件没有这三条界的前提可满足实例（`wit_inertia_bounds_fail_without_inertia` 是去惯性反例，不满足 `InertiaHyp`）。这组前提本身可满足（我在 Lean 里核了 `a = 0`、`x t = t` 时 `InertiaHyp` 成立且 `161 * 0 < dea_1`），但文件里没有收。`wit_stmts_premises_part1`、`part2` 实际覆盖的是八条定理：`livenessHyp_posAffine_iff`、`sum_eq_two_mul_halfPeakArea_of_reverse`、`divReturnsToCenterHyp_posAffine_iff`、`efficientPriceMarket_posAffine_iff`、`core_hit_in_window_of_step_le_width` 与三条对抗延拓定理。
+
+替换句：
+> 本文件收录以下判例，输入多为手给：`Chan/Hypotheses/Dynamics.lean` 命名假设的满足与违反见证（其中 `NonIdenticalTrading` 只有满足见证）与 `DynamicsHypBundle` 的联合满足见证；条件定理逐个去假设与去背驰前提的反例；`Chan.Proofs.HypothesesBasics` 中二次截止窗口的紧度见证，以及越沿不落核、缺外向初速、非对称柱列三个反例；该文件中四条等变或求和定理、`core_hit_in_window_of_step_le_width` 与三条对抗延拓定理的前提可满足实例；惯性常数闭式与去惯性反例。
+
+### B2（第 5 项）PR 正文「读结论时要带上的限定」第 2 条后半句让量词读大
+原句：
+> 估值任取时价格有效性对任一市场都成立，见 `efficientPriceMarket_exists_value`。
+
+依据：`efficientPriceMarket_exists_value` 的类型是 `∀ m, ∃ value, EfficientPriceMarket m value`。「任取」通常读作全称，按这个读法原句说的是「对任意估值、任意市场价格有效性都成立」，这是错的：本 PR 的 `wit_efficientPriceMarket_violated` 证了 `asyncTwoPartyMarket` 在恒零估值下不满足 `EfficientPriceMarket`。文字预审也以「「任取」易与全称量词混淆」为由把该定理文档串里的「任取」改掉了，正文又用回了这个词。
+
+替换句：
+> 估值不固定、随市场选取时，任一市场都存在使价格有效性成立的估值函数，见 `efficientPriceMarket_exists_value`（先给市场再取估值；对固定估值不成立，例如 `wit_efficientPriceMarket_violated` 的恒零估值）。
+
+### B3（第 5 项）PR 正文「读结论时要带上的限定」第 4 条漏了落核定理的一个必要前提
+原句：
+> `core_hit_in_*` 是落入闭核，另带窗口内每步涨跌不超过核宽的前提。
+
+依据：两条 `core_hit_in_*` 另外都带前提 `hout`：离开时刻价格严格在离开侧核外（`.up` 为 `anchor.hi < price onset`）。原句只列步长前提，会读成「衰竭、回复加步长界就推出落核」。这个前提不能省：我在 Lean 里核了反例（`Scratch/r2745/Hout.lean`，退出 0），取 `consolActiveAgreement` 但价格恒为 `0`（在核 `[3, 5]` 之下）、预算 `0`，`ExhaustionHyp`、`PullbackHyp` 与窗口内步长条件都成立，`closedWindow = 0`，窗口内唯一时刻 `t = 9` 价格 `0` 不在闭核里。另外 `core_hit_in_window_of_step_le_width` 不带衰竭与回复前提，而以窗口内越沿为前提。
+
+替换句：
+> `core_hit_in_*` 是落入闭核，另带两个前提：离开时刻价格严格在离开侧核外，窗口内每步涨跌不超过核宽；其中 `core_hit_in_window_of_step_le_width` 不带衰竭与回复前提，而以窗口内越沿为前提。
+
+## 裁定（任务书「请你裁定的三点」）
+
+1. 三条惯性界：三条定理的文档串都写明 `stdMacd`（`MacdParams.firstValue 12 26 9`，三线首值播种）、`a` 为 `InertiaHyp` 的 `cap`、见顶条件 `price (t + 1) ≤ price t`，并写「仅针对固定参数 `stdMacd`」；第三条界的峰值条件写的是 `161 * a < dea_s`，`u` 的范围写明含 `u = t`；PR 正文对应一条属实。不会读成对任意 MACD 参数成立。去惯性反例 `wit_inertia_bounds_fail_without_inertia` 的文档串照实写了 `i = 7` 处第二处违例（二阶差分 `8`），并写明第三条界只能取 `s = t = 3`、在空区间 `3 < u ≤ 3` 上失效；我实算核对属实。判定：符合。
+2. 估值与 `lastTradeValue`：两条「轨迹层无内容」定理的文档串与正文都写明估值固定为本文件构造的 `lastTradeValue`；`lastTradeValue` 的文档串与定义一致（末时刻无成交返回 `0`，不向前追溯）。`wit_efficientPriceMarket_violated` 的文档串写明只对恒零估值成立，`wit_drop_divNow_separates_divReturnsToCenterHyp` 的文档串写明一侧是真空成立。文档串符合；PR 正文「估值任取」一句不符，见 B2。
+3. 第 4、5 项逐句核的结果见 B1、B2、B3；`HypothesesBasics.lean` 的模块说明覆盖了该文件五组定理与辅助定义，没有查到不符的句子。
+
+## 观察（不影响结论）
+
+1. `HypothesesBasics.lean` 模块说明首句「命名假设与带标签市场模型的定理及辅助定义」里，`crossingWindowBound_satisfies_quadratic` 是纯有理数不等式，`tradePrice_mapMarketAffine` 与 `nonIdenticalTrading_mapMarketAffine_iff` 对任意 `a` 成立而列在「正仿射或正缩放等变」主题下；都不算不符，记一笔。
+2. PR 正文写文字预审工位的模型为 `gemini-4-neon`（实际 `gemini-4-neon-high`）：镜像提交与票上都没有记文字预审的模型，我核不了，也没查到相反证据。
+3. `crossing_in_closed_window`、`core_hit_in_closed_window` 与三条惯性界的联合前提在本 PR 里没有内核可满足实例（复核合稿与文字预审已记）。
+4. `adversarial_extension_fixed_inertia` 的 `1 ≤ onset` 多余（已冻结，预审已记）。
+5. 冻结件与入库件的差别只在自动生成的证明常量（见第 2 项），属模块系统与非模块文件的繁饰差异。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+# PR #2745 非作者独立核验记录（第二轮，窄核）
+
+- 核验者：Claude Opus 5.5（`claude-opus-5-5`），推理档位 low，本机 SafeCode 会话，独立进程，非作者
+- 结论：**PASS+NOTES**（阻断清单四项都不成立；观察 1 条）
+- `head_sha`：`84795feb49a591923b3bd520870b926341936031`（分支 `proof/fm-w4-batch7`，父提交为第一轮的头 `0dfda2e9bcb28a719a48c8d12a59de1071ba61a0`）
+- `base_sha`：`e02dc5471b0c007ff81702f443f86fb82cfa2491`
+- `base_branch`：`main`
+- `git diff "$base_sha" "$head_sha" | git patch-id --stable`（我重算）：`a6d2994584c41563da779557f25fbf7bdb323e7b`，与任务书一致
+- 开工与发评前两次读 PR：头都是上面的 `head_sha`，正文 SHA-256 都是 `d3afed1a670cc20e83a0adaf025c0df7726fe95b19f05f642426920ef1cf14fa`（4844 字节）。`merge-base` 等于 `base_sha`。
+- 主干：核验期间远端 `main` 由 `e02dc547` 前进到 `8616ec120110454ca9bb262dd1404949776b53d8`（领先 2 个提交，`compare` 文件列表里没有名字含 `Hypotheses` 的文件）。照实记录，不因此改结论。
+
+## 第 1 项：两个头之间的 diff
+
+`git diff 0dfda2e9 84795feb` 只改 `formal_math/ChanTest/HypothesesWitnesses.lean` 一行（`1 insertion(+), 1 deletion(-)`），即第 18 行模块说明。用脚本从第一轮评论里取出 B1 替换句，和新增行比对：新增行等于「B1 替换句 + ` -/`」，逐字相同。没有别的改动。结果：通过。
+
+## 第 2 项：B1 句与文件内容
+
+在新头上读文件逐条对照：
+- `NonIdenticalTrading` 在本文件只出现满足见证 `wit_nonIdenticalTrading_sat`，以及 `wit_stmts_premises_part1` 里的正向合取项，没有违反见证；`DynamicsHypBundle` 的联合满足见证为 `wit_dynamicsHypBundle_sat`；其余命名假设的违反见证为 `wit_inertiaHyp_violated`、`wit_symUnimodalBarGroupHyp_violated_and_odd_sat`、`wit_efficientPriceMarket_violated`、`wit_linearPullbackHyp_violated_all_params`。
+- 条件定理去假设与去背驰前提的反例在第二节（`wit_drop_*`、`wit_linear_pullback_insufficient_for_crossing`、`wit_boundedTerm_drop_*`）。
+- 紧度见证 `wit_quadratic_window_tight`；三个反例 `wit_hypotheses_cross_without_core_hit`（越沿不落核）、`wit_fixed_inertia_needs_outward_velocity`（缺外向初速）、`wit_halfPeakArea_nonsym_counterexample`（非对称柱列）。
+- 前提可满足实例：`wit_stmts_premises_part1` 的文档串与陈述对应 `livenessHyp_posAffine_iff`、`sum_eq_two_mul_halfPeakArea_of_reverse`、`divReturnsToCenterHyp_posAffine_iff`、`efficientPriceMarket_posAffine_iff`（三条等变加一条求和，共四条）；`wit_stmts_premises_part2` 对应 `core_hit_in_window_of_step_le_width` 与 `adversarial_extension_avoids_crossing`、`adversarial_extension_refutes_divReturnsToCenterHyp`、`adversarial_extension_fixed_inertia`。第一轮已把这些合取项代入八条定理繁饰通过，新头上这两条定理的代码字节未变（两头之间只差注释一行），所以本轮没有重跑 Lean。
+- 惯性常数闭式 `wit_inertia_constants_closed_form`、去惯性反例 `wit_inertia_bounds_fail_without_inertia`。
+
+结果：通过。
+
+## 第 3 项：PR 正文
+
+- 第一轮快照 `/home/workspace/fm/tmp-work/w4/briefs-b7/2745-body-r1.gh.txt`：SHA-256 `e6acccbc7e97b1c35c753d6b57360ee111989d997db575eb1228184f606f24f4`（与第一轮绑定相同）。当前正文：`d3afed1a670cc20e83a0adaf025c0df7726fe95b19f05f642426920ef1cf14fa`（与任务书相同）。
+- `diff` 两份正文：恰好四个变更块，即第 5 行（numstat 命令的头提交号 `0dfda2e9…` 换成 `84795feb…`）、第 21 行（B2）、第 23 行（B3）、第 33 行（末尾加一句交代第一轮独审后改了见证文件模块说明，附第一轮评论链接）。没有别的改动。
+- B2、B3 两句：脚本核对，第一轮评论给的替换句原样出现在正文里。
+- 事实核对：
+  - B2：`efficientPriceMarket_exists_value (m : TaggedMarket) : ∃ value, EfficientPriceMarket m value`，先给市场再取估值，与句子一致；`wit_efficientPriceMarket_violated : ¬ EfficientPriceMarket asyncTwoPartyMarket (fun _ => 0)`，恒零估值，与句子一致。
+  - B3：`HypothesesBasics.lean` 里 `core_hit_in_*` 只有两条。`core_hit_in_window_of_step_le_width` 的前提为 `hout`（`.up` 为 `anchor.hi < price onset`）、`hcross`（窗口内越沿）、`hstep`（步长不超过核宽），不带 `ExhaustionHyp`、`PullbackHyp`；`core_hit_in_closed_window` 的前提为 `he`、`hp`、`hout`、`hstep`。与句子一致。
+  - numstat：新头上 `git diff --numstat e02dc547 84795feb` 为 `1234 0 …HypothesesBasics.lean`、`919 0 …HypothesesWitnesses.lean`，共 2153 行，没有删除行，与正文一致；表中行数与计数不受一行注释替换影响。
+  - 评论链接 `#issuecomment-7571885809` 指向本 PR 上的第一轮核验记录，可读取。
+- 结果：通过。
+
+## 第 4 项：托管检查
+
+`gh api repos/Newchanlun/NewChanlun/commits/84795feb…/check-runs --paginate`：
+
+| 检查 | check-run id | 状态 | `head_sha` | `app.id` | 运行号 |
+|---|---|---|---|---|---|
+| `formal-math-pr` | `148823694844` | `completed/success` | `84795feb…` | `15368` | `48450062810` |
+| `ci-ok` | `148823965213` | `completed/success` | `84795feb…` | `15368` | `48450066662` |
+| `DevSkim` | `148823706391` | `completed/success` | `84795feb…` | `15368` | `48450066258` |
+
+开工时 `formal-math-pr` 还在跑，等到完成后再取。运行 `48450062810` 的事件为 `pull_request_target`，结论 `success`。`gh run view 48450062810 --job 148823694844 --log` 里我取到的行（原样）：
+
+```
+FM_CI PREFLIGHT_OK mode=pr base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=84795feb49a591923b3bd520870b926341936031
+FM MODE baseline trusted=e02dc5471b0c007ff81702f443f86fb82cfa2491 base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=84795feb49a591923b3bd520870b926341936031 受信代码取自基线
+FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=e02dc5471b0c007ff81702f443f86fb82cfa2491:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.5s role=proof
+FM STEP 2 fetch GREEN 2.4s 受信 840 个文件，内容 232 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM STEP 3 auditor GREEN 8.1s binary=/home/runner/work/_temp/fm-gate-cHKo4J/run_workdir/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=31cabd2b4d027225877da915ed56dcadc2028ef4f9e4b5c75245220589a026d8
+FM STEP 4 headers GREEN 0.2s 232 个文件头
+FM STEP 5 shape GREEN 463.0s 232 个文件分 54 组库导入，10050 条命令，134 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
+FM STEP 6 build GREEN 438.2s 232 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 12.9s 232 个模块，3664 条锁行
+FM RESULT GREEN 七步全绿
+FM_CI GREEN mode=pr base=e02dc5471b0c007ff81702f443f86fb82cfa2491 head=84795feb49a591923b3bd520870b926341936031
+```
+
+`base`、`head`、`trusted` 与本轮绑定相同；七步都是 `GREEN`；第 1 步 `role=proof`；第 7 步 232 个模块、3664 条锁行；`FM RUNNER blob=ced3df89…` 与第一轮相同，我在本地 `git rev-parse e02dc547:formal_math/verification/runner/run.py` 也得 `ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0`。结果：通过。
+
+## 沿用
+
+第一轮已核过、本轮差分没有触及的各项（类型比对、公理、禁用写法、差分路径、其余文档串、与主干重复）沿用第一轮结论，不重做。本轮没有在 `rev-src` 写入文件，也没有跑 Lean。
+
+## 观察（不影响结论）
+
+1. 正文第 23 行 B3 句换上之后，紧接的下一句「主干 `ChanTest/Closeout2322Witnesses.lean` 的 `thm_returnUnderBudget_refuted_all_deadlines` 用的过冲模型步长大于核宽，不满足这一前提」里的「这一前提」，前面现在列了离开侧核外、步长、越沿三个前提，指代变宽；该句本身写了「步长大于核宽」，按上下文读作步长前提，事实属实。可改为「不满足步长前提」，不改也不致误读。
+
+本结论连同第一轮在本轮差分未触及部分的结论，绑定上述 head、base 与 patch-id。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+机械重绑定（`.agents/playbooks/shipping.md` 方向 A），主控 Claude Opus 5.5。
+
+```text
+verified_head 84795feb49a591923b3bd520870b926341936031
+verified_base e02dc5471b0c007ff81702f443f86fb82cfa2491
+new_head      2c98682aeaa46dca2097f909417b480a0d37ef9d
+new_base      f6fd3a17b2f73bc62a7697c926e8535fafcc2207
+base_branch   main
+patch-id      a6d2994584c41563da779557f25fbf7bdb323e7b
+```
+
+所依据的独立核验：https://github.com/Newchanlun/NewChanlun/pull/2745#issuecomment-7572679386
+
+新头上的检查（GitHub Actions App 15368，均为 completed/success，head_sha 为 new_head）：`ci-ok` check-run 148858365265，`DevSkim` check-run 148858123314，`formal-math-pr` check-run 148858103620。
+
+核验脚本输出：
+
+```text
+== 1 路径
+-- 本 PR 改动（verified_base..verified_head）
+:000000 100644 A formal_math/Chan/Proofs/HypothesesBasics.lean
+:000000 100644 A formal_math/ChanTest/HypothesesWitnesses.lean
+-- 本 PR 路径不匹配 ^formal_math/ 的条数: 0
+-- 本 PR 路径命中受信路径的条数: 0
+-- 累计追平改动（verified_base..new_base）
+:000000 100644 A formal_lab/ChanLab/Proved/Tower/TenorCases.lean
+:000000 100644 A formal_lab/ChanLab/Proved/Tower/TenorNesting.lean
+:000000 100644 A formal_lab/ChanLab/Proved/Tower/TenorStopLoss.lean
+:000000 100644 A formal_lab/ChanLab/Refuted/Tower/Layer1GGGeSettledL0GG.lean
+:000000 100644 A formal_lab/ChanLab/Refuted/Tower/Layer1RewriteRequiresL0TouchGG.lean
+:000000 100644 A formal_lab/ChanLab/Refuted/Tower/Layer1StopWeakGeGG.lean
+:000000 100644 A formal_lab/ChanLab/Refuted/Tower/Layer1ZZoneNestsLower.lean
+:000000 100644 A formal_lab/ChanLabTools/TowerTenor.lean
+:100644 100644 M formal_lab/README.md
+:100644 100644 M formal_lab/ledger.jsonl
+:100644 100644 M formal_lab/tools/Audit.lean
+:100644 100644 M formal_lab/tools/lab.py
+:000000 100644 A formal_lab/tools/selftest/impact_indirect.lean.txt
+:100644 100644 M rust/src/bin/s_session_v2/content_publication.rs
+:100644 100644 M rust/src/bin/s_session_v3/audit_owner/effects.rs
+:100644 100644 M rust/src/bin/s_session_v3/audit_store.rs
+:100644 100644 M rust/src/bin/s_session_v3/aux_index.rs
+:100644 100644 M rust/src/bin/s_session_v3/history.rs
+:100644 100644 M rust/src/bin/s_session_v3/object_index.rs
+:100644 100644 M rust/src/bin/s_session_v3/request_audit.rs
+:100644 100644 M rust/src/bin/s_session_v3/source_audit.rs
+:100644 100644 M rust/src/s_content.rs
+-- 追平路径 .github 大小写变体条数: 0
+-- 追平路径命中排除清单的条数: 0
+-- 两侧路径交集条数: 0
+-- ci.yml 未被追平触及
+== 2 谱系与树
+$ git merge-base --is-ancestor e02dc5471b0c007ff81702f443f86fb82cfa2491 84795feb49a591923b3bd520870b926341936031
+exit=0
+$ git merge-base --is-ancestor e02dc5471b0c007ff81702f443f86fb82cfa2491 f6fd3a17b2f73bc62a7697c926e8535fafcc2207
+exit=0
+$ git merge-base --is-ancestor f6fd3a17b2f73bc62a7697c926e8535fafcc2207 2c98682aeaa46dca2097f909417b480a0d37ef9d
+exit=0
+raw diff cmp exit=0
+patch-id(new)=a6d2994584c41563da779557f25fbf7bdb323e7b
+patch-id(verified)=a6d2994584c41563da779557f25fbf7bdb323e7b
+formal_math tree new=0a6576516c4d881957fe37fd568348dd6fdfd98e verified=0a6576516c4d881957fe37fd568348dd6fdfd98e
+== 3 高风险路径命中条数（两侧合计）: 0
+== 4 new_base 与远端 main: new_base=f6fd3a17b2f73bc62a7697c926e8535fafcc2207 origin/main=f6fd3a17b2f73bc62a7697c926e8535fafcc2207
+```
+
+--

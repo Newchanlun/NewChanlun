@@ -1,0 +1,337 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 设计输入：M16a 订正、M16b 对撞样本、M19b 基准模型
+
+来源：Mac 线程 `review-design-2293-astra-cliproxy-1`（`codex_cliproxy` / `gpt-6.2-astra` / `max`，2026-11-24 17:58 UTC 完成）。该线程读过 Fable 的两份方案，属于独立复算与设计对抗，不算盲写第二稿。主控已读全文，下面标「主控复算」的是我手算核过的，其余待 Lean 复核。
+
+**手册 v2 的三处待订正（1.5.1 第 6 条与 2.5 的 M16a 卡片）。**
+
+1. 零轴回拉界按手册的写法为假。旧价恒为 100、最近 9 根恒为 101 时带宽为 0，而 `DIF = (25/27)^9 − (11/13)^9 ≈ 0.2779`。主控复算成立。正确的界要引入「更早的价格到新价格带的最大距离 δ」：`|DIF| ≤ A·R + (q_26^n − q_12^n)·δ`，`A = q_26^9 − q_12^9`。这条界只管 DIF，DEA 要另算卷积后的核。
+2. 均线「面积除以时间」的出处应为 015:42，手册相关处写的是相邻行。入引文包前按门禁 11 重核。
+3. 「对称单峰时面积乘 2 精确」对柱组 `1,2,1` 不成立（全组 4，到峰含峰 3，翻倍 6）。价格平移不变性应挂在读数上，不挂在所有势函数上，否则排除均线面积实例。
+
+**M16b。** Astra 给出一个与「从静止起算的均速」方向相反的结构力度候选，并附一对内核可检的分离路径。它只作对撞阶段的分离样本与默认值裁定（FM-42）的输入。**候选的定义式不进本票的引文包，不转给盲写任何一方**，需要时由对撞工位从来源线程读取。
+
+**M19b。** 两个带精确临界值的原型可作 FM-52 的基准对照：模型 A 是惯性加持续回复加有限推力预算，给出有界期限的临界预算（`N=2, ρ=1/2, γ=2, x_0=1, v_0=0` 时为 `8/3`，主控复算成立）；模型 B 是两组参与者异步响应，给出全初值渐近稳定域 `k_1 < 1, k_0 + k_1 > 0, k_0 < 2 + k_1`。两者一个是有限期限可达性，一个是无限时间稳定性，不能互换。背驰要进入定理，需要一条可独立违反的「观测力度到未来资源」的桥梁假设。FM-52 建票时把这一段搬过去。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+**引文规则变更（2026-11-26，#2316 结项条款，用户裁定）**
+
+#2316 按 BLOCK 定案关票，原「BLOCK 时不启动任何声明包」换成下面这条，本票开工时照此执行：
+
+- 硬证据只能引正文区准入表内的条目（790 条，由 #2317 入库）。
+- 答疑、课间、解盘区的引文一律标二级旁证，不得作硬证据；提升走 #2336。
+- 登记册主册与总计划手册是未过审的过程证据，不得作为权威引用；勘误表只是检索索引。
+
+本票其余阻塞边不变。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10e 步骤一完成：零泄题引文包 `pack/fm10e` 已封存
+
+- **只读分支与提交**：`origin/pack/fm10e` @ `3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa`（8 个文件，独立孤立分支，不含源码）
+- **机检结果**：`python3 -I pack/fm10e/verify_pack.py` 返回 `PACK_FM10E_VERIFY_OK tier1=73 tier2=8 zero_lean_leak=true`，`shasum -a 256 -c SHA256SUMS` 全通过
+- **引文合规性**：73 条一级硬证据全部来自 `#2317` 790 条正文区准入表（`origin/infra/2317-admit-table` @ `7d0082ff6f`）并逐字节核对 `author_text_sha256`；8 条课间/答疑全部显式标注 `[二级旁证]` 且已剥离行内编者注（含 `105:518` 娇注）
+- **专项吸收与防泄题**：完整纳入 `#2322` 评论 1 三处订正（零轴回拉界精确有理式与历史带距 `delta`、均线面积出处核正 `015:42`、`1,2,1` 对称单峰反例与平移不变性挂在读数层）、力度四参数与假设五项全无默认值、M19b（`ChanDyn/`）五项红线，且严格不含任何对撞专用外部候选定义式
+
+待 `#2320`（FM-10c）冻结公共底座签名后，立即基于 `origin/pack/fm10e` 启动异家族盲写对撞。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+按手册第 3.4 节正式启动 `#2322`（FM-10e：M16a、M16b、M16c、M17、M18、M19a 与 M19b 模型类签名）物理隔离盲写双形式化，先登记双方统一输入与盲写简报（盲写完成且双 SHA 封存于本票前，任何一方分支不推送远端）：
+
+- **上游公共基线**：`origin/decl/fm10c-core` @ `8c5ad6a215b41d6a905f02691964c947438637b8`（R5 PASS，提供 M0 至 M9 与 M15 公开接口 `Chan/Defs/`）
+- **唯一授权引文包**：`origin/pack/fm10e` @ `3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa`（73 条硬证据 + 8 条二级旁证，已落实 `#2322` 评论 1 三处订正并剥离 `105:518` 娇注，严禁含外部对撞候选公式）
+- **盲写甲方（Author A）**：Anthropic `claude-opus-5-5-high`（独立 swarm 工位，只读引文包副本与 M0–M9/M15 上游接口，由主控同步至 `blind/fm10e-opus` 并执行构建与门禁核验）
+- **盲写乙方（Author B）**：OpenAI `gpt-6.2-astra` `xhigh`（本机独立 `codex exec` 会话，隔离工作树 `blind/fm10e-astra`，只读 `pack-fm10e-ro`）
+- **统一盲写目标与约束**：仅创建 `04-interface-constraints.md` 所列 13 个文件（`Chan/Proxy/{Ema,Macd,MaArea}.lean`、`Chan/Defs/Dynamics/{StructImpulse,Potential,ForceSpec,Divergence}.lean`、`Chan/Defs/Limits/Liveness.lean`、`Chan/Hypotheses/Dynamics.lean`、`ChanDyn/{Well,Thrust,Field,Agents}.lean`）；严守 `Chan/Defs/` 不导入 `Chan/Proxy/` 或 `ChanDyn/`、四参数与五假设均不设默认值、禁用 `axiom`、假设依赖闭包不含结论谓词；严禁修改 `lakefile.toml` 及既有文件；严禁读取对方分支、旧 `formal/` 或 `.chanlun/definitions/`；`lake build --wfail` 覆盖全部 9 个 `Chan/*` 模块退出码 0，4 个独立 `ChanDyn/*.lean` 模块经 `lake env lean -DwarningAsError=true` 全部退出码 0。
+
+双方交卷后，先在本票封存双头提交 SHA，再揭示推送至远端，随后交第三方 Google `gemini-4-neon-xhigh` 独立对撞（届时方引入 `#2322` 评论 1 外部候选式对照）。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+按手册第 3.4 节完成 `#2322`（FM-10e：M16a、M16b、M16c、M17、M18、M19a 与 M19b 模型类签名）双盲写，并**在任何推送前先于本票封存双方完整 40 位提交 SHA**：
+
+- **上游公共基线**：`origin/decl/fm10c-core` @ `8c5ad6a215b41d6a905f02691964c947438637b8`
+- **唯一授权引文包**：`origin/pack/fm10e` @ `3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa`
+- **盲写甲方（Anthropic `claude-opus-5-5-high`）**：`blind/fm10e-opus` @ `d722b1703fecbdcd23458f671b6831f470049904`
+  - 13 个目标文件（1414 行），9 个 `Chan/*` 模块 `lake build --wfail` 退出码 `0`，4 个 `ChanDyn/{Well,Thrust,Field,Agents}.lean` 模块零警告通过类型检查。
+- **盲写乙方（OpenAI `gpt-6.2-astra` `xhigh`）**：`blind/fm10e-astra` @ `b2bfc504fcb2a6a29c664f46c8e3f89abce65c06`
+  - 13 个目标文件，9 个 `Chan/*` 模块 `lake build --wfail` 退出码 `0`，4 个 `ChanDyn/*.lean` 模块零警告通过类型检查，33 模块形状检查红项 `0`，环境层 `green`（仅预期 `LOCK_UNLISTED` 1475）。
+
+双 SHA 封存完成，下一步即揭示推送两分支至 `origin`，并派发第三方 Google `gemini-4-neon-xhigh` 执行独立语义对撞（届时按 `#2322` 评论 1 引入外部候选结构力度式作对撞对照）。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10e 第三方独立语义对撞归档与 `needs-fable` 数学裁定子任务
+
+### 一、对撞报告归档
+
+- 归档分支与提交：`origin/evidence/2322-fm10e-collision` @ `669f65cdb3d61e53528b421d6375777b6e68db5a`
+- 报告文件：`formal_math/evidence/2322-fm10e-collision/COLLISION-REPORT.md`（sha256 `8d815d00ce00f48a54d7a00bab00774d70f89249f53bc60945c5bf9f711c6061`）
+- 对撞基线：
+  - 甲方（Opus，`origin/blind/fm10e-opus`）：`d722b1703fecbdcd23458f671b6831f470049904`
+  - 乙方（Astra，`origin/blind/fm10e-astra`）：`b2bfc504fcb2a6a29c664f46c8e3f89abce65c06`
+  - 上游基线（`origin/decl/fm10c-core`）：`8c5ad6a215b41d6a905f02691964c947438637b8`
+  - 裁定与引文包（`origin/pack/fm10e`）：`3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa`
+- 覆盖统计：13 文件 81 个公开定义中 `EQUIV = 31`、`SEPARATED = 43`、`UNDECIDED = 7`（另附 FM-42 外部候选独立裁定轴 `U-8`），共构造 `W1` 至 `W35` 精确有理反例见证与 18 条内核分离定理蓝图。隔离与零公理、门禁 14 防循环及 `105:518` 零娇注泄漏全检均通过。
+- 下游动作：主控已据此并行启动 `decl/fm10e-dyn`（补齐 `ChanDyn` 阻尼因子 `rho`、独立 `WellInward`/`FieldInward` 与 `PriceAsymptoticStable` 等关键修复）与 `audit/fm10e-collision`（18 条内核分离定理）的合成与独立审阅。
+
+---
+
+### 二、`needs-fable` 数学裁定子任务（`U-1` 至 `U-8`）
+
+本票已加挂 `needs-fable` 标签，请值班 `claude-fable-5-2` 基于归档对撞报告与原典证据，对以下 8 条留白裁定轴出具正式裁定书。
+
+#### 裁定轴清单
+
+1. **`U-1`（M16a `maAvgForce`，见证 `W5`）**
+   - 选项 A：带号面积除以时长，保留平滑价端点差恒等式，但空头为负且跨吻抵消。
+   - 选项 B：无向绝对面积除以时长，强制 `s <= e`，空头非负直比（并列提供 `maSignedAvgForce`）。
+2. **`U-2`（M17 `ConsolDiv`，见证 `W13`）**
+   - 选项 A：仅比 `i < z.start` 进入段 `a` 与离开段 `c`（`027:20`）。
+   - 选项 B：仅比 `z.start <= i` 同枢同侧相邻两次出核离开（`061:26`）。
+   - 选项 C：合并覆盖两类盘整背驰窗（`a+A+c` 与同枢二次出核离开）。
+3. **`U-3`（M17 `DivConfirmed`，见证 `W15`）**
+   - 选项 A：半平面穿越 `p <= ZG`（多头，允许一步跳穿中枢核，记为 `DivCrossedCore`）。
+   - 选项 B：离散点落入闭核 `p in [ZD, ZG]`（记为 `DivTouchedCore`）。
+   - 请拍板 `DivConfirmed` 主口径取 A 或 B。
+4. **`U-4`（M17 `NestedDivChain`，见证 `W17`）**
+   - 在已统一要求顶层具 `DivSegment` 且下层满足 `observedSpan` 的前提下，请裁定以下两点：
+     - 级别递增取允许跨级跳层（兼容 `056:66`）还是强制相邻逐级 `k = j + 1`。
+     - 跨度嵌套取非严格 `SpanWithin` 还是强制严格真包含 `u != v`。
+5. **`U-5`（M18 `WeakSafetySpec`，见证 `W23`）**
+   - 选项 A：理论卖点须落在同级中枢形成时刻 `m` 之内（`t < s <= m`，对齐 `017:60` 与 `107:22`）。
+   - 选项 B：仅要求买点之后未来任意时刻存在不低于买价的卖点（`buy < exitTime`）。
+6. **`U-6`（M19a `LivenessHyp`，见证 `W24`）**
+   - 选项 A：统一步数界 `B` 裸价格双向严格波动。
+   - 选项 B：无统一步数界的指定级别双向成段活性。
+   - 选项 C：统一步数界 `B` 内的指定级别双向成段活性（同时对接 `BoundedTerminationSpec` 与分解器层级）。
+7. **`U-7`（M19a `PullbackHyp`，见证 `W26`）**
+   - 选项 A：线性胡克弹性回复 `-kappa * dist + eps`。
+   - 选项 B：中枢区间外一致常数正下界 `strength > 0`（直连模型 A 常数 `gamma`，线性回复单列为 `LinearPullbackHyp`）。
+   - 选项 C：抽象回复函数加参数化下界族。
+8. **`U-8`（M16b / FM-42 默认内蕴力度选型，见证 `W9a`/`W9b`）**
+   - 选项 A：结构速度冲量族（`impulseFromRest`）。
+   - 选项 B：首次突破新价位速度 `L_break`（来自本票评论 1 外部参考）。
+   - 选项 C：整段均速 `L_avg`。
+   - 注记：`W9a`（`0->5->4->6` vs `0->4->3->7`）与 `W9b`（漫长盘旋时间耗散）已证三者两两反序；冻结期 M16b 仍保零默认，请裁定 FM-42 证明期主口径或是否维持多候选并行。
+
+#### 交付要求
+
+- 返回分支：`evidence/2322-fable-rulings`
+- 交付文件：`formal_math/evidence/2322-fable-rulings/RULINGS.md`（逐轴列出 `U-1` 至 `U-8` 裁定结论、原典/数学依据及对 `decl/fm10e-dyn` 需对齐的签名修改点）
+- 完成后在本票评论回报提交哈希，由主控统一落入 `#2296` 冻结前收口。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10e R1 独立终审通过（`VERDICT: PASS`）并已推送
+
+两分支均已通过全新独立非作者 R1 终审（`gemini-4-neon-xhigh`，与合成作者 `gpt-6.2-sol` 异家），六条硬门全部 `PASS`，已推送至远端：
+
+- **融合定义分支**：`origin/decl/fm10e-dyn` @ `5b2096644460720c6106333a6d2f1096cb88984b`（基线 `8c5ad6a215`，新增 13 文件：9 个 `Chan/*` 与 4 个 `ChanDyn/*`，共 1378 行）
+- **分离定理分支**：`origin/audit/fm10e-collision` @ `02d6a4de7dcb4dc4acbb4dba5ac3895854dc5fc5`（基线 `8c5ad6a215`，新增 `Chan/Audit/Separation/Fm10eSeparation.lean`，26/26 盲写源码逐字节绑定 `d722b1703f` 与 `b2bfc504fc`，18 条内核分离定理全部通过且无稻草人化）
+
+### 关键核验数据
+
+1. **编译与内核回归**
+   - `decl/fm10e-dyn`：9 个 `Chan/*` 文件 `lake build --wfail` 退出 0；4 个 `ChanDyn/*` 文件逐个 `-DwarningAsError=true` 编译退出 0；1471 行 `Fm10eRegression.lean` 全量内核回归退出 0（覆盖模型 A `rho = 1/2` 临界预算 `8/3` 触边、`f0 = 3` 逃逸至 `1/2`、`rho = 1` 逃逸至 `1/3`；模型 B 态空间与双组延迟 `(1, 1/2)`、`(1, 1)`、`(5/2, 1/2)`；`[1,2,1]` 与 `[1,2,2,1]` 奇偶单峰半峰面积；`ZeroAxisBoundData` 精确 `11/13`、`25/27`、`A` 与 `.atZero` 守卫；以及 `W1` 至 `W35` 核心路径）。
+   - `audit/fm10e-collision`：`lake build --wfail` 退出 0，18 条分离定理全部仅依赖标准公理，零 `sorry`、`admit`、`native_decide` 或自定义公理，零反向导入 `ChanDyn`。
+2. **分层隔离与逐字节引文**
+   - `Chan/Defs/` 零导入 `Chan/Proxy/` 与 `ChanDyn/`，`Chan/` 与 `Chan/Audit/` 零反向导入 `ChanDyn/`。
+   - 13 文件 148 个公开声明共 167 处逐字节匹配 `pack/fm10e`，`secondary_required = 3/3`（`105:442`、`051:246`、`044:234`），`U+00A0 = 92`，`editor_note_hits = 0`（零 `105:518` 娇注泄漏），`bad = 0`。
+3. **OrbStack Linux `#2312` 门禁实测与冻结前置登记**
+   - `audit/fm10e-collision`：第 1 至 6 步全绿，第 7 步仅 1000 条基线 `LOCK_UNLISTED`，`audit_reds = 0`。
+   - `decl/fm10e-dyn`：原版 runner 第 1 步仅因基线 `precheck.py` 将 `ChanDyn/` 划归 `proof` 角色而停步（`04-interface-constraints.md` 预先豁免项）。拆分实测显示 9 个 `Chan/*` 文件第 1 至 6 步全绿且第 7 步仅预期 `LOCK_UNLISTED`（`other_reds = 0`），4 个 `ChanDyn/*` 文件在 `proof` 角色下第 1 至 5 步（含 `headers` 与 `shape`）全绿。
+   - 登记冻结前置：在 `#2296` 正式合入冻结前，需由 `#2312` 受信基线同步放行 `ChanDyn/` 路径角色并在 `formal_math/lakefile.toml` 为 `ChanDyn` 配置默认构建目标。
+4. **后续状态**
+   - 本票保持开启并保留 `needs-fable` 标签，等待 `claude-fable-5-2` 经 `evidence/2322-fable-rulings` 返回 `U-1` 至 `U-8` 正式裁定后随 `#2296` 冻结合入。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10e `needs-fable` 八轴深层数学裁定完成并入库（`claude-fable-5-2` / `high`）
+
+定时单波次调度已执行完毕，裁定正文与校验和已通过独立复核并推送远端，供 Mac 主控直接拉取接力（`git fetch origin evidence/2322-fable-rulings`）：
+
+### 一、远端分支与独立核验锚点
+
+- **远端分支与提交**：`origin/evidence/2322-fable-rulings` @ `2f8a1ea197ff2678f8189acb8529e572ebd4a77c`（父提交：`origin/evidence/2322-fm10e-collision` @ `669f65cdb3d61e53528b421d6375777b6e68db5a`）
+- **新增文件**（仅 2 个，权限 `100644`）：
+  - `formal_math/evidence/2322-fable-rulings/RULINGS.md`（639 行）
+  - `formal_math/evidence/2322-fable-rulings/SHA256SUMS`：`5b5fddb2b0b2eb5d08c8459c430370c10512d505c0914d54c651af9d927a8389  RULINGS.md`（独立 SHA-256 校验通过）
+- **独立引文机检复核**（对照 `origin/pack/fm10e` @ `3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa` 的 `pack/fm10e/citations.jsonl`）：
+  - 全文课行号出现 200 处（Tier 1 正文区硬证据 181 处；Tier 2 二级旁证 19 处），去重 39 个（Tier 1 33 个；Tier 2 6 个：`029:328`、`044:234`、`051:246`、`100:96`、`105:442`、`108:178`），未知课行号 `0`；
+  - 所有 Tier 2 引用均显式标注 `[二级旁证]`，硬证据行内 Tier 2 泄漏 `0`；`105:518` 娇注及编者注命中 `0`；
+  - 第 12.2 节逐字引文 `46/46` 条与 `pack/fm10e/citations.jsonl` 逐字节核对通过（偏差 `0`）。
+
+### 二、八轴裁定结论摘要（`U-1` 至 `U-8`）
+
+| 轴 | 裁定结论 | 对 `decl/fm10e-dyn`（`5b20966444`）影响 |
+|---|---|---|
+| `U-1` `maAvgForce`（`W5`） | **选项 B**：无向绝对面积除以时长，强制 `s <= e`；`maSignedAvgForce` 并列 | 签名不改（文档串转定稿并注同侧窗域） |
+| `U-2` `ConsolDiv`（`W13`） | **选项 C**：入枢窗（`a+A+c`）与同枢二次出核离开窗并收，由 `spec.window` 指名，不互为退路 | 签名不改 |
+| `U-3` `DivConfirmed`（`W15`） | **选项 A**：半平面穿越（`DivCrossedCore`）为主口径；`DivTouchedCore` 留作更严具名变体 | **要改**（翻转现稿暂行取法） |
+| `U-4` `NestedDivChain`（`W17`） | `(a)` 允许跨级跳层；`(b)` 非严格 `SpanWithin`（相邻逐级与严格真包含留作对照谓词） | 签名不改 |
+| `U-5` `WeakSafetySpec`（`W23`） | **选项 A**：理论卖点不晚于同级中枢形成时刻（`t < s <= m`） | 签名不改 |
+| `U-6` `LivenessHyp`（`W24`） | **选项 C**：统一步数界 `B` 内指定级别双向成段活性 | 签名不改 |
+| `U-7` `PullbackHyp`（`W26`） | **选项 B**：中枢区间外一致常数正下界 `strength > 0`；线性回复单列为 `LinearPullbackHyp` | 签名不改，连带修改 `DivReturnsToCenterStmt` |
+| `U-8` 默认内蕴力度（`W9a`/`W9b`） | 冻结期保持零默认值不变；FM-42 证明期三候选并行、以速度冲量族（`impulseFromRest`）为主攻口径，不提前定死默认值 | 不改 |
+
+两处核心数学判据摘要：
+- **`U-3` 翻转现稿暂行取法**：评论 1 模型 A 取 `f_0 = 3` 时，轨道第 3 步从 `1/2` 直接跨过整个核落至 `-9/4`，至第 6 步才首次落入闭核；另存在满足一致下界回复与零推力预算的周期 4 轨道永不落入闭核。故「落入闭核」形态回拉结论不可证，「按方向穿越核沿」形态可证（文内附带显式期限纸面证明）。
+- **`U-8` 保持零默认与主攻口径分离**：推力模型中净推力等于速度端点差、阻尼损耗与回拉强度乘时长之和，存在强弱随回拉强度翻转的路径对，因此不存在与模型参数无关的全域同序读数；三候选中仅速度冲量族在 `W9a`、`W9b` 上始终与模型同向，定为 FM-42 主攻口径，升为默认值的判据移交 FM-42。
+
+### 三、面向 `#2296` 冻结前 `decl/fm10e-dyn` 及跨包对齐项
+
+**必须对齐（4 项）**：
+1. `Chan/Defs/Dynamics/Divergence.lean:244-249`：`DivConfirmed` 定义体改为 `DivCrossedCore`，同步回归 `W15`、`W16`、`W18`。
+2. `Chan/Hypotheses/Dynamics.lean:96-109`：`DivReturnsToCenterStmt` 结论由落入闭核改为按方向穿越核沿。
+3. `Chan/Defs/Signal/Points.lean:55-58`、`:64-78`：收口 `#2320` 裁定四尚未落入底座的 `FirstExitThreshold`（移除 `hull` 档并修正文档串轴号指针；本裁定八轴与 `#2320` 裁定四无冲突）。
+4. M17 补齐 `StrengthJudge ℚ` 适配定义，并登记镜像等变、因果性及结果与连接段下标 `i` 无关三条义务（M15 逐连接段调用 `judge` 而 M17 合并为单 `b`，`W14` 上两种取法结论相反）。
+
+**登记待确认（不属八轴，供 `#2296` 审视）**：极值参照集范围、趋势比较窗共用构造函数、M15/M17 `side` 含义相反注释、`Divergence.lean:287` `since = z.start` 取法确认、`BoundedTerminationSpec` 跨层同界、`PullbackHyp` 与 `WellBoundedRange` 互斥前提登记、区间套定位右端点为当下前提。
+
+### 四、核验边界与 Mac 主控接力提示
+
+- 文中数值反例经一次性 Python 精确有理数脚本核对（8554 条断言全过），尚未经 Lean 内核机检 / `lake build`；`W17`/`W23`/`W24`/`W26` 在审计分支尚无对应分离定理；`DivReturnsToCenterStmt` 反驳仅核动力学部分。
+- 供 Mac 主控拉取接力（对照 `origin/decl/fm10e-dyn` @ `5b2096644460720c6106333a6d2f1096cb88984b` 与下游 `#2296` 冻结前收口）：
+  - 分支与提交：`origin/evidence/2322-fable-rulings` @ `2f8a1ea197ff2678f8189acb8529e572ebd4a77c`
+- 本波次 `#2322` `needs-fable` 攻关目标已完成，现移除 `needs-fable` 标签并结束本次波次调度。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+FM-10e（`decl/fm10e-dyn`）已基于新底座 `origin/decl/fm10c-core`（`dd0266900f`）完成 Fable 5.2 八轴裁定与 M15/M17 契约（`origin/evidence/2322-fable-rulings` @ `2f8a1ea197`）对齐，并通过跨家族独立复审 R2 `VERDICT: PASS`。
+
+- **远端落地提交**：`origin/decl/fm10e-dyn` @ `d2d2fad1d01e67ed199ce3ae0590e4705145f8f0`（变基自 `5b20966444` -> 新底座 `dd0266900f` -> R1 `934556db25` -> R2 `d2d2fad1d0`）。
+- **已落地核心改动**：
+  - `U-3` / `U-7`：`DivConfirmed` 改取越沿（`DivCrossedCore`），`DivTouchedCore` 保留为更严具名变体；`DivReturnsToCenterStmt` 结论同步改为按方向的单侧核沿越沿；`ChanDyn/Thrust.lean` 并列新增 `BoundedCrossingReturn`，`ChanDyn/Well.lean` 登记 `WellBoundedRange` 与 `PullbackHyp` 互斥。
+  - M15/M17 契约（K-2/K-4/K-5/K-6）：抽出共用 `trendWindowOfDecomp?`；新增 `divJudge : StrengthJudge ℚ`（直接消费 M15 分解、取离开段收笔方向 `d.closingDir? j`、合并两枢间全部连接段为整段 `b`、离开段 `c` 起自 `steps[z.stop].source.first` 与在线版同窗、忽略 `i`、按 `cSeg.source.last + 1` 截断历史）；登记 `DivJudgeMirrorEquiv`（含 `closingDir?` 翻转前提）、`DivJudgeCausal`、`DivJudgeIndepOfIndex` 三条义务。
+  - `U-1`/`U-2`/`U-4`–`U-8`：新增 `MaSameSide`、`ConsolDivEntry`/`ConsolDivRepeat`（不互为退路 `#799`）、文档串去“暂行/待裁”转定稿、`StructImpulse` 保持零默认值并注明 FM-42 主攻口径、`Liveness.lean` 适配无参数 `CoarseDirPolicy`。
+- **独立复审记录**：
+  - R1（`fm10e-fable-review-r1`，`claude-opus-5-5-high`）：放行硬门 1/3/4/5，在硬门 2 检出单一阻断 `P1-1`（深度 ≥ 1 偶数块 `divJudge` 用 `Seg.dir` 而非 `closingDir?`）与 `P2-1`（K-5 `c` 起点统一）。
+  - R2（`fm10e-fable-review-r2`，`claude-opus-5-5-high`，全新会话）：`VERDICT: PASS`（R1→R2 仅改 `Divergence.lean`，`P1-1`、`P2-1` 与 P3 均闭合，同一回归脚本在 R1 复现失败、R2 全绿，并在回归中完成 `DivJudgeIndepOfIndex` 与 `DivJudgeCausal` 内核证明）。
+- **门禁与证据核验**：
+  - 9 个 `Chan/` 文件 `lake build --wfail` exit 0；4 个 `ChanDyn/` 文件 `-DautoImplicit=false -DwarningAsError=true` exit 0；Mathlib 零重编，共享缓存 mtime `2026-11-24 10:47:24`。
+  - 核内回归 `Fm10eRegression.lean`（2063 行，零 `native_decide`/`sorry`/`axiom`）：独立复算 SHA-256 `38970047c97aa132f885e6e940338b42ac839052f78b8df3fa8f4eedbec1f4f0`，exit 0（覆盖 `W15` 翻转、§2.3 例三、深度 1 偶数块 `isFirstBuy`、多段 `c` 同窗、`W14` M15 联动、周期 4 轨道等）。
+  - 逐字引文核验：13 文件 177 处匹配，`bad=0`，`editor_note_hits=0`，3 处 `tier 2` 规范标示。
+  - OrbStack 门禁：9 文件第 1–6 步 GREEN、第 7 步仅预期 `LOCK_UNLISTED=1510`；4 文件 `ChanDyn` headers/shape 0 红；13 文件统一门禁交叉验证第 1–6 步全 GREEN（实测统计 `PATH_SCOPE=0`、`NO_ARTIFACT=0`）。
+- **登记留待 `#2296` 冻结前确认的未裁/观察项（不阻断本步）**：
+  - K-3（`MakesNewExtreme` 参照集扩展）、`Divergence.lean` 第二分支 `since = z.start`、`checkedChain` 右端点、`BoundedTerminationSpec` 分层界、K-7 小转大接线；上游 `firstPoint` 连接段 `Seg.dir` 与离开段 `closingDir?` 对称性；冻结后可补深度 ≥ 1 的具体镜像实例。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 收口结论（2026-12-07）
+
+本票票面两条验收，第一条按对撞表覆盖计满足，第二条满足。PR #2563 已把分离路径改写为主干回归；手册 3.4 对原文未定项另有审计分流和台账登记要求，这部分未随该 PR 完成。盲写对撞登记的「等价」没有 Lean 证明，本结论明确不再补证；程序偏离照实记录、不补做。留到冻结前的六处定义问题（L1 至 L6）已由 #2555、#2556 出结论，都不改受锁定义。本票关闭。
+
+### 验收逐条
+
+**一、每对定义有等价、分离、未定之一的结论：满足（按对撞表覆盖计）。**
+
+- 对撞表覆盖 81 对：等价 31、分离 43、未定 7。分模块（等价、分离、未定）：M16a 20 对（13、6、1），M16b 5 对（0、5、0），M16c 12 对（6、6、0），M17 11 对（2、6、3），M18 8 对（3、4、1），M19a 11 对（2、7、2），M19b 14 对（5、9、0）。7 对未定是已有分离见证、尚待选取读法的 U-1 至 U-7，裁定已反映在交付分支 `decl/fm10e-dyn` @ `d2d2fad1d0`。U-8 是 81 对之外的选型：冻结期不设默认力度，FM-42 三候选并行，以速度冲量族为主攻，不是三者均已入库（`evidence/2322-fable-rulings` @ `2f8a1ea197`）。
+- 证据等级：31 对等价没有两稿之间的 Lean 等价证明；43 对分离的路径是否最短没有核过。手册 3.4 的「未定」指既无等价证明，也未在界内找到分离路径，与本表的「待裁取舍」不同，处置见下文。
+
+**二、力度四参数（窗口、势函数、读法、端点约定）与假设五项齐备，不设默认值：满足。**
+
+- `ForceSpec` 的四个字段与五条假设（活性、惯性、衰竭、回复、柱组对称单峰）的声明在主干与交付分支逐字节相同；这些接口没有默认值，没有 `Inhabited` 或 `default` 实例，没有自定义公理。测试助手 `marketC` 的预算形参有缺省值，实际调用都显式传了预算。
+
+**三、分离路径入库（计划正本 3.4）：现行定义的回归已入库，回归以外的审计分流与登记未完。**
+
+- 交付时的 `Fm10eSeparation.lean`（3954 行）有 18 条 `sep_*` 双稿分离定理，停在分支 `audit/fm10e-collision` @ `02d6a4de7d`，不在主干；另有 16 组见证没有这个文件里的双稿定理。独审在其基线 `55337a31d0` 上原样重编失败：一处类型参数已取消，两处构造器参数不匹配。
+- PR #2563（合入提交 `ffa1f20a52`）在 `ChanTest/Closeout2322Regressions.lean` 入库 48 条公开定理：18 条历史定理各有现行定义上的路径断言；另 16 组（W3、W8、W10、W12、W17、W18、W20、W21、W22、W23、W24、W26、W28a、W30、W31、W33）也各有回归，无整组遗漏。W12 用修正后的合法窗，原输入不能构造；W23 证出指定路径上的无期限退出，而该读数器与买点谓词的全路径规格有反例。48 条还包括辅助断言、L4 的时界分离和倒窗反例，不是 48 条双稿分离定理。W9 的外部候选、W29 的首步与排斥势示例、W35b 的单维跳变等子项不由相应的合写定理覆盖。
+- `ChanTest/Closeout2322Witnesses.lean` 另有 6 条，`Chan/Proofs/DivergenceCloseout.lean` 另有 10 条。名字逐条见 PR #2563 正文第三节；其中哪些是同输入对照，哪些只是规则调用、已裁接口回归或待登记的读法，见该 PR 的「见证分类清单」。该清单供后续按类入 `Chan/Audit/Separation/` 和 `formalization.yaml` 登记使用，不是登记完成的凭据。
+
+### 交付声明的现状
+
+- 交付分支 13 个文件的 158 个顶层公开声明中，152 个自身声明头和定义体不变（不计注释；其中 `DivFrame` 改过文档串，且部分声明的上游语义变了），5 个同名但定义体被改，1 个旧名被替换。
+- 被改的 5 个：`DivGeometry.trendSide`、`DecompExistsSpec`（#2296，PR #2451）；`DivGeometry.leaveAt`、`DivGeometry.consolWindowPair`（#2493、#2500，PR #2518）；`CanonicalUniqueSpec`（#2475、#2486，PR #2488）。
+- 被替换的 1 个：`DivReturnsToCenterStmt` 由 `DivReturnsToCenterHyp` 取代（#2478、#2484，PR #2537）。这不是等价改名。交付版原陈述的后件是越过或触及离开侧核沿；仅用推力衰竭与一致正回复就能证明它，不需要背驰或最近枢配准。新声明去掉动力学前件，是可被反模型否定的经验假设。裁定早期讨论的落核版只核了动力学反例，没有构造齐结构前件。
+
+### 裁定：程序偏离不补做，等价结论不补证
+
+1. 程序偏离：当时公开的简报评论只是摘要，没有贴固定模板原文；引文包的说明对模板作了适配改写。甲方是 `claude-opus-5-5-high`，乙方是 `gpt-6.2-astra`（`xhigh`），对撞由 `gemini-4-neon-xhigh` 做，与原定甲方 Fable、乙方 Astra、Sol 对撞的分工不同。甲乙的物理隔离未能独立核实。2026-11-28（UTC），乙、甲分别于 03:29:24、03:40:29 提交，03:41:10 的评论封存双头，对撞提交在 03:58:51。核对时两条远端分支头与封存头相同；首次推送时刻和中间是否改过再改回均证不出。不重做盲写：沿用已交付的融合定义、八轴裁定和主干上的具名回归。这些证据分别以定义对、裁定轴和见证计数，不据此声称 43 对分离与 7 对未定各有一条现行定理。今后引用本票不得写成「已满足防泄题实质」或「封存后无改稿」，只能写「现头等于封存头，程序证据有缺口」。
+2. 31 对等价不补 Lean 证明：两份盲稿已被融合稿取代。今后引用时只能写「对撞报告判为等价，未经 Lean 证明」。
+
+### 留到冻结前的六处（L1 至 L6）
+
+- L1 至 L5 由 #2556 出结论，五处都不改受锁定义。L1 创新极值的四种参照集并列；L2 内部反转支的入枢窗恒为空，整个分支只能经再离窗返回内部反转。是否开放入枢比较、多段连接取整段还是末段、标签重叠时谁优先均未定；L3 保留现行区间套，建议另加右端点钉在当下的派生谓词；L4 统一界、按层界、指定层三种规格并列；L5 小转大不接入 `firstPoint`。后续定理、见证、文档串和台账归 #2565；截至本次核对（2026-12-07 UTC），第一部分的 PR #2568 尚未合入。
+- L6（`firstPoint` 的连接段）：#2555 已出结论。未定的不只是读起笔、收笔还是净价方向，也包括方向条件逐段加、加在整窗还是不设。现行逐段读起笔，力度按整段连接窗比较；`firstPoint` 与 `divJudge` 都不改。原见证是手构的合法分解；#2555 独审在 33 段和 49 段的深度 1 规范塔上接入同一历史的真实 `divJudge`，分别出现读起笔拒绝、读收笔拒绝的翻转。原文没有给这两次翻转判对错。新增成果的入库与登记转 #2570。
+- 两张票留给 #2296 冻结时定的事项（#2556 五件，#2555 四件）不在本票。
+
+### 其余登记事项的去向
+
+- L11：`thm_returnUnderBudget_refuted_all_deadlines` 给出同一个过冲模型，在零预算等见证参数下对每个自然数期限否定 `ReturnUnderBudgetStmt`；`thm_overshoot_satisfies_crossing` 证明每个正期限都能越沿。两条均在 PR #2563 的见证文件。L16 的 18 条历史路径及另外 16 组的回归去向见上文「分离路径入库」。
+- L14 的七条引理在 `DivergenceCloseout.lean`：`maAvgForce_eq_abs_signed_of_sameSide`、`maSignedArea_eq_endpointDiff`、`divTouchedCore_imp_crossedCore`、`nestedDivChain_of_strict`、`nestedDivChain_erase`、`weakSafety_imp_unbounded`、`weakSafety_exit_in_third_leg`。第二条在原有的 `1 ≤ s` 外须补 `s ≤ e`，否则有 `reversed_interval_endpoint_counterexample`。第七条是给定配准后的第三段卖点几何引理，未证交易系统能选出买入后的首个同级枢并完成配准。
+- L4 的分离实例：PR #2563 已入库（`Paper.per_layer`、`Paper.no_uniform`）。
+- L10：未在所核主干找到以波动区间沿确认背驰的 `DivReachedHull` 或同义谓词。L12：同一回复函数的一致正下界与有限作用范围互斥，`ChanDyn/Well.lean` 已写明；未见针对这两个前提的互斥定理或门禁。W26 证的是一致回复与指定线性回复不可比，不是这条互斥。L13：未见按新开价域加权的 `L_break` 或按整窗历时归一的 `L_avg` 入审计层或探索库。
+- L14 另有三条义务：`DivJudgeMirrorEquiv`、`DivJudgeCausal`、`DivJudgeIndepOfIndex` 在主干是命题定义；后两条在仓外 R2 已证，本次未找到三条义务的主干证明。L15 要的是深度至少为 1 的成对镜像输入上实际比较 `divJudge` 的实例，所核主干未见；#2555、#2570 的方向读取器镜像定理和单塔接真实 `divJudge` 的见证不能代替它。这些差额在此列作 #2296 冻结输入；#2293 的安排是冻结后按依赖拆模块证明票，这些事项没有据此取得逐项实施票号。
+- DEA 的零轴界须另算二次卷积核，主干 `ZeroAxisBoundData` 只给 DIF 的界。盘背下游须指明比较窗：同一帧两窗并存且结论相反的例三在仓外 R2 有 `u2_both_windows_no_fallback`，主干的 `w13_combined` 用两个不同帧，不是例三。U-3 后的 W15、W16、W18 已有主干回归（`w15`、`w16`、`Paper.w18a_literal`、`Paper.w18a_requires_sublevel_third_sell`、`Paper.w18b`）。
+- FM-42 是手册中的「结构内蕴力度默认实例的裁定」。候选读数须核整体平移不变、正仿射按比例等变、多空镜像对称；还须比较 W9a、W9b 和强弱翻转的 p、q，在明示参数域证「判弱推出有限步越沿」或给反例，四参数容不下才改接口。主干 `w9` 只断言冲量侧读数；裁定 8.2 的净推力恒等式与强弱刻画仍是纸证与数值旁证。
+- FM-52 的设计输入还包括模型 A 的有限期限临界预算、模型 B 的全初值稳定参数域，以及可独立违反的「观测力度到未来资源」桥梁。主干 `w29w32`、`w34w35` 给的是指定参数上的结论，不是全域刻画；双组延迟启动也不能当成二维状态任意初值。
+- K-3 的「创新极值蕴含出核」也须区分极值与收束端价，#2556 已给出不能无条件推出的反例；K-5 共用趋势窗构造与 K-6 买卖侧、离开方向相反的说明已在交付中落实。指定层有界活性加九段升级封顶能否推出有界终结，与 L4 选择哪种界不同：#2556 只证了带前提的版本，其中一步已假定足够多段会使同一对象完成或升级，原命题未证。
+- L7：PR #2347 已把 `ChanDyn` 列入 Lake 默认构建目标，并允许 `decl`、`proof` 两种角色写该路径。构建准入不是声明锁：本包的 `ChanDyn` 与 `Chan.Proxy` 自身声明不在 #2296 的语句锁内。L8：M15 的 `firstExit` 只读 `z.core`，文档串已指向 #2320 裁定四；旧 `FirstExitThreshold.hull` 不再进入该路径（PR #2451）。未在主干审计层找到另设的 M15 波动区间离枢阈对照，它与 L10 的 M17 背驰确认不是一项。
+- L9：除 PR #2537 的命题替换外，PR #2541 已入库越沿的一组充分条件（`crossing_of_exhaustion_pullback_budget` 等）及经验假设的反模型。其中 `DynamicsCrossing.lean` 的五条公开定理未给出裁定 7.2 以二次不等式确定的截止时刻 `a + M`；无阻尼显式界在裁定里有纸证，带阻尼推广另未证。波动区间越沿、核沿越过或触及、离散样本落核须分开；在起点严格位于离开侧核沿之外时，后缀样本越沿与折线插值触核的等价仍是裁定的纸证，不能由「落核蕴含越沿」的一向定理代替。讨论逃逸边界要另设有限作用半径；若要保证离散落核，还要另给步长与核宽等条件。
+
+### 未核实
+
+- 盲写分支首次推送的时刻；实际私发的简报；两个工位是否隔离。
+- 31 对由报告判为等价，未补双稿 Lean 证明；43 个分离项没有逐项核实见证路径的最短性。
+- `061:26` 的原图未回查。裁定另列三处证据边界：引文包没有直接定义「两吻间均线差不变号」；裸价波动与指定级别成段的区别缺指定规则与提取器的实例；相等跨度跨过中间层的示意没有构出对应的塔。
+
+### 证据
+
+- 收口盘点与独审：分支 `wip/fm-pre-research-mirror` 提交 `236b9fb291b0edce99c365d021e1742fc8db86e0` 的 `pre-research/fm-pre-close-2322-audit/`。
+- 裁定：`origin/evidence/2322-fable-rulings` @ `2f8a1ea197`。交付：`origin/decl/fm10e-dyn` @ `d2d2fad1d0`。历史见证：`origin/audit/fm10e-collision` @ `02d6a4de7d`。
+- [PR #2563](https://github.com/Newchanlun/NewChanlun/pull/2563)（`ffa1f20a52`）；[#2555 结论](https://github.com/Newchanlun/NewChanlun/issues/2555#issuecomment-7470586337)与 [#2556 结论](https://github.com/Newchanlun/NewChanlun/issues/2556#issuecomment-7469708900)。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+### 主控附记
+
+- 上一条评论是经非作者核对后的定稿，逐字节发布：13049 字节，SHA-256 `98805aa94e40dcf1076570444d5b5c46dc80333e2434bcecb13a2b4c60b1bae8`，存于分支 `wip/fm-pre-research-mirror` 提交 `fc1eef96e78f5b7b7829c148dec6e1cefba7fb2d` 的 `pre-research/fm-pre-concl-2322/FINAL.md`；同目录 `DRAFT.md` 是主控原稿（6375 字节），`核对.md` 是 20 处订正的逐处清单。
+- 起草：主控（`claude-fable-5-2`）。核对：`gpt-6.2-astra`。核对改掉了原稿的一处事实错误：原稿写被替换的 `DivReturnsToCenterStmt`「原陈述已被否证」，实际相反，交付版的陈述可证且不需要用到背驰，正因如此才换成可被反模型否定的经验假设。
+- 核对者对处置的意见：支持不重做盲写、不补两份旧稿的等价证明；同时指出 31 个等价标签不能当作 Lean 证明，审计分流与台账登记的差额不能随关票销账。主控接受。
+- 关票后仍欠的两件事及去向：
+  1. 分离见证按类登记进 `formalization.yaml`（必要时移入 `Chan/Audit/Separation/`）：与 #2565 第二部分、#2570 第二部分、#2560 的注释改写合成一个 `decl` 角色的 PR，见 https://github.com/Newchanlun/NewChanlun/issues/2557#issuecomment-7471033680 。
+  2. 定稿「其余登记事项的去向」里写明未做、仅有纸证或仅在仓外证出的各项（L10、L12、L13、L14 的三条义务、L15、DEA 零轴界、同帧两窗并存的例三、FM-42 与 FM-52 的设计输入、L9 的显式截止等）：汇总进 #2296 的冻结输入评论，逐项列出。
+- 本票关闭。
+
+--

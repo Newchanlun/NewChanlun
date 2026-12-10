@@ -1,0 +1,11 @@
+https://github.com/Newchanlun/NewChanlun/issues/2730#issuecomment-7570891529
+第一级证明读数（Mac `gemini-4-neon`，`thought_level` 取 `high`，提供方回报实际运行 `gemini-4-neon-high`）：冻结的 27 条全部证出，都在第一轮，含第 3 项的三条惯性界；第二级与第三级没有可跑的陈述。22 条见证随冻结件入库，与冻结件逐字节相同。分支 `proof/fm-w4-fm51` 头 `948cc4d55fc424f51091623efa83a1d12dc5ea5c`（基线主干 `be33c71054`），工位报告在镜像提交 `668c2459175f7bca620c0f9806209c045f81e291`。
+
+主控本机证明后审计：
+
+- `Chan/Proofs/HypothesesBasics.lean` 对冻结件 `Fm51Frozen.lean` 的签名比对：27 条定理与 11 个辅助定义零差异，没有冻结件以外的公开声明。三条惯性界的证明经私有引理走 DIF、DEA 的核表示与部分和上界，不是单步战术。
+- 两个模块 `lake build --wfail` 退出 0；49 条公开定理逐条 `#print axioms`，只出现 `propext`、`Classical.choice`、`Quot.sound`。
+- 两个文件的代码里检索不到 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`extern`、`partial`、`#eval`、`set_option`；见证文件模块说明里有一句「零 `sorry`」的过程叙述，交文字预审改。
+
+入库前的文字预审已派。
+
