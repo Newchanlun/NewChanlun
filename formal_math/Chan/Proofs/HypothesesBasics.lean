@@ -542,4 +542,22 @@ theorem efficientPriceMarket_posAffine_iff (m : TaggedMarket)
   · intro h t
     rw [tradePrice_mapMarketAffine, hval t, h t]
 
+/-- `NonIdenticalTrading` 的仿射不变引理：该谓词仅依赖参与者与买卖方向，对任意 `a b : ℚ`，
+换价市场 `mapMarketAffine a b m` 满足 `NonIdenticalTrading` 当且仅当 `m` 满足 `NonIdenticalTrading`。 -/
+theorem nonIdenticalTrading_mapMarketAffine_iff (m : TaggedMarket) (a b : ℚ) :
+    NonIdenticalTrading (mapMarketAffine a b m) ↔ NonIdenticalTrading m := by
+  unfold NonIdenticalTrading
+  constructor
+  · rintro ⟨t, u, ea, hea, eb, heb, hne, hall⟩
+    rcases List.mem_map.mp hea with ⟨ea₀, hea₀, rfl⟩
+    rcases List.mem_map.mp heb with ⟨eb₀, heb₀, rfl⟩
+    exact ⟨t, u, ea₀, hea₀, eb₀, heb₀, hne,
+      fun other hmem hpart => hall (mapOrderAffine a b other) (List.mem_map_of_mem hmem) hpart⟩
+  · rintro ⟨t, u, ea₀, hea₀, eb₀, heb₀, hne, hall⟩
+    refine ⟨t, u, mapOrderAffine a b ea₀, List.mem_map_of_mem hea₀,
+      mapOrderAffine a b eb₀, List.mem_map_of_mem heb₀, hne, ?_⟩
+    intro other hmem hpart
+    rcases List.mem_map.mp hmem with ⟨other₀, hmem₀, rfl⟩
+    exact hall other₀ hmem₀ hpart
+
 end Chan.Proofs.HypothesesBasics
