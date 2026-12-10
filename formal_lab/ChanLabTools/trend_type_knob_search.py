@@ -7,6 +7,19 @@ from pathlib import Path
 from trend_type_layer_search import random_key, dense_zigzags
 
 
+def run_file(repo, inp):
+    cmd = ["lake", "env", "lean", "--stdin"]
+    code = ("import ChanLabTools.TrendTypeKnobs\n"
+            f"#eval ChanLabTools.TrendTypeKnobs.runFile {json.dumps(str(inp))}\n")
+    proc = subprocess.run(cmd, cwd=repo / "formal_lab", input=code, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    for line in proc.stdout.splitlines():
+        if line.startswith("{"):
+            yield json.loads(line)
+
+
 def blank(cell):
     return {"cell": cell, "sequences": 0, "valid": 0, "stable_inputs": 0,
             "main_row_mismatches": 0, "tt0_trend_blocks": 0, "tt0_trend_sequences": 0,
@@ -27,7 +40,6 @@ def main():
     ap.add_argument("--seed", type=int, default=2634777)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    binary = args.repo.parent / "runner/.lake/build/bin/trendmain"
     all_stats = []
     all_witnesses = {}
     for n in args.lens:
@@ -40,25 +52,9 @@ def main():
             tag = f"exact-{n}-up"
         inp = args.out / f"knobs-{tag}.keys"
         inp.write_text("".join(",".join(map(str, k)) + "\n" for k in keys))
-        if binary.exists():
-            cmd = [str(binary), "knobs", str(inp)]
-            code = None
-            cwd = None
-        else:
-            cmd = ["lake", "env", "lean", "--stdin"]
-            code = ("import ChanLabTools.TrendTypeKnobs\n"
-                    f"#eval ChanLabTools.TrendTypeKnobs.runFile {json.dumps(str(inp))}\n")
-            cwd = args.repo / "formal_lab"
-        proc = subprocess.run(cmd, cwd=cwd, input=code, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
-        if proc.returncode:
-            raise RuntimeError(proc.stderr)
         stats = {(inc, off): blank(f"leave={int(inc)},k+{off}")
                  for inc in (False, True) for off in (1, 2)}
-        for line in proc.stdout.splitlines():
-            if not line.startswith("{"):
-                continue
-            sample = json.loads(line)
+        for sample in run_file(args.repo, inp):
             for cell in sample["cells"]:
                 key = (cell["includeLeave"], cell["scanOffset"])
                 st = stats[key]

@@ -35,26 +35,22 @@ def dense_zigzags(n):
 
 
 def random_key(n, rng, bounded=False):
-    p = rng.randrange(0, 21) if bounded else rng.randrange(0, 101)
+    p = rng.randrange(1, 21) if bounded else rng.randrange(1, 101)
     out = [p]
     up = rng.randrange(2) == 0
+    directions = []
+    max_step = 5 if bounded else 20
     for _ in range(n):
-        step = rng.randrange(1, 6 if bounded else 21)
+        directions.append(up)
         if up:
-            p += step
+            p += rng.randrange(1, max_step + 1)
         else:
-            if p == 0:
-                p = step
-            else:
-                p -= min(step, p - 1) if p > 1 else 1
-            if p < 0:
-                p = 0
-        if len(out) > 1 and p == out[-1]:
-            p += 1 if up else -1
-        if p < 0:
-            p = 1
+            p -= rng.randrange(1, min(max_step, p) + 1)
         out.append(p)
         up = not up
+    assert len(out) == n + 1
+    assert all(out[i + 1] > out[i] if directions[i] else out[i + 1] < out[i]
+               for i in range(n))
     return tuple(out)
 
 
@@ -137,14 +133,9 @@ def witness_kind(r):
 
 
 def run_file(repo, input_path):
-    binary = repo.parent / "runner/.lake/build/bin/trendmain"
-    if binary.exists():
-        cmd = [str(binary), str(input_path)]
-        code = None
-    else:
-        cmd = ["lake", "env", "lean", "--stdin"]
-        code = ("import ChanLabTools.TrendTypeLayer\n"
-                f"#eval ChanLabTools.TrendTypeLayer.runFile {json.dumps(str(input_path))}\n")
+    cmd = ["lake", "env", "lean", "--stdin"]
+    code = ("import ChanLabTools.TrendTypeLayer\n"
+            f"#eval ChanLabTools.TrendTypeLayer.runFile {json.dumps(str(input_path))}\n")
     proc = subprocess.run(cmd, cwd=repo / "formal_lab",
                           input=code, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, check=False)

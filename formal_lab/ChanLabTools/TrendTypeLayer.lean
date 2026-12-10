@@ -142,10 +142,14 @@ def absorbedAt (upper : List (Seg Nat)) (idx : Nat) : Bool :=
   (boundsOfCuts cuts).any fun (a, b) => a ≤ idx && idx + 2 ≤ b
 
 def rawUpperCuts (bs : List RawBlock) (upper : List (Seg Nat)) : List Nat :=
-  (ChanLabTools.TowerRewrite.fastRow upper).filterMap fun i => bs[i]?.map RawBlock.stop
+  let stops := bs.map RawBlock.stop
+  (ChanLabTools.TowerRewrite.fastRow upper).filterMap fun i =>
+    if i == 0 then none else stops[i - 1]?
 
 def mergedUpperCuts (bounds : List (Nat × Nat)) (upper : List (Seg Nat)) : List Nat :=
-  (ChanLabTools.TowerRewrite.fastRow upper).filterMap fun i => bounds[i]?.map Prod.snd
+  let stops := bounds.map Prod.snd
+  (ChanLabTools.TowerRewrite.fastRow upper).filterMap fun i =>
+    if i == 0 then none else stops[i - 1]?
 
 structure ExpansionFlag where
   currentReady : Bool
