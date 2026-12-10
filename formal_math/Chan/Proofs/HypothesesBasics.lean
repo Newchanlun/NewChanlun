@@ -243,4 +243,40 @@ theorem inertiaHyp_posAffine_iff (x : InfPath ℚ) (cap a b : ℚ) (ha : 0 < a) 
     rw [hdiff t]
     nlinarith
 
+/-- `ExhaustionHyp` 的正比例缩放等变引理：当 `0 < a` 时，缩放推力 `t ↦ a * thrust t`
+在缩放预算 `a * budget` 下满足 `ExhaustionHyp`，当且仅当原推力在 `budget` 下满足 `ExhaustionHyp`。 -/
+theorem exhaustionHyp_posScale_iff (thrust : InfPath ℚ) (side : Dir) (onset : ℕ)
+    (budget a : ℚ) (ha : 0 < a) :
+    ExhaustionHyp (fun t => a * thrust t) side onset (a * budget) ↔
+      ExhaustionHyp thrust side onset budget := by
+  have hmax : ∀ u : ℚ, max (0 : ℚ) (a * u) = a * max 0 u := by
+    intro u
+    rcases le_total 0 u with hu | hu
+    · rw [max_eq_right (mul_nonneg ha.le hu), max_eq_right hu]
+    · rw [max_eq_left (mul_nonpos_of_nonneg_of_nonpos ha.le hu), max_eq_left hu, mul_zero]
+  unfold ExhaustionHyp
+  cases side with
+  | up =>
+    have hsum : ∀ n : ℕ,
+        (Finset.range n).sum (fun i => max (0 : ℚ) (a * thrust (onset + i))) =
+        a * (Finset.range n).sum (fun i => max (0 : ℚ) (thrust (onset + i))) := by
+      intro n
+      rw [Finset.mul_sum]
+      exact Finset.sum_congr rfl fun i _ => hmax (thrust (onset + i))
+    constructor <;> rintro ⟨h0, hall⟩ <;> refine ⟨by nlinarith, fun n => ?_⟩
+    · have hn := hall n; dsimp only at hn; rw [hsum n] at hn; dsimp only; nlinarith
+    · have hn := hall n; dsimp only at hn ⊢; rw [hsum n]; nlinarith
+  | down =>
+    have hsum : ∀ n : ℕ,
+        (Finset.range n).sum (fun i => max (0 : ℚ) (-(a * thrust (onset + i)))) =
+        a * (Finset.range n).sum (fun i => max (0 : ℚ) (-thrust (onset + i))) := by
+      intro n
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [show -(a * thrust (onset + i)) = a * (-thrust (onset + i)) by ring]
+      exact hmax (-thrust (onset + i))
+    constructor <;> rintro ⟨h0, hall⟩ <;> refine ⟨by nlinarith, fun n => ?_⟩
+    · have hn := hall n; dsimp only at hn; rw [hsum n] at hn; dsimp only; nlinarith
+    · have hn := hall n; dsimp only at hn ⊢; rw [hsum n]; nlinarith
+
 end Chan.Proofs.HypothesesBasics
