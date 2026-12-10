@@ -950,14 +950,14 @@ impl NativeProjection<'_> {
         if let Some(wire) = &self.wires[ordinal][phase] {
             // 命中也必须按本 cut 跑唯一生命周期判据；不能拿旧代成功代替当前准入。
             object_records::validate_life_view(life, g, e.id.as_str()).map_err(err)?;
-            s.native_verify_original(self.capture, wire.view(), sc::Mode::Public)
+            s.native_verify_original_mut(self.capture, wire.view(), sc::Mode::Public)
                 .map_err(err)?;
             return s.native_ref_clone(wire).map_err(err);
         }
         let wire = wire_at(s, e, g)?;
         // clear_overlay 每 cut 清除派生 body。只允许当前 capture 自己证明的完整 Public
         // 闭包进入 memo，不保留临时 overlay 引用，也不靠 root 存在替代闭包检查。
-        s.native_verify_original(self.capture, wire.view(), sc::Mode::Public)
+        s.native_verify_original_mut(self.capture, wire.view(), sc::Mode::Public)
             .map_err(err)?;
         self.remember_wire(s, ordinal, phase, &wire)?;
         Ok(wire)
@@ -1248,8 +1248,12 @@ impl HistoryObjects<'_> {
                         .map_err(err)?;
                         let template = built_ref(s, &b)?;
                         let public = replace_batch_field(s, template.view(), saved)?;
-                        s.native_verify_original(native.capture, public.view(), sc::Mode::Public)
-                            .map_err(err)?;
+                        s.native_verify_original_mut(
+                            native.capture,
+                            public.view(),
+                            sc::Mode::Public,
+                        )
+                        .map_err(err)?;
                         native.remember_wire(s, ordinal, phase, &public)?;
                         let pair = (template, public);
                         pairs
@@ -1367,8 +1371,12 @@ impl HistoryObjects<'_> {
                         let public = s
                             .replace_ref(template.view(), &[f("batch_id")], saved)
                             .map_err(err)?;
-                        s.native_verify_original(native.capture, public.view(), sc::Mode::Public)
-                            .map_err(err)?;
+                        s.native_verify_original_mut(
+                            native.capture,
+                            public.view(),
+                            sc::Mode::Public,
+                        )
+                        .map_err(err)?;
                         native.wires[ordinal][phase] =
                             Some(s.native_ref_clone(&public).map_err(err)?);
                         (template, public)
@@ -2832,9 +2840,9 @@ impl ShapeLeafBindings<'_> {
             }
             // 两端自有时必须核完整声明及 capture 自己的 Public 闭包。
             // 自有根缺深叶/坏原件是实际错误，overlay 不得替当前 capture 补证。
-            s.native_verify_original(self.capture, ar, sc::Mode::Public)
+            s.native_verify_original_mut(self.capture, ar, sc::Mode::Public)
                 .map_err(err)?;
-            s.native_verify_original(self.capture, br, sc::Mode::Public)
+            s.native_verify_original_mut(self.capture, br, sc::Mode::Public)
                 .map_err(err)?;
             let declaration = |r: sc::RefView<'_>| -> Result<ShapeLeafDeclaration, String> {
                 Ok((

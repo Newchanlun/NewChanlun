@@ -2069,7 +2069,7 @@ impl<'index, 'capture, 'raw> NativeAuxAudit<'index, 'capture, 'raw> {
         if !self.capture.contains(&candidate.digest().map_err(err)?) {
             return relation(s, candidate, g);
         }
-        s.native_verify_original(self.capture, candidate.view(), sc::Mode::Public)
+        s.native_verify_original_mut(self.capture, candidate.view(), sc::Mode::Public)
             .map_err(err)?;
         let key = RelationRefKey::new(&candidate, s)?;
         if let Some(core) = self.relation_memo.get(&key) {
@@ -2095,7 +2095,7 @@ impl<'index, 'capture, 'raw> NativeAuxAudit<'index, 'capture, 'raw> {
     ) -> Result<Option<RefValue>, String> {
         if let Some(value) = self.raw_memo.get(&ordinal) {
             if let Some(r) = value {
-                s.native_verify_original(self.capture, r.view(), sc::Mode::Public)
+                s.native_verify_original_mut(self.capture, r.view(), sc::Mode::Public)
                     .map_err(err)?;
             }
             return value
@@ -2112,7 +2112,7 @@ impl<'index, 'capture, 'raw> NativeAuxAudit<'index, 'capture, 'raw> {
             None => true,
             Some(r) => {
                 if self.capture.contains(&r.digest().map_err(err)?) {
-                    s.native_verify_original(self.capture, r.view(), sc::Mode::Public)
+                    s.native_verify_original_mut(self.capture, r.view(), sc::Mode::Public)
                         .map_err(err)?;
                     true
                 } else {
@@ -3627,7 +3627,7 @@ fn cut_members_projected(
             let capture = s
                 .native_projection_capture()
                 .ok_or_else(|| err("观察capture丢失"))?;
-            s.native_verify_original(capture, row.wire.view(), sc::Mode::Public)
+            s.native_verify_original_mut(capture, row.wire.view(), sc::Mode::Public)
                 .map_err(err)?;
             let template = if row.first == generation {
                 const NAMES: &[&str] = &[

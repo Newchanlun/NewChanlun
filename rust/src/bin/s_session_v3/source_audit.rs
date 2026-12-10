@@ -1322,7 +1322,7 @@ impl<'capture> NativeWitnessIdentityMemo<'capture> {
         }
         // 根在 Capture 不等于完整闭包在 Capture；用不可变原件验证全部声明与闭包。
         let bars_ref = s.native_built_ref(bars).map_err(err)?;
-        s.native_verify_original(self.capture, bars_ref.view(), sc::Mode::Public)
+        s.native_verify_original_mut(self.capture, bars_ref.view(), sc::Mode::Public)
             .map_err(err)?;
         let key = self.key(s, object_id, slot, mi, bars).map_err(err)?;
         if let Some(want) = self.entries.get(&key) {
