@@ -1,6 +1,6 @@
 module
 
-public import ChanLab.Proved.Tower.OptionCallReplacement
+public import ChanLab.Proved.Tower.GGRewrite
 
 /-!
 # 已否证：`separatedUp` 保证从回试段至后枢结束的全部段（含非 Z 段）均严格高于 `GG`（#2634 猜想第三批庚 R3）
