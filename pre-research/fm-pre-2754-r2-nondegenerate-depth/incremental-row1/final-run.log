@@ -1,0 +1,30 @@
+工程 3e405c318cab255d489c39f8c11a07b8232dd5b7（省略本机依赖路径）
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ zsh check.zsh -o CursorLaw.olean CursorLaw.lean
++ zsh check.zsh -o Lift.olean Lift.lean
+'R2.RowOne.specRun' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Batch.olean Batch.lean
+'R2.RowOne.layer' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Prices.olean Prices.lean
+'R2.RowOne.everyPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Identity.olean Identity.lean
+'R2.RowOne.priceEvent' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Case.olean Case.lean
+(some [0, 10, 19], some [(true, 4, 20, 19, 4, 0, 10), (true, 4, 14, 4, 14, 10, 19)])
+'R2.RowOne.trueGeometry' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Joined.olean Joined.lean
+'R2.RowOne.coarseJoin' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Long.olean Long.lean
+([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 219, 228, 237, 246,
+    255, 264, 273, 282, 291],
+  [0, 29], some [0, 282], some (1, none))
+([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190], [0], none, some (19, none))
+'R2.RowOne.trueLate' depends on axioms: [propext, Classical.choice, Quot.sound]
+八个模块复建通过
++ 正价格候选取代平移前的旧见证，重核 Long.lean（含精确首次前缀）
+([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 219, 228, 237, 246,
+    255, 264, 273, 282, 291],
+  [0, 29], some [0, 282], some (1, none))
+([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190], [0], none, some (19, none))
+'R2.RowOne.firstPrice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowOne.trueLate' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,5 @@
+'R2.RowOne.everyPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowOne.priceEvent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowOne.coarseJoin' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowOne.trueLate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowOne.firstPrice' depends on axioms: [propext, Classical.choice, Quot.sound]
