@@ -1,0 +1,8 @@
+'R2.XsecPens.marginalTiming' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecPens.realJoins' depends on axioms: [propext]
+'R2.XsecPens.noInclusions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecPens.measured' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecPens.opposingPens' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecPens.extremeTimes' depends on axioms: [propext]
+'R2.XsecPens.endpointPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecPens.noOHLCtoIndexPens' depends on axioms: [propext, Classical.choice, Quot.sound]
