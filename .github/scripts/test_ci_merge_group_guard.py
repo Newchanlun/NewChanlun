@@ -149,6 +149,7 @@ class Queue:
         self.comments = [comment(f"独审：PASS\n\n{verdict(self.reviewed, base, self.patch)}\n")]
         self.rules = [QUEUE]
         self.checks = {}
+        self.hidden_checks = 0
         self.dispatches = []
 
     def api(self, path):
@@ -178,7 +179,8 @@ class Queue:
             return self.comments if path.endswith("page=1") else []
         if path.startswith(f"commits/{self.pr_head}/check-runs?"):
             name = re.search(r"check_name=([\w-]+)", path).group(1)
-            return {"check_runs": [run_ for run_, _ in self.checks.get(name, [])]}
+            runs = [run_ for run_, _ in self.checks.get(name, [])]
+            return {"total_count": len(runs) + self.hidden_checks, "check_runs": runs}
         if path.startswith("actions/runs?check_suite_id="):
             suite = int(re.search(r"check_suite_id=(\d+)", path).group(1))
             for runs in self.checks.values():
@@ -312,6 +314,20 @@ class MergeGroupGuardTest(unittest.TestCase):
         q.add_formal_math_pr(started="2026-12-10T02:00:00Z")
         self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同，formal-math-pr 在 PR head 上为 success", q.decide())
 
+    def test_check_listing_must_be_complete(self):
+        q = self.queue({"rust/r.rs": "fn main() { }\n"}, {"formal_math/M.lean": "m2\n"})
+        q.add_formal_math_pr()
+        q.hidden_checks = 1
+        self.assert_red(q, "只读到 1 项")
+
+    def test_newline_in_file_names_cannot_dodge_formal_or_strict_rules(self):
+        q = self.queue({"rust/r.rs": "fn main() { }\n"}, {"formal_lab/X\nY.lean": "x\n"})
+        self.assert_red(q, "没有绑定 PR #7 与源分支 pr 的 formal-lab 检查")
+        q = Queue(self.root / "2", {"rust/r.rs": "fn main() { }\n"}, {"formal_math/A\nB.lean": "a\n"})
+        self.assert_red(q, "formal-math-pr 检查")
+        q = Queue(self.root / "3", {"b.txt": "b2\n"}, {".github/workflows/x\ny.yml": "on: push\n"})
+        self.assert_red(q, "严格路径")
+
     def test_formal_math_pull_request_ignores_research_lab_changes_on_main(self):
         q = self.queue({"formal_lab/Y.lean": "y2\n"}, {"formal_math/M.lean": "m2\n"})
         q.add_formal_math_pr()
@@ -429,6 +445,18 @@ class MergeGroupGuardTest(unittest.TestCase):
             with self.assertRaises(GUARD.Transient):
                 GUARD.retried(lambda: (_ for _ in ()).throw(GUARD.Transient("down")))
 
+    def test_step_env_reads_only_the_runner_header(self):
+        head = "a" * 40
+        header = TRUSTED_LOG.format(number=7, head=head)
+        body = "2026-12-10T08:00:02.0000000Z   WANT_SHA: " + "b" * 40 + "\n2026-12-10T08:00:02.0000001Z env:\n"
+        self.assertEqual(GUARD.step_envs(header + body), [{"GH_TOKEN": "***", "PR_NUMBER": "7", "WANT_SHA": head,
+                                                           "REPO_FULL": "o/r"}])
+        doubled = header.replace("  PR_NUMBER: 7\n", "  PR_NUMBER: 7\n2026-12-10T08:00:01.0000005Z   PR_NUMBER: 8\n")
+        self.assertEqual(GUARD.step_envs(doubled), [None])
+        second = header.replace("##[endgroup]", "shell: x\n2026-12-10T08:00:01.0000009Z env:\n"
+                                "2026-12-10T08:00:01.0000010Z   OTHER: 1\n2026-12-10T08:00:01.0000011Z ##[endgroup]")
+        self.assertEqual(GUARD.step_envs(second), [None])
+
     def test_ledger_read_failure_is_red_not_empty(self):
         q = self.queue({}, {"formal_lab/ledger.jsonl": json.dumps({"base_commit": "a" * 40}) + "\n"})
         real = GUARD.git
@@ -474,12 +502,16 @@ class MergeGroupGuardTest(unittest.TestCase):
 
     def test_path_classes(self):
         for pattern, hits, misses in (
-            (GUARD.MAIN_RE, ("formal_math/Chan.lean", "Formal_Math/x", "scripts/fm_env.sh", ".GitHub/Workflows/Formal-Math.yml"),
+            (GUARD.MAIN_RE, ("formal_math/Chan.lean", "Formal_Math/x", "scripts/fm_env.sh", ".GitHub/Workflows/Formal-Math.yml",
+                             "formal_math/a\nb"),
              ("formal_mathx/a", "formal_lab/x", "scripts/fm_env.sh.bak")),
-            (GUARD.LAB_RE, ("formal_lab/x", "Formal_Lab/y", ".github/workflows/formal-lab.yml"), ("formal_math/x", "docs/formal_lab/x")),
-            (GUARD.TRUSTED_RE, ("formal_math/lake-manifest.json", "formal_math/verification/ci/x.sh", ".github/workflows/formal-math.yml"),
+            (GUARD.LAB_RE, ("formal_lab/x", "Formal_Lab/y", ".github/workflows/formal-lab.yml", "formal_lab/a\nb"),
+             ("formal_math/x", "docs/formal_lab/x")),
+            (GUARD.TRUSTED_RE, ("formal_math/lake-manifest.json", "formal_math/verification/ci/x.sh", ".github/workflows/formal-math.yml",
+                                "formal_math/verification/a\nb"),
              ("formal_math/M.lean", "formal_math/verificationx")),
-            (GUARD.GATE_RE, (".github/workflows/ci.yml", ".github/scripts/ci-merge-group-guard.py", ".GITHUB/actions/a/action.yml"),
+            (GUARD.GATE_RE, (".github/workflows/ci.yml", ".github/scripts/ci-merge-group-guard.py", ".GITHUB/actions/a/action.yml",
+                             ".github/workflows/x\ny.yml"),
              (".github/devskim-reviewed-1488.json", ".github/CODEOWNERS")),
         ):
             for path in hits:

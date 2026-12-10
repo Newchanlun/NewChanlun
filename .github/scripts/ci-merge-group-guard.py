@@ -61,7 +61,8 @@ DEFAULT_DIFF = ("-c", "core.quotePath=true", "-c", "diff.noprefix=false", "-c", 
                 "-c", "diff.renames=true", "-c", "diff.algorithm=default", "-c", "diff.relative=false",
                 "-c", "diff.context=3", "-c", "diff.interHunkContext=0")
 ACTIONS_APP = 15368
-CI = re.IGNORECASE | re.ASCII
+# DOTALL：git 文件名可以含换行，「目录下的任意路径」必须连换行一起匹配，否则改动能绕过分类。
+CI = re.IGNORECASE | re.ASCII | re.DOTALL
 MAIN_RE = re.compile(r"formal_math(/.*)?|scripts/fm_env\.sh|\.github/workflows/formal-math\.yml", CI)
 LAB_RE = re.compile(r"formal_lab(/.*)?|\.github/workflows/formal-lab\.yml", CI)
 # precheck.py 的 TRUSTED_FILES 与门目录：formal-math-pr 对它们按设计判红，放行另走受保护环境。
@@ -205,7 +206,10 @@ def check_ruleset(api):
 def check_passed(api, head, name, event, path, number, branch):
     """PR head 上名为 name 的检查：都须来自 path 的 event 运行；其中绑定本 PR 号与源分支的最新一次须为 success。"""
     query = urllib.parse.urlencode({"check_name": name, "filter": "latest", "per_page": 100})
-    runs = api(f"commits/{head}/check-runs?{query}")["check_runs"]
+    listing = api(f"commits/{head}/check-runs?{query}")
+    runs = listing["check_runs"]
+    if listing["total_count"] != len(runs):
+        raise Red(f"PR head 上的 {name} 检查有 {listing['total_count']} 项，只读到 {len(runs)} 项，不据此判定")
     bound = []
     for check in runs:
         if check["app"]["id"] != ACTIONS_APP:
@@ -224,20 +228,30 @@ def check_passed(api, head, name, event, path, number, branch):
 
 
 def step_envs(text):
-    """作业日志里每个「##[group]Run」步骤展开的 env，按出现顺序。"""
-    envs, current, in_env = [], None, False
+    """日志里每个 runner 头（「##[group]Run」到「##[endgroup]」）展开的 env，按出现顺序。
+    只读头内的 env 段；头外的正文不算。同一个头里出现两段 env 或重复的键，该头记为 None。"""
+    envs, current, state = [], None, "outside"
     for raw in text.splitlines():
         line = raw.split(" ", 1)[1] if " " in raw else ""
         if line.startswith("##[group]Run "):
-            current, in_env = {}, False
+            current, state = {}, "header"
             envs.append(current)
-        elif current is not None and line == "env:":
-            in_env = True
-        elif current is not None and in_env and re.fullmatch(r"  [A-Z_][A-Z0-9_]*: .*", line):
+        elif state == "outside":
+            continue
+        elif line == "##[endgroup]":
+            state = "outside"
+        elif line == "env:":
+            if state != "header":
+                envs[-1] = None
+            state = "env" if envs[-1] is not None else "broken"
+        elif state == "env" and re.fullmatch(r"  [A-Z_][A-Z0-9_]*: .*", line):
             key, value = line.strip().split(": ", 1)
-            current[key] = value.strip()
-        else:
-            in_env = False
+            if key in current:
+                envs[-1], state = None, "broken"
+            else:
+                current[key] = value.strip()
+        elif state == "env":
+            state = "after-env"
     return envs
 
 
@@ -262,7 +276,7 @@ def trusted_release(api, logs, repo_id, number, head):
             if name not in archive.namelist():
                 continue
             envs = step_envs(archive.read(name).decode("utf-8-sig"))
-            if len(envs) == 1 and envs[0].get("PR_NUMBER") == str(number) and envs[0].get("WANT_SHA") == head:
+            if len(envs) == 1 and envs[0] and envs[0].get("PR_NUMBER") == str(number) and envs[0].get("WANT_SHA") == head:
                 return int(run["id"])
     raise Red(f"改动触及形式化受信面：最近 {TRUSTED_RUNS_SCANNED} 次成功的 formal-math 手动运行里，"
               f"没有绑定 PR #{number} 与 head {head} 的 {TRUSTED_JOB} 成功作业")
