@@ -1,0 +1,90 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <repo>/formal_math -o Chan/Defs/Base/Instance.olean <repo>/formal_math/Chan/Defs/Base/Instance.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Scratch/WF1M9RevLive.olean Scratch/WF1M9RevLive.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Cell.olean Cell.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Tile.olean Tile.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Coarse.olean Coarse.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Row.olean Row.lean
+'R2.CanonDeep.ascendRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.certifiedRow' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Zig.olean Zig.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Depth.olean Depth.lean
+'R2.CanonDeep.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Decimal.olean Decimal.lean
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Realize.olean Realize.lean
+'R2.CanonDeep.realizedAllDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Shift.olean Shift.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o ScoreShift.olean ScoreShift.lean
+'R2.CanonDeep.scorePre' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Stamps.olean Stamps.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o ScoreMs.olean ScoreMs.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o CellRank.olean CellRank.lean
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o CanonRow.olean CanonRow.lean
+'R2.CanonDeep.rowAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.defaultRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryCanonicalDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Online.olean Online.lean
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.neverEarlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.canonicalOnline' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <repo>/formal_lab -o ChanLab/Proved/Tower/Evaluator.olean <repo>/formal_lab/ChanLab/Proved/Tower/Evaluator.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <repo>/formal_lab -o ChanLab/Proved/Tower/Prefix.olean <repo>/formal_lab/ChanLab/Proved/Tower/Prefix.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Published.olean Published.lean
+'R2.CanonDeep.emittedGo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.emittedFinite' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Trigger.olean Trigger.lean
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o CanonicalDepth.olean CanonicalDepth.lean
+'R2.CanonDeep.finiteCanonicalConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Tick.olean Tick.lean
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Track.olean Track.lean
+'R2.StreamDepth.ticks_path' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Flow.olean Flow.lean
+'R2.StreamDepth.confirmedMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.actualStages' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Stream.olean Stream.lean
+'R2.StreamDepth.tick_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.reader' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.readersMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.absentBefore' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.livePremise' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps -o Infinite.olean Infinite.lean
+'R2.StreamDepth.blockFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.countEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.labels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.fixedDepthStream' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R <run>/deps Reads.lean
+[(10, []), (11, [(0, 9)]), (19, [(0, 9)]), (20, [(0, 9), (9, 18)])]
+整包复建成功
+依赖：<run>/deps
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ zsh check.zsh -o Spine.olean Spine.lean
+'R2.UniversalStream.self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.units' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Towers.olean Towers.lean
+'R2.UniversalStream.confirmedAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.labelsAt' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Readout.olean Readout.lean
+'R2.UniversalStream.realBPremise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.tableEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.universalStream' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Nested.olean Nested.lean
+'R2.UniversalStream.nested' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.topPrice' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Universal.olean Universal.lean
+'R2.UniversalStream.oneMarket' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.finiteObservation' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh Checks.lean
+[0, 1, 1 / 4, 5 / 4, 1 / 2, 7 / 4, 3 / 2, 9 / 4, 2, 5 / 2]
+[(1, 1), (9, 5 / 2), (81, 25 / 4), (729, 125 / 8)]
+[(10, []), (11, [(0, 9)]), (19, [(0, 9)]), (20, [(0, 9), (9, 18)])]
+整包复建成功

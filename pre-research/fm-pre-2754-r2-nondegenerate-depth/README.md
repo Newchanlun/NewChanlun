@@ -1,4 +1,10 @@
-# 非退化递归：任意有限塔，固定深度的无限确认流
+# 非退化递归：同一条逐笔价格历史，所有有限深度都持续确认新块
+
+**存在一条无限有理数价格序列和一个可执行的读数器，使每个有限观察层都能不断确认新的趋势块。** 任一层 k 的第 j 个块（均从 0 起）都在同一条路径的第 (j+1)·9^(k+1)+2 笔首次发布。例如前三层首块分别在第 11、83、731 笔出现。每个整块里程碑上，同一块身份有对应的真实涨跌分类证书；有限前缀仍只能在有限多层出现完成块。
+
+见[构造、各层的精确时钟与边界](universal-stream/结果.md)、[总定理 oneMarket](universal-stream/Universal.lean#L6-L24)与[内核及逐笔实读](universal-stream/final-run.log)。这个见证使用默认九段规则、已封口的逐笔段和第一段方向粗化，价格范围向上无界；它是存在性结论，不对所有行情、所有选枢或有限价格精度作保证。
+
+## 任意指定有限深度：有限历史已经足够
 
 **给定任意 d≥1，可以造出一条严格共端的有理价格折线，使主线默认九段规则从 9^d 段实际升 d 层，终于一段 0→10。** 每层的每块在自己的右端首次确认；用同一对分块边界做完整枢账，真实分类为随粗段净价方向的上涨或下跌。研究库实际计算的 `confirmedCuts` 与 `canonicalCuts` 均逐行等于这座塔的切点。底层输入作任意合法延拓后，这些旧行仍逐行是两种新行的前缀。每个 d 可取不同输入；没有把任意行情、单条无限流或唯一枢账写进结论。
 
@@ -6,7 +12,7 @@
 
 ## 固定观察深度：同一条价格历史可不断确认新块
 
-上面的有限塔是“给定深度，存在有限输入”。[无限流证书](stream-depth/结果.md)则给出同一个可执行读数器：任取固定行 k≥0，都能为它指定一条无限价格序列，使每个有限前缀都是**同一条**序列的开头。记 B=9^(k+1)，前 n 次价格输入恰发布 ⌊max(n−2,0)/B⌋ 个块；第 j 个块（从 0 编号）在前缀长 (j+1)B+2 首次发表。对任何价格延拓，已发的块身份仍在；在构造路径后续每个整块里程碑，这些块各有相同方向的分类证书。不同 k 可用不同输入，未宣称单条流同时对所有深度活跃。见[总定理与分类](stream-depth/Infinite.lean)、[B 修订接口上的可执行 reader](stream-depth/Stream.lean)及[内核与实读回执](stream-depth/final-run.log)。
+上面的有限塔是“给定深度，存在有限输入”。[无限流证书](stream-depth/结果.md)则给出同一个可执行读数器：任取固定行 k≥0，都能为它指定一条无限价格序列，使每个有限前缀都是**同一条**序列的开头。记 B=9^(k+1)，前 n 次价格输入恰发布 ⌊max(n−2,0)/B⌋ 个块；第 j 个块（从 0 编号）在前缀长 (j+1)B+2 首次发表。对任何价格延拓，已发的块身份仍在；在构造路径后续每个整块里程碑，这些块各有相同方向的分类证书。固定深度证书允许不同 k 用不同输入；上面的 oneMarket 才把同一条路径放到“对所有 k”之前。见[总定理与分类](stream-depth/Infinite.lean)、[B 修订接口上的可执行 reader](stream-depth/Stream.lean)及[内核与实读回执](stream-depth/final-run.log)。
 
 ## 新母形：固定两层，比较 A、强制 B 与 C 三种取账
 
@@ -38,4 +44,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
