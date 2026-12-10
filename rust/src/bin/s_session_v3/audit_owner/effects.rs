@@ -715,87 +715,115 @@ impl Recording {
         let mut peak = used.max(journal.peak);
         let mut lower = (Table::Meta, 0usize);
         let mut table_schema: Option<(Table, Vec<(String, i64, i64)>)> = None;
-        for key in journal.keys {
-            if lower.0 != key.table {
-                lower = (key.table, 0);
-            }
-            let sql = key.table.row_sql();
-            let Some(mut remaining) = cap.checked_sub(used) else {
-                return Ok(None);
-            };
-            if let Some((budget, _limit)) = &parent {
-                remaining = remaining.min(budget.remaining());
-            }
-            let loaded = if key.table == Table::Node {
-                ExactRows::read_optional_bounded_params_in_parent(
-                    tx,
-                    sql,
-                    [&key.digest[..]],
-                    remaining,
-                    parent.as_ref().map(|(budget, _)| budget),
-                )?
-            } else {
-                ExactRows::read_optional_bounded_params_in_parent(
-                    tx,
-                    sql,
-                    [key.rowid],
-                    remaining,
-                    parent.as_ref().map(|(budget, _)| budget),
-                )?
-            };
-            let Some((mut rows, read_peak)) = loaded else {
-                return Ok(None);
-            };
-            peak = peak.max(sum([used, read_peak]));
-            if rows.rows.len() > 1 {
-                return Err(invalid("rowid 效果非唯一"));
-            }
-            if let Some(row) = rows.rows.first() {
-                let cols = match &table_schema {
-                    Some((t, cols)) if *t == key.table => cols.as_slice(),
-                    _ => {
-                        let loaded = load_table_schema(tx, key.table)?;
-                        table_schema = Some((key.table, loaded));
-                        table_schema.as_ref().unwrap().1.as_slice()
+        let mut prepared_query: Option<(
+            Table,
+            super::super::request_audit::PreparedBoundedQuery<'_>,
+        )> = None;
+        let loop_res: Result<Option<()>, String> = (|| {
+            for key in journal.keys {
+                if lower.0 != key.table {
+                    lower = (key.table, 0);
+                }
+                let sql = key.table.row_sql();
+                let Some(mut remaining) = cap.checked_sub(used) else {
+                    return Ok(None);
+                };
+                if let Some((budget, _limit)) = &parent {
+                    remaining = remaining.min(budget.remaining());
+                }
+                if !matches!(&prepared_query, Some((t, _)) if *t == key.table) {
+                    if let Some((_, old_query)) = prepared_query.take() {
+                        old_query.finalize()?;
+                    }
+                    prepared_query =
+                        Some((key.table, ExactRows::prepare_optional_bounded(tx, sql)?));
+                }
+                let query = &mut prepared_query.as_mut().unwrap().1;
+                let loaded = if key.table == Table::Node {
+                    query.read_params_in_parent(
+                        [&key.digest[..]],
+                        remaining,
+                        parent.as_ref().map(|(budget, _)| budget),
+                    )?
+                } else {
+                    query.read_params_in_parent(
+                        [key.rowid],
+                        remaining,
+                        parent.as_ref().map(|(budget, _)| budget),
+                    )?
+                };
+                let Some((mut rows, read_peak)) = loaded else {
+                    return Ok(None);
+                };
+                peak = peak.max(sum([used, read_peak]));
+                if rows.rows.len() > 1 {
+                    return Err(invalid("rowid 效果非唯一"));
+                }
+                if let Some(row) = rows.rows.first() {
+                    let cols = match &table_schema {
+                        Some((t, cols)) if *t == key.table => cols.as_slice(),
+                        _ => {
+                            let loaded = load_table_schema(tx, key.table)?;
+                            table_schema = Some((key.table, loaded));
+                            table_schema.as_ref().unwrap().1.as_slice()
+                        }
+                    };
+                    verify_storage_with_schema(key.table, cols, row)?;
+                }
+                let new = rows.rows.pop();
+                let row_header_bytes = rows.manual_heap_bytes();
+                drop(rows);
+                if parent.is_some() && row_header_bytes != 0 {
+                    return Err(construction_state::stale("父账读行头缺持有许可"));
+                }
+                let mut slot = None;
+                let old = if key.table == Table::Node {
+                    None
+                } else {
+                    let table = table_mut(originals, key.table)?;
+                    match table.rows[lower.1..]
+                        .binary_search_by_key(&key.rowid, |r| integer(&r[0]).unwrap_or(i64::MIN))
+                    {
+                        Ok(i) => {
+                            let i = i + lower.1;
+                            lower.1 = i + 1;
+                            slot = Some(i);
+                            if let Some((budget, _)) = &parent {
+                                require_row_owned(budget, &table.rows[i])
+                                    .map_err(|e| invalid(format!("原行许可：{e:?}")))?;
+                            }
+                            Some(std::mem::take(&mut table.rows[i]))
+                        }
+                        Err(_) => None,
                     }
                 };
-                verify_storage_with_schema(key.table, cols, row)?;
+                used = sum([used, new.heap_bytes()]);
+                changes.push(Change {
+                    table: key.table,
+                    rowid: key.rowid,
+                    slot,
+                    old,
+                    new,
+                });
             }
-            let new = rows.rows.pop();
-            let row_header_bytes = rows.manual_heap_bytes();
-            drop(rows);
-            if parent.is_some() && row_header_bytes != 0 {
-                return Err(construction_state::stale("父账读行头缺持有许可"));
+            Ok(Some(()))
+        })();
+        let finalized = prepared_query
+            .take()
+            .map(|(_, query)| query.finalize())
+            .transpose();
+        match loop_res {
+            Err(error) => {
+                let _ = finalized;
+                return Err(error);
             }
-            let mut slot = None;
-            let old = if key.table == Table::Node {
-                None
-            } else {
-                let table = table_mut(originals, key.table)?;
-                match table.rows[lower.1..]
-                    .binary_search_by_key(&key.rowid, |r| integer(&r[0]).unwrap_or(i64::MIN))
-                {
-                    Ok(i) => {
-                        let i = i + lower.1;
-                        lower.1 = i + 1;
-                        slot = Some(i);
-                        if let Some((budget, _)) = &parent {
-                            require_row_owned(budget, &table.rows[i])
-                                .map_err(|e| invalid(format!("原行许可：{e:?}")))?;
-                        }
-                        Some(std::mem::take(&mut table.rows[i]))
-                    }
-                    Err(_) => None,
-                }
-            };
-            used = sum([used, new.heap_bytes()]);
-            changes.push(Change {
-                table: key.table,
-                rowid: key.rowid,
-                slot,
-                old,
-                new,
-            });
+            Ok(None) => {
+                finalized?;
+                return Ok(None);
+            }
+            Ok(Some(())) => {
+                finalized?;
+            }
         }
         if journal.set_required {
             for stage in &journal.stages {
