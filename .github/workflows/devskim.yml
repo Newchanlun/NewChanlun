@@ -10,10 +10,13 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # #1926：main 的合并队列要求必需检查 DevSkim 也在合并组提交上报告。
+  merge_group:
+    types: [checks_requested]
   schedule:
     - cron: '36 18 * * 1'
 
-# #1875：同一 PR 推新 head 时取消旧 head 的扫描（与 ci.yml 同一写法）；push main 与定时任务按 run_id 各自成组，
+# #1875：同一 PR 推新 head 时取消旧 head 的扫描（与 ci.yml 同一写法）；push main、合并组与定时任务按 run_id 各自成组，
 #   不互相取消。扫描曾卡死并跑满 6 小时默认时限、占住托管 runner；成功运行实测最长 889 s（近 24 次，中位 725 s），
 #   故设 30 分钟上限。扫描内容、零发现门与误报清单不变。
 concurrency:
@@ -33,12 +36,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           # PR 事件检出 refs/pull/N/merge；深度 2 才能拿到第一父（运行时的 main）做增量判定。
+          # 合并组事件检出合并组提交，第一父是前一条目或 main（#1926）。
           fetch-depth: 2
 
       # #1875：DevSkim 规则逐文件匹配，一个文件的结果只取决于它自己的路径与内容。锚点提交（base 或其最近的已扫祖先）
       #   在 push 上已全量扫描通过、且锚点..HEAD 不改扫描器、本工作流、基线、误报清单与两个门脚本时，只扫这段改动的文件，
       #   门判定与全量扫描相同：未改文件的结果与锚点逐条一致，而那次已通过同一份基线与误报清单。Belay 实测（2026-11-08）：
       #   PR #1969 改动文件 5 条结果、全部 628 个有发现的文件加随机 1415 个文件（43478 条结果），子集扫描与全量扫描逐条 JSON 相同。
+      #   合并组（#1926）同样适用：第一父是前一条目或 main，锚点仍沿第一父链取 main 上最近一次全量扫描成功的提交，
+      #   锚点..HEAD 覆盖前序条目与本条目的全部改动。
       #   push、定时任务、任何条件不满足或查询出错，一律全量扫描。
       - name: Choose full or incremental scan
         id: scope
@@ -50,7 +56,7 @@ jobs:
           set -euo pipefail
           note() { echo "$1"; echo "DevSkim $1" >> "$GITHUB_STEP_SUMMARY"; }
           full() { note "scope=full ($1)"; echo "dir=$GITHUB_WORKSPACE" >> "$GITHUB_OUTPUT"; exit 0; }
-          [ "$EVENT" = pull_request ] || full "event $EVENT"
+          [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ] || full "event $EVENT"
           base=$(git rev-parse HEAD^1 2>/dev/null) || full "no first parent"
           # 锚点：base 沿第一父往回最近 30 个提交里，最近一个 push 全量扫描已成功的提交。main 合得比全量扫描快
           #   （扫描 11–23 min），只认 base 本身时多数 PR 找不到已扫基线、退回全量。锚点之后 main 与 PR 改过的
@@ -71,8 +77,9 @@ jobs:
           [ "$count" -lt 3000 ] || full "$count changed files"
           # 不用管道：grep -q 提前退出会让上游收到 SIGPIPE，pipefail 下整条判为不匹配。
           rc=0
-          grep -qzE '^(\.github/devskim/.*|\.github/workflows/devskim\.yml|\.github/devskim-baseline\.json|\.github/devskim-reviewed-1488\.json|scripts/devskim_sarif_gate\.sh|scripts/devskim_reviewed_false_positives\.py)$' "$changed" || rc=$?
-          [ "$rc" -ne 0 ] || full "scanner, workflow, baseline, allowlist or gate changed"
+          # .gitattributes 能改变未换 blob 的文件在工作区的表示，而扫描器读的是工作区：任一层级的它变了就全量（#1926 独审）。
+          grep -qzE '^(\.github/devskim/.*|\.github/workflows/devskim\.yml|\.github/devskim-baseline\.json|\.github/devskim-reviewed-1488\.json|scripts/devskim_sarif_gate\.sh|scripts/devskim_reviewed_false_positives\.py|(.*/)?\.gitattributes)$' "$changed" || rc=$?
+          [ "$rc" -ne 0 ] || full "scanner, workflow, baseline, allowlist, gate or .gitattributes changed"
           [ "$rc" -eq 1 ] || full "guard check failed (grep exit $rc)"
           # 全量扫描会跟进被跟踪的软链（如 .claude/skills/* -> .agents/skills/*）：改动落在某个软链目标上或其下时，
           #   该软链路径的结果也会变，子集扫描看不到，走全量。
