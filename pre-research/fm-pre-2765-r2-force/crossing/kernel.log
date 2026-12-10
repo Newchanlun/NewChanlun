@@ -1,0 +1,16 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -DwarningAsError=true Anchor.lean
++ lean -DwarningAsError=true Orbit.lean
++ lean -DwarningAsError=true Bridge.lean
++ lean -DwarningAsError=true Result.lean
+'Q6.observed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.controlBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.neverFromExit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.linear' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.noUniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.arbitraryClose' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.residualEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q6.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -DwarningAsError=true Fork.lean
+'Q6.sameSignalDifferentFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
