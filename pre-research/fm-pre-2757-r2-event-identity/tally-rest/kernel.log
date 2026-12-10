@@ -1,0 +1,30 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -DwarningAsError=true WF1R60RevMTally.lean
+'Chan.Audit.Separation.Fm60bLegacyTally.dd02_T_eq_legacyScanHit' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.legacyClass_ne_other' depends on axioms: [propext, Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.nonZigzag_nonCandidate_at_depth0' depends on axioms: [propext]
+'Chan.Audit.Separation.Fm60bLegacyTally.dedupe_minSeed_disagrees' depends on axioms: [propext]
++ lean -DwarningAsError=true Audit.lean
+'Chan.Audit.Separation.Fm60bLegacyTally.legacy_formal_iff_departure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.fourSeg_iff_shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.mainlineAgrees_of_hit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.mainlineViolations_eq_zero' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.eventClass_formal_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.zigzag_legacyHit_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.zigzag_no_nonCandidate' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.zigzag_tally_eq_extRun' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Separation.Fm60bLegacyTally.nonZigzag_nonCandidate_at_depth0' depends on axioms: [propext]
+'R2.FM60Audit.flatBack_counts' depends on axioms: [propext, Quot.sound]
+'R2.FM60Audit.E04_inputs' depends on axioms: [propext, Quot.sound]
