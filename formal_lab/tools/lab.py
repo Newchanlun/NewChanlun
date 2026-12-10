@@ -30,6 +30,8 @@ BRIEF = """研究库交接（formal_lab/README.md）
 * 分离路径：证明两条路径不同的定理放 ChanLab/Proved/<主题>/；若是否定具名陈述，按反例入库。
 * 不可证报告标为研究项的陈述：只写 Prop 定义，放 ChanLab/Open/<主题>/；证出或否证时移动文件，原陈述逐字不动。
 * 预研 Lean 件：按已有证明、已有否定证明、仍无证明分流。每条声明只登记一行；定义与其同名后缀证明合计一行。
+* 期权、希腊值、敞口等金融扩展放 ChanLab/<形态>/Fin/<子题>/，topic 写 Fin；扩展层之外的研究模块不得导入扩展层；扩展层结论不得引作原典依据，永不升进 formal_math。
+* 追平时台账冲突：git config merge.chanlab-ledger.driver "python3 -I formal_lab/tools/lab.py merge-ledger %O %A %B" 后重新 merge。
 * 在 ledger.jsonl 手填 name、topic、source、search_bound、note；其余字段由 admit 现算。票面留对应条目及陈述摘要。
 * 在仓库根运行 source scripts/fm_env.sh，随后 python3 -I formal_lab/tools/lab.py admit，提交前运行同一命令加 --check。
 * 研究结论如要升格，照主线 decl、proof 角色和非作者评审流程办理。"""
@@ -53,6 +55,122 @@ def unique_object(pairs):
             raise ValueError(f"键重复：{key}")
         result[key] = value
     return result
+
+
+def ledger_rows(text, label):
+    """台账文本按 name 取行。只查合并需要的形态，完整校验留给 admit。"""
+    rows = {}
+    for lineno, line in enumerate(text.splitlines(), 1):
+        where = f"{label}:{lineno}"
+        try:
+            row = json.loads(line, object_pairs_hook=unique_object)
+        except ValueError as error:
+            raise ValueError(f"{where} {error}") from None
+        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+            raise ValueError(f"{where} 每行须是带字符串 name 的 JSON 对象")
+        if row.keys() - set(MANUAL + COMPUTED):
+            raise ValueError(f"{where} 包含未知字段")
+        if row["name"] in rows:
+            raise ValueError(f"{where} 重名 {row['name']}")
+        rows[row["name"]] = row
+    return rows
+
+
+def merge_ledgers(base, ours, theirs):
+    """按 name 三方合并台账文本，返回（合并文本，冲突名单，须重跑 admit 的名单，删除名单）。
+
+    一侧与 base 相同时取另一侧；两侧都相对 base 改动时，手填字段不同算冲突。
+    base 有这一行、两侧手填字段相同而只差现算字段时取 ours，记入须重跑名单，由 admit 重算。
+    base 没有这一行而两侧新增的内容不同，即使手填字段相同也算冲突：两侧可能在不同模块里
+    各自新增了同名声明，没有共同祖先可以证明差异只是现算字段漂移。
+    base 有、合并结果没有的行列入删除名单：base 取错（例如拿主干现状冒充共同祖先）
+    会把对侧缺的行都当成删除，所以删除一律报出，不静默。
+    输出按 name 排序、键按台账规范次序，完整行与 ledger_text 逐字节一致。"""
+    sides = [ledger_rows(text, label) for text, label in ((base, "base"), (ours, "ours"), (theirs, "theirs"))]
+    def line(row):
+        return packed({k: row[k] for k in MANUAL + COMPUTED if k in row}) + "\n"
+
+    def manual(row):
+        return [row.get(k) for k in MANUAL]
+
+    lines, conflicts, recompute, deleted = [], [], [], []
+    for name in sorted(set().union(*sides)):
+        b, o, t = (side.get(name) for side in sides)
+        if o == t or t == b:
+            pick = o
+        elif o == b:
+            pick = t
+        elif b is not None and o is not None and t is not None and manual(o) == manual(t):
+            pick = o
+            recompute.append(name)
+        else:
+            conflicts.append(name)
+            lines.append(
+                "<<<<<<< ours\n" + (line(o) if o else f"（ours 已删除 {name}）\n")
+                + "=======\n" + (line(t) if t else f"（theirs 已删除 {name}）\n") + ">>>>>>> theirs\n"
+            )
+            continue
+        if pick is not None:
+            lines.append(line(pick))
+        elif b is not None:
+            deleted.append(name)
+    return "".join(lines), conflicts, recompute, deleted
+
+
+def merge_ledger_files(base, ours, theirs, out):
+    """git 合并驱动入口：结果写到 out（驱动约定为 %A），有冲突时退出非 0。"""
+    texts = (Path(p).read_text(encoding="utf-8") for p in (base, ours, theirs))
+    text, conflicts, recompute, deleted = merge_ledgers(*texts)
+    Path(out).write_text(text, encoding="utf-8")
+    for name in deleted:
+        print(f"LAB MERGE DELETE {name} 合并结果不再含共同祖先的这一行（两侧都删除，或一侧删除、另一侧未改）；若非本意，先核对共同祖先是否取对")
+    for name in recompute:
+        print(f"LAB MERGE RECOMPUTE {name} 两侧都改了现算字段、手填字段相同，已取 ours，合并后须运行 lab.py admit")
+    for name in conflicts:
+        print(f"LAB MERGE CONFLICT {name} 两侧改动无法自动合并（手填字段不同，或无共同祖先的同名新增），已写入冲突标记")
+    print(
+        f"LAB MERGE {'CONFLICT' if conflicts else 'OK'} 冲突 {len(conflicts)} "
+        f"待重算 {len(recompute)} 删除 {len(deleted)} "
+        + (f"合并后 {text.count(chr(10))} 行" if not conflicts else "结果含冲突标记，解决后运行 admit")
+    )
+    return 1 if conflicts else 0
+
+
+def merge_selftest():
+    """台账三方合并的纯 Python 用例，返回 (标签, 是否通过) 列表。"""
+    def row(name, note="", **computed):
+        r = {"name": name, "topic": "T", "source": "#0", "search_bound": "", "note": note}
+        return packed(r | computed) + "\n"
+    full = {k: v for k, v in zip(COMPUTED, ("proved", "M", "h", [], [], [], True, [], "c", False))}
+    a, b, c = row("A"), row("B"), row("C")
+    cases = []
+    text, conf, rec, _ = merge_ledgers(a, a + c, a + b)
+    cases.append(("merge/both_add", text == a + b + c and not conf and not rec))
+    text, conf, _, _ = merge_ledgers(a + b, row("A", "改") + b, a + b)
+    cases.append(("merge/ours_edit", text == row("A", "改") + b and not conf))
+    text, conf, _, gone = merge_ledgers(a + b, a + b, b)
+    cases.append(("merge/theirs_delete", text == b and not conf and gone == ["A"]))
+    text, conf, _, _ = merge_ledgers(a, row("A", "甲"), row("A", "乙"))
+    cases.append(("merge/manual_conflict", conf == ["A"] and "<<<<<<< ours" in text))
+    text, conf, _, _ = merge_ledgers(a, row("A", "改"), "")
+    cases.append(("merge/edit_vs_delete", conf == ["A"] and "theirs 已删除" in text))
+    ours, theirs = row("A", **full), row("A", **(full | {"base_commit": "d"}))
+    text, conf, rec, _ = merge_ledgers(a, ours, theirs)
+    cases.append(("merge/computed_only", text == ours and not conf and rec == ["A"]))
+    text, conf, rec, _ = merge_ledgers("", ours, theirs)
+    cases.append(("merge/both_add_differ", conf == ["A"] and not rec and "<<<<<<< ours" in text))
+    text, conf, rec, _ = merge_ledgers(a, ours, a)
+    cases.append(("merge/one_side_computed", text == ours and not conf and not rec))
+    shuffled = packed(dict(reversed(list(json.loads(ours).items())))) + "\n"
+    rows = [json.loads(row(n, **full)) for n in ("B", "A")]
+    text, _, _, _ = merge_ledgers("", shuffled + row("B", **full), "")
+    cases.append(("merge/canonical", text == ledger_text(rows)))
+    try:
+        merge_ledgers("", a + a, "")
+        cases.append(("merge/duplicate", False))
+    except ValueError:
+        cases.append(("merge/duplicate", True))
+    return cases
 
 
 def print_issues(issues):
@@ -612,6 +730,9 @@ def selftest(proj):
     }
     guarded = proj.digests()
     runs = []
+    for label, success in merge_selftest():
+        runs.append(success)
+        print(f"LAB SELFTEST {label} {'通过' if success else '不符'}", flush=True)
     (proj.root / ".lake").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="selftest-", dir=proj.root / ".lake") as tmp:
         root = Path(tmp) / "lab"
@@ -657,6 +778,17 @@ def selftest(proj):
                 record(label + "/env", env_only[label], trial.admit(check=True)[1])
                 trial.source_gate = True
             sample.unlink()
+        # 扩展层（#2748）：Fin 内部互相导入放行，Fin 之外的研究模块导入 Fin 报红。
+        fin = root / "ChanLab" / "Proved" / "Fin"
+        fin.mkdir()
+        shutil.copyfile(fixtures / "fin_anchor.lean.txt", fin / "Anchor.lean")
+        shutil.copyfile(fixtures / "fin_use.lean.txt", fin / "Use.lean")
+        record("fin_internal", set(), trial.admit(check=True)[1])
+        sample = root / "ChanLab" / "Proved" / "Seed" / "Bad.lean"
+        shutil.copyfile(fixtures / "fin_use.lean.txt", sample)
+        record("fin_import", {"IMPORT_EDGE"}, trial.admit(check=True)[1])
+        sample.unlink()
+        shutil.rmtree(fin)
         main_link = root.parent / "formal_math"
         main_link.unlink()
         main_link.mkdir()
@@ -928,6 +1060,10 @@ def main():
     commands.add_parser("stale", help="逐模块重建，更新过期标记")
     commands.add_parser("brief", help="打印可粘贴到任务书的用法")
     commands.add_parser("selftest", help="运行入库和查询夹具")
+    p = commands.add_parser("merge-ledger", help="按 name 三方合并台账，可作 git 合并驱动")
+    for arg, text in (("base", "共同祖先（%%O）"), ("ours", "本侧（%%A）"), ("theirs", "对侧（%%B）")):
+        p.add_argument(arg, help=text)
+    p.add_argument("--out", help="结果写到此文件，默认写回 ours")
     args = parser.parse_args()
     proj = Project(LAB)
     try:
@@ -946,6 +1082,8 @@ def main():
             print(f"LAB STALE 共 {len(outdated)} 条")
         elif args.command == "selftest":
             return selftest(proj)
+        elif args.command == "merge-ledger":
+            return merge_ledger_files(args.base, args.ours, args.theirs, args.out or args.ours)
         else:
             count, issues = proj.admit(args.check)
             if issues:
