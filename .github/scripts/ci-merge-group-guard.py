@@ -172,7 +172,7 @@ def verdict_lines(api, number):
     for page in range(1, MAX_COMMENT_PAGES + 1):
         comments = api(f"issues/{number}/comments?per_page=100&page={page}")
         for comment in comments:
-            for line in comment["body"].splitlines():
+            for line in (comment["body"] or "").splitlines():
                 match = VERDICT.fullmatch(line.strip())
                 if match:
                     lines.append(match.groups())

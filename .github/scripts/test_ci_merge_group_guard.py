@@ -189,7 +189,7 @@ class MergeGroupGuardTest(unittest.TestCase):
         self.assertTrue(q.decide()[1].startswith("规则 0 通过：PASS+NOTES"))
         q.comments.append({"body": verdict(q.reviewed, q.parent)})
         self.assert_red(q, "不是 PR head 与 main 的 merge-base")
-        q.comments = [{"body": "独审：PASS head_sha=" + q.reviewed}]
+        q.comments = [{"body": None}, {"body": "独审：PASS head_sha=" + q.reviewed}]
         self.assert_red(q, "没有绑定 head")
 
     def test_api_head_must_match_fetched_pull_ref(self):
