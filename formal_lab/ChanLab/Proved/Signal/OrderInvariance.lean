@@ -2,7 +2,7 @@ module
 
 public import ChanLab.Proved.Base.OrderInvariance
 public import ChanLab.Proved.Tower.RowInvariance
-public import ChanLab.Proved.Signal.Certifier
+public import ChanLab.Proved.Signal.EmbeddingCertificate
 public import Chan.Proofs.DirectionReadersStructure
 public import Chan.Proofs.SignalBasics
 public import Chan.Proofs.SecondPointCandidatesMirror
@@ -30,18 +30,10 @@ universe u
 
 @[expose] public section
 
-/-- 两个分解满足严格保序嵌入 `f` 下的结构同构关系：层深、切点、观察起点、收笔方向逐位相同，
-段表经 `Seg.mapEmb f` 映射，中枢表与完成块中枢经 `centerMapEmb f` 映射。 -/
-structure IsEmbDecomp {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (f : OrderEmb P Q) (d : Decomposition P) (d' : Decomposition Q) : Prop where
-  depthEq : d'.depth = d.depth
-  stepsEq : d'.steps = d.steps.map (Seg.mapEmb f)
-  marksEq : d'.marks = d.marks
-  originEq : d'.origin = d.origin
-  centersEq : d'.ledger.centers = d.ledger.centers.map (centerMapEmb f)
-  completedEq : d'.ledger.completed.map (fun b => (b.first, b.stop, b.centers)) =
-    d.ledger.completed.map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f)))
-  closingEq : ∀ i, d'.closingDir? i = d.closingDir? i
+-- 原 P/Q 名字直接指向同一结构、构造器、消去器和七个投影。
+export ChanLab.Signal.Embedding (IsEmbDecomp IsEmbDecomp.mk IsEmbDecomp.rec IsEmbDecomp.recOn
+  IsEmbDecomp.casesOn IsEmbDecomp.depthEq IsEmbDecomp.stepsEq IsEmbDecomp.marksEq IsEmbDecomp.originEq
+  IsEmbDecomp.centersEq IsEmbDecomp.completedEq IsEmbDecomp.closingEq)
 
 /-- K5 落单原始 K 线跨度：在切点 `cut > 0` 处触发信号时，对应的触发段 `cut - 1` 所覆盖的原始 K 线区间。 -/
 def orderBarSpan? {P : Type u} [LinearOrder P] (d : Decomposition P) (cut : Nat) : Option Span :=

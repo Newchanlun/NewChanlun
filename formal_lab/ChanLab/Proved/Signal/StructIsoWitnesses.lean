@@ -1,6 +1,6 @@
 module
 
-public import ChanLab.Proved.Signal.StructIso
+public import ChanLab.Proved.Signal.StructIso.Core
 public import ChanLab.Proved.Tower.Polyline
 import Chan.Proofs.InterfaceLaws
 

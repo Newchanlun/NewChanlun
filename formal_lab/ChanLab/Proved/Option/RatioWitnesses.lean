@@ -10,6 +10,41 @@ import Chan.Proofs.InterfaceLaws
 正股与比价的自然数折线均用 `Tower.segsOfPricesNat`；到期截断用 `mapSegTotalNat` 保留原段及其来源。
 -/
 
+-- Lean 按需生成方程和消去原理。这里先解析签名，下面的 export 才能把旧名直接指向同一条声明。
+namespace ChanLab.Tower
+variable (_ : type_of% @mkSegNat.eq_1) (_ : type_of% @mkSegNat.eq_def) (_ : type_of% @mkSegNat.eq_unfold)
+variable (_ : type_of% @mkSegNat.fun_cases)
+variable (_ : type_of% @segsOfPricesNat.eq_1) (_ : type_of% @segsOfPricesNat.eq_2)
+variable (_ : type_of% @segsOfPricesNat.eq_3) (_ : type_of% @segsOfPricesNat.eq_def)
+variable (_ : type_of% @segsOfPricesNat.eq_unfold) (_ : type_of% @segsOfPricesNat.induct)
+variable (_ : type_of% @segsOfPricesNat.fun_cases) (_ : type_of% @segsOfPricesNat.induct_unfolding)
+variable (_ : type_of% @mapSegTotalNat.eq_1) (_ : type_of% @mapSegTotalNat.eq_def)
+variable (_ : type_of% @mapSegTotalNat.eq_unfold) (_ : type_of% @mapSegTotalNat.fun_cases)
+end ChanLab.Tower
+
+namespace ChanLab.Signal
+variable (_ : type_of% @iso2A.eq_1) (_ : type_of% @iso2A.eq_def) (_ : type_of% @iso2A.eq_unfold)
+variable (_ : type_of% @iso2A.fun_cases)
+variable (_ : type_of% @iso2B.eq_1) (_ : type_of% @iso2B.eq_def) (_ : type_of% @iso2B.eq_unfold)
+variable (_ : type_of% @iso2B.fun_cases)
+variable (_ : type_of% @iso2AAlt.eq_1) (_ : type_of% @iso2AAlt.eq_def) (_ : type_of% @iso2AAlt.eq_unfold)
+variable (_ : type_of% @iso2AAlt.fun_cases)
+variable (_ : type_of% @iso2BAlt.eq_1) (_ : type_of% @iso2BAlt.eq_def) (_ : type_of% @iso2BAlt.eq_unfold)
+variable (_ : type_of% @iso2BAlt.fun_cases)
+variable (_ : type_of% @iso3A.eq_1) (_ : type_of% @iso3A.eq_def) (_ : type_of% @iso3A.eq_unfold)
+variable (_ : type_of% @iso3A.fun_cases)
+variable (_ : type_of% @iso3B.eq_1) (_ : type_of% @iso3B.eq_def) (_ : type_of% @iso3B.eq_unfold)
+variable (_ : type_of% @iso3B.fun_cases)
+variable (_ : type_of% @iso4A.eq_1) (_ : type_of% @iso4A.eq_def) (_ : type_of% @iso4A.eq_unfold)
+variable (_ : type_of% @iso4A.fun_cases)
+variable (_ : type_of% @iso4B.eq_1) (_ : type_of% @iso4B.eq_def) (_ : type_of% @iso4B.eq_unfold)
+variable (_ : type_of% @iso4B.fun_cases)
+variable (_ : type_of% @iso5A.eq_1) (_ : type_of% @iso5A.eq_def) (_ : type_of% @iso5A.eq_unfold)
+variable (_ : type_of% @iso5A.fun_cases)
+variable (_ : type_of% @iso5B.eq_1) (_ : type_of% @iso5B.eq_def) (_ : type_of% @iso5B.eq_unfold)
+variable (_ : type_of% @iso5B.fun_cases)
+end ChanLab.Signal
+
 namespace ChanLab.Option.Ratio
 
 open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Order Chan.Defs.Path Chan.Defs.Signal
@@ -159,6 +194,23 @@ theorem threeSeg_separation_kernels :
     (Center.window? expiryStock3 0 3).isSome = false ∧
     (Center.window? expiryIntrinsic3 0 3).isSome = true := by
   decide +kernel
+
+export ChanLab.Tower (mkSegNat.eq_1 mkSegNat.eq_def mkSegNat.eq_unfold mkSegNat.fun_cases)
+export ChanLab.Tower (segsOfPricesNat.eq_1 segsOfPricesNat.eq_2 segsOfPricesNat.eq_3 segsOfPricesNat.eq_def
+  segsOfPricesNat.eq_unfold segsOfPricesNat.induct segsOfPricesNat.fun_cases
+  segsOfPricesNat.induct_unfolding)
+export ChanLab.Tower (mapSegTotalNat.eq_1 mapSegTotalNat.eq_def mapSegTotalNat.eq_unfold
+  mapSegTotalNat.fun_cases)
+export ChanLab.Signal (iso2A.eq_1 iso2A.eq_def iso2A.eq_unfold iso2A.fun_cases)
+export ChanLab.Signal (iso2B.eq_1 iso2B.eq_def iso2B.eq_unfold iso2B.fun_cases)
+export ChanLab.Signal (iso2AAlt.eq_1 iso2AAlt.eq_def iso2AAlt.eq_unfold iso2AAlt.fun_cases)
+export ChanLab.Signal (iso2BAlt.eq_1 iso2BAlt.eq_def iso2BAlt.eq_unfold iso2BAlt.fun_cases)
+export ChanLab.Signal (iso3A.eq_1 iso3A.eq_def iso3A.eq_unfold iso3A.fun_cases)
+export ChanLab.Signal (iso3B.eq_1 iso3B.eq_def iso3B.eq_unfold iso3B.fun_cases)
+export ChanLab.Signal (iso4A.eq_1 iso4A.eq_def iso4A.eq_unfold iso4A.fun_cases)
+export ChanLab.Signal (iso4B.eq_1 iso4B.eq_def iso4B.eq_unfold iso4B.fun_cases)
+export ChanLab.Signal (iso5A.eq_1 iso5A.eq_def iso5A.eq_unfold iso5A.fun_cases)
+export ChanLab.Signal (iso5B.eq_1 iso5B.eq_def iso5B.eq_unfold iso5B.fun_cases)
 
 end
 

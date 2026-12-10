@@ -23,6 +23,12 @@ K4 两侧各用 `Tower.segsOfPts`，同价也成段，source 取相邻点下标�
      正股在切点 `8` 有类三买且全程无类三卖，期权在切点 `5` 反向给出类三卖。
 -/
 
+-- Lean 按需生成方程和消去原理。这里先解析签名，下面的 export 才能把旧名直接指向同一条声明。
+namespace ChanLab.Tower
+variable (_ : type_of% @segsOfPts.eq_1) (_ : type_of% @segsOfPts.eq_def) (_ : type_of% @segsOfPts.eq_unfold)
+variable (_ : type_of% @segsOfPts.fun_cases)
+end ChanLab.Tower
+
 namespace ChanLab.Signal
 
 open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Order
@@ -159,6 +165,8 @@ theorem isPseudoThirdSell_gt_len {P : Type _} [LinearOrder P]
     unfold Decomposition.prices?
     exact dite_eq_right (by omega)
   simp [hge2, hpnone]
+
+export ChanLab.Tower (segsOfPts.eq_1 segsOfPts.eq_def segsOfPts.eq_unfold segsOfPts.fun_cases)
 
 end
 
