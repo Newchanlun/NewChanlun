@@ -92,7 +92,6 @@ class Queue:
         run(self.src, "update-ref", "refs/pull/7/head", self.pr_head)
         run(root, "init", "-q", "--bare", str(self.origin))
         run(self.origin, "config", "uploadpack.allowFilter", "true")
-        run(self.origin, "config", "uploadpack.allowAnySHA1InWant", "true")
         run(self.src, "push", "-q", str(self.origin), "refs/heads/*:refs/heads/*", "refs/pull/*:refs/pull/*")
         run(root, "clone", "-q", "--no-checkout", "--depth=2", "--filter=blob:none",
             "--branch", self.branch, f"file://{self.origin}", str(self.work))
