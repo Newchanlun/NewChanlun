@@ -5,7 +5,7 @@
 - **任务来源**：GitHub Issue #2634 猜想第三批庚（经两次改题与一次美式期权补充，主题聚焦「用看涨期权替代正股敞口」，保留 O1、O4 与 O2 时间引理，撤除 O3，新增内在价值层 R1 至 R4 与模型无关希腊值层 G1 至 G4，数值读数采用 200 步美式 CRR 二叉树）
 - **仓库与分支**：`Newchanlun/NewChanlun`，交付分支 `lab/conj3-option`（不开 PR，不评论或改动任何 issue 与 PR）
 - **基线提交（`origin/main`）**：`71b85f9ff3cfeaf26ff053a489f1ba4845c034c3`
-- **交付头提交**：`PENDING_HEAD_SHA`
+- **交付头提交**：`cbddf5db8d31e648fefc23aa19293848de7219e8`（已推送至 `origin/lab/conj3-option` 并以 `git ls-remote` 读回核验一致）
 - **构建规则**：`R := carryNineRule CarryNineParams.default`；GG、DD、ZG、ZD 定义同前两批（对中枢 `z`，`core = [ZD, ZG]`，`zZone.hull = [DD, GG]`）
 - **新主题说明**：本次在研究库新增主题目录 `ChanLab/Proved/Base/`（台账 `topic = "Base"`，命名空间 `ChanLab.Base`），用于存放 O1 的 K 线与笔段基底下界模块 `KlineExpiryBounds.lean`。原因：O1 直接依赖主线基底 `Chan.Defs.Base`（`Kline`、`Fractal`、`Pen`、`Segment`、`Instance.segmentBase`）而非塔层 `CarryNine`，且主控任务书已明确授权「O1 若主要依赖基底定义，可放新主题 `Base`，在报告里说明」。其余 O4、R1 至 R4、G1 至 G4 与三份已否证文件均归入已有主题 `Tower`。
 - **O3（卖方结构窗口）处理**：按主控第一次改题指令已撤除，不再证明、不再入研究库与台账。初轮未改题前仅在 3 至 8 段做过一轮试探扫描（未入库，见「观察」一节简记）。
@@ -50,7 +50,7 @@
 2. **塔层全量穷举（3 至 9 段）**：在 `Zigzag` 序型空间上全量枚举：
    - 3 段（22 条）、4 段（102 条）、5 段（562 条）、6 段（3,618 条）、7 段（26,586 条）、8 段（219,798 条）；
    - 9 段（2,018,686 条，4 进程按 `key[0] % 4` 分片，耗时 3 分 37 秒）。
-3. **10 段前件过滤穷举（4 进程分片）**：`PENDING_LEN10_SUMMARY`
+3. **10 段前件过滤穷举（4 进程分片）**：在 8 段全量 219,798 条序型中筛选首枢 `firstSeedFrom xs8 0 = some 0`、`extRun xs8 0 = 4` 且确立向上三类离开（`departureIndex? .up = some 3`）的全部 10,902 条前缀，对其全部 2 步序型延长逐一核验，共覆盖 **1,088,740 条 10 段序型**（4 进程分片耗时 3 分 38 秒），全部已证定理 0 失败。
 4. **随机抽样核验（12 至 17 段，各 5,000 条，`seed = 2026120902`）**：每长度 5,000 条（超出任务书 3,000 条下限），共 30,000 条长折线。
 
 ### 核心证伪读数汇总表
@@ -62,7 +62,7 @@
 | 穷举 n=7 | 26,586 | 330 / 0 | 1,194 / 0 / 79 | 1,294 / 0 | 0 / 0 (0 / 0) | 100 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 | 100(0) / 0(0) / 356 (178) |
 | 穷举 n=8 | 219,798 | 1,285 / 0 | 19,054 / 0 / 444 | 26,372 / 0 | 7,772 / 0 (0 / 0) | 990 / 0 / 0 / 0 / 0 | 480 / 0 / 0 / 0 / 0 | 990(0) / 0(0) / 10,640 (4,105) |
 | 穷举 n=9 | 2,018,686 | 13,580 / 0 | 259,401 / 0 / 6,806 | 489,977 / 0 | 201,446 / 15,640 (0 / 15,640) | 13,512 / 0 / 198 / 0 / 0 | 8,282 / 0 / 3,168 / 0 / 0 | 13,512(0) / 0(0) / 205,366 (81,358) |
-| 过滤 n=10 | `PENDING_N10_ROW` | | | | | | | |
+| 过滤 n=10 | 1,088,740 | 18,090 / 0 | 1,066,258 / 0 / 42,832 | 1,147,972 / 0 | 1,124,740 / 202,664 (0 / 202,664) | 23,298 / 0 / 1,668 / 0 / 0 | 37,890 / 0 / 19,032 / 0 / 0 | 23,298(0) / 0(0) / 280,728 (148,989) |
 | 随机 n=12 | 5,000 | 99 / 0 | 1,179 / 0 / 72 | 4,846 / 0 | 3,595 / 418 (0 / 418) | 422 / 0 / 8 / 0 / 0 | 379 / 0 / 50 / 0 / 0 | 422(0) / 3(0) / 1,363 (469) |
 | 随机 n=13 | 5,000 | 73 / 0 | 1,251 / 0 / 74 | 6,212 / 0 | 4,807 / 555 (0 / 555) | 419 / 0 / 12 / 0 / 0 | 429 / 0 / 96 / 0 / 0 | 419(0) / 6(0) / 1,831 (599) |
 | 随机 n=14 | 5,000 | 59 / 0 | 1,248 / 0 / 78 | 7,913 / 0 | 6,359 / 907 (0 / 907) | 512 / 0 / 16 / 0 / 0 | 485 / 0 / 86 / 0 / 0 | 512(0) / 8(0) / 2,372 (812) |
@@ -276,7 +276,14 @@
 
 ## 6. 交付前自查清单与退出码
 
-`PENDING_SELFCHECK_TABLE`
+| 自查项 | 执行命令 | 退出码 | 核验输出摘要 |
+|---|---|---|---|
+| 研究库与工具库全量构建 | `cd formal_lab && LEAN_NUM_THREADS=4 MATHLIB_NO_CACHE_ON_UPDATE=1 lake build --wfail ChanLab ChanLabTools` | `0` | `Build completed successfully (2506 jobs).`（0 error，0 warning） |
+| 台账准入写入与核验 | `python3 -I formal_lab/tools/lab.py admit && python3 -I formal_lab/tools/lab.py admit --check` | `0` | `LAB GREEN OK 772`（原 691 条 + 本批新增 81 条 = 772 条；`git diff --numstat formal_lab/ledger.jsonl` 为 `81 0`） |
+| 全部新定理公理审计 | `cd formal_lab && lake env lean /var/tmp/fm-pre-2634-conj3-option/check_axioms.lean` | `0` | 全部 81 条新入账定理（含 4 条 `_refuted`）仅依赖 `propext`、`Classical.choice`、`Quot.sound`（`Total checked: 81 Bad: []`） |
+| 主线包零重编核验 | `cd formal_math && LEAN_NUM_THREADS=4 MATHLIB_NO_CACHE_ON_UPDATE=1 lake build --wfail` | `0` | `Build completed successfully (4004 jobs).`（零重编，仅 replay 缓存） |
+| 预检门禁 | `python3 -I formal_math/verification/precheck/precheck.py "$PWD" 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 cbddf5db8d31e648fefc23aa19293848de7219e8 lab/conj3-option` | `0` | `PRECHECK GREEN OK cbddf5db8d31e648fefc23aa19293848de7219e8 role=-`（已按规范通过 `git cat-file blob HEAD:.github/workflows/formal-math.yml` 补取对象，未检出 `.github/`） |
+| 推送与远端核验 | `GIT_PAGER=cat git push -u origin lab/conj3-option && git ls-remote --heads origin refs/heads/lab/conj3-option` | `0` | `cbddf5db8d31e648fefc23aa19293848de7219e8 refs/heads/lab/conj3-option` |
 
 ---
 
