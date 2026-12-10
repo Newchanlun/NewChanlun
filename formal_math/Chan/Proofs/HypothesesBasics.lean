@@ -524,4 +524,22 @@ theorem tradePrice_mapMarketAffine (m : TaggedMarket) (a b : ℚ) (t : ℕ) :
     rw [List.getLast?_map]
     cases (m.tape (k + 1)).getLast? <;> simp [mapOrderAffine]
 
+/-- `EfficientPriceMarket` 的正仿射等变引理：当 `0 < a` 且估值函数 `value'` 在换价成交带前缀上
+满足 `value' (prefixOf (mapMarketAffine a b m).tape (t + 1)) = a * value (prefixOf m.tape (t + 1)) + b` 时，
+换价市场对 `value'` 满足 `EfficientPriceMarket` 当且仅当原市场对 `value` 满足 `EfficientPriceMarket`。 -/
+theorem efficientPriceMarket_posAffine_iff (m : TaggedMarket)
+    (value value' : List (List OrderEvent) → ℚ) (a b : ℚ) (ha : 0 < a)
+    (hval : ∀ t, value' (prefixOf (mapMarketAffine a b m).tape (t + 1)) =
+      a * value (prefixOf m.tape (t + 1)) + b) :
+    EfficientPriceMarket (mapMarketAffine a b m) value' ↔
+      EfficientPriceMarket m value := by
+  unfold EfficientPriceMarket
+  constructor
+  · intro h t
+    have ht := h t
+    rw [tradePrice_mapMarketAffine, hval t] at ht
+    exact mul_left_cancel₀ (ne_of_gt ha) (add_right_cancel ht)
+  · intro h t
+    rw [tradePrice_mapMarketAffine, hval t, h t]
+
 end Chan.Proofs.HypothesesBasics
