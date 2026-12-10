@@ -461,4 +461,52 @@ theorem sum_eq_two_mul_halfPeakArea_of_reverse (heights : List ℚ) (hsym : heig
     rw [hsub]
     ring
 
+/-- `DivReturnsToCenterHyp` 的正仿射等变引理：当 `0 < a`，两个输入 `s, s'` 在换价关系
+`s'.price = t ↦ a * s.price t + b`、`s'.onset = s.onset`、`s'.side = s.side`、
+`s'.anchor = mapBarAffine a b ha s.anchor` 下对齐，且在 `s.onset + 1` 前缀上背驰判据与最近枢配准
+各自真值等价时，`DivReturnsToCenterHyp s' q'` 与 `DivReturnsToCenterHyp s q` 等价。 -/
+theorem divReturnsToCenterHyp_posAffine_iff (s s' : DynamicsInputs)
+    (q q' : History ℚ → Decomposition ℚ → Dir → Prop)
+    (a b : ℚ) (ha : 0 < a)
+    (hprice : s'.price = fun t => a * s.price t + b)
+    (honset : s'.onset = s.onset)
+    (hside : s'.side = s.side)
+    (hanchor : s'.anchor = mapBarAffine a b ha s.anchor)
+    (hq : q' (prefixOf s'.price (s'.onset + 1))
+          (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val s'.side ↔
+        q (prefixOf s.price (s.onset + 1))
+          (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val s.side)
+    (hreg : (∃ z, (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val.recent 0
+            (s'.readStage s'.depth (prefixOf s'.price (s'.onset + 1))).val.steps.length = some z ∧
+            z.core = s'.anchor) ↔
+          (∃ z, (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.recent 0
+            (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.steps.length = some z ∧
+            z.core = s.anchor)) :
+    DivReturnsToCenterHyp s' q' ↔ DivReturnsToCenterHyp s q := by
+  unfold DivReturnsToCenterHyp
+  dsimp only
+  constructor
+  · intro h hqs hregs
+    obtain ⟨t, ht, hcross⟩ := h (hq.mpr hqs) (hreg.mpr hregs)
+    refine ⟨t, by omega, ?_⟩
+    rw [hside, hprice, hanchor, mapBarAffine] at hcross
+    cases hsd : s.side with
+    | up =>
+      simp only [hsd] at hcross ⊢
+      nlinarith
+    | down =>
+      simp only [hsd] at hcross ⊢
+      nlinarith
+  · intro h hqs' hregs'
+    obtain ⟨t, ht, hcross⟩ := h (hq.mp hqs') (hreg.mp hregs')
+    refine ⟨t, by omega, ?_⟩
+    rw [hside, hprice, hanchor, mapBarAffine]
+    cases hsd : s.side with
+    | up =>
+      simp only [hsd] at hcross ⊢
+      nlinarith
+    | down =>
+      simp only [hsd] at hcross ⊢
+      nlinarith
+
 end Chan.Proofs.HypothesesBasics
