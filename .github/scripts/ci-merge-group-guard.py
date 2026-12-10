@@ -10,9 +10,9 @@ ci.yml 的 changes 作业只在 merge_group 事件上运行本脚本，并且取
 
   前提：ruleset 的合并队列为 SQUASH、ALLGREEN、每次合入 1 条；HEAD 只有一个父提交且等于 merge_group.base_sha；
         PR 打开、未合入、目标为 main、来自本仓（fork 分支入队后仍可被推送，同仓分支被服务端锁住）。
-  规则 0 独审结论：只看在本仓有 write 或 admin 权限的账号发的评论（先按 author_association 筛掉无关系的账号，
-        再用仓库权限接口核实）。其中绑定 H 的最后一条机器可读结论行（VERDICT）须为 PASS 或 PASS+NOTES，
-        base_sha 等于 M，patch_id 等于在默认 diff 配置下重算的 `git diff M H | git patch-id --stable`。
+  规则 0 独审结论：只看在本仓有 write 或 admin 权限的账号发的评论（凡发了绑定 H 的结论行的账号都用仓库权限接口核实）。
+        其中绑定 H 的最后一条机器可读结论行（VERDICT）须为 PASS 或 PASS+NOTES，base_sha 等于 M，patch_id 等于在默认
+        diff 配置下重算的 `git diff --full-index M H | git patch-id --stable`（--full-index 让二进制补丁的结果与对象库无关）。
         共用账号时它证明的是「有写权限的账号发布了绑定这一版本的结论」，非作者身份仍由 shipping 的流程担保。
   规则 1 改动恒等：`git diff --raw -z --no-renames --no-abbrev P HEAD` 与同参数的 `M H` 逐字节相等。
         即本条目改的路径、每条路径两端的模式与对象 ID，都与已审改动相同：main 与前序条目没碰过 PR 的路径，
@@ -21,19 +21,22 @@ ci.yml 的 changes 作业只在 merge_group 事件上运行本脚本，并且取
         未触及受信面时 H 上须有 formal-math.yml 的 pull_request_target 运行产出的 formal-math-pr success
         （只认绑定本 PR 号与源分支的运行：precheck 按源分支名定角色，同一 SHA 换个分支判定可能不同），
         触及受信面（TRUSTED_RE，formal-math-pr 按设计判红）时须有受保护环境里绑定本 PR 与 H 的
-        formal-math-trusted-release 成功作业（其 Validate 步骤成功，且该步展开的 env 里 PR_NUMBER、WANT_SHA 与之相符）。
+        formal-math-trusted-release 成功作业（其 Validate 步骤成功，且按运行尝试与步骤编号取出的该步日志里，
+        runner 展开的 env 中 PR_NUMBER、WANT_SHA 与之相符）。
         触及研究库（LAB_RE）时，LAB_PATHS 相同，H 上有 formal-lab.yml 的 pull_request 运行（同样绑定本 PR）产出的
         formal-lab success，且台账里本条目新引入的 base_commit 都是 HEAD 的祖先
         （formal-lab 的入库检查要求这一点，PR 上验的是合并提交，squash 落地后不一定成立）。
   规则 3 严格路径：改动命中人工确认路径（与 .agents/playbooks/shipping.md 两张清单一致）或 .github 下的
         workflows、actions、scripts 时，HEAD 的树必须等于 H 的树，即与 strict 下的落地结果相同。两人同时入队等竞态
-        也由这一条挡住。改工作流的 PR 能改写调用本脚本的 ci.yml，这时本规则对它自身生效的前提是独审确认调用保持。
+        也由这一条挡住。改工作流的 PR 能改写调用本脚本的 ci.yml，所以 shipping 规定队列只在工作流之外的独立落地门
+        就绪后启用；本脚本是那道门之外的第二层，也是它可复用的判定代码。
 
 输入不合形、查询出错、超时（瞬时错误先重试）一律判红：只影响条目能否合入，不会放行。
 标准输出逐行打印判定依据，末行为 `guard=pass` 或 `guard=fail`；退出码 0 为通过，1 为判红。
 """
 
 import http.client
+import io
 import json
 import os
 import re
@@ -41,6 +44,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+import zipfile
 from contextlib import closing
 
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -51,7 +55,6 @@ VERDICT = re.compile(
     r"`?verdict: (PASS\+NOTES|PASS|BLOCK) head_sha=([0-9a-f]{40}) base_sha=([0-9a-f]{40})"
     r" base_branch=main patch_id=([0-9a-f]{40})`?"
 )
-ASSOCIATED = {"OWNER", "MEMBER", "COLLABORATOR"}
 WRITE_PERMISSIONS = {"admin", "write"}
 # patch_id 按默认 git 配置算：引号转义中文路径、带 a/ b/ 前缀、检测改名、myers 算法、3 行上下文。
 DEFAULT_DIFF = ("-c", "core.quotePath=true", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
@@ -170,7 +173,7 @@ def raw_paths(raw):
 
 
 def patch_id(base, head):
-    diff = git(*DEFAULT_DIFF, "diff", "--no-ext-diff", "--no-color", base, head).stdout
+    diff = git(*DEFAULT_DIFF, "diff", "--full-index", "--no-ext-diff", "--no-color", base, head).stdout
     out = git("patch-id", "--stable", stdin=diff).stdout.split()
     if not out:
         raise Red("已审改动为空，算不出 patch_id")
@@ -240,7 +243,8 @@ def step_envs(text):
 
 def trusted_release(api, logs, repo_id, number, head):
     """受保护环境 formal-math-trusted-change 里绑定本 PR 与 head 的放行作业。输入不在运行元数据里，
-    取自该作业「Validate pinned PR」步骤日志里展开的 env；该步本身校验 PR 号与 head，作业成功即绑定成立。"""
+    取自该作业「Validate pinned PR」步骤自己的日志（运行尝试的日志包按「作业名/步骤编号_步骤名.txt」分文件）
+    里 runner 展开的 env；该步本身校验 PR 号与 head，步骤与作业都成功即绑定成立。"""
     query = urllib.parse.urlencode({"event": "workflow_dispatch", "branch": "main", "status": "success",
                                     "per_page": TRUSTED_RUNS_SCANNED})
     for run in api(f"actions/workflows/formal-math.yml/runs?{query}")["workflow_runs"]:
@@ -250,10 +254,15 @@ def trusted_release(api, logs, repo_id, number, head):
         for job in jobs:
             if job["name"] != TRUSTED_JOB or job["conclusion"] != "success":
                 continue
-            if not any(step["name"] == TRUSTED_STEP and step["conclusion"] == "success" for step in job["steps"]):
+            steps = [step for step in job["steps"] if step["name"] == TRUSTED_STEP and step["conclusion"] == "success"]
+            if len(steps) != 1:
                 continue
-            pinned = [env for env in step_envs(logs(int(job["id"]))) if "WANT_SHA" in env]
-            if len(pinned) == 1 and pinned[0].get("PR_NUMBER") == str(number) and pinned[0]["WANT_SHA"] == head:
+            archive = zipfile.ZipFile(io.BytesIO(logs(int(run["id"]), int(job["run_attempt"]))))
+            name = f"{job['name']}/{int(steps[0]['number'])}_{TRUSTED_STEP}.txt"
+            if name not in archive.namelist():
+                continue
+            envs = step_envs(archive.read(name).decode("utf-8-sig"))
+            if len(envs) == 1 and envs[0].get("PR_NUMBER") == str(number) and envs[0].get("WANT_SHA") == head:
                 return int(run["id"])
     raise Red(f"改动触及形式化受信面：最近 {TRUSTED_RUNS_SCANNED} 次成功的 formal-math 手动运行里，"
               f"没有绑定 PR #{number} 与 head {head} 的 {TRUSTED_JOB} 成功作业")
@@ -277,7 +286,7 @@ def verdict_lines(api, number, head):
         for comment in comments:
             matches = [VERDICT.fullmatch(line.strip()) for line in (comment["body"] or "").splitlines()]
             matches = [m for m in matches if m and m.group(2) == head]
-            if not matches or comment["author_association"] not in ASSOCIATED:
+            if not matches:
                 continue
             if can_write(api, comment["user"]["login"], writers):
                 lines.extend((m.group(1), m.group(3), m.group(4)) for m in matches)
@@ -401,21 +410,23 @@ def github(repo, token):
             raise Red(f"GitHub API {path} 返回 HTTP {status}")
         return json.loads(body)
 
-    def job_logs(job_id):
-        status, location, _ = request("api.github.com", f"/repos/{repo}/actions/jobs/{job_id}/logs", headers)
+    def run_logs(run_id, attempt):
+        """运行尝试的日志包（zip）。"""
+        path = f"/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/logs"
+        status, location, _ = request("api.github.com", path, headers)
         if status >= 500 or status == 429:
-            raise Transient(f"作业 {job_id} 的日志返回 HTTP {status}")
+            raise Transient(f"运行 {run_id} 的日志返回 HTTP {status}")
         target = urllib.parse.urlsplit(location or "")
         if status != 302 or target.scheme != "https" or not target.hostname:
-            raise Red(f"作业 {job_id} 的日志没有给出可下载的地址（HTTP {status}）")
+            raise Red(f"运行 {run_id} 的日志没有给出可下载的地址（HTTP {status}）")
         # 下载地址是带签名的存储链接，不再附带令牌。
         status, _, body = request(target.hostname, urllib.parse.urlunsplit(("", "", target.path, target.query, "")),
                                   {"User-Agent": headers["User-Agent"]})
         if status != 200:
-            raise Transient(f"作业 {job_id} 的日志下载返回 HTTP {status}")
-        return body.decode("utf-8", "replace")
+            raise Transient(f"运行 {run_id} 的日志下载返回 HTTP {status}")
+        return body
 
-    return (lambda path: retried(call, path)), (lambda job_id: retried(job_logs, job_id))
+    return (lambda path: retried(call, path)), (lambda run_id, attempt: retried(run_logs, run_id, attempt))
 
 
 def main():
@@ -432,7 +443,7 @@ def main():
         print(f"判红：{error}")
         print("guard=fail")
         return 1
-    except (OSError, subprocess.SubprocessError, AttributeError, KeyError, TypeError, ValueError) as error:
+    except (OSError, subprocess.SubprocessError, zipfile.BadZipFile, AttributeError, KeyError, TypeError, ValueError) as error:
         print(f"判红：守卫执行出错（{type(error).__name__}: {error}）")
         print("guard=fail")
         return 1

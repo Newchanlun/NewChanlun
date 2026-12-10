@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 SCRIPT = pathlib.Path(__file__).with_name("ci-merge-group-guard.py")
@@ -34,11 +35,8 @@ GIT_ENV = {
 }
 QUEUE = {"type": "merge_queue", "parameters": {"grouping_strategy": "ALLGREEN", "merge_method": "SQUASH",
                                                 "max_entries_to_merge": 1}}
-TRUSTED_LOG = """2026-12-10T08:00:00.0000000Z ##[group]Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-2026-12-10T08:00:00.0000001Z with:
-2026-12-10T08:00:00.0000002Z   ref: main
-2026-12-10T08:00:00.0000003Z ##[endgroup]
-2026-12-10T08:00:01.0000000Z ##[group]Run set -euo pipefail
+TRUSTED_STEP = "Validate pinned PR and fetch head object only"
+TRUSTED_LOG = """\ufeff2026-12-10T08:00:01.0000000Z ##[group]Run set -euo pipefail
 2026-12-10T08:00:01.0000001Z set -euo pipefail
 2026-12-10T08:00:01.0000002Z shell: /usr/bin/bash -e {{0}}
 2026-12-10T08:00:01.0000003Z env:
@@ -47,10 +45,6 @@ TRUSTED_LOG = """2026-12-10T08:00:00.0000000Z ##[group]Run actions/checkout@11bd
 2026-12-10T08:00:01.0000006Z   WANT_SHA: {head}
 2026-12-10T08:00:01.0000007Z   REPO_FULL: o/r
 2026-12-10T08:00:01.0000008Z ##[endgroup]
-2026-12-10T08:00:02.0000000Z ##[group]Run bash formal_math/verification/ci/run_pr_gate.sh
-2026-12-10T08:00:02.0000001Z env:
-2026-12-10T08:00:02.0000002Z   BASE_SHA: {head}
-2026-12-10T08:00:02.0000003Z ##[endgroup]
 """
 
 
@@ -63,7 +57,18 @@ def write(root, files):
     for path, text in files.items():
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
+        if isinstance(text, bytes):
+            target.write_bytes(text)
+        else:
+            target.write_text(text)
+
+
+def step_zip(job, number, text, step=TRUSTED_STEP):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(f"{job}/1_Set up job.txt", "setup\n")
+        archive.writestr(f"{job}/{number}_{step}.txt", text)
+    return buffer.getvalue()
 
 
 def commit(root, files, message, executable=()):
@@ -77,9 +82,10 @@ def commit(root, files, message, executable=()):
 
 
 def patch_id(root, base, head):
-    """审查者的算法：默认 git 配置下 `git diff <base> <head> | git patch-id --stable`。"""
+    """审查者的算法：默认 git 配置下 `git diff --full-index <base> <head> | git patch-id --stable`。"""
     env = {**os.environ, **GIT_ENV}
-    diff = subprocess.run(["git", "diff", base, head], cwd=root, check=True, capture_output=True, env=env).stdout
+    diff = subprocess.run(["git", "diff", "--full-index", base, head], cwd=root, check=True, capture_output=True,
+                          env=env).stdout
     out = subprocess.run(["git", "patch-id", "--stable"], cwd=root, input=diff, check=True, capture_output=True, env=env)
     return out.stdout.split()[0].decode()
 
@@ -165,8 +171,9 @@ class Queue:
         if re.fullmatch(r"actions/runs/\d+/jobs\?filter=latest&per_page=100", path):
             index = int(path.split("/")[2])
             name, conclusion, step, _ = self.dispatches[index - 1]
-            steps = [{"name": "Validate pinned PR and fetch head object only", "conclusion": step}]
-            return {"jobs": [{"id": index, "name": name, "conclusion": conclusion, "steps": steps}]}
+            steps = [{"number": 1, "name": "Set up job", "conclusion": "success"},
+                     {"number": 3, "name": TRUSTED_STEP, "conclusion": step}]
+            return {"jobs": [{"id": index, "name": name, "conclusion": conclusion, "run_attempt": 2, "steps": steps}]}
         if path.startswith("issues/7/comments?per_page=100&page="):
             return self.comments if path.endswith("page=1") else []
         if path.startswith(f"commits/{self.pr_head}/check-runs?"):
@@ -194,12 +201,13 @@ class Queue:
         self.add_check("formal-lab", "pull_request", ".github/workflows/formal-lab.yml", **kwargs)
 
     def add_dispatch(self, number=7, head=None, conclusion="success", name="formal-math-trusted-release",
-                     step="success", log=None):
+                     step="success", log=None, archive=None):
         text = log or TRUSTED_LOG.format(number=number, head=head or self.pr_head)
-        self.dispatches.append((name, conclusion, step, text))
+        self.dispatches.append((name, conclusion, step, archive or step_zip(name, 3, text)))
 
-    def logs(self, job_id):
-        return self.dispatches[job_id - 1][3]
+    def logs(self, run_id, attempt):
+        assert attempt == 2, attempt
+        return self.dispatches[run_id - 1][3]
 
     def decide(self):
         with contextlib.chdir(self.work), patch.dict(os.environ, GIT_ENV):
@@ -263,20 +271,24 @@ class MergeGroupGuardTest(unittest.TestCase):
         q = self.queue({"b.txt": "b2\n"}, {"a.txt": "changed\n"})
         q.permissions.update({"member": "read", "outsider": "read", "triager": "read"})
         q.comments = [comment(verdict(q.reviewed, q.merge_base, q.patch), association, login)
-                      for association, login in (("NONE", "outsider"), ("CONTRIBUTOR", "reviewer"),
-                                                 ("MEMBER", "member"), ("COLLABORATOR", "triager"),
-                                                 ("MEMBER", "ghost"))]
+                      for association, login in (("NONE", "outsider"), ("MEMBER", "member"),
+                                                 ("COLLABORATOR", "triager"), ("MEMBER", "ghost"))]
         self.assert_red(q, "有写权限者的评论里没有绑定")
-        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch), "COLLABORATOR"))
+        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch), "CONTRIBUTOR"))
         self.assertTrue(q.decide()[1].startswith("规则 0 通过：PASS"))
         q.permissions["admin"] = "admin"
         q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "MEMBER", "member"))
         self.assertTrue(q.decide()[1].startswith("规则 0 通过：PASS"))
-        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "OWNER", "admin"))
+        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "NONE", "admin"))
         self.assert_red(q, "最后一条结论是 BLOCK")
 
     def test_patch_id_uses_default_quoting_for_non_ascii_paths(self):
         q = self.queue({"b.txt": "b2\n"}, {"文档/中文.txt": "内容\n"})
+        self.assertTrue(q.decide()[1].startswith(f"规则 0 通过：PASS，patch_id {q.patch}"))
+
+    def test_patch_id_uses_full_object_names_for_binary_files(self):
+        q = self.queue({"b.txt": "b2\n"}, {"img/logo.bin": bytes(range(256)) * 4})
+        run(q.work, "config", "core.abbrev", "12")
         self.assertTrue(q.decide()[1].startswith(f"规则 0 通过：PASS，patch_id {q.patch}"))
 
     def test_api_head_must_match_fetched_pull_ref(self):
@@ -324,12 +336,12 @@ class MergeGroupGuardTest(unittest.TestCase):
         q.add_dispatch(step="skipped")
         twice = TRUSTED_LOG.format(number=7, head=q.pr_head)
         q.add_dispatch(log=twice + twice.replace("  PR_NUMBER: 7\n", "  PR_NUMBER: 9\n"))
-        q.add_dispatch(log=TRUSTED_LOG.format(number=7, head=q.pr_head).replace("  PR_NUMBER: 7\n", "")
-                       + "2026-12-10T08:00:03.0000000Z ##[group]Run other\n2026-12-10T08:00:03.0000001Z env:\n"
-                       + "2026-12-10T08:00:03.0000002Z   PR_NUMBER: 7\n")
+        other_step = step_zip("formal-math-trusted-release", 4, twice, step="Static preflight (with --trusted-change-approved)")
+        q.add_dispatch(archive=other_step)
+        q.add_dispatch(archive=step_zip("formal-math-trusted-release", 3, twice.replace("  PR_NUMBER: 7\n", "")))
         self.assert_red(q, "没有绑定 PR #7")
         q.add_dispatch()
-        self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 8", q.decide())
+        self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 9", q.decide())
 
     def test_research_lab_needs_both_trees_and_formal_lab(self):
         q = self.queue({"formal_lab/Y.lean": "y2\n"}, {"formal_lab/X.lean": "x2\n"})
@@ -433,24 +445,24 @@ class MergeGroupGuardTest(unittest.TestCase):
             with self.assertRaises(GUARD.Red):
                 GUARD.ledger_bases("HEAD")
 
-    def test_job_logs_follow_the_signed_link_without_the_token(self):
+    def test_run_logs_follow_the_signed_link_without_the_token(self):
         calls = []
 
         def fake(host, path, headers):
             calls.append((host, path, headers))
             if host == "api.github.com":
-                return 302, "https://results.example.net/logs/9.txt?sig=abc", b""
-            return 200, None, "PR_NUMBER: 7".encode()
+                return 302, "https://results.example.net/logs/9.zip?sig=abc", b""
+            return 200, None, b"PK"
 
         with patch.object(GUARD, "request", fake):
             _, logs = GUARD.github("o/r", "secret-token")
-            self.assertEqual(logs(9), "PR_NUMBER: 7")
-        self.assertEqual(calls[0][:2], ("api.github.com", "/repos/o/r/actions/jobs/9/logs"))
-        self.assertEqual(calls[1][:2], ("results.example.net", "/logs/9.txt?sig=abc"))
+            self.assertEqual(logs(9, 2), b"PK")
+        self.assertEqual(calls[0][:2], ("api.github.com", "/repos/o/r/actions/runs/9/attempts/2/logs"))
+        self.assertEqual(calls[1][:2], ("results.example.net", "/logs/9.zip?sig=abc"))
         self.assertNotIn("Authorization", calls[1][2])
         with patch.object(GUARD, "request", lambda host, path, headers: (302, "/relative/x", b"")):
             with self.assertRaises(GUARD.Red):
-                GUARD.github("o/r", "t")[1](9)
+                GUARD.github("o/r", "t")[1](9, 1)
 
     def test_human_confirmation_paths_match_shipping(self):
         body = SHIPPING.read_text(encoding="utf-8")
