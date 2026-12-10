@@ -1,0 +1,2 @@
+'R2.RuleLift.sameInputEightWins' depends on axioms: [propext, Quot.sound]
+'R2.RuleLift.nineGridNotCanonical' depends on axioms: [propext, Quot.sound]

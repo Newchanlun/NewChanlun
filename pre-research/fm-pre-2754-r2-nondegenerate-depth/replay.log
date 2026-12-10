@@ -19,3 +19,6 @@
 'R2.Inflate.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
 'R2.Inflate.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
 10 个专题模块按 replay.sh 次序单进程编译，退出码 0。
+'R2.RuleLift.sameInputEightWins' depends on axioms: [propext, Quot.sound]
+'R2.RuleLift.nineGridNotCanonical' depends on axioms: [propext, Quot.sound]
+增补 Selection 模块单独核验，退出码 0。
