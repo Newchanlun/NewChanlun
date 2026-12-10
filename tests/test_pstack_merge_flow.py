@@ -29,12 +29,15 @@ ACTIVE_FILES = (
     "scripts/wayfinder_engine.mts",
 )
 
-# pstack poteto-mode/playbooks/shipping.md，第 1、4 步的原文摘录。升级时用上游检查器核对。
+# pstack poteto-mode/playbooks/shipping.md，第 1、3、4、5 步的原文摘录。升级时用上游检查器核对。
 SHIPPING_STEP_EXCERPTS = (
     "Resolve the forge, then verify each PR independently before it lands.",
     "One verifier per PR, each a subagent in its own worktree, runs the change",
+    "A matching patch-id keeps a review only after you check that it applies to the new destination and dependencies,",
     "Land bottom-up, one PR at a time.",
     "On GitHub, use `gh pr merge <pr> --repo <owner/repo> --squash --match-head-commit <verified-head>`",
+    "A queue-required branch can turn a plain merge into queue admission, so it takes the same rules.",
+    "At each wakeup, compare the landing revision, including the base OID, with the approved record through",
 )
 LIVE_TRADING_PATTERNS = (
     r"^rust/src/bin/(x_|e_|b_|production_)[^/]*session[^/]*\.rs$",
@@ -110,6 +113,8 @@ def assert_shipping_structure(document: str) -> None:
         "gh pr merge <pr> --repo Newchanlun/NewChanlun --squash --match-head-commit <verified-head>",
         "非作者", "独立进程", "独立 worktree", "head_sha", "base_sha", "base_branch",
         "git patch-id --stable", "实盘下单与资金", "密钥与凭证",
+        "enqueuePullRequest", "expectedHeadOid", "ci-merge-group-guard.py",
+        "verdict: <PASS|PASS+NOTES|BLOCK> head_sha=<40 位> base_sha=<40 位> base_branch=main patch_id=<40 位>",
     ):
         assert term in body, f"Shipping 缺少 {term}"
 

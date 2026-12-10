@@ -6,9 +6,12 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # #1926：main 的合并队列要求必需检查 ci-ok 也在合并组提交上报告，否则条目等到超时被移出队列。
+  merge_group:
+    types: [checks_requested]
 
 # #1588（出处 PR #1485 的 Codex P2）：同一 PR 新推送即取消旧 run，免得过时 run 占满 runner。
-#   非 PR 事件（push main、手动触发）的组键带 run_id，各自独占一组：既不取消、也不互相排队。
+#   非 PR 事件（push main、合并组、手动触发）的组键带 run_id，各自独占一组：既不取消、也不互相排队。
 #   若组键用 github.ref，push main 虽不 cancel-in-progress，但同组只保留一个 pending，
 #   连续合入时夹在中间的那次 run 会被新 run 顶替取消。
 concurrency:
@@ -40,11 +43,17 @@ jobs:
   #   手动触发总是全跑；PR 侧改用本次检出不可变合并提交（HEAD == GITHUB_SHA）的 git diff --no-renames HEAD^1..HEAD 判定（重命名同时计新旧路径，无 API 页限）；检出/差异异常或空清单按全跑处理。
   # #1875/#2433 main push 去重：squash 提交查关联 PR，双父提交取第二父为 PR head。
   #   同树后，只有改动全在跳过集内或 PR head 的 CI 真跑过 Rust（rust-green success）才跳过。
+  #   #1926：经合并队列合入的提交与合并组提交同一 SHA；同一 SHA 上成功的合并组 run 里 rust-green success 也算凭据。
   #   Cargo.lock 有变仍全跑，以便写入 main 作用域缓存。查询不全、失败或超时也全跑。
   # #1875 同 PR 复用：PR run 的检出树去掉上面的跳过集后，与本分支上一次全绿 run 相同、且两边 .github 相同时，
   #   不再跑 Rust 作业（典型是列车追平的 main 只多了 .sandcastle 改动）。凭据是那次 run 里服务端渲染的
   #   `rust-green <指纹>` 作业的结论（见文件末尾 rust-green 作业），不是 artifact：同一 run 里的 PR 代码拿得到运行时令牌，
   #   能伪造 artifact（#2027 第三轮独审）。只认本仓库分支、7 天内的 run，查询出错一律全跑。判定见 .github/scripts/ci-rust-reuse.py。
+  # #1926 合并组（merge_group）：用同一分类器判 HEAD^1..HEAD，即本条目相对它所叠的父提交（前一条目或 main）的改动；
+  #   不做同 PR 复用，要跑 Rust 就全跑。队列取 ALLGREEN：每个条目都要自己的必需检查通过，且前序条目先于本条目合入，
+  #   所以父提交的内容由前一条目的合并组 run（或 main 自身）负责，与 PR 侧「合并提交第一父 = 当时的 main」同理。
+  #   另跑合并组守卫（.github/scripts/ci-merge-group-guard.py）：PR 改过的文件与（触及时）形式化输入须与 PR head 逐项相同，
+  #   判红即本作业失败、ci-ok 失败，条目被移出队列。
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -57,10 +66,10 @@ jobs:
       rust_key: ${{ steps.filter.outputs.rust_key }}
       formal_math_only: ${{ steps.filter.outputs.formal_math_only }}
     steps:
-      # PR 变更分类需要合并提交的两个父节点；push 去重只读脚本和 API。
+      # PR 变更分类需要合并提交的两个父节点；合并组分类与守卫需要合并组提交及其父提交；push 去重只读脚本和 API。
       - id: checkout
         uses: actions/checkout@v4
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'merge_group'
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -101,14 +110,17 @@ jobs:
             echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$EVENT" != pull_request ]; then fail_full "event=$EVENT"; fi
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != merge_group ]; then fail_full "event=$EVENT"; fi
           # 绑定本次运行检出的不可变 PR 合并提交（HEAD == GITHUB_SHA，含第一/第二父提交）计算变更清单：
           #   避免按 PR 编号查 GitHub API 时重跑旧提交读到 PR 新 head 的文件清单，也不受 API 300/3000 页限截断。
           #   用 python3 -I 隔离当前检出目录并以数据读取（不用 eval）；任何检出/差异/解析失败均直接全跑退出，不进复用判定。
+          #   合并组提交按 squash 叠在父提交上，只要求第一父。
           [ "$CHECKOUT_OUTCOME" = success ] || fail_full "checkout outcome=$CHECKOUT_OUTCOME"
           [ "$(git rev-parse HEAD 2>/dev/null || true)" = "$GITHUB_SHA" ] || fail_full "HEAD != GITHUB_SHA"
           git rev-parse --verify --quiet HEAD^1 >/dev/null 2>&1 || fail_full "missing HEAD^1"
-          git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1 || fail_full "missing HEAD^2"
+          if [ "$EVENT" = pull_request ]; then
+            git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1 || fail_full "missing HEAD^2"
+          fi
           git -c core.quotePath=false diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/files-z" || fail_full "git diff failed"
           if ! cls_out=$(python3 -I - "$RUNNER_TEMP/files-z" <<'PY'
           import os, re, sys
@@ -137,6 +149,7 @@ jobs:
             echo "formal_math_only=$formal_math_only" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [ "$EVENT" = merge_group ]; then fail_full "merge group runs Rust without PR-branch reuse"; fi
           # 同 PR 复用：Rust 输入与本分支上一次全绿 run 相同就不重跑；出错按全跑（脚本只会输出 rust=true）。
           python3 -I .github/scripts/ci-rust-reuse.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$HEAD_REF" "$GITHUB_RUN_ID" "$SKIP_RE" \
             > "$RUNNER_TEMP/reuse" || echo "rust=true" > "$RUNNER_TEMP/reuse"
@@ -144,6 +157,21 @@ jobs:
           { echo "### 同 PR Rust 复用（#1875）"; sed 's/^/- /' "$RUNNER_TEMP/reuse"; } >> "$GITHUB_STEP_SUMMARY"
           grep -E '^(rust|rust_key)=' "$RUNNER_TEMP/reuse" >> "$GITHUB_OUTPUT"
           echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
+      # #1926 合并组守卫：判红即本作业失败（不走 fail_full 退路），ci-ok 随之失败，GitHub 把条目移出队列。
+      #   守卫取父提交（main 或前序条目）里的版本，不取本条目的：改守卫的 PR 不由自己的版本判自己，修改从下一个条目起生效。
+      #   守卫只读事件负载与 GITHUB_REPOSITORY，不接命令行参数，改调用方式的条目也不会让旧版守卫读错输入。
+      - name: Merge group guard (verdict, reviewed diff, formal inputs, strict paths)
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git show "HEAD^1:.github/scripts/ci-merge-group-guard.py" > "$RUNNER_TEMP/guard.py"
+          rc=0
+          timeout 180s python3 -I "$RUNNER_TEMP/guard.py" > "$RUNNER_TEMP/guard" || rc=$?
+          cat "$RUNNER_TEMP/guard"
+          { echo "### 合并组守卫（#1926）"; sed 's/^/- /' "$RUNNER_TEMP/guard"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -eq 0 ] && [ "$(tail -n 1 "$RUNNER_TEMP/guard")" = guard=pass ]
 
   test:
     needs: changes
@@ -188,6 +216,7 @@ jobs:
         run: |
           python -m unittest discover -s .github/scripts -p 'test_ci_rust_reuse.py' -v
           python -m unittest discover -s .github/scripts -p 'test_ci_push_dedup.py' -v
+          python -m unittest discover -s .github/scripts -p 'test_ci_merge_group_guard.py' -v
 
       # 仅 main push 读写编译/wheel 缓存；PR 作业不在 PR 缓存作用域恢复可执行产物，避免同 PR 历史提交污染后续提交。
       - name: Cache uv (main only)
@@ -3123,7 +3152,8 @@ jobs:
     name: rust-green ${{ needs.changes.outputs.rust_key || 'nokey' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    if: github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true'
+    # #1926：合并组上也运行。队列合入后 main 的提交与合并组提交同一 SHA，push 去重（ci-push-dedup.py）认这次运行的本作业。
+    if: (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.rust == 'true'
     needs:
       - changes
       - rust-check

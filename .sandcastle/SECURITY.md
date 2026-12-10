@@ -35,7 +35,7 @@ sandcastle 自动从 `.sandcastle/.env` 与 `process.env` 解析环境变量注�
 
 - **形态**：`gh` CLI 的 OAuth token，`repo` 全 scope（#1005 关票）。
 - **为什么是 repo 全 scope**：sandcastle 官方文档/envExample 只写细粒度 PAT「Issues RW + Metadata R」，但上游 issue #937 证实推分支、开 PR 还需 **Contents RW + Pull requests RW**；申领时按后者放全（#1005 权限修正）。本仓直接取 `gh` OAuth token，免人工申领 PAT，天然覆盖。
-- **GitHub 权限与合入职责。** token 可推分支、合入 PR 和关票。工蜂不得执行这些操作，由提示词约束，不由 token 权限强制。GitHub 执行 `main` 的分支保护，包括 `ci-ok`、`DevSkim`、strict 和管理员约束。主控按 [Shipping](../.agents/playbooks/shipping.md) 核验非作者独审和两类人工确认条件，再执行合入。
+- **GitHub 权限与合入职责。** token 可推分支、合入 PR 和关票。工蜂不得执行这些操作，由提示词约束，不由 token 权限强制。GitHub 执行 `main` 的分支保护，包括 `ci-ok`、`DevSkim`、strict 和管理员约束；合并队列 ruleset 生效时还要求经队列合入，`ci-ok` 在合并组提交上运行合并组守卫（#1926）。工蜂也不得入队或开自动合入。主控按 [Shipping](../.agents/playbooks/shipping.md) 核验非作者独审和两类人工确认条件，再执行合入或入队。
 - **附带注入**：蜂群场景另注入 `GH_REPO=xy7365527-lang/NewChanlun`（clone 场景 origin 是本地路径，`gh` 靠它认仓，#1009）。
 
 ## 3. 沙盒网络面

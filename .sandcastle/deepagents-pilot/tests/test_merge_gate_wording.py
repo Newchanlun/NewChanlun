@@ -113,9 +113,9 @@ def test_detector_ignores_unrelated_human_gates(line):
 
 def test_merge_gate_constant_matches_shipping():
     for term in (
-        "ci-ok", "DevSkim", "--squash", "--match-head-commit", "非作者独审",
+        "ci-ok", "DevSkim", "--squash", "--match-head-commit", "enqueuePullRequest", "非作者独审",
         "head_sha", "base_sha", "base_branch", "git patch-id --stable",
-        "工蜂与执行器只开 PR，不合入", "普通 PR 无须人工批准",
+        "工蜂与执行器只开 PR，不合入、不入队、不开自动合入", "普通 PR 无须人工批准",
         "仅实盘下单与资金、密钥与凭证类路径需要人工确认",
     ):
         assert term in MERGE_GATE

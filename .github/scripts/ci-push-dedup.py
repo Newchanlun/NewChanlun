@@ -65,15 +65,40 @@ def changed_paths(api, parent, pushed):
     return paths
 
 
+def rust_green(api, run_id):
+    result = api(f"actions/runs/{run_id}/jobs?filter=latest&per_page=100")
+    jobs = items(result["jobs"])
+    total = result["total_count"]
+    if type(total) is not int or total != len(jobs):
+        raise RunRust("invalid or truncated jobs list")
+    return any(job["name"].startswith("rust-green ") and job["conclusion"] == "success" for job in jobs)
+
+
+def merge_group_run(api, pushed):
+    """#1926：经合并队列合入时 main 快进到合并组提交，推送的提交就是合并组 run 测过的同一个 SHA。"""
+    runs = api(f"actions/workflows/ci.yml/runs?event=merge_group&status=success&head_sha={pushed}&per_page=20")
+    for run in items(runs["workflow_runs"]):
+        if positive_id(run["head_repository"]["id"]) != positive_id(run["repository"]["id"]):
+            continue
+        if not run["head_branch"].startswith("gh-readonly-queue/main/"):
+            continue
+        run_id = positive_id(run["id"])
+        if rust_green(api, run_id):
+            return run_id
+    return None
+
+
 def skip_reason(api, pushed, skip):
     commit = api(f"git/commits/{pushed}")
     parents = items(commit["parents"])
     if len(parents) not in (1, 2):
         raise RunRust("unsupported parent count")
     parent = commit_sha(parents[0]["sha"])
-    head = commit_sha(parents[1]["sha"]) if len(parents) == 2 else squash_head(api, pushed)
-    if commit_sha(commit["tree"]["sha"]) != commit_sha(api(f"git/commits/{head}")["tree"]["sha"]):
-        raise RunRust("pushed tree differs from PR head")
+    queued = merge_group_run(api, pushed) if len(parents) == 1 else None
+    if queued is None:
+        head = commit_sha(parents[1]["sha"]) if len(parents) == 2 else squash_head(api, pushed)
+        if commit_sha(commit["tree"]["sha"]) != commit_sha(api(f"git/commits/{head}")["tree"]["sha"]):
+            raise RunRust("pushed tree differs from PR head")
     paths = changed_paths(api, parent, pushed)
     if "rust/Cargo.lock" in paths:
         raise RunRust("Cargo.lock changed")
@@ -83,19 +108,15 @@ def skip_reason(api, pushed, skip):
         raise RunRust("ci.yml changed")
     if all(skip.fullmatch(path) for path in paths):
         return "only skip-set files changed"
+    if queued is not None:
+        return f"merge group run {queued} ran Rust on the same commit"
 
     runs = api(f"actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha={head}&per_page=20")
     for run in items(runs["workflow_runs"]):
         if positive_id(run["head_repository"]["id"]) != positive_id(run["repository"]["id"]):
             continue
         run_id = positive_id(run["id"])
-        result = api(f"actions/runs/{run_id}/jobs?filter=latest&per_page=100")
-        jobs = items(result["jobs"])
-        total = result["total_count"]
-        if type(total) is not int or total != len(jobs):
-            raise RunRust("invalid or truncated jobs list")
-        evidence = [(job["name"], job["conclusion"]) for job in jobs]
-        if any(name.startswith("rust-green ") and conclusion == "success" for name, conclusion in evidence):
+        if rust_green(api, run_id):
             return f"PR run {run_id} ran Rust on the same tree"
     raise RunRust("no PR run on the same tree that ran Rust")
 

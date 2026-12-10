@@ -8,13 +8,28 @@ when: 使用 pstack Babysit 和 Shipping 核验并合入目标为 Newchanlun/New
 - **Before** "Resolve the forge, then verify each PR independently before it lands."
   由主控或获授权的代理执行合入。工蜂和执行器只开 PR，不合入。普通 PR 的合入授权已包含在 [AGENTS.md](../../AGENTS.md) 的项目合同里，无须逐单请批。用 Babysit 跟踪检查和阻断项，用 Shipping 逐张合入。
 - **In** "One verifier per PR, each a subagent in its own worktree"
-  派非作者在独立进程和独立 worktree 中验收。同模型可用，优先选不同模型家族。在 PR 上记录验证者、`PASS` 或 `PASS+NOTES`，以及该结论对应的 `head_sha`、`base_sha`、`base_branch` 和 base 到 head 差异的 `git patch-id --stable`。CI 结果和作者自审都不能代替这一结论。
+  派非作者在独立进程和独立 worktree 中验收。同模型可用，优先选不同模型家族。在 PR 上记录验证者、`PASS` 或 `PASS+NOTES`，以及该结论对应的 `head_sha`、`base_sha`（`git merge-base origin/main <head_sha>`）、`base_branch` 和 base 到 head 差异的 `git patch-id --stable`。同一评论里另起一行写机器可读的结论行 `verdict: <PASS|PASS+NOTES|BLOCK> head_sha=<40 位> base_sha=<40 位> base_branch=main patch_id=<40 位>`，合并组守卫只认这一行。CI 结果和作者自审都不能代替这一结论。
+- **After** "A matching patch-id keeps a review only after you check that it applies to the new destination and dependencies"
+  合并队列生效时，条目对新目的地的适用性由合并组守卫与合并组提交上的必需检查在落地版本上核对（见「合并队列」一段），不另派核验；守卫判红时按该段办理。
 - **Before** "Land bottom-up, one PR at a time."
-  确认目标为 `main`，分支已追平 `main`（`strict: true`），有效独审绑定当前版本（或满足下方机械重绑定豁免并继承原独审结论），且同一 head 上的必需检查 `ci-ok` 和 `DevSkim` 均通过。`ci-ok` 与 `DevSkim` 均认 GitHub Actions App `15368` 的结果。改动 `formal_lab/` 的 PR 另须同一 head 上 `formal-lab` 检查（独立工作流 `.github/workflows/formal-lab.yml`，App `15368`）为 `completed/success`；它不是分支保护必需检查，由合入者核对，缺失或未通过即不合入。不得降低分支保护、关闭 strict 或用 `--admin` 绕过。
+  确认目标为 `main`，分支已追平 `main`（`strict: true`；合并队列生效时改按「合并队列」一段入队，不必追平），有效独审绑定当前版本（或满足下方机械重绑定豁免并继承原独审结论），且同一 head 上的必需检查 `ci-ok` 和 `DevSkim` 均通过。`ci-ok` 与 `DevSkim` 均认 GitHub Actions App `15368` 的结果。改动 `formal_lab/` 的 PR 另须同一 head 上 `formal-lab` 检查（独立工作流 `.github/workflows/formal-lab.yml`，App `15368`）为 `completed/success`；它不是分支保护必需检查，由合入者核对，缺失或未通过即不合入。不得降低分支保护、关闭 strict 或用 `--admin` 绕过。
 
-  **多线合入礼让**：合入触及 `.github/` 的 PR 前，先执行 `gh pr list --state open` 核对在途 PR；若已有 `formal_math/` 或 W1 线 PR 已全绿且具备合入条件，先让其落主干再合入本 PR，减少跨线追平。
+  **合并队列**（#1926，用户 2026-12-10 同意开启）：`gh api repos/Newchanlun/NewChanlun/rules/branches/main` 读回有 `merge_queue` 规则时，`main` 经合并队列入队合入。队列为 SQUASH、ALLGREEN、每次合入 1 条，`strict: true` 与经典保护保留，bypass 名单为空。入队前不必追平 `main`。除上一段的检查外，入队前再确认：
 
-  **非交集子系统追平 `main` 的机械重绑定豁免**（#2545 首版，用户 2026-12-06 / 2026-12-07 裁定；方向 C 由 #2661 增补，用户 2026-12-08 同意）：PR 在 `verified_head` 上已取得有效非作者 `PASS` 或 `PASS+NOTES`（已记录 `verified_head`、`verified_base`、`base_branch` 与 `patch_id`），随后仅因追平远端 `main`（`new_base`）生成新头提交 `new_head`（允许基于同一 `verified_head` 连续追平多次；本仓统一以 `--squash` 合入，本豁免核验的是最终 squash 树差分与已审树差分的逐字节恒等，不对中间追平历史形态作过程性承诺）时，若**同时满足以下六项**，可由主控直接完成机械重绑定后合入，豁免再派一轮独立重绑定子代理（任一项不满足或最终树出现任何冲突改写与额外变更时，仍须非作者独立进程重验）：
+  1. 独审评论含绑定当前 head 的结论行 `verdict: <PASS|PASS+NOTES|BLOCK> head_sha=<40 位> base_sha=<40 位> base_branch=main patch_id=<40 位>`，`base_sha` 为 `git merge-base origin/main <head_sha>`，`patch_id` 为 `git diff <base_sha> <head_sha> | git patch-id --stable`。按下方豁免继承结论时，主控在继承留痕评论里为 `new_head` 写同格式的一行；队列生效前取得的独审，由主控转录这一行并链接原评论。
+  2. PR 来自本仓分支，不是 fork；`ship-pr inspect` 显示它没有挂起的自动合入，也不在队列中。
+  3. 改动触及 `formal_math/`、`scripts/fm_env.sh` 或 `.github/workflows/formal-math.yml` 的 PR，同一 head 上 `formal-math-pr` 为 `completed/success`，且这项检查来自 `.github/workflows/formal-math.yml` 的 `pull_request_target` 运行（经 check suite 反查运行，不只看检查名）。改动触及受信面（`formal_math/verification/precheck/precheck.py` 的 `TRUSTED_FILES` 与 `formal_math/verification/`）的 PR 不受此限，`formal-math-pr` 对它们按设计判红，维持现行做法。这一条是 #1926 新增的。改动 `formal_lab/` 的 PR 的 `formal-lab` 同样核来源：`.github/workflows/formal-lab.yml` 的 `pull_request` 运行。
+  4. 改动命中下方人工确认路径，或 `.github/workflows/`、`.github/actions/`、`.github/scripts/` 下路径的 PR，入队时 head 须已追平 `origin/main`，且队列里没有其他条目。
+
+  队列把 PR 叠在 `main` 最新提交与前序条目之上生成合并组提交，在上面重跑 `ci-ok` 与 `DevSkim`。`ci-ok` 里的合并组守卫（`.github/scripts/ci-merge-group-guard.py`，取合并组父提交里的版本运行）机械核对：队列为 SQUASH 与 ALLGREEN，PR 不是 fork；第 1 条的结论行绑定 PR 当前 head、最后一条为 `PASS` 或 `PASS+NOTES`、`base_sha` 等于 merge-base；合并组提交相对父提交的 `git diff --raw -z --no-renames --no-abbrev` 与 `<base_sha>..<head_sha>` 的逐字节相同（即下方豁免第 2 项的谓词）；触及形式化输入时，这些输入在合并组提交上与 PR head 相同，第 3 条的检查在 PR head 上为来自原工作流的 success；命中第 4 条路径时，合并组的树等于 PR head 的树。守卫通过时，PR head 上的独审结论继承到合并组条目，不另派重绑定核验。
+
+  相对 strict 时代的放宽（#1926）：`main` 与前序条目改了本 PR 没碰过的路径时，不再由非作者重看本 PR 与这些改动的组合，组合只由合并组提交上的 `ci-ok`、`DevSkim` 兜底。CI 不覆盖的跨文件契约因此可能失配，例如定义文件里指向代码的行号、文档对代码的引用、#2750 列出的研究库语义漂移。形式化输入、人工确认路径与第 4 条的 `.github` 路径不在放宽之列。
+
+  入队后不再向该 PR 推送；同仓分支入队期间，服务端本来也会拒绝推送。要改先执行 `ship-pr cancel-pending`，读回为 `cancelled` 后再推送。条目被移出队列时，读 PR 时间线上的原因与合并组运行里 `changes` 作业的摘要：原因只来自已出队的前序条目时，结论行仍然有效，原 head 可原样重新入队；否则追平或修复，新 head 重新取得独审后再入队。不得加 bypass 名单，不得把队列改为 `HEADGREEN` 或非 `SQUASH`，不得从 `ci-ok` 撤掉合并组守卫。
+
+  **多线合入礼让**：合入或入队触及 `.github/` 的 PR 前（合并队列生效时只限 `.github/workflows/formal-math.yml`、`.github/workflows/formal-lab.yml`，以及 `scripts/fm_env.sh` 与形式化受信面），先执行 `gh pr list --state open` 核对在途 PR；若已有 `formal_math/`、`formal_lab/` 或 W1 线 PR 已全绿且具备合入条件，先让其落主干，再合入或入队本 PR，减少跨线追平。
+
+  **非交集子系统追平 `main` 的机械重绑定豁免**（#2545 首版，用户 2026-12-06 / 2026-12-07 裁定；方向 C 由 #2661 增补，用户 2026-12-08 同意）：合并队列生效时入队不需要追平，本豁免只用于作者另因他故追平且两侧零交集的情形；因冲突或守卫判红而追平的新 head，两侧必有交集，一律由非作者重验。PR 在 `verified_head` 上已取得有效非作者 `PASS` 或 `PASS+NOTES`（已记录 `verified_head`、`verified_base`、`base_branch` 与 `patch_id`），随后仅因追平远端 `main`（`new_base`）生成新头提交 `new_head`（允许基于同一 `verified_head` 连续追平多次；本仓统一以 `--squash` 合入，本豁免核验的是最终 squash 树差分与已审树差分的逐字节恒等，不对中间追平历史形态作过程性承诺）时，若**同时满足以下六项**，可由主控直接完成机械重绑定后合入，豁免再派一轮独立重绑定子代理（任一项不满足或最终树出现任何冲突改写与额外变更时，仍须非作者独立进程重验）：
 
   1. **封闭子系统白名单与双向非交集**（本 PR 改动 `verified_base..verified_head` 与累计追平引入改动 `verified_base..new_base` 均用 `git diff --raw -z --no-renames --no-abbrev` 枚举全部路径与模式，天然覆盖删除与改名两端；两侧路径须**零交集**，且须完整命中以下**方向 A**、**方向 B** 或**方向 C** 之一）：
      - **方向 A（非受信 `formal_math/` PR 追平非 `formal_math/` 主干改动）**：
@@ -35,7 +50,7 @@ when: 使用 pstack Babysit 和 Shipping 核验并合入目标为 Newchanlun/New
   3. **零高风险路径**：上述两侧 `--no-renames -z` 枚举出的全部路径均未命中下方两类高风险路径。
   4. **追平远端主干**：`new_base` 等于当前远端 `origin/main`。
   5. **新头必需检查（及方向 A 形式化门）均由 App `15368` 通过**：在 `new_head` 上核验 `ci-ok` 与 `DevSkim` 两项检查均存在、`app.id == 15368` 且状态为 `completed/success`；**方向 A 另须核验 `new_head` 上 `formal-math-pr` 检查存在、`app.id == 15368` 且状态为 `completed/success`**；**方向 C 另须核验 `new_head` 上 `formal-lab` 检查存在、`app.id == 15368` 且状态为 `completed/success`**；方向 B、C 不要求 `formal-math-pr`；缺任一项即停止。
-  6. **继承留痕与合入绑定**：不改写原非作者 `PASS` / `PASS+NOTES` 记录；在 PR 评论中链接原独审结论，明示命中方向（方向 A、B 或 C）及 `new_head` 依本豁免基于最终 squash 树恒等继承该结论，并实录上述各项核验命令的退出码与输出（含方向 A、C 触及 `ci.yml` 时的三作业契约比对，方向 B 累计追平或方向 C 本 PR 改动含 `.github/devskim-reviewed-1488.json` 时的 JSON 语义差分，方向 C 的两组树对象 ID）、`verified_head -> new_head`、`verified_base -> new_base`、`base_branch`、`patch_id` 及 `new_head` 上 `ci-ok`、`DevSkim`（方向 A 另含 `formal-math-pr`，方向 C 另含 `formal-lab`）的 check-run ID。合入时 `--match-head-commit` 传入 `new_head`。
+  6. **继承留痕与合入绑定**：不改写原非作者 `PASS` / `PASS+NOTES` 记录；在 PR 评论中链接原独审结论，明示命中方向（方向 A、B 或 C）及 `new_head` 依本豁免基于最终 squash 树恒等继承该结论，并实录上述各项核验命令的退出码与输出（含方向 A、C 触及 `ci.yml` 时的三作业契约比对，方向 B 累计追平或方向 C 本 PR 改动含 `.github/devskim-reviewed-1488.json` 时的 JSON 语义差分，方向 C 的两组树对象 ID）、`verified_head -> new_head`、`verified_base -> new_base`、`base_branch`、`patch_id` 及 `new_head` 上 `ci-ok`、`DevSkim`（方向 A 另含 `formal-math-pr`，方向 C 另含 `formal-lab`）的 check-run ID。合入时 `--match-head-commit` 传入 `new_head`；合并队列生效时改为入队的 `expectedHeadOid` 传入 `new_head`，并按「合并队列」第 1 条为 `new_head` 写结论行。
 
   用 PR 的完整改动路径判定人工确认范围。重命名核对新旧路径，删除核对原路径。只有以下两类需要人工确认：
 
@@ -55,6 +70,26 @@ when: 使用 pstack Babysit 和 Shipping 核验并合入目标为 Newchanlun/New
     - `(^|/)id_(rsa|ed25519|ecdsa|dsa)$`
     - `(^|/)(secrets?|credentials?)\.(json|ya?ml|toml|ini)$`
 
-  命中任一类时，在 merge-ready 状态停下，列出命中的路径，等人明确确认该 PR 的当前 head。改动路径无法读全时，先补齐清单再判定。未命中时直接合入，不等人工确认。
+  命中任一类时，在 merge-ready 状态（合入或入队之前）停下，列出命中的路径，等人明确确认该 PR 的当前 head。改动路径无法读全时，先补齐清单再判定。未命中时直接合入或入队，不等人工确认。
+- **After** "A queue-required branch can turn a plain merge into queue admission, so it takes the same rules."
+  `main` 的合并队列满足这一句：必需检查 `ci-ok` 在每个合并组提交（即将落地的版本）上运行合并组守卫，核对绑定落地 head 的结论行、落地改动与已审改动逐字节相同，以及形式化检查与严格路径（见「合并队列」一段）。所以按该段的前提入队，不停在 merge-ready。仍不挂自动合入：不用 `gh pr merge`、`--auto` 或网页上的 Merge when ready。
 - **In** "On GitHub, use `gh pr merge <pr> --repo <owner/repo> --squash --match-head-commit <verified-head>`"
-  执行 `gh pr merge <pr> --repo Newchanlun/NewChanlun --squash --match-head-commit <verified-head>`（命中上方机械重绑定豁免时传入重绑定后的 `new_head`）。不挂自动合入。读回 PR 的 `state`、`mergedAt`、`baseRefName` 和 `mergeCommit`，确认已合入 `main`。再 fetch `origin/main`，确认 squash 提交已进入该分支历史。
+  合并队列未生效时，执行 `gh pr merge <pr> --repo Newchanlun/NewChanlun --squash --match-head-commit <verified-head>`（命中上方机械重绑定豁免时传入重绑定后的 `new_head`）。不挂自动合入。
+
+  合并队列生效时，用 GraphQL `enqueuePullRequest` 入队，`expectedHeadOid` 传已审 head（或重绑定后的 `new_head`），不传 `jump`：
+
+  ```bash
+  pr_id=$(gh pr view <pr> --repo Newchanlun/NewChanlun --json id --jq .id)
+  gh api graphql -f id="$pr_id" -f oid=<verified-head> -f query='
+    mutation($id: ID!, $oid: GitObjectID!) {
+      enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $oid}) {
+        mergeQueueEntry { position state }
+      }
+    }'
+  ```
+
+  它只在 PR 能立即入队时成功。不用 `gh pr merge`：队列下它调用 `enablePullRequestAutoMerge`，必需检查没过时会挂自动合入，而 GitHub 只在无写权限者推送或改目标分支时撤销自动合入。
+
+  两种方式都读回 PR 的 `state`、`mergedAt`、`baseRefName`、`headRefOid` 和 `mergeCommit`，确认已合入 `main`，且 `headRefOid` 等于已审 head。队列下另核 `mergeCommit` 等于某次 `merge_group` 事件的 `ci.yml` 成功运行的 `head_sha`，且该运行 `changes` 作业的步骤摘要里守卫给出 `guard=pass`。再 fetch `origin/main`，确认 squash 提交已进入该分支历史。任一不符即停止合入与入队，报告实际状态。队列下合入后在 PR 评论留痕：独审评论链接、`verified_head`、`base_sha`、`patch_id`、合并组运行链接与落地 SHA。
+- **In** "compare the landing revision, including the base OID, with the approved record"
+  合并队列下，base OID 随前序条目变化是预期的，不构成撤销理由：每个合并组提交都由守卫与必需检查重判。head 与已审 head 不同时，执行 `ship-pr cancel-pending`。

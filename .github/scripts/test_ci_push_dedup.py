@@ -21,6 +21,8 @@ HEAD_COMMIT = f"git/commits/{HEAD}"
 COMPARE = f"compare/{BASE}...{PUSHED}"
 RUNS = f"actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha={HEAD}&per_page=20"
 JOBS = "actions/runs/7/jobs?filter=latest&per_page=100"
+QUEUE_RUNS = f"actions/workflows/ci.yml/runs?event=merge_group&status=success&head_sha={PUSHED}&per_page=20"
+QUEUE_JOBS = "actions/runs/9/jobs?filter=latest&per_page=100"
 
 
 def pr(**changes):
@@ -41,7 +43,15 @@ class PushDedupTest(unittest.TestCase):
             COMPARE: {"files": [{"filename": "rust/src/lib.rs"}]},
             RUNS: {"workflow_runs": [{"id": 7, "head_repository": {"id": 1}, "repository": {"id": 1}}]},
             JOBS: {"total_count": 1, "jobs": [{"name": "rust-green abc", "conclusion": "success"}]},
+            QUEUE_RUNS: {"workflow_runs": []},
         }
+
+    def queue_run(self, **changes):
+        self.responses[QUEUE_RUNS]["workflow_runs"].append({
+            "id": 9, "head_branch": f"gh-readonly-queue/main/pr-5-{BASE}",
+            "head_repository": {"id": 1}, "repository": {"id": 1}, **changes,
+        })
+        self.responses[QUEUE_JOBS] = {"total_count": 1, "jobs": [{"name": "rust-green nokey", "conclusion": "success"}]}
 
     def decide(self):
         return DEDUP.decide(self.responses.__getitem__, PUSHED, SKIP)
@@ -181,6 +191,31 @@ class PushDedupTest(unittest.TestCase):
             with self.subTest(count=len(parents)):
                 self.responses[COMMIT]["parents"] = parents
                 self.assertTrue(self.decide()[0])
+
+    def test_queue_merge_reuses_merge_group_run_on_the_same_commit(self):
+        self.queue_run()
+        self.responses[HEAD_COMMIT]["tree"]["sha"] = HEAD
+        del self.responses[PULLS]
+        self.assertEqual(self.decide(), (False, "merge group run 9 ran Rust on the same commit"))
+
+    def test_queue_merge_keeps_cache_warming_exceptions(self):
+        self.queue_run()
+        self.responses[COMPARE]["files"] = [{"filename": "rust/Cargo.lock"}]
+        self.assertEqual(self.decide(), (True, "Cargo.lock changed"))
+
+    def test_queue_run_needs_same_repo_queue_branch_and_green_rust(self):
+        for changes, jobs in (
+            ({"head_repository": {"id": 2}}, None),
+            ({"head_branch": "feature"}, None),
+            ({}, [{"name": "rust-green nokey", "conclusion": "skipped"}]),
+        ):
+            with self.subTest(changes=changes, jobs=jobs):
+                self.responses[QUEUE_RUNS]["workflow_runs"] = []
+                self.queue_run(**changes)
+                if jobs:
+                    self.responses[QUEUE_JOBS] = {"total_count": len(jobs), "jobs": jobs}
+                self.responses[HEAD_COMMIT]["tree"]["sha"] = HEAD
+                self.assertEqual(self.decide(), (True, "pushed tree differs from PR head"))
 
     def test_cli_with_token_reads_authorized_rest_routes_and_closes_connection(self):
         class Connection:
