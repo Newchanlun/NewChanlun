@@ -1,0 +1,3 @@
+'R2.BoundedStream.absentEarly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.milestones' depends on axioms: [propext, Classical.choice, Quot.sound]
+[2, 5 / 2, 19 / 7, 83 / 29]

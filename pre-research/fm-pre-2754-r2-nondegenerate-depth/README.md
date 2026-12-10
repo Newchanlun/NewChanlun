@@ -4,6 +4,8 @@
 
 见[构造、各层的精确时钟与边界](universal-stream/结果.md)、[总定理 oneMarket](universal-stream/Universal.lean#L6-L24)与[内核及逐笔实读](universal-stream/final-run.log)。这个见证使用默认九段规则、已封口的逐笔段和第一段方向粗化，价格范围向上无界；它是存在性结论，不对所有行情、所有选枢或有限价格精度作保证。
 
+**有界价格也可以做到。** [有界通用流](bounded-stream/结果.md)把同一条行情严格保序地映到有理数开区间 (1,3)。各层实际封口、首发时刻和原始身份表均保持，整块里程碑上的实际趋势分类也保持。[总定理 `oneBoundedMarket`](bounded-stream/Bounded.lean#L67)用的仍是稠密有理报价，不是固定最小价差的有限价盘。
+
 ## 任意指定有限深度：有限历史已经足够
 
 **给定任意 d≥1，可以造出一条严格共端的有理价格折线，使主线默认九段规则从 9^d 段实际升 d 层，终于一段 0→10。** 每层的每块在自己的右端首次确认；用同一对分块边界做完整枢账，真实分类为随粗段净价方向的上涨或下跌。研究库实际计算的 `confirmedCuts` 与 `canonicalCuts` 均逐行等于这座塔的切点。底层输入作任意合法延拓后，这些旧行仍逐行是两种新行的前缀。每个 d 可取不同输入；没有把任意行情、单条无限流或唯一枢账写进结论。
@@ -48,4 +50,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核逐笔增量及其固定流依赖时用 `bash replay.sh /path/to/NewChanlun incremental-ticks`，只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。复核有界流及其上游依赖用 `bash replay.sh /path/to/NewChanlun bounded-stream`。只核逐笔增量及其固定流依赖时用 `bash replay.sh /path/to/NewChanlun incremental-ticks`，只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。

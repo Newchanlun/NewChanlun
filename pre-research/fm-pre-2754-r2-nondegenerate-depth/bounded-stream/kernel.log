@@ -1,0 +1,16 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -DwarningAsError=true Chart.lean
++ lean -DwarningAsError=true StageMap.lean
++ lean -DwarningAsError=true Labels.lean
++ lean -DwarningAsError=true Bounded.lean
+'R2.BoundedStream.unlockedTail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.through' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.classify' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.readers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.settled' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.oneBoundedMarket' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BoundedStream.finite_observation' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -DwarningAsError=true Audit.lean
+'R2.BoundedStream.milestones' depends on axioms: [propext, Classical.choice, Quot.sound]
+[2, 5 / 2, 19 / 7, 83 / 29]
+有界流整包内核通过
