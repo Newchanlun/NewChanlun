@@ -509,4 +509,19 @@ theorem divReturnsToCenterHyp_posAffine_iff (s s' : DynamicsInputs)
       simp only [hsd] at hcross ⊢
       nlinarith
 
+/-- `tradePrice` 的仿射等变引理：对任意 `a b : ℚ` 与市场 `m`，变换后市场的逐时刻成交价
+等于 `a * tradePrice m t + b`。 -/
+theorem tradePrice_mapMarketAffine (m : TaggedMarket) (a b : ℚ) (t : ℕ) :
+    tradePrice (mapMarketAffine a b m) t = a * tradePrice m t + b := by
+  induction t with
+  | zero =>
+    simp only [tradePrice, mapMarketAffine, List.getLast?_map]
+    cases (m.tape 0).getLast? <;> simp [mapOrderAffine]
+  | succ k ih =>
+    rw [tradePrice, tradePrice, ih]
+    change (((m.tape (k + 1)).map (mapOrderAffine a b)).getLast?.map OrderEvent.price).getD
+        (a * tradePrice m k + b) = _
+    rw [List.getLast?_map]
+    cases (m.tape (k + 1)).getLast? <;> simp [mapOrderAffine]
+
 end Chan.Proofs.HypothesesBasics
