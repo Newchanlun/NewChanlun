@@ -279,4 +279,25 @@ theorem exhaustionHyp_posScale_iff (thrust : InfPath ℚ) (side : Dir) (onset : 
     · have hn := hall n; dsimp only at hn; rw [hsum n] at hn; dsimp only; nlinarith
     · have hn := hall n; dsimp only at hn ⊢; rw [hsum n]; nlinarith
 
+/-- 残余推力版 `ExhaustionHyp` 的正仿射等变引理：当 `0 < a` 时，将价格作 `p ↦ a * p + b`
+且回复场作共变变换 `mapRestoreAffine a b restore`，所得残余推力在 `a * budget` 下满足
+`ExhaustionHyp` 当且仅当原残余推力在 `budget` 下满足 `ExhaustionHyp`。 -/
+theorem exhaustionHyp_residual_posAffine_iff (price : InfPath ℚ) (restore : ℚ → ℚ)
+    (side : Dir) (onset : ℕ) (budget a b : ℚ) (ha : 0 < a) :
+    ExhaustionHyp (crossingResidual (fun t => a * price t + b) (mapRestoreAffine a b restore))
+        side onset (a * budget) ↔
+      ExhaustionHyp (crossingResidual price restore) side onset budget := by
+  have hres : crossingResidual (fun t => a * price t + b) (mapRestoreAffine a b restore) =
+      fun t => a * crossingResidual price restore t := by
+    funext t
+    unfold crossingResidual mapRestoreAffine
+    have hdiv : ((a * price (t + 1) + b) - b) / a = price (t + 1) := by
+      have ha0 : a ≠ 0 := ne_of_gt ha
+      field_simp [ha0]
+      ring
+    rw [hdiv]
+    ring
+  rw [hres]
+  exact exhaustionHyp_posScale_iff (crossingResidual price restore) side onset budget a ha
+
 end Chan.Proofs.HypothesesBasics
