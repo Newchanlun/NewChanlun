@@ -1,14 +1,12 @@
 module
 
-public import ChanLab.Proved.TrendType.Upper
+public import ChanLab.Proved.TrendType.SettledRowProjection
 
 /-!
-# TT1 未决接口：规范已确认行到原子块列的投影（#2634 走势类型层）
+# TT1：共端交替折线的已确认行投影（#2634 走势类型层）
 
-`mergeTrendTypes_isClassifiedChain` 已证明：任意覆盖整份段列的非空相邻原子块列都能唯一归并为
-主线 `IsClassifiedChain`。`SettledRowAtomicProjection` 仅对共端交替折线 `Zigzag` 量化。
-本条目只登记尚缺的实际塔接口：`settledConfirmedRow` 的每个普通块或途径二双枢块必须逐一投影为原子块，
-且中枢列表、顺序和覆盖范围与原块逐位一致。
+每个普通块投影为一个原子块，途径二的双枢块投影为相邻的两个原子块。原子块列首尾相接，
+覆盖截至末切点的前缀，并按原次序保留各块的中枢。此接口取共端交替折线和第 0 层的非空已确认行。
 -/
 
 namespace ChanLab.TrendType
@@ -33,6 +31,10 @@ def SettledRowAtomicProjection : Prop :=
       abs.IsChain (fun a b => a.stop = b.first) ∧
       abs.map AtomicBlock.center =
         (boundsOfCuts cuts).flatMap fun (a, b) => greedyCenters .maxExt xs a b
+
+/-- 两个名字的命题按定义相等，直接复用逐块投影证明。 -/
+theorem SettledRowAtomicProjection_proved : SettledRowAtomicProjection :=
+  SettledRowAtomicProjectionZigzag_proved
 
 end
 
