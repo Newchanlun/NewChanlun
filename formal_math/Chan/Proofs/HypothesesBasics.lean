@@ -152,4 +152,36 @@ theorem exists_efficient_nonIdentical_market_for_path (x : InfPath ℚ) :
     subst hmem
     simp at hpart
 
+/-- 【核验工位替换第 2 条，FM-51 反例先行】对任意价格轨迹 `x : InfPath ℚ`，存在只有一名参与者的
+带标签市场 `m`，其成交价投影等于 `x`，在统一估值口径 `lastTradeValue` 下满足 `EfficientPriceMarket`，
+而不满足 `NonIdenticalTrading`（完全趋同：一人自我交易）。对应 [072:32]「就算一个庄家自己全买了，
+一个人天天自我交易，也永远逃不出形态学画的圈圈」：两前提不成立时同样不约束轨迹。 -/
+theorem exists_efficient_identical_market_for_path (x : InfPath ℚ) :
+    ∃ m : TaggedMarket,
+      tradePrice m = x ∧
+      EfficientPriceMarket m lastTradeValue ∧
+      ¬ NonIdenticalTrading m := by
+  let m : TaggedMarket := {
+    participants := {⟨0⟩}
+    tape := fun t => [⟨⟨0⟩, .up, x t, 1⟩]
+    registered := by
+      intro t e he
+      simp only [List.mem_singleton] at he
+      subst he; simp
+    openingPrice := x 0
+  }
+  have htp : tradePrice m = x := by
+    funext t
+    cases t <;> simp [tradePrice, m]
+  refine ⟨m, htp, ?_, ?_⟩
+  · intro t
+    rw [congrFun htp t]
+    unfold lastTradeValue
+    rw [prefixOf_getLast?]
+    simp [m]
+  · rintro ⟨t, u, a, ha, b, hb, hne, _⟩
+    simp only [m, List.mem_singleton] at ha hb
+    subst ha; subst hb
+    exact hne rfl
+
 end Chan.Proofs.HypothesesBasics
