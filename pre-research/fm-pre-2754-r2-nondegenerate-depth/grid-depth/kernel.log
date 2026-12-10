@@ -1,0 +1,15 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -DwarningAsError=true Children.lean
++ lean -DwarningAsError=true GridDepth.lean
+'R2.GridDepth.splitPrice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.children' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.liveWidth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.depth_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.positive_leaf_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.spread' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -DwarningAsError=true GridTicks.lean
+'R2.GridDepth.tickLeaves' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.tickDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
++ lean -DwarningAsError=true WholeTower.lean
+'R2.GridDepth.publishedRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GridDepth.not_every_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
