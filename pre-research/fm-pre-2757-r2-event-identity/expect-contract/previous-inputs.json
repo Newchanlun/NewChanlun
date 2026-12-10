@@ -1,0 +1,25 @@
+{
+  "main": "da585b32b108411ac3e937d8f712ca95144ae02b",
+  "paths": {
+    "formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean": "a0859a7a75859d06419621818d072715fc70e623",
+    "formal_math/Chan/Defs/Alt/Zigzag.lean": "190147dc1b8c7bd1f12acf3262aeba2db282a9fd",
+    "formal_math/statement-lock.json": "c8590e65bdf82c7dc735a3b60d389c1e6d612489",
+    "formal_math/sources/cases/fm60a/author-statements/kernel-cases.jsonl": "2a5562320c17053735ca5b9d7b7cd5882c5149d8",
+    "formal_math/sources/cases/fm60a/market/cases-digitized.jsonl": "9c3cae1e5d8f09fd6562086c8d2f137c03c84456",
+    "formal_math/sources/cases/fm60a/market/windows": "f2dd15dc649efe588e7b3df9606f048dbe7d20ed",
+    "docs/chanlun/text/blog": "94bf6d7d21c5550d979de20b369dc3a92c6d2e55"
+  },
+  "historical_v2": {
+    "original_lock_commit": "1003df70fb",
+    "source": "../expected-source/",
+    "format": "fm60b-expect-v2 / fm60b-coverage-v2"
+  },
+  "preexisting_inputs": [
+    "E01=segs026Strict",
+    "E02=segs026.take 6",
+    "E03=segs026",
+    "E04=b057p6",
+    "E05=b057",
+    "E01b=e01SameDir"
+  ]
+}
