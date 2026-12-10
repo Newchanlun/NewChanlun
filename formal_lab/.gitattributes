@@ -1,0 +1,2 @@
+# 台账按 name 三方合并（#2748）。驱动要在各自克隆里配置，见 README「合并台账」；没配置时 git 退回默认文本合并。
+ledger.jsonl merge=chanlab-ledger
