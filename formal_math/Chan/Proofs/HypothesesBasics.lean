@@ -1051,4 +1051,38 @@ theorem price_rises_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
   have hle := (macd_dif_dea_le_at_top_of_inertia price a hin t (not_lt.mp h)).2
   linarith
 
+/-- 【核验工位补写，第 3 项第三条】惯性下 DEA 峰值超过 `161 * a` 则见顶前柱子必先翻绿：
+若 `s ≤ t`、`t` 是见顶那根、且 `s` 处 DEA 高于 `161 * a`，则存在 `u` 满足 `s < u ≤ t`
+且 `u` 处柱高 `hist < 0`。 -/
+theorem green_bar_before_top_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (s t : ℕ) (hst : s ≤ t) (htop : price (t + 1) ≤ price t)
+    (hpeak : 161 * a < (macdSeq stdMacd price s).dea) :
+    ∃ u : ℕ, s < u ∧ u ≤ t ∧ (macdSeq stdMacd price u).hist < 0 := by
+  have ht_le := (macd_dif_dea_le_at_top_of_inertia price a hin t htop).2
+  by_contra! hall
+  have hmono : ∀ k : ℕ, s + k ≤ t →
+      (macdSeq stdMacd price s).dea ≤ (macdSeq stdMacd price (s + k)).dea := by
+    intro k
+    induction k with
+    | zero => intro _; simp
+    | succ m ih =>
+      intro hm
+      have hprev := ih (by omega)
+      have hnonneg : 0 ≤ (macdSeq stdMacd price (s + m + 1)).hist :=
+        hall (s + m + 1) (by omega) (by omega)
+      have hstep : (macdSeq stdMacd price (s + m)).dea ≤
+          (macdSeq stdMacd price (s + m + 1)).dea := by
+        by_contra hlt
+        have hlt' : (macdSeq stdMacd price (s + m + 1)).dea <
+            (macdSeq stdMacd price (s + m)).dea := lt_of_not_ge hlt
+        have hneg := (macdSeq_hist_neg_iff stdMacd price (s + m) (by decide)).mpr hlt'
+        linarith
+      have hidx : s + (m + 1) = s + m + 1 := by omega
+      rw [hidx]
+      linarith
+  have hst_dea := hmono (t - s) (by omega)
+  have heq : s + (t - s) = t := by omega
+  rw [heq] at hst_dea
+  linarith
+
 end Chan.Proofs.HypothesesBasics
