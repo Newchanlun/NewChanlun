@@ -1,0 +1,5 @@
+TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
+.lake=/var/tmp/fm-pre-2634-trend-type-layer/repo/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+✔ [2414/2416] Built ChanLabTools.TrendTypeReadoutCases (1.5s)
+Build completed successfully (2416 jobs).

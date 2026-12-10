@@ -1,6 +1,3 @@
-TMPDIR=/home/silencehan/.cache/newchanlun-fm/tmp
-.lake=/var/tmp/fm-pre-2634-trend-type-layer/repo/formal_math/.lake
-Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
 trend_type_layer_search 67 条输入完整逐行 JSON 一致
 trend_type_knob_search 67 条输入完整逐行 JSON 一致
 22 段见证现行 []、归并 [17]

@@ -12,6 +12,8 @@
       "consolidation": 0,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -23,7 +25,8 @@
       "tt5_fail": 0,
       "length": 12,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=0,k+2",
@@ -36,6 +39,8 @@
       "consolidation": 0,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -47,7 +52,8 @@
       "tt5_fail": 0,
       "length": 12,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+1",
@@ -60,6 +66,8 @@
       "consolidation": 0,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -71,7 +79,8 @@
       "tt5_fail": 0,
       "length": 12,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+2",
@@ -84,6 +93,8 @@
       "consolidation": 0,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -95,7 +106,8 @@
       "tt5_fail": 0,
       "length": 12,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=0,k+1",
@@ -108,6 +120,8 @@
       "consolidation": 921,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -119,7 +133,8 @@
       "tt5_fail": 0,
       "length": 15,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=0,k+2",
@@ -132,6 +147,8 @@
       "consolidation": 1023,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 1,
       "tt2_zigzag_fail": 0,
@@ -143,7 +160,8 @@
       "tt5_fail": 0,
       "length": 15,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+1",
@@ -156,6 +174,8 @@
       "consolidation": 819,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 0,
       "tt2_zigzag_fail": 0,
@@ -167,7 +187,8 @@
       "tt5_fail": 0,
       "length": 15,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+2",
@@ -180,6 +201,8 @@
       "consolidation": 910,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 5000,
+      "exit_entry_pairs_present": 0,
       "tt2_alt_fail": 0,
       "tt2_strict_fail": 1,
       "tt2_zigzag_fail": 0,
@@ -191,7 +214,8 @@
       "tt5_fail": 0,
       "length": 15,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=0,k+1",
@@ -204,9 +228,11 @@
       "consolidation": 2034,
       "uptrend": 2,
       "downtrend": 0,
+      "tt2_alt_domain": 4905,
+      "exit_entry_pairs_present": 574,
       "tt2_alt_fail": 95,
-      "tt2_strict_fail": 54,
-      "tt2_zigzag_fail": 354,
+      "tt2_strict_fail": 31,
+      "tt2_zigzag_fail": 259,
       "tt4_current_ready": 0,
       "tt4_current_fail": 0,
       "tt4_merged_ready": 0,
@@ -215,7 +241,8 @@
       "tt5_fail": 0,
       "length": 17,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=0,k+2",
@@ -228,9 +255,11 @@
       "consolidation": 1428,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 4951,
+      "exit_entry_pairs_present": 183,
       "tt2_alt_fail": 49,
-      "tt2_strict_fail": 7,
-      "tt2_zigzag_fail": 102,
+      "tt2_strict_fail": 6,
+      "tt2_zigzag_fail": 53,
       "tt4_current_ready": 0,
       "tt4_current_fail": 0,
       "tt4_merged_ready": 0,
@@ -239,7 +268,8 @@
       "tt5_fail": 0,
       "length": 17,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+1",
@@ -252,9 +282,11 @@
       "consolidation": 1888,
       "uptrend": 2,
       "downtrend": 0,
+      "tt2_alt_domain": 4905,
+      "exit_entry_pairs_present": 574,
       "tt2_alt_fail": 95,
-      "tt2_strict_fail": 54,
-      "tt2_zigzag_fail": 354,
+      "tt2_strict_fail": 31,
+      "tt2_zigzag_fail": 259,
       "tt4_current_ready": 0,
       "tt4_current_fail": 0,
       "tt4_merged_ready": 0,
@@ -263,7 +295,8 @@
       "tt5_fail": 0,
       "length": 17,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     },
     {
       "cell": "leave=1,k+2",
@@ -276,9 +309,11 @@
       "consolidation": 1268,
       "uptrend": 0,
       "downtrend": 0,
+      "tt2_alt_domain": 4951,
+      "exit_entry_pairs_present": 183,
       "tt2_alt_fail": 49,
-      "tt2_strict_fail": 7,
-      "tt2_zigzag_fail": 102,
+      "tt2_strict_fail": 6,
+      "tt2_zigzag_fail": 53,
       "tt4_current_ready": 0,
       "tt4_current_fail": 0,
       "tt4_merged_ready": 0,
@@ -287,7 +322,8 @@
       "tt5_fail": 0,
       "length": 17,
       "mode": "random",
-      "seed": 2634777
+      "seed": 2634777,
+      "exit_entry_fail": 0
     }
   ],
   "witnesses": {
@@ -407,26 +443,6 @@
       15,
       2
     ],
-    "random-17-seed-2634777:leave=0,k+2:TT2_zigzag": [
-      66,
-      46,
-      58,
-      38,
-      41,
-      33,
-      36,
-      19,
-      27,
-      17,
-      22,
-      8,
-      26,
-      14,
-      25,
-      7,
-      15,
-      2
-    ],
     "random-17-seed-2634777:leave=1,k+1:TT2_alt": [
       66,
       46,
@@ -467,66 +483,6 @@
       15,
       2
     ],
-    "random-17-seed-2634777:leave=1,k+2:TT2_zigzag": [
-      66,
-      46,
-      58,
-      38,
-      41,
-      33,
-      36,
-      19,
-      27,
-      17,
-      22,
-      8,
-      26,
-      14,
-      25,
-      7,
-      15,
-      2
-    ],
-    "random-17-seed-2634777:leave=0,k+1:TT2_strict": [
-      58,
-      73,
-      68,
-      75,
-      55,
-      58,
-      46,
-      55,
-      53,
-      59,
-      54,
-      63,
-      62,
-      82,
-      73,
-      80,
-      78,
-      82
-    ],
-    "random-17-seed-2634777:leave=1,k+1:TT2_strict": [
-      58,
-      73,
-      68,
-      75,
-      55,
-      58,
-      46,
-      55,
-      53,
-      59,
-      54,
-      63,
-      62,
-      82,
-      73,
-      80,
-      78,
-      82
-    ],
     "random-17-seed-2634777:leave=0,k+2:TT2_strict": [
       11,
       6,
@@ -566,6 +522,86 @@
       3,
       5,
       1
+    ],
+    "random-17-seed-2634777:leave=0,k+1:TT2_strict": [
+      88,
+      105,
+      94,
+      100,
+      88,
+      89,
+      87,
+      97,
+      82,
+      100,
+      94,
+      107,
+      94,
+      99,
+      82,
+      93,
+      91,
+      103
+    ],
+    "random-17-seed-2634777:leave=1,k+1:TT2_strict": [
+      88,
+      105,
+      94,
+      100,
+      88,
+      89,
+      87,
+      97,
+      82,
+      100,
+      94,
+      107,
+      94,
+      99,
+      82,
+      93,
+      91,
+      103
+    ],
+    "random-17-seed-2634777:leave=0,k+2:TT2_zigzag": [
+      49,
+      50,
+      44,
+      58,
+      51,
+      63,
+      43,
+      44,
+      33,
+      51,
+      50,
+      67,
+      52,
+      63,
+      60,
+      79,
+      71,
+      83
+    ],
+    "random-17-seed-2634777:leave=1,k+2:TT2_zigzag": [
+      49,
+      50,
+      44,
+      58,
+      51,
+      63,
+      43,
+      44,
+      33,
+      51,
+      50,
+      67,
+      52,
+      63,
+      60,
+      79,
+      71,
+      83
     ]
   },
   "scope": "四格均重算规则行；稳定前缀只用 c+10<=长度；吸收使用对应变体行"

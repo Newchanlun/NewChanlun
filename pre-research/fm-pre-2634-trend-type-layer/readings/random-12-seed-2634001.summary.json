@@ -15,12 +15,14 @@
   "merged_pairs": 2933,
   "merged_same": 658,
   "tt2_alt_fail": 650,
-  "tt2_strict_fail": 349,
-  "tt2_joined_fail": 0,
-  "tt2_zigzag_fail": 1912,
-  "expansion_pairs": 385,
-  "expansion_current_ready": 18,
-  "expansion_merged_ready": 209,
+  "tt2_strict_fail": 236,
+  "tt2_zigzag_fail": 1262,
+  "tt2_alt_domain": 4350,
+  "exit_entry_pairs_present": 2677,
+  "expansion_current_pairs": 2877,
+  "expansion_merged_pairs": 2845,
+  "expansion_current_ready": 488,
+  "expansion_merged_ready": 456,
   "expansion_absorbed_current": 0,
   "expansion_absorbed_merged": 0,
   "consolidation_pairs": 512,
@@ -37,5 +39,6 @@
   "merged_same_ratio": 0.22434368,
   "tt4_current_absorption_ratio": 0.0,
   "tt4_merged_absorption_ratio": 0.0,
-  "tt5_absorption_ratio": 0.0
+  "tt5_absorption_ratio": 0.0,
+  "exit_entry_fail": 0
 }

@@ -16,7 +16,22 @@
     "cuts": [
       8
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1
@@ -63,7 +78,22 @@
     "cuts": [
       8
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1
@@ -110,7 +140,22 @@
     "cuts": [
       7
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1

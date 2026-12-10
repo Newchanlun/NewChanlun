@@ -16,7 +16,22 @@
     "cuts": [
       10
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1
@@ -65,7 +80,22 @@
     "cuts": [
       10
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1
@@ -114,7 +144,22 @@
     "cuts": [
       9
     ],
-    "expansions": [],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": false
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1
@@ -169,20 +214,32 @@
       6,
       9
     ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      },
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1,
@@ -239,20 +296,32 @@
       6,
       9
     ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      },
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1,
@@ -309,20 +378,32 @@
       6,
       9
     ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      },
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
+    "expansions": {
+      "current": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ],
+      "merged": [
+        {
+          "absorbed": false,
+          "idx": 0,
+          "ready": true
+        },
+        {
+          "absorbed": false,
+          "idx": 1,
+          "ready": true
+        }
+      ]
+    },
     "groupLengths": [
       1,
       1,

@@ -15,10 +15,12 @@
   "merged_pairs": 40298,
   "merged_same": 4166,
   "tt2_alt_fail": 4166,
-  "tt2_strict_fail": 2336,
-  "tt2_joined_fail": 0,
-  "tt2_zigzag_fail": 18986,
-  "expansion_pairs": 2190,
+  "tt2_strict_fail": 1150,
+  "tt2_zigzag_fail": 14820,
+  "tt2_alt_domain": 215632,
+  "exit_entry_pairs_present": 40298,
+  "expansion_current_pairs": 40298,
+  "expansion_merged_pairs": 40298,
   "expansion_current_ready": 0,
   "expansion_merged_ready": 0,
   "expansion_absorbed_current": 0,
@@ -37,5 +39,6 @@
   "merged_same_ratio": 0.10337982,
   "tt4_current_absorption_ratio": null,
   "tt4_merged_absorption_ratio": null,
-  "tt5_absorption_ratio": null
+  "tt5_absorption_ratio": null,
+  "exit_entry_fail": 0
 }
