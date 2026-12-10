@@ -448,7 +448,7 @@ class MergeGroupGuardTest(unittest.TestCase):
         self.assertEqual(calls[0][:2], ("api.github.com", "/repos/o/r/actions/jobs/9/logs"))
         self.assertEqual(calls[1][:2], ("results.example.net", "/logs/9.txt?sig=abc"))
         self.assertNotIn("Authorization", calls[1][2])
-        with patch.object(GUARD, "request", lambda host, path, headers: (302, "http://plain.example/x", b"")):
+        with patch.object(GUARD, "request", lambda host, path, headers: (302, "/relative/x", b"")):
             with self.assertRaises(GUARD.Red):
                 GUARD.github("o/r", "t")[1](9)
 
