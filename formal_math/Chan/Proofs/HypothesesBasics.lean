@@ -1123,4 +1123,37 @@ theorem adversarial_extension_avoids_crossing
     rw [htail t ht]
     cases side <;> dsimp only [extVal] <;> linarith
 
+/-- 在线前提下的对抗延拓否证定理：给定 `s : DynamicsInputs` 与背驰判据 `divNow`，
+若在当前前缀 `prefixOf s.price (s.onset + 1)` 上 `divNow` 与最近枢配准同时成立，
+则存在共享同一前缀的价格路径 `x` 与惯性界 `cap`，使替换价格与惯性上界后的输入
+满足 `InertiaHyp x cap` 且违反 `DivReturnsToCenterHyp`。 -/
+theorem adversarial_extension_refutes_divReturnsToCenterHyp
+    (s : DynamicsInputs) (divNow : History ℚ → Decomposition ℚ → Dir → Prop)
+    (hdiv : divNow (prefixOf s.price (s.onset + 1))
+      (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val s.side)
+    (hreg : ∃ z, (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.recent 0
+      (s.readStage s.depth (prefixOf s.price (s.onset + 1))).val.steps.length = some z ∧
+      z.core = s.anchor) :
+    ∃ (x : InfPath ℚ) (cap : ℚ),
+      prefixOf x (s.onset + 1) = prefixOf s.price (s.onset + 1) ∧
+      InertiaHyp x cap ∧
+      ¬ DivReturnsToCenterHyp { s with price := x, accelerationCap := cap } divNow := by
+  obtain ⟨x, cap, hpre, hiner, havoid⟩ :=
+    adversarial_extension_avoids_crossing (prefixOf s.price (s.onset + 1)) s.onset
+      (by simp [prefixOf]) s.anchor s.side
+  refine ⟨x, cap, hpre, hiner, ?_⟩
+  intro hret
+  unfold DivReturnsToCenterHyp at hret
+  dsimp only at hret
+  rw [hpre] at hret
+  obtain ⟨t, ht, hcr⟩ := hret hdiv hreg
+  have ha := havoid t ht
+  cases hsd : s.side with
+  | up =>
+    simp only [hsd] at ha hcr
+    linarith
+  | down =>
+    simp only [hsd] at ha hcr
+    linarith
+
 end Chan.Proofs.HypothesesBasics
