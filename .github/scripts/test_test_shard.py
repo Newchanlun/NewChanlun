@@ -1881,6 +1881,193 @@ class RunAndVerifyTests(unittest.TestCase):
             self.assertEqual(ver_single.returncode, 0, ver_single.stderr)
             self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", ver_single.stdout)
 
+    def test_dual_bin_light_head_stealing_and_post_head_two_wave(self):
+        import hashlib
+
+        heavy_bin = self.root / "stub-lh-heavy"
+        light_bin = self.root / "stub-lh-light"
+        heavy_tests = [
+            "h::head_main",
+            "h::heavy_1",
+            "h::heavy_2",
+            "h::heavy_3",
+            "h::heavy_4",
+        ]
+        light_tests = [
+            "z::slow_light_head",
+            "z::slow_l1",
+            "z::slow_l2",
+            "z::slow_l3",
+            "z::slow_l4",
+            "a::fast_l1",
+            "a::fast_l2",
+        ]
+        all_tests = heavy_tests + light_tests
+
+        def make_stub(path: Path, listed: list[str], tag: str) -> str:
+            path.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, sys, time\n"
+                f"LISTED = {listed!r}\n"
+                f"TAG = {tag!r}\n"
+                "args = sys.argv[1:]\n"
+                "if '--list' in args:\n"
+                "    for n in LISTED:\n"
+                "        print(f'{n}: test')\n"
+                "    raise SystemExit(0)\n"
+                "selected = [a for a in args if a != '--exact']\n"
+                "sleep_map = {}\n"
+                "for item in os.environ.get('STUB_SLEEP', '').split(','):\n"
+                "    if '=' in item:\n"
+                "        k, v = item.split('=', 1)\n"
+                "        sleep_map[k] = float(v)\n"
+                "for n in selected:\n"
+                "    if n in sleep_map:\n"
+                "        time.sleep(sleep_map[n])\n"
+                "log = os.environ.get('STUB_LH_LOG')\n"
+                "if log:\n"
+                "    with open(log, 'a', encoding='utf-8') as f:\n"
+                "        f.write(f\"{TAG}\\t{os.environ.get('RUST_TEST_THREADS', '')}\\t{','.join(selected)}\\n\")\n"
+                "fail_name = os.environ.get('STUB_LH_FAIL', '')\n"
+                "rc = 0\n"
+                "for n in selected:\n"
+                "    if n == fail_name:\n"
+                "        print(f'test {n} ... FAILED', flush=True)\n"
+                "        rc = 101\n"
+                "    else:\n"
+                "        print(f'test {n} ... ok', flush=True)\n"
+                "raise SystemExit(rc)\n",
+                encoding="utf-8",
+            )
+            path.chmod(0o755)
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+
+        heavy_sha = make_stub(heavy_bin, heavy_tests, "heavy")
+        light_sha = make_stub(light_bin, all_tests, "light")
+        weights = self.root / "lh-weights.tsv"
+        weights.write_text(
+            "20.0\th::head_main\n"
+            "6.0\th::heavy_1\n"
+            "5.0\th::heavy_2\n"
+            "4.0\th::heavy_3\n"
+            "3.0\th::heavy_4\n"
+            "1.5\tz::slow_light_head\n"
+            "0.6\tz::slow_l1\n"
+            "0.6\tz::slow_l2\n"
+            "0.6\tz::slow_l3\n"
+            "0.6\tz::slow_l4\n"
+            "0.1\ta::fast_l1\n"
+            "0.1\ta::fast_l2\n",
+            encoding="utf-8",
+        )
+        base_env = dict(os.environ, RUST_TEST_THREADS="4")
+
+        # Case 1: t_head finishes head_main quickly while rest_heavy sleeps -> t_head claims z::slow_light_head
+        # and post-head_done rest_light splits >=2.0s wave1 (z::slow_l1..l4) before wave2 (a::fast_l1..l2).
+        log1 = self.root / "lh-case1.log"
+        out1 = self.root / "lh-case1"
+        res1 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out1),
+                "--prebuilt-bin", str(light_bin),
+                "--expected-binary-sha256", light_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin),
+                "--expected-heavy-binary-sha256", heavy_sha,
+                "--light-weight-scale", "4.5",
+            ],
+            cwd=self.root,
+            env=dict(base_env, STUB_LH_LOG=str(log1), STUB_SLEEP="h::heavy_1=0.35"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res1.returncode, 0, res1.stderr)
+        self.assertIn("shard_light_head_start index=0 head=z::slow_light_head weight=6.75 threads=1", res1.stdout)
+        entries1 = [line.split("\t") for line in log1.read_text(encoding="utf-8").splitlines()]
+        light_entries1 = [(thr, items.split(",")) for tag, thr, items in entries1 if tag == "light"]
+        self.assertIn(("1", ["z::slow_light_head"]), light_entries1)
+        rest_light_batches = [items for thr, items in light_entries1 if items != ["z::slow_light_head"]]
+        self.assertEqual(len(rest_light_batches), 2, rest_light_batches)
+        self.assertEqual(set(rest_light_batches[0]), {"z::slow_l1", "z::slow_l2", "z::slow_l3", "z::slow_l4"})
+        self.assertEqual(set(rest_light_batches[1]), {"a::fast_l1", "a::fast_l2"})
+        ver1 = self.verify(1, [str(out1)])
+        self.assertEqual(ver1.returncode, 0, ver1.stderr)
+        self.assertIn(f"shard_union total={len(all_tests)} ok={len(all_tests)} ignored=0 failed=0", ver1.stdout)
+
+        # Case 2: failure in stolen light_head propagates non-zero exit code
+        out2 = self.root / "lh-case2"
+        res2 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out2),
+                "--prebuilt-bin", str(light_bin),
+                "--expected-binary-sha256", light_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin),
+                "--expected-heavy-binary-sha256", heavy_sha,
+                "--light-weight-scale", "4.5",
+            ],
+            cwd=self.root,
+            env=dict(base_env, STUB_SLEEP="h::heavy_1=0.35", STUB_LH_FAIL="z::slow_light_head"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res2.returncode, 101)
+
+        # Case 3: head_main sleeps longer than rest_heavy -> t_rest claims z::slow_light_head, t_head skips it
+        log3 = self.root / "lh-case3.log"
+        out3 = self.root / "lh-case3"
+        res3 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out3),
+                "--prebuilt-bin", str(light_bin),
+                "--expected-binary-sha256", light_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin),
+                "--expected-heavy-binary-sha256", heavy_sha,
+                "--light-weight-scale", "4.5",
+            ],
+            cwd=self.root,
+            env=dict(base_env, STUB_LH_LOG=str(log3), STUB_SLEEP="h::head_main=0.4"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res3.returncode, 0, res3.stderr)
+        self.assertNotIn("shard_light_head_start", res3.stdout)
+        ver3 = self.verify(1, [str(out3)])
+        self.assertEqual(ver3.returncode, 0, ver3.stderr)
+        self.assertIn(f"shard_union total={len(all_tests)} ok={len(all_tests)} ignored=0 failed=0", ver3.stdout)
+
+        # Case 4: light_weight_scale=1.0 -> max light weight 1.5 < 5.0 -> no light_head stealing
+        out4 = self.root / "lh-case4"
+        res4 = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "run",
+                "--index", "0", "--count", "1",
+                "--weights", str(weights),
+                "--out", str(out4),
+                "--prebuilt-bin", str(light_bin),
+                "--expected-binary-sha256", light_sha,
+                "--heavy-prebuilt-bin", str(heavy_bin),
+                "--expected-heavy-binary-sha256", heavy_sha,
+                "--light-weight-scale", "1.0",
+            ],
+            cwd=self.root,
+            env=dict(base_env, STUB_SLEEP="h::heavy_1=0.35"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res4.returncode, 0, res4.stderr)
+        self.assertNotIn("shard_light_head_start", res4.stdout)
+        ver4 = self.verify(1, [str(out4)])
+        self.assertEqual(ver4.returncode, 0, ver4.stderr)
+        self.assertIn(f"shard_union total={len(all_tests)} ok={len(all_tests)} ignored=0 failed=0", ver4.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

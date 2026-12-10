@@ -568,10 +568,10 @@ pub(crate) fn resolve_native_dual_templates_pending_view(
         .native_projection_capture()
         .ok_or_else(|| err("双投影缺Native capture"))?;
     store
-        .native_verify_original(capture, roots.publication_template, sc::Mode::Template)
+        .native_verify_original_mut(capture, roots.publication_template, sc::Mode::Template)
         .map_err(err)?;
     store
-        .native_verify_original(capture, roots.delta_template, sc::Mode::Template)
+        .native_verify_original_mut(capture, roots.delta_template, sc::Mode::Template)
         .map_err(err)?;
     let mut snapshot = ref_value(store, roots.publication_template)?;
     let mut delta = ref_value(store, roots.delta_template)?;
@@ -602,7 +602,7 @@ pub(crate) fn resolve_native_dual_templates_pending_view(
                 .ok_or_else(|| err("模板缺数组字段"))?;
             let expected = &projection.arrays()[*ordinal].0;
             store
-                .native_verify_original(capture, actual.view(), sc::Mode::Template)
+                .native_verify_original_mut(capture, actual.view(), sc::Mode::Template)
                 .map_err(err)?;
             if actual.kind() != Kind::Array
                 || actual.extent() != expected.extent
