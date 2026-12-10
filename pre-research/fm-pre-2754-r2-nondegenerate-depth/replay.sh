@@ -7,7 +7,7 @@ math="${FM_MATH_LAKE:-$repo/formal_math/.lake}"
 lab="${FM_LAB_LAKE:-$repo/formal_lab/.lake}"
 test -f "$math/build/lib/lean/Chan/Proofs/CanonicalTowerExistence.olean" || { echo '请先准备 formal_math 的构建产物。' >&2; exit 2; }
 mode=${2:-all}
-case "$mode" in all|canonical-depth|stream-depth|universal-stream) ;; *) echo "第二参数可取 canonical-depth、stream-depth 或 universal-stream（省略为全部）。" >&2; exit 2;; esac
+case "$mode" in all|canonical-depth|stream-depth|universal-stream|incremental-ticks) ;; *) echo "第二参数可取 canonical-depth、stream-depth、universal-stream 或 incremental-ticks（省略为全部）。" >&2; exit 2;; esac
 if [ "$mode" = all ]; then
 test -f "$lab/build/lib/lean/ChanLab/Proved/Maximality/Defs.olean" || { echo '请先在指定基线构建 ChanLab.Proved.Maximality.Defs。' >&2; exit 2; }
 fi
@@ -33,13 +33,16 @@ fi
 # 流证书使用同一组规范深度模块；整套重放只编一次。
 if [ "$mode" != canonical-depth ]; then
   fixed="$build/stream"
-  if [ "$mode" = universal-stream ] && [ -n "${STREAM_OLEAN_DIR:-}" ]; then
+  if { [ "$mode" = universal-stream ] || [ "$mode" = incremental-ticks ]; } && [ -n "${STREAM_OLEAN_DIR:-}" ]; then
     fixed="$STREAM_OLEAN_DIR"
   else
     REPO_DIR="$repo" CHAN_OLEAN_DIR="$math/build/lib/lean" MATHLIB_SEARCH_PATH="$deps" BUILD_DIR="$build/stream" LEAN_BIN="$lean" bash "$src/stream-depth/rebuild.sh"
   fi
-  if [ "$mode" != stream-depth ]; then
+  if [ "$mode" = all ] || [ "$mode" = universal-stream ]; then
     STREAM_OLEAN_DIR="$fixed" MATHLIB_SEARCH_PATH="$deps" BUILD_DIR="$build/universal" LEAN_BIN="$lean" bash "$src/universal-stream/rebuild.sh"
+  fi
+  if [ "$mode" = all ] || [ "$mode" = incremental-ticks ]; then
+    STREAM_OLEAN_DIR="$fixed" MATHLIB_SEARCH_PATH="$deps" BUILD_DIR="$build/incremental" LEAN_BIN="$lean" bash "$src/incremental-ticks/rebuild.sh"
   fi
   exit 0
 fi

@@ -1,0 +1,21 @@
+依赖：<fixed>
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ zsh check.zsh -o Core.olean Core.lean
+'R2.IncrementalTicks.closedCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.fullCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.eventLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Interface.olean Interface.lean
+'R2.IncrementalTicks.realTicks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.next_delta' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.clockReport' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.everyPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Cases.olean Cases.lean
+'R2.IncrementalTicks.noMerge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.plateau' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.early_publish_rewrites' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.same_last_price_not_enough' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh Checks.lean
+[(none, none), (none, none), (none, some (0, 2, 12, 13)), (none, some (0, 3, 12, 13)),
+  (some (0, 3, 12, 13), some (3, 4, 13, 12)), (none, some (3, 5, 13, 12)), (some (3, 5, 13, 12), some (5, 6, 12, 14))]
+[(10, []), (11, [(0, 9)]), (19, [(0, 9)]), (20, [(0, 9), (9, 18)])]
+整包复建成功

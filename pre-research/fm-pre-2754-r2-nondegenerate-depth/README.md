@@ -14,6 +14,10 @@
 
 上面的有限塔是“给定深度，存在有限输入”。[无限流证书](stream-depth/结果.md)则给出同一个可执行读数器：任取固定行 k≥0，都能为它指定一条无限价格序列，使每个有限前缀都是**同一条**序列的开头。记 B=9^(k+1)，前 n 次价格输入恰发布 ⌊max(n−2,0)/B⌋ 个块；第 j 个块（从 0 编号）在前缀长 (j+1)B+2 首次发表。对任何价格延拓，已发的块身份仍在；在构造路径后续每个整块里程碑，这些块各有相同方向的分类证书。固定深度证书允许不同 k 用不同输入；上面的 oneMarket 才把同一条路径放到“对所有 k”之前。见[总定理与分类](stream-depth/Infinite.lean)、[B 修订接口上的可执行 reader](stream-depth/Stream.lean)及[内核与实读回执](stream-depth/final-run.log)。
 
+## 如何逐笔更新，哪些量仍需批量重算
+
+[逐笔基底的增量证书](incremental-ticks/结果.md)针对任意合法有理数逐笔历史：每一步最多封一段，已封段只追加，活动尾仍可延长或改变时间跨度。每个前缀的完整段表等于主线 `tickBase.build`；去掉活动尾再读指定层，结果逐项等于既有读数器。未封段时直接复用该层缓存，封段后仍批量重算塔行，并未证明塔本身已能局部增量更新。见[基底等价与单步输出](incremental-ticks/Core.lean)、[读数接口](incremental-ticks/Interface.lean)与[逐笔实例](incremental-ticks/final-run.log)。
+
 ## 新母形：固定两层，比较 A、强制 B 与 C 三种取账
 
 **默认九段规则能在一条严格共端的 81 段输入上，逐层选出 81→9→1 的规范塔。** 新母形 `[0,4,1,5,2,7,6,9,8,10]` 产生的九个底块和一个上块，到各自块尾时已按本层已见段列确认。[切点、确认与方向](canonical-motif/Aligned.lean)由主线定义核验。在同一规范塔取完整账时，A 与强制 B 均能得到底层五涨四跌、上层上涨；换 C 贪心账，十块的分类全为 `none`，不是盘整。见[两层规范实例](canonical-motif/结果.md)、[三条整账定理](canonical-motif/Ledgers.lean)及[块与塔](canonical-motif/aligned.log)、[取账](canonical-motif/ledger.log)的内核回执。这是新母形在深度 2 的完整取账对照；下述全称构造并未附加这些极大性条件。
@@ -44,4 +48,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核逐笔增量及其固定流依赖时用 `bash replay.sh /path/to/NewChanlun incremental-ticks`，只核通用流及两层依赖时用 `bash replay.sh /path/to/NewChanlun universal-stream`，只核固定深度流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
