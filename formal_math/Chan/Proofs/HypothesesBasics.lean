@@ -687,4 +687,30 @@ theorem crossingWindowBound_satisfies_quadratic (dist0 vel0 budget strength : �
     push_cast
     nlinarith
 
+/-- `DynamicsInputs` 接口上的显式闭式窗口越沿定理：
+在 `ExhaustionHyp s.residual s.side s.onset budget` 与
+`PullbackHyp s.anchor s.restore s.minRestoringForce` 下，
+存在 `t` 满足 `s.onset < t ∧ t ≤ s.onset + 1 + crossingWindowBound ...` 且按 `s.side` 越过或触及离开侧核沿。
+结论是越过或触及离开侧核沿，不要求落入闭核。 -/
+theorem crossing_in_closed_window (s : DynamicsInputs) (budget : ℚ)
+    (he : ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    let M := crossingWindowBound
+      (directedEdgeDist s.price s.onset s.side s.anchor)
+      (directedOnsetVel s.price s.onset s.side)
+      budget s.minRestoringForce
+    ∃ t : ℕ, s.onset < t ∧ t ≤ s.onset + 1 + M ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t := by
+  dsimp only
+  rcases s with ⟨_, _, _, price, onset, side, anchor, restore, _, _, mrf, _⟩
+  cases side with
+  | up =>
+    exact crossing_in_quadratic_window price onset .up anchor restore budget mrf _ he hp
+      (crossingWindowBound_satisfies_quadratic _ _ _ _ hp.1)
+  | down =>
+    exact crossing_in_quadratic_window price onset .down anchor restore budget mrf _ he hp
+      (crossingWindowBound_satisfies_quadratic _ _ _ _ hp.1)
+
 end Chan.Proofs.HypothesesBasics
