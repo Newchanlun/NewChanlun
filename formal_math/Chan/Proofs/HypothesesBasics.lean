@@ -560,4 +560,102 @@ theorem nonIdenticalTrading_mapMarketAffine_iff (m : TaggedMarket) (a b : ℚ) :
     rcases List.mem_map.mp hmem with ⟨other₀, hmem₀, rfl⟩
     exact hall other₀ hmem₀ hpart
 
+/-! ## 三、有时间上界的窗口内越沿与带步长界的闭核返回（待证清单第 6 项） -/
+
+private theorem sum_range_succ_cast (M : ℕ) :
+    (∑ j ∈ Finset.range M, ((j + 1 : ℕ) : ℚ)) = ((M * (M + 1) : ℕ) : ℚ) / 2 := by
+  induction M with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+private theorem scalar_crossing_quadratic (x f : ℕ → ℚ) (edge c B : ℚ) (M : ℕ)
+    (budget : ∀ n, (Finset.range n).sum (fun i => max 0 (f i)) ≤ B)
+    (step : ∀ i, edge < x (i + 1) →
+      (x (i + 2) - x (i + 1)) - (x (i + 1) - x i) ≤ max 0 (f i) - c)
+    (hquad : (x 1 - edge) + (M : ℚ) * ((x 1 - x 0) + B) -
+      c * ((M * (M + 1) : ℕ) : ℚ) / 2 ≤ 0) :
+    ∃ n : ℕ, 0 < n ∧ n ≤ 1 + M ∧ x n ≤ edge := by
+  by_contra! outside
+  let v (i : ℕ) := x (i + 1) - x i
+  have hv (k : ℕ) (hk : k ≤ M) : v k ≤ v 0 + B - (k : ℚ) * c := by
+    have hle : (Finset.range k).sum (fun i => v (i + 1) - v i) ≤
+        (Finset.range k).sum (fun i => max 0 (f i) - c) := by
+      refine Finset.sum_le_sum fun i hi => ?_
+      have hi' : i < k := Finset.mem_range.mp hi
+      exact step i (outside (i + 1) (Nat.succ_pos i) (by omega))
+    rw [Finset.sum_range_sub v k, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range,
+      nsmul_eq_mul] at hle
+    have hb := budget k
+    linarith
+  have hsum_step : (Finset.range M).sum (fun j => x (j + 2) - x (j + 1)) ≤
+      (Finset.range M).sum (fun j => (v 0 + B) - ((j + 1 : ℕ) : ℚ) * c) := by
+    refine Finset.sum_le_sum fun j hj => ?_
+    have hj' : j < M := Finset.mem_range.mp hj
+    exact hv (j + 1) (by omega)
+  have htele : (Finset.range M).sum (fun j => x (j + 2) - x (j + 1)) = x (M + 1) - x 1 := by
+    simpa [Nat.add_assoc] using Finset.sum_range_sub (fun j => x (j + 1)) M
+  rw [htele, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+    ← Finset.sum_mul, sum_range_succ_cast] at hsum_step
+  have hout := outside (M + 1) (by omega) (by omega)
+  dsimp only [v] at hsum_step
+  linarith
+
+/-- 显式二次截止时刻越沿定理（对应 #2322 裁定第 7.2 节的二次不等式界）：
+在 `ExhaustionHyp`（预算 `budget`）与 `PullbackHyp`（下界 `strength`）下，
+若自然数 `M` 满足二次不等式
+`dist0 + M * (vel0 + budget) - strength * (M * (M + 1)) / 2 ≤ 0`，
+则存在时刻 `t` 满足 `onset < t ∧ t ≤ onset + 1 + M` 且按 `side` 越过或触及离开侧核沿。
+结论是越过或触及离开侧核沿，不要求落入闭核。 -/
+theorem crossing_in_quadratic_window
+    (price : InfPath ℚ) (onset : ℕ) (side : Dir) (anchor : Bar ℚ)
+    (restore : ℚ → ℚ) (budget strength : ℚ) (M : ℕ)
+    (he : ExhaustionHyp (crossingResidual price restore) side onset budget)
+    (hp : PullbackHyp anchor restore strength)
+    (hquad : directedEdgeDist price onset side anchor +
+        (M : ℚ) * (directedOnsetVel price onset side + budget) -
+        strength * ((M * (M + 1) : ℕ) : ℚ) / 2 ≤ 0) :
+    ∃ t : ℕ, onset < t ∧ t ≤ onset + 1 + M ∧
+      match side with
+      | .up => price t ≤ anchor.hi
+      | .down => anchor.lo ≤ price t := by
+  rcases hp with ⟨_, hr⟩
+  cases side with
+  | up =>
+    have hb := he.2
+    obtain ⟨n, hn1, hn2, hx⟩ := scalar_crossing_quadratic (fun i => price (onset + i))
+      (fun i => crossingResidual price restore (onset + i))
+      anchor.hi strength budget M hb (by
+        intro i hout
+        have hrest := (hr _).2 hout
+        have hm := le_max_right (0 : ℚ) (crossingResidual price restore (onset + i))
+        unfold crossingResidual at hm ⊢
+        simp only [Nat.add_assoc] at hm ⊢
+        linarith) (by
+        simpa [directedEdgeDist, directedOnsetVel] using hquad)
+    exact ⟨onset + n, by omega, by omega, hx⟩
+  | down =>
+    have hb := he.2
+    obtain ⟨n, hn1, hn2, hx⟩ := scalar_crossing_quadratic (fun i => -price (onset + i))
+      (fun i => -crossingResidual price restore (onset + i))
+      (-anchor.lo) strength budget M hb (by
+        intro i hout
+        have hrest := (hr _).1 (neg_lt_neg_iff.mp hout)
+        have hm := le_max_right (0 : ℚ) (-crossingResidual price restore (onset + i))
+        unfold crossingResidual at hm ⊢
+        simp only [Nat.add_assoc] at hm ⊢
+        linarith) (by
+        have hq : (-price (onset + 1) - -anchor.lo) +
+            (M : ℚ) * ((-price (onset + 1) - -price (onset + 0)) + budget) -
+            strength * ((M * (M + 1) : ℕ) : ℚ) / 2 =
+            directedEdgeDist price onset .down anchor +
+            (M : ℚ) * (directedOnsetVel price onset .down + budget) -
+            strength * ((M * (M + 1) : ℕ) : ℚ) / 2 := by
+          simp only [directedEdgeDist, directedOnsetVel, Nat.add_zero]
+          ring
+        linarith)
+    exact ⟨onset + n, by omega, by omega, neg_le_neg_iff.mp hx⟩
+
 end Chan.Proofs.HypothesesBasics
