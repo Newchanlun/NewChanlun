@@ -192,4 +192,33 @@ theorem efficientPriceMarket_exists_value (m : TaggedMarket) :
   refine ⟨fun pre => tradePrice m (pre.length - 1), fun t => ?_⟩
   simp [prefixOf]
 
+/-! ## 二、门禁 14 正仿射等变引理与 `halfPeakArea` 性质（待证清单第 7 项） -/
+
+/-- `LivenessHyp` 的正仿射等变引理：当 `0 < a` 且两个读层器在对应换价前缀上的段表保持相同的
+`(s.source, s.dir)` 投影集合时，换价路径满足 `LivenessHyp` 当且仅当原路径满足 `LivenessHyp`。 -/
+theorem livenessHyp_posAffine_iff
+    (rule rule' : BlockRule.{0})
+    (readStage : StageReader ℚ rule) (readStage' : StageReader ℚ rule')
+    (depth bound : ℕ) (x : InfPath ℚ) (a b : ℚ) (ha : 0 < a)
+    (hsteps : ∀ (t : ℕ) (src : Span) (d : Dir),
+      (∃ s ∈ (readStage' depth (prefixOf (fun i => a * x i + b) (t + 1))).val.steps,
+        s.source = src ∧ s.dir = d) ↔
+      (∃ s ∈ (readStage depth (prefixOf x (t + 1))).val.steps,
+        s.source = src ∧ s.dir = d)) :
+    LivenessHyp rule' readStage' depth bound (fun i => a * x i + b) ↔
+      LivenessHyp rule readStage depth bound x := by
+  constructor
+  · intro h since side
+    obtain ⟨t, ht, s', hs', h1, h2, hdir, hcmp⟩ := h since side
+    obtain ⟨s, hs, hsrc, hd⟩ := (hsteps t s'.source side).mp ⟨s', hs', rfl, hdir⟩
+    refine ⟨t, ht, s, hs, by rwa [hsrc], by rwa [hsrc], hd, ?_⟩
+    rw [hsrc]
+    cases side <;> dsimp only at hcmp ⊢ <;> nlinarith
+  · intro h since side
+    obtain ⟨t, ht, s, hs, h1, h2, hdir, hcmp⟩ := h since side
+    obtain ⟨s', hs', hsrc, hd⟩ := (hsteps t s.source side).mpr ⟨s, hs, rfl, hdir⟩
+    refine ⟨t, ht, s', hs', by rwa [hsrc], by rwa [hsrc], hd, ?_⟩
+    rw [hsrc]
+    cases side <;> dsimp only at hcmp ⊢ <;> nlinarith
+
 end Chan.Proofs.HypothesesBasics
