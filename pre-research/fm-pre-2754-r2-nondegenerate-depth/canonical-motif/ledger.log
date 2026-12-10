@@ -1,0 +1,3 @@
+'R2.CanonLedger.maximalALedgers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonLedger.forcedBLedgers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonLedger.greedyCLedgers' depends on axioms: [propext, Classical.choice, Quot.sound]

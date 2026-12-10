@@ -20,5 +20,7 @@ check() {
 }
 check two-lift TwoLift
 check max-lift Compare
+check canonical-motif Aligned
+check canonical-motif Ledgers
 check rule-lift Selection
 for module in Cell Tile Coarse Row Zig Depth Decimal Realize; do check inflate-depth "$module"; done
