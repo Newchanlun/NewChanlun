@@ -1,0 +1,53 @@
+=== [1] 谱系核验 ===
+OK: verified_base..verified_head (be33c71054fd4473c18ef4f9968ebc760bcebbd5 -> 60e2dfa8f8f14c85a213a10c1d3ae33e28334ec0) rc=0
+OK: verified_head..new_head (60e2dfa8f8f14c85a213a10c1d3ae33e28334ec0 -> d571fc969c894a7ecd01ce6763909cf991d48a99) rc=0
+OK: new_base..new_head (e02dc5471b0c007ff81702f443f86fb82cfa2491 -> d571fc969c894a7ecd01ce6763909cf991d48a99) rc=0
+OK: verified_base..new_base (be33c71054fd4473c18ef4f9968ebc760bcebbd5 -> e02dc5471b0c007ff81702f443f86fb82cfa2491) rc=0
+remote origin/main = e02dc5471b0c007ff81702f443f86fb82cfa2491
+INFO: new_base == remote_main
+OK: new_base..remote_main (e02dc5471b0c007ff81702f443f86fb82cfa2491 -> e02dc5471b0c007ff81702f443f86fb82cfa2491) rc=0
+
+=== [2] PR 字节恒等与 patch-id ===
+--- raw_new ---
+:100644 100644 cf4191b67f583d21f2fb919a36312fdc29b6449b 415786a069c77b46cff2de4a797d7d061b5bb538 M	formal_lab/README.md
+:100644 100644 c5e695cb1bfa6e1e76e465cd53af46eec95dc477 aa7ff2b1405ad948d87f0b61b3d8827265a07c29 M	formal_lab/tools/Audit.lean
+:100644 100644 ea0c803e7abd236b7732e611563fb2bfedce5b5c a2845eee0605879b883d153263aefdb092978f4f M	formal_lab/tools/lab.py
+:000000 100644 0000000000000000000000000000000000000000 fd8330819c30c320c373ca9c188b3e8aca7a614c A	formal_lab/tools/selftest/impact_indirect.lean.txt
+OK: raw diff byte-identical
+actual_patch_id   = 413a58f1764d838837c11c73382620733235eb86
+expected_patch_id = 413a58f1764d838837c11c73382620733235eb86
+OK: patch-id matches
+
+=== [3] 追平引入改动范围 ===
+OK: formal_math/scripts/formal-lab.yml/formal-math.yml diff is empty
+formal_lab commits in verified_base..new_base:
+1dc6713610aad0afd611dc88a90defd18c2372b2
+OK: formal_lab commits exactly match #2728 (1dc6713610aad0afd611dc88a90defd18c2372b2)
+OK: formal_lab/tools and formal_lab/README.md diff is empty
+
+=== [4] 台账核验 ===
+OK: formal_lab/ledger.jsonl diff is empty in new_base..new_head
+
+=== [6] 人工确认路径核验 ===
+total unique paths in (verified_base..new_base) U (new_base..new_head): 20
+.github/scripts/test-shard.py
+.github/scripts/test_test_shard.py
+.github/workflows/ci.yml
+formal_lab/ChanLab/Proved/Tower/Layer1AlternationCases.lean
+formal_lab/ChanLab/Proved/Tower/Layer1AlternationSuff.lean
+formal_lab/ChanLab/Proved/Tower/Layer1DelayConditional.lean
+formal_lab/ChanLab/Proved/Tower/Layer1DelayCounterexample.lean
+formal_lab/ChanLab/Proved/Tower/MinConfirmDelay.lean
+formal_lab/ChanLab/Proved/Tower/MinConfirmDelayCases.lean
+formal_lab/ChanLab/Proved/Tower/MinConfirmDelayLower.lean
+formal_lab/ChanLab/Proved/Tower/OnlineLagBound.lean
+formal_lab/ChanLab/Proved/Tower/OnlineLagCases.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1Alternation.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1DelayBound.lean
+formal_lab/ChanLabTools/TowerDelay.lean
+formal_lab/README.md
+formal_lab/ledger.jsonl
+formal_lab/tools/Audit.lean
+formal_lab/tools/lab.py
+formal_lab/tools/selftest/impact_indirect.lean.txt
+OK: zero hits on 实盘下单与资金 / 密钥与凭证
