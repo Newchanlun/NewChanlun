@@ -1,0 +1,40 @@
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+段空前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/finite-seg-empty/rebuild-20261210T222333Z
+取笔前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
++ Future
++ Keys
+'R2.Future.rect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.slots' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Rewind
+'R2.Future.tableStep' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Barrier
+'R2.Future.corridor' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Episodes
+'R2.Future.deadForever' depends on axioms: [propext, Quot.sound]
+'R2.Future.finiteLosses' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Origins
+'R2.Future.joins' depends on axioms: [propext, Quot.sound]
++ Prefix
+'R2.Future.useRaw' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Visits
+'R2.Future.deeperCount' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.atMost' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Branch
+'R2.Future.deepRaw' depends on axioms: [propext, Classical.choice, Quot.sound]
++ PortCount
+'R2.Future.allDeep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.exitCount' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Repair
+'R2.Future.stableSlotRaw' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Erosion
+'R2.Future.onePass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.manyPass' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Real
+([(15, 1), (16, 2), (17, 1), (18, 2)], [(20, 0)], [(13, 1), (8, 2), (3, 0)], [(18, 2), (13, 1), (8, 2), (3, 0)],
+  [(20, 0), (8, 2), (3, 0)])
+'R2.Future.Real.parserPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.Real.gridProtected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.Real.actualVisit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Future.Real.paid' depends on axioms: [propext, Classical.choice, Quot.sound]
+十三个模块全部重编。
