@@ -7,7 +7,7 @@ math="${FM_MATH_LAKE:-$repo/formal_math/.lake}"
 lab="${FM_LAB_LAKE:-$repo/formal_lab/.lake}"
 test -f "$math/build/lib/lean/Chan/Proofs/CanonicalTowerExistence.olean" || { echo '请先准备 formal_math 的构建产物。' >&2; exit 2; }
 mode=${2:-all}
-case "$mode" in all|canonical-depth) ;; *) echo "第二参数仅可取 canonical-depth（省略为全部）。" >&2; exit 2;; esac
+case "$mode" in all|canonical-depth|stream-depth) ;; *) echo "第二参数可取 canonical-depth 或 stream-depth（省略为全部）。" >&2; exit 2;; esac
 if [ "$mode" = all ]; then
 test -f "$lab/build/lib/lean/ChanLab/Proved/Maximality/Defs.olean" || { echo '请先在指定基线构建 ChanLab.Proved.Maximality.Defs。' >&2; exit 2; }
 fi
@@ -29,6 +29,11 @@ check canonical-motif Aligned
 check canonical-motif Ledgers
 check rule-lift Selection
 for module in Cell Tile Coarse Row Zig Depth Decimal Realize; do check inflate-depth "$module"; done
+fi
+# 流证书使用同一组规范深度模块；整套重放只编一次。
+if [ "$mode" != canonical-depth ]; then
+  REPO_DIR="$repo" CHAN_OLEAN_DIR="$math/build/lib/lean" MATHLIB_SEARCH_PATH="$deps" BUILD_DIR="$build/stream" LEAN_BIN="$lean" bash "$src/stream-depth/rebuild.sh"
+  exit 0
 fi
 # 新母形会导入另一个 Cell/Tile/Depth 等，不能读取旧包输出。
 mkdir -p "$build/canonical/ChanLab/Proved/Tower"

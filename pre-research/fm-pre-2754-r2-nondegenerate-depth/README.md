@@ -1,8 +1,12 @@
-# 非退化递归：默认九段规则可在每个有限深度首次到端确认趋势
+# 非退化递归：任意有限塔，固定深度的无限确认流
 
 **给定任意 d≥1，可以造出一条严格共端的有理价格折线，使主线默认九段规则从 9^d 段实际升 d 层，终于一段 0→10。** 每层的每块在自己的右端首次确认；用同一对分块边界做完整枢账，真实分类为随粗段净价方向的上涨或下跌。研究库实际计算的 `confirmedCuts` 与 `canonicalCuts` 均逐行等于这座塔的切点。底层输入作任意合法延拓后，这些旧行仍逐行是两种新行的前缀。每个 d 可取不同输入；没有把任意行情、单条无限流或唯一枢账写进结论。
 
 看[九段内的两份不同账：规则为什么确认，趋势为什么成立](canonical-depth/结果.md)、同一见证上的[总定理 finiteCanonicalConfirmed](canonical-depth/CanonicalDepth.lean)和[内核回执](canonical-depth/final-run.log)。以下两组实例分辨极大性与规则选点，两者均不由“确认为块”自动给出。
+
+## 固定观察深度：同一条价格历史可不断确认新块
+
+上面的有限塔是“给定深度，存在有限输入”。[无限流证书](stream-depth/结果.md)则给出同一个可执行读数器：任取固定行 k≥0，都能为它指定一条无限价格序列，使每个有限前缀都是**同一条**序列的开头。记 B=9^(k+1)，前 n 次价格输入恰发布 ⌊max(n−2,0)/B⌋ 个块；第 j 个块（从 0 编号）在前缀长 (j+1)B+2 首次发表。对任何价格延拓，已发的块身份仍在；在构造路径后续每个整块里程碑，这些块各有相同方向的分类证书。不同 k 可用不同输入，未宣称单条流同时对所有深度活跃。见[总定理与分类](stream-depth/Infinite.lean)、[B 修订接口上的可执行 reader](stream-depth/Stream.lean)及[内核与实读回执](stream-depth/final-run.log)。
 
 ## 新母形：固定两层，比较 A、强制 B 与 C 三种取账
 
@@ -34,4 +38,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时重放全部 31 个专题模块与两个原版研究库模块；只核新的任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时依次重放两层对照、任意深度和无限流证书；需在指定基线备好 `formal_math` 与 Mathlib 构建产物。只核流及其规范深度依赖时用 `bash replay.sh /path/to/NewChanlun stream-depth`，只核任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
