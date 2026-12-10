@@ -221,4 +221,26 @@ theorem livenessHyp_posAffine_iff
     rw [hsrc]
     cases side <;> dsimp only at hcmp ⊢ <;> nlinarith
 
+/-- `InertiaHyp` 的正仿射等变引理：当 `0 < a` 时，换价路径 `t ↦ a * x t + b`
+在缩放上界 `a * cap` 下满足 `InertiaHyp`，当且仅当原路径 `x` 在 `cap` 下满足 `InertiaHyp`。 -/
+theorem inertiaHyp_posAffine_iff (x : InfPath ℚ) (cap a b : ℚ) (ha : 0 < a) :
+    InertiaHyp (fun t => a * x t + b) (a * cap) ↔ InertiaHyp x cap := by
+  have hdiff : ∀ t : ℕ,
+      |((a * x (t + 2) + b) - (a * x (t + 1) + b)) -
+        ((a * x (t + 1) + b) - (a * x t + b))| =
+      a * |(x (t + 2) - x (t + 1)) - (x (t + 1) - x t)| := by
+    intro t
+    have heq : ((a * x (t + 2) + b) - (a * x (t + 1) + b)) -
+        ((a * x (t + 1) + b) - (a * x t + b)) =
+        a * ((x (t + 2) - x (t + 1)) - (x (t + 1) - x t)) := by ring
+    rw [heq, abs_mul, abs_of_pos ha]
+  unfold InertiaHyp
+  constructor <;> rintro ⟨h0, hall⟩ <;> refine ⟨by nlinarith, fun t => ?_⟩
+  · have ht := hall t
+    rw [hdiff t] at ht
+    nlinarith
+  · have ht := hall t
+    rw [hdiff t]
+    nlinarith
+
 end Chan.Proofs.HypothesesBasics
