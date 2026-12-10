@@ -1,0 +1,128 @@
+[
+  {
+    "n": 3,
+    "filter": "full",
+    "seen": 22,
+    "seqs": 22,
+    "struct_classes": 4,
+    "max_class": 10,
+    "compression_ratio": 5.5,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 0.11
+  },
+  {
+    "n": 4,
+    "filter": "full",
+    "seen": 102,
+    "seqs": 102,
+    "struct_classes": 8,
+    "max_class": 33,
+    "compression_ratio": 12.75,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 0.09
+  },
+  {
+    "n": 5,
+    "filter": "full",
+    "seen": 562,
+    "seqs": 562,
+    "struct_classes": 18,
+    "max_class": 112,
+    "compression_ratio": 31.22,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 0.11
+  },
+  {
+    "n": 6,
+    "filter": "full",
+    "seen": 3618,
+    "seqs": 3618,
+    "struct_classes": 38,
+    "max_class": 521,
+    "compression_ratio": 95.21,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 0.29
+  },
+  {
+    "n": 7,
+    "filter": "full",
+    "seen": 26586,
+    "seqs": 26586,
+    "struct_classes": 84,
+    "max_class": 2415,
+    "compression_ratio": 316.5,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.09
+  },
+  {
+    "n": 8,
+    "filter": "full",
+    "seen": 219798,
+    "seqs": 219798,
+    "struct_classes": 186,
+    "max_class": 14520,
+    "compression_ratio": 1181.71,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 21.32
+  },
+  {
+    "n": 9,
+    "filter": "up_and_canSeed0",
+    "seen": 1009343,
+    "seqs": 908750,
+    "struct_classes": null,
+    "max_class": null,
+    "compression_ratio": null,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 98.26
+  }
+]

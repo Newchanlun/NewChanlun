@@ -1,0 +1,98 @@
+[
+  {
+    "n": 12,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 1404,
+    "max_class": 47,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.0
+  },
+  {
+    "n": 13,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 2040,
+    "max_class": 36,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.21
+  },
+  {
+    "n": 14,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 2700,
+    "max_class": 16,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.44
+  },
+  {
+    "n": 15,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 3417,
+    "max_class": 10,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.71
+  },
+  {
+    "n": 16,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 3911,
+    "max_class": 8,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 2.98
+  },
+  {
+    "n": 17,
+    "samples": 5000,
+    "seed": 263420261210,
+    "unique_struct_classes": 4353,
+    "max_class": 5,
+    "fails": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sec": 3.24
+  }
+]

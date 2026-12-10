@@ -1,0 +1,14 @@
+{
+  "n": 10,
+  "filter": "up_canSeed0_firstCut3_aboveZG",
+  "seqs": 532995,
+  "fails": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "sec": 83.5
+}
