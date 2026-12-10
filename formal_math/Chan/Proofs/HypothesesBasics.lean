@@ -1085,4 +1085,42 @@ theorem green_bar_before_top_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ
   rw [heq] at hst_dea
   linarith
 
+/-! ## 四、对抗延拓定理（待证清单第 6 项） -/
+
+/-- 任意有限前缀的对抗延拓定理：对任意长度 `onset + 1` 的有限前缀 `h`、任意锚定区间 `anchor`
+与方向 `side`，存在无限延拓路径 `x` 与加速度上界 `cap`，使 `prefixOf x (onset + 1) = h`、
+`InertiaHyp x cap` 成立，且对一切严格晚于 `onset` 的时刻 `t`，价格始终严格位于离开侧核沿之外。 -/
+theorem adversarial_extension_avoids_crossing
+    (h : History ℚ) (onset : ℕ) (hlen : h.length = onset + 1)
+    (anchor : Bar ℚ) (side : Dir) :
+    ∃ (x : InfPath ℚ) (cap : ℚ),
+      prefixOf x (onset + 1) = h ∧
+      InertiaHyp x cap ∧
+      ∀ t : ℕ, onset < t →
+        match side with
+        | .up => anchor.hi < x t
+        | .down => x t < anchor.lo := by
+  let extVal : ℚ := match side with | .up => anchor.hi + 1 | .down => anchor.lo - 1
+  let x : InfPath ℚ := fun t => h[t]?.getD extVal
+  let cap : ℚ := (Finset.range (onset + 1)).sum
+    (fun t => |(x (t + 2) - x (t + 1)) - (x (t + 1) - x t)|)
+  have hcap_nn : 0 ≤ cap := Finset.sum_nonneg fun _ _ => abs_nonneg _
+  have htail : ∀ t : ℕ, onset < t → x t = extVal := by
+    intro t ht
+    simp only [x, List.getElem?_eq_none (by omega : h.length ≤ t), Option.getD_none]
+  refine ⟨x, cap, ?_, ⟨hcap_nn, ?_⟩, ?_⟩
+  · apply List.ext_getElem (by simp [prefixOf, hlen])
+    intro i hi1 hi2
+    simp only [prefixOf, List.getElem_ofFn, x, List.getElem?_eq_getElem hi2, Option.getD_some]
+  · intro t
+    by_cases ht : t < onset + 1
+    · exact Finset.single_le_sum
+        (f := fun k => |(x (k + 2) - x (k + 1)) - (x (k + 1) - x k)|)
+        (fun _ _ => abs_nonneg _) (Finset.mem_range.mpr ht)
+    · rw [htail (t + 2) (by omega), htail (t + 1) (by omega), htail t (by omega)]
+      simpa using hcap_nn
+  · intro t ht
+    rw [htail t ht]
+    cases side <;> dsimp only [extVal] <;> linarith
+
 end Chan.Proofs.HypothesesBasics
