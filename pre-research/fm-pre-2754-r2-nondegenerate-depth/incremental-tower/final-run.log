@@ -1,0 +1,18 @@
+工程 3e405c318cab255d489c39f8c11a07b8232dd5b7（本机依赖路径省略）
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ zsh check.zsh -o Transducer.olean Transducer.lean
+'R2.IncTower.transLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Cascade.olean Cascade.lean
++ zsh check.zsh -o Bridge.olean Bridge.lean
+'R2.IncTower.bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Refinement.olean Refinement.lean
+'R2.IncTower.finiteRows' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o PricesTower.olean PricesTower.lean
+'R2.IncTower.everyRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncTower.idsEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o OnlineEvents.olean OnlineEvents.lean
+'R2.IncTower.batchEvent' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Consumer.olean Consumer.lean
+(some (720, 729), some (648, 729), some (0, 729))
+'R2.IncTower.consumeMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+七个模块复建通过
