@@ -1,0 +1,19 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 CallReplication.Pricing
+'R2.CallReplication.priceMartingale' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Static
+'R2.CallReplication.noLongThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Dynamic
+'R2.CallReplication.positiveMiss' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Signed
+'R2.CallReplication.signedReplica' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallReplication.twoTranches' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallReplication.positiveTwoCounterpart' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Fair
+'R2.CallReplication.extendedNoArbitrage' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Approx
+'R2.CallReplication.sameCapitalApprox' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallReplication.Tiers
+'R2.CallReplication.tierMiss' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallReplication.sameContract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallReplication.outsideSupport' depends on axioms: [propext, Classical.choice, Quot.sound]
