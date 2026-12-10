@@ -1,0 +1,26 @@
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+段空前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/finite-seg-empty/rebuild-20261210T222333Z
+取笔前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
++ Binary
++ Shape
++ Stack
++ Sixteen
++ Count
+'R2.Binary.exact18' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Machine
+'R2.Binary.raw' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.noTwo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.needsThree' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Witness
+'R2.Binary.nineteen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.fullControl' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Tables
++ Minimum
+'R2.Binary.Minimal.refined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.Minimal.rightEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.Minimal.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Binary.Minimal.minimal' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Fork3
+'R2.Ternary.fork' depends on axioms: [propext, Classical.choice, Quot.sound]
+十个模块全部重编。
