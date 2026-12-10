@@ -184,4 +184,12 @@ theorem exists_efficient_identical_market_for_path (x : InfPath ℚ) :
     subst ha; subst hb
     exact hne rfl
 
+/-- 【核验工位建议追加】带自由估值参数的 `EfficientPriceMarket` 在市场层恒可满足：
+对任意带标签市场 `m`，存在估值函数 `value` 使 `EfficientPriceMarket m value`。
+这条把「估值参数任取时价格有效性没有内容」写成显式陈述。 -/
+theorem efficientPriceMarket_exists_value (m : TaggedMarket) :
+    ∃ value : List (List OrderEvent) → ℚ, EfficientPriceMarket m value := by
+  refine ⟨fun pre => tradePrice m (pre.length - 1), fun t => ?_⟩
+  simp [prefixOf]
+
 end Chan.Proofs.HypothesesBasics
