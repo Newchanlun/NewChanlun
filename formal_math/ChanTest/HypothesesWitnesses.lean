@@ -13,21 +13,9 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
-/-!
-# M19a 命名假设与条件定理具体见证与反例（FM-51，#2730）
+/-! # 命名假设与条件定理的见证
 
-本模块收录票 #2730（FM-51）所需的具体见证、反例与前提可满足性实例，
-全部在 Lean 内核内完成证明，零 `sorry`，不导入 `ChanDyn`，不导入待证陈述文件 `Fm51Stmts`。
-
-内容分为四组：
-1. 门禁 14 缺失的满足见证、违反见证与五假设打包结构 `DynamicsHypBundle` 联合满足见证；
-2. 条件定理逐个去假设反例（去 `ExhaustionHyp`、去 `PullbackHyp` 零场与完整模型、
-   `LinearPullbackHyp` 替代 `PullbackHyp`、去 `LivenessHyp`、去 `StepsMonotone`、
-   去 `CarryCapBridge`）与去背驰前提对 `DivReturnsToCenterHyp` 的分离见证；
-3. 显式二次截止时刻紧度见证（再少一步不行）、`Chan.Hypotheses` 接口上的越沿不落核见证、
-   固定惯性帽对抗延拓缺外向初速条件反例、以及非对称柱列反例；
-4. 拟新增带前提一般陈述的前提可满足性实例。
--/
+本文件收录 `Chan/Hypotheses/Dynamics.lean` 各命名假设的满足与违反见证、条件定理逐个去假设与去背驰前提的反例、`Chan.Proofs.HypothesesBasics` 各主题的紧度与边界反例和前提可满足实例，以及惯性常数闭式与去惯性反例，输入多为手给。 -/
 
 @[expose] public section
 
@@ -38,9 +26,10 @@ open Chan.Defs.Order Chan.Defs.Path Chan.Defs.Signal Chan.Defs.Dynamics
 open Chan.Hypotheses Chan.Proofs.DynamicsCrossing Chan.Proofs.DivergenceLimitsBoundedTerm
 open ChanTest.DynamicsCrossingWitnesses ChanTest.Fm2556NestedAndLimitsWitnesses
 
-/-! ## 一、门禁 14 缺失见证与五假设打包联合见证 -/
+/-! ## 一、命名假设满足与违反见证及 `DynamicsHypBundle` 联合见证 -/
 
-/-- 手给异步两参与者市场：时刻 0 仅参与者 0 买入价 10，时刻 1 仅参与者 1 买入价 11。 -/
+/-- 手给异步两参与者市场：参与者为 `{⟨0⟩, ⟨1⟩}`，开盘价 `10`，时刻 `0` 仅参与者 `0` 以价 `10`、量 `1` 买入（`.up`），
+时刻 `1` 仅参与者 `1` 以价 `11`、量 `1` 买入（`.up`），其余时刻成交列表为空 `[]`。 -/
 def asyncTwoPartyMarket : TaggedMarket where
   participants := {⟨0⟩, ⟨1⟩}
   tape := fun t =>
@@ -61,7 +50,7 @@ def asyncTwoPartyMarket : TaggedMarket where
       · simp [h0, h1] at he
   openingPrice := 10
 
-/-- 门禁 14 满足见证：手给两参与者异步市场 `asyncTwoPartyMarket` 满足 `NonIdenticalTrading`。 -/
+/-- 满足见证：手给异步两参与者市场 `asyncTwoPartyMarket` 满足 `NonIdenticalTrading`。 -/
 theorem wit_nonIdenticalTrading_sat : NonIdenticalTrading asyncTwoPartyMarket := by
   refine ⟨0, 1, ⟨⟨0⟩, .up, 10, 1⟩, by simp [asyncTwoPartyMarket],
     ⟨⟨1⟩, .up, 11, 1⟩, by simp [asyncTwoPartyMarket], by decide, ?_⟩
@@ -76,8 +65,8 @@ def quadPath (t : ℕ) : ℚ := (t : ℚ) ^ 2
 /-- 手给三次增长价格路径 `t ↦ t^3`。 -/
 def cubicPath (t : ℕ) : ℚ := (t : ℚ) ^ 3
 
-/-- 门禁 14 违反见证：`quadPath` 违反 `InertiaHyp _ 1`（二阶差分恒为 `2`）；
-`cubicPath` 对任意 `cap : ℚ` 均违反 `InertiaHyp`（第 `t` 步二阶差分为 `6 * t + 6`）。 -/
+/-- 违反见证：手给路径 `quadPath` 违反 `InertiaHyp quadPath 1`（二阶差分恒为 `2`）；
+手给路径 `cubicPath` 对任意 `cap : ℚ` 均违反 `InertiaHyp cubicPath cap`（从 `t` 起的二阶差分为 `6 * t + 6`）。 -/
 theorem wit_inertiaHyp_violated :
     ¬ InertiaHyp quadPath 1 ∧ ∀ cap : ℚ, ¬ InertiaHyp cubicPath cap := by
   constructor
@@ -99,9 +88,9 @@ theorem wit_inertiaHyp_violated :
     have hn_nonneg : (0 : ℚ) ≤ (n : ℚ) := Nat.cast_nonneg n
     linarith
 
-/-- 门禁 14 违反见证与奇长满足见证：分别否证 `SymUnimodalBarGroupHyp` 的四个合取条件
-（空表 `[]`、非对称 `[1, 2]`、含负 `[-1]`、对称非单峰 `[2, 1, 2]`），
-并见证奇数长对称单峰 `[1, 2, 1]` 满足 `SymUnimodalBarGroupHyp` 且 `2 * halfPeakArea [1, 2, 1] = 4`。 -/
+/-- 违反见证与奇长满足见证：手给四个列表 `[]`、`[1, 2]`、`[-1]`、`[2, 1, 2]`（依次不满足非空、对称、非负、
+左半不减四个合取项）均不满足 `SymUnimodalBarGroupHyp`；
+手给奇长列表 `[1, 2, 1]` 满足 `SymUnimodalBarGroupHyp` 且 `2 * halfPeakArea [1, 2, 1] = 4`。 -/
 theorem wit_symUnimodalBarGroupHyp_violated_and_odd_sat :
     ¬ SymUnimodalBarGroupHyp [] ∧
     ¬ SymUnimodalBarGroupHyp [1, 2] ∧
@@ -124,7 +113,9 @@ theorem wit_symUnimodalBarGroupHyp_violated_and_odd_sat :
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl <;> norm_num
 
-/-- 门禁 14 违反见证：`asyncTwoPartyMarket` 在恒取 `0` 的估值函数下不满足 `EfficientPriceMarket`。 -/
+/-- 违反见证：对固定手给的恒零估值函数 `fun _ => 0`，
+手给市场 `asyncTwoPartyMarket` 不满足 `EfficientPriceMarket`（因时刻 `0` 成交价 `10 ≠ 0`）；
+本反例仅针对所选恒零估值成立，不否定存在其他估值函数使该市场满足 `EfficientPriceMarket`。 -/
 theorem wit_efficientPriceMarket_violated :
     ¬ EfficientPriceMarket asyncTwoPartyMarket (fun _ => 0) := by
   intro heff
@@ -133,8 +124,7 @@ theorem wit_efficientPriceMarket_violated :
     Option.map_some, Option.getD_some] at h0
   norm_num at h0
 
-/-- 门禁 14 强违反见证：在核 `[0, 1]` 上，零回复场对任意参数 `κ slack : ℚ`
-均不满足 `LinearPullbackHyp`。 -/
+/-- 违反见证：在手给核 `[0, 1]` 与手给零回复场 `fun _ => 0` 上，对任意参数 `κ slack : ℚ` 均不满足 `LinearPullbackHyp`。 -/
 theorem wit_linearPullbackHyp_violated_all_params (κ slack : ℚ) :
     ¬ LinearPullbackHyp ⟨0, 1, by decide⟩ (fun _ => 0) κ slack := by
   intro h
@@ -153,21 +143,21 @@ theorem wit_linearPullbackHyp_violated_all_params (κ slack : ℚ) :
   rw [hcalc] at hle
   linarith
 
-/-- 五项动力学假设打包结构 `DynamicsHypBundle` 的联合满足见证：
-复用主干 `consolActiveAgreement` 并配奇数长对称单峰柱列 `[1, 2, 1]`。 -/
+/-- 五项动力学假设打包结构 `DynamicsHypBundle` 的联合满足见证：在 `ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement` 与手给奇长对称单峰列表 `[1, 2, 1]` 上，
+`DynamicsHypBundle` 成立。 -/
 theorem wit_dynamicsHypBundle_sat :
     DynamicsHypBundle consolActiveAgreement [1, 2, 1] := by
   have hw := wit_active_agreement
   exact ⟨hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.1,
     wit_symUnimodalBarGroupHyp_violated_and_odd_sat.2.2.2.2.1⟩
 
-/-! ## 二、条件定理逐个去假设与去背驰前提的反例（待证清单第 5 项） -/
+/-! ## 二、条件定理逐个去假设与去背驰前提的反例 -/
 
-/-- 去 `ExhaustionHyp` 反例（对应 `crossing_of_exhaustion_pullback` 与
-`divReturnsToCenterHyp_of_exists_exhaustion_pullback`）：
-在主干实例 `consolNoBudget` 上，主干盘整背驰判据、最近枢配准、`LivenessHyp`、`InertiaHyp`、
-`PullbackHyp`、`LinearPullbackHyp`（`κ = 1, slack = 0`）与 `SymUnimodalBarGroupHyp [1, 2, 1]`
-全部成立，而对任意有理数预算均违反 `ExhaustionHyp`，且离开时刻 `8` 之后永不越过核上沿 `5`。 -/
+/-- 去 `ExhaustionHyp` 反例（对应 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback` 与 `divReturnsToCenterHyp_of_exists_exhaustion_pullback`）：在 `ChanTest.DynamicsCrossingWitnesses.consolNoBudget` 上，
+`ConsolDivEntry`、`DivOnline` 在手给前缀 `obsC` 与规格 `specC` 上均为 `true`，且 `LivenessHyp`、`InertiaHyp`、
+`PullbackHyp`、`LinearPullbackHyp`（`κ = 1, slack = 0`）与 `SymUnimodalBarGroupHyp [1, 2, 1]` 成立，
+而对任意预算 `b : ℚ` 均违反 `ExhaustionHyp`，
+且对一切 `t > consolNoBudget.onset`（即 `t > 8`）均不满足 `consolNoBudget.price t ≤ consolNoBudget.anchor.hi`（即 `≤ 5`）。 -/
 theorem wit_drop_exhaustion_counterexample :
     ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
     DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
@@ -193,9 +183,10 @@ theorem wit_drop_exhaustion_counterexample :
   exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1,
     wit_symUnimodalBarGroupHyp_violated_and_odd_sat.2.2.2.2.1, hno_exh, hno_cross⟩
 
-/-- 去 `PullbackHyp` 最简零场反例（对应 `crossing_of_exhaustion_pullback_raw`）：
-锚核 `[3, 5]`、零回复场 `fun _ => 0`、匀速路径 `t ↦ 6 + t`，满足 `InertiaHyp _ 0` 与
-零预算 `ExhaustionHyp`，对任意 `strength : ℚ` 违反 `PullbackHyp`，且永不越过核上沿 `5`。 -/
+/-- 去 `PullbackHyp` 零场反例（对应 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw`）：在手给锚核 `[3, 5]`、
+手给零回复场 `fun _ => 0` 与手给匀速路径 `t ↦ 6 + t` 上，满足 `InertiaHyp price 0` 与方向 `.up`、起点 `0`、
+预算 `0` 的 `ExhaustionHyp`，对任意 `strength : ℚ` 均违反 `PullbackHyp`，
+且对一切 `0 < t` 不满足 `price t ≤ 5`（永不越沿）。 -/
 theorem wit_drop_pullback_zero_field :
     let anchor : Bar ℚ := ⟨3, 5, by decide⟩
     let price : InfPath ℚ := fun t => 6 + (t : ℚ)
@@ -226,8 +217,8 @@ theorem wit_drop_pullback_zero_field :
     change 6 + (t : ℚ) ≤ 5 at hle
     linarith
 
-/-- 去 `PullbackHyp` 完整反模型所用输入：沿用 `marketC 6` 的前缀、读层器与震荡路径，
-仅将回复场换为常值 `+2`。 -/
+/-- 手给输入 `marketC 6 (fun _ => 2) 1`：沿用 `ChanTest.DynamicsCrossingWitnesses.marketC` 在 `low = 6`、
+预算 `1` 下的前缀、读层器、锚核与路径，回复场取常值 `2`。 -/
 def noPullMarket : DynamicsInputs := marketC 6 (fun _ => 2) 1
 
 private theorem noPullMarket_residual (i : ℕ) :
@@ -251,11 +242,12 @@ private theorem noPullMarket_residual (i : ℕ) :
         ↓reduceIte, he]
       norm_num
 
-/-- 去 `PullbackHyp` 完整反模型（对应 `crossing_of_exhaustion_pullback` 与
-`divReturnsToCenterHyp_of_exists_exhaustion_pullback`）：
-在 `noPullMarket` 上，主干盘整背驰判据、最近枢配准、`LivenessHyp`、`InertiaHyp`、
-`ExhaustionHyp`（预算 `1`）与 `SymUnimodalBarGroupHyp [1, 2, 1]` 全部成立，
-而对任意 `strength : ℚ` 均违反 `PullbackHyp`，且离开后永不越沿、`¬ DivReturnsToCenterHyp`。 -/
+/-- 去 `PullbackHyp` 反模型（对应 `Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback` 与 `divReturnsToCenterHyp_of_exists_exhaustion_pullback`）：在手给输入 `noPullMarket` 上，
+`ConsolDivEntry`、`DivOnline` 在 `obsC` 与 `specC` 上均为 `true`，且 `LivenessHyp`、`InertiaHyp`、
+`ExhaustionHyp`（预算 `noPullMarket.thrustBudget = 1`）与 `SymUnimodalBarGroupHyp [1, 2, 1]` 成立，
+而对任意 `strength : ℚ` 均违反 `PullbackHyp`，
+对一切 `t > noPullMarket.onset` 不满足 `noPullMarket.price t ≤ noPullMarket.anchor.hi`，
+且 `¬ DivReturnsToCenterHyp noPullMarket signalC`。 -/
 theorem wit_drop_pullback_full_model :
     ConsolDivEntry baseRule analyseC 0 3 obsC .up specC .strict = true ∧
     DivOnline baseRule analyseC 0 3 obsC .up specC .strict = true ∧
@@ -298,7 +290,7 @@ theorem wit_drop_pullback_full_model :
   exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hexh,
     wit_symUnimodalBarGroupHyp_violated_and_odd_sat.2.2.2.2.1, hnopull, hnocross, hnotdiv⟩
 
-/-- 手给几何衰减路径 `t ↦ (1 / 2)^t`（#2322 裁定第 7.2 节反例 2）。 -/
+/-- 手给几何衰减价格路径 `t ↦ (1 / 2)^t`。 -/
 def halfPowPath (t : ℕ) : ℚ := (1 / 2 : ℚ) ^ t
 
 private theorem halfPow_sum_le (n : ℕ) :
@@ -316,10 +308,10 @@ private theorem halfPow_sum_le (n : ℕ) :
   have hpos : (0 : ℚ) ≤ (3 / 2 : ℚ) * (1 / 2 : ℚ) ^ n := by positivity
   linarith
 
-/-- `LinearPullbackHyp` 替代 `PullbackHyp` 推不出越沿的内核反例：
-在核 `[-1, 0]`、回复场 `p ↦ -p` 与路径 `t ↦ (1/2)^t` 上，
-`LinearPullbackHyp`（`κ = 1, slack = 0`）、`InertiaHyp`（`cap = 1/4`）与
-`ExhaustionHyp`（预算 `3/2`）同时成立，而对一切 `t` 有 `0 < halfPowPath t`（永不越沿）。 -/
+/-- `LinearPullbackHyp` 替代 `PullbackHyp` 推不出越沿的反例：在手给核 `[-1, 0]`、
+手给回复场 `p ↦ -p` 与手给路径 `halfPowPath`（`t ↦ (1/2)^t`）上，`LinearPullbackHyp`（`κ = 1, slack = 0`）、
+`InertiaHyp`（`cap = 1/4`）与方向 `.up`、起点 `0`、预算 `3/2` 的 `ExhaustionHyp` 同时成立，
+而不存在 `0 < t` 使 `halfPowPath t ≤ 0`（永不越沿）。 -/
 theorem wit_linear_pullback_insufficient_for_crossing :
     let anchor : Bar ℚ := ⟨-1, 0, by decide⟩
     let restore : ℚ → ℚ := fun p => -p
@@ -370,14 +362,14 @@ theorem wit_linear_pullback_insufficient_for_crossing :
     have hpos : (0 : ℚ) < (1 / 2 : ℚ) ^ t := by positivity
     linarith
 
-/-- 手给向下背驰判据：读主干 `DivOnline` 在 `.down` 方向的值。 -/
+/-- 手给向下背驰判据（忽略传入的方向参数）：要求 `d.steps = (readerC 0 h).val.steps` 且 `DivOnline baseRule analyseC 0 3 h .down specC .strict = true`。 -/
 def downOnlySignalC : DivPred := fun h d _ =>
   d.steps = (readerC 0 h).val.steps ∧ DivOnline baseRule analyseC 0 3 h .down specC .strict = true
 
-/-- 去背驰前提对 `DivReturnsToCenterHyp` 的分离见证：
-在 `consolNoBudget` 上，最近枢配准成立且离开后永不越沿；
-取不成立的具体在线背驰判据 `downOnlySignalC` 时 `DivReturnsToCenterHyp` 成立，
-而去掉背驰前提（换为恒真判据 `fun _ _ _ => True`）时 `DivReturnsToCenterHyp` 为假。 -/
+/-- 背驰判据 `divNow` 对 `DivReturnsToCenterHyp` 真值的分离见证：在 `ChanTest.DynamicsCrossingWitnesses.consolNoBudget` 上，
+取手给判据 `downOnlySignalC` 时 `DivReturnsToCenterHyp consolNoBudget downOnlySignalC` 真空成立（因该判据在 `obsC` 上为假，
+蕴含前件不成立，并非发生越沿），
+而换为恒真判据 `fun _ _ _ => True` 时 `¬ DivReturnsToCenterHyp consolNoBudget (fun _ _ _ => True)` 成立。 -/
 theorem wit_drop_divNow_separates_divReturnsToCenterHyp :
     DivReturnsToCenterHyp consolNoBudget downOnlySignalC ∧
     ¬ DivReturnsToCenterHyp consolNoBudget (fun _ _ _ => True) := by
@@ -397,13 +389,14 @@ theorem wit_drop_divNow_separates_divReturnsToCenterHyp :
       wit_drop_exhaustion_counterexample.2.2.2.2.2.2.2.2
     exact hnocross (htrue trivial hw.2.2.2.2.2.2.2.1)
 
-/-- 恒返回空段表的读层器（复用 `Fm2556NestedAndLimitsWitnesses.emptyDecomp`）。 -/
+/-- 手给读层器：对任意层深 `k` 与任意历史均返回空段表分解 `ChanTest.Fm2556NestedAndLimitsWitnesses.emptyDecomp k`。 -/
 def emptyAllReader : StageReader ℚ ruleL := fun k _ => emptyDecomp k
 
-/-- 去 `LivenessHyp` 反例（对应 `DivergenceLimitsBoundedTerm.liveness_accumulates_K_disjoint_steps`
-与 `t3_of_liveness_and_cap_bridge`）：
-在恒零路径与 `emptyAllReader` 上，`StepsMonotone` 与 `CarryCapBridge`（`K = 1`）均成立，
-但对任意 `L` 违反 `LivenessHyp`、不累积 1 个段，且对任意 `bound` 违反 `BoundedTerminationAtDepth`。 -/
+/-- 去 `LivenessHyp` 反例（对应 `Chan.Proofs.DivergenceLimitsBoundedTerm.liveness_accumulates_K_disjoint_steps` 与 `t3_of_liveness_and_cap_bridge`）：在第 `0` 层、
+规则 `ruleL`、手给恒零路径 `x := fun _ => 0` 与手给读层器 `emptyAllReader` 上，
+`StepsMonotone` 与取 `pending = True, complete = False, promoted = False` 的 `CarryCapBridge`（`K = 1`，
+真空成立）均成立，而对任意 `L : ℕ` 违反 `LivenessHyp`，对任意前缀长度 `m` 不满足 `HasDisjointStepsFrom ... 0 1`，
+且在 `live := (· = x)` 下对任意 `bound : ℕ` 违反 `BoundedTerminationAtDepth`。 -/
 theorem wit_boundedTerm_drop_liveness :
     let x : InfPath ℚ := fun _ => 0
     StepsMonotone ruleL emptyAllReader 0 x ∧
@@ -455,8 +448,8 @@ def singleAltStage0 (idx : ℕ) : { d : Decomposition ℚ // d.rule = ruleL ∧ 
     }
   }, rfl, rfl⟩
 
-/-- 非单调读层器：第 0 层对长度 `≥ 2` 的前缀仅保留最新单步段 `[h.length - 2, h.length - 1]`，
-丢弃全部更早段，从而不满足 `StepsMonotone`。 -/
+/-- 手给非单调读层器：第 `0` 层对长度 `≥ 2` 的前缀返回单段分解 `singleAltStage0 (h.length - 2)`，
+对长度 `< 2` 的前缀返回空段表 `emptyDecomp 0`；第 `k + 1` 层恒返回 `emptyDecomp (k + 1)`。 -/
 def latestOnlyReader : StageReader ℚ ruleL := fun k h =>
   match k with
   | 0 => if h.length < 2 then emptyDecomp 0 else singleAltStage0 (h.length - 2)
@@ -477,11 +470,11 @@ private theorem hasDisjoint_two_false_of_len_le_one {xs : List (Seg ℚ)}
     | cons _ _ =>
       simp at hlen
 
-/-- 去 `StepsMonotone` 反例（对应 `liveness_accumulates_K_disjoint_steps` 与
-`t3_of_liveness_and_cap_bridge`）：
-在 `altPath` 与 `latestOnlyReader` 上，`LivenessHyp`（界 `2`）与 `CarryCapBridge`（`K = 2`）成立，
-但违反 `StepsMonotone`，对任意前缀均不满足 `HasDisjointStepsFrom ... 0 2`，
-且对任意 `bound` 违反 `BoundedTerminationAtDepth`。 -/
+/-- 去 `StepsMonotone` 反例（对应 `Chan.Proofs.DivergenceLimitsBoundedTerm.liveness_accumulates_K_disjoint_steps` 与 `t3_of_liveness_and_cap_bridge`）：在第 `0` 层、
+规则 `ruleL`、`altPath` 与手给读层器 `latestOnlyReader` 上，
+`LivenessHyp`（界 `2`）与取 `pending = True, complete = False, promoted = False` 的 `CarryCapBridge`（`K = 2`，
+真空成立）均成立，但违反 `StepsMonotone`，对任意前缀长度 `m` 不满足 `HasDisjointStepsFrom ... 0 2`，
+且在 `live := (· = altPath)` 下对任意 `bound : ℕ` 违反 `BoundedTerminationAtDepth`。 -/
 theorem wit_boundedTerm_drop_stepsMonotone :
     LivenessHyp ruleL latestOnlyReader 0 2 altPath ∧
     CarryCapBridge ruleL latestOnlyReader 0 2
@@ -563,10 +556,10 @@ theorem wit_boundedTerm_drop_stepsMonotone :
     obtain ⟨_, _, _, hres⟩ := hbt altPath rfl 0 () trivial
     rcases hres with hf | ⟨_, _, hf⟩ <;> exact hf
 
-/-- 去 `CarryCapBridge` 反例（对应 `t3_of_liveness_and_cap_bridge`）：
-在 `altPath` 与 `layer0OnlyReader` 上，`LivenessHyp`（界 `2`）与 `StepsMonotone` 均成立，
-但无 `CarryCapBridge` 时取 `pending = True, complete = False, promoted = False` 对任意 `bound`
-均违反 `BoundedTerminationAtDepth`。 -/
+/-- 去 `CarryCapBridge` 反例（对应 `Chan.Proofs.DivergenceLimitsBoundedTerm.t3_of_liveness_and_cap_bridge`）：在第 `0` 层、
+规则 `ruleL`、`altPath` 与 `layer0OnlyReader` 上，`LivenessHyp`（界 `2`）与 `StepsMonotone` 均成立，
+而取 `pending = True, complete = False, promoted = False` 时，对 `K = 1` 违反 `CarryCapBridge`，
+且在 `live := (· = altPath)` 下对任意 `bound : ℕ` 违反 `BoundedTerminationAtDepth`。 -/
 theorem wit_boundedTerm_drop_carryCapBridge :
     LivenessHyp ruleL layer0OnlyReader 0 2 altPath ∧
     StepsMonotone ruleL layer0OnlyReader 0 altPath ∧
@@ -592,17 +585,16 @@ theorem wit_boundedTerm_drop_carryCapBridge :
     obtain ⟨_, _, _, hres⟩ := hbt altPath rfl 0 () trivial
     rcases hres with hf | ⟨_, _, hf⟩ <;> exact hf
 
-/-! ## 三、紧度、越沿不落核、初速必要性与非对称反例 -/
+/-! ## 三、二次界紧度、越沿不落核、缺外向初速与非对称柱列反例 -/
 
-/-- 二次截止界紧度见证所用抛物线轨道：`0, 1, 1, 0, -2, ...`（二阶差分恒为 `-1`）。 -/
+/-- 手给抛物线价格路径 `t ↦ t - t * (t - 1) / 2`：前五项为 `0, 1, 1, 0, -2`（二阶差分恒为 `-1`）。 -/
 def tightParabola (t : ℕ) : ℚ :=
   (t : ℚ) - (t : ℚ) * ((t : ℚ) - 1) / 2
 
-/-- 二次截止时刻「再少一步不行」紧度见证：
-在核 `[-1, 0]`、双侧对称内向常值回复场（`p < -1` 取 `1`、`0 < p` 取 `-1`、核内取 `0`）、
-`onset = 0`、零预算与强度 `1` 下，`tightParabola` 满足 `ExhaustionHyp` 与 `PullbackHyp`，
-二次不等式在 `M = 2` 处取等（`≤ 0`），而 `t = 1` 与 `t = 2` 均严格高于 `0`，
-恰好 `t = 3 = 0 + 1 + 2` 首次触及核沿 `0`。 -/
+/-- 二次截止时刻紧度见证：在手给核 `[-1, 0]`、手给分段常值回复场（`p < -1` 取 `1`、`0 < p` 取 `-1`、核内取 `0`）、方向 `.up`、`onset = 0`、
+预算 `0` 与强度 `1` 下，手给路径 `tightParabola` 满足 `ExhaustionHyp` 与 `PullbackHyp`，
+且在 `M = 2` 处满足二次截止不等式（`≤ 0`），同时 `0 < tightParabola 1`、
+`0 < tightParabola 2` 且 `tightParabola 3 = 0`（在窗口右端点 `t = 0 + 1 + 2 = 3` 首次触及核沿 `0`）。 -/
 theorem wit_quadratic_window_tight :
     let anchor : Bar ℚ := ⟨-1, 0, by decide⟩
     let restore : ℚ → ℚ := fun p => if p < -1 then 1 else if 0 < p then -1 else 0
@@ -644,10 +636,9 @@ theorem wit_quadratic_window_tight :
   · simp only [tightParabola]; norm_num
   · simp only [tightParabola]; norm_num
 
-/-- `Chan.Hypotheses` 接口上的越沿不落核见证（不导入 `ChanDyn`）：
-`consolActiveAgreement` 满足全部五项动力学假设 `DynamicsHypBundle` 并在 `t = 9` 越过核上沿 `5`，
-但此后只在 `1` 与 `7` 间跳动，对一切 `t > 8` 均不落入闭核 `[3, 5]`
-（同时反驳 `core_hit_in_window_of_step_le_width` 去掉步长不超过核宽条件后的版本）。 -/
+/-- `Chan.Hypotheses` 接口上的越沿不落核见证：在 `ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement` 与手给柱列 `[1, 2, 1]` 上，
+`DynamicsHypBundle` 成立，离开时刻 `onset = 8` 价格严格高于核上沿 `5`，时刻 `t = 9` 满足 `price 9 ≤ 5`（越沿），
+而对一切 `t > 8` 价格均不落入闭核 `[3, 5]`（表明去掉单步步长不超过核宽条件后，越沿与 `DynamicsHypBundle` 推不出落核）。 -/
 theorem wit_hypotheses_cross_without_core_hit :
     DynamicsHypBundle consolActiveAgreement [1, 2, 1] ∧
     consolActiveAgreement.anchor.hi < consolActiveAgreement.price consolActiveAgreement.onset ∧
@@ -669,9 +660,8 @@ theorem wit_hypotheses_cross_without_core_hit :
     norm_num at hhi
   · norm_num at hlo
 
-/-- 固定惯性帽对抗延拓缺「末步速度不朝核内」条件的反例：
-当 `cap = 0`、锚核 `[0, 0]`、前缀 `[2, 1]`（位置 `1 > 0` 但末步速度 `-1 < 0`）时，
-任何共享该前缀且满足 `InertiaHyp x 0` 的无限路径在 `t = 2` 必有 `x 2 = 0 ≤ 0`。 -/
+/-- 固定惯性帽对抗延拓缺末步速度不朝核内条件的反例：对手给前缀 `[2, 1]`（对应 `onset = 1`、末步速度 `-1 < 0`），
+任何满足 `prefixOf x 2 = [2, 1]` 且满足 `InertiaHyp x 0` 的无限路径 `x` 在 `t = 2` 必有 `x 2 ≤ 0`（对上沿为 `0` 的锚核在 `t = 2` 越沿）。 -/
 theorem wit_fixed_inertia_needs_outward_velocity :
     ∀ x : InfPath ℚ,
       prefixOf x 2 = [2, 1] →
@@ -689,15 +679,15 @@ theorem wit_fixed_inertia_needs_outward_velocity :
   have hzero : (x 2 - 1) - (1 - 2) = 0 := abs_nonpos_iff.mp hstep
   linarith
 
-/-- 对称柱列求和恒等式去掉对称性前提的反例：
-`[0, 1]` 非负且单调不减，但 `([0, 1] : List ℚ).sum = 1 ≠ 0 = 2 * halfPeakArea [0, 1]`。 -/
+/-- 对称柱列求和恒等式去掉对称性前提的反例：手给非对称列表 `[0, 1]` 满足 `([0, 1] : List ℚ).sum ≠ 2 * halfPeakArea [0, 1]`。 -/
 theorem wit_halfPeakArea_nonsym_counterexample :
     ([0, 1] : List ℚ).sum ≠ 2 * halfPeakArea [0, 1] := by
   decide +kernel
 
-/-! ## 四、拟新增带前提陈述的前提可满足性实例 -/
+/-! ## 四、带前提定理的前提可满足性实例 -/
 
-/-- 手给线性轨迹 `t ↦ t` 上由统一估值口径实现的带标签市场。 -/
+/-- 手给两参与者带标签市场：参与者为 `{⟨0⟩, ⟨1⟩}`，开盘价 `0`，时刻 `0` 仅参与者 `0` 以价 `0`、量 `1` 买入（`.up`），
+时刻 `t ≥ 1` 仅参与者 `1` 以价 `t`、量 `1` 买入（`.up`）。 -/
 def natLineMarket : TaggedMarket where
   participants := {⟨0⟩, ⟨1⟩}
   tape := fun t =>
@@ -710,19 +700,20 @@ def natLineMarket : TaggedMarket where
     · simp only [h0, ↓reduceIte, List.mem_singleton] at he; subst he; simp
   openingPrice := 0
 
-/-- 见证侧统一末笔估值口径（与 `Fm51Stmts` 独立定义，不导入 `Fm51Stmts`）。 -/
+/-- 本文件手给估值函数：取前缀 `pre` 末时刻成交列表中的最后一笔成交价；若 `pre` 为空或末时刻无成交，则返回 `0`（不向前追溯更早时刻）。 -/
 def lastTradeValLocal (pre : List (List OrderEvent)) : ℚ :=
   ((pre.getLast?.bind List.getLast?).map OrderEvent.price).getD 0
 
 /-- 手给换价后区间 `a = 2, b = 3` 作用在 `anchorC = [3, 5]` 上得到 `[9, 13]`。 -/
 def scaledAnchorC : Bar ℚ := ⟨9, 13, by decide⟩
 
-/-- 手给空分解读层器之外的缩放测试输入：在 `consolActiveAgreement` 上对价格和锚核施加 `2 * p + 3`，
-用恒返回单枢（核 `[9, 13]`）的占位读层器与恒真判据验证 `divReturnsToCenterHyp_posAffine_iff` 前提可满足。 -/
+/-- 手给中枢 `Center ℚ`：起点下标 `0`，由三段 `mkEdge 0 9 13`、`mkEdge 1 13 9`、`mkEdge 2 9 13` 构成且无延伸段，
+核为 `[9, 13]`。 -/
 def scaledCenterC : Center ℚ :=
   ⟨0, mkEdge 0 9 13, mkEdge 1 13 9, mkEdge 2 9 13, [], by decide, by simp⟩
 
-/-- 仅含单一中枢 `scaledCenterC`（核 `[9, 13]`）的合法分解，供正仿射前提可满足性实例使用。 -/
+/-- 手给第 `0` 层 `baseRule` 分解：含三段 `[mkEdge 0 9 13, mkEdge 1 13 9, mkEdge 2 9 13]`、
+单一中枢 `scaledCenterC`（核 `[9, 13]`）与空已完成块表。 -/
 def scaledSingleCenterStage : Decomposition ℚ where
   depth := 0
   rule := baseRule
@@ -751,23 +742,24 @@ def scaledSingleCenterStage : Decomposition ℚ where
   closingDir? := fun i => [mkEdge 0 9 13, mkEdge 1 13 9, mkEdge 2 9 13][i]?.map Seg.dir
   closingAtBase := fun _ _ => rfl
 
-/-- 手给常值读层器：第 0 层恒返回 `scaledSingleCenterStage`。 -/
+/-- 手给常值读层器：第 `0` 层对任意历史恒返回 `scaledSingleCenterStage`，其余层 `k ≠ 0` 恒返回空段表占位分解 `plainDecomp k []`。 -/
 def scaledReaderC : StageReader ℚ baseRule := fun k _ =>
   if hk : k = 0 then ⟨scaledSingleCenterStage, rfl, hk.symm⟩
   else ⟨plainDecomp k [], rfl, rfl⟩
 
-/-- `consolActiveAgreement` 经正仿射 `p ↦ 2 * p + 3` 变换后的对齐输入实例。 -/
+/-- 手给 `DynamicsInputs` 实例：在 `ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement` 基础上仅将 `readStage` 换为 `scaledReaderC`、
+`price` 换为 `t ↦ 2 * price t + 3`、`anchor` 换为 `scaledAnchorC`，其余字段不变。 -/
 def scaledActiveAgreement : DynamicsInputs :=
   { consolActiveAgreement with
     readStage := scaledReaderC
     price := fun t => 2 * consolActiveAgreement.price t + 3
     anchor := scaledAnchorC }
 
-/-- 拟新增陈述前提可满足性实例（第一部分）：
-覆盖第 2 项具体轨迹 `t ↦ t` 的两前提实现（含统一估值 `lastTradeValLocal`）与固定常值估值 `fun _ => 0` 的不可实现对照，
-以及第 7 项正仿射等变（`a = 2, b = 3`）中 `livenessHyp_posAffine_iff`、
-`divReturnsToCenterHyp_posAffine_iff`、`efficientPriceMarket_posAffine_iff` 与
-`sum_eq_two_mul_halfPeakArea_of_reverse` 的前提可满足性。 -/
+/-- 前提可满足性实例（第一部分）：在手给市场 `natLineMarket` 上见证轨迹 `t ↦ t` 在本文件手给估值 `lastTradeValLocal` 下同时满足 `EfficientPriceMarket` 与 `NonIdenticalTrading`，
+并对照证出固定恒零估值 `fun _ => 0` 无法实现该轨迹；
+同时在 `a = 2, b = 3` 与手给输入上给出 `Chan.Proofs.HypothesesBasics` 中 `livenessHyp_posAffine_iff`、
+`sum_eq_two_mul_halfPeakArea_of_reverse`、
+`divReturnsToCenterHyp_posAffine_iff` 与 `efficientPriceMarket_posAffine_iff` 的前提可满足性见证。 -/
 theorem wit_stmts_premises_part1 :
     (∀ t : ℕ, tradePrice natLineMarket t = (t : ℚ)) ∧
     EfficientPriceMarket natLineMarket lastTradeValLocal ∧
@@ -851,11 +843,11 @@ def gentleReturnPath (t : ℕ) : ℚ :=
 /-- 手给满足固定惯性帽外向初速条件的轨迹：`6, 7, 8, ...`（二阶差分恒为 `0`）。 -/
 def outwardLinePath (t : ℕ) : ℚ := 6 + (t : ℚ)
 
-/-- 拟新增陈述前提可满足性实例（第二部分）：
-覆盖第 6a 项（`crossing_in_quadratic_window`、`crossingWindowBound_satisfies_quadratic`、
-`crossing_in_closed_window`、`core_hit_in_window_of_step_le_width`）与第 6b 项
-（`adversarial_extension_avoids_crossing`、`adversarial_extension_refutes_divReturnsToCenterHyp`、
-`adversarial_extension_fixed_inertia`）的全部前提可满足性。 -/
+/-- 前提可满足性实例（第二部分）：在手给路径 `gentleReturnPath`、手给前缀 `[6, 7]`、
+`ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement` 与手给路径 `outwardLinePath` 上，
+依次给出 `Chan.Proofs.HypothesesBasics` 中 `core_hit_in_window_of_step_le_width`（`onset = 0, bound = 2`）、
+`adversarial_extension_avoids_crossing`（`onset = 1`）、
+`adversarial_extension_refutes_divReturnsToCenterHyp` 与 `adversarial_extension_fixed_inertia`（`onset = 1, cap = 0`）的前提可满足性见证。 -/
 theorem wit_stmts_premises_part2 :
     (anchorC.hi < gentleReturnPath 0 ∧
       (∃ t : ℕ, 0 < t ∧ t ≤ 2 ∧ gentleReturnPath t ≤ anchorC.hi) ∧
@@ -882,32 +874,33 @@ theorem wit_stmts_premises_part2 :
   · simp [outwardLinePath, anchorC]; norm_num
   · simp [outwardLinePath]
 
-/-! ## 惯性三条界的常数与去惯性反例 -/
+/-! ## 五、惯性假设下标准参数 `(12, 26, 9)` 首值播种 MACD 的常数闭式与去惯性反例 -/
 
 open Chan.Proxy
 
-/-- 见证侧标准参数 `(12, 26, 9)`、三线首值播种的 MACD 参数（与陈述文件的 `stdMacd` 同式，独立定义）。 -/
+/-- 标准参数 `(12, 26, 9)`、三线首值播种的 MACD 参数 `MacdParams.firstValue 12 26 9`。 -/
 def stdMacdLocal : MacdParams := MacdParams.firstValue 12 26 9 (by decide)
 
-/-- 常数闭式：`q26 = 25/27`、`q12 = 11/13`、`q9 = 4/5` 时，
-`Σ_{j≥0} (j+1) k_j = q26/(1-q26)^2 - q12/(1-q12)^2 = 133`，
-`Σ_{j≥0} k_j = q26/(1-q26) - q12/(1-q12) = 7`，
-`133 + (q9/(1-q9)) * 7 = 161`。 -/
+/-- 有理数闭式等式：取 `q26 = 25/27`、`q12 = 11/13`、`q9 = 4/5` 时，
+有 `q26 / (1 - q26)^2 - q12 / (1 - q12)^2 = 133`、
+`q26 / (1 - q26) - q12 / (1 - q12) = 7` 以及 `133 + (q9 / (1 - q9)) * 7 = 161`（不涉及无穷级数求和本身）。 -/
 theorem wit_inertia_constants_closed_form :
     (25 / 27 : ℚ) / (1 - 25 / 27) ^ 2 - (11 / 13) / (1 - 11 / 13) ^ 2 = 133 ∧
     (25 / 27 : ℚ) / (1 - 25 / 27) - (11 / 13) / (1 - 11 / 13) = 7 ∧
     (133 : ℚ) + (4 / 5) / (1 - 4 / 5) * 7 = 161 := by
   norm_num
 
-/-- 手给价格（情形 F 形状）：`0, 2000, 4001, 6003` 逐笔加速上冲，随后 5 根各跌 `8`（共跌 `40`），此后走平于 `5963`。 -/
+/-- 手给价格路径：下标 `0` 至 `8` 依次取 `[0, 2000, 4001, 6003, 5995, 5987, 5979, 5971, 5963]`（前 4 点逐笔加速上冲，
+随后 5 步每步跌 `8`），下标 `≥ 9` 越界时均取 `5963`。 -/
 def caseFPath : InfPath ℚ := fun i =>
   [0, 2000, 4001, 6003, 5995, 5987, 5979, 5971, 5963].getD i 5963
 
-/-- 去掉惯性假设的反例：取 `a = 1`。见顶那根之前的两个二阶差分绝对值都不超过 `1`，
-只有见顶那一步（下标 `2` 的二阶差分为 `-2010`）违反，因而 `¬ InertiaHyp caseFPath 1`；
-`t = 3` 是见顶那根（`caseFPath 4 ≤ caseFPath 3`），而 `dif > 133`、`dea > 161`，
-且 `u ≤ 3` 的柱子全部非负（取 `s = t = 3` 时第三条界的结论落空）。
-三条界的其余前提全部成立，只缺惯性。 -/
+/-- 去掉惯性假设的反例（取 `a = 1` 作为 `InertiaHyp` 的 `cap`，
+参数为标准 `(12, 26, 9)` 首值播种 `stdMacdLocal`）：手给路径 `caseFPath` 对 `i < 2` 满足二阶差分绝对值不超过 `1`，
+但满足 `¬ InertiaHyp caseFPath 1`（除 `i = 2` 处二阶差分为 `-2010` 外，`i = 7` 处跌势走平也有二阶差分 `8`，并非仅一处违例）；
+在 `t = 3` 处满足 `caseFPath 4 ≤ caseFPath 3`、`133 * 1 < dif`、
+`161 * 1 < dea` 且对一切 `u ≤ 3` 有 `0 ≤ hist`（对第三条界而言，本见证在 `t = 3` 仅能取 `s = t = 3`，
+结论是在空区间 `3 < u ≤ 3` 上失效）。 -/
 theorem wit_inertia_bounds_fail_without_inertia :
     (∀ i : ℕ, i < 2 →
       |(caseFPath (i + 2) - caseFPath (i + 1)) - (caseFPath (i + 1) - caseFPath i)| ≤ 1) ∧
