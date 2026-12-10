@@ -1,0 +1,32 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+通过 BookSplit
+'R2.Atomize.split_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.nonempty_of_rank' depends on axioms: [propext, Quot.sound]
+'R2.Atomize.defaultRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ConfirmedCover
+通过 IntervalDP
+通过 IntervalWindows
+通过 TypedInterval
+'R2.Interval.Cases.sameWindows_fourToZero' depends on axioms: [propext, Quot.sound]
+'R2.Interval.fixedBook_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.concreteBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.qVerdicts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.noType' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 IntervalCases
+'R2.Atomize.Cases.keepTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.unchangedMiddleImpossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.actualRefinement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.greedyMiddleKinds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.allEnds' depends on axioms: [propext, Quot.sound]
+通过 AtomCases
