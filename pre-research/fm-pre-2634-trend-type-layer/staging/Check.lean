@@ -1,9 +1,0 @@
-import ChanLab.Proved.TrendType.ThresholdZero
-#check List.getLast?_cons_cons
-#check List.getLast?_eq_some_getLast
-#check List.getLast_cons_cons
-#check List.head?_append
-#check List.head?_flatten
-#check List.flatten_head?
-#check List.head?_eq_head
-#check List.head?_cons

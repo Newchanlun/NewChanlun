@@ -1,0 +1,43 @@
+'ChanLab.TrendType.CarryDepth1MaxExtNeverTrend_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.ConsolidationPairsAlwaysAbsorbed_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.ExpansionPairsAlwaysAbsorbedCurrent_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.ExpansionPairsAlwaysAbsorbedMerged_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.MergedFirstPointReachable_refuted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.SettledRowAtomicProjection' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.TrendTypeUpperAlwaysAlternates_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.TrendTypeUpperAlwaysStrictPriceDir_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.TrendTypeUpperAlwaysZigzag_refuted' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.absorptionWitness10_kernel' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.carryDepth1TrendWitness58_kernel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.carry_depth0_maxExt_classifyTrend_not_trend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanLab.TrendType.carry_zigzag_maxExt_classifyTrend_not_trend' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanLab.TrendType.chainToFinished_classifyTrend_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.chainToFinished_last_center_stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.chainToFinished_reverse_head_not_lt_cut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.classifyTrend_not_trend_iff' depends on axioms: [propext]
+'ChanLab.TrendType.crossBlockFirstBuy_control_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.firstPoint_false_of_completed_chainToFinished' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanLab.TrendType.greedyCenters_maxExt_carry_structure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.isolatedAtomicBlock_consistent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.maximalTrendGrouping_existsUnique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.maximalTrendGrouping_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.mergeTrendTypes_cons_adjacent_not_separated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanLab.TrendType.mergeTrendTypes_isClassifiedChain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.mergeTrendTypes_isolated_head_consistent' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.mergeTrendTypes_single_consistent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.noCap_all_depths_classifyTrend_not_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.sameLevel0_all_depths_classifyTrend_not_trend' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.splitMaximalGroups_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.three_rules_depth0_maxExt_no_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanLab.TrendType.tt2AltWitness7_kernel' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.tt2StrictWitness7_kernel' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.tt2ZigzagWitness7_kernel' depends on axioms: [propext, Quot.sound]
+'ChanLab.TrendType.upgradeBlock_classifyTrend_none' depends on axioms: [propext, Quot.sound]

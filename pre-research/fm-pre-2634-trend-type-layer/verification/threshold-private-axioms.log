@@ -1,0 +1,2 @@
+'_private._stdin.0.ChanLab.TrendType.firstBreakOrExpand?_stop_le_local' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.win_start_stop_local' depends on axioms: [propext, Quot.sound]

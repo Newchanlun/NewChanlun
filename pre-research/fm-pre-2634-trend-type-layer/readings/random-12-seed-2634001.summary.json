@@ -1,0 +1,42 @@
+{
+  "tag": "random-12-seed-2634001",
+  "sequences": 5000,
+  "valid": 5000,
+  "with_groups": 4742,
+  "consolidation": 7664,
+  "uptrend": 19,
+  "downtrend": 12,
+  "unclassified": 0,
+  "trend_chain_lengths": {
+    "2": 30,
+    "3": 1
+  },
+  "current_pairs": 458,
+  "current_same": 92,
+  "merged_pairs": 2953,
+  "merged_same": 660,
+  "tt2_alt_fail": 652,
+  "tt2_strict_fail": 342,
+  "tt2_joined_fail": 0,
+  "tt2_zigzag_fail": 1905,
+  "expansion_pairs": 376,
+  "expansion_current_ready": 18,
+  "expansion_merged_ready": 204,
+  "expansion_absorbed_current": 0,
+  "expansion_absorbed_merged": 0,
+  "consolidation_pairs": 490,
+  "consolidation_absorbed_merged": 0,
+  "upper_cut_separations": 0,
+  "kind_denominator": 7695,
+  "kind_ratios": {
+    "consolidation": 0.99597141,
+    "uptrend": 0.00246914,
+    "downtrend": 0.00155945,
+    "unclassified": 0.0
+  },
+  "current_same_ratio": 0.20087336,
+  "merged_same_ratio": 0.22350152,
+  "tt4_current_absorption_ratio": 0.0,
+  "tt4_merged_absorption_ratio": 0.0,
+  "tt5_absorption_ratio": 0.0
+}

@@ -1,0 +1,14 @@
+'_private._stdin.0.ChanLab.TrendType.cannot_have_shorter_first_group' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.flatten_head_eq_head_head' does not depend on any axioms
+'_private._stdin.0.ChanLab.TrendType.groupsToFinished_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.groupsToFinished_isChain' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.groupsToFinished_last' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.groupsToFinished_ne_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.joinStep_not_both' depends on axioms: [propext]
+'_private._stdin.0.ChanLab.TrendType.list_append_eq_of_len_lt' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.mem_groupsToFinished' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.ChanLab.TrendType.takeTrendChain_spec' depends on axioms: [propext, Quot.sound]
