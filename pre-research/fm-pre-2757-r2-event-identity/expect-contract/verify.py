@@ -1,5 +1,7 @@
 """校验来源、完整性、规则读数及双栏归属。不读取候选执行器、行情输出或预跑日志。"""
 from pathlib import Path
+from hashlib import sha256
+from runpy import run_path
 import json,re,subprocess
 from functools import cache
 from collections import Counter
@@ -74,10 +76,34 @@ for c in coverage:
 assert targets['E01/g2']['expect']=='g2 是三卖（真）。' and R['E01.fourSeg_N.4']['expected_lean']=='some false'
 assert metric['event']['unit']==['k','side'] and metric['seed']['unit']=='n'
 assert metric['event']['priority']==['formal','fourSeg','nonCandidate']
-old=root.parent/'expected-source'/'expect-v2.jsonl'
-if old.exists():
-    legacy={r['reading_id']:r for e in rows(old.read_text()) for r in e.get('readings',[])}
-    assert set(legacy)==set(R)
-    for rid,r in R.items():
-        assert all(r.get(k)==legacy[rid].get(k) for k in ('lean_expr','expected_lean','lean_prop','tag','theorem'))
+# 这三件是已预跑基准的证据；缺任何一件，都不能验证这份期望声明。
+refs=bd['historical_v2']['required_files']
+def bound_source(kind):
+    ref=refs[kind]
+    data=(root/ref['path']).read_bytes()
+    if len(data)!=ref['bytes'] or sha256(data).hexdigest()!=ref['sha256']:
+        raise ValueError(f"来源内容与绑定不符：{ref['path']}")
+    return data.decode('utf-8')
+
+v2=rows(bound_source('expect'))
+old_coverage=rows(bound_source('coverage'))
+kernel=bound_source('kernel')
+old_rows=[r for e in v2 for r in e.get('readings',[])]
+by_id={r['reading_id']:r for r in old_rows}
+assert len(old_rows)==len(by_id)==len(R) and by_id.keys()==R.keys()
+assert Counter((x['case_id'],x['statement_id']) for x in old_coverage)==Counter(allSt.keys())
+# 沿用旧 v2 解析器，对整个顶层合取项判等；不编译、执行或重新生成预期。
+lp=run_path(str(root/'leanparse.py'))
+by_theorem={}
+for rid,r in R.items():
+    for field in ('lean_expr','expected_lean','lean_prop','tag','theorem'):
+        if r.get(field)!=by_id[rid].get(field):
+            raise ValueError(f"{rid}: {field} 与绑定的旧 v2 不同")
+    ns,_,name=r['theorem'].rpartition('.')
+    assert ns=='ChanTest.Fm60bKernelCases'
+    prop=r.get('lean_prop') or (r['lean_expr']+' = '+r['expected_lean'])
+    by_theorem.setdefault(name,[]).append(lp['norm'](prop))
+for name,props in by_theorem.items():
+    stmt=lp['theorem_statement'](kernel,name)
+    assert set(props)==set(lp['conjuncts'](stmt)),f'{name}：读数与内核陈述的顶层合取项不符'
 print(f'{rev[:12]}：26 条、100 个既有基准、9 例 72 条作者陈述、12 个市场窗口案例核对通过；未运行回归。')
