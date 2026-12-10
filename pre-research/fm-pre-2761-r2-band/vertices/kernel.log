@@ -1,0 +1,41 @@
+主线 da585b32b108411ac3e937d8f712ca95144ae02b
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chan.Proofs.PenInvariantsOldDecomp
+编译 Chan.Proofs.PenInvariantsDual
+编译 ChanLab.Proved.Base.OrderInvariance
+编译 ChanLab.Proved.Tower.Invariance
+编译 ChanLab.Proved.Tower.RowInvariance
+编译 ChanLab.Proved.Signal.Certifier
+编译 Chan.Proofs.TowerCloseout
+编译 Chan.Proofs.DirectionReadersDefs
+编译 Chan.Proofs.DirectionReadersStructure
+编译 Chan.Defs.Signal.Rhythm
+编译 Chan.Defs.Signal.RhythmTimeline
+编译 Chan.Proofs.SecondPointCandidatesDefs
+编译 Chan.Proofs.SecondPointCandidatesMirror
+编译 Chan.Proofs.SignalBasics
+编译 ChanLab.Proved.Signal.OrderInvariance
+编译 ChanLab.Proved.Signal.AmericanCRR
+编译 ChanLab.Proved.Tower.WiderConfirm
+编译 ChanLab.Proved.Tower.SettledConfirm
+编译 ChanLab.Proved.Tower.RewriteDynamics
+编译 ChanLab.Proved.Tower.RewriteJumpBounds
+编译 ChanLab.Proved.Tower.SettledParity
+编译 ChanLab.Proved.Tower.StructuralStopLoss
+编译 ChanLab.Proved.Signal.OptionGreeksModel
+编译 ChanLab.Proved.Signal.OptionCounterexampleCases
+编译 Vertices
+'R2.Vertices.vertexRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 PricingCase
+'R2.Vertices.Case.lostCoarseComparison' depends on axioms: [propext, Quot.sound]
+'R2.Vertices.Case.v20' depends on axioms: [propext]
+'R2.Vertices.Case.raw0' depends on axioms: [propext, Quot.sound]
+'R2.Vertices.Case.pricedRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Vertices.Case.coarseRows' depends on axioms: [propext, Quot.sound]
+编译 FinVertex
+'R2.Vertices.Finance.publicCtor' depends on axioms: [propext, Quot.sound]
+'R2.Vertices.Finance.greekRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 EndToEnd
+'R2.Vertices.EndToEnd.towers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Vertices.EndToEnd.tieControl' depends on axioms: [propext]
+'R2.Vertices.EndToEnd.vQ' depends on axioms: [propext, Classical.choice, Quot.sound]
