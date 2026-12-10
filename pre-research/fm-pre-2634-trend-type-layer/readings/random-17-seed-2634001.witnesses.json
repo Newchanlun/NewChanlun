@@ -14,7 +14,7 @@
     "currentUpperCuts": [],
     "currentZigzag": true,
     "cuts": [
-      11
+      13
     ],
     "expansions": [],
     "groupLengths": [
@@ -22,24 +22,24 @@
       1
     ],
     "key": [
-      20,
-      24,
       19,
+      9,
       21,
-      18,
-      21,
-      17,
-      21,
-      17,
-      19,
+      11,
+      14,
+      8,
       15,
-      18,
-      16,
+      14,
+      32,
+      24,
+      32,
+      29,
+      34,
       19,
-      14,
-      16,
-      14,
-      17
+      25,
+      12,
+      23,
+      15
     ],
     "kinds": [
       0,
@@ -52,146 +52,6 @@
     "mergedStrict": true,
     "mergedUpperCuts": [],
     "mergedZigzag": false,
-    "trendLengths": [],
-    "valid": true
-  },
-  "TT4_merged": {
-    "consolidations": [
-      {
-        "absorbed": false,
-        "ready": true
-      },
-      {
-        "absorbed": false,
-        "ready": true
-      }
-    ],
-    "currentAlt": true,
-    "currentJoined": true,
-    "currentPairs": 1,
-    "currentSame": 0,
-    "currentStrict": true,
-    "currentUpperCuts": [],
-    "currentZigzag": true,
-    "cuts": [
-      7,
-      10
-    ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": false,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
-    "groupLengths": [
-      1,
-      1,
-      1
-    ],
-    "key": [
-      99,
-      104,
-      90,
-      100,
-      88,
-      98,
-      95,
-      106,
-      99,
-      101,
-      83,
-      91,
-      83,
-      86,
-      81,
-      96,
-      90,
-      103
-    ],
-    "kinds": [
-      0,
-      0,
-      0
-    ],
-    "mergedAlt": true,
-    "mergedJoined": true,
-    "mergedPairs": 2,
-    "mergedSame": 0,
-    "mergedStrict": true,
-    "mergedUpperCuts": [],
-    "mergedZigzag": true,
-    "trendLengths": [],
-    "valid": true
-  },
-  "TT5_absorption": {
-    "consolidations": [
-      {
-        "absorbed": false,
-        "ready": true
-      },
-      {
-        "absorbed": false,
-        "ready": true
-      }
-    ],
-    "currentAlt": true,
-    "currentJoined": true,
-    "currentPairs": 1,
-    "currentSame": 0,
-    "currentStrict": true,
-    "currentUpperCuts": [],
-    "currentZigzag": true,
-    "cuts": [
-      7,
-      10
-    ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": false,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
-    "groupLengths": [
-      1,
-      1,
-      1
-    ],
-    "key": [
-      99,
-      104,
-      90,
-      100,
-      88,
-      98,
-      95,
-      106,
-      99,
-      101,
-      83,
-      91,
-      83,
-      86,
-      81,
-      96,
-      90,
-      103
-    ],
-    "kinds": [
-      0,
-      0,
-      0
-    ],
-    "mergedAlt": true,
-    "mergedJoined": true,
-    "mergedPairs": 2,
-    "mergedSame": 0,
-    "mergedStrict": true,
-    "mergedUpperCuts": [],
-    "mergedZigzag": true,
     "trendLengths": [],
     "valid": true
   },
@@ -210,45 +70,38 @@
     "currentJoined": true,
     "currentPairs": 1,
     "currentSame": 0,
-    "currentStrict": true,
+    "currentStrict": false,
     "currentUpperCuts": [],
-    "currentZigzag": true,
+    "currentZigzag": false,
     "cuts": [
       9,
-      16
+      17
     ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": false,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
+    "expansions": [],
     "groupLengths": [
       1,
       1,
       1
     ],
     "key": [
-      6,
-      3,
-      4,
-      1,
-      4,
-      2,
-      4,
-      2,
-      4,
-      1,
-      6,
-      5,
-      6,
-      1,
-      3,
-      1,
-      6,
-      3
+      23,
+      42,
+      24,
+      38,
+      24,
+      39,
+      33,
+      38,
+      30,
+      41,
+      32,
+      47,
+      35,
+      48,
+      46,
+      57,
+      50,
+      60
     ],
     "kinds": [
       0,
@@ -258,8 +111,237 @@
     "mergedAlt": false,
     "mergedJoined": true,
     "mergedPairs": 2,
-    "mergedSame": 1,
-    "mergedStrict": false,
+    "mergedSame": 2,
+    "mergedStrict": true,
+    "mergedUpperCuts": [],
+    "mergedZigzag": false,
+    "trendLengths": [],
+    "valid": true
+  },
+  "TT5_absorption": {
+    "consolidations": [
+      {
+        "absorbed": false,
+        "ready": true
+      },
+      {
+        "absorbed": false,
+        "ready": true
+      }
+    ],
+    "currentAlt": true,
+    "currentJoined": true,
+    "currentPairs": 1,
+    "currentSame": 0,
+    "currentStrict": false,
+    "currentUpperCuts": [],
+    "currentZigzag": false,
+    "cuts": [
+      9,
+      17
+    ],
+    "expansions": [],
+    "groupLengths": [
+      1,
+      1,
+      1
+    ],
+    "key": [
+      23,
+      42,
+      24,
+      38,
+      24,
+      39,
+      33,
+      38,
+      30,
+      41,
+      32,
+      47,
+      35,
+      48,
+      46,
+      57,
+      50,
+      60
+    ],
+    "kinds": [
+      0,
+      0,
+      0
+    ],
+    "mergedAlt": false,
+    "mergedJoined": true,
+    "mergedPairs": 2,
+    "mergedSame": 2,
+    "mergedStrict": true,
+    "mergedUpperCuts": [],
+    "mergedZigzag": false,
+    "trendLengths": [],
+    "valid": true
+  },
+  "TT4_current": {
+    "consolidations": [
+      {
+        "absorbed": false,
+        "ready": true
+      },
+      {
+        "absorbed": false,
+        "ready": true
+      },
+      {
+        "absorbed": false,
+        "ready": true
+      }
+    ],
+    "currentAlt": true,
+    "currentJoined": true,
+    "currentPairs": 2,
+    "currentSame": 0,
+    "currentStrict": true,
+    "currentUpperCuts": [],
+    "currentZigzag": false,
+    "cuts": [
+      3,
+      6,
+      14
+    ],
+    "expansions": [
+      {
+        "currentAbsorbed": false,
+        "currentReady": true,
+        "mergedAbsorbed": false,
+        "mergedReady": true
+      },
+      {
+        "currentAbsorbed": false,
+        "currentReady": true,
+        "mergedAbsorbed": false,
+        "mergedReady": true
+      }
+    ],
+    "groupLengths": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "key": [
+      21,
+      28,
+      21,
+      39,
+      36,
+      40,
+      20,
+      22,
+      16,
+      19,
+      17,
+      37,
+      22,
+      39,
+      34,
+      35,
+      25,
+      28
+    ],
+    "kinds": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mergedAlt": true,
+    "mergedJoined": true,
+    "mergedPairs": 3,
+    "mergedSame": 0,
+    "mergedStrict": true,
+    "mergedUpperCuts": [],
+    "mergedZigzag": false,
+    "trendLengths": [],
+    "valid": true
+  },
+  "TT4_merged": {
+    "consolidations": [
+      {
+        "absorbed": false,
+        "ready": true
+      },
+      {
+        "absorbed": false,
+        "ready": true
+      },
+      {
+        "absorbed": false,
+        "ready": true
+      }
+    ],
+    "currentAlt": true,
+    "currentJoined": true,
+    "currentPairs": 2,
+    "currentSame": 0,
+    "currentStrict": true,
+    "currentUpperCuts": [],
+    "currentZigzag": false,
+    "cuts": [
+      3,
+      6,
+      14
+    ],
+    "expansions": [
+      {
+        "currentAbsorbed": false,
+        "currentReady": true,
+        "mergedAbsorbed": false,
+        "mergedReady": true
+      },
+      {
+        "currentAbsorbed": false,
+        "currentReady": true,
+        "mergedAbsorbed": false,
+        "mergedReady": true
+      }
+    ],
+    "groupLengths": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "key": [
+      21,
+      28,
+      21,
+      39,
+      36,
+      40,
+      20,
+      22,
+      16,
+      19,
+      17,
+      37,
+      22,
+      39,
+      34,
+      35,
+      25,
+      28
+    ],
+    "kinds": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mergedAlt": true,
+    "mergedJoined": true,
+    "mergedPairs": 3,
+    "mergedSame": 0,
+    "mergedStrict": true,
     "mergedUpperCuts": [],
     "mergedZigzag": false,
     "trendLengths": [],
@@ -280,12 +362,12 @@
     "currentJoined": true,
     "currentPairs": 1,
     "currentSame": 0,
-    "currentStrict": true,
+    "currentStrict": false,
     "currentUpperCuts": [],
-    "currentZigzag": true,
+    "currentZigzag": false,
     "cuts": [
-      9,
-      16
+      3,
+      12
     ],
     "expansions": [
       {
@@ -301,24 +383,24 @@
       1
     ],
     "key": [
-      6,
-      3,
-      4,
-      1,
-      4,
-      2,
-      4,
-      2,
-      4,
-      1,
-      6,
-      5,
-      6,
-      1,
-      3,
-      1,
-      6,
-      3
+      50,
+      67,
+      66,
+      85,
+      71,
+      79,
+      78,
+      89,
+      79,
+      93,
+      83,
+      94,
+      93,
+      111,
+      92,
+      98,
+      84,
+      98
     ],
     "kinds": [
       0,
@@ -330,83 +412,6 @@
     "mergedPairs": 2,
     "mergedSame": 1,
     "mergedStrict": false,
-    "mergedUpperCuts": [],
-    "mergedZigzag": false,
-    "trendLengths": [],
-    "valid": true
-  },
-  "TT4_current": {
-    "consolidations": [
-      {
-        "absorbed": false,
-        "ready": true
-      },
-      {
-        "absorbed": false,
-        "ready": true
-      }
-    ],
-    "currentAlt": true,
-    "currentJoined": true,
-    "currentPairs": 2,
-    "currentSame": 0,
-    "currentStrict": true,
-    "currentUpperCuts": [],
-    "currentZigzag": false,
-    "cuts": [
-      9,
-      12,
-      15
-    ],
-    "expansions": [
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      },
-      {
-        "currentAbsorbed": false,
-        "currentReady": true,
-        "mergedAbsorbed": false,
-        "mergedReady": true
-      }
-    ],
-    "groupLengths": [
-      1,
-      1,
-      1
-    ],
-    "key": [
-      18,
-      1,
-      8,
-      6,
-      8,
-      7,
-      18,
-      4,
-      9,
-      1,
-      5,
-      1,
-      14,
-      6,
-      18,
-      1,
-      5,
-      1
-    ],
-    "kinds": [
-      0,
-      0,
-      0
-    ],
-    "mergedAlt": true,
-    "mergedJoined": true,
-    "mergedPairs": 2,
-    "mergedSame": 0,
-    "mergedStrict": true,
     "mergedUpperCuts": [],
     "mergedZigzag": false,
     "trendLengths": [],
@@ -427,15 +432,15 @@
         "ready": true
       }
     ],
-    "currentAlt": true,
+    "currentAlt": false,
     "currentJoined": true,
     "currentPairs": 1,
-    "currentSame": 0,
-    "currentStrict": true,
+    "currentSame": 1,
+    "currentStrict": false,
     "currentUpperCuts": [],
     "currentZigzag": false,
     "cuts": [
-      7,
+      8,
       16
     ],
     "expansions": [],
@@ -446,24 +451,24 @@
       1
     ],
     "key": [
-      92,
-      97,
-      93,
-      94,
-      88,
-      91,
-      87,
-      94,
-      90,
-      93,
-      85,
-      104,
-      84,
-      86,
-      69,
-      80,
-      68,
-      79
+      20,
+      15,
+      16,
+      15,
+      19,
+      18,
+      23,
+      20,
+      22,
+      20,
+      25,
+      22,
+      25,
+      23,
+      28,
+      27,
+      31,
+      27
     ],
     "kinds": [
       0,
@@ -474,10 +479,10 @@
     "mergedAlt": false,
     "mergedJoined": true,
     "mergedPairs": 3,
-    "mergedSame": 1,
+    "mergedSame": 2,
     "mergedStrict": true,
     "mergedUpperCuts": [
-      16
+      12
     ],
     "mergedZigzag": false,
     "trendLengths": [],
