@@ -658,4 +658,33 @@ theorem crossing_in_quadratic_window
         linarith)
     exact ⟨onset + n, by omega, by omega, neg_le_neg_iff.mp hx⟩
 
+/-- 闭式窗口上界 `crossingWindowBound` 满足二次截止不等式：
+只要 `0 < strength`，令 `M := crossingWindowBound dist0 vel0 budget strength`，
+则 `dist0 + M * (vel0 + budget) - strength * (M * (M + 1)) / 2 ≤ 0`。 -/
+theorem crossingWindowBound_satisfies_quadratic (dist0 vel0 budget strength : ℚ)
+    (hs : 0 < strength) :
+    let M := crossingWindowBound dist0 vel0 budget strength
+    dist0 + (M : ℚ) * (vel0 + budget) - strength * ((M * (M + 1) : ℕ) : ℚ) / 2 ≤ 0 := by
+  dsimp only
+  unfold crossingWindowBound
+  by_cases hd : dist0 ≤ 0
+  · simp [hd]
+  · simp only [hd, ↓reduceIte]
+    set A : ℚ := max (max 0 (vel0 + budget)) dist0
+    set M : ℕ := max 1 (Nat.ceil (2 * A / strength))
+    have hA_vel : vel0 + budget ≤ A := le_trans (le_max_right 0 (vel0 + budget)) (le_max_left _ dist0)
+    have hA_dist : dist0 ≤ A := le_max_right _ dist0
+    have hM_ge1 : (1 : ℚ) ≤ (M : ℚ) := by
+      exact_mod_cast le_max_left 1 (Nat.ceil (2 * A / strength))
+    have hM_ceil : 2 * A / strength ≤ (M : ℚ) := by
+      have hc : 2 * A / strength ≤ (Nat.ceil (2 * A / strength) : ℚ) := Nat.le_ceil _
+      have hm : (Nat.ceil (2 * A / strength) : ℚ) ≤ (M : ℚ) := by
+        exact_mod_cast le_max_right 1 (Nat.ceil (2 * A / strength))
+      linarith
+    have hM_mul : 2 * A ≤ strength * (M : ℚ) := by
+      have h := (div_le_iff₀ hs).mp hM_ceil
+      linarith
+    push_cast
+    nlinarith
+
 end Chan.Proofs.HypothesesBasics
