@@ -1,0 +1,4 @@
+'SignalCompleted.cuts_are_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SignalCompleted.same_input' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SignalCompleted.centers_from_completed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SignalCompleted.same_cut_opposite' depends on axioms: [propext, Classical.choice, Quot.sound]
