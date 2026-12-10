@@ -34,12 +34,23 @@ GIT_ENV = {
 }
 QUEUE = {"type": "merge_queue", "parameters": {"grouping_strategy": "ALLGREEN", "merge_method": "SQUASH",
                                                 "max_entries_to_merge": 1}}
-TRUSTED_LOG = """2026-12-10T08:00:00.0000000Z ##[group]Run set -euo pipefail
-2026-12-10T08:00:00.0000001Z env:
-2026-12-10T08:00:00.0000002Z   GH_TOKEN: ***
-2026-12-10T08:00:00.0000003Z   PR_NUMBER: {number}
-2026-12-10T08:00:00.0000004Z   WANT_SHA: {head}
-2026-12-10T08:00:00.0000005Z ##[endgroup]
+TRUSTED_LOG = """2026-12-10T08:00:00.0000000Z ##[group]Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+2026-12-10T08:00:00.0000001Z with:
+2026-12-10T08:00:00.0000002Z   ref: main
+2026-12-10T08:00:00.0000003Z ##[endgroup]
+2026-12-10T08:00:01.0000000Z ##[group]Run set -euo pipefail
+2026-12-10T08:00:01.0000001Z set -euo pipefail
+2026-12-10T08:00:01.0000002Z shell: /usr/bin/bash -e {{0}}
+2026-12-10T08:00:01.0000003Z env:
+2026-12-10T08:00:01.0000004Z   GH_TOKEN: ***
+2026-12-10T08:00:01.0000005Z   PR_NUMBER: {number}
+2026-12-10T08:00:01.0000006Z   WANT_SHA: {head}
+2026-12-10T08:00:01.0000007Z   REPO_FULL: o/r
+2026-12-10T08:00:01.0000008Z ##[endgroup]
+2026-12-10T08:00:02.0000000Z ##[group]Run bash formal_math/verification/ci/run_pr_gate.sh
+2026-12-10T08:00:02.0000001Z env:
+2026-12-10T08:00:02.0000002Z   BASE_SHA: {head}
+2026-12-10T08:00:02.0000003Z ##[endgroup]
 """
 
 
@@ -66,8 +77,10 @@ def commit(root, files, message, executable=()):
 
 
 def patch_id(root, base, head):
-    diff = subprocess.run(["git", "diff", base, head], cwd=root, check=True, capture_output=True).stdout
-    out = subprocess.run(["git", "patch-id", "--stable"], cwd=root, input=diff, check=True, capture_output=True)
+    """审查者的算法：默认 git 配置下 `git diff <base> <head> | git patch-id --stable`。"""
+    env = {**os.environ, **GIT_ENV}
+    diff = subprocess.run(["git", "diff", base, head], cwd=root, check=True, capture_output=True, env=env).stdout
+    out = subprocess.run(["git", "patch-id", "--stable"], cwd=root, input=diff, check=True, capture_output=True, env=env)
     return out.stdout.split()[0].decode()
 
 
@@ -81,8 +94,8 @@ def verdict(head, base, patch, word="PASS"):
     return f"verdict: {word} head_sha={head} base_sha={base} base_branch=main patch_id={patch}"
 
 
-def comment(body, association="MEMBER"):
-    return {"body": body, "author_association": association}
+def comment(body, association="MEMBER", login="reviewer"):
+    return {"body": body, "author_association": association, "user": {"login": login}}
 
 
 class Queue:
@@ -125,7 +138,8 @@ class Queue:
         self.event = {"merge_group": {"base_ref": "refs/heads/main", "base_sha": self.parent,
                                       "head_ref": f"refs/heads/{self.branch}", "head_sha": self.head}}
         self.pull = {"state": "open", "merged": False, "base": {"ref": "main", "repo": {"id": 1}},
-                     "head": {"sha": self.pr_head, "repo": {"id": 1}}}
+                     "head": {"sha": self.pr_head, "ref": "pr", "repo": {"id": 1}}}
+        self.permissions = {"reviewer": "write"}
         self.comments = [comment(f"独审：PASS\n\n{verdict(self.reviewed, base, self.patch)}\n")]
         self.rules = [QUEUE]
         self.checks = {}
@@ -136,6 +150,10 @@ class Queue:
             return self.pull
         if path == "rules/branches/main":
             return self.rules
+        if match := re.fullmatch(r"collaborators/([\w-]+)/permission", path):
+            if match.group(1) not in self.permissions:
+                raise GUARD.NotFound(path)
+            return {"permission": self.permissions[match.group(1)]}
         if path.startswith("compare/"):
             a, b = path.removeprefix("compare/").split("...")
             ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=self.src).returncode == 0
@@ -146,8 +164,9 @@ class Queue:
                                        "head_repository": {"id": 1}} for i, _ in enumerate(self.dispatches, 1)]}
         if re.fullmatch(r"actions/runs/\d+/jobs\?filter=latest&per_page=100", path):
             index = int(path.split("/")[2])
-            name, conclusion, _ = self.dispatches[index - 1]
-            return {"jobs": [{"id": index, "name": name, "conclusion": conclusion}]}
+            name, conclusion, step, _ = self.dispatches[index - 1]
+            steps = [{"name": "Validate pinned PR and fetch head object only", "conclusion": step}]
+            return {"jobs": [{"id": index, "name": name, "conclusion": conclusion, "steps": steps}]}
         if path.startswith("issues/7/comments?per_page=100&page="):
             return self.comments if path.endswith("page=1") else []
         if path.startswith(f"commits/{self.pr_head}/check-runs?"):
@@ -161,11 +180,12 @@ class Queue:
                         return {"workflow_runs": [workflow]}
         raise AssertionError(f"unexpected API path {path}")
 
-    def add_check(self, name, event, path, conclusion="success", started="2026-12-10T01:00:00Z"):
+    def add_check(self, name, event, path, conclusion="success", started="2026-12-10T01:00:00Z", branch="pr", number=7):
         suite = 100 + sum(len(v) for v in self.checks.values())
         check = {"app": {"id": 15368}, "check_suite": {"id": suite}, "status": "completed",
                  "conclusion": conclusion, "started_at": started}
-        self.checks.setdefault(name, []).append((check, {"event": event, "path": path}))
+        workflow = {"event": event, "path": path, "head_branch": branch, "pull_requests": [{"number": number}]}
+        self.checks.setdefault(name, []).append((check, workflow))
 
     def add_formal_math_pr(self, **kwargs):
         self.add_check("formal-math-pr", "pull_request_target", ".github/workflows/formal-math.yml", **kwargs)
@@ -173,11 +193,13 @@ class Queue:
     def add_formal_lab(self, **kwargs):
         self.add_check("formal-lab", "pull_request", ".github/workflows/formal-lab.yml", **kwargs)
 
-    def add_dispatch(self, number=7, head=None, conclusion="success", name="formal-math-trusted-release"):
-        self.dispatches.append((name, conclusion, TRUSTED_LOG.format(number=number, head=head or self.pr_head)))
+    def add_dispatch(self, number=7, head=None, conclusion="success", name="formal-math-trusted-release",
+                     step="success", log=None):
+        text = log or TRUSTED_LOG.format(number=number, head=head or self.pr_head)
+        self.dispatches.append((name, conclusion, step, text))
 
     def logs(self, job_id):
-        return self.dispatches[job_id - 1][2]
+        return self.dispatches[job_id - 1][3]
 
     def decide(self):
         with contextlib.chdir(self.work), patch.dict(os.environ, GIT_ENV):
@@ -239,13 +261,23 @@ class MergeGroupGuardTest(unittest.TestCase):
 
     def test_verdict_counts_only_from_accounts_with_write_access(self):
         q = self.queue({"b.txt": "b2\n"}, {"a.txt": "changed\n"})
-        q.comments = [comment(verdict(q.reviewed, q.merge_base, q.patch), association)
-                      for association in ("NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR")]
+        q.permissions.update({"member": "read", "outsider": "read", "triager": "read"})
+        q.comments = [comment(verdict(q.reviewed, q.merge_base, q.patch), association, login)
+                      for association, login in (("NONE", "outsider"), ("CONTRIBUTOR", "reviewer"),
+                                                 ("MEMBER", "member"), ("COLLABORATOR", "triager"),
+                                                 ("MEMBER", "ghost"))]
         self.assert_red(q, "有写权限者的评论里没有绑定")
         q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch), "COLLABORATOR"))
         self.assertTrue(q.decide()[1].startswith("规则 0 通过：PASS"))
-        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "NONE"))
+        q.permissions["admin"] = "admin"
+        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "MEMBER", "member"))
         self.assertTrue(q.decide()[1].startswith("规则 0 通过：PASS"))
+        q.comments.append(comment(verdict(q.reviewed, q.merge_base, q.patch, "BLOCK"), "OWNER", "admin"))
+        self.assert_red(q, "最后一条结论是 BLOCK")
+
+    def test_patch_id_uses_default_quoting_for_non_ascii_paths(self):
+        q = self.queue({"b.txt": "b2\n"}, {"文档/中文.txt": "内容\n"})
+        self.assertTrue(q.decide()[1].startswith(f"规则 0 通过：PASS，patch_id {q.patch}"))
 
     def test_api_head_must_match_fetched_pull_ref(self):
         q = self.queue({"b.txt": "b2\n"}, {"a.txt": "changed\n"})
@@ -254,15 +286,18 @@ class MergeGroupGuardTest(unittest.TestCase):
 
     def test_formal_math_pull_request_needs_trusted_gate_from_its_workflow(self):
         q = self.queue({"rust/r.rs": "fn main() { }\n"}, {"formal_math/M.lean": "m2\n"})
-        self.assert_red(q, "没有 formal-math-pr 检查")
+        self.assert_red(q, "没有绑定 PR #7 与源分支 pr 的 formal-math-pr 检查")
         q.add_check("formal-math-pr", "pull_request", ".github/workflows/fake.yml")
         self.assert_red(q, "不全来自 .github/workflows/formal-math.yml 的 pull_request_target 运行")
         q.checks.clear()
         q.add_formal_math_pr(conclusion="success", started="2026-12-10T01:00:00Z")
         q.add_formal_math_pr(conclusion="failure", started="2026-12-10T02:00:00Z")
-        self.assert_red(q, "最新的 formal-math-pr 检查不是 success")
+        self.assert_red(q, "绑定本 PR 的最新 formal-math-pr 检查不是 success")
         q.checks.clear()
-        q.add_formal_math_pr()
+        q.add_formal_math_pr(branch="infra/other")
+        q.add_formal_math_pr(number=8, started="2026-12-10T03:00:00Z")
+        self.assert_red(q, "没有绑定 PR #7 与源分支 pr 的 formal-math-pr 检查")
+        q.add_formal_math_pr(started="2026-12-10T02:00:00Z")
         self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同，formal-math-pr 在 PR head 上为 success", q.decide())
 
     def test_formal_math_pull_request_ignores_research_lab_changes_on_main(self):
@@ -286,9 +321,15 @@ class MergeGroupGuardTest(unittest.TestCase):
         q.add_dispatch(head=q.merge_base)
         q.add_dispatch(conclusion="failure")
         q.add_dispatch(name="formal-math-paranoid")
+        q.add_dispatch(step="skipped")
+        twice = TRUSTED_LOG.format(number=7, head=q.pr_head)
+        q.add_dispatch(log=twice + twice.replace("  PR_NUMBER: 7\n", "  PR_NUMBER: 9\n"))
+        q.add_dispatch(log=TRUSTED_LOG.format(number=7, head=q.pr_head).replace("  PR_NUMBER: 7\n", "")
+                       + "2026-12-10T08:00:03.0000000Z ##[group]Run other\n2026-12-10T08:00:03.0000001Z env:\n"
+                       + "2026-12-10T08:00:03.0000002Z   PR_NUMBER: 7\n")
         self.assert_red(q, "没有绑定 PR #7")
         q.add_dispatch()
-        self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 5", q.decide())
+        self.assertIn("规则 2（主线形式化）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 8", q.decide())
 
     def test_research_lab_needs_both_trees_and_formal_lab(self):
         q = self.queue({"formal_lab/Y.lean": "y2\n"}, {"formal_lab/X.lean": "x2\n"})
@@ -298,7 +339,7 @@ class MergeGroupGuardTest(unittest.TestCase):
         q.add_formal_lab()
         self.assert_red(q, "formal_math 在合并组提交上与 PR head 不同")
         q = Queue(self.root / "3", {"rust/r.rs": "fn main() { }\n"}, {"formal_lab/X.lean": "x2\n"})
-        self.assert_red(q, "没有 formal-lab 检查")
+        self.assert_red(q, "没有绑定 PR #7 与源分支 pr 的 formal-lab 检查")
         q.add_formal_lab()
         self.assertIn("规则 2（研究库）通过：输入与 PR head 相同，formal-lab 在 PR head 上为 success，台账基线可达", q.decide())
 
@@ -375,6 +416,22 @@ class MergeGroupGuardTest(unittest.TestCase):
             self.assertEqual(len(GUARD.decide(lambda p: GUARD.retried(flaky, p), q.logs, "o/r", q.event)), 3)
             with self.assertRaises(GUARD.Transient):
                 GUARD.retried(lambda: (_ for _ in ()).throw(GUARD.Transient("down")))
+
+    def test_ledger_read_failure_is_red_not_empty(self):
+        q = self.queue({}, {"formal_lab/ledger.jsonl": json.dumps({"base_commit": "a" * 40}) + "\n"})
+        real = GUARD.git
+
+        def broken(*args, check=True, **kwargs):
+            if args and args[0] == "show":
+                if check:
+                    raise GUARD.Red("git show 失败")
+                return subprocess.CompletedProcess(args, 128, b"", b"")
+            return real(*args, check=check, **kwargs)
+
+        with contextlib.chdir(q.work), patch.dict(os.environ, GIT_ENV), patch.object(GUARD, "git", broken):
+            self.assertEqual(GUARD.ledger_bases("HEAD^1"), set())
+            with self.assertRaises(GUARD.Red):
+                GUARD.ledger_bases("HEAD")
 
     def test_job_logs_follow_the_signed_link_without_the_token(self):
         calls = []

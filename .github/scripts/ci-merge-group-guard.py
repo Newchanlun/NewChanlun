@@ -10,20 +10,24 @@ ci.yml 的 changes 作业只在 merge_group 事件上运行本脚本，并且取
 
   前提：ruleset 的合并队列为 SQUASH、ALLGREEN、每次合入 1 条；HEAD 只有一个父提交且等于 merge_group.base_sha；
         PR 打开、未合入、目标为 main、来自本仓（fork 分支入队后仍可被推送，同仓分支被服务端锁住）。
-  规则 0 独审结论：只看有写权限者（OWNER、MEMBER、COLLABORATOR）发的评论。其中绑定 H 的最后一条机器可读结论行
-        （VERDICT）须为 PASS 或 PASS+NOTES，base_sha 等于 M，patch_id 等于本地重算的 `git diff M H | git patch-id --stable`。
+  规则 0 独审结论：只看在本仓有 write 或 admin 权限的账号发的评论（先按 author_association 筛掉无关系的账号，
+        再用仓库权限接口核实）。其中绑定 H 的最后一条机器可读结论行（VERDICT）须为 PASS 或 PASS+NOTES，
+        base_sha 等于 M，patch_id 等于在默认 diff 配置下重算的 `git diff M H | git patch-id --stable`。
         共用账号时它证明的是「有写权限的账号发布了绑定这一版本的结论」，非作者身份仍由 shipping 的流程担保。
   规则 1 改动恒等：`git diff --raw -z --no-renames --no-abbrev P HEAD` 与同参数的 `M H` 逐字节相等。
         即本条目改的路径、每条路径两端的模式与对象 ID，都与已审改动相同：main 与前序条目没碰过 PR 的路径，
         合并组里也没有 PR 以外的改动。这是 shipping 方向 A/B/C 第 2 项的同一谓词。
   规则 2 形式化输入：改动触及主线形式化（MAIN_RE）时，MAIN_PATHS 在 HEAD 与 H 上的模式与对象 ID 相同；
-        未触及受信面时 H 上须有 formal-math.yml 的 pull_request_target 运行产出的 formal-math-pr success，
+        未触及受信面时 H 上须有 formal-math.yml 的 pull_request_target 运行产出的 formal-math-pr success
+        （只认绑定本 PR 号与源分支的运行：precheck 按源分支名定角色，同一 SHA 换个分支判定可能不同），
         触及受信面（TRUSTED_RE，formal-math-pr 按设计判红）时须有受保护环境里绑定本 PR 与 H 的
-        formal-math-trusted-release 成功作业。触及研究库（LAB_RE）时，LAB_PATHS 相同，H 上有 formal-lab.yml 的
-        pull_request 运行产出的 formal-lab success，且台账里本条目新引入的 base_commit 都是 HEAD 的祖先
+        formal-math-trusted-release 成功作业（其 Validate 步骤成功，且该步展开的 env 里 PR_NUMBER、WANT_SHA 与之相符）。
+        触及研究库（LAB_RE）时，LAB_PATHS 相同，H 上有 formal-lab.yml 的 pull_request 运行（同样绑定本 PR）产出的
+        formal-lab success，且台账里本条目新引入的 base_commit 都是 HEAD 的祖先
         （formal-lab 的入库检查要求这一点，PR 上验的是合并提交，squash 落地后不一定成立）。
   规则 3 严格路径：改动命中人工确认路径（与 .agents/playbooks/shipping.md 两张清单一致）或 .github 下的
-        workflows、actions、scripts 时，HEAD 的树必须等于 H 的树，即与 strict 下的落地结果相同。
+        workflows、actions、scripts 时，HEAD 的树必须等于 H 的树，即与 strict 下的落地结果相同。两人同时入队等竞态
+        也由这一条挡住。改工作流的 PR 能改写调用本脚本的 ci.yml，这时本规则对它自身生效的前提是独审确认调用保持。
 
 输入不合形、查询出错、超时（瞬时错误先重试）一律判红：只影响条目能否合入，不会放行。
 标准输出逐行打印判定依据，末行为 `guard=pass` 或 `guard=fail`；退出码 0 为通过，1 为判红。
@@ -47,7 +51,12 @@ VERDICT = re.compile(
     r"`?verdict: (PASS\+NOTES|PASS|BLOCK) head_sha=([0-9a-f]{40}) base_sha=([0-9a-f]{40})"
     r" base_branch=main patch_id=([0-9a-f]{40})`?"
 )
-WRITERS = {"OWNER", "MEMBER", "COLLABORATOR"}
+ASSOCIATED = {"OWNER", "MEMBER", "COLLABORATOR"}
+WRITE_PERMISSIONS = {"admin", "write"}
+# patch_id 按默认 git 配置算：引号转义中文路径、带 a/ b/ 前缀、检测改名、myers 算法、3 行上下文。
+DEFAULT_DIFF = ("-c", "core.quotePath=true", "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+                "-c", "diff.renames=true", "-c", "diff.algorithm=default", "-c", "diff.relative=false",
+                "-c", "diff.context=3", "-c", "diff.interHunkContext=0")
 ACTIONS_APP = 15368
 CI = re.IGNORECASE | re.ASCII
 MAIN_RE = re.compile(r"formal_math(/.*)?|scripts/fm_env\.sh|\.github/workflows/formal-math\.yml", CI)
@@ -63,6 +72,7 @@ LAB_PATHS = ("formal_lab", *MAIN_PATHS[:2], ".github/workflows/formal-lab.yml", 
 LEDGER = "formal_lab/ledger.jsonl"
 FORMAL_MATH_WORKFLOW = ".github/workflows/formal-math.yml"
 TRUSTED_JOB = "formal-math-trusted-release"
+TRUSTED_STEP = "Validate pinned PR and fetch head object only"
 TRUSTED_RUNS_SCANNED = 30
 GATE_RE = re.compile(r"\.github/(workflows|actions|scripts)/.*", CI)
 LIVE_TRADING_PATTERNS = (
@@ -94,6 +104,10 @@ class Red(Exception):
 
 
 class Transient(Exception):
+    pass
+
+
+class NotFound(Red):
     pass
 
 
@@ -156,7 +170,7 @@ def raw_paths(raw):
 
 
 def patch_id(base, head):
-    diff = git("diff", "--no-ext-diff", "--no-color", base, head).stdout
+    diff = git(*DEFAULT_DIFF, "diff", "--no-ext-diff", "--no-color", base, head).stdout
     out = git("patch-id", "--stable", stdin=diff).stdout.split()
     if not out:
         raise Red("已审改动为空，算不出 patch_id")
@@ -164,11 +178,10 @@ def patch_id(base, head):
 
 
 def ledger_bases(commit):
-    blob = git("show", f"{commit}:{LEDGER}", check=False)
-    if blob.returncode != 0:
+    if not entry(commit, LEDGER):
         return set()
     bases = set()
-    for line in blob.stdout.decode("utf-8").splitlines():
+    for line in git("show", f"{commit}:{LEDGER}").stdout.decode("utf-8").splitlines():
         if line.strip():
             value = json.loads(line).get("base_commit")
             if value is not None:
@@ -186,11 +199,11 @@ def check_ruleset(api):
         raise Red("合并队列须为 SQUASH、ALLGREEN、每次合入 1 条：守卫、changes 分类与 push 侧逐提交覆盖都依赖它")
 
 
-def check_passed(api, head, name, event, path):
+def check_passed(api, head, name, event, path, number, branch):
+    """PR head 上名为 name 的检查：都须来自 path 的 event 运行；其中绑定本 PR 号与源分支的最新一次须为 success。"""
     query = urllib.parse.urlencode({"check_name": name, "filter": "latest", "per_page": 100})
     runs = api(f"commits/{head}/check-runs?{query}")["check_runs"]
-    if not runs:
-        raise Red(f"PR head 上没有 {name} 检查")
+    bound = []
     for check in runs:
         if check["app"]["id"] != ACTIONS_APP:
             raise Red(f"PR head 上的 {name} 检查不是 GitHub Actions（App {ACTIONS_APP}）产出的")
@@ -198,9 +211,31 @@ def check_passed(api, head, name, event, path):
         found = api(f"actions/runs?check_suite_id={int(suite)}&per_page=2")["workflow_runs"]
         if len(found) != 1 or found[0]["event"] != event or found[0]["path"] != path:
             raise Red(f"PR head 上的 {name} 检查不全来自 {path} 的 {event} 运行")
-    latest = max(runs, key=lambda c: c["started_at"])
+        if found[0]["head_branch"] == branch and number in [pr["number"] for pr in found[0]["pull_requests"]]:
+            bound.append(check)
+    if not bound:
+        raise Red(f"PR head 上没有绑定 PR #{number} 与源分支 {branch} 的 {name} 检查")
+    latest = max(bound, key=lambda c: c["started_at"])
     if (latest["status"], latest["conclusion"]) != ("completed", "success"):
-        raise Red(f"PR head 上最新的 {name} 检查不是 success")
+        raise Red(f"PR head 上绑定本 PR 的最新 {name} 检查不是 success")
+
+
+def step_envs(text):
+    """作业日志里每个「##[group]Run」步骤展开的 env，按出现顺序。"""
+    envs, current, in_env = [], None, False
+    for raw in text.splitlines():
+        line = raw.split(" ", 1)[1] if " " in raw else ""
+        if line.startswith("##[group]Run "):
+            current, in_env = {}, False
+            envs.append(current)
+        elif current is not None and line == "env:":
+            in_env = True
+        elif current is not None and in_env and re.fullmatch(r"  [A-Z_][A-Z0-9_]*: .*", line):
+            key, value = line.strip().split(": ", 1)
+            current[key] = value.strip()
+        else:
+            in_env = False
+    return envs
 
 
 def trusted_release(api, logs, repo_id, number, head):
@@ -215,26 +250,37 @@ def trusted_release(api, logs, repo_id, number, head):
         for job in jobs:
             if job["name"] != TRUSTED_JOB or job["conclusion"] != "success":
                 continue
-            text = logs(int(job["id"]))
-            numbers = set(re.findall(r"^\S+ +PR_NUMBER: ([1-9][0-9]*)\s*$", text, re.M))
-            heads = set(re.findall(r"^\S+ +WANT_SHA: ([0-9a-f]{40})\s*$", text, re.M))
-            if numbers == {str(number)} and heads == {head}:
+            if not any(step["name"] == TRUSTED_STEP and step["conclusion"] == "success" for step in job["steps"]):
+                continue
+            pinned = [env for env in step_envs(logs(int(job["id"]))) if "WANT_SHA" in env]
+            if len(pinned) == 1 and pinned[0].get("PR_NUMBER") == str(number) and pinned[0]["WANT_SHA"] == head:
                 return int(run["id"])
     raise Red(f"改动触及形式化受信面：最近 {TRUSTED_RUNS_SCANNED} 次成功的 formal-math 手动运行里，"
               f"没有绑定 PR #{number} 与 head {head} 的 {TRUSTED_JOB} 成功作业")
 
 
-def verdict_lines(api, number):
-    lines = []
+def can_write(api, login, cache):
+    if login not in cache:
+        try:
+            permission = api(f"collaborators/{urllib.parse.quote(login, safe='')}/permission")["permission"]
+        except NotFound:
+            permission = "none"
+        cache[login] = permission in WRITE_PERMISSIONS
+    return cache[login]
+
+
+def verdict_lines(api, number, head):
+    """按评论顺序列出绑定 head 的结论行：（结论, base_sha, patch_id），只取在本仓有 write 或 admin 权限的账号。"""
+    lines, writers = [], {}
     for page in range(1, MAX_COMMENT_PAGES + 1):
         comments = api(f"issues/{number}/comments?per_page=100&page={page}")
         for comment in comments:
-            if comment["author_association"] not in WRITERS:
+            matches = [VERDICT.fullmatch(line.strip()) for line in (comment["body"] or "").splitlines()]
+            matches = [m for m in matches if m and m.group(2) == head]
+            if not matches or comment["author_association"] not in ASSOCIATED:
                 continue
-            for line in (comment["body"] or "").splitlines():
-                match = VERDICT.fullmatch(line.strip())
-                if match:
-                    lines.append(match.groups())
+            if can_write(api, comment["user"]["login"], writers):
+                lines.extend((m.group(1), m.group(3), m.group(4)) for m in matches)
         if len(comments) < 100:
             return lines
     raise Red(f"PR 评论超过 {MAX_COMMENT_PAGES * 100} 条，未读全")
@@ -269,6 +315,7 @@ def decide(api, logs, repo, event):
     if pull["head"]["repo"] is None or pull["head"]["repo"]["id"] != repo_id:
         raise Red(f"PR #{number} 来自 fork：入队后仍可被推送，不经队列合入")
     pr_head = sha(pull["head"]["sha"], f"PR #{number} head")
+    branch = pull["head"]["ref"]
     retried(fetch, f"+refs/pull/{number}/head:{PR_HEAD_REF}")
     if rev(PR_HEAD_REF) != pr_head:
         raise Red(f"refs/pull/{number}/head 与 API 给出的 head {pr_head} 不一致（PR 正在被推送）")
@@ -276,11 +323,11 @@ def decide(api, logs, repo, event):
     retried(fetch, merge_base)
     lines = [f"PR #{number}：head {pr_head}，merge-base {merge_base}；合并组 {head}，父提交 {parent}"]
 
-    bound = [v for v in verdict_lines(api, number) if v[1] == pr_head]
+    bound = verdict_lines(api, number, pr_head)
     if not bound:
         raise Red(f"有写权限者的评论里没有绑定 head {pr_head} 的结论行"
                   "（verdict: … head_sha=… base_sha=… base_branch=main patch_id=…）")
-    verdict, _, verdict_base, verdict_patch = bound[-1]
+    verdict, verdict_base, verdict_patch = bound[-1]
     if verdict == "BLOCK":
         raise Red(f"绑定 head {pr_head} 的最后一条结论是 BLOCK")
     if verdict_base != merge_base:
@@ -304,7 +351,7 @@ def decide(api, logs, repo, event):
             if entry(head, item) != entry(pr_head, item):
                 raise Red(f"改动触及{side}，但 {item} 在合并组提交上与 PR head 不同（模式或对象）；追平 main 后在新 head 上重验")
         if side == "研究库":
-            check_passed(api, pr_head, "formal-lab", "pull_request", ".github/workflows/formal-lab.yml")
+            check_passed(api, pr_head, "formal-lab", "pull_request", ".github/workflows/formal-lab.yml", number, branch)
             for base in sorted(ledger_bases(head) - ledger_bases(parent)):
                 status = api(f"compare/{base}...{head}")["status"]
                 if status not in ("ahead", "identical"):
@@ -315,7 +362,7 @@ def decide(api, logs, repo, event):
             run_id = trusted_release(api, logs, repo_id, number, pr_head)
             lines.append(f"规则 2（{side}）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 {run_id}")
         else:
-            check_passed(api, pr_head, "formal-math-pr", "pull_request_target", FORMAL_MATH_WORKFLOW)
+            check_passed(api, pr_head, "formal-math-pr", "pull_request_target", FORMAL_MATH_WORKFLOW, number, branch)
             lines.append(f"规则 2（{side}）通过：输入与 PR head 相同，formal-math-pr 在 PR head 上为 success")
 
     strict = sorted(p for p in paths if GATE_RE.fullmatch(p) or any(h.search(p) for h in HUMAN))
@@ -348,6 +395,8 @@ def github(repo, token):
         status, _, body = request("api.github.com", f"/repos/{repo}/{path}", headers)
         if status >= 500 or status == 429:
             raise Transient(f"GitHub API {path} 返回 HTTP {status}")
+        if status == 404:
+            raise NotFound(f"GitHub API {path} 返回 HTTP 404")
         if status != 200:
             raise Red(f"GitHub API {path} 返回 HTTP {status}")
         return json.loads(body)
