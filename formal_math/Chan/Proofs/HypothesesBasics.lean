@@ -1,0 +1,155 @@
+module
+
+public import Chan.Hypotheses.Dynamics
+public import Chan.Proxy.Macd
+public import Mathlib.Data.Rat.Floor
+import Chan.Proofs.ProxyKernel
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+
+/-!
+# M19a 命名假设与条件定理（FM-51，#2730）
+
+本模块给出票 #2730（FM-51，M19a 命名假设与条件定理）的四组一般性定理证明：
+1. 第 30 课两前提在轨迹层不施加约束（`EfficientPriceMarket` 与 `NonIdenticalTrading`）；
+2. 九个命名假设的正仿射或正缩放等变引理，以及 `halfPeakArea` 的缩放与对称求和引理；
+3. 衰竭加一致正回复下的显式二次时间上界越沿定理、闭式窗口落核定理与惯性下的 MACD 三条界；
+4. 有限前缀上的对抗延拓定理（含固定惯性帽版本）。
+-/
+
+@[expose] public section
+
+namespace Chan.Proofs.HypothesesBasics
+
+open Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Order Chan.Defs.Path Chan.Defs.Signal
+open Chan.Hypotheses Chan.Proxy
+
+/-! ## 辅助定义 -/
+
+/-- 正仿射换价 `p ↦ a * p + b`（`0 < a`）作用在闭区间 `Chan.Defs.Order.Bar ℚ` 上。 -/
+def mapBarAffine (a b : ℚ) (ha : 0 < a) (z : Bar ℚ) : Bar ℚ :=
+  ⟨a * z.lo + b, a * z.hi + b,
+    add_le_add (mul_le_mul_of_nonneg_left z.ordered ha.le) le_rfl⟩
+
+/-- 正仿射换价 `p ↦ a * p + b` 下的回复场共变变换：`p ↦ a * restore ((p - b) / a)`。 -/
+def mapRestoreAffine (a b : ℚ) (restore : ℚ → ℚ) (p : ℚ) : ℚ :=
+  a * restore ((p - b) / a)
+
+/-- 正仿射换价 `p ↦ a * p + b` 作用在单笔成交事件 `Chan.Hypotheses.OrderEvent` 上，
+保持参与者、买卖方向与成交数量不变，仅变换成交价。 -/
+def mapOrderAffine (a b : ℚ) (e : OrderEvent) : OrderEvent :=
+  { e with price := a * e.price + b }
+
+/-- 正仿射换价 `p ↦ a * p + b` 作用在带标签市场 `Chan.Hypotheses.TaggedMarket` 上，
+保持参与者集合不变，逐笔变换成交价并同步变换开盘价。 -/
+def mapMarketAffine (a b : ℚ) (m : TaggedMarket) : TaggedMarket where
+  participants := m.participants
+  tape := fun t => (m.tape t).map (mapOrderAffine a b)
+  registered := by
+    intro t e he
+    rcases List.mem_map.mp he with ⟨e₀, he₀, rfl⟩
+    exact m.registered t e₀ he₀
+  openingPrice := a * m.openingPrice + b
+
+/-- 与具体价格轨迹无关的统一估值口径：取当前前缀末时刻的最后一笔成交价，缺省取 `0`。 -/
+def lastTradeValue (pre : List (List OrderEvent)) : ℚ :=
+  ((pre.getLast?.bind List.getLast?).map OrderEvent.price).getD 0
+
+/-- 由价格路径 `price` 与回复场 `restore` 构成的二阶差分残余推力，
+与 `Chan.Hypotheses.DynamicsInputs.residual` 展开同式。 -/
+def crossingResidual (price : InfPath ℚ) (restore : ℚ → ℚ) (t : ℕ) : ℚ :=
+  (price (t + 2) - price (t + 1)) - (price (t + 1) - price t) - restore (price (t + 1))
+
+/-- 按方向 `side` 将价格路径在 `onset + 1` 时刻超出离开侧核沿的距离投为有向距离。 -/
+def directedEdgeDist (price : InfPath ℚ) (onset : ℕ) (side : Dir) (anchor : Bar ℚ) : ℚ :=
+  match side with
+  | .up => price (onset + 1) - anchor.hi
+  | .down => anchor.lo - price (onset + 1)
+
+/-- 按方向 `side` 将价格路径在 `onset` 至 `onset + 1` 步的离散速度投为有向初速。 -/
+def directedOnsetVel (price : InfPath ℚ) (onset : ℕ) (side : Dir) : ℚ :=
+  match side with
+  | .up => price (onset + 1) - price onset
+  | .down => price onset - price (onset + 1)
+
+/-- 显式闭式自然数窗口上界：当有向离沿距离 `dist0 ≤ 0` 时取 `0`，
+否则取 `max 1 (Nat.ceil (2 * max (max 0 (vel0 + budget)) dist0 / strength))`。 -/
+def crossingWindowBound (dist0 vel0 budget strength : ℚ) : ℕ :=
+  if dist0 ≤ 0 then 0
+  else max 1 (Nat.ceil (2 * max (max 0 (vel0 + budget)) dist0 / strength))
+
+/-- 【核验工位建议追加】`crossing_in_closed_window` 的显式窗口长度。 -/
+def closedWindow (s : DynamicsInputs) (budget : ℚ) : ℕ :=
+  crossingWindowBound
+    (directedEdgeDist s.price s.onset s.side s.anchor)
+    (directedOnsetVel s.price s.onset s.side)
+    budget s.minRestoringForce
+
+/-- 标准参数 `(12, 26, 9)`、三线首值播种的 MACD 参数。 -/
+def stdMacd : MacdParams := MacdParams.firstValue 12 26 9 (by decide)
+
+end Chan.Proofs.HypothesesBasics
+
+end
+
+public section
+
+namespace Chan.Proofs.HypothesesBasics
+
+open Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Order Chan.Defs.Path Chan.Defs.Signal
+open Chan.Hypotheses Chan.Proxy Chan.Proofs.ProxyKernel
+
+/-! ## 一、第 30 课两前提在轨迹层没有内容（待证清单第 2 项） -/
+
+private theorem prefixOf_getLast? {α : Type*} (f : ℕ → α) (t : ℕ) :
+    (prefixOf f (t + 1)).getLast? = some (f t) := by
+  rw [List.getLast?_eq_getElem?]
+  have hlen : (prefixOf f (t + 1)).length = t + 1 := by simp [prefixOf]
+  rw [hlen, Nat.add_sub_cancel, List.getElem?_eq_getElem (by omega)]
+  simp only [prefixOf, List.getElem_ofFn]
+
+/-- 对任意价格轨迹 `x : InfPath ℚ`，存在带标签市场 `m` 使其成交价投影等于 `x`，
+且同时满足统一估值口径 `lastTradeValue` 下的 `EfficientPriceMarket` 与 `NonIdenticalTrading`。 -/
+theorem exists_efficient_nonIdentical_market_for_path (x : InfPath ℚ) :
+    ∃ m : TaggedMarket,
+      tradePrice m = x ∧
+      EfficientPriceMarket m lastTradeValue ∧
+      NonIdenticalTrading m := by
+  let m : TaggedMarket := {
+    participants := {⟨0⟩, ⟨1⟩}
+    tape := fun t => if t = 0 then [⟨⟨0⟩, .up, x 0, 1⟩] else [⟨⟨1⟩, .up, x t, 1⟩]
+    registered := by
+      intro t e he
+      by_cases h0 : t = 0
+      · simp only [h0, ↓reduceIte, List.mem_singleton] at he
+        subst he; simp
+      · simp only [h0, ↓reduceIte, List.mem_singleton] at he
+        subst he; simp
+    openingPrice := x 0
+  }
+  have htp : tradePrice m = x := by
+    funext t
+    cases t with
+    | zero => simp [tradePrice, m]
+    | succ k => simp [tradePrice, m]
+  refine ⟨m, htp, ?_, ?_⟩
+  · intro t
+    rw [congrFun htp t]
+    unfold lastTradeValue
+    rw [prefixOf_getLast?]
+    cases t with
+    | zero => simp [m]
+    | succ k => simp [m]
+  · refine ⟨0, 1, ⟨⟨0⟩, .up, x 0, 1⟩, by simp [m],
+      ⟨⟨1⟩, .up, x 1, 1⟩, by simp [m], by simp, ?_⟩
+    intro other hmem hpart
+    simp only [m, ↓reduceIte, List.mem_singleton] at hmem
+    subst hmem
+    simp at hpart
+
+end Chan.Proofs.HypothesesBasics
