@@ -74,6 +74,9 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-conj2-signal` | 1 | 0 | 31342 |
 | `fm-pre-2634-conj2-stop` | 1 | 0 | 24202 |
 | `fm-pre-2634-conj2-trend` | 1 | 0 | 31202 |
+| `fm-pre-2634-conj3-option` | 0 | 0 | 0 |
+| `fm-pre-2634-conj3-stock` | 0 | 0 | 0 |
+| `fm-pre-2634-conj3-tenor` | 0 | 0 | 0 |
 | `fm-pre-2634-drop-s2` | 181 | 152 | 4095788 |
 | `fm-pre-2634-drop-s2-fix` | 21 | 0 | 4120269 |
 | `fm-pre-2634-hygiene` | 5 | 0 | 101776 |
@@ -94,6 +97,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-rebind-2723` | 7 | 0 | 288976 |
 | `fm-pre-2634-rebind-2724` | 5 | 0 | 201637 |
 | `fm-pre-2634-rebind-2727` | 6 | 0 | 28418 |
+| `fm-pre-2634-rebind-2728` | 1 | 0 | 102241 |
 | `fm-pre-2634-settled` | 1 | 0 | 21472 |
 | `fm-pre-2634-smallmodel-s1` | 34 | 4 | 19857 |
 | `fm-pre-2634-tower` | 1 | 0 | 17206 |
@@ -113,6 +117,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-wider-mine` | 6 | 1 | 486305 |
 | `fm-pre-2661-rebind-2684` | 2 | 0 | 5646 |
 | `fm-pre-2661-verify-2684` | 26 | 0 | 781355 |
+| `fm-pre-2738-impact` | 0 | 0 | 0 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-cache-fin-probe` | 5 | 0 | 30586 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
@@ -296,6 +301,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w4-closeout-b3` | 5 | 0 | 81790 |
 | `fm-pre-w4-closeout-b4` | 3 | 0 | 56462 |
 | `fm-pre-w4-closeout-b5` | 3 | 0 | 55426 |
+| `fm-pre-w4-closeout-b6` | 2 | 0 | 40737 |
 | `fm-pre-w4-closeout-proof` | 17 | 0 | 95454 |
 | `fm-pre-w4-closeout-proof-check` | 52 | 1 | 992843 |
 | `fm-pre-w4-decl-audit` | 3 | 0 | 55581 |
@@ -386,4 +392,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **31653** | **17538** | **268092062** |
+| **TOTAL** | **31656** | **17538** | **268235040** |
