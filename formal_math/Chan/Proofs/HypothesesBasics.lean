@@ -713,4 +713,55 @@ theorem crossing_in_closed_window (s : DynamicsInputs) (budget : ℚ)
     exact crossing_in_quadratic_window price onset .down anchor restore budget mrf _ he hp
       (crossingWindowBound_satisfies_quadratic _ _ _ _ hp.1)
 
+/-- 附加步长不超过核宽条件后的有界窗口落核定理：
+若 `onset` 时刻价格严格位于离开侧核外、在窗口 `(onset, bound]` 内存在某时刻按 `side` 越沿，
+且该窗口内每步价格变化绝对值不超过核宽 `anchor.hi - anchor.lo`，
+则在同一个有界窗口 `(onset, bound]` 内必存在时刻 `t'` 使价格落入闭核 `[anchor.lo, anchor.hi]`。 -/
+theorem core_hit_in_window_of_step_le_width
+    (price : InfPath ℚ) (onset bound : ℕ) (side : Dir) (anchor : Bar ℚ)
+    (hout : match side with
+      | .up => anchor.hi < price onset
+      | .down => price onset < anchor.lo)
+    (hcross : ∃ t : ℕ, onset < t ∧ t ≤ bound ∧
+      match side with
+      | .up => price t ≤ anchor.hi
+      | .down => anchor.lo ≤ price t)
+    (hstep : ∀ k : ℕ, onset ≤ k → k < bound →
+      |price (k + 1) - price k| ≤ anchor.hi - anchor.lo) :
+    ∃ t' : ℕ, onset < t' ∧ t' ≤ bound ∧
+      anchor.lo ≤ price t' ∧ price t' ≤ anchor.hi := by
+  rcases hcross with ⟨t, ht1, ht2, hcr⟩
+  obtain ⟨d, rfl⟩ : ∃ d : ℕ, t = onset + d + 1 := ⟨t - onset - 1, by omega⟩
+  cases side with
+  | up =>
+    dsimp only at hout hcr
+    induction d with
+    | zero =>
+      have hs := hstep onset le_rfl (by omega)
+      have habs := abs_le.mp hs
+      exact ⟨onset + 0 + 1, by omega, ht2, by linarith, hcr⟩
+    | succ m ih =>
+      by_cases hprev : anchor.hi < price (onset + m + 1)
+      · have hs := hstep (onset + m + 1) (by omega) (by omega)
+        have habs := abs_le.mp hs
+        have hidx : onset + m + 1 + 1 = onset + (m + 1) + 1 := by omega
+        rw [hidx] at habs
+        exact ⟨onset + (m + 1) + 1, by omega, ht2, by linarith, hcr⟩
+      · exact ih (by omega) (by omega) (by linarith)
+  | down =>
+    dsimp only at hout hcr
+    induction d with
+    | zero =>
+      have hs := hstep onset le_rfl (by omega)
+      have habs := abs_le.mp hs
+      exact ⟨onset + 0 + 1, by omega, ht2, hcr, by linarith⟩
+    | succ m ih =>
+      by_cases hprev : price (onset + m + 1) < anchor.lo
+      · have hs := hstep (onset + m + 1) (by omega) (by omega)
+        have habs := abs_le.mp hs
+        have hidx : onset + m + 1 + 1 = onset + (m + 1) + 1 := by omega
+        rw [hidx] at habs
+        exact ⟨onset + (m + 1) + 1, by omega, ht2, hcr, by linarith⟩
+      · exact ih (by omega) (by omega) (by linarith)
+
 end Chan.Proofs.HypothesesBasics
