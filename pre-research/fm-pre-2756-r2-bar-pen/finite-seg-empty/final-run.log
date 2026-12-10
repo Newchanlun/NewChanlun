@@ -1,0 +1,33 @@
+段视图、Nerode 与原命题抽取逐字通过。
+项目前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ First
++ PriceGate
++ Geom
+'R2.SegEmpty.batchPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
++ PenWord
+'R2.SegEmpty.wordEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegEmpty.stateSlots' depends on axioms: [propext, Classical.choice, Quot.sound]
++ TwoPrices
+'R2.SegEmpty.finTwoBatch' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Raw
+'R2.SegEmpty.Raw.rawChain' depends on axioms: [propext, Classical.choice, Quot.sound]
++ NerodeContract
++ SegContract
++ Fixtures
+'R2.SegChecks.strictOpen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegChecks.boundaryBlank' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegChecks.delayedOpen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegChecks.gapEvenWithLaterHigh' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegChecks.strictShock' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Consume
+'R2.SegEmpty.conjectureRestriction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegEmpty.sameSummaryDifferentFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegEmpty.notUnconditional' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SegEmpty.domainBoth' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Probe
+(73, [73, 69, 69, 69, 69],
+  [[true, false, false, false, false], [false, true, true, true, true], [false, true, true, true, true],
+    [false, true, true, true, true], [false, true, true, true, true]])
+11 个模块全部重编。
