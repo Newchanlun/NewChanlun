@@ -787,4 +787,260 @@ theorem core_hit_in_closed_window (s : DynamicsInputs) (budget : ℚ)
   | down =>
     exact core_hit_in_window_of_step_le_width price onset _ .down anchor hout hcross hstep
 
+/-! ## 三之二、惯性下的三条界（待证清单第 3 项，核验工位补写） -/
+
+private theorem ema_sub_price_diff_kernel (p : EmaParams) (hp : p.seed = .firstValue)
+    (price : ℕ → ℚ) (t : ℕ) :
+    price t - emaSeq p price t =
+      ∑ j ∈ Finset.range t, (1 - p.alpha) ^ (j + 1) * (price (t - j) - price (t - j - 1)) := by
+  induction t with
+  | zero => simp [emaSeq, EmaParams.init, hp]
+  | succ t ih =>
+    rw [Finset.sum_range_succ']
+    simp only [Nat.sub_zero, Nat.succ_sub_succ_eq_sub]
+    have hrec : price (t + 1) - emaSeq p price (t + 1) =
+        (1 - p.alpha) * (price (t + 1) - price t) + (1 - p.alpha) * (price t - emaSeq p price t) := by
+      rw [emaSeq]
+      ring
+    rw [hrec, ih, Finset.mul_sum]
+    have hterm : ∑ k ∈ Finset.range t,
+        (1 - p.alpha) * ((1 - p.alpha) ^ (k + 1) * (price (t - k) - price (t - k - 1))) =
+        ∑ k ∈ Finset.range t,
+        (1 - p.alpha) ^ (k + 1 + 1) * (price (t - k) - price (t - k - 1)) := by
+      refine Finset.sum_congr rfl fun k _ => ?_
+      rw [pow_succ']
+      ring
+    rw [hterm]
+    ring
+
+private theorem stdMacd_dif_kernel (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq stdMacd price t).dif =
+      ∑ j ∈ Finset.range t,
+        ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1)) *
+          (price (t - j) - price (t - j - 1)) := by
+  have h1 : (macdSeq stdMacd price t).dif =
+      (price t - emaSeq (EmaParams.ofPeriod stdMacd.slow stdMacd.slowSeed) price t) -
+        (price t - emaSeq (EmaParams.ofPeriod stdMacd.fast stdMacd.fastSeed) price t) := by
+    rw [macdSeq_dif]
+    ring
+  rw [h1, ema_sub_price_diff_kernel _ rfl, ema_sub_price_diff_kernel _ rfl]
+  have hq26 : 1 - (EmaParams.ofPeriod stdMacd.slow stdMacd.slowSeed).alpha = 25 / 27 := by
+    rw [one_sub_ofPeriod_alpha]; unfold stdMacd MacdParams.firstValue emaDecay; norm_num
+  have hq12 : 1 - (EmaParams.ofPeriod stdMacd.fast stdMacd.fastSeed).alpha = 11 / 13 := by
+    rw [one_sub_ofPeriod_alpha]; unfold stdMacd MacdParams.firstValue emaDecay; norm_num
+  rw [hq26, hq12, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  ring
+
+private theorem stdMacd_dea_kernel (price : ℕ → ℚ) (t : ℕ) :
+    (macdSeq stdMacd price t).dea =
+      (1 / 5 : ℚ) * ∑ i ∈ Finset.range t,
+        (4 / 5 : ℚ) ^ i * (macdSeq stdMacd price (t - i)).dif := by
+  rw [macdSeq_dea, emaSeq_kernel]
+  have h0 : (EmaParams.ofPeriod stdMacd.signal stdMacd.sigSeed).init
+      (macdSeq stdMacd price 0).dif = 0 := by
+    change (macdSeq stdMacd price 0).dif = 0
+    rw [stdMacd_dif_kernel]; simp
+  have ha9 : (EmaParams.ofPeriod stdMacd.signal stdMacd.sigSeed).alpha = 1 / 5 := by
+    rw [ofPeriod_alpha]; unfold stdMacd MacdParams.firstValue; norm_num
+  have hq9 : 1 - (EmaParams.ofPeriod stdMacd.signal stdMacd.sigSeed).alpha = 4 / 5 := by
+    rw [ha9]; norm_num
+  rw [h0, mul_zero, zero_add, hq9, ha9]
+
+private theorem vel_le_of_inertia_top (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (htop : price (t + 1) ≤ price t) :
+    ∀ m : ℕ, m ≤ t → price (t + 1 - m) - price (t - m) ≤ (m : ℚ) * a := by
+  intro m
+  induction m with
+  | zero =>
+    intro _
+    simp only [Nat.sub_zero, Nat.cast_zero, zero_mul]
+    linarith
+  | succ k ih =>
+    intro hk
+    have hprev := ih (by omega)
+    have hd2 := abs_le.mp (hin.2 (t - (k + 1)))
+    have h1 : t - (k + 1) + 1 = t - k := by omega
+    have h2 : t - (k + 1) + 2 = t + 1 - k := by omega
+    have h3 : t + 1 - (k + 1) = t - k := by omega
+    rw [h1, h2] at hd2
+    rw [h3]
+    push_cast
+    linarith
+
+private theorem sum_pow_succ_closed (r : ℚ) (n : ℕ) :
+    (1 - r) * (∑ j ∈ Finset.range n, r ^ (j + 1)) = r * (1 - r ^ n) := by
+  induction n with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, mul_add, ih, pow_succ]
+    ring
+
+private theorem sum_weighted_pow_succ_closed (r : ℚ) (n : ℕ) :
+    (1 - r) ^ 2 * (∑ j ∈ Finset.range n, ((j + 1 : ℕ) : ℚ) * r ^ (j + 1)) =
+      r - ((n + 1 : ℕ) : ℚ) * r ^ (n + 1) + (n : ℚ) * r ^ (n + 2) := by
+  induction n with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, mul_add, ih]
+    push_cast
+    rw [pow_succ r (m + 1), pow_succ r (m + 2)]
+    ring
+
+private theorem sum_k_le_seven (n : ℕ) :
+    (∑ j ∈ Finset.range n, ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) ≤ 7 := by
+  rw [Finset.sum_sub_distrib]
+  have h26 := sum_pow_succ_closed (25 / 27 : ℚ) n
+  have h12 := sum_pow_succ_closed (11 / 13 : ℚ) n
+  have hpow : (11 / 13 : ℚ) ^ n ≤ (25 / 27 : ℚ) ^ n :=
+    pow_le_pow_left₀ (by norm_num) (by norm_num) n
+  have hnn : (0 : ℚ) ≤ (25 / 27 : ℚ) ^ n := by positivity
+  linarith
+
+private theorem sum_weighted_k_le_133 (n : ℕ) :
+    (∑ j ∈ Finset.range n,
+      ((j + 1 : ℕ) : ℚ) * ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) ≤ 133 := by
+  have hsplit : (∑ j ∈ Finset.range n,
+      ((j + 1 : ℕ) : ℚ) * ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) =
+      (∑ j ∈ Finset.range n, ((j + 1 : ℕ) : ℚ) * (25 / 27 : ℚ) ^ (j + 1)) -
+      (∑ j ∈ Finset.range n, ((j + 1 : ℕ) : ℚ) * (11 / 13 : ℚ) ^ (j + 1)) := by
+    rw [← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    ring
+  rw [hsplit]
+  have h26 := sum_weighted_pow_succ_closed (25 / 27 : ℚ) n
+  have h12 := sum_weighted_pow_succ_closed (11 / 13 : ℚ) n
+  have h26_eq : (∑ j ∈ Finset.range n, ((j + 1 : ℕ) : ℚ) * (25 / 27 : ℚ) ^ (j + 1)) =
+      675 / 4 - (25 / 27 : ℚ) ^ n * (675 / 4 + (25 / 2 : ℚ) * (n : ℚ)) := by
+    have hcast : ((n + 1 : ℕ) : ℚ) = (n : ℚ) + 1 := by push_cast; rfl
+    have hpow1 : (25 / 27 : ℚ) ^ (n + 1) = (25 / 27 : ℚ) ^ n * (25 / 27) := pow_succ _ _
+    have hpow2 : (25 / 27 : ℚ) ^ (n + 2) = (25 / 27 : ℚ) ^ n * (25 / 27) * (25 / 27) := by
+      rw [pow_succ, pow_succ]
+    rw [hcast, hpow1, hpow2] at h26
+    linarith
+  have h12_eq : (∑ j ∈ Finset.range n, ((j + 1 : ℕ) : ℚ) * (11 / 13 : ℚ) ^ (j + 1)) =
+      143 / 4 - (11 / 13 : ℚ) ^ n * (143 / 4 + (11 / 2 : ℚ) * (n : ℚ)) := by
+    have hcast : ((n + 1 : ℕ) : ℚ) = (n : ℚ) + 1 := by push_cast; rfl
+    have hpow1 : (11 / 13 : ℚ) ^ (n + 1) = (11 / 13 : ℚ) ^ n * (11 / 13) := pow_succ _ _
+    have hpow2 : (11 / 13 : ℚ) ^ (n + 2) = (11 / 13 : ℚ) ^ n * (11 / 13) * (11 / 13) := by
+      rw [pow_succ, pow_succ]
+    rw [hcast, hpow1, hpow2] at h12
+    linarith
+  rw [h26_eq, h12_eq]
+  have hpow : (11 / 13 : ℚ) ^ n ≤ (25 / 27 : ℚ) ^ n :=
+    pow_le_pow_left₀ (by norm_num) (by norm_num) n
+  have hnn_n : (0 : ℚ) ≤ (n : ℚ) := Nat.cast_nonneg n
+  have hnn_p : (0 : ℚ) ≤ (11 / 13 : ℚ) ^ n := by positivity
+  have htail : (11 / 13 : ℚ) ^ n * (143 / 4 + (11 / 2 : ℚ) * (n : ℚ)) ≤
+      (25 / 27 : ℚ) ^ n * (675 / 4 + (25 / 2 : ℚ) * (n : ℚ)) := by
+    nlinarith
+  linarith
+
+private theorem sum_q9_le_one (t : ℕ) :
+    (1 / 5 : ℚ) * (∑ i ∈ Finset.range t, (4 / 5 : ℚ) ^ i) ≤ 1 := by
+  have hclosed : (1 / 5 : ℚ) * (∑ i ∈ Finset.range t, (4 / 5 : ℚ) ^ i) = 1 - (4 / 5 : ℚ) ^ t := by
+    induction t with
+    | zero => simp
+    | succ m ih =>
+      rw [Finset.sum_range_succ, mul_add, ih, pow_succ]
+      ring
+  rw [hclosed]
+  have hnn : (0 : ℚ) ≤ (4 / 5 : ℚ) ^ t := by positivity
+  linarith
+
+private theorem sum_weighted_q9_le_four (t : ℕ) :
+    (1 / 5 : ℚ) * (∑ i ∈ Finset.range t, (i : ℚ) * (4 / 5 : ℚ) ^ i) ≤ 4 := by
+  have hclosed : (1 / 5 : ℚ) * (∑ i ∈ Finset.range t, (i : ℚ) * (4 / 5 : ℚ) ^ i) =
+      4 - (4 / 5 : ℚ) ^ t * (4 + (t : ℚ)) := by
+    induction t with
+    | zero => simp
+    | succ m ih =>
+      rw [Finset.sum_range_succ, mul_add, ih, pow_succ]
+      push_cast
+      ring
+  rw [hclosed]
+  have hnn : (0 : ℚ) ≤ (4 / 5 : ℚ) ^ t * (4 + (t : ℚ)) := by positivity
+  linarith
+
+private theorem stdMacd_dif_sub_le_of_inertia_top (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (htop : price (t + 1) ≤ price t)
+    (i : ℕ) (hi : i ≤ t) :
+    (macdSeq stdMacd price (t - i)).dif ≤ a * (7 * (i : ℚ) + 133) := by
+  rw [stdMacd_dif_kernel]
+  have hstep : ∀ j ∈ Finset.range (t - i),
+      ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1)) *
+        (price (t - i - j) - price (t - i - j - 1)) ≤
+      ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1)) *
+        (((i + j + 1 : ℕ) : ℚ) * a) := by
+    intro j hj
+    have hj' : j < t - i := Finset.mem_range.mp hj
+    have hk_nn : (0 : ℚ) ≤ (25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1) := by
+      have hle : (11 / 13 : ℚ) ^ (j + 1) ≤ (25 / 27 : ℚ) ^ (j + 1) :=
+        pow_le_pow_left₀ (by norm_num) (by norm_num) (j + 1)
+      linarith
+    have hvel := vel_le_of_inertia_top price a hin t htop (i + j + 1) (by omega)
+    have h1 : t + 1 - (i + j + 1) = t - i - j := by omega
+    have h2 : t - (i + j + 1) = t - i - j - 1 := by omega
+    rw [h1, h2] at hvel
+    exact mul_le_mul_of_nonneg_left hvel hk_nn
+  have hsum_le := Finset.sum_le_sum hstep
+  have hrhs : (∑ j ∈ Finset.range (t - i),
+      ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1)) * (((i + j + 1 : ℕ) : ℚ) * a)) =
+      a * ((i : ℚ) * (∑ j ∈ Finset.range (t - i),
+        ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) +
+        (∑ j ∈ Finset.range (t - i),
+          ((j + 1 : ℕ) : ℚ) * ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1)))) := by
+    rw [Finset.mul_sum, ← Finset.sum_add_distrib, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    push_cast
+    ring
+  rw [hrhs] at hsum_le
+  have hk7 := sum_k_le_seven (t - i)
+  have hk133 := sum_weighted_k_le_133 (t - i)
+  have ha_nn : 0 ≤ a := hin.1
+  have hi_nn : (0 : ℚ) ≤ (i : ℚ) := Nat.cast_nonneg i
+  have hinner : (i : ℚ) * (∑ j ∈ Finset.range (t - i),
+        ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) +
+        (∑ j ∈ Finset.range (t - i),
+          ((j + 1 : ℕ) : ℚ) * ((25 / 27 : ℚ) ^ (j + 1) - (11 / 13 : ℚ) ^ (j + 1))) ≤
+      7 * (i : ℚ) + 133 := by
+    nlinarith
+  exact le_trans hsum_le (mul_le_mul_of_nonneg_left hinner ha_nn)
+
+/-- 【核验工位补写，第 3 项第一条】惯性下见顶那根的 DIF 与 DEA 上界：
+若价格路径满足惯性假设 `InertiaHyp price a`（二阶差分绝对值不超过 `a`），且下标 `t` 是见顶那根
+（下一根不高于它：`price (t + 1) ≤ price t`），则标准 `(12, 26, 9)` 首值播种的 `macdSeq` 在 `t` 处
+`dif ≤ 133 * a` 且 `dea ≤ 161 * a`。常数为上确界：`133 = Σ_{j≥0} (j+1) k_j`，
+`161 = 133 + (4/5)/(1/5) · Σ_{j≥0} k_j`，`k_j = (25/27)^(j+1) - (11/13)^(j+1)`；
+对每个有限 `t` 可达逐 `t` 的部分和，跨 `t` 不可达。 -/
+theorem macd_dif_dea_le_at_top_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (htop : price (t + 1) ≤ price t) :
+    (macdSeq stdMacd price t).dif ≤ 133 * a ∧ (macdSeq stdMacd price t).dea ≤ 161 * a := by
+  constructor
+  · have h0 := stdMacd_dif_sub_le_of_inertia_top price a hin t htop 0 (Nat.zero_le t)
+    simp only [Nat.sub_zero, Nat.cast_zero, mul_zero, zero_add] at h0
+    linarith
+  · rw [stdMacd_dea_kernel]
+    have hstep : ∀ i ∈ Finset.range t,
+        (4 / 5 : ℚ) ^ i * (macdSeq stdMacd price (t - i)).dif ≤
+        (4 / 5 : ℚ) ^ i * (a * (7 * (i : ℚ) + 133)) := by
+      intro i hi
+      have hi' : i < t := Finset.mem_range.mp hi
+      exact mul_le_mul_of_nonneg_left
+        (stdMacd_dif_sub_le_of_inertia_top price a hin t htop i (le_of_lt hi'))
+        (by positivity)
+    have hsum_le := mul_le_mul_of_nonneg_left (Finset.sum_le_sum hstep) (by norm_num : (0 : ℚ) ≤ 1 / 5)
+    have hrhs : (1 / 5 : ℚ) * (∑ i ∈ Finset.range t, (4 / 5 : ℚ) ^ i * (a * (7 * (i : ℚ) + 133))) =
+        a * (7 * ((1 / 5 : ℚ) * ∑ i ∈ Finset.range t, (i : ℚ) * (4 / 5 : ℚ) ^ i) +
+          133 * ((1 / 5 : ℚ) * ∑ i ∈ Finset.range t, (4 / 5 : ℚ) ^ i)) := by
+      rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum,
+        ← Finset.sum_add_distrib, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      ring
+    rw [hrhs] at hsum_le
+    have hq9_1 := sum_q9_le_one t
+    have hq9_4 := sum_weighted_q9_le_four t
+    have ha_nn : 0 ≤ a := hin.1
+    nlinarith
+
 end Chan.Proofs.HypothesesBasics
