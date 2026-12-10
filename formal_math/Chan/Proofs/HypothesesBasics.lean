@@ -378,4 +378,37 @@ theorem linearPullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ)
       rw [hrhs]
       nlinarith
 
+private theorem isChain_le_map_pos (l : List ℚ) (a : ℚ) (ha : 0 < a) :
+    (l.map (a * ·)).IsChain (· ≤ ·) ↔ l.IsChain (· ≤ ·) := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp
+    | cons y ys =>
+      simp only [List.map_cons, List.isChain_cons_cons] at ih ⊢
+      constructor <;> rintro ⟨hxy, hrest⟩
+      · exact ⟨by nlinarith, ih.mp hrest⟩
+      · exact ⟨by nlinarith, ih.mpr hrest⟩
+
+/-- `SymUnimodalBarGroupHyp` 的正比例缩放等变引理：柱高为差值非负量，当 `0 < a` 时，
+按 `a` 正比例缩放各柱高保持 `SymUnimodalBarGroupHyp` 等价。 -/
+theorem symUnimodalBarGroupHyp_posScale_iff (heights : List ℚ) (a : ℚ) (ha : 0 < a) :
+    SymUnimodalBarGroupHyp (heights.map (a * ·)) ↔ SymUnimodalBarGroupHyp heights := by
+  have hinj : Function.Injective (a * · : ℚ → ℚ) := fun x y h =>
+    mul_left_cancel₀ (ne_of_gt ha) h
+  unfold SymUnimodalBarGroupHyp
+  rw [List.length_map, ← List.map_reverse, ← List.map_take, isChain_le_map_pos _ a ha]
+  constructor
+  · rintro ⟨hne, hrev, hnn, hch⟩
+    refine ⟨fun hnil => hne (by simp [hnil]), List.map_injective_iff.mpr hinj hrev, ?_, hch⟩
+    intro x hx
+    have hax := hnn (a * x) (List.mem_map_of_mem hx)
+    nlinarith
+  · rintro ⟨hne, hrev, hnn, hch⟩
+    refine ⟨fun hnil => hne (List.map_eq_nil_iff.mp hnil), congrArg (List.map (a * ·)) hrev, ?_, hch⟩
+    intro y hy
+    rcases List.mem_map.mp hy with ⟨x, hx, rfl⟩
+    exact mul_nonneg ha.le (hnn x hx)
+
 end Chan.Proofs.HypothesesBasics
