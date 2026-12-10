@@ -4805,6 +4805,38 @@ impl CodecRead for HashReader<'_> {
         }
         self.verify_ref(r, mode)
     }
+    fn native_verify_original_mut(
+        &mut self,
+        capture: &sc::AuditCapture,
+        reference: sc::RefView<'_>,
+        mode: sc::Mode,
+    ) -> Result<(), sc::CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if self.request_verifier.is_some() {
+            let unmeasured = self.native_measure().is_none();
+            let matched = self
+                .work
+                .is_some_and(|w| self.request_verifier.as_ref().unwrap().matches(capture, w));
+            if matched {
+                let result = (|| {
+                    self.request_verifier.as_ref().unwrap().check_current()?;
+                    if unmeasured {
+                        self.request_verifier
+                            .as_mut()
+                            .unwrap()
+                            .verify_refview(reference, mode)
+                    } else {
+                        self.native_verify_original(capture, reference, mode)
+                    }
+                })();
+                if result.is_err() {
+                    self.request_verifier.as_mut().unwrap().invalidate();
+                }
+                return result;
+            }
+        }
+        self.native_verify_original(capture, reference, mode)
+    }
     fn verify_ref(&mut self, r: sc::RefView<'_>, m: sc::Mode) -> Result<(), sc::CodecError> {
         self.sync_owned();
         #[cfg(feature = "s_incremental")]
@@ -9734,6 +9766,8 @@ pub(super) fn append_owner_cut(
         .ok_or_else(|| err("缺完整对象事件事实"))?;
     // 冷构造的计数已由 capture 全量准入计过；本轮只消费新变更。
     drop(sweep.take_retained_delta());
+    // 本对象只活在当前事务的新一代 append 内，不能携带到下一请求。
+    store.request_verifier = Some(sc::CapturedRequestVerifier::new(capture, work).map_err(err)?);
     object_index::update_from_owner(
         tx,
         &mut store,
@@ -9809,8 +9843,6 @@ pub(super) fn append_owner_cut(
     let manifest = root_ref_bytes(&mut store, row.blob(2).map_err(err)?)?;
     let snapshot = root_ref_bytes(&mut store, row.blob(3).map_err(err)?)?;
     let delta = root_ref_bytes(&mut store, row.blob(4).map_err(err)?)?;
-    // 本对象只活在当前事务的新一代 append 内，不能携带到下一请求。
-    store.request_verifier = Some(sc::CapturedRequestVerifier::new(capture, work).map_err(err)?);
     store
         .verify_many_ref([snapshot.view(), delta.view()], sc::Mode::Public)
         .map_err(err)?;
@@ -11173,5 +11205,48 @@ mod request_closure_tests {
         assert!(budget_case(peak).0);
         assert!(!budget_case(peak - 1).0);
         eprintln!("closure_request native_peak={peak} exact=accept below=reject released=true");
+    }
+    #[test]
+    fn h1_native_verify_original_mut_reuses_same_capture_and_rejects_overlay_or_revoked() {
+        let (capture, parent, child, template) = fixture(6);
+        let budget = Budget::new(8 * 1024 * 1024, 0).unwrap();
+        budget
+            .codec_work()
+            .unwrap()
+            .run(|work| {
+                let mut r = reader(&capture, work, &budget)?;
+                let before = sc::frame_calls_on_thread();
+                r.native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)?;
+                let first = sc::frame_calls_on_thread() - before;
+                assert!(first > 6);
+                // 同一捕获内的子根在第二次验证时直接命中请求闭包 memo，仅重核根头一次。
+                let before = sc::frame_calls_on_thread();
+                r.native_verify_original_mut(&capture, (&child).into(), sc::Mode::Public)?;
+                assert_eq!(sc::frame_calls_on_thread() - before, 1);
+                r.native_verify_original_mut(&capture, (&template).into(), sc::Mode::Template)?;
+                // 另一捕获不能错误复用本请求的 request_verifier（必须按自身捕获独立核验）。
+                let mut empty_nodes = sc::MemoryNodes::new();
+                empty_nodes.insert_unchecked(parent.digest()?, sc::tag::NULL, vec![]);
+                let other = sc::AuditCapture::new(empty_nodes);
+                let other_err = r
+                    .native_verify_original_mut(&other, (&parent).into(), sc::Mode::Public)
+                    .unwrap_err();
+                assert_eq!(other_err.code(), sc::code::NODE_DIGEST);
+                // 未匹配捕获的失败不得撤销本请求的 request_verifier；但 overlay-only 根走
+                // 原件核验必须拒收并立即撤销本请求的 request_verifier。
+                let overlay_only =
+                    sc::write_value(&mut r, &V::Array(vec![V::Edge(parent.digest()?)]))?
+                        .content_ref();
+                let overlay_err = r
+                    .native_verify_original_mut(&capture, (&overlay_only).into(), sc::Mode::Public)
+                    .unwrap_err();
+                assert_eq!(overlay_err.code(), sc::code::NODE_MISSING);
+                let after_revoked = r
+                    .native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                    .unwrap_err();
+                assert_eq!(after_revoked.code(), sc::code::SOURCE);
+                Err::<(), _>(overlay_err)
+            })
+            .unwrap_err();
     }
 }

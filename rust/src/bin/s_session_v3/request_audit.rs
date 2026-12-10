@@ -2632,6 +2632,39 @@ impl RequestAuditContext {
     }
 }
 #[cfg(feature = "s_incremental")]
+pub(super) struct PreparedBoundedQuery<'tx> {
+    stmt: Option<rusqlite::Statement<'tx>>,
+    sql: &'static str,
+    count: usize,
+    fixed: usize,
+}
+
+#[cfg(feature = "s_incremental")]
+impl<'tx> PreparedBoundedQuery<'tx> {
+    pub(super) fn read_params_in_parent(
+        &mut self,
+        params: impl Params,
+        cap: usize,
+        parent: Option<&super::audit_owner::native::Budget>,
+    ) -> Result<Option<(ExactRows, usize)>, String> {
+        let stmt = self
+            .stmt
+            .as_mut()
+            .ok_or_else(|| storage("预编译有界查询语句已关闭"))?;
+        ExactRows::read_optional_bounded_with_stmt(
+            stmt, self.sql, self.count, self.fixed, params, cap, parent,
+        )
+    }
+
+    pub(super) fn finalize(mut self) -> Result<(), String> {
+        if let Some(stmt) = self.stmt.take() {
+            stmt.finalize().map_err(storage)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(feature = "s_incremental")]
 impl ExactRows {
     /// 可选保留的预算不足不是校验成功；原完整核已经完成，仅停止材料保留。
     /// SQL/取值错误仍直接传播。每行容量进入累计账，不先聚合一份无界全表。
@@ -2666,15 +2699,29 @@ impl ExactRows {
     ) -> Result<Option<(Self, usize)>, String> {
         Self::read_optional_bounded_params_in_parent(tx, sql, params, cap, None)
     }
-    pub(super) fn read_optional_bounded_params_in_parent(
-        tx: &Transaction<'_>,
+    pub(super) fn prepare_optional_bounded<'tx>(
+        tx: &'tx Transaction<'_>,
+        sql: &'static str,
+    ) -> Result<PreparedBoundedQuery<'tx>, String> {
+        let stmt = tx.prepare(sql).map_err(storage)?;
+        match Self::optional_bounded_header(&stmt, sql) {
+            Ok((count, fixed)) => Ok(PreparedBoundedQuery {
+                stmt: Some(stmt),
+                sql,
+                count,
+                fixed,
+            }),
+            Err(error) => {
+                let _ = stmt.finalize();
+                Err(error)
+            }
+        }
+    }
+    fn optional_bounded_header(
+        stmt: &rusqlite::Statement<'_>,
         sql: &str,
-        params: impl Params,
-        cap: usize,
-        parent: Option<&super::audit_owner::native::Budget>,
-    ) -> Result<Option<(Self, usize)>, String> {
-        use super::audit_retention::{sum, vec_bytes, Retained};
-        let mut stmt = tx.prepare(sql).map_err(storage)?;
+    ) -> Result<(usize, usize), String> {
+        use super::audit_retention::{sum, vec_bytes};
         let count = stmt.column_count();
         // column_names() 自身会分配 Vec；只借用逐列名称计算完整头部请求量。
         let mut fixed = sum([
@@ -2684,8 +2731,49 @@ impl ExactRows {
         for i in 0..count {
             fixed = fixed.saturating_add(stmt.column_name(i).map_err(storage)?.len());
         }
+        Ok((count, fixed))
+    }
+    pub(super) fn read_optional_bounded_params_in_parent(
+        tx: &Transaction<'_>,
+        sql: &str,
+        params: impl Params,
+        cap: usize,
+        parent: Option<&super::audit_owner::native::Budget>,
+    ) -> Result<Option<(Self, usize)>, String> {
+        let mut stmt = tx.prepare(sql).map_err(storage)?;
+        let (count, fixed) = match Self::optional_bounded_header(&stmt, sql) {
+            Ok(pair) => pair,
+            Err(error) => {
+                let _ = stmt.finalize();
+                return Err(error);
+            }
+        };
+        let result = Self::read_optional_bounded_with_stmt(
+            &mut stmt, sql, count, fixed, params, cap, parent,
+        );
+        let finalized = stmt.finalize().map_err(storage);
+        match result {
+            Err(error) => {
+                let _ = finalized;
+                Err(error)
+            }
+            Ok(value) => {
+                finalized?;
+                Ok(value)
+            }
+        }
+    }
+    fn read_optional_bounded_with_stmt(
+        stmt: &mut rusqlite::Statement<'_>,
+        sql: &str,
+        count: usize,
+        fixed: usize,
+        params: impl Params,
+        cap: usize,
+        parent: Option<&super::audit_owner::native::Budget>,
+    ) -> Result<Option<(Self, usize)>, String> {
+        use super::audit_retention::{sum, vec_bytes, Retained};
         if fixed > cap {
-            stmt.finalize().map_err(storage)?;
             return Ok(None);
         }
         if let Some(parent) = parent {
@@ -2696,7 +2784,6 @@ impl ExactRows {
         if columns.try_reserve_exact(count).is_err()
             || owned_sql.try_reserve_exact(sql.len()).is_err()
         {
-            stmt.finalize().map_err(storage)?;
             return Ok(None);
         }
         owned_sql.push_str(sql);
@@ -2704,7 +2791,6 @@ impl ExactRows {
             let name = stmt.column_name(i).map_err(storage)?;
             let mut owned = String::new();
             if owned.try_reserve_exact(name.len()).is_err() {
-                stmt.finalize().map_err(storage)?;
                 return Ok(None);
             }
             owned.push_str(name);
@@ -2718,7 +2804,6 @@ impl ExactRows {
         };
         let fixed = sum([result.sql.capacity(), result.columns.heap_bytes()]);
         if fixed > cap {
-            stmt.finalize().map_err(storage)?;
             return Ok(None);
         }
         let mut payload = 0usize;
@@ -2792,13 +2877,12 @@ impl ExactRows {
             }
         }
         drop(cursor);
-        stmt.finalize().map_err(storage)?;
         Ok(fits.then_some((result, peak)))
     }
     /// prepare、列校验与fixed-cap检查均先于本域创建。
     /// 资源错误先退出run，再在边界转为可选拒绝。
     fn read_optional_native_prepared(
-        mut stmt: rusqlite::Statement<'_>,
+        stmt: &mut rusqlite::Statement<'_>,
         sql: &str,
         params: impl Params,
         count: usize,
@@ -2811,13 +2895,11 @@ impl ExactRows {
         };
         let metadata = CodecWork::metadata_bytes();
         if metadata > cap {
-            stmt.finalize().map_err(storage)?;
             return Ok(None);
         }
         let work = match parent.codec_work() {
             Ok(work) => work,
             Err(_) => {
-                stmt.finalize().map_err(storage)?;
                 return Ok(None);
             }
         };
@@ -2919,21 +3001,11 @@ impl ExactRows {
             }
             Ok((result, peak))
         });
-        // cursor已在run内析构；finalize的SQL错误不能因可选资源拒绝而变成None。
-        let finalized = stmt.finalize().map_err(storage);
+        // cursor已在run内析构；资源错误在边界转为可选拒绝，SQL/业务错误原样传播。
         match attempted {
-            Err(WorkError::Operation(error)) => {
-                let _ = finalized;
-                Err(error)
-            }
-            Err(WorkError::Resource(_)) => {
-                finalized?;
-                Ok(None)
-            }
-            Ok(value) => {
-                finalized?;
-                Ok(Some(value))
-            }
+            Err(WorkError::Operation(error)) => Err(error),
+            Err(WorkError::Resource(_)) => Ok(None),
+            Ok(value) => Ok(Some(value)),
         }
     }
 }
@@ -3058,6 +3130,59 @@ mod r_owner_move_tests {
         assert!(got.1 <= 65536);
         drop(got);
         assert_eq!(parent.live(), Budget::metadata_bytes(), "v4[B]");
+    }
+    #[test]
+    fn r_optional_prepared_bounded_query_matches_oneshot_and_refunds_budget() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY, body BLOB, note TEXT);
+             INSERT INTO items VALUES (1, X'010203', 'alpha'), (2, zeroblob(4096), 'beta');",
+        )
+        .unwrap();
+        let parent = Budget::new(1024 * 1024, 0).unwrap();
+        const SQL: &str = "SELECT id, body, note FROM items WHERE id=?1";
+        let mut prepared = ExactRows::prepare_optional_bounded(&tx, SQL).unwrap();
+        for id in [1_i64, 2, 999] {
+            let expected = ExactRows::read_optional_bounded_params_in_parent(
+                &tx,
+                SQL,
+                [id],
+                65536,
+                Some(&parent),
+            )
+            .unwrap();
+            let actual = prepared
+                .read_params_in_parent([id], 65536, Some(&parent))
+                .unwrap();
+            assert_eq!(
+                actual.as_ref().map(|(rows, _)| rows),
+                expected.as_ref().map(|(rows, _)| rows),
+            );
+            assert_eq!(
+                actual.as_ref().map(|(_, peak)| *peak),
+                expected.as_ref().map(|(_, peak)| *peak),
+            );
+            drop((expected, actual));
+            assert_eq!(parent.live(), Budget::metadata_bytes());
+        }
+        // cap 不足时返回 None，且已预编译语句后续仍可正常复用并在收尾 finalize。
+        assert!(prepared
+            .read_params_in_parent([2_i64], 512, Some(&parent))
+            .unwrap()
+            .is_none());
+        assert_eq!(parent.live(), Budget::metadata_bytes());
+        let plain_expected = ExactRows::read_optional_bounded_params(&tx, SQL, [1_i64], 65536)
+            .unwrap()
+            .unwrap();
+        let plain_actual = prepared
+            .read_params_in_parent([1_i64], 65536, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(plain_actual.0, plain_expected.0);
+        assert_eq!(plain_actual.1, plain_expected.1);
+        prepared.finalize().unwrap();
+        assert_eq!(parent.live(), Budget::metadata_bytes());
     }
     #[cfg(feature = "s_allocation_json_testonly")]
     #[test]

@@ -2343,6 +2343,14 @@ impl<'a> CapturedRequestVerifier<'a> {
         self.work.check_current()
     }
 
+    pub fn matches(
+        &self,
+        capture: &AuditCapture,
+        work: &capture_allocation::scratch::WorkScope,
+    ) -> bool {
+        std::ptr::eq(self.capture, capture) && std::ptr::eq(self.work, work)
+    }
+
     pub fn verify_refview(&mut self, reference: RefView<'_>, mode: Mode) -> Result<(), CodecError> {
         if let Err(error) = self.check_current() {
             self.invalidate();
