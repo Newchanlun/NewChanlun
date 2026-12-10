@@ -1,0 +1,5 @@
+'R2.JointLoss.lossBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.JointLoss.attainable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.JointLoss.callsSynchronized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.JointLoss.twoExpiries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.JointLoss.sharpButNotMaximum' depends on axioms: [propext, Classical.choice, Quot.sound]
