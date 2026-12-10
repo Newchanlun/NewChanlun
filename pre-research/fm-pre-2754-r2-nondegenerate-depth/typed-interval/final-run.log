@@ -1,0 +1,13 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 IntervalDP
+通过 IntervalWindows
+通过 TypedInterval
+'R2.Interval.Cases.sameWindows_fourToZero' depends on axioms: [propext, Quot.sound]
+'R2.Interval.fixedBook_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.concreteBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.qVerdicts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.noType' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 IntervalCases
