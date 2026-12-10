@@ -15,7 +15,7 @@ import Mathlib.Tactic.Ring
 
 /-! # 命名假设与条件定理的见证
 
-本文件收录 `Chan/Hypotheses/Dynamics.lean` 各命名假设的满足与违反见证、条件定理逐个去假设与去背驰前提的反例、`Chan.Proofs.HypothesesBasics` 各主题的紧度与边界反例和前提可满足实例，以及惯性常数闭式与去惯性反例，输入多为手给。 -/
+本文件收录以下判例，输入多为手给：`Chan/Hypotheses/Dynamics.lean` 命名假设的满足与违反见证（其中 `NonIdenticalTrading` 只有满足见证）与 `DynamicsHypBundle` 的联合满足见证；条件定理逐个去假设与去背驰前提的反例；`Chan.Proofs.HypothesesBasics` 中二次截止窗口的紧度见证，以及越沿不落核、缺外向初速、非对称柱列三个反例；该文件中四条等变或求和定理、`core_hit_in_window_of_step_le_width` 与三条对抗延拓定理的前提可满足实例；惯性常数闭式与去惯性反例。 -/
 
 @[expose] public section
 
