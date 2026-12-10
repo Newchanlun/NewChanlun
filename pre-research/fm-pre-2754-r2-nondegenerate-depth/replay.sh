@@ -6,21 +6,39 @@ src=$(cd "$(dirname "$0")" && pwd -P)
 math="${FM_MATH_LAKE:-$repo/formal_math/.lake}"
 lab="${FM_LAB_LAKE:-$repo/formal_lab/.lake}"
 test -f "$math/build/lib/lean/Chan/Proofs/CanonicalTowerExistence.olean" || { echo '请先准备 formal_math 的构建产物。' >&2; exit 2; }
+mode=${2:-all}
+case "$mode" in all|canonical-depth) ;; *) echo "第二参数仅可取 canonical-depth（省略为全部）。" >&2; exit 2;; esac
+if [ "$mode" = all ]; then
 test -f "$lab/build/lib/lean/ChanLab/Proved/Maximality/Defs.olean" || { echo '请先在指定基线构建 ChanLab.Proved.Maximality.Defs。' >&2; exit 2; }
+fi
 lean=$(cd "$repo/formal_math" && elan which lean)
 build=$(mktemp -d "${TMPDIR:-/tmp}/fm-2754-XXXXXX")
 trap 'rm -rf -- "$build"' EXIT
-deps="$build:$lab/build/lib/lean:$math/build/lib/lean"
+deps="$lab/build/lib/lean:$math/build/lib/lean"
 for dep in "$math"/packages/*/.lake/build/lib/lean; do
   if [ -d "$dep" ]; then deps="$deps:$dep"; fi
 done
-export LEAN_PATH="$deps"
+export LEAN_PATH="$build:$deps"
 check() {
   "$lean" -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R "$src/$1" -o "$build/$2.olean" "$src/$1/$2.lean"
 }
+if [ "$mode" = all ]; then
 check two-lift TwoLift
 check max-lift Compare
 check canonical-motif Aligned
 check canonical-motif Ledgers
 check rule-lift Selection
 for module in Cell Tile Coarse Row Zig Depth Decimal Realize; do check inflate-depth "$module"; done
+fi
+# 新母形会导入另一个 Cell/Tile/Depth 等，不能读取旧包输出。
+mkdir -p "$build/canonical/ChanLab/Proved/Tower"
+export LEAN_PATH="$build/canonical:$deps"
+ccheck() {
+  "$lean" -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R "$src/canonical-depth" -o "$build/canonical/$1.olean" "$src/canonical-depth/$1.lean"
+}
+for module in Cell Tile Coarse Row Zig Depth Decimal Realize Shift ScoreShift Stamps ScoreMs CellRank CanonRow Online; do ccheck "$module"; done
+for module in Evaluator Prefix; do
+  name="ChanLab/Proved/Tower/$module"
+  "$lean" -j1 -DautoImplicit=false -DrelaxedAutoImplicit=false -R "$repo/formal_lab" -o "$build/canonical/$name.olean" "$repo/formal_lab/$name.lean"
+done
+for module in Published Trigger CanonicalDepth; do ccheck "$module"; done

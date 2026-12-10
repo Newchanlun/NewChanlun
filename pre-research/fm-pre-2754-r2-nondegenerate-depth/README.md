@@ -1,6 +1,12 @@
-# 非退化递归：默认规则的两层实证与给定切点的任意有限深度
+# 非退化递归：默认九段规则可在每个有限深度首次到端确认趋势
 
-**默认九段规则能在一条严格共端的 81 段输入上，逐层选出 81→9→1 的规范塔。** 新母形 `[0,4,1,5,2,7,6,9,8,10]` 产生的九个底块和一个上块，到各自块尾时已按本层已见段列确认。[切点、确认与方向](canonical-motif/Aligned.lean)由主线定义核验。在同一规范塔取完整账时，A 与强制 B 均能得到底层五涨四跌、上层上涨；换 C 贪心账，十块的分类全为 `none`，不是盘整。见[两层规范实例](canonical-motif/结果.md)、[三条整账定理](canonical-motif/Ledgers.lean)及[块与塔](canonical-motif/aligned.log)、[取账](canonical-motif/ledger.log)的内核回执。这证明该输入上的两层可达，未把任意深度归给默认规则。
+**给定任意 d≥1，可以造出一条严格共端的有理价格折线，使主线默认九段规则从 9^d 段实际升 d 层，终于一段 0→10。** 每层的每块在自己的右端首次确认；用同一对分块边界做完整枢账，真实分类为随粗段净价方向的上涨或下跌。研究库实际计算的 `confirmedCuts` 与 `canonicalCuts` 均逐行等于这座塔的切点。底层输入作任意合法延拓后，这些旧行仍逐行是两种新行的前缀。每个 d 可取不同输入；没有把任意行情、单条无限流或唯一枢账写进结论。
+
+看[九段内的两份不同账：规则为什么确认，趋势为什么成立](canonical-depth/结果.md)、同一见证上的[总定理 finiteCanonicalConfirmed](canonical-depth/CanonicalDepth.lean)和[内核回执](canonical-depth/final-run.log)。以下两组实例分辨极大性与规则选点，两者均不由“确认为块”自动给出。
+
+## 新母形：固定两层，比较 A、强制 B 与 C 三种取账
+
+**默认九段规则能在一条严格共端的 81 段输入上，逐层选出 81→9→1 的规范塔。** 新母形 `[0,4,1,5,2,7,6,9,8,10]` 产生的九个底块和一个上块，到各自块尾时已按本层已见段列确认。[切点、确认与方向](canonical-motif/Aligned.lean)由主线定义核验。在同一规范塔取完整账时，A 与强制 B 均能得到底层五涨四跌、上层上涨；换 C 贪心账，十块的分类全为 `none`，不是盘整。见[两层规范实例](canonical-motif/结果.md)、[三条整账定理](canonical-motif/Ledgers.lean)及[块与塔](canonical-motif/aligned.log)、[取账](canonical-motif/ledger.log)的内核回执。这是新母形在深度 2 的完整取账对照；下述全称构造并未附加这些极大性条件。
 
 ## 旧母形：给定切点时，深度可以任意指定
 
@@ -28,6 +34,4 @@
 bash replay.sh /path/to/NewChanlun
 ```
 
-脚本使用该检出的 Lean 工具链和已有包，只在临时目录编译这 13 个证据模块。最终回执和两层判例的公理集合只含 `propext`、`Classical.choice`、`Quot.sound`。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
-
-最初 10 个专题模块已用此入口完整重放；补入的默认规则对照独立复用了同版 `TwoLift`，见[公理读回](replay.log)。新增规范塔两模块沿用同一 `Compare`，其七条内核回执在 `canonical-motif/`。
+脚本使用该检出的 Lean 工具链和已有依赖。无第二参数时重放全部 31 个专题模块与两个原版研究库模块；只核新的任意深度规范塔时用 `bash replay.sh /path/to/NewChanlun canonical-depth`，两套不同九段模板的同名模块在独立目录编译。最终公理只含 `propext`、`Classical.choice`、`Quot.sound`。此前 13 模块的[重放](replay.log)及 [canonical-motif 回执](canonical-motif/ledger.log)仍保留；新构造的 18 个见证模块连同原研究库的 Evaluator 与 Prefix 全部重编通过，见[最终回执](canonical-depth/final-run.log)。本专题是 #2754／#2755 的研究证据，不是定义冻结或合入记录。
