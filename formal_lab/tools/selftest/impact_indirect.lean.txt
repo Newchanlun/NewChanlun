@@ -1,0 +1,29 @@
+module
+
+public import Chan.Defs.Center.Center
+
+namespace ChanLab.Selftest
+
+@[expose] public section
+
+def localCanSeed (xs : List (Chan.Defs.Alt.Seg Nat)) : Bool :=
+  Chan.Defs.Center.CanSeedCenter xs 0
+
+def ImpactIndirect : Prop :=
+  ∀ (xs : List (Chan.Defs.Alt.Seg Nat)), localCanSeed xs = localCanSeed xs
+
+end
+
+public section
+
+theorem ImpactIndirect_proved : ImpactIndirect := by
+  intro _xs
+  rfl
+
+theorem ImpactProofOnly : (0 : Nat) = 0 := by
+  have _h : localCanSeed [] = false := rfl
+  rfl
+
+end
+
+end ChanLab.Selftest

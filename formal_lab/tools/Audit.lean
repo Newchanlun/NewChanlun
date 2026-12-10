@@ -373,6 +373,195 @@ private def blockedImport (env : Environment) (start : Name) : Option Name := Id
         todo := todo ++ data.imports.map (·.module)
   return none
 
+private def impactScopeRoot (r : Name) : Bool :=
+  [`Chan, `ChanDyn, `ChanLab, `ChanLabTools].contains r
+
+private def inImpactScope (env : Environment) (n : Name) : Bool :=
+  impactScopeRoot (privateToUserName n).getRoot ||
+    (owner env n).any (fun m => impactScopeRoot m.getRoot)
+
+private def projFieldName? (env : Environment) (structName : Name) (idx : Nat) : Option Name := do
+  let some (.inductInfo ind) := env.find? structName | none
+  let [ctorName] := ind.ctors | none
+  let some (.ctorInfo ctor) := env.find? ctorName | none
+  let rec go (ty : Expr) (skip remaining : Nat) : Option Name :=
+    match ty with
+    | .forallE binderName _ body _ =>
+      if skip > 0 then
+        go body (skip - 1) remaining
+      else if remaining == 0 then
+        let proj := structName ++ binderName
+        if (env.find? proj).isSome then some proj else none
+      else
+        go body 0 (remaining - 1)
+    | _ => none
+  go ctor.type ctor.numParams idx
+
+private def collectExprsConsts (env : Environment) (exprs : Array Expr) : Array Name :=
+  let rec visit (e : Expr) : StateM (Std.HashSet Expr × NameHashSet × Array Name) Unit := do
+    if (← get).1.contains e then return
+    modify fun (es, ns, out) => (es.insert e, ns, out)
+    let record (n : Name) : StateM (Std.HashSet Expr × NameHashSet × Array Name) Unit := do
+      if !(← get).2.1.contains n then
+        modify fun (es, ns, out) => (es, ns.insert n, out.push n)
+    match e with
+    | .const n _ => record n
+    | .proj s i b =>
+      record s
+      if let some p := projFieldName? env s i then
+        record p
+      visit b
+    | .app f a => visit f; visit a
+    | .lam _ t b _ => visit t; visit b
+    | .forallE _ t b _ => visit t; visit b
+    | .letE _ t v b _ => visit t; visit v; visit b
+    | .mdata _ b => visit b
+    | _ => pure ()
+  let run : StateM (Std.HashSet Expr × NameHashSet × Array Name) Unit := do
+    for e in exprs do
+      visit e
+  (run.run ({}, {}, #[])).2.2.2
+
+private def expandDeps (env : Environment) (includeProofs : Bool) (n : Name) : Array Name :=
+  match env.find? n with
+  | none => #[]
+  | some (.defnInfo v) => collectExprsConsts env #[v.type, v.value]
+  | some (.opaqueInfo v) => collectExprsConsts env #[v.type, v.value]
+  | some (.thmInfo v) =>
+    if includeProofs then collectExprsConsts env #[v.type, v.value]
+    else collectExprsConsts env #[v.type]
+  | some (.inductInfo v) => Id.run do
+    let mut seen : NameHashSet := {}
+    let mut out : Array Name := #[]
+    for c in collectExprsConsts env #[v.type] do
+      if !seen.contains c then
+        seen := seen.insert c
+        out := out.push c
+    for ctor in v.ctors do
+      if !seen.contains ctor then
+        seen := seen.insert ctor
+        out := out.push ctor
+    return out
+  | some (.ctorInfo v) =>
+    let cs := collectExprsConsts env #[v.type]
+    if cs.contains v.induct then cs else cs.push v.induct
+  | some (.recInfo v) => Id.run do
+    let mut seen : NameHashSet := {}
+    let mut out : Array Name := #[]
+    for c in collectExprsConsts env #[v.type] ++ v.all.toArray do
+      if !seen.contains c then
+        seen := seen.insert c
+        out := out.push c
+    return out
+  | some (.axiomInfo v) => collectExprsConsts env #[v.type]
+  | some (.quotInfo v) => collectExprsConsts env #[v.type]
+
+private def directRefsForImpact (env : Environment) (matchers : NameHashSet)
+    (entryName target : Name) (includeProofs : Bool) (exprs : Array Expr) : MetaM (Array Name) := do
+  let mut visited : NameHashSet := {}
+  let mut result : Array Name := #[]
+  let mut todo : Array Name := collectExprsConsts env exprs
+  while h : todo.size > 0 do
+    let n := todo[todo.size - 1]
+    todo := todo.pop
+    if visited.contains n then continue
+    visited := visited.insert n
+    if n == entryName && n != target then
+      continue
+    if n == target then
+      result := result.push n
+    else if inImpactScope env n then
+      if ← isCompilerAux env matchers n then
+        for dep in expandDeps env includeProofs n do
+          if !visited.contains dep then
+            todo := todo.push dep
+        continue
+      result := result.push n
+  return result
+
+private def entryExprsForImpact (env : Environment) (entryName : Name) (kind : String)
+    (includeProofs : Bool) : Except String (Array Expr) := do
+  let some info := env.find? entryName
+    | .error "环境中不存在该台账条目"
+  match info with
+  | .thmInfo t =>
+    return if includeProofs then #[t.type, t.value] else #[t.type]
+  | .defnInfo d =>
+    if d.type != mkSort .zero then
+      .error "台账条目既不是定理也不是 Prop 定义"
+    else if !includeProofs || kind == "open" then
+      return #[d.value]
+    else
+      let suffix := if kind == "refuted" then "_refuted" else "_proved"
+      let proofName := entryName.appendAfter suffix
+      match env.find? proofName with
+      | some (.thmInfo pt) => return #[d.value, pt.value]
+      | _ => .error s!"缺少对应证明定理 {proofName}"
+  | _ => .error "台账条目既不是定理也不是 Prop 定义"
+
+private def impact (pfx : String) (specs : Array (String × String × String))
+    (locks : Json) (targetStr : String) (includeProofs : Bool) : MetaM Unit := do
+  let env ← getEnv
+  let mut byName : Std.HashMap String Name := {}
+  for (n, _) in env.constants.toList do
+    byName := byName.insert n.toString n
+  match byName[targetStr]? with
+  | none =>
+    if (locks.getObjVal? targetStr).isOk then
+      for (nameStr, kind, _) in specs do
+        match byName[nameStr]? with
+        | none => red pfx "IMPACT_MISSING" nameStr "环境中不存在该台账条目"
+        | some entryName =>
+          match entryExprsForImpact env entryName kind includeProofs with
+          | .error msg => red pfx "IMPACT_SHAPE" nameStr msg
+          | .ok _ => emit pfx "impact" [toJson nameStr, toJson false, toJson (#[] : Array String)]
+    else
+      red pfx "IMPACT_UNKNOWN" targetStr "环境中不存在该常量"
+  | some target =>
+    let matchers := collectMatchers env
+    let mut entryRefs : Array (String × Array Name) := #[]
+    for (nameStr, kind, _) in specs do
+      match byName[nameStr]? with
+      | none => red pfx "IMPACT_MISSING" nameStr "环境中不存在该台账条目"
+      | some entryName =>
+        match entryExprsForImpact env entryName kind includeProofs with
+        | .error msg => red pfx "IMPACT_SHAPE" nameStr msg
+        | .ok exprs =>
+          let refs ← directRefsForImpact env matchers entryName target includeProofs exprs
+          entryRefs := entryRefs.push (nameStr, refs)
+    let mut expanded : NameHashSet := {}
+    let mut revAdj : Std.HashMap Name (Array Name) := {}
+    let mut queue : Array Name := #[]
+    for (_, refs) in entryRefs do
+      for r in refs do
+        if !expanded.contains r then
+          queue := queue.push r
+    let mut head := 0
+    while h : head < queue.size do
+      let u := queue[head]
+      head := head + 1
+      if expanded.contains u then continue
+      expanded := expanded.insert u
+      if inImpactScope env u then
+        for v in expandDeps env includeProofs u do
+          let prev := revAdj.getD v #[]
+          revAdj := revAdj.insert v (prev.push u)
+          if !expanded.contains v && inImpactScope env v then
+            queue := queue.push v
+    let mut reaches : NameHashSet := ({} : NameHashSet).insert target
+    let mut revQueue : Array Name := #[target]
+    let mut rhead := 0
+    while h : rhead < revQueue.size do
+      let cur := revQueue[rhead]
+      rhead := rhead + 1
+      for pred in revAdj.getD cur #[] do
+        if !reaches.contains pred then
+          reaches := reaches.insert pred
+          revQueue := revQueue.push pred
+    for (nameStr, refs) in entryRefs do
+      let via := refs.filter reaches.contains
+      emit pfx "impact" [toJson nameStr, toJson (!via.isEmpty), toJson (sortNames via)]
+
 public unsafe def main (args : List String) : IO UInt32 := do
   match args with
   | ["headers", path] =>
@@ -403,6 +592,33 @@ public unsafe def main (args : List String) : IO UInt32 := do
     discard <| (audit pfx entries locks).run'.toIO
       { fileName := "ChanLab 入库", fileMap := default, options } { env }
     emit pfx "done" [toJson mods.size]
+    return 0
+  | ["impact", entriesPath, modsPath, lockPath, targetStr, proofsFlag] =>
+    let .ok (rawSpecs : Array (Array String)) := fromJson? (← readJson entriesPath)
+      | throw (IO.userError "无法解码台账条目清单")
+    let mut specs : Array (String × String × String) := #[]
+    for s in rawSpecs do
+      let #[nameStr, kind, modStr] := s
+        | throw (IO.userError "台账条目清单每项需要名称、类型与模块")
+      specs := specs.push (nameStr, kind, modStr)
+    let .ok (modFiles : Array String) := fromJson? (← readJson modsPath)
+      | throw (IO.userError "无法解码模块清单")
+    let includeProofs := match proofsFlag with
+      | "1" => true
+      | "0" => false
+      | _ => false
+    if proofsFlag != "0" && proofsFlag != "1" then
+      throw (IO.userError "证明开关须为 0 或 1")
+    let mods := modFiles.map String.toName
+    Lean.initSearchPath (← Lean.findSysroot)
+    let env := (← Lean.importModules (mods.map fun m => { module := m }) {}
+      (loadExts := false) (level := .private)).setExporting false
+    let pfx ← readPrefix
+    let locks ← readJson lockPath
+    let options := maxRecDepth.set (maxHeartbeats.set {} 6000000) 1024
+    discard <| (impact pfx specs locks targetStr includeProofs).run'.toIO
+      { fileName := "ChanLab 影响查询", fileMap := default, options } { env }
+    emit pfx "done" [toJson specs.size]
     return 0
   | _ =>
     IO.eprintln "审计程序需由 lab.py 调用"

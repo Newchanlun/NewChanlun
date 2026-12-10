@@ -370,6 +370,16 @@ class Project:
                         "refs_locked": locked, "refs_unlocked": unlocked, "refs_local": local,
                         "pure": not (unlocked or local), "axioms": axioms, "stale": False,
                     }
+                elif tag == "impact" and mode == "impact":
+                    n, hit, via = fields
+                    if (
+                        not isinstance(n, str) or type(hit) is not bool
+                        or not isinstance(via, list) or not all(isinstance(v, str) for v in via)
+                    ):
+                        raise ValueError("impact 审计记录格式无效")
+                    if n in entries:
+                        issues.append(("AUDIT_DUPLICATE", n, "impact 输出了重复研究条目"))
+                    entries[n] = {"hit": hit, "via": via}
                 else:
                     raise ValueError("审计输出未知记录")
         except (ValueError, TypeError) as error:
@@ -479,6 +489,56 @@ class Project:
         self.save_ledger(rows.values())
         return sorted((row["name"], row["module"]) for row in rows.values() if row["stale"]), []
 
+    def impact(self, target, *, proofs=False, topic=None):
+        with tempfile.TemporaryDirectory(prefix="chanlab-audit-") as vault:
+            return self.impact_sealed(vault, target, proofs=proofs, topic=topic)
+
+    def impact_sealed(self, vault, target, *, proofs=False, topic=None):
+        if not isinstance(target, str) or not target.strip() or any(c.isspace() for c in target):
+            return None, [("IMPACT_UNKNOWN", str(target), "目标常量名无效")]
+        digests = self.seal(vault)
+        trusted = Path(vault) / "trusted"
+        files, modules, issues = self.source_material()
+        rows, ledger_issues = self.read_ledger(complete=True)
+        issues.extend(ledger_issues)
+        _, header_issues = self.audit(vault, "headers", files)
+        issues.extend(x for x in header_issues if self.source_gate or x[0] != "META_IMPORT")
+        if issues:
+            return None, issues
+
+        build = self.run("lake", "build", "--wfail", "ChanLab", "ChanLabTools")
+        if tampered := self.tampered(digests):
+            return None, tampered
+        if build.returncode:
+            return None, build_issues(build, "ChanLab")
+
+        selected = [
+            row for row in sorted(rows.values(), key=lambda row: row["name"])
+            if topic is None or row["topic"] == topic
+        ]
+        items = [[row["name"], row["kind"], row["module"]] for row in selected]
+        lock = trusted / os.path.relpath(self.main / "statement-lock.json", self.root.parent)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=vault) as mods_manifest:
+            mods_manifest.write(packed(modules))
+            mods_manifest.flush()
+            entries, issues = self.audit(
+                vault, "impact", items, mods_manifest.name, str(lock),
+                target, "1" if proofs else "0",
+            )
+        if issues:
+            return None, issues
+        if tampered := self.tampered(digests):
+            return None, tampered
+        wanted = {row["name"] for row in selected}
+        if set(entries) != wanted:
+            return None, [("AUDIT_OUTPUT", "impact", "impact 返回的条目集合与台账清单不一致")]
+        hits = [
+            {**row, "via": entries[row["name"]]["via"]}
+            for row in selected
+            if entries[row["name"]]["hit"]
+        ]
+        return hits, []
+
 
 def query(rows, args):
     return [
@@ -502,6 +562,21 @@ def status(proj, args):
             state = "过期" if row["stale"] else "当前"
             print(f"{row['name']}\t{row['topic']}\t{row['kind']}\t{state}\t{row['module']}")
         print(f"共 {len(found)} 条")
+    return 0
+
+
+def impact(proj, args):
+    hits, issues = proj.impact(args.target, proofs=args.proofs, topic=args.topic)
+    if issues:
+        return print_issues(issues)
+    if args.json:
+        print(packed(hits))
+    else:
+        for row in hits:
+            state = "过期" if row["stale"] else "当前"
+            via = ",".join(row["via"])
+            print(f"{row['name']}\t{row['topic']}\t{row['kind']}\t{state}\t{row['module']}\t{via}")
+        print(f"共 {len(hits)} 条")
     return 0
 
 
@@ -726,6 +801,47 @@ def selftest(proj):
                 [] if local_ok else [("TEST_REFS", "LocalImpure", f"局部定义分类不符：{local_row}")]
             ),
         )
+        shutil.copyfile(
+            fixtures / "impact_indirect.lean.txt",
+            root / "ChanLab" / "Proved" / "Seed" / "ImpactIndirect.lean",
+        )
+        with trial.ledger.open("a", encoding="utf-8") as sink:
+            sink.write(packed(manual("ChanLab.Selftest.ImpactIndirect")) + "\n")
+            sink.write(packed(manual("ChanLab.Selftest.ImpactProofOnly")) + "\n")
+        _, problems = trial.admit(check=False)
+        hits, impact_issues = trial.impact("Chan.Defs.Center.seedBounds")
+        indirect_ok = (
+            not problems and not impact_issues and hits is not None
+            and [(h["name"], h["via"]) for h in hits]
+            == [("ChanLab.Selftest.ImpactIndirect", ["ChanLab.Selftest.localCanSeed"])]
+        )
+        record(
+            "impact/indirect", set(), problems + impact_issues + (
+                [] if indirect_ok else [("TEST_IMPACT", "seedBounds", f"陈述影响结果不符：{hits}")]
+            ),
+        )
+        proof_hits, proof_issues = trial.impact("Chan.Defs.Center.seedBounds", proofs=True)
+        proof_ok = (
+            not proof_issues and proof_hits is not None
+            and [(h["name"], h["via"]) for h in proof_hits]
+            == [
+                ("ChanLab.Selftest.ImpactIndirect", ["ChanLab.Selftest.localCanSeed"]),
+                ("ChanLab.Selftest.ImpactProofOnly", ["ChanLab.Selftest.localCanSeed"]),
+            ]
+        )
+        record(
+            "impact/proofs", set(), proof_issues + (
+                [] if proof_ok else [("TEST_IMPACT", "seedBounds/proofs", f"含证明影响结果不符：{proof_hits}")]
+            ),
+        )
+        topic_hits, topic_issues = trial.impact("Chan.Defs.Center.seedBounds", topic="Other")
+        record(
+            "impact/topic", set(), topic_issues + (
+                [] if not topic_hits else [("TEST_IMPACT", "seedBounds/topic", f"主题过滤不符：{topic_hits}")]
+            ),
+        )
+        _, unknown_issues = trial.impact("Chan.Defs.NoSuchConstant")
+        record("impact/unknown", {"IMPACT_UNKNOWN"}, unknown_issues)
         for label, wanted in (
             ("initialize", {"TEXT_INITIALIZE"}), ("init_attr", {"TEXT_COMPILE_TIME_CODE"}),
             ("init_attr/env", {"ENV_INIT"}),
@@ -804,6 +920,11 @@ def main():
     p.add_argument("--kind", choices=KINDS, help="按形态筛选")
     p.add_argument("--stale", action="store_true", help="只显示过期条目")
     p.add_argument("--json", action="store_true", help="以 JSON 数组输出")
+    p = commands.add_parser("impact", help="按传递依赖查询受主线常量影响的台账条目")
+    p.add_argument("target", help="目标常量全名")
+    p.add_argument("--json", action="store_true", help="以 JSON 数组输出")
+    p.add_argument("--proofs", action="store_true", help="将证明体也纳入依赖闭包")
+    p.add_argument("--topic", help="按主题筛选")
     commands.add_parser("stale", help="逐模块重建，更新过期标记")
     commands.add_parser("brief", help="打印可粘贴到任务书的用法")
     commands.add_parser("selftest", help="运行入库和查询夹具")
@@ -814,6 +935,8 @@ def main():
             print(BRIEF)
         elif args.command == "status":
             return status(proj, args)
+        elif args.command == "impact":
+            return impact(proj, args)
         elif args.command == "stale":
             outdated, issues = proj.stale()
             if issues:
