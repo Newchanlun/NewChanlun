@@ -1,0 +1,16 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+'R2.TypedGlue.Cases.paths' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.Cases.nondegenerate' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.Cases.gapOnly' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.Cases.orderInsufficient' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.Cases.bothSlotsEssential' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.Cases.splittable' depends on axioms: [propext, Quot.sound]
+通过 GlueCases
