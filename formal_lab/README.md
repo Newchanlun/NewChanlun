@@ -38,6 +38,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 每个 Lean 文件从 `module` 开始，定义放 `@[expose] public section`，定理放 `public section`。只导入所需的 Mathlib 子模块，定理库不导入 `ChanLabTools` 或 `ChanExplore`。未决条目得到证实或否证时，把文件移到对应目录并补上定理，`X` 定义逐字保留。
 
+期权定价、希腊值、敞口与保证金这类缠论结构之上的金融扩展，放在扩展层 `ChanLab/<形态>/Fin/<子题>/`，台账 `topic` 写 `Fin`。扩展层可以导入结构层，反过来不行：扩展层之外的研究模块导入 `ChanLab.<形态>.Fin.…` 时，模块头报 `IMPORT_EDGE`（#2748）。扩展层结论不得引作原典依据，也永不升进 `formal_math`；带基本面或市场行为前提的结论（例如权证安全底线）同样只落扩展层。
+
 在 `ledger.jsonl` 为每条独立定理或具名陈述加一行，手填以下五项：
 
 ```json
@@ -58,6 +60,18 @@ python3 -I formal_lab/tools/lab.py admit --check
 这些检查的定位是拦住工位的失误写法，不防故意在构建期执行的代码（用户 2026-12-09 定，#2665）。研究库代码与审计在同一信任域里构建：能在编译期执行的代码不止上面列出的结构，例如 `import Lean` 后在项里写 `by_elab`，或把它放进字符串插值，就能做任意文件读写，可以改写工作树外的受信副本，也可以写出伪造的 `.olean`，而审计导入 `.olean` 时不重新核对证明。上面的禁用清单列不全，哈希比对只核工作树里的原文件，二者都只是尽力而为。所以 `LAB GREEN` 的意思是「没有发现常见的失误写法」，不是对抗性保证。研究库结论本来就不构成主线依据，升格到主线时由 `formal_math` 的闸门重新构建与核验。#2665 两轮独审的绕过做法与复现记录见该 PR。
 
 `refs_locked`、`refs_unlocked` 与 `refs_local` 区分主线受锁、主线未受锁和研究库局部引用。`refs_local` 不计编译器生成的辅助常量，按其定义值穿透分类。后两类都为空才标 `pure: true`。陈述摘要对定理类型或命题定义体编码，忽略绑定名和源位置，不包含证明体。`base_commit` 记录该条目首次入库、或其现算字段发生变化时，最近改变 `formal_math/` 的提交（不计 README 指针）。主线前进而条目未变时它保持原值，`admit --check` 只要求它是当前检出的祖先提交。建议检出完整提交历史（可用无 blob 的部分克隆）；浅历史若截断了从 `HEAD` 到任一台账基线的祖先链，检查会对相应条目报 `LEDGER_COMPUTED`，补全历史后重跑即可。条目是否仍能对着当前主线编过，由 `admit` 的严格构建与 `stale` 判定。
+
+### 合并台账
+
+几张研究库 PR 同时往 `ledger.jsonl` 加行，追平时按行文本合并会冲突，而 git 内置的 `union` 会打乱按 `name` 的排序、留下重名行。改用按 `name` 的三方合并：
+
+```sh
+git config merge.chanlab-ledger.driver "python3 -I formal_lab/tools/lab.py merge-ledger %O %A %B"
+```
+
+`formal_lab/.gitattributes` 已把台账指给这个驱动，配置一次后 `git merge` 自动调用；没配置时 git 退回默认文本合并。也可以手工运行 `lab.py merge-ledger <共同祖先> <本侧> <对侧> [--out <文件>]`，共同祖先必须是 `git merge-base` 的结果，不能拿主干现状代替，否则对侧缺的行都会被当成删除。
+
+一侧与共同祖先相同时取另一侧。两侧都改了同一行时，手填字段不同写冲突标记、退出非 0；共同祖先有这一行、两侧手填字段相同而只差现算字段时取本侧，打出 `LAB MERGE RECOMPUTE`。共同祖先没有这一行而两侧新增的内容不同，即使手填字段相同也算冲突，因为两侧可能在不同模块里各自新增了同名声明。删除的行逐条打出 `LAB MERGE DELETE`。结果按台账规范次序输出；无论是否打出 `RECOMPUTE`，合并后都要运行 `lab.py admit` 重算现算字段，提交前运行 `admit --check`。
 
 ## 检查主线变化及生成任务书提示
 

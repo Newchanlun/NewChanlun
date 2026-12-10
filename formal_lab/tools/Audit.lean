@@ -27,6 +27,18 @@ private def readJson (path : String) : IO Json := do
     | throw (IO.userError "无法解码审计输入")
   return data
 
+-- 金融扩展层（#2748）：文件落在 ChanLab/<形态>/Fin/ 下，模块名形如 ChanLab.<形态>.Fin.…。
+-- 只许扩展层导入结构层，不许反向；研究库不能导入工具库，所以直接边就足以保证单向。
+private def finModule (m : Name) : Bool :=
+  match m.components with
+  | r :: _ :: f :: _ :: _ => r == `ChanLab && f == `Fin
+  | _ => false
+
+private def finPath (path : String) : Bool :=
+  match path.splitOn "/" with
+  | r :: _ :: f :: _ :: _ => r == "ChanLab" && f == "Fin"
+  | _ => false
+
 private def headers (pfx path : String) : IO Unit := do
   let .ok (files : Array (Array String)) := fromJson? (← readJson path)
     | throw (IO.userError "无法解码文件清单")
@@ -47,6 +59,8 @@ private def headers (pfx path : String) : IO Unit := do
       if (lane == "study" && [`ChanLabTools, `ChanExplore].contains m.getRoot) ||
           (lane == "main" && [`ChanLab, `ChanLabTools].contains m.getRoot) then
         red pfx "IMPORT_EDGE" path s!"不得导入 {m}"
+      if lane == "study" && !finPath path && finModule m then
+        red pfx "IMPORT_EDGE" path s!"扩展层之外的研究模块不得导入扩展层 {m}"
   emit pfx "done" [toJson files.size]
 
 -- 与主线审计器同样按内核结构编码，不计绑定名与位置。这里只编码陈述表达式。
