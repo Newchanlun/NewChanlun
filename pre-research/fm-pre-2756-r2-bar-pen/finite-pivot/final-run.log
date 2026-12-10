@@ -1,0 +1,20 @@
+Nerode 合同及鸽笼定理与修订原稿抽取结果相同。
+前包对象 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan.Proofs.PenInvariantsState
++ Turns
++ Reader
+'R2.FinitePivot.refinesBlank' depends on axioms: [propext, Classical.choice, Quot.sound]
++ NerodeContract
++ Finite
+'Chan.Exec.pivotEmpty_finiteState' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.not_penEmptyNerodeConj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.FinitePivot.hitPersists' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Size
+'R2.FinitePivot.stateSlots' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Boundary
+'R2.FinitePivot.directionMatters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.FinitePivot.initialMatters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.FinitePivot.sameBitAcrossWipe' depends on axioms: [propext, Classical.choice, Quot.sound]
+六个模块全部重编通过。
