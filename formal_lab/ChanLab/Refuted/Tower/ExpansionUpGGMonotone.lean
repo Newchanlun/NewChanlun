@@ -1,6 +1,6 @@
 module
 
-public import ChanLab.Proved.Tower.OptionCallReplacement
+public import ChanLab.Proved.Tower.GGRewrite
 
 /-!
 # 已否证：`expansionUp` 仍保持后枢 `GG` 不低于前枢 `GG`（#2634 猜想第三批庚 R4 滚动打断）

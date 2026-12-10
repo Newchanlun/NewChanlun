@@ -1,12 +1,15 @@
 module
 
 public import ChanLab.Proved.Signal.OptionGreeksModel
+public import ChanLab.Proved.Tower.Polyline
 
 /-!
 # 期权 K 线结构分岔的内核反例见证（#2634 猜想第三批壬，K3 与 K4）
 
 本模块提供 `decide +kernel` 核验的 K3 与 K4 最小反例见证及辅助构造，供 `ChanLab.Refuted.Signal`
-下各已否证陈述直接引用：
+下各已否证陈述直接引用。K3 用 `Tower.segsOfPts` 生成正股段列，再逐段作内在价值截断；
+K4 两侧各用 `Tower.segsOfPts`，同价也成段，source 取相邻点下标。
+
 1. K3 内在价值截断（`K = 2`）：
    - `k3CenterWitness`（3 段 `[1, 0, 3, 2]`）：正股 0 个中枢，截断后凭空生出 1 个 `[0, 0]` 中枢；
    - `k3CutWitness`（4 段 `[0, 1, 0, 3, 2]`）：正股切点 `[3]`，截断后消失为 `[]`；
@@ -20,6 +23,12 @@ public import ChanLab.Proved.Signal.OptionGreeksModel
      正股在切点 `8` 有类三买且全程无类三卖，期权在切点 `5` 反向给出类三卖。
 -/
 
+-- Lean 按需生成方程和消去原理。这里先解析签名，下面的 export 才能把旧名直接指向同一条声明。
+namespace ChanLab.Tower
+variable (_ : type_of% @segsOfPts.eq_1) (_ : type_of% @segsOfPts.eq_def) (_ : type_of% @segsOfPts.eq_unfold)
+variable (_ : type_of% @segsOfPts.fun_cases)
+end ChanLab.Tower
+
 namespace ChanLab.Signal
 
 open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Order
@@ -27,12 +36,7 @@ open Chan.Defs.Signal ChanLab.Tower ChanLab.Signal.OptionGreeks ChanLab.Signal.A
 
 @[expose] public section
 
-/-- 由价位折线构造段列（多态版，适用于 `Int` 与 `ℚ`）。 -/
-def segsOfPts {P : Type _} [LinearOrder P] (ps : List P) : List (Seg P) :=
-  (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
-    Seg.ofBounds (if a < b then .up else .down)
-      ⟨min a b, max a b, (min_le_left _ _).trans (le_max_left _ _)⟩ ⟨i, i + 1, by omega⟩ a b
-      ⟨min_le_left _ _, le_max_left _ _⟩ ⟨min_le_right _ _, le_max_right _ _⟩
+export ChanLab.Tower (segsOfPts)
 
 /-- 线性时间衰减变换：`t` 处端点 `p ↦ M * p - θ * t`。 -/
 def applyLinearDrift (M θ : Int) (pts : List Int) : List Int :=
@@ -161,6 +165,8 @@ theorem isPseudoThirdSell_gt_len {P : Type _} [LinearOrder P]
     unfold Decomposition.prices?
     exact dite_eq_right (by omega)
   simp [hge2, hpnone]
+
+export ChanLab.Tower (segsOfPts.eq_1 segsOfPts.eq_def segsOfPts.eq_unfold segsOfPts.fun_cases)
 
 end
 
