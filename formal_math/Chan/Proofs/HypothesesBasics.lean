@@ -764,4 +764,27 @@ theorem core_hit_in_window_of_step_le_width
         exact ⟨onset + (m + 1) + 1, by omega, ht2, hcr, by linarith⟩
       · exact ih (by omega) (by omega) (by linarith)
 
+/-- 【核验工位建议追加】衰竭加回复推出在有时间上界的窗口内落入闭核（第 6 项落核式）：
+在 `ExhaustionHyp` 与 `PullbackHyp` 下，若离开时刻严格位于离开侧核外、且窗口
+`[s.onset, s.onset + 1 + closedWindow s budget)` 内每步价格变化绝对值不超过核宽，
+则在同一窗口 `(s.onset, s.onset + 1 + closedWindow s budget]` 内存在落入闭核的时刻。
+去掉步长前提的反例为 `wit_hypotheses_cross_without_core_hit`。 -/
+theorem core_hit_in_closed_window (s : DynamicsInputs) (budget : ℚ)
+    (he : ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce)
+    (hout : match s.side with
+      | .up => s.anchor.hi < s.price s.onset
+      | .down => s.price s.onset < s.anchor.lo)
+    (hstep : ∀ k : ℕ, s.onset ≤ k → k < s.onset + 1 + closedWindow s budget →
+      |s.price (k + 1) - s.price k| ≤ s.anchor.hi - s.anchor.lo) :
+    ∃ t : ℕ, s.onset < t ∧ t ≤ s.onset + 1 + closedWindow s budget ∧
+      s.anchor.lo ≤ s.price t ∧ s.price t ≤ s.anchor.hi := by
+  have hcross := crossing_in_closed_window s budget he hp
+  rcases s with ⟨rule, readStage, depth, price, onset, side, anchor, restore, accCap, tb, mrf, lb⟩
+  cases side with
+  | up =>
+    exact core_hit_in_window_of_step_le_width price onset _ .up anchor hout hcross hstep
+  | down =>
+    exact core_hit_in_window_of_step_le_width price onset _ .down anchor hout hcross hstep
+
 end Chan.Proofs.HypothesesBasics
