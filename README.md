@@ -74,7 +74,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2634-conj2-signal` | 1 | 0 | 31342 |
 | `fm-pre-2634-conj2-stop` | 1 | 0 | 24202 |
 | `fm-pre-2634-conj2-trend` | 1 | 0 | 31202 |
-| `fm-pre-2634-conj3-kline` | 2 | 0 | 24556 |
+| `fm-pre-2634-conj3-kline` | 10 | 0 | 115143 |
 | `fm-pre-2634-conj3-option` | 3 | 0 | 67458 |
 | `fm-pre-2634-conj3-ratio` | 5 | 0 | 162067 |
 | `fm-pre-2634-conj3-stock` | 1 | 0 | 29027 |
@@ -396,4 +396,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **31698** | **17540** | **269089081** |
+| **TOTAL** | **31706** | **17540** | **269179668** |
