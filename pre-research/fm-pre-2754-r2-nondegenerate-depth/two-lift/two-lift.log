@@ -1,0 +1,7 @@
+'R2.TwoLift.twoSteps' depends on axioms: [propext, Quot.sound]
+'R2.TwoLift.strictBase' depends on axioms: [propext, Quot.sound]
+'R2.TwoLift.measuredProjection' depends on axioms: [propext, Quot.sound]
+'R2.TwoLift.exactKinds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TwoLift.nestedActualCenters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TwoLift.rowWitness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TwoLift.typedDirectionsSurvive' depends on axioms: [propext, Classical.choice, Quot.sound]

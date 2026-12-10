@@ -1,0 +1,4 @@
+'R2.MaxLift.originalPolicies' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.MaxLift.rightMaxTwoLevels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.MaxLift.forcedBTwoLevels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.MaxLift.greedyCUnclassified' depends on axioms: [propext, Quot.sound]
