@@ -1043,4 +1043,12 @@ theorem macd_dif_dea_le_at_top_of_inertia (price : InfPath ℚ) (a : ℚ)
     have ha_nn : 0 ≤ a := hin.1
     nlinarith
 
+/-- 【核验工位补写，第 3 项第二条】惯性下 DEA 高于 `161 * a` 时下一根必续涨。 -/
+theorem price_rises_of_dea_gt_of_inertia (price : InfPath ℚ) (a : ℚ)
+    (hin : InertiaHyp price a) (t : ℕ) (hdea : 161 * a < (macdSeq stdMacd price t).dea) :
+    price t < price (t + 1) := by
+  by_contra h
+  have hle := (macd_dif_dea_le_at_top_of_inertia price a hin t (not_lt.mp h)).2
+  linarith
+
 end Chan.Proofs.HypothesesBasics
