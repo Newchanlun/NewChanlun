@@ -1,0 +1,12 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 Budget.lean
+通过 Next.lean
+'FinGrid.nextIdentityOnGrid' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 First.lean
+[(28, []), (29, [(0, 9)]), (48, [(0, 9)]), (55, [(0, 9)]), (56, [(0, 9), (9, 18)])]
+'FinGrid.afterStrictMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinGrid.fromStart' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinGrid.Cases.permanentlySilent' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 GridExamples.lean
+'FinGrid.Pauses.twoPriceDelay' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Pauses.lean
