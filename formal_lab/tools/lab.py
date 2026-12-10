@@ -30,7 +30,7 @@ BRIEF = """研究库交接（formal_lab/README.md）
 * 分离路径：证明两条路径不同的定理放 ChanLab/Proved/<主题>/；若是否定具名陈述，按反例入库。
 * 不可证报告标为研究项的陈述：只写 Prop 定义，放 ChanLab/Open/<主题>/；证出或否证时移动文件，原陈述逐字不动。
 * 预研 Lean 件：按已有证明、已有否定证明、仍无证明分流。每条声明只登记一行；定义与其同名后缀证明合计一行。
-* 期权、希腊值、敞口等金融扩展放 ChanLab/<形态>/Fin/<子题>/，topic 写 Fin；扩展层之外的研究模块不得导入扩展层。
+* 期权、希腊值、敞口等金融扩展放 ChanLab/<形态>/Fin/<子题>/，topic 写 Fin；扩展层之外的研究模块不得导入扩展层；扩展层结论不得引作原典依据，永不升进 formal_math。
 * 追平时台账冲突：git config merge.chanlab-ledger.driver "python3 -I formal_lab/tools/lab.py merge-ledger %O %A %B" 后重新 merge。
 * 在 ledger.jsonl 手填 name、topic、source、search_bound、note；其余字段由 admit 现算。票面留对应条目及陈述摘要。
 * 在仓库根运行 source scripts/fm_env.sh，随后 python3 -I formal_lab/tools/lab.py admit，提交前运行同一命令加 --check。
@@ -123,7 +123,7 @@ def merge_ledger_files(base, ours, theirs, out):
     text, conflicts, recompute, deleted = merge_ledgers(*texts)
     Path(out).write_text(text, encoding="utf-8")
     for name in deleted:
-        print(f"LAB MERGE DELETE {name} 一侧删除、另一侧未改，已删除；若非本意，先核对共同祖先是否取对")
+        print(f"LAB MERGE DELETE {name} 合并结果不再含共同祖先的这一行（两侧都删除，或一侧删除、另一侧未改）；若非本意，先核对共同祖先是否取对")
     for name in recompute:
         print(f"LAB MERGE RECOMPUTE {name} 两侧都改了现算字段、手填字段相同，已取 ours，合并后须运行 lab.py admit")
     for name in conflicts:
