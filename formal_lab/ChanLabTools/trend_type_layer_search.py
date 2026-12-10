@@ -60,8 +60,10 @@ def new_stats(tag):
         "consolidation": 0, "uptrend": 0, "downtrend": 0, "unclassified": 0,
         "trend_chain_lengths": {}, "current_pairs": 0, "current_same": 0,
         "merged_pairs": 0, "merged_same": 0, "tt2_alt_fail": 0,
-        "tt2_strict_fail": 0, "tt2_joined_fail": 0, "tt2_zigzag_fail": 0,
-        "expansion_pairs": 0, "expansion_current_ready": 0, "expansion_merged_ready": 0,
+        "tt2_strict_fail": 0, "exit_entry_fail": 0, "tt2_zigzag_fail": 0,
+        "tt2_alt_domain": 0, "exit_entry_pairs_present": 0,
+        "expansion_current_pairs": 0, "expansion_merged_pairs": 0,
+        "expansion_current_ready": 0, "expansion_merged_ready": 0,
         "expansion_absorbed_current": 0,
         "expansion_absorbed_merged": 0, "consolidation_pairs": 0,
         "consolidation_absorbed_merged": 0, "upper_cut_separations": 0,
@@ -84,22 +86,20 @@ def update_stats(st, r):
         st[prefix + "_same"] += r[prefix + "Same"]
     if r["mergedPairs"] and not r["mergedAlt"]:
         st["tt2_alt_fail"] += 1
-    if r["groupLengths"] and not r["mergedStrict"]:
+    st["tt2_alt_domain"] += int(r["mergedAlt"])
+    st["exit_entry_pairs_present"] += int(bool(r["mergedPairs"]))
+    if r["mergedAlt"] and not r["mergedStrict"]:
         st["tt2_strict_fail"] += 1
     if r["mergedPairs"] and not r["mergedJoined"]:
-        st["tt2_joined_fail"] += 1
-    if r["mergedPairs"] and not r["mergedZigzag"]:
+        st["exit_entry_fail"] += 1
+    if r["mergedAlt"] and not r["mergedZigzag"]:
         st["tt2_zigzag_fail"] += 1
-    for flag in r["expansions"]:
-        cur = flag["currentAbsorbed"]
-        new = flag["mergedAbsorbed"]
-        st["expansion_pairs"] += 1
-        if flag["currentReady"]:
-            st["expansion_current_ready"] += 1
-            st["expansion_absorbed_current"] += int(cur)
-        if flag["mergedReady"]:
-            st["expansion_merged_ready"] += 1
-            st["expansion_absorbed_merged"] += int(new)
+    for side in ("current", "merged"):
+        for flag in r["expansions"][side]:
+            st[f"expansion_{side}_pairs"] += 1
+            if flag["ready"]:
+                st[f"expansion_{side}_ready"] += 1
+                st[f"expansion_absorbed_{side}"] += int(flag["absorbed"])
     for flag in r["consolidations"]:
         if flag["ready"]:
             st["consolidation_pairs"] += 1
@@ -110,24 +110,22 @@ def update_stats(st, r):
 
 def witness_kind(r):
     out = []
-    if r.get("valid") and r["mergedPairs"] and not r["mergedAlt"]:
+    if not r.get("valid"):
+        return out
+    if r["mergedPairs"] and not r["mergedAlt"]:
         out.append("TT2_alt")
-    if r.get("valid") and r["groupLengths"] and not r["mergedStrict"]:
+    if r["mergedAlt"] and not r["mergedStrict"]:
         out.append("TT2_strict")
-    if r.get("valid") and r["mergedPairs"] and not r["mergedJoined"]:
-        out.append("TT2_joined")
-    if r["mergedPairs"] and not r["mergedZigzag"]:
+    if r["mergedPairs"] and not r["mergedJoined"]:
+        out.append("exit_entry")
+    if r["mergedAlt"] and not r["mergedZigzag"]:
         out.append("TT2_zigzag")
-    for flag in r.get("expansions", []):
-        cur = flag["currentAbsorbed"]
-        new = flag["mergedAbsorbed"]
-        if flag["currentReady"] and not cur:
-            out.append("TT4_current")
-        if flag["mergedReady"] and not new:
-            out.append("TT4_merged")
+    for side in ("current", "merged"):
+        if any(f["ready"] and not f["absorbed"] for f in r["expansions"][side]):
+            out.append(f"TT4_{side}")
     if any(flag["ready"] and not flag["absorbed"] for flag in r.get("consolidations", [])):
         out.append("TT5_absorption")
-    if r.get("valid") and r["currentUpperCuts"] != r["mergedUpperCuts"]:
+    if r["currentUpperCuts"] != r["mergedUpperCuts"]:
         out.append("separation")
     return out
 

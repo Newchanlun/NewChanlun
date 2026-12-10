@@ -157,23 +157,6 @@ def absorbedAtKnob (includeLeave : Bool) (scanOffset : Nat)
   (boundsOfCuts (knobRow includeLeave scanOffset upper)).any fun (a, b) =>
     a ≤ idx && idx + 2 ≤ b
 
-def knobExpansionFlags (includeLeave : Bool) (scanOffset : Nat) (xs : List (Seg Nat))
-    (gs : List (List AtomicView)) (current merged : List (Seg Nat))
-    (bs : List RawBlock) : List ExpansionFlag :=
-  (bs.zip bs.tail).zipIdx.filterMap fun (p, idx) =>
-    match p.1.centers.getLast?, p.2.centers.head? with
-    | some z1, some z2 =>
-      if expandsWithKnob includeLeave xs z1 z2 then
-        let gi1 := (groupBounds gs).findIdx? fun q => q.1 ≤ p.1.first && p.1.stop ≤ q.2
-        let gi2 := (groupBounds gs).findIdx? fun q => q.1 ≤ p.2.first && p.2.stop ≤ q.2
-        let newAbs := match gi1, gi2 with
-          | some i1, some i2 => if i1 == i2 then true else absorbedAtKnob includeLeave scanOffset merged (min i1 i2)
-          | _, _ => false
-        some ⟨3 ≤ current.length, 3 ≤ merged.length,
-          absorbedAtKnob includeLeave scanOffset current idx, newAbs⟩
-      else none
-    | _, _ => none
-
 def knobConsolidationFlags (includeLeave : Bool) (scanOffset : Nat)
     (merged : List (Seg Nat)) (gs : List (List AtomicView)) : List ConsolidationFlag :=
   ((gs.zip gs.tail).zipIdx).filterMap fun (p, idx) =>
@@ -196,7 +179,7 @@ structure KnobResult where
   mergedStrict : Bool
   mergedJoined : Bool
   mergedZigzag : Bool
-  expansions : List ExpansionFlag
+  expansions : ExpansionFlags
   consolidations : List ConsolidationFlag
   deriving ToJson
 
@@ -206,7 +189,6 @@ def evalCell (key : Array Nat) (includeLeave : Bool) (scanOffset : Nat) : KnobRe
   let av? := (bs.mapM atomicViewsOfRaw).map List.flatten
   let gs := splitKnobViews includeLeave xs false (av?.getD [])
   let new := mergedUpper xs gs
-  let cur := currentUpper xs bs
   { includeLeave := includeLeave
     scanOffset := scanOffset
     valid := av?.isSome
@@ -222,7 +204,8 @@ def evalCell (key : Array Nat) (includeLeave : Bool) (scanOffset : Nat) : KnobRe
     mergedStrict := strictPriceDirs new
     mergedJoined := joinedEndpoints new
     mergedZigzag := zigzagEndpoints new
-    expansions := knobExpansionFlags includeLeave scanOffset xs gs cur new bs
+    expansions := expansionFlags xs (av?.getD []) gs new (expandsWithKnob includeLeave xs)
+      (absorbedAtKnob includeLeave scanOffset)
     consolidations := knobConsolidationFlags includeLeave scanOffset new gs }
 
 structure KnobSample where

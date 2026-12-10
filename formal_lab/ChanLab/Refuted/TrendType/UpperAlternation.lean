@@ -5,7 +5,8 @@ public import ChanLab.Proved.TrendType.UpperAlternationCases
 /-!
 # TT2 已否证：走势类型净方向粗化不自动恢复上层接口（#2634 走势类型层）
 
-三个命题分别使用方向交替、主线 `HasStrictPriceDir` 与主线 `IsZigzagAlt`，最短反例都为 7 段。
+三个七段见证取自规范行；仅在规范行的双向稠密序型枚举中，7 是三类失败首现的段数。
+全称命题允许任意原子块列；后两条另须上层可构成 `AltSeq`。此处不主张任意原子块域的最短性。
 本文件只保留被否证陈述与对应否定定理，见证数据在 `Proved/TrendType/UpperAlternationCases.lean`。
 -/
 

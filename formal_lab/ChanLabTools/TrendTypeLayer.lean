@@ -151,28 +151,31 @@ def mergedUpperCuts (bounds : List (Nat × Nat)) (upper : List (Seg Nat)) : List
   (ChanLabTools.TowerRewrite.fastRow upper).filterMap fun i =>
     if i == 0 then none else stops[i - 1]?
 
+/-- TT4 两个命题的相邻对象不同；下标始终属于本列上层段。 -/
 structure ExpansionFlag where
-  currentReady : Bool
-  mergedReady : Bool
-  currentAbsorbed : Bool
-  mergedAbsorbed : Bool
+  idx : Nat
+  ready : Bool
+  absorbed : Bool
   deriving ToJson, Repr
 
-def expansionFlags (gs : List (List AtomicView)) (current merged : List (Seg Nat))
-    (bs : List RawBlock) : List ExpansionFlag :=
-  (bs.zip bs.tail).zipIdx.filterMap fun (p, idx) =>
-    match p.1.centers.getLast?, p.2.centers.head? with
-    | some z1, some z2 =>
-      if expandsWith z1 z2 then
-        let gi1 := (groupBounds gs).findIdx? fun q => q.1 ≤ p.1.first && p.1.stop ≤ q.2
-        let gi2 := (groupBounds gs).findIdx? fun q => q.1 ≤ p.2.first && p.2.stop ≤ q.2
-        let newAbs := match gi1, gi2 with
-          | some i1, some i2 =>
-            if i1 == i2 then true else absorbedAt merged (min i1 i2)
-          | _, _ => false
-        some ⟨3 ≤ current.length, 3 ≤ merged.length, absorbedAt current idx, newAbs⟩
-      else none
-    | _, _ => none
+structure ExpansionFlags where
+  current : List ExpansionFlag
+  merged : List ExpansionFlag
+  deriving ToJson, Repr
+
+def expansionFlags (xs : List (Seg Nat)) (views : List AtomicView) (gs : List (List AtomicView))
+    (merged : List (Seg Nat)) (expands : Center Nat → Center Nat → Bool)
+    (absorbs : List (Seg Nat) → Nat → Bool) : ExpansionFlags :=
+  let atomic := views.filterMap fun v => BlockRule.coarsen xs v.first v.stop .firstSegment
+  let flag := fun (upper : List (Seg Nat)) (idx : Nat) =>
+    let ready := decide (3 ≤ upper.length)
+    ExpansionFlag.mk idx ready (ready && absorbs upper idx)
+  { current := (views.zip views.tail).zipIdx.filterMap fun ((a,b),i) =>
+      if expands a.center b.center then some (flag atomic i) else none
+    merged := (gs.zip gs.tail).zipIdx.filterMap fun ((g,h),i) =>
+      match g,h with
+      | [a],[b] => if expands a.center b.center then some (flag merged i) else none
+      | _,_ => none }
 
 structure ConsolidationFlag where
   ready : Bool
@@ -207,7 +210,7 @@ structure SeqResult where
   mergedZigzag : Bool
   currentUpperCuts : List Nat
   mergedUpperCuts : List Nat
-  expansions : List ExpansionFlag
+  expansions : ExpansionFlags
   consolidations : List ConsolidationFlag
   deriving ToJson
 
@@ -239,7 +242,7 @@ def evalKey (key : Array Nat) : SeqResult :=
     mergedZigzag := zigzagEndpoints new
     currentUpperCuts := rawUpperCuts bs cur
     mergedUpperCuts := mergedUpperCuts bounds new
-    expansions := expansionFlags gs cur new bs
+    expansions := expansionFlags xs (av?.getD []) gs new expandsWith absorbedAt
     consolidations := consolidationAbsorptionFlags new gs }
 
 def parseKey (line : String) : Option (Array Nat) :=

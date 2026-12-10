@@ -24,6 +24,7 @@ def blank(cell):
     return {"cell": cell, "sequences": 0, "valid": 0, "stable_inputs": 0,
             "main_row_mismatches": 0, "tt0_trend_blocks": 0, "tt0_trend_sequences": 0,
             "consolidation": 0, "uptrend": 0, "downtrend": 0,
+            "tt2_alt_domain": 0, "exit_entry_pairs_present": 0, "exit_entry_fail": 0,
             "tt2_alt_fail": 0, "tt2_strict_fail": 0, "tt2_zigzag_fail": 0,
             "tt4_current_ready": 0, "tt4_current_fail": 0,
             "tt4_merged_ready": 0, "tt4_merged_fail": 0,
@@ -69,28 +70,27 @@ def main():
                 for k in cell["kinds"]:
                     if k < 3:
                         st[["consolidation", "uptrend", "downtrend"][k]] += 1
-                if cell["groupLengths"] and not cell["mergedStrict"]:
+                st["tt2_alt_domain"] += int(cell["mergedAlt"])
+                st["exit_entry_pairs_present"] += int(bool(cell["mergedPairs"]))
+                st["exit_entry_fail"] += int(not cell["mergedJoined"])
+                if cell["mergedAlt"] and not cell["mergedStrict"]:
                     st["tt2_strict_fail"] += 1
                     all_witnesses.setdefault(f"{tag}:{st['cell']}:TT2_strict", sample["key"])
                 if cell["mergedPairs"] and not cell["mergedAlt"]:
                     st["tt2_alt_fail"] += 1
                     all_witnesses.setdefault(f"{tag}:{st['cell']}:TT2_alt", sample["key"])
-                if cell["mergedPairs"] and not cell["mergedZigzag"]:
+                if cell["mergedAlt"] and not cell["mergedZigzag"]:
                     st["tt2_zigzag_fail"] += 1
                     all_witnesses.setdefault(f"{tag}:{st['cell']}:TT2_zigzag", sample["key"])
                 if cell["tt0TrendBlocks"]:
                     all_witnesses.setdefault(f"{tag}:{st['cell']}:TT0", sample["key"])
-                for flag in cell["expansions"]:
-                    if flag["currentReady"]:
-                        st["tt4_current_ready"] += 1
-                        st["tt4_current_fail"] += int(not flag["currentAbsorbed"])
-                        if not flag["currentAbsorbed"]:
-                            all_witnesses.setdefault(f"{tag}:{st['cell']}:TT4_current", sample["key"])
-                    if flag["mergedReady"]:
-                        st["tt4_merged_ready"] += 1
-                        st["tt4_merged_fail"] += int(not flag["mergedAbsorbed"])
-                        if not flag["mergedAbsorbed"]:
-                            all_witnesses.setdefault(f"{tag}:{st['cell']}:TT4_merged", sample["key"])
+                for side in ("current", "merged"):
+                    for flag in cell["expansions"][side]:
+                        if flag["ready"]:
+                            st[f"tt4_{side}_ready"] += 1
+                            if not flag["absorbed"]:
+                                st[f"tt4_{side}_fail"] += 1
+                                all_witnesses.setdefault(f"{tag}:{st['cell']}:TT4_{side}", sample["key"])
                 for flag in cell["consolidations"]:
                     if flag["ready"]:
                         st["tt5_ready"] += 1

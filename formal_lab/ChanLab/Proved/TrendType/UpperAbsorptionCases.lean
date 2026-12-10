@@ -3,7 +3,7 @@ module
 public import ChanLab.Proved.TrendType.Upper
 
 /-!
-# TT4、TT5 的 10 段最短反例数据与内核求值（#2634 走势类型层）
+# TT4、TT5 的规范行 10 段反例数据与内核求值（#2634 走势类型层）
 -/
 
 namespace ChanLab.TrendType
