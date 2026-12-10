@@ -1,0 +1,4 @@
+'R2.BarTower.history' depends on axioms: [propext]
+'R2.BarTower.before' depends on axioms: [propext, Quot.sound]
+'R2.BarTower.after' depends on axioms: [propext, Quot.sound]
+'R2.BarTower.vanishes' depends on axioms: [propext, Quot.sound]
