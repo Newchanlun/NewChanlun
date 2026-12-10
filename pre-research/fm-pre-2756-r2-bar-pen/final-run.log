@@ -1,0 +1,20 @@
+选定的修订版执行定义和原有 K 线引理与原件逐字提取结果相同
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ zsh check.zsh -o Original.olean Original.lean
++ zsh check.zsh -o Windows.olean Windows.lean
++ zsh check.zsh -o Edge.olean Edge.lean
+'Chan.Exec.validPenPair_congr_take' depends on axioms: [propext, Quot.sound]
++ zsh check.zsh -o FractalProof.olean FractalProof.lean
+'Chan.Exec.fractalMachine_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o PenProof.olean PenProof.lean
+'Chan.Exec.penMachine_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
++ zsh check.zsh -o Use.olean Use.lean
+([(3, 4), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (4, 4)], [(2, 3), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (4, 4)],
+  [(0, 4)], [(0, 4)])
+([(0, 4)], [(0, 6)])
+(88, (11, 2, 2), 0, 0, 0)
+'R2.BarPen.lastBarWipe' depends on axioms: [propext, Quot.sound]
+'R2.BarPen.prefixes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BarPen.downstream' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BarPen.actualSegmentBase' depends on axioms: [propext, Classical.choice, Quot.sound]
+六个模块全部复建通过

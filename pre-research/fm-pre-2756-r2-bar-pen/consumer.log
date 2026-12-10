@@ -1,0 +1,4 @@
+'Chan.Exec.fractalMachine_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.validPenPair_congr_take' depends on axioms: [propext, Quot.sound]
+'Chan.Exec.penMachine_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BarPen.lastBarWipe' depends on axioms: [propext, Quot.sound]
