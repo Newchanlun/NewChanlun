@@ -1,0 +1,8 @@
+total_check_runs=47
+[ci-ok] count=1
+id=148903675492 status=completed conclusion=success app.id=15368 url=https://github.com/Newchanlun/NewChanlun/actions/runs/48473178012/job/148903675492
+[DevSkim] count=1
+id=148902224561 status=completed conclusion=success app.id=15368 url=https://github.com/Newchanlun/NewChanlun/actions/runs/48473178202/job/148902224561
+[formal-lab] count=1
+id=148902224007 status=completed conclusion=success app.id=15368 url=https://github.com/Newchanlun/NewChanlun/actions/runs/48473178026/job/148902224007
+verdict=PASS

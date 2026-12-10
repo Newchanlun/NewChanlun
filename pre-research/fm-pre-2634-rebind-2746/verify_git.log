@@ -1,0 +1,97 @@
+
+[谱系] verified_base_to_verified_head: git merge-base --is-ancestor be33c71054fd4473c18ef4f9968ebc760bcebbd5 2c67218f854db66703fcad8676a7aec9ddb7bd4d
+exit_code=0
+
+[谱系] verified_head_to_new_head: git merge-base --is-ancestor 2c67218f854db66703fcad8676a7aec9ddb7bd4d 212f5b53a0d28aa77d9e3758b81ea7075792da1c
+exit_code=0
+
+[谱系] new_base_to_new_head: git merge-base --is-ancestor 1003df70fb14f6b63fd1eb06b862ffc1f16fc607 212f5b53a0d28aa77d9e3758b81ea7075792da1c
+exit_code=0
+
+[谱系] verified_base_to_new_base: git merge-base --is-ancestor be33c71054fd4473c18ef4f9968ebc760bcebbd5 1003df70fb14f6b63fd1eb06b862ffc1f16fc607
+exit_code=0
+
+[谱系] git ls-remote origin refs/heads/main
+current_main=1003df70fb14f6b63fd1eb06b862ffc1f16fc607
+exit_code=0
+current_main_object_exit_code=0
+
+[谱系] new_base_to_current_main: git merge-base --is-ancestor 1003df70fb14f6b63fd1eb06b862ffc1f16fc607 1003df70fb14f6b63fd1eb06b862ffc1f16fc607
+exit_code=0
+
+[PR字节] git diff --name-only new_base new_head
+formal_lab/ChanLab/Proved/Option/RatioHomogeneityParity.lean
+formal_lab/ChanLab/Proved/Option/RatioMonotone.lean
+formal_lab/ChanLab/Proved/Option/RatioStructIso.lean
+formal_lab/ChanLab/Proved/Option/RatioWitnesses.lean
+formal_lab/ChanLab/Refuted/Option/CrossTimeRatioAlwaysStructIso.lean
+formal_lab/ChanLab/Refuted/Option/ExpiryIntrinsicInClass.lean
+formal_lab/ChanLab/Refuted/Option/PutExerciseZoneVegaInjective.lean
+formal_lab/ChanLab/Refuted/Option/PutNonStrictOrCrossTimeDual.lean
+formal_lab/ChanLab/Refuted/Option/Q1IndependentRatioBarAStructIso.lean
+formal_lab/ChanLab/Refuted/Option/Q1PutRatioBarAExact.lean
+formal_lab/ChanLab/Refuted/Option/RatioOmegaGeOneStructIso.lean
+formal_lab/ChanLab/Refuted/Option/StructIsoImpliesOrderType.lean
+formal_lab/ChanLab/Refuted/Option/SyntheticPositiveRateStructIso.lean
+formal_lab/ChanLabTools/OptionRatioCheck.lean
+formal_lab/ledger.jsonl
+exit_code=0
+
+[PR字节] git diff --name-only verified_base verified_head
+formal_lab/ChanLab/Proved/Option/RatioHomogeneityParity.lean
+formal_lab/ChanLab/Proved/Option/RatioMonotone.lean
+formal_lab/ChanLab/Proved/Option/RatioStructIso.lean
+formal_lab/ChanLab/Proved/Option/RatioWitnesses.lean
+formal_lab/ChanLab/Refuted/Option/CrossTimeRatioAlwaysStructIso.lean
+formal_lab/ChanLab/Refuted/Option/ExpiryIntrinsicInClass.lean
+formal_lab/ChanLab/Refuted/Option/PutExerciseZoneVegaInjective.lean
+formal_lab/ChanLab/Refuted/Option/PutNonStrictOrCrossTimeDual.lean
+formal_lab/ChanLab/Refuted/Option/Q1IndependentRatioBarAStructIso.lean
+formal_lab/ChanLab/Refuted/Option/Q1PutRatioBarAExact.lean
+formal_lab/ChanLab/Refuted/Option/RatioOmegaGeOneStructIso.lean
+formal_lab/ChanLab/Refuted/Option/StructIsoImpliesOrderType.lean
+formal_lab/ChanLab/Refuted/Option/SyntheticPositiveRateStructIso.lean
+formal_lab/ChanLabTools/OptionRatioCheck.lean
+formal_lab/ledger.jsonl
+exit_code=0
+name_lists_cmp_exit_code=0
+
+[PR字节] 排除台账的 raw diff 对拍
+new_raw_exit_code=0
+verified_raw_exit_code=0
+raw_cmp_exit_code=0
+
+[台账差分] 提取删除行与新增行
+new_ledger_diff_exit_code=0
+verified_ledger_diff_exit_code=0
+new_deleted_lines=0
+new_added_lines=123
+verified_added_lines=123
+sorted_added_lines_cmp_exit_code=0
+
+[patch-id] git diff ... | git patch-id --stable
+new_patch_id=1ac8ee3f20ee53fd3f90d938db5fdc44a0087448
+new_patch_pipeline_exit_code=0
+verified_patch_id=1747c2fec5e3e7468b5754822e8e1520f313f53c
+verified_patch_pipeline_exit_code=0
+
+[主干形式化] scripts 与两个 workflow 的改动路径
+exit_code=0
+lines=0
+
+[主干形式化] formal_math 非新增改动路径
+exit_code=0
+lines=0
+
+[主干研究库] git log --format=%H verified_base..new_base -- formal_lab
+f6fd3a17b2f73bc62a7697c926e8535fafcc2207
+40c5bb24a196d9af407740481f090f3783362a25
+1dc6713610aad0afd611dc88a90defd18c2372b2
+exit_code=0
+formal_lab_commit_set_cmp_exit_code=0
+
+[输出] new_head 与 new_base 台账
+new_head_ledger_show_exit_code=0
+new_base_ledger_show_exit_code=0
+new_head_lines=1005
+new_base_lines=882

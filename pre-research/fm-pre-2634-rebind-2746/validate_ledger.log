@@ -1,0 +1,12 @@
+merged_lines=1005
+base_lines=882
+verified_added_lines=123
+expected_merged_lines=1005
+name_order_violations=0
+base_subsequence_missing_count=0
+verified_additions_not_consumed=0
+base_rows_not_matched_in_remainder=0
+extra_rows_beyond_base_and_verified=0
+exact_sorted_merged_match=true
+json_parse_valid=true
+verdict=PASS

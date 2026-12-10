@@ -1,0 +1,15 @@
+A	formal_lab/ChanLab/Proved/Option/RatioHomogeneityParity.lean
+A	formal_lab/ChanLab/Proved/Option/RatioMonotone.lean
+A	formal_lab/ChanLab/Proved/Option/RatioStructIso.lean
+A	formal_lab/ChanLab/Proved/Option/RatioWitnesses.lean
+A	formal_lab/ChanLab/Refuted/Option/CrossTimeRatioAlwaysStructIso.lean
+A	formal_lab/ChanLab/Refuted/Option/ExpiryIntrinsicInClass.lean
+A	formal_lab/ChanLab/Refuted/Option/PutExerciseZoneVegaInjective.lean
+A	formal_lab/ChanLab/Refuted/Option/PutNonStrictOrCrossTimeDual.lean
+A	formal_lab/ChanLab/Refuted/Option/Q1IndependentRatioBarAStructIso.lean
+A	formal_lab/ChanLab/Refuted/Option/Q1PutRatioBarAExact.lean
+A	formal_lab/ChanLab/Refuted/Option/RatioOmegaGeOneStructIso.lean
+A	formal_lab/ChanLab/Refuted/Option/StructIsoImpliesOrderType.lean
+A	formal_lab/ChanLab/Refuted/Option/SyntheticPositiveRateStructIso.lean
+A	formal_lab/ChanLabTools/OptionRatioCheck.lean
+M	formal_lab/ledger.jsonl
