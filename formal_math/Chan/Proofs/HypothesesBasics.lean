@@ -411,4 +411,20 @@ theorem symUnimodalBarGroupHyp_posScale_iff (heights : List ℚ) (a : ℚ) (ha :
     rcases List.mem_map.mp hy with ⟨x, hx, rfl⟩
     exact mul_nonneg ha.le (hnn x hx)
 
+private theorem list_sum_map_mul (l : List ℚ) (a : ℚ) :
+    (l.map (a * ·)).sum = a * l.sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih => simp [ih, mul_add]
+
+/-- `halfPeakArea` 的齐次缩放引理：对任意有理缩放因子 `a`，缩放后柱列的半组面积等于 `a` 乘原半组面积。 -/
+theorem halfPeakArea_scale (heights : List ℚ) (a : ℚ) :
+    halfPeakArea (heights.map (a * ·)) = a * halfPeakArea heights := by
+  unfold halfPeakArea
+  dsimp only
+  rw [List.length_map, ← List.map_take, list_sum_map_mul, List.getElem?_map]
+  cases heights[heights.length / 2]? with
+  | none => split_ifs <;> simp
+  | some v => split_ifs <;> simp; ring
+
 end Chan.Proofs.HypothesesBasics
