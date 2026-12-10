@@ -71,7 +71,7 @@ git config merge.chanlab-ledger.driver "python3 -I formal_lab/tools/lab.py merge
 
 `formal_lab/.gitattributes` 已把台账指给这个驱动，配置一次后 `git merge` 自动调用；没配置时 git 退回默认文本合并。也可以手工运行 `lab.py merge-ledger <共同祖先> <本侧> <对侧> [--out <文件>]`，共同祖先必须是 `git merge-base` 的结果，不能拿主干现状代替，否则对侧缺的行都会被当成删除。
 
-手填字段只有一侧改动时取改动的一侧，两侧改得不同才写冲突标记、退出非 0。两侧手填字段相同而只差现算字段时取本侧，打出 `LAB MERGE RECOMPUTE`，合并后运行 `lab.py admit` 重算。删除的行逐条打出 `LAB MERGE DELETE`。结果按台账规范次序输出，提交前照常运行 `admit --check`。
+一侧与共同祖先相同时取另一侧。两侧都改了同一行时，手填字段不同写冲突标记、退出非 0；共同祖先有这一行、两侧手填字段相同而只差现算字段时取本侧，打出 `LAB MERGE RECOMPUTE`。共同祖先没有这一行而两侧新增的内容不同，即使手填字段相同也算冲突，因为两侧可能在不同模块里各自新增了同名声明。删除的行逐条打出 `LAB MERGE DELETE`。结果按台账规范次序输出；无论是否打出 `RECOMPUTE`，合并后都要运行 `lab.py admit` 重算现算字段，提交前运行 `admit --check`。
 
 ## 检查主线变化及生成任务书提示
 

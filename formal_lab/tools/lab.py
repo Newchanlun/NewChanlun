@@ -79,8 +79,10 @@ def ledger_rows(text, label):
 def merge_ledgers(base, ours, theirs):
     """按 name 三方合并台账文本，返回（合并文本，冲突名单，须重跑 admit 的名单，删除名单）。
 
-    手填字段只有一侧相对 base 改动时取改动的一侧，两侧改得不同才算冲突；
-    两侧手填字段相同、只有现算字段不同的行取 ours，并记入须重跑名单，由 admit 重算。
+    一侧与 base 相同时取另一侧；两侧都相对 base 改动时，手填字段不同算冲突。
+    base 有这一行、两侧手填字段相同而只差现算字段时取 ours，记入须重跑名单，由 admit 重算。
+    base 没有这一行而两侧新增的内容不同，即使手填字段相同也算冲突：两侧可能在不同模块里
+    各自新增了同名声明，没有共同祖先可以证明差异只是现算字段漂移。
     base 有、合并结果没有的行列入删除名单：base 取错（例如拿主干现状冒充共同祖先）
     会把对侧缺的行都当成删除，所以删除一律报出，不静默。
     输出按 name 排序、键按台账规范次序，完整行与 ledger_text 逐字节一致。"""
@@ -98,7 +100,7 @@ def merge_ledgers(base, ours, theirs):
             pick = o
         elif o == b:
             pick = t
-        elif o is not None and t is not None and manual(o) == manual(t):
+        elif b is not None and o is not None and t is not None and manual(o) == manual(t):
             pick = o
             recompute.append(name)
         else:
@@ -123,12 +125,13 @@ def merge_ledger_files(base, ours, theirs, out):
     for name in deleted:
         print(f"LAB MERGE DELETE {name} 一侧删除、另一侧未改，已删除；若非本意，先核对共同祖先是否取对")
     for name in recompute:
-        print(f"LAB MERGE RECOMPUTE {name} 两侧只差现算字段，已取 ours，合并后须运行 lab.py admit")
+        print(f"LAB MERGE RECOMPUTE {name} 两侧都改了现算字段、手填字段相同，已取 ours，合并后须运行 lab.py admit")
     for name in conflicts:
-        print(f"LAB MERGE CONFLICT {name} 两侧手填字段改得不同，已写入冲突标记")
+        print(f"LAB MERGE CONFLICT {name} 两侧改动无法自动合并（手填字段不同，或无共同祖先的同名新增），已写入冲突标记")
     print(
         f"LAB MERGE {'CONFLICT' if conflicts else 'OK'} 冲突 {len(conflicts)} "
-        f"待重算 {len(recompute)} 删除 {len(deleted)} 合并后 {text.count(chr(10))} 行"
+        f"待重算 {len(recompute)} 删除 {len(deleted)} "
+        + (f"合并后 {text.count(chr(10))} 行" if not conflicts else "结果含冲突标记，解决后运行 admit")
     )
     return 1 if conflicts else 0
 
@@ -154,6 +157,10 @@ def merge_selftest():
     ours, theirs = row("A", **full), row("A", **(full | {"base_commit": "d"}))
     text, conf, rec, _ = merge_ledgers(a, ours, theirs)
     cases.append(("merge/computed_only", text == ours and not conf and rec == ["A"]))
+    text, conf, rec, _ = merge_ledgers("", ours, theirs)
+    cases.append(("merge/both_add_differ", conf == ["A"] and not rec and "<<<<<<< ours" in text))
+    text, conf, rec, _ = merge_ledgers(a, ours, a)
+    cases.append(("merge/one_side_computed", text == ours and not conf and not rec))
     shuffled = packed(dict(reversed(list(json.loads(ours).items())))) + "\n"
     rows = [json.loads(row(n, **full)) for n in ("B", "A")]
     text, _, _, _ = merge_ledgers("", shuffled + row("B", **full), "")
