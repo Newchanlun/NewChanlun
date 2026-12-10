@@ -1,0 +1,6 @@
+$ gh api --paginate repos/Newchanlun/NewChanlun/commits/cb04557d2b90f31fbae77be87ceda34666fb91a3/check-runs?per_page=100
+退出码：0
+ci-ok：通过，check-run ID 148839076323，App 15368，completed/success
+DevSkim：通过，check-run ID 148837500910，App 15368，completed/success
+formal-lab：通过，check-run ID 148837501408，App 15368，completed/success
+三项检查整体通过：True

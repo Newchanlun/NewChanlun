@@ -1,0 +1,51 @@
+{
+  "current_main": "8616ec120110454ca9bb262dd1404949776b53d8",
+  "ancestor_exit_codes": {
+    "71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 -> 25821a7f31057af05658b9b25e12786717caf1c1": 0,
+    "25821a7f31057af05658b9b25e12786717caf1c1 -> cb04557d2b90f31fbae77be87ceda34666fb91a3": 0,
+    "8616ec120110454ca9bb262dd1404949776b53d8 -> cb04557d2b90f31fbae77be87ceda34666fb91a3": 0,
+    "71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 -> 8616ec120110454ca9bb262dd1404949776b53d8": 0,
+    "8616ec120110454ca9bb262dd1404949776b53d8 -> 8616ec120110454ca9bb262dd1404949776b53d8": 0
+  },
+  "name_lists_equal": true,
+  "raw_excluding_ledger_equal": true,
+  "raw_verified_sha256": "8e7d7950ff55863195bd0d9e16eb11f39ec9043f4c10d7affc17f1e1ca599332",
+  "raw_new_sha256": "8e7d7950ff55863195bd0d9e16eb11f39ec9043f4c10d7affc17f1e1ca599332",
+  "verified_ledger_added_count": 41,
+  "verified_ledger_removed_count": 0,
+  "new_ledger_added_count": 41,
+  "new_ledger_removed_count": 0,
+  "ledger_sorted_additions_equal": true,
+  "verified_patch_id": "1d49347878e98dce9cd04d4176de8ce1e78ea0b4",
+  "new_patch_id": "94e587e3d81aa517ddccbecbb808fcccadbad9e8",
+  "formal_lab_mainline_commits": [
+    "40c5bb24a196d9af407740481f090f3783362a25",
+    "1dc6713610aad0afd611dc88a90defd18c2372b2"
+  ],
+  "new_base_ledger_lines": 841,
+  "new_head_ledger_lines": 882,
+  "ledger_line_count_ok": true,
+  "ledger_every_line_valid_json": true,
+  "ledger_json_errors": [],
+  "ledger_names_strictly_ascending": true,
+  "ledger_duplicate_names": [],
+  "new_base_ledger_is_ordered_subsequence": true,
+  "ledger_remaining_lines_match_verified_additions": true,
+  "ledger_remaining_count": 41,
+  "high_risk_path_counts": {
+    "mainline": 31,
+    "rebased_pr": 9
+  },
+  "high_risk_hits": {
+    "live": [],
+    "secret": []
+  },
+  "local_blockers": {
+    "1": [],
+    "2": [],
+    "3": [],
+    "4": [],
+    "6": []
+  },
+  "local_pass": true
+}

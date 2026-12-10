@@ -1,0 +1,110 @@
+PR #2741 非作者重绑定机械核验
+仓库：/var/tmp/fm-pre-2634-rebind-2741/repo
+
+verified_base=71b85f9ff3cfeaf26ff053a489f1ba4845c034c3
+verified_head=25821a7f31057af05658b9b25e12786717caf1c1
+new_base=8616ec120110454ca9bb262dd1404949776b53d8
+new_head=cb04557d2b90f31fbae77be87ceda34666fb91a3
+
+== 第 1 项：谱系 ==
+$ git merge-base --is-ancestor 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 25821a7f31057af05658b9b25e12786717caf1c1
+退出码：0
+
+$ git merge-base --is-ancestor 25821a7f31057af05658b9b25e12786717caf1c1 cb04557d2b90f31fbae77be87ceda34666fb91a3
+退出码：0
+
+$ git merge-base --is-ancestor 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3
+退出码：0
+
+$ git merge-base --is-ancestor 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 8616ec120110454ca9bb262dd1404949776b53d8
+退出码：0
+
+$ git ls-remote origin refs/heads/main
+退出码：0
+标准输出：
+8616ec120110454ca9bb262dd1404949776b53d8	refs/heads/main
+
+$ git cat-file -e '8616ec120110454ca9bb262dd1404949776b53d8^{commit}'
+退出码：0
+
+$ git merge-base --is-ancestor 8616ec120110454ca9bb262dd1404949776b53d8 8616ec120110454ca9bb262dd1404949776b53d8
+退出码：0
+
+== 第 2 项：PR 本身的字节 ==
+$ git --no-pager diff --name-only 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 25821a7f31057af05658b9b25e12786717caf1c1
+退出码：0
+标准输出已保存：names-verified.txt，459 字节
+
+$ git --no-pager diff --name-only 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3
+退出码：0
+标准输出已保存：names-new.txt，459 字节
+
+$ git --no-pager diff --raw --no-renames --no-abbrev 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 25821a7f31057af05658b9b25e12786717caf1c1 -- . ':!formal_lab/ledger.jsonl'
+退出码：0
+标准输出已保存：raw-verified-excluding-ledger.txt，1227 字节
+
+$ git --no-pager diff --raw --no-renames --no-abbrev 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3 -- . ':!formal_lab/ledger.jsonl'
+退出码：0
+标准输出已保存：raw-new-excluding-ledger.txt，1227 字节
+
+$ git --no-pager diff --no-renames --no-abbrev --unified=0 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 25821a7f31057af05658b9b25e12786717caf1c1 -- formal_lab/ledger.jsonl
+退出码：0
+标准输出已保存：ledger-diff-verified.patch，38664 字节
+
+$ git --no-pager diff --no-renames --no-abbrev --unified=0 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3 -- formal_lab/ledger.jsonl
+退出码：0
+标准输出已保存：ledger-diff-new.patch，38702 字节
+
+已验收台账新增 41 行，删除 0 行
+新头台账新增 41 行，删除 0 行
+排序后新增行逐字节相同：True
+
+$ git --no-pager diff 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 25821a7f31057af05658b9b25e12786717caf1c1 | git patch-id --stable
+git diff 退出码：0
+git patch-id 退出码：0
+标准输出：1d49347878e98dce9cd04d4176de8ce1e78ea0b4 0000000000000000000000000000000000000000
+
+$ git --no-pager diff 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3 | git patch-id --stable
+git diff 退出码：0
+git patch-id 退出码：0
+标准输出：94e587e3d81aa517ddccbecbb808fcccadbad9e8 0000000000000000000000000000000000000000
+
+== 第 3 项：追平引入的形式化改动 ==
+$ git --no-pager diff --name-only 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 8616ec120110454ca9bb262dd1404949776b53d8 -- scripts .github/workflows/formal-lab.yml .github/workflows/formal-math.yml
+退出码：0
+标准输出已保存：formal-infrastructure-diff.txt，0 字节
+
+$ git --no-pager diff --name-only --diff-filter=MDRT 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 8616ec120110454ca9bb262dd1404949776b53d8 -- formal_math
+退出码：0
+标准输出已保存：formal-math-modified-deleted-renamed-typechanged.txt，0 字节
+
+$ git --no-pager log --format=%H 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3..8616ec120110454ca9bb262dd1404949776b53d8 -- formal_lab
+退出码：0
+标准输出已保存：formal-lab-mainline-commits.txt，82 字节
+
+== 第 4 项：台账合并 ==
+$ git --no-pager show 8616ec120110454ca9bb262dd1404949776b53d8:formal_lab/ledger.jsonl
+退出码：0
+标准输出已保存：ledger-new-base.jsonl，675278 字节
+
+$ git --no-pager show cb04557d2b90f31fbae77be87ceda34666fb91a3:formal_lab/ledger.jsonl
+退出码：0
+标准输出已保存：ledger-new-head.jsonl，713405 字节
+
+行数条件：True
+逐行 JSON 条件：True
+name 严格升序：True
+基线台账原样保序：True
+其余行恰为已验收新增行：True
+
+== 第 6 项：人工确认路径 ==
+$ git --no-pager diff --raw -z --no-renames --no-abbrev 71b85f9ff3cfeaf26ff053a489f1ba4845c034c3 8616ec120110454ca9bb262dd1404949776b53d8
+退出码：0
+标准输出：
+:100644 100644 41fff1faa07b52f765508ee9c16b0118f00b7d73 18d75535b5e0832dba518b4bb6f16bced61f4ed3 M\0.github/scripts/test-shard.py\0:100644 100644 49b69ea50ec49b6aacb3126a74eadf79637348fe 86e4ce4f9228a6f5a8d8057fe0a8b681172c9a73 M\0.github/scripts/test_test_shard.py\0:100644 100644 04082b1342ac7518144c9504e14d7494c2b657f2 e377ecbaf065f014cb3447bbfd1779a369c227c3 M\0.github/workflows/ci.yml\0:000000 100644 0000000000000000000000000000000000000000 130b8e37be6086c9a9dbf6bf1841b31565c45d25 A\0formal_lab/ChanLab/Proved/Tower/Layer1AlternationCases.lean\0:000000 100644 0000000000000000000000000000000000000000 c6986700936ea10398477c777f5f6076a2ed22d7 A\0formal_lab/ChanLab/Proved/Tower/Layer1AlternationSuff.lean\0:000000 100644 0000000000000000000000000000000000000000 c6279d257541c90a4a56f27e8292c55968314119 A\0formal_lab/ChanLab/Proved/Tower/Layer1DelayConditional.lean\0:000000 100644 0000000000000000000000000000000000000000 45c1da117ed8e8722f49119e11a2a58ce4191105 A\0formal_lab/ChanLab/Proved/Tower/Layer1DelayCounterexample.lean\0:000000 100644 0000000000000000000000000000000000000000 9a38bb5e64fb2be165bf88c8b6a66ed7417689ff A\0formal_lab/ChanLab/Proved/Tower/MinConfirmDelay.lean\0:000000 100644 0000000000000000000000000000000000000000 72b28ca8a793a2deb69fd090d58d3e8d3994bf7a A\0formal_lab/ChanLab/Proved/Tower/MinConfirmDelayCases.lean\0:000000 100644 0000000000000000000000000000000000000000 e15714cfc215b81c1f8c229ca9cba5a472b40184 A\0formal_lab/ChanLab/Proved/Tower/MinConfirmDelayLower.lean\0:000000 100644 0000000000000000000000000000000000000000 39c95bfc0104be698b92095429b6f4756cd8e287 A\0formal_lab/ChanLab/Proved/Tower/OnlineLagBound.lean\0:000000 100644 0000000000000000000000000000000000000000 52c74250f61a41d5b6536cd3c27ae4c502167d9e A\0formal_lab/ChanLab/Proved/Tower/OnlineLagCases.lean\0:000000 100644 0000000000000000000000000000000000000000 15e4b9741ccd67774d926eed34ee048088d248c7 A\0formal_lab/ChanLab/Refuted/Tower/Layer1Alternation.lean\0:000000 100644 0000000000000000000000000000000000000000 ca10c4012d321c2a1040f0b8bd216a0ba99b50e1 A\0formal_lab/ChanLab/Refuted/Tower/Layer1DelayBound.lean\0:000000 100644 0000000000000000000000000000000000000000 d95b574deef18236e539f87a43cbd658a239be5e A\0formal_lab/ChanLabTools/TowerDelay.lean\0:100644 100644 cf4191b67f583d21f2fb919a36312fdc29b6449b 415786a069c77b46cff2de4a797d7d061b5bb538 M\0formal_lab/README.md\0:100644 100644 0dafa2a2c1b50f20ad8df603eb0b1990f9683140 f3d1989940b12b5518d29d6331c7b43ba46d17f1 M\0formal_lab/ledger.jsonl\0:100644 100644 c5e695cb1bfa6e1e76e465cd53af46eec95dc477 aa7ff2b1405ad948d87f0b61b3d8827265a07c29 M\0formal_lab/tools/Audit.lean\0:100644 100644 ea0c803e7abd236b7732e611563fb2bfedce5b5c a2845eee0605879b883d153263aefdb092978f4f M\0formal_lab/tools/lab.py\0:000000 100644 0000000000000000000000000000000000000000 fd8330819c30c320c373ca9c188b3e8aca7a614c A\0formal_lab/tools/selftest/impact_indirect.lean.txt\0:000000 100644 0000000000000000000000000000000000000000 ae4304dbf6fe2e04f941197b95e512c4d89737d2 A\0formal_math/Chan/Proofs/DivergenceBasics.lean\0:000000 100644 0000000000000000000000000000000000000000 41f0c462941803665c4da28dd71bd2847874c1a5 A\0formal_math/ChanTest/DivergenceWitnesses.lean\0:100644 100644 e771eddb775e2bc6a4dfc6e06f021c5a73678cf7 8643ebd1a15bb10b9741e439b547a1ec5e821a82 M\0rust/src/bin/s_session_v2/content_publication.rs\0:100644 100644 3b6e1b877d55bdb0b9c7045a9b609b791d8a0e49 1aac99a15bcf3ab7ca200302210591734bf0ba82 M\0rust/src/bin/s_session_v3/audit_owner/effects.rs\0:100644 100644 64e51d156afff19132bf4201faa950199edb493f 820aff88f2094f68bf7603ac94875af3a4c1a987 M\0rust/src/bin/s_session_v3/audit_store.rs\0:100644 100644 3f02c275146537f64f1e0597602d1b8d524fcef4 5a8dcf5cf1aefb02681cfaca09a8ea42fa664e7a M\0rust/src/bin/s_session_v3/aux_index.rs\0:100644 100644 fcdd1010154ed331b262b6e6c13764c6031449c9 fa9be1dd013d853aa6dc593f1865603361beba64 M\0rust/src/bin/s_session_v3/history.rs\0:100644 100644 9f229639c8325e968e235eaf4411e122dd8a55bb 60f1dff2ec8021e5be866d018dcd962aea3bb631 M\0rust/src/bin/s_session_v3/object_index.rs\0:100644 100644 7a099271919772f83197f921ed658aad497c150b 5496b41c0f5988c2e71ab7594f2b71f833cebdca M\0rust/src/bin/s_session_v3/request_audit.rs\0:100644 100644 189f408c61e6427f61b3c50a6caa48bd50241214 c2acf43ccd19cb7784f83ab297a65cfddd3eb1a9 M\0rust/src/bin/s_session_v3/source_audit.rs\0:100644 100644 7b955523ddb081335657251a4d79679e73fe099d 056878f5916fe13903e5d637fac04846022f2a70 M\0rust/src/s_content.rs\0
+
+$ git --no-pager diff --raw -z --no-renames --no-abbrev 8616ec120110454ca9bb262dd1404949776b53d8 cb04557d2b90f31fbae77be87ceda34666fb91a3
+退出码：0
+标准输出：
+:000000 100644 0000000000000000000000000000000000000000 c4e1c9b6f650e88bd12d0e0203d96d49710201ea A\0formal_lab/ChanLab/Proved/Tower/TenorCases.lean\0:000000 100644 0000000000000000000000000000000000000000 7030a3dfc78a7ac09238e64db8f349a114213ab9 A\0formal_lab/ChanLab/Proved/Tower/TenorNesting.lean\0:000000 100644 0000000000000000000000000000000000000000 1e830457408f7209dc0a134fa90cda14c2e844a7 A\0formal_lab/ChanLab/Proved/Tower/TenorStopLoss.lean\0:000000 100644 0000000000000000000000000000000000000000 1ebc7d623748bfb0c0312455ff1eb9977ce5720d A\0formal_lab/ChanLab/Refuted/Tower/Layer1GGGeSettledL0GG.lean\0:000000 100644 0000000000000000000000000000000000000000 d1b3759e176380007e51343e753524f02dd44c63 A\0formal_lab/ChanLab/Refuted/Tower/Layer1RewriteRequiresL0TouchGG.lean\0:000000 100644 0000000000000000000000000000000000000000 2a9db7a596abcc320f74429bc220ccd33a5b1d0a A\0formal_lab/ChanLab/Refuted/Tower/Layer1StopWeakGeGG.lean\0:000000 100644 0000000000000000000000000000000000000000 5c7447a8f6da01ed44c872654ad3690a85387dd8 A\0formal_lab/ChanLab/Refuted/Tower/Layer1ZZoneNestsLower.lean\0:000000 100644 0000000000000000000000000000000000000000 3e6dbe704d0dad879e254627fe8a765b54de6df6 A\0formal_lab/ChanLabTools/TowerTenor.lean\0:100644 100644 f3d1989940b12b5518d29d6331c7b43ba46d17f1 b685218fc70e7b659e3c483e4917f195b356174c M\0formal_lab/ledger.jsonl\0
+

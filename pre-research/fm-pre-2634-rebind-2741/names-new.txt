@@ -1,0 +1,9 @@
+formal_lab/ChanLab/Proved/Tower/TenorCases.lean
+formal_lab/ChanLab/Proved/Tower/TenorNesting.lean
+formal_lab/ChanLab/Proved/Tower/TenorStopLoss.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1GGGeSettledL0GG.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1RewriteRequiresL0TouchGG.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1StopWeakGeGG.lean
+formal_lab/ChanLab/Refuted/Tower/Layer1ZZoneNestsLower.lean
+formal_lab/ChanLabTools/TowerTenor.lean
+formal_lab/ledger.jsonl
