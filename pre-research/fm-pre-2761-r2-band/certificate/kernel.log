@@ -1,0 +1,24 @@
+工程 3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 BandDefs
+编译 BandFive
+'R2.BandCert.Witness.band5' depends on axioms: [propext, Quot.sound]
+'R2.BandCert.Witness.readouts' depends on axioms: [propext, Quot.sound]
+编译 BandLocal
+编译 BandRows
+'R2.BandCert.band19_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 BandGap
+([32], [4], [32], [])
+(some 1, none)
+'R2.BandCert.Gap.agree' depends on axioms: [propext, Quot.sound]
+'R2.BandCert.Gap.read' depends on axioms: [propext, Quot.sound]
+编译 BandUniversal
+Try this:
+  [apply] rwa [← h.1]
+
+Note: This linter can be disabled with `set_option linter.tacticAnalysis.rwaSuggestion false`
+'R2.BandCert.band19' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 BandConsumer
+'R2.BandCert.leastBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BandCert.rationalGap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.BandCert.strictlyLocal' depends on axioms: [propext, Quot.sound]
