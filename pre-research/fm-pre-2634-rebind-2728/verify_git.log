@@ -1,0 +1,99 @@
+=== CHECK 1: LINEAGE ===
+merge-base --is-ancestor 6fd8e944a2048893c5fcc6058b3117702352b7b1 837fdc93731e5753fdb35ba05a2faac7aebd3a1c => exit 0
+merge-base --is-ancestor 837fdc93731e5753fdb35ba05a2faac7aebd3a1c 0877a9f7b8965d6713f05a45a3d7eea3372c821f => exit 0
+merge-base --is-ancestor be33c71054fd4473c18ef4f9968ebc760bcebbd5 0877a9f7b8965d6713f05a45a3d7eea3372c821f => exit 0
+merge-base --is-ancestor 6fd8e944a2048893c5fcc6058b3117702352b7b1 be33c71054fd4473c18ef4f9968ebc760bcebbd5 => exit 0
+ls-remote origin refs/heads/main => be33c71054fd4473c18ef4f9968ebc760bcebbd5
+merge-base --is-ancestor be33c71054fd4473c18ef4f9968ebc760bcebbd5 be33c71054fd4473c18ef4f9968ebc760bcebbd5 => exit 0
+
+=== CHECK 2: PR BYTES & PATCH-ID ===
+diff --name-only equal: True (count=13)
+diff --raw (excluding ledger) equal: True
+verified ledger diff: +150 -0
+new ledger diff: +150 -0
+new ledger diff no removed: True, sorted added equal: True
+patch_id verified_base..verified_head: 047abee067b34d8b77db23a7abb525302436662a
+patch_id new_base..new_head:           6219a6a4a314edb2ae6ab04b12e052788eb26de3
+
+=== CHECK 3: MAINLINE FORMAL CHANGES ===
+scripts / formal workflows changed: []
+formal_math MDRT files: []
+formal_math Added files (6): ['formal_math/Chan/Proofs/BaseInstanceBasics.lean', 'formal_math/Chan/Proofs/DivergenceBasics.lean', 'formal_math/Chan/Proofs/SignalBasics.lean', 'formal_math/ChanTest/BaseInstanceWitnesses.lean', 'formal_math/ChanTest/DivergenceWitnesses.lean', 'formal_math/ChanTest/SignalWitnesses.lean']
+formal_lab commits (4):
+71b85f9f formal_lab: 猜想第二批丁（切块规则一致条件、先后、终局延迟、改写次数与共识切点） (#2727)
+332aad85 formal_lab: 接入买卖点信号认证器并证伪证明猜想 11 至 13 (#2634 丙) (#2724)
+a39ce54c lab(tower): #2634 conj2-e TrendFormingProspect reliability, refutations, and census (#2723)
+091ae68f lab(tower): #2634 猜想第二批甲结构止损位与信号失效（46 证出、4 否证） (#2720)
+formal_lab commits exact match: True
+
+=== CHECK 4: LEDGER MERGE ===
+new_base ledger lines: 691, new_head ledger lines: 841
+line_count_ok (841 = 691+150): True
+json_ok: True, strict_asc: True, no_dups: True
+new_base subsequence preserved: True
+remaining lines (150) exact match verified added: True
+
+=== CHECK 6: HUMAN CONFIRMATION PATHS ===
+Total paths scanned: mainline=110, pr=13, union=122
+Live trading hits: []
+Secret hits: []
+
+=== SUMMARY JSON ===
+{
+  "check1": {
+    "pass": true,
+    "details": {
+      "verified_base_anc_verified_head": 0,
+      "verified_head_anc_new_head": 0,
+      "new_base_anc_new_head": 0,
+      "verified_base_anc_new_base": 0,
+      "remote_main": "be33c71054fd4473c18ef4f9968ebc760bcebbd5",
+      "new_base_anc_remote_main": 0,
+      "main_advanced_after_new_base": false
+    }
+  },
+  "check2": {
+    "pass": true,
+    "names_eq": true,
+    "file_count": 13,
+    "raw_eq": true,
+    "ver_added": 150,
+    "ver_removed": 0,
+    "new_added": 150,
+    "new_removed": 0,
+    "added_sorted_eq": true,
+    "patch_id_verified": "047abee067b34d8b77db23a7abb525302436662a",
+    "patch_id_new": "6219a6a4a314edb2ae6ab04b12e052788eb26de3"
+  },
+  "check3": {
+    "pass": true,
+    "wf_files": [],
+    "fm_mdrt_files": [],
+    "fm_add_count": 6,
+    "fl_commits": [
+      "71b85f9ff3cfeaf26ff053a489f1ba4845c034c3",
+      "332aad854eddfc4e79bf2f9fc4427e20de81840d",
+      "a39ce54c533a148bcb4d9bf4053afd927cc5fbc3",
+      "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+    ],
+    "fl_exact": true
+  },
+  "check4": {
+    "pass": true,
+    "nb_lines": 691,
+    "nh_lines": 841,
+    "line_count_ok": true,
+    "json_ok": true,
+    "strict_asc": true,
+    "no_dups": true,
+    "subseq_ok": true,
+    "extra_exact": true
+  },
+  "check6": {
+    "pass": true,
+    "mainline_path_count": 110,
+    "pr_path_count": 13,
+    "hits_live": [],
+    "hits_secret": []
+  }
+}

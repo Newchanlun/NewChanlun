@@ -1,0 +1,58 @@
+{
+  "check1": {
+    "pass": true,
+    "details": {
+      "verified_base_anc_verified_head": 0,
+      "verified_head_anc_new_head": 0,
+      "new_base_anc_new_head": 0,
+      "verified_base_anc_new_base": 0,
+      "remote_main": "be33c71054fd4473c18ef4f9968ebc760bcebbd5",
+      "new_base_anc_remote_main": 0,
+      "main_advanced_after_new_base": false
+    }
+  },
+  "check2": {
+    "pass": true,
+    "names_eq": true,
+    "file_count": 13,
+    "raw_eq": true,
+    "ver_added": 150,
+    "ver_removed": 0,
+    "new_added": 150,
+    "new_removed": 0,
+    "added_sorted_eq": true,
+    "patch_id_verified": "047abee067b34d8b77db23a7abb525302436662a",
+    "patch_id_new": "6219a6a4a314edb2ae6ab04b12e052788eb26de3"
+  },
+  "check3": {
+    "pass": true,
+    "wf_files": [],
+    "fm_mdrt_files": [],
+    "fm_add_count": 6,
+    "fl_commits": [
+      "71b85f9ff3cfeaf26ff053a489f1ba4845c034c3",
+      "332aad854eddfc4e79bf2f9fc4427e20de81840d",
+      "a39ce54c533a148bcb4d9bf4053afd927cc5fbc3",
+      "091ae68fa907c77d3bdc802e00765bd58bfc0bfb"
+    ],
+    "fl_exact": true
+  },
+  "check4": {
+    "pass": true,
+    "nb_lines": 691,
+    "nh_lines": 841,
+    "line_count_ok": true,
+    "json_ok": true,
+    "strict_asc": true,
+    "no_dups": true,
+    "subseq_ok": true,
+    "extra_exact": true
+  },
+  "check6": {
+    "pass": true,
+    "mainline_path_count": 110,
+    "pr_path_count": 13,
+    "hits_live": [],
+    "hits_secret": []
+  }
+}
