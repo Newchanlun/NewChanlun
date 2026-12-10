@@ -1156,4 +1156,81 @@ theorem adversarial_extension_refutes_divReturnsToCenterHyp
     simp only [hsd] at ha hcr
     linarith
 
+/-- 固定惯性帽下的对抗延拓定理：设 `0 ≤ cap` 与 `1 ≤ onset`，若已有路径 `x0` 在前缀内
+二阶差分绝对值不超过 `cap`，且在 `onset` 时刻已严格位于离开侧核外且末步速度不朝核内，
+则存在共享前缀 `prefixOf x0 (onset + 1)` 的无限路径 `x` 满足 `InertiaHyp x cap`
+且对一切 `t > onset` 永不越过离开侧核沿。 -/
+theorem adversarial_extension_fixed_inertia
+    (x0 : InfPath ℚ) (onset : ℕ) (honset : 1 ≤ onset)
+    (anchor : Bar ℚ) (side : Dir) (cap : ℚ) (hcap : 0 ≤ cap)
+    (hpre : ∀ t : ℕ, t + 2 ≤ onset →
+      |(x0 (t + 2) - x0 (t + 1)) - (x0 (t + 1) - x0 t)| ≤ cap)
+    (hout : match side with
+      | .up => anchor.hi < x0 onset ∧ 0 ≤ x0 onset - x0 (onset - 1)
+      | .down => x0 onset < anchor.lo ∧ x0 onset - x0 (onset - 1) ≤ 0) :
+    ∃ x : InfPath ℚ,
+      prefixOf x (onset + 1) = prefixOf x0 (onset + 1) ∧
+      InertiaHyp x cap ∧
+      ∀ t : ℕ, onset < t →
+        match side with
+        | .up => anchor.hi < x t
+        | .down => x t < anchor.lo := by
+  let v : ℚ := x0 onset - x0 (onset - 1)
+  let x : InfPath ℚ := fun t =>
+    if t ≤ onset then x0 t else x0 onset + ((t - onset : ℕ) : ℚ) * v
+  have hx_ge : ∀ k : ℕ, onset ≤ k → x k = x0 onset + ((k - onset : ℕ) : ℚ) * v := by
+    intro k hk
+    by_cases hle : k ≤ onset
+    · have heq : k = onset := by omega
+      subst heq
+      simp [x]
+    · simp [x, hle]
+  refine ⟨x, ?_, ⟨hcap, ?_⟩, ?_⟩
+  · apply List.ext_getElem (by simp [prefixOf])
+    intro i hi1 _
+    have hi : i ≤ onset := by simp only [prefixOf, List.length_ofFn] at hi1; omega
+    simp only [prefixOf, List.getElem_ofFn, x, hi, ↓reduceIte]
+  · intro t
+    by_cases h1 : t + 2 ≤ onset
+    · simp only [x, h1, show t + 1 ≤ onset by omega, show t ≤ onset by omega, ↓reduceIte]
+      exact hpre t h1
+    · by_cases h2 : t + 1 = onset
+      · have ht0 : t = onset - 1 := by omega
+        have hx0 : x t = x0 (onset - 1) := by simp [x, ht0]
+        have hx1 : x (t + 1) = x0 onset := by simp [x, h2]
+        have hx2 : x (t + 2) = x0 onset + v := by
+          rw [hx_ge (t + 2) (by omega)]
+          have hsub : t + 2 - onset = 1 := by omega
+          rw [hsub]
+          simp
+        rw [hx0, hx1, hx2]
+        have hzero : (x0 onset + v - x0 onset) - (x0 onset - x0 (onset - 1)) = 0 := by
+          dsimp only [v]; ring
+        rw [hzero, abs_zero]
+        exact hcap
+      · have hge : onset ≤ t := by omega
+        rw [hx_ge (t + 2) (by omega), hx_ge (t + 1) (by omega), hx_ge t hge]
+        have hs1 : t + 1 - onset = (t - onset) + 1 := by omega
+        have hs2 : t + 2 - onset = (t - onset) + 2 := by omega
+        rw [hs1, hs2]
+        have hzero : (x0 onset + (((t - onset) + 2 : ℕ) : ℚ) * v -
+            (x0 onset + (((t - onset) + 1 : ℕ) : ℚ) * v)) -
+            (x0 onset + (((t - onset) + 1 : ℕ) : ℚ) * v -
+            (x0 onset + ((t - onset : ℕ) : ℚ) * v)) = 0 := by
+          push_cast; ring
+        rw [hzero, abs_zero]
+        exact hcap
+  · intro t ht
+    rw [hx_ge t (by omega)]
+    have hnn : (0 : ℚ) ≤ ((t - onset : ℕ) : ℚ) := Nat.cast_nonneg _
+    cases side with
+    | up =>
+      dsimp only at hout ⊢
+      have hv : 0 ≤ v := hout.2
+      nlinarith [hout.1]
+    | down =>
+      dsimp only at hout ⊢
+      have hv : v ≤ 0 := hout.2
+      nlinarith [hout.1]
+
 end Chan.Proofs.HypothesesBasics
