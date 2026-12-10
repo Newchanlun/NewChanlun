@@ -1,0 +1,28 @@
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+跨界前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/seg-continuations/rebuild-20261210T231328Z；段空前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/finite-seg-empty/rebuild-20261210T222333Z；旧笔前包 /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
++ Spine
+'R2.TernObs.anchorSpine' depends on axioms: [propext, Quot.sound]
+'R2.TernObs.actual' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Dominance
+'R2.TernObs.satEmbed' depends on axioms: [propext, Quot.sound]
++ Gate
+'R2.TernObs.trueGate' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Protected
+'R2.TernObs.allSuffixes' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Band
+'R2.TernObs.remaining' depends on axioms: [propext, Classical.choice, Quot.sound]
++ TernaryBelt
+'R2.TernObs.exactRemaining' depends on axioms: [propext, Classical.choice, Quot.sound]
++ LossGate
+'R2.TernObs.onlyPre' depends on axioms: [propext, Classical.choice, Quot.sound]
++ RightLanguage
+'R2.TernObs.narrowedFamily' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Market
+([(6, 0)], [(2, 2), (6, 0)], [(4, 0)], [(2, 2), (6, 0)], [(6, 0), (11, 2), (16, 0)], [(2, 2), (6, 0), (11, 2), (16, 0)],
+  [(4, 0), (9, 2), (14, 0)], [(4, 0), (9, 2), (14, 0)])
+'R2.TernObs.Market.realSeparation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TernObs.Market.fork' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TernObs.Market.forkRepair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TernObs.Market.marketAbsorbs' depends on axioms: [propext, Classical.choice, Quot.sound]
+九个模块全部重编。
