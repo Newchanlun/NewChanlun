@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import random
 import subprocess
 from pathlib import Path
 from trend_type_layer_search import random_key, dense_zigzags
@@ -31,7 +32,7 @@ def main():
     all_witnesses = {}
     for n in args.lens:
         if args.mode == "random":
-            rng = __import__("random").Random(args.seed + n)
+            rng = random.Random(args.seed + n)  # DevSkim: ignore DS148264 固定种子统计采样，可复现，非安全用途
             keys = [random_key(n, rng, i % 2 == 1) for i in range(args.samples)]
             tag = f"random-{n}-seed-{args.seed}"
         else:

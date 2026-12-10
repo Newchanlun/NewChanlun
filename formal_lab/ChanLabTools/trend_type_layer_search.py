@@ -220,7 +220,7 @@ def main():
                     if (not args.up_only or d) and k[0] * args.shards // (n + 1) == args.shard)
             tag = f"exact-{n}-s{args.shard}-of-{args.shards}" + ("-up" if args.up_only else "")
         else:
-            rng = random.Random(args.seed + n)
+            rng = random.Random(args.seed + n)  # DevSkim: ignore DS148264 固定种子统计采样，可复现，非安全用途
             keys = ((random_key(n, rng, i % 2 == 1), True) for i in range(args.samples))
             tag = f"random-{n}-seed-{args.seed}"
         summary, witnesses = execute(args.repo, args.out, tag, keys)
