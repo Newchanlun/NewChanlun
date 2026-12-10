@@ -1,0 +1,25 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ lean -DwarningAsError=true Canon.lean
++ lean -DwarningAsError=true CanonLedger.lean
++ lean -DwarningAsError=true Retro.lean
++ lean -DwarningAsError=true Online.lean
++ lean -DwarningAsError=true Audit.lean
+'Q1Canonical.real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.allCanonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.boundWindow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.commonInput' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.priceBand' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.actualUpper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.endpoints' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.timing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.matchReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.answers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.weakAnswers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.noSingleRecipe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.noSingleWeak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.onlineAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.onlineStable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.sourceAtCutoff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.publishedPersists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.delayed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1Canonical.atTheTime' depends on axioms: [propext, Classical.choice, Quot.sound]
