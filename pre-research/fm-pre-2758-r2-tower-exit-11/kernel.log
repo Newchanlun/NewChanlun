@@ -1,0 +1,13 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+>>> TowerExit/Alignment.lean
+'R2.TowerExit.joined_of_extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TowerExit.third_exit_on_tower' depends on axioms: [propext, Classical.choice, Quot.sound]
+>>> TowerExit/Block.lean
+'R2.TowerExit.finished_exit' depends on axioms: [propext, Classical.choice, Quot.sound]
+>>> TowerExit/Case.lean
+'R2.TowerExit.Case.sell_strict_without_min' depends on axioms: [propext, Quot.sound]
+>>> TowerExit/Gate.lean
+'R2.TowerExit.Gate.s2_blocks' depends on axioms: [propext, Quot.sound]
+'R2.TowerExit.Gate.no_strength_fixes_s2' depends on axioms: [propext, Quot.sound]
+>>> Consumer.lean
+全部通过

@@ -1,0 +1,8 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'R2.TowerExit.joined_of_extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TowerExit.third_exit_on_tower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TowerExit.finished_exit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TowerExit.Case.sell_strict_without_min' depends on axioms: [propext, Quot.sound]
+'R2.TowerExit.Gate.s2_blocks' depends on axioms: [propext, Quot.sound]
+'R2.TowerExit.Gate.no_strength_fixes_s2' depends on axioms: [propext, Quot.sound]
+独立 Consumer.lean 导入及应用成功
