@@ -1,0 +1,12 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 Reclock.lean
+通过 Tower.lean
+通过 Quote.lean
+通过 Spliced.lean
+'FinOF1.deadline' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Deadline.lean
+[(11, [(0, 9)], [(0, 9)]), (20, [(0, 9), (9, 18)], [(0, 9)]), (21, [(0, 9), (9, 18)], [(0, 9)]),
+  (29, [(0, 9), (9, 18), (18, 27)], [(0, 9)]), (30, [(0, 9), (9, 18), (18, 27)], [(0, 9), (9, 18)])]
+'FinOF1.deadline' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinOF1.after' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Examples.lean

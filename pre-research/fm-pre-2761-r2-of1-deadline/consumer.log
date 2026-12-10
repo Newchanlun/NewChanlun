@@ -1,0 +1,3 @@
+'FinOF1.deadline' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinOF1.nextExactly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinOF1.after' depends on axioms: [propext, Classical.choice, Quot.sound]
