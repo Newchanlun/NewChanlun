@@ -1,9 +1,7 @@
 module
 
 public import ChanLab.Proved.Tower.RowInvariance
-public import ChanLab.Proved.Signal.EmbeddingCertificate
-import ChanLab.Proved.Signal.OrderInvariance
-public import Chan.Proofs.SmallModelSegs
+public import ChanLab.Proved.Signal.Certifier
 public import Chan.Proofs.SignalBasics
 public import Chan.Proofs.SecondPointCandidatesMirror
 public import Chan.Proofs.SymmetryBasics
@@ -12,20 +10,10 @@ import Chan.Proofs.CenterBasicsDual
 import Chan.Proofs.DirectionReadersStructure
 import Chan.Proofs.DirectionReadersDefs
 
-/-!
-# 段列结构同构、对偶同构与严格保序/反序变换不变性（#2634 猜想第三批癸）
+/-! # 段列序型、结构同构与公共有限格模型
 
-本模块建立研究库段列层面的「结构同构（`StructIso`）」与「结构对偶同构（`StructDualIso`）」概念
-（涵盖单层切点 `walkRow`、已确认行 `confirmedRow`、窗口中枢存在性、两种口径的账本中枢 `greedyCenters`、
-深度 0 阶段 `phaseAt` 与纯序买卖点 `thirdPoint`、`oscillationPoint` 及其投影，以及整塔 `canonicalCuts`），
-并证明：
-
-1. 任意严格保序嵌入 `OrderEmb A B` 诱导 `IsEmbDecomp`，保持全部切点、中枢、阶段、纯序买卖点
-   与成对保序力度下的一二类买卖点，从而蕴含 `StructIso` 及整塔 `TowerStructIso`；
-2. 任意严格单调减映射 `StrictAnti g` 精确分解为 `dualSeg` 与 `OrderEmb (OrderDual A) B` 的复合，
-   诱导与主线 `IsDualDecomp` 对应的对偶关系，从而蕴含 `StructDualIso`（买点对卖点）；
-3. 端点序型相同（`SameSegOrderType xs ys`）经公共有限格模型 `common_seg_model` 蕴含 `StructIso`；
-   其逆命题不成立的 2 段最短反例与 3 段有核见证见 `ChanLab.Refuted.Signal.StructIsoImpliesOrderType`。
+这里定义段端点比较、单层及整塔结构同构，并证明它们的基础性质。
+本模块不导入 K 线保序证书；旧比价入口可共用这些声明而保留自己的 A/B 证书。
 -/
 
 namespace ChanLab.Signal
@@ -35,7 +23,7 @@ open Chan.Defs.Level Chan.Defs.Signal
 open Chan.Proofs.CanonicalTower Chan.Proofs.InterfaceLaws Chan.Proofs.SymmetryBasics
 open Chan.Proofs.DirectionReadersStructure Chan.Proofs.SignalBasics
 open Chan.Proofs.SecondPointCandidatesMirror
-open ChanLab.Tower ChanLab.Signal.Embedding
+open ChanLab.Tower
 
 universe u v
 
@@ -319,298 +307,7 @@ theorem structDualIso_trans_iso {A B C : Type u} [LinearOrder A] [LinearOrder B]
           b.2.2.2.2.2.2.2.2.2.2.2.symm.trans a.2.2.2.2.2.2.2.2.2.2.1,
           b.2.2.2.2.2.2.2.2.2.2.1.symm.trans a.2.2.2.2.2.2.2.2.2.2.2⟩
 
-
-/-! ## 五、贪心中枢与认证器在 `OrderEmb` 与 `dualSeg` 下的精确等变性 -/
-
-private theorem centerStop_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
-    (f : OrderEmb A B) (pol : CenterPolicy) (xs : List (Seg A)) (s hi : Nat) :
-    centerStop pol (xs.map (Seg.mapEmb f)) s hi = centerStop pol xs s hi := by
-  cases pol <;> simp [centerStop, extRun_mapEmb]
-
-private theorem greedyCenters_unfold_none {P : Type u} [LinearOrder P]
-    (pol : CenterPolicy) (xs : List (Seg P)) (pos hi : Nat)
-    (hfs : firstSeedIn xs pos hi = none) :
-    greedyCenters pol xs pos hi = [] := by
-  rw [greedyCenters]
-  split
-  · rfl
-  · rename_i s hs; rw [hfs] at hs; cases hs
-
-private theorem greedyCenters_unfold_some {P : Type u} [LinearOrder P]
-    (pol : CenterPolicy) (xs : List (Seg P)) (pos hi s : Nat)
-    (hfs : firstSeedIn xs pos hi = some s) :
-    greedyCenters pol xs pos hi =
-      match Center.window? xs s (centerStop pol xs s hi) with
-      | none => []
-      | some z =>
-        if pos < centerStop pol xs s hi then
-          z :: greedyCenters pol xs (centerStop pol xs s hi) hi
-        else [] := by
-  rw [greedyCenters]
-  split
-  · rename_i hn; rw [hfs] at hn; cases hn
-  · rename_i s2 hs2
-    rw [hfs] at hs2
-    injection hs2 with hEq
-    subst hEq
-    rfl
-
-private theorem mkFinishedList_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
-    (f : OrderEmb A B) (pol : CenterPolicy) (xs : List (Seg A)) :
-    ∀ (ps : List (Nat × Nat))
-      (hps1 : ∀ p ∈ ps, p.1 < p.2 ∧ p.2 ≤ xs.length)
-      (hps2 : ∀ p ∈ ps, p.1 < p.2 ∧ p.2 ≤ (xs.map (Seg.mapEmb f)).length),
-      (mkFinishedList pol (xs.map (Seg.mapEmb f)) ps hps2).map (fun b => (b.first, b.stop, b.centers)) =
-        (mkFinishedList pol xs ps hps1).map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f)))
-  | [], _, _ => rfl
-  | (a, b) :: rest, hps1, hps2 => by
-    simp only [mkFinishedList, mkFinished, List.map_cons, List.cons.injEq, Prod.mk.injEq,
-      true_and]
-    exact ⟨greedyCenters_mapEmb pol f xs a b,
-      mkFinishedList_mapEmb f pol xs rest _ _⟩
-
-private theorem flatMap_centers_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
-    (f : OrderEmb A B) {xs : List (Seg A)} {xs' : List (Seg B)}
-    {bs : List (Finished xs)} {bs' : List (Finished xs')}
-    (h : bs'.map (fun b => (b.first, b.stop, b.centers)) =
-         bs.map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f)))) :
-    bs'.flatMap Finished.centers = (bs.flatMap Finished.centers).map (centerMapEmb f) := by
-  induction bs generalizing bs' with
-  | nil =>
-    cases bs' with
-    | nil => rfl
-    | cons _ _ => simp at h
-  | cons b rest ih =>
-    cases bs' with
-    | nil => simp at h
-    | cons b' rest' =>
-      simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq] at h
-      simp only [List.flatMap_cons, List.map_append]
-      rw [h.1.2.2, ih h.2]
-
-private theorem flatMap_centers_dual {A : Type u} [LinearOrder A]
-    {xs : List (Seg A)} {xs' : List (Seg (OrderDual A))}
-    {bs : List (Finished xs)} {bs' : List (Finished xs')}
-    (h : bs'.map (fun b => (b.first, b.stop, b.centers)) =
-         bs.map (fun b => (b.first, b.stop, b.centers.map Center.dual))) :
-    bs'.flatMap Finished.centers = (bs.flatMap Finished.centers).map Center.dual := by
-  induction bs generalizing bs' with
-  | nil =>
-    cases bs' with
-    | nil => rfl
-    | cons _ _ => simp at h
-  | cons b rest ih =>
-    cases bs' with
-    | nil => simp at h
-    | cons b' rest' =>
-      simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq] at h
-      simp only [List.flatMap_cons, List.map_append]
-      rw [h.1.2.2, ih h.2]
-
-/-- 深度 0 分解在严格保序嵌入下产生 `IsEmbDecomp` 成对分解。 -/
-theorem decompAtDepth0?_mapEmb_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (pol : CenterPolicy)
-    (f : OrderEmb A B) (origin : Nat) (xs : List (Seg A)) :
-    match decompAtDepth0? pol r origin xs, decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
-    | none, none => True
-    | some d1, some d2 => IsEmbDecomp f d1 d2
-    | _, _ => False :=
-  decompAtDepth0?_mapEmb pol hlaws f origin xs
-
-/-- 深度 0 分解在镜像对偶 `dualSeg` 下产生主线 `IsDualDecomp` 成对分解。 -/
-theorem decompAtDepth0?_dual_isDualDecomp {A : Type u} [LinearOrder A]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (pol : CenterPolicy)
-    (origin : Nat) (xs : List (Seg A)) :
-    match decompAtDepth0? pol r origin xs, decompAtDepth0? pol r origin (xs.map dualSeg) with
-    | none, none => True
-    | some d1, some d2 => IsDualDecomp d1 d2
-    | _, _ => False :=
-  decompAtDepth0?_dual pol hlaws origin xs
-
-/-! ## 六、`IsEmbDecomp` 下的阶段与全部买卖点不变性 -/
-
-/-- 成对保序嵌入分解下，阶段 `phaseAt` 逐切点不变。 -/
-theorem phaseAt_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') (cut : Nat) :
-    phaseAt d' cut = phaseAt d cut :=
-  phaseAt_mapEmb h cut
-
-/-- 成对保序嵌入分解下，`thirdGeometry` 逐切点不变。 -/
-theorem thirdGeometry_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    thirdGeometry d' side cut = thirdGeometry d side cut :=
-  thirdGeometry_mapEmb h side cut
-
-/-- 成对保序嵌入分解下，`thirdPoint` 逐切点不变。 -/
-theorem thirdPoint_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    thirdPoint d' side cut = thirdPoint d side cut :=
-  thirdPoint_mapEmb h side cut
-
-/-- 成对保序嵌入分解下，`oscillationPoint` 逐切点不变。 -/
-theorem oscillationPoint_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    oscillationPoint d' side cut = oscillationPoint d side cut :=
-  oscillationPoint_mapEmb h side cut
-
-/-- 成对保序嵌入分解下，确认版震荡买/卖点逐切点不变。 -/
-theorem isConfirmedOscillation_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') (cut : Nat) :
-    isConfirmedOscillationBuy d' cut = isConfirmedOscillationBuy d cut ∧
-    isConfirmedOscillationSell d' cut = isConfirmedOscillationSell d cut :=
-  ⟨isConfirmedOscillationBuy_mapEmb h cut, isConfirmedOscillationSell_mapEmb h cut⟩
-
-/-- 成对保序嵌入分解下，在对应保序力度判定 `hj` 配合时，一类点 `firstPoint` 逐切点不变。 -/
-theorem firstPoint_of_isEmbDecomp {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') {jA : StrengthJudge A} {jB : StrengthJudge B}
-    (hj : ∀ z i k, jB d' (centerMapEmb f z) i k = jA d z i k)
-    (side : Dir) (cut : Nat) :
-    firstPoint d' jB side cut = firstPoint d jA side cut :=
-  firstPoint_mapEmb h hj side cut
-
-/-- 成对保序嵌入分解下，在对应保序力度判定 `hj` 配合时，二类点强弱分级 `secondStrength?` 逐切点不变（宇宙 0）。 -/
-theorem secondStrength?_of_isEmbDecomp {A B : Type} [LinearOrder A] [LinearOrder B]
-    {f : OrderEmb A B} {d : Decomposition A} {d' : Decomposition B}
-    (h : IsEmbDecomp f d d') {jA : StrengthJudge A} {jB : StrengthJudge B}
-    (hj : ∀ z i k, jB d' (centerMapEmb f z) i k = jA d z i k)
-    (side : Dir) (cut : Nat) :
-    secondStrength? d' jB side cut = secondStrength? d jA side cut :=
-  secondStrength?_mapEmb h hj side cut
-
-/-! ## 七、`OrderEmb` 与 `StrictAnti` 导出结构同构与对偶同构主定理 -/
-
-/-- **保序嵌入结构同构主定理**：对任意满足主线 `InterfaceLaws` 的块规则 `r` 与严格保序嵌入 `f`，
-原段列 `xs` 与像段列 `xs.map (Seg.mapEmb f)` 满足完整的深度 0 结构同构 `StructIso`。 -/
-theorem structIso_of_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (f : OrderEmb A B) (xs : List (Seg A)) :
-    StructIso r xs (xs.map (Seg.mapEmb f)) := by
-  refine ⟨by simp, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro i
-    rw [List.getElem?_map, Option.map_map]
-    rfl
-  · intro k past i; exact (walkRow_mapEmb hlaws k f xs past i).symm
-  · intro k; exact (confirmedRow_mapEmb hlaws k f xs).symm
-  · intro s j; rw [window?_mapEmb, Option.isSome_map]
-  · intro pol pos hi
-    rw [greedyCenters_mapEmb pol f xs pos hi, List.map_map]
-    congr 1; funext z
-    simp [centerMapEmb_start, centerMapEmb_stop]
-  · intro pol origin
-    have h := decompAtDepth0?_mapEmb_isEmbDecomp hlaws pol f origin xs
-    cases h1 : decompAtDepth0? pol r origin xs with
-    | none =>
-      cases h2 : decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
-      | none => trivial
-      | some _ => simp only [h1, h2] at h
-    | some d1 =>
-      cases h2 : decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
-      | none => simp only [h1, h2] at h
-      | some d2 =>
-        simp only [h1, h2] at h
-        intro cut side
-        have hosc := isConfirmedOscillation_of_isEmbDecomp h cut
-        refine ⟨(phaseAt_of_isEmbDecomp h cut).symm,
-          (thirdGeometry_of_isEmbDecomp h side cut).symm,
-          (thirdPoint_of_isEmbDecomp h side cut).symm,
-          ?_, ?_, ?_, ?_,
-          (oscillationPoint_of_isEmbDecomp h side cut).symm,
-          (oscillationPoint_of_isEmbDecomp h .up cut).symm,
-          (oscillationPoint_of_isEmbDecomp h .down cut).symm,
-          hosc.1.symm, hosc.2.symm⟩
-        · unfold isThirdBuy; rw [h.depthEq, thirdPoint_of_isEmbDecomp h .up cut]
-        · unfold isThirdSell; rw [h.depthEq, thirdPoint_of_isEmbDecomp h .down cut]
-        · unfold isPseudoThirdBuy; rw [h.depthEq, thirdPoint_of_isEmbDecomp h .up cut]
-        · unfold isPseudoThirdSell; rw [h.depthEq, thirdPoint_of_isEmbDecomp h .down cut]
-
-/-- **保序嵌入整塔结构同构主定理**。 -/
-theorem towerStructIso_of_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (dir : CoarseDirPolicy)
-    (f : OrderEmb A B) (base : AltSeq A) :
-    TowerStructIso r dir base (base.mapEmb f) :=
-  ⟨structIso_of_mapEmb hlaws f base.items, (canonicalCuts_mapEmb hlaws dir f base).symm⟩
-
-/-- **镜像对偶结构对偶同构主定理**：`xs` 与 `xs.map dualSeg` 满足 `StructDualIso`（买点对卖点）。 -/
-theorem structDualIso_of_dual {A : Type u} [LinearOrder A]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (xs : List (Seg A)) :
-    StructDualIso r xs (xs.map dualSeg) := by
-  have hrank : ∀ k past i j, r.rank k (xs.map dualSeg) past i j = r.rank k xs past i j := by
-    intro k p a b
-    have h := hlaws k xs xs ⟨id, fun _ _ => Iff.rfl⟩ p a b
-    unfold checkStageInterfaceLaws at h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact h.1.2.1
-  have hconf : ∀ k past i j, r.confirmed k (xs.map dualSeg) past i j = r.confirmed k xs past i j := by
-    intro k p a b
-    have h := hlaws k xs xs ⟨id, fun _ _ => Iff.rfl⟩ p a b
-    unfold checkStageInterfaceLaws at h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact h.1.2.2
-  refine ⟨by simp, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro i
-    rw [List.getElem?_map, Option.map_map, Option.map_map]
-    rfl
-  · intro k past i; exact walkRow_map_invariant dualSeg k xs (hrank k) past i
-  · intro k; exact confirmedWalk_map_invariant dualSeg k xs (hrank k) (hconf k) [] 0
-  · intro s j; rw [window?_dual, Option.isSome_map]
-  · intro pol pos hi
-    rw [greedyCenters_dual, List.map_map]
-    congr 1; funext z
-    simp [dual_start, dual_stop]
-  · intro pol origin
-    have h := decompAtDepth0?_dual_isDualDecomp hlaws pol origin xs
-    cases h1 : decompAtDepth0? pol r origin xs with
-    | none =>
-      cases h2 : decompAtDepth0? pol r origin (xs.map dualSeg) with
-      | none => trivial
-      | some _ => simp only [h1, h2] at h
-    | some d1 =>
-      cases h2 : decompAtDepth0? pol r origin (xs.map dualSeg) with
-      | none => simp only [h1, h2] at h
-      | some d2 =>
-        simp only [h1, h2] at h
-        intro cut side
-        have hphase := phaseAt_dual h cut
-        have hoscSide := oscillationPoint_dual h side cut
-        have htb := isThirdBuy_mirror h cut
-        have hptb := isPseudoThirdBuy_mirror h cut
-        have hco := isConfirmedOscillation_mirror h cut
-        refine ⟨hphase, thirdGeometry_mirror h side cut, thirdPoint_mirror h side cut,
-          htb.1, htb.2, hptb.1, hptb.2, hoscSide, ?_, ?_, hco.1, hco.2⟩
-        · simpa [isOscillationSell, isOscillationBuy, Dir.flip] using
-            (by rw [← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq,
-                    ← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq];
-                exact oscillationPointWith_mirror readOpen_mirror h .up cut)
-        · simpa [isOscillationSell, isOscillationBuy, Dir.flip] using
-            (by rw [← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq,
-                    ← Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq];
-                exact oscillationPointWith_mirror readOpen_mirror h .down cut)
-
-/-- **严格单调减变换结构对偶同构主定理**：任意严格单调减映射 `g : A → B` 使 `xs` 与
-`xs.map (segMapAnti g hg)` 满足 `StructDualIso`（切点、中枢下标、阶段相同，买点对卖点）。 -/
-theorem structDualIso_of_mapAnti {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
-    (g : A → B) (hg : StrictAnti g) (xs : List (Seg A)) :
-    StructDualIso r xs (xs.map (segMapAnti g hg)) := by
-  rw [map_segMapAnti_eq g hg xs]
-  exact structDualIso_trans_iso (structDualIso_of_dual hlaws xs)
-    (structIso_of_mapEmb hlaws (embOfAnti g hg) (xs.map dualSeg))
-
-/-- **严格单调减变换整塔结构对偶同构主定理**。 -/
-theorem towerStructDualIso_of_mapAnti {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (dir : CoarseDirPolicy)
-    (g : A → B) (hg : StrictAnti g) (base : AltSeq A) :
-    TowerStructDualIso r dir base (altSeqMapAnti g hg base) := by
-  refine ⟨structDualIso_of_mapAnti hlaws g hg base.items, ?_⟩
-  rw [altSeqMapAnti_eq g hg base, canonicalCuts_mapEmb hlaws dir (embOfAnti g hg) (dualAltSeq base),
-      canonicalCuts_dual hlaws dir base]
-
-/-! ## 八、公共有限格模型与「序型相同蕴含结构同构」主定理（原 P4 正向） -/
+/-! ## 公共有限格模型 -/
 
 private theorem seg_charts {I : Type} [Fintype I] {A : Type u} {B : Type v}
     [LinearOrder A] [LinearOrder B] (x : I → A) (y : I → B)
@@ -740,95 +437,6 @@ theorem common_seg_model {A : Type u} {B : Type v} [LinearOrder A] [LinearOrder 
           rcases (show b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 by omega) with rfl | rfl | rfl | rfl <;>
             simp [segEnd, Seg.mapEmb, mapBarEmb, f.le_iff, g.le_iff]
 
-
-/-- 四个端点与主线小模型的价格读取逐项一致。 -/
-theorem segEnd_eq_segPrice {A : Type u} [LinearOrder A] (s : Seg A) (k : Fin 4) :
-    segEnd s k = Chan.Proofs.SmallModelSegs.segPrice s k := by
-  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
-
-/-- 两种序型都恰好刻画同一小段表的两幅保序像（含方向与来源跨度）。 -/
-theorem sameSegOrderType_iff_smallModel {A : Type u} {B : Type v}
-    [LinearOrder A] [LinearOrder B] (xs : List (Seg A)) (ys : List (Seg B)) :
-    SameSegOrderType xs ys ↔ Chan.Proofs.SmallModelSegs.SameSegOrderType xs ys :=
-  common_seg_model.trans Chan.Proofs.SmallModelSegs.common_seg_model.symm
-
-/-- 宇宙提升辅助嵌入：将 `Fin m` 提升到任意宇宙 `ULift.{u} (Fin m)` 的保序嵌入。 -/
-private def embULift {A : Type u} [LinearOrder A] {m : Nat} (f : OrderEmb (Fin m) A) :
-    OrderEmb (ULift.{u} (Fin m)) A :=
-  ⟨fun x => f.apply x.down, fun a b => f.le_iff a.down b.down⟩
-
-private def segULift {m : Nat} (s : Seg (Fin m)) : Seg (ULift.{u} (Fin m)) :=
-  ⟨s.dir, ⟨ULift.up s.range.lo, ULift.up s.range.hi, s.range.ordered⟩, s.source,
-    ULift.up s.entry, ULift.up s.exit, s.entryInside, s.exitInside⟩
-
-private theorem map_segULift_emb {A : Type u} [LinearOrder A] {m : Nat}
-    (f : OrderEmb (Fin m) A) (cs : List (Seg (Fin m))) :
-    (cs.map (segULift.{u})).map (Seg.mapEmb (embULift f)) = cs.map (Seg.mapEmb f) := by
-  rw [List.map_map]
-  apply List.map_congr_left
-  intro s _
-  cases s with | mk d r sp en ex he hx =>
-  cases r
-  rfl
-
-/-- **原 P4 主定理（序型相同蕴含结构同构）**：在任意宇宙 `u` 与任意满足 `InterfaceLaws` 的规则 `r` 下，
-若两条段列端点序型相同（`SameSegOrderType xs ys`），则它们在全部切点、中枢、阶段与纯序买卖点上完全同构。 -/
-theorem structIso_of_sameSegOrderType {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
-    {xs : List (Seg A)} {ys : List (Seg B)} (h : SameSegOrderType xs ys) :
-    StructIso r xs ys := by
-  obtain ⟨m, _, cs, ⟨f, hf⟩, ⟨g, hg⟩⟩ := common_seg_model.mp h
-  let csU : List (Seg (ULift.{u} (Fin m))) := cs.map segULift
-  have hfU : csU.map (Seg.mapEmb (embULift f)) = xs := by
-    rw [map_segULift_emb]; exact hf
-  have hgU : csU.map (Seg.mapEmb (embULift g)) = ys := by
-    rw [map_segULift_emb]; exact hg
-  have h1 := structIso_of_mapEmb hlaws (embULift f) csU
-  have h2 := structIso_of_mapEmb hlaws (embULift g) csU
-  rw [hfU] at h1
-  rw [hgU] at h2
-  exact structIso_trans (structIso_symm h1) h2
-
-/-- **整塔版（序型相同蕴含整塔结构同构）**：两条交替段列 `AltSeq` 若端点序型相同，则整塔切点 `canonicalCuts` 也相同。 -/
-theorem towerStructIso_of_sameSegOrderType {A B : Type u} [LinearOrder A] [LinearOrder B]
-    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (dir : CoarseDirPolicy)
-    {xs : AltSeq A} {ys : AltSeq B} (h : SameSegOrderType xs.items ys.items) :
-    TowerStructIso r dir xs ys := by
-  refine ⟨structIso_of_sameSegOrderType hlaws h, ?_⟩
-  obtain ⟨m, _, cs, ⟨f, hf⟩, ⟨g, hg⟩⟩ := common_seg_model.mp h
-  let csU : List (Seg (ULift.{u} (Fin m))) := cs.map segULift
-  have hfU : csU.map (Seg.mapEmb (embULift f)) = xs.items := by
-    rw [map_segULift_emb]; exact hf
-  have hgU : csU.map (Seg.mapEmb (embULift g)) = ys.items := by
-    rw [map_segULift_emb]; exact hg
-  have halt : csU.IsChain (fun a b => a.dir ≠ b.dir) := by
-    have hx := xs.alternating
-    rw [← hfU] at hx
-    have haux : ∀ (l : List (Seg (ULift.{u} (Fin m)))),
-        (l.map (Seg.mapEmb (embULift f))).IsChain (fun a b => a.dir ≠ b.dir) →
-        l.IsChain (fun a b => a.dir ≠ b.dir) := by
-      intro l
-      induction l with
-      | nil => intro _; simp
-      | cons a tl ih =>
-        cases tl with
-        | nil => intro _; simp
-        | cons b tl2 =>
-          intro hch
-          simp only [List.map_cons, List.isChain_cons_cons] at hch ⊢
-          exact ⟨hch.1, ih hch.2⟩
-    exact haux csU hx
-  let baseU : AltSeq (ULift.{u} (Fin m)) := ⟨csU, halt⟩
-  have hbx : baseU.mapEmb (embULift f) = xs := by
-    cases xs; simp [AltSeq.mapEmb, baseU, hfU]
-  have hby : baseU.mapEmb (embULift g) = ys := by
-    cases ys; simp [AltSeq.mapEmb, baseU, hgU]
-  have hc1 := canonicalCuts_mapEmb hlaws dir (embULift f) baseU
-  have hc2 := canonicalCuts_mapEmb hlaws dir (embULift g) baseU
-  rw [hbx] at hc1
-  rw [hby] at hc2
-  exact hc1.trans hc2.symm
-
 /-- 端点序型相同的自反性、对称性与传递性。 -/
 theorem sameSegOrderType_refl {A : Type u} [LinearOrder A] (xs : List (Seg A)) :
     SameSegOrderType xs xs := by
@@ -861,13 +469,6 @@ theorem sameSegOrderType_trans {A B C : Type u} [LinearOrder A] [LinearOrder B] 
     have hy' : ys[j]? = some ys[j] := List.getElem?_eq_getElem hj
     exact (h1.2.2 i j x x' ys[i] ys[j] hx hx' hy hy' a b).trans
       (h2.2.2 i j ys[i] ys[j] z z' hy hy' hz hz' a b)
-
-/-- 默认九段规则实例推论：序型相同蕴含默认九段规则整塔结构同构。 -/
-theorem towerStructIso_carry_default_of_sameSegOrderType {A B : Type u}
-    [LinearOrder A] [LinearOrder B] (dir : CoarseDirPolicy)
-    {xs : AltSeq A} {ys : AltSeq B} (h : SameSegOrderType xs.items ys.items) :
-    TowerStructIso RRule dir xs ys :=
-  towerStructIso_of_sameSegOrderType carryNine_default_interfaceLaws dir h
 
 end
 
