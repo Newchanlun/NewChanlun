@@ -86,7 +86,7 @@ structure Market where
 
 def premium (t : Terms) (o : Order) : ℚ := o.qty * t.newMult * o.price
 
-/-- 除容量与现金外的当时有效授权、市场、张数与价费条件。 -/
+/-- 不读账本的订单条件：当时授权、市场、委托量整手及价费。 -/
 def actionable (t : Terms) (x : Fixing) (o : Order) (m : Market) : Prop :=
   m.permitted = some o ∧ o.contract = t.newId ∧ m.contract = o.contract ∧
   m.version = o.version ∧ m.asOf = o.atTime ∧ x.maturity ≤ o.atTime ∧
@@ -96,8 +96,9 @@ def actionable (t : Terms) (x : Fixing) (o : Order) (m : Market) : Prop :=
 instance (t : Terms) (x : Fixing) (o : Order) (m : Market) :
     Decidable (actionable t x o m) := by unfold actionable; infer_instance
 
+/-- 续买还须让成交后的目标持仓满足当期整手，并且不超过已知容量。 -/
 def nonCash (t : Terms) (x : Fixing) (b : Book) (o : Order) (m : Market) : Prop :=
-  actionable t x o m ∧
+  actionable t x o m ∧ m.lot ∣ (b.newN + o.qty) ∧
   (m.cap.map (fun cap => decide (b.newN + o.qty ≤ cap))) = some true
 
 instance (t : Terms) (x : Fixing) (b : Book) (o : Order) (m : Market) :
@@ -132,7 +133,7 @@ theorem settle_once (t : Terms) (x : Fixing) (b : Book) (o o' : Order) (m m' : M
   have hn : ¬ due t x (run t x b o m).2 := by simp [due, hz]
   exact ⟨hz, by rw [run, ite_eq_right hn]⟩
 
-/-- 给定非现金条件前，单凭余额没有充要性。旧款先入账；新费旧费各一次。 -/
+/-- 续买既要委托量和成交后持仓均整手、其余非现金条件齐备，又要结算前现金覆盖净账单。 -/
 theorem paired_iff (t : Terms) (x : Fixing) (b : Book) (o : Order) (m : Market)
     (h : due t x b) :
     (run t x b o m).1 = .paired ↔

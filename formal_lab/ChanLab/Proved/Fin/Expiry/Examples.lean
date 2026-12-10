@@ -45,6 +45,19 @@ example :
     (run terms (fixing 1) two (order 1) (market (order 1) (some 1))) =
       (.paired, ⟨0, 1, 11, 0, 1, 8, 20, 0⟩) := by decide +kernel
 
+/- 两张一手、容量四张：买两张时，成交后余三张则拒买，余四张则买成。
+改买一张虽能把目标仓凑齐两张，委托量自身不整手，仍只结算。 -/
+example :
+    let held : Book := ⟨2, 1, 11, 0, 0, 10, 21, 0⟩
+    let m := { market (order 2) (some 4) with lot := 2 }
+    let one := { market (order 1) (some 4) with lot := 2 }
+    run terms (fixing 1) held (order 2) m =
+      (.expiryOnly, ⟨0, 1, 11, 0, 1, 9, 21, 0⟩) ∧
+    run terms (fixing 1) { held with newN := 2 } (order 2) m =
+      (.paired, ⟨0, 4, 13, 0, 1, 7, 21, 0⟩) ∧
+    run terms (fixing 1) held (order 1) one =
+      (.expiryOnly, ⟨0, 1, 11, 0, 1, 9, 21, 0⟩) := by decide +kernel
+
 example :
     run terms (fixing 1) (entry 0) (order 1) {market (order 1) (some 2) with permitted := none} =
       (.expiryOnly, ⟨0, 0, 10, 10, 1, 9, 10, 0⟩) ∧

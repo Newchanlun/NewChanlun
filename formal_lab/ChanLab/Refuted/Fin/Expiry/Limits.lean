@@ -9,7 +9,7 @@ namespace ChanLab.Fin.ExpiryRenewal
 @[expose] public section
 
 /-- 错误外推：真实到期，有原量续买的确切授权、当前可成交、容量已知，
-且现金能支付所有价费，则必可原量续买。漏掉的是已知容量的数值是否足够。 -/
+且现金能支付所有价费，则必可原量续买。本反例两项整手都通过，拒买的唯一原因是已知容量不足。 -/
 def FundedOrderAlwaysRenews : Prop :=
   ∀ (t : Terms) (x : Fixing) (b : Book) (o : Order) (m : Market),
     due t x b → b.balanced → actionable t x o m → m.cap.isSome = true →
