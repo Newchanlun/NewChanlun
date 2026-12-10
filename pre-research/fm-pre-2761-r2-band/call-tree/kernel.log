@@ -1,0 +1,17 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 CallTree.Weights
+'R2.CallTree.residualPos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.callStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallTree.Atoms
+'R2.CallTree.total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.atAllNodes' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallTree.Market
+'R2.CallTree.allCall' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.allMartingales' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.recovered' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallTree.Trading
+'R2.CallTree.noArbitrage' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 CallTree.Replay
+'R2.CallTree.treeLawAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.treeReads' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CallTree.replayCertificate' depends on axioms: [propext, Classical.choice, Quot.sound]
