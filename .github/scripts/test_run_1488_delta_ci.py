@@ -47,15 +47,21 @@ class FeatureClosureTest(unittest.TestCase):
 
     def test_prebuilt_native_closure_distinguishes_slim_feature(self):
         MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True)
-        part_a = sorted(PREBUILT_NATIVE + ["s_native_delta_part_a_testonly"])
-        part_b = sorted(PREBUILT_NATIVE + ["s_native_delta_part_b_testonly"])
+        heavy = sorted(
+            PREBUILT_NATIVE
+            + [
+                "s_lock_subset_testonly",
+                "s_s4_lock_subset_testonly",
+                "s_native_heavy_subset_testonly",
+            ]
+        )
         MODULE.check_feature_closure(
-            "Native", part_a, prebuilt_bin=True, prebuilt_profile="native-part-a"
+            "Native", heavy, prebuilt_bin=True, prebuilt_profile="native-heavy"
         )
         with self.assertRaisesRegex(ValueError, "features 不符"):
-            MODULE.check_feature_closure("Native", part_a, prebuilt_bin=True, prebuilt_profile="native")
+            MODULE.check_feature_closure("Native", heavy, prebuilt_bin=True, prebuilt_profile="native")
         with self.assertRaisesRegex(ValueError, "不支持的预构建 Native profile"):
-            MODULE.check_feature_closure("Native", part_b, prebuilt_bin=True, prebuilt_profile="native-part-b")
+            MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True, prebuilt_profile="native-unknown")
         with self.assertRaisesRegex(ValueError, "features 不符"):
             MODULE.check_feature_closure("Native", NATIVE, prebuilt_bin=True)
         with self.assertRaisesRegex(ValueError, "features 不符"):
@@ -633,7 +639,7 @@ class PrebuiltBinaryTest(unittest.TestCase):
                         expected_binary_sha256=bin_sha, expected_metadata_sha256=restored_meta_sha,
                     )
 
-    def test_prebuilt_native_part_a_accepted_and_part_b_rejected(self):
+    def test_prebuilt_native_heavy_profile_accepted_and_mismatches_rejected(self):
         import json
         import os
         import tempfile
@@ -653,40 +659,68 @@ class PrebuiltBinaryTest(unittest.TestCase):
                 meta_path.write_text(json.dumps(meta), encoding="utf-8")
                 return MODULE.sha256(meta_path)
 
-            part_a_feats = sorted(PREBUILT_NATIVE + ["s_native_delta_part_a_testonly"])
-            part_b_feats = sorted(PREBUILT_NATIVE + ["s_native_delta_part_b_testonly"])
+            heavy_feats = sorted(
+                PREBUILT_NATIVE
+                + [
+                    "s_lock_subset_testonly",
+                    "s_s4_lock_subset_testonly",
+                    "s_native_heavy_subset_testonly",
+                ]
+            )
 
             with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False):
-                # Valid native-part-a passes
-                sha_a = rewrite_meta("s-native-part-a-prebuilt-bin/1", "native-part-a", part_a_feats)
-                info = MODULE.select_prebuilt_binary(
-                    bin_path, artifact_dir, rust, "bin", "Native", checkout,
-                    expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_a,
-                )
-                self.assertEqual(info["sha256"], bin_sha)
-
-                # native-part-b rejected even with matching schema/features
-                sha_b = rewrite_meta("s-native-part-b-prebuilt-bin/1", "native-part-b", part_b_feats)
+                # Unknown profile rejected even with matching schema/features
+                sha_unk = rewrite_meta("s-native-unknown-prebuilt-bin/1", "native-unknown", PREBUILT_NATIVE)
                 with self.assertRaisesRegex(ValueError, "schema/profile 不符"):
                     MODULE.select_prebuilt_binary(
                         bin_path, artifact_dir, rust, "bin", "Native", checkout,
-                        expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_b,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_unk,
                     )
 
-                # Schema/profile mismatch (native-part-a profile with legacy schema) rejected
-                sha_mix = rewrite_meta("s-native-prebuilt-bin/1", "native-part-a", part_a_feats)
+                # Schema/profile mismatch (native-heavy profile with legacy schema) rejected
+                sha_mix = rewrite_meta("s-native-prebuilt-bin/1", "native-heavy", heavy_feats)
                 with self.assertRaisesRegex(ValueError, "schema/profile 不符"):
                     MODULE.select_prebuilt_binary(
                         bin_path, artifact_dir, rust, "bin", "Native", checkout,
                         expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_mix,
                     )
 
-                # Feature/profile mismatch (native-part-a profile with legacy features) rejected
-                sha_feat_mix = rewrite_meta("s-native-part-a-prebuilt-bin/1", "native-part-a", PREBUILT_NATIVE)
+                # Valid native-heavy profile (with bin.heavy list_file) passes
+                heavy_list = artifact_dir / "bin.heavy"
+                heavy_list.write_bytes((artifact_dir / "bin.feature").read_bytes())
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta["schema"] = "s-native-heavy-prebuilt-bin/1"
+                meta["profile"] = "native-heavy"
+                meta["features"] = heavy_feats
+                meta["list_file"] = "bin.heavy"
+                meta["list_sha256"] = MODULE.sha256(heavy_list)
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                sha_heavy = MODULE.sha256(meta_path)
+                info_h = MODULE.select_prebuilt_binary(
+                    bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                    expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_heavy,
+                )
+                self.assertEqual(info_h["sha256"], bin_sha)
+
+                # Feature/profile mismatch (native-heavy profile with legacy features) rejected
+                meta["features"] = PREBUILT_NATIVE
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                sha_feat_mix = MODULE.sha256(meta_path)
                 with self.assertRaisesRegex(ValueError, "features 不符"):
                     MODULE.select_prebuilt_binary(
                         bin_path, artifact_dir, rust, "bin", "Native", checkout,
                         expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_feat_mix,
+                    )
+
+                # native-heavy with mismatched list_file rejected
+                meta["features"] = heavy_feats
+                meta["list_file"] = "bin.feature"
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                sha_heavy_bad_list = MODULE.sha256(meta_path)
+                with self.assertRaisesRegex(ValueError, "list_file 非法"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=sha_heavy_bad_list,
                     )
 
 

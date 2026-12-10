@@ -170,6 +170,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             "Invalid light weight scale",
             f"--light-weight-scale must be a finite positive number, got {args.light_weight_scale!r}",
         )
+    two_wave_threshold: float | None = getattr(args, "two_wave_threshold", None)
+    if two_wave_threshold is not None:
+        if not math.isfinite(two_wave_threshold) or two_wave_threshold <= 0.0:
+            fail(
+                "Invalid two-wave threshold",
+                f"--two-wave-threshold must be a finite positive number, got {two_wave_threshold!r}",
+            )
     prebuilt_bin: Path | None = None
     expected_sha: str | None = None
     heavy_prebuilt_bin: Path | None = None
@@ -220,32 +227,65 @@ def cmd_run(args: argparse.Namespace) -> int:
             "Invalid light weight scale",
             "--light-weight-scale != 1.0 requires --heavy-prebuilt-bin",
         )
+    if two_wave_threshold is not None:
+        if prebuilt_bin is None:
+            fail("Invalid two-wave threshold", "--two-wave-threshold requires --prebuilt-bin")
+        if heavy_prebuilt_bin is not None:
+            fail(
+                "Invalid two-wave threshold",
+                "--two-wave-threshold cannot be combined with --heavy-prebuilt-bin",
+            )
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    names = list_tests(
-        args.cargo_args,
-        args.skip,
-        prebuilt_bin=prebuilt_bin,
-        prebuilt_env=prebuilt_env,
-        filters=args.filter,
-    )
+    tests_file = Path(args.tests_file).resolve() if getattr(args, "tests_file", None) is not None else None
+    if tests_file is not None:
+        if prebuilt_bin is None:
+            fail("Invalid tests file configuration", "--tests-file requires --prebuilt-bin")
+        if args.skip or args.filter:
+            fail("Invalid tests file configuration", "--tests-file cannot be combined with --skip or --filter")
+        if not tests_file.is_file():
+            fail("Missing tests file", f"--tests-file not found: {tests_file}")
+        raw_lines = [line for line in tests_file.read_text(encoding="utf-8").splitlines() if line]
+        if not raw_lines:
+            fail("Empty tests file", f"--tests-file contains no test names: {tests_file}")
+        if sorted(set(raw_lines)) != raw_lines:
+            fail("Unsorted or duplicate tests file", f"--tests-file must be strictly sorted and unique: {tests_file}")
+        live_full = list_tests([], [], prebuilt_bin=prebuilt_bin, prebuilt_env=prebuilt_env)
+        live_full_set = set(live_full)
+        missing_in_bin = sorted(set(raw_lines) - live_full_set)
+        if missing_in_bin:
+            fail(
+                "Tests file entries missing from prebuilt binary",
+                f"missing={len(missing_in_bin)} {missing_in_bin[:5]}",
+            )
+        names = raw_lines
+    else:
+        names = list_tests(
+            args.cargo_args,
+            args.skip,
+            prebuilt_bin=prebuilt_bin,
+            prebuilt_env=prebuilt_env,
+            filters=args.filter,
+        )
+        live_full_set = set(names)
     heavy_set: set[str] = set()
     if heavy_prebuilt_bin is not None:
         heavy_names = list_tests(
             [],
-            args.skip,
+            args.skip if tests_file is None else [],
             prebuilt_bin=heavy_prebuilt_bin,
             prebuilt_env=prebuilt_env,
-            filters=args.filter,
+            filters=args.filter if tests_file is None else None,
         )
-        heavy_set = set(heavy_names)
-        extra_heavy = sorted(heavy_set - set(names))
+        heavy_live_set = set(heavy_names)
+        extra_heavy = sorted(heavy_live_set - live_full_set)
         if extra_heavy:
             fail(
                 "Heavy binary tests not subset of base",
                 f"extra={len(extra_heavy)} {extra_heavy[:5]}",
             )
+        heavy_set = heavy_live_set & set(names)
 
     weights = load_weights(Path(args.weights))
     if heavy_prebuilt_bin is not None and args.light_weight_scale != 1.0:
@@ -277,7 +317,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     threads = parse_test_threads(prebuilt_env)
     head = (
         pick_head_test(mine, eff_weights, HEAD_START_MIN_WEIGHT)
-        if prebuilt_bin is not None and threads >= 2
+        if prebuilt_bin is not None and threads >= 2 and two_wave_threshold is None
         else None
     )
     if prebuilt_bin is not None:
@@ -341,38 +381,60 @@ def cmd_run(args: argparse.Namespace) -> int:
             finally:
                 head_done.set()
 
+        min_items = max(threads - 1, 1)
+        head_weight = eff_weights.get(head, 0.0)
+
+        def _run_adaptive_batches(binary: Path, items: list[str]) -> int:
+            # 按有效权重降序排列，避免慢测集中在字母序末尾造成单批长尾。
+            ordered = sorted(items, key=lambda n: (-eff_weights.get(n, 0.0), n))
+            if head_done.is_set():
+                # head 已先结束，回收全部核心运行该批次避免空核。
+                return _run_prebuilt_batch(binary, ordered, full_env)
+            if len(ordered) < max(min_items * 2, 4):
+                return _run_prebuilt_batch(binary, ordered, rest_env)
+            # head 仍在运行时按小块（约 1/3、上限 24 条，并按首测并行核与 head 权重控批大小）以 threads-1 推进；
+            # 每次小块结束后若 head 已完成，立即将全部剩余测试合并为单批切回满线程。
+            max_chunk = min(max(len(ordered) // 3, min_items), 24)
+            target_budget = max(head_weight * 0.35, 3.0) * min_items if head_weight > 0.0 else 0.0
+            rc_group = 0
+            pos = 0
+            while pos < len(ordered):
+                if head_done.is_set():
+                    rc_step = _run_prebuilt_batch(binary, ordered[pos:], full_env)
+                    if rc_group == 0 and rc_step != 0:
+                        rc_group = rc_step
+                    break
+                remaining = len(ordered) - pos
+                if remaining <= max_chunk:
+                    end = len(ordered)
+                else:
+                    end = pos + max_chunk
+                    if target_budget > 0.0:
+                        first_w = eff_weights.get(ordered[pos], 0.0)
+                        chunk_budget = max(target_budget, first_w * min_items)
+                        acc = 0.0
+                        cut = pos
+                        while cut < end:
+                            acc += eff_weights.get(ordered[cut], 0.0)
+                            cut += 1
+                            if cut - pos >= min_items and acc >= chunk_budget:
+                                break
+                        end = cut
+                rc_step = _run_prebuilt_batch(binary, ordered[pos:end], rest_env)
+                if rc_group == 0 and rc_step != 0:
+                    rc_group = rc_step
+                pos = end
+            return rc_group
+
         def _run_rest() -> None:
             try:
                 rc_h = 0
                 rc_l = 0
                 if rest_heavy:
                     assert heavy_prebuilt_bin is not None
-                    ordered_heavy = sorted(rest_heavy, key=lambda n: (-eff_weights.get(n, 0.0), n))
-                    rc_h = _run_prebuilt_batch(heavy_prebuilt_bin, ordered_heavy, rest_env)
+                    rc_h = _run_adaptive_batches(heavy_prebuilt_bin, rest_heavy)
                 if rest_light:
-                    # 按有效权重降序排列轻测试，避免慢测集中在字母序末尾造成单批长尾。
-                    ordered_light = sorted(rest_light, key=lambda n: (-eff_weights.get(n, 0.0), n))
-                    if head_done.is_set():
-                        # head 已先结束，回收全部核心运行轻尾批次避免空核。
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, full_env)
-                    elif len(ordered_light) >= 12:
-                        # head 仍在运行时按小块（约 1/3、上限 24 条）以 threads-1 推进；
-                        # 每次小块结束后若 head 已完成，立即将全部剩余轻测合并为单批切回满线程。
-                        chunk = min(max(len(ordered_light) // 3, 4), 24)
-                        pos = 0
-                        while pos < len(ordered_light):
-                            if head_done.is_set():
-                                rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:], full_env)
-                                if rc_l == 0 and rc_step != 0:
-                                    rc_l = rc_step
-                                break
-                            end = min(pos + chunk, len(ordered_light))
-                            rc_step = _run_prebuilt_batch(prebuilt_bin, ordered_light[pos:end], rest_env)
-                            if rc_l == 0 and rc_step != 0:
-                                rc_l = rc_step
-                            pos = end
-                    else:
-                        rc_l = _run_prebuilt_batch(prebuilt_bin, ordered_light, rest_env)
+                    rc_l = _run_adaptive_batches(prebuilt_bin, rest_light)
                 rc_rest[0] = rc_h if rc_h != 0 else rc_l
             except BaseException as exc:  # pragma: no cover - defensive propagation
                 with io_lock:
@@ -389,6 +451,25 @@ def cmd_run(args: argparse.Namespace) -> int:
         if duplicates:
             fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
         status = rc_head[0] if rc_head[0] != 0 else rc_rest[0]
+    elif two_wave_threshold is not None:
+        assert prebuilt_bin is not None and prebuilt_env is not None
+        wave_heavy = [name for name in mine if eff_weights.get(name, 0.0) >= two_wave_threshold]
+        wave_light = [name for name in mine if eff_weights.get(name, 0.0) < two_wave_threshold]
+        if len(wave_heavy) + len(wave_light) != len(mine):
+            fail(
+                "Two-wave partition mismatch",
+                f"heavy={len(wave_heavy)} light={len(wave_light)} mine={len(mine)}",
+            )
+        print(
+            f"shard_two_wave index={args.index} threshold={two_wave_threshold:.2f} "
+            f"heavy={len(wave_heavy)} light={len(wave_light)} threads={threads}",
+            flush=True,
+        )
+        rc_h = _run_prebuilt_batch(prebuilt_bin, wave_heavy, prebuilt_env) if wave_heavy else 0
+        rc_l = _run_prebuilt_batch(prebuilt_bin, wave_light, prebuilt_env) if wave_light else 0
+        if duplicates:
+            fail("Duplicate test execution", f"duplicates={sorted(set(duplicates))[:5]}")
+        status = rc_h if rc_h != 0 else rc_l
     elif heavy_prebuilt_bin is not None:
         assert prebuilt_bin is not None and prebuilt_env is not None
         mine_heavy = [name for name in mine if name in heavy_set]
@@ -557,11 +638,13 @@ def main(argv: list[str]) -> int:
     run.add_argument("--out", required=True)
     run.add_argument("--skip", action="append", default=[])
     run.add_argument("--filter", action="append", default=[])
+    run.add_argument("--tests-file", default=None)
     run.add_argument("--prebuilt-bin", default=None)
     run.add_argument("--expected-binary-sha256", default=None)
     run.add_argument("--heavy-prebuilt-bin", default=None)
     run.add_argument("--expected-heavy-binary-sha256", default=None)
     run.add_argument("--light-weight-scale", type=float, default=1.0)
+    run.add_argument("--two-wave-threshold", type=float, default=None)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
     plan = sub.add_parser("plan")
     plan.add_argument("--index", type=int, required=True)

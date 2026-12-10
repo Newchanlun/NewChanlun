@@ -2094,7 +2094,6 @@ fn match_value(
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod tests {
     use super::*;
     use newchan_rust::s_content::{MemoryNodes, NumberToken, Value as V};

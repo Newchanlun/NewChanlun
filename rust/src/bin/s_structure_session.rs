@@ -45,23 +45,21 @@ compile_error!(
     "s_session_heavy_subset_testonly is mutually exclusive with other s_*_subset_testonly features"
 );
 
-#[cfg(all(
-    not(test),
-    any(
-        feature = "s_native_delta_part_a_testonly",
-        feature = "s_native_delta_part_b_testonly"
-    )
-))]
+#[cfg(all(not(test), feature = "s_native_heavy_subset_testonly"))]
 compile_error!(
-    "s_native_delta_part_a_testonly and s_native_delta_part_b_testonly are only supported for --bin s_structure_session tests"
+    "s_native_heavy_subset_testonly is only supported for --bin s_structure_session tests"
 );
 
 #[cfg(all(
-    feature = "s_native_delta_part_a_testonly",
-    feature = "s_native_delta_part_b_testonly"
+    feature = "s_native_heavy_subset_testonly",
+    any(
+        feature = "s_session_heavy_subset_testonly",
+        feature = "s_h1_lock_subset_testonly",
+        feature = "s_owned_lock_subset_testonly"
+    )
 ))]
 compile_error!(
-    "s_native_delta_part_a_testonly and s_native_delta_part_b_testonly are mutually exclusive"
+    "s_native_heavy_subset_testonly is mutually exclusive with other s_*_subset_testonly features"
 );
 
 #[path = "s_session_v2/mod.rs"]
@@ -6718,6 +6716,7 @@ pub(crate) mod test_input_helpers {
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6731,6 +6730,7 @@ pub(crate) mod test_input_helpers {
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6754,6 +6754,7 @@ pub(crate) mod test_input_helpers {
     #[cfg(any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly",
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
@@ -6783,14 +6784,11 @@ pub(crate) mod test_input_helpers {
 #[cfg(all(
     test,
     any(
+        feature = "s_native_heavy_subset_testonly",
         all(
             feature = "s_owned_lock_subset_testonly",
             not(feature = "s_s4_lock_subset_testonly"),
             not(feature = "s_h1_lock_subset_testonly")
-        ),
-        all(
-            feature = "s_native_delta_part_a_testonly",
-            not(feature = "s_lock_subset_testonly")
         )
     )
 ))]
@@ -6803,7 +6801,6 @@ mod tests {
 
 #[cfg(all(
     test,
-    not(feature = "s_native_delta_part_a_testonly"),
     any(
         not(feature = "s_lock_subset_testonly"),
         feature = "s_session_heavy_subset_testonly"

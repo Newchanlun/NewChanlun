@@ -1,15 +1,16 @@
 # #1875 ci-time：s_capture_native_testonly --bin 增量测试的耗时权重，秒<TAB>测试名。
 # 只影响 test-feature-delta.sh 经 test-shard.py plan 的 LPT 分片均衡与降序排程，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay 6 vCPU，-O1 / debug=0 全量 554 条实测，含新增 6 条用例并按最新耗时重校）：执行项最低记 0.01 s。
-23.98	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
-22.23	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
+# 校准（PR #2733 后 3 条 object_index::real_generations 重尾）：Belay 4 vCPU -O1 实测由 23.10/22.15/12.22s 降至 12.40/10.88/8.90s，重校并支持 s-native 压至 3 片。
 20.90	v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts
 17.91	v3::audit_owner::construction_tests::b2_native_owner_restore_bounded_multicut_matches_writer_and_rebuild
 17.51	v3::audit_owner::construction_tests::h1_request_closure_real_owner_multicut_reuses_resolved_roots
 17.47	v3::audit_owner::construction_tests::p6_native_source_context_preserves_real_owner_multicut_contract
 16.43	v3::audit_owner::construction_tests::b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts
-11.79	v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
+12.40	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
+10.90	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
 10.76	v3::driver::tests::ordinary_proof_multicut_complete_outputs_match_frozen_oracle
+8.90	v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
 6.32	v3::audit_owner::construction_tests::h1_admission_driver_cold_recover_rebuilds_ledger_bitwise
 5.07	v3::audit_owner::construction_tests::h1_certified_online_consumes_source_receipt_and_matches_cold
 3.99	v3::audit_owner::construction_tests::h1_admission_cold_prefixes_match_full_canonical

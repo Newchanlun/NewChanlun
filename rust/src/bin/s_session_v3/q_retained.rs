@@ -893,7 +893,6 @@ mod owned_cache_tests {
     feature = "s_incremental",
     not(feature = "s_lock_subset_testonly")
 ))]
-#[cfg(not(feature = "s_native_delta_part_a_testonly"))]
 mod native_boundary_tests {
     use super::super::super::{audit_owner::native::Budget, business_json as bj};
     use super::*;
