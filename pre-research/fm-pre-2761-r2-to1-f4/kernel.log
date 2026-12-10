@@ -1,0 +1,10 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 Basic.lean
+通过 Geometry.lean
+通过 Signals.lean
+'FinF4.witnessA' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinF4.witnessB' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinF4.converseFalse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinF4.flipA' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinF4.flipB' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 F4.lean
