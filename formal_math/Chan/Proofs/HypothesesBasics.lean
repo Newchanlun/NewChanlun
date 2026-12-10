@@ -300,4 +300,34 @@ theorem exhaustionHyp_residual_posAffine_iff (price : InfPath ℚ) (restore : �
   rw [hres]
   exact exhaustionHyp_posScale_iff (crossingResidual price restore) side onset budget a ha
 
+/-- `PullbackHyp` 的正仿射等变引理：当 `0 < a` 时，换价区间 `mapBarAffine a b ha zone`、
+共变回复场 `mapRestoreAffine a b restore` 与缩放强度 `a * strength` 满足 `PullbackHyp`，
+当且仅当原三元组满足 `PullbackHyp`。 -/
+theorem pullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ) (strength a b : ℚ) (ha : 0 < a) :
+    PullbackHyp (mapBarAffine a b ha zone) (mapRestoreAffine a b restore) (a * strength) ↔
+      PullbackHyp zone restore strength := by
+  have ha0 : a ≠ 0 := ne_of_gt ha
+  unfold PullbackHyp mapBarAffine mapRestoreAffine
+  constructor
+  · rintro ⟨hs, hall⟩
+    refine ⟨by nlinarith, fun p => ⟨fun hlo => ?_, fun hhi => ?_⟩⟩
+    · have hp := (hall (a * p + b)).1 (by dsimp only; nlinarith)
+      have hdiv : ((a * p + b) - b) / a = p := by field_simp [ha0]; ring
+      rw [hdiv] at hp
+      nlinarith
+    · have hp := (hall (a * p + b)).2 (by dsimp only; nlinarith)
+      have hdiv : ((a * p + b) - b) / a = p := by field_simp [ha0]; ring
+      rw [hdiv] at hp
+      nlinarith
+  · rintro ⟨hs, hall⟩
+    refine ⟨by nlinarith, fun p => ⟨fun hlo => ?_, fun hhi => ?_⟩⟩
+    · have hpq : a * ((p - b) / a) + b = p := by field_simp [ha0]; ring
+      have hq : (p - b) / a < zone.lo := by dsimp only at hlo; nlinarith
+      have h1 := (hall ((p - b) / a)).1 hq
+      nlinarith
+    · have hpq : a * ((p - b) / a) + b = p := by field_simp [ha0]; ring
+      have hq : zone.hi < (p - b) / a := by dsimp only at hhi; nlinarith
+      have h2 := (hall ((p - b) / a)).2 hq
+      nlinarith
+
 end Chan.Proofs.HypothesesBasics
