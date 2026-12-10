@@ -4834,6 +4834,11 @@ impl CodecRead for HashReader<'_> {
                 }
                 return result;
             }
+            let result = self.native_verify_original(capture, reference, mode);
+            if result.is_err() {
+                self.request_verifier.as_mut().unwrap().invalidate();
+            }
+            return result;
         }
         self.native_verify_original(capture, reference, mode)
     }
@@ -11208,45 +11213,84 @@ mod request_closure_tests {
     }
     #[test]
     fn h1_native_verify_original_mut_reuses_same_capture_and_rejects_overlay_or_revoked() {
+        use sc::capture_allocation::scratch::WorkError;
         let (capture, parent, child, template) = fixture(6);
+        let (valid_other, _, _, _) = fixture(6);
         let budget = Budget::new(8 * 1024 * 1024, 0).unwrap();
+        // 1. 同一捕获复用请求闭包 memo，合法异捕获不串用 memo 且不撤销本请求验证器。
         budget
             .codec_work()
             .unwrap()
             .run(|work| {
-                let mut r = reader(&capture, work, &budget)?;
+                let mut r = reader(&capture, work, &budget).unwrap();
                 let before = sc::frame_calls_on_thread();
-                r.native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)?;
+                r.native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                    .unwrap();
                 let first = sc::frame_calls_on_thread() - before;
                 assert!(first > 6);
-                // 同一捕获内的子根在第二次验证时直接命中请求闭包 memo，仅重核根头一次。
                 let before = sc::frame_calls_on_thread();
-                r.native_verify_original_mut(&capture, (&child).into(), sc::Mode::Public)?;
+                r.native_verify_original_mut(&capture, (&child).into(), sc::Mode::Public)
+                    .unwrap();
                 assert_eq!(sc::frame_calls_on_thread() - before, 1);
-                r.native_verify_original_mut(&capture, (&template).into(), sc::Mode::Template)?;
-                // 另一捕获不能错误复用本请求的 request_verifier（必须按自身捕获独立核验）。
-                let mut empty_nodes = sc::MemoryNodes::new();
-                empty_nodes.insert_unchecked(parent.digest()?, sc::tag::NULL, vec![]);
-                let other = sc::AuditCapture::new(empty_nodes);
-                let other_err = r
-                    .native_verify_original_mut(&other, (&parent).into(), sc::Mode::Public)
-                    .unwrap_err();
-                assert_eq!(other_err.code(), sc::code::NODE_DIGEST);
-                // 未匹配捕获的失败不得撤销本请求的 request_verifier；但 overlay-only 根走
-                // 原件核验必须拒收并立即撤销本请求的 request_verifier。
-                let overlay_only =
-                    sc::write_value(&mut r, &V::Array(vec![V::Edge(parent.digest()?)]))?
-                        .content_ref();
-                let overlay_err = r
-                    .native_verify_original_mut(&capture, (&overlay_only).into(), sc::Mode::Public)
-                    .unwrap_err();
-                assert_eq!(overlay_err.code(), sc::code::NODE_MISSING);
-                let after_revoked = r
-                    .native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
-                    .unwrap_err();
-                assert_eq!(after_revoked.code(), sc::code::SOURCE);
-                Err::<(), _>(overlay_err)
+                r.native_verify_original_mut(&capture, (&template).into(), sc::Mode::Template)
+                    .unwrap();
+                let before = sc::frame_calls_on_thread();
+                r.native_verify_original_mut(&valid_other, (&parent).into(), sc::Mode::Public)
+                    .unwrap();
+                assert_eq!(sc::frame_calls_on_thread() - before, first);
+                let before = sc::frame_calls_on_thread();
+                r.native_verify_original_mut(&capture, (&child).into(), sc::Mode::Public)
+                    .unwrap();
+                assert_eq!(sc::frame_calls_on_thread() - before, 1);
+                Ok::<_, sc::CodecError>(())
             })
-            .unwrap_err();
+            .unwrap();
+        // 2. 伪造异捕获必须按自身捕获报 NODE_DIGEST，并同步撤销本请求验证器。
+        let mut forged_nodes = sc::MemoryNodes::new();
+        forged_nodes.insert_unchecked(parent.digest().unwrap(), sc::tag::NULL, vec![]);
+        let forged_other = sc::AuditCapture::new(forged_nodes);
+        let forged_res = budget.codec_work().unwrap().run(|work| {
+            let mut r = reader(&capture, work, &budget).unwrap();
+            r.native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                .unwrap();
+            let other_err = r
+                .native_verify_original_mut(&forged_other, (&parent).into(), sc::Mode::Public)
+                .unwrap_err();
+            assert_eq!(other_err.code(), sc::code::NODE_DIGEST);
+            let after_revoked = r
+                .native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                .unwrap_err();
+            assert_eq!(after_revoked.code(), sc::code::SOURCE);
+            assert!(after_revoked.detail().contains("撤销"));
+            Err::<(), _>(other_err)
+        });
+        assert!(matches!(
+            forged_res,
+            Err(WorkError::Operation(ref e)) if e.code() == sc::code::NODE_DIGEST
+        ));
+        // 3. 同捕获下 overlay-only 根走原件核验必须报 NODE_MISSING 并立即撤销本请求验证器。
+        let overlay_res = budget.codec_work().unwrap().run(|work| {
+            let mut r = reader(&capture, work, &budget).unwrap();
+            r.native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                .unwrap();
+            let overlay_only =
+                sc::write_value(&mut r, &V::Array(vec![V::Edge(parent.digest().unwrap())]))
+                    .unwrap()
+                    .content_ref();
+            let overlay_err = r
+                .native_verify_original_mut(&capture, (&overlay_only).into(), sc::Mode::Public)
+                .unwrap_err();
+            assert_eq!(overlay_err.code(), sc::code::NODE_MISSING);
+            let after_revoked = r
+                .native_verify_original_mut(&capture, (&parent).into(), sc::Mode::Public)
+                .unwrap_err();
+            assert_eq!(after_revoked.code(), sc::code::SOURCE);
+            assert!(after_revoked.detail().contains("撤销"));
+            Err::<(), _>(overlay_err)
+        });
+        assert!(matches!(
+            overlay_res,
+            Err(WorkError::Operation(ref e)) if e.code() == sc::code::NODE_MISSING
+        ));
     }
 }

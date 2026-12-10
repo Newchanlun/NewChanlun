@@ -2633,7 +2633,7 @@ impl RequestAuditContext {
 }
 #[cfg(feature = "s_incremental")]
 pub(super) struct PreparedBoundedQuery<'tx> {
-    stmt: Option<rusqlite::Statement<'tx>>,
+    stmt: rusqlite::Statement<'tx>,
     sql: &'static str,
     count: usize,
     fixed: usize,
@@ -2647,20 +2647,19 @@ impl<'tx> PreparedBoundedQuery<'tx> {
         cap: usize,
         parent: Option<&super::audit_owner::native::Budget>,
     ) -> Result<Option<(ExactRows, usize)>, String> {
-        let stmt = self
-            .stmt
-            .as_mut()
-            .ok_or_else(|| storage("预编译有界查询语句已关闭"))?;
         ExactRows::read_optional_bounded_with_stmt(
-            stmt, self.sql, self.count, self.fixed, params, cap, parent,
+            &mut self.stmt,
+            self.sql,
+            self.count,
+            self.fixed,
+            params,
+            cap,
+            parent,
         )
     }
 
-    pub(super) fn finalize(mut self) -> Result<(), String> {
-        if let Some(stmt) = self.stmt.take() {
-            stmt.finalize().map_err(storage)?;
-        }
-        Ok(())
+    pub(super) fn finalize(self) -> Result<(), String> {
+        self.stmt.finalize().map_err(storage)
     }
 }
 
@@ -2706,7 +2705,7 @@ impl ExactRows {
         let stmt = tx.prepare(sql).map_err(storage)?;
         match Self::optional_bounded_header(&stmt, sql) {
             Ok((count, fixed)) => Ok(PreparedBoundedQuery {
-                stmt: Some(stmt),
+                stmt,
                 sql,
                 count,
                 fixed,
@@ -3143,7 +3142,7 @@ mod r_owner_move_tests {
         let parent = Budget::new(1024 * 1024, 0).unwrap();
         const SQL: &str = "SELECT id, body, note FROM items WHERE id=?1";
         let mut prepared = ExactRows::prepare_optional_bounded(&tx, SQL).unwrap();
-        for id in [1_i64, 2, 999] {
+        for (id, expected_rows) in [(1_i64, 1usize), (2, 1), (999, 0)] {
             let expected = ExactRows::read_optional_bounded_params_in_parent(
                 &tx,
                 SQL,
@@ -3151,27 +3150,28 @@ mod r_owner_move_tests {
                 65536,
                 Some(&parent),
             )
+            .unwrap()
             .unwrap();
             let actual = prepared
                 .read_params_in_parent([id], 65536, Some(&parent))
+                .unwrap()
                 .unwrap();
-            assert_eq!(
-                actual.as_ref().map(|(rows, _)| rows),
-                expected.as_ref().map(|(rows, _)| rows),
-            );
-            assert_eq!(
-                actual.as_ref().map(|(_, peak)| *peak),
-                expected.as_ref().map(|(_, peak)| *peak),
-            );
+            assert_eq!(actual.0.rows.len(), expected_rows);
+            assert_eq!(actual.0, expected.0);
+            assert_eq!(actual.1, expected.1);
             drop((expected, actual));
             assert_eq!(parent.live(), Budget::metadata_bytes());
         }
-        // cap 不足时返回 None，且已预编译语句后续仍可正常复用并在收尾 finalize。
+        // cap 不足时返回 None，且已预编译语句在 parent=Some/None 两条路径后续仍可正常复用并 finalize。
         assert!(prepared
             .read_params_in_parent([2_i64], 512, Some(&parent))
             .unwrap()
             .is_none());
         assert_eq!(parent.live(), Budget::metadata_bytes());
+        assert!(prepared
+            .read_params_in_parent([2_i64], 512, None)
+            .unwrap()
+            .is_none());
         let plain_expected = ExactRows::read_optional_bounded_params(&tx, SQL, [1_i64], 65536)
             .unwrap()
             .unwrap();
@@ -3179,6 +3179,7 @@ mod r_owner_move_tests {
             .read_params_in_parent([1_i64], 65536, None)
             .unwrap()
             .unwrap();
+        assert_eq!(plain_actual.0.rows.len(), 1);
         assert_eq!(plain_actual.0, plain_expected.0);
         assert_eq!(plain_actual.1, plain_expected.1);
         prepared.finalize().unwrap();
