@@ -330,4 +330,52 @@ theorem pullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ) (stre
       have h2 := (hall ((p - b) / a)).2 hq
       nlinarith
 
+/-- `LinearPullbackHyp` 的正仿射等变引理：当 `0 < a` 时，在换价区间与共变回复场下，
+无量纲劲度系数 `κ` 不变、误差项缩放为 `a * slack`，所得 `LinearPullbackHyp` 与原式等价。 -/
+theorem linearPullbackHyp_posAffine_iff (zone : Bar ℚ) (restore : ℚ → ℚ)
+    (κ slack a b : ℚ) (ha : 0 < a) :
+    LinearPullbackHyp (mapBarAffine a b ha zone) (mapRestoreAffine a b restore) κ (a * slack) ↔
+      LinearPullbackHyp zone restore κ slack := by
+  have ha0 : a ≠ 0 := ne_of_gt ha
+  unfold LinearPullbackHyp mapBarAffine mapRestoreAffine
+  constructor
+  · rintro ⟨hκ, hslack, hall⟩
+    refine ⟨hκ, by nlinarith, fun p => ⟨fun hlo => ?_, fun hhi => ?_⟩⟩
+    · have hp := (hall (a * p + b)).1 (by dsimp only; nlinarith)
+      have hdiv : ((a * p + b) - b) / a = p := by field_simp [ha0]; ring
+      rw [hdiv] at hp
+      have hlhs : κ * (a * zone.lo + b - (a * p + b)) - a * slack =
+          a * (κ * (zone.lo - p) - slack) := by ring
+      dsimp only at hp
+      rw [hlhs] at hp
+      nlinarith
+    · have hp := (hall (a * p + b)).2 (by dsimp only; nlinarith)
+      have hdiv : ((a * p + b) - b) / a = p := by field_simp [ha0]; ring
+      rw [hdiv] at hp
+      have hrhs : -(κ * (a * p + b - (a * zone.hi + b))) + a * slack =
+          a * (-(κ * (p - zone.hi)) + slack) := by ring
+      dsimp only at hp
+      rw [hrhs] at hp
+      nlinarith
+  · rintro ⟨hκ, hslack, hall⟩
+    refine ⟨hκ, by nlinarith, fun p => ⟨fun hlo => ?_, fun hhi => ?_⟩⟩
+    · have hpq : a * ((p - b) / a) + b = p := by field_simp [ha0]; ring
+      have hq : (p - b) / a < zone.lo := by dsimp only at hlo; nlinarith
+      have h1 := (hall ((p - b) / a)).1 hq
+      have hlhs : κ * (a * zone.lo + b - p) - a * slack =
+          a * (κ * (zone.lo - (p - b) / a) - slack) := by
+        field_simp [ha0]; ring
+      dsimp only
+      rw [hlhs]
+      nlinarith
+    · have hpq : a * ((p - b) / a) + b = p := by field_simp [ha0]; ring
+      have hq : zone.hi < (p - b) / a := by dsimp only at hhi; nlinarith
+      have h2 := (hall ((p - b) / a)).2 hq
+      have hrhs : -(κ * (p - (a * zone.hi + b))) + a * slack =
+          a * (-(κ * ((p - b) / a - zone.hi)) + slack) := by
+        field_simp [ha0]; ring
+      dsimp only
+      rw [hrhs]
+      nlinarith
+
 end Chan.Proofs.HypothesesBasics
