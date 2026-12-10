@@ -342,6 +342,14 @@ pub(crate) trait CodecRead: NodeSource {
             self.native_measure().as_ref(),
         )
     }
+    fn native_verify_original_mut(
+        &mut self,
+        capture: &sc::AuditCapture,
+        reference: sc::RefView<'_>,
+        mode: sc::Mode,
+    ) -> Result<(), CodecError> {
+        self.native_verify_original(capture, reference, mode)
+    }
     fn native_verify_original_measured(
         &self,
         capture: &sc::AuditCapture,
@@ -1048,6 +1056,17 @@ impl CodecRead for StoreView<'_, '_> {
         match &mut self.backend {
             Backend::Generic(s) => s.verify_ref(r, m),
             Backend::Audit(s) => s.verify_ref(r, m),
+        }
+    }
+    fn native_verify_original_mut(
+        &mut self,
+        capture: &sc::AuditCapture,
+        reference: sc::RefView<'_>,
+        mode: sc::Mode,
+    ) -> Result<(), CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.native_verify_original_mut(capture, reference, mode),
+            Backend::Audit(s) => s.native_verify_original_mut(capture, reference, mode),
         }
     }
     fn new_ref_result(&mut self) -> sc::CodecVec<ContentRef> {
