@@ -1,0 +1,7 @@
+'R2.XsecJoint.no_index_pen_aggregator' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.literalExtrema' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.literalReadout' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.originalJoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.ruleFamily' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.weightedWitness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.XsecJoint.noIndexPenAggregator' depends on axioms: [propext, Classical.choice, Quot.sound]
