@@ -1,0 +1,4 @@
+'R2.Sector.nested' depends on axioms: [propext]
+'R2.Sector.fourBounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Sector.totals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Sector.exactCounts' depends on axioms: [propext, Classical.choice, Quot.sound]
