@@ -85,7 +85,7 @@ MERGE_GATE = (
     "工蜂与执行器只开 PR，不合入、不入队、不开自动合入。主控验收执行器的 draft PR 后将其标为 ready for review。"
     "合入 main 走 pstack Babysit 和 Shipping：非作者独审的 PASS 或 PASS+NOTES 须绑定 "
     "head_sha、base_sha、base_branch 和 git patch-id --stable 并写机器可读的结论行，且 ci-ok 与 DevSkim 须在精确 head 上通过。"
-    "main 的合并队列生效时，主控用 enqueuePullRequest 入队，入队前不必追平 main；"
+    "main 的合并队列生效时，主控用 enqueuePullRequest 入队，除 Shipping 列出的严格路径外入队前不必追平 main；"
     "未生效时分支须追平 main，主控用 gh pr merge --squash --match-head-commit 合入。普通 PR 无须人工批准。"
     "仅实盘下单与资金、密钥与凭证类路径需要人工确认，范围见 .agents/playbooks/shipping.md。"
 )

@@ -77,8 +77,9 @@ jobs:
           [ "$count" -lt 3000 ] || full "$count changed files"
           # 不用管道：grep -q 提前退出会让上游收到 SIGPIPE，pipefail 下整条判为不匹配。
           rc=0
-          grep -qzE '^(\.github/devskim/.*|\.github/workflows/devskim\.yml|\.github/devskim-baseline\.json|\.github/devskim-reviewed-1488\.json|scripts/devskim_sarif_gate\.sh|scripts/devskim_reviewed_false_positives\.py)$' "$changed" || rc=$?
-          [ "$rc" -ne 0 ] || full "scanner, workflow, baseline, allowlist or gate changed"
+          # .gitattributes 能改变未换 blob 的文件在工作区的表示，而扫描器读的是工作区：任一层级的它变了就全量（#1926 独审）。
+          grep -qzE '^(\.github/devskim/.*|\.github/workflows/devskim\.yml|\.github/devskim-baseline\.json|\.github/devskim-reviewed-1488\.json|scripts/devskim_sarif_gate\.sh|scripts/devskim_reviewed_false_positives\.py|(.*/)?\.gitattributes)$' "$changed" || rc=$?
+          [ "$rc" -ne 0 ] || full "scanner, workflow, baseline, allowlist, gate or .gitattributes changed"
           [ "$rc" -eq 1 ] || full "guard check failed (grep exit $rc)"
           # 全量扫描会跟进被跟踪的软链（如 .claude/skills/* -> .agents/skills/*）：改动落在某个软链目标上或其下时，
           #   该软链路径的结果也会变，子集扫描看不到，走全量。

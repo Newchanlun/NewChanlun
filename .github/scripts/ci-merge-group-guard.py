@@ -4,19 +4,24 @@
 ci.yml 的 changes 作业只在 merge_group 事件上运行本脚本，并且取合并组父提交（main 或前序条目）里的版本：
 改守卫的 PR 不由自己的版本判自己。输入只读 GitHub 事件负载（GITHUB_EVENT_PATH）与 GITHUB_REPOSITORY，
 不经命令行参数，所以改调用方式的 PR 也不会让旧版守卫读错输入。判红即 changes 失败、ci-ok 失败，条目被移出队列。
+调用本脚本的 ci.yml 仍由合并组提交自己的版本执行；改它的 PR 由 shipping 的严格路径规则约束（入队时已追平且队列为空）。
 
 记号：HEAD 是合并组提交，P = HEAD^1 是它所叠的父提交，H 是 PR 当前 head，M = merge-base(P, H)。
 
-  前提：ruleset 的合并队列为 SQUASH、ALLGREEN（按条目判的依据）；HEAD 只有一个父提交且等于 merge_group.base_sha；
+  前提：ruleset 的合并队列为 SQUASH、ALLGREEN、每次合入 1 条；HEAD 只有一个父提交且等于 merge_group.base_sha；
         PR 打开、未合入、目标为 main、来自本仓（fork 分支入队后仍可被推送，同仓分支被服务端锁住）。
-  规则 0 独审结论：PR 评论里绑定 H 的最后一条机器可读结论行（VERDICT）为 PASS 或 PASS+NOTES，且 base_sha 等于 M。
+  规则 0 独审结论：只看有写权限者（OWNER、MEMBER、COLLABORATOR）发的评论。其中绑定 H 的最后一条机器可读结论行
+        （VERDICT）须为 PASS 或 PASS+NOTES，base_sha 等于 M，patch_id 等于本地重算的 `git diff M H | git patch-id --stable`。
+        共用账号时它证明的是「有写权限的账号发布了绑定这一版本的结论」，非作者身份仍由 shipping 的流程担保。
   规则 1 改动恒等：`git diff --raw -z --no-renames --no-abbrev P HEAD` 与同参数的 `M H` 逐字节相等。
         即本条目改的路径、每条路径两端的模式与对象 ID，都与已审改动相同：main 与前序条目没碰过 PR 的路径，
         合并组里也没有 PR 以外的改动。这是 shipping 方向 A/B/C 第 2 项的同一谓词。
-  规则 2 形式化输入：改动触及主线形式化（MAIN_RE）时，MAIN_PATHS 在 HEAD 与 H 上对象 ID 相同，且 H 上有
-        formal-math.yml 的 pull_request_target 运行产出的 formal-math-pr success（改受信面的 PR 除外，见 TRUSTED_RE）；
-        触及研究库（LAB_RE）时，LAB_PATHS 相同，且 H 上有 formal-lab.yml 的 pull_request 运行产出的 formal-lab success。
-        这两项检查不在合并组上运行，本规则保证落地的形式化输入正是它们在 H 上验过的那份。
+  规则 2 形式化输入：改动触及主线形式化（MAIN_RE）时，MAIN_PATHS 在 HEAD 与 H 上的模式与对象 ID 相同；
+        未触及受信面时 H 上须有 formal-math.yml 的 pull_request_target 运行产出的 formal-math-pr success，
+        触及受信面（TRUSTED_RE，formal-math-pr 按设计判红）时须有受保护环境里绑定本 PR 与 H 的
+        formal-math-trusted-release 成功作业。触及研究库（LAB_RE）时，LAB_PATHS 相同，H 上有 formal-lab.yml 的
+        pull_request 运行产出的 formal-lab success，且台账里本条目新引入的 base_commit 都是 HEAD 的祖先
+        （formal-lab 的入库检查要求这一点，PR 上验的是合并提交，squash 落地后不一定成立）。
   规则 3 严格路径：改动命中人工确认路径（与 .agents/playbooks/shipping.md 两张清单一致）或 .github 下的
         workflows、actions、scripts 时，HEAD 的树必须等于 H 的树，即与 strict 下的落地结果相同。
 
@@ -42,6 +47,7 @@ VERDICT = re.compile(
     r"`?verdict: (PASS\+NOTES|PASS|BLOCK) head_sha=([0-9a-f]{40}) base_sha=([0-9a-f]{40})"
     r" base_branch=main patch_id=([0-9a-f]{40})`?"
 )
+WRITERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 ACTIONS_APP = 15368
 CI = re.IGNORECASE | re.ASCII
 MAIN_RE = re.compile(r"formal_math(/.*)?|scripts/fm_env\.sh|\.github/workflows/formal-math\.yml", CI)
@@ -54,6 +60,10 @@ TRUSTED_RE = re.compile(
 )
 MAIN_PATHS = ("formal_math", "scripts/fm_env.sh", ".github/workflows/formal-math.yml")
 LAB_PATHS = ("formal_lab", *MAIN_PATHS[:2], ".github/workflows/formal-lab.yml", ".gitattributes")
+LEDGER = "formal_lab/ledger.jsonl"
+FORMAL_MATH_WORKFLOW = ".github/workflows/formal-math.yml"
+TRUSTED_JOB = "formal-math-trusted-release"
+TRUSTED_RUNS_SCANNED = 30
 GATE_RE = re.compile(r"\.github/(workflows|actions|scripts)/.*", CI)
 LIVE_TRADING_PATTERNS = (
     r"^rust/src/bin/(x_|e_|b_|production_)[^/]*session[^/]*\.rs$",
@@ -103,9 +113,9 @@ def sha(value, what):
     return value
 
 
-def git(*args, check=True):
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    result = subprocess.run(["git", "-c", "core.quotePath=false", *args],
+def git(*args, check=True, stdin=None):
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LITERAL_PATHSPECS": "1"}
+    result = subprocess.run(["git", "-c", "core.quotePath=false", *args], input=stdin,
                             capture_output=True, timeout=GIT_TIMEOUT, env=env, check=False)
     if check and result.returncode != 0:
         tail = result.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
@@ -130,6 +140,11 @@ def rev(expr):
     raise Red(f"git rev-parse {expr} 失败（退出码 {result.returncode}）")
 
 
+def entry(commit, path):
+    """路径在提交里的「模式 类型 对象 ID」；不存在时为空。"""
+    return git("ls-tree", "--full-tree", commit, "--", path).stdout
+
+
 def raw_diff(a, b):
     return git("diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff", a, b).stdout
 
@@ -140,14 +155,35 @@ def raw_paths(raw):
     return sorted(f.decode("utf-8", "surrogateescape") for f in fields[1::2] if f)
 
 
+def patch_id(base, head):
+    diff = git("diff", "--no-ext-diff", "--no-color", base, head).stdout
+    out = git("patch-id", "--stable", stdin=diff).stdout.split()
+    if not out:
+        raise Red("已审改动为空，算不出 patch_id")
+    return out[0].decode()
+
+
+def ledger_bases(commit):
+    blob = git("show", f"{commit}:{LEDGER}", check=False)
+    if blob.returncode != 0:
+        return set()
+    bases = set()
+    for line in blob.stdout.decode("utf-8").splitlines():
+        if line.strip():
+            value = json.loads(line).get("base_commit")
+            if value is not None:
+                bases.add(sha(value, f"{LEDGER} 的 base_commit"))
+    return bases
+
+
 def check_ruleset(api):
     rules = api("rules/branches/main")
     queues = [r.get("parameters") or {} for r in rules if isinstance(r, dict) and r.get("type") == "merge_queue"]
     if len(queues) != 1:
         raise Red(f"main 上生效的合并队列规则有 {len(queues)} 条，应恰为 1 条")
     params = queues[0]
-    if params.get("grouping_strategy") != "ALLGREEN" or params.get("merge_method") != "SQUASH":
-        raise Red("合并队列须为 SQUASH 与 ALLGREEN：守卫与 changes 分类都按条目判")
+    if (params.get("grouping_strategy"), params.get("merge_method"), params.get("max_entries_to_merge")) != ("ALLGREEN", "SQUASH", 1):
+        raise Red("合并队列须为 SQUASH、ALLGREEN、每次合入 1 条：守卫、changes 分类与 push 侧逐提交覆盖都依赖它")
 
 
 def check_passed(api, head, name, event, path):
@@ -167,11 +203,34 @@ def check_passed(api, head, name, event, path):
         raise Red(f"PR head 上最新的 {name} 检查不是 success")
 
 
+def trusted_release(api, logs, repo_id, number, head):
+    """受保护环境 formal-math-trusted-change 里绑定本 PR 与 head 的放行作业。输入不在运行元数据里，
+    取自该作业「Validate pinned PR」步骤日志里展开的 env；该步本身校验 PR 号与 head，作业成功即绑定成立。"""
+    query = urllib.parse.urlencode({"event": "workflow_dispatch", "branch": "main", "status": "success",
+                                    "per_page": TRUSTED_RUNS_SCANNED})
+    for run in api(f"actions/workflows/formal-math.yml/runs?{query}")["workflow_runs"]:
+        if run["path"] != FORMAL_MATH_WORKFLOW or run["head_repository"]["id"] != repo_id:
+            continue
+        jobs = api(f"actions/runs/{int(run['id'])}/jobs?filter=latest&per_page=100")["jobs"]
+        for job in jobs:
+            if job["name"] != TRUSTED_JOB or job["conclusion"] != "success":
+                continue
+            text = logs(int(job["id"]))
+            numbers = set(re.findall(r"^\S+ +PR_NUMBER: ([1-9][0-9]*)\s*$", text, re.M))
+            heads = set(re.findall(r"^\S+ +WANT_SHA: ([0-9a-f]{40})\s*$", text, re.M))
+            if numbers == {str(number)} and heads == {head}:
+                return int(run["id"])
+    raise Red(f"改动触及形式化受信面：最近 {TRUSTED_RUNS_SCANNED} 次成功的 formal-math 手动运行里，"
+              f"没有绑定 PR #{number} 与 head {head} 的 {TRUSTED_JOB} 成功作业")
+
+
 def verdict_lines(api, number):
     lines = []
     for page in range(1, MAX_COMMENT_PAGES + 1):
         comments = api(f"issues/{number}/comments?per_page=100&page={page}")
         for comment in comments:
+            if comment["author_association"] not in WRITERS:
+                continue
             for line in (comment["body"] or "").splitlines():
                 match = VERDICT.fullmatch(line.strip())
                 if match:
@@ -181,7 +240,7 @@ def verdict_lines(api, number):
     raise Red(f"PR 评论超过 {MAX_COMMENT_PAGES * 100} 条，未读全")
 
 
-def decide(api, repo, event):
+def decide(api, logs, repo, event):
     """返回判定依据的行列表；判红时抛 Red。"""
     if not REPO.fullmatch(repo):
         raise Red("仓库名不合形")
@@ -206,7 +265,8 @@ def decide(api, repo, event):
         raise Red(f"PR #{number} 不处于打开且未合入的状态")
     if pull["base"]["ref"] != "main":
         raise Red(f"PR #{number} 的目标分支不是 main")
-    if pull["head"]["repo"] is None or pull["head"]["repo"]["id"] != pull["base"]["repo"]["id"]:
+    repo_id = pull["base"]["repo"]["id"]
+    if pull["head"]["repo"] is None or pull["head"]["repo"]["id"] != repo_id:
         raise Red(f"PR #{number} 来自 fork：入队后仍可被推送，不经队列合入")
     pr_head = sha(pull["head"]["sha"], f"PR #{number} head")
     retried(fetch, f"+refs/pull/{number}/head:{PR_HEAD_REF}")
@@ -218,13 +278,17 @@ def decide(api, repo, event):
 
     bound = [v for v in verdict_lines(api, number) if v[1] == pr_head]
     if not bound:
-        raise Red(f"PR 评论里没有绑定 head {pr_head} 的结论行（verdict: … head_sha=… base_sha=… base_branch=main patch_id=…）")
-    verdict, _, verdict_base, patch_id = bound[-1]
+        raise Red(f"有写权限者的评论里没有绑定 head {pr_head} 的结论行"
+                  "（verdict: … head_sha=… base_sha=… base_branch=main patch_id=…）")
+    verdict, _, verdict_base, verdict_patch = bound[-1]
     if verdict == "BLOCK":
         raise Red(f"绑定 head {pr_head} 的最后一条结论是 BLOCK")
     if verdict_base != merge_base:
         raise Red(f"结论行的 base_sha {verdict_base} 不是 PR head 与 main 的 merge-base {merge_base}")
-    lines.append(f"规则 0 通过：{verdict}，patch_id {patch_id}")
+    actual_patch = patch_id(merge_base, pr_head)
+    if verdict_patch != actual_patch:
+        raise Red(f"结论行的 patch_id {verdict_patch} 不是已审改动重算的 {actual_patch}")
+    lines.append(f"规则 0 通过：{verdict}，patch_id {actual_patch}")
 
     landed = raw_diff(parent, head)
     if landed != raw_diff(merge_base, pr_head):
@@ -233,20 +297,26 @@ def decide(api, repo, event):
     paths = raw_paths(landed)
     lines.append(f"规则 1 通过：{len(paths)} 条路径的改动与已审改动逐字节相同")
 
-    for side, pattern, inputs, check in (
-        ("主线形式化", MAIN_RE, MAIN_PATHS, ("formal-math-pr", "pull_request_target", ".github/workflows/formal-math.yml")),
-        ("研究库", LAB_RE, LAB_PATHS, ("formal-lab", "pull_request", ".github/workflows/formal-lab.yml")),
-    ):
+    for side, pattern, inputs in (("主线形式化", MAIN_RE, MAIN_PATHS), ("研究库", LAB_RE, LAB_PATHS)):
         if not any(pattern.fullmatch(p) for p in paths):
             continue
         for item in inputs:
-            if rev(f"{head}:{item}") != rev(f"{pr_head}:{item}"):
-                raise Red(f"改动触及{side}，但 {item} 在合并组提交上与 PR head 不同；追平 main 后在新 head 上重验")
-        if check[0] == "formal-math-pr" and any(TRUSTED_RE.fullmatch(p) for p in paths):
-            lines.append(f"规则 2（{side}）：输入与 PR head 相同；改动触及受信面，formal-math-pr 按设计判红，不作要求")
-            continue
-        check_passed(api, pr_head, *check)
-        lines.append(f"规则 2（{side}）通过：输入与 PR head 相同，{check[0]} 在 PR head 上为 success")
+            if entry(head, item) != entry(pr_head, item):
+                raise Red(f"改动触及{side}，但 {item} 在合并组提交上与 PR head 不同（模式或对象）；追平 main 后在新 head 上重验")
+        if side == "研究库":
+            check_passed(api, pr_head, "formal-lab", "pull_request", ".github/workflows/formal-lab.yml")
+            for base in sorted(ledger_bases(head) - ledger_bases(parent)):
+                status = api(f"compare/{base}...{head}")["status"]
+                if status not in ("ahead", "identical"):
+                    raise Red(f"{LEDGER} 新引入的 base_commit {base} 不是合并组提交的祖先（{status}）："
+                              "入库检查会报 LEDGER_COMPUTED；研究库与主线形式化分开提交")
+            lines.append(f"规则 2（{side}）通过：输入与 PR head 相同，formal-lab 在 PR head 上为 success，台账基线可达")
+        elif any(TRUSTED_RE.fullmatch(p) for p in paths):
+            run_id = trusted_release(api, logs, repo_id, number, pr_head)
+            lines.append(f"规则 2（{side}）通过：输入与 PR head 相同；改动触及受信面，放行作业见运行 {run_id}")
+        else:
+            check_passed(api, pr_head, "formal-math-pr", "pull_request_target", FORMAL_MATH_WORKFLOW)
+            lines.append(f"规则 2（{side}）通过：输入与 PR head 相同，formal-math-pr 在 PR head 上为 success")
 
     strict = sorted(p for p in paths if GATE_RE.fullmatch(p) or any(h.search(p) for h in HUMAN))
     if strict:
@@ -256,28 +326,47 @@ def decide(api, repo, event):
     return lines
 
 
-def github_api(repo, token):
+def request(host, path, headers):
+    try:
+        with closing(http.client.HTTPSConnection(host, timeout=30)) as connection:
+            connection.request("GET", path, headers=headers)
+            with connection.getresponse() as response:
+                return response.status, response.getheader("Location"), response.read()
+    except (OSError, http.client.HTTPException) as error:
+        raise Transient(f"{host}{path.split('?')[0]}：{type(error).__name__}") from error
+
+
+def github(repo, token):
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "NewChanlun-ci-merge-group-guard",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
     def call(path):
-        try:
-            with closing(http.client.HTTPSConnection("api.github.com", timeout=15)) as connection:
-                connection.request("GET", f"/repos/{repo}/{path}", headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {token}",
-                    "User-Agent": "NewChanlun-ci-merge-group-guard",
-                    "X-GitHub-Api-Version": "2022-11-28",
-                })
-                with connection.getresponse() as response:
-                    body = response.read()
-                    status = response.status
-        except (OSError, http.client.HTTPException) as error:
-            raise Transient(f"GitHub API {path}：{type(error).__name__}") from error
+        status, _, body = request("api.github.com", f"/repos/{repo}/{path}", headers)
         if status >= 500 or status == 429:
             raise Transient(f"GitHub API {path} 返回 HTTP {status}")
         if status != 200:
             raise Red(f"GitHub API {path} 返回 HTTP {status}")
         return json.loads(body)
 
-    return lambda path: retried(call, path)
+    def job_logs(job_id):
+        status, location, _ = request("api.github.com", f"/repos/{repo}/actions/jobs/{job_id}/logs", headers)
+        if status >= 500 or status == 429:
+            raise Transient(f"作业 {job_id} 的日志返回 HTTP {status}")
+        target = urllib.parse.urlsplit(location or "")
+        if status != 302 or target.scheme != "https" or not target.hostname:
+            raise Red(f"作业 {job_id} 的日志没有给出可下载的地址（HTTP {status}）")
+        # 下载地址是带签名的存储链接，不再附带令牌。
+        status, _, body = request(target.hostname, urllib.parse.urlunsplit(("", "", target.path, target.query, "")),
+                                  {"User-Agent": headers["User-Agent"]})
+        if status != 200:
+            raise Transient(f"作业 {job_id} 的日志下载返回 HTTP {status}")
+        return body.decode("utf-8", "replace")
+
+    return (lambda path: retried(call, path)), (lambda job_id: retried(job_logs, job_id))
 
 
 def main():
@@ -288,7 +377,8 @@ def main():
             raise Red("缺少 GH_TOKEN 或 GITHUB_EVENT_PATH")
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
             event = json.load(handle)
-        lines = decide(github_api(repo, token), repo, event)
+        api, logs = github(repo, token)
+        lines = decide(api, logs, repo, event)
     except (Red, Transient) as error:
         print(f"判红：{error}")
         print("guard=fail")

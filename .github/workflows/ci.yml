@@ -52,7 +52,7 @@ jobs:
   # #1926 合并组（merge_group）：用同一分类器判 HEAD^1..HEAD，即本条目相对它所叠的父提交（前一条目或 main）的改动；
   #   不做同 PR 复用，要跑 Rust 就全跑。队列取 ALLGREEN：每个条目都要自己的必需检查通过，且前序条目先于本条目合入，
   #   所以父提交的内容由前一条目的合并组 run（或 main 自身）负责，与 PR 侧「合并提交第一父 = 当时的 main」同理。
-  #   另跑合并组守卫（.github/scripts/ci-merge-group-guard.py）：PR 改过的文件与（触及时）形式化输入须与 PR head 逐项相同，
+  #   另跑合并组守卫（.github/scripts/ci-merge-group-guard.py，规则见脚本头部：结论行、改动恒等、形式化输入、严格路径），
   #   判红即本作业失败、ci-ok 失败，条目被移出队列。
   changes:
     runs-on: ubuntu-latest
