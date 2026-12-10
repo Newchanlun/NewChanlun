@@ -427,4 +427,38 @@ theorem halfPeakArea_scale (heights : List ℚ) (a : ℚ) :
   | none => split_ifs <;> simp
   | some v => split_ifs <;> simp; ring
 
+/-- 对称柱列的两倍半组面积恒等式：只要 `heights = heights.reverse`（不要求非空、非负或单峰），
+整列之和等于 `2 * halfPeakArea heights`。 -/
+theorem sum_eq_two_mul_halfPeakArea_of_reverse (heights : List ℚ) (hsym : heights = heights.reverse) :
+    heights.sum = 2 * halfPeakArea heights := by
+  unfold halfPeakArea
+  dsimp only
+  set k := heights.length / 2 with hk_def
+  have hsplit : heights.sum = (heights.take k).sum + (heights.drop k).sum := by
+    conv_lhs => rw [← List.take_append_drop k heights]
+    rw [List.sum_append]
+  have hrev_drop : (heights.drop k).reverse = heights.take (heights.length - k) := by
+    have h1 : heights.reverse = (heights.drop k).reverse ++ (heights.take k).reverse := by
+      conv_lhs => rw [← List.take_append_drop k heights]
+      rw [List.reverse_append]
+    have hlen : (heights.drop k).reverse.length = heights.length - k := by simp
+    have h2 : heights.reverse.take (heights.length - k) = (heights.drop k).reverse := by
+      rw [h1, ← hlen, List.take_left]
+    rw [← h2, ← hsym]
+  have hdrop_sum : (heights.drop k).sum = (heights.take (heights.length - k)).sum := by
+    rw [← List.sum_reverse, hrev_drop]
+  rw [hsplit, hdrop_sum]
+  by_cases hodd : heights.length % 2 = 1
+  · simp only [hodd, ↓reduceIte]
+    have hk_lt : k < heights.length := by omega
+    have hsub : heights.length - k = k + 1 := by omega
+    rw [hsub, List.take_add_one, List.getElem?_eq_getElem hk_lt]
+    simp only [Option.toList_some, List.sum_append, List.sum_cons, List.sum_nil, add_zero,
+      Option.getD_some]
+    ring
+  · simp only [hodd, ↓reduceIte, add_zero]
+    have hsub : heights.length - k = k := by omega
+    rw [hsub]
+    ring
+
 end Chan.Proofs.HypothesesBasics
