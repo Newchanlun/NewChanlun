@@ -1,0 +1,10 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+原生源码 780360ced79df81aecdfca1b44531d6c8cb9c4ce 匹配模块 53
+(some (9, 4, 6, 3), some (9, 4, 6, 8), true)
+(some [], some [{ i := 9, j := 18, up := true, left := 9, right := 18, lo := 1, hi := 8, entry := 4, exit := 6 }])
+'Residual.ascend_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Witness.tick_stream' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Witness.lower_future' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Witness.no_core_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Witness.merge_pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Witness.seed_by_four' depends on axioms: [propext, Classical.choice, Quot.sound]
