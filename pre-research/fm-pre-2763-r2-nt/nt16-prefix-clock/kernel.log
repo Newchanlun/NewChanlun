@@ -1,0 +1,4 @@
+'NT16Clock.forced_iff_seen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.admitted_counterpath' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.six_refutes_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.seven_retrospective' depends on axioms: [propext, Classical.choice, Quot.sound]
