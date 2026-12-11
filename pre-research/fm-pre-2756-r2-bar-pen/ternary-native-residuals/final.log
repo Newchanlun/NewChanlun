@@ -1,0 +1,29 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ Local
++ Stack
+'T3Local.scanExact' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Shrink
+'T3Local.lossLock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Local.dropRead' depends on axioms: [propext, Classical.choice, Quot.sound]
++ RawClock
+'T3Local.rawSink' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Paths
+'T3Local.carry' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Belt
++ Readout
+'T3Belt.lowSink' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Belt.periodicRight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Belt.noPump' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Threshold
++ Residual
+'T3Belt.eleven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Belt.exactRight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Belt.nearMiss' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Controls
+'T3Controls.minProbe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T3Controls.actualSink' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Consumer
+'NativeConsumer.classes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeConsumer.lasting' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeConsumer.shortest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeConsumer.control' depends on axioms: [propext, Classical.choice, Quot.sound]
