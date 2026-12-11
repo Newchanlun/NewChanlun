@@ -17,6 +17,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 默认只看每条条目的陈述（定理类型或命题定义体，与陈述摘要同一口径），计算其常量闭包时穿透 `Chan.*`、`ChanDyn.*`、`ChanLab.*` 与 `ChanLabTools.*` 下的定义值（含 `def`、`abbrev`、结构投影及编译器生成的辅助常量），不下钻 Mathlib、`Init`、`Std` 与 `Lean`。加 `--proofs` 会把证明体（成对条目的 `_proved`、`_refuted` 证明体及闭包内定理证明体）也算进闭包。查询沿用 `admit` 与 `stale` 的受信副本与封存做法，目标常量不存在时报错并退出非 0。文本输出沿用 `status` 列序并追加「经由」列（陈述直接引用且闭包包含目标常量的名称），`--json` 在每条记录中附加 `via` 数组。
 
+[NT-16 反向价格子句](ChanLab/Proved/Signal/NT16Price/README.md)：第 74 笔首次读到同一报价点的正式三买，点后却只有更低报价。另用 75 笔见证区分同一点首读、全塔首读与回试块确认。
+
 [NT-17 技术段反例](ChanLab/Proved/Signal/NT17Technical/README.md)演示如何从一个公开 import 读取已否证的命题：从原 K 解析出的段界 71 已确认跌转涨，却对任意力度都没有三类点。
 
 [Fund G11：触价后的实际清仓与毛亏界](ChanLab/Proved/Fin/FundPriceExit/README.md)给出单重正股的公开入口。用同样的价格、不同的分片配额，可直接比较卖清后的毛回款、含费亏损和未卖完的余股。
