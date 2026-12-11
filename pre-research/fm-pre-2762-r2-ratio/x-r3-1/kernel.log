@@ -1,0 +1,10 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+(151, [(4, 36), (36, 68), (68, 100), (100, 132)])
+(87, [(4, 36), (36, 68)])
+'Xr3.gapRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.incRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.tailRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.emptyIso' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.realCenters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.counterAPrime' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Xr3.counterB' depends on axioms: [propext, Classical.choice, Quot.sound]
