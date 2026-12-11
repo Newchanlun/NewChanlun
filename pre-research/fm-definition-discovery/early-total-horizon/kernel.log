@@ -1,0 +1,6 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'TotalHorizon.actualBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TotalHorizon.same_eighteen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TotalHorizon.nineteenth' depends on axioms: [propext, Classical.choice, Quot.sound]
+(some [{ i := 0, j := 19, up := true, left := 0, right := 19, lo := 4, hi := 24, entry := 10, exit := 24 }], some [])
+some (some 1, 8, some 10)
