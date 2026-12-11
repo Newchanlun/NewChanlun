@@ -1,0 +1,31 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+从源码重编 SectorIndex.Arithmetic
+从源码重编 SectorIndex.Fixed
+从源码重编 SectorIndex.Counter
+从源码重编 SectorIndex.Structure
+从源码重编 SectorIndex.Reader
+从源码重编 SectorIndex.Windows
+从源码重编 SectorIndex.Examples
+从源码重编 SectorIndex.Raw
+从源码重编 SectorIndex.Consume
+'R2.SectorIndex.universal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.allMembers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.commonOrder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.structures' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.towers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.sharedSegmentBase' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.rawRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.windowOrder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.windowCuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.fixedMayWork' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.notAll' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.tiesMatter' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.strictNeedsOne' depends on axioms: [propext, Quot.sound]
+'R2.SectorIndex.partsFlatten' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.fullIso' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.readTwo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorIndex.rawPositive' depends on axioms: [propext, Quot.sound]
+'R2.SectorIndex.rawResults' depends on axioms: [propext, Classical.choice, Quot.sound]
+九模块从源码通过。
