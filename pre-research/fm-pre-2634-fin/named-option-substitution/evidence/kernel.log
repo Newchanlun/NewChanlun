@@ -1,0 +1,108 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chan/Defs/Order/Bar.lean
+编译 Chan/Defs/Path/Symmetry.lean
+编译 Chan/Defs/Alt/Basic.lean
+编译 Chan/Defs/Order/IntervalAlg.lean
+编译 Chan/Defs/Base/Kline.lean
+编译 Chan/Defs/Base/Fractal.lean
+编译 Chan/Defs/Base/Pen.lean
+编译 Chan/Defs/Base/Segment.lean
+编译 Chan/Defs/Base/Instance.lean
+编译 Chan/Proofs/OrderIntervals.lean
+编译 Chan/Defs/Center/Center.lean
+编译 Chan/Defs/Alt/CutChain.lean
+编译 Chan/Defs/Level/Rule.lean
+编译 Chan/Defs/Level/Tower.lean
+编译 Chan/Defs/Level/Canonical.lean
+编译 Chan/Defs/Path/History.lean
+编译 Chan/Defs/Level/TrendType.lean
+编译 Chan/Defs/Signal/Phase.lean
+编译 Chan/Defs/Limits/Liveness.lean
+编译 Chan/Defs/Level/CarryNine.lean
+编译 Chan/Defs/Level/NoCap.lean
+编译 Chan/Defs/Level/SameLevel.lean
+编译 Chan/Proofs/CanonicalTowerBase.lean
+编译 Chan/Proofs/InterfaceLaws.lean
+编译 Chan/Proofs/SymmetryBasics.lean
+编译 Chan/Proofs/KlineBasics.lean
+编译 Chan/Proofs/PenInvariantsOldDecomp.lean
+编译 Chan/Proofs/PenInvariantsDual.lean
+编译 Chan/Defs/Alt/Zigzag.lean
+编译 Chan/Defs/Dynamics/Potential.lean
+编译 Chan/Defs/Dynamics/ForceSpec.lean
+编译 Chan/Defs/Signal/Points.lean
+编译 Chan/Defs/Dynamics/Divergence.lean
+编译 Chan/Proofs/CanonicalTowerExistence.lean
+编译 Chan/Proofs/RealEndpoints.lean
+编译 Chan/Proofs/AltBasics.lean
+编译 ChanLab/Proved/Base/OrderInvariance.lean
+编译 ChanLab/Proved/Tower/Evaluator.lean
+编译 ChanLab/Proved/Tower/Invariance.lean
+编译 ChanLab/Proved/Tower/Prefix.lean
+编译 ChanLab/Proved/Tower/RowInvariance.lean
+编译 Chan/Proofs/CenterBasics.lean
+编译 ChanLab/Proved/Signal/Certifier.lean
+编译 Chan/Proofs/TowerCloseout.lean
+编译 Chan/Hypotheses/Dynamics.lean
+编译 Chan/Proofs/DirectionReadersDefs.lean
+编译 Chan/Proofs/DirectionReadersStructure.lean
+编译 Chan/Defs/Signal/Rhythm.lean
+编译 Chan/Defs/Signal/RhythmTimeline.lean
+编译 Chan/Proofs/SecondPointCandidatesDefs.lean
+编译 Chan/Proofs/SecondPointCandidatesMirror.lean
+编译 Chan/Proofs/SignalBasics.lean
+编译 ChanLab/Proved/Signal/OrderInvariance.lean
+编译 ChanLab/Proved/Signal/AmericanCRR.lean
+编译 ChanLab/Proved/Tower/WiderConfirm.lean
+编译 ChanLab/Proved/Tower/SettledConfirm.lean
+编译 ChanLab/Proved/Tower/RewriteDynamics.lean
+编译 ChanLab/Proved/Tower/RewriteJumpBounds.lean
+编译 ChanLab/Proved/Tower/DepartureAuto.lean
+编译 Chan/Defs/Level/SameLevelSearchLead.lean
+编译 Chan/Defs/Level/CleanSplit.lean
+编译 Chan/Proofs/CleanSplitBase.lean
+编译 Chan/Proofs/CleanSplitLaws.lean
+编译 Chan/Proofs/CleanSplitRelations.lean
+编译 Chan/Proofs/SameLevelSearchLead.lean
+编译 ChanLab/Proved/Tower/BlockLengthBounds.lean
+编译 ChanLab/Proved/Tower/SettledParity.lean
+编译 ChanLab/Proved/Tower/StructuralStopLoss.lean
+编译 ChanLab/Proved/Signal/OptionGreeksModel.lean
+编译 ChanLab/Proved/Fin/Pricing/GreeksTwoRows/Prices.lean
+编译 ChanLab/Proved/Fin/Pricing/FiniteCallMarket/Tree.lean
+编译 ChanLab/Proved/Fin/Pricing/FiniteCallMarket/Market.lean
+编译 Chan/Proofs/TrendTypeBasics.lean
+编译 ChanLab/Proved/Tower/TrendFormingReliability.lean
+编译 ChanLab/Proved/Tower/PostDepartureCoreShift.lean
+编译 ChanLab/Proved/Tower/GGRewrite.lean
+编译 ChanLab/Proved/Tower/OptionCallReplacement.lean
+编译 ChanLab/Proved/Fin/Pricing/CallReplication/Market.lean
+编译 ChanLab/Proved/Fin/Pricing/CallReplication/LongOnly.lean
+编译 ChanLab/Proved/Fin/Pricing/CallReplication.lean
+编译 Named/Market.lean
+编译 Named/Execution.lean
+编译 Named/Capacity.lean
+编译 Consumer.lean
+some [{ sold := 100, low := 2, high := 1 }, { sold := 100, low := 2, high := 1 }]
+none
+none
+'Named.identify' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.noLaterRescue' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.escrowCovers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.prices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.prepaid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.makeFills' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.sameCapital' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.exactFlow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.local_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.joint_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Named.allocation_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.readRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.splitLots' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.rootPx' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.privateCash' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.balances' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Consumer.noLongOnly' depends on axioms: [propext, Classical.choice, Quot.sound]
+exit=0
