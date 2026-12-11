@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;color:var(--foreground,#152734);font:15px/1.4 var(--font-sans,system-ui)}figure{margin:0}figcaption{font-weight:650;margin-bottom:8px}.row{display:grid;grid-template-columns:minmax(120px,.57fr) minmax(148px,1fr);align-items:center;gap:12px;margin:3px 0}.row b{font-size:14px}.row small{display:block;font:13px var(--font-mono,monospace);font-variant-numeric:tabular-nums}.lane{position:relative;height:28px;margin:0 8px;color:var(--chart-1,#2277ab)}.lane:before{content:"";position:absolute;left:0;right:0;top:14px;border-top:1px solid var(--border,#abb4bd)}.bar{position:absolute;left:var(--lo);width:calc(var(--hi) - var(--lo));top:12px;border-top:4px solid currentColor}.bar:before,.bar:after,.dot{content:"";position:absolute;top:-7px;box-sizing:border-box;width:10px;height:10px;border:2px solid currentColor;border-radius:100%;background:var(--background,#fff)}.bar:before{left:-5px}.bar:after{right:-5px}.closed:after,.dot{background:currentColor}.dot{left:50%;top:10px;transform:translateX(-50%)}.axis span{font:12px var(--font-mono,monospace);position:absolute;top:2px}.legend{margin-top:4px;font-size:13px;color:var(--muted-foreground,#586475)}.axis{height:18px}.axis:before{display:none}
+</style>
+<figure aria-label="固定甲例，第一股权重从零到一；分支、实选双枢和价格比较轨迹的等权保持范围。">
+<figcaption>甲例 · 三种“和等权一样”</figcaption>
+<div class="row"><span><b>020:58 分支</b><small>(9/25, 19/25]</small></span><div class="lane"><i class="bar closed" style="--lo:36%;--hi:76%"></i></div></div>
+<div class="row"><span><b>实选两枢及分支</b><small>(9/25, 3/5)</small></span><div class="lane" style="color:var(--chart-2,#127367)"><i class="bar" style="--lo:36%;--hi:60%"></i></div></div>
+<div class="row"><span><b>价格比较轨迹</b><small>{1/2}</small></span><div class="lane" style="color:var(--chart-3,#965713)"><i class="dot"></i></div></div>
+<div class="row"><span></span><div class="lane axis"><span style="left:0">0</span><span style="left:50%;transform:translateX(-50%)">½</span><span style="right:0">1</span></div></div>
+<div class="legend">横轴：第一股权重 w。空心端点不含，实心端点包含。</div></figure></html>

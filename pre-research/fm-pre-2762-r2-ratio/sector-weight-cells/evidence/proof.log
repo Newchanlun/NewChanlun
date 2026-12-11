@@ -1,0 +1,2 @@
+'WeightCells.outputOfOrder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WeightCells.eraseTags' depends on axioms: [propext, Classical.choice, Quot.sound]

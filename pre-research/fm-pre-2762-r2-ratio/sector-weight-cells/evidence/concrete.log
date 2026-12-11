@@ -1,0 +1,3 @@
+'WeightCells.leftEdge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WeightCells.rightEdge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WeightCells.anchors' depends on axioms: [propext, Classical.choice, Quot.sound]
