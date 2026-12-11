@@ -1,0 +1,9 @@
+(true, false, true, false)
+(some [(81, 85, true), (89, 93, true), (81, 89, false)],
+  some [(81, 85, true), (89, 93, true), (81, 89, true), (93, 85, true)], some (some 0, some 2, false, false, false))
+(some (84, false), false,
+  [(531, true, some (7, some "向上扩展"), true), (532, true, some (5, none), true), (533, true, some (5, none), true),
+    (535, true, some (5, none), true)])
+(([(0, 3), (3, 7)], some "向上扩展", [(0, 3), (3, 6)], some "向上扩展"), [(0, 3)], none, [(0, 3)], none)
+false
+(188, 188, 296, 308)

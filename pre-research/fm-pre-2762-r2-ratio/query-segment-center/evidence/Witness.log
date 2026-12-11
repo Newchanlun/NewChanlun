@@ -1,0 +1,8 @@
+some (28, 79, 78, 79, 84, false)
+(1281, false, [(307, 308, true, true), (308, 308, true, true), (309, 308, true, true)],
+  [(186, 188, true, true), (190, 188, true, true)],
+  [("原甲", true, false, true), ("原乙", true, false, false), ("临界并入", true, false, false), ("同读数域外", true, false, true)])
+(false, false, false)
+(([(1, 13, true), (13, 25, true), (25, 61, true), (61, 73, true), (73, 85, true), (85, 97, true), (97, 109, false)],
+    [(0, 3), (3, 7)], some "向上扩展", [(0, 3), (3, 6)], some "向上扩展"),
+  [(1, 13, true), (13, 25, true), (25, 61, true), (61, 73, true), (73, 109, false)], [(0, 3)], none, [(0, 3)], none)
