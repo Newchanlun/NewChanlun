@@ -19,6 +19,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [NT-17 技术段反例](ChanLab/Proved/Signal/NT17Technical/README.md)演示如何从一个公开 import 读取已否证的命题：从原 K 解析出的段界 71 已确认跌转涨，却对任意力度都没有三类点。
 
+[Fund G11：触价后的实际清仓与毛亏界](ChanLab/Proved/Fin/FundPriceExit/README.md)给出单重正股的公开入口。用同样的价格、不同的分片配额，可直接比较卖清后的毛回款、含费亏损和未卖完的余股。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
