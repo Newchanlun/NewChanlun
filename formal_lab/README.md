@@ -17,6 +17,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 默认只看每条条目的陈述（定理类型或命题定义体，与陈述摘要同一口径），计算其常量闭包时穿透 `Chan.*`、`ChanDyn.*`、`ChanLab.*` 与 `ChanLabTools.*` 下的定义值（含 `def`、`abbrev`、结构投影及编译器生成的辅助常量），不下钻 Mathlib、`Init`、`Std` 与 `Lean`。加 `--proofs` 会把证明体（成对条目的 `_proved`、`_refuted` 证明体及闭包内定理证明体）也算进闭包。查询沿用 `admit` 与 `stale` 的受信副本与封存做法，目标常量不存在时报错并退出非 0。文本输出沿用 `status` 列序并追加「经由」列（陈述直接引用且闭包包含目标常量的名称），`--json` 在每条记录中附加 `via` 数组。
 
+[NT-17 技术段反例](ChanLab/Proved/Signal/NT17Technical/README.md)演示如何从一个公开 import 读取已否证的命题：从原 K 解析出的段界 71 已确认跌转涨，却对任意力度都没有三类点。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：

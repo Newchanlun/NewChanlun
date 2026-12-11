@@ -97,11 +97,15 @@ theorem stage_coordinates :
       · rename_i s marks h
         simp [hn,hidx] at h
 
-/-- 成功观察不重编号：o 就是返回账的 origin，且不超过本层段数。 -/
-theorem book_bounds {m o : Nat} {d : Decomposition ℚ} (hd : stageBook? m o = some d) :
-    (o ≤ d.steps.length ∧ d.origin = o) ∧ d.steps.length < 142 := by
+/-- 对任意同政策塔，实际认证的起点就是 d.origin；若各层段数有上界，成功的起点也有该界。 -/
+theorem certifiedBookBounds {b : AltSeq ℚ} (w : LevelTower rule coarseDir b) {bound m o : Nat}
+    (allLen : w.stages?.all (fun (ls,top) =>
+      decide (top.items.length < bound) && ls.all (fun x => decide (x.1.items.length < bound))) = true)
+    {d : Decomposition ℚ}
+    (hd : Decomposition.ofTowerStage? w m (certifyStage centerPolicy rule m o) = some d) :
+    (o ≤ d.steps.length ∧ d.origin = o) ∧ d.steps.length < bound := by
   constructor
-  · unfold stageBook? Decomposition.ofTowerStage? at hd
+  · unfold Decomposition.ofTowerStage? at hd
     split at hd
     · contradiction
     · split at hd
@@ -119,9 +123,7 @@ theorem book_bounds {m o : Nat} {d : Decomposition ℚ} (hd : stageBook? m o = s
               · contradiction
             · contradiction
           · contradiction
-  · have allLen : tower.stages?.all (fun (ls,top) =>
-        decide (top.items.length < 142) && ls.all (fun x => decide (x.1.items.length < 142))) = true := by decide +kernel
-    unfold stageBook? Decomposition.ofTowerStage? at hd
+  · unfold Decomposition.ofTowerStage? at hd
     split at hd
     · contradiction
     · rename_i ls top hs
@@ -136,5 +138,10 @@ theorem book_bounds {m o : Nat} {d : Decomposition ℚ} (hd : stageBook? m o = s
           split at hsel
           · cases hsel; exact of_decide_eq_true ht
           · exact of_decide_eq_true (List.all_eq_true.mp hl _ (List.mem_of_getElem? hsel))
+
+/-- 成功观察不重编号：o 就是返回账的 origin，且不超过本层段数。 -/
+theorem book_bounds {m o : Nat} {d : Decomposition ℚ} (hd : stageBook? m o = some d) :
+    (o ≤ d.steps.length ∧ d.origin = o) ∧ d.steps.length < 142 :=
+  certifiedBookBounds tower (by decide +kernel) hd
 
 end ChanLab.Signal.NT17Reversal
