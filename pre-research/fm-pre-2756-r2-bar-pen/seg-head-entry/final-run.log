@@ -1,0 +1,56 @@
+3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+对照对象路径：/Volumes/AgentStorage/fm-2753-r2/w5-fm61/seg-three-behavior/rebuild-20261210T234535Z / /Volumes/AgentStorage/fm-2753-r2/w5-fm61/seg-continuations/rebuild-20261210T231328Z / /Volumes/AgentStorage/fm-2753-r2/w5-fm61/finite-seg-empty/rebuild-20261210T222333Z / /Volumes/AgentStorage/fm-2753-r2/w5-fm61/wipe-family/rebuild-20261210T214320Z
++ HeadRun
+'R2.Head.traces' depends on axioms: [propext]
++ HeadLabels
+HeadLabels.lean:44:40: warning: This simp argument is unused:
+  Bool.false_eq_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [eq, Option.isSome_none, ite_false]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+HeadLabels.lean:44:59: warning: This simp argument is unused:
+  ite_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [eq, Option.isSome_none, Bool.false_eq_true]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+'R2.Head.novel' depends on axioms: [propext, Quot.sound]
+'R2.Head.consume' depends on axioms: [propext, Quot.sound]
++ EntryTable
+'R2.Head.squeezeLaw' depends on axioms: [propext, Quot.sound]
++ EntryRead
+'R2.Head.rawObserve' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadStream
+'R2.Head.fromPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadMachine
+'R2.Head.correctness' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadSolo
+'R2.Head.oneTrue' depends on axioms: [propext, Quot.sound]
+'R2.Head.soloConsume' depends on axioms: [propext]
+'R2.Head.memoOnline' depends on axioms: [propext, Quot.sound]
++ HeadPeriod
+'R2.Head.entryPumps' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadBridge
+'R2.Head.actualPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.actualSolo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.useGate' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadNormalized
+'R2.Head.normalizedPump' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadExamples
+(some (true, true, false), some (false, true, false), some (true, true, true), some (false, false, false))
+[9, 10, 11, 12, 13, 14, 15, 16]
+[(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 1), (8, 1), (9, 1), (10, 2), (11, 2), (12, 3), (13, 3)]
+([(10, 0), (15, 1)],
+  [(1, 1, false), (2, 2, false), (3, 1, false), (4, 2, false), (5, 1, false), (6, 2, true), (7, 1, true), (8, 2, true),
+    (10, 0, true), (11, 1, false), (12, 0, true), (13, 1, false), (14, 0, true), (15, 1, true), (16, 0, true),
+    (17, 1, true)])
+'R2.Head.Checked.shortEvidence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.Checked.bandEvidence' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.Checked.suffixStable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.Checked.wideFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Head.Checked.twoSteps' depends on axioms: [propext, Classical.choice, Quot.sound]
+11 个入口标签模块重编通过。
