@@ -1,0 +1,18 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+源码重编：RatioOnline.Machine
+源码重编：RatioOnline.Wealth
+源码重编：RatioOnline.Exact
+源码重编：RatioOnline.Examples
+RatioOnline.Phase.watching
+RatioOnline.Phase.selling 5
+RatioOnline.Phase.settled { units := 10, price := 12, fee := 1 } { units := 15, price := 8, fee := 1 }
+{ cash := 0, a := 0, b := 15 }
+(122, 150, 122, 90)
+{ cash := 40, a := 0, b := 10 }
+RatioOnline.Phase.settled { units := 10, price := 12, fee := 1 } { units := 20, price := 6, fee := 1 }
+'RatioOnline.prefix_causal' depends on axioms: [propext]
+'RatioOnline.solvent_run' depends on axioms: [propext]
+'RatioOnline.exact_possible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RatioOnline.pnl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RatioOnline.beats_hold_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RatioOnline.Example.no_hindsight_choice' depends on axioms: [propext, Classical.choice, Quot.sound]
