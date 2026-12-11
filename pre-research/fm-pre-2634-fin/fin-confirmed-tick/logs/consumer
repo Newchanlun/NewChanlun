@@ -1,0 +1,8 @@
+'ConfirmedTick.noWindow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConfirmedTick.noExpiryFlip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConfirmedTick.onlineIsConsol' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConfirmedTick.Accounts.twoInScope' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConfirmedTick.Accounts.crossedReaders' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ConfirmedTick.Accounts.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NewClockTree.fromHistory' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NewClockTree.noArbitrageReal' depends on axioms: [propext, Classical.choice, Quot.sound]
