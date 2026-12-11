@@ -1,0 +1,65 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 ClockSeam/Price
+编译 ClockSeam/Market
+编译 ClockSeam/Quotes
+编译 ClockSeam/Reads
+编译 ClockSeam/Raw
+ClockSeam.exactGap (m t : Time) (h : t ≤ m) : farPrice t - nearPrice m t none = stay ^ (↑m - ↑t) * timeValue m
+ClockSeam.rise_iff (m i j : Time) (hi : i ≤ m) (hj : j ≤ m) :
+  nearPrice m i none < nearPrice m j none ↔
+    (stay ^ (↑m - ↑j) - stay ^ (↑m - ↑i)) * timeValue m < farPrice j - farPrice i
+ClockSeam.tie_iff (m i j : Time) (hi : i ≤ m) (hj : j ≤ m) :
+  nearPrice m i none = nearPrice m j none ↔
+    (stay ^ (↑m - ↑j) - stay ^ (↑m - ↑i)) * timeValue m = farPrice j - farPrice i
+ClockSeam.safeRise (m i j : Time) (hij : i ≤ j) (hj : j ≤ m)
+  (margin : stay ^ (↑m - ↑j) * 806 < farPrice j - farPrice i) : nearPrice m i none < nearPrice m j none
+ClockSeam.sameWindow :
+  have s := List.take 4 (stockTape none tape5);
+  have l := List.take 4 (farTape none tape5);
+  have a := nearTape none 5 tape4;
+  (∀ (i j : Fin 4), s[↑i]! ≤ s[↑j]! ↔ a[↑i]! ≤ a[↑j]!) ∧
+    turns s = turns a ∧
+      ClockSeam.measure s = (some 22600, some 22600, true, false, false) ∧
+        ClockSeam.measure l = (some 11271, some 11271, true, false, false) ∧
+          ClockSeam.measure a = (some 11271, some 11270, true, true, true) ∧
+            ∀ (k : Fin 4),
+              Chan.Defs.Dynamics.DivGeometry.passes Chan.Defs.Dynamics.ForceCompareMode.strict spec (List.take (↑k) a)
+                  Chan.Defs.Alt.Dir.up window =
+                false
+ClockSeam.windowReceipts :
+  actualWindow (List.take 4 (stockTape none tape5)) = some window ∧
+    actualWindow (List.take 4 (farTape none tape5)) = some window ∧ actualWindow (nearTape none 5 tape4) = some window
+ClockSeam.firstBreak :
+  have s := stockTape none tape5;
+  have l := farTape none tape5;
+  have a := nearTape none 3 tape4;
+  (∀ (k : Fin 4), turns (List.take (↑k) s) = turns (List.take (↑k) a)) ∧
+    turns (List.take 4 s) = [(1, Chan.Defs.Base.FractalKind.top), (2, Chan.Defs.Base.FractalKind.bottom)] ∧
+      turns (List.take 4 l) = turns (List.take 4 s) ∧
+        turns a = [(1, Chan.Defs.Base.FractalKind.top)] ∧
+          turns s =
+              [(1, Chan.Defs.Base.FractalKind.top), (2, Chan.Defs.Base.FractalKind.bottom),
+                (3, Chan.Defs.Base.FractalKind.top)] ∧
+            turns l = turns s ∧
+              turns (rolled none tape5) = [(1, Chan.Defs.Base.FractalKind.top), (3, Chan.Defs.Base.FractalKind.bottom)]
+ClockSeam.observedAtom (w : Leaf) (hw : seen 4 w = none) :
+  stockTape w tape5 = stockTape none tape5 ∧
+    farTape w tape5 = farTape none tape5 ∧
+      nearTape w 3 tape4 = nearTape none 3 tape4 ∧
+        nearTape w 5 tape4 = nearTape none 5 tape4 ∧ rolled w tape5 = rolled none tape5
+'ClockSeam.expandedNoArb' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.sameWindow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.windowReceipts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.rawWeakens' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.farDoesNotWeaken' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.firstBreak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ClockSeam.atomMass' depends on axioms: [propext, Classical.choice, Quot.sound]
+拍	正股	远月_元	近月5_元	近月3_元	拼接_分
+0	1000	652.490000000	652.489999999	652.489946473	65249
+1	1226	765.200000000	765.199999739	765.189294500	76519
+2	1012	653.510000000	653.509947845	651.368900000	65137
+3	1238	766.220000000	766.209569000	338.000000000	33800
+4	1024	654.530000000	652.443800000	到期后	65453
+5	1250	767.240000000	350.000000000	到期后	76724
+近月5原始力度差_前减后	0.010378585529
+前缀0..4的概率	0.000000000625
