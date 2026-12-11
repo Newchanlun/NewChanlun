@@ -1,0 +1,22 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译已入库 FundFills
+编译已入库 StockVoices/Allocation
+编译已入库 FundPriceExit/Execution
+编译已入库 FundPriceExit/Bounds
+编译 TO43.Read
+编译 TO43.Deal
+编译 TO43.Experiment
+编译 TO43.Quantifier
+编译 TO43.QuoteFacts
+'TO43.advance_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.event_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.scans_all' depends on axioms: [propext, Quot.sound]
+'TO43.structural_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.single_share_test' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.verified_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.touch_on_raw' depends on axioms: [propext]
+'TO43.tape_in_budget' depends on axioms: [propext]
+'TO43.open_and_first' depends on axioms: [propext, Quot.sound]
+'TO43.purchase_receipt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.same_entry_cash' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译完成

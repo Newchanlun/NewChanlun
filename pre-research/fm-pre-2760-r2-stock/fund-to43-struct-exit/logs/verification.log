@@ -1,0 +1,13 @@
+'TO43.advance_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.event_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.structural_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO43.single_share_test' depends on axioms: [propext, Classical.choice, Quot.sound]
+输入：合成原点 K 3120 根；读取到 2461 首次结构退出。
+正式三买：拍 1196，cut=5，原枢 [0,4) 核=[8000,14000]，冻结 zZone.GG=19000，全 cover 高=19000。
+买账：TO43/正股甲/级1，1 股 @ 22152；现金 37848。
+首触：拍 2203，前报 19622，点K开=低=高=19000，本重获配 1，三卖? false。
+价单对照：实际毛回款 19000，现金 56848，余股 0，损失 (some 3152)。
+正式三卖：拍 2461，cut=10，所破枢 [5,9) 核=[26000,30000]，marks=[0, 4, 9]，原买枢仍列 true。
+结构卖账：sim:同级首次正式三卖/v1；实卖 1 股 @ 10310，回款 10310，现金 48158，余股 0；毛亏 (some 11842)，价界 3152，超出 8690。
+入场后、退出前扫描 1264 拍，首触早于三卖 258 拍。
+同市场双账断言通过。
