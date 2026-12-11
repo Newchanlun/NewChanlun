@@ -25,6 +25,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [单重期权与正股：在同一条路径上比实际退出亏损](ChanLab/Proved/Fin/OptionExit/README.md)。从公开入口读取两本买卖账，区分本路径、任意非负回款和有限联合支持的少亏判据。
 
+[固定两股原价，换权重后重读两枢](ChanLab/Proved/Fin/Xidx/FixedWeights.md)：3/5 时等权的段界已变，19/25 仍是向上扩展；可以输入任意区间内的有理权重重算。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
