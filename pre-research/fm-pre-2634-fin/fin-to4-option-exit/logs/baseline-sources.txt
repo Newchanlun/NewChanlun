@@ -1,0 +1,7 @@
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/ChanLab/Proved/Fin/Expiry/Renewal.lean
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/ChanLab/Proved/Fin/FundFills.lean
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/ChanLab/Proved/Fin/Portfolio/JointLoss.lean
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/ChanLab/Proved/Fin/Prefix/Execution.lean
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/ChanLab/Proved/Signal/AmericanCRR.lean
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/lean-toolchain
+eb5186921d68b154185e9fa62698b6c561083e36:formal_lab/lake-manifest.json

@@ -1,0 +1,17 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 ChanLab/Proved/Signal/AmericanCRR
+编译 ChanLab/Proved/Fin/FundFills
+编译 ChanLab/Proved/Fin/Portfolio/JointLoss
+编译 ChanLab/Proved/Fin/Expiry/Renewal
+编译 ChanLab/Proved/Fin/Prefix/Execution
+编译 TO4/Comparison
+编译 TO4/Paths
+编译 TO4/TwoLoss
+编译 Consumer
+'TO4.OptionClose.actualReceipt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.Stock.bothFull' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.allNet_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.paired_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.Paths.original' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.Paths.terminal_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TO4.TwoLoss.crossed' depends on axioms: [propext, Classical.choice, Quot.sound]
