@@ -1,0 +1,1 @@
+{"A":["C"],"B":["A","B"],"actual":{"rootRate":"2","strictAll":[],"strictPath":null,"strictWinner":null,"tree":[["A","B"],"C"],"weakAll":["B","C"],"weakPath":[{"members":["A","B","C"],"rate":"2"},{"members":["A","B"],"rate":"2"},{"members":["B"],"rate":"3"}],"weakWinner":"B"},"guaranteed":false,"outside":[],"outsideRate":null,"rateA":"2","rateB":"2"}

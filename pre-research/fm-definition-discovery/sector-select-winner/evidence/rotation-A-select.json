@@ -1,0 +1,1 @@
+{"rootRate":"4","strictAll":["A"],"strictPath":[{"members":["A","B","C"],"rate":"4"},{"members":["A"],"rate":"6"}],"strictWinner":"A","tree":["A",["B","C"]],"weakAll":["A"],"weakPath":[{"members":["A","B","C"],"rate":"4"},{"members":["A"],"rate":"6"}],"weakWinner":"A"}

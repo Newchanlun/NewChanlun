@@ -1,0 +1,8 @@
+greedy	select	9/2	C	A,B,C
+one-cut	certify	2	∅	B,C
+rotation-A	select	4	A	A
+rotation-B	select	4	B	B
+single	select	2	A	A
+two-cuts	guarantee	19/4	∅	A,B
+two-cuts	select	19/4	∅	A,B
+weighted	certify	21/5	∅	A,B
