@@ -1,0 +1,45 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+重编 X46.Reader
+重编 X46.Prices
+重编 X46.Stream
+重编 X46.Account
+重编 X46.Competition
+'X46.other_exit_on_full_frame' depends on axioms: [propext, Quot.sound]
+'X46.buy_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'X46.new_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'X46.append_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'X46.new_first_for_following' depends on axioms: [propext, Quot.sound]
+'X46.causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+770 根已读，现报价 25690/20580，持有(全做/只B/另账)=true/false/true
+X46.Name.A/854：紧邻账新枢在；另一账未列。回试后的下一本层段实际端价 (some (24500, 25940))。
+854 根已读，现报价 25772/16504，持有(全做/只B/另账)=false/false/true
+938 根已读，现报价 26690/21580，持有(全做/只B/另账)=false/false/false
+950 根已读，现报价 26340/19690，持有(全做/只B/另账)=true/true/true
+X46.Name.B/1034：紧邻账新枢在；另一账未列。回试后的下一本层段实际端价 (some (18500, 19940))。
+1034 根已读，现报价 27192/19772，持有(全做/只B/另账)=false/false/true
+1118 根已读，现报价 27872/20690，持有(全做/只B/另账)=false/false/false
+全做：[((X46.Name.A, 770, 854, 25690, 25772),
+  84,
+  (0, 7, 15600, 19600),
+  (7, 10, 23200, 26200),
+  [(616, 700), (700, 784), (784, 852)]),
+ ((X46.Name.B, 950, 1034, 19690, 19772),
+  84,
+  (0, 7, 9600, 13600),
+  (7, 10, 17200, 20200),
+  [(796, 880), (880, 964), (964, 1032)])]；现金 100164；价格收益率/步 (some 93029/2124511620)；金额/步 (some 41/42)。
+仅B：[((X46.Name.B, 950, 1034, 19690, 19772),
+  84,
+  (0, 7, 9600, 13600),
+  (7, 10, 17200, 20200),
+  [(796, 880), (880, 964), (964, 1032)])]；现金 100082；价格收益率/步 (some 41/826980)；金额/步 (some 41/42)。
+第二本账：[((X46.Name.A, 770, 938, 25690, 26690),
+  168,
+  (0, 7, 15600, 19600),
+  (8, 11, 24200, 27200),
+  [(700, 784), (784, 868), (868, 936)]),
+ ((X46.Name.B, 950, 1118, 19690, 20690),
+  168,
+  (0, 7, 9600, 13600),
+  (8, 11, 18200, 21200),
+  [(880, 964), (964, 1048), (1048, 1116)])]；现金 102000；价格收益率/步 (some 56725/212451162)；金额/步 (some 125/21)。
