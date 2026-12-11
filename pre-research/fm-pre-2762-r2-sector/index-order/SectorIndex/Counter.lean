@@ -18,7 +18,7 @@ theorem notAll : ¬ Aligned (pair 1 2) revMarket ∧
     intro h; have q := h.1 0 1 (by decide +kernel) false; revert q; decide +kernel
   exact ⟨hh,fun v => hh ((universal ..).1 v)⟩
 
-/-- 不许用“只保上涨”偷换完整弱序。初末参考价相等，等权互相抵消，但换权即破并列。 -/
+/-- 不许用“只保上涨”偷换完整弱序。前两拍参考价相等，等权互相抵消，但换权即破并列。 -/
 def tiedRef : Fin 3 → ℚ := ![1,1,2]
 def tiedMarket (b : Bool) : Fin 3 → ℚ := if b then ![5,4,5] else ![2,3,4]
 
