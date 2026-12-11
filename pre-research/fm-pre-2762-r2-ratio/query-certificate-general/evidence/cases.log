@@ -1,0 +1,15 @@
+(189, 143, [(true, 1, 6), (false, 6, 12), (true, 12, 17)], [(true, 1, 6), (false, 6, 12), (true, 12, 17)],
+  [(true, 1, 7), (false, 7, 12), (true, 12, 17)])
+some [(true, 1, 6), (false, 6, 12), (true, 12, 17)]
+false
+[({ side := QCert.Side.lo, op := QCert.Test.le, lhs := 0, rhs := 1 }, false),
+ ({ side := QCert.Side.lo, op := QCert.Test.le, lhs := 1, rhs := 0 }, true),
+ ({ side := QCert.Side.hi, op := QCert.Test.le, lhs := 0, rhs := 1 }, true),
+ ({ side := QCert.Side.lo, op := QCert.Test.lt, lhs := 0, rhs := 1 }, false),
+ ({ side := QCert.Side.hi, op := QCert.Test.lt, lhs := 0, rhs := 1 }, false)]
+(true, false, [1])
+true
+false
+(31, [(true, 1, 5), (false, 5, 9), (true, 9, 13), (false, 13, 17), (true, 17, 21), (false, 21, 25), (true, 25, 29)],
+  [(true, 1, 29)], [(true, 1, 13), (false, 13, 25)])
+(true, true)
