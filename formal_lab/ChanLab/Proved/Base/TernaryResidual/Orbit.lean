@@ -1,0 +1,102 @@
+module
+
+public import ChanLab.Proved.Base.TernaryResidual.Belt
+
+/-! 低带整周期上的后缀等价：分别构造分离后缀与永久非空类。 -/
+
+@[expose] public section
+
+namespace ChanLab.Base.TernaryResidual
+
+section
+open Chan.Defs Chan.Defs.Base Chan.Defs.Order ScanCore Chan.Proofs.KlineBasics Fold Guard Guard.Market
+open Cycle.Checked Drop
+
+namespace Orbit
+set_option maxRecDepth 22000
+theorem getCert (s:st F) (ok:TopTwo (fun w=>cert w=true) s):cert (Anchor.anchor s).reverse=true:=by
+  obtain ⟨t,eq,m⟩:=anchorCert _ ok
+  exact (certSpec _).mpr ⟨_,by simpa using eq,m⟩
+theorem phaseWalk (h:List B) (post:List (K F)) (eq:norm pol h=old++post) (pre extra:Path)
+    (split:scanLocalFractals (norm pol h)=pre++extra) (late:∀x∈extra,20≤x.center)
+    (start:stage (walkPre pol h pre)):
+    let s:=stack oldPenRule (norm pol h)
+    Locked s ∨ cert (Anchor.anchor s).reverse=true := by
+  induction extra generalizing pre with
+  | nil=>
+    rw [List.append_nil] at split
+    have z:stack oldPenRule (norm pol h)=walkPre pol h pre:=by simp only [stack,walkPre,split]
+    rw [z];obtain ⟨alt,se,p⟩:=start;right;rw [se]
+    simpa only [Anchor.anchor,List.head?_cons,Option.map_some,Option.getD_some,List.reverse_reverse] using p leader (by simp [members])
+  | cons x rest ih=>
+    have ⟨mx,_,_,_⟩:=reach pol h pre rest x split
+    have ps:=phaseStep h post eq x mx (late _ (by simp)) _ start
+    dsimp only at ps
+    rw [scanExact pol h pre rest x split] at ps
+    have ne:walkPre pol h (pre++[x])=penPivots.stepPivots (Drop.E pol h) (walkPre pol h pre) x:=by simp [walkPre]
+    rw [←ne] at ps
+    have more:scanLocalFractals (norm pol h)=(pre++[x])++rest:=by simpa using split
+    rcases ps with ph|large
+    · exact ih _ more (fun y hy=>late _ (by simp [hy])) ph
+    · exact (carry (fun w=>cert w=true) grows pol h (pre++[x]) rest more large).imp id (getCert _)
+
+theorem eleven (u:List B):emptyAt pol .preferEarlier (low 11++u)=false:=by
+  let full:=norm pol (low 11++u)
+  obtain ⟨post,rev⟩:=klineNormalize_dropLast_prefix pol (low 11) u
+  have eq:full=old++post:=rev.symm
+  obtain ⟨extra,sc,late⟩:=suffixScan old post
+  have split:scanLocalFractals full=pool++extra:=eq ▸ sc
+  have bind:walkPre pol (low 11++u) pool=s₄:=by
+    change pool.foldl (penPivots.stepPivots (rawEdge oldPenRule full)) []=_
+    rw [eq];exact sameFold _ _ _
+  rcases phaseWalk (low 11++u) post eq pool extra split (by simpa [entry.2.2.2.2.2.2.2.2.2] using late)
+    (by rw [bind];exact entryStage) with lk|good
+  · exact lockedRead _ _ _ lk
+  · obtain ⟨t,hd,hit⟩:=(certSpec _).mp good
+    simp only [List.reverse_reverse] at hd
+    change Anchor.anchor (stack oldPenRule full)=first::second::t at hd
+    have lv:live ((Anchor.anchor (stack oldPenRule full)).map mark):=by
+      rw [hd];exact ⟨bottom,hit,by rw [fixed.2.2.1];exact ⟨by decide,rfl⟩⟩
+    apply (show emptyAt pol .preferEarlier (low 11++u)=false ↔ live ((penPivots oldPenRule full .preferEarlier).map mark) by
+      simpa only [emptyAt,rows] using trueGate oldPenRule full .preferEarlier).mpr
+    change live ((penPivots.saturatePivots .preferEarlier (rawEdge oldPenRule full)
+      (scanLocalFractals full) _ (Anchor.anchor (stack oldPenRule full))).map mark)
+    rw [eq] at hd lv ⊢;exact stableLive post _ _ ⟨_,hd⟩ lv
+
+theorem _root_.ChanLab.Base.TernaryResidual.permanently_nonempty (n:Nat) (large:11≤n) (u:List B):observe (low n++u)=false:=by
+  obtain ⟨k,rfl⟩:=Nat.exists_eq_add_of_le large
+  rw [lowAdd,List.append_assoc];exact eleven _
+theorem smallRead : ∀i:Fin 11,observe (low i.val)=decide (i.val<9) := by decide +kernel
+theorem boundary :
+    observe (low 9++[Guard.Market.E,A])=true ∧
+    observe (low 10++[Guard.Market.E,A])=false ∧
+    observe (low 10++[D,A])=true:=by decide +kernel
+theorem sep (i j:Nat) (lt:i<j) (hj:j≤11) : ∃u:List B,observe (low i++u)≠observe (low j++u):=by
+  by_cases a:i<9
+  · by_cases b:j≤9
+    · refine ⟨low (9-j),?_⟩
+      rw [←lowAdd,←lowAdd]
+      have x:=smallRead ⟨i+(9-j),by omega⟩
+      have y:=smallRead ⟨j+(9-j),by omega⟩
+      change observe (low (i+(9-j)))=decide (i+(9-j)<9) at x
+      change observe (low (j+(9-j)))=decide (j+(9-j)<9) at y
+      rw [x,y,decide_eq_true (by omega),decide_eq_false (by omega)];decide
+    · refine ⟨[],?_⟩;simp only [List.append_nil]
+      have x:=smallRead ⟨i,by omega⟩
+      change observe (low i)=decide (i<9) at x;rw [x,decide_eq_true a]
+      rcases (by omega : j=10 ∨ j=11) with rfl|rfl
+      · decide +kernel
+      · simpa only [List.append_nil] using (show true≠observe (low 11++[]) by rw [permanently_nonempty 11 (by decide)];decide)
+  · rcases (by omega : i=9 ∧ j=10 ∨ i=9 ∧ j=11 ∨ i=10 ∧ j=11) with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩
+    · exact ⟨_,by rw [boundary.1,boundary.2.1];decide⟩
+    · exact ⟨_,by rw [boundary.1,permanently_nonempty 11 (by decide)];decide⟩
+    · exact ⟨_,by rw [boundary.2.2,permanently_nonempty 11 (by decide)];decide⟩
+theorem clipped (n:Nat) (u:List B):observe (low n++u)=observe (low (min n 11)++u):=by
+  by_cases small:n≤11
+  · rw [Nat.min_eq_left small]
+  · rw [Nat.min_eq_right (by omega),permanently_nonempty n (by omega),permanently_nonempty 11 (by decide)]
+
+end Orbit
+end
+
+end ChanLab.Base.TernaryResidual
