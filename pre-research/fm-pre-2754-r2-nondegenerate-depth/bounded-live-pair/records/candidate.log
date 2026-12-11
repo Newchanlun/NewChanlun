@@ -1,0 +1,57 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 BoundTile
+通过 BoundLane
+通过 BoundBooks
+通过 BoundOffer
+通过 BoundEvent
+通过 BoundPath
+通过 BoundFlow
+'R2.Bounded.exactCuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.pairableEnds' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 BoundCover
+通过 Bound92Geom
+通过 Frozen443
+'R2.Bounded.Case92.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.Case92.closedAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.Case92.original443' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Bound92
+'R2.Bounded.Case92.alignedSnapshot' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 BoundSnapshot
+通过 BoundFamily
+'R2.Bounded.fixed101' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.anyFixedDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.recalc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.full' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.firstProposal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.rereads' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 BoundConsumer
+[(20, [0, 10], some [(0, 10, "涨", [1, 7])], some ([1], [(0, 10, "涨", [1, 7])]), none, some []),
+  (21, [0, 10, 21], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18])], some ([2], [(0, 21, "涨", [1, 7, 12, 18])]),
+    none, some [true]),
+  (30, [0, 10, 21], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18])], some ([2], [(0, 21, "涨", [1, 7, 12, 18])]),
+    none, some [true]),
+  (31, [0, 10, 21, 31], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28])],
+    some ([2, 3], [(0, 21, "涨", [1, 7, 12, 18]), (21, 31, "跌", [22, 28])]), some [2], some [true]),
+  (41, [0, 10, 21, 31], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28])],
+    some ([2, 3], [(0, 21, "涨", [1, 7, 12, 18]), (21, 31, "跌", [22, 28])]), some [2], some [true]),
+  (42, [0, 10, 21, 31, 42],
+    some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28]), (31, 42, "跌", [33, 39])],
+    some ([2, 4], [(0, 21, "涨", [1, 7, 12, 18]), (21, 42, "跌", [22, 28, 33, 39])]), none, some [true, true]),
+  (51, [0, 10, 21, 31, 42],
+    some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28]), (31, 42, "跌", [33, 39])],
+    some ([2, 4], [(0, 21, "涨", [1, 7, 12, 18]), (21, 42, "跌", [22, 28, 33, 39])]), none, some [true, true]),
+  (52, [0, 10, 21, 31, 42, 52],
+    some
+      [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28]), (31, 42, "跌", [33, 39]),
+        (42, 52, "涨", [43, 49])],
+    some ([2, 4, 5], [(0, 21, "涨", [1, 7, 12, 18]), (21, 42, "跌", [22, 28, 33, 39]), (42, 52, "涨", [43, 49])]),
+    some [2, 4], some [true, true])]
+[(20, [], none), (21, [], none), (30, [], none), (31, [(0, 21)], some [0, 441]), (41, [(0, 21)], some [0, 441]),
+  (42, [(0, 21)], some [0, 441]), (51, [(0, 21)], some [0, 441]), (52, [(0, 21), (21, 42)], some [0, 441, 882])]
+[]
+[(0, 21)]
+[(1, 0, 0), (33, 1, 0), (443, 20, 0), (453, 21, 0), (662, 30, 0), (663, 31, 1), (883, 41, 1), (894, 42, 1),
+  (1103, 51, 1), (1104, 52, 2), (1545, 73, 3)]
+(92, 100, 191, 100, 100)
+通过 BoundProbe
+Lean 导出 882 笔，与 cycle.csv 全部相等；其中前 443 笔与冻结原表相等；实用 100 至 191 共 92 档。
