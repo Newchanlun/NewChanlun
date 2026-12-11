@@ -1,0 +1,17 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+原生源码 780360ced79df81aecdfca1b44531d6c8cb9c4ce 匹配模块 58
+[some (7, 10, none, false, true, some 0, false, []), some (8, 10, none, false, true, some 0, false, []),
+  some (9, 10, some (12, 15, 12), false, true, some 0, false, []),
+  some (10, 10, some (12, 15, 12), false, true, some 0, false, []),
+  some (11, 10, some (12, 15, 10), true, true, some 0, false, [11])]
+[some (7, 12, none, false, true, some 0, false, []), some (8, 12, none, false, true, some 0, false, []),
+  some (9, 12, some (12, 15, 12), true, true, some 0, false, [9]),
+  some (10, 12, some (12, 15, 12), true, true, some 0, false, [9]),
+  some (11, 12, some (12, 15, 10), true, true, some 0, false, [9])]
+(some (29, true, false, 10, none, false, [9, 18]), some (29, true, true, 7, some 2, true, [9, 18, 29]))
+(true, true, true, some (true, false, [9, 18]))
+'AfterBreak.edge_native' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AfterBreak.no_rejoin' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AfterBreak.ordinary_not_published' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AfterBreak.Budget.budget_native' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BrokenExample.lower_common' depends on axioms: [propext, Classical.choice, Quot.sound]
