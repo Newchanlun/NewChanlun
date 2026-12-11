@@ -1,0 +1,9 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+原生 780360ced79df81aecdfca1b44531d6c8cb9c4ce：53 个源码模块与缓存匹配
+已审依赖 08297d87992ade4cf61266aca3ab855e8622b3a4
+'KernelBridge.native_parents' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KernelBridge.beyond' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KernelBridge.first_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KernelBridge.receipt_fork' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KernelBridge.tower_fired' depends on axioms: [propext, Classical.choice, Quot.sound]
+'KernelBridge.tower_waiting' depends on axioms: [propext, Classical.choice, Quot.sound]
