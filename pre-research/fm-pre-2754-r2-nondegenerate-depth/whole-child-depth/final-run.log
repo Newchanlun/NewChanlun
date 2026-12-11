@@ -1,0 +1,184 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 IntervalDP
+'R2.Whole.solve_best' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.solve_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Best.unique' depends on axioms: [propext, Quot.sound]
+'R2.Whole.Best.noJoin' depends on axioms: [propext, Quot.sound]
+通过 WholeRoute
+通过 IntervalWindows
+通过 TypedInterval
+'R2.Whole.free_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.prescribed_iff' depends on axioms: [propext, Quot.sound]
+'R2.Whole.decompose_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeBooks
+通过 WholeRead
+通过 WholeEvidence
+'R2.Whole.full_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeContract
+'R2.Whole.fixed_feasible_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FixedLaw
+通过 FixedSigns
+'R2.WholeDeep.parentDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ForcedPath
+通过 Shift
+'R2.CanonDeep.scorePre' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ScoreShift
+通过 Stamps
+通过 ScoreMs
+通过 Cell
+通过 Coarse
+通过 Tile
+'R2.CanonDeep.ascendRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.certifiedRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Row
+通过 Zig
+'R2.CanonDeep.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Depth
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CellRank
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Decimal
+'R2.CanonDeep.realizedAllDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Realize
+'R2.CanonDeep.rowAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.defaultRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryCanonicalDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CanonRow
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.neverEarlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.canonicalOnline' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Online
+'R2.CanonDeep.emittedGo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.emittedFinite' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Published
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Trigger
+'R2.CanonDeep.finiteCanonicalConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CanonicalDepth
+通过 Scratch/WF1M9RevLive
+通过 Tick
+'R2.StreamDepth.ticks_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Track
+'R2.StreamDepth.confirmedMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.actualStages' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Flow
+'R2.StreamDepth.tick_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.reader' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.readersMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.absentBefore' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.livePremise' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Stream
+'R2.StreamDepth.blockFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.countEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.labels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.fixedDepthStream' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Infinite
+'R2.UniversalStream.self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.units' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Spine
+'R2.UniversalStream.confirmedAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.labelsAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Towers
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+通过 BookSplit
+'R2.Atomize.split_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.nonempty_of_rank' depends on axioms: [propext, Quot.sound]
+'R2.Atomize.defaultRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ConfirmedCover
+通过 ExecutableAtoms
+通过 DirectionalRead
+'R2.WholeDeep.readCells' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NetBank
+'R2.WholeDeep.oneMarket' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.stageRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.emptyStops' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeDepth
+'R2.WholeDeep.identities' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Identities
+'R2.WholeDeep.Refit.bookStamp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.Refit.trueEdge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.Refit.differs' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Refitted
+'R2.WholeDeep.Branch.forked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.Branch.sameStart' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Branch
+R2.WholeDeep.parentDecomp {P : Type} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {ms : List ℕ}
+  {fs : List (Chan.Defs.Level.Finished xs)} (a : R2.WholeDeep.Aligned ms fs) :
+  R2.Whole.decompose (R2.WholeDeep.fixedF xs ms fs) fs.length = some (R2.WholeDeep.allEnd 0 fs.length, fs)
+R2.WholeDeep.stageRow (t n h k : ℕ) (hn : 0 < n) (hh : 0 < h) :
+  have s := R2.CanonDeep.st (R2.UniversalStream.edge t) (9 * n) h;
+  have ms := R2.Whole.marks R2.CanonDeep.rule k s.items;
+  ∃ fs,
+    R2.WholeDeep.netBank s.items ms = some fs ∧
+      fs.length = n ∧
+        R2.WholeDeep.result k s = some (R2.WholeDeep.allEnd 0 n, fs) ∧
+          R2.WholeDeep.Aligned ms fs ∧
+            ms = R2.CanonDeep.marks n 9 ∧
+              R2.Whole.marksOut fs = ms ∧
+                s.ascend Chan.Defs.Level.CoarseDirPolicy.firstSegment (R2.CanonDeep.marks n (9 * h)) =
+                    some (ms, R2.CanonDeep.st (R2.UniversalStream.edge (t + 1)) n (9 * h)) ∧
+                  R2.WholeDeep.rise k s = some (R2.CanonDeep.st (R2.UniversalStream.edge (t + 1)) n (9 * h))
+R2.WholeDeep.oneMarket (k N : ℕ) (hn : 0 < N) :
+  have b := Chan.Defs.Level.Stage.bottom (R2.UniversalStream.base (R2.StreamDepth.clock k N));
+  have s := R2.CanonDeep.st (R2.UniversalStream.edge k) (9 * N) (9 ^ k);
+  have ms := R2.Whole.marks R2.CanonDeep.rule k s.items;
+  R2.WholeDeep.go k 0 b = some s ∧
+    R2.WholeDeep.go (k + 1) 0 b = some (R2.CanonDeep.st (R2.UniversalStream.edge (k + 1)) N (R2.StreamDepth.width k)) ∧
+      ∃ fs,
+        R2.WholeDeep.result k s = some (R2.WholeDeep.allEnd 0 N, fs) ∧
+          fs.length = N ∧
+            ms = R2.CanonDeep.marks N 9 ∧
+              R2.Whole.marksOut fs = ms ∧
+                R2.WholeDeep.Aligned ms fs ∧
+                  s.ascend Chan.Defs.Level.CoarseDirPolicy.firstSegment
+                        (R2.CanonDeep.marks N (R2.StreamDepth.width k)) =
+                      some (ms, R2.CanonDeep.st (R2.UniversalStream.edge (k + 1)) N (R2.StreamDepth.width k)) ∧
+                    ∀ (j : ℕ) (hj : j < fs.length), Chan.Defs.Level.classifyTrend fs[j] = some (R2.WholeDeep.flag j)
+R2.WholeDeep.identities (k N : ℕ) (hn : 0 < N) :
+  have b := Chan.Defs.Level.Stage.bottom (R2.UniversalStream.base (R2.StreamDepth.clock k N));
+  have s := R2.CanonDeep.st (R2.UniversalStream.edge k) (9 * N) (9 ^ k);
+  R2.WholeDeep.go k 0 b = some s ∧
+    ∃ ix fs,
+      R2.WholeDeep.result k s = some (ix, fs) ∧
+        fs.length = N ∧
+          R2.WholeDeep.counts 0 ix = List.replicate N 1 ∧
+            ∀ (j : ℕ) (hj : j < fs.length),
+              s.raw[fs[j].first]? = some (j * R2.StreamDepth.width k) ∧
+                s.raw[fs[j].stop]? = some ((j + 1) * R2.StreamDepth.width k) ∧
+                  Chan.Defs.Level.classifyTrend fs[j] = some (R2.WholeDeep.flag j)
+R2.WholeDeep.emptyStops (k : ℕ) (s : Chan.Defs.Level.Stage ℚ)
+  (e : ChanLab.Tower.confirmedRow R2.CanonDeep.rule k s.items = []) :
+  R2.WholeDeep.result k s = some ([], []) ∧ R2.WholeDeep.rise k s = none
+R2.WholeDeep.Refit.trueEdge : R2.WholeDeep.Refit.E 6 8 = true
+R2.WholeDeep.Refit.differs : ∃ ps, R2.Whole.solve R2.WholeDeep.Refit.E 8 = some ps ∧ ps ≠ R2.WholeDeep.allEnd 0 8
+R2.WholeDeep.Branch.forked :
+  R2.WholeDeep.Branch.original <+: R2.WholeDeep.Branch.fork ∧
+    R2.WholeDeep.Branch.desc R2.WholeDeep.Branch.original =
+        { marks := [0, 9], source := some [(0, 9, some Chan.Defs.Level.TrendKind.uptrend)],
+          chosen := some [(0, 9, some Chan.Defs.Level.TrendKind.uptrend)] } ∧
+      R2.WholeDeep.Branch.desc R2.WholeDeep.Branch.fork =
+        { marks := [0, 9, 20],
+          source :=
+            some [(0, 9, some Chan.Defs.Level.TrendKind.uptrend), (9, 20, some Chan.Defs.Level.TrendKind.uptrend)],
+          chosen := some [(0, 20, some Chan.Defs.Level.TrendKind.uptrend)] }
+通过 WholeDepthConsume
+some
+  ([1, 2, 3, 4, 5, 6, 8], [(0, 9, 1), (9, 18, -1), (18, 27, 1), (27, 36, -1), (36, 45, 1), (45, 54, -1), (54, 72, 1)])
+通过 Read74
+([[0, 9, 18, 27, 36, 45, 54, 63, 72, 81], [0, 81]], some ([0, 9, 18, 27, 36, 45, 54, 72, 81], [0]), none)
+通过 Next83
+已从源码重建；第三方单独导入成功：/tmp/whole-depth-2754.A6mQ61
