@@ -1,0 +1,28 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+原生源码 780360ced79df81aecdfca1b44531d6c8cb9c4ce 匹配模块 53
+[(2, 0, some (38, 4, none, [], [], [])),
+ (10, 0, some (118, 12, none, [], [], [])),
+ (10, 1, some (127, 13, none, [], [], [])),
+ (10, 2, some (136, 14, some 11, [], [], [])),
+ (10, 7, some (181, 19, some 11, [], [], [])),
+ (10,
+  8,
+  some (190,
+   20,
+   some 11,
+   [20],
+   [0, 190],
+   [{ i := 0, j := 20, up := false, left := 0, right := 190, lo := 3, hi := 57, entry := 8, exit := 56 }])),
+ (18, 0, some (198, 20, none, [], [], [])),
+ (18,
+  8,
+  some (270,
+   28,
+   some 19,
+   [28],
+   [0, 270],
+   [{ i := 0, j := 28, up := false, left := 0, right := 270, lo := 3, hi := 89, entry := 8, exit := 88 }])),
+ (26, 0, some (278, 28, none, [], [], []))]
+'Reach.stair_confirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reach.stream_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reach.tiling_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
