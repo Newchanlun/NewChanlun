@@ -1,0 +1,172 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+通过 BookSplit
+'R2.Atomize.split_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.nonempty_of_rank' depends on axioms: [propext, Quot.sound]
+'R2.Atomize.defaultRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ConfirmedCover
+通过 ExecutableAtoms
+通过 IntervalWindows
+通过 IntervalDP
+通过 TypedInterval
+通过 DirectionalRead
+'R2.Directional.row_success' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.stableRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalRows
+'R2.Directional.clipped_search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_fallback' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalBooks
+'R2.Directional.confirmedTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalChain
+'R2.Directional.noMatch_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.whole_consolidation' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalPriority
+通过 FeedbackCore
+'R2.Feedback.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Feedback.local_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FeedbackShape
+'R2.RuleView.next_seed' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 RuleIncidence
+'R2.RuleView.deterministic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.seeded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 RowAdapter
+'R2.RuleView.publicTowers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.actualAscend' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ActualRows
+通过 RuleCovariance
+通过 RuleSymmetries
+'R2.RuleView.allInterface' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 RuleLaws
+'R2.Feedback.feed_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Feedback.base_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FeedbackStable
+'R2.Feedback.retained' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FeedbackCoordinates
+'R2.Interval.Cases.sameWindows_fourToZero' depends on axioms: [propext, Quot.sound]
+'R2.Interval.fixedBook_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.search_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.concreteBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.qVerdicts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Interval.Cases.noType' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 IntervalCases
+'R2.Atomize.Cases.keepTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.unchangedMiddleImpossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.actualRefinement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.greedyMiddleKinds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.Cases.allEnds' depends on axioms: [propext, Quot.sound]
+通过 AtomCases
+'R2.Directional.Cases.sixteen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.Cases.seventeen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.Cases.feedback_changes_input' depends on axioms: [propext, Quot.sound]
+通过 DirectionalCases
+'R2.Feedback.Cases.actual_default' depends on axioms: [propext, Quot.sound]
+'R2.Feedback.Cases.truePriceStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Feedback.Cases.visibleAt61' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Feedback.Cases.trueUp' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FeedbackCases
+'R2.RuleView.Cases.fixed_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.up_obstruction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.down_obstruction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.same_kind' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.two_down_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.changed_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.actual_two_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RuleView.Cases.not_whole_subblocks' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 MaximalityCases
+R2.RuleView.allInterface.{u} (p : ChanLab.Signal.CenterPolicy) : Chan.Defs.Level.InterfaceLaws (rowAdapter p)
+R2.RuleView.deterministic.{u} (p : ChanLab.Signal.CenterPolicy) : Chan.Defs.Level.DeterministicRule (rowAdapter p)
+R2.RuleView.minThree.{u} (p : ChanLab.Signal.CenterPolicy) : Chan.Proofs.CanonicalTower.MinThree (rowAdapter p)
+R2.RuleView.unique.{u} {P : Type u} [LinearOrder P] (p : ChanLab.Signal.CenterPolicy) (base : Chan.Defs.Alt.AltSeq P) :
+  Chan.Proofs.CanonicalTower.LocalCanonicalUnique (rowAdapter p) Chan.Defs.Level.CoarseDirPolicy.firstSegment base
+R2.RuleView.actualAscend.{u_1} {P : Type u_1} [LinearOrder P] (p : ChanLab.Signal.CenterPolicy) (k : ℕ)
+  (s : Chan.Defs.Level.Stage P) :
+  Option.map Prod.snd
+      (s.ascend Chan.Defs.Level.CoarseDirPolicy.firstSegment
+        (R2.Feedback.project s (0 :: ChanLab.Tower.confirmedRow (rowAdapter p) k s.items))) =
+    R2.Feedback.feed p k s
+R2.RuleView.publicTowers.{u_1} {P : Type u_1} [LinearOrder P] (p : ChanLab.Signal.CenterPolicy)
+  (base : Chan.Defs.Alt.AltSeq P) :
+  ChanLab.Tower.canonicalCuts (rowAdapter p) Chan.Defs.Level.CoarseDirPolicy.firstSegment base =
+      feedbackCuts p 0 (Chan.Defs.Level.Stage.bottom base) base.items.length ∧
+    ChanLab.Tower.confirmedCuts (rowAdapter p) Chan.Defs.Level.CoarseDirPolicy.firstSegment base =
+      feedbackCuts p 0 (Chan.Defs.Level.Stage.bottom base) base.items.length
+R2.RuleView.Cases.not_whole_subblocks :
+  (ChanLab.Tower.canonicalCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+          Chan.Defs.Level.CoarseDirPolicy.firstSegment base26).head? =
+      some [0, 9, 17, 26] ∧
+    (ChanLab.Tower.confirmedCuts (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+            Chan.Defs.Level.CoarseDirPolicy.firstSegment base26).head? =
+        some [0, 9, 17, 26] ∧
+      (ChanLab.Tower.confirmedCuts (rowAdapter ChanLab.Signal.CenterPolicy.maxExt)
+            Chan.Defs.Level.CoarseDirPolicy.firstSegment base26).head? =
+        some [0, 9, 14, 17, 26]
+R2.RuleView.Cases.fixed_sound {xs : List (Chan.Defs.Alt.Seg ℕ)} {l r m : Chan.Defs.Level.Finished xs}
+  (h : fixed xs = some (l, r, m)) : ledger xs = some [l, r] ∧ l.stop = r.first ∧ R2.TypedGlue.Matches m l r
+R2.RuleView.Cases.up_obstruction :
+  strict up16 = true ∧
+    rowPair (List.take 10 up16) = ([9], [0, 9]) ∧
+      rowPair up16 = ([9, 16], [0, 9, 16]) ∧
+        readPair up16 =
+          some
+            { first := 0, cut := 9, stop := 16,
+              types :=
+                (some Chan.Defs.Level.TrendKind.consolidation, some Chan.Defs.Level.TrendKind.consolidation,
+                  some Chan.Defs.Level.TrendKind.uptrend),
+              windows := [(2, 7, 103, 112), (10, 14, 115, 122)], joinUp := true, joinDown := false }
+R2.RuleView.Cases.down_obstruction :
+  strict down21 = true ∧
+    rowPair (List.take 12 down21) = ([11], [0, 11]) ∧
+      Option.map (fun fs => List.map (fun f => (Chan.Defs.Level.classifyTrend f, coords f)) fs)
+            (ledger (Chan.Proofs.CanonicalTower.prices (List.take 12 down21))) =
+          some [(some Chan.Defs.Level.TrendKind.downtrend, [(3, 6, 97, 99), (8, 11, 91, 94)])] ∧
+        rowPair down21 = ([11, 21], [0, 11, 21]) ∧
+          readPair down21 =
+            some
+              { first := 0, cut := 11, stop := 21,
+                types :=
+                  (some Chan.Defs.Level.TrendKind.downtrend, some Chan.Defs.Level.TrendKind.consolidation,
+                    some Chan.Defs.Level.TrendKind.downtrend),
+                windows := [(3, 6, 97, 99), (8, 11, 91, 94), (13, 19, 81, 89)], joinUp := false, joinDown := true }
+R2.RuleView.Cases.two_down_fixed :
+  ∃ l r m,
+    ledger (Chan.Proofs.CanonicalTower.prices doubleDown21) = some [l, r] ∧
+      l.stop = r.first ∧
+        R2.TypedGlue.Matches m l r ∧
+          Chan.Defs.Level.classifyTrend l = some Chan.Defs.Level.TrendKind.downtrend ∧
+            Chan.Defs.Level.classifyTrend r = some Chan.Defs.Level.TrendKind.downtrend ∧
+              Chan.Defs.Level.classifyTrend m = some Chan.Defs.Level.TrendKind.downtrend
+R2.RuleView.Cases.changed_book :
+  strict flat18 = true ∧
+    rowPair flat18 = ([9, 18], [0, 9, 18]) ∧
+      readPair flat18 =
+          some
+            { first := 0, cut := 9, stop := 18,
+              types :=
+                (some Chan.Defs.Level.TrendKind.consolidation, some Chan.Defs.Level.TrendKind.consolidation, none),
+              windows := [(0, 7, 0, 1), (9, 16, 0, 1)], joinUp := false, joinDown := false } ∧
+        Option.map (fun f => (f.first, f.stop, Chan.Defs.Level.classifyTrend f, coords f))
+            (R2.Interval.search (Chan.Proofs.CanonicalTower.prices flat18) 0 18
+              Chan.Defs.Level.TrendKind.consolidation) =
+          some (0, 18, some Chan.Defs.Level.TrendKind.consolidation, [(0, 16, 0, 1)])
+R2.RuleView.Cases.actual_two_rows :
+  ChanLab.Tower.canonicalCuts (rowAdapter ChanLab.Signal.CenterPolicy.maxExt)
+        Chan.Defs.Level.CoarseDirPolicy.firstSegment R2.Feedback.Cases.base61 =
+      [[0, 9, 14, 17, 26, 35, 40, 43, 52, 61], [0, 61]] ∧
+    ChanLab.Tower.confirmedCuts (rowAdapter ChanLab.Signal.CenterPolicy.maxExt)
+        Chan.Defs.Level.CoarseDirPolicy.firstSegment R2.Feedback.Cases.base61 =
+      [[0, 9, 14, 17, 26, 35, 40, 43, 52, 61], [0, 61]]
+通过 RuleConsume
+已从源码重建；第三方单独导入成功：/tmp/feedback-rule-2754.CXpDIc
