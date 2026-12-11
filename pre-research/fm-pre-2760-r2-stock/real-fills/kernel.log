@@ -1,0 +1,23 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+("买腿截量", { cash := 0, shares := 101, cf := 1020, fees := 10, opened := 1, returned := 0, live := some 99 })
+("11元卖出", { cash := 6, shares := 100, cf := 1014, fees := 15, opened := 1, returned := 1, live := none })
+("4元不成", { cash := 0, shares := 101, cf := 1020, fees := 10, opened := 1, returned := 0, live := some 1 })
+("触价无量", { cash := 0, shares := 101, cf := 1020, fees := 10, opened := 1, returned := 0, live := some 1 })
+("撤单留腿", { cash := 0, shares := 101, cf := 1020, fees := 10, opened := 1, returned := 0, live := none })
+("零余钱150股卖回", { cash := 650, shares := 100, cf := 1350, fees := 0, opened := 150, returned := 100, live := some 50 })
+("400余钱150股卖回", { cash := 1050, shares := 100, cf := 1350, fees := 0, opened := 150, returned := 100, live := some 50 })
+("100股完整闭合", { cash := 100, shares := 150, cf := 1900, fees := 0, opened := 100, returned := 100, live := none })
+("空仓获准", { cash := 0, shares := 0, cf := 0, fees := 0, opened := 0, returned := 0, live := some 150 })
+("拆成交与整笔",
+ { cash := 2, shares := 100, cf := 1018, fees := 20, opened := 2, returned := 2, live := none },
+ { cash := 7, shares := 100, cf := 1013, fees := 15, opened := 2, returned := 2, live := none })
+'FundFills.run_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.run_reserved' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.run_shareEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.same_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.actual_close_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.close_on_quote_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.path_g3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.robust_rebuy_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.no_unconditional_close' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundFills.no_buy_above_cash' depends on axioms: [propext, Classical.choice, Quot.sound]
