@@ -1,0 +1,35 @@
+n=1196 no U; terminatedPrefix=41 base=42 high65closed=false
+n=1855 no U; terminatedPrefix=64 base=65 high65closed=false
+n=1856 no U; terminatedPrefix=64 base=65 high65closed=false
+n=1864 no U; terminatedPrefix=64 base=65 high65closed=false
+n=1868 no U; terminatedPrefix=65 base=66 high65closed=true
+n=1952 uNetUp=false substop=68 rawEnd=1939 terminatedPrefix=68 base=69 high65closed=true uBottomClosed=true
+n=2008 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2009 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2010 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2011 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2012 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2013 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2014 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2015 uNetUp=true substop=71 rawEnd=2007 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2016 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2017 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2018 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2019 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2020 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2021 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2022 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2023 uNetUp=true substop=71 rawEnd=2015 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2024 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2025 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2026 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2027 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2028 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2029 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2030 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2031 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2032 uNetUp=true substop=71 rawEnd=2031 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2033 uNetUp=true substop=71 rawEnd=2031 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2034 uNetUp=true substop=71 rawEnd=2031 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2035 uNetUp=true substop=71 rawEnd=2031 terminatedPrefix=70 base=71 high65closed=true uBottomClosed=false
+n=2036 uNetUp=true substop=71 rawEnd=2023 terminatedPrefix=71 base=72 high65closed=true uBottomClosed=true

@@ -1,0 +1,27 @@
+N=1855 quote=30000 depth=1 | point at source 1855: sub=[] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: no order
+N=1856 quote=29580 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: no order
+N=1868 quote=27690 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: no order
+N=1951 quote=26470 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: no order
+N=1952 quote=26386 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: sold=1 received=26386 cash=64234 realized=4234
+N=2007 quote=27280 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: no order
+  Orders.Mode.firstStroke: no order
+N=2008 quote=27184 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: sold=1 received=27184 cash=65032 realized=5032
+  Orders.Mode.firstStroke: sold=1 received=27184 cash=65032 realized=5032
+N=2036 quote=25690 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: sold=1 received=25690 cash=63538 realized=3538
+  Orders.Mode.firstStroke: sold=1 received=25690 cash=63538 realized=3538
+N=2461 quote=10310 depth=1 | point at source 1855: sub=[(65, [0, 0, 0, 0, 0, 0])] op=[]
+  Orders.Mode.net: sold=1 received=10310 cash=48158 realized=-11842
+  Orders.Mode.firstStroke: sold=1 received=10310 cash=48158 realized=-11842
