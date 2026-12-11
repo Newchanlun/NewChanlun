@@ -1,0 +1,28 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ Track
++ AnchorH
+'HBridge.anchor' depends on axioms: [propext, Classical.choice, Quot.sound]
++ SlotsH
++ WaveH
+'HBridge.waveLast' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.waveMiddle' depends on axioms: [propext, Classical.choice, Quot.sound]
++ ReplayH
+'HBridge.afterFour' depends on axioms: [propext, Classical.choice, Quot.sound]
++ ShapeH
+'HBridge.endsOfFuel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.shapeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.readout' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.broke' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HBridge.minimal' depends on axioms: [propext, Classical.choice, Quot.sound]
++ AuditH
+HBridge.anchor: [propext, Classical.choice, Quot.sound]
+HBridge.waveLast: [propext, Classical.choice, Quot.sound]
+HBridge.waveMiddle: [propext, Classical.choice, Quot.sound]
+HBridge.afterFour: [propext, Classical.choice, Quot.sound]
+HBridge.endsOfFuel: [propext, Classical.choice, Quot.sound]
+HBridge.shapeLaw: [propext, Classical.choice, Quot.sound]
+HBridge.quotient: [propext, Classical.choice, Quot.sound]
+HBridge.readout: [propext, Classical.choice, Quot.sound]
+HBridge.broke: [propext, Classical.choice, Quot.sound]
+HBridge.minimal: [propext, Classical.choice, Quot.sound]
