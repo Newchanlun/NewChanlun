@@ -1,0 +1,12 @@
+compile QuietFuture
+'Forward.allEventuallyIffNow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.twoFutures' depends on axioms: [propext, Classical.choice, Quot.sound]
+compile ClockBoundary
+'Forward.localCriterion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.originClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.neverForceFirstAfter' depends on axioms: [propext, Classical.choice, Quot.sound]
+compile Readouts
+'Forward.positiveTails' depends on axioms: [propext, Classical.choice, Quot.sound]
+(143, some [(0, 8, "down"), (8, 16, "up")])
+(215, some [(0, 8, "down"), (8, 16, "up"), (16, 20, "range")])
+(286, some [(0, 8, "down"), (8, 16, "up"), (16, 24, "down"), (24, 32, "up")])

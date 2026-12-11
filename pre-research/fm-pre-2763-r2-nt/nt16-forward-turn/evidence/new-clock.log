@@ -1,0 +1,4 @@
+'Forward.localCriterion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.pastCertificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.originClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.neverForceFirstAfter' depends on axioms: [propext, Classical.choice, Quot.sound]

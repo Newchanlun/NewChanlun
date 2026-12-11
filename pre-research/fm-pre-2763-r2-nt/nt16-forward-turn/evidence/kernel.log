@@ -1,0 +1,86 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+compile Chan.Defs.Order.Bar
+compile Chan.Defs.Path.Symmetry
+compile Chan.Defs.Alt.Basic
+compile Chan.Defs.Order.IntervalAlg
+compile Chan.Defs.Base.Kline
+compile Chan.Defs.Base.Fractal
+compile Chan.Defs.Base.Pen
+compile Chan.Defs.Base.Segment
+compile Chan.Defs.Base.Instance
+compile RawCells
+compile TickCover
+compile Chan.Defs.Center.Center
+compile Chan.Defs.Alt.CutChain
+compile Chan.Defs.Level.Rule
+compile Chan.Defs.Level.Tower
+compile Chan.Defs.Level.Canonical
+compile Chan.Defs.Path.History
+compile Chan.Defs.Level.TrendType
+compile Chan.Defs.Signal.Phase
+compile Chan.Defs.Limits.Liveness
+compile Chan.Defs.Level.CarryNine
+compile Chan.Defs.Level.NoCap
+compile Chan.Defs.Level.SameLevel
+compile Chan.Proofs.CanonicalTowerBase
+compile Chan.Proofs.InterfaceLaws
+compile Chan.Proofs.CanonicalTowerExistence
+compile Chan.Defs.Alt.Zigzag
+compile Chan.Proofs.CanonicalTowerHistory
+compile Chan.Proofs.CutChainBasics
+compile Chan.Proofs.LevelTowerBasics
+compile Chan.Defs.Dynamics.Potential
+compile Chan.Defs.Dynamics.ForceSpec
+compile Chan.Defs.Signal.Points
+compile Chan.Defs.Dynamics.Divergence
+compile Chan.Proofs.RealEndpoints
+compile TowerCover
+compile ChanLab.Proved.Tower.Evaluator
+compile Chan.Proofs.OrderIntervals
+compile Chan.Proofs.SymmetryBasics
+compile Chan.Proofs.AltBasics
+compile Chan.Proofs.CenterBasics
+compile ChanLab.Proved.Signal.Certifier
+compile ChanLab.Proved.Tower.Prefix
+compile ReversalInput
+compile ReversalTower
+time: 0ms
+time: 0ms
+compile Coordinates
+compile Signals
+compile ReversalResult
+(143, 141, [6, 2, 16], [[0, 9, 18, 27, 34, 43, 52, 61, 71, 80, 89, 98, 105, 114, 123, 132, 141], [0, 71, 141]])
+some
+  [(0, 8, "down", [(0, 4, 28, 38, 26, 40), (4, 8, 6, 10, 5, 10)]),
+    (8, 16, "up", [(8, 12, 4, 14, 2, 16), (12, 16, 32, 36, 32, 37)])]
+some [(6, some 52, true, false), (8, some 71, false, false), (14, some 123, false, true)]
+'Reversal.tickRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.strictTape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.computed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.confirmations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.certifiedBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.locations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.higher' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.priceRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.positiveControl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.noSignal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.visibleElsewhere' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.reversalCounterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reversal.refutesT' depends on axioms: [propext, Classical.choice, Quot.sound]
+compile CenterPrefix
+compile StableStage
+compile LiveLedger
+compile SealedPrefix
+compile ObservationClock
+[(71, 70, none), (72, 71, some [0, 71]), (141, 140, some [0, 71]), (142, 141, some [0, 71, 141])]
+'Reversal.clockRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+compile ForwardModal
+'Forward.closedPre' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.greedyPre' depends on axioms: [propext, Quot.sound]
+'Forward.actualLater' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forward.forwardCounterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+PASS: 54 local modules, Lean 4.36.0 kernel
