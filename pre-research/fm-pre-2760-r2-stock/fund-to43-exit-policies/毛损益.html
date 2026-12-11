@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+body{margin:0;color:var(--foreground,CanvasText);font-family:var(--font-sans,system-ui)}figure{margin:0}figcaption{font-size:13px;color:var(--muted-foreground,GrayText);line-height:1.5;margin-top:4px}svg{width:100%;height:162px;display:block}text{font:12px var(--font-sans,system-ui);fill:var(--foreground,CanvasText)}.price{fill:var(--chart-2,#997424)}.plus{fill:var(--chart-1,#45877a)}.loss{fill:var(--chart-4,#a95448)}.axis{stroke:var(--muted-foreground,GrayText);stroke-width:1}
+</style><figure><svg role="img" aria-label="同一笔三买，不同退出许可的毛损益：正式三卖并集亏11842，首触价单亏3152，新枢退出赚4234。"></svg>
+<figcaption>每股实买 22152 元 · 负值为毛亏，正值为毛利 · 三种委托分别结算</figcaption></figure><script>
+const v=document.querySelector('svg'),NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,txt){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(txt!==undefined)e.textContent=txt;v.appendChild(e)}
+function paint(){let w=v.clientWidth||680,l=86,r=w-12,x=p=>l+(r-l)*(p+15500)/23600,z=x(0);v.replaceChildren();v.setAttribute('viewBox','0 0 '+w+' 162');el('line',{x1:z,x2:z,y1:15,y2:144,class:'axis'});el('text',{x:z,y:157,'text-anchor':'middle'},'0 元');for(const [label,p,y,cl] of [['一二三卖',-11842,34,'loss'],['首触价单',-3152,78,'price'],['新枢退出',4234,122,'plus']]){let end=x(p);el('text',{x:0,y:y+4},label);el('rect',{x:Math.min(end,z),y:y-7,width:Math.abs(end-z),height:14,class:cl,rx:2});el('text',{x:end+(p<0?-5:5),y:y+4,'text-anchor':p<0?'end':'start'},(p>0?'+':'−')+Math.abs(p));}}
+new ResizeObserver(paint).observe(v);paint();</script></html>

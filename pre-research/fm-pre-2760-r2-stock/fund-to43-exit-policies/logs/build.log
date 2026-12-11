@@ -1,0 +1,19 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Policies
+编译 Bounds
+编译 Candidate
+编译 NewCenter
+编译 PriceWindows
+编译 Cash
+'Policies.chunk_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.no12_any_origin' depends on axioms: [propext, Quot.sound]
+'Policies.order_source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.single_share_match' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.named_old_and_new' depends on axioms: [propext, Quot.sound]
+'Policies.c5_sandwich' depends on axioms: [propext, Quot.sound]
+'Policies.actual_windows' depends on axioms: [propext]
+'Policies.at_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.receipt_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.early_cash' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.touch_cash' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Policies.union_cash' depends on axioms: [propext, Classical.choice, Quot.sound]
