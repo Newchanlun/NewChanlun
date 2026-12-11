@@ -1,0 +1,3 @@
+t=13; close=1; SMA5=41/5; SMA13=121/13; conquered=[False, False]; c=0; displayed_class=1
+t=14; close=30; SMA5=61/5; SMA13=141/13; conquered=[True, True]; c=2; displayed_class=3
+独立结论：c(14)-c(13)=2，故 c(t+1)-c(t)<=1 为假；一般保留 c(t)<=c(t+1)<=m 不受此反例影响。
