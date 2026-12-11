@@ -1,0 +1,17 @@
+[(32, [0, 10, 21], some [(0, 21)], []), (33, [0, 10, 21, 31], some [(0, 21), (21, 31)], [(0, 21)]),
+  (44, [0, 10, 21, 31, 42], some [(0, 21), (21, 42)], [(0, 21)]),
+  (53, [0, 10, 21, 31, 42], some [(0, 21), (21, 42)], [(0, 21)]),
+  (54, [0, 10, 21, 31, 42, 52], some [(0, 21), (21, 42), (42, 52)], [(0, 21), (21, 42)])]
+R2.Delayed.archiveMono (h tail : List ℚ) : archive h <+: archive (h ++ tail)
+R2.Delayed.archiveGood (h g : List ℚ) (pre : h <+: g) {ws : Table} (now : snap g = some ws) : archive h <+: ws
+'R2.Delayed.archiveMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.archiveGood' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.marksRestrict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.wallRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.entryTime' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.everyClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.actualEvery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.sameTapeOnline' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.noUnconditional' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.upperLatest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.upperAfter' depends on axioms: [propext, Classical.choice, Quot.sound]
