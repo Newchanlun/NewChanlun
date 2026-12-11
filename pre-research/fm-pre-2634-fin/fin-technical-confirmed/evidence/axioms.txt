@@ -1,0 +1,5 @@
+'FinTechnical.rawShape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTechnical.rawSeen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTechnical.noWindowOfStage' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTechnical.neverTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTechnical.noExpiryFlip' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,2 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过：原 K 几何、实账无窗、消费端及两张原生读数。
