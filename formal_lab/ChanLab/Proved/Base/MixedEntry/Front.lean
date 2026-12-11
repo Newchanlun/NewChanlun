@@ -259,7 +259,7 @@ theorem cut (p:InitIncludePolicy) (h u:List (Bar F)) :
   · change (scanLocalFractals (stableBars p h)).foldl (penPivots.stepPivots (rawEdge oldPenRule (norm p (h++u)))) []=_
     rw [eq];exact sameFold _ _ _
 
-/-- 对任何通过入口检查的历史，每个原生段读数等于“新增扫描是否见过顶 2”。 -/
+/-- 对满足 Waiting 的历史，旧笔取早时，原生段表为空当且仅当新增扫描中没有顶 2。 -/
 theorem law (p:InitIncludePolicy) (h:List (Bar F)) (a b:Fr F) (ok:Waiting p h a b) (u:List (Bar F)):
     emptyAt p .preferEarlier (h++u) = !decide (top ∈ (Extra p h u).map mark) := by
   let bs:=norm p (h++u);let old:=stableBars p h

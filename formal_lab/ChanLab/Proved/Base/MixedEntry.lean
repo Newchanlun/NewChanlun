@@ -65,7 +65,7 @@ theorem collision :
     rw [code]; decide +kernel
   · decide +kernel
 
-/-- 旧代表之间走原树；新代表撞在 116 号叶，所以该叶单独询问点 1。 -/
+/-- 旧代表之间沿用原查询树；新代表落在叶号 116，用点 1 区分两者。 -/
 def witness : Index → Index → Option (List RawBar)
   | some i, some j => Bank.witness i j
   | none, none => none
