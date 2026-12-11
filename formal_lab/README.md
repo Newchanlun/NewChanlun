@@ -27,6 +27,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [固定两股原价，换权重后重读两枢](ChanLab/Proved/Fin/Xidx/FixedWeights.md)：3/5 时等权的段界已变，19/25 仍是向上扩展；可以输入任意区间内的有理权重重算。
 
+[同一张报价票，在另一条带上重建分型与笔](ChanLab/Proved/Base/QueryCertificate/README.md)：原 K 与分型在任意已见窗可验，笔票有精确适用域；111 拍实例显示同一组笔跨度怎样得到不同的段与两枢读数。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
