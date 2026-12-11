@@ -1,0 +1,50 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 FundFills
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Address
+'Joint.address' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.source' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.waiting' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Screen
+'Joint.onlyPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.sources' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Voices
+编译 Priority
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Descent
+'Joint.nextPaths' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.levelsArrive' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Policies
+'Joint.firstActual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.finalActual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.closeRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.shortCash' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Cut
+'Joint.forkCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.noCommon' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.branchwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.settleValue' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.buffer_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 LotGate
+'Joint.lotNecessary' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.dispatchStock' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Continuation
+'Joint.twoStage' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.observableChoice' depends on axioms: [Classical.choice]
+'Joint.continuationInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Delivery
+'Joint.consumer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Joint.noArbitraryLast' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Capital
+'Joint.policyBuffer' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Export
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
