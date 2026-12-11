@@ -1,0 +1,5 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'Regroup.stock_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Regroup.index_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Regroup.clock_preserved' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Regroup.joint_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
