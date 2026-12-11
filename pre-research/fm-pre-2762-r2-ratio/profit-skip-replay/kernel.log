@@ -1,0 +1,23 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+源码重编：SkipReplay.Machine
+源码重编：SkipReplay.Reserve
+源码重编：SkipReplay.Average
+源码重编：SkipReplay.Bridge
+源码重编：SkipReplay.Uniform
+源码重编：SkipReplay.Examples
+({ cash := 400, position := none }, [(0, 1, 100, 1), (0, 2, 200, 1)], some 150, some 1)
+({ cash := 200, position := none }, [(0, 1, 100, 1)], some 100, some 1)
+({ cash := 200, position := none }, [(0, 1, 100, 1)], some 100, some 1)
+({ cash := 68, position := none }, [(0, 2, 2, 2), (1, 3, 16, 1)], some 6, some (1 : Rat)/5)
+({ cash := 66, position := none }, [(1, 3, 16, 1)], some 16, some (2 : Rat)/5)
+({ cash := 230, position := none }, [(0, 1, 30, 4), (1, 1, 100, 1)], some 26, some (7 : Rat)/30)
+({ cash := 100, position := none }, [], none, none)
+({ cash := 130, position := none }, [(0, 1, 30, 4)], some (15 : Rat)/2, some (1 : Rat)/12)
+'SkipReplay.exists_strict_drop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.reserve_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.skip_trace_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.fixed_skip_gain_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.funded_exists_win' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.Example.no_uniform_skip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.Example.successful_skip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SkipReplay.Example.reinvestment' depends on axioms: [propext, Classical.choice, Quot.sound]
