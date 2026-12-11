@@ -1,0 +1,22 @@
+A FM82; t181; winners(n=57)=9,11,18,20,27,36,45,46,48,50,54,56,63,64,68,72,74,81,83,84,86,90,92,99,102,104,108,110,111,113,117,119,120,122,126,127,128,129,131,135,136,137,138,140,144,153,154,156,158,162,164,171,172,173,174,176,180; selected=[], confirmed=[]; empty tower Valid=true LocalCanonical=false; depth1=None
+A conditional old lower row; target-local=0,3,6; target-raw=0,27,54; firstSeedAfter6=some 7
+A default; t181; selected=0,8,17,28,32,36,44,50,57,67,75,85,94,102,111,120,130,139,147,157,165,175 / 0,28; confirmed=0,8,17,28 / 0,28; from0-winner=8; from28-winner=32, confirmed=false; raw180 selected=None confirmed=None
+A selected raw=28, local=3, close=46, terminalBlock=[(0, 3, [(0, 3)])], firstBuy=false
+A confirmed raw=28, local=3, close=46, terminalBlock=[(0, 3, [(0, 3)])], firstBuy=false
+A first confirmation of target raw28: t=[29]; old origin raw180 price14, confirm t181 price15
+B FM82; t181; winners(n=57)=9,11,18,20,27,36,45,46,48,50,54,56,63,64,68,72,74,81,83,84,86,90,92,99,102,104,108,110,111,113,117,119,120,122,126,127,128,129,131,135,136,137,138,140,144,153,154,156,158,162,164,171,172,173,174,176,180; selected=[], confirmed=[]; empty tower Valid=true LocalCanonical=false; depth1=None
+B conditional old lower row; target-local=0,3,6,10,13,16,19; target-raw=0,27,54,90,117,144,171; firstSeedAfter6=some 7
+B default; t181; selected=0,8,17,28,32,36,44,50,57,67,75,85,94,102,111,120,130,139,147,157,165,175 / 0,28,50,85,111,139,165; confirmed=0,8,17,28 / 0,28; from0-winner=8; from28-winner=32, confirmed=false; raw180 selected=None confirmed=None
+B selected raw=28, local=3, close=46, terminalBlock=[(0, 3, [(0, 3)])], firstBuy=false
+B selected raw=50, local=7, close=156/5, terminalBlock=[(3, 7, [(4, 7)])], firstBuy=false
+B selected raw=85, local=11, close=49/2, terminalBlock=[(7, 11, [(8, 11)])], firstBuy=false
+B selected raw=111, local=14, close=23, terminalBlock=[(11, 14, [(11, 14)])], firstBuy=false
+B selected raw=139, local=17, close=26, terminalBlock=[(14, 17, [(14, 17)])], firstBuy=false
+B selected raw=165, local=20, close=86/5, terminalBlock=[(17, 20, [(17, 20)])], firstBuy=false
+B confirmed raw=28, local=3, close=46, terminalBlock=[(0, 3, [(0, 3)])], firstBuy=false
+B first confirmation of target raw28: t=[29]; old origin raw180 price14, confirm t181 price15
+FM82 prefix t9, swings=8, winners0=, confirmed=
+FM82 prefix t10, swings=9, winners0=9, confirmed=0,9
+FM82 prefix t11, swings=10, winners0=9, confirmed=0,9
+FM82 prefix t12, swings=11, winners0=9,11, confirmed=
+old compared prices 63/72/171/180=some (33, 15, 19, 14); force 18 then 5; this comparison does not create a target block.

@@ -1,0 +1,4 @@
+'Target038.forcedBook' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Target038.targetNoFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Target038.hasSettledBook' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Target038.sameQuotes' depends on axioms: [propext, Classical.choice, Quot.sound]
