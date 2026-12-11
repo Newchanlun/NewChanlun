@@ -1,0 +1,12 @@
+import Worlds
+open SectorTree.Native SectorTree.Worlds
+namespace SectorTree.Worlds
+set_option maxRecDepth 120000
+set_option maxHeartbeats 12000000
+/-- Inhabited, mixed, depth-two domain of the actual frozen public verification gate. -/
+theorem mixedSigned :
+    signed (feed .mixed .a) ∧ signed (feed .mixed .b) ∧ signed (feed .mixed .c) ∧ signed (feed .mixed .d) := by
+  unfold signed
+  decide +kernel
+#print axioms mixedSigned
+end SectorTree.Worlds

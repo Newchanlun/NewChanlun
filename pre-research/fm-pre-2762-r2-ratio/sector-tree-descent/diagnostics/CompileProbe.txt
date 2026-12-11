@@ -1,0 +1,8 @@
+import Worlds
+open QSC QSC.Markets QCert Chan.Defs.Base
+set_option maxRecDepth 140000
+set_option maxHeartbeats 12000000
+theorem keysExist : keys?.isSome = true := by decide +kernel
+#print axioms keysExist
+theorem existBoundary : boundary?.isSome = true := by decide +kernel
+#print axioms existBoundary

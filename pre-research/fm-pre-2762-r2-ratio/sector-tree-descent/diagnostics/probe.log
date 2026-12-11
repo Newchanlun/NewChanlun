@@ -1,0 +1,10 @@
+'keysExist' depends on axioms: [propext, Classical.choice, Quot.sound]
+diagnostics/Probe.lean:7:54: error: Tactic `decide` failed to reduce
+  @decide (boundary?.isSome = true) (instDecidableEqBool boundary?.isSome true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match boundary? with
+  | some val => true
+  | none => false
+'existBoundary' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
