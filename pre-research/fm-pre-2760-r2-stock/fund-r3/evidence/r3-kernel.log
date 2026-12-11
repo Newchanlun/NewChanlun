@@ -1,0 +1,6 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'FundR3.price_projection' depends on axioms: [propext]
+'FundR3.rollover_exact' depends on axioms: [propext]
+'FundR3.rollover_blocked' depends on axioms: [propext]
+'FundR3.observed_g3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FundR3.misses_every_deadline' depends on axioms: [propext, Classical.choice, Quot.sound]
