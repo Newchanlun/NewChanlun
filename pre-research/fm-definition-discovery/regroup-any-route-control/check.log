@@ -1,0 +1,23 @@
+{
+  cases: 723,
+  readings: 119145,
+  assertions: 'strict empty-set iff tie at/above root; weak winners nonempty'
+}
+{
+  vals: [ 6, 5, 1 ],
+  leafIds: '1=A 2=B 4=C 8=D',
+  nTrees: 4,
+  blindCount: 0,
+  common: [],
+  union: [ 1, 2 ],
+  witness: null
+}
+{
+  vals: [ 3, 5, 7, 2 ],
+  leafIds: '1=A 2=B 4=C 8=D',
+  nTrees: 26,
+  blindCount: 1,
+  common: [],
+  union: [ 2, 4 ],
+  witness: [ [ 2 ], [ 1, 4 ] ]
+}
