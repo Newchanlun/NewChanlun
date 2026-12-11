@@ -37,6 +37,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [从三档原始区间窗读段空](ChanLab/Proved/Base/TernaryResidual/README.md)：低带整周期恰占 12 个后缀等价类；十周期再接 [1,2] 得到轨道外的第 13 个可达类。
 
+[检验混合入口，再用五态读段空](ChanLab/Proved/Base/MixedEntry/README.md)：合格前史逐根交接，S₁₀ 延拓恰分五类；可回放任意两个不同全域代表的分离串，包括把下界提高到 136 的点 1。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
