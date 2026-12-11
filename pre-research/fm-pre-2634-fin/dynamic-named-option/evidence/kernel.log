@@ -1,0 +1,22 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Dynamic/Execution.lean
+编译 Dynamic/Policy.lean
+'Dynamic.local_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.strategy_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.maturity' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Dynamic/History.lean
+'Dynamic.funded' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.treeReceipt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.known' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Dynamic/Example.lean
+some [(0, 100, 0, 200), (1, 100, 122600, 0)]
+some [(0, 100, 101200, 100), (1, 100, 21400, 100)]
+'Dynamic.Example.stockReceipts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.Example.strategy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.Example.staticButBlocked' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Dynamic/Ledger.lean
+'Dynamic.Example.sharedSide' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.tradeCapital' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.Example.bootReceipt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.Example.balances' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Dynamic.Example.earlyOrLate' depends on axioms: [propext, Classical.choice, Quot.sound]
