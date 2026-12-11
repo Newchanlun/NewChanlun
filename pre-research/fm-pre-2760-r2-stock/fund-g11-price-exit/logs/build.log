@@ -1,0 +1,18 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 ChanLab/Proved/Fin/FundFills
+编译 ChanLab/Proved/Fin/StockVoices/Allocation
+编译 G11/Execution
+编译 G11/Bounds
+编译 G11/Controls
+编译 Consumer
+'G11.same_live_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.kept_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.kept_cash_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.each_fill_suffices' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.next_quote_on_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.guaranteed_locked_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.Controls.gap_any_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.Controls.thin_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'G11.Controls.exists_not_forall' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Runner
+全部源码编译返回 0

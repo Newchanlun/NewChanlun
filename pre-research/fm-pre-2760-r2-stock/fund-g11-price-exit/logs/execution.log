@@ -1,0 +1,102 @@
+
+命令：./replay.zsh --run 甲 甲 110 1 110 110:1 100 0 90:0 92:1
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := some "sim:risk/甲/1",
+  touch := some 0,
+  boughtShares := 1,
+  buyAmount := 110,
+  cashAfterBuy := 0,
+  soldShares := 1,
+  left := 0,
+  sellAmount := 92,
+  allFees := 0,
+  cash := 92,
+  realizedLoss := some 18 }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[(90, 0, 0, 1, 0), (92, 1, 1, 0, 92)]
+
+命令：./replay.zsh --run 甲 甲 220 2 110 110:2 100 0 102:2 100:1 90:2
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := some "sim:risk/甲/1",
+  touch := some 1,
+  boughtShares := 2,
+  buyAmount := 220,
+  cashAfterBuy := 0,
+  soldShares := 2,
+  left := 0,
+  sellAmount := 190,
+  allFees := 0,
+  cash := 190,
+  realizedLoss := some 30 }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[(100, 1, 1, 1, 100), (90, 2, 1, 0, 190)]
+
+命令：./replay.zsh --run 甲 甲 220 2 110 110:2 100 0 102:2 100:2 90:2
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := some "sim:risk/甲/1",
+  touch := some 1,
+  boughtShares := 2,
+  buyAmount := 220,
+  cashAfterBuy := 0,
+  soldShares := 2,
+  left := 0,
+  sellAmount := 200,
+  allFees := 0,
+  cash := 200,
+  realizedLoss := some 20 }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[(100, 2, 2, 0, 200), (90, 2, 0, 0, 200)]
+
+命令：./replay.zsh --run 甲 甲 220 2 110 110:2 100 0 102:2 100:0 110:1 90:1
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := some "sim:risk/甲/1",
+  touch := some 1,
+  boughtShares := 2,
+  buyAmount := 220,
+  cashAfterBuy := 0,
+  soldShares := 2,
+  left := 0,
+  sellAmount := 200,
+  allFees := 0,
+  cash := 200,
+  realizedLoss := some 20 }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[(100, 0, 0, 2, 0), (110, 1, 1, 1, 110), (90, 1, 1, 0, 200)]
+
+命令：./replay.zsh --run 甲 甲 220 2 110 110:2 100 100 102:2 100:1 90:2
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := some "sim:risk/甲/1",
+  touch := some 1,
+  boughtShares := 2,
+  buyAmount := 220,
+  cashAfterBuy := 0,
+  soldShares := 1,
+  left := 1,
+  sellAmount := 100,
+  allFees := 0,
+  cash := 100,
+  realizedLoss := none }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[(100, 1, 1, 1, 100), (90, 2, 0, 1, 100)]
+
+命令：./replay.zsh --run 甲 - 220 2 110 110:2 100 0 102:2 100:1 90:2
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+{ owner := "甲",
+  permit := none,
+  touch := none,
+  boughtShares := 2,
+  buyAmount := 220,
+  cashAfterBuy := 0,
+  soldShares := 0,
+  left := 2,
+  sellAmount := 0,
+  allFees := 0,
+  cash := 0,
+  realizedLoss := none }
+激活后每拍：(报价, 分配量, 实成股数, 余股, 到账后现金)
+[]
