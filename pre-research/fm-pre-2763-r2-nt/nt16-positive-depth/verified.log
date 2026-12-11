@@ -1,0 +1,175 @@
+主线 3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+BUILD Chan.Defs.Order.Bar
+BUILD Chan.Defs.Path.Symmetry
+BUILD Chan.Defs.Alt.Basic
+BUILD Chan.Defs.Order.IntervalAlg
+BUILD Chan.Defs.Center.Center
+BUILD Chan.Defs.Alt.CutChain
+BUILD Chan.Defs.Level.Rule
+BUILD Chan.Defs.Level.Tower
+BUILD Chan.Defs.Level.TrendType
+BUILD Chan.Defs.Signal.Phase
+BUILD Chan.Defs.Dynamics.Potential
+BUILD Chan.Defs.Dynamics.ForceSpec
+BUILD Chan.Defs.Signal.Points
+BUILD Chan.Defs.Dynamics.Divergence
+BUILD Chan.Defs.Signal.Rhythm
+BUILD Chan.Defs.Signal.RhythmTimeline
+BUILD Chan.Defs.Base.Kline
+BUILD Chan.Defs.Base.Fractal
+BUILD Chan.Defs.Base.Pen
+BUILD Chan.Defs.Base.Segment
+BUILD Chan.Defs.Level.Canonical
+BUILD Chan.Defs.Path.History
+BUILD Chan.Defs.Limits.Liveness
+BUILD Chan.Defs.Level.CarryNine
+BUILD Chan.Defs.Level.NoCap
+BUILD Chan.Defs.Level.SameLevel
+BUILD Chan.Proofs.CanonicalTowerBase
+BUILD Chan.Proofs.InterfaceLaws
+BUILD Chan.Proofs.CanonicalTowerExistence
+BUILD Chan.Proofs.RealEndpoints
+BUILD Chan.Proofs.TowerCloseout
+BUILD Chan.Hypotheses.Dynamics
+BUILD Chan.Proofs.DirectionReadersDefs
+BUILD Chan.Proofs.DirectionReadersStructure
+BUILD Chan.Proofs.OrderIntervals
+BUILD Chan.Defs.Alt.Zigzag
+BUILD Chan.Proofs.SymmetryBasics
+BUILD Chan.Proofs.AltBasics
+BUILD Chan.Proofs.CenterBasics
+BUILD Chan.Proofs.SecondPointCandidatesDefs
+BUILD Chan.Proofs.SecondPointCandidatesMirror
+BUILD Chan.Proofs.SignalBasics
+BUILD Chan.Defs.Dynamics.StructImpulse
+BUILD Chan.Proofs.StructImpulseBasics
+BUILD Chan.Proofs.ForceSpecBasics
+BUILD Formal
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:86:4: warning: Unused tactic linter: `try` can be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:95:8: warning: Unused tactic linter: `try` can be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:124:15: warning: Unused tactic linter: `try` can be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:125:49: warning: Unused tactic linter: `simp [readSamples_zero _ _ hall]` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:127:15: warning: Unused tactic linter: `try` can be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:128:50: warning: Unused tactic linter: `simp [readSamples_zero _ _ hall']` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:130:8: warning: Unused tactic linter: `try` can be removed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:138:54: warning: Unused tactic linter: `simp [readSamples_zero _ _ hall']` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:125:49: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:128:50: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+/Volumes/AgentStorage/fm-2753-r2/nt16-positive-depth/source/Formal.lean:138:54: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+'WF3RFm42Recipe.divJudge_zero_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.divJudge_le_zero_nonStrict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.firstPoint_mono' depends on axioms: [propext, Quot.sound]
+'WF3RFm42Recipe.secondStrength_mono' depends on axioms: [propext, Quot.sound]
+'WF3RFm42Recipe.firstPoint_zero_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.secondStrength_zero_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.zeroRecipe_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.zeroRecipe_posAffine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.zeroRecipe_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.zeroPot_posHom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.zeroPot_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.divJudge_strict_le_nonStrict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'WF3RFm42Recipe.forceWeaker_zero_nonStrict_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD Chan.Audit.Separation.CenterChoice
+BUILD Chan.Audit.Separation.Fm82ThirdPoints
+BUILD Chan.Audit.Separation.Fm82SecondBuy
+BUILD Chan.Audit.Literal.SignalsAndLevels
+BUILD Chan.Audit.Cases.Fm82BottomThirdSell
+BUILD ChanDyn.Well
+BUILD ChanDyn.Thrust
+BUILD Consumer
+'Q1aReview.empty_is_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.all_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.same_input' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.inclusion_not_equality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.missing_and_third' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Q1aReview.g3_strict_vacuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD ChanLab.Proved.Tower.Evaluator
+BUILD ChanLab.Proved.Signal.Certifier
+BUILD SignalChecks
+'T2763.signal_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.bot_iff_third' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.fails_at_bottom_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.all_iff_bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.all_iff_tops' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.two_books' depends on axioms: [propext, Classical.choice, Quot.sound]
+'T2763.actual_buy' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD Chan.Proofs.DivergenceLimitsBoundedTerm
+BUILD Chan.Proofs.CutChainBasics
+BUILD Chan.Proofs.CanonicalTowerHistory
+BUILD Chan.Proofs.LevelTowerBasics
+BUILD Chan.Proofs.LivenessBasics
+BUILD Clock
+'NT16Clock.forced_iff_seen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.admitted_counterpath' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.six_refutes_safety' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Clock.seven_retrospective' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD Chan.Defs.Base.Instance
+BUILD Path
+BUILD Geometry
+BUILD GuardContract
+BUILD Reachable
+'Fund7c.guarded_converse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.fund_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.pullbackVsThirdBuy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.isLive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.singleObservation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.seedAndRanges' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.threeSignals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.laterLive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.sameCenterLater' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.priceEventButNoSignal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fund7c.realizedNonConverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD RawCells
+BUILD TickCover
+BUILD TowerCover
+BUILD RawFund
+'RawCover.containsLow_iff' depends on axioms: [propext]
+'RawCover.allLevelExtrema' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RawCover.everyTickAbove' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RawCover.tickRulesOut' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD DepthClock
+'NT16Depth.csvExact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.sameBase' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.candidateRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.firstRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.inFund' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.samePointBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.confirmedBlock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.windowLow' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD FundFills
+BUILD Execution
+BUILD QuotePaths
+'NT16Depth.sharedClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.strictlyBelowSamePoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.refutation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.fillsAndFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
+BUILD FirstEver
+'NT16Depth.firstAnywhere' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.shortPoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT16Depth.shortNoHigher' depends on axioms: [propext, Classical.choice, Quot.sound]
+完整成功：77 个模块。
