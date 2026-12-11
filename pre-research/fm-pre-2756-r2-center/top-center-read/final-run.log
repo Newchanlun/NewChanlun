@@ -1,0 +1,59 @@
+主线 3e405c318cab255d489c39f8c11a07b8232dd5b7
+逐字核对 W5 原执行器、行走与快照，并核原 343/344 行情。
+已验底层：/Volumes/AgentStorage/fm-2753-r2/w5-fm61/bar-pen/rebuild-20261210T212013Z / /Volumes/AgentStorage/fm-2753-r2/w5-fm61/center-exec/rebuild-20261211T002200Z；塔库：/Volumes/AgentStorage/fm-2753-r2/confirmed/incremental-row0/rebuild-20261210T204325Z
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ TopCandidate
++ CanonBridge
+'Chan.Exec.execMachine_refines' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.towerCuts' depends on axioms: [propext, Classical.choice, Quot.sound]
++ TowerCodec
+'Chan.Exec.execLevelTower_isSome' depends on axioms: [propext, Classical.choice, Quot.sound]
++ TopStage
+'Chan.Exec.execStage_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.certBridge' depends on axioms: [propext, Classical.choice, Quot.sound]
++ MachineCenter
+'Chan.Exec.sourceAndReading' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.execMachine_zZone_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.execMachine_thirdAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
++ LedgerBoundary
+'Chan.Exec.noLedgerOffStage' depends on axioms: [propext, Quot.sound]
++ LedgerChoice
+'Chan.Exec.ledgerWindow' depends on axioms: [propext, Quot.sound]
+'Chan.Exec.twoAdmissible' depends on axioms: [propext, Quot.sound]
++ LockedRead
+'R2.TopCase.locked_isSome' depends on axioms: [propext, Classical.choice, Quot.sound]
++ RealTickets
+'R2.TopCase.readBatch' depends on axioms: [propext, Classical.choice, Quot.sound]
++ WipeInput
++ RawCoordinates
+((343, 10, [[0, 9]], 2), 344, 0, [], 1)
+(some (6500, 3800, 616, 700), some (3800, 5500, 700, 784), (some 6500, some 3800), some 3800, some 5500)
+(169,
+ { status := 3,
+   zone := [800, 800, 300, 1800],
+   event := true,
+   edges := [0, 1, 2, 3, 4],
+   spans := [(4, 48), (48, 84), (84, 96), (96, 132)],
+   leave := some (96, 132),
+   back := some (132, 144) })
+({ status := 3,
+   zone := [10400, 14400, 3000, 18000],
+   event := false,
+   edges := [0, 3, 6, 9, 12, 15, 18, 21],
+   spans := [(4, 112), (112, 196), (196, 280), (280, 364), (364, 448), (448, 532), (532, 616)],
+   leave := some (616, 700),
+   back := none },
+ { status := 3,
+   zone := [10400, 14400, 3000, 18000],
+   event := true,
+   edges := [0, 3, 6, 9, 12, 15, 18, 21],
+   spans := [(4, 112), (112, 196), (196, 280), (280, 364), (364, 448), (448, 532), (532, 616)],
+   leave := some (616, 700),
+   back := some (700, 784) })
+({ status := 2, zone := [], event := false, edges := [], spans := [], leave := none, back := none },
+ [[0, 3, 6, 9, 12, 15, 18, 21, 24, 27]],
+ [[0, 8, 17, 26]])
++ DirectConsumer
+790 根同一行情，同一 rS 实际塔顶：[0,7) 几何事件为真；空枢账给 some none，选此窗的合法枢账给 some (some true)。
+从原 K 线开始的两个规则、底层与上层、闭来源、760/790 及343/344、两本合法账：全部通过。
+12 个模块已由独立空目录重编；数值断言通过。
