@@ -1,0 +1,55 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Independent
+'Verify.sharp' depends on axioms: [propext, Classical.choice, Quot.sound]
+[some (Joint.Stock.a, (153, 1, 1, 1, none), 139, 1, 1, 1, none),
+ some (Joint.Stock.a, (147, 1, 1, 1, none), 145, 1, 1, 1, none)]
+[(0, 1), (1, 0)]
+'Verify.changed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Verify.erased' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Verify.sameLeafPay' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 License
+'Switch.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.noOldLicense' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.secondPermit' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Rotate
+'Switch.preserveLive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.noRelabel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.sweepValid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.capUsed' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Criterion
+'Switch.queueCommutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.fills_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.acquire_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Origin
+'Switch.fromFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Market
+'Switch.beginActual' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Conservation
+'Switch.separateBudgets' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.portfolioUnchangedUntilFill' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 Experiments
+'Switch.beginActual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.twoTicks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.noReset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.again' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Identity
+'Switch.retarget_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.stepTrail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.twoBuyingNames' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.limitPersists' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Window
+'Switch.window_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chain
+'Switch.preciseDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Switch.onPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 TapeOut
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
