@@ -1,0 +1,58 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 FundFills
+编译 Review
+'GPTBound.firstSnapshot' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GPTBound.oneLap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'GPTBound.fromRaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.fixed101' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.anyFixedDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.firstProposal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.System.rereads' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Bounded.Case92.alignedSnapshot' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Clock
+'Mix.Clock.commonPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Clock.actualIssue' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Clock.issued' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Clock.snap453' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Clock.hedgeNoEvent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Clock.actualPrices' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Orders
+'Mix.Orders.reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Orders.interchange_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Orders.substitute' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Orders.samePrint' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 View
+'Mix.Orders.action_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Orders.future' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Mixed
+'Mix.Witness.samePositive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Witness.domains' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Witness.rows149' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Witness.rows150' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mix.Witness.tollCut' depends on axioms: [propext, Classical.choice, Quot.sound]
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Readout
+[(453, 182, 182, 150), (636, 149, 149, 150), (663, 149, 149, 150), (664, 152, 152, 150)]
+[(149,
+  { shares := 0, cash := 182, opened := 1, returned := 0, live := none },
+  { shares := 0, cash := 149, opened := 1, returned := 0, live := none },
+  { shares := 1, cash := 30, opened := 1, returned := 1, live := none },
+  { shares := 0,
+    cash := 149,
+    opened := 1,
+    returned := 0,
+    live := some { side := FundFills.Side.buy, left := 1, limit := 152 } }),
+ (150,
+  { shares := 0, cash := 182, opened := 1, returned := 0, live := none },
+  { shares := 1,
+    cash := 0,
+    opened := 0,
+    returned := 0,
+    live := some { side := FundFills.Side.sell, left := 1, limit := 150 } },
+  { shares := 1, cash := 30, opened := 1, returned := 1, live := none },
+  { shares := 0, cash := 152, opened := 1, returned := 0, live := none })]
+({ qty := 1, gross := 182, fee := 33 }, { qty := 1, gross := 149, fee := 0 })
