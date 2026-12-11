@@ -1,0 +1,70 @@
+冻结依赖 ClockSeam/Price
+冻结依赖 ClockSeam/Market
+冻结依赖 ClockSeam/Quotes
+冻结依赖 ClockSeam/Reads
+冻结依赖 ClockSeam/Raw
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 ClockFrame
+编译 MarketRows
+编译 Information
+编译 RepeatFlip
+编译 Outcomes
+FinClockResult.sameSourceFlip (v : Leaf) (hv : seen 6 v = none) :
+  have h := List.take 6 (short v);
+  have g := List.take 6 (long v);
+  Option.map (fun x => x.stage) (frame? h) = Option.map (fun x => x.stage) (frame? g) ∧
+    ConsolDivRepeat rule analysis 0 0 h Chan.Defs.Alt.Dir.up spec ForceCompareMode.strict = true ∧
+      ConsolDivRepeat rule analysis 0 0 g Chan.Defs.Alt.Dir.up spec ForceCompareMode.strict = false ∧
+        ConsolDiv rule analysis 0 0 h Chan.Defs.Alt.Dir.up spec ForceCompareMode.strict = true ∧
+          ConsolDiv rule analysis 0 0 g Chan.Defs.Alt.Dir.up spec ForceCompareMode.strict = false ∧
+            DivConfirmed rule analysis 0 0 h (List.drop 6 (short v)) Chan.Defs.Alt.Dir.up spec ForceCompareMode.strict =
+                true ∧
+              DivConfirmed rule analysis 0 0 g (List.drop 6 (long v)) Chan.Defs.Alt.Dir.up spec
+                  ForceCompareMode.strict =
+                false
+FinClockResult.onlineAtFive (v : Leaf) (hv : seen 5 v = none) :
+  label (List.take 6 (short v)) ForceCompareMode.strict = (false, false, true, true, true) ∧
+    label (List.take 6 (long v)) ForceCompareMode.strict = (false, false, false, false, false)
+FinClockResult.confirmationAtSix (v : Leaf) (hv : seen 5 v = none) :
+  confirm (List.take 6 (short v)) (List.drop 6 (short v)) = (decide (v ≠ some (5, 2)), Option.isNone (seen 6 v)) ∧
+    confirm (List.take 6 (long v)) (List.drop 6 (long v)) = (false, false)
+FinClockResult.nextQuote (x : ℚ) :
+  confirm (List.take 6 A) [x] = (decide (x ≤ 76520), decide (65351 ≤ x ∧ x ≤ 76520)) ∧
+    confirm (List.take 6 L) [x] = (false, false)
+'FinClockResult.sameSourceFlip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockResult.confirmationAtSix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockResult.firstAvailable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockResult.blockClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockMarket.rawShort' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockInfo.rawLong' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinClockMarket.atomMass' depends on axioms: [propext, Classical.choice, Quot.sound]
+some { opened := some 4,
+  cuts := [0],
+  zones := [(0, 4, 65351, 76520)],
+  entry := none,
+  repeatWin := some { earlier := (2, 3), later := (4, 5), cover := some (0, 4), core := some (65351, 76520) } }
+some { opened := some 4,
+  cuts := [0],
+  zones := [(0, 4, 65351, 76520)],
+  entry := none,
+  repeatWin := some { earlier := (2, 3), later := (4, 5), cover := some (0, 4), core := some (65351, 76520) } }
+(false, false, true, true, true)
+(false, false, false, false, false)
+(true, true)
+(false, false)
+t 正股(元) m=7(元) m=81(元) m=7(分) m=81(分)
+0 1000 652.490000000000 652.490000000000 65249 65249
+1 1226 765.199999999994 765.200000000000 76520 76520
+2 1012 653.509999998730 653.510000000000 65351 65351
+3 1238 766.219999746088 766.220000000000 76622 76622
+4 1024 654.529949217500 654.530000000000 65453 65453
+5 1250 767.229843500000 767.240000000000 76723 76724
+6 1036 653.518700000000 655.550000000000 65352 65555
+m=7 前减后(元) = 1.010546485706250E-2
+m=81 前减后(元) = -5.617530158966054E-223
+t=6原子质量 = 1.5625E-14；叶数 = 226
+第5拍固定后，按第6拍正股价格分组：S6 | 叶数 | 两约第6拍价格(分) | 近月(越沿,触核)
+0 1 0 0 True False
+900 1 0 0 True False
+1036 226 65352 65555 True True
+6000 1 510000 510000 False False
