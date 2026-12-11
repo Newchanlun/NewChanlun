@@ -1,0 +1,56 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ BandExit
+'Mixed.splitWalk' depends on axioms: [propext, Classical.choice, Quot.sound]
++ HeadPin
+'Mixed.saturatedFront' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Criteria
+'Mixed.law' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Detector
+'Mixed.waitingMachine' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Certified
+'Mixed.permanent' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Examples
+'Mixed.Examples.sameRight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.Examples.remoteBit' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Physical
++ Geometry
++ Five
+'Mixed.five' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Quotient
+'Mixed.quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.exactMixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.delayed' depends on axioms: [propext, Classical.choice, Quot.sound]
++ LowerData
++ Rows0
++ Rows1
++ Rows2
++ Rows3
++ Rows4
++ Rows5
++ Rows6
++ Rows7
++ Rows8
++ Lower
+'MixedLower.lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedLower.differentBands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedLower.sharedEight' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Witness
+'MixedLower.witnesses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedLower.injects' depends on axioms: [propext, Classical.choice, Quot.sound]
++ EntryCheck
+'Mixed.admitOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.actual' depends on axioms: [propext, Classical.choice, Quot.sound]
++ MixedConsumer
+'MixedConsumer.shortPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.streaming' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.dispatch' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.exactFive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.strongOrWeak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.realRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MixedConsumer.lowerBound' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Quiet
+'Mixed.nativeQuiet' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.ungated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.later' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mixed.quietSuffices' depends on axioms: [propext, Classical.choice, Quot.sound]
