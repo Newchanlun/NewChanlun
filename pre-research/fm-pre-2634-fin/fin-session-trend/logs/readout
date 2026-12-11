@@ -1,0 +1,48 @@
+T=17 reported=[15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000]
+  confirmed: some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  canonical(default): some { origin := some 14,
+  cuts := [0, 3],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [],
+  window := none }
+  canonical(entry): some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  force,new low=(some 2000, some 2001, true), trend/consol/online=(false, false, false)
+  empty/up/down confirm,touch=((false, false), (false, false), false, false)
+  frozen raw-clock pivots=[1, 3, 5, 8, 9, 11, 13], builds frame=false
+T=18 reported=[15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10002]
+  confirmed: some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  canonical(default): some { origin := some 14,
+  cuts := [0, 3],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [],
+  window := none }
+  canonical(entry): some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  force,new low=(some 2000, some 1999, true), trend/consol/online=(true, false, true)
+  empty/up/down confirm,touch=((false, false), (true, true), false, false)
+  frozen raw-clock pivots=[1, 3, 5, 8, 9, 11, 13], builds frame=false

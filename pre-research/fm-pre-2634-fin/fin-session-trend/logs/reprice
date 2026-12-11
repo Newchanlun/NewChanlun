@@ -1,0 +1,14 @@
+D=120; 19 positive leaves, martingale on every node
+T=17 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+T=18 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+D=3003/25; 19 positive leaves, martingale on every node
+T=17 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+T=18 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10002, 11903]
+ b,c exact (yuan): 2047997/102400 39993/2000  ; cents: 2000 1999
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11903)]

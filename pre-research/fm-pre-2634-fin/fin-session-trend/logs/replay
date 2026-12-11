@@ -1,0 +1,142 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Market
+编译 Pricing
+编译 RealFair
+编译 SessionRead
+编译 BaseRead
+编译 Result
+编译 Family
+编译 Evidence
+编译 Frozen
+编译 BeforeExpiry
+NewClockTree.fullMass : (∀ (w : NewClockTree.Leaf), 0 < NewClockTree.weight w) ∧ ∑ w, NewClockTree.weight w = 1
+NewClockTree.price_is_cond (t : NewClockTree.Time) (w : NewClockTree.Leaf) (F : NewClockTree.Leaf → ℚ) :
+  NewClockTree.price F t w = NewClockTree.weighted t w F / NewClockTree.weighted t w fun x => 1
+NewClockTree.observableOf (D : ℚ)
+  (entryDiff : ∀ (i : NewClockTree.Pre), NewClockTree.frozen D ↑i ≠ NewClockTree.live D (↑i + 1))
+  (t : NewClockTree.Time) (v w : NewClockTree.Leaf) :
+  NewClockTree.history D t v = NewClockTree.history D t w ↔ NewClockTree.node t v = NewClockTree.node t w
+NewClockTree.distinguish (D : ℚ) (d : 0 < D) (i : NewClockTree.Pre) :
+  NewClockTree.frozen D ↑i ≠ NewClockTree.live D (↑i + 1)
+NewClockTree.validStock (D : ℚ) (lo : 0 ≤ D) (hi : D ≤ 122) (t : NewClockTree.Time) (w : NewClockTree.Leaf) :
+  0 ≤ NewClockTree.stock D t w
+NewClockTree.noArbitrageReal {D : ℚ} {W : NewClockTree.Time → NewClockTree.Leaf → ℝ} (h : NewClockTree.RealFinanced D W)
+  (init : ∀ (w : NewClockTree.Leaf), W 0 w = 0) (noLoss : ∀ (w : NewClockTree.Leaf), 0 ≤ W 18 w)
+  (w : NewClockTree.Leaf) : W 18 w = 0
+NewClockTree.settled (m : Fin 2) (t : NewClockTree.Time) (w : NewClockTree.Leaf) :
+  17 + ↑m ≤ ↑t →
+    NewClockTree.call NewClockTree.width ⟨17 + ↑m, ⋯⟩ t w = NewClockTree.claim NewClockTree.width ⟨17 + ↑m, ⋯⟩ w
+SessionResult.dailyInputs :
+  SessionResult.primeLegs.items = SessionRead.completed SessionResult.L ∧
+    List.map (fun s => (s.source.first, s.source.last)) SessionResult.primeLegs.items =
+        [(0, 1), (2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13)] ∧
+      (SessionResult.primeLegs.items.all fun s => s.priceDir? == some s.dir) = true
+SessionResult.firstWindow :
+  (∀ (i : Fin 16),
+      SessionResult.tWindow (List.take (↑i) SessionResult.N) = false ∧
+        SessionResult.tWindow (List.take (↑i) SessionResult.L) = false) ∧
+    SessionResult.tWindow SessionResult.N = true ∧ SessionResult.tWindow SessionResult.L = true
+SessionResult.rawResult :
+  have n := List.take 16 (NewClockTree.raw NewClockTree.width 17 18);
+  have l := List.take 16 (NewClockTree.raw NewClockTree.width 18 18);
+  SessionResult.force n = (some 20, some (5001 / 250), true) ∧
+    SessionResult.force l = (some (2047997 / 102400), some (39993 / 2000), true) ∧
+      SessionResult.label n = (false, false, false) ∧ SessionResult.label l = (true, false, true)
+SessionResult.priceBandVerdict (D : ℚ) (a : SessionResult.dlo ≤ D) (b : D ≤ SessionResult.dhi) :
+  have n := List.take 16 (NewClockTree.tape D 17 18);
+  have l := List.take 16 (NewClockTree.tape D 18 18);
+  SessionRead.stage? SessionRead.standard n SessionRead.Clock.confirmed =
+      SessionRead.stage? SessionRead.standard l SessionRead.Clock.confirmed ∧
+    SessionRead.trace SessionRead.standard n SessionRead.Clock.confirmed = some SessionResult.pos ∧
+      SessionRead.trace SessionRead.standard l SessionRead.Clock.confirmed = some SessionResult.pos ∧
+        SessionResult.anchoredLabel n = false ∧
+          SessionResult.anchoredLabel l = true ∧
+            (FinClockFrame.frame? n).isNone = true ∧
+              (FinClockFrame.frame? l).isNone = true ∧
+                SessionRead.trace SessionRead.standard n = some SessionResult.cut ∧
+                  SessionRead.trace SessionRead.standard l = some SessionResult.cut
+SessionResult.rawThreshold (D : ℚ) (lo : 120 ≤ D) :
+  have B := NewClockTree.call D 18 6 18 - NewClockTree.call D 18 7 18;
+  have C := NewClockTree.call D 18 14 18 - NewClockTree.call D 18 15 18;
+  B = 20 - (D - 120) / 4096 ∧ C = 5001 / 250 - (D - 120) / 16 ∧ (C < B ↔ 2048 / 31875 < D - 120)
+SessionResult.online (w : NewClockTree.Leaf) (hw : 15 ≤ ↑w) :
+  have n := SessionResult.timed 17 w;
+  have l := SessionResult.timed 18 w;
+  SessionRead.stage? SessionRead.standard n SessionRead.Clock.confirmed =
+      SessionRead.stage? SessionRead.standard l SessionRead.Clock.confirmed ∧
+    SessionRead.trace SessionRead.standard n SessionRead.Clock.confirmed = some SessionResult.pos ∧
+      SessionRead.trace SessionRead.standard l SessionRead.Clock.confirmed = some SessionResult.pos ∧
+        SessionResult.label n = (false, false, false) ∧ SessionResult.label l = (true, false, true)
+SessionResult.next (w : NewClockTree.Leaf) (hw : 15 ≤ ↑w) :
+  SessionResult.follow (SessionResult.timed 17 w) [NewClockTree.quote (NewClockTree.call NewClockTree.width 17 16 w)] =
+      (false, false) ∧
+    SessionResult.follow (SessionResult.timed 18 w)
+        [NewClockTree.quote (NewClockTree.call NewClockTree.width 18 16 w)] =
+      (decide (16 ≤ ↑w), decide (16 ≤ ↑w))
+'SessionResult.priceBandVerdict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SessionResult.online' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SessionResult.next' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SessionResult.frozenNoTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NewClockTree.noArbitrageReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+T=17 reported=[15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000]
+  confirmed: some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  canonical(default): some { origin := some 14,
+  cuts := [0, 3],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [],
+  window := none }
+  canonical(entry): some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  force,new low=(some 2000, some 2001, true), trend/consol/online=(false, false, false)
+  empty/up/down confirm,touch=((false, false), (false, false), false, false)
+  frozen raw-clock pivots=[1, 3, 5, 8, 9, 11, 13], builds frame=false
+T=18 reported=[15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10002]
+  confirmed: some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  canonical(default): some { origin := some 14,
+  cuts := [0, 3],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [],
+  window := none }
+  canonical(entry): some { origin := some 14,
+  cuts := [0],
+  centers := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+              { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  scope := [{ a := 0, b := 3, core := (15200, 15800), hull := (15000, 16000) },
+            { a := 4, b := 7, core := (11700, 12100), hull := (11600, 12400) }],
+  window := some { earlier := (6, 7), later := (14, 15), cover := some (8, 13), core := some (11700, 12100) } }
+  force,new low=(some 2000, some 1999, true), trend/consol/online=(true, false, true)
+  empty/up/down confirm,touch=((false, false), (true, true), false, false)
+  frozen raw-clock pivots=[1, 3, 5, 8, 9, 11, 13], builds frame=false
+D=120; 19 positive leaves, martingale on every node
+T=17 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+T=18 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+D=3003/25; 19 positive leaves, martingale on every node
+T=17 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10000, 11900]
+ b,c exact (yuan): 20 5001/250  ; cents: 2000 2001
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11900)]
+T=18 spine (cents) [15000, 16000, 15900, 15100, 15200, 15800, 14800, 12800, 11600, 12400, 12300, 11500, 11700, 12100, 12001, 10002, 11903]
+ b,c exact (yuan): 2047997/102400 39993/2000  ; cents: 2000 1999
+ t=16 conditional successors (stock, call cents): [(Fraction(20751, 250), 8100), (121, 11903)]
