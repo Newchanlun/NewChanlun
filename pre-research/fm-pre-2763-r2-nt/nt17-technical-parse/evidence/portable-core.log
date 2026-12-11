@@ -1,0 +1,56 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+compile Chan.Defs.Order.Bar
+compile Chan.Defs.Path.Symmetry
+compile Chan.Defs.Alt.Basic
+compile Chan.Defs.Order.IntervalAlg
+compile Chan.Defs.Center.Center
+compile Chan.Defs.Alt.CutChain
+compile Chan.Defs.Level.Rule
+compile Chan.Defs.Level.Tower
+compile Chan.Defs.Level.TrendType
+compile Chan.Defs.Signal.Phase
+compile Chan.Defs.Dynamics.Potential
+compile Chan.Defs.Dynamics.ForceSpec
+compile Chan.Defs.Signal.Points
+compile Chan.Defs.Dynamics.Divergence
+compile Chan.Defs.Base.Kline
+compile Chan.Defs.Base.Fractal
+compile Chan.Defs.Base.Pen
+compile Chan.Defs.Base.Segment
+compile Chan.Defs.Base.Instance
+compile ChanLab.Proved.Base.ClosedTicks
+compile Chan.Defs.Alt.Zigzag
+compile Chan.Defs.Level.Canonical
+compile Chan.Defs.Level.CarryNine
+compile Chan.Defs.Level.NoCap
+compile Chan.Defs.Level.SameLevel
+compile Chan.Defs.Path.History
+compile Chan.Defs.Limits.Liveness
+compile Chan.Proofs.CanonicalTowerBase
+compile Chan.Proofs.InterfaceLaws
+compile Chan.Proofs.CanonicalTowerExistence
+compile ChanLab.Proved.Tower.Evaluator
+compile Chan.Proofs.OrderIntervals
+compile Chan.Proofs.SymmetryBasics
+compile Chan.Proofs.RealEndpoints
+compile Chan.Proofs.AltBasics
+compile Chan.Proofs.CenterBasics
+compile ChanLab.Proved.Signal.Certifier
+compile ChanLab.Proved.Tower.Prefix
+compile ChanLab.Proved.Signal.NT17Reversal.Tape
+compile Market
+compile Reference
+compile TechTower
+compile TechSignals
+compile TechResult
+compile Realized
+compile Sanity
+compile Clock
+compile Check
+compile Consume
+compile ClockRun
+compile Probe
+1710 正价原K → 1709 合并K → 427 分型 → 426 笔 → 142 技术段；141 段已终止。
+共同界 71 = 原K 856（2）。同塔完成块 [0,8) 下跌、[8,16) 上涨；确认行 [[0, 9, 18, 27, 34, 43, 52, 61, 71, 80, 89, 98, 105, 114, 123, 132, 141], [0, 71, 141]]。
+成功起点数 #[142, 17, 3]；324 个两侧读数零命中。正式正控：6→52 三卖、14→123 三买。
+PASS，51 个本地模块；实账：/Volumes/AgentStorage/fm-2753-r2/nt17-technical-parse/work/portable-release/evidence
