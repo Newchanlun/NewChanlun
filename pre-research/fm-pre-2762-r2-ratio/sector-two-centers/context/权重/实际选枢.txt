@@ -1,0 +1,11 @@
+   195	
+   196	/-- 贪心中枢列在严格保序嵌入下逐枢映射。 -/
+   197	theorem greedyCenters_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+   198	    (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (pos hi : Nat) :
+   199	    greedyCenters pol (xs.map (Seg.mapEmb f)) pos hi =
+   200	      (greedyCenters pol xs pos hi).map (centerMapEmb f) := by
+   201	  rw [greedyCenters]
+   202	  conv_rhs => rw [greedyCenters]
+   203	  split
+   204	  · rename_i h1
+   205	    split

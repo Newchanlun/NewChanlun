@@ -1,0 +1,42 @@
+    54	export ChanLab.Signal (embOfAnti mapBarAnti segMapAnti altSeqMapAnti segEnd SameSegOrderType StructIso
+    55	  StructDualIso TowerStructIso TowerStructDualIso RRule segMapAnti_eq_mapEmb_dual map_segMapAnti_eq
+    56	  altSeqMapAnti_eq structIso_refl structIso_symm structIso_trans structDualIso_trans_iso common_seg_model
+    57	  sameSegOrderType_refl sameSegOrderType_symm sameSegOrderType_trans)
+    58	
+    59	export ChanLab.Signal (embOfAnti.eq_1 embOfAnti.eq_def embOfAnti.eq_unfold embOfAnti.fun_cases)
+    60	export ChanLab.Signal (mapBarAnti.eq_1 mapBarAnti.eq_def mapBarAnti.eq_unfold mapBarAnti.fun_cases)
+    61	export ChanLab.Signal (segMapAnti.eq_1 segMapAnti.eq_def segMapAnti.eq_unfold segMapAnti.fun_cases)
+    62	export ChanLab.Signal (altSeqMapAnti.eq_1 altSeqMapAnti.eq_def altSeqMapAnti.eq_unfold
+    63	  altSeqMapAnti.fun_cases)
+   765	/-! ## `OrderEmb` 与 `StrictAnti` 导出结构同构与对偶同构主定理 -/
+   766	
+   767	/-- **保序嵌入结构同构主定理**：对任意满足主线 `InterfaceLaws` 的块规则 `r` 与严格保序嵌入 `f`，
+   768	原段列 `xs` 与像段列 `xs.map (Seg.mapEmb f)` 满足完整的深度 0 结构同构 `StructIso`。 -/
+   769	theorem structIso_of_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
+   770	    {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (f : OrderEmb A B) (xs : List (Seg A)) :
+   771	    StructIso r xs (xs.map (Seg.mapEmb f)) := by
+   772	  refine ⟨by simp, ?_, ?_, ?_, ?_, ?_, ?_⟩
+   773	  · intro i
+   774	    rw [List.getElem?_map, Option.map_map]
+   775	    rfl
+   776	  · intro k past i; exact (walkRow_mapEmb hlaws k f xs past i).symm
+   777	  · intro k; exact (confirmedRow_mapEmb hlaws k f xs).symm
+   778	  · intro s j; rw [window?_mapEmb, Option.isSome_map]
+   779	  · intro pol pos hi
+   780	    rw [greedyCenters_mapEmb, List.map_map]
+   781	    congr 1; funext z
+   782	    simp [centerMapEmb_start, centerMapEmb_stop]
+   783	  · intro pol origin
+   784	    have h := decompAtDepth0?_mapEmb_isEmbDecomp hlaws pol f origin xs
+   785	    cases h1 : decompAtDepth0? pol r origin xs with
+   786	    | none =>
+   787	      cases h2 : decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
+   788	      | none => trivial
+   789	      | some _ => simp only [h1, h2] at h
+   790	    | some d1 =>
+   791	      cases h2 : decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
+   792	      | none => simp only [h1, h2] at h
+   793	      | some d2 =>
+   794	        simp only [h1, h2] at h
+   795	        intro cut side
+   796	        have hosc := isConfirmedOscillation_of_isEmbDecomp h cut

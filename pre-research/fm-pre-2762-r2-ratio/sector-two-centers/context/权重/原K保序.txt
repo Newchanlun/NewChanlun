@@ -1,0 +1,12 @@
+  1474	/-- **K1 基底主定理（端到端严格保序嵌入）**：
+  1475	对任意严格保序嵌入 `f : OrderEmb P Q`、任意初始包含策略、笔规则、起笔下标与线段规则配置，
+  1476	原始 K 线列经 `mapBarEmb f` 映射后再过 `segmentBase`（包含处理 → 分型 → 笔 → 线段），
+  1477	等于先过 `segmentBase` 再逐段经 `AltSeq.mapEmb f` 映射（方向与原始 K 线下标跨度 `source` 逐段不变）。 -/
+  1478	theorem segmentBase_mapEmb (f : OrderEmb P Q) (policy : InitIncludePolicy)
+  1479	    (r : PenRule) (start : Nat) (cfg : SegRuleConfig) (xs : List (Bar P)) :
+  1480	    ((segmentBase policy r start cfg).build (xs.map (mapBarEmb f))).seq =
+  1481	      (((segmentBase policy r start cfg).build xs).seq).mapEmb f := by
+  1482	  unfold segmentBase
+  1483	  dsimp only
+  1484	  rw [parsePens_klineNormalize_mapEmb f policy r xs .preferEarlier]
+  1485	  exact parseSegments_mapEmb f cfg _ start

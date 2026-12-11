@@ -1,0 +1,8 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'SectorTwoCenters.basketAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.fixedWeights' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.constituentsIso' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.basketNotIsoA' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.allBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.change' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SectorTwoCenters.closedChange' depends on axioms: [propext, Classical.choice, Quot.sound]
