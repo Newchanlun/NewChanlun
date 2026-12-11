@@ -1,0 +1,4 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+[(71, 70, none), (72, 71, some [0, 71]), (141, 140, some [0, 71]), (142, 141, some [0, 71, 141])]
+'Reversal.clockRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+PASS: ObservationClock; imports the same cold-built ReversalTower
