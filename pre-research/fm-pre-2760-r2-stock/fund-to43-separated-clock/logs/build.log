@@ -1,0 +1,15 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 SepClock
+编译 SepFirst
+编译 SepBudget
+'SepClock.needs_formed' depends on axioms: [propext, Quot.sound]
+'SepClock.pair_source' depends on axioms: [propext, Quot.sound]
+'SepClock.covered_quote' depends on axioms: [propext, Quot.sound]
+'SepClock.tail_floor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SepClock.shared' depends on axioms: [propext, Quot.sound]
+'SepClock.touches_and_never_skips' depends on axioms: [propext, Quot.sound]
+'SepClock.source_and_budget' depends on axioms: [propext]
+'SepClock.bridge_prices_and_ranges' depends on axioms: [propext, Quot.sound]
+'SepClock.cash_at_discovery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NewExit.same_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+内核编译完成
