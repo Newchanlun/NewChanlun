@@ -1,0 +1,53 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+compile Chan.Defs.Order.Bar
+compile Chan.Defs.Path.Symmetry
+compile Chan.Defs.Alt.Basic
+compile Chan.Defs.Order.IntervalAlg
+compile Chan.Defs.Center.Center
+compile Chan.Defs.Alt.CutChain
+compile Chan.Defs.Level.Rule
+compile Chan.Defs.Level.Tower
+compile Chan.Defs.Level.TrendType
+compile Chan.Defs.Signal.Phase
+compile Chan.Defs.Signal.Points
+compile Chan.Defs.Alt.Zigzag
+compile Chan.Defs.Level.Canonical
+compile Chan.Defs.Level.CarryNine
+compile Chan.Defs.Level.NoCap
+compile Chan.Defs.Level.SameLevel
+compile Chan.Defs.Path.History
+compile Chan.Defs.Limits.Liveness
+compile Chan.Proofs.CanonicalTowerBase
+compile Chan.Proofs.InterfaceLaws
+compile Chan.Proofs.CanonicalTowerExistence
+compile ChanLab.Proved.Tower.Evaluator
+compile Chan.Proofs.OrderIntervals
+compile Chan.Proofs.SymmetryBasics
+compile Chan.Defs.Base.Kline
+compile Chan.Defs.Base.Fractal
+compile Chan.Defs.Base.Pen
+compile Chan.Defs.Base.Segment
+compile Chan.Defs.Dynamics.Potential
+compile Chan.Defs.Dynamics.ForceSpec
+compile Chan.Defs.Dynamics.Divergence
+compile Chan.Proofs.RealEndpoints
+compile Chan.Proofs.AltBasics
+compile Chan.Proofs.CenterBasics
+compile ChanLab.Proved.Signal.Certifier
+compile ChanLab.Proved.Tower.Prefix
+compile NT17Input
+compile NT17
+compile Result
+'NT17.rawTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.ticks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.laterTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.blockRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.ruleRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.confirmations' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.coord_eq_selected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.noHigher' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.observedIndexing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.noSignal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NT17.NT17_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+PASS: 39 local modules, including NT17.NT17_counterexample
