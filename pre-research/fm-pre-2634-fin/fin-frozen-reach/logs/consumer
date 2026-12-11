@@ -1,0 +1,22 @@
+FrozenReach.terminalLedger {P : Type} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {past : List ℕ} {i : ℕ}
+  (done : FrozenReach.R.ends 0 xs past i = []) :
+  (ChanLab.Signal.greedyCenters ChanLab.Signal.CenterPolicy.maxExt xs i xs.length).length ≤ 1
+FrozenReach.confirmedLag {h : List ℚ} {f : Chan.Defs.Dynamics.DivFrame FinClockFrame.rule 0 h}
+  (ok : FinClockFrame.frame? h = some f) : f.opened.getD 0 + 1 < h.length
+FrozenReach.scopeAtMostOne {h : List ℚ} {f : Chan.Defs.Dynamics.DivFrame FinClockFrame.rule 0 h}
+  (ok : FinClockFrame.frame? h = some f) (since : ℕ) :
+  (Chan.Defs.Dynamics.DivGeometry.sameScope f.stage since h.length).length ≤ 1
+FrozenReach.noWindow {h : List ℚ} {f : Chan.Defs.Dynamics.DivFrame FinClockFrame.rule 0 h}
+  (ok : FinClockFrame.frame? h = some f) (since : ℕ) (side : Chan.Defs.Alt.Dir) :
+  Chan.Defs.Dynamics.DivGeometry.trendWindow? f since side = none
+FrozenReach.neverTrend (h : List ℚ) (since : ℕ) (side : Chan.Defs.Alt.Dir) (spec : Chan.Defs.Dynamics.ForceSpec)
+  (mode : Chan.Defs.Dynamics.ForceCompareMode) :
+  Chan.Defs.Dynamics.TrendDiv FinClockFrame.rule FinClockFrame.analysis 0 since h side spec mode = false
+FrozenReach.onlineIsConsol (h : List ℚ) (since : ℕ) (side : Chan.Defs.Alt.Dir) (spec : Chan.Defs.Dynamics.ForceSpec)
+  (mode : Chan.Defs.Dynamics.ForceCompareMode) :
+  Chan.Defs.Dynamics.DivOnline FinClockFrame.rule FinClockFrame.analysis 0 since h side spec mode =
+    Chan.Defs.Dynamics.ConsolDiv FinClockFrame.rule FinClockFrame.analysis 0 since h side spec mode
+'FrozenReach.noWindow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FrozenReach.neverTrend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FrozenReach.onlineIsConsol' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FrozenReach.Example.realSeparation' depends on axioms: [propext, Classical.choice, Quot.sound]

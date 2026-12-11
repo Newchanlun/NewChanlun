@@ -1,0 +1,18 @@
+("t=9, since=0",
+ some { lastPivot := some 8,
+   cuts := [0, 4],
+   registered := [(0, 4, 150, 160), (5, 8, 116, 149)],
+   inScope := [],
+   downWindow := false })
+("t=9, since=4",
+ some { lastPivot := some 8,
+   cuts := [0, 4],
+   registered := [(0, 4, 150, 160), (5, 8, 116, 149)],
+   inScope := [(5, 8, 116, 149)],
+   downWindow := false })
+("t=10, since=4",
+ some { lastPivot := some 9,
+   cuts := [0, 4, 8],
+   registered := [(0, 4, 150, 160), (5, 8, 116, 149)],
+   inScope := [],
+   downWindow := false })
