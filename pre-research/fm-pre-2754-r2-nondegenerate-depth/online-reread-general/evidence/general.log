@@ -1,0 +1,51 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 GRGeometry
+通过 GRFlow
+通过 GRFinite
+'R2.GeneralRead.finiteLegal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.persists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.finiteReread' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.readParent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.rawParent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.noFailedDelivery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.oldReplay' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.finiteReplay' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.finiteLiveLift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.absentIff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.deliveryCount' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 GRConsume
+'R2.GeneralRead.concreteFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.GeneralRead.concreteRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 GRBoundary
+'R2.GeneralRead.usableIff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 GRDecision
+(35,
+ 31,
+ [(0, 21)],
+ some ([2, 3], [((0, 21), [1, 7, 12, 18]), ((21, 31), [22, 28])]),
+ [some ([0, 21], [(0, 23)])],
+ some [0, 21],
+ some [0, 21, 31])
+(46,
+ 42,
+ [(0, 21)],
+ some ([2, 4], [((0, 21), [1, 7, 12, 18]), ((21, 42), [22, 28, 33, 39])]),
+ [some ([0, 21], [(0, 23)])],
+ some [0, 21],
+ some [0, 21, 42])
+(55, 51, [(0, 21)], none, [some ([0, 21], [(0, 23)])], some [0, 21], none)
+(56,
+ 52,
+ [(0, 21), (21, 42)],
+ some ([2, 4, 5], [((0, 21), [1, 7, 12, 18]), ((21, 42), [22, 28, 33, 39]), ((42, 52), [43, 49])]),
+ [some ([0, 21], [(0, 23)]), some ([0, 21, 42], [(0, 23), (23, 44)])],
+ some [0, 21, 42],
+ some [0, 21, 42, 52])
+(67,
+ 63,
+ [(0, 21), (21, 42)],
+ some ([2, 4, 6], [((0, 21), [1, 7, 12, 18]), ((21, 42), [22, 28, 33, 39]), ((42, 63), [43, 49, 54, 60])]),
+ [some ([0, 21], [(0, 23)]), some ([0, 21, 42], [(0, 23), (23, 44)])],
+ some [0, 21, 42],
+ some [0, 21, 42, 63])
+通过 GRControls

@@ -1,0 +1,338 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 IntervalDP
+'R2.Whole.solve_best' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.solve_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Best.unique' depends on axioms: [propext, Quot.sound]
+'R2.Whole.Best.noJoin' depends on axioms: [propext, Quot.sound]
+通过 WholeRoute
+通过 Chan/Defs/Order/Bar
+通过 Chan/Defs/Path/Symmetry
+通过 Chan/Defs/Alt/Basic
+通过 Chan/Defs/Order/IntervalAlg
+通过 Chan/Defs/Center/Center
+通过 Chan/Defs/Alt/CutChain
+通过 Chan/Defs/Level/Rule
+通过 Chan/Defs/Level/Tower
+通过 Chan/Defs/Level/Canonical
+通过 Chan/Defs/Path/History
+通过 Chan/Defs/Level/TrendType
+通过 Chan/Defs/Signal/Phase
+通过 Chan/Defs/Limits/Liveness
+通过 Chan/Defs/Level/CarryNine
+通过 Chan/Defs/Level/NoCap
+通过 Chan/Defs/Level/SameLevel
+通过 Chan/Proofs/CanonicalTowerBase
+通过 Chan/Proofs/InterfaceLaws
+通过 Chan/Proofs/CanonicalTowerExistence
+通过 Chan/Defs/Alt/Zigzag
+通过 Chan/Proofs/OrderIntervals
+通过 Chan/Proofs/SymmetryBasics
+通过 Chan/Defs/Base/Kline
+通过 Chan/Defs/Base/Fractal
+通过 Chan/Defs/Base/Pen
+通过 Chan/Defs/Base/Segment
+通过 Chan/Defs/Dynamics/Potential
+通过 Chan/Defs/Dynamics/ForceSpec
+通过 Chan/Defs/Signal/Points
+通过 Chan/Defs/Dynamics/Divergence
+通过 Chan/Proofs/RealEndpoints
+通过 Chan/Proofs/AltBasics
+通过 Chan/Proofs/CenterBasics
+通过 ChanLab/Proved/Tower/DepartureAuto
+通过 Chan/Defs/Level/SameLevelSearchLead
+通过 Chan/Defs/Level/CleanSplit
+通过 Chan/Proofs/CleanSplitBase
+通过 Chan/Proofs/CleanSplitLaws
+通过 Chan/Proofs/CleanSplitRelations
+通过 Chan/Proofs/SameLevelSearchLead
+通过 ChanLab/Proved/Tower/BlockLengthBounds
+通过 ChanLab/Proved/Tower/Evaluator
+通过 ChanLab/Proved/Tower/Prefix
+通过 ChanLab/Proved/Tower/WiderConfirm
+通过 ChanLab/Proved/Tower/SettledConfirm
+通过 ChanLab/Proved/Tower/SettledParity
+通过 ChanLab/Proved/Tower/LiveTail
+通过 ChanLab/Proved/Tower/RewriteDynamics
+通过 ChanLab/Proved/Tower/ThirdDeparturePersist
+通过 ChanLab/Proved/Tower/BacktestNoRepaint
+通过 Chan/Proofs/TrendTypeBasics
+通过 IntervalWindows
+通过 TypedInterval
+通过 ChanLab/Proved/Signal/Certifier
+'R2.Whole.free_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.prescribed_iff' depends on axioms: [propext, Quot.sound]
+'R2.Whole.decompose_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeBooks
+通过 WholeRead
+通过 WholeEvidence
+'R2.Whole.full_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeContract
+'R2.Whole.fixed_feasible_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FixedLaw
+通过 FixedSigns
+'R2.WholeDeep.parentDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ForcedPath
+通过 Shift
+'R2.CanonDeep.scorePre' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ScoreShift
+通过 Stamps
+通过 ScoreMs
+通过 Cell
+通过 Coarse
+通过 Tile
+'R2.CanonDeep.ascendRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.certifiedRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Row
+通过 Zig
+'R2.CanonDeep.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Depth
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CellRank
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Decimal
+'R2.CanonDeep.realizedAllDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryFiniteDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.decimalRestores' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Realize
+'R2.CanonDeep.rowAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.defaultRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.arbitraryCanonicalDepth' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CanonRow
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.neverEarlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.canonicalOnline' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Online
+'R2.CanonDeep.emittedGo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.emittedFinite' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Published
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Trigger
+'R2.CanonDeep.finiteCanonicalConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.wholeCell' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CanonDeep.referenceMechanism' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 CanonicalDepth
+通过 Chan/Defs/Base/Instance
+通过 Scratch/WF1M9RevLive
+通过 Tick
+'R2.StreamDepth.ticks_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Track
+'R2.StreamDepth.confirmedMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.actualStages' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Flow
+'R2.StreamDepth.tick_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.reader' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.readersMilestone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.absentBefore' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.livePremise' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Stream
+'R2.StreamDepth.blockFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.countEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.labels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.StreamDepth.fixedDepthStream' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Infinite
+'R2.UniversalStream.self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.units' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Spine
+'R2.UniversalStream.confirmedAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.UniversalStream.labelsAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Towers
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+通过 BookSplit
+'R2.Atomize.split_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.nonempty_of_rank' depends on axioms: [propext, Quot.sound]
+'R2.Atomize.defaultRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ConfirmedCover
+通过 ExecutableAtoms
+通过 DirectionalRead
+'R2.WholeDeep.readCells' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NetBank
+'R2.WholeDeep.oneMarket' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.stageRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.WholeDeep.emptyStops' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeDepth
+通过 NestInput
+'R2.Nested.rankRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestRank
+'R2.Nested.pairSolve' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestPairs
+通过 Divider
+通过 NestEnds
+通过 NestAssembly
+'R2.Nested.pricesPositive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.actualSub0' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestStamp
+'R2.Nested.census_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.localCensus' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.localRule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.localFinish' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestCensus
+'R2.Nested.sourceStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestGeometry
+'R2.Nested.selectFlag' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestSelectFlag
+'R2.Nested.nb' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestSelect
+'R2.Nested.joined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.decoded' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestLower
+'R2.Nested.strictSeam' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestNegative
+'R2.Nested.actualRise' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestChosen
+'R2.Nested.actualRise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.actualRiseAgain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.nested' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestConsume
+([100, 3132 / 31, 3124 / 31, 3132 / 31, 3116 / 31, 3136 / 31, 3132 / 31, 3144 / 31, 3136 / 31, 3160 / 31, 3144 / 31,
+    3288 / 31, 3180 / 31, 3216 / 31, 3168 / 31, 3180 / 31, 3156 / 31, 3324 / 31, 3252 / 31, 108, 3336 / 31, 108,
+    3340 / 31],
+  [0, 10, 21], some [(0, 21)])
+([0, 10, 21, 30], none)
+([0, 10, 21, 31], some [(0, 21), (21, 31)], [0, 10, 21, 31, 42], some [(0, 21), (21, 42)], [0, 10, 21, 31, 42, 51],
+  none)
+([0, 10], some [(0, 10)])
+通过 Snapshot
+'R2.RowZero.confirm_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.confirm_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 EndLocal
+'R2.RowZero.exactProbe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Decision
+'R2.RowZero.correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Engine
+'R2.IncrementalTicks.closedCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.fullCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.eventLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Core
+'R2.IncrementalTicks.realTicks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.next_delta' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.clockReport' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.IncrementalTicks.everyPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Interface
+通过 Chan/Hypotheses/Dynamics
+通过 Chan/Proofs/DivergenceLimitsBoundedTerm
+通过 Chan/Proofs/CutChainBasics
+通过 Chan/Proofs/CanonicalTowerHistory
+通过 Chan/Proofs/LevelTowerBasics
+通过 Chan/Proofs/LivenessBasics
+通过 Chan/Proxy/Ema
+通过 Chan/Proxy/Macd
+通过 Chan/Proofs/KlineBasics
+通过 Chan/Proofs/PenBridge
+通过 Chan/Proofs/SegLandModel
+通过 Chan/Proofs/SegLandBase
+通过 Chan/Proofs/SegLandStability
+通过 Chan/Proofs/SegLandMain
+通过 Chan/Proofs/SegLandPipeline
+通过 Chan/Proofs/BaseInstanceBasics
+'R2.RowZero.zigzagRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.generalRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.actual' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 TickRow
+'R2.RowZero.roomRun' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.oneAtMost' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Envelope
+'R2.RowZero.noGeneralCap' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Gaps
+([0, 7, 4, 11, 8, 15, 12, 19, 16, 23, 20, 27, 24, 31, 28, 35, 32, 39, 36, 43, 40], true, none)
+(some 18, some [0, 19])
+'R2.RowZero.tight19' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Tight
+'R2.RowZero.row0AtEveryPrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.RowZero.realDead' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Result
+'R2.Directional.clipped_search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_fallback' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalBooks
+(true, true)
+通过 Absorb
+通过 Durable
+通过 DelayedRead
+'R2.Delayed.strictPositive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.notSettled44' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Concrete
+'R2.Delayed.doubleReal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.emitStable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.unboundedAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Markets
+通过 SearchLocal
+'R2.Delayed.onSuccessfulFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ReadContract
+'R2.Delayed.domain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.healthyEvery' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Domain
+通过 FlatTail
+'R2.Nested.localWindows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.copyHull' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.copyConfirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestTransport
+通过 Motif
+通过 TickFork
+通过 UniversalFork
+'R2.Delayed.afterPubNoChange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.finiteFuture' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NoLive
+'R2.Delayed.rawGood' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Consume
+'R2.Delayed.archiveMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.archiveGood' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Program
+'R2.Nested.everyJoin' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestSeam
+通过 NDWindows
+'R2.ND.pickedPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDPair
+通过 NDCoarse
+'R2.Nested.fill_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.nestedHist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Nested.marketConsistent' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NestMarket
+通过 NDSpine
+'R2.ND.cellData' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.ND.conf21' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDLocal
+'R2.ND.signedRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDRow
+'R2.ND.rise21' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDRise
+'R2.ND.sameMarket' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDMarket
+'R2.ND.allNestedSameTicks' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 NDDepth
+通过 LPClock
+通过 LPRead
+通过 LPArchive
+通过 LPSettlement
+通过 LPFeedback
+[(32, [0, 10, 21], some [(0, 21)], []), (33, [0, 10, 21, 31], some [(0, 21), (21, 31)], [(0, 21)]),
+  (44, [0, 10, 21, 31, 42], some [(0, 21), (21, 42)], [(0, 21)]),
+  (53, [0, 10, 21, 31, 42], some [(0, 21), (21, 42)], [(0, 21)]),
+  (54, [0, 10, 21, 31, 42, 52], some [(0, 21), (21, 42), (42, 52)], [(0, 21), (21, 42)])]
+R2.Delayed.archiveMono (h tail : List ℚ) : archive h <+: archive (h ++ tail)
+R2.Delayed.archiveGood (h g : List ℚ) (pre : h <+: g) {ws : Table} (now : snap g = some ws) : archive h <+: ws
+'R2.Delayed.archiveMono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Delayed.archiveGood' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.marksRestrict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.wallRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.entryTime' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.everyClock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.actualEvery' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.sameTapeOnline' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.noUnconditional' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.upperLatest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.LivePair.upperAfter' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 LPConsumer
+可携包复建及单独消费完成

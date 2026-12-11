@@ -1,0 +1,41 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'Audit2754Live.firstUpper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2754Live.silentFull' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Audit
+通过 ADReader
+通过 ADGeometry
+通过 ADContract
+通过 ADLocal
+通过 ADFlow
+通过 ADTime
+通过 ADResult
+通过 ADHistory
+(30, [0, 10, 21], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18])], some ([2], [(0, 21, "涨", [1, 7, 12, 18])]),
+  none, [])
+(31, [0, 10, 21, 31], some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28])],
+  some ([2, 3], [(0, 21, "涨", [1, 7, 12, 18]), (21, 31, "跌", [22, 28])]), some [2], [(0, 21)])
+(42, [0, 10, 21, 31, 42],
+  some [(0, 10, "涨", [1, 7]), (10, 21, "涨", [12, 18]), (21, 31, "跌", [22, 28]), (31, 42, "跌", [33, 39])],
+  some ([2, 4], [(0, 21, "涨", [1, 7, 12, 18]), (21, 42, "跌", [22, 28, 33, 39])]), none, [])
+[(0, 21)]
+[(32, 0, 0, 0, 0), (33, 1, 0, 0, 0), (54, 2, 0, 0, 0), (453, 21, 0, 0, 0), (662, 30, 0, 0, 0), (663, 31, 1, 0, 0),
+  (894, 42, 1, 0, 0), (1104, 52, 2, 0, 0), (9483, 451, 21, 0, 0), (13892, 660, 30, 0, 0), (13893, 661, 31, 1, 0),
+  (18744, 892, 42, 1, 0), (23154, 1102, 52, 2, 0), (291723, 13891, 661, 31, 1)]
+'R2.AllDepth.consume' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.atRelease' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.closedCount' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.rawCap' depends on axioms: [propext, Quot.sound]
+'R2.AllDepth.thirdObject' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.allBooks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.flow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.baseAgrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.secondAgrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.liveLift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.samePush' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.finiteBook' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.currentArchivePrefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.growing' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.repeatInput' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.AllDepth.reread' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ADExamples
