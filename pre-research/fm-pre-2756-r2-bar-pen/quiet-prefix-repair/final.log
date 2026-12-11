@@ -1,0 +1,35 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ PrefixStep
+'Corridor.pull' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Fence
+'Corridor.remains' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Script
+'Corridor.simulated' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Region
+'Corridor.readout' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Sample
+'Corridor.transferOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Corridor.scriptExample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Corridor.exactEarlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Corridor.later' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Replay
+'Corridor.allSix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Corridor.quietBits' depends on axioms: [propext, Classical.choice, Quot.sound]
++ NormalForm
+'QuietForm.quietForm' depends on axioms: [propext, Classical.choice, Quot.sound]
++ NormalKey
+'QuietForm.reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound]
++ PriceGraph
+'QuietForm.quietGraph' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Slack
+'Slack.equalRaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Slack.slackSizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Slack.same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Slack.noPack' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Slack.ripple' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Consumer
+'NativeQuietConsumer.mixedCone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NativeQuietConsumer.briefCounterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+(some (Mixed.Q.one), some (Mixed.Q.live))
+[[1, 6, 16], [1, 8, 16], [3, 8, 16], [3, 10, 16], [5, 10, 16], [5, 12, 16], [2, 7, 12, 16]]
+[false, false, false, true]
