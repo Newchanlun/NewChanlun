@@ -1,0 +1,2 @@
+'CrossCash.jointIff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CrossCash.control' depends on axioms: [propext, Classical.choice, Quot.sound]
