@@ -1,0 +1,27 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+重编冻结父件的 SectorMigration.Cell
+重编冻结父件的 SectorMigration.Range
+重编冻结父件的 SectorMigration.Event
+重编冻结父件的 SectorMigration.Build
+重编 SectorPrices.Model
+重编 SectorPrices.TwoTicks
+重编 SectorPrices.Panel
+some [(1003, 8025 / 8), (1032, 8257 / 8), (1032, 8257 / 8), (1032, 8401 / 8)]
+none
+some [(2001 / 2, 8097 / 8), (2001 / 2, 8945 / 8), (2001 / 2, 8945 / 8), (2001 / 2, 8945 / 8)]
+'R2.SectorPrices.quotePanel_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+重编 SectorPrices.Controls
+'R2.SectorPrices.allMasks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.bothAbove' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.windowSum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.up_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.prefix_fast' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.rebounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.allPairs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.named' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.marketRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.marketEnds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.flatOpen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.SectorPrices.noRepeat' depends on axioms: [propext, Classical.choice, Quot.sound]
+同一233拍预热，同一时钟，45/45对从含当拍SMA精确读回。
+四个新增模块通过；逐窗重算的45对价格、类别和真实上穿周期与冻结表相同。
