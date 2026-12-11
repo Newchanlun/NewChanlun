@@ -1,0 +1,20 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+从源码重编 SectorMigration.Cell
+从源码重编 SectorMigration.Range
+从源码重编 SectorMigration.Event
+从源码重编 SectorMigration.Build
+从源码重编 SectorMigration.Cases
+none
+some [(2, 2), (6, 6), (6, 6), (6, 7)]
+some [(1, 4), (1, 9), (1, 9), (1, 9)]
+some [(1, 7), (1, 7), (1, 8), (1, 9)]
+'R2.Move.realRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.history_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.anyLabelling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.bothEnds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.exactRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.witness_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.sourceRange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.marginalsAreNotEnough' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Move.forcedTables' depends on axioms: [propext, Classical.choice, Quot.sound]
+五个模块从源码通过。
