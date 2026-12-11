@@ -1,0 +1,12 @@
+主干 780360ced79df81aecdfca1b44531d6c8cb9c4ce；匹配的原生模块 21 个
+'Causal.raw_quotient' depends on axioms: [propext, Quot.sound]
+(some (9, 4, 5), some (10, 2, 3), true)
+'Cross.no_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Cross.all_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Cross.vertex_replay' depends on axioms: [propext, Classical.choice, Quot.sound]
+(some [{ i := 0, j := 9, up := false, left := 0, right := 9, lo := 4, hi := 8, entry := 8, exit := 4 }],
+ some [{ i := 9, j := 18, up := true, left := 9, right := 18, lo := 1, hi := 8, entry := 4, exit := 5 }],
+ some [])
+(some [{ i := 0, j := 9, up := false, left := 0, right := 9, lo := 4, hi := 8, entry := 8, exit := 4 }],
+ some [],
+ some [{ i := 9, j := 19, up := true, left := 9, right := 19, lo := 1, hi := 8, entry := 4, exit := 2 }])
