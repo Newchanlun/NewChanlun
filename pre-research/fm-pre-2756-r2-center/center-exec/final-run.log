@@ -1,0 +1,29 @@
+六条原签名与 E04 冻结行已核。
+对照正式工程 3e405c318cab255d489c39f8c11a07b8232dd5b7
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+FM60b 事件身份：/Volumes/AgentStorage/fm-2753-r2/w5-fm60b/event-identity；主线对象：/Volumes/AgentStorage/fm-2753-r2/m9/b-olean
++ ChanTest/CenterBasicsWitnesses
++ ChanTest/CarryNineWitnesses
++ CenterSource
++ CenterRead
+'Chan.Exec.execZZone_eq' depends on axioms: [propext]
+'Chan.Exec.execThirdAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
++ CenterWindow
+'Chan.Exec.ofWindow_eq_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.ofWindow_relPos_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
++ CenterAppend
+'Chan.Exec.ofWindow_thirdAt_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.thirdAt_append_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Exec.ofWindow_succ' depends on axioms: [propext, Quot.sound]
++ CenterPort
+'Chan.Exec.windowThird_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Frozen60Input
++ CenterCases
+'R2.CenterExecCases.e04Exec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.CenterExecCases.thresholdAndFirst' depends on axioms: [propext]
+'R2.CenterExecCases.noReplacementAtGate' depends on axioms: [propext]
+'R2.CenterExecCases.onlyCloseNotEnough' depends on axioms: [propext]
+'R2.CenterExecCases.touchAndBounds' depends on axioms: [propext]
+'R2.CenterExecCases.changedCover' depends on axioms: [propext, Quot.sound]
+'R2.CenterExecCases.appendix8' depends on axioms: [propext, Quot.sound]
+原签名六条、窗口入口及正负例重编通过。
