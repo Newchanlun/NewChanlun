@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>先触价，后获准</title>
+<style>
+body{margin:0;color:var(--foreground,#243242);font:15px/1.45 var(--font-sans,system-ui)}figure{margin:0}figcaption{font-weight:600;margin:0 0 4px}svg{width:100%;height:224px;display:block;overflow:visible}
+text{font:12px var(--font-sans,system-ui);fill:currentColor}.num{font:600 14px var(--font-mono,monospace);font-variant-numeric:tabular-nums}.guide{stroke:var(--muted-foreground,#667);stroke-width:1;stroke-dasharray:3 4}.base{stroke:var(--foreground,#243242)}.up{stroke:var(--chart-2,#338080)}.low{stroke:var(--chart-1,#5865ad)}.line{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.dotBase{fill:var(--foreground,#243242)}.dotUp{fill:var(--chart-2,#338080)}.dotLow{fill:var(--chart-1,#5865ad)}
+</style>
+<figure><figcaption>首次触价与首次获准，相隔两拍</figcaption><svg role="img" aria-label="第2005拍首触19000，第2006拍18750；第2007拍才获准，两路分别实卖18751和19249。"></svg></figure>
+<script>
+const svg=document.querySelector('svg'), NS='http://www.w3.org/2000/svg';
+function draw(){const w=svg.clientWidth;if(!w)return;svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+w+' 224');
+const x=i=>24+(w-110)*i/4,y=p=>25+(19500-p)*.16;
+function add(t,attrs,v){const o=document.createElementNS(NS,t);for(const [k,val] of Object.entries(attrs))o.setAttribute(k,val);if(v)o.textContent=v;svg.appendChild(o);}
+function label(a,b,s,cls='',anchor='middle'){add('text',{x:a,y:b,class:cls,'text-anchor':anchor},s);}
+function seg(i,s,j,t,c){add('line',{x1:x(i),y1:y(s),x2:x(j),y2:y(t),class:'line '+c});}
+function dot(i,p,c){add('circle',{cx:x(i),cy:y(p),r:3.8,class:c});}
+add('line',{x1:3,y1:y(19000),x2:w-5,y2:y(19000),class:'guide'});label(w-4,y(19000)-5,'旧 GG 19,000','','end');
+const p=[19500,19250,19000,18750];p.slice(1).forEach((v,j)=>seg(j,p[j],j+1,v,'base'));seg(3,18750,4,19249,'up');seg(3,18750,4,18751,'low');p.forEach((v,i)=>dot(i,v,'dotBase'));dot(4,19249,'dotUp');dot(4,18751,'dotLow');
+label(x(0),y(19500)-9,'19,500','num','start');label(x(2)+3,y(19000)-8,'首触','','start');label(x(3)-2,y(18750)+23,'18,750','num');label(x(4)+8,y(19249)+4,'19,249','num','start');label(x(4)+8,y(18751)+4,'18,751','num','start');
+for(let i=0;i<5;i++)label(x(i),196,String(2003+i));label(3,217,'单位：元/股','','start');label(x(4),216,'首次获准并成交');
+}new ResizeObserver(draw).observe(svg);draw()
+</script></html>
