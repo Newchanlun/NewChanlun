@@ -1,0 +1,29 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
++ CountBase
++ Counter
+'Phase.numeric' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Rigidity
++ Rail
+'Phase.Rail.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Phase.Rail.scan' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Edges
+'Phase.Rail.complete' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Fold
+'Phase.Fold.block' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Wave
+'Phase.Wave.waves' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Small
+'Phase.allWords' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Phase.futureEq' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Evidence
+(13, 7, true)
+[(41, 0, some 40, true), (42, 7, some 40, false), (51, 0, some 50, true), (52, 9, some 50, false),
+  (61, 0, some 60, true), (62, 11, some 60, false)]
+'Phase.Evidence.four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Phase.Evidence.predictedFlip' depends on axioms: [propext, Classical.choice, Quot.sound]
++ Pump
+'Phase.Pump.parameters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Phase.Pump.quiet' depends on axioms: [propext, Classical.choice, Quot.sound]
++ PhaseConsumer
+'Phase.Consumer.capCheck' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Phase.Consumer.pumped' depends on axioms: [propext, Classical.choice, Quot.sound]
