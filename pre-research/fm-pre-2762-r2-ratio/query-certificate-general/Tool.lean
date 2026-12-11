@@ -25,6 +25,14 @@ private def readGuard (n : Nat) (s : String) : IO (Query (Fin n) × Bool) := do
   let ans ← match b with | "1" => pure true | "0" => pure false | _ => err "答案须为 0/1"
   return (⟨side,op,← idx n i,← idx n j⟩,ans)
 
+private def readPenRule (r : String) : IO PenRule := do
+  match r with
+  | "old" => pure oldPenRule
+  | "new" => pure newPenRule
+  | "six" => pure sixBarPenRule
+  | "old-disjoint" => pure (disjointFractalPenRule oldPenRule)
+  | _ => err "笔规须为 old、new、six 或 old-disjoint"
+
 def main (args : List String) : IO UInt32 := do
   let (mode,d,r,f,receipt) ← match args with
     | ["issue-fractals",d,f] => pure ("issue-fractals",d,"fractals",f,"")
@@ -33,9 +41,6 @@ def main (args : List String) : IO UInt32 := do
     | ["check",d,r,f,g] => pure ("check",d,r,f,g)
     | _ => err "用法：issue up|down old|new|six|old-disjoint 带.tsv，或 check 同参数 带.tsv 回执.tsv"
   let dir ← match d with | "up" => pure Dir.up | "down" => pure .down | _ => err "方向须为 up/down"
-  let rule ← match r with | "old" | "fractals" => pure oldPenRule | "new" => pure newPenRule
-                          | "six" => pure sixBarPenRule | "old-disjoint" => pure (disjointFractalPenRule oldPenRule)
-                          | _ => err "未知笔规"
   let p : InitIncludePolicy := ⟨dir⟩
   let xs ← (lines (← IO.FS.readFile f)).mapM readBar
   let hdr := String.intercalate "\t" ["QCert-1",toString xs.length,d,r]
@@ -43,6 +48,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println hdr
     for e in issueFractals p xs do IO.println (emit e)
   else if mode = "issue" then
+    let rule ← readPenRule r
     let prog := readyQ p rule (List.finRange xs.length)
     if (Prog.run (oracle xs.get) prog).isNone then
       IO.eprintln "不适用：有相邻候选不成笔，须由原生选笔器处理"; return 3
@@ -59,6 +65,7 @@ def main (args : List String) : IO UInt32 := do
         IO.println (String.intercalate "\t" [if pivot.kind == .top then "top" else "bottom",
           toString pivot.source.first,toString pivot.source.last,toString pivot.extremeAt])
       return 0
+    let rule ← readPenRule r
     match consume p rule xs log with
     | none => IO.eprintln "拒收：源比较、回执路径或相邻成笔条件不符"; return 2
     | some ps =>

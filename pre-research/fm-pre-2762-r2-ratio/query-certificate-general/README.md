@@ -38,3 +38,6 @@ export PACKAGES=/绝对路径/formal_math/.lake/packages
 该例依次给出底、顶、底、顶，极值在 1、6、12、17；第二个候选的三根窗覆盖 **5–8**，不等于笔终点 **6**。笔规命令支持 `old`、`new`、`six`、`old-disjoint`，初始包含方向支持 `up`、`down`。文件头绑定协议、窗长、方向和规则；每行守卫的端点下标均须落在已见窗内。
 
 R2 独审可从 [通用核验](Decision.lean)、[适用域与笔迁移](Windows.lean)、[两枢反例](Selected.lean) 入手；[公理闭包](evidence/axioms.log)、[真实回执](evidence/receipt.tsv)、[拒收记录](evidence/rejected.log) 随包提供。
+
+
+笔命令 `issue`、`check` 不接受 `fractals` 作笔规；分型请用 `issue-fractals`、`check-fractals`。完成复编后，运行 `./stage-check.zsh` 可用三拍 1、4、2 检查两种回执不能混用。

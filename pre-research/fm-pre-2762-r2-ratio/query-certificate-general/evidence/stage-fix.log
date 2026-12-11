@@ -1,0 +1,4 @@
+top	0	2	1
+笔命令 issue：正确拒绝 fractals
+笔命令 check：正确拒绝 fractals
+合法分型与旧笔模式均保持原输出
