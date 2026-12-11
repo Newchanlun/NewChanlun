@@ -1,0 +1,10 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 JoinLaw
+编译 Many
+编译 Chan.Audit.Separation.CenterChoice
+编译 Chan.Audit.Separation.Fm82ThirdPoints
+编译 Chan.Audit.Separation.Fm82SecondBuy
+编译 Tape
+编译 Books
+编译 Application
+完成：/Volumes/AgentStorage/fm-2753-r2/t-first-cut-bridge/replay-out/evidence；基底 edb63712783654382e6508f15e56f6a5d7c4f1b2。

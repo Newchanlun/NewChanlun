@@ -1,0 +1,7 @@
+world	route	level1_marks	blocks	selected(start,stop,DD,GG)	raw_end	confirmation	force(b0,b1,c0,c1,b,c,newExtreme,J)	firstBuy
+touch	split	0,8,16	下跌+下跌	[(0, 3, 45, 52), (4, 7, 28, 32), (8, 11, 21, 28), (12, 15, 16, 20)]	144	145	some (99, 108, 135, 144, 10, 5, true, true)	true
+touch	join	0,16	无分类	[(0, 3, 45, 52), (4, 7, 28, 32), (8, 11, 21, 28), (12, 15, 16, 20)]	144	145	some (99, 108, 135, 144, 10, 5, true, true)	false
+gap	split	0,8,16	下跌+下跌	[(0, 3, 45, 52), (4, 7, 30, 34), (8, 11, 21, 28), (12, 15, 16, 20)]	144	145	some (99, 108, 135, 144, 10, 5, true, true)	true
+gap	join	0,16	下跌	[(0, 3, 45, 52), (4, 7, 30, 34), (8, 11, 21, 28), (12, 15, 16, 20)]	144	145	some (99, 108, 135, 144, 10, 5, true, true)	true
+wide	split	0,8,20	下跌+盘整	[(0, 3, 45, 52), (4, 7, 30, 34), (8, 19, (29 : Rat)/2, 28)]	180	181	some (63, 72, 171, 180, 18, 5, true, true)	false
+wide	join	0,20	下跌	[(0, 3, 45, 52), (4, 7, 30, 34), (8, 19, (29 : Rat)/2, 28)]	180	181	some (63, 72, 171, 180, 18, 5, true, true)	true
