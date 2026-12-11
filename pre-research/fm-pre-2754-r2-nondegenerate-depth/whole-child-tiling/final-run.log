@@ -1,0 +1,92 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+通过 IntervalDP
+'R2.Whole.solve_best' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.solve_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Best.unique' depends on axioms: [propext, Quot.sound]
+'R2.Whole.Best.noJoin' depends on axioms: [propext, Quot.sound]
+通过 WholeRoute
+通过 IntervalWindows
+通过 TypedInterval
+'R2.Whole.free_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.prescribed_iff' depends on axioms: [propext, Quot.sound]
+'R2.Whole.decompose_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeBooks
+'R2.Whole.fixed_feasible_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FixedLaw
+'R2.TypedGlue.cachedKind_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.glue?_some_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.exact_seam' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.direction_join' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.split?_iff' depends on axioms: [propext, Quot.sound]
+'R2.TypedGlue.split_trend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.TypedGlue.nine_of_missed' depends on axioms: [propext, Quot.sound]
+通过 TypedGlue
+通过 BookSplit
+'R2.Atomize.split_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Atomize.nonempty_of_rank' depends on axioms: [propext, Quot.sound]
+'R2.Atomize.defaultRow' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 ConfirmedCover
+'R2.Whole.confirmed_fixed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 FixedChildren
+通过 WholeRead
+通过 Inputs
+'R2.Whole.latest_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.latest_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Recovery
+'R2.Whole.Cases.p17' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.no_rebooked_path' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.doubled' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.gate' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Stamps
+通过 WholeEvidence
+'R2.Whole.full_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeContract
+'R2.Whole.Cases.no_whole_parent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.four_paths' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.old_interior_not_persistent' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 Decisions
+通过 ExecutableAtoms
+通过 DirectionalRead
+'R2.Directional.clipped_search_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_book' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Directional.original_fallback' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 DirectionalBooks
+'R2.Whole.refit_old_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.actual_latest_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 OldEdges
+'R2.Whole.Cases.lowConfirmed' depends on axioms: [propext, Quot.sound]
+'R2.Whole.Cases.lowResult' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.checkedChildren' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.highResult' depends on axioms: [propext, Classical.choice, Quot.sound]
+'R2.Whole.Cases.twoLevels' depends on axioms: [propext, Classical.choice, Quot.sound]
+通过 WholeLift
+R2.Whole.confirmed_fixed_iff.{u} {P : Type u} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)}
+  {r : Chan.Defs.Level.BlockRule} (seeded : Chan.Proofs.InterfaceLaws.LawSeeded r) (k : ℕ)
+  (fs : List (Chan.Defs.Level.Finished xs))
+  (actual : List.map (fun f => (f.first, f.stop)) fs = (marks r k xs).zip (ChanLab.Tower.confirmedRow r k xs)) :
+  FixedCover xs fs ↔ ∀ c ∈ fs, (Chan.Defs.Level.classifyTrend c).isSome = true
+R2.Whole.full_iff {P : Type} [LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (ms : List ℕ)
+  (zss : Option (List (List (Chan.Defs.Center P)))) (n : ℕ) :
+  (decompose (bookOracle xs ms zss) n).isSome = true ↔ ∃ ps, Legal xs ms zss n 0 ps
+R2.Whole.recovered {P : Type} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {ms : List ℕ}
+  {zss : Option (List (List (Chan.Defs.Center P)))} {path : List ℕ} {fs : List (Chan.Defs.Level.Finished xs)} {n : ℕ}
+  (h : decompose (bookOracle xs ms zss) n = some (path, fs)) :
+  Best (fun i j => (bookOracle xs ms zss i j).isSome) n 0 path ∧ Witness xs ms 0 path fs
+R2.Whole.Best.unique {E : ℕ → ℕ → Bool} {n i : ℕ} {xs ys : List ℕ} (hx : Best E n i xs) (hy : Best E n i ys) : xs = ys
+R2.Whole.Best.noJoin {E : ℕ → ℕ → Bool} {n i j k : ℕ} {tail : List ℕ} (p : Best E n i (j :: k :: tail)) : E i k = false
+R2.Whole.latest_exact (E : ℕ → ℕ → Bool) (n : ℕ) :
+  latest E n ≤ n ∧ (∃ ps, Route E (latest E n) 0 ps) ∧ ∀ t ≤ n, (∃ ps, Route E t 0 ps) → t ≤ latest E n
+R2.Whole.actual_latest_mono {P : Type} [LinearOrder P] {xs ys : List (Chan.Defs.Alt.Seg P)}
+  {r : Chan.Defs.Level.BlockRule} (hl : Chan.Defs.Level.InterfaceLaws r) (hd : Chan.Defs.Level.DeterministicRule r)
+  (pre : xs <+: ys) (k : ℕ) : latestIndex r k xs ≤ latestIndex r k ys
+R2.Whole.Cases.no_whole_parent : ¬∃ ps, Legal (family 17) (marks nine 0 (family 17)) none 3 0 ps
+R2.Whole.Cases.old_interior_not_persistent :
+  ¬(Option.map Prod.fst (obs (List.take 11 dd) Source.any)).getD [] <+:
+      (Option.map Prod.fst (obs dd Source.any)).getD []
+R2.Whole.Cases.checkedChildren :
+  checkedAt 0 low (marks nine 0 low.items) = true ∧ checkedAt 1 u (marks nine 1 u.items) = true
+R2.Whole.Cases.twoLevels :
+  Option.map (fun s => (s.raw, List.map (fun q => (q.entry, q.exit)) s.items)) ((step 0 low).bind (step 1)) =
+    some ([0, 87], [(5000, 5102)])
+通过 WholeConsumer
+已从源码重建；第三方单独导入成功：/tmp/whole-child-2754.lSaKPg
