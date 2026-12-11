@@ -1,0 +1,36 @@
+Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+冻结源 ClockSeam/Price
+冻结源 ClockSeam/Market
+冻结源 ClockSeam/Quotes
+冻结源 ClockSeam/Reads
+冻结源 ClockSeam/Raw
+编译 PriceBand
+编译 NativeBarrier
+编译 Block
+编译 Result
+编译 Witness
+FinTrend.commonBand (m t : Time) (v : Leaf) {f : DivFrame rule 0 (tape m t v)} (hf : frame? (tape m t v) = some f)
+  (z : Chan.Defs.Center ℚ) (hz : z ∈ f.stage.ledger.centers) : z.zZone.hull.lo ≤ 69329 ∧ 76117 ≤ z.zZone.hull.hi
+FinTrend.noTrendWindow (m t : Time) (v : Leaf) {f : DivFrame rule 0 (tape m t v)} (hf : frame? (tape m t v) = some f)
+  (since : ℕ) (side : Dir) : DivGeometry.trendWindow? f since side = none
+FinTrend.sameSource (m n t : Time) (v : Leaf) (since : ℕ) (side : Dir) (a b : ForceSpec) (m₁ m₂ : ForceCompareMode) :
+  TrendDiv rule analysis 0 since (tape m t v) side a m₁ = false ∧
+    TrendDiv rule analysis 0 since (tape n t v) side b m₂ = false
+FinTrend.online_eq_consol (m t : Time) (v : Leaf) (since : ℕ) (side : Dir) (s : ForceSpec) (mode : ForceCompareMode) :
+  DivOnline rule analysis 0 since (tape m t v) side s mode = ConsolDiv rule analysis 0 since (tape m t v) side s mode
+'FinTrend.sameSource' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTrend.commonBand' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FinTrend.realTwo' depends on axioms: [propext, Classical.choice, Quot.sound]
+some (some 17,
+ [0, 9],
+ [{ start := 0, stop := 9, core := (65351, 76520), hull := (65249, 76928) },
+  { start := 9, stop := 17, core := (65861, 76928), hull := (65759, 77234) }])
+some (some 17,
+ [0, 9],
+ [{ start := 0, stop := 9, core := (65351, 76520), hull := (65249, 76928) },
+  { start := 9, stop := 17, core := (65861, 76928), hull := (65759, 77234) }])
+全部期前存活节点：(时间，到期日，整分报价)；组合 3321
+偶数拍最大 (80, 81, 69329) 奇数拍最小 (1, 2, 76249)
+m=19、t=0..18（分） [65249, 76520, 65351, 76622, 65453, 76724, 65555, 76826, 65657, 76928, 65759, 77030, 65861, 77132, 65963, 77234, 66065, 77335, 65997]
+m=81、t=0..18（分） [65249, 76520, 65351, 76622, 65453, 76724, 65555, 76826, 65657, 76928, 65759, 77030, 65861, 77132, 65963, 77234, 66065, 77336, 66167]
+三类吸收价及期权支付： [(0, 0), (900, 0), (6000, 5100)]
