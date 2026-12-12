@@ -43,3 +43,4 @@ Deep Agents [执行队列并交付 draft PR](.sandcastle/deepagents-pilot/EXECUT
 - 实质工作承接已有 ticket 和授权。同范围已获执行授权不再等点头；新工作缺授权时先准备建议。读文件、查状态、回答已知事实和单条配置修改不必挂票。
 - **开之前先搜（两路，缺一不可）**：建票前查 `gh issue list --search "<关键词>" --state all`，再查 `rg -n "<关键词>" analysis/ docs/ .chanlun/`；同一工作复用已有票。tracker 为 `Newchanlun/NewChanlun`，操作和票型见 `docs/agents/issue-tracker.md`。
 - 需要流程 skill 时读 `.agents/skills/<名字>/SKILL.md`。交付精确版本、相关验证和剩余依赖，不把分派或通过局部检查当作完成。分支与自动化以 main 为基线，代码名分见 `docs/adr/0004-generation-constitution.md`「现行名分与现役线」。
+- 仅 `research/chan` 独立长期推论容器枝内 `math_program/` 的数学探索依 `docs/math-program/MASTER_PLAN.md` 与 `docs/adr/0080-math-program-two-speed-research.md` 运行，以版本化命题、反例与复现记录代替先挂票、Wayfinder/pstack 及逐发 PR。此枝永不整枝合入 `main`；任何主干写入、教义修订、正本升格或生产消费均恢复原有审查、Shipping、CI 与仅两类人工确认条件（实盘下单与资金、密钥与凭证）。
