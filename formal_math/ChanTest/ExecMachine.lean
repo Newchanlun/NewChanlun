@@ -128,4 +128,53 @@ theorem twoAdmissible (r : BlockRule.{u}) (depth i j : Nat) {xs : List (Seg P)} 
     (certifyWindow true r depth i j xs [0]).map StageLedger.centers = some [z] := by
   simp [certifyWindow, win, topLedger]
 
+/-- 21 个等长的四拍区间，首尾各补一根。转折值乘 4，区间内部线性插值。 -/
+def sourceBars : List (Bar Int) :=
+  let xs : List Int :=
+    [10, 99, 98, 100, 21, 22, 20, 79, 78, 80, 61, 62, 60, 89, 88, 90, 41, 42, 40, 49, 48, 50]
+  let mid := (xs.zip xs.tail).flatMap fun (a, b) => [4 * a, 3 * a + b, 2 * a + 2 * b, a + 3 * b]
+  (41 :: mid ++ [200, 199]).map point
+
+def sourceRead : Status (Observed Int) → Bool
+  | .observed x =>
+    let pair := fun (s : Span) => (s.first, s.last)
+    x.third && (x.zone.core.lo, x.zone.core.hi) == (240, 320) &&
+      (x.zone.hull.lo, x.zone.hull.hi) == (80, 360) &&
+      x.covered.baseEdges == [2, 3, 4, 5, 6] &&
+      x.covered.bars.map pair == [(25, 37), (37, 49), (49, 61), (61, 73)] &&
+      x.leave.map pair == some (61, 73) && x.back.map pair == some (73, 85)
+  | _ => false
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+/-- 第 2 至 5 段覆盖四个闭跨度、五个底层边界。回试在窗外，不能多切进覆盖。 -/
+theorem windowSources :
+    sourceRead (machineRead (cfg rC) sourceBars 0 2 6 .down 5) = true ∧
+    sourceRead (readSnapshot (cfg rS) ((execMachine (cfg rS)).eval sourceBars) 0 2 6 .down 5) = true := by
+  decide +kernel
+
+def bookAt (r : BlockRule.{0}) (on : Bool) (side : Dir) :=
+  bookThird? (cfg r) sourceBars 0 (certifyWindow on r 0 2 6) 0 side 5
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+/-- 同一个几何窗。进位账可收可不收；同级别已有完成块，空完成块认证器必须拒签。 -/
+theorem bookOutcomes :
+    bookAt rC true .down = some (some true) ∧ bookAt rC true .up = some (some false) ∧
+    bookAt rC false .down = some none ∧ bookAt rS true .down = none ∧
+    ((execStage (cfg rS) sourceBars 0).join.map Prod.snd) = some [0, 3, 6] := by
+  decide +kernel
+
+/-- 进位没有上层，同级别的上层只有两段，尚不足成枢。 -/
+def twoStatuses : Bool :=
+  match machineRead (cfg rC) sourceBars 1 0 3 .down 3,
+        machineRead (cfg rS) sourceBars 1 0 3 .down 3 with
+  | .noLayer, .noWindow => true
+  | _, _ => false
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+theorem distinguishMissing : twoStatuses = true := by
+  decide +kernel
+
 end ChanTest.ExecMachine

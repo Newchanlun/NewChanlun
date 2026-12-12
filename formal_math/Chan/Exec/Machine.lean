@@ -129,8 +129,9 @@ abbrev LevelView (P:Type u) [LinearOrder P]:=Stage P × List Nat
 def pick (depth:Nat) (x:List (LevelView P)×Stage P):Option (LevelView P):=
  if depth==x.1.length then some (x.2,[0]) else x.1[depth]?
 def selected {r:BlockRule.{u}} {dir:CoarseDirPolicy} {b:AltSeq P} (t:LevelTower r dir b) (d:Nat):=t.stages?.bind (pick d)
-/-- 原诊断机只持有切点；按主线 realize / ofTowerStage? 回读真实层。外层 none=切点不可还原；
-内层 none=层不存在。顶层有实际段表，局部切点是 [0]。 -/
+/-- 从同一配置生成的快照回读一层。外层 `none` 是 `realize` 无法还原切点，内层 `none` 是缺层；
+顶层仍保留段表，局部切点为 `[0]`。此处只读基底和切点，不为手填的快照认证切点链或零锚。
+从原 K 线验证切点链、嵌套和零锚用 `execLevelTower?`，按枢账判定用 `bookThird?`。 -/
 def snapshotStage (c : ExecConfig.{u}) (s : Snapshot P) (depth : Nat) :
     Option (Option (LevelView P)) :=
   (realize c.dir (Stage.bottom s.base) s.cuts).map (pick depth)
@@ -196,7 +197,7 @@ theorem readEq (i j:Nat) (d:Dir) (k:Nat) (s:LevelView P):readAcc i j d k s=readF
    have e:=ofWindow_thirdAt_append _ [] _ _ _ _ w ac d k;rw [List.append_nil] at e
    have f:(CenterAcc.ofCenter z).zZone=z.zZone:=execZZone_eq z
    simp only [Option.map_some,f,e]
-/-- 仅读取当前快照的指定窗口，不根据已知后缀补全回试。 -/
+/-- 按 `snapshotStage` 的输入约定读取当前快照，不根据已知后缀补全回试。 -/
 def readSnapshot (c : ExecConfig.{u}) (s : Snapshot P) (depth i j : Nat) (d : Dir) (k : Nat) :
     Status (Observed P) :=
   classifyRead (snapshotStage c s depth) (readAcc i j d k)
