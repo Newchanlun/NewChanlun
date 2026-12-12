@@ -43,6 +43,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [同一份 S₁₆ 行情，取早五类、取晚一类](ChanLab/Proved/Base/QuietPrefix/README.md)：从实际三档行情验接手证书；两份七帧前史虽都有一行向下开放段，同续点 0 后却一有一空。
 
+[用路径条码数穿越和折返](ChanLab/Proved/PathH0/README.md)：[3,0,3] 没有正长有限条，折返仍为 3；两条七点路径有限条相同，穿越次序却不同。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
@@ -65,6 +67,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 每个 Lean 文件从 `module` 开始，定义放 `@[expose] public section`，定理放 `public section`。只导入所需的 Mathlib 子模块，定理库不导入 `ChanLabTools` 或 `ChanExplore`。未决条目得到证实或否证时，把文件移到对应目录并补上定理，`X` 定义逐字保留。
 
 期权定价、希腊值、敞口与保证金这类缠论结构之上的金融扩展，放在扩展层 `ChanLab/<形态>/Fin/<子题>/`，台账 `topic` 写 `Fin`。扩展层可以导入结构层，反过来不行：扩展层之外的研究模块导入 `ChanLab.<形态>.Fin.…` 时，模块头报 `IMPORT_EDGE`（#2748）。扩展层结论不得引作原典依据，也永不升进 `formal_math`；带基本面或市场行为前提的结论（例如权证安全底线）同样只落扩展层。
+
+只需从段列序型推出整塔同构时，直接导入 `ChanLab.Proved.Signal.StructIso`。[调用对照](ChanLab/Proved/Signal/StructIso/Migration.md)给出两份七字段证书的换证方法、贪心定理的参数顺序，以及同价折点下两种来源坐标的差别。
 
 在 `ledger.jsonl` 为每条独立定理或具名陈述加一行，手填以下五项：
 
