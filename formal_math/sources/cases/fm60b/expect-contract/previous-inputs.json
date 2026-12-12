@@ -1,0 +1,44 @@
+{
+  "main": "da585b32b108411ac3e937d8f712ca95144ae02b",
+  "paths": {
+    "formal_math/Chan/Audit/Cases/Fm85AuthorCases.lean": "a0859a7a75859d06419621818d072715fc70e623",
+    "formal_math/Chan/Defs/Alt/Zigzag.lean": "190147dc1b8c7bd1f12acf3262aeba2db282a9fd",
+    "formal_math/statement-lock.json": "c8590e65bdf82c7dc735a3b60d389c1e6d612489",
+    "formal_math/sources/cases/fm60a/author-statements/kernel-cases.jsonl": "2a5562320c17053735ca5b9d7b7cd5882c5149d8",
+    "formal_math/sources/cases/fm60a/market/cases-digitized.jsonl": "9c3cae1e5d8f09fd6562086c8d2f137c03c84456",
+    "formal_math/sources/cases/fm60a/market/windows": "f2dd15dc649efe588e7b3df9606f048dbe7d20ed",
+    "docs/chanlun/text/blog": "94bf6d7d21c5550d979de20b369dc3a92c6d2e55"
+  },
+  "historical_v2": {
+    "original_lock_commit": "1003df70fb",
+    "format": "fm60b-expect-v2 / fm60b-coverage-v2",
+    "required_files": {
+      "expect": {
+        "path": "provenance/expect-v2.jsonl",
+        "original_path": "/home/workspace/fm/tmp-work/w5/out/wf1/fm60b/rev/expect-v2.jsonl",
+        "bytes": 95277,
+        "sha256": "8bb373a5a879d89bee49bd3cc545426ef60ae3225fb14f320ad54f75b2a90043"
+      },
+      "coverage": {
+        "path": "provenance/statement-coverage-v2.jsonl",
+        "original_path": "/home/workspace/fm/tmp-work/w5/out/wf1/fm60b/rev/statement-coverage-v2.jsonl",
+        "bytes": 22442,
+        "sha256": "8aff794e206b9a5c28f2b8ca0645ef69d1c696761def5cf848f7688a426fb950"
+      },
+      "kernel": {
+        "path": "provenance/WF1R60RevMKernel.lean.txt",
+        "original_path": "/home/workspace/fm/tmp-work/w5/src/formal_math/Scratch/WF1R60RevMKernel.lean",
+        "bytes": 39318,
+        "sha256": "59e94d7f17c9eac84b5bdce1f39f07ab44e2e34ff484522021c0abeebf54b4cf"
+      }
+    }
+  },
+  "preexisting_inputs": [
+    "E01=segs026Strict",
+    "E02=segs026.take 6",
+    "E03=segs026",
+    "E04=b057p6",
+    "E05=b057",
+    "E01b=e01SameDir"
+  ]
+}
