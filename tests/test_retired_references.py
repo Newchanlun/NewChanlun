@@ -61,7 +61,7 @@ _ID_RE = re.compile(_ID)
 # checked like code. Anything under HISTORICAL is still skipped.
 LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "formal/",
                      ".claude/", ".agents/", "spec/", ".github/")
-LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
+LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md", "docs/math-program/MASTER_PLAN.md"}
 
 # (path prefix, number) pairs that are deliberately not real entries.
 FAKE_GENEALOGY_IDS = {
@@ -478,6 +478,19 @@ def test_whole_archived_directories_remain_checked(tmp_path, monkeypatch, retire
     assert broken_doc_refs(["live.md"]) == [
         f"live.md:1: names missing path {path}",
         f"live.md:2: names missing path {path}",
+    ]
+
+
+def test_math_program_genealogy_scope(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    live = ["docs/math-program/MASTER_PLAN.md", "docs/adr/0080-math-program-two-speed-research.md"]
+    files = [*live, "docs/math-program/legacy-v3.1-frozen.md"]
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("谱系 999\n", encoding="utf-8")
+    assert missing_genealogy_refs(files) == [
+        f"{name}:1: cites genealogy 999, not under .chanlun/genealogy/" for name in live
     ]
 
 

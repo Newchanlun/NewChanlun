@@ -24,8 +24,8 @@
 |---|---|---|
 | **L0 共同历史与来源** | `MergedBar` 保留极值下标，`Seg.source` 记录来源跨度；暂不改动 `formal_math/Chan/Defs/` 公共字段（保护 `formal_lab/ledger.jsonl` 中引用 `Chan.Defs.Alt.Seg` 的 1,017 条与引用 `Chan.Defs.Level.carryNineRule` 的 308 条） | 合并时未保留完整极值归属的三处位置：`formal_math/Chan/Defs/Base/Segment.lean` 第 74 行（特征序列合并）、第 268 行（笔凸包）与 `formal_math/Chan/Defs/Level/Rule.lean` 第 81 行（`coarsen`）。来源一律写成旁函数与正确性引理。 |
 | **L1 序覆盖与序锥图册** | 候选表示为来源坐标上的**序锥图册（Order-Cone Atlas）**，按规则实际查询的原子比较规范形惰性开图。凡在存在侧被读的量均记录见证（`max` 用于 `≥`、`min` 用于 `≤`、真 `∨`、假 `∧`）。七元组 $Z=(s,B,J,I,W,\rho,\tau)$ 分别记录成核锚、核、几何支撑、登记本体、证据域、来源与可知时刻，允许支撑和证据重叠 | `HULL-339`、`HULL-771x2` 分别给出 2、4 个两两不可同片角点。独立参数模型有 $2^k$ 下界，任意 $k$ 的原始行情生成桥待证，不预枚举凸片；`ROUTE-123`、`ZZONE-123`、`ZZONE-159`、非共端区间对照 `NINE-9` 与 101,042 条 10 转折点共端折线穷举证明仅记锚或「锚 + 凸包来源」仍非凸；`formal_lab/ChanLab/Proved/Fin/Xidx/FixedWeights.md` 中不同全对弱序可有逐项相同的 47,532 次比较，同输出也可有不同执行轨迹；`FP-1251`（深度 1 阳性见证）显示不改动 `Chan/Defs` 公共字段即可给出严格一买与同末枢正式三卖。两者同拍、分读不同 `origin`；不代表严格先行。 |
-| **L2 相对定价、条码与横纵递归** | 非空标量路径的下水平集条码剔除封顶的无限条，复用 `src/newchan/a_persistence_barcode.py` 第 168 行，折返量满足 $\Omega = \sum_{\text{finite}}(d-b)+\min(x_0,x_n)-\min x$，跨隙有限条数等于压缩字里完整 `LHL` 的个数；无向往返还须在首尾为 H 且含 L 时加一；固定非负权重、非零行与正价格时，横向相对价采用贡献份额 $\theta_{ji}=w_{ji}P_i/(WP)_j$（满足 $\theta_{GW}(P)=\theta_G(WP)\theta_W(P)$）与正齐次换序律 $\omega_U+\eta_F(s,u)=\omega_V^F+\eta_F(s,t)+\eta_F(t,u)$；资产方向区分 $n\ge 2$ 时的代数割圈对偶 $\dim\operatorname{cut}(K_n)=\dim\operatorname{cycle}(K_n)\iff n=4$ 与预算神经复形 $\partial\Delta^m$ 在对角模型中的空腔（$m\ge2,a>0$，额外预算 $b\in[a(m-2),a(m-1))$）；折叠定义为固定观察域并关系的传递性破裂见证点 | 87,380 条路径（4 值、长度 1–8，524,280 带隙）实测验证第一条条码恒等式全通、第二条在补 `H…L…H` 边界项后消除 `[3,0,3]` 等 117,640 反例；`2061524` 对 `2062514` 证明同有限条码仍可有不同穿越字，须外置来源路径；固定次序及带隙比较后，穿越字不变，折返量随价差线性变化；不预设经济角色必然四分，K4 割圈对偶与折叠恢复分开检验。 |
-| **L3 多重赋格（操作层）** | 持久「重」、一次性「声部」与「腿」（术语依 `CONTEXT.md` 第 92、445 行，不用「子腿」）；时间 × 声部对消 Fubini 恒等式；带手数子格的非负整数流（取代实系数 1-链）；离散 Tanaka（内在价值穿越）与 [ADR 0077](../adr/0077-fund-real-fill-research.md) 资金恒等式 `Cf=I-R+F`、`cash+Cf+W=P` | 依 `CONTEXT.md` 第 29 行，重间不仲裁、允许反向，全视角不变集 $A_\forall$ 仅作报告分类不做准入门；`formal_lab/ChanLab/Proved/Fin/StockVoices/Controls.lean` 第 16–65 行（买 8、卖 9，手数 2 与 3，外部深度 (0,1) 不可行，(2,3) 唯一内配 6；逐路径深度 1 对比共同首拍深度至少 2）作非预见性硬回归。 |
+| **L2 相对定价、条码与横纵递归** | 非空标量路径的下水平集条码剔除封顶的无限条，复用 `src/newchan/a_persistence_barcode.py` 第 168 行，折返量满足 $\Omega = \sum_{\text{finite}}(d-b)+\min(x_0,x_n)-\min x$，跨隙有限条数等于压缩字里完整 `LHL` 的个数；无向往返还须在首尾为 H 且含 L 时加一；固定非负权重、非零行与正价格时，横向相对价采用贡献份额 $\theta_{ji}=w_{ji}P_i/(WP)_j$（满足 $\theta_{GW}(P)=\theta_G(WP)\theta_W(P)$）与正齐次换序律 $\omega_U+\eta_F(s,u)=\omega_V^F+\eta_F(s,t)+\eta_F(t,u)$；资产方向区分 $n\ge 2$ 时的代数割圈对偶 $\dim\operatorname{cut}(K_n)=\dim\operatorname{cycle}(K_n)\iff n=4$ 与预算神经复形 $\partial\Delta^m$ 在对角模型中的空腔（$m\ge2$ 个对角约束 $x_i\ge a>0$ 加一个预算约束 $\sum x_i\le a+b$，$x_i\ge0$；额外预算 $b\in[a(m-2),a(m-1))$）；折叠定义为固定观察域并关系的传递性破裂见证点 | 87,380 条路径（4 值、长度 1–8，524,280 带隙）实测验证第一条条码恒等式全通、第二条在补 `H…L…H` 边界项后消除 `[3,0,3]` 等 117,640 反例；`2061524` 对 `2062514` 证明同有限条码仍可有不同穿越字，须外置来源路径；固定次序及带隙比较后，穿越字不变，折返量随价差线性变化；不预设经济角色必然四分，K4 割圈对偶与折叠恢复分开检验。 |
+| **L3 多重赋格（操作层）** | 持久「重」、一次性「声部」与「腿」（术语依 `CONTEXT.md` 第 92、445 行，不用「子腿」）；时间 × 声部对消 Fubini 恒等式；带手数子格的非负整数流（取代实系数 1-链）；离散 Tanaka（内在价值穿越）与 [ADR 0077](../adr/0077-fund-real-fill-research.md) 资金恒等式 `Cf=I-R+F`、`cash+Cf+W=P` | 依 `CONTEXT.md` 第 29 行，重间不仲裁、允许反向，全视角不变集 $A_\forall$ 仅作报告分类不做准入门；`formal_lab/ChanLab/Proved/Fin/StockVoices/Controls.lean` 第 16–80 行（买 8、卖 9，手数 2 与 3，外部深度 (0,1) 不可行，(2,3) 唯一内配 6；逐路径深度 1 对比共同首拍深度至少 2）作非预见性硬回归。 |
 
 两条硬防火墙：
 
@@ -103,10 +103,10 @@
 
 ### 3.1 同仓三段式布局与 5 条防双正本机械锁
 
-基线时未启用合并队列，`main` 保留经典严格保护。四套主干工作流的分支推送触发器仅匹配 `main`。**`research/chan` 仅在本地开发；只向经核实为私有的 `research-backup`（`Newchanlun/NewChanlun-research-backup`）推送备份。严禁推送至公开主仓 `Newchanlun/NewChanlun`（`origin`）。** 备份不承担开发、CI 或发布。
+基线时未启用合并队列，`main` 保留经典严格保护。五套工作流（`ci`、`devskim`、`formal-math`、`formal-lab` 和路径限定的 `ci-macos`）的分支推送触发器均仅匹配 `main`。**`research/chan` 仅在本地开发；只向经核实为私有的 `research-backup`（`Newchanlun/NewChanlun-research-backup`）推送备份。严禁推送至公开主仓 `Newchanlun/NewChanlun`（`origin`）。** 备份不承担开发、CI 或发布。
 
 - **`main`**：唯一现役线与唯一总纲正本。包含 `AGENTS.md`（单句豁免）、`docs/adr/0080-math-program-two-speed-research.md`、`docs/math-program/MASTER_PLAN.md`、`docs/math-program/legacy-v3.1-frozen.md`、`formal_math/`、`formal_lab/`、`formal/` 及 `tests/test_retired_references.py`（禁入 `math_program/` 机械守卫）。
-- **`research/chan`**：独立长期推论容器枝，推送至 GitHub 私有远端作备份，永不整枝合回 `main`。相对 `main` 唯一允许的写面为 `math_program/`，内部组织为 `PIN.md`、`blueprint.yaml`、`exchange/`、`lab/{Structure,CrossSection,Action,Bridge}/`、`vault/<稳定ID>/`、`rounds/Rnn/` 与 `run.py`。
+- **`research/chan`**：独立长期推论容器枝，推送至 GitHub 私有远端作备份，永不整枝合回 `main`。相对 `main` 唯一允许的写面为 `math_program/`，内部组织为 `PIN.md`、`blueprint.yaml`、`exchange/`、`lab/{Structure,CrossSection,Action,Bridge}/`（依次为 A 结构、B 截面、C 行动、D 桥接四轨）、`vault/<稳定ID>/`、`rounds/Rnn/` 与 `run.py`。
 - **`origin/wip/fm-pre-research-mirror`**：保留历史预研证据库，不改写既有引用。
 
 **5 条防双正本机械锁**：
@@ -137,7 +137,7 @@
 | `#2756`（M20） | 留旧图收完在途 | 交付全量/增量逐前缀对拍与在途批次；211 条台账来源不动；不再新增研究题。 |
 | `#2754`（M9 补） | 留旧图，冻结待 E0 | 待 E0 判决后再决定有限接口收口或归档；`trendTypeRule` 与三桥不提前冻结。 |
 | `#2758`（M15 余留） | 留旧图，冻结待 E0 | 避免在待决登记上继续堆定理；禁止全局改 `thirdAt` 救单例。 |
-| `#2755`（中枢极大性） | 号留、题迁 E0 | 47 条台账与三条已证定理原地保留；开放题迁入研究枝 `blueprint.yaml` E0，旧票带迁出指针关闭。 |
+| `#2755`（中枢极大性） | 号留、题迁 E0 | 47 条台账（44 `proved` / 1 `refuted` / 2 `open`，含 `CanonRowA`、`LedgerC`、`ForcedB`）原地保留；开放题迁入研究枝 `blueprint.yaml` E0，旧票带迁出指针关闭。 |
 | `#2765`（FM-42 力度） | 题迁 E2、票带指针关闭 | 台账零引用；与 E2 条码恒等式合流。 |
 | `#2634`（小模型出题环） | 号留、机制迁研究枝 | 第 31 批 PR（`#2800`）收口后冻结票内刷引理；2,293 条台账来源不动；在 `research/chan` 重塑为反例与联合可达性猎手。 |
 
@@ -160,7 +160,7 @@
 | **E0 一类点可达性与选锚时钟** | Wave 0b 绿 | 承接 `formal_lab/ChanLab/Proved/Maximality/{CanonRowA,LedgerC,ForcedB}.lean` 与四条底层不可达定理 + `FP-1251` 深度 1 阳性见证（暂不动 `Chan/Defs` 公共字段） | 原样 `firstPoint` + **四臂竞争**：C 账本 / 强制 B / 退段改账 / 原账全合法起锚（含 `FP-1251`）；并行对照第 37 课第三点「同拍跨 `origin` 读」vs「严格先行」两臂。输入覆盖 827,976 条折线、`FP-1251` 与 FM-60 可核原典判例（排除 `market_only` 均线例 FM60A-003）。 | 找到参数无关的选锚与时钟律则锁定工作规则且零公共字段改造继续推进；否则明确定位 `firstPoint` 门为教义裁定，E3 行动目录先不含一买。出判决即刻触发压缩与一页路线图。 |
 | **E1 表示定理：序锥图册** | Wave 0b 绿（与 E0 并行） | 承接 `HULL-339`、`HULL-771x2`、`ROUTE-123`、`ZZONE-123`、`ZZONE-159`、`NINE-9`、101,042 条折线穷举与 `FixedWeights.md` 47,532 项比较 | 本机单重型 Lean 槽逐一重放 Python 见证，核验通过的升至 `kernel: finite`；验证规范比较轨迹序锥图册上离散输出不变、折返量等指定力度线性；保留「规则切点（主对照）」vs「极值定界（竞争臂）」；来源写成旁函数与正确性引理。 | 成立则将全计划「单元」正式定型为序锥图册，不预枚举 $2^k$ 凸片、不动 `Seg`；任一探针出现 Lean 与 Python 不一致则立即降级停用 Python 移植先校准。出判决即刻解锁 E2 与 E3。 |
 | **E2 来源条码与拍的闭包** | E1 判决 | 承接 `src/newchan/a_persistence_barcode.py`、87,380 条路径实测（含 `[3,0,3]` 修复与 `2061524`/`2062514` 反例）及 `MixedEntry` 136 类下界 | 将修正后两条条码恒等式推过 Lean 内核；搜寻「逐标的段表与来源全同、等权篮子规范塔不同」最小见证；测 `MixedEntry` 下界最小必要字段。 | 恒等式入内核直接结案 `#2765` 问题；找到篮子分叉见证即坐实横向递归必须在原始带上合成后再分解，废除「在拍上合成」。出判决即刻解锁 E4。 |
-| **E3 多重赋格与行动资源** | E1 判决（与 E2 并行） | 承接 `CONTEXT.md` 第 29 行、`Controls.lean` 第 16–65 行、ADR 0076/0077、离散 Tanaka 与 R2 期权换到期日实验 | 建小容量整数共同配额判定器（逐重分账、手数子格、逐前缀守恒、回执/不可行证书）；检验「可行 ⇔ 同余 + 割」；分列 $\forall k\exists a$ 与 $\exists a\forall k$；$A_\forall$ 只作报告分类。 | 等价成立即锁定唯一相容性判据；出现双条件全过仍不可行实例即在交换表惰性开启第一个三元格。 |
+| **E3 多重赋格与行动资源** | E1 判决（与 E2 并行） | 承接 `CONTEXT.md` 第 29 行、`Controls.lean` 第 16–80 行、ADR 0076/0077、离散 Tanaka 与 R2 期权换到期日实验 | 建小容量整数共同配额判定器（逐重分账、手数子格、逐前缀守恒、回执/不可行证书）；检验「可行 ⇔ 同余 + 割」；分列 $\forall k\exists a$ 与 $\exists a\forall k$；$A_\forall$ 只作报告分类。 | 等价成立即锁定唯一相容性判据；出现双条件全过仍不可行实例即在交换表惰性开启第一个三元格。 |
 | **E4 折叠恢复与 K4 拓扑** | E2 判决 | 承接 `roleProbe`、预算神经复形 $\partial\Delta^m$（空腔 $[a(m-2),a(m-1))$）、`docs/architecture/k4_reconstruction_research.md` 4 套冲突映射与 Au/Oil 相位共享反例 | 三步实验：① 零数据静态核对 4 套冲突顶点映射；② 合成价格带植入折叠恢复；③ 真实数据验证。对照裸覆盖交与带对象/前缀/相位的交。 | 未触发三条否证条件（出现 E–C 边、折叠泛滥、换代理不稳健）则保留该观察域上的折叠模型；否则撤回该模型的经济四分猜想，K4 仅保留代数割圈对偶。 |
 
 ## 5. 基线事实复现命令
