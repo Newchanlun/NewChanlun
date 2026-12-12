@@ -21,6 +21,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [NT-17 技术段反例](ChanLab/Proved/Signal/NT17Technical/README.md)演示如何从一个公开 import 读取已否证的命题：从原 K 解析出的段界 71 已确认跌转涨，却对任意力度都没有三类点。
 
+[总量够了，整手为什么仍然放不下？](ChanLab/Proved/JointLots/README.md) 用十个方向和总股数判定共同分配；末拍容量从 9 加到 10，三行就能同时交足。
+
 [Fund G11：触价后的实际清仓与毛亏界](ChanLab/Proved/Fin/FundPriceExit/README.md)给出单重正股的公开入口。用同样的价格、不同的分片配额，可直接比较卖清后的毛回款、含费亏损和未卖完的余股。
 
 [单重期权与正股：在同一条路径上比实际退出亏损](ChanLab/Proved/Fin/OptionExit/README.md)。从公开入口读取两本买卖账，区分本路径、任意非负回款和有限联合支持的少亏判据。
