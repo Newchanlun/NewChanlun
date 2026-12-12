@@ -1,8 +1,8 @@
 # ADR 0080：采用双速数学研究范式并登记 research/chan 长期推论容器枝
 
 > 正本：本文件裁定 NewChanlun 新数学研究总计划的分支名分、三通道隔离边界、ADR 0076–0079 适用范围承接与 W5 遗产切割规则；不改交易规则、实盘通道或生产参数。
-> 最后裁定：`#2801`（2026-12-11，治理裁定；基线 `origin/main@c5f22be38e`）。
-> 受影响代码清单：`AGENTS.md`（`## 派发与开工纪律` 增补单句作用域豁免）、`docs/math-program/MASTER_PLAN.md`、`docs/math-program/legacy-v3.1-frozen.md`、`tests/test_retired_references.py`（新增 `HISTORICAL` 条目与 `main` 禁入 `math_program/` 机械守卫）；不改动 `formal_math/`、`formal_lab/` 或 `rust/` 代码。
+> 最后裁定：[#2815](https://github.com/Newchanlun/NewChanlun/issues/2815)（2026-12-12，仅修订第 2 项的研究组织方式）。原裁定 `#2801`（2026-12-11，基线 `origin/main@c5f22be38e`）。
+> 受影响代码清单：本次只改本 ADR 与 [总纲](../math-program/MASTER_PLAN.md)，无代码变更。`#2801` 涉及 `AGENTS.md`（`## 派发与开工纪律` 增补单句作用域豁免）、`docs/math-program/MASTER_PLAN.md`、`docs/math-program/legacy-v3.1-frozen.md`、`tests/test_retired_references.py`（新增 `HISTORICAL` 条目与 `main` 禁入 `math_program/` 机械守卫）；不改动 `formal_math/`、`formal_lab/` 或 `rust/` 代码。
 
 ## 决策背景
 
@@ -11,7 +11,7 @@
 ## 裁定内容
 
 1. **修订 ADR 0004「现役线与工位」**：在保留 [ADR 0004](0004-generation-constitution.md) 第 47–48 行「`main` 是唯一现役本地线、远端默认分支与自动化基线」的前提下，新增登记 **`research/chan`** 为同仓独立**长期推论容器枝**。该枝不是第二条现役线，不承担 CI、发布或 ancestry 判据；其内容属 [ADR 0012](0012-inference-layer-document-naming.md) 推论层，不得直接引作教义或 ADR 依据。`research/chan` 相对 `main` 仅允许写入 `math_program/` 目录，仅在本地开发，**永不整枝合入 `main`**。唯一推送目标是经核实为私有的备份远端 `research-backup`（`Newchanlun/NewChanlun-research-backup`），严禁推送至公开主仓 `Newchanlun/NewChanlun`。只读快照经 Tailscale 私网用增量 `git bundle` 分发。
-2. **确立唯一总纲正本与防双正本五锁**：新数学研究总计划的唯一正本固定为 `docs/math-program/MASTER_PLAN.md`（位于 `main`），全面采用事件与依赖驱动节拍，不设人造日历排期，不设重型调用周预算硬上限（保留脚本先行、窗口与内存互斥、防复活与禁止递归升舱护栏）。研究枝仅通过 `PIN.md` 钉选 `baseMain` 与总纲提交号，禁止另立总纲；`main` 定期单向并入 `research/chan`，反向升格只能从最新 `main` 切分支重写提交；`tests/test_retired_references.py` 机械禁止 `main` 追踪任何 `math_program/` 路径；研究枝条目升格入 `main` 后立即改标 `promoted_to` 墓碑冻结。
+2. **确立唯一总纲正本与防双正本五锁**：新数学研究总计划的唯一正本固定为 `docs/math-program/MASTER_PLAN.md`（位于 `main`），以事件与依赖驱动，不设人造日历排期或重型调用周预算硬上限。唯一主控依总纲 §2.2 自主选择研究方法，允许授权范围内递归分工。脚本穷举是可选的探索方法，不是启动证明的前置条件。重型调度和可信核验权不随分工下放，资源限制、反例约束与独立审查不变。研究枝仅通过 `PIN.md` 钉选 `baseMain` 与总纲提交号，禁止另立总纲；`main` 定期单向并入 `research/chan`，反向升格只能从最新 `main` 切分支重写提交；`tests/test_retired_references.py` 机械禁止 `main` 追踪任何 `math_program/` 路径；研究枝条目升格入 `main` 后立即改标 `promoted_to` 墓碑冻结。
 3. **三通道隔离与 `AGENTS.md` 作用域豁免**：
    - **第一速（自由数学探索）**：仅限于 `research/chan` 内 `math_program/`，在 `AGENTS.md` 中获单句作用域豁免，以版本化命题、反例探针与复现回执代替先挂票、Wayfinder / pstack 与逐发 PR。
    - **第二速（可信数学正本）**：`main` 下的 `formal_math/` 与 `formal_lab/` 只接收语义稳定的命题包升格 PR，须通过声明锁/Comparator 机械保真、传递导入防火墙（Fin 扩展永不升入 `formal_math/`）、唯一一次跨模型家族非作者科学独审及 Shipping。涉及 `.chanlun/definitions/` 教义修订时仍全额适用 `docs/agents/doctrine-rules.md`。
