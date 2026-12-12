@@ -61,7 +61,7 @@ _ID_RE = re.compile(_ID)
 # checked like code. Anything under HISTORICAL is still skipped.
 LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "formal/",
                      ".claude/", ".agents/", "spec/", ".github/")
-LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
+LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md", "docs/math-program/MASTER_PLAN.md"}
 
 # (path prefix, number) pairs that are deliberately not real entries.
 FAKE_GENEALOGY_IDS = {
@@ -150,13 +150,19 @@ HISTORICAL = {
     "docs/spiral_completeness_and_course_coverage.md": INFERENCE,
     "docs/three_stages_accounting_design.md": INFERENCE,
     "docs/architecture/complete_fugue_design.md": INFERENCE,
+    "docs/math-program/legacy-v3.1-frozen.md":
+        "frozen v3.1 master-plan archive kept read-only for ADR 0076-0079 anchors (ADR 0080)",
 }
 
 
-def _tracked() -> list[str]:
+def _index_paths() -> list[str]:
     out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True,
                          text=True, check=True).stdout
-    return [f for f in out.split("\0") if f and (ROOT / f).is_file()]
+    return out.split("\0")[:-1]
+
+
+def _tracked() -> list[str]:
+    return [f for f in _index_paths() if (ROOT / f).is_file()]
 
 
 _HIST_EXACT = frozenset(k for k in HISTORICAL if not k.endswith("/"))
@@ -409,6 +415,21 @@ def test_historical_allowlist_has_no_stale_entries(tracked):
     assert not stale, f"HISTORICAL entries match no tracked file: {stale}"
 
 
+def forbidden_math_program_paths(files: list[str]) -> list[str]:
+    """ADR 0080: main must never contain math_program/ (reserved for research/chan)."""
+    return [f for f in files
+            if f.lower() == "math_program" or f.lower().startswith("math_program/")]
+
+
+def test_main_forbids_math_program_directory():
+    # Index entries include gitlinks, dangling symlinks and sparse paths.
+    bad = forbidden_math_program_paths(_index_paths())
+    assert not bad, (
+        "ADR 0080 forbids math_program/ on main (research/chan only):\n"
+        + "\n".join(bad)
+    )
+
+
 def test_checker_catches_known_bad_cases(tmp_path, monkeypatch):
     """Negative control: the rules do fire on the defects they exist for."""
     (tmp_path / ".chanlun" / "genealogy" / "settled").mkdir(parents=True)
@@ -458,3 +479,43 @@ def test_whole_archived_directories_remain_checked(tmp_path, monkeypatch, retire
         f"live.md:1: names missing path {path}",
         f"live.md:2: names missing path {path}",
     ]
+
+
+def test_math_program_genealogy_scope(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    live = ["docs/math-program/MASTER_PLAN.md", "docs/adr/0080-math-program-two-speed-research.md"]
+    files = [*live, "docs/math-program/legacy-v3.1-frozen.md"]
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("谱系 999\n", encoding="utf-8")
+    assert missing_genealogy_refs(files) == [
+        f"{name}:1: cites genealogy 999, not under .chanlun/genealogy/" for name in live
+    ]
+
+
+def test_forbidden_math_program_paths_negative_control():
+    sample = [
+        "math_program/PIN.md",
+        "Math_Program/run.py",
+        "math_program",
+        "docs/math-program/MASTER_PLAN.md",
+        "docs/adr/0080-math-program-two-speed-research.md",
+    ]
+    assert forbidden_math_program_paths(sample) == [
+        "math_program/PIN.md",
+        "Math_Program/run.py",
+        "math_program",
+    ]
+
+
+def test_math_program_guard_covers_unmaterialized_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    probe = tmp_path / "math_program" / "probe"
+    probe.parent.mkdir()
+    probe.touch()
+    subprocess.run(["git", "add", "--force", "math_program/probe"], cwd=tmp_path, check=True)
+    probe.unlink()
+    with pytest.raises(AssertionError, match="math_program/probe"):
+        test_main_forbids_math_program_directory()
