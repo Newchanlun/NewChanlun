@@ -39,6 +39,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 [检验混合入口，再用五态读段空](ChanLab/Proved/Base/MixedEntry/README.md)：合格前史逐根交接，S₁₀ 延拓恰分五类；可回放任意两个不同全域代表的分离串，包括把下界提高到 136 的点 1。
 
+[同一份 S₁₆ 行情，取早五类、取晚一类](ChanLab/Proved/Base/QuietPrefix/README.md)：从实际三档行情验接手证书；两份七帧前史虽都有一行向下开放段，同续点 0 后却一有一空。
+
 ## 依赖与首次构建
 
 先在 `formal_math/` 准备钉选的 Mathlib 预编译依赖，按[主线普通构建说明](../formal_math/verification/runner/README.md#mac-并行闸门依赖副本放在-orb-原生文件系统2579)使用独占副本。研究包共用 `formal_math/.lake/packages`，不再下载另一份。正常检出已有 Lake 生成的清单；首次新建清单时，在依赖已齐备后运行：
