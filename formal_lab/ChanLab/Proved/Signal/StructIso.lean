@@ -1,12 +1,14 @@
 module
 
 public import ChanLab.Proved.Signal.StructIso.Core
+public import ChanLab.Proved.Signal.StructIso.Lift
 public import ChanLab.Proved.Signal.OrderInvariance
 public import Chan.Proofs.SmallModelSegs
 
 /-! # 段列结构同构与 K 线保序证书
 
 用 `StructIso`、`RRule` 和 `SameSegOrderType` 表述段列同构及序型；`common_seg_model` 给出公共有限格。
+用全名 `ChanLab.Signal.towerStructIso_of_sameSegOrderType` 将同序型提升为整塔同构。
 本入口也公开 K 线的 P/Q 证书和先策略、后嵌入的中枢定理。比价的 A/B 证书继续由原入口提供。
 -/
 

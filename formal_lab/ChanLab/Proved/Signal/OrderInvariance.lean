@@ -8,6 +8,7 @@ public import Chan.Proofs.SignalBasics
 public import Chan.Proofs.SecondPointCandidatesMirror
 import Chan.Proofs.InterfaceLaws
 import Chan.Proofs.SymmetryBasics
+import ChanLab.Proved.Signal.StructIso.Readout
 
 /-!
 # 信号层与下单位置的严格保序不变性、序对偶镜像与公共序型一致性
@@ -85,23 +86,99 @@ private theorem segMapEmb_inj {P Q : Type u} [LinearOrder P] [LinearOrder Q]
   have hex' := emb_inj' f hex
   subst hd; subst hr'; subst hs; subst hen'; subst hex'; rfl
 
+-- 旧台账也按内核名登记 private 定理。保留原声明，传输证明只在共享层做一次。
 private theorem hlaws_rank_mapEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
     {r : BlockRule.{u}} (hlaws : InterfaceLaws r) (f : OrderEmb A B)
     (k : Nat) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
-    r.rank k (xs.map (Seg.mapEmb f)) past i j = r.rank k xs past i j := by
-  have h := hlaws k xs xs f past i j
-  unfold checkStageInterfaceLaws at h
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.1.2.1
+    r.rank k (xs.map (Seg.mapEmb f)) past i j = r.rank k xs past i j :=
+  CenterTransport.hlaws_rank_mapEmb hlaws f k xs past i j
 
 private theorem hlaws_rank_dual {A : Type u} [LinearOrder A]
     {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
     (k : Nat) (xs : List (Seg A)) (past : List Nat) (i j : Nat) :
-    r.rank k (xs.map dualSeg) past i j = r.rank k xs past i j := by
-  have h := hlaws k xs xs (orderEmbId A) past i j
-  unfold checkStageInterfaceLaws at h
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.2.1
+    r.rank k (xs.map dualSeg) past i j = r.rank k xs past i j :=
+  CenterTransport.rankDual hlaws k xs past i j
+
+private theorem canSeedCenter_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+    (f : OrderEmb P Q) (xs : List (Seg P)) (i : Nat) :
+    CanSeedCenter (xs.map (Seg.mapEmb f)) i = CanSeedCenter xs i :=
+  CenterTransport.canSeedCenter_mapEmb f xs i
+
+private theorem canSeedCenter_dual {P : Type u} [LinearOrder P]
+    (xs : List (Seg P)) (i : Nat) :
+    CanSeedCenter (xs.map dualSeg) i = CanSeedCenter xs i :=
+  CenterTransport.canSeedCenter_dual xs i
+
+private theorem firstSeedIn_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+    (f : OrderEmb P Q) (xs : List (Seg P)) (pos hi : Nat) :
+    firstSeedIn (xs.map (Seg.mapEmb f)) pos hi = firstSeedIn xs pos hi :=
+  CenterTransport.firstSeedIn_mapEmb f xs pos hi
+
+private theorem firstSeedIn_dual {P : Type u} [LinearOrder P]
+    (xs : List (Seg P)) (pos hi : Nat) :
+    firstSeedIn (xs.map dualSeg) pos hi = firstSeedIn xs pos hi :=
+  CenterTransport.firstSeedIn_dual xs pos hi
+
+private theorem centerStop_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+    (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (s hi : Nat) :
+    centerStop pol (xs.map (Seg.mapEmb f)) s hi = centerStop pol xs s hi :=
+  CenterTransport.centerStop_mapEmb pol f xs s hi
+
+private theorem centerStop_dual {P : Type u} [LinearOrder P]
+    (pol : CenterPolicy) (xs : List (Seg P)) (s hi : Nat) :
+    centerStop pol (xs.map dualSeg) s hi = centerStop pol xs s hi :=
+  CenterTransport.centerStop_dual pol xs s hi
+
+private theorem mkFinishedList_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+    (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (pairs : List (Nat × Nat))
+    (hp : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ xs.length)
+    (hp' : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ (xs.map (Seg.mapEmb f)).length) :
+    (mkFinishedList pol (xs.map (Seg.mapEmb f)) pairs hp').map (fun b => (b.first, b.stop, b.centers)) =
+      (mkFinishedList pol xs pairs hp).map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f))) :=
+  CenterTransport.mkFinishedList_mapEmb pol f xs pairs hp hp'
+
+private theorem mkFinishedList_dual {P : Type u} [LinearOrder P]
+    (pol : CenterPolicy) (xs : List (Seg P)) (pairs : List (Nat × Nat))
+    (hp : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ xs.length)
+    (hp' : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ (xs.map dualSeg).length) :
+    (mkFinishedList pol (xs.map dualSeg) pairs hp').map (fun b => (b.first, b.stop, b.centers)) =
+      (mkFinishedList pol xs pairs hp).map (fun b => (b.first, b.stop, b.centers.map Center.dual)) :=
+  CenterTransport.mkFinishedList_dual pol xs pairs hp hp'
+
+private theorem flatMap_map_of_list {α β γ δ : Type _} (ϕ : γ → δ)
+    (c1 : α → List δ) (c2 : β → List γ) :
+    ∀ (l1 : List α) (l2 : List β),
+      l1.map c1 = l2.map (fun b => (c2 b).map ϕ) →
+      l1.flatMap c1 = (l2.flatMap c2).map ϕ :=
+  CenterTransport.flatMap_map_of_list ϕ c1 c2
+
+private theorem certifyStage_mapEmb_rel {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+    (pol : CenterPolicy) {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
+    (f : OrderEmb P Q) (depth origin : Nat) (xs : List (Seg P)) (marks : List Nat) :
+    match certifyStage pol r depth origin xs marks,
+          certifyStage pol r depth origin (xs.map (Seg.mapEmb f)) marks with
+    | none, none => True
+    | some L, some L' =>
+        L'.origin = L.origin ∧
+        L'.centers = L.centers.map (centerMapEmb f) ∧
+        L'.completed.map (fun b => (b.first, b.stop, b.centers)) =
+          L.completed.map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f)))
+    | _, _ => False :=
+  CenterTransport.mapStage pol hlaws f depth origin xs marks
+
+private theorem certifyStage_dual_rel {P : Type u} [LinearOrder P]
+    (pol : CenterPolicy) {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
+    (depth origin : Nat) (xs : List (Seg P)) (marks : List Nat) :
+    match certifyStage pol r depth origin xs marks,
+          certifyStage pol r depth origin (xs.map dualSeg) marks with
+    | none, none => True
+    | some L, some L' =>
+        L'.origin = L.origin ∧
+        L'.centers = L.centers.map Center.dual ∧
+        L'.completed.map (fun b => (b.first, b.stop, b.centers)) =
+          L.completed.map (fun b => (b.first, b.stop, b.centers.map Center.dual))
+    | _, _ => False :=
+  CenterTransport.dualStage pol hlaws depth origin xs marks
 
 private theorem hlaws_confirmed_dual {A : Type u} [LinearOrder A]
     {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
@@ -116,308 +193,30 @@ private theorem hlaws_confirmed_dual {A : Type u} [LinearOrder A]
 theorem walkRow_dual {A : Type u} [LinearOrder A] {r : BlockRule.{u}}
     (hlaws : InterfaceLaws r) (k : Nat) (xs : List (Seg A)) (past : List Nat) (i : Nat) :
     walkRow r k (xs.map dualSeg) past i = walkRow r k xs past i :=
-  walkRow_map_invariant dualSeg k xs (hlaws_rank_dual hlaws k xs) past i
+  walkRow_map_invariant dualSeg k xs (CenterTransport.rankDual hlaws k xs) past i
 
 /-- 序对偶下 `confirmedRow` 不变（接口律版）。 -/
 theorem confirmedRow_dual {A : Type u} [LinearOrder A] {r : BlockRule.{u}}
     (hlaws : InterfaceLaws r) (k : Nat) (xs : List (Seg A)) :
     confirmedRow r k (xs.map dualSeg) = confirmedRow r k xs :=
-  confirmedWalk_map_invariant dualSeg k xs (hlaws_rank_dual hlaws k xs)
+  confirmedWalk_map_invariant dualSeg k xs (CenterTransport.rankDual hlaws k xs)
     (hlaws_confirmed_dual hlaws k xs) [] 0
 
 /-! ## 二、中枢构造与单层认证器的保序与对偶等变性 -/
-
-private theorem canSeedCenter_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (f : OrderEmb P Q) (xs : List (Seg P)) (i : Nat) :
-    CanSeedCenter (xs.map (Seg.mapEmb f)) i = CanSeedCenter xs i := by
-  unfold CanSeedCenter
-  simp only [List.getElem?_map]
-  cases xs[i]? with
-  | none => rfl
-  | some a =>
-    cases xs[i + 1]? with
-    | none => rfl
-    | some b =>
-      cases xs[i + 2]? with
-      | none => rfl
-      | some c =>
-        simp only [Option.map_some, mapSeg_seedBounds]
-        exact decide_eq_decide.mpr (f.le_iff _ _)
-
-private theorem canSeedCenter_dual {P : Type u} [LinearOrder P]
-    (xs : List (Seg P)) (i : Nat) :
-    CanSeedCenter (xs.map dualSeg) i = CanSeedCenter xs i := by
-  unfold CanSeedCenter
-  simp only [List.getElem?_map]
-  cases xs[i]? with
-  | none => rfl
-  | some a =>
-    cases xs[i + 1]? with
-    | none => rfl
-    | some b =>
-      cases xs[i + 2]? with
-      | none => rfl
-      | some c =>
-        simp only [Option.map_some, dualSeg_seedBounds]
-        exact decide_eq_decide.mpr OrderDual.toDual_le_toDual
-
-private theorem firstSeedIn_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (f : OrderEmb P Q) (xs : List (Seg P)) (pos hi : Nat) :
-    firstSeedIn (xs.map (Seg.mapEmb f)) pos hi = firstSeedIn xs pos hi := by
-  unfold firstSeedIn
-  by_cases h : pos + 3 ≤ hi
-  · simp only [h, ↓reduceIte]
-    congr 1; funext s; exact canSeedCenter_mapEmb f xs s
-  · simp only [h, ↓reduceIte]
-
-private theorem firstSeedIn_dual {P : Type u} [LinearOrder P]
-    (xs : List (Seg P)) (pos hi : Nat) :
-    firstSeedIn (xs.map dualSeg) pos hi = firstSeedIn xs pos hi := by
-  unfold firstSeedIn
-  by_cases h : pos + 3 ≤ hi
-  · simp only [h, ↓reduceIte]
-    congr 1; funext s; exact canSeedCenter_dual xs s
-  · simp only [h, ↓reduceIte]
-
-private theorem centerStop_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (s hi : Nat) :
-    centerStop pol (xs.map (Seg.mapEmb f)) s hi = centerStop pol xs s hi := by
-  cases pol with
-  | maxExt => simp only [centerStop, extRun_mapEmb]
-  | minSeed => rfl
-
-private theorem centerStop_dual {P : Type u} [LinearOrder P]
-    (pol : CenterPolicy) (xs : List (Seg P)) (s hi : Nat) :
-    centerStop pol (xs.map dualSeg) s hi = centerStop pol xs s hi := by
-  cases pol with
-  | maxExt => simp only [centerStop, extRun_dual]
-  | minSeed => rfl
 
 /-- 贪心中枢列在严格保序嵌入下逐枢映射。 -/
 theorem greedyCenters_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (pos hi : Nat) :
     greedyCenters pol (xs.map (Seg.mapEmb f)) pos hi =
-      (greedyCenters pol xs pos hi).map (centerMapEmb f) := by
-  rw [greedyCenters]
-  conv_rhs => rw [greedyCenters]
-  split
-  · rename_i h1
-    split
-    · rfl
-    · rename_i s h2
-      have := (firstSeedIn_mapEmb f xs pos hi).symm.trans h1
-      rw [h2] at this; cases this
-  · rename_i s1 h1
-    split
-    · rename_i h2
-      have := (firstSeedIn_mapEmb f xs pos hi).symm.trans h1
-      rw [h2] at this; cases this
-    · rename_i s2 h2
-      have hs : some s1 = some s2 := h1.symm.trans ((firstSeedIn_mapEmb f xs pos hi).trans h2)
-      cases hs
-      have hpos_lt : pos < hi := by
-        unfold firstSeedIn at h2
-        split at h2
-        · omega
-        · cases h2
-      simp only [centerStop_mapEmb pol f, window?_mapEmb f]
-      cases hw : Center.window? xs s1 (centerStop pol xs s1 hi) with
-      | none => rfl
-      | some z =>
-        simp only [Option.map_some]
-        by_cases hlt : pos < centerStop pol xs s1 hi
-        · simp only [hlt, ↓reduceDIte, List.map_cons]
-          exact congrArg (centerMapEmb f z :: ·) (greedyCenters_mapEmb pol f xs (centerStop pol xs s1 hi) hi)
-        · simp only [hlt, ↓reduceDIte, List.map_nil]
-termination_by hi - pos
-decreasing_by omega
+      (greedyCenters pol xs pos hi).map (centerMapEmb f) :=
+  CenterTransport.mapCenters pol f xs pos hi
 
 /-- 贪心中枢列在序对偶下逐枢对偶。 -/
 theorem greedyCenters_dual {P : Type u} [LinearOrder P]
     (pol : CenterPolicy) (xs : List (Seg P)) (pos hi : Nat) :
     greedyCenters pol (xs.map dualSeg) pos hi =
-      (greedyCenters pol xs pos hi).map Center.dual := by
-  rw [greedyCenters]
-  conv_rhs => rw [greedyCenters]
-  split
-  · rename_i h1
-    split
-    · rfl
-    · rename_i s h2
-      have := (firstSeedIn_dual xs pos hi).symm.trans h1
-      rw [h2] at this; cases this
-  · rename_i s1 h1
-    split
-    · rename_i h2
-      have := (firstSeedIn_dual xs pos hi).symm.trans h1
-      rw [h2] at this; cases this
-    · rename_i s2 h2
-      have hs : some s1 = some s2 := h1.symm.trans ((firstSeedIn_dual xs pos hi).trans h2)
-      cases hs
-      have hpos_lt : pos < hi := by
-        unfold firstSeedIn at h2
-        split at h2
-        · omega
-        · cases h2
-      simp only [centerStop_dual pol, window?_dual]
-      cases hw : Center.window? xs s1 (centerStop pol xs s1 hi) with
-      | none => rfl
-      | some z =>
-        simp only [Option.map_some]
-        by_cases hlt : pos < centerStop pol xs s1 hi
-        · simp only [hlt, ↓reduceDIte, List.map_cons]
-          exact congrArg (Center.dual z :: ·) (greedyCenters_dual pol xs (centerStop pol xs s1 hi) hi)
-        · simp only [hlt, ↓reduceDIte, List.map_nil]
-termination_by hi - pos
-decreasing_by omega
-
-private theorem mkFinishedList_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (pol : CenterPolicy) (f : OrderEmb P Q) (xs : List (Seg P)) (pairs : List (Nat × Nat))
-    (hp : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ xs.length)
-    (hp' : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ (xs.map (Seg.mapEmb f)).length) :
-    (mkFinishedList pol (xs.map (Seg.mapEmb f)) pairs hp').map (fun b => (b.first, b.stop, b.centers)) =
-      (mkFinishedList pol xs pairs hp).map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f))) := by
-  induction pairs with
-  | nil => rfl
-  | cons p ps ih =>
-    simp only [mkFinishedList, List.map_cons, mkFinished, greedyCenters_mapEmb pol f]
-    exact congrArg (_ :: ·) (ih _ _)
-
-private theorem mkFinishedList_dual {P : Type u} [LinearOrder P]
-    (pol : CenterPolicy) (xs : List (Seg P)) (pairs : List (Nat × Nat))
-    (hp : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ xs.length)
-    (hp' : ∀ p ∈ pairs, p.1 < p.2 ∧ p.2 ≤ (xs.map dualSeg).length) :
-    (mkFinishedList pol (xs.map dualSeg) pairs hp').map (fun b => (b.first, b.stop, b.centers)) =
-      (mkFinishedList pol xs pairs hp).map (fun b => (b.first, b.stop, b.centers.map Center.dual)) := by
-  induction pairs with
-  | nil => rfl
-  | cons p ps ih =>
-    simp only [mkFinishedList, List.map_cons, mkFinished, greedyCenters_dual pol]
-    exact congrArg (_ :: ·) (ih _ _)
-
-private theorem flatMap_map_of_list {α β γ δ : Type _} (ϕ : γ → δ)
-    (c1 : α → List δ) (c2 : β → List γ) :
-    ∀ (l1 : List α) (l2 : List β),
-      l1.map c1 = l2.map (fun b => (c2 b).map ϕ) →
-      l1.flatMap c1 = (l2.flatMap c2).map ϕ
-  | [], [], _ => rfl
-  | _ :: _, [], h => by cases h
-  | [], _ :: _, h => by cases h
-  | a :: as, b :: bs, h => by
-    simp only [List.map_cons, List.cons.injEq] at h
-    simp only [List.flatMap_cons, List.map_append, h.1, flatMap_map_of_list ϕ c1 c2 as bs h.2]
-
-private theorem certifyStage_mapEmb_rel {P Q : Type u} [LinearOrder P] [LinearOrder Q]
-    (pol : CenterPolicy) {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
-    (f : OrderEmb P Q) (depth origin : Nat) (xs : List (Seg P)) (marks : List Nat) :
-    match certifyStage pol r depth origin xs marks,
-          certifyStage pol r depth origin (xs.map (Seg.mapEmb f)) marks with
-    | none, none => True
-    | some L, some L' =>
-        L'.origin = L.origin ∧
-        L'.centers = L.centers.map (centerMapEmb f) ∧
-        L'.completed.map (fun b => (b.first, b.stop, b.centers)) =
-          L.completed.map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f)))
-    | _, _ => False := by
-  unfold certifyStage
-  have hlen : (xs.map (Seg.mapEmb f)).length = xs.length := List.length_map _
-  have hleg_iff :
-      (∀ p ∈ (marks.zip marks.tail).zipIdx,
-        (r.rank depth (xs.map (Seg.mapEmb f)) (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) ↔
-      (∀ p ∈ (marks.zip marks.tail).zipIdx,
-        (r.rank depth xs (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) := by
-    simp only [hlaws_rank_mapEmb hlaws f]
-  by_cases hOrg : origin ≤ xs.length
-  · have hOrg' : origin ≤ (xs.map (Seg.mapEmb f)).length := by simpa [hlen] using hOrg
-    rw [dite_eq_left hOrg, dite_eq_left hOrg']
-    by_cases hValid : marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ xs.length)
-    · have hValid' : marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ (xs.map (Seg.mapEmb f)).length) := by
-        simpa [hlen] using hValid
-      rw [dite_eq_left hValid, dite_eq_left hValid']
-      by_cases hLeg : ∀ p ∈ (marks.zip marks.tail).zipIdx,
-          (r.rank depth xs (marks.take p.2).reverse p.1.1 p.1.2).isSome = true
-      · have hLeg' := hleg_iff.mpr hLeg
-        rw [dite_eq_left hLeg, dite_eq_left hLeg']
-        dsimp only
-        refine ⟨rfl, ?_, ?_⟩
-        · rw [List.map_append, hlen, greedyCenters_mapEmb pol f]
-          congr 1
-          have hm := mkFinishedList_mapEmb pol f xs (marks.zip marks.tail)
-            (zip_tail_bounds hValid.2.1 hValid.2.2) (zip_tail_bounds hValid'.2.1 hValid'.2.2)
-          have hproj : (mkFinishedList pol (xs.map (Seg.mapEmb f)) (marks.zip marks.tail)
-              (zip_tail_bounds hValid'.2.1 hValid'.2.2)).map Finished.centers =
-              (mkFinishedList pol xs (marks.zip marks.tail)
-                (zip_tail_bounds hValid.2.1 hValid.2.2)).map (fun b => b.centers.map (centerMapEmb f)) := by
-            have h1 := congrArg (List.map (fun t => t.2.2)) hm
-            simp only [List.map_map] at h1
-            exact h1
-          exact flatMap_map_of_list (centerMapEmb f) Finished.centers Finished.centers _ _ hproj
-        · exact mkFinishedList_mapEmb pol f xs (marks.zip marks.tail) _ _
-      · have hLeg' : ¬ (∀ p ∈ (marks.zip marks.tail).zipIdx,
-            (r.rank depth (xs.map (Seg.mapEmb f)) (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) :=
-          fun h => hLeg (hleg_iff.mp h)
-        rw [dite_eq_right hLeg, dite_eq_right hLeg']; trivial
-    · have hValid' : ¬ (marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ (xs.map (Seg.mapEmb f)).length)) := by
-        simpa [hlen] using hValid
-      rw [dite_eq_right hValid, dite_eq_right hValid']; trivial
-  · have hOrg' : ¬ (origin ≤ (xs.map (Seg.mapEmb f)).length) := by simpa [hlen] using hOrg
-    rw [dite_eq_right hOrg, dite_eq_right hOrg']; trivial
-
-private theorem certifyStage_dual_rel {P : Type u} [LinearOrder P]
-    (pol : CenterPolicy) {r : BlockRule.{u}} (hlaws : InterfaceLaws r)
-    (depth origin : Nat) (xs : List (Seg P)) (marks : List Nat) :
-    match certifyStage pol r depth origin xs marks,
-          certifyStage pol r depth origin (xs.map dualSeg) marks with
-    | none, none => True
-    | some L, some L' =>
-        L'.origin = L.origin ∧
-        L'.centers = L.centers.map Center.dual ∧
-        L'.completed.map (fun b => (b.first, b.stop, b.centers)) =
-          L.completed.map (fun b => (b.first, b.stop, b.centers.map Center.dual))
-    | _, _ => False := by
-  unfold certifyStage
-  have hlen : (xs.map dualSeg).length = xs.length := List.length_map _
-  have hleg_iff :
-      (∀ p ∈ (marks.zip marks.tail).zipIdx,
-        (r.rank depth (xs.map dualSeg) (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) ↔
-      (∀ p ∈ (marks.zip marks.tail).zipIdx,
-        (r.rank depth xs (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) := by
-    simp only [hlaws_rank_dual hlaws]
-  by_cases hOrg : origin ≤ xs.length
-  · have hOrg' : origin ≤ (xs.map dualSeg).length := by simpa [hlen] using hOrg
-    rw [dite_eq_left hOrg, dite_eq_left hOrg']
-    by_cases hValid : marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ xs.length)
-    · have hValid' : marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ (xs.map dualSeg).length) := by
-        simpa [hlen] using hValid
-      rw [dite_eq_left hValid, dite_eq_left hValid']
-      by_cases hLeg : ∀ p ∈ (marks.zip marks.tail).zipIdx,
-          (r.rank depth xs (marks.take p.2).reverse p.1.1 p.1.2).isSome = true
-      · have hLeg' := hleg_iff.mpr hLeg
-        rw [dite_eq_left hLeg, dite_eq_left hLeg']
-        dsimp only
-        refine ⟨rfl, ?_, ?_⟩
-        · rw [List.map_append, hlen, greedyCenters_dual pol]
-          congr 1
-          have hm := mkFinishedList_dual pol xs (marks.zip marks.tail)
-            (zip_tail_bounds hValid.2.1 hValid.2.2) (zip_tail_bounds hValid'.2.1 hValid'.2.2)
-          have hproj : (mkFinishedList pol (xs.map dualSeg) (marks.zip marks.tail)
-              (zip_tail_bounds hValid'.2.1 hValid'.2.2)).map Finished.centers =
-              (mkFinishedList pol xs (marks.zip marks.tail)
-                (zip_tail_bounds hValid.2.1 hValid.2.2)).map (fun b => b.centers.map Center.dual) := by
-            have h1 := congrArg (List.map (fun t => t.2.2)) hm
-            simp only [List.map_map] at h1
-            exact h1
-          exact flatMap_map_of_list Center.dual Finished.centers Finished.centers _ _ hproj
-        · exact mkFinishedList_dual pol xs (marks.zip marks.tail) _ _
-      · have hLeg' : ¬ (∀ p ∈ (marks.zip marks.tail).zipIdx,
-            (r.rank depth (xs.map dualSeg) (marks.take p.2).reverse p.1.1 p.1.2).isSome = true) :=
-          fun h => hLeg (hleg_iff.mp h)
-        rw [dite_eq_right hLeg, dite_eq_right hLeg']; trivial
-    · have hValid' : ¬ (marks ≠ [] ∧ marks.IsChain (· < ·) ∧ (∀ j ∈ marks, j ≤ (xs.map dualSeg).length)) := by
-        simpa [hlen] using hValid
-      rw [dite_eq_right hValid, dite_eq_right hValid']; trivial
-  · have hOrg' : ¬ (origin ≤ (xs.map dualSeg).length) := by simpa [hlen] using hOrg
-    rw [dite_eq_right hOrg, dite_eq_right hOrg']; trivial
+      (greedyCenters pol xs pos hi).map Center.dual :=
+  CenterTransport.dualCenters pol xs pos hi
 
 /-- 深度 0 分解在严格保序嵌入下产生 `IsEmbDecomp f` 成对分解。 -/
 theorem decompAtDepth0?_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
@@ -427,26 +226,8 @@ theorem decompAtDepth0?_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
           decompAtDepth0? pol r origin (xs.map (Seg.mapEmb f)) with
     | none, none => True
     | some d, some d' => IsEmbDecomp f d d'
-    | _, _ => False := by
-  unfold decompAtDepth0?
-  dsimp only
-  rw [walkRow_mapEmb hlaws 0 f xs [] 0]
-  have hrel := certifyStage_mapEmb_rel pol hlaws f 0 origin xs (0 :: walkRow r 0 xs [] 0)
-  cases h1 : certifyStage pol r 0 origin xs (0 :: walkRow r 0 xs [] 0) with
-  | none =>
-    cases h2 : certifyStage pol r 0 origin (xs.map (Seg.mapEmb f)) (0 :: walkRow r 0 xs [] 0) with
-    | none => trivial
-    | some _ => rw [h1, h2] at hrel; cases hrel
-  | some L =>
-    cases h2 : certifyStage pol r 0 origin (xs.map (Seg.mapEmb f)) (0 :: walkRow r 0 xs [] 0) with
-    | none => rw [h1, h2] at hrel; cases hrel
-    | some L' =>
-      rw [h1, h2] at hrel
-      dsimp only at hrel ⊢
-      refine ⟨rfl, rfl, rfl, hrel.1, hrel.2.1, hrel.2.2, ?_⟩
-      intro i
-      simp only [List.getElem?_map, Option.map_map]
-      cases xs[i]? <;> rfl
+    | _, _ => False :=
+  CenterTransport.mapZero pol hlaws f origin xs (result := IsEmbDecomp f) (fun {_ _} => IsEmbDecomp.mk)
 
 /-- 深度 0 分解在序对偶下产生主线 `IsDualDecomp` 成对分解。 -/
 theorem decompAtDepth0?_dual {P : Type u} [LinearOrder P]
@@ -456,26 +237,8 @@ theorem decompAtDepth0?_dual {P : Type u} [LinearOrder P]
           decompAtDepth0? pol r origin (xs.map dualSeg) with
     | none, none => True
     | some d, some d' => IsDualDecomp d d'
-    | _, _ => False := by
-  unfold decompAtDepth0?
-  dsimp only
-  rw [walkRow_dual hlaws 0 xs [] 0]
-  have hrel := certifyStage_dual_rel pol hlaws 0 origin xs (0 :: walkRow r 0 xs [] 0)
-  cases h1 : certifyStage pol r 0 origin xs (0 :: walkRow r 0 xs [] 0) with
-  | none =>
-    cases h2 : certifyStage pol r 0 origin (xs.map dualSeg) (0 :: walkRow r 0 xs [] 0) with
-    | none => trivial
-    | some _ => rw [h1, h2] at hrel; cases hrel
-  | some L =>
-    cases h2 : certifyStage pol r 0 origin (xs.map dualSeg) (0 :: walkRow r 0 xs [] 0) with
-    | none => rw [h1, h2] at hrel; cases hrel
-    | some L' =>
-      rw [h1, h2] at hrel
-      dsimp only at hrel ⊢
-      refine ⟨rfl, rfl, rfl, hrel.1, hrel.2.1, hrel.2.2, ?_⟩
-      intro i
-      simp only [List.getElem?_map, Option.map_map]
-      cases xs[i]? <;> rfl
+    | _, _ => False :=
+  CenterTransport.dualZero pol hlaws origin xs
 
 private theorem realize_mapStageEmb {A B : Type u} [LinearOrder A] [LinearOrder B]
     (dir : CoarseDirPolicy) (f : OrderEmb A B) (s : Stage A) (cuts : List (List Nat)) :
@@ -645,7 +408,7 @@ private theorem ofTowerStage?_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder
         rw [hst_eq, hp1]; rfl
       have hcert1 := ofTowerStage?_eq_of_pick_some t depth (certifyStage pol r depth origin) hs1 hp1
       have hcert2 := ofTowerStage?_eq_of_pick_some t' depth (certifyStage pol r depth origin) hs2 hp2
-      have hrel := certifyStage_mapEmb_rel pol hlaws f depth origin stage.items marks
+      have hrel := CenterTransport.mapStage pol hlaws f depth origin stage.items marks
       dsimp only [mapStageEmb] at hcert2 hrel ⊢
       rcases hcert1 with ⟨hc1, hd1⟩ | ⟨L, d, hc1, hd1, hd_dep, hd_st, hd_mk, hd_org, hd_c, hd_comp, hd_cl⟩
       · rcases hcert2 with ⟨_, hd2⟩ | ⟨_, _, hc2, _⟩
@@ -735,7 +498,7 @@ private theorem ofTowerStage?_dual {P : Type u} [LinearOrder P]
         rw [hst_eq, hp1]; rfl
       have hcert1 := ofTowerStage?_eq_of_pick_some t depth (certifyStage pol r depth origin) hs1 hp1
       have hcert2 := ofTowerStage?_eq_of_pick_some t' depth (certifyStage pol r depth origin) hs2 hp2
-      have hrel := certifyStage_dual_rel pol hlaws depth origin stage.items marks
+      have hrel := CenterTransport.dualStage pol hlaws depth origin stage.items marks
       dsimp only [dualStage] at hcert2 hrel ⊢
       rcases hcert1 with ⟨hc1, hd1⟩ | ⟨L, d, hc1, hd1, hd_dep, hd_st, hd_mk, hd_org, hd_c, hd_comp, hd_cl⟩
       · rcases hcert2 with ⟨_, hd2⟩ | ⟨_, _, hc2, _⟩
@@ -1062,32 +825,14 @@ theorem decompAtDepth?_dual {P : Type u} [LinearOrder P]
 private theorem recent_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (since cut : Nat) :
-    d'.recent since cut = (d.recent since cut).map (centerMapEmb f) := by
-  unfold Decomposition.recent
-  rw [h.centersEq, List.filter_map, List.getLast?_map]
-  rfl
+    d'.recent since cut = (d.recent since cut).map (centerMapEmb f) :=
+  CenterTransport.recent h.centersEq since cut
 
 private theorem prices?_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (i : Nat) :
-    d'.prices? i = (d.prices? i).map (fun p => (f.apply p.1, f.apply p.2)) := by
-  unfold Decomposition.prices?
-  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
-  by_cases hi : i < d.steps.length
-  · have hi' : i < d'.steps.length := by omega
-    simp only [hi, hi', ↓reduceDIte, Option.map_some]
-    have hp1 := (d.ledger.price ⟨i, hi⟩).bound
-    have hp2 := (d'.ledger.price ⟨i, hi'⟩).bound
-    have hstep : d'.steps[i]'hi' = (d.steps[i]'hi).mapEmb f := by
-      have hg : d'.steps[i]? = (d.steps[i]?).map (Seg.mapEmb f) := by
-        rw [h.stepsEq, List.getElem?_map]
-      simp only [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi', Option.map_some,
-        Option.some.injEq] at hg
-      exact hg
-    rw [hp2.1, hp2.2, hp1.1, hp1.2, hstep]
-    rfl
-  · have hi' : ¬ (i < d'.steps.length) := by omega
-    simp only [hi, hi', ↓reduceDIte, Option.map_none]
+    d'.prices? i = (d.prices? i).map (fun p => (f.apply p.1, f.apply p.2)) :=
+  CenterTransport.prices h.stepsEq i
 
 private theorem extendsWith_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (f : OrderEmb P Q) (z : Center P) (s : Seg P) :
@@ -1098,43 +843,20 @@ private theorem extendsWith_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q
 
 private theorem ahead_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (f : OrderEmb P Q) (side : Dir) (x y : P) :
-    ahead side (f.apply x) (f.apply y) = ahead side x y := by
-  cases side <;> simp [ahead, emb_lt_iff f]
+    ahead side (f.apply x) (f.apply y) = ahead side x y :=
+  CenterTransport.mapAhead f side x y
 
 private theorem edge_mapBarEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (f : OrderEmb P Q) (side : Dir) (b : Bar P) :
-    edge side (mapBarEmb f b) = f.apply (edge side b) := by
-  cases side <;> rfl
+    edge side (mapBarEmb f b) = f.apply (edge side b) :=
+  CenterTransport.mapEdge f side b
 
 /-- `phaseAt` 在严格保序嵌入分解下不变。 -/
 theorem phaseAt_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (cut : Nat) :
-    phaseAt d' cut = phaseAt d cut := by
-  unfold phaseAt
-  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
-  rw [h.originEq, hlen, recent_mapEmb h]
-  by_cases hbd : (cut < d.origin || d.steps.length < cut) = true
-  · simp [hbd]
-  · have hbdf : (cut < d.origin || d.steps.length < cut) = false := Bool.eq_false_iff.mpr hbd
-    simp only [hbdf, Bool.false_eq_true, ↓reduceIte]
-    cases d.recent d.origin cut with
-    | none => rfl
-    | some z =>
-      simp only [Option.map_some, centerMapEmb_stop]
-      by_cases hcz : cut ≤ z.stop
-      · simp [hcz]
-      · simp only [hcz, ↓reduceIte, h.stepsEq, List.getElem?_map]
-        cases d.steps[cut - 1]? with
-        | none => rfl
-        | some s =>
-          simp only [Option.map_some]
-          by_cases he : z.extendsWith s
-          · have he' := (extendsWith_mapEmb f z s).mpr he
-            simp only [he, he', ↓reduceIte]
-          · have he' : ¬ (centerMapEmb f z).extendsWith (s.mapEmb f) :=
-              fun hc => he ((extendsWith_mapEmb f z s).mp hc)
-            simp only [he, he', ↓reduceIte]
+    phaseAt d' cut = phaseAt d cut :=
+  CenterTransport.phase h.stepsEq h.originEq h.centersEq cut
 
 private theorem thirdShapeAt_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (f : OrderEmb P Q) (z : Center P) (side : Dir) (xs : List (Seg P)) (k : Nat) :
@@ -1190,42 +912,15 @@ private theorem thirdAt_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
 theorem thirdGeometry_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    thirdGeometry d' side cut = thirdGeometry d side cut := by
-  unfold thirdGeometry
-  by_cases hc : cut < 2
-  · simp [hc]
-  · simp only [hc, ↓reduceIte, h.originEq, recent_mapEmb h, prices?_mapEmb h]
-    cases d.recent d.origin cut with
-    | none => rfl
-    | some z =>
-      cases d.prices? (cut - 2) with
-      | none => rfl
-      | some pr =>
-        rcases pr with ⟨entry, exit⟩
-        simp only [Option.map_some, h.stepsEq, thirdAt_mapEmb f, centerMapEmb_stop, centerMapEmb_start]
-        by_cases heq : (cut - 2 == z.stop) = true
-        · simp [heq]
-        · have heqf : (cut - 2 == z.stop) = false := Bool.eq_false_iff.mpr heq
-          simp only [heqf, Bool.false_eq_true, ↓reduceIte]
-          rw [h.stepsEq, extract_map]
-          cases d.steps.extract z.start (cut - 2) with
-          | nil => rfl
-          | cons a prior =>
-            simp only [List.map_cons]
-            have hmapR : (prior.map (Seg.mapEmb f)).map Seg.range =
-                (prior.map Seg.range).map (mapBarEmb f) := by
-              rw [List.map_map, List.map_map]; rfl
-            have ha : (a.mapEmb f).range = mapBarEmb f a.range := rfl
-            rw [hmapR, ha, mapBarEmb_hullInterval f a.range (prior.map Seg.range)]
-            simp only [mapBarEmb, f.le_iff]
+    thirdGeometry d' side cut = thirdGeometry d side cut :=
+  CenterTransport.geometry h.stepsEq h.originEq h.centersEq side cut
 
 /-- `thirdPoint` 在严格保序嵌入分解下不变。 -/
 theorem thirdPoint_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    thirdPoint d' side cut = thirdPoint d side cut := by
-  unfold thirdPoint
-  rw [thirdGeometry_mapEmb h, phaseAt_mapEmb h, phaseAt_mapEmb h]
+    thirdPoint d' side cut = thirdPoint d side cut :=
+  CenterTransport.third h.stepsEq h.originEq h.centersEq side cut
 
 /-- 三类买点在严格保序嵌入分解下不变。 -/
 theorem isThirdBuy_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
@@ -1263,43 +958,22 @@ theorem isPseudoThirdSell_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
 theorem oscillationPoint_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (side : Dir) (cut : Nat) :
-    oscillationPoint d' side cut = oscillationPoint d side cut := by
-  unfold oscillationPoint
-  rw [phaseAt_mapEmb h, h.originEq, recent_mapEmb h, h.stepsEq, List.getElem?_map, prices?_mapEmb h]
-  cases d.recent d.origin cut with
-  | none => rfl
-  | some z =>
-    cases d.steps[cut - 1]? with
-    | none => rfl
-    | some a =>
-      cases d.prices? (cut - 1) with
-      | none => rfl
-      | some pr =>
-        rcases pr with ⟨_, p⟩
-        simp only [Option.map_some, centerMapEmb_core, edge_mapBarEmb f, ahead_mapEmb f]
-        have hdir : (a.mapEmb f).dir = a.dir := rfl
-        have h1 : decide ((a.mapEmb f).dir = side.flip ∧ (centerMapEmb f z).extendsWith (a.mapEmb f)) =
-            decide (a.dir = side.flip ∧ z.extendsWith a) :=
-          decide_eq_decide.mpr (and_congr (by rw [hdir]) (extendsWith_mapEmb f z a))
-        rw [h1]
+    oscillationPoint d' side cut = oscillationPoint d side cut :=
+  CenterTransport.oscillation h.stepsEq h.originEq h.centersEq side cut
 
 /-- 确认震荡买点在严格保序嵌入分解下不变。 -/
 theorem isConfirmedOscillationBuy_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (cut : Nat) :
-    isConfirmedOscillationBuy d' cut = isConfirmedOscillationBuy d cut := by
-  unfold isConfirmedOscillationBuy isOscillationBuy
-  rw [oscillationPoint_mapEmb h, h.stepsEq, List.getElem?_map]
-  cases d.steps[cut]? <;> rfl
+    isConfirmedOscillationBuy d' cut = isConfirmedOscillationBuy d cut :=
+  (CenterTransport.confirmed h.stepsEq h.originEq h.centersEq cut).1
 
 /-- 确认震荡卖点在严格保序嵌入分解下不变。 -/
 theorem isConfirmedOscillationSell_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {f : OrderEmb P Q} {d : Decomposition P} {d' : Decomposition Q}
     (h : IsEmbDecomp f d d') (cut : Nat) :
-    isConfirmedOscillationSell d' cut = isConfirmedOscillationSell d cut := by
-  unfold isConfirmedOscillationSell isOscillationSell
-  rw [oscillationPoint_mapEmb h, h.stepsEq, List.getElem?_map]
-  cases d.steps[cut]? <;> rfl
+    isConfirmedOscillationSell d' cut = isConfirmedOscillationSell d cut :=
+  (CenterTransport.confirmed h.stepsEq h.originEq h.centersEq cut).2
 
 private theorem zZone_hull_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     (f : OrderEmb P Q) (z : Center P) :
@@ -1340,48 +1014,8 @@ private theorem classifyTrend_mapEmb_eq {P Q : Type u} [LinearOrder P] [LinearOr
     (f : OrderEmb P Q) {xs : List (Seg P)} {xs' : List (Seg Q)}
     (b : Finished xs) (b' : Finished xs')
     (hcs : b'.centers = b.centers.map (centerMapEmb f)) :
-    classifyTrend b' = classifyTrend b := by
-  unfold classifyTrend
-  rw [hcs]
-  cases hc : b.centers with
-  | nil => rfl
-  | cons z0 zs =>
-    cases zs with
-    | nil => rfl
-    | cons z1 rest =>
-      simp only [List.map_cons, List.tail_cons]
-      have hup : ∀ (l1 l2 : List (Center P)),
-          ((l1.map (centerMapEmb f)).zip (l2.map (centerMapEmb f))).all
-            (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) =
-          (l1.zip l2).all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) := by
-        intro l1; induction l1 with
-        | nil => intro l2; rfl
-        | cons x xs ih =>
-          intro l2; cases l2 with
-          | nil => rfl
-          | cons y ys =>
-            simp only [List.map_cons, List.zip_cons_cons, List.all_cons, ih ys,
-              zZone_hull_mapEmb f]
-            congr 1
-            exact decide_eq_decide.mpr (by simp only [gapUp, mapBarEmb, emb_lt_iff f])
-      have hdn : ∀ (l1 l2 : List (Center P)),
-          ((l1.map (centerMapEmb f)).zip (l2.map (centerMapEmb f))).all
-            (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) =
-          (l1.zip l2).all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) := by
-        intro l1; induction l1 with
-        | nil => intro l2; rfl
-        | cons x xs ih =>
-          intro l2; cases l2 with
-          | nil => rfl
-          | cons y ys =>
-            simp only [List.map_cons, List.zip_cons_cons, List.all_cons, ih ys,
-              zZone_hull_mapEmb f]
-            congr 1
-            exact decide_eq_decide.mpr (by simp only [gapDown, mapBarEmb, emb_lt_iff f])
-      refine ite_congr (congrArg (· = true) (hup (z0 :: z1 :: rest) (z1 :: rest)))
-        (fun _ => rfl)
-        (fun _ => ite_congr (congrArg (· = true) (hdn (z0 :: z1 :: rest) (z1 :: rest)))
-          (fun _ => rfl) (fun _ => rfl))
+    classifyTrend b' = classifyTrend b :=
+  CenterTransport.trend f b b' hcs
 
 /-- 一类买卖点在严格保序嵌入分解且力度判据对应相等时不变。 -/
 theorem firstPoint_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
@@ -1390,75 +1024,9 @@ theorem firstPoint_mapEmb {P Q : Type u} [LinearOrder P] [LinearOrder Q]
     {judgeP : StrengthJudge P} {judgeQ : StrengthJudge Q}
     (hjudge : ∀ z i j, judgeQ d' (centerMapEmb f z) i j = judgeP d z i j)
     (side : Dir) (cut : Nat) :
-    firstPoint d' judgeQ side cut = firstPoint d judgeP side cut := by
-  unfold firstPoint
-  dsimp only
-  rw [h.originEq, phaseAt_mapEmb h]
-  congr 1
-  have hany : ∀ (l : List Nat) (p q : Nat → Bool), (∀ x, p x = q x) → l.any p = l.any q := by
-    intro l p q hpq
-    induction l with
-    | nil => rfl
-    | cons a as ih => simp only [List.any_cons, hpq a, ih]
-  have hloop : ∀ (bs' : List (Finished d'.steps)) (bs : List (Finished d.steps)),
-      bs'.map (fun b => (b.first, b.stop, b.centers)) =
-        bs.map (fun b => (b.first, b.stop, b.centers.map (centerMapEmb f))) →
-      (bs'.any fun b => decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) &&
-        match b.centers.reverse, d'.closingDir? (cut - 1), d'.prices? (cut - 1) with
-        | z :: prev :: _, some closing, some (_, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
-            firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              (d'.steps[prev.stop + n]?).any fun connector =>
-                decide (connector.dir = closing) && judgeQ d' z (prev.stop + n) (cut - 1)
-        | _, _, _ => false) =
-      (bs.any fun b => decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) &&
-        match b.centers.reverse, d.closingDir? (cut - 1), d.prices? (cut - 1) with
-        | z :: prev :: _, some closing, some (_, lastPrice) =>
-          decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
-            firstExit z side.flip lastPrice &&
-            (List.range (z.start - prev.stop)).any fun n =>
-              (d.steps[prev.stop + n]?).any fun connector =>
-                decide (connector.dir = closing) && judgeP d z (prev.stop + n) (cut - 1)
-        | _, _, _ => false) := by
-    intro bs'
-    induction bs' with
-    | nil =>
-      intro bs hcomp; cases bs with
-      | nil => rfl
-      | cons _ _ => simp at hcomp
-    | cons b' rest' ih =>
-      intro bs hcomp; cases bs with
-      | nil => simp at hcomp
-      | cons b rest =>
-        simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq] at hcomp
-        rcases hcomp with ⟨⟨_, hstop, hcs⟩, htail⟩
-        simp only [List.any_cons]
-        refine congrArg₂ (· || ·) ?_ (ih rest htail)
-        have htr : classifyTrend b' = classifyTrend b := classifyTrend_mapEmb_eq f b b' hcs
-        rw [hstop, htr, h.closingEq, prices?_mapEmb h, hcs, ← List.map_reverse]
-        congr 1
-        cases b.centers.reverse with
-        | nil => rfl
-        | cons z tl =>
-          cases tl with
-          | nil => rfl
-          | cons prev _ =>
-            cases d.closingDir? (cut - 1) with
-            | none => rfl
-            | some closing =>
-              cases d.prices? (cut - 1) with
-              | none => rfl
-              | some pr =>
-                rcases pr with ⟨_, lastPrice⟩
-                simp only [List.map_cons, Option.map_some, centerMapEmb_stop, centerMapEmb_start,
-                  firstExit, centerMapEmb_core, edge_mapBarEmb f, ahead_mapEmb f, h.stepsEq]
-                congr 1
-                apply hany
-                intro n
-                simp only [List.getElem?_map, hjudge z (prev.stop + n) (cut - 1)]
-                cases d.steps[prev.stop + n]? <;> rfl
-  exact hloop d'.ledger.completed d.ledger.completed h.completedEq
+    firstPoint d' judgeQ side cut = firstPoint d judgeP side cut :=
+  CenterTransport.first h.stepsEq h.originEq h.centersEq h.completedEq h.closingEq
+    hjudge side cut
 
 /-- 二类买卖点强弱分级在严格保序嵌入分解且力度判据对应相等时不变。 -/
 theorem secondStrength?_mapEmb {P Q : Type} [LinearOrder P] [LinearOrder Q]
@@ -1467,34 +1035,9 @@ theorem secondStrength?_mapEmb {P Q : Type} [LinearOrder P] [LinearOrder Q]
     {judgeP : StrengthJudge P} {judgeQ : StrengthJudge Q}
     (hjudge : ∀ z i j, judgeQ d' (centerMapEmb f z) i j = judgeP d z i j)
     (side : Dir) (cut : Nat) :
-    secondStrength? d' judgeQ side cut = secondStrength? d judgeP side cut := by
-  unfold secondStrength?
-  rw [firstPoint_mapEmb h hjudge, phaseAt_mapEmb h]
-  by_cases hc : (cut < 3 || !firstPoint d judgeP side (cut - 2) || phaseAt d cut != some Phase.transition) = true
-  · simp [hc]
-  · have hcf : (cut < 3 || !firstPoint d judgeP side (cut - 2) || phaseAt d cut != some Phase.transition) = false :=
-      Bool.eq_false_iff.mpr hc
-    simp only [hcf, Bool.false_eq_true, ↓reduceIte, h.stepsEq, List.getElem?_map,
-      prices?_mapEmb h, recent_mapEmb h]
-    cases d.steps[cut - 2]? with
-    | none => rfl
-    | some reb =>
-      cases d.steps[cut - 1]? with
-      | none => rfl
-      | some tst =>
-        cases d.prices? (cut - 3) with
-        | none => rfl
-        | some pr1 =>
-          cases d.prices? (cut - 1) with
-          | none => rfl
-          | some pr2 =>
-            cases d.recent 0 (cut - 2) with
-            | none => rfl
-            | some z =>
-              rcases pr1 with ⟨_, fp⟩
-              rcases pr2 with ⟨_, sp⟩
-              simp only [Option.map_some, bind, Option.bind, Seg.mapEmb, centerMapEmb_core,
-                edge_mapBarEmb f, ahead_mapEmb f]
+    secondStrength? d' judgeQ side cut = secondStrength? d judgeP side cut :=
+  CenterTransport.second h.stepsEq h.originEq h.centersEq h.completedEq h.closingEq
+    hjudge side cut
 
 /-! ## 四、序对偶下的阶段与在线震荡点补齐（其余直接引用主线 `SignalBasics`） -/
 
@@ -1502,91 +1045,15 @@ theorem secondStrength?_mapEmb {P Q : Type} [LinearOrder P] [LinearOrder Q]
 theorem phaseAt_dual {P : Type u} [LinearOrder P]
     {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (cut : Nat) :
-    phaseAt d' cut = phaseAt d cut := by
-  unfold phaseAt
-  have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
-  have hrec : d'.recent d.origin cut = (d.recent d.origin cut).map Center.dual := by
-    unfold Decomposition.recent
-    rw [h.centersEq, List.filter_map, List.getLast?_map]; rfl
-  rw [h.originEq, hlen, hrec]
-  by_cases hbd : (cut < d.origin || d.steps.length < cut) = true
-  · simp [hbd]
-  · have hbdf : (cut < d.origin || d.steps.length < cut) = false := Bool.eq_false_iff.mpr hbd
-    simp only [hbdf, Bool.false_eq_true, ↓reduceIte]
-    cases d.recent d.origin cut with
-    | none => rfl
-    | some z =>
-      simp only [Option.map_some, dual_stop]
-      by_cases hcz : cut ≤ z.stop
-      · simp [hcz]
-      · simp only [hcz, ↓reduceIte, h.stepsEq, List.getElem?_map]
-        cases d.steps[cut - 1]? with
-        | none => rfl
-        | some s =>
-          simp only [Option.map_some]
-          have hext : z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s := by
-            unfold Center.extendsWith
-            rw [dual_core z]
-            exact dualBar_overlaps z.core s.range
-          by_cases he : z.extendsWith s
-          · have he' := hext.mpr he
-            simp only [he, he', ↓reduceIte]
-          · have he' : ¬ z.dual.extendsWith (dualSeg s) := fun hc => he (hext.mp hc)
-            simp only [he, he', ↓reduceIte]
+    phaseAt d' cut = phaseAt d cut :=
+  CenterTransport.dualPhase h cut
 
 /-- 在线震荡点在序对偶分解下严格镜像翻转买卖方向。 -/
 theorem oscillationPoint_dual {P : Type u} [LinearOrder P]
     {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (side : Dir) (cut : Nat) :
-    oscillationPoint d' side.flip cut = oscillationPoint d side cut := by
-  unfold oscillationPoint
-  have hrec : d'.recent d.origin cut = (d.recent d.origin cut).map Center.dual := by
-    unfold Decomposition.recent
-    rw [h.centersEq, List.filter_map, List.getLast?_map]; rfl
-  have hpr : d'.prices? (cut - 1) = (d.prices? (cut - 1)).map
-      (fun p => (OrderDual.toDual p.1, OrderDual.toDual p.2)) := by
-    unfold Decomposition.prices?
-    have hlen : d'.steps.length = d.steps.length := by rw [h.stepsEq, List.length_map]
-    by_cases hi : cut - 1 < d.steps.length
-    · have hi' : cut - 1 < d'.steps.length := by omega
-      simp only [hi, hi', ↓reduceDIte, Option.map_some]
-      have hp1 := (d.ledger.price ⟨cut - 1, hi⟩).bound
-      have hp2 := (d'.ledger.price ⟨cut - 1, hi'⟩).bound
-      have hstep : d'.steps[cut - 1]'hi' = dualSeg (d.steps[cut - 1]'hi) := by
-        have hg : d'.steps[cut - 1]? = (d.steps[cut - 1]?).map dualSeg := by
-          rw [h.stepsEq, List.getElem?_map]
-        simp only [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi', Option.map_some,
-          Option.some.injEq] at hg
-        exact hg
-      rw [hp2.1, hp2.2, hp1.1, hp1.2, hstep]; rfl
-    · have hi' : ¬ (cut - 1 < d'.steps.length) := by omega
-      simp only [hi, hi', ↓reduceDIte, Option.map_none]
-  rw [phaseAt_dual h, h.originEq, hrec, h.stepsEq, List.getElem?_map, hpr]
-  cases d.recent d.origin cut with
-  | none => rfl
-  | some z =>
-    cases d.steps[cut - 1]? with
-    | none => rfl
-    | some a =>
-      cases d.prices? (cut - 1) with
-      | none => rfl
-      | some pr =>
-        rcases pr with ⟨_, p⟩
-        simp only [Option.map_some]
-        have hdir : (dualSeg a).dir = side.flip.flip ↔ a.dir = side.flip := by
-          simp only [dualSeg, Chan.Proofs.InterfaceLaws.dir_flip_inj]
-        have hext : z.dual.extendsWith (dualSeg a) ↔ z.extendsWith a := by
-          unfold Center.extendsWith; rw [dual_core z]; exact dualBar_overlaps z.core a.range
-        have hedge : edge side.flip.flip z.dual.core = OrderDual.toDual (edge side.flip z.core) := by
-          rw [dual_core z]; cases side <;> rfl
-        have hahead : ahead side.flip (OrderDual.toDual p) (OrderDual.toDual (edge side.flip z.core)) =
-            ahead side p (edge side.flip z.core) := by
-          cases side <;> simp [ahead, Dir.flip, OrderDual.toDual_lt_toDual] <;> rfl
-        rw [hedge, hahead]
-        have h1 : decide ((dualSeg a).dir = side.flip.flip ∧ z.dual.extendsWith (dualSeg a)) =
-            decide (a.dir = side.flip ∧ z.extendsWith a) :=
-          decide_eq_decide.mpr (and_congr hdir hext)
-        rw [h1]
+    oscillationPoint d' side.flip cut = oscillationPoint d side cut :=
+  CenterTransport.dualOscillation h side cut
 
 /-! ## 五、K5 下单位置不变性与 K 线层端到端汇总定理 -/
 
