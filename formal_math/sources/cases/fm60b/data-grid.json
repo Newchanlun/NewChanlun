@@ -1,6 +1,6 @@
 {
   "version": "fm60b-data-1",
-  "market_tree": "f8b3443dfcba45395a9a7485c202b6dfbcbc1833",
+  "market_tree": "git:tree:f8b3443dfcba45395a9a7485c202b6dfbcbc1833",
   "parameters": {
     "scale": 10000, "timezone": "Asia/Shanghai", "skip": "停牌",
     "base": "segmentBase", "init": ["up", "down"], "pen": ["oldPenRule", "newPenRule"],
@@ -74,7 +74,7 @@
       "id": "D11", "case": "FM60A-056", "category": "both",
       "variants": ["raw"], "support": "daily", "prefixes": ["2008-08-28", "2008-08-29", "2008-09-05"],
       "clock": ["108", 12, "2008-08-29 09:15:01"], "partial": ["2008-08-25", "2008-08-26", "2008-08-27", "2008-08-28"],
-      "reader": "week_inclusion", "level": 2523, "bounds": [2284, 2601],
+      "as_of": "2008-08-28", "reader": "week_inclusion", "level": 2523, "bounds": [2284, 2601],
       "expect": "发文前本周与上周包含为真；单列 8 月 29 日高点是否严格突破 2523、次周底分型。有效突破另需标准。"
     },
     {

@@ -9,8 +9,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONTRACT = HERE / "expect-contract"
-# cb02d12bb8b1e12b7904b65068f028c9aec69c40 中原 11 件的整棵目录对象。
-ARCHIVE = "e510877e3fdaa51441139f8fa243071533b75334"
+# 独立冻结的发布树（对象类型见 README）和整份取样声明，含锚点、条件价、日期和文字。
+ARCHIVE = "git:tree:e5fc56f9ab52853435a196d5ff8a6934dc738785".removeprefix("git:tree:")
+GRID = "git:blob:986292cab583e50b1d7f6a70bc94cfdf39799374".removeprefix("git:blob:")
 FM60A = "formal_math/sources/cases/fm60a"
 MARKET = FM60A + "/market"
 
@@ -48,7 +49,9 @@ def verify_inputs(grid):
     paths = dict(pins["paths"])
     paths[FM60A] = grid["market_tree"]
     for path, oid in paths.items():
-        require(git("rev-parse", "HEAD:" + path).decode().strip() == oid,
+        spec = "HEAD:" + path
+        kind = git("cat-file", "-t", spec).decode().strip()
+        require("git:" + kind + ":" + git("rev-parse", spec).decode().strip() == oid,
                 f"请复核来源或声明变化：{path}（不能沿用旧回归）")
     classes = records(source(FM60A + "/inventory/classification.jsonl"))
     market = records(source(MARKET + "/cases-digitized.jsonl"))
@@ -69,8 +72,22 @@ def verify_inputs(grid):
     return categories, inputs
 
 
+def verify_clock(row, time):
+    # D10 发文前最后完整月、D11 日线合成的未完周各只有一格当时可见。
+    cuts = row["prefixes"]
+    if row["id"] in {"D10", "D11"}:
+        bound = row["last_closed" if row["id"] == "D10" else "as_of"]
+        require(cuts[0] == bound and all(t >= time[:10] for t in cuts[1:]),
+                f"{row['case']}：事后观察边界")
+        cuts = cuts[:1]
+    require(all(t < time[:10] or (t == time[:10] and time[11:] >= "15:00:00") for t in cuts),
+            f"{row['case']}：使用未收盘 K 线")
+
+
 def verify_grid():
-    grid = json.loads((HERE / "data-grid.json").read_text(encoding="utf-8"))
+    declared = (HERE / "data-grid.json").read_bytes()
+    require(declared == git("cat-file", "blob", GRID), "取样声明有变：请另行复核并冻结")
+    grid = json.loads(declared)
     require(grid["version"] == "fm60b-data-1", "未知数据合同")
     categories, inputs = verify_inputs(grid)
     blog = git("ls-tree", "-rz", "--name-only", "HEAD", "docs/chanlun/text/blog").decode().split("\0")
@@ -84,9 +101,7 @@ def verify_grid():
         if "clock" in row:
             lesson, line, time = row["clock"]
             require(time in source(blogs[lesson]).splitlines()[line - 1], f"{cid}：原帖时间")
-            limit = row.get("last_closed", row["prefixes"][0])
-            require(limit < time[:10] or limit == time[:10] and time[11:] >= "15:00:00",
-                    f"{cid}：使用未收盘 K 线")
+            verify_clock(row, time)
         variants = {"raw": item["window_file"], **{w["role"]: w["file"] for w in item["extra_windows"]}}
         names = row["variants"] + ([row["support"]] if "support" in row else [])
         require(list(variants) == names, f"{cid}：窗口变体有误")

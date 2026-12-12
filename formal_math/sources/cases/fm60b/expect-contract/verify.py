@@ -10,9 +10,12 @@ def rows(txt): return [json.loads(l) for l in txt.splitlines()]
 def git(*args): return subprocess.check_output(['git',*args]).decode()
 def read(name): return (root/name).read_text()
 bd=json.loads(read('previous-inputs.json'))
-rev=bd['main']
+rev=bd['main'].removeprefix('git:commit:')
+assert re.fullmatch('[0-9a-f]{40}',rev) and bd['main']=='git:commit:'+rev
 def get(p): return git('show',rev+':'+p)
-for p,oid in bd['paths'].items(): assert git('rev-parse',rev+':'+p).strip()==oid,p
+for p,oid in bd['paths'].items():
+    obj=rev+':'+p
+    assert 'git:'+git('cat-file','-t',obj).strip()+':'+git('rev-parse',obj).strip()==oid,p
 fm='formal_math/sources/cases/fm60a/'
 cases = {r['case_id']:r for r in rows(get(fm+'author-statements/kernel-cases.jsonl'))}
 mkt = {r['case_id']:r for r in rows(get(fm+'market/cases-digitized.jsonl'))}
@@ -81,7 +84,7 @@ refs=bd['historical_v2']['required_files']
 def bound_source(kind):
     ref=refs[kind]
     data=(root/ref['path']).read_bytes()
-    if len(data)!=ref['bytes'] or sha256(data).hexdigest()!=ref['sha256']:
+    if len(data)!=ref['bytes'] or 'sha256:'+sha256(data).hexdigest()!=ref['sha256']:
         raise ValueError(f"来源内容与绑定不符：{ref['path']}")
     return data.decode('utf-8')
 
