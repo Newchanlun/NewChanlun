@@ -150,6 +150,8 @@ HISTORICAL = {
     "docs/spiral_completeness_and_course_coverage.md": INFERENCE,
     "docs/three_stages_accounting_design.md": INFERENCE,
     "docs/architecture/complete_fugue_design.md": INFERENCE,
+    "docs/math-program/legacy-v3.1-frozen.md":
+        "frozen v3.1 master-plan archive kept read-only for ADR 0076-0079 anchors (ADR 0080)",
 }
 
 
@@ -409,6 +411,20 @@ def test_historical_allowlist_has_no_stale_entries(tracked):
     assert not stale, f"HISTORICAL entries match no tracked file: {stale}"
 
 
+def forbidden_math_program_paths(files: list[str]) -> list[str]:
+    """ADR 0080: main must never contain math_program/ (reserved for research/chan)."""
+    return [f for f in files
+            if f.lower() == "math_program" or f.lower().startswith("math_program/")]
+
+
+def test_main_forbids_math_program_directory(tracked):
+    bad = forbidden_math_program_paths(tracked)
+    assert not bad, (
+        "ADR 0080 forbids math_program/ on main (research/chan only):\n"
+        + "\n".join(bad)
+    )
+
+
 def test_checker_catches_known_bad_cases(tmp_path, monkeypatch):
     """Negative control: the rules do fire on the defects they exist for."""
     (tmp_path / ".chanlun" / "genealogy" / "settled").mkdir(parents=True)
@@ -457,4 +473,19 @@ def test_whole_archived_directories_remain_checked(tmp_path, monkeypatch, retire
     assert broken_doc_refs(["live.md"]) == [
         f"live.md:1: names missing path {path}",
         f"live.md:2: names missing path {path}",
+    ]
+
+
+def test_forbidden_math_program_paths_negative_control():
+    sample = [
+        "math_program/PIN.md",
+        "Math_Program/run.py",
+        "math_program",
+        "docs/math-program/MASTER_PLAN.md",
+        "docs/adr/0080-math-program-two-speed-research.md",
+    ]
+    assert forbidden_math_program_paths(sample) == [
+        "math_program/PIN.md",
+        "Math_Program/run.py",
+        "math_program",
     ]
