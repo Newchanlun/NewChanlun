@@ -2798,7 +2798,7 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
                 all(seen.get((stage, "/dev/null")) == (0, 0) for stage in stages) and
                 all(seen.get((stage, "/dev/shm")) == (errno.EROFS, page) for stage in stages) and
                 all(seen.get((stage, "/tmp")) == ((0, 256 * 1024**2) if stage == "build" else (errno.EROFS, page))
-                    for stage in stages) and seen.get(("build", ".lake")) == (0, 512 * 1024**2))
+                    for stage in stages) and seen.get(("build", ".lake")) == (0, 768 * 1024**2))
         mounts = check("S52 实测各步 /dev/shm 只读，第 4/5/7 步 /tmp 只读，第 6 步仅 /tmp、.lake 可写",
                        good, r, str(seen))
         r = s.run("S52-helper", lite_green, lite=True, mode="helper-protected")
