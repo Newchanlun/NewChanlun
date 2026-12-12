@@ -64,6 +64,8 @@ python3 -I formal_lab/tools/lab.py impact Chan.Defs.Level.hasExpansionAfter [--j
 
 期权定价、希腊值、敞口与保证金这类缠论结构之上的金融扩展，放在扩展层 `ChanLab/<形态>/Fin/<子题>/`，台账 `topic` 写 `Fin`。扩展层可以导入结构层，反过来不行：扩展层之外的研究模块导入 `ChanLab.<形态>.Fin.…` 时，模块头报 `IMPORT_EDGE`（#2748）。扩展层结论不得引作原典依据，也永不升进 `formal_math`；带基本面或市场行为前提的结论（例如权证安全底线）同样只落扩展层。
 
+只需从段列序型推出整塔同构时，直接导入 `ChanLab.Proved.Signal.StructIso`。[调用对照](ChanLab/Proved/Signal/StructIso/Migration.md)给出两份七字段证书的换证方法、贪心定理的参数顺序，以及同价折点下两种来源坐标的差别。
+
 在 `ledger.jsonl` 为每条独立定理或具名陈述加一行，手填以下五项：
 
 ```json
