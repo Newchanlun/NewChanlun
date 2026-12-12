@@ -1,0 +1,42 @@
+import ChanTest.Fm60bData
+import Lean
+
+/- 仓外 IO 驱动；仅从数值表解码输入、序列化读数。 -/
+open Lean Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Base Chan.Exec
+open ChanTest.Fm60bData
+
+private def encodeLayer (l : LayerReading) : Json :=
+  Json.mkObj [
+    ("raw", toJson l.raw), ("marks", toJson l.marks), ("segments", toJson l.segments),
+    ("cores", toJson l.cores), ("runs", toJson l.runs), ("flags", toJson l.flags),
+    ("hits", toJson l.hits), ("events", toJson l.events),
+    ("seed", toJson l.seedCounts), ("event", toJson l.eventCounts),
+    ("violations", toJson l.violations)]
+
+private def decodeBar (values : List Int) : Option (Bar Int) :=
+  match values with
+  | [lo, hi] => if h : lo ≤ hi then some ⟨lo, hi, h⟩ else none
+  | _ => none
+
+private def respond (request : List (List Int)) : Option Json := do
+  let [_, initial, pen, same, tower] :: rows := request | none
+  let bars ← rows.mapM decodeBar
+  let c := ChanTest.Fm60bData.config (if initial == 1 then .up else .down)
+    (if pen == 1 then newPenRule else oldPenRule) (same == 1)
+  let r ← ChanTest.Fm60bData.read c (tower == 1) (batchSnapshot c bars)
+  return Json.mkObj [
+    ("revision", toJson "@REVISION@"), ("request", toJson request),
+    ("inclusion", toJson (inclusion? bars)), ("merged", toJson r.merged),
+    ("fractals", toJson r.fractals), ("pens", toJson r.pens), ("base", toJson r.base),
+    ("cuts", toJson r.cuts), ("layers", Json.arr (r.layers.map encodeLayer).toArray)]
+
+def main : IO Unit := do
+  let input ← IO.getStdin
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let .ok (request : List (List Int)) := Json.parse line >>= fromJson?
+      | throw (IO.userError "FM-60b：输入不是整数表")
+    let some output := respond request
+      | throw (IO.userError "FM-60b：非法任务、价格区间或塔层")
+    IO.println output.compress
