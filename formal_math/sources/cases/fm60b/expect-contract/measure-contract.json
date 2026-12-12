@@ -1,0 +1,15 @@
+{
+  "schema_version": "fm60b-measure-contract-r2",
+  "scope_key": ["case_id","input_variant","as_of_prefix","base_params","rule","depth"],
+  "key_semantics": "只在同一路径、同一前缀、同一基底和参数、同一规则的同一层内归并；局部 k 是离开段的零起算下标。不同深度的同一整数不是同一段。连续快照重复出现不能算多次新发布。",
+  "arms": {"rC":"Chan.Proofs.CanonicalTower.History.defaultCarryRule.{0}", "rS":"sameLevelRule 0 defaultCarryRule.{0}", "N":"读数定义不依赖块规则；共享底层只作一份独立证据，保留两臂上下文。高层取该臂自己的段表。"},
+  "scanner":"S0 固定 dd0266900f 的 Lean T 档，只收每个种子的第一次 third 命中；不混用 F 档，也不局限实际块首种子。",
+  "seed_search":"List.range xs.length。记录 searched、no_hit、hit；无命中不入类比例分母。",
+  "seed":{"unit":"n","denominator":"命中旧 T 档的种子数 Hs（每个种子最多一个）","numerators":["S3=formal","S1=fourSeg","S2=nonCandidate"],"check":"Hs=S3+S1+S2；searched=Hs+no_hit","use":"候选种子的形态诊断；不是被否决的事件次数。"},
+  "event":{"unit":["k","side"],"denominator":"本格所有命中种子给出的不同 (k,side) 数 He","numerators":["S3=formal","S1=fourSeg","S2=nonCandidate"],"priority":["formal","fourSeg","nonCandidate"],"check":"He=S3+S1+S2，He≤Hs；只在 legacyEvents 成员上分类，绝不以最小种子归类。","use":"回答发生了几次正式离开用 S3；无任一正式接受种子的旧事件数 = S1+S2。"},
+  "rates":"每类在本单位的份额 = 该类整数/该单位分母；He 或 Hs 为 0 时保留零计数、份额 null，不是 0% 或通过率。分母不取所有前缀、所有下标、K 线根数或另一单位。未构成的层记 absent，不造一行零计数；已构成但无命中才记 H=0。",
+  "shape":"同时报 altB、strictPriceDirB、exitJoinedB、zigzagB。zigzagB 在此只查相邻定向包络端点，不单验严格交替。只有该层本身的 AltSeq + zigzagB（原始 List 须另查 altB）才是 Zigzag；exitJoinedB 是真实端价相接，不可替代。S2 在此域为 0，是已证实现对照。其他域无预定 S2 数值；算出即登记。不要由深度0 Zigzag 外推到高层；也不要以“深度>0”作 S2 的定义。",
+  "s1":"种子 S1 的任意段表等价式：extRun=3 且三段窗某侧 firstShapeIndex?=some(n+2)。不是定义成所有长度四的子列，也不是要求行情总长四段。另有 Zigzag 专门式：恰计 extRun=3 且 n+3<xs.length 的种子。",
+  "formal_check":"mainlineViolations 恒零是已证定义约束；数据端与之不一致先排查执行器/坐标/口径。不能把零当独立样本支持作者，也不能把 Hs-He 当拒绝次数。",
+  "evidence":["https://github.com/Newchanlun/NewChanlun/issues/2757#issuecomment-7600466588","https://github.com/Newchanlun/NewChanlun/issues/2757#issuecomment-7600835066"]
+}

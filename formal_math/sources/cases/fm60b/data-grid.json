@@ -1,0 +1,87 @@
+{
+  "version": "fm60b-data-1",
+  "market_tree": "git:tree:f8b3443dfcba45395a9a7485c202b6dfbcbc1833",
+  "parameters": {
+    "scale": 10000, "timezone": "Asia/Shanghai", "skip": "停牌",
+    "base": "segmentBase", "init": ["up", "down"], "pen": ["oldPenRule", "newPenRule"],
+    "tie": "preferEarlier", "seg": "main", "start": 0, "dir": "firstSegment",
+    "rules": ["rC", "rS"], "open_tail": true
+  },
+  "rows": [
+    {
+      "id": "D01", "case": "FM60A-001", "category": "market_only",
+      "variants": ["raw", "qfq"], "prefixes": ["2003-06-27"],
+      "reader": "no_indicator", "expect": "第三吻及后续 MACD 背驰；不以几何三买或一买代判。"
+    },
+    {
+      "id": "D02", "case": "FM60A-002", "category": "market_only",
+      "variants": ["raw", "qfq"], "prefixes": ["2003-09-26"],
+      "reader": "no_indicator", "expect": "绿柱缩短且创新低的一买；没有同口径均线/MACD 判据。"
+    },
+    {
+      "id": "D03", "case": "FM60A-003", "category": "market_only",
+      "variants": ["raw", "qfq"],
+      "prefixes": ["2004-06-18", "2004-10-27", "2004-12-22", "2005-04-26", "2005-12-13", "2006-12-04"],
+      "clock": ["014", 12, "2006-12-05 11:35:20"],
+      "reader": "no_indicator", "expect": "均线版一买、一卖、一买、一卖、一买；截至原帖无新一卖，当日未收盘。"
+    },
+    {
+      "id": "D04", "case": "FM60A-004", "category": "market_only",
+      "variants": ["raw", "qfq"],
+      "prefixes": ["2004-06-02", "2004-09-10", "2005-03-14", "2005-07-27", "2006-01-25"],
+      "reader": "tower", "pivot_date": "2005-07-27",
+      "expect": "下跌、盘整、下跌；一买。核对具名日能否取得局部底分型，另列塔；不把分型当一买。"
+    },
+    {
+      "id": "D05", "case": "FM60A-005", "category": "market_only",
+      "variants": ["raw", "qfq"],
+      "prefixes": ["2004-09-10", "2005-03-14", "2005-07-27", "2005-12-08", "2006-01-25"],
+      "reader": "tower", "pivot_date": "2005-12-08",
+      "expect": "回到盘整区间、二买。另列具名日底分型可取得性，不把分型当二买。"
+    },
+    {
+      "id": "D06", "case": "FM60A-006", "category": "market_only",
+      "variants": ["raw", "qfq"], "prefixes": ["2005-03-14", "2005-07-27", "2005-08-31"],
+      "reader": "tower", "interval": ["2005-03-14", "2005-07-27"],
+      "expect": "025:284 作者按旧高低点判下跌、按中枢判一个复杂延伸；看区间内三段成核位置，不当作同级枢账个数。"
+    },
+    {
+      "id": "D07", "case": "FM60A-029", "category": "both",
+      "variants": ["raw"], "prefixes": ["2007-07-31"], "clock": ["069", 12, "2007-08-09 23:03:22"],
+      "reader": "tower", "level": 2245,
+      "expect": "2245 至 998 的类中枢；调整笔不破 2245 才有类三买。给出末根已成向下笔低点与 2245 的关系，不预设它是作者的调整笔。"
+    },
+    {
+      "id": "D08", "case": "FM60A-038", "category": "market_only",
+      "variants": ["raw"], "prefixes": ["2008-01-31"], "clock": ["097", 118, "2008-01-31 18:44:04"],
+      "reader": "tower", "level": 4335,
+      "expect": "日中枢正在形成，4335 上下为一部分。逐层报三段核闭区间含 4335 的位置，不据此判同一日中枢完成。"
+    },
+    {
+      "id": "D09", "case": "FM60A-049", "category": "market_only",
+      "variants": ["raw"], "prefixes": ["2008-04-11"], "clock": ["104", 322, "2008-04-11 15:10:56"],
+      "reader": "bottom_edge", "level": 3840,
+      "expect": "截至该周，右翼在该周结束的局部底分型存在，fractalEdge 严格等于 3840；存在与数值分开报。"
+    },
+    {
+      "id": "D10", "case": "FM60A-055", "category": "both",
+      "variants": ["raw"], "prefixes": ["2008-07-31", "2008-08-29", "2008-09-26", "2008-10-31", "2008-11-28", "2008-12-31"],
+      "clock": ["108", 12, "2008-08-29 09:15:01"], "last_closed": "2008-07-31",
+      "reader": "month_condition", "level": 2284, "upper": 2952, "condition_end": "2008-09-26",
+      "expect": "9 月破 2284 则月底分型至少到 10 月后才有戏。月末逐次报跌破与底分型右翼；保留 10 月边界，不臆定有效站住。"
+    },
+    {
+      "id": "D11", "case": "FM60A-056", "category": "both",
+      "variants": ["raw"], "support": "daily", "prefixes": ["2008-08-28", "2008-08-29", "2008-09-05"],
+      "clock": ["108", 12, "2008-08-29 09:15:01"], "partial": ["2008-08-25", "2008-08-26", "2008-08-27", "2008-08-28"],
+      "as_of": "2008-08-28", "reader": "week_inclusion", "level": 2523, "bounds": [2284, 2601],
+      "expect": "发文前本周与上周包含为真；单列 8 月 29 日高点是否严格突破 2523、次周底分型。有效突破另需标准。"
+    },
+    {
+      "id": "D12", "case": "FM60A-059", "category": "market_only",
+      "variants": ["raw"], "prefixes": ["2008-09-19"], "clock": ["108", 238, "2008-09-22 15:13:38"],
+      "reader": "up_pens", "anchor": "2007-10-19", "count": 1,
+      "expect": "6124 所在周以来仅一次周笔反弹；只计窗口内已成向上笔，本周尚未收盘，第二次是期望。"
+    }
+  ]
+}
