@@ -155,10 +155,14 @@ HISTORICAL = {
 }
 
 
-def _tracked() -> list[str]:
+def _index_paths() -> list[str]:
     out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True,
                          text=True, check=True).stdout
-    return [f for f in out.split("\0") if f and (ROOT / f).is_file()]
+    return out.split("\0")[:-1]
+
+
+def _tracked() -> list[str]:
+    return [f for f in _index_paths() if (ROOT / f).is_file()]
 
 
 _HIST_EXACT = frozenset(k for k in HISTORICAL if not k.endswith("/"))
@@ -417,8 +421,9 @@ def forbidden_math_program_paths(files: list[str]) -> list[str]:
             if f.lower() == "math_program" or f.lower().startswith("math_program/")]
 
 
-def test_main_forbids_math_program_directory(tracked):
-    bad = forbidden_math_program_paths(tracked)
+def test_main_forbids_math_program_directory():
+    # Index entries include gitlinks, dangling symlinks and sparse paths.
+    bad = forbidden_math_program_paths(_index_paths())
     assert not bad, (
         "ADR 0080 forbids math_program/ on main (research/chan only):\n"
         + "\n".join(bad)
@@ -489,3 +494,15 @@ def test_forbidden_math_program_paths_negative_control():
         "Math_Program/run.py",
         "math_program",
     ]
+
+
+def test_math_program_guard_covers_unmaterialized_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    probe = tmp_path / "math_program" / "probe"
+    probe.parent.mkdir()
+    probe.touch()
+    subprocess.run(["git", "add", "--force", "math_program/probe"], cwd=tmp_path, check=True)
+    probe.unlink()
+    with pytest.raises(AssertionError, match="math_program/probe"):
+        test_main_forbids_math_program_directory()
