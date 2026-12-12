@@ -156,7 +156,7 @@ Linux 用 `/proc/self/mountinfo` 记录依赖目录、工作目录和所选工�
 | 4 | 只读 | — | 不挂 | 只读 | 只读 |
 | 5（Lake 缓存核验） | 不挂；只读挂载所选三份构建配置到独立临时项目 | 仅临时项目的 `.lake` 可写 tmpfs（256 MiB） | 清单包逐个只读挂载到临时项目的 `.lake/packages` | 不挂 | 只读 |
 | 5（计划与形状解析） | 只读（此时还没有 `.lake`）；含已核验外部包的分组另挂本组私有可写快照目录 `shape-snap-<i>` | — | 清单包逐个只读挂载到 `/fm_packages` | 只读 | 只读 |
-| 6 | 只读 | 可写 tmpfs，内核限 512 MiB、20,000 inode，不挂宿主 `.lake` | 清单包逐个只读挂载到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py`、`/fm_step6_exec.py` 、`/fm_step6_mods.txt` 和 `/fm_step6_dirs.txt`） | 只读 |
+| 6 | 只读 | 可写 tmpfs，内核限 768 MiB、20,000 inode，不挂宿主 `.lake` | 清单包逐个只读挂载到 `.lake/packages` | 不挂（单独只读挂载 `/fm_step6.py`、`/fm_step6_exec.py` 、`/fm_step6_mods.txt` 和 `/fm_step6_dirs.txt`） | 只读 |
 | 7 | 只读（含产物） | 只读 | 清单包逐个只读挂载到 `/fm_packages` | 只读 | 只读 |
 
 第 5、6、7 步只挂载清单里的包，不挂宿主依赖根。依赖缓存从 Lake 项目根取：清单有 `subDir` 时取 `<subDir>/.lake`，否则取包根 `.lake`。运行器逐项组装该目录，保留 `build`、`config`、自定义缓存目录和根部的 Lake 产物；不挂 `.lake/packages`、其他 `.lake` 或任何嵌套 `.git`。包含排除项或合成 `.hash` 的目录及其父目录从空目录重建，其余干净子树整棵只读挂载。包工作树的其他忽略项和未跟踪空目录不挂载。被排除的路径在沙箱里为 `ENOENT`；挂载参数组最多 2,048 个。第 2 步在 `--workdir/package-git/<包名>` 生成只读 Git 存根（目录 `0555`，文件 `0444`），第 5–7 步只挂载这个 `.git`。它含钉选 `HEAD`、清单 origin URL 与对象格式、空 `refs`，以及仅存放已核验的钉选提交与可达树的松散对象库。没有 blob、父提交或其他引用的对象。独立 Git v2 索引按路径排序，由同一棵树、宿主 `lstat` 与对应 Git 对象格式的校验和生成，不依赖宿主索引或 `sharedindex.*`。Git 忽略挂载导致的 UID/GID 等差异；仅对沙箱重建的已验只读链接保留有效位，避免把新链接的时间戳误报为源码变更。跨包最多 16,384 个提交和树对象，对象与索引累计预算 32 MiB（每个对象按压缩前后较大值计）。宿主配置（含 HTTP 头）、`FETCH_HEAD`、日志、钩子、其他引用和清单外兄弟目录均不挂载。运行器把只列精确包挂载路径的 Git `safe.directory` 配置只读挂到沙箱 `HOME/.gitconfig`，不使用通配符。
@@ -183,7 +183,7 @@ Linux 用 `/proc/self/mountinfo` 记录依赖目录、工作目录和所选工�
 
 模块数超过 20,000 时，仅每模块一个 `.olean` 就已超过 inode 硬限；运行器在准备沙箱前报 `BUILD_DISK_LIMIT` 退 2。辅助器从只读 `/fm_step6_mods.txt` 读取模块基干，从 `/fm_step6_dirs.txt` 读取宿主验形所用的同一份允许目录。两份清单每项一行，不在 Python 源码里展开产物路径。导出和宿主验形都在文件名的第一个点拆出基干与完整后缀，分别查模块集合与固定后缀表。
 
-只有 `/tmp`（含 `HOME=/tmp/home`，256 MiB、4,096 inode）和 `.lake`（512 MiB、20,000 inode）可写。受信启动器 `<工作目录>/step6/premount.py` 不进入构建沙箱。它由 `unshare -U -r -m` 在私有挂载命名空间运行，用 `size=`、`nr_inodes=`、`nosuid,nodev` 建两处 tmpfs 后原地执行 `bwrap`；沙箱将这两处 tmpfs 绑定到目标路径，随后以 UID/GID 65534 执行。内核直接拒绝超过 inode 限额的文件创建（`ENOSPC`），命名空间退出时自动回收挂载；构建不写宿主目录。
+只有 `/tmp`（含 `HOME=/tmp/home`，256 MiB、4,096 inode）和 `.lake`（768 MiB、20,000 inode）可写。受信启动器 `<工作目录>/step6/premount.py` 不进入构建沙箱。它由 `unshare -U -r -m` 在私有挂载命名空间运行，用 `size=`、`nr_inodes=`、`nosuid,nodev` 建两处 tmpfs 后原地执行 `bwrap`；沙箱将这两处 tmpfs 绑定到目标路径，随后以 UID/GID 65534 执行。内核直接拒绝超过 inode 限额的文件创建（`ENOSPC`），命名空间退出时自动回收挂载；构建不写宿主目录。
 
 启动构建前，辅助器核对 UID/GID、内核对两类命名空间调用的拒绝、`memfd_create` 与 `shmget` 的 `EPERM`、两处可写 tmpfs 的字节容量与 `0 < f_files <= nr_inodes`、只读挂载和进程限额。它以相同 `prlimit` 运行 `lean --version` 与 `lake --version`；两者都须退 0 且匹配钉选版本。探针失败报 `SANDBOX` 退 2，不启动构建。
 
