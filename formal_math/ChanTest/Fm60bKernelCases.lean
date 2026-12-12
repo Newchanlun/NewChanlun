@@ -176,8 +176,9 @@ theorem case026_as5_g3ThirdSell_N :
     eventTally b026g3.items = (1, 0, 0) := by
   decide +kernel
 
-/-- E02 对照 026 AS9（054:38[0:122]，硬证据）与 AS10（054:38[122:200]，二级），N：`[0,3)` 与 `[3,6)` 两个三段窗口
-都成核且恰相接，中间没有连接段，正是 rS 的两块。不同读法尚未对齐，不以块分组判作者对错。 -/
+/-- E02，N：rS 的两块 `[0,3)` 与 `[3,6)` 都成核且恰相接。054:38 中作者举例的两组是
+`[1,4)` 与 `[4,7)`（见 FM-85 的 `case026_as9_adjacent_windows`）。这里只对照有无连接段，
+不把六段前缀上的两个窗口当作作者的分组，也不据此裁定 AS9、AS10。 -/
 theorem case026_as5_adjacentWindows_N :
     ((Center.window? b026g3.items 0 3).map fun z => z.stop) = some 3 ∧
     ((Center.window? b026g3.items 3 6).map fun z => z.start) = some 3 := by

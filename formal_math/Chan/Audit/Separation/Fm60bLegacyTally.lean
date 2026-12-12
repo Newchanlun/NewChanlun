@@ -62,7 +62,8 @@ def firstBreakOrExpandDd02With? (hasExp : List (Seg P) → Center P → Nat → 
       else if !requireThird && crosses && hasExp xs z k then some (cutEnd, true)
       else none
 
-/-- C 提交 `dd0266900f` 的块尾扫描器，辅助定义全部按该提交冻结。只作对照基准，不是主线定义。 -/
+/-- 对照 `dd0266900f` 的块尾扫描：固定扫描顺序及读全包络的扩展判据。
+成核、延伸和第三类事件几何复用主线定义；这些定义改变时须重新核对历史口径。 -/
 def firstBreakOrExpandAtDd02? (xs : List (Seg P)) (seed : Nat) (requireThird : Bool) :
     Option (Nat × Bool) :=
   firstBreakOrExpandDd02With? hasExpansionAfterAtDd02 xs seed requireThird
