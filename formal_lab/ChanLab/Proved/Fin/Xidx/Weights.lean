@@ -2,7 +2,7 @@ module
 
 public import ChanLab.Proved.Fin.Xidx.TwoCenters
 public import ChanLab.Proved.Signal.OrderInvariance
-import ChanLab.Proved.Option.RatioStructIso
+import ChanLab.Proved.Signal.StructIso.Lift
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Positivity
 
@@ -79,8 +79,8 @@ theorem repricedIso (w : World) (u v : ℚ) (hu : 0 < u) (hv : 0 < v)
   constructor
   · change StructIso r (parse ((P w).map (priceEmb u hu).apply)) (parse ((Q w).map (priceEmb v hv).apply))
     rw [parseMap, parseMap, (segmentTables w).1, (segmentTables w).2.1]
-    exact structIso_trans (structIso_symm (ChanLab.Option.Ratio.structIso_of_mapEmb laws _ _))
-      (ChanLab.Option.Ratio.structIso_of_mapEmb laws _ _)
+    exact structIso_trans (structIso_symm (ChanLab.Signal.structIso_of_mapEmb laws _ _))
+      (ChanLab.Signal.structIso_of_mapEmb laws _ _)
   · rintro rfl h
     have len := h.1
     change (parse (B .a)).length = (parse ((P .a).map (priceEmb u hu).apply)).length at len
