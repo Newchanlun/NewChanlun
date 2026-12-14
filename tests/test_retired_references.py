@@ -59,9 +59,9 @@ _ID_RE = re.compile(_ID)
 
 # Docs in the live layer README.md「谱系」defines; their genealogy citations are
 # checked like code. Anything under HISTORICAL is still skipped.
-LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "formal/",
+LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/", "formal/",
                      ".claude/", ".agents/", "spec/", ".github/")
-LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md", "docs/math-program/MASTER_PLAN.md"}
+LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
 
 # (path prefix, number) pairs that are deliberately not real entries.
 FAKE_GENEALOGY_IDS = {
@@ -483,7 +483,12 @@ def test_whole_archived_directories_remain_checked(tmp_path, monkeypatch, retire
 
 def test_math_program_genealogy_scope(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
-    live = ["docs/math-program/MASTER_PLAN.md", "docs/adr/0080-math-program-two-speed-research.md"]
+    live = [
+        "docs/math-program/MASTER_PLAN.md",
+        "docs/math-program/QUESTIONS.md",
+        "docs/math-program/ASSURANCE.md",
+        "docs/adr/0080-math-program-two-speed-research.md",
+    ]
     files = [*live, "docs/math-program/legacy-v3.1-frozen.md"]
     for name in files:
         path = tmp_path / name
