@@ -675,11 +675,17 @@ fn tb03c_kill_child() {
         .append(true)
         .open(job["progress"].as_str().unwrap())
         .unwrap();
-    // 每步回复落盘并 fsync 后才执行下一步；被杀时文件里恰是已返回的步骤。
+    // 被杀子进程每步回复落盘并 fsync 后才执行下一步；非被杀子进程正常退出前统一落盘（同 tb03c_v2_kill_tests）。
+    let sync_each_step = job
+        .get("sync_each_step")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let mut emit = |line: Value| {
         out.write_all(format!("{}\n", canonical_json(&line)).as_bytes())
             .unwrap();
-        out.sync_data().unwrap();
+        if sync_each_step {
+            out.sync_data().unwrap();
+        }
     };
     if job["action"] == "recover" {
         let owner = job["owner"].as_u64().unwrap() as usize;
@@ -743,7 +749,7 @@ pub(super) fn finish(mut child: Child, work: &Path, label: &str) {
             let _ = child.wait();
             panic!("子进程 {label} 超时：{}", work.display());
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 pub(super) fn progress(work: &Path, label: &str) -> Vec<Value> {
@@ -946,7 +952,7 @@ fn reference() -> &'static Reference {
                 spawn(
                     &work,
                     "run",
-                    json!({"action":"run","epochs":[1,1,1,1],"steps":plan.steps}),
+                    json!({"action":"run","epochs":[1,1,1,1],"steps":plan.steps,"sync_each_step":false}),
                 ),
                 &work,
                 "run",
@@ -1048,7 +1054,7 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
                 break v;
             }
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(1));
     };
     assert_eq!(
         marker,
@@ -1090,7 +1096,11 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
     }
 
     finish(
-        spawn(work, "recover", json!({"action":"recover","owner":owner})),
+        spawn(
+            work,
+            "recover",
+            json!({"action":"recover","owner":owner,"sync_each_step":false}),
+        ),
         work,
         "recover",
     );
@@ -1129,7 +1139,11 @@ fn resume(k: &Killed, work: &Path, steps: Vec<Value>) -> Vec<Value> {
         let children: Vec<(String, Child)> = (1..k.configs.len())
             .map(|owner| {
                 let label = format!("recover-b{owner}");
-                let child = spawn(work, &label, json!({"action":"recover","owner":owner}));
+                let child = spawn(
+                    work,
+                    &label,
+                    json!({"action":"recover","owner":owner,"sync_each_step":false}),
+                );
                 (label, child)
             })
             .collect();
@@ -1150,7 +1164,7 @@ fn resume(k: &Killed, work: &Path, steps: Vec<Value>) -> Vec<Value> {
         spawn(
             work,
             "c",
-            json!({"action":"run","epochs":epochs,"steps":steps}),
+            json!({"action":"run","epochs":epochs,"steps":steps,"sync_each_step":false}),
         ),
         work,
         "c",

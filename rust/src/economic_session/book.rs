@@ -52,6 +52,16 @@ pub(crate) fn rules(manifest: &Value) -> Result<Rules, String> {
 #[cfg(test)]
 pub(crate) use super::tb03c_book::growth_eligible_of;
 
+fn write_canonical_str<W: std::io::Write>(out: &mut W, s: &str) {
+    if !s.bytes().any(|b| b < 0x20 || b == b'"' || b == b'\\') {
+        let _ = out.write_all(b"\"");
+        let _ = out.write_all(s.as_bytes());
+        let _ = out.write_all(b"\"");
+    } else {
+        serde_json::to_writer(&mut *out, s).unwrap();
+    }
+}
+
 fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
     match v {
         Value::Object(map) => {
@@ -63,7 +73,7 @@ fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
                         let _ = out.write_all(b",");
                     }
                     first = false;
-                    serde_json::to_writer(&mut *out, k).unwrap();
+                    write_canonical_str(out, k);
                     let _ = out.write_all(b":");
                     write_canonical_value(out, val);
                 }
@@ -75,7 +85,7 @@ fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
                         let _ = out.write_all(b",");
                     }
                     first = false;
-                    serde_json::to_writer(&mut *out, k).unwrap();
+                    write_canonical_str(out, k);
                     let _ = out.write_all(b":");
                     write_canonical_value(out, &map[k]);
                 }
@@ -92,7 +102,7 @@ fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
             }
             let _ = out.write_all(b"]");
         }
-        Value::String(s) => serde_json::to_writer(&mut *out, s).unwrap(),
+        Value::String(s) => write_canonical_str(out, s),
         Value::Number(n) => {
             let _ = write!(out, "{n}");
         }
@@ -108,20 +118,46 @@ fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
 #[cfg(not(feature = "s_incremental"))]
 pub(crate) fn hash(v: &Value) -> String {
     use sha2::{Digest, Sha256};
-    struct HashWriter(Sha256);
+    struct HashWriter {
+        hasher: Sha256,
+        buf: [u8; 4096],
+        len: usize,
+    }
+    impl HashWriter {
+        fn flush_buf(&mut self) {
+            if self.len > 0 {
+                self.hasher.update(&self.buf[..self.len]);
+                self.len = 0;
+            }
+        }
+    }
     impl std::io::Write for HashWriter {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.update(buf);
-            Ok(buf.len())
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            if data.len() >= self.buf.len() - self.len {
+                self.flush_buf();
+                if data.len() >= self.buf.len() {
+                    self.hasher.update(data);
+                    return Ok(data.len());
+                }
+            }
+            self.buf[self.len..self.len + data.len()].copy_from_slice(data);
+            self.len += data.len();
+            Ok(data.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
+            self.flush_buf();
             Ok(())
         }
     }
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut w = HashWriter(Sha256::new());
+    let mut w = HashWriter {
+        hasher: Sha256::new(),
+        buf: [0u8; 4096],
+        len: 0,
+    };
     write_canonical_value(&mut w, v);
-    let d = w.0.finalize();
+    w.flush_buf();
+    let d = w.hasher.finalize();
     let mut out = [0u8; 64];
     for (i, &byte) in d.iter().enumerate() {
         out[i * 2] = HEX[(byte >> 4) as usize];
