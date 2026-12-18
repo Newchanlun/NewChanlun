@@ -315,6 +315,8 @@ pub mod sqlite_checked;
 #[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[cfg(feature = "s_session")]
 pub mod structure_source;
+#[cfg(feature = "production_session")]
+pub mod x_execution_profile;
 
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
