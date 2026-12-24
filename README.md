@@ -158,7 +158,7 @@ K4 六条边中，背驰方向的分歧率稳定在 22.2%（±2%）。这是结�
 - **保留**：被现役层按路径、文件名或编号（「NNN号」「谱系 NNN」等写法）引用的条目。
   现役层 = 任意位置的代码（`.py` `.rs` `.lean` `.sh` `.ts` `.mts`，含测试、脚本，
   也含 `analysis/` 与 `.chanlun/` 下的代码文件），
-  加上 `.chanlun/definitions/`、`docs/adr/`、`docs/agents/`、`formal/`、`.claude/`、
+  加上 `.chanlun/definitions/`、`docs/adr/`、`docs/agents/`、`formal_math/`、`formal_lab/`、`.claude/`、
   `.agents/`、`spec/`、`.github/`、`docs/math-program/`（冻结的历史附件除外）
   与根目录 `AGENTS.md` / `CLAUDE.md` / `CONTEXT.md`。
 - **移出仓库**：只被推论层文档（`analysis/` 与 `docs/` 散件里的文档、`.chanlun/` 下的

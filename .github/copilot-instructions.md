@@ -31,6 +31,6 @@
 
 ## 工程约束
 
-- Rust 引擎在 `rust/`，改动后跑该目录的测试再声明完成。
+- 旧 `rust/`、`formal/`、`s_session/` 已随 #2826 归档退役（见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`）；现役 Lean 4.36 形式化在 `formal_math/` 与 `formal_lab/`。
 - 不要修改 `.claude/`、`.chanlun/` 下的配置与谱系文件，除非任务明确要求。
 - commit 信息风格参照 `git log`：`feat/docs/perf(scope): 中文描述`。

@@ -10,12 +10,12 @@ voice_state 的存在论位置（设计判决二）：它是**影子账本（意
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from trading_system.persistence.database import TradingDatabase
 
-if TYPE_CHECKING:  # 运行时不导入 strategy 包——避免 persistence↔strategy 循环
-    from trading_system.strategy.signal_bridge import ChanlunSignal
+# 结构化信号接口定义见文件末尾 SignalRecord（#2826，与已归档 signal_bridge 解耦；
+# 放于末尾以保持原第 71 行基线行号不漂移）。
 
 
 class TradeJournal:
@@ -24,7 +24,7 @@ class TradeJournal:
 
     # ── 信号 ────────────────────────────────────────────────────
 
-    def log_signal(self, instrument_id: str, sig: ChanlunSignal) -> None:
+    def log_signal(self, instrument_id: str, sig: SignalRecord) -> None:
         self._db.conn.execute(
             "INSERT INTO signals "
             "(ts_event_ns, instrument_id, action, level, kind, price, notional_frac, bar_index, reason) "
@@ -108,3 +108,16 @@ class TradeJournal:
 
     def commit(self) -> None:
         self._db.commit()
+
+
+class SignalRecord(Protocol):
+    """TradeJournal 依赖的最小信号记录接口（与已归档 signal_bridge 解耦，#2826）。"""
+
+    ts_event_ns: int
+    action: str
+    level: int
+    kind: str
+    price: float
+    notional_frac: float
+    bar_index: int
+    reason: str

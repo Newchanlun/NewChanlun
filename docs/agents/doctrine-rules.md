@@ -134,3 +134,7 @@
 ## 开票查重的历史依据
 
 两路查重按 [AGENTS.md](../../AGENTS.md)「派发与开工纪律」执行，成因与反证见 [ADR 0012](../adr/0012-inference-layer-document-naming.md) 裁定四。
+
+## 旧引擎与旧形式化归档补充（#2826）
+
+以上历史条文保留原行号布局以维持既有 `AGENTS.md:<行号>` 溯源偏移。自 `#2826` 起，旧 `rust/`（含 `theta_v0`）、`s_session/` 与旧版 `formal/`（含 `formal/Origin/`）已归档退役出仓（见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`）；现役 Lean 形式化入口统一为 `formal_math/` 与 `formal_lab/`。

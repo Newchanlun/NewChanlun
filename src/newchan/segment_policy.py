@@ -1,9 +1,8 @@
 """线段记录 `segment-second` 与 `second-seq-scan-budget` 的 Python 读取端（#1604，#1586 A-12 / C-04）。
 
-正本是 Rust 侧 `rust/src/theta_v0/policy_records/{segment-second,second-seq-scan-budget}.json`
-（Rust 以 `include_str!` 编入）；Python 读同一份文件，不另存副本，故 Rust 与 Python 各级只读这一个
-`tangency` 值与这一个 `tail_window` 值（#804）。文件按仓库相对路径定位，Python 包只能在 checkout
-内运行；装成独立包后找不到记录即按缺记录报错（不回退）。
+正本随 #2826 旧引擎归档迁至 `src/newchan/policy_records/{segment-second,second-seq-scan-budget}.json`
+（原件归档见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`）；Python 各级只读这一个
+`tangency` 值与这一个 `tail_window` 值（#804）。
 
 缺记录、字段未签（`null` / `"AwaitingPolicy"`）、取值非法一律抛 `SegmentPolicyError` 停止，
 不回退任何默认值（#799，ADR 0041）。
@@ -20,7 +19,7 @@ from typing import Literal
 Tangency = Literal["closed", "open"]
 
 RECORD_ID = "segment-second"
-RECORDS_DIR = Path(__file__).resolve().parents[2] / "rust" / "src" / "theta_v0" / "policy_records"
+RECORDS_DIR = Path(__file__).resolve().parent / "policy_records"
 RECORD_PATH = RECORDS_DIR / "segment-second.json"
 SCAN_BUDGET_ID = "second-seq-scan-budget"
 SCAN_BUDGET_PATH = RECORDS_DIR / "second-seq-scan-budget.json"

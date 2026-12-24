@@ -1,6 +1,7 @@
 """`tower-base` 的 Python 读取端（#1626，qujiantao §14.3）。
 
-Rust 与 Python 读取同一份 `rust/src/theta_v0/policy_records/tower-base.json`。
+正本随 #2826 旧引擎归档迁至 `src/newchan/policy_records/tower-base.json`
+（原件归档见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`）。
 缺记录、未签或非法值都停止，不回退 `segment`；`kline3` / `trade3` 在当前没有真实构件
 与数据 profile 时是 typed reject，不用线段输入冒充。
 """
@@ -15,14 +16,7 @@ from typing import Literal
 
 TowerBase = Literal["segment", "kline3", "trade3"]
 RECORD_ID = "tower-base"
-RECORD_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "rust"
-    / "src"
-    / "theta_v0"
-    / "policy_records"
-    / "tower-base.json"
-)
+RECORD_PATH = Path(__file__).resolve().parent / "policy_records" / "tower-base.json"
 
 
 class TowerPolicyError(RuntimeError):

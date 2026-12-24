@@ -58,7 +58,7 @@ def main() -> int:
         node.build()
         node.run()
     """
-    print("实盘入口为阶段4骨架，尚未实装。先用 trading_system/backtest/runner.py。")
+    print("实盘入口为阶段4骨架，尚未实装。旧 Rust 回测入口已随 #2826 归档，见 .chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md。")
     print(f"IBKR paper 配置读取: {ibkr_paper_config()}")
     print(f"Databento live 配置读取: {{'api_key': {'<set>' if databento_live_config()['api_key'] else '<missing>'}}}")
     try:

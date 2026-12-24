@@ -59,7 +59,7 @@ _ID_RE = re.compile(_ID)
 
 # Docs in the live layer README.md「谱系」defines; their genealogy citations are
 # checked like code. Anything under HISTORICAL is still skipped.
-LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/", "formal/",
+LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/", "formal_math/", "formal_lab/",
                      ".claude/", ".agents/", "spec/", ".github/")
 LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
 
@@ -68,8 +68,15 @@ FAKE_GENEALOGY_IDS = {
     ("tests/", "999"): "fixtures that test the missing-entry path on purpose",
     **{("tests/test_retired_references.py", n): "negative-control fixture ids"
        for n in ("801", "802", "803", "804", "805")},
-    ("rust/src/theta_v0/strategy/overlay_state.rs", "146"):
-        "cites 146 next to entry 646; 146 never existed as a genealogy entry",
+}
+
+# Exact-file regex strips for non-genealogy numbered domain tokens (e.g. residual class indices)
+# before scanning a line for genealogy citations, so real citations to the same number
+# (using the same numeric id) in the same file—or even on the same line—are still caught.
+NON_GENEALOGY_PHRASES: dict[str, tuple[re.Pattern[str], ...]] = {
+    "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md": (
+        re.compile(r"(?:重放第|送到|原)\s*116\s*号(?:叶)?"),
+    ),
 }
 
 # Slash commands whose machinery was retired. /ritual, /escalate and /inquire
@@ -95,6 +102,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)|href=\"([^\"]+)\"")
 RETIRED_TOP_DIRS = {
     "topological-computation", "prototypes", ".scratch",
     ".rtas", ".auto-memory-snapshot",  # whole directories archived in #1920
+    "rust", "formal", "s_session",  # untrusted legacy engine and Lean 4.31 archived in #2826
 }
 
 # A line that itself says the thing is gone is a historical note, not an
@@ -107,6 +115,7 @@ RETIRED_NOTE = re.compile(r"退役|已删除|已删|不再|retired|removed|no lo
 # new findings fail; an entry that no longer reproduces must be deleted, so the
 # list only shrinks. Keyed "file|path" (line numbers drift).
 BASELINE = Path(__file__).with_name("retired_references_baseline.txt")
+ARCHIVED_LEGACY_BASELINE = Path(__file__).with_name("archived_legacy_engine_refs_baseline.txt")
 
 INFERENCE = "inference layer, historical record (docs/agents/doctrine-rules.md 文档层名分: 不追溯更新)"
 HISTORICAL = {
@@ -295,8 +304,12 @@ def missing_genealogy_refs(files: list[str]) -> list[str]:
             lower = text.lower()
             if "genealogy" not in lower and "settled/" not in lower:
                 continue
+        strip_pats = NON_GENEALOGY_PHRASES.get(f, ())
         for ln, line in enumerate(text.splitlines(), 1):
-            ids = cited_ids(line)
+            scan_line = line
+            for pat in strip_pats:
+                scan_line = pat.sub("", scan_line)
+            ids = cited_ids(scan_line)
             if not ids:
                 continue
             for n in ids:
@@ -390,23 +403,33 @@ def _finding_key(finding: str) -> str | None:
     return f"{m.group(1)}|{m.group(2)}" if m else None
 
 
-def _baseline() -> set[str]:
-    if not BASELINE.exists():
+def _load_baseline(path: Path) -> set[str]:
+    if not path.exists():
         return set()
-    return {l for l in BASELINE.read_text(encoding="utf-8").split("\n")
+    return {l for l in path.read_text(encoding="utf-8").split("\n")
             if l and not l.startswith("#")}
 
 
+def _baseline() -> set[str]:
+    return _load_baseline(BASELINE) | _load_baseline(ARCHIVED_LEGACY_BASELINE)
+
+
 def test_docs_do_not_point_at_missing_or_retired_entries(tracked):
-    frozen = _baseline()
+    frozen_main = _load_baseline(BASELINE)
+    frozen_legacy = _load_baseline(ARCHIVED_LEGACY_BASELINE)
+    frozen = frozen_main | frozen_legacy
     bad = broken_doc_refs(tracked)
     new = [b for b in bad if _finding_key(b) not in frozen]
     assert not new, ("fix the reference, or add the file to HISTORICAL with a reason:\n"
                      + "\n".join(new))
     seen = {_finding_key(b) for b in bad}
-    gone = sorted(frozen - seen)
-    assert not gone, ("these baseline entries no longer reproduce; delete them from "
-                      f"{BASELINE.name}:\n" + "\n".join(gone))
+    gone_main = sorted(frozen_main - seen)
+    gone_legacy = sorted(frozen_legacy - seen)
+    assert not gone_main and not gone_legacy, (
+        "these baseline entries no longer reproduce; delete them from "
+        f"{BASELINE.name} ({len(gone_main)}) / {ARCHIVED_LEGACY_BASELINE.name} ({len(gone_legacy)}):\n"
+        + "\n".join(gone_main + gone_legacy)
+    )
 
 
 def test_historical_allowlist_has_no_stale_entries(tracked):
@@ -426,6 +449,25 @@ def test_main_forbids_math_program_directory():
     bad = forbidden_math_program_paths(_index_paths())
     assert not bad, (
         "ADR 0080 forbids math_program/ on main (research/chan only):\n"
+        + "\n".join(bad)
+    )
+
+
+def forbidden_archived_legacy_paths(files: list[str]) -> list[str]:
+    """#2826: main must never contain archived rust/, formal/, or s_session/."""
+    prefixes = ("rust", "formal", "s_session")
+    out = []
+    for f in files:
+        fl = f.lower()
+        if any(fl == p or fl.startswith(p + "/") for p in prefixes):
+            out.append(f)
+    return out
+
+
+def test_main_forbids_archived_legacy_dirs():
+    bad = forbidden_archived_legacy_paths(_index_paths())
+    assert not bad, (
+        "#2826 forbids archived legacy dirs (rust/, formal/, s_session/) on main:\n"
         + "\n".join(bad)
     )
 
@@ -524,3 +566,37 @@ def test_math_program_guard_covers_unmaterialized_entries(tmp_path, monkeypatch)
     probe.unlink()
     with pytest.raises(AssertionError, match="math_program/probe"):
         test_main_forbids_math_program_directory()
+
+
+def test_new_line_formal_docs_enforce_genealogy_checks(tmp_path, monkeypatch):
+    """#2826 B1: formal_math/ and formal_lab/ docs are checked; MixedEntry exemption is phrase-scoped."""
+    (tmp_path / ".chanlun" / "genealogy" / "settled").mkdir(parents=True)
+    (tmp_path / ".chanlun" / "genealogy" / "settled" / "001-x.md").write_text("x", encoding="utf-8")
+    rep = str(116)
+    for rel, body in (
+        ("formal_math/README.md", "ok 001号; bad 801号\n"),
+        ("formal_lab/README.md", "bad 802号\n"),
+        (
+            "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md",
+            f"重放第 {rep} 号；送到 {rep} 号叶；原 {rep} 号\n"
+            f"重放第 {rep} 号，但真引 谱系 {rep}\n"
+            f"未标代表语境的 {rep}号\n"
+            "错引 803 号\n",
+        ),
+    ):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    bad = missing_genealogy_refs([
+        "formal_math/README.md",
+        "formal_lab/README.md",
+        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md",
+    ])
+    assert bad == [
+        "formal_math/README.md:1: cites genealogy 801, not under .chanlun/genealogy/",
+        "formal_lab/README.md:1: cites genealogy 802, not under .chanlun/genealogy/",
+        f"formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:2: cites genealogy {rep}, not under .chanlun/genealogy/",
+        f"formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:3: cites genealogy {rep}, not under .chanlun/genealogy/",
+        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:4: cites genealogy 803, not under .chanlun/genealogy/",
+    ]
