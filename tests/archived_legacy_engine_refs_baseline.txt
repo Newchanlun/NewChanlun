@@ -287,9 +287,6 @@
 .chanlun/proofs/mutex-level-strategy-theorem.md|rust/
 .chanlun/tower-construction/tower_cohomology_unit.md|rust/src/recursive_t/center.rs
 .chanlun/tower-construction/tower_skeleton.md|rust/src/recursive_t/rec_engine.rs
-.claude/commands/verify.md|formal/
-.claude/commands/verify.md|scripts/check_fixture_drift.py
-.sandcastle/CODING_STANDARDS.md|rust/
 CONTEXT.md|rust/src/theta_v0/strategy/level_risk.rs
 STRICT-NEST-P1P2-RESULT.md|rust/src/bin/strict_nest_check.rs
 STRICT-NEST-P1P2-RESULT.md|rust/src/theta_v0/classifier/mod.rs
@@ -713,5 +710,4 @@ docs/缠论引擎实现进度.md|rust/src/orchestrator.rs
 docs/缠论引擎实现进度.md|rust/src/segment.rs
 docs/缠论引擎实现进度.md|rust/src/stroke.rs
 docs/缠论引擎实现进度.md|rust/src/zhongshu.rs
-trading_system/README.md|trading_system/backtest/runner.py
 trading_system/fugue_v3_loss_anatomy.md|rust/src/fugue_v3/cycle.rs

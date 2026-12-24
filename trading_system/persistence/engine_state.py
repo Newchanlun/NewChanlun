@@ -19,13 +19,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from trading_system.persistence.bar_cache import BarCache
 from trading_system.persistence.database import TradingDatabase
 
-if TYPE_CHECKING:  # 运行时不导入 strategy 包——避免 persistence↔strategy 循环
-    from trading_system.strategy.signal_bridge import ChanlunBridge
+
+class ReplayBridge(Protocol):
+    """EngineStateStore 依赖的最小桥接结构接口（与已归档 signal_bridge 解耦，#2826）。"""
+
+    bar_count: int
+    watermark_ns: int | None
+
+    def feed_ohlc(self, ts_event_ns: int, o: float, h: float, l: float, c: float) -> object: ...
+
+    def structure_snapshot(self) -> dict[str, int]: ...
 
 
 class RecoveryMismatch(RuntimeError):
@@ -38,7 +46,7 @@ class EngineStateStore:
 
     # ── 快照写入 ────────────────────────────────────────────────
 
-    def save_snapshot(self, instrument_id: str, bridge: ChanlunBridge) -> None:
+    def save_snapshot(self, instrument_id: str, bridge: ReplayBridge) -> None:
         """落盘当前结构计数 + watermark（每日收盘/停机/定时调用）。"""
         snap = bridge.structure_snapshot()
         self._db.conn.execute(
@@ -67,7 +75,7 @@ class EngineStateStore:
 
     def recover(
         self,
-        bridge: ChanlunBridge,
+        bridge: ReplayBridge,
         bar_cache: BarCache,
         instrument_id: str,
         verify_against_snapshot: bool = True,
@@ -91,7 +99,7 @@ class EngineStateStore:
                 self._verify(bridge, snap, instrument_id)
         return n
 
-    def _verify(self, bridge: ChanlunBridge, snap: dict, instrument_id: str) -> None:
+    def _verify(self, bridge: ReplayBridge, snap: dict, instrument_id: str) -> None:
         """重放正确性守卫：到崩溃前 watermark 为止的结构必须逐项一致。
 
         注意：缓存可能含崩溃前快照**之后**的 bar（快照非每 bar 落盘），

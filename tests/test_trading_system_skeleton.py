@@ -110,6 +110,93 @@ class TestPersistence:
             assert rows[1][4] == 2  # close 保留首次写入值（dup 被忽略）
             assert cache.last_ts("BTC-USD-PERP.HYPERLIQUID") == 2000
 
+    def _make_fake_bridge(self):
+        class _FakeReplayBridge:
+            def __init__(self) -> None:
+                self.bar_count = 0
+                self.watermark_ns: int | None = None
+                self._up_bars = 0
+                self._down_bars = 0
+                self._wide_bars = 0
+                self._prev_c: float | None = None
+
+            def feed_ohlc(self, ts_event_ns: int, o: float, h: float, l: float, c: float) -> str:
+                if self.watermark_ns is not None:
+                    if ts_event_ns < self.watermark_ns:
+                        raise RuntimeError(f"时间戳倒退: {ts_event_ns} < {self.watermark_ns}")
+                    if ts_event_ns == self.watermark_ns:
+                        return "duplicate"
+                self.watermark_ns = ts_event_ns
+                self.bar_count += 1
+                if self._prev_c is not None:
+                    if c > self._prev_c:
+                        self._up_bars += 1
+                    elif c < self._prev_c:
+                        self._down_bars += 1
+                if h - l >= 1.0:
+                    self._wide_bars += 1
+                self._prev_c = c
+                return "accepted"
+
+            def structure_snapshot(self) -> dict[str, int]:
+                return {
+                    "strokes": self._up_bars // 5,
+                    "segments": self._down_bars // 17,
+                    "zhongshus": self._wide_bars // 40,
+                    "moves": self.bar_count // 100,
+                }
+
+        return _FakeReplayBridge()
+
+    def test_crash_recovery_replay_matches_snapshot(self, tmp_path):
+        """关键场景：崩溃→重启→缓存重放→结构与崩溃前快照一致（纯 Python 替身，不依赖旧 Rust）。"""
+        import math
+
+        from trading_system.persistence import BarCache, EngineStateStore
+
+        iid = "BZ.GLBX"
+        with self._make_db(tmp_path) as db:
+            cache = BarCache(db)
+            store = EngineStateStore(db)
+
+            bridge1 = self._make_fake_bridge()
+            m = 60_000_000_000
+            for i in range(500):
+                px = 100 + 10 * math.sin(i / 7) + 3 * math.sin(i / 3)
+                o, c = px, px + math.sin(i)
+                h, l = max(o, c) + 0.5, min(o, c) - 0.5
+                bridge1.feed_ohlc((i + 1) * m, o, h, l, c)
+                cache.append(iid, (i + 1) * m, o, h, l, c)
+            cache.flush()
+            store.save_snapshot(iid, bridge1)
+            snap_before = bridge1.structure_snapshot()
+
+            bridge2 = self._make_fake_bridge()
+            n = store.recover(bridge2, cache, iid)
+            assert n == 500
+            assert bridge2.structure_snapshot() == snap_before
+            assert bridge2.watermark_ns == bridge1.watermark_ns
+
+    def test_recovery_mismatch_fails_fast(self, tmp_path):
+        """缓存缺损（水位线落后于快照）→ RecoveryMismatch，禁止继续交易。"""
+        from trading_system.persistence import BarCache, EngineStateStore
+        from trading_system.persistence.engine_state import RecoveryMismatch
+
+        iid = "BZ.GLBX"
+        m = 60_000_000_000
+        with self._make_db(tmp_path) as db:
+            cache = BarCache(db)
+            store = EngineStateStore(db)
+            bridge1 = self._make_fake_bridge()
+            for i in range(10):
+                bridge1.feed_ohlc((i + 1) * m, 100, 101, 99, 100.5)
+                if i < 5:
+                    cache.append(iid, (i + 1) * m, 100, 101, 99, 100.5)
+            cache.flush()
+            store.save_snapshot(iid, bridge1)
+            with pytest.raises(RecoveryMismatch, match="缺损"):
+                store.recover(self._make_fake_bridge(), cache, iid)
+
     def test_trade_journal_signal_and_order_lifecycle(self, tmp_path):
         from trading_system.persistence import TradeJournal
         from types import SimpleNamespace

@@ -59,13 +59,15 @@ _ID_RE = re.compile(_ID)
 
 # Docs in the live layer README.md「谱系」defines; their genealogy citations are
 # checked like code. Anything under HISTORICAL is still skipped.
-LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/",
+LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/", "formal_math/", "formal_lab/",
                      ".claude/", ".agents/", "spec/", ".github/")
 LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
 
 # (path prefix, number) pairs that are deliberately not real entries.
 FAKE_GENEALOGY_IDS = {
     ("tests/", "999"): "fixtures that test the missing-entry path on purpose",
+    ("formal_lab/ChanLab/Proved/Base/MixedEntry/README.md", "116"):
+        "representative class index 116 (0..135) in MixedEntry residual table, not a genealogy entry",
     **{("tests/test_retired_references.py", n): "negative-control fixture ids"
        for n in ("801", "802", "803", "804", "805")},
 }
@@ -553,3 +555,29 @@ def test_math_program_guard_covers_unmaterialized_entries(tmp_path, monkeypatch)
     probe.unlink()
     with pytest.raises(AssertionError, match="math_program/probe"):
         test_main_forbids_math_program_directory()
+
+
+def test_new_line_formal_docs_enforce_genealogy_checks(tmp_path, monkeypatch):
+    """#2826 B1: formal_math/ and formal_lab/ docs are checked; MixedEntry 116 exemption is exact."""
+    (tmp_path / ".chanlun" / "genealogy" / "settled").mkdir(parents=True)
+    (tmp_path / ".chanlun" / "genealogy" / "settled" / "001-x.md").write_text("x", encoding="utf-8")
+    rep_id = str(116)
+    for rel, body in (
+        ("formal_math/README.md", "ok 001号; bad 801号\n"),
+        ("formal_lab/README.md", "bad 802号\n"),
+        ("formal_lab/ChanLab/Proved/Base/MixedEntry/README.md", f"重放第 {rep_id} 号\n错引 803 号\n"),
+    ):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    bad = missing_genealogy_refs([
+        "formal_math/README.md",
+        "formal_lab/README.md",
+        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md",
+    ])
+    assert bad == [
+        "formal_math/README.md:1: cites genealogy 801, not under .chanlun/genealogy/",
+        "formal_lab/README.md:1: cites genealogy 802, not under .chanlun/genealogy/",
+        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:2: cites genealogy 803, not under .chanlun/genealogy/",
+    ]

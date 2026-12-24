@@ -7,17 +7,16 @@
 
 ## 运行
 
-```bash
-# 阶段1：信号贯通（只读，不下单）—— 默认 BZ 1min 2024 数据前 3 万根
-.venv/bin/python trading_system/backtest/runner.py
+> 注：旧 `newchan_rust` 桥接与回测脚本（`trading_system/strategy/chanlun_strategy.py`、`trading_system/strategy/signal_bridge.py`、`trading_system/strategy/theta_rec_strategy.py`、`trading_system/backtest/runner.py`、`trading_system/backtest/theta_backtest_py.py`）已随 #2826 归档退役，见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`。
 
-# 阶段3形态冒烟：LMT-only + maker 60s 撤单 + L_max 杠杆钳制 + 保守撮合 + SQLite 持久化
-.venv/bin/python trading_system/backtest/runner.py --enable-orders --db /tmp/chanlun_bt.db
+```bash
+# BacktestNode × DBN catalog 消费端验证
+.venv/bin/python trading_system/backtest/catalog_smoke.py
 
 # 实盘入口（阶段4骨架，打印配置诊断）
 .venv/bin/python trading_system/live/runner.py
 
-# 守卫测试（17 项）
+# 骨架守卫测试
 .venv/bin/python -m pytest tests/test_trading_system_skeleton.py -q
 ```
 
@@ -40,8 +39,7 @@
 ```
 trading_system/
 ├── strategy/
-│   ├── chanlun_strategy.py    # ChanlunStrategy(Strategy)：生命周期壳 + 持久化挂钩
-│   └── signal_bridge.py       # ChanlunBridge：唯一时间映射点（feed/feed_ohlc 同一守卫路径）
+│   └── bar_counter.py         # 数据管线冒烟空策略（回测/实盘共用，只计数不下单）
 ├── execution/
 │   ├── lmt_executor.py        # LMT-only（非LIMIT订单 submit 前抛 MarketOrderForbidden）
 │   ├── maker_optimizer.py     # 挂单→≤60s等候→撤单不追价（在册 maker 判决实装）
@@ -61,8 +59,6 @@ trading_system/
 ├── config/
 │   ├── instruments.py         # BTC-USD-PERP.HYPERLIQUID / CL / BZ 注册表
 │   └── broker_config.py       # IBKR paper / Hyperliquid testnet / Databento（环境变量）
-├── strategy/bar_counter.py    # 数据管线冒烟空策略（回测/实盘共用，只计数不下单）
-├── backtest/runner.py         # BacktestEngine 入口（--db 开持久化）
 ├── backtest/catalog_smoke.py  # BacktestNode × DBN catalog 消费端验证
 ├── live/runner.py             # TradingNode 骨架（阶段4）
 └── live/databento_live_runner.py  # Databento Live 数据流冒烟（数据-only node，定时停机）

@@ -26,8 +26,8 @@
 ## 取回与复核命令
 
 ```bash
-# 复核归档完整性（需传含 BASE_SHA 的 git 仓库）
-python3 -I /Volumes/AgentStorage/repo-archive/c7dde3877a-legacy-rust-formal/verify_archive.py .
+# 只读复核归档完整性（不覆写 archive-verification.json；省略 --check-only 会重写核验报告）
+python3 -I /Volumes/AgentStorage/repo-archive/c7dde3877a-legacy-rust-formal/verify_archive.py --check-only .
 
 # 从 tar 解包单个文件或目录
 tar -xf /Volumes/AgentStorage/repo-archive/c7dde3877a-legacy-rust-formal/archive/group1-rust.tar -C /tmp/restore rust/Cargo.toml
