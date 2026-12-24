@@ -90,52 +90,6 @@ class TestLeverageCalculator:
         assert long_r.l_max == pytest.approx(short_r.l_max)
 
 
-class TestChanlunBridge:
-    def _bar(self, ts_ns: int, px: float = 100.0):
-        """构造最小 Nautilus Bar。"""
-        from nautilus_trader.model.data import Bar, BarType
-        from nautilus_trader.model.objects import Price, Quantity
-
-        bt = BarType.from_str("BZ.GLBX-1-MINUTE-LAST-EXTERNAL")
-        p = Price(px, 2)
-        return Bar(
-            bar_type=bt, open=p, high=p, low=p, close=p,
-            volume=Quantity.from_int(1), ts_event=ts_ns, ts_init=ts_ns,
-        )
-
-    def test_feed_monotonic_and_duplicate(self):
-        from trading_system.strategy.signal_bridge import ChanlunBridge, FeedResult
-
-        bridge = ChanlunBridge()
-        m = 60_000_000_000  # 1min ns
-        assert bridge.feed(self._bar(1 * m)) is FeedResult.ACCEPTED
-        assert bridge.feed(self._bar(2 * m)) is FeedResult.ACCEPTED
-        # 重复 ts → DUPLICATE 丢弃计数
-        assert bridge.feed(self._bar(2 * m)) is FeedResult.DUPLICATE
-        assert bridge.dup_count == 1
-        assert bridge.bar_count == 2
-
-    def test_feed_backwards_ts_fails_fast(self):
-        from trading_system.strategy.signal_bridge import ChanlunBridge
-
-        bridge = ChanlunBridge()
-        m = 60_000_000_000
-        bridge.feed(self._bar(2 * m))
-        with pytest.raises(RuntimeError, match="倒退"):
-            bridge.feed(self._bar(1 * m))
-
-    def test_gap_counted_not_filled(self):
-        from trading_system.strategy.signal_bridge import ChanlunBridge
-
-        bridge = ChanlunBridge()
-        m = 60_000_000_000
-        bridge.feed(self._bar(1 * m))
-        bridge.feed(self._bar(2 * m))   # 建立 interval
-        bridge.feed(self._bar(10 * m))  # gap
-        assert bridge.gap_count == 1
-        assert bridge.bar_count == 3    # 不填充
-
-
 class TestPersistence:
     def _make_db(self, tmp_path):
         from trading_system.persistence import TradingDatabase
@@ -156,66 +110,13 @@ class TestPersistence:
             assert rows[1][4] == 2  # close 保留首次写入值（dup 被忽略）
             assert cache.last_ts("BTC-USD-PERP.HYPERLIQUID") == 2000
 
-    def test_crash_recovery_replay_matches_snapshot(self, tmp_path):
-        """关键场景：崩溃→重启→缓存重放→结构与崩溃前快照一致。"""
-        import math
-
-        from trading_system.persistence import BarCache, EngineStateStore
-        from trading_system.strategy.signal_bridge import ChanlunBridge
-
-        iid = "BZ.GLBX"
-        with self._make_db(tmp_path) as db:
-            cache = BarCache(db)
-            store = EngineStateStore(db)
-
-            # 第一段生命：喂 500 根合成波动 bar，同步缓存，停机前快照
-            bridge1 = ChanlunBridge()
-            m = 60_000_000_000
-            for i in range(500):
-                px = 100 + 10 * math.sin(i / 7) + 3 * math.sin(i / 3)
-                o, c = px, px + math.sin(i)
-                h, l = max(o, c) + 0.5, min(o, c) - 0.5
-                bridge1.feed_ohlc((i + 1) * m, o, h, l, c)
-                cache.append(iid, (i + 1) * m, o, h, l, c)
-            cache.flush()
-            store.save_snapshot(iid, bridge1)
-            snap_before = bridge1.structure_snapshot()
-
-            # 崩溃 → 新进程：新 bridge 从缓存重放，守卫对账
-            bridge2 = ChanlunBridge()
-            n = store.recover(bridge2, cache, iid)
-            assert n == 500
-            assert bridge2.structure_snapshot() == snap_before
-            assert bridge2.watermark_ns == bridge1.watermark_ns
-
-    def test_recovery_mismatch_fails_fast(self, tmp_path):
-        """缓存缺损（水位线落后于快照）→ RecoveryMismatch，禁止继续交易。"""
-        from trading_system.persistence import BarCache, EngineStateStore
-        from trading_system.persistence.engine_state import RecoveryMismatch
-        from trading_system.strategy.signal_bridge import ChanlunBridge
-
-        iid = "BZ.GLBX"
-        m = 60_000_000_000
-        with self._make_db(tmp_path) as db:
-            cache = BarCache(db)
-            store = EngineStateStore(db)
-            bridge1 = ChanlunBridge()
-            for i in range(10):
-                bridge1.feed_ohlc((i + 1) * m, 100, 101, 99, 100.5)
-                if i < 5:  # 模拟缓存只写了一半（缺损）
-                    cache.append(iid, (i + 1) * m, 100, 101, 99, 100.5)
-            cache.flush()
-            store.save_snapshot(iid, bridge1)
-            with pytest.raises(RecoveryMismatch, match="缺损"):
-                store.recover(ChanlunBridge(), cache, iid)
-
     def test_trade_journal_signal_and_order_lifecycle(self, tmp_path):
         from trading_system.persistence import TradeJournal
-        from trading_system.strategy.signal_bridge import ChanlunSignal
+        from types import SimpleNamespace
 
         with self._make_db(tmp_path) as db:
             j = TradeJournal(db)
-            sig = ChanlunSignal(
+            sig = SimpleNamespace(
                 action="BUY", level=1, notional_frac=1.0, price=100.0,
                 kind="type1", reason="test", bar_index=42, ts_event_ns=1000,
             )

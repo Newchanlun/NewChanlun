@@ -4,7 +4,7 @@
 
 ## 项目与入口
 
-NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑见 `docs/ROADMAP.md`；结构引擎和回测在 `rust/`，Lean 形式化在 `formal/`，词汇在 `CONTEXT.md`，架构决策在 `docs/adr/`。
+NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑见 `docs/ROADMAP.md`；现役 Lean 4.36 形式化在 `formal_math/` 与 `formal_lab/`，词汇在 `CONTEXT.md`，架构决策在 `docs/adr/`。旧 `rust/`（含 `theta_v0`）、`s_session/` 与旧版 `formal/` 已随 #2826 归档退役，见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`。
 
 沿用两条开发基础设施：
 
@@ -30,7 +30,7 @@ Deep Agents [执行队列并交付 draft PR](.sandcastle/deepagents-pilot/EXECUT
 
 涉及领域判断或裁定时，起草者与独审者读 `docs/agents/doctrine-rules.md` 完整条文，不用以下摘要代替限定词和举证门。
 
-- **缠论教义正本**在 `.chanlun/definitions/`。原文管语义，`formal/Origin/` 管原文未讲的边界，生产代码只有否决权。裁定落定义文件并附受影响代码行号；注释中的分歧必须带票号。
+- **缠论教义正本**在 `.chanlun/definitions/`。原文管语义，现役新线 Lean（`formal_math/`、`formal_lab/`）管原文未讲的边界，生产代码只有否决权。旧 `formal/Origin/` 已随 #2826 归档退役。裁定落定义文件并附受影响代码行号；注释中的分歧必须带票号。
 - **收敛通则 #799** 禁止同一判断以宽松档接管严格档失败。**总缝规则 #804** 要求同一判定每级一致，级别只作为输入值；用同输入同输出的测试锁证明，例外须按完整条文举证。
 - 原始博文 `docs/chanlun/text/blog/` 优先于编纂版 `docs/chanlun/text/chan99/`，后者优先于思维导图 `docs/chanlun/text/mindmaps/`。「课号:行号」只认博文正本，援引须核行号、逐字、作者归属和行内注。
 - 推论层 `analysis/` 与 `docs/` 散件的主张须搬进票里重过推理链、现场标溯源；裁完落定义、ADR 或 `CONTEXT.md`。正本不回引推论层，历史推论不追溯改写。旧 `AGENTS.md:<行号>` 引用按 doctrine-rules 头部基线查。

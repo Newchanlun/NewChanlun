@@ -1,12 +1,3 @@
-"""策略层：ChanlunStrategy（Nautilus 生命周期壳）+ ChanlunBridge（引擎桥接）。"""
+"""策略层：仅保留与旧 Rust 引擎解耦的组件（ChanlunStrategy/ChanlunBridge/ThetaRecStrategy 已随 #2826 归档）。"""
 
-from trading_system.strategy.chanlun_strategy import ChanlunStrategy, ChanlunStrategyConfig
-from trading_system.strategy.signal_bridge import ChanlunBridge, ChanlunSignal, FeedResult
-
-__all__ = [
-    "ChanlunStrategy",
-    "ChanlunStrategyConfig",
-    "ChanlunBridge",
-    "ChanlunSignal",
-    "FeedResult",
-]
+__all__: list[str] = []

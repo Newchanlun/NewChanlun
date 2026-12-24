@@ -59,7 +59,7 @@ _ID_RE = re.compile(_ID)
 
 # Docs in the live layer README.md「谱系」defines; their genealogy citations are
 # checked like code. Anything under HISTORICAL is still skipped.
-LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/", "formal/",
+LIVE_DOC_PREFIXES = (".chanlun/definitions/", "docs/adr/", "docs/agents/", "docs/math-program/",
                      ".claude/", ".agents/", "spec/", ".github/")
 LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
 
@@ -68,8 +68,6 @@ FAKE_GENEALOGY_IDS = {
     ("tests/", "999"): "fixtures that test the missing-entry path on purpose",
     **{("tests/test_retired_references.py", n): "negative-control fixture ids"
        for n in ("801", "802", "803", "804", "805")},
-    ("rust/src/theta_v0/strategy/overlay_state.rs", "146"):
-        "cites 146 next to entry 646; 146 never existed as a genealogy entry",
 }
 
 # Slash commands whose machinery was retired. /ritual, /escalate and /inquire
@@ -95,6 +93,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)|href=\"([^\"]+)\"")
 RETIRED_TOP_DIRS = {
     "topological-computation", "prototypes", ".scratch",
     ".rtas", ".auto-memory-snapshot",  # whole directories archived in #1920
+    "rust", "formal", "s_session",  # untrusted legacy engine and Lean 4.31 archived in #2826
 }
 
 # A line that itself says the thing is gone is a historical note, not an
@@ -107,6 +106,7 @@ RETIRED_NOTE = re.compile(r"退役|已删除|已删|不再|retired|removed|no lo
 # new findings fail; an entry that no longer reproduces must be deleted, so the
 # list only shrinks. Keyed "file|path" (line numbers drift).
 BASELINE = Path(__file__).with_name("retired_references_baseline.txt")
+ARCHIVED_LEGACY_BASELINE = Path(__file__).with_name("archived_legacy_engine_refs_baseline.txt")
 
 INFERENCE = "inference layer, historical record (docs/agents/doctrine-rules.md 文档层名分: 不追溯更新)"
 HISTORICAL = {
@@ -390,23 +390,33 @@ def _finding_key(finding: str) -> str | None:
     return f"{m.group(1)}|{m.group(2)}" if m else None
 
 
-def _baseline() -> set[str]:
-    if not BASELINE.exists():
+def _load_baseline(path: Path) -> set[str]:
+    if not path.exists():
         return set()
-    return {l for l in BASELINE.read_text(encoding="utf-8").split("\n")
+    return {l for l in path.read_text(encoding="utf-8").split("\n")
             if l and not l.startswith("#")}
 
 
+def _baseline() -> set[str]:
+    return _load_baseline(BASELINE) | _load_baseline(ARCHIVED_LEGACY_BASELINE)
+
+
 def test_docs_do_not_point_at_missing_or_retired_entries(tracked):
-    frozen = _baseline()
+    frozen_main = _load_baseline(BASELINE)
+    frozen_legacy = _load_baseline(ARCHIVED_LEGACY_BASELINE)
+    frozen = frozen_main | frozen_legacy
     bad = broken_doc_refs(tracked)
     new = [b for b in bad if _finding_key(b) not in frozen]
     assert not new, ("fix the reference, or add the file to HISTORICAL with a reason:\n"
                      + "\n".join(new))
     seen = {_finding_key(b) for b in bad}
-    gone = sorted(frozen - seen)
-    assert not gone, ("these baseline entries no longer reproduce; delete them from "
-                      f"{BASELINE.name}:\n" + "\n".join(gone))
+    gone_main = sorted(frozen_main - seen)
+    gone_legacy = sorted(frozen_legacy - seen)
+    assert not gone_main and not gone_legacy, (
+        "these baseline entries no longer reproduce; delete them from "
+        f"{BASELINE.name} ({len(gone_main)}) / {ARCHIVED_LEGACY_BASELINE.name} ({len(gone_legacy)}):\n"
+        + "\n".join(gone_main + gone_legacy)
+    )
 
 
 def test_historical_allowlist_has_no_stale_entries(tracked):
@@ -426,6 +436,25 @@ def test_main_forbids_math_program_directory():
     bad = forbidden_math_program_paths(_index_paths())
     assert not bad, (
         "ADR 0080 forbids math_program/ on main (research/chan only):\n"
+        + "\n".join(bad)
+    )
+
+
+def forbidden_archived_legacy_paths(files: list[str]) -> list[str]:
+    """#2826: main must never contain archived rust/, formal/, or s_session/."""
+    prefixes = ("rust", "formal", "s_session")
+    out = []
+    for f in files:
+        fl = f.lower()
+        if any(fl == p or fl.startswith(p + "/") for p in prefixes):
+            out.append(f)
+    return out
+
+
+def test_main_forbids_archived_legacy_dirs():
+    bad = forbidden_archived_legacy_paths(_index_paths())
+    assert not bad, (
+        "#2826 forbids archived legacy dirs (rust/, formal/, s_session/) on main:\n"
         + "\n".join(bad)
     )
 

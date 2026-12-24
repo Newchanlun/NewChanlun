@@ -36,7 +36,6 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-import newchan_rust
 
 from newchan.topology.config_space import Configuration, WalkDirection
 from newchan.topology.graph import Vertex
@@ -199,32 +198,12 @@ def _run_recursive(name: str, s: _Series) -> EdgeReading:
     Rust 引擎。Rust 接口为查询式：``process_bar(o,h,l,c)`` 逐 bar 驱动，
     ``current_moves()`` / ``current_recursive()`` 读出结构化结果。
 
-    走势 move 元组结构（``rust/src/lib.rs:469``，固定 8 元素）：
+    走势 move 元组结构（原旧引擎接口，固定 8 元素；已随 #2826 归档）：
     ``(kind, direction, seg_start, seg_end, zs_start, zs_end, zs_count, settled)``。
     """
-    orch = newchan_rust.RecursiveOrchestrator(max_levels=6, stroke_mode="wide")
-    n = len(s.closes)
-    for i in range(n):
-        orch.process_bar(s.opens[i], s.highs[i], s.lows[i], s.closes[i])
-    moves = orch.current_moves()
-    if moves:
-        head = moves[-1][0]
-        kind, direction, settled = head[0], head[1], head[7]
-    else:
-        kind, direction, settled = "none", "none", False
-    max_level = 1
-    for entry in orch.current_recursive():
-        max_level = max(max_level, entry[0])
-    return EdgeReading(
-        name=name,
-        bar_count=n,
-        date_range=(s.dates[0][:19], s.dates[-1][:19]),
-        sigma=_direction_to_sigma(direction, kind),
-        move_kind=kind,
-        move_direction=direction,
-        move_settled=settled,
-        max_level=max_level,
-        last_price=s.closes[-1],
+    raise RuntimeError(
+        "legacy newchan_rust engine has been archived (#2826; "
+        "see .chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md)"
     )
 
 
