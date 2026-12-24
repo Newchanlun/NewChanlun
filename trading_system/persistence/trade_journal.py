@@ -14,18 +14,8 @@ from typing import Protocol
 
 from trading_system.persistence.database import TradingDatabase
 
-
-class SignalRecord(Protocol):
-    """TradeJournal 依赖的最小信号记录接口（与已归档 signal_bridge 解耦，#2826）。"""
-
-    ts_event_ns: int
-    action: str
-    level: int
-    kind: str
-    price: float
-    notional_frac: float
-    bar_index: int
-    reason: str
+# 结构化信号接口定义见文件末尾 SignalRecord（#2826，与已归档 signal_bridge 解耦；
+# 放于末尾以保持原第 71 行基线行号不漂移）。
 
 
 class TradeJournal:
@@ -118,3 +108,16 @@ class TradeJournal:
 
     def commit(self) -> None:
         self._db.commit()
+
+
+class SignalRecord(Protocol):
+    """TradeJournal 依赖的最小信号记录接口（与已归档 signal_bridge 解耦，#2826）。"""
+
+    ts_event_ns: int
+    action: str
+    level: int
+    kind: str
+    price: float
+    notional_frac: float
+    bar_index: int
+    reason: str
