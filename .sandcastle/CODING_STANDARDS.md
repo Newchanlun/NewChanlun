@@ -5,7 +5,7 @@
 ## 语言与工具链
 
 - 现役 Lean 4.36 形式化在 `formal_math/` 与 `formal_lab/`，配套工具与测试使用 Python / TypeScript。旧 `rust/`（含 `theta_v0`）、`s_session/` 与旧版 `formal/` 已随 #2826 归档退役（见 `.chanlun/archive/LEGACY-RUST-FORMAL-ARCHIVE.md`）；测试纪律见 AGENTS.md「底线」与 `docs/agents/doctrine-rules.md`「总缝规则」。
-- **本机（macOS 宿主）禁跑 cargo / rustc**（#1588）：Rust 验证走 CI、Boat 或远端环境（与 AGENTS.md「底线」同一口径）。远端环境即 `~/.local/bin/nc-remote <已提交 ref> rust <cmd>`（`NC_REPO="$(git rev-parse --show-toplevel)"`、`NC_TARGET=<工蜂唯一名>`），在 windows-5090 的 WSL 上跑；CI 由编排层推分支触发。沙盒 PATH 已前置垫片，本机调用即非零退出。
+- **本机（macOS 宿主）禁跑 cargo / rustc**（#1588）：沙盒 PATH 已前置垫片，本机调用即非零退出（与 AGENTS.md「底线」同一口径）。当前 main 已随 #2826 归档旧 `rust/` 目录，不再运行 Rust 工作流；若检出归档前的历史提交做排查，Rust 验证仍须走远端环境（如 windows-5090 WSL）或对应历史分支 CI，禁止在 macOS 宿主执行。
 - 文档一律简体中文；缠论概念对齐 `.chanlun/definitions/` 正本，不自造口径。
 
 ## 纪律（commit 与引用）

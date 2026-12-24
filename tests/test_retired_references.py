@@ -66,10 +66,17 @@ LIVE_DOC_FILES = {"AGENTS.md", "CLAUDE.md", "CONTEXT.md"}
 # (path prefix, number) pairs that are deliberately not real entries.
 FAKE_GENEALOGY_IDS = {
     ("tests/", "999"): "fixtures that test the missing-entry path on purpose",
-    ("formal_lab/ChanLab/Proved/Base/MixedEntry/README.md", "116"):
-        "representative class index 116 (0..135) in MixedEntry residual table, not a genealogy entry",
     **{("tests/test_retired_references.py", n): "negative-control fixture ids"
        for n in ("801", "802", "803", "804", "805")},
+}
+
+# Exact-file regex strips for non-genealogy numbered domain tokens (e.g. residual class indices)
+# before scanning a line for genealogy citations, so real citations to the same number
+# (using the same numeric id) in the same file—or even on the same line—are still caught.
+NON_GENEALOGY_PHRASES: dict[str, tuple[re.Pattern[str], ...]] = {
+    "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md": (
+        re.compile(r"(?:重放第|送到|原)\s*116\s*号(?:叶)?"),
+    ),
 }
 
 # Slash commands whose machinery was retired. /ritual, /escalate and /inquire
@@ -297,8 +304,12 @@ def missing_genealogy_refs(files: list[str]) -> list[str]:
             lower = text.lower()
             if "genealogy" not in lower and "settled/" not in lower:
                 continue
+        strip_pats = NON_GENEALOGY_PHRASES.get(f, ())
         for ln, line in enumerate(text.splitlines(), 1):
-            ids = cited_ids(line)
+            scan_line = line
+            for pat in strip_pats:
+                scan_line = pat.sub("", scan_line)
+            ids = cited_ids(scan_line)
             if not ids:
                 continue
             for n in ids:
@@ -558,14 +569,20 @@ def test_math_program_guard_covers_unmaterialized_entries(tmp_path, monkeypatch)
 
 
 def test_new_line_formal_docs_enforce_genealogy_checks(tmp_path, monkeypatch):
-    """#2826 B1: formal_math/ and formal_lab/ docs are checked; MixedEntry 116 exemption is exact."""
+    """#2826 B1: formal_math/ and formal_lab/ docs are checked; MixedEntry exemption is phrase-scoped."""
     (tmp_path / ".chanlun" / "genealogy" / "settled").mkdir(parents=True)
     (tmp_path / ".chanlun" / "genealogy" / "settled" / "001-x.md").write_text("x", encoding="utf-8")
-    rep_id = str(116)
+    rep = str(116)
     for rel, body in (
         ("formal_math/README.md", "ok 001号; bad 801号\n"),
         ("formal_lab/README.md", "bad 802号\n"),
-        ("formal_lab/ChanLab/Proved/Base/MixedEntry/README.md", f"重放第 {rep_id} 号\n错引 803 号\n"),
+        (
+            "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md",
+            f"重放第 {rep} 号；送到 {rep} 号叶；原 {rep} 号\n"
+            f"重放第 {rep} 号，但真引 谱系 {rep}\n"
+            f"未标代表语境的 {rep}号\n"
+            "错引 803 号\n",
+        ),
     ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -579,5 +596,7 @@ def test_new_line_formal_docs_enforce_genealogy_checks(tmp_path, monkeypatch):
     assert bad == [
         "formal_math/README.md:1: cites genealogy 801, not under .chanlun/genealogy/",
         "formal_lab/README.md:1: cites genealogy 802, not under .chanlun/genealogy/",
-        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:2: cites genealogy 803, not under .chanlun/genealogy/",
+        f"formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:2: cites genealogy {rep}, not under .chanlun/genealogy/",
+        f"formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:3: cites genealogy {rep}, not under .chanlun/genealogy/",
+        "formal_lab/ChanLab/Proved/Base/MixedEntry/README.md:4: cites genealogy 803, not under .chanlun/genealogy/",
     ]
